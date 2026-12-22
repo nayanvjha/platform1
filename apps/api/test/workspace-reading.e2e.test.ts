@@ -391,6 +391,16 @@ describe('AI-04: the reading suggests the job, and a photo that is not a room is
     });
     await setting('ai.capabilities', { room_analysis: true, room_redesign: true });
     try {
+      // Switches off: the same photo is answered as before (never the new refusal).
+      const off = await api('post', `/workspace/projects/${p.id}/generations`, ho.token).send({
+        settings: { preservation: 'strict' },
+        concepts: 1,
+      });
+      expect(JSON.stringify(off.body)).not.toContain('not_a_room');
+      await h.db
+        .sql`UPDATE ai_runs SET status = 'cancelled' WHERE status IN ('queued', 'running', 'partial')`;
+      const [kept] = await h.db.sql<{ n: string }[]>`
+        SELECT count(*) AS n FROM room_redesigns WHERE project_id = ${p.id}`;
       await switches(true);
       const res = await api('post', `/workspace/projects/${p.id}/generations`, ho.token)
         .send({ settings: { preservation: 'strict' }, concepts: 1 })
@@ -398,7 +408,7 @@ describe('AI-04: the reading suggests the job, and a photo that is not a room is
       expect(JSON.stringify(res.body)).toContain('not_a_room');
       const [n] = await h.db.sql<{ n: string }[]>`
         SELECT count(*) AS n FROM room_redesigns WHERE project_id = ${p.id}`;
-      expect(n!.n).toBe('0');
+      expect(n!.n).toBe(kept!.n);
     } finally {
       await switches(false);
     }

@@ -20,13 +20,18 @@ test('workspace jobs: keep my furniture, what stays, one generate and the captio
   const toggle = page.getByRole('button', { name: 'Settings', exact: true });
   if (await toggle.isVisible()) await toggle.click();
   const jobs = page.getByTestId('ws-jobs');
-  await expect(jobs.getByRole('radio', { name: 'Furnish my empty room' })).toBeVisible();
-  await jobs.getByRole('radio', { name: 'Redesign my furnished room' }).click();
+  await expect(jobs.getByRole('radio', { name: 'Furnish an empty room' })).toBeVisible();
+  await jobs.getByRole('radio', { name: 'Redesign what is there' }).click();
+  // The reading says furnished, so choosing Furnish warns and offers the other job.
+  await jobs.getByRole('radio', { name: 'Furnish an empty room' }).click();
+  await expect(page.getByTestId('ws-furnished-warning')).toBeVisible();
+  await jobs.getByRole('radio', { name: 'Redesign what is there' }).click();
+  await expect(page.getByTestId('ws-furnished-warning')).toHaveCount(0);
   const keep = jobs.getByRole('switch', { name: 'Keep my furniture' });
   await expect(keep).toBeChecked();
   await expect(jobs).toContainText('What stays:');
   await keep.uncheck();
-  await expect(jobs).toContainText('Furniture may be replaced.');
+  await expect(jobs).toContainText('Tatva AI may replace the furniture.');
   await jobs.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('jobs.png'), fullPage: true });
   expect(await noSidewaysScroll(page)).toBe(true);

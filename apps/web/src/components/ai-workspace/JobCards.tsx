@@ -9,6 +9,7 @@ import {
   jobSuggestion,
   MAIN_JOBS,
   MORE_JOBS,
+  twoStepJob,
   type DesignerJob,
   type WorkspaceReading,
   type WorkspaceSettings,
@@ -91,6 +92,7 @@ export function JobCards({
         disabled={disabled}
       />
       <p className={styles.help}>{JOB_COPY.jobs[job].body}</p>
+      {twoStepJob(job, photoTools) ? <p className={styles.help}>{JOB_COPY.twoStepCost}</p> : null}
       {photoTools ? (
         <button
           type="button"
@@ -119,20 +121,27 @@ export function JobCards({
       ) : null}
       {job === 'redesign' && photoTools ? (
         <>
-          <label>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={draft.keep_furniture !== false}
-              disabled={disabled}
-              onChange={(e) =>
-                onChange(
-                  applyJob({ ...draft, keep_furniture: e.target.checked }, 'redesign', true, true),
-                )
-              }
-            />{' '}
-            {JOB_COPY.keepFurniture}
-          </label>
+          <div>
+            <label>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={draft.keep_furniture !== false}
+                disabled={disabled}
+                onChange={(e) =>
+                  onChange(
+                    applyJob(
+                      { ...draft, keep_furniture: e.target.checked },
+                      'redesign',
+                      true,
+                      true,
+                    ),
+                  )
+                }
+              />{' '}
+              {JOB_COPY.keepFurniture}
+            </label>
+          </div>
           <p className={styles.help}>
             {draft.keep_furniture !== false ? JOB_COPY.keepFurnitureOn : JOB_COPY.keepFurnitureOff}
           </p>
