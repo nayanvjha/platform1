@@ -1,4 +1,10 @@
-import { HomeProjectDetail, PlanDetail, PlanTrashList, PlanVersionList } from '@tatva/contracts';
+import {
+  HomeProjectDetail,
+  OUTPUT_LEVEL_NOT_SCALED_LABEL,
+  PlanDetail,
+  PlanTrashList,
+  PlanVersionList,
+} from '@tatva/contracts';
 import { applyPlanCommand, createBlankPlan } from '@tatva/design';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -119,6 +125,22 @@ describe('PS-06 upload a plan into a home project', () => {
     expect(mine.status).toBe(201);
     const read = await request(server()).get(`/api/v1/plans/${mine.body.id}`).set(bearer(stranger));
     expect([403, 404]).toContain(read.status);
+  });
+
+  it('labels a plan only when asked, and says when its sizes are not measured (PS-05)', async () => {
+    await flags(true);
+    const pid = await project(owner, 'TEST Flat 4F');
+    await create(owner, { scene: uploaded(), project_id: pid, source: 'upload' });
+    const hub = (query: string) =>
+      request(server()).get(`/api/v1/home-projects/${pid}${query}`).set(bearer(owner));
+    // An installed app does not ask: the key must not reach its strict reader.
+    expect((await hub('')).body.plans[0]).not.toHaveProperty('plan_label');
+    const asked = await hub('?include=plan_label');
+    expect(HomeProjectDetail.parse(asked.body).plans[0]!.plan_label).toBe(
+      OUTPUT_LEVEL_NOT_SCALED_LABEL,
+    );
+    await flags(false);
+    expect((await hub('?include=plan_label')).body.plans[0]).not.toHaveProperty('plan_label');
   });
 
   it('an unknown source is refused', async () => {

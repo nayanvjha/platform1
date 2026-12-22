@@ -246,8 +246,10 @@ export default function PlanStudioApp({
     if (q.get('upload') !== '1') return;
     const project = q.get('project');
     try {
+      // From the Create menu there is no project: an earlier hub visit must not pick one.
       if (project && /^[0-9a-f-]{36}$/i.test(project))
         window.sessionStorage.setItem(UPLOAD_PROJECT_KEY, project);
+      else window.sessionStorage.removeItem(UPLOAD_PROJECT_KEY);
       window.history.replaceState(null, '', window.location.pathname);
     } catch {
       // The upload step still opens without session storage or a history API.

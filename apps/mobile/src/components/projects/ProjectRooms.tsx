@@ -118,6 +118,8 @@ export function ProjectRooms({
   // P2.10: site capture, behind `plan_site_visit` (off until counsel reads the wording).
   const captureOn = useSiteCaptureOn();
   const planId = plans ? currentPlanId(plans) : null;
+  // PS-06: sent by the server only while the upload switch is on.
+  const planLabel = plans?.find((p) => p.id === planId)?.plan_label;
   const plan = useLoad(
     () =>
       planId
@@ -259,6 +261,11 @@ export function ProjectRooms({
           <Text variant="caption" tone="tertiary">
             {ROOMS.planLine(shown.title, shown.current_version)}
           </Text>
+          {planLabel ? (
+            <Text variant="caption" tone="tertiary" testID="rooms-plan-label">
+              {planLabel}
+            </Text>
+          ) : null}
         </View>
         {canAdd ? (
           <Button

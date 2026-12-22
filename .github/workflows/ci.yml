@@ -461,6 +461,7 @@ jobs:
           CI: 'true'
           PLAN_STUDIO_E2E: 'on'
           PLAN_BEGINNER_E2E: 'on'
+          PLAN_UPLOAD_E2E: 'on'
       - name: Upload the beginner suite report
         if: failure()
         uses: actions/upload-artifact@v4

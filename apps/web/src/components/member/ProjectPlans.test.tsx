@@ -88,6 +88,23 @@ describe('ProjectPlans (PS-06)', () => {
     expect(uploadPlanHref(P)).toBe(`/studio/plan?upload=1&project=${P}`);
   });
 
+  it("shows the server's level words on a plan, and nothing when none were sent", async () => {
+    await render(<ProjectPlans projectId={P} plans={[plan]} canAdd />);
+    expect(host.querySelector('[data-testid="project-plan-label"]')).toBeNull();
+    act(() =>
+      root?.render(
+        <ProjectPlans
+          projectId={P}
+          plans={[{ ...plan, plan_label: 'Level 2: Sizes not measured' }]}
+          canAdd
+        />,
+      ),
+    );
+    expect(host.querySelector('[data-testid="project-plan-label"]')?.textContent).toBe(
+      'Level 2: Sizes not measured',
+    );
+  });
+
   it('no plans: the empty line; a viewer gets no upload and no trash', async () => {
     await render(<ProjectPlans projectId={P} plans={[]} canAdd={false} />);
     expect(host.textContent).toContain(PROJECT_PLANS_COPY.empty);

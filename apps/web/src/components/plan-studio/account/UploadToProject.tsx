@@ -20,7 +20,8 @@ import type { AccountLink } from './link';
  * scale" (PS-02's calibrate tool). FR-3: "Save to my project" picks a project (the most recent by
  * default) or "New project from this plan" and writes an account plan in it, version 1 an import.
  * FR-4: signed out, the plan stays in this browser and the sign-in dialog opens over it.
- * Nothing here sends the file anywhere: the plan's lines go, the picture stays on this device.
+ * Saving here sends the plan's lines only. With PS-02's capture record on, the editor then keeps the
+ * drawing's picture privately with the account plan, and the panel says so (`keepsPicture`).
  */
 export const UPLOAD_PROJECT_COPY = {
   region: 'Save this plan to a project',
@@ -34,6 +35,7 @@ export const UPLOAD_PROJECT_COPY = {
   signIn: 'Sign in to save to my project',
   privacy: 'Only people in your project can see this plan.',
   picture: 'The picture of your drawing stays on this device.',
+  pictureKept: 'The picture of your drawing is saved privately with the plan.',
   loading: 'Loading your projects',
   failed: 'Not saved. Check your connection and try again.',
   tryAgain: 'Try again',
@@ -127,6 +129,7 @@ export function UploadToProject({
   onSignIn,
   onSetScale,
   onSaved,
+  keepsPicture = false,
   fetcher,
 }: {
   scene: PlanScene;
@@ -135,6 +138,8 @@ export function UploadToProject({
   onSignIn: () => void;
   onSetScale: () => void;
   onSaved: (link: AccountLink, projectName: string) => void;
+  /** True when the saved plan also keeps the drawing's picture on the account. */
+  keepsPicture?: boolean;
   fetcher?: Fetcher;
 }) {
   const selectId = useId();
@@ -227,7 +232,8 @@ export function UploadToProject({
         </button>
       </span>
       <span className={styles.accountOfferText}>
-        {UPLOAD_PROJECT_COPY.privacy} {UPLOAD_PROJECT_COPY.picture}
+        {UPLOAD_PROJECT_COPY.privacy}{' '}
+        {keepsPicture ? UPLOAD_PROJECT_COPY.pictureKept : UPLOAD_PROJECT_COPY.picture}
       </span>
       {failed ? (
         <p className={styles.notice} role="alert">

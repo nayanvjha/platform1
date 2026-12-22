@@ -5,6 +5,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountFlag } from './account-flag';
+import { readMember } from './member-client';
 import { useAccountSaving } from './useAccountSaving';
 import {
   defaultProject,
@@ -79,6 +80,15 @@ vi.mock('./move-to-account', async (orig) => ({
 }));
 vi.mock('./member-client', () => ({
   readMember: vi.fn(() => Promise.resolve({ kind: 'signed_in', me: { id: USER, name: 'Asha' } })),
+}));
+
+vi.mock('./SignInForm', () => ({
+  SIGN_IN_COPY: { title: 'Sign in' },
+  SignInForm: ({ onSignedIn }: { onSignedIn: (me: unknown) => void }) => (
+    <button type="button" onClick={() => onSignedIn({ id: USER, name: 'Asha' })}>
+      Finish sign-in
+    </button>
+  ),
 }));
 
 const uploaded = () =>
@@ -270,6 +280,24 @@ describe('PS-06 upload to project, the panel', () => {
     expect(onSaved).toHaveBeenCalledTimes(1);
   });
 
+  it('says where the drawing goes: this device, or kept with the plan', async () => {
+    const panel = (keepsPicture: boolean) => (
+      <UploadToProject
+        scene={uploaded()}
+        userId={USER}
+        keepsPicture={keepsPicture}
+        onSignIn={() => {}}
+        onSetScale={() => {}}
+        onSaved={() => {}}
+      />
+    );
+    await render(panel(false));
+    expect(host.textContent).toContain(UPLOAD_PROJECT_COPY.picture);
+    act(() => root?.render(panel(true)));
+    expect(host.textContent).toContain(UPLOAD_PROJECT_COPY.pictureKept);
+    expect(host.textContent).not.toContain(UPLOAD_PROJECT_COPY.picture);
+  });
+
   it('signed out: the button asks to sign in and nothing is sent', async () => {
     const onSignIn = vi.fn();
     await render(
@@ -342,6 +370,25 @@ describe('PS-06 in the editor (useAccountSaving)', () => {
   it('switch off: no panel (the account behaves as before)', async () => {
     await render(withFlag(<Editor on={false} scene={uploaded()} />));
     expect(host.querySelector('[data-testid="upload-to-project"]')).toBeNull();
+  });
+
+  it('signed out: sign in over the plan, then save the same plan into a project (FR-4)', async () => {
+    vi.mocked(readMember).mockResolvedValueOnce({ kind: 'signed_out' });
+    device.designs = [
+      { meta: { id: '44444444-4444-4444-8444-444444444444', rooms: 0 }, moved: false },
+    ];
+    const scene = uploaded();
+    await render(withFlag(<Editor on scene={scene} />));
+    act(() => button(UPLOAD_PROJECT_COPY.signIn)!.click());
+    expect(calls.list).toHaveLength(0);
+    act(() => button('Finish sign-in')!.click());
+    await flush();
+    // Back on the same panel, with no move dialog taking the plan elsewhere.
+    expect(host.querySelector('dialog[open]')).toBeNull();
+    act(() => button(UPLOAD_PROJECT_COPY.save)!.click());
+    await flush();
+    const saved = calls.list.find((c) => c.path === '/plans' && c.method === 'POST');
+    expect(saved?.body).toMatchObject({ source: 'upload', scene: { levels: scene.levels } });
   });
 
   it('after saving, the plan links back with Project: <name>', async () => {
