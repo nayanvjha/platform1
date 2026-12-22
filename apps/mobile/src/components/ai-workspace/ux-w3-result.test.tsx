@@ -1,0 +1,97 @@
+/*
+ * UX w3 (TATVA-UX-BLUEPRINT/09): the restyled Tatva AI result. Nothing is written over the photo,
+ * what the picture is stays in words under it, and a saved design's Share is not a second filled
+ * button beside "Make it".
+ */
+import { render, screen, within } from '@testing-library/react-native';
+import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { workspaceColor as c } from '@/theme/workspace';
+import { wsVersion } from '@/lib/testing/workspace-fixtures';
+import { DesignCanvas } from './DesignCanvas';
+import { ResultActionRow } from './ResultActions';
+import { WsButton, WsMenu } from './ws-kit';
+
+jest.mock('@/components/ai/PrivateImage', () => ({ PrivateImage: () => null }));
+
+const wrap = (node: React.ReactElement) =>
+  render(<GestureHandlerRootView>{node}</GestureHandlerRootView>);
+const image = { fileId: wsVersion(5).file_id, label: 'Concept 2', ai: true };
+const noop = () => undefined;
+
+describe('the photo', () => {
+  it('has no words or buttons on it; the label, level and Compare are in the line under it', () => {
+    wrap(
+      <DesignCanvas
+        image={image}
+        beforeFileId={wsVersion(1).file_id}
+        compare={false}
+        corner={<Text>Compare</Text>}
+      />,
+    );
+    const photo = within(screen.getByTestId('ws-canvas-stage'));
+    expect(photo.queryByText('Tatva AI image')).toBeNull();
+    expect(photo.queryByText('Compare')).toBeNull();
+    const line = within(screen.getByTestId('ws-canvas-line'));
+    expect(line.getByLabelText('Made with Tatva AI')).toBeTruthy();
+    expect(line.getByText('Tatva AI image')).toBeTruthy();
+    expect(line.getByRole('button', { name: 'Level 1: Visual idea only' })).toBeTruthy();
+    expect(line.getByText('Compare')).toBeTruthy();
+  });
+
+  it('while comparing, the label and the way back stay', () => {
+    wrap(
+      <DesignCanvas
+        image={{ ...image, chip: 'Tatva AI edit' }}
+        beforeFileId={wsVersion(1).file_id}
+        compare
+        corner={<Text>Close compare</Text>}
+      />,
+    );
+    const line = within(screen.getByTestId('ws-canvas-line'));
+    expect(line.getByText('Tatva AI edit')).toBeTruthy();
+    expect(line.getByText('Close compare')).toBeTruthy();
+  });
+
+  it('the original photo claims nothing about Tatva AI', () => {
+    wrap(<DesignCanvas image={{ ...image, ai: false }} beforeFileId={null} compare={false} />);
+    expect(screen.queryByTestId('ws-canvas-line')).toBeNull();
+    expect(screen.queryByText('Tatva AI image')).toBeNull();
+  });
+});
+
+describe('the actions', () => {
+  const bg = (id: string) =>
+    StyleSheet.flatten(screen.getByTestId(id).props.style as StyleProp<ViewStyle>).backgroundColor;
+
+  it('a saved design offers Share without a second filled button', () => {
+    wrap(
+      <ResultActionRow
+        actions={{ save: 'saved', share: true, download: true, refine: true, moreLike: true }}
+        readOnly={false}
+        review={undefined}
+        saving={false}
+        moreLike={{ disabled: false, line: null }}
+        onSave={noop}
+        onShare={noop}
+        onDownload={noop}
+        onRefine={noop}
+        onMoreLike={noop}
+      />,
+    );
+    expect(bg('ws-save-share')).not.toBe(c.actionPrimary);
+  });
+
+  it('a button in the menu is a row, with the same name, state and press', () => {
+    wrap(
+      <WsMenu>
+        <WsButton testID="row" label="Download" variant="secondary" disabled onPress={noop} />
+      </WsMenu>,
+    );
+    const row = screen.getByRole('button', { name: 'Download' });
+    expect(row).toBeDisabled();
+    expect(StyleSheet.flatten(row.props.style as StyleProp<ViewStyle>).justifyContent).toBe(
+      'flex-start',
+    );
+  });
+});

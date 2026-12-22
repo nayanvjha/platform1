@@ -185,8 +185,9 @@ const s = StyleSheet.create({
   },
   back: { width: size.target, height: size.target, alignItems: 'center', justifyContent: 'center' },
   titleBox: { flex: 1 },
-  strip: { paddingHorizontal: space[16], paddingVertical: space[8] },
-  notes: { gap: space[8], paddingHorizontal: space[16] },
+  // The page gutter, so the actions line up with the words under the picture.
+  strip: { paddingHorizontal: size.gutter, paddingVertical: space[8] },
+  notes: { gap: space[8], paddingHorizontal: size.gutter },
   columns: { flex: 1, flexDirection: 'row' },
   side: {
     width: SIDE_COLUMN,

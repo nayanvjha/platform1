@@ -2,21 +2,18 @@
  * 02-SCREEN-SPECS.md section 4.3 "Concept strip" on the phone: a horizontal list inside the canvas
  * bottom edge, the newest run's concepts first and earlier runs after it. A concept still being made
  * is a sunken placeholder ("Concept 2 is on its way", no percentage); one that could not be made
- * says so. Selecting a concept shows it on the canvas. ARD 06: each made concept shows its name
- * and a "Kept" or "Not kept" tag (concepts are stored as unkept versions; keep marks one kept), and
- * its accessible name says both. Thumbnails use the
+ * says so. Selecting a concept shows it on the canvas. ARD 06: concepts are stored as unkept
+ * versions and keep marks one kept: a kept one shows a tick, and the accessible name of each says
+ * "Kept" or "Not kept" (UX w3: no tag under every picture). Thumbnails use the
  * `thumb` variant, so only the canvas decodes a picture at full size (low-end Android rule).
  */
 
 import type { WorkspaceProject, WorkspaceRun } from '@tatva/contracts';
-import { Icon } from '@tatva/icons/native';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { PrivateImage } from '@/components/ai/PrivateImage';
-import { radius, size, space } from '@/theme';
-import { workspaceColor as c } from '@/theme/workspace';
+import { ScrollView, StyleSheet } from 'react-native';
+import { size, space } from '@/theme';
+import { StripTile } from './StripTile';
 import { t } from './workspace-copy';
 import { askedConcepts, isActiveRun, runsNewestFirst } from './workspace-model';
-import { WsText } from './ws-kit';
 
 export interface StripItem {
   key: string;
@@ -104,17 +101,12 @@ export function ConceptStrip({
 }) {
   const all = stripItems(project);
   const letters = looks ? lookLetters(all) : null;
-  const items = all.map((item) =>
-    letters
-      ? {
-          ...item,
-          label: lookLabel(
-            letters.get(item.key) ?? item.index,
-            item.run.concepts[item.index]?.concept_label,
-          ),
-        }
-      : item,
-  );
+  const items = all.map((item) => {
+    const named = item.run.concepts[item.index]?.concept_label ?? null;
+    if (!letters) return { ...item, title: item.label, sub: null };
+    const at = letters.get(item.key) ?? item.index;
+    return { ...item, label: lookLabel(at, named), title: lookLabel(at), sub: named };
+  });
   if (items.length === 0) return null;
   return (
     <ScrollView
@@ -145,51 +137,26 @@ export function ConceptStrip({
           .filter(Boolean)
           .join(', ');
         return (
-          <Pressable
+          <StripTile
             key={item.key}
             testID={`ws-concept-${item.key}`}
-            accessibilityRole="button"
-            accessibilityLabel={name}
-            accessibilityState={{ selected: on, disabled: item.state !== 'ready' }}
+            name={name}
+            title={item.title}
+            sub={
+              item.state === 'held'
+                ? t('ws.review.held')
+                : item.state === 'waiting'
+                  ? t('ws.concepts.waiting', { n: item.index + 1 })
+                  : item.state === 'failed'
+                    ? t('ws.concepts.failed', { n: item.index + 1 })
+                    : item.sub
+            }
+            fileId={item.state === 'held' ? null : item.fileId}
+            selected={on}
+            disabled={item.state !== 'ready'}
+            checked={item.kept}
             onPress={item.state === 'ready' ? () => onSelect(item) : undefined}
-            style={[s.item, on && s.itemOn]}
-          >
-            {item.fileId && item.state !== 'held' ? (
-              <PrivateImage
-                fileId={item.fileId}
-                variant="thumb"
-                style={s.thumb}
-                label={item.label}
-              />
-            ) : (
-              <View style={[s.thumb, s.wait]}>
-                <WsText variant="caption" tone="secondary" numberOfLines={3}>
-                  {item.state === 'held'
-                    ? t('ws.review.held')
-                    : item.state === 'waiting'
-                      ? t('ws.concepts.waiting', { n: item.index + 1 })
-                      : t('ws.concepts.failed', { n: item.index + 1 })}
-                </WsText>
-              </View>
-            )}
-            {item.kept ? (
-              <View style={s.kept}>
-                <Icon name="check" size={size.iconSm} color={c.textOnInverse} />
-              </View>
-            ) : null}
-            {item.state === 'ready' ? (
-              <View style={s.caption}>
-                <WsText variant="caption" numberOfLines={1}>
-                  {item.label}
-                </WsText>
-                <View style={[s.tag, item.kept && s.tagKept]}>
-                  <WsText variant="caption" tone={item.kept ? 'onInverse' : 'secondary'}>
-                    {item.kept ? t('ws.canvas.kept') : t('ws.canvas.not_kept')}
-                  </WsText>
-                </View>
-              </View>
-            ) : null}
-          </Pressable>
+          />
         );
       })}
     </ScrollView>
@@ -198,30 +165,4 @@ export function ConceptStrip({
 
 const s = StyleSheet.create({
   row: { gap: space[8], paddingHorizontal: size.gutter, paddingVertical: space[8] },
-  item: { borderRadius: radius.tile, borderWidth: 2, borderColor: c.bgSubtle },
-  itemOn: { borderColor: c.borderSelected },
-  thumb: {
-    // Square thumbnails (blueprint 09); the selected one carries the border.selected ring.
-    width: space[64] + space[32],
-    height: space[64] + space[32],
-    borderRadius: radius.tile,
-    backgroundColor: c.bgSunken,
-  },
-  caption: { width: space[64] + space[32], gap: space[2], padding: space[4] },
-  tag: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: space[4],
-    borderRadius: radius.xs,
-    backgroundColor: c.bgSunken,
-  },
-  tagKept: { backgroundColor: c.surfaceInverse },
-  wait: { alignItems: 'center', justifyContent: 'center', padding: space[2] },
-  kept: {
-    position: 'absolute',
-    top: space[2],
-    right: space[2],
-    borderRadius: radius.ctl,
-    backgroundColor: c.surfaceInverse,
-    padding: space[2],
-  },
 });

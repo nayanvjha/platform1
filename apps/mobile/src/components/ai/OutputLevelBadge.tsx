@@ -1,4 +1,5 @@
 import { OUTPUT_LEVEL_HINTS, OUTPUT_LEVEL_LABELS, type OutputLevel } from '@tatva/contracts';
+import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
@@ -14,9 +15,12 @@ import { Text } from '../Text';
 export function OutputLevelBadge({
   level,
   reason,
+  quiet = false,
 }: {
   level: OutputLevel | null | undefined;
   reason?: string | null;
+  /** UX w3: plain caption words instead of a chip, for the one label line under a design. */
+  quiet?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   if (level == null) return null;
@@ -29,10 +33,19 @@ export function OutputLevelBadge({
         accessibilityState={{ expanded: open }}
         accessibilityHint="Shows what this level means"
         onPress={() => setOpen((o) => !o)}
-        hitSlop={space[8]}
-        style={styles.chip}
+        hitSlop={quiet ? space[12] : space[8]}
+        style={quiet ? styles.quiet : styles.chip}
       >
-        <Text variant="caption">{label}</Text>
+        <Text variant="caption" tone={quiet ? 'secondary' : undefined}>
+          {label}
+        </Text>
+        {quiet ? (
+          <Icon
+            name={open ? 'chevron-up' : 'chevron-down'}
+            size={size.iconSm}
+            color={color.textSecondary}
+          />
+        ) : null}
       </Pressable>
       {open ? (
         <Text variant="caption" style={styles.hint}>
@@ -54,6 +67,12 @@ const styles = StyleSheet.create({
     backgroundColor: color.surfaceRaised,
     borderWidth: size.hairline,
     borderColor: color.borderSubtle,
+  },
+  quiet: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[4],
+    minHeight: size.tag,
   },
   hint: { color: color.textSecondary },
 });
