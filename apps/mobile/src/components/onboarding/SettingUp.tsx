@@ -40,7 +40,7 @@ export function SettingUp() {
       const body = held && requestBody(held, false);
       if (!body) return router.replace('/onboarding/homeowner/intent');
       const done = await onboardingApi.finish(body);
-      await dropAnswers(userId);
+      await dropAnswers();
       router.replace('/home');
       const to = landingRoute(done.landing, done.project_id, features);
       if (to) router.push(to);

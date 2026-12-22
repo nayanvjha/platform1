@@ -832,6 +832,7 @@ describe('the deletion diff (D-TC-111)', () => {
   });
 
   it('UX-05 AC-7: removes the stored city, pincode and budget band', async () => {
+    const sql = temp.sql;
     expect(
       await sql`SELECT 1 FROM home_projects
                  WHERE owner_user_id = ${erased} AND request_brief IS NOT NULL`,

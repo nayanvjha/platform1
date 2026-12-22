@@ -12,6 +12,7 @@ import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { currentFeatures, useFeatureSnapshot } from '@/lib/features';
 import {
+  dropAnswers,
   EMPTY_ANSWERS,
   heldAnswers,
   holdAnswers,
@@ -43,10 +44,15 @@ export default function RoleScreen() {
   /** UX-05: only the server says who is asked; a member with a project never is. */
   async function askIntent(userId: string): Promise<boolean> {
     if (!onboardingOn(currentFeatures())) return false;
-    const server = await onboardingApi.state().catch(() => null);
-    if (!server?.needed) return false;
+    // Held before asking: if the server cannot be reached now, Home asks again (OnboardingResume).
     // Back from the step and on again: what was chosen there stays.
     await holdAnswers(userId, (await heldAnswers(userId)) ?? EMPTY_ANSWERS);
+    const server = await onboardingApi.state().catch(() => null);
+    if (!server) return false;
+    if (!server.needed) {
+      await dropAnswers();
+      return false;
+    }
     router.replace('/onboarding/homeowner/intent');
     return true;
   }

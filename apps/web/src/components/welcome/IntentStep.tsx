@@ -21,7 +21,11 @@ const C = WELCOME_COPY.intent;
  * UX-05: the screen each intent opens. Boards and projects are member pages, there only while the
  * member Home is (`doneHref` is then `/home`); without it those end where web onboarding ends.
  */
-export function landingHref(landing: OnboardingIntent, projectId: string, doneHref: string): string {
+export function landingHref(
+  landing: OnboardingIntent,
+  projectId: string,
+  doneHref: string,
+): string {
   const shell = doneHref === '/home';
   switch (landing) {
     case 'redesign':
@@ -71,7 +75,8 @@ export function IntentStep({ doneHref }: { doneHref: string }) {
       method: 'POST',
       body,
     });
-    if (r.ok) return window.location.assign(landingHref(r.data.landing, r.data.project_id, doneHref));
+    if (r.ok)
+      return window.location.assign(landingHref(r.data.landing, r.data.project_id, doneHref));
     setError(r.status === 0 ? C.offline : C.failed);
     setBusy(false);
   }

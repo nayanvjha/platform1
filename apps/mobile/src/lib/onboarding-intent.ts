@@ -7,11 +7,11 @@ import {
   type OnboardingHomeownerRequest,
 } from '@tatva/contracts';
 import type { Href } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import { z } from 'zod';
 import { api } from './api';
 import { featureOn, type Features } from './features';
 import { createChoices, type CreateChoiceId } from './nav-v3';
+import { dropCache, readCache, writeCache } from './offline-cache';
 import { projectHref } from './project-routes';
 import { spineOn } from './project-spine';
 
@@ -38,33 +38,20 @@ export const EMPTY_ANSWERS: HeldAnswers = {
   budget_band: null,
 };
 
-const keyFor = (userId: string) => `tatva.onboarding.${userId}`;
+// Kept with the offline copies: scoped to the account, and wiped on sign-out, account deletion and
+// a refused session, so a city or pincode never outlives them. A day old, it is forgotten.
+const KEY = 'onboarding';
 
 export async function heldAnswers(userId: string): Promise<HeldAnswers | null> {
-  try {
-    const raw = await SecureStore.getItemAsync(keyFor(userId));
-    if (!raw) return null;
-    const parsed = Held.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
+  return (await readCache(KEY, Held, Date.now(), userId))?.value ?? null;
 }
 
 export async function holdAnswers(userId: string, answers: HeldAnswers): Promise<void> {
-  try {
-    await SecureStore.setItemAsync(keyFor(userId), JSON.stringify(answers));
-  } catch {
-    // The step still works; only resuming after a close is lost.
-  }
+  writeCache(KEY, answers, new Date(), userId);
 }
 
-export async function dropAnswers(userId: string): Promise<void> {
-  try {
-    await SecureStore.deleteItemAsync(keyFor(userId));
-  } catch {
-    // Asked again once; the server says it is done and the entry is dropped then.
-  }
+export async function dropAnswers(): Promise<void> {
+  dropCache(KEY);
 }
 
 /** The request body. An emptied field is left out the first time, and cleared when changing. */
@@ -109,7 +96,11 @@ const CHOICE: Record<OnboardingIntent, CreateChoiceId | null> = {
  * The screen for an intent, from the same choices the Create sheet uses. Null when that flow is off
  * on this phone: the member stays on Home.
  */
-export function landingRoute(intent: OnboardingIntent, projectId: string, f: Features): Href | null {
+export function landingRoute(
+  intent: OnboardingIntent,
+  projectId: string,
+  f: Features,
+): Href | null {
   const id = CHOICE[intent];
   if (!id) return spineOn(f) ? projectHref(projectId) : null;
   const choice = createChoices(f, true, 'homeowner', {

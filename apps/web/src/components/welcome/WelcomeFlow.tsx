@@ -20,7 +20,16 @@ import { WELCOME_COPY as C } from '@/content/site/welcome';
 import { memberFetch } from '@/lib/member-api';
 
 export type WelcomeStep =
-  'loading' | 'signed_out' | 'consent' | 'name' | 'role' | 'area' | 'intent' | 'pro' | 'done' | 'failed';
+  | 'loading'
+  | 'signed_out'
+  | 'consent'
+  | 'name'
+  | 'role'
+  | 'area'
+  | 'intent'
+  | 'pro'
+  | 'done'
+  | 'failed';
 
 /** Which step a member is on, from `GET /me` alone (the same order as the phone). */
 export function stepFor(me: Me): WelcomeStep {

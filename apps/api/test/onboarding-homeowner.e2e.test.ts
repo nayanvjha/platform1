@@ -2,7 +2,6 @@ import {
   HomeProjectDetail,
   OnboardingHomeownerResult,
   OnboardingHomeownerState,
-  ProjectContext,
 } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -74,7 +73,7 @@ describe('homeowner onboarding', () => {
     });
   });
 
-  it('keeps the answers beside the brief and reads them in the project context', async () => {
+  it('keeps the answers beside the brief', async () => {
     const m = await member();
     const answers = {
       intent: 'plan',
@@ -93,20 +92,12 @@ describe('homeowner onboarding', () => {
       ).body,
     );
     expect(detail.brief).toBeNull();
-    const context = ProjectContext.parse(
-      (
-        await request(k.server())
-          .get(`/api/v1/home-projects/${project_id}/context`)
-          .set(bearer(m.token))
-          .expect(200)
-      ).body,
-    );
-    expect(context.request_brief).toEqual({
+    expect((await projectsOf(m.userId))[0]!.request_brief).toEqual({
       room_focus: 'kitchen',
+      city: 'Gurugram',
       pincode: '122011',
       budget_band: '5_to_15l',
     });
-    expect(context.place).toEqual({ city: 'Gurugram', pincode_area: '122' });
   });
 
   it('makes one project for three tries at once and three more after', async () => {
@@ -115,7 +106,9 @@ describe('homeowner onboarding', () => {
     const first = await Promise.all([1, 2, 3].map(() => finish(m.token, body)));
     for (let i = 0; i < 3; i++) first.push(await finish(m.token, body));
     expect(first.map((r) => r.status)).toEqual([200, 200, 200, 200, 200, 200]);
-    expect(new Set(first.map((r) => r.body.project_id)).size).toBe(1);
+    expect(new Set(first.map((r) => OnboardingHomeownerResult.parse(r.body).project_id)).size).toBe(
+      1,
+    );
     expect(await projectsOf(m.userId)).toHaveLength(1);
   });
 

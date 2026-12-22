@@ -20,7 +20,7 @@ export function OnboardingResume() {
       const server = await onboardingApi.state().catch(() => null);
       if (!live || !server) return;
       if (server.needed) router.replace('/onboarding/homeowner/intent');
-      else await dropAnswers(userId);
+      else await dropAnswers();
     });
     return () => {
       live = false;

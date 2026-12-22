@@ -6,7 +6,7 @@ import { IntentStep, landingHref } from './IntentStep';
 import { WelcomeFlow } from './WelcomeFlow';
 
 /** UX-05: the web intent step. TEST FIXTURES only. */
-const fetchMock = vi.fn();
+const fetchMock = vi.fn<(...a: unknown[]) => Promise<unknown>>();
 vi.mock('@/lib/member-api', () => ({
   memberFetch: (...a: unknown[]) => fetchMock(...a),
 }));
@@ -34,6 +34,7 @@ const radios = () => [...host.querySelectorAll<HTMLInputElement>('input[type=rad
 const submit = () => host.querySelector<HTMLButtonElement>('button[type=submit]')!;
 const type = (selector: string, value: string) => {
   const el = host.querySelector<HTMLInputElement>(selector)!;
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- called on the element below
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   act(() => {
     set.call(el, value);
@@ -56,8 +57,8 @@ describe('welcome: intent', () => {
             : { ok: true, data: { data: [] } },
       ),
     );
-    await act(async () => root.render(<WelcomeFlow doneHref="/home" />));
-    await act(async () => {});
+    await act(() => Promise.resolve(root.render(<WelcomeFlow doneHref="/home" />)));
+    await act(() => Promise.resolve());
     expect(host.querySelector<HTMLElement>('[data-testid=welcome]')!.dataset.step).toBe(step);
   });
 
@@ -68,7 +69,7 @@ describe('welcome: intent', () => {
     expect(submit().disabled).toBe(true);
     const justLooking = radios().at(-1)!;
     act(() => justLooking.click());
-    await act(async () => submit().click());
+    await act(() => Promise.resolve(submit().click()));
     expect(fetchMock.mock.calls[0]![2]).toEqual({
       method: 'POST',
       body: { intent: 'just_looking' },
@@ -82,7 +83,7 @@ describe('welcome: intent', () => {
     act(() => root.render(<IntentStep doneHref="/" />));
     act(() => radios()[0]!.click());
     type('#welcome-pincode', '012');
-    await act(async () => submit().click());
+    await act(() => Promise.resolve(submit().click()));
     expect(host.querySelector('[role=alert]')!.textContent).toContain('6 digit');
     expect(fetchMock).not.toHaveBeenCalled();
   });

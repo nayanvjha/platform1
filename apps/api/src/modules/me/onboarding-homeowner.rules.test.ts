@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OnboardingHomeownerRequest, ProjectRequestBrief } from '@tatva/contracts';
-import { answersFrom, briefChange, contextFacts } from './onboarding-homeowner.rules';
+import { answersFrom, briefChange } from './onboarding-homeowner.rules';
 
 /** UX-05: the answers kept on the project. TEST FIXTURES only. */
 describe('onboarding answers', () => {
@@ -67,13 +67,5 @@ describe('onboarding answers', () => {
       room: 'whole_home',
       budget_band: null,
     });
-  });
-
-  it('gives the project context HZ-09 fields and the city apart', () => {
-    expect(contextFacts({ room_focus: 'living', city: 'Pune', whole_home: true })).toEqual({
-      requestBrief: { room_focus: 'living' },
-      city: 'Pune',
-    });
-    expect(contextFacts(null)).toEqual({ requestBrief: null, city: null });
   });
 });
