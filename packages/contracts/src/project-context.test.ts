@@ -46,7 +46,7 @@ describe('consultationPrefill (HZ-09 FR-2)', () => {
     name: type,
     type,
     ...(area_sqft ? { area_sqft } : {}),
-    evidence: 'confirmed' as const,
+    evidence: 'project_provided' as const,
   });
   const kept = {
     room_focus: 'kitchen' as const,
