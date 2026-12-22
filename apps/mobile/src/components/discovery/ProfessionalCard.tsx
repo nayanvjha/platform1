@@ -50,7 +50,16 @@ export function ProfessionalCard({
   const compact = variant === 'compact';
   // HZ-06 directory v2 cards carry why they are shown, a starting price and checked claims.
   const extra = card as Card &
-    Partial<Pick<DirectoryCard, 'why' | 'price_from_paise' | 'price_basis' | 'badges'>>;
+    Partial<
+      Pick<
+        DirectoryCard,
+      'why' | 'price_from_paise' | 'price_basis' | 'badges' | 'rating_avg' | 'review_count'
+    >
+  >;
+  const rating =
+    extra.rating_avg != null && extra.review_count
+      ? `Rated ${extra.rating_avg.toFixed(1)} from ${extra.review_count} ${extra.review_count === 1 ? 'review' : 'reviews'}`
+      : null;
   const why = extra.why?.length ? extra.why.join(', ') : null;
   const price =
     extra.price_from_paise != null
@@ -122,6 +131,11 @@ export function ProfessionalCard({
           {replies && !compact ? (
             <Text variant="caption" tone="tertiary">
               {replies}
+            </Text>
+          ) : null}
+          {rating && !compact ? (
+            <Text variant="small" tone="secondary">
+              {rating}
             </Text>
           ) : null}
           {price && !compact ? (

@@ -5,6 +5,8 @@ import {
   directoryQuery,
   directoryRequest,
   priceLine,
+  ratingLine,
+  withoutQuery,
 } from './directory-filters';
 
 /** HZ-06 web: filters live in the URL as codes only; malformed values are dropped, never sent. */
@@ -22,6 +24,11 @@ describe('directory filters in the URL', () => {
       replies: 24,
       pincode: '560034',
       cursor: null,
+      trade: null,
+      area: null,
+      styles: [],
+      rating: null,
+      includeNew: false,
     });
     expect(activeFilterCount(p)).toBe(4);
     const bad = directoryParams({ budget: 'cheap', replies: '12', pincode: '012345' });
@@ -37,6 +44,41 @@ describe('directory filters in the URL', () => {
       languages: ['ta'],
     });
     expect(directoryQuery(p, 'abc')).toBe('budget=under_5l&lang=ta&cursor=abc');
+  });
+
+  it('carries trade, area, style and rating, and can drop one of them', () => {
+    const style = '00000000-0000-4000-8000-000000000007';
+    const p = directoryParams({
+      trade: 'interior-designers',
+      area: 'sector-56',
+      style: [style, 'nope'],
+      rating: '4.5',
+      new: '1',
+    });
+    expect(directoryRequest(p, 24)).toEqual({
+      limit: 24,
+      category: 'interior-designers',
+      locality: ['sector-56'],
+      style_ids: [style],
+      min_rating: 4.5,
+      include_new: true,
+    });
+    expect(withoutQuery(p, 'min_rating')).toBe(
+      `trade=interior-designers&area=sector-56&style=${style}`,
+    );
+    expect(directoryParams({ trade: '12 MG Road, Indiranagar' }).trade).toBeNull();
+  });
+
+  it('puts only codes in the URL: a free-text address never gets there', () => {
+    const address = '14 2nd Cross, Indiranagar';
+    const p = directoryParams({ pincode: address, area: address, trade: address, q: address });
+    expect(directoryQuery(p, null)).toBe('');
+  });
+
+  it('states a rating only from published reviews', () => {
+    expect(ratingLine({ rating_avg: 4.25, review_count: 4 })).toBe('Rated 4.3 from 4 reviews');
+    expect(ratingLine({ rating_avg: null, review_count: 0 })).toBeNull();
+    expect(ratingLine({})).toBeNull();
   });
 
   it('says the starting price in rupees with its basis', () => {

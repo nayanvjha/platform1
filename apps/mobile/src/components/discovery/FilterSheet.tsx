@@ -18,6 +18,7 @@ import { SearchField } from '../SearchField';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { ANYWHERE, FILTERS } from './copy';
+import { DirectoryFilters } from './DirectoryFilters';
 import { NO_FILTERS, type Experience, type Filters, type LiveCount } from '@/lib/discovery';
 import { featureOn, useFeatures } from '@/lib/features';
 
@@ -53,6 +54,8 @@ export function FilterSheet({
   onChange,
   count,
   onApply,
+  ratingFilter,
+  signedIn = false,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -62,6 +65,8 @@ export function FilterSheet({
   onChange: (next: Filters) => void;
   count: FilterCount;
   onApply: () => void;
+  ratingFilter?: boolean;
+  signedIn?: boolean;
 }) {
   const [allAreas, setAllAreas] = useState(false);
   const [query, setQuery] = useState('');
@@ -87,7 +92,10 @@ export function FilterSheet({
     !!draft.budgetBand ||
     (draft.languages?.length ?? 0) > 0 ||
     !!draft.respondsWithin ||
-    !!draft.pincode;
+    !!draft.pincode ||
+    (draft.styleIds?.length ?? 0) > 0 ||
+    !!draft.minRating ||
+    !!draft.matchSaved;
   const toggleLanguage = (l: WorkLanguage) => {
     const now = draft.languages ?? [];
     onChange({ ...draft, languages: now.includes(l) ? now.filter((x) => x !== l) : [...now, l] });
@@ -272,6 +280,13 @@ export function FilterSheet({
               }}
             />
           </Group>
+          <DirectoryFilters
+            visible={visible}
+            draft={draft}
+            onChange={onChange}
+            ratingFilter={ratingFilter}
+            signedIn={signedIn}
+          />
         </>
       ) : null}
 

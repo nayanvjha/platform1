@@ -1,6 +1,7 @@
 import {
   CategoryList,
   CityList,
+  DirectoryCard,
   DirectoryList,
   DISCOVERY_PAGE,
   hasDigitRun,
@@ -15,14 +16,18 @@ import {
   ProfessionalProfile,
   type Category,
   type DiscoveryMeta,
+  type DirectoryFilterKey,
+  type DirectoryMeta,
+  type DirectoryMinRating,
   type DirectoryRespondsWithin,
   type Locality,
   type ProBudgetBand,
   type ProfessionalCard,
+  type SavedSearchQuery,
   type WorkLanguage,
 } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ZodType } from 'zod';
+import { z, type ZodType } from 'zod';
 import { api, ApiError, NetworkError } from './api';
 import { currentFeatures, featureOn } from './features';
 import { revisionNow, useLiveReread } from './live-marketplace';
@@ -45,6 +50,11 @@ export interface Filters {
   languages?: WorkLanguage[];
   respondsWithin?: DirectoryRespondsWithin | null;
   pincode?: string | null;
+  styleIds?: string[];
+  minRating?: DirectoryMinRating | null;
+  /** With `minRating`: keep professionals with fewer than 3 reviews too. */
+  includeNew?: boolean;
+  matchSaved?: boolean;
 }
 
 export const NO_FILTERS: Filters = { categoryId: null, localityIds: [], minYears: null };
@@ -61,7 +71,9 @@ export function filterGroups(f: Filters): number {
     (f.budgetBand ? 1 : 0) +
     ((f.languages?.length ?? 0) > 0 ? 1 : 0) +
     (f.respondsWithin ? 1 : 0) +
-    (f.pincode ? 1 : 0)
+    (f.pincode ? 1 : 0) +
+    ((f.styleIds?.length ?? 0) > 0 ? 1 : 0) +
+    (f.minRating ? 1 : 0)
   );
 }
 
@@ -75,7 +87,11 @@ export function sameFilters(a: Filters, b: Filters): boolean {
     (a.budgetBand ?? null) === (b.budgetBand ?? null) &&
     langs(a) === langs(b) &&
     (a.respondsWithin ?? null) === (b.respondsWithin ?? null) &&
-    (a.pincode ?? null) === (b.pincode ?? null)
+    (a.pincode ?? null) === (b.pincode ?? null) &&
+    (a.styleIds ?? []).join(',') === (b.styleIds ?? []).join(',') &&
+    (a.minRating ?? null) === (b.minRating ?? null) &&
+    !!a.includeNew === !!b.includeNew &&
+    !!a.matchSaved === !!b.matchSaved
   );
 }
 
@@ -94,6 +110,10 @@ export function directoryBody(
     ...(f.languages?.length ? { languages: f.languages } : {}),
     ...(f.respondsWithin ? { responds_within: f.respondsWithin } : {}),
     ...(f.pincode ? { pincode: f.pincode } : {}),
+    ...(f.styleIds?.length ? { style_ids: f.styleIds } : {}),
+    ...(f.minRating ? { min_rating: f.minRating } : {}),
+    ...(f.minRating && f.includeNew ? { include_new: true } : {}),
+    ...(f.matchSaved ? { match_saved: true } : {}),
     ...(opts.countOnly ? { count_only: true } : {}),
     ...(opts.cursor ? { cursor: opts.cursor } : {}),
     ...(opts.limit ? { limit: opts.limit } : {}),
@@ -104,13 +124,90 @@ export function directoryBody(
  * A directory page in the list shape the screens already draw. The cards keep their extra facts
  * (why, price, reply time, badges); the published ordering text gains one line per filter.
  */
-function fromDirectory(d: DirectoryList): ProfessionalList {
+/** A saved search (the directory vocabulary) as the screen's filters. */
+export function fromSavedQuery(q: SavedSearchQuery): Filters {
   return {
+    ...NO_FILTERS,
+    categoryId: q.category ?? null,
+    localityIds: q.locality ?? [],
+    minYears: (q.years_min ?? null) as Experience,
+    budgetBand: q.budget_band ?? null,
+    languages: q.languages ?? [],
+    styleIds: q.style_ids ?? [],
+    minRating: q.min_rating ?? null,
+    includeNew: q.include_new ?? false,
+    matchSaved: q.match_saved ?? false,
+    respondsWithin: q.responds_within ?? null,
+    pincode: q.pincode ?? null,
+  };
+}
+
+export type DirectoryExtras = Pick<DirectoryMeta, 'relax' | 'rating_filter' | 'match_saved'>;
+const extras = new WeakMap<object, DirectoryExtras>();
+/** What only the directory says about a first page (removal counts, whether to offer rating). */
+export const directoryExtras = (meta: DiscoveryMeta | null): DirectoryExtras | null =>
+  (meta && extras.get(meta)) ?? null;
+
+export const FILTER_WORDS: Record<DirectoryFilterKey, string> = {
+  category: 'Trade',
+  locality: 'Area',
+  years_min: 'Experience',
+  budget_band: 'Budget',
+  languages: 'Language',
+  style_ids: 'Style',
+  min_rating: 'Rating',
+  responds_within: 'Replies',
+  pincode: 'Pincode',
+};
+
+/** The filters with one directory filter removed (the empty state's offer). */
+export function withoutFilter(f: Filters, key: DirectoryFilterKey): Filters {
+  const gone: Record<DirectoryFilterKey, Partial<Filters>> = {
+    category: { categoryId: null },
+    locality: { localityIds: [] },
+    years_min: { minYears: null },
+    budget_band: { budgetBand: null },
+    languages: { languages: [] },
+    style_ids: { styleIds: [] },
+    min_rating: { minRating: null, includeNew: false },
+    responds_within: { respondsWithin: null },
+    pincode: { pincode: null },
+  };
+  return { ...f, ...gone[key] };
+}
+
+/** An offline copy may be a directory page, whose cards carry more than the list's. */
+const CachedList = z.union([
+  ProfessionalList,
+  z
+    .object({
+      data: z.array(DirectoryCard),
+      next_cursor: z.string().nullable(),
+      meta: ProfessionalList.shape.meta,
+    })
+    .strict(),
+]) as unknown as ZodType<ProfessionalList>;
+
+// Filters chosen on the home sheet, handed to the results screen without a route parameter (a
+// pincode never goes into a route).
+let handed: Filters | null = null;
+export const handOffFilters = (f: Filters) => {
+  handed = f;
+};
+export const takeHandedFilters = (): Filters | null => {
+  const f = handed;
+  handed = null;
+  return f;
+};
+
+function fromDirectory(d: DirectoryList): ProfessionalList {
+  const list: ProfessionalList = {
     data: d.data,
     next_cursor: d.next_cursor,
     meta: d.meta
       ? {
-          ordering_explained: [d.meta.ordering_explained, ...d.meta.filter_lines].join('\n'),
+          // The no-payment line stays last, where the sheet emphasises it.
+          ordering_explained: [...d.meta.filter_lines, d.meta.ordering_explained].join('\n'),
           result_count: d.meta.result_count,
           match: {
             matched_kind: 'none',
@@ -122,6 +219,13 @@ function fromDirectory(d: DirectoryList): ProfessionalList {
         }
       : null,
   };
+  if (d.meta && list.meta)
+    extras.set(list.meta, {
+      relax: d.meta.relax,
+      rating_filter: d.meta.rating_filter,
+      match_saved: d.meta.match_saved,
+    });
+  return list;
 }
 
 const directoryRead = (
@@ -316,21 +420,13 @@ export interface Source {
   filters: Filters;
 }
 
-const sourceKey = (s: Source | null) =>
-  s
-    ? JSON.stringify([s.text, s.filters.categoryId, s.filters.localityIds, s.filters.minYears])
-    : '';
+const sourceKey = (s: Source | null) => (s ? JSON.stringify([s.text, s.filters]) : '');
 
 /** The source back from its key, so effects depend on one string and never read stale props. */
 function sourceOf(key: string): Source | null {
   if (!key) return null;
-  const [text, categoryId, localityIds, minYears] = JSON.parse(key) as [
-    string | null,
-    string | null,
-    string[],
-    Experience,
-  ];
-  return { text, filters: { categoryId, localityIds, minYears } };
+  const [text, filters] = JSON.parse(key) as [string | null, Filters];
+  return { text, filters };
 }
 
 const cacheKey = (f: Filters) => `list:${JSON.stringify(f)}`;
@@ -475,7 +571,7 @@ export function useResults(
         const p = problemOf(err);
         limited(p);
         if (p.kind === 'offline' && cache && !s.text) {
-          const copy = await readCache(cacheKey(s.filters), ProfessionalList);
+          const copy = await readCache(cacheKey(s.filters), CachedList);
           if (my !== seq.current) return;
           if (copy)
             setPage(

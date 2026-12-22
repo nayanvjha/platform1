@@ -5,6 +5,7 @@ import {
   ProBudgetBand,
   WorkLanguage,
   type DirectoryCard,
+  type DirectoryFilterKey,
 } from '@tatva/contracts';
 import { PROFESSIONAL_RATE_BASIS_LABEL } from '@tatva/core';
 
@@ -19,7 +20,18 @@ export interface DirectoryParams {
   replies: 24 | 48 | null;
   pincode: string | null;
   cursor: string | null;
+  /** Trade and area slugs, style ids (at most 3), and the rating filter. */
+  trade: string | null;
+  area: string | null;
+  styles: string[];
+  rating: 3 | 4 | 4.5 | null;
+  includeNew: boolean;
 }
+
+const SLUG = /^[a-z0-9-]{1,80}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const slug = (v: string | undefined) => (v && SLUG.test(v) ? v : null);
+const RATING: Record<string, 3 | 4 | 4.5> = { '3': 3, '4': 4, '4.5': 4.5 };
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const many = (v: string | string[] | undefined) =>
@@ -42,6 +54,11 @@ export function directoryParams(
     replies: replies === '24' ? 24 : replies === '48' ? 48 : null,
     pincode: pincode.success ? pincode.data : null,
     cursor: cursor && cursor.length <= 1024 ? cursor : null,
+    trade: slug(one(raw.trade)),
+    area: slug(one(raw.area)),
+    styles: [...new Set(many(raw.style).filter((s) => UUID.test(s)))].slice(0, 3),
+    rating: RATING[one(raw.rating) ?? ''] ?? null,
+    includeNew: one(raw.new) === '1',
   };
 }
 
@@ -53,6 +70,11 @@ export function directoryRequest(p: DirectoryParams, limit: number): Record<stri
     ...(p.languages.length ? { languages: p.languages } : {}),
     ...(p.replies ? { responds_within: p.replies } : {}),
     ...(p.pincode ? { pincode: p.pincode } : {}),
+    ...(p.trade ? { category: p.trade } : {}),
+    ...(p.area ? { locality: [p.area] } : {}),
+    ...(p.styles.length ? { style_ids: p.styles } : {}),
+    ...(p.rating ? { min_rating: p.rating } : {}),
+    ...(p.rating && p.includeNew ? { include_new: true } : {}),
     ...(p.cursor ? { cursor: p.cursor } : {}),
   };
 }
@@ -64,12 +86,60 @@ export function directoryQuery(p: DirectoryParams, cursor: string | null): strin
   for (const l of p.languages) q.append('lang', l);
   if (p.replies) q.set('replies', String(p.replies));
   if (p.pincode) q.set('pincode', p.pincode);
+  if (p.trade) q.set('trade', p.trade);
+  if (p.area) q.set('area', p.area);
+  for (const s of p.styles) q.append('style', s);
+  if (p.rating) q.set('rating', String(p.rating));
+  if (p.rating && p.includeNew) q.set('new', '1');
   if (cursor) q.set('cursor', cursor);
   return q.toString();
 }
 
 export const activeFilterCount = (p: DirectoryParams) =>
-  (p.budget ? 1 : 0) + (p.languages.length ? 1 : 0) + (p.replies ? 1 : 0) + (p.pincode ? 1 : 0);
+  (p.budget ? 1 : 0) +
+  (p.languages.length ? 1 : 0) +
+  (p.replies ? 1 : 0) +
+  (p.pincode ? 1 : 0) +
+  (p.trade ? 1 : 0) +
+  (p.area ? 1 : 0) +
+  (p.styles.length ? 1 : 0) +
+  (p.rating ? 1 : 0);
+
+const WITHOUT: Record<DirectoryFilterKey, Partial<DirectoryParams>> = {
+  category: { trade: null },
+  locality: { area: null },
+  years_min: {},
+  budget_band: { budget: null },
+  languages: { languages: [] },
+  style_ids: { styles: [] },
+  min_rating: { rating: null, includeNew: false },
+  responds_within: { replies: null },
+  pincode: { pincode: null },
+};
+
+/** The link that removes one filter, offered when nothing matches. */
+export const withoutQuery = (p: DirectoryParams, key: DirectoryFilterKey) =>
+  directoryQuery({ ...p, ...WITHOUT[key] }, null);
+
+export const FILTER_WORDS: Record<DirectoryFilterKey, string> = {
+  category: 'trade',
+  locality: 'area',
+  years_min: 'experience',
+  budget_band: 'budget',
+  languages: 'language',
+  style_ids: 'style',
+  min_rating: 'rating',
+  responds_within: 'reply time',
+  pincode: 'pincode',
+};
+
+/** "Rated 4.3 from 4 reviews"; nothing while reviews are off or there are none. */
+export function ratingLine(
+  c: Partial<Pick<DirectoryCard, 'rating_avg' | 'review_count'>>,
+): string | null {
+  if (c.rating_avg == null || !c.review_count) return null;
+  return `Rated ${c.rating_avg.toFixed(1)} from ${c.review_count} ${c.review_count === 1 ? 'review' : 'reviews'}`;
+}
 
 export const BUDGET_OPTIONS = Object.entries(DIRECTORY_BUDGET_LABEL) as [ProBudgetBand, string][];
 export const LANGUAGE_OPTIONS = Object.entries(DIRECTORY_LANGUAGE_LABEL) as [

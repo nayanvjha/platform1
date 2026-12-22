@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { FilterSheet } from '@/components/discovery/FilterSheet';
 import { ProfessionalCard } from '@/components/discovery/ProfessionalCard';
@@ -7,8 +7,12 @@ import type * as ApiModule from '@/lib/api';
 import {
   directoryBody,
   discoveryApi,
+  directoryExtras,
   filterGroups,
+  fromSavedQuery,
   NO_FILTERS,
+  useResults,
+  withoutFilter,
   type Filters,
 } from '@/lib/discovery';
 
@@ -96,15 +100,53 @@ describe('directory v2 reads', () => {
         ordering_explained: 'No one pays to appear higher.',
         filter_lines: ['Budget: 5 to 15 lakh rupees'],
         result_count: 1,
+        relax: [{ filter: 'pincode', count: 2 }],
+        rating_filter: true,
+        match_saved: false,
       },
     });
     const list = await discoveryApi.list(f);
+    expect(directoryExtras(list.meta)!.relax).toEqual([{ filter: 'pincode', count: 2 }]);
     expect(mockRequest.mock.calls[0]![0]).toBe('/professionals/directory');
     expect(mockRequest.mock.calls[0]![1]).toMatchObject({ method: 'POST' });
     expect(list.meta!.ordering_explained).toBe(
-      'No one pays to appear higher.\nBudget: 5 to 15 lakh rupees',
+      'Budget: 5 to 15 lakh rupees\nNo one pays to appear higher.',
     );
     expect((list.data[0] as unknown as { why: string[] }).why).toEqual(['Serves 560034']);
+  });
+
+  it('the results list itself sends the new filters, not only the live count', async () => {
+    mockRequest.mockResolvedValue({ data: [], next_cursor: null, meta: null });
+    renderHook(() => useResults({ text: null, filters: f }, { screenId: 'H-31' }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockRequest.mock.calls[0]![1]!.body).toMatchObject({
+      budget_band: '5_to_15l',
+      languages: ['hi'],
+      responds_within: 24,
+      pincode: '560034',
+    });
+  });
+
+  it('sends rating and saved matching, removes one filter, and reads a saved search back', () => {
+    const rated: Filters = {
+      ...NO_FILTERS,
+      styleIds: [id(7)],
+      minRating: 4,
+      includeNew: true,
+      matchSaved: true,
+    };
+    expect(directoryBody(null, rated)).toEqual({
+      style_ids: [id(7)],
+      min_rating: 4,
+      include_new: true,
+      match_saved: true,
+    });
+    expect(withoutFilter(rated, 'min_rating')).toMatchObject({ minRating: null, includeNew: false });
+    expect(directoryBody(null, fromSavedQuery(directoryBody(null, f) as never))).toEqual(
+      directoryBody(null, f),
+    );
   });
 
   it('keeps the old list route while the switch is off', async () => {

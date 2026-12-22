@@ -1,4 +1,11 @@
-import { DirectoryList, ProfessionalList, type DirectoryCard } from '@tatva/contracts';
+import {
+  CategoryList,
+  DirectoryList,
+  LocalityList,
+  ProfessionalList,
+  StyleList,
+  type DirectoryCard,
+} from '@tatva/contracts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteImage } from '@/components/images/SiteImage';
@@ -10,8 +17,11 @@ import {
   directoryParams,
   directoryQuery,
   directoryRequest,
+  FILTER_WORDS,
   LANGUAGE_OPTIONS,
   priceLine,
+  ratingLine,
+  withoutQuery,
 } from '@/lib/directory-filters';
 import { publicPost, publicRead } from '@/lib/public-api';
 import { profilePath } from '@/lib/seo';
@@ -42,7 +52,16 @@ export default async function ProfessionalsPage({
   const raw = params.cursor;
   const cursor = typeof raw === 'string' && raw.length <= 1024 ? raw : null;
   // HZ-06: while `mvx_directory_v2` is on, the list reads the directory with the URL's filters.
-  const v2 = (await readAppFeatures())?.flags.mvx_directory_v2?.state === 'on';
+  const app = await readAppFeatures();
+  const v2 = app?.flags.mvx_directory_v2?.state === 'on';
+  // The choices for the trade, area and style lists; a list that cannot be read is left out.
+  const [trades, areas, styleList] = v2
+    ? await Promise.all([
+        publicRead('/taxonomy/categories?listed=true', CategoryList),
+        publicRead('/locations', LocalityList),
+        publicRead('/taxonomy/styles', StyleList),
+      ])
+    : [null, null, null];
   const filters = directoryParams(params);
   const q = new URLSearchParams({ limit: '24' });
   if (cursor) q.set('cursor', cursor);
@@ -56,6 +75,8 @@ export default async function ProfessionalsPage({
   const list: (ProfessionalList['data'][number] & Partial<DirectoryCard>)[] =
     res.kind === 'ok' ? res.data.data : [];
   const next = res.kind === 'ok' ? res.data.next_cursor : null;
+  const relax =
+    v2 && res.kind === 'ok' ? ((res.data as DirectoryList).meta?.relax ?? []) : [];
   const dirMeta =
     v2 && res.kind === 'ok' && 'filter_lines' in (res.data.meta ?? {})
       ? (res.data as DirectoryList).meta
@@ -112,6 +133,70 @@ export default async function ProfessionalsPage({
             className={styles.filters}
             aria-label="Filters"
           >
+            {trades?.kind === 'ok' ? (
+              <label className={styles.filter}>
+                <span>Trade</span>
+                <select name="trade" defaultValue={filters.trade ?? ''}>
+                  <option value="">Any trade</option>
+                  {trades.data.data.map((c) => (
+                    <option key={c.id} value={c.slug}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {areas?.kind === 'ok' ? (
+              <label className={styles.filter}>
+                <span>Area</span>
+                <select name="area" defaultValue={filters.area ?? ''}>
+                  <option value="">Any area</option>
+                  {areas.data.data.map((l) => (
+                    <option key={l.id} value={l.slug}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {styleList?.kind === 'ok' && styleList.data.data.length > 0 ? (
+              <fieldset className={styles.filter}>
+                <legend>Style (up to 3)</legend>
+                <div className={styles.checks}>
+                  {styleList.data.data.map((s) => (
+                    <label key={s.id}>
+                      <input
+                        type="checkbox"
+                        name="style"
+                        value={s.id}
+                        defaultChecked={filters.styles.includes(s.id)}
+                      />{' '}
+                      {s.name}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ) : null}
+            {dirMeta?.rating_filter || filters.rating ? (
+              <label className={styles.filter}>
+                <span>Rating</span>
+                <select name="rating" defaultValue={filters.rating ? String(filters.rating) : ''}>
+                  <option value="">Any rating</option>
+                  <option value="3">Rated 3 or more</option>
+                  <option value="4">Rated 4 or more</option>
+                  <option value="4.5">Rated 4.5 or more</option>
+                </select>
+                <span>
+                  <input
+                    type="checkbox"
+                    name="new"
+                    value="1"
+                    defaultChecked={filters.includeNew}
+                  />{' '}
+                  Include new professionals
+                </span>
+              </label>
+            ) : null}
             <label className={styles.filter}>
               <span>Budget</span>
               <select name="budget" defaultValue={filters.budget ?? ''}>
@@ -185,6 +270,15 @@ export default async function ProfessionalsPage({
           v2 && activeFilterCount(filters) > 0 ? (
             <EmptyState icon="people" title="No professionals match these filters">
               Remove a filter to see more professionals.
+              {relax.map((x) => (
+                <Link
+                  key={x.filter}
+                  className={styles.more}
+                  href={`/professionals?${withoutQuery(filters, x.filter)}`}
+                >
+                  Remove {FILTER_WORDS[x.filter]} to see {x.count} more
+                </Link>
+              ))}
             </EmptyState>
           ) : (
             <EmptyState icon="people" title="No professionals listed yet">
@@ -213,6 +307,7 @@ export default async function ProfessionalsPage({
                     {p.localities[0] ? ` · ${p.localities[0].name}` : ''}
                     {p.is_sample ? ' · Sample' : ''}
                   </span>
+                  {ratingLine(p) ? <span className={styles.meta}>{ratingLine(p)}</span> : null}
                   {p.price_from_paise !== undefined &&
                   priceLine({
                     price_from_paise: p.price_from_paise,
