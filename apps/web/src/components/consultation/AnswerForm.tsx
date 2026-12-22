@@ -44,7 +44,10 @@ export function AnswerForm({
   }
 
   return (
-    <div style={{ display: 'grid', gap: 'var(--tv-space-12)' }} data-testid="consult-answer">
+    <div
+      style={{ display: 'grid', gap: 'var(--tv-space-12)', marginTop: 'var(--tv-space-16)' }}
+      data-testid="consult-answer"
+    >
       {request.windows.map((w, i) =>
         w.date >= today ? (
           <div key={`${w.date}-${w.part}`}>
@@ -65,6 +68,7 @@ export function AnswerForm({
       )}
       <form
         className={styles.row}
+        style={{ alignItems: 'flex-end' }}
         onSubmit={(e) => {
           e.preventDefault();
           if (!date || date < today) setError(CONSULT_COPY.pastDay);

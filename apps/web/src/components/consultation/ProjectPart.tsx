@@ -152,7 +152,9 @@ export function ProjectPart({
             </option>
           ))}
         </select>
-        <span className={styles.caption}>{CONSULT_COPY.projectHint}</span>
+        <span className={styles.caption}>
+          {canShare ? CONSULT_COPY.projectHintShare : CONSULT_COPY.projectHint}
+        </span>
       </label>
       {project ? (
         <Tick
@@ -166,7 +168,7 @@ export function ProjectPart({
         <fieldset
           style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 'var(--tv-space-8)' }}
         >
-          <legend>{CONSULT_COPY.share}</legend>
+          <legend style={{ padding: 0 }}>{CONSULT_COPY.share}</legend>
           {loaded?.id !== id ? <p className={styles.muted}>{CONSULT_COPY.loading}</p> : null}
           {loaded?.id === id && !loaded.options ? (
             <p className={styles.muted}>{CONSULT_COPY.shareFailed}</p>
@@ -211,7 +213,13 @@ function Tick({
           minHeight: 'var(--tv-space-48)',
         }}
       >
-        <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
+        <input
+          type="checkbox"
+          style={{ accentColor: 'var(--tv-action-primary-bg)' }}
+          checked={checked}
+          disabled={disabled}
+          onChange={onChange}
+        />
         <span>{label}</span>
       </label>
       {hint ? <p className={styles.caption}>{hint}</p> : null}

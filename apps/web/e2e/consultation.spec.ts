@@ -95,7 +95,7 @@ test('the request keeps its answers and its key after a refusal', async ({ page 
   await page.goto('http://localhost:3000/professionals/rohit-bansal/enquire');
   await page.getByTestId('consult-send').click();
   await expect(page.getByText('Choose a room.')).toBeVisible();
-  await page.getByLabel('Room').selectOption('kitchen');
+  await page.getByRole('combobox', { name: /^Room/ }).selectOption('kitchen');
   await page.getByLabel('Budget').selectOption('5_to_15l');
   await page.getByLabel('When do you want to start').selectOption('exploring');
   await page.getByTestId('consult-send').click();
@@ -105,7 +105,7 @@ test('the request keeps its answers and its key after a refusal', async ({ page 
   // The same answers are the same request.
   expect(keys[1]).toBe(keys[0]);
   await page.reload();
-  await expect(page.getByLabel('Room')).toHaveValue('kitchen');
+  await expect(page.getByRole('combobox', { name: /^Room/ })).toHaveValue('kitchen');
 });
 
 test('a reply sent again after a lost answer keeps one id, and a closed thread is read only', async ({
@@ -183,4 +183,107 @@ test('a reply sent again after a lost answer keeps one id, and a closed thread i
   await page.reload();
   await expect(page.getByTestId('read-only')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Your reply' })).toHaveCount(0);
+});
+
+test('nothing about the project goes with the request without its own tick', async ({ page }) => {
+  const bodies: Record<string, unknown>[] = [];
+  await page.route('**/api/v1/conversations/consultation', async (r) => {
+    bodies.push(r.request().postDataJSON() as Record<string, unknown>);
+    await json(r, 409, {
+      error: { code: 'AI_OUTPUT_UNDER_REVIEW', message: 'r', details: {}, request_id: 'r' },
+    });
+  });
+  // Plan Studio off: no brief and no plans, while boards and concepts are still offered.
+  await page.route(/\/api\/v1\/home-projects\/[^/?]+$/, (r) =>
+    json(r, 404, {
+      error: { code: 'NOT_FOUND', message: 'n', details: {}, request_id: 'r' },
+    }),
+  );
+  await page.goto('http://localhost:3000/professionals/rohit-bansal/enquire');
+  const concept = page.getByRole('checkbox', { name: 'Tatva AI concept: Bedroom, version 2' });
+  await expect(concept).toBeVisible();
+  for (const box of await page.getByRole('checkbox').all()) await expect(box).not.toBeChecked();
+  await page.getByRole('combobox', { name: /^Room/ }).selectOption('kitchen');
+  await page.getByLabel('Budget').selectOption('5_to_15l');
+  await page.getByLabel('When do you want to start').selectOption('exploring');
+  await expect(page.getByTestId('consult-shared')).toContainText('Nothing from your project');
+  await page.getByTestId('consult-send').click();
+  await expect.poll(() => bodies.length).toBe(1);
+  for (const key of ['update_project', 'project_share', 'concept_version_ids'])
+    expect(bodies[0]).not.toHaveProperty(key);
+  await concept.check();
+  await page.getByRole('checkbox', { name: 'Update my project too' }).check();
+  await page.getByTestId('consult-send').click();
+  await expect(page.getByText(/still being checked/)).toBeVisible();
+  expect(bodies[1]).toMatchObject({
+    update_project: true,
+    concept_version_ids: ['00000000-0000-4000-8000-0000000d0004'],
+  });
+  expect(bodies[1]).not.toHaveProperty('project_share');
+});
+
+test('a professional accepts a time from the thread', async ({ page }) => {
+  const day = (n: number) =>
+    new Date(Date.now() + 5.5 * 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
+  const windows = [
+    { date: day(2), part: 'morning' },
+    { date: day(3), part: 'evening' },
+  ];
+  let status = 'requested';
+  const answers: unknown[] = [];
+  const request = () => ({
+    id: '00000000-0000-4000-8000-0000000d0009',
+    conversation_id: CONV,
+    room_type: 'kitchen',
+    area_sqft: 120,
+    budget_band: '5_to_15l',
+    timeline: 'exploring',
+    locality_id: null,
+    pincode: null,
+    mode: 'video_call',
+    windows,
+    message: null,
+    status,
+    accepted_window: status === 'accepted' ? windows[1] : null,
+    created_at: '2026-12-10T05:00:00.000Z',
+    home_project_id: null,
+  });
+  await page.route(`**/api/v1/conversations/${CONV}**`, async (r) => {
+    const path = new URL(r.request().url()).pathname;
+    if (path.endsWith('/messages'))
+      await json(r, 200, { data: [], next_cursor: null, server_time: '2026-12-10T07:00:00.000Z' });
+    else if (path.endsWith('/respond')) {
+      answers.push(r.request().postDataJSON());
+      status = 'accepted';
+      await json(r, 200, request());
+    } else if (path.endsWith('/consultation')) await json(r, 200, request());
+    else
+      await json(r, 200, {
+        id: CONV,
+        status: 'active',
+        origin: 'enquiry',
+        counterpart: { kind: 'homeowner', name: 'Asha', is_former_member: false },
+        category: null,
+        locality: null,
+        last_message: null,
+        last_message_at: null,
+        unread_count: 0,
+        can_send: true,
+        read_only_reason: null,
+        has_open_consultation: false,
+        created_at: '2026-12-10T05:00:00.000Z',
+        enquiry_at: '2026-12-10T05:00:00.000Z',
+        declined: null,
+        reenquiry_after: null,
+        can_decline: false,
+        counterpart_last_read_at: null,
+        consultations: [],
+      });
+  });
+  await page.goto(`http://localhost:3000/messages/${CONV}`);
+  await expect(page.getByTestId('consult-status')).toHaveText('Waiting for your answer');
+  await page.getByRole('button', { name: /^Accept .*evening$/ }).click();
+  await expect(page.getByTestId('consult-status')).toContainText('Accepted');
+  expect(answers).toEqual([{ action: 'accept', window_index: 1 }]);
+  await expect(page.getByTestId('consult-answer')).toHaveCount(0);
 });
