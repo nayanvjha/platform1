@@ -31,7 +31,9 @@ const answer = (role: string) =>
   fetcher.mockImplementation((path) => {
     const asset = (id: string, title: string) => ({ ref_id: id, title, available: true });
     const data = path.startsWith('/me/projects')
-      ? { data: [{ id: 'p1', name: 'Rao home', role, invite_id: null }] }
+      ? {
+          data: ['p1', 'p2'].map((id) => ({ id, name: `Home ${id}`, role, invite_id: null })),
+        }
       : path.includes('kind=board')
         ? { data: [asset('b1', 'Warm neutrals')] }
         : path.includes('kind=redesign_version')
@@ -71,6 +73,28 @@ describe('the project part of the request', () => {
       project_share: { project_id: 'p1', brief: true, board_ids: [], plan_ids: [] },
       concept_version_ids: ['v1'],
     });
+  });
+
+  it('starts every tick again when the project changes', async () => {
+    answer('owner');
+    await show(true, true);
+    act(() => box('Tatva AI concept: Warm study')!.click());
+    act(() => box(CONSULT_COPY.shareBrief)!.click());
+    act(() => box(CONSULT_COPY.updateProject)!.click());
+    const pick = (id: string) =>
+      act(async () => {
+        const select = host.querySelector('select')!;
+        select.value = id;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        for (let i = 0; i < 10; i += 1) await Promise.resolve();
+      });
+    // Both projects offer the same items here, so a tick that carried over would be sent.
+    for (const id of ['p2', 'p1']) {
+      await pick(id);
+      expect(box('Tatva AI concept: Warm study')).toBeTruthy();
+      expect([...host.querySelectorAll('input')].some((i) => i.checked)).toBe(false);
+      expect(sent).toEqual({ home_project_id: id });
+    }
   });
 
   it('offers no sharing with the switch off or to an editor, and no concepts without theirs', async () => {
