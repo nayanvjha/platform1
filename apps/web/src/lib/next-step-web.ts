@@ -31,8 +31,9 @@ export function nextStepWebHref(
       return tools.design ? '/studio/ai' : null;
     case 'find_ideas':
       return tools.ideas ? '/ideas' : tools.canvas ? `/canvas?project=${enc(projectId)}` : null;
-    case 'add_brief':
     case 'check_messages':
+      return '/inbox';
+    case 'add_brief':
       return null;
   }
 }

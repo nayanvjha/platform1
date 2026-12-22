@@ -22,6 +22,8 @@ export const PROJECT_LIST_COPY = {
     'Every job between a homeowner and a professional, newest first. Filter by status, area or the date it was created (India time). Open one to read its record.',
   recorded: (reason: string) => `Opening this list was recorded with your reason: ${reason}.`,
   empty: 'No project matches these filters.',
+  column: 'Project',
+  caption: 'Projects, newest first',
   failed: 'The list could not be loaded. Nothing was changed. Try again.',
   badDates: 'The "to" date is before the "from" date.',
   more: 'Load more',
@@ -37,6 +39,8 @@ export const JOB_LIST_COPY = {
   ...PROJECT_LIST_COPY,
   title: 'Jobs',
   empty: 'No job matches these filters.',
+  column: 'Job',
+  caption: 'Jobs, newest first',
 } as const;
 
 export const listCopy = (jobWords: boolean) => (jobWords ? JOB_LIST_COPY : PROJECT_LIST_COPY);
@@ -65,10 +69,10 @@ export function projectListPath(f: ProjectFilters, cursor: string | null): strin
 export const datesInOrder = (f: ProjectFilters) =>
   !f.created_from || !f.created_to || f.created_from <= f.created_to;
 
-const COLUMNS = [
+const columns = (first: string) => [
   {
     key: 'title',
-    label: 'Project',
+    label: first,
     render: (p: AdminProjectBrowseItem) => <Link href={`/projects/${p.id}`}>{p.title}</Link>,
   },
   {
@@ -182,10 +186,10 @@ export function ProjectListView({
           {copy.empty}
         </p>
       ) : (
-        <Panel title={`Projects (${rows.length}${hasMore ? ' so far' : ''})`} table>
+        <Panel title={`${copy.title} (${rows.length}${hasMore ? ' so far' : ''})`} table>
           <MiniTable
-            caption="Projects, newest first"
-            columns={COLUMNS}
+            caption={copy.caption}
+            columns={columns(copy.column)}
             rows={rows}
             rowKey={(p) => p.id}
           />
