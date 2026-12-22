@@ -94,7 +94,7 @@ export function assertStorable(
   lines: readonly (PricedDraftLine & { line_key: string })[],
   pricing: QuotationPricing,
 ): void {
-  const issues = pricing.issues
+  const issues: { path: string; rule: string }[] = pricing.issues
     .filter((i) => UNSTORABLE.has(i.code))
     .map((i) => ({ path: `$.lines.${i.line_key}`, rule: i.code }));
   for (const l of lines) {
