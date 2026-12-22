@@ -2,8 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   DIRECTORY_BUDGET_LABEL,
   DIRECTORY_LANGUAGE_LABEL,
+  DIRECTORY_RATING_MIN_REVIEWS,
   DISCOVERY_PAGE,
   type DirectoryCard,
+  type DirectoryFilterKey,
   type DirectoryList,
   type DirectoryQuery,
   type ProBudgetBand,
@@ -11,7 +13,7 @@ import {
   type ProfessionalCount,
   type WorkLanguage,
 } from '@tatva/contracts';
-import type { DbHandle } from '@tatva/db';
+import { type DbHandle, professionalCompleteSql, professionalPublicSql } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import type { Actor } from '../../common/access/access.guard';
@@ -21,6 +23,7 @@ import { ENV, type Env } from '../../config/env';
 import { DB, STORAGE } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { loadCards } from './cards';
 import { categoryId, localityIds } from './discovery.service';
 import { ORDERING_EXPLAINED } from './ordering';
@@ -30,6 +33,7 @@ import {
   type DiscoveryFilter,
   pagePositions,
   REPLY_FILTER_MIN_SAMPLE,
+  savedMatchSql,
   setTextThresholds,
 } from './query';
 
@@ -49,6 +53,9 @@ interface Facts {
   price_from_paise: string | number | null;
   price_basis: string | null;
   checked: string[] | null;
+  review_count: number | null;
+  rating_avg: number | null;
+  saves_matched: number | null;
 }
 
 const BADGE: Record<string, string> = {
@@ -61,11 +68,17 @@ const joinWords = (names: readonly string[]) =>
     ? (names[0] ?? '')
     : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
+const categoryName = async (sql: Sql, id: string): Promise<string | null> => {
+  const [c] = await sql<{ name: string }[]>`SELECT name FROM categories WHERE id = ${id}`;
+  return c?.name ?? null;
+};
+
 /**
  * `POST /professionals/directory` (HZ-06): the one discovery query with the v2 hard filters
  * (budget band, languages, styles, reply time, pincode), each card saying why it is shown in facts
  * from the filters used, its lowest typical price, its measured reply time and the claims Tatva
- * staff checked. The published ordering is unchanged; nothing pays to rank. A new route behind
+ * staff checked. The published ordering is unchanged unless the member asks to match their own
+ * saved ideas, which orders inside the same trade tier and says so; nothing pays to rank. A new route behind
  * `mvx_directory_v2` (404 while off), so the strict list and search shapes stay as installed apps
  * read them. The search text is never logged, echoed or stored.
  */
@@ -78,6 +91,7 @@ export class DirectoryService {
     @Inject(STORAGE) private readonly storage: Storage,
     @Inject(ENV) env: Env,
     private readonly settings: SettingsService,
+    private readonly flags: FeatureFlagsService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
@@ -92,11 +106,14 @@ export class DirectoryService {
     if (!(await this.settings.get(on.key, on.schema)).enabled) throw new ApiError('NOT_FOUND');
     const key = this.cursorKey;
     if (!key) throw new ApiError('SERVICE_UNAVAILABLE');
-    const [search, timeouts, claimsOn] = await Promise.all([
+    const [search, timeouts, claimsOn, gate, reviewsOn] = await Promise.all([
       this.settings.get(SETTING.discoverySearch.key, SETTING.discoverySearch.schema),
       this.settings.get(SETTING.discoveryTimeouts.key, SETTING.discoveryTimeouts.schema),
       this.settings.get(SETTING.mvxProClaimsFeatures.key, SETTING.mvxProClaimsFeatures.schema),
+      this.settings.get(SETTING.mvxProGateFeatures.key, SETTING.mvxProGateFeatures.schema),
+      this.flags.isOn('mvx_reviews'),
     ]);
+    const viewerId = actor?.kind === 'user' ? actor.userId : null;
     const limit = body.limit ?? DISCOVERY_PAGE.default;
     const q = body.q ?? null;
     const v2: DirectoryFilterV2 = {
@@ -105,6 +122,10 @@ export class DirectoryService {
       styleIds: body.style_ids ?? [],
       respondsWithinS: body.responds_within ? body.responds_within * 3600 : null,
       pincode: body.pincode ?? null,
+      // Ratings are public only while reviews are on, so the filter does nothing until then.
+      minRating: reviewsOn ? (body.min_rating ?? null) : null,
+      includeNew: body.include_new ?? false,
+      matchUserId: body.match_saved ? viewerId : null,
     };
     const hash = inputHash({
       route: 'directory_v2',
@@ -128,7 +149,8 @@ export class DirectoryService {
               wordSimilarity: search.word_similarity_threshold,
             }
           : null,
-        viewerId: actor?.kind === 'user' ? actor.userId : null,
+        viewerId,
+        completeOnly: gate.enabled,
         v2,
       };
       if (filter.text) await setTextThresholds(sql, filter.text);
@@ -148,14 +170,25 @@ export class DirectoryService {
         filter,
         cards.map((c) => c.id),
       );
-      const data = cards.map((c) => this.explain(c, facts.get(c.id), filter, claimsOn.enabled));
-      const meta = after
-        ? null
-        : {
-            ordering_explained: ORDERING_EXPLAINED,
-            filter_lines: await this.filterLines(sql, filter),
-            result_count: total ?? (await countMatches(sql, filter)),
-          };
+      const category = filter.categoryId ? await categoryName(sql, filter.categoryId) : null;
+      const data = cards.map((c) =>
+        this.explain(c, facts.get(c.id), filter, category, {
+          claims: claimsOn.enabled,
+          reviews: reviewsOn,
+        }),
+      );
+      let meta: DirectoryList['meta'] = null;
+      if (!after) {
+        const result_count = total ?? (await countMatches(sql, filter));
+        meta = {
+          ordering_explained: ORDERING_EXPLAINED,
+          filter_lines: await this.filterLines(sql, filter),
+          result_count,
+          relax: result_count === 0 ? await this.relax(sql, filter) : [],
+          rating_filter: reviewsOn && (await this.anyRated(sql, filter)),
+          match_saved: v2.matchUserId !== null,
+        };
+      }
       return { data, next_cursor, meta };
     });
   }
@@ -182,8 +215,14 @@ export class DirectoryService {
                ORDER BY r.amount_min_paise, r.sort_order LIMIT 1) AS price_basis,
              (SELECT array_agg(c.kind ORDER BY c.kind) FROM professional_claims c
                WHERE c.professional_id = pr.id AND c.state = 'verified'
-                 AND c.kind IN ('coa', 'gstin')) AS checked
+                 AND c.kind IN ('coa', 'gstin')) AS checked,
+             (SELECT rs.review_count FROM professional_review_stats rs
+               WHERE rs.professional_id = pr.id) AS review_count,
+             (SELECT rs.rating_avg::float8 FROM professional_review_stats rs
+               WHERE rs.professional_id = pr.id) AS rating_avg,
+             ${v.matchUserId ? savedMatchSql(sql, v.matchUserId) : sql`NULL`} AS saves_matched
         FROM professionals pr
+        JOIN users u ON u.id = pr.user_id
        WHERE pr.id = ANY(${ids}::uuid[])`;
     return new Map(rows.map((r) => [r.id, r]));
   }
@@ -193,14 +232,24 @@ export class DirectoryService {
     card: ProfessionalCard,
     facts: Facts | undefined,
     f: DiscoveryFilter,
-    claimsOn: boolean,
+    category: string | null,
+    on: { claims: boolean; reviews: boolean },
   ): DirectoryCard {
     const v = f.v2!;
     const why: string[] = [];
+    const rated = (facts?.review_count ?? 0) >= DIRECTORY_RATING_MIN_REVIEWS;
     if (facts) {
+      if (facts.saves_matched)
+        why.push(
+          `Matches ${facts.saves_matched} of your saves`,
+        );
       if (v.pincode && facts.pincode_hit) why.push(`Serves ${v.pincode}`);
-      if (f.categoryId && card.primary_category.id === f.categoryId)
-        why.push(`${card.primary_category.name} is their main trade`);
+      if (category)
+        why.push(
+          card.primary_category.id === f.categoryId
+            ? `${card.primary_category.name} is their main trade`
+            : `Also works as ${category}`,
+        );
       if (facts.areas?.length) why.push(`Works in ${joinWords(facts.areas)}`);
       if (v.budgetBand && facts.budget_bands.includes(v.budgetBand))
         why.push(
@@ -212,8 +261,16 @@ export class DirectoryService {
           `Speaks ${joinWords(spoken.map((l) => DIRECTORY_LANGUAGE_LABEL[l as WorkLanguage]))}`,
         );
       if (facts.styles?.length) why.push(`Style: ${joinWords(facts.styles)}`);
+      if (v.minRating !== null)
+        why.push(
+          rated
+            ? `Rated ${facts.rating_avg!.toFixed(1)} from ${facts.review_count} reviews`
+            : `Fewer than ${DIRECTORY_RATING_MIN_REVIEWS} reviews so far`,
+        );
       if (v.respondsWithinS !== null && facts.first_reply_median_s !== null)
         why.push(`Usually replies within ${v.respondsWithinS / 3600} hours`);
+      if (f.yearsMin && card.years_experience !== null)
+        why.push(`${card.years_experience} years of experience`);
     }
     const measured =
       facts &&
@@ -225,20 +282,58 @@ export class DirectoryService {
       price_from_paise: facts?.price_from_paise != null ? Number(facts.price_from_paise) : null,
       price_basis: facts?.price_basis ?? null,
       reply_hours: measured ? Math.max(1, Math.ceil(facts.first_reply_median_s! / 3600)) : null,
-      badges: claimsOn ? (facts?.checked ?? []).map((k) => BADGE[k]!).filter(Boolean) : [],
+      badges: on.claims ? (facts?.checked ?? []).map((k) => BADGE[k]!).filter(Boolean) : [],
+      // Stated only while reviews are on; no published review is a count of 0, never a zero score.
+      rating_avg: on.reviews ? (facts?.rating_avg ?? null) : null,
+      review_count: on.reviews ? (facts?.review_count ?? 0) : null,
     };
+  }
+
+  /** How many would show with one filter removed, for each filter that would bring anyone back. */
+  private async relax(sql: Sql, f: DiscoveryFilter) {
+    const v = f.v2!;
+    const without: [DirectoryFilterKey, boolean, DiscoveryFilter][] = [
+      ['category', f.categoryId !== null, { ...f, categoryId: null }],
+      ['locality', f.localityIds.length > 0, { ...f, localityIds: [] }],
+      ['years_min', f.yearsMin !== null, { ...f, yearsMin: null }],
+      ['budget_band', v.budgetBand !== null, { ...f, v2: { ...v, budgetBand: null } }],
+      ['languages', v.languages.length > 0, { ...f, v2: { ...v, languages: [] } }],
+      ['style_ids', v.styleIds.length > 0, { ...f, v2: { ...v, styleIds: [] } }],
+      ['min_rating', v.minRating !== null, { ...f, v2: { ...v, minRating: null } }],
+      ['responds_within', v.respondsWithinS !== null, { ...f, v2: { ...v, respondsWithinS: null } }],
+      ['pincode', v.pincode !== null, { ...f, v2: { ...v, pincode: null } }],
+    ];
+    const out: { filter: DirectoryFilterKey; count: number }[] = [];
+    for (const [filter, active, loose] of without) {
+      if (!active) continue;
+      const count = await countMatches(sql, loose);
+      if (count > 0) out.push({ filter, count });
+    }
+    return out;
+  }
+
+  /** Whether anyone this viewer could be shown has enough reviews for a rating filter. */
+  private async anyRated(sql: Sql, f: DiscoveryFilter): Promise<boolean> {
+    const [row] = await sql<{ any: boolean }[]>`
+      SELECT EXISTS (
+        SELECT 1 FROM professional_review_stats rs
+          JOIN professionals pr ON pr.id = rs.professional_id
+          JOIN users u ON u.id = pr.user_id
+         WHERE rs.review_count >= ${DIRECTORY_RATING_MIN_REVIEWS}
+           AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}
+           ${f.completeOnly ? sql`AND ${sql.unsafe(professionalCompleteSql('pr'))}` : sql``}
+      ) AS any`;
+    return row?.any ?? false;
   }
 
   /** One plain line per active filter, under the unchanged published ordering text (FR-6). */
   private async filterLines(sql: Sql, f: DiscoveryFilter): Promise<string[]> {
     const v = f.v2!;
     const lines: string[] = [];
-    if (f.categoryId) {
-      const [c] = await sql<
-        { name: string }[]
-      >`SELECT name FROM categories WHERE id = ${f.categoryId}`;
-      if (c) lines.push(`Trade: ${c.name}`);
-    }
+    if (v.matchUserId)
+      lines.push('Within the same trade match, profiles closer to your saved ideas come first.');
+    const trade = f.categoryId ? await categoryName(sql, f.categoryId) : null;
+    if (trade) lines.push(`Trade: ${trade}`);
     if (f.localityIds.length) {
       const rows = await sql<{ name: string }[]>`
         SELECT name FROM localities WHERE id = ANY(${f.localityIds as string[]}::uuid[]) ORDER BY sort_order`;
@@ -261,7 +356,12 @@ export class DirectoryService {
       lines.push(
         `Replies within ${v.respondsWithinS / 3600} hours, measured over ${REPLY_FILTER_MIN_SAMPLE} or more enquiries`,
       );
-    if (lines.length) lines.push('Filters only narrow the list; they never change the order.');
+    if (v.minRating !== null)
+      lines.push(
+        `Rated ${v.minRating} or more from ${DIRECTORY_RATING_MIN_REVIEWS} or more reviews${v.includeNew ? ', or new with fewer reviews' : ''}`,
+      );
+    if (lines.length > (v.matchUserId ? 1 : 0))
+      lines.push('Filters only narrow the list; they never change the order.');
     return lines;
   }
 

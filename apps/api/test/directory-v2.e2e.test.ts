@@ -141,4 +141,142 @@ describe('HZ-06 directory v2', () => {
     await dir({ years_min: 4 }).expect(400);
     await dir({ rating_min: 4 }).expect(400);
   });
+
+  const members: Record<string, { token: string; userId: string }> = {};
+  const userOf = async (proId: string) =>
+    (await h.db.sql<{ user_id: string }[]>`SELECT user_id FROM professionals WHERE id = ${proId}`)[0]!
+      .user_id;
+  const as = (token: string, body: object) => dir(body).set(bearer(token));
+  const base = { category: 'carpenters', limit: 50 };
+  const card = (body: unknown, k: 'a' | 'b' | 'c') =>
+    DirectoryList.parse(body).data.find((c) => c.slug === pros[k].slug);
+
+  it('rating filter and numbers follow the review records, and do nothing while reviews are off', async () => {
+    await setting('features.mvx_directory_v2', { enabled: true });
+    await h.db.sql`INSERT INTO professional_review_stats (professional_id, review_count, rating_avg)
+                   VALUES (${pros.a.id}, 4, 4.25), (${pros.b.id}, 2, 5), (${pros.c.id}, 5, 3.2)`;
+    await setting('features.mvx_reviews', { enabled: false });
+    const off = DirectoryList.parse((await dir({ ...base, min_rating: 4 }).expect(200)).body);
+    expect(off.meta!.rating_filter).toBe(false);
+    expect(off.meta!.filter_lines.join(' ')).not.toMatch(/Rated/);
+    expect(slugs(off)).toEqual([pros.a.slug, pros.b.slug, pros.c.slug].sort());
+    expect(off.data.every((c) => c.rating_avg === null && c.review_count === null)).toBe(true);
+
+    await setting('features.mvx_reviews', { enabled: true });
+    const on = (await dir({ ...base, min_rating: 4 }).expect(200)).body;
+    // b has a 5.0 from 2 reviews only: too few to count.
+    expect(slugs(on)).toEqual([pros.a.slug]);
+    expect(card(on, 'a')).toMatchObject({ rating_avg: 4.25, review_count: 4 });
+    expect(card(on, 'a')!.why).toContain('Rated 4.3 from 4 reviews');
+    expect(DirectoryList.parse(on).meta!.rating_filter).toBe(true);
+    const withNew = (await dir({ ...base, min_rating: 4, include_new: true }).expect(200)).body;
+    expect(slugs(withNew)).toEqual([pros.a.slug, pros.b.slug].sort());
+    expect(card(withNew, 'b')!.why).toContain('Fewer than 3 reviews so far');
+  });
+
+  it('gives a true reason for years and for an additional trade, and counts what each filter removes', async () => {
+    await h.db.sql`UPDATE professionals SET years_experience = 7 WHERE id = ${pros.a.id}`;
+    const years = (await dir({ ...base, years_min: 5 }).expect(200)).body;
+    expect(card(years, 'a')!.why).toContain('7 years of experience');
+    const none = DirectoryList.parse(
+      (await dir({ ...base, languages: ['ta'], pincode: '560034' }).expect(200)).body,
+    );
+    expect(none.data).toEqual([]);
+    expect(none.meta!.relax).toEqual(
+      expect.arrayContaining([
+        { filter: 'languages', count: 1 },
+        { filter: 'pincode', count: 1 },
+      ]),
+    );
+  });
+
+  it('never lists a blocked pair, or anyone suspended, deleted or short of the published minimum', async () => {
+    const make = memberFactory(h, '92361');
+    members.viewer = await make('TEST Directory Viewer');
+    const aUser = await userOf(pros.a.id);
+    for (const [from, to] of [
+      [members.viewer.userId, aUser],
+      [aUser, members.viewer.userId],
+    ] as const) {
+      await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${from}, ${to})`;
+      for (const body of [base, { ...base, pincode: '560034' }]) {
+        const res = await as(members.viewer.token, body).expect(200);
+        expect(slugs(res.body)).not.toContain(pros.a.slug);
+      }
+      const count = await as(members.viewer.token, {
+        ...base,
+        pincode: '560034',
+        count_only: true,
+      }).expect(200);
+      expect(count.body.count).toBe(0);
+      await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${from} AND blocked_user_id = ${to}`;
+    }
+    await h.db.sql`UPDATE users SET status = 'suspended', suspended_at = now(),
+                          suspension_reason_code = 'other' WHERE id = ${aUser}`;
+    expect(slugs((await dir(base).expect(200)).body)).not.toContain(pros.a.slug);
+    await h.db.sql`UPDATE users SET status = 'active', suspended_at = NULL,
+                          suspension_reason_code = NULL WHERE id = ${aUser}`;
+    await h.db.sql`UPDATE professionals SET deleted_at = now() WHERE id = ${pros.c.id}`;
+    expect(slugs((await dir(base).expect(200)).body)).not.toContain(pros.c.slug);
+    await h.db.sql`UPDATE professionals SET deleted_at = NULL WHERE id = ${pros.c.id}`;
+    // None of these fixtures meets the minimum, so the gate empties the list.
+    await setting('features.mvx_pro_gate', { enabled: true });
+    expect(slugs((await dir(base).expect(200)).body)).toEqual([]);
+    await setting('features.mvx_pro_gate', { enabled: false });
+  });
+
+  it('matching saved ideas reorders for that member only, says how many, and pages in the same order', async () => {
+    const [style] = await h.db.sql<{ id: string }[]>`SELECT id FROM styles ORDER BY slug LIMIT 1`;
+    // c gets a public project in the style; the viewer saves one picture from it.
+    const [work] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO portfolio_projects (professional_id, title, category_id, status,
+                                      rights_confirmed_at, published_at)
+      SELECT ${pros.c.id}, 'Saved style', primary_category_id, 'published', now(), now()
+        FROM professionals WHERE id = ${pros.c.id} RETURNING id`;
+    const [file] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes,
+                         scan_status, moderation_status, exif_stripped)
+      VALUES (${await userOf(pros.c.id)}, 'portfolio', 'incoming/hz-06-saved', 'image/jpeg', 1000,
+              'clean', 'approved', true) RETURNING id`;
+    const [image] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO portfolio_images (project_id, file_id, sort_order)
+      VALUES (${work!.id}, ${file!.id}, 1) RETURNING id`;
+    await h.db.sql`INSERT INTO portfolio_project_styles (project_id, style_id)
+                   VALUES (${work!.id}, ${style!.id})`;
+    const [board] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${members.viewer!.userId}, 'Saved')
+      RETURNING id`;
+    await h.db.sql`INSERT INTO board_items (board_id, kind, portfolio_image_id, added_by_user_id)
+                   VALUES (${board!.id}, 'idea', ${image!.id}, ${members.viewer!.userId})`;
+
+    const matched = DirectoryList.parse(
+      (await as(members.viewer!.token, { ...base, match_saved: true }).expect(200)).body,
+    );
+    expect(matched.meta!.match_saved).toBe(true);
+    expect(matched.data[0]!.slug).toBe(pros.c.slug);
+    expect(matched.data[0]!.why[0]).toBe('Matches 1 of your saves');
+
+    const guest = DirectoryList.parse((await dir({ ...base, match_saved: true }).expect(200)).body);
+    expect(guest.meta!.match_saved).toBe(false);
+    expect(guest.data.flatMap((c) => c.why).join(' ')).not.toMatch(/your save/);
+
+    const paged: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page = DirectoryList.parse(
+        (
+          await as(members.viewer!.token, {
+            category: 'carpenters',
+            match_saved: true,
+            limit: 1,
+            ...(cursor ? { cursor } : {}),
+          }).expect(200)
+        ).body,
+      );
+      paged.push(...page.data.map((c) => c.slug));
+      cursor = page.next_cursor;
+    } while (cursor && paged.length < 60);
+    expect(paged).toEqual(matched.data.map((c) => c.slug));
+  });
 });
+

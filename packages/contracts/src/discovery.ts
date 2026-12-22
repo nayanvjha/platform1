@@ -528,6 +528,12 @@ export type DirectoryRespondsWithin = z.infer<typeof DirectoryRespondsWithin>;
 /** Six-digit Indian pincode, first digit 1 to 9 (India Post). */
 export const DirectoryPincode = z.string().regex(/^[1-9][0-9]{5}$/);
 
+/** Rating filter: the average of published reviews, only for profiles with enough of them. */
+export const DirectoryMinRating = z.union([z.literal(3), z.literal(4), z.literal(4.5)]);
+export type DirectoryMinRating = z.infer<typeof DirectoryMinRating>;
+/** A rating counts in the filter from this many published reviews. */
+export const DIRECTORY_RATING_MIN_REVIEWS = 3;
+
 /**
  * `POST /professionals/directory` (HZ-06, behind `mvx_directory_v2`; 404 while off). A new route,
  * so `GET /professionals` and `POST /professionals/search` keep their strict shapes for installed
@@ -545,6 +551,12 @@ export const DirectoryQuery = z
     style_ids: z.array(id).min(1).max(3).optional(),
     responds_within: DirectoryRespondsWithin.optional(),
     pincode: DirectoryPincode.optional(),
+    /** Ignored while reviews are off. */
+    min_rating: DirectoryMinRating.optional(),
+    /** With `min_rating`: keep profiles that have fewer than 3 reviews too. */
+    include_new: z.boolean().optional(),
+    /** "Match my saved ideas": signed-in members only; guests are answered without it. */
+    match_saved: z.boolean().optional(),
     count_only: z.boolean().optional(),
     cursor: z.string().min(1).max(1024).optional(),
     limit: z.number().int().min(1).max(DISCOVERY_PAGE.max).optional(),
@@ -563,8 +575,24 @@ export const DirectoryCard = ProfessionalCard.extend({
   price_basis: z.string().nullable(),
   reply_hours: z.number().int().min(1).nullable(),
   badges: z.array(z.string()),
+  /** Both null while reviews are off; the average is null with no published review. */
+  rating_avg: z.number().min(1).max(5).nullable(),
+  review_count: z.number().int().min(0).nullable(),
 }).strict();
 export type DirectoryCard = z.infer<typeof DirectoryCard>;
+
+export const DirectoryFilterKey = z.enum([
+  'category',
+  'locality',
+  'years_min',
+  'budget_band',
+  'languages',
+  'style_ids',
+  'min_rating',
+  'responds_within',
+  'pincode',
+]);
+export type DirectoryFilterKey = z.infer<typeof DirectoryFilterKey>;
 
 export const DirectoryMeta = z
   .object({
@@ -573,6 +601,14 @@ export const DirectoryMeta = z
     /** One plain line per active filter ("Budget: 5 to 15 lakh rupees"). */
     filter_lines: z.array(z.string()),
     result_count: z.number().int().min(0),
+    /** Only when nothing matches: how many would show with that one filter removed. */
+    relax: z.array(
+      z.object({ filter: DirectoryFilterKey, count: z.number().int().min(1) }).strict(),
+    ),
+    /** Whether a rating filter can be offered: reviews are on and someone listed has 3 or more. */
+    rating_filter: z.boolean(),
+    /** Whether this order used the member's saved ideas. */
+    match_saved: z.boolean(),
   })
   .strict();
 export type DirectoryMeta = z.infer<typeof DirectoryMeta>;
