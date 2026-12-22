@@ -64,16 +64,57 @@ export function stripItems(p: Pick<WorkspaceProject, 'runs'>): StripItem[] {
     );
 }
 
+/**
+ * AI-08 (`mvx_ai_results`): "Look A", "Look B", with the concept's own name when it has one
+ * ("Look B, Warm Japandi"). Past Z the looks are numbered ("Look 27").
+ */
+export function lookLabel(index: number, name?: string | null): string {
+  const letter = index < 26 ? String.fromCharCode(65 + index) : String(index + 1);
+  return name ? `Look ${letter}, ${name}` : `Look ${letter}`;
+}
+
+/**
+ * AI-08 (found on the phone, 20 Dec): letters restarted for each run, so "Another look" added a
+ * second "Look A" and "Look B". The letters now run across every picture in the strip, oldest run
+ * first, so a look keeps its letter when newer ones arrive.
+ */
+export function lookLetters(items: readonly StripItem[]): Map<string, number> {
+  const order = new Map<string, number>();
+  const runs = [...new Set(items.map((i) => i.run.run_id))].reverse();
+  let n = 0;
+  for (const runId of runs)
+    for (const item of items
+      .filter((i) => i.run.run_id === runId)
+      .sort((a, b) => a.index - b.index))
+      order.set(item.key, n++);
+  return order;
+}
+
 export function ConceptStrip({
   project,
   selectedOutputId,
   onSelect,
+  looks = false,
 }: {
   project: Pick<WorkspaceProject, 'runs'>;
   selectedOutputId: string | null;
   onSelect: (item: StripItem) => void;
+  /** AI-08: name the pictures Look A, B, C (switch `mvx_ai_results`). */
+  looks?: boolean;
 }) {
-  const items = stripItems(project);
+  const all = stripItems(project);
+  const letters = looks ? lookLetters(all) : null;
+  const items = all.map((item) =>
+    letters
+      ? {
+          ...item,
+          label: lookLabel(
+            letters.get(item.key) ?? item.index,
+            item.run.concepts[item.index]?.concept_label,
+          ),
+        }
+      : item,
+  );
   if (items.length === 0) return null;
   return (
     <ScrollView
@@ -156,12 +197,13 @@ export function ConceptStrip({
 }
 
 const s = StyleSheet.create({
-  row: { gap: space[8], paddingHorizontal: space[8], paddingVertical: space[8] },
+  row: { gap: space[8], paddingHorizontal: size.gutter, paddingVertical: space[8] },
   item: { borderRadius: radius.tile, borderWidth: 2, borderColor: c.bgSubtle },
   itemOn: { borderColor: c.borderSelected },
   thumb: {
+    // Square thumbnails (blueprint 09); the selected one carries the border.selected ring.
     width: space[64] + space[32],
-    height: space[64] + space[8],
+    height: space[64] + space[32],
     borderRadius: radius.tile,
     backgroundColor: c.bgSunken,
   },

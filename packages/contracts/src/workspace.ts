@@ -1448,15 +1448,79 @@ export const CreateTurnRequest = z
     selection: MaskSelection.optional(),
     version_id: id.nullable(),
     nonce: z.string().min(16).max(64),
+    /**
+     * AI-08 (optional, request only): when true, a turn that plans a new picture or an edit queues
+     * nothing and spends nothing. The reply is a proposal (`isTurnProposal`) that runs only through
+     * `POST .../turns/:turnId/confirm`. Absent (older apps) keeps the earlier behaviour.
+     */
+    hold_spend: z.literal(true).optional(),
   })
   .strict();
 export type CreateTurnRequest = z.infer<typeof CreateTurnRequest>;
+
+/**
+ * AI-08: a proposal is an assistant turn that planned a new picture or an edit but queued nothing
+ * (it was sent with `hold_spend`). It reads as status `planned`, a `generate` or `edit` intent and
+ * an action of kind `none`, all existing values, so older apps parse it unchanged.
+ */
+export function isTurnProposal(
+  turn: Pick<WorkspaceTurn, 'role' | 'status' | 'intent' | 'action'>,
+): boolean {
+  return (
+    turn.role === 'assistant' &&
+    turn.status === 'planned' &&
+    (turn.intent?.kind === 'generate' || turn.intent?.kind === 'edit') &&
+    turn.action?.kind === 'none' &&
+    turn.action.failure_code === undefined
+  );
+}
+
+/** AI-08: why a proposal ended without running (`TurnAction.failure_code` on a `blocked` turn). */
+export const TURN_PROPOSAL_DECLINED = 'not_now';
+export const TURN_PROPOSAL_REPLACED = 'replaced';
+
+/**
+ * AI-08: `POST /workspace/projects/:id/turns/:turnId/confirm` ("Make it"). Queues exactly what the
+ * proposal stored, once: a second press or a retry answers the same turn and never charges twice.
+ */
+export const ConfirmTurnRequest = z.object({ nonce: z.string().min(16).max(64) }).strict();
+export type ConfirmTurnRequest = z.infer<typeof ConfirmTurnRequest>;
+
+/** AI-08: the 200 answer of `.../confirm` and `.../cancel`: the proposal turn as it now stands. */
+export const TurnDecisionResponse = z.object({ assistant_turn: WorkspaceTurn }).strict();
+export type TurnDecisionResponse = z.infer<typeof TurnDecisionResponse>;
 
 /** ARD 10: the 200 answer of `POST .../turns`. */
 export const CreateTurnResponse = z
   .object({ member_turn: WorkspaceTurn, assistant_turn: WorkspaceTurn })
   .strict();
 export type CreateTurnResponse = z.infer<typeof CreateTurnResponse>;
+
+/**
+ * AI-08: `POST /workspace/projects/:id/turns/preview`. The plan shown before a refinement runs,
+ * worked out in code from the member's words (no model, nothing queued, nothing used up).
+ */
+export const TurnPlanPreviewRequest = z
+  .object({
+    text: z.string().trim().min(1).max(TURN_TEXT_MAX),
+    version_id: id.nullable(),
+  })
+  .strict();
+export type TurnPlanPreviewRequest = z.infer<typeof TurnPlanPreviewRequest>;
+export const TurnPlanPreview = z
+  .object({
+    kind: z.enum(['plan', 'ask', 'needs_version', 'refused']),
+    /** What stays as it is, in words the member reads. */
+    keeps: z.array(z.string().max(60)).max(8),
+    /** The areas the sentence asks to change (a closed list). */
+    changes: z.array(z.string().max(40)).max(6),
+    makes_picture: z.boolean(),
+    /** Designs this run would use (0 or 1). */
+    uses: z.number().int().min(0).max(1),
+    needs_version: z.boolean(),
+  })
+  .strict();
+export type TurnPlanPreview = z.infer<typeof TurnPlanPreview>;
 
 /** ARD 10: `GET /workspace/projects/:id/turns?before=&limit=` (newest first). */
 export const WorkspaceTurnListQuery = z

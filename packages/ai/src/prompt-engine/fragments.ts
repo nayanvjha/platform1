@@ -760,3 +760,17 @@ export const DEFAULT_FRAGMENTS_V15: CompilerFragmentsV15 = {
 export function fragmentsV15FromSchema(schema: unknown): CompilerFragmentsV15 | null {
   return readFragments(schema, FRAGMENT_KEYS_V15) as CompilerFragmentsV15 | null;
 }
+
+/**
+ * Compiler v16 (the member's own words first): no new words. The c16 row carries exactly the c15
+ * keys and text; v16 only changes what gives way when the instruction runs long.
+ */
+export const FRAGMENT_KEYS_V16 = [...FRAGMENT_KEYS_V15] as const;
+export type FragmentKeyV16 = (typeof FRAGMENT_KEYS_V16)[number];
+export type CompilerFragmentsV16 = CompilerFragmentsV15;
+export const DEFAULT_FRAGMENTS_V16: CompilerFragmentsV16 = DEFAULT_FRAGMENTS_V15;
+
+/** The c16 fragment map (exactly the c15 keys), or null. */
+export function fragmentsV16FromSchema(schema: unknown): CompilerFragmentsV16 | null {
+  return readFragments(schema, FRAGMENT_KEYS_V16) as CompilerFragmentsV16 | null;
+}

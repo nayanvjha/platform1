@@ -1,0 +1,134 @@
+import { randomUUID } from 'node:crypto';
+import { HomeNextStepResponse, HomeProjectDetail } from '@tatva/contracts';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { conversationKit } from './conversations';
+import { createHarness, type Harness } from './harness';
+import { bearer } from './member';
+
+/**
+ * UX-04: `GET /home-projects/:id/next-step` and `POST .../next-step/dismiss` on the real
+ * AppModule: the rule table walked over real records, "Not now" for 24 hours and private to the
+ * member, and 404 for a stranger or while the switch is off. Every name is a test fixture.
+ */
+let h: Harness;
+let k: ReturnType<typeof conversationKit>;
+type Member = { token: string; userId: string };
+let owner: Member;
+let stranger: Member;
+let pro: Member & { proId: string };
+let projectId: string;
+
+const API = '/api/v1';
+const as = (t: string) => ({
+  get: (p: string) => request(h.app.getHttpServer()).get(`${API}${p}`).set(bearer(t)),
+  post: (p: string, b: object = {}) =>
+    request(h.app.getHttpServer()).post(`${API}${p}`).set(bearer(t)).send(b),
+});
+const setting = (key: string, on: boolean) =>
+  h.db.sql`INSERT INTO settings (key, value, description)
+           VALUES (${key}, ${JSON.stringify({ enabled: on })}::jsonb, 'test')
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+const step = async (who: Member = owner) =>
+  HomeNextStepResponse.parse(
+    (await as(who.token).get(`/home-projects/${projectId}/next-step`).expect(200)).body,
+  ).step;
+
+const asset = (kind: string, title: string) =>
+  h.db.sql`INSERT INTO project_assets (project_id, kind, title, source_kind, provenance, added_by)
+           VALUES (${projectId}, ${kind}, ${title}, 'upload', '{}'::jsonb, ${owner.userId})`;
+
+beforeAll(async () => {
+  h = await createHarness({ valkeyDb: 12 });
+  k = conversationKit(h, '9431');
+  owner = await k.homeowner('Asha Rao', 'homeowner');
+  stranger = await k.homeowner('Neha Jain', 'homeowner');
+  pro = await k.verifiedPro('Ankit Sharma');
+  await h.valkey.flushdb();
+  for (const f of ['plan_studio', 'project_spine', 'smc_nav_v3', 'mvx_home_next_step'])
+    await setting(`features.${f}`, true);
+  projectId = HomeProjectDetail.parse(
+    (await as(owner.token).post('/home-projects', { name: 'Our flat' }).expect(201)).body,
+  ).id;
+});
+afterAll(async () => {
+  if (h) await setting('features.mvx_home_next_step', false);
+  await h?.close();
+});
+
+describe('Home next step (UX-04)', () => {
+  it('is 404 while the switch is off', async () => {
+    await setting('features.mvx_home_next_step', false);
+    await as(owner.token).get(`/home-projects/${projectId}/next-step`).expect(404);
+    await as(owner.token)
+      .post(`/home-projects/${projectId}/next-step/dismiss`, { step_id: 'add_brief' })
+      .expect(404);
+    await setting('features.mvx_home_next_step', true);
+    // It follows navigation V3 (registry `requires`): off there, off here.
+    await setting('features.smc_nav_v3', false);
+    await as(owner.token).get(`/home-projects/${projectId}/next-step`).expect(404);
+    await setting('features.smc_nav_v3', true);
+  });
+
+  it('a stranger gets 404, never a hint that the project exists', async () => {
+    await as(stranger.token).get(`/home-projects/${projectId}/next-step`).expect(404);
+    await as(stranger.token).get(`/home-projects/${randomUUID()}/next-step`).expect(404);
+  });
+
+  it('walks the rule table over the records', async () => {
+    expect((await step())?.id).toBe('add_brief');
+    await h.db.sql`UPDATE home_projects SET brief = '{"rooms":1}'::jsonb WHERE id = ${projectId}`;
+    expect((await step())?.id).toBe('find_ideas');
+    for (let i = 0; i < 5; i++) await asset('library_asset', `Idea ${i}`);
+    const concept = await step();
+    expect(concept?.id).toBe('create_concept');
+    expect(concept?.reason).toBe('Suggested by your project');
+    await asset('studio_design', 'Concept');
+    expect((await step())?.id).toBe('find_professionals');
+    const conversation = await k.enquire(owner.token, pro.proId);
+    const [job] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, status,
+                            created_by_user_id, home_project_id)
+      VALUES (${conversation.conversation.id}, ${owner.userId}, ${pro.proId}, 'Kitchen', 'proposed',
+              ${pro.userId}, ${projectId}) RETURNING id`;
+    expect((await step())?.id).toBe('check_messages');
+    await h.db.sql`INSERT INTO project_estimates (project_id, version, status, total_paise, sent_at)
+                   VALUES (${job!.id}, 1, 'sent', 120000, now())`;
+    const quote = await step();
+    expect(quote?.id).toBe('compare_quotes');
+    expect(quote?.action.route).toBe(`/projects/${job!.id}`);
+    await h.db.sql`UPDATE project_estimates SET status = 'accepted', decided_at = now(),
+                    decided_by_user_id = ${owner.userId} WHERE project_id = ${job!.id}`;
+    await h.db
+      .sql`UPDATE projects SET status = 'active', accepted_estimate_version = 1, accepted_at = now()
+                    WHERE id = ${job!.id}`;
+    expect((await step())?.id).toBe('see_progress');
+  });
+
+  it('"Not now" hides a step for 24 hours and shows the next lower one', async () => {
+    const before = await step();
+    expect(before?.id).toBe('see_progress');
+    const after = HomeNextStepResponse.parse(
+      (
+        await as(owner.token)
+          .post(`/home-projects/${projectId}/next-step/dismiss`, { step_id: 'see_progress' })
+          .expect(200)
+      ).body,
+    );
+    expect(after.step?.id).toBe('check_messages');
+    const [row] = await h.db.sql<{ hours: number }[]>`
+      SELECT extract(epoch FROM (until - now())) / 3600 AS hours
+        FROM home_project_step_dismissals
+       WHERE home_project_id = ${projectId} AND user_id = ${owner.userId}`;
+    expect(Math.round(row!.hours)).toBe(24);
+    // Expired dismissals no longer hide the step.
+    await h.db.sql`UPDATE home_project_step_dismissals SET until = now() - interval '1 minute'`;
+    expect((await step())?.id).toBe('see_progress');
+  });
+
+  it('refuses a step name it does not know', async () => {
+    await as(owner.token)
+      .post(`/home-projects/${projectId}/next-step/dismiss`, { step_id: 'launch_rocket' })
+      .expect(400);
+  });
+});
