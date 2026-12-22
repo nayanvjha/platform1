@@ -51,6 +51,7 @@ describe('UX-07 part C: web and console words', () => {
     expect(on).toContain(`>${JOB_LIST_COPY.title}</h1>`);
     expect(on).toContain(JOB_LIST_COPY.empty);
     expect(on).not.toContain(PROJECT_LIST_COPY.empty);
+    expect(on.replace(/<[^>]+>/g, ' ')).not.toMatch(/project/i);
   });
 
   it('FR-6: a Job names where it sits in a breadcrumb landmark', () => {

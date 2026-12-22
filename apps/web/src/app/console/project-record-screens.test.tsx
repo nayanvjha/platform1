@@ -23,6 +23,7 @@ const { ProjectRecordView, EstimateVersion } =
 const { ConversationProjectLinks } = await import('@/components/admin/ConversationProjects');
 const { OverdueIssuesView } = await import('./(app)/projects/overdue-issues/OverdueIssuesView');
 const { ADMIN_NAV } = await import('@/components/admin/nav');
+const { JobWordsProvider } = await import('@/components/admin/job-words');
 const model = await import('@/lib/project-record-admin');
 
 /**
@@ -80,6 +81,7 @@ function estimate(
   };
 }
 
+const T = '2026-11-06T05:00:00.000Z';
 const v1 = estimate(1, 'accepted', [line(1)]);
 const v2 = estimate(
   2,
@@ -654,6 +656,35 @@ describe('ADM-PR-01 project view (PR1.4)', () => {
     expect(out).toContain('Projects in this conversation');
     expect(out).toContain('Active, started Thu 5 Nov 2026');
     expect(renderToStaticMarkup(<ConversationProjectLinks projects={[]} />)).toBe('');
+  });
+
+  it('UX-07: says Job everywhere while the words are on, and is unchanged when off', () => {
+    const ended = {
+      ...record,
+      status: 'cancelled' as const,
+      frozen: true,
+      milestones: [],
+      issues: [],
+      handover: null,
+      closure: null,
+    };
+    const page = (on: boolean) =>
+      html(
+        <JobWordsProvider on={on}>
+          <ProjectRecordView record={ended} version={1} onVersion={vi.fn()} reason="Checking" />
+          <ConversationProjectLinks
+            projects={[{ id: id(1), title: 'Kitchen', status: 'active', created_at: T }] as never}
+          />
+        </JobWordsProvider>,
+      ).replace(/<[^>]+>/g, ' ');
+    expect(page(true)).not.toMatch(/project/i);
+    expect(page(true)).toContain('Opening this job was recorded');
+    expect(page(false)).toContain('Opening this project was recorded');
+    const created = { ...record.events[0]!, kind: 'project_updated' as const, fields: ['created'] };
+    expect(model.eventLine(created).line).toContain('Started the project');
+    expect(model.eventLine(created, true).line).toContain('Started the job');
+    for (const text of Object.values(model.JOB_ADMIN_COPY))
+      expect(typeof text === 'string' ? text : text('x')).not.toMatch(/project/i);
   });
 
   it('uses the quotation unit labels and the contracts totals', () => {
