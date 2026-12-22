@@ -30,19 +30,31 @@ export function ProductsSheet({
   docId: string;
   offline: boolean;
 }) {
-  const [list, setList] = useState<MoodboardProductList | 'failed' | null>(null);
+  // The answer is kept with the opening it belongs to; a new opening shows the skeleton until its
+  // own answer arrives, without resetting state inside the effect.
+  const [opened, setOpened] = useState(0);
+  const [answer, setAnswer] = useState<{
+    key: string;
+    list: MoodboardProductList | 'failed';
+  } | null>(null);
+  const key = `${docId}:${opened}`;
+  const list = answer?.key === key ? answer.list : null;
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) setOpened((n) => n + 1);
+  }
   useEffect(() => {
     if (!visible || offline) return;
     let live = true;
-    setList(null);
     void productsApi.list(docId).then(
-      (r) => live && setList(r),
-      () => live && setList('failed'),
+      (r) => live && setAnswer({ key, list: r }),
+      () => live && setAnswer({ key, list: 'failed' }),
     );
     return () => {
       live = false;
     };
-  }, [visible, docId, offline]);
+  }, [visible, docId, offline, key]);
   return (
     <CanvasSheet visible={visible} onClose={onClose} title={WORDS.title}>
       <View style={styles.body} testID="canvas-products-sheet">
