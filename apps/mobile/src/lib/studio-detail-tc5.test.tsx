@@ -928,6 +928,35 @@ describe('PT-03 FR-7: a Studio design opened before stays readable offline (phon
     expect(screen.queryByText(D.title)).toBeNull();
   });
 
+  it('reads again by itself when the connection returns (phone walk, 22 Dec 2026)', async () => {
+    routes[`GET /studio/designs/${D.id}/attribution`] = () => attribution();
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    (await show(<StudioDesignScreen id={D.id} />)).unmount();
+    routes[`GET /studio/designs/${D.id}`] = fail(new NetworkError('r', false));
+    await show(<StudioDesignScreen id={D.id} />);
+    act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
+    await flush();
+    expect(screen.getByText('Saved copy. Connect to see the latest.')).toBeTruthy();
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    act(() => netinfo().__emit({ isConnected: true, isInternetReachable: true }));
+    // The photo stays on screen while the page reads again.
+    expect(screen.getByText(D.title)).toBeTruthy();
+    await flush();
+    expect(screen.queryByText('Saved copy. Connect to see the latest.')).toBeNull();
+  });
+
+  it('keeps "Saved" on the offline copy of a design saved to a board (phone walk, 22 Dec 2026)', async () => {
+    const community = { likes_count: 0, liked: false, comments_count: 0, saved: true };
+    routes[`GET /studio/designs/${D.id}/attribution`] = () => attribution();
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    routes[`GET /studio/designs/${D.id}/community`] = () => community;
+    (await show(<StudioDesignScreen id={D.id} />)).unmount();
+    routes[`GET /studio/designs/${D.id}`] = fail(new NetworkError('r', false));
+    routes[`GET /studio/designs/${D.id}/community`] = fail(new NetworkError('r', false));
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeTruthy();
+  });
+
   it('a design that is gone loses its copy, so it never comes back offline', async () => {
     routes[`GET /studio/designs/${D.id}`] = () => D;
     routes[`GET /studio/designs/${D.id}/attribution`] = () => attribution();
