@@ -14,7 +14,6 @@ import { useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import { ROLE_WORDS } from '@/lib/board-collab';
-import extra from './board-collab.module.css';
 import styles from './spine.module.css';
 
 type Data = { mine: BoardCard[]; inv: BoardInvitations['data']; shared: SharedWithMe['data'] };
@@ -132,12 +131,13 @@ export function BoardsHome({ embedded = false }: { embedded?: boolean } = {}) {
             {data.mine.length === 0 ? (
               <p className={styles.muted}>Save ideas in the Tatva app to start a board.</p>
             ) : (
-              <ul className={extra.row} style={{ listStyle: 'none', padding: 0 }}>
+              <ul className={styles.people}>
                 {data.mine.map((b) => (
-                  <li key={b.id}>
-                    <Link href={`/boards/${b.id}`} className={styles.chip}>
-                      {b.name} ({b.item_count})
-                    </Link>
+                  <li key={b.id} className={styles.person}>
+                    <Link href={`/boards/${b.id}`}>{b.name}</Link>
+                    <span className={styles.muted}>
+                      {b.item_count} {b.item_count === 1 ? 'item' : 'items'}
+                    </span>
                   </li>
                 ))}
               </ul>

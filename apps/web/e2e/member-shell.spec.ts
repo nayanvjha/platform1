@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { expect, type BrowserContext, type Page, test } from '@playwright/test';
@@ -308,7 +308,8 @@ const signIn = (context: BrowserContext, role: 'homeowner' | 'professional' = 'h
   );
 
 async function noSerious(page: Page, label: string) {
-  await page.addScriptTag({ path: AXE });
+  // Evaluated over the protocol: a script tag is subject to the page's CSP.
+  await page.evaluate(readFileSync(AXE, 'utf8'));
   const bad = await page.evaluate(async () => {
     const w = window as unknown as {
       axe: {
@@ -333,7 +334,7 @@ test.describe('UX-08 member pages', () => {
 
   const PAGES = [
     { name: 'home', path: '/home', ready: 'Waiting on you' },
-    { name: 'inbox', path: `/inbox?c=${THREAD}`, ready: 'Studio Aangan' },
+    { name: 'inbox', path: `/inbox?c=${THREAD}`, ready: 'Attachments and voice notes' },
     { name: 'updates', path: '/inbox?segment=updates', ready: 'Studio Aangan replied' },
     { name: 'saved', path: '/library', ready: 'Warm kitchens' },
     { name: 'account', path: '/account', ready: 'Chrome on Mac' },
@@ -403,7 +404,7 @@ test.describe('UX-08 member pages', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menuitem').first()).toBeFocused();
     expect((await page.getByRole('menuitem').allInnerTexts()).map((t) => t.trim())).toEqual(
-      expect.arrayContaining(['Plan a new house', 'Find ideas', 'Find a professional']),
+      expect.arrayContaining(['Find ideas', 'Find products', 'Find a professional']),
     );
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/create-menu-1440.png` });
     await page.keyboard.press('Escape');

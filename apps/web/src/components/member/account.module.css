@@ -95,3 +95,8 @@
     flex-direction: column;
   }
 }
+
+.sections section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
