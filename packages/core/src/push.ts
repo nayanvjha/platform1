@@ -338,6 +338,7 @@ const routeRegex = (route: string) =>
 /** The route pattern a stored deep link opens, or null when no route takes it. */
 export function routeForLink(link: string | null): (typeof PUSH_LINK_ROUTES)[number] | null {
   if (!link) return null;
-  const path = link.split('?')[0]!;
+  // Only a moodboard's link may carry more: the comment to open it at.
+  const path = link.replace(/^(\/canvas\/[A-Za-z0-9-]+)\?thread=[A-Za-z0-9-]+$/, '$1');
   return PUSH_LINK_ROUTES.find((r) => routeRegex(r).test(path)) ?? null;
 }

@@ -208,15 +208,15 @@ describe('with the switch on', () => {
     fireEvent.press(screen.getByLabelText('Text'));
     expect(screen.getByText('Tap the page to place it.')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Text'));
-    expect(screen.queryByText('Tap the canvas to place it.')).toBeNull();
+    expect(screen.queryByText('Tap the page to place it.')).toBeNull();
     fireEvent.press(screen.getByLabelText('Elements'));
     fireEvent.press(screen.getByText('Note'));
-    expect(screen.getByText('Tap the canvas to place it.')).toBeTruthy();
+    expect(screen.getByText('Tap the page to place it.')).toBeTruthy();
     expect(screen.getByLabelText('Elements').props.accessibilityState).toMatchObject({
       selected: true,
     });
     fireEvent.press(screen.getByLabelText('Elements'));
-    expect(screen.queryByText('Tap the canvas to place it.')).toBeNull();
+    expect(screen.queryByText('Tap the page to place it.')).toBeNull();
   });
 
   it('More holds Comments, Versions and Present, which says when there is no frame', async () => {

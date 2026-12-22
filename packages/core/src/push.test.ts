@@ -197,6 +197,8 @@ describe('push deep links (D-P11-14)', () => {
     // MB-07: a moodboard, and a comment on it.
     expect(m.routeForLink(`/canvas/${id}`)).toBe('/canvas/[id]');
     expect(m.routeForLink(`/canvas/${id}?thread=${id}`)).toBe('/canvas/[id]');
+    expect(m.routeForLink(`/canvas/${id}?next=https://example.com`)).toBeNull();
+    expect(m.routeForLink(`/plans/${id}?sheet=1`)).toBeNull();
     expect(m.routeForLink(null)).toBeNull();
   });
 });

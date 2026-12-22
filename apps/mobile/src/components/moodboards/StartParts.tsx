@@ -100,7 +100,7 @@ export function FirstHome({
         label={MOODBOARD.homeName}
         value={name}
         onChangeText={setName}
-        maxLength={120}
+        maxLength={80}
         error={problem}
         onSubmitEditing={() => void make()}
       />
