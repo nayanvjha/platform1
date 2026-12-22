@@ -113,7 +113,8 @@ export default function ProfileScreen() {
   const p = read.data;
   const peek = peekOf(slug);
   // HZ-07: the page v2 when its switch is on and its facts route answers; else the old page.
-  const v2On = profileV2On(useFeatures());
+  const features = useFeatures();
+  const v2On = profileV2On(features);
   const pageRead = usePublicRead(
     v2On && slug ? `profile-page:${slug}` : null,
     () => profilePageApi(slug, SCREEN),
@@ -121,7 +122,7 @@ export default function ProfileScreen() {
   );
   const v2 = v2On && pageRead.status !== 'not_found';
   // HZ-03 part 2 seam: "Checked by Tatva" reads its own route; a 404 or a failure leaves it out.
-  const claimsOn = v2 && profileClaimsOn(useFeatures());
+  const claimsOn = v2 && profileClaimsOn(features);
   const claimsRead = usePublicRead(
     claimsOn && slug ? `profile-claims:${slug}` : null,
     () => profileClaimsApi(slug, SCREEN),
