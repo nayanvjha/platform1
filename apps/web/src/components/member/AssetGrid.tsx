@@ -97,12 +97,22 @@ export function AssetCard({
       ) : null}
       {isCover ? <span className={styles.muted}>Project cover</span> : null}
       {onMakeCover && !isCover && canBeCover(asset) ? (
-        <button type="button" className={styles.quiet} onClick={() => onMakeCover(asset)}>
+        <button
+          type="button"
+          className={styles.quiet}
+          aria-label={`Make cover: ${asset.title}`}
+          onClick={() => onMakeCover(asset)}
+        >
           Make cover
         </button>
       ) : null}
       {onRemove ? (
-        <button type="button" className={styles.quiet} onClick={() => onRemove(asset)}>
+        <button
+          type="button"
+          className={styles.quiet}
+          aria-label={`Remove from project: ${asset.title}`}
+          onClick={() => onRemove(asset)}
+        >
           Remove from project
         </button>
       ) : null}

@@ -3,7 +3,7 @@
 import { HomeNextStepResponse, type HomeNextStep } from '@tatva/contracts';
 import { buttonClass } from '@tatva/ui-web';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { nextStepWebHref, type ProjectTools } from '@/lib/next-step-web';
 import styles from './projects.module.css';
@@ -17,6 +17,12 @@ export function ProjectNext({ projectId, tools }: { projectId: string; tools: Pr
   const [step, setStep] = useState<HomeNextStep | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const said = useRef<HTMLParagraphElement>(null);
+  // The "Not now" button goes away with its step, so focus moves to the line that replaces it.
+  useEffect(() => {
+    if (hidden) said.current?.focus();
+  }, [hidden, step]);
   const base = `/home-projects/${encodeURIComponent(projectId)}/next-step`;
   useEffect(() => {
     let live = true;
@@ -27,7 +33,18 @@ export function ProjectNext({ projectId, tools }: { projectId: string; tools: Pr
       live = false;
     };
   }, [base]);
-  if (!step) return null;
+  if (!step && !hidden) return null;
+  const gone = (
+    <p ref={said} tabIndex={-1} role="status" className={styles.muted}>
+      Hidden for a day.
+    </p>
+  );
+  if (!step)
+    return (
+      <div className={styles.next} data-testid="project-next">
+        {gone}
+      </div>
+    );
 
   const notNow = async () => {
     setBusy(true);
@@ -37,12 +54,15 @@ export function ProjectNext({ projectId, tools }: { projectId: string; tools: Pr
       body: { step_id: step.id },
     });
     setBusy(false);
-    if (r.ok) setStep(r.data.step);
-    else setFailed(true);
+    if (r.ok) {
+      setStep(r.data.step);
+      setHidden(true);
+    } else setFailed(true);
   };
   const href = nextStepWebHref(step, projectId, tools);
   return (
     <section className={styles.next} aria-labelledby="next-title" data-testid="project-next">
+      {hidden ? gone : null}
       <p className={`t-eyebrow ${styles.eyebrow}`}>Next</p>
       <h2 id="next-title" className="t-title-2">
         {step.title}

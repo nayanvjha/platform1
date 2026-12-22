@@ -11,5 +11,10 @@ export const metadata: Metadata = { title: { absolute: 'Projects | Tatva' } };
  * member is on, and open invitations.
  */
 export default async function MemberProjects() {
-  return (await siteFeatures()).projectSpine ? <SpineProjects /> : <ProjectsPage />;
+  const f = await siteFeatures();
+  return f.projectSpine ? (
+    <SpineProjects start={{ collections: f.collections, plan: f.plan }} />
+  ) : (
+    <ProjectsPage />
+  );
 }

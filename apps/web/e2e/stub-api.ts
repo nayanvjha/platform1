@@ -10,7 +10,8 @@ import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type * as StubTemplates from './stub-templates';
 
-export const STUB_PORT = 4100;
+/** 4100 for the specs; `STUB_PORT` lets a local look at a page run beside another run's stub. */
+export const STUB_PORT = Number(process.env.STUB_PORT ?? 4100);
 export const E2E_SESSION = 'e2e-staff-session';
 
 const ROLES: Record<string, 'super_admin' | 'ops' | 'support'> = {
