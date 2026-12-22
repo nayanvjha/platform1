@@ -1,9 +1,11 @@
+import type { EnquiryLookInput } from '@tatva/contracts';
 import { ProfessionalProfile } from '@tatva/contracts';
 import { containsPhoneNumber } from '@tatva/core';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { LookAttachment } from './EnquiryLook';
 import { useAuth } from '@/lib/auth';
 import { formatDay, formatTime } from '@/lib/dates';
 import { discoveryApi, peekOf, useLocalities, usePublicRead } from '@/lib/discovery';
@@ -59,13 +61,17 @@ export function EnquiryScreen({
   slug,
   fromIdea = null,
   fromDesign = null,
+  fromLook = null,
 }: {
   slug: string;
   /** The C-02 idea this enquiry started from; sent as `origin: 'idea'` (D-A2-05). */
   fromIdea?: string | null;
   /** The ST-02 design it started from; sent as `origin: 'studio_design'` (TC-2, D-TC-16). */
   fromDesign?: string | null;
+  /** INT-03: the look to send with it, shown as a card the member can remove. */
+  fromLook?: EnquiryLookInput | null;
 }) {
+  const [look, setLook] = useState(fromLook);
   const { state } = useAuth();
   const me = state.kind === 'signed_in' ? state.me : null;
   const offline = useOffline();
@@ -177,7 +183,8 @@ export function EnquiryScreen({
     const shareKey = projectShare
       ? `|${projectShare.project_id}:${projectShare.brief ? 'b' : ''}:${projectShare.board_ids.join(',')}:${projectShare.plan_ids.join(',')}`
       : '';
-    const action = `${slug}|${trimmed}|${categoryId ?? ''}|${localityId ?? ''}${shareKey}`;
+    const lookKey = look ? `|look:${look.portfolio_image_id ?? ''}:${look.style_ids ?? ''}` : '';
+    const action = `${slug}|${trimmed}|${categoryId ?? ''}|${localityId ?? ''}${shareKey}${lookKey}`;
     setSending(true);
     setProblem(null);
     try {
@@ -188,6 +195,7 @@ export function EnquiryScreen({
           ...(localityId ? { locality_id: localityId } : {}),
           first_message: { body: trimmed, client_msg_id: enquiryKeys.keyFor(`${action}#msg`) },
           ...(projectShare ? { project_share: projectShare } : {}),
+          ...(look ? { look } : {}),
           ...(fromDesign
             ? { origin: 'studio_design' as const }
             : fromIdea
@@ -362,6 +370,7 @@ export function EnquiryScreen({
           }}
         />
       ) : null}
+      {look ? <LookAttachment look={look} onRemove={() => setLook(null)} /> : null}
       <TextField
         label={ENQUIRY.message}
         value={text}

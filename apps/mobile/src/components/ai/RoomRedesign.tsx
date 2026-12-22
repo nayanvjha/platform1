@@ -106,6 +106,7 @@ function RedesignSetup({
       : null;
   const [styles_, setStyles] = useState<Style[] | null>(null);
   const [styleId, setStyleId] = useState<string | null>(null);
+  const lookOn = featureOn(useFeatures(), 'mvx_look_search');
   const [budget, setBudget] = useState<RedesignBudget>('refresh');
   const [keep, setKeep] = useState<RedesignKeep[]>([]);
   const [note, setNote] = useState('');
@@ -226,6 +227,13 @@ function RedesignSetup({
             ))}
           </View>
         )}
+        {lookOn && styleId ? (
+          <Button
+            label="Find professionals for this style"
+            variant="tertiary"
+            onPress={() => router.push({ pathname: '/discover/look', params: { style: styleId } })}
+          />
+        ) : null}
       </View>
 
       <View style={s.section}>

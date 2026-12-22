@@ -1,3 +1,4 @@
+import { EnquiryLookInput } from './look-filters';
 import { BriefCardPayload } from './ai';
 import { BoardCardPayload } from './boards';
 import { DocumentCardPayload } from './pro-tools';
@@ -389,6 +390,8 @@ export const CreateConversation = z
      * the same transaction. Behind `features.enquiry_project_share`; refused while it is off.
      */
     project_share: EnquiryProjectShareInput.optional(),
+    /** INT-03: the look sent with the enquiry. Behind `mvx_look_search`; refused while off. */
+    look: EnquiryLookInput.optional(),
   })
   .strict();
 export type CreateConversation = z.infer<typeof CreateConversation>;

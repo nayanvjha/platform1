@@ -116,11 +116,13 @@ export class ForLookService {
     // A look with no style left has nothing to fit: suggest nobody rather than the whole trade.
     const nothingToFit =
       !ids.length && !!(body.board_id || body.portfolio_image_id || body.style_ids);
+    const offset = body.offset ?? 0;
     const publicProject = sql.unsafe(projectPublicSql('mp', 'pr', 'u'));
     const rows = nothingToFit
       ? []
       : await sql<Row[]>`
-      SELECT t.*, count(*) OVER ()::int AS total, bool_or(t.budget_ok) OVER () AS budget_any
+      SELECT t.*, count(*) OVER ()::int AS total, bool_or(t.budget_ok) OVER () AS budget_any,
+             bool_or(t.styled_projects > 0 OR t.declared_styles IS NOT NULL) OVER () AS style_any
         FROM (
           SELECT pr.id, pr.last_portfolio_published_at AS recent,
                  (s.k0 = 0) AS is_primary,
@@ -158,7 +160,7 @@ export class ForLookService {
        ORDER BY t.styled_projects DESC,
                 COALESCE(array_length(t.declared_styles, 1), 0) DESC,
                 t.budget_ok DESC, t.recent DESC NULLS LAST, t.id
-       LIMIT ${limit}`;
+       LIMIT ${limit} OFFSET ${offset}`;
 
     const cards = await loadCards(
       sql,
@@ -191,19 +193,63 @@ export class ForLookService {
     }
 
     const unmatched: LookUnmatched[] = [];
-    // Ordered by style first, so when the first one matches nothing, nobody does.
     const top = rows[0];
-    if (top && ids.length && !top.styled_projects && !top.declared_styles?.length)
-      unmatched.push('style');
+    if (top && ids.length && !top.style_any) unmatched.push('style');
     if (top && band && !top.budget_any) unmatched.push('budget_band');
     return {
       results,
       total: top?.total ?? 0,
+      next_offset: top && offset + rows.length < top.total ? offset + rows.length : null,
+      cities: await this.cities(sql, trade, viewerId, completeOnly),
+      look_image: await this.lookImage(sql, viewerId, body),
       applied: { trade: tradeRow!, city: cityRow, styles, budget_band: band },
       unmatched,
       sorted_by: LOOK_SORT_LINE,
       ranking_version: 1,
     };
+  }
+
+  /** Cities that have anyone of this trade to show, by the same scope as the results. */
+  private async cities(sql: Sql, trade: string, viewerId: string | null, completeOnly: boolean) {
+    const rows = await sql<{ slug: string }[]>`
+      SELECT DISTINCT loc.city_slug AS slug
+        FROM (${scoped(sql, {
+          categoryId: trade,
+          localityIds: [],
+          yearsMin: null,
+          text: null,
+          viewerId,
+          completeOnly,
+        })}) s
+        JOIN professional_localities pl ON pl.professional_id = s.id
+        JOIN localities loc ON loc.id = pl.locality_id AND loc.active
+       ORDER BY loc.city_slug`;
+    return rows.map((r) => ({ slug: r.slug, name: titleCase(r.slug) }));
+  }
+
+  /** The photo asked about, or the newest saved idea of the board; public and unblocked only. */
+  private async lookImage(sql: Sql, viewerId: string | null, body: LookQuery) {
+    if (!body.portfolio_image_id && !body.board_id) return null;
+    const [f] = await sql<(PublicFile & { image_id: string; by_name: string })[]>`
+      SELECT si.id AS image_id, f.id, f.variants, f.variants_meta, spr.display_name AS by_name
+        FROM (SELECT ${viewerId}::uuid AS id) viewer
+        JOIN portfolio_images si ON ${
+          body.portfolio_image_id
+            ? sql`si.id = ${body.portfolio_image_id}`
+            : sql`si.id IN (SELECT bi.portfolio_image_id FROM board_items bi
+                             WHERE bi.board_id = ${body.board_id!} AND bi.kind = 'idea')`
+        }
+        JOIN files f ON f.id = si.file_id
+        JOIN portfolio_projects sp ON sp.id = si.project_id
+        JOIN professionals spr ON spr.id = sp.professional_id
+        JOIN users su ON su.id = spr.user_id
+       WHERE ${sql.unsafe(imagePublicSql('si', 'f', 'sp', 'spr', 'su'))}
+         ${viewerId ? sql`AND ${sql.unsafe(notBlockedSql('viewer.id', 'spr.user_id'))}` : sql``}
+       ORDER BY si.id
+       LIMIT 1`;
+    if (!f) return null;
+    const image = await publicImage(this.storage, f, 'thumb', `Work by ${f.by_name}`);
+    return image ? { image_id: f.image_id, image } : null;
   }
 
   /** The five commonest styles of the look's photos, from their public projects. */

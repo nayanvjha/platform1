@@ -265,6 +265,7 @@ describe('route coverage', () => {
       'GET /api/v1/community/status optional',
       'GET /api/v1/conversations session',
       'GET /api/v1/conversations/:id session',
+      'GET /api/v1/conversations/:id/look session',
       'GET /api/v1/conversations/:id/consultation session',
       'GET /api/v1/conversations/:id/messages session',
       'GET /api/v1/conversations/:id/pro-documents session',

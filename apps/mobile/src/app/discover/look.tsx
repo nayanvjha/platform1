@@ -1,4 +1,4 @@
-import type { LookResult, LookResults } from '@tatva/contracts';
+import type { LookQuery, LookResult, LookResults } from '@tatva/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
@@ -9,12 +9,13 @@ import { firstName } from '@/components/discovery/copy';
 import { useMessageAction } from '@/components/discovery/MessageAction';
 import { ProfessionalCard } from '@/components/discovery/ProfessionalCard';
 import { CardSkeletons, openProfile } from '@/components/discovery/ResultParts';
-import { RemovableChip } from '@/components/Display';
+import { FilterChip, RemovableChip } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
 import { forLook } from '@/lib/for-look';
+import { useProjectCity } from '@/lib/project-city';
 import { useCardBadges } from '@/lib/trust-badges';
 import { color, radius, size, space } from '@/theme';
 
@@ -33,6 +34,8 @@ const COPY = {
   noStyle: 'There is no style here to match.',
   shown: (n: number, total: number) => `Showing ${n} of ${total} professionals`,
   browse: 'Browse all professionals',
+  anyCity: 'Any city',
+  more: 'Show more professionals',
   offline: 'You are offline. Connect to find professionals.',
   failed: 'Could not load professionals.',
   gone: 'This is no longer available.',
@@ -44,27 +47,51 @@ const COPY = {
  * match, each with the recorded reasons. Nothing is sent until the member sends a message.
  */
 export default function LookScreen() {
-  const params = useLocalSearchParams<{ board?: string; image?: string }>();
+  const params = useLocalSearchParams<{
+    board?: string;
+    image?: string;
+    style?: string;
+    project?: string;
+  }>();
+  // A Tatva AI concept names its chosen style; it has no board or photo of its own.
+  const concept = uuid(params.style);
   const board = uuid(params.board);
   const image = board ? undefined : uuid(params.image);
   const offline = useOffline();
   /** Null until a chip is removed: the server then reads the look's own styles. */
-  const [styleIds, setStyleIds] = useState<string[] | null>(null);
+  const [styleIds, setStyleIds] = useState<string[] | null>(concept ? [concept] : null);
+  /** Undefined until the member picks: the project's city is used. Null is "Any city". */
+  const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  const [cities, setCities] = useState<LookResults['cities']>([]);
+  const projectCity = useProjectCity(uuid(params.project), cities);
+  const city = picked === undefined ? projectCity : picked;
+  const [paged, setPaged] = useState<{
+    key: string;
+    results: LookResult[];
+    next: number | null;
+    busy: boolean;
+  } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const key = JSON.stringify([board, image, styleIds, attempt]);
+  const key = JSON.stringify([board, image, styleIds, city, attempt]);
   const [settled, setSettled] = useState<{
     key: string;
     data: LookResults | null;
     gone: boolean;
   } | null>(null);
+  const query = (): LookQuery => ({
+    ...(board ? { board_id: board } : {}),
+    ...(image ? { portfolio_image_id: image } : {}),
+    ...(styleIds ? { style_ids: styleIds } : {}),
+    ...(city ? { city } : {}),
+  });
   useEffect(() => {
     let live = true;
-    forLook({
-      ...(board ? { board_id: board } : {}),
-      ...(image ? { portfolio_image_id: image } : {}),
-      ...(styleIds ? { style_ids: styleIds } : {}),
-    })
-      .then((data) => live && setSettled({ key, data, gone: false }))
+    forLook(query())
+      .then((data) => {
+        if (!live) return;
+        setCities(data.cities);
+        setSettled({ key, data, gone: false });
+      })
       .catch(
         (e) =>
           live && setSettled({ key, data: null, gone: e instanceof ApiError && e.status === 404 }),
@@ -72,10 +99,38 @@ export default function LookScreen() {
     return () => {
       live = false;
     };
-  }, [key, board, image, styleIds]);
+    // `key` holds everything `query` reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
   const current = settled?.key === key ? settled : null;
   const data = current?.data ?? null;
-  const badges = useCardBadges(data?.results.map((r) => r.card.id) ?? []);
+  const more = paged?.key === key ? paged : null;
+  const results = data ? [...data.results, ...(more?.results ?? [])] : [];
+  const next = more ? more.next : (data?.next_offset ?? null);
+  const loadMore = () => {
+    if (next === null || more?.busy) return;
+    const before = more?.results ?? [];
+    setPaged({ key, results: before, next, busy: true });
+    forLook({ ...query(), offset: next })
+      .then((page) =>
+        setPaged({
+          key,
+          results: [...before, ...page.results],
+          next: page.next_offset,
+          busy: false,
+        }),
+      )
+      .catch(() => setPaged({ key, results: before, next, busy: false }));
+  };
+  /** What the member may send with an enquiry: ids only, and only when they press Send. */
+  const look = data
+    ? new URLSearchParams({
+        source: board ? 'board' : image ? 'idea' : 'concept',
+        ...(data.look_image ? { image: data.look_image.image_id } : {}),
+        styles: data.applied.styles.map((s) => s.id).join(','),
+      }).toString()
+    : '';
+  const badges = useCardBadges(results.map((r) => r.card.id));
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -91,6 +146,32 @@ export default function LookScreen() {
           />
         ) : (
           <>
+            {data.look_image ? (
+              <Image
+                source={{ uri: data.look_image.image.url }}
+                style={styles.lookImage}
+                accessibilityLabel={data.look_image.image.alt}
+              />
+            ) : null}
+            {data.cities.length > 0 ? (
+              <View style={styles.chips} accessibilityRole="radiogroup">
+                <FilterChip
+                  label={COPY.anyCity}
+                  selected={city === null}
+                  onPress={() => setPicked(null)}
+                  single
+                />
+                {data.cities.map((c) => (
+                  <FilterChip
+                    key={c.slug}
+                    label={c.name}
+                    selected={city === c.slug}
+                    onPress={() => setPicked(c.slug)}
+                    single
+                  />
+                ))}
+              </View>
+            ) : null}
             {data.applied.styles.length > 0 ? (
               <View style={styles.chips}>
                 {data.applied.styles.map((s) => (
@@ -125,13 +206,21 @@ export default function LookScreen() {
             ) : (
               <>
                 <Text variant="label" accessibilityLiveRegion="polite">
-                  {data.total > data.results.length
-                    ? COPY.shown(data.results.length, data.total)
+                  {data.total > results.length
+                    ? COPY.shown(results.length, data.total)
                     : COPY.count(data.total)}
                 </Text>
-                {data.results.map((r) => (
-                  <LookCard key={r.card.id} result={r} badges={badges[r.card.id]} />
+                {results.map((r) => (
+                  <LookCard key={r.card.id} result={r} badges={badges[r.card.id]} look={look} />
                 ))}
+                {next !== null ? (
+                  <Button
+                    label={COPY.more}
+                    variant="tertiary"
+                    loading={more?.busy ?? false}
+                    onPress={loadMore}
+                  />
+                ) : null}
                 <Text variant="small" tone="secondary">
                   {data.sorted_by}
                 </Text>
@@ -144,10 +233,21 @@ export default function LookScreen() {
   );
 }
 
-function LookCard({ result, badges }: { result: LookResult; badges?: string }) {
+function LookCard({
+  result,
+  badges,
+  look,
+}: {
+  result: LookResult;
+  badges?: string;
+  look: string;
+}) {
   const { card, reasons, photos } = result;
   const first = firstName(card.display_name);
-  const contact = useMessageAction(first, `/professionals/${card.slug}`, { slug: card.slug });
+  const contact = useMessageAction(first, `/professionals/${card.slug}`, {
+    slug: card.slug,
+    lookQuery: look,
+  });
   const shown = { ...card, why: reasons.slice(0, 2) };
   return (
     <View style={styles.result}>
@@ -182,6 +282,7 @@ function LookCard({ result, badges }: { result: LookResult; badges?: string }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bgPage },
   content: { paddingHorizontal: size.gutter, paddingVertical: space[16], gap: space[16] },
+  lookImage: { width: 72, height: 72, borderRadius: radius.img },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   result: { gap: space[8] },
   photos: { flexDirection: 'row', gap: space[8] },

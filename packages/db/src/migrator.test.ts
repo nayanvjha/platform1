@@ -290,6 +290,8 @@ describe('migrations', () => {
       '0331',
       // HZ-06: the worker may erase a member's saved searches.
       '0332',
+      // INT-03: the look sent with an enquiry.
+      '0333',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

@@ -29,6 +29,7 @@ export const LookQuery = z
     /** When present, replaces the styles read from the board or photo (chips the member kept). */
     style_ids: z.array(id).max(LOOK_STYLE_MAX).optional(),
     budget_band: ProBudgetBand.optional(),
+    offset: z.number().int().min(0).max(500).optional(),
     limit: z.number().int().min(1).max(LOOK_PAGE_MAX).optional(),
   })
   .strict()
@@ -53,6 +54,12 @@ export const LookResults = z
   .object({
     results: z.array(LookResult),
     total: z.number().int().min(0),
+    /** The `offset` of the next page, or null. */
+    next_offset: z.number().int().min(1).nullable(),
+    /** Cities where at least one listed professional of this trade works, for the city picker. */
+    cities: z.array(z.object({ slug: z.string(), name: z.string() }).strict()),
+    /** The photo of the look, the one a member may send with an enquiry. */
+    look_image: z.object({ image_id: id, image: PublicImage }).strict().nullable(),
     applied: z
       .object({
         trade: z.object({ slug: z.string(), name: z.string() }).strict(),
@@ -68,3 +75,25 @@ export const LookResults = z
   })
   .strict();
 export type LookResults = z.infer<typeof LookResults>;
+
+/** What an enquiry may carry from a look: one public photo and styles, only on Send. */
+export const EnquiryLookInput = z
+  .object({
+    portfolio_image_id: id.optional(),
+    style_ids: z.array(id).max(LOOK_STYLE_MAX).optional(),
+    source: z.enum(['board', 'idea', 'concept']),
+  })
+  .strict();
+export type EnquiryLookInput = z.infer<typeof EnquiryLookInput>;
+
+/** `GET /conversations/:id/look`: its own route, so strict conversation parsers are unchanged. */
+export const EnquiryLook = z
+  .object({
+    source: z.enum(['board', 'idea', 'concept']),
+    styles: z.array(z.string()),
+    image: PublicImage.nullable(),
+    /** Whose work the photo is. */
+    credit: z.string().nullable(),
+  })
+  .strict();
+export type EnquiryLook = z.infer<typeof EnquiryLook>;

@@ -40,6 +40,8 @@ export function useMessageAction(
     ideaId?: string;
     /** M-03 from ST-02 carries the design id (TC-2, D-TC-16). */
     designId?: string;
+    /** INT-03: the look to offer on M-03, as `source=&image=&styles=` ids. */
+    lookQuery?: string;
   } = { slug: null },
 ): {
   onMessage: () => void;
@@ -53,8 +55,10 @@ export function useMessageAction(
   const withIdea = (to: string) =>
     !to.startsWith('/messages/new/')
       ? to
-      : target.designId
-        ? `${to}?from=studio&design=${target.designId}`
+      : target.lookQuery
+        ? `${to}?from=look&${target.lookQuery}`
+        : target.designId
+          ? `${to}?from=studio&design=${target.designId}`
         : target.ideaId
           ? `${to}?from=idea&idea=${target.ideaId}`
           : to;
@@ -62,7 +66,7 @@ export function useMessageAction(
     if (!me) {
       signInFlow.startGated(
         PROFILE.signInContext(first),
-        slug ? `/messages/new/${slug}` : returnTo,
+        slug ? withIdea(`/messages/new/${slug}`) : returnTo,
       );
       router.push('/sign-in');
     } else if (me.active_role === 'professional') {
