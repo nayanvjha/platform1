@@ -1,5 +1,5 @@
 import NetInfo from '@react-native-community/netinfo';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 /**
  * A-15 connection state, one NetInfo subscription shared by every screen.
@@ -40,6 +40,24 @@ const snapshot = () => current;
 
 export function useConnection(): Connection {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
+}
+
+/**
+ * PT-03 FR-7: a screen showing a saved copy (or an offline error) reads again by itself when the
+ * connection returns. `active` is true only while it does, so a live screen never reloads for it.
+ */
+export function useOnReconnect(active: boolean, onOnline: () => void): void {
+  const connection = useConnection();
+  const before = useRef(connection);
+  const latest = useRef(onOnline);
+  useEffect(() => {
+    latest.current = onOnline;
+  });
+  useEffect(() => {
+    const was = before.current;
+    before.current = connection;
+    if (active && was !== 'online' && connection === 'online') latest.current();
+  }, [active, connection]);
 }
 
 /** Asked once, outside React: is there no working connection at this moment? */

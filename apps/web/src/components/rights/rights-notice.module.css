@@ -1,0 +1,50 @@
+/* PT-10 FR-5: the public rights notice form, one reading column on the public shell's tokens. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-24);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+}
+
+.hint {
+  margin: 0;
+  color: var(--tv-text-secondary);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tv-space-12);
+  min-height: var(--tv-target-min);
+}
+
+.check input {
+  margin-top: var(--tv-space-4);
+}
+
+.error {
+  margin: 0;
+  color: var(--tv-status-danger-text);
+}
+
+.done {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-24);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+}
+
+/* The honeypot sits off screen; people never see or reach it. */
+.trap {
+  position: absolute;
+  left: -10000px;
+  width: var(--tv-border-width-hairline);
+  height: var(--tv-border-width-hairline);
+  overflow: hidden;
+}

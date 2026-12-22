@@ -10,7 +10,7 @@ import {
   type Project,
   type ProjectSide,
 } from '@tatva/contracts';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -52,6 +52,7 @@ import {
 import { photoSource, todayIst } from './milestone-api';
 import { DateField } from './MilestoneParts';
 import { counterpartOf } from './ProjectHomeScreen';
+import { jobHref } from '@/lib/project-routes';
 
 type Load =
   | { kind: 'loading' }
@@ -99,8 +100,7 @@ export function IssueDetailScreen({ id, issueId }: { id: string; issueId: string
   }, [id, issueId, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
 
-  const back = () =>
-    router.canGoBack() ? router.back() : router.replace(`/record/${id}/issues` as Href);
+  const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id, ['issues'])));
 
   if (load.kind !== 'ready') {
     return (

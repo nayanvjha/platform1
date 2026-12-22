@@ -77,6 +77,8 @@ export const REPORT_TARGET_LABEL: Readonly<Record<ReportTarget, string>> = {
   plan_comment: 'Plan comment',
   // W4.01: a job (project record) reported from the phone.
   project: 'Job',
+  // HZ-05: a review of a professional.
+  review: 'Review',
 };
 
 /** The provenance a run carries (`AiProvenance` plus the capability it ran for). */

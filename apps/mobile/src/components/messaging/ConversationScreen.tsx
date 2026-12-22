@@ -59,6 +59,7 @@ import {
   NewMessagePill,
   SystemLine,
 } from './ThreadParts';
+import { startJobHref } from '@/lib/project-routes';
 
 /** How close to the end counts as "at the bottom" (points). */
 const BOTTOM_SLACK = 48;
@@ -682,7 +683,7 @@ function Loaded({
         project={project}
         onStartProject={() => {
           setSheet(null);
-          router.push(`/record/new/${id}`);
+          router.push(startJobHref(id));
         }}
       />
       {flags.boards ? (
