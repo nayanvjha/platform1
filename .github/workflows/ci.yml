@@ -566,6 +566,15 @@ jobs:
         env:
           CI: 'true'
           NAV_V3_E2E: 'on'
+      # UX-08: the signed-in website with stubbed data (axe at 1440, 820 and 390, keyboard, reply,
+      # sign-in return), then the same pages with the member shell switch off.
+      - name: Member shell specs (MEMBER_E2E=on, then off)
+        run: |
+          pnpm --filter @tatva/web exec playwright test e2e/member-shell.spec.ts --project=desktop
+          MEMBER_E2E=off pnpm --filter @tatva/web exec playwright test e2e/member-shell.spec.ts --project=desktop
+        env:
+          CI: 'true'
+          MEMBER_E2E: 'on'
       - name: Upload the canvas report
         if: failure()
         uses: actions/upload-artifact@v4
