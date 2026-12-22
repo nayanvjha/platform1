@@ -371,6 +371,8 @@ describe('the project behind the request', () => {
   };
 
   beforeAll(async () => {
+    // Sharing from a project needs the project spine.
+    await setFlag('features.project_spine', true);
     await setFlag('features.enquiry_project_share', true);
     await setting('features.ai', { enabled: true });
     await setting('features.flags', { overrides: {} });
