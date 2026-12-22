@@ -12,8 +12,20 @@ import { PROFESSIONAL_RATE_BASIS_LABEL } from '@tatva/core';
 /**
  * HZ-06 on the web: the directory v2 filters live in the page URL (ids and codes only, never the
  * search text), so a filtered list can be shared and the back button keeps it. Anything malformed
- * in the URL is dropped rather than sent.
+ * in the URL is dropped rather than sent. The pincode is never in the URL, in or out: it is held in
+ * a session cookie and sent in the POST body.
  */
+export const PINCODE_COOKIE = 'tatva_dir_pincode';
+
+/** A query string or submitted form, in the shape Next gives a page's search params. */
+export function rawFrom(source: {
+  keys(): IterableIterator<string>;
+  getAll(name: string): unknown[];
+}): Record<string, string[]> {
+  return Object.fromEntries(
+    [...source.keys()].map((k) => [k, source.getAll(k).filter((v) => typeof v === 'string')]),
+  ) as Record<string, string[]>;
+}
 export interface DirectoryParams {
   budget: ProBudgetBand | null;
   languages: WorkLanguage[];
@@ -39,6 +51,7 @@ const many = (v: string | string[] | undefined) =>
 
 export function directoryParams(
   raw: Record<string, string | string[] | undefined>,
+  heldPincode?: string | null,
 ): DirectoryParams {
   const budget = ProBudgetBand.safeParse(one(raw.budget));
   const languages = many(raw.lang)
@@ -46,7 +59,7 @@ export function directoryParams(
     .filter((r) => r.success)
     .map((r) => r.data);
   const replies = one(raw.replies);
-  const pincode = DirectoryPincode.safeParse(one(raw.pincode));
+  const pincode = DirectoryPincode.safeParse(heldPincode ?? undefined);
   const cursor = one(raw.cursor);
   return {
     budget: budget.success ? budget.data : null,
@@ -85,7 +98,6 @@ export function directoryQuery(p: DirectoryParams, cursor: string | null): strin
   if (p.budget) q.set('budget', p.budget);
   for (const l of p.languages) q.append('lang', l);
   if (p.replies) q.set('replies', String(p.replies));
-  if (p.pincode) q.set('pincode', p.pincode);
   if (p.trade) q.set('trade', p.trade);
   if (p.area) q.set('area', p.area);
   for (const s of p.styles) q.append('style', s);

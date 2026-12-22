@@ -1,0 +1,90 @@
+import { LookQuery, LookResults, MEMBER_SESSION_COOKIE } from '@tatva/contracts';
+import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { LookView } from '@/components/directory/LookView';
+import { MemberLook } from '@/components/directory/MemberLook';
+import { publicPost } from '@/lib/public-api';
+import { readAppFeatures, siteFeatures } from '@/lib/site-features';
+import styles from '../professionals.module.css';
+
+export const metadata: Metadata = {
+  title: { absolute: 'Professionals for this look | Tatva' },
+  robots: { index: false, follow: false },
+};
+export const dynamic = 'force-dynamic';
+
+const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);
+
+/** INT-03: professionals for a photo, a board or a style (404 while `mvx_look_search` is off). */
+export default async function LookPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const [app, features] = await Promise.all([readAppFeatures(), siteFeatures()]);
+  if (app?.flags.mvx_look_search?.state !== 'on') notFound();
+  // Ids and a city slug only; anything else is refused by the contract.
+  const style = one(params.style);
+  const parsed = LookQuery.safeParse({
+    ...(params.board ? { board_id: one(params.board) } : {}),
+    ...(params.image ? { portfolio_image_id: one(params.image) } : {}),
+    ...(style ? { style_ids: [style] } : {}),
+    ...(params.city ? { city: one(params.city) } : {}),
+    ...(params.offset ? { offset: Number(one(params.offset)) } : {}),
+  });
+  if (!parsed.success) notFound();
+  const query = parsed.data;
+  const member = features.memberShell && !!(await cookies()).get(MEMBER_SESSION_COOKIE);
+  const res = member ? null : await publicPost('/professionals/for-look', query, LookResults);
+  if (res?.kind === 'gone') notFound();
+  if (res?.kind === 'failed') throw new Error(`for-look ${res.status}`);
+  const href = (city: string | null, offset?: number) => {
+    const q = new URLSearchParams();
+    for (const k of ['board', 'image', 'style'] as const) {
+      const v = one(params[k]);
+      if (v) q.set(k, v);
+    }
+    if (city) q.set('city', city);
+    if (offset) q.set('offset', String(offset));
+    return `/professionals/look?${q.toString()}`;
+  };
+  return (
+    <section className={styles.page} aria-labelledby="look-title">
+      <h1 id="look-title" className="t-title-1">
+        Professionals for this look
+      </h1>
+      {member ? (
+        <MemberLook query={query} shortlistOn={app.flags.mvx_shortlist?.state === 'on'} />
+      ) : res?.kind === 'ok' ? (
+        <LookView
+          data={res.data}
+          results={res.data.results}
+          cityPicker={
+            <nav aria-label="City">
+              {[{ slug: null, name: 'Any city' }, ...res.data.cities].map((c) => (
+                <Link
+                  key={c.name}
+                  className={styles.more}
+                  href={href(c.slug)}
+                  aria-current={(query.city ?? null) === c.slug ? 'true' : undefined}
+                >
+                  {c.name}
+                </Link>
+              ))}
+            </nav>
+          }
+          more={
+            res.data.next_offset !== null ? (
+              <Link className={styles.more} href={href(query.city ?? null, res.data.next_offset)}>
+                Next professionals
+              </Link>
+            ) : null
+          }
+        />
+      ) : null}
+    </section>
+  );
+}
