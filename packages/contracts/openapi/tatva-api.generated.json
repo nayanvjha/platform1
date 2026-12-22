@@ -7248,6 +7248,38 @@
                   "additionalProperties": false
                 },
                 "maxItems": 20
+              },
+              "area_sqft": {
+                "type": "integer"
+              },
+              "budget_band": {
+                "type": "string",
+                "enum": [
+                  "under_5l",
+                  "5_to_15l",
+                  "15_to_40l",
+                  "40l_plus"
+                ]
+              },
+              "scope": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "full_home",
+                    "kitchen_only",
+                    "single_room",
+                    "renovation",
+                    "new_build",
+                    "furniture_only",
+                    "bathroom",
+                    "false_ceiling",
+                    "painting",
+                    "lighting"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 5
               }
             },
             "required": [
@@ -97322,6 +97354,35 @@
                       "brief",
                       "board_ids",
                       "plan_ids"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "look": {
+                    "type": "object",
+                    "properties": {
+                      "portfolio_image_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "style_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "maxItems": 5
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "board",
+                          "idea",
+                          "concept"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "source"
                     ],
                     "additionalProperties": false
                   }
