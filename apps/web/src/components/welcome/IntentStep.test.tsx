@@ -6,9 +6,9 @@ import { EMPTY_DRAFT, IntentStep, landingHref } from './IntentStep';
 import { WelcomeFlow } from './WelcomeFlow';
 
 /** UX-05: the web intent step. TEST FIXTURES only. */
-const fetchMock = vi.fn<(...a: unknown[]) => Promise<unknown>>();
+const fetchMock = vi.fn<(path: string, schema?: unknown, init?: unknown) => Promise<unknown>>();
 vi.mock('@/lib/member-api', () => ({
-  memberFetch: (...a: unknown[]) => fetchMock(...a),
+  memberFetch: (path: string, schema?: unknown, init?: unknown) => fetchMock(path, schema, init),
 }));
 
 let host: HTMLDivElement;
