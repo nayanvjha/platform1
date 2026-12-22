@@ -16,7 +16,9 @@ import {
   type CanonicalSlug,
   type ProfessionalCount,
   type ProfessionalExtras,
+  type PublicClaims,
   type ProfessionalList,
+  type ProfessionalPage,
   type ProfessionalProfile,
   type ProfessionalPreview,
 } from '@tatva/contracts';
@@ -124,6 +126,23 @@ export class DiscoveryController {
     return found;
   }
 
+  /** HZ-03 part 2: verified and self-declared claims, public exactly when the profile is. */
+  @Get(':slug/claims')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L14)
+  async claims(
+    @Param('slug') slug: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<PublicClaims | CanonicalSlug> {
+    const found = await this.publicReads.claims(slug);
+    if ('canonicalSlug' in found) {
+      res.status(301);
+      res.setHeader('Location', `/api/v1/professionals/${found.canonicalSlug}/claims`);
+      return { canonical_slug: found.canonicalSlug };
+    }
+    return found;
+  }
+
   /** Logo, qualifications and typical prices: public exactly when the profile is (D-PM-06). */
   @Get(':slug/extras')
   @Access({ realm: 'app', auth: 'optional' })
@@ -138,6 +157,27 @@ export class DiscoveryController {
       res.setHeader('Location', `/api/v1/professionals/${found.canonicalSlug}/extras`);
       return { canonical_slug: found.canonicalSlug };
     }
+    return found;
+  }
+
+  /**
+   * HZ-07: the self-declared facts of the profile page v2, public exactly when the profile is.
+   * Cached for a minute by browsers and the web's server renderer (section 8).
+   */
+  @Get(':slug/page')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L14)
+  async page(
+    @Param('slug') slug: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ProfessionalPage | CanonicalSlug> {
+    const found = await this.publicReads.page(slug);
+    if ('canonicalSlug' in found) {
+      res.status(301);
+      res.setHeader('Location', `/api/v1/professionals/${found.canonicalSlug}/page`);
+      return { canonical_slug: found.canonicalSlug };
+    }
+    res.setHeader('Cache-Control', 'public, max-age=60');
     return found;
   }
 }

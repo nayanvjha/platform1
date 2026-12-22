@@ -76,6 +76,8 @@ import { ReadingPanel } from './ReadingPanel';
 import { ReferenceSection } from './ReferenceSlots';
 import { useRegionEdit } from './RegionEdit';
 import { ResultActionRow } from './ResultActions';
+import { ResultsRefine } from './ResultsRefine';
+import { proposalCost } from './proposal';
 import { SendToBoardSheet } from './SendToBoardSheet';
 import { DesignDetailsSheet } from './DesignDetails';
 import { DesignStatusChip, useDesignStatuses } from './DesignStatusChip';
@@ -600,14 +602,34 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const offline = useIsOffline();
   const features = useFeatures();
   const looks = useLooks(featureOn(features, 'mvx_ai_looks'));
+  const resultsOn = featureOn(features, 'mvx_ai_results');
+  // AI-08 "Another look": the press is in flight, and whether the last one failed. The ref makes
+  // a double tap one press; the key is minted once per confirmed press (its idempotency key).
+  const [looking, setLooking] = useState(false);
+  const [lookFailed, setLookFailed] = useState(false);
+  const lookPress = useRef<string | null>(null);
   // AI-10: the room design allowance for the footer line while `mvx_ai_allowance` is on.
-  const allowanceLoad = useAiAllowance(featureOn(features, 'mvx_ai_allowance')).load;
-  const roomAllowance =
+  const allowanceState = useAiAllowance(featureOn(features, 'mvx_ai_allowance'));
+  const allowanceLoad = allowanceState.load;
+  const allowanceOf = (cap: 'room_redesign' | 'room_edit') =>
     allowanceLoad?.kind === 'ready'
-      ? (allowanceLoad.allowance.capabilities.find((c) => c.capability === 'room_redesign') ?? null)
+      ? (allowanceLoad.allowance.capabilities.find((c) => c.capability === cap) ?? null)
       : null;
+  const roomAllowance = allowanceOf('room_redesign');
   const ai = useWorkspaceAi();
   const ws = useWorkspaceProject(projectId);
+  // AI-08 (found on the phone: "20 of 20" after a design was made): a use counts when the worker
+  // starts the run, so the allowance is read again whenever a run or an edit changes state.
+  const runsKey = [
+    ...(ws.project?.runs ?? []).map((r) => `${r.run_id}:${r.status}`),
+    ...(ws.project?.edits ?? []).map((e) => `${e.id}:${e.status}`),
+  ].join(',');
+  const reloadAllowance = allowanceState.reload;
+  const seenRuns = useRef<string | null>(null);
+  useEffect(() => {
+    if (seenRuns.current !== null && seenRuns.current !== runsKey) reloadAllowance();
+    seenRuns.current = runsKey;
+  }, [runsKey, reloadAllowance]);
   const reading = useReadingControls(ws, features, offline);
   const { roomTypes, styleLoad } = useWorkspaceData();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -725,6 +747,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     offline: offline || ws.cachedAt !== null,
     paused: !!ai.status && (ai.status.paused || !ai.status.enabled),
     send: ws.sendTurn,
+    confirm: ws.confirmTurn,
+    decline: ws.cancelTurn,
     loadEarlier: ws.olderTurns,
     askConsent: ai.askConsent,
   });
@@ -1132,115 +1156,153 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           },
         }
       : undefined;
+  // AI-08 (`mvx_ai_results`): the Refine line under the picture, where the chat is on.
+  const variationsOn = resultsOn && featureState(features, 'redesign_variations') === 'on';
+  const lookVersion = variationsOn && sel.image?.ai ? targetVersion : null;
+  // AI-08: one chat box on the result screen (the sheet's composer); "Another look" asks first.
+  const inlineRefine =
+    resultsOn && sel.image?.ai && lookVersion ? (
+      <ResultsRefine
+        anotherLook={{
+          busy: looking,
+          failed: lookFailed,
+          disabled: readOnly || looking || active !== null,
+          cost: proposalCost('generate', roomAllowance, p.uses.remaining ?? null),
+          onPress: () =>
+            ai.withConsent(() => {
+              // One press at a time, whatever the taps: the ref is set before any await.
+              if (lookPress.current !== null) return;
+              const press = uuidV4();
+              lookPress.current = press;
+              setLooking(true);
+              setLookFailed(false);
+              void workspaceApi.variations(p.id, lookVersion.id, press).then((r) => {
+                lookPress.current = null;
+                setLooking(false);
+                if (r.ok) ws.reload();
+                else setLookFailed(true);
+              });
+            }),
+        }}
+      />
+    ) : null;
+  // AI-08: the cost line on a chat proposal, from the server's allowance and uses.
+  const chatCost = (kind: 'generate' | 'edit') =>
+    kind === 'edit'
+      ? proposalCost('edit', allowanceOf('room_edit'), p.edit_uses.remaining ?? null)
+      : proposalCost('generate', roomAllowance, p.uses.remaining ?? null);
   const resultRow = (controls: { openFull: () => void }) =>
     editPieces.open ? null : (
-      <ResultActionRow
-        actions={actions}
-        readOnly={readOnly}
-        review={review}
-        saving={keeping}
-        moreLike={{ disabled: gen.disabled, line: gen.line }}
-        edit={editEntry}
-        onSave={() => {
-          if (target?.outputId) void keep(target.outputId);
-        }}
-        onShare={() => {
-          if (targetVersion) setSharing(targetVersion);
-        }}
-        onDownload={() => {
-          if (targetVersion) setExporting(targetVersion.id);
-        }}
-        onRefine={() => {
-          setSheetTab('chat');
-          controls.openFull();
-        }}
-        onMoreLike={moreLike}
-        photo={
-          photoTools && sel.image?.ai
-            ? {
-                notSetUp: p.edits_state === 'not_set_up',
-                onContinue:
-                  continueBase && p.edits_state !== 'off'
-                    ? () => {
-                        setCompare(false);
-                        edit.start(continueBase);
-                      }
-                    : null,
-              }
-            : undefined
-        }
-        onAll={p.versions.length > 0 ? () => setHistoryOpen(true) : undefined}
-        keepParts={
-          lockState.locks && sel.image?.ai && targetVersion?.made_with_ai
-            ? {
-                kept: keptLine(lockState.locks, targetVersion.id),
-                disabled: readOnly || review !== undefined,
-                onOpen: () => setKeepFor(targetVersion.id),
-              }
-            : undefined
-        }
-        onDetails={
-          sel.image?.ai && target?.outputId ? () => setDetailsFor(target.outputId) : undefined
-        }
-        project={
-          targetVersion
-            ? {
-                note: toProject.note,
-                onAdd: () =>
-                  toProject.open({
-                    kind: 'redesign_version',
-                    redesign_version_id: targetVersion.id,
-                    // The name the member sees here (the stored number also counts the photo).
-                    title: `${p.title}, ${nameOf(targetVersion)}`.slice(0, 120),
-                  }),
-              }
-            : undefined
-        }
-        problem={
-          sel.image?.ai && target?.outputId && targetRun
-            ? {
-                sent: target.outputId in problems,
-                onOpen: () => setProblemFor({ runId: targetRun, outputId: target.outputId! }),
-              }
-            : undefined
-        }
-        board={
-          sel.image?.ai && target?.outputId && targetRun
-            ? {
-                onOpen: () =>
-                  setBoardFor({
-                    runId: targetRun,
-                    outputId: target.outputId!,
-                    kept: actions.save === 'saved',
-                  }),
-              }
-            : undefined
-        }
-        moodboard={
-          sel.image?.ai && target?.outputId
-            ? { busy: makingBoard, onMake: () => makeMoodboard(target.outputId!) }
-            : undefined
-        }
-        tools={
-          sel.image?.ai && target && toolsOn(features).length > 0 ? (
-            <PictureTools
-              key={target.outputId ?? targetVersion?.id}
-              pictureId={(target.outputId ?? targetVersion?.id)!}
-              disabled={readOnly || review === 'held'}
-              withConsent={ai.withConsent}
-            />
-          ) : undefined
-        }
-        plan3d={
-          sel.image?.ai && target?.outputId && p.scene_state === 'on'
-            ? {
-                disabled: !planReading,
-                hint: planReading ? undefined : t('ws.plan3d.read_first'),
-                onOpen: () => openPlan(target.outputId!),
-              }
-            : undefined
-        }
-      />
+      <>
+        <ResultActionRow
+          actions={actions}
+          readOnly={readOnly}
+          review={review}
+          saving={keeping}
+          moreLike={{ disabled: gen.disabled, line: gen.line }}
+          edit={editEntry}
+          onSave={() => {
+            if (target?.outputId) void keep(target.outputId);
+          }}
+          onShare={() => {
+            if (targetVersion) setSharing(targetVersion);
+          }}
+          onDownload={() => {
+            if (targetVersion) setExporting(targetVersion.id);
+          }}
+          onRefine={() => {
+            setSheetTab('chat');
+            controls.openFull();
+          }}
+          onMoreLike={moreLike}
+          photo={
+            photoTools && sel.image?.ai
+              ? {
+                  notSetUp: p.edits_state === 'not_set_up',
+                  onContinue:
+                    continueBase && p.edits_state !== 'off'
+                      ? () => {
+                          setCompare(false);
+                          edit.start(continueBase);
+                        }
+                      : null,
+                }
+              : undefined
+          }
+          onAll={p.versions.length > 0 ? () => setHistoryOpen(true) : undefined}
+          keepParts={
+            lockState.locks && sel.image?.ai && targetVersion?.made_with_ai
+              ? {
+                  kept: keptLine(lockState.locks, targetVersion.id),
+                  disabled: readOnly || review !== undefined,
+                  onOpen: () => setKeepFor(targetVersion.id),
+                }
+              : undefined
+          }
+          onDetails={
+            sel.image?.ai && target?.outputId ? () => setDetailsFor(target.outputId) : undefined
+          }
+          project={
+            targetVersion
+              ? {
+                  note: toProject.note,
+                  onAdd: () =>
+                    toProject.open({
+                      kind: 'redesign_version',
+                      redesign_version_id: targetVersion.id,
+                      // The name the member sees here (the stored number also counts the photo).
+                      title: `${p.title}, ${nameOf(targetVersion)}`.slice(0, 120),
+                    }),
+                }
+              : undefined
+          }
+          problem={
+            sel.image?.ai && target?.outputId && targetRun
+              ? {
+                  sent: target.outputId in problems,
+                  onOpen: () => setProblemFor({ runId: targetRun, outputId: target.outputId! }),
+                }
+              : undefined
+          }
+          board={
+            sel.image?.ai && target?.outputId && targetRun
+              ? {
+                  onOpen: () =>
+                    setBoardFor({
+                      runId: targetRun,
+                      outputId: target.outputId!,
+                      kept: actions.save === 'saved',
+                    }),
+                }
+              : undefined
+          }
+          moodboard={
+            sel.image?.ai && target?.outputId
+              ? { busy: makingBoard, onMake: () => makeMoodboard(target.outputId!) }
+              : undefined
+          }
+          tools={
+            sel.image?.ai && target && toolsOn(features).length > 0 ? (
+              <PictureTools
+                key={target.outputId ?? targetVersion?.id}
+                pictureId={(target.outputId ?? targetVersion?.id)!}
+                disabled={readOnly || review === 'held'}
+                withConsent={ai.withConsent}
+              />
+            ) : undefined
+          }
+          plan3d={
+            sel.image?.ai && target?.outputId && p.scene_state === 'on'
+              ? {
+                  disabled: !planReading,
+                  hint: planReading ? undefined : t('ws.plan3d.read_first'),
+                  onOpen: () => openPlan(target.outputId!),
+                }
+              : undefined
+          }
+        />
+        {inlineRefine}
+      </>
     );
   // AHS-P06.6: under the first step's pictures; gone once the design step has run.
   const firstStepReady = newest?.concepts.some((k) => k.version_id !== null) ?? false;
@@ -1326,6 +1388,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               }
               below={
                 <ConceptStrip
+                  looks={resultsOn}
                   project={p}
                   selectedOutputId={conceptSelected?.outputId ?? null}
                   onSelect={(item) => {
@@ -1477,6 +1540,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   target={chatTarget}
                   refine={refineFirst}
                   memory={memory}
+                  costLine={chatCost}
+                  // AI-08: after Make it the sheet comes down so the picture being made shows.
+                  onMade={rest}
                   onMarkPart={
                     markTarget && p.edits_state !== 'off'
                       ? (words) => {
@@ -1510,6 +1576,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                     offline={readOnly}
                     selection={chatSelection}
                     send={ws.sendTurn}
+                    confirm={ws.confirmTurn}
+                    decline={ws.cancelTurn}
+                    costLine={chatCost}
                     loadEarlier={ws.olderTurns}
                     askConsent={ai.askConsent}
                     onFocus={openFull}
@@ -1683,6 +1752,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           )
         }
         footerAvoidsKeyboard={chatFooter && !editPieces.open}
+        sheetFollowsEnd={chatFooter}
       />
       {sharingOn ? (
         <RedesignShareSheet

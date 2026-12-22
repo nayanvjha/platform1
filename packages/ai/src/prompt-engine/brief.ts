@@ -10,7 +10,7 @@ import {
 } from '@tatva/contracts';
 import { resolveAutoStyles, resolveAutoStylesV2 } from './auto-styles';
 import { groundExplanation } from './explain';
-import { choiceSentences } from './sections';
+import { choiceSentences, colourWord } from './sections';
 import { specRoomLogic } from './sections-v3';
 
 /** Code-owned directions for a style without a spec (ARD 06 fallback, unchanged). */
@@ -104,8 +104,13 @@ export function directionFromSpec(
   roomKeys: readonly RoomLogicKey[],
   base: GenerationSpec,
 ): ConceptDesign {
-  const palette = rotate(s.palette, variant).slice(0, 6);
-  const materials = rotate(s.materials, variant).slice(0, 6);
+  // AI-08 follow-up (gen 7): colours the person names ("soft neutral tones") lead the palette.
+  const palette = wordPalette(base.prompt_text, rotate(s.palette, variant));
+  // AI-08 follow-up (gen 7): a material the person names ("warm oak cabinets") leads the list, so
+  // the direction does not ask for the style's own finish (matte lacquer) instead.
+  const materials = [
+    ...new Set([...wordMaterials(base.prompt_text), ...rotate(s.materials, variant)]),
+  ].slice(0, 6);
   const fl = s.furniture_language;
   const furniture = [fl[variant % fl.length]!, fl[(variant + 1) % fl.length]!];
   const lighting = rotate(s.lighting_approach, variant).slice(0, 2);
@@ -160,6 +165,153 @@ const STYLE_ALIASES: Partial<Record<string, string[]>> = {
 /** Slugs whose own words are too common to count as naming the style. */
 const WEAK_SLUGS = new Set(['minimal']);
 
+/** Material words too general to pick a style by (they say what, not which). */
+const GENERAL_MATERIAL_WORDS = new Set([
+  'wood',
+  'glass',
+  'stone',
+  'paper',
+  'metal',
+  'tile',
+  'painted',
+  'rough',
+  'sawn',
+  'black',
+  'white',
+  'light',
+  'polished',
+  'smoked',
+  'carved',
+  'raw',
+  'brushed',
+  'glazed',
+  'moulded',
+  'molded',
+  'exposed',
+  'clay',
+  'river',
+  'burl',
+  'field',
+  'veneer',
+  'inlay',
+  'reclaimed',
+  'handloom',
+]);
+/** Words that describe a material's tone; kept with it ("warm oak", not "oak"). */
+const MATERIAL_TONE =
+  /^(warm|light|dark|pale|natural|white|black|honey|smoked|brushed|polished|matte|raw|bleached|weathered)$/;
+
+/** The specific material words of the style library ("oak" from "light-oak", "brass"). */
+function libraryMaterialWords(): Set<string> {
+  const out = new Set<string>();
+  for (const st of STYLE_SPECS)
+    for (const m of st.materials)
+      for (const w of m.split('-')) if (w.length >= 3 && !GENERAL_MATERIAL_WORDS.has(w)) out.add(w);
+  return out;
+}
+
+/**
+ * AI-08 follow-up (gen 7, run 4c838ac9): the materials the person's own words name, as material
+ * slugs with a tone word kept ("warm oak cabinets" gives `warm-oak`), in the order they appear.
+ */
+export function wordMaterials(words: string | null | undefined): string[] {
+  const known = libraryMaterialWords();
+  const tokens = (words ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(' ');
+  const out: string[] = [];
+  tokens.forEach((w, i) => {
+    if (!known.has(w)) return;
+    const tone = i > 0 && MATERIAL_TONE.test(tokens[i - 1]!) ? `${tokens[i - 1]}-` : '';
+    out.push(`${tone}${w}`);
+  });
+  return [...new Set(out)].slice(0, 3);
+}
+
+/** Colour words a person uses, as the colour names `colourWord` gives a hex (tone dropped). */
+const COLOUR_TERMS: Record<string, readonly string[]> = {
+  neutral: ['white', 'beige', 'grey'],
+  neutrals: ['white', 'beige', 'grey'],
+  white: ['white'],
+  cream: ['white', 'beige'],
+  ivory: ['white', 'beige'],
+  beige: ['beige'],
+  sand: ['beige'],
+  taupe: ['beige', 'brown'],
+  grey: ['grey'],
+  gray: ['grey'],
+  charcoal: ['grey', 'black'],
+  black: ['black'],
+  brown: ['brown'],
+  green: ['green', 'olive'],
+  sage: ['green', 'olive'],
+  olive: ['olive'],
+  blue: ['blue'],
+  navy: ['blue'],
+  indigo: ['blue'],
+  teal: ['teal'],
+  red: ['red'],
+  terracotta: ['red', 'orange', 'brown'],
+  rust: ['red', 'orange', 'brown'],
+  pink: ['pink'],
+  blush: ['pink'],
+  yellow: ['yellow'],
+  mustard: ['yellow', 'olive'],
+  ochre: ['yellow', 'orange'],
+  orange: ['orange'],
+  purple: ['purple'],
+};
+
+/** The colour names in the person's words, in order (each a `colourWord` name, tone dropped). */
+export function wordColours(words: string | null | undefined): string[][] {
+  const tokens = (words ?? '')
+    .toLowerCase()
+    .replace(/[^a-z]+/g, ' ')
+    .trim()
+    .split(' ');
+  const out: string[][] = [];
+  for (const w of tokens) {
+    const names = COLOUR_TERMS[w];
+    if (names && !out.some((x) => x.join() === names.join())) out.push([...names]);
+  }
+  return out.slice(0, 3);
+}
+
+const baseColour = (hex: string) => colourWord(hex).replace(/^(pale|deep) /, '');
+
+/**
+ * AI-08 follow-up (gen 7): the colours the person names lead the direction's palette. Each named
+ * colour takes the style's own matching shade, else the first matching shade in the style library
+ * (no new colour values); the style's other colours follow. No colour words: the palette as it was.
+ */
+export function wordPalette(
+  words: string | null | undefined,
+  palette: readonly string[],
+): string[] {
+  const wanted = wordColours(words);
+  if (!wanted.length) return palette.slice(0, 6);
+  const library = STYLE_SPECS.flatMap((st) => st.palette);
+  const lead: string[] = [];
+  for (const names of wanted) {
+    const pick = (from: readonly string[]) =>
+      from.find((h) => names.includes(baseColour(h)) && !lead.includes(h));
+    const hex = pick(palette) ?? pick(library);
+    if (hex) lead.push(hex);
+  }
+  return [...new Set([...lead, ...palette])].slice(0, 6);
+}
+
+/** The library styles that use a material the person's words name (library order). */
+function materialStyles(words: string | null | undefined): StyleSpec[] {
+  const named = new Set(wordMaterials(words).map((m) => m.split('-').at(-1)!));
+  if (!named.size) return [];
+  return STYLE_SPECS.filter((st) =>
+    st.materials.some((m) => m.split('-').some((w) => named.has(w))),
+  );
+}
+
 /**
  * LIVE-02: the library styles the person's own words name, in the order they appear (for example
  * "Bright Scandinavian living room" names Scandinavian). With Auto, these become the candidates, so
@@ -194,24 +346,49 @@ export function candidateStyles(
   if (base.style_id) return [];
   const named = namedStyles(base.prompt_text).slice(0, Math.max(1, count));
   if (named.length) return named;
-  if (o.autoStyles)
-    return resolveAutoStylesV2(o.reading ?? null, base.preferences, base.room_type, count, {
-      currentStyles: o.currentStyles,
-      avoid: o.autoStyles.avoid,
-      key: o.autoStyles.key,
-      ...(o.autoStyles.table ? { table: o.autoStyles.table } : {}),
-    })
-      .map((x) => styleSpec(x))
-      .filter((x): x is StyleSpec => !!x);
-  return resolveAutoStyles(
-    o.reading ?? null,
-    base.preferences,
-    base.room_type,
-    count,
-    o.currentStyles,
+  const auto = (
+    o.autoStyles
+      ? resolveAutoStylesV2(o.reading ?? null, base.preferences, base.room_type, count, {
+          currentStyles: o.currentStyles,
+          avoid: o.autoStyles.avoid,
+          key: o.autoStyles.key,
+          ...(o.autoStyles.table ? { table: o.autoStyles.table } : {}),
+        })
+      : resolveAutoStyles(
+          o.reading ?? null,
+          base.preferences,
+          base.room_type,
+          count,
+          o.currentStyles,
+        )
   )
     .map((x) => styleSpec(x))
     .filter((x): x is StyleSpec => !!x);
+  return withNamedMaterials(auto, base.prompt_text, count, o.autoStyles?.avoid ?? []);
+}
+
+/**
+ * AI-08 follow-up (gen 7): Auto chose Minimal (microcement, matte lacquer, grey) for "warm oak
+ * cabinets", and its direction beat the person's words. When the words name a material, Auto's
+ * picks that use it come first, then other library styles that use it; Auto's own picks fill the
+ * rest. Words that name no material leave Auto exactly as it was.
+ */
+function withNamedMaterials(
+  auto: StyleSpec[],
+  words: string,
+  count: number,
+  avoid: readonly string[],
+): StyleSpec[] {
+  // "More like this" still gets looks not shown before.
+  const fit = materialStyles(words).filter((x) => !avoid.includes(x.slug));
+  if (!fit.length || !auto.length) return auto;
+  const fits = new Set(fit.map((x) => x.slug));
+  const ordered = [
+    ...auto.filter((x) => fits.has(x.slug)),
+    ...fit.filter((x) => !auto.some((a) => a.slug === x.slug)),
+    ...auto.filter((x) => !fits.has(x.slug)),
+  ];
+  return ordered.slice(0, Math.max(auto.length, Math.min(count, ordered.length)));
 }
 
 /**

@@ -448,6 +448,11 @@ export const StudioSuggestQuery = z
       .min(1)
       .max(40)
       .regex(/^[\p{L}\p{M} -]+$/u, { message: 'letters_spaces_hyphens_only' }),
+    /**
+     * PT-06 (`mvx_search_v2`): the search box's scope. With it, matching cities come back in their
+     * own group (`cities`); without it the answer is unchanged for older clients.
+     */
+    scope: z.enum(['ideas', 'professionals', 'boards']).optional(),
   })
   .strict();
 export type StudioSuggestQuery = z.infer<typeof StudioSuggestQuery>;
@@ -462,7 +467,16 @@ export const StudioSuggestion = z
   .strict();
 export type StudioSuggestion = z.infer<typeof StudioSuggestion>;
 
-export const StudioSuggestList = z.object({ data: z.array(StudioSuggestion).max(20) }).strict();
+export const StudioSuggestList = z
+  .object({
+    data: z.array(StudioSuggestion).max(20),
+    /** PT-06: the Cities group, only when the query named a scope and `mvx_search_v2` is on. */
+    cities: z
+      .array(z.object({ slug: z.string(), label: z.string() }).strict())
+      .max(8)
+      .optional(),
+  })
+  .strict();
 export type StudioSuggestList = z.infer<typeof StudioSuggestList>;
 
 /** Popular and related searches (D-TC-66, D-TC-67): chips only, never counts, never text. */

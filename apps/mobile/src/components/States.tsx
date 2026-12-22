@@ -149,7 +149,7 @@ export function Skeleton({
             <View
               style={[
                 styles.bone,
-                { width: size.avatar.md, height: size.avatar.md, borderRadius: radius.ctl },
+                { width: size.avatar.md, height: size.avatar.md, borderRadius: radius.round },
               ]}
             />
           ) : null}
@@ -365,19 +365,33 @@ const A16_BODY =
  * store". With no store link on this device the button is absent and the paragraph ends with
  * the instruction. At 200 percent text the column scrolls and the button stays pinned.
  */
-export function ForceUpdateScreen({ onUpdate }: { onUpdate?: () => void }) {
+export function ForceUpdateScreen({
+  onUpdate,
+  onBack,
+}: {
+  onUpdate?: () => void;
+  /** UX-02 FR-8: a notice-opened update screen is not a forced one, so it offers a way out. */
+  onBack?: () => void;
+}) {
+  const update = onUpdate ? (
+    <Button
+      label="Update Tatva"
+      accessibilityLabel="Update Tatva, opens the store"
+      trailingIcon="external-link"
+      onPress={onUpdate}
+    />
+  ) : null;
+  const back = onBack ? <Button label="Not now" variant="tertiary" onPress={onBack} /> : null;
   return (
     <StatusScreen
       title="Time for an update."
       body={onUpdate ? A16_BODY : `${A16_BODY} Open the Play Store or App Store and update Tatva.`}
       action={
-        onUpdate ? (
-          <Button
-            label="Update Tatva"
-            accessibilityLabel="Update Tatva, opens the store"
-            trailingIcon="external-link"
-            onPress={onUpdate}
-          />
+        update || back ? (
+          <>
+            {update}
+            {back}
+          </>
         ) : undefined
       }
     />
@@ -444,7 +458,7 @@ const styles = StyleSheet.create({
   errorIcon: {
     width: size.emptyIconCircle,
     height: size.emptyIconCircle,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.surfaceRaised,
     borderWidth: size.hairline,
     borderColor: color.borderSubtle,

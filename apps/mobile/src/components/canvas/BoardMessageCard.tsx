@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   card: {
     gap: space[8],
     padding: space[12],
-    borderRadius: radius.img,
+    borderRadius: radius.card,
     backgroundColor: color.surfaceRaised,
     borderWidth: size.hairline,
     borderColor: color.borderSubtle,

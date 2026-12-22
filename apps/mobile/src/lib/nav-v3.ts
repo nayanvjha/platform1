@@ -3,6 +3,7 @@ import type { IconName } from '@tatva/icons/native';
 import type { Href } from 'expo-router';
 import { currentFeatures, featureOn, useFeatureSnapshot, type Features } from './features';
 import { startChoices, type StartChoiceId } from './start-choices';
+import { SHELL } from '@/components/nav/shell-copy';
 
 /**
  * SMC-16 (TATVA-DOCS/50 doc 19 section 3a): navigation V3 on the phone, behind `smc_nav_v3`. With
@@ -38,58 +39,148 @@ export function boardsHref(role: UserRole | null): Href {
   return role === 'professional' ? '/portfolio?segment=boards' : '/projects?segment=boards';
 }
 
+export type CreateChoiceId =
+  | 'redesign'
+  | 'inspiration'
+  | 'moodboard'
+  | 'professional'
+  | 'plan'
+  | 'continue'
+  | 'start_project'
+  | 'board'
+  | 'portfolio';
+
 export interface CreateChoice {
-  id: 'board' | 'moodboard' | 'portfolio' | StartChoiceId;
+  id: CreateChoiceId;
   icon: IconName;
   title: string;
   body: string;
   route: Href;
 }
 
-const START_ICON: Partial<Record<StartChoiceId, IconName>> = {
-  redesign: 'ai',
-  plan: 'plan-view',
-  professional: 'people',
-};
+/** What the sheet may need to know besides the switches: the member's most recent project. */
+export interface CreateContext {
+  /** The most recently updated project hub, or null when there is none (UX-02 FR-4). */
+  latestProject?: { id: string; name: string } | null;
+  /** Whether the project record is on, so "Start a project" has somewhere to go. */
+  projectsOn?: boolean;
+}
 
 /**
- * The Create sheet (3a.5), in its order. Every item opens a flow that works on this phone today:
- * one whose switch is off, or that is not built yet (templates, design questions, posts, search
- * with a photo), is absent, never greyed.
+ * The Create sheet (UX-02 FR-3), one function for the sheet and for Home's intent tiles (UX-04).
+ * A homeowner gets six intents in this order: Redesign my room with Tatva AI, Find inspiration,
+ * Create a moodboard, Find an architect or interior designer, Plan my home or upload a plan, and
+ * Continue my project (or "Start a project" while there is none). A professional gets Add a
+ * project, New board, Plan a home. Every item opens a flow that works on this phone today: one
+ * whose switch is off is absent, never greyed. Words come from `SHELL` (UX-09: English, Hindi draft).
  */
-export function createChoices(f: Features, boards: boolean, role: UserRole): CreateChoice[] {
-  const pro = role === 'professional';
+export function createChoices(
+  f: Features,
+  boards: boolean,
+  role: UserRole,
+  ctx: CreateContext = {},
+): CreateChoice[] {
+  const start = new Map(startChoices(f).map((c) => [c.id, c]));
   const out: CreateChoice[] = [];
-  if (boards)
-    out.push({
-      id: 'board',
-      icon: 'dashboard',
-      title: 'New board',
-      body: 'Collect photos, products and colours.',
-      route: '/boards/new',
-    });
-  // MB-01: one Moodboard entry; the start sheet opens over the Moodboards list.
-  if (featureOn(f, 'mvx_moodboard_entry') && featureOn(f, 'canvas_phone'))
-    out.push({
-      id: 'moodboard',
-      icon: 'layers',
-      title: 'Create a moodboard',
-      body: 'Compose photos, colours and notes for a room.',
-      route: '/moodboards?start=1',
-    });
-  if (pro)
-    out.push({
+  const add = (c: CreateChoice | null) => c && out.push(c);
+  const fromStart = (
+    id: StartChoiceId,
+    mine: Pick<CreateChoice, 'id' | 'icon' | 'title' | 'body'>,
+  ): CreateChoice | null => {
+    const c = start.get(id);
+    return c ? { ...mine, route: c.route as Href } : null;
+  };
+  // MB-01: with the one Moodboard entry on, the start sheet opens over the Moodboards list.
+  const moodboardEntry = featureOn(f, 'mvx_moodboard_entry') && featureOn(f, 'canvas_phone');
+  if (role === 'professional') {
+    add({
       id: 'portfolio',
       icon: 'gallery',
-      title: 'Add a project',
-      body: 'Show homeowners your finished work.',
+      title: SHELL.choices.portfolio.title,
+      body: SHELL.choices.portfolio.body,
       route: '/portfolio?add=1',
     });
-  const wanted: StartChoiceId[] = pro ? ['plan'] : ['redesign', 'plan', 'professional'];
-  for (const c of startChoices(f)) {
-    const icon = START_ICON[c.id];
-    if (icon && wanted.includes(c.id))
-      out.push({ id: c.id, icon, title: c.title, body: c.body, route: c.route });
+    if (boards)
+      add({
+        id: 'board',
+        icon: 'dashboard',
+        title: SHELL.choices.board.title,
+        body: SHELL.choices.board.body,
+        route: '/boards/new',
+      });
+    if (moodboardEntry)
+      add({
+        id: 'moodboard',
+        icon: 'layers',
+        title: SHELL.choices.moodboard.title,
+        body: SHELL.choices.moodboard.body,
+        route: '/moodboards?start=1',
+      });
+    add(
+      fromStart('plan', {
+        id: 'plan',
+        icon: 'plan-view',
+        title: SHELL.choices.planPro.title,
+        body: SHELL.choices.planPro.body,
+      }),
+    );
+    return out;
   }
+  add(
+    fromStart('redesign', {
+      id: 'redesign',
+      icon: 'ai',
+      title: SHELL.choices.redesign.title,
+      body: SHELL.choices.redesign.body,
+    }),
+  );
+  add(
+    fromStart('ideas', {
+      id: 'inspiration',
+      icon: 'discover',
+      title: SHELL.choices.inspiration.title,
+      body: SHELL.choices.inspiration.body,
+    }),
+  );
+  if (boards || moodboardEntry)
+    add({
+      id: 'moodboard',
+      icon: 'dashboard',
+      title: SHELL.choices.moodboard.title,
+      body: SHELL.choices.moodboard.body,
+      route: moodboardEntry ? '/moodboards?start=1' : '/boards/new',
+    });
+  add(
+    fromStart('professional', {
+      id: 'professional',
+      icon: 'people',
+      title: SHELL.choices.professional.title,
+      body: SHELL.choices.professional.body,
+    }),
+  );
+  add(
+    fromStart('plan', {
+      id: 'plan',
+      icon: 'plan-view',
+      title: SHELL.choices.plan.title,
+      body: SHELL.choices.plan.body,
+    }),
+  );
+  if (ctx.latestProject)
+    add({
+      id: 'continue',
+      icon: 'project',
+      title: SHELL.choices.continue.title,
+      body: ctx.latestProject.name,
+      route: { pathname: '/home-projects/[id]', params: { id: ctx.latestProject.id } },
+    });
+  else if (ctx.projectsOn)
+    add({
+      id: 'start_project',
+      icon: 'project',
+      title: SHELL.choices.startProject.title,
+      body: SHELL.choices.startProject.body,
+      route: '/home-projects',
+    });
   return out;
 }

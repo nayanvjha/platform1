@@ -9,6 +9,7 @@ import { ROOM_LABEL } from '@tatva/core';
 import {
   analysePlan,
   areaText,
+  isUnscaled,
   LOCK_ZONE_WORDS,
   type PlanAnalysis,
   roomSize,
@@ -69,6 +70,8 @@ export function roomRows(
   plan: PlanScene,
   units: SimpleUnits,
   links: readonly PlanRoomLink[] = [],
+  /** PS-02 (`mvx_plan_scale_gate` on): a level traced over an uncalibrated image shows no sizes. */
+  opts: { scaleGate?: boolean } = {},
 ): RoomRow[] {
   const byLevel = new Map<string, PlanAnalysis>();
   const an = (levelId: string) => {
@@ -87,8 +90,16 @@ export function roomRows(
     if (g?.polygon) {
       const xs = g.polygon.map((p) => p.x);
       const ys = g.polygon.map((p) => p.y);
-      size = roomSize(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), units);
-      area = areaText(g.net_area_mm2, units);
+      if (opts.scaleGate && isUnscaled(plan, room.level_id)) {
+        size = PLAN_APP.notScaled;
+      } else {
+        size = roomSize(
+          Math.max(...xs) - Math.min(...xs),
+          Math.max(...ys) - Math.min(...ys),
+          units,
+        );
+        area = areaText(g.net_area_mm2, units);
+      }
     }
     const source = roomProvenance(plan, room.id, a);
     const z = roomZone(plan, room.id, a);

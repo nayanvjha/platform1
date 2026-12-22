@@ -6,6 +6,7 @@ import {
   TURN_BUSY_REPLY,
   TURN_FALLBACK_REPLY,
   TURN_INJECTION_REPLY,
+  TURN_PROPOSAL_REPLY,
   TURN_PROVIDER_FAILED_REPLY,
   TURN_SACRED_QUESTION,
   TURN_SEGMENTS_STARTED,
@@ -471,5 +472,71 @@ describe('RR-5: the keep list and t2', () => {
     expect(TURN_PROMPT_T2.system).toContain('keep_list');
     expect(TURN_PROMPT_T2.system).toContain('what_stays');
     expect(TURN_PROMPT_T2.system).not.toBe(TURN_PROMPT_T1.system);
+  });
+});
+
+describe('AI-08: a held image step is a proposal', () => {
+  const heldTools = (): TurnTools => ({
+    ...tools(),
+    queue_generation: vi.fn(() =>
+      Promise.resolve({
+        ok: true as const,
+        held: true as const,
+        action: { kind: 'none' as const },
+      }),
+    ),
+    queue_edit: vi.fn(() =>
+      Promise.resolve({
+        ok: true as const,
+        held: true as const,
+        action: { kind: 'none' as const },
+      }),
+    ),
+  });
+  const RESTYLE: TurnStep = {
+    reply: 'Making a Japandi restyle now.',
+    intent: { kind: 'generate', direction: 'Japandi with more plants' },
+    planned_changes: ['Style: Japandi'],
+    keep: ['bed'],
+  };
+
+  it('an edit is planned, not queued, with the code-owned reply and its changes and keeps', async () => {
+    const t = heldTools();
+    const out = await workspaceTurn({
+      facts: facts(),
+      injection: false,
+      call: model(FLOOR),
+      tools: t,
+    });
+    expect(t.queue_edit).toHaveBeenCalledTimes(1);
+    expect(out).toMatchObject({
+      status: 'planned',
+      action: { kind: 'none' },
+      reply: TURN_PROPOSAL_REPLY,
+      planned_changes: ['Floor: light oak finish'],
+      keep: ['bed'],
+    });
+  });
+
+  it('a restyle is planned, never says it is being made', async () => {
+    const out = await workspaceTurn({
+      facts: facts(),
+      injection: false,
+      call: model(RESTYLE),
+      tools: heldTools(),
+    });
+    expect(out.status).toBe('planned');
+    expect(out.reply).toBe(TURN_PROPOSAL_REPLY);
+    expect(out.reply).not.toMatch(/making/i);
+  });
+
+  it('without a hold the same restyle is queued as before', async () => {
+    const out = await workspaceTurn({
+      facts: facts(),
+      injection: false,
+      call: model(RESTYLE),
+      tools: tools(),
+    });
+    expect(out).toMatchObject({ status: 'queued', action: { kind: 'generation', run_id: RUN } });
   });
 });
