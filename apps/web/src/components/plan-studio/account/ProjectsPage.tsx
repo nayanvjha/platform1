@@ -6,6 +6,7 @@ import { memberFetch, type MemberResult } from '@/lib/member-api';
 import styles from '../studio.module.css';
 import { SharedWithMe } from '../share/SharedWithMe';
 import { ProjectTeamPanel } from '../../sharing/ProjectTeamPanel';
+import { ShortlistPanel } from '../../sharing/ShortlistPanel';
 import { TEAM_COPY } from '../../sharing/share-copy';
 import { readMember, type MemberState } from './member-client';
 
@@ -301,6 +302,7 @@ export function ProjectsPage() {
               </button>
             </div>
             {team === p.id ? <ProjectTeamPanel projectId={p.id} archived={p.archived} /> : null}
+            {team === p.id ? <ShortlistPanel projectId={p.id} /> : null}
             {deleting?.id === p.id ? (
               <div className={styles.column} role="alertdialog" aria-label={PROJECTS_COPY.delete}>
                 <p>{PROJECTS_COPY.delete_confirm(p.name, p.plan_count)}</p>
