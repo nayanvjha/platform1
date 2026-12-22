@@ -1,24 +1,45 @@
-import type { CanvasImportCandidate, CanvasImportTab } from '@tatva/contracts';
+import {
+  CanvasImportList,
+  type CanvasImportCandidate,
+  type CanvasImportTab,
+  type CanvasOpResult,
+} from '@tatva/contracts';
+import { Icon } from '@tatva/icons/native';
 import * as Crypto from 'expo-crypto';
-import { useEffect, useState } from 'react';
-import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import {
   addTabs,
   clusterPositions,
   importBody,
   importsApi,
   MULTI_MAX,
-  ownThumb,
+  thumbPath,
 } from '@/lib/canvas/imports';
 import { API_BASE_URL } from '@/lib/config';
+import { readCache, writeCache } from '@/lib/offline-cache';
 import { sessionStore } from '@/lib/session/store';
 import { color, radius, space } from '@/theme';
 import { Button } from '../Button';
+import { SearchField } from '../SearchField';
 import { SegmentTabs } from '../SegmentTabs';
-import { Banner, Skeleton } from '../States';
+import { Banner, ErrorState } from '../States';
 import { Text } from '../Text';
 import { CanvasSheet } from './CanvasSheet';
 import { IMPORT_WORDS as W } from './editing-copy';
+import { SHEET_GRID } from './PinnedSheet';
+
+/** Typing settles this long before the list is asked for again. */
+const SEARCH_WAIT = 300;
+const keyOf = (c: CanvasImportCandidate) => `${c.source}:${c.id}`;
+
+/** What is shown: the list for one tab and one search. */
+interface Shown {
+  for: string;
+  list: CanvasImportCandidate[] | 'failed';
+  /** From the phone's copy: there to look at, not to add. */
+  old?: boolean;
+}
 
 /**
  * MB-03 "Add" (`mvx_moodboard_imports`): saved ideas, products, the member's photos and the
@@ -45,31 +66,58 @@ export function AddSheet({
   /** The middle of what the member sees, in canvas units. */
   centre: { x: number; y: number };
   offline: boolean;
-  onAdded: (count: number) => void;
+  /** What the server placed, in the order picked, and how many were asked for. */
+  onAdded: (results: CanvasOpResult[], asked: number) => void;
   /** Opens the camera; answers 'denied' when the member has not allowed it. */
   onCamera: () => Promise<'denied' | void>;
 }) {
   const tabs = addTabs(interior, inProject);
   const [tab, setTab] = useState<CanvasImportTab>(tabs[0]!.id);
-  const [list, setList] = useState<CanvasImportCandidate[] | 'failed' | null>(null);
-  const [picked, setPicked] = useState<string[]>([]);
+  const [typed, setTyped] = useState('');
+  const [words, setWords] = useState('');
+  const [tries, setTries] = useState(0);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [picked, setPicked] = useState<CanvasImportCandidate[]>([]);
   const [busy, setBusy] = useState(false);
   const [cameraDenied, setCameraDenied] = useState(false);
   const [token, setToken] = useState<string | null>(null);
+  const searchable = W.search[tab];
+  const want = `${tab}:${words}`;
 
+  useEffect(() => {
+    const t = setTimeout(() => setWords(typed.trim()), SEARCH_WAIT);
+    return () => clearTimeout(t);
+  }, [typed]);
   useEffect(() => {
     if (!visible) return;
     let live = true;
-    void importsApi.candidates(docId, tab).then(
-      (r) => live && setList(r.data.filter((c) => importBody(c, centre) !== null)),
-      () => live && setList('failed'),
+    const kept = `canvas-saved:${docId}`;
+    const usable = (l: CanvasImportList) =>
+      l.data.filter((c) => importBody(c, { x: 0, y: 0 }) !== null);
+    const put = (list: Shown['list'], old = false) =>
+      live && setShown({ for: want, list, ...(old ? { old } : {}) });
+    void importsApi.candidates(docId, tab, words).then(
+      (r) => {
+        if (tab === 'boards' && !words) writeCache(kept, r);
+        put(usable(r));
+      },
+      async () => {
+        const copy = tab === 'boards' ? await readCache(kept, CanvasImportList) : null;
+        if (!copy) return put('failed');
+        const q = words.toLowerCase();
+        put(
+          usable(copy.value).filter((c) =>
+            `${c.title} ${c.credit ?? ''}`.toLowerCase().includes(q),
+          ),
+          true,
+        );
+      },
     );
     return () => {
       live = false;
     };
-    // The centre only matters when adding, not for which candidates there are.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, docId, tab]);
+    // Going offline or coming back asks again: the phone's copy, then the real list.
+  }, [visible, docId, tab, words, want, tries, offline]);
   useEffect(() => {
     let live = true;
     void sessionStore
@@ -81,149 +129,282 @@ export function AddSheet({
     };
   }, []);
 
+  const list = shown?.for === want ? shown.list : null;
+  const items = Array.isArray(list) ? list : [];
+  const still = busy || offline || !!shown?.old;
+
   const close = () => {
     setPicked([]);
+    setTyped('');
+    setWords('');
     setCameraDenied(false);
     onClose();
   };
-  const add = async (items: CanvasImportCandidate[]) => {
-    if (busy || offline || !items.length) return;
+  const adding = useRef(false);
+  const add = async (chosen: readonly CanvasImportCandidate[]) => {
+    if (adding.current || still || !chosen.length) return;
+    adding.current = true;
     setBusy(true);
     const spots =
-      items.length === 1
+      chosen.length === 1
         ? [{ x: Math.round(centre.x - 110), y: Math.round(centre.y - 110) }]
-        : clusterPositions(items.length, centre);
-    let done = 0;
-    for (const [i, c] of items.entries()) {
+        : clusterPositions(chosen.length, centre);
+    const placed: CanvasOpResult[] = [];
+    for (const [i, c] of chosen.entries()) {
       const body = importBody(c, spots[i]!);
       if (!body) continue;
       try {
-        await importsApi.add(docId, body, Crypto.randomUUID());
-        done += 1;
+        placed.push(await importsApi.add(docId, body, Crypto.randomUUID()));
       } catch {
         // One refused picture (a licence that changed) does not stop the others.
       }
     }
+    adding.current = false;
     setBusy(false);
-    setPicked([]);
-    onAdded(done);
-    if (done) close();
+    onAdded(placed, chosen.length);
+    if (placed.length) close();
   };
-  const toggle = (id: string) =>
-    setPicked((p) =>
-      p.includes(id) ? p.filter((x) => x !== id) : p.length >= MULTI_MAX ? p : [...p, id],
-    );
-  const items = Array.isArray(list) ? list : [];
+  const toggle = (c: CanvasImportCandidate) => {
+    const has = picked.some((p) => keyOf(p) === keyOf(c));
+    if (!has && picked.length >= MULTI_MAX)
+      return AccessibilityInfo.announceForAccessibility(W.pickedMost(MULTI_MAX));
+    setPicked(has ? picked.filter((p) => keyOf(p) !== keyOf(c)) : [...picked, c]);
+  };
+
+  const head = (
+    <>
+      {offline ? <Banner tone="neutral" title={shown?.old ? W.offlineSaved : W.offline} /> : null}
+      <Button
+        label={W.camera}
+        icon="camera"
+        variant="secondary"
+        disabled={offline || busy}
+        onPress={() =>
+          void onCamera().then((r) => {
+            if (r === 'denied') setCameraDenied(true);
+            else close();
+          })
+        }
+        testID="canvas-add-camera"
+      />
+      {offline ? (
+        <Text variant="caption" tone="secondary">
+          {W.offlineCamera}
+        </Text>
+      ) : null}
+      {tabs.length > 1 ? (
+        <SegmentTabs
+          items={tabs}
+          value={tab}
+          onChange={(t) => {
+            setTab(t);
+            setTyped('');
+            setWords('');
+          }}
+        />
+      ) : null}
+      {searchable ? (
+        <SearchField
+          value={typed}
+          onChangeText={setTyped}
+          label={searchable}
+          placeholder={searchable}
+          searching={!!words && list === null}
+          maxLength={80}
+        />
+      ) : null}
+    </>
+  );
 
   return (
-    <CanvasSheet visible={visible} onClose={close} title={W.title}>
-      <View style={styles.body} testID="canvas-add-sheet">
-        {offline ? <Banner tone="neutral" title={W.offline} /> : null}
-        <Button
-          label={W.camera}
-          icon="camera"
-          variant="secondary"
-          disabled={offline || busy}
-          onPress={() =>
-            void onCamera().then((r) => {
-              if (r === 'denied') setCameraDenied(true);
-              else close();
-            })
-          }
-          testID="canvas-add-camera"
-        />
-        {cameraDenied ? (
-          <View style={styles.body}>
-            <Banner tone="neutral" title={W.cameraDenied} />
+    <CanvasSheet
+      visible={visible}
+      onClose={close}
+      title={W.title}
+      opensAt={SHEET_GRID}
+      head={head}
+      footer={
+        picked.length ? (
+          <>
+            {picked.length === MULTI_MAX ? (
+              <Text variant="caption" tone="secondary">
+                {W.pickedMost(MULTI_MAX)}
+              </Text>
+            ) : null}
             <Button
-              label={W.openSettings}
-              variant="tertiary"
-              onPress={() => void Linking.openSettings()}
+              label={W.addMany(picked.length)}
+              loading={busy}
+              loadingLabel={W.adding}
+              disabled={still && !busy}
+              onPress={() => void add(picked)}
+              testID="canvas-add-many"
             />
-          </View>
+          </>
+        ) : undefined
+      }
+    >
+      <View style={styles.body} testID="canvas-add-sheet">
+        {cameraDenied ? (
+          <Banner
+            tone="neutral"
+            title={W.cameraDenied}
+            action={
+              <Button
+                label={W.openSettings}
+                variant="tertiary"
+                onPress={() => void Linking.openSettings()}
+              />
+            }
+          />
         ) : null}
-        {tabs.length > 1 ? (
-          <SegmentTabs
-            items={tabs}
-            value={tab}
-            onChange={(t) => {
-              setTab(t);
-              setList(null);
-              setPicked([]);
+        {list === 'failed' ? (
+          <ErrorState
+            title={W.failed}
+            message={W.failedBody}
+            onRetry={() => {
+              setShown(null);
+              setTries((n) => n + 1);
             }}
           />
-        ) : null}
-        {picked.length ? (
-          <Button
-            label={W.addMany(picked.length)}
-            loading={busy}
-            loadingLabel={W.adding}
-            disabled={offline}
-            onPress={() => void add(items.filter((c) => picked.includes(c.id)))}
-            testID="canvas-add-many"
-          />
-        ) : (
-          <Text variant="caption" tone="secondary">
-            {W.hint}
-          </Text>
-        )}
-        {list === 'failed' ? (
-          <Banner tone="neutral" title={W.failed} />
         ) : list === null ? (
-          <Skeleton preset="row" />
+          <Waiting />
         ) : items.length === 0 ? (
           <Text variant="body" tone="secondary">
-            {W.empty[tab] ?? W.emptyAny}
+            {words && searchable ? W.noMatch(words) : (W.empty[tab] ?? W.emptyAny)}
           </Text>
         ) : (
-          <View style={styles.grid}>
-            {items.map((c) => {
-              const on = picked.includes(c.id);
-              return (
-                <Pressable
-                  key={`${c.source}:${c.id}`}
-                  accessibilityRole={picked.length ? 'checkbox' : 'button'}
-                  accessibilityState={picked.length ? { checked: on } : undefined}
-                  accessibilityLabel={W.itemLabel(c.title || W.untitled, c.made_with_ai)}
-                  accessibilityHint={W.itemHint}
-                  disabled={busy || offline}
-                  onPress={() => (picked.length ? toggle(c.id) : void add([c]))}
-                  onLongPress={() => toggle(c.id)}
-                  style={[styles.cell, on && styles.cellOn]}
-                  testID={`canvas-add-${c.id}`}
-                >
-                  <View style={styles.thumb}>
-                    {ownThumb(c) && token ? (
-                      <Image
-                        source={[
-                          {
-                            uri: `${API_BASE_URL}/files/${encodeURIComponent(c.file_id!)}?variant=thumb`,
-                            headers: { Authorization: `Bearer ${token}` },
-                          },
-                        ]}
-                        style={StyleSheet.absoluteFill}
-                        resizeMode="cover"
-                      />
-                    ) : c.hex ? (
-                      // A finish's own colour, drawn as it is; not a theme colour.
-                      <View style={[StyleSheet.absoluteFill, { backgroundColor: c.hex }]} />
-                    ) : null}
-                  </View>
-                  <Text variant="caption" numberOfLines={2}>
-                    {c.title || W.untitled}
-                  </Text>
-                  {c.made_with_ai ? (
-                    <Text variant="caption" tone="secondary">
-                      {W.ai}
-                    </Text>
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </View>
+          <>
+            {picked.length ? null : (
+              <Text variant="caption" tone="secondary">
+                {W.hint}
+              </Text>
+            )}
+            <View style={styles.grid}>
+              {items.map((c) => (
+                <Cell
+                  key={keyOf(c)}
+                  c={c}
+                  docId={docId}
+                  token={token}
+                  place={picked.findIndex((p) => keyOf(p) === keyOf(c))}
+                  picking={picked.length > 0}
+                  still={still}
+                  old={!!shown?.old}
+                  onPress={() => (picked.length ? toggle(c) : void add([c]))}
+                  onHold={() => toggle(c)}
+                />
+              ))}
+            </View>
+          </>
         )}
       </View>
     </CanvasSheet>
+  );
+}
+
+function Cell({
+  c,
+  docId,
+  token,
+  place,
+  picking,
+  still,
+  old,
+  onPress,
+  onHold,
+}: {
+  c: CanvasImportCandidate;
+  docId: string;
+  token: string | null;
+  /** Its place among the picked ones; -1 when it is not picked. */
+  place: number;
+  picking: boolean;
+  still: boolean;
+  old: boolean;
+  onPress: () => void;
+  onHold: () => void;
+}) {
+  const [broken, setBroken] = useState(false);
+  const thumb = thumbPath(docId, c);
+  const title = c.title || (c.source === 'upload' ? W.untitledPhoto : W.untitled);
+  // For a finish, `credit` is its family ("wood"), not a person.
+  const from = c.source === 'board_item' ? c.credit : null;
+  const on = place >= 0;
+  return (
+    <Pressable
+      accessibilityRole={picking ? 'checkbox' : 'button'}
+      accessibilityState={{ disabled: still, ...(picking ? { checked: on } : {}) }}
+      accessibilityLabel={W.itemLabel(title, c.made_with_ai, from)}
+      accessibilityHint={picking ? undefined : W.itemHint}
+      accessibilityActions={[{ name: 'longpress', label: W.itemHint }]}
+      onAccessibilityAction={onHold}
+      disabled={still}
+      onPress={onPress}
+      onLongPress={onHold}
+      style={[styles.cell, on && styles.cellOn, old && styles.old]}
+      testID={`canvas-add-${c.id}`}
+    >
+      <View style={styles.thumb}>
+        {thumb && token && !broken ? (
+          <Image
+            source={{
+              uri: `${API_BASE_URL}${thumb}`,
+              headers: { Authorization: `Bearer ${token}` },
+            }}
+            onError={() => setBroken(true)}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+        ) : c.hex ? (
+          // A finish's own colour, drawn as it is; not a theme colour.
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: c.hex }]} />
+        ) : (
+          <Icon name={c.file_id ? 'image' : 'sticky'} size={24} color={color.textSecondary} />
+        )}
+        {on ? (
+          <View style={styles.count}>
+            <Text variant="label" tone="onInverse">
+              {place + 1}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      <Text variant="caption" numberOfLines={2}>
+        {title}
+      </Text>
+      {from || c.made_with_ai ? (
+        <Text variant="caption" tone="secondary" numberOfLines={1}>
+          {from ?? W.ai}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** Empty places in the shape of the grid, once loading has taken long enough to notice. */
+function Waiting() {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setLate(true), 300);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <View
+      style={styles.grid}
+      accessible
+      accessibilityState={{ busy: true }}
+      accessibilityLabel="Loading"
+      testID="canvas-add-waiting"
+    >
+      {late
+        ? Array.from({ length: 9 }, (_, i) => (
+            <View key={i} style={styles.cell}>
+              <View style={styles.thumb} />
+            </View>
+          ))
+        : null}
+    </View>
   );
 }
 
@@ -240,11 +421,26 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   cellOn: { borderColor: color.borderSelected },
+  old: { opacity: 0.6 },
   thumb: {
     width: '100%',
     aspectRatio: 1,
     overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: radius.field,
     backgroundColor: color.bgSunken,
+  },
+  count: {
+    position: 'absolute',
+    top: space[4],
+    right: space[4],
+    minWidth: 24,
+    minHeight: 24,
+    paddingHorizontal: space[4],
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.ctl,
+    backgroundColor: color.surfaceInverse,
   },
 });

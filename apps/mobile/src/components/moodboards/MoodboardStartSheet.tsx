@@ -1,4 +1,8 @@
-import type { CanvasStartBrief, MoodboardBoardStub } from '@tatva/contracts';
+import type {
+  CanvasStartBrief,
+  MoodboardBoardStub,
+  MoodboardFromBoardResult,
+} from '@tatva/contracts';
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -17,6 +21,7 @@ import { CreateTile } from '../smc/SmcParts';
 import { Banner, Skeleton } from '../States';
 import { Text } from '../Text';
 import { BriefSteps } from './BriefSteps';
+import { FirstHome, KindsHelp, LeftBehind } from './StartParts';
 import { MOODBOARD, MOODBOARD_BRIEF } from './copy';
 
 type Step = 'start' | 'project' | 'board' | 'brief';
@@ -55,7 +60,12 @@ export function MoodboardStartSheet({
   const [step, setStep] = useState<Step>('start');
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [skipped, setSkipped] = useState<{ id: string; n: number } | null>(null);
+  const [skipped, setSkipped] = useState<{
+    id: string;
+    items: MoodboardFromBoardResult['skipped'];
+  } | null>(null);
+  // A home named in this sheet, used at once while the list of projects is read again.
+  const [made, setMade] = useState<{ id: string; name: string } | null>(null);
   // One key until a moodboard is made, so a second try after a lost answer never makes two.
   // One key per request body: a retry of the same start reuses it, a new project or brief does not.
   const key = useRef<{ body: string; value: string } | null>(null);
@@ -68,10 +78,12 @@ export function MoodboardStartSheet({
     onClose();
   };
 
-  const project = mine.find((p) => p.id === picked) ?? mine[0] ?? null;
-  const open = (id: string) => {
+  const project: { id: string; name: string } | null =
+    mine.find((p) => p.id === picked) ?? made ?? mine[0] ?? null;
+  const open = (id: string, fresh = false) => {
     close();
-    router.push({ pathname: '/canvases/[id]', params: { id } });
+    // A blank one opens on its name (MB-01 interaction 2).
+    router.push({ pathname: '/canvases/[id]', params: { id, ...(fresh ? { name: '1' } : {}) } });
   };
 
   const blank = async (brief?: CanvasStartBrief) => {
@@ -88,7 +100,7 @@ export function MoodboardStartSheet({
         brief,
       );
       key.current = null;
-      open(d.id);
+      open(d.id, true);
     } catch (e) {
       setProblem(messageFor(e));
     } finally {
@@ -102,7 +114,7 @@ export function MoodboardStartSheet({
     setProblem(null);
     try {
       const r = await moodboardsApi.fromBoard(boardId);
-      if (r.skipped.length) setSkipped({ id: r.document_id, n: r.skipped.length });
+      if (r.skipped.length) setSkipped({ id: r.document_id, items: r.skipped });
       else open(r.document_id);
     } catch (e) {
       setProblem(messageFor(e));
@@ -124,11 +136,8 @@ export function MoodboardStartSheet({
         {problem ? <Banner tone="danger" title={problem} /> : null}
         {skipped ? (
           <View style={styles.body}>
-            <Banner tone="neutral" title={MOODBOARD.skipped(skipped.n)} />
-            <Text variant="small" tone="secondary">
-              {MOODBOARD.skippedWhy}
-            </Text>
-            <Button label={MOODBOARD.newTitle} onPress={() => open(skipped.id)} />
+            <LeftBehind skipped={skipped.items} />
+            <Button label={MOODBOARD.openIt} onPress={() => open(skipped.id)} />
           </View>
         ) : step === 'brief' ? (
           <BriefSteps busy={busy === 'blank'} onDone={(b) => void blank(b)} />
@@ -169,17 +178,21 @@ export function MoodboardStartSheet({
           <Skeleton preset="row" />
         ) : !project ? (
           <View style={styles.body}>
-            <Text variant="body" tone="secondary">
-              {MOODBOARD.noProject}
-            </Text>
-            <Button
-              label={MOODBOARD.startProject}
-              variant="secondary"
-              onPress={() => {
-                close();
-                router.push('/projects');
-              }}
-            />
+            {projects.error ? (
+              <>
+                <Banner tone="neutral" title={MOODBOARD.projectsFailed} />
+                <Button label={MOODBOARD.tryAgain} variant="secondary" onPress={projects.reload} />
+              </>
+            ) : (
+              <FirstHome
+                offline={offline}
+                onMade={(p) => {
+                  setMade(p);
+                  setPicked(p.id);
+                  projects.reload();
+                }}
+              />
+            )}
             {/* A board's moodboard needs no project: it goes where its board is. */}
             <CreateTile
               icon="dashboard"
@@ -238,6 +251,7 @@ export function MoodboardStartSheet({
             <Text variant="caption" tone="secondary">
               {MOODBOARD.helper}
             </Text>
+            <KindsHelp />
           </>
         )}
       </View>

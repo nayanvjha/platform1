@@ -386,7 +386,7 @@ describe('Fill from board', () => {
   it('a canvas with no places leads to the templates, in the same project', async () => {
     await open([el(11)]);
     fireEvent.press(screen.getByLabelText('Templates'));
-    expect(screen.getByText(/This canvas has no places to fill/)).toBeTruthy();
+    expect(screen.getByText(/This moodboard has no places to fill/)).toBeTruthy();
     await act(async () => Promise.resolve());
     fireEvent.press(screen.getByLabelText('Browse all templates'));
     expect(router.push).toHaveBeenCalledWith({
@@ -570,7 +570,7 @@ describe('the template gallery', () => {
   it('offers no way to use one outside a home project, and says so when none exist', async () => {
     render(<TemplatesScreen projectId={null} />);
     fireEvent.press(await screen.findByLabelText(/^Quiet living room/));
-    await screen.findByText(/from a canvas in a home project/);
+    await screen.findByText(/from a moodboard in a home project/);
     expect(screen.queryByLabelText('Use this template')).toBeNull();
     screen.unmount();
     mockApi.templates.mockResolvedValue({ data: [] });

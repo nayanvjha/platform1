@@ -28,6 +28,9 @@ import { EDITOR_WORDS as W } from './ergonomics-copy';
 /** MB-04 FR-2: how much of the screen a panel takes when it opens, and when it is pulled up. */
 export const SHEET_LOW = 0.4;
 export const SHEET_TALL = 0.7;
+/** MB-03: the Add panel shows pictures, so it opens taller and pulls up further. */
+export const SHEET_GRID = 0.6;
+const SHEET_GRID_TALL = 0.9;
 /** Let go below this and it closes. */
 const SHEET_CLOSE = 0.25;
 
@@ -38,12 +41,17 @@ const SHEET_CLOSE = 0.25;
 export const PinnedSheets = createContext<((height: number) => void) | null>(null);
 
 /** Where a panel let go at `share` of the screen comes to rest; null closes it. */
-export function restingShare(share: number, speed: number): number | null {
+export function restingShare(
+  share: number,
+  speed: number,
+  low = SHEET_LOW,
+  tall = SHEET_TALL,
+): number | null {
   // A quick flick goes the way of the finger; otherwise the nearer height.
-  if (speed > 900) return share > SHEET_LOW + 0.05 ? SHEET_LOW : null;
-  if (speed < -900) return SHEET_TALL;
-  if (share < SHEET_CLOSE) return null;
-  return share < (SHEET_LOW + SHEET_TALL) / 2 ? SHEET_LOW : SHEET_TALL;
+  if (speed > 900) return share > low + 0.05 ? low : null;
+  if (speed < -900) return tall;
+  if (share < low - (SHEET_LOW - SHEET_CLOSE)) return null;
+  return share < (low + tall) / 2 ? low : tall;
 }
 
 export function PinnedSheet({
@@ -51,24 +59,31 @@ export function PinnedSheet({
   title,
   children,
   scrollable = true,
+  head,
+  footer,
+  opensAt: low = SHEET_LOW,
 }: {
   onClose: () => void;
   title: string;
   children: ReactNode;
   scrollable?: boolean;
+  head?: ReactNode;
+  footer?: ReactNode;
+  opensAt?: number;
 }) {
+  const high = low > SHEET_LOW ? SHEET_GRID_TALL : SHEET_TALL;
   const { height: screen } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const tell = useContext(PinnedSheets);
-  const rest = useRef(SHEET_LOW);
-  const from = useRef(SHEET_LOW);
+  const rest = useRef(low);
+  const from = useRef(low);
   const [tall, setTall] = useState(false);
-  const [share] = useState(() => new Animated.Value(SHEET_LOW));
+  const [share] = useState(() => new Animated.Value(low));
   const settle = useCallback(
     (to: number) => {
       rest.current = to;
-      setTall(to === SHEET_TALL);
+      setTall(to === high);
       tell?.(to * screen);
       if (reduced) return share.setValue(to);
       Animated.timing(share, {
@@ -77,7 +92,7 @@ export function PinnedSheet({
         useNativeDriver: false,
       }).start();
     },
-    [reduced, screen, share, tell],
+    [high, reduced, screen, share, tell],
   );
   useEffect(() => {
     tell?.(rest.current * screen);
@@ -103,10 +118,10 @@ export function PinnedSheet({
     })
     .onUpdate((e) => {
       const next = from.current - e.translationY / screen;
-      share.setValue(Math.max(0.1, Math.min(SHEET_TALL, next)));
+      share.setValue(Math.max(0.1, Math.min(high, next)));
     })
     .onEnd((e) => {
-      const to = restingShare(from.current - e.translationY / screen, e.velocityY);
+      const to = restingShare(from.current - e.translationY / screen, e.velocityY, low, high);
       if (to === null) onClose();
       else settle(to);
     });
@@ -138,13 +153,15 @@ export function PinnedSheet({
                 icon={tall ? 'chevron-down' : 'chevron-up'}
                 label={tall ? W.shorter : W.taller}
                 touch={48}
-                onPress={() => settle(tall ? SHEET_LOW : SHEET_TALL)}
+                onPress={() => settle(tall ? low : high)}
               />
               <IconButton icon="close" label={W.close} touch={48} onPress={onClose} />
             </View>
           </View>
         </GestureDetector>
+        {head ? <View style={styles.fixed}>{head}</View> : null}
         <ScrollView
+          style={styles.scroll}
           contentContainerStyle={styles.body}
           keyboardShouldPersistTaps="handled"
           nestedScrollEnabled
@@ -152,6 +169,7 @@ export function PinnedSheet({
         >
           {children}
         </ScrollView>
+        {footer ? <View style={styles.fixed}>{footer}</View> : null}
       </Animated.View>
     </KeyboardAvoidingView>
   );
@@ -184,5 +202,7 @@ const styles = StyleSheet.create({
     paddingRight: space[4],
   },
   title: { flex: 1 },
+  scroll: { flex: 1 },
+  fixed: { paddingHorizontal: space[16], paddingBottom: space[8], gap: space[8] },
   body: { paddingHorizontal: space[16], paddingBottom: space[24], gap: space[12] },
 });

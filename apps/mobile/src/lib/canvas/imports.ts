@@ -23,11 +23,14 @@ const GAP = 16;
 const COLUMNS = 3;
 
 export const importsApi = {
-  candidates: (docId: string, tab: CanvasImportTab) =>
-    api.request(`/canvas/documents/${enc(docId)}/import-candidates?tab=${enc(tab)}`, {
-      schema: CanvasImportList,
-      screenId: S,
-    }),
+  candidates: (docId: string, tab: CanvasImportTab, words = '') =>
+    api.request(
+      `/canvas/documents/${enc(docId)}/import-candidates?tab=${enc(tab)}${words ? `&q=${enc(words)}` : ''}`,
+      {
+        schema: CanvasImportList,
+        screenId: S,
+      },
+    ),
   add: (docId: string, body: CanvasImport, key: string) =>
     api.request(`/canvas/documents/${enc(docId)}/import`, {
       method: 'POST',
@@ -97,6 +100,19 @@ export function clusterPositions(n: number, centre: { x: number; y: number }) {
   }));
 }
 
-/** Only the member's own pictures have a thumbnail (the file route serves its owner). */
-export const ownThumb = (c: CanvasImportCandidate) =>
-  !!c.file_id && (c.source === 'upload' || c.source === 'redesign_version');
+/** Where a candidate's small picture is read; null when it has none (a finish is a colour). */
+export const thumbPath = (docId: string, c: CanvasImportCandidate): string | null =>
+  c.file_id && c.source !== 'catalogue_finish' && c.source !== 'plan'
+    ? `/canvas/documents/${enc(docId)}/import-candidates/${c.source}/${enc(c.id)}/thumb`
+    : null;
+
+/** Several adds as one: every new item, at the last version, so they are one undo step. */
+export function mergeResults(
+  results: readonly CanvasOpResult[],
+): Pick<CanvasOpResult, 'version' | 'elements'> | null {
+  if (!results.length) return null;
+  return {
+    version: Math.max(...results.map((r) => r.version)),
+    elements: results.flatMap((r) => r.elements),
+  };
+}

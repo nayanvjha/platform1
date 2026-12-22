@@ -4,6 +4,8 @@ import { localised } from '@/lib/i18n';
 export const EDITOR_WORDS = localised({
   en: {
     untitled: 'Untitled moodboard',
+    notShared: 'This moodboard is no longer shared',
+    notSharedBody: 'The person who made it stopped sharing it, or it was deleted.',
     notOpened: 'This moodboard could not open',
     editWords: 'Edit words',
     page: 'Page',

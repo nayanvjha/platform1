@@ -1,4 +1,9 @@
-import { BOARD_CHECK_WORDS, pasteName, pasteRefusedLine } from '@tatva/contracts';
+import {
+  BOARD_CHECK_WORDS,
+  pasteName,
+  pasteRefusedLine,
+  type CanvasOpResult,
+} from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
 import type { IconName } from '@tatva/icons';
@@ -38,7 +43,9 @@ import {
   zoomAt,
   type View as Vp,
 } from '@/lib/canvas/viewport';
+import { pinsOf, useComments } from '@/lib/canvas/comments';
 import { useIsOffline } from '@/lib/connection';
+import { mergeResults } from '@/lib/canvas/imports';
 import { useCanvasUploads } from '@/lib/canvas/uploads';
 import { featureOn, useFeatures } from '@/lib/features';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
@@ -71,6 +78,9 @@ import {
 import { DockedSheets } from './CanvasSheet';
 import { CommentsSheet, LayersSheet, VersionsSheet } from './CanvasSheets';
 import { ColourSheet } from './ColourSheet';
+import { CommentPins } from './CommentPins';
+import { CommentsPanel, type CommentsAt } from './CommentsPanel';
+import { COMMENT_WORDS, PEOPLE_WORDS } from './comments-copy';
 import { CropMode } from './CropMode';
 import { OpacitySheet } from './OpacitySheet';
 import { FillSheet } from './FillSheet';
@@ -78,12 +88,15 @@ import { CANVAS_WORDS } from './phone-boards-copy';
 import { POLISH_WORDS } from './phone-polish-copy';
 import { AddSheet } from './AddSheet';
 import { ProductsSheet } from './ProductsSheet';
-import { EDITING_WORDS, IMPORT_WORDS, PALETTE_WORDS } from './editing-copy';
+import { EDITING_WORDS, CUTOUT_WORDS, IMPORT_WORDS, PALETTE_WORDS } from './editing-copy';
 import { paletteApi, swatchRowOps } from '@/lib/canvas/palette-extract';
+import { CutoutBar } from './CutoutBar';
 import { ChosenItem, EditorToast, EmptyPage, GapMarks, TurnBadge, type Said } from './EditorAids';
 import { EDITOR_WORDS } from './ergonomics-copy';
 import { LayerList } from './LayerList';
-import { MoodboardTopBar, type SaveState } from './MoodboardTopBar';
+import { BarButton, MoodboardTopBar, type SaveState } from './MoodboardTopBar';
+import { NoteSheet, NotesSummarySheet } from './NoteSheets';
+import { PeopleSheet } from './PeopleSheet';
 import { PinnedSheets } from './PinnedSheet';
 import { PlanThisSheet } from './PlanThisSheet';
 import { SceneView } from './SceneView';
@@ -104,6 +117,9 @@ const BESIDE: ReadonlySet<string> = new Set([
   'add',
   'arrange',
   'colour',
+  'note',
+  'people',
+  'summary',
 ]);
 
 /** The turn handle sits this far above the item; both handles are drawn this big. */
@@ -142,10 +158,16 @@ const SIZE: Record<Exclude<Tool, 'select'>, [number, number]> = {
 export function CanvasScreen({
   id,
   openPlan = false,
+  nameFirst = false,
+  thread,
 }: {
   id: string;
   /** SMC-26: a link asked for "Plan this"; opened once, for someone who may edit. */
   openPlan?: boolean;
+  /** MB-01: a blank moodboard opens on its name. */
+  nameFirst?: boolean;
+  /** MB-07: a notice about a comment opens the moodboard on that thread. */
+  thread?: string;
 }) {
   const features = useFeatures();
   const phoneBoards = featureOn(features, 'smc_phone_boards');
@@ -160,11 +182,20 @@ export function CanvasScreen({
   const [snapOn, setSnapOn] = useState(true);
   // MB-03: one Add sheet (saved ideas, products, my photos, the project, camera).
   const importsOn = featureOn(features, 'mvx_moodboard_imports');
+  const cutoutOn = ergonomics && importsOn && featureOn(features, 'mvx_moodboard_cutout');
   const interior = featureOn(features, 'canvas_interior_tools');
   // MB-05: "Colours from this photo" adds the photo's measured colours as swatches under it.
   const paletteOn = featureOn(features, 'mvx_moodboard_palette');
   // MB-06: "What is on this moodboard" lists the real products, with the size in words and no price.
   const productsOn = featureOn(features, 'mvx_moodboard_products');
+  // MB-07: notes with a line to an item, comment pins, who can open this, notes for the professional.
+  const notesOn = featureOn(features, 'mvx_moodboard_notes');
+  const commentsOn = notesOn && featureOn(features, 'canvas_comments');
+  const peopleOn = notesOn && featureOn(features, 'canvas_sharing');
+  const [commentsAt, setCommentsAt] = useState<CommentsAt>(
+    thread ? { on: 'thread', id: thread } : { on: 'all' },
+  );
+  const [showResolved, setShowResolved] = useState(false);
   const [guides, setGuides] = useState<SmartGuide[]>([]);
   const [gaps, setGaps] = useState<SmartGap[]>([]);
   /** The angle to show while two fingers turn an item. */
@@ -178,8 +209,27 @@ export function CanvasScreen({
   /** SMC-26: the link's "Plan this" has been answered. */
   const [planOpened, setPlanOpened] = useState(false);
   const [notice, setNotice] = useState('');
+  const [chosen, setSelected] = useState<string[]>([]);
+  /** MB-03: what the server placed becomes one undo step, is chosen, and can be taken back at once. */
+  function showAdded(results: CanvasOpResult[], text: string) {
+    const all = mergeResults(results);
+    const step = all && c.added(all);
+    if (!all || !step) return;
+    const ids = new Set(all.elements.map((e) => e.id));
+    setSelected(all.elements.filter((e) => !ids.has(e.parent_id ?? '')).map((e) => e.id));
+    setSaid({
+      text,
+      ms: 3000,
+      onUndo: () => {
+        if (!c.undoStep(step)) return;
+        setSelected([]);
+        AccessibilityInfo.announceForAccessibility(IMPORT_WORDS.undone);
+      },
+    });
+  }
   // SMC-06 (F-73): a photo that did not finish is sent again when the canvas opens or comes back.
-  const uploads = useCanvasUploads(id, phoneBoards && c.canEdit && !offline, () => {
+  const uploads = useCanvasUploads(id, phoneBoards && c.canEdit && !offline, (r) => {
+    if (importsOn) return showAdded([r], CANVAS_WORDS.upload.placed);
     setNotice(CANVAS_WORDS.upload.placed);
     void c.reload();
   });
@@ -203,7 +253,6 @@ export function CanvasScreen({
   );
   const win = useWindowDimensions();
   const [view, setView] = useState<Vp | null>(null);
-  const [chosen, setSelected] = useState<string[]>([]);
   const [tool, setTool] = useState<Tool>('select');
   const [sheet, setSheet] = useState<
     | 'layers'
@@ -224,9 +273,20 @@ export function CanvasScreen({
     | 'arrange'
     | 'tools'
     | 'colour'
+    | 'note'
+    | 'people'
+    | 'summary'
     | null
-  >(null);
+  >(nameFirst ? 'rename' : thread ? 'comments' : null);
   const closeSheet = useCallback(() => setSheet(null), []);
+  // MB-07: the server says this person may no longer look: opening it again tells them so.
+  const comments = useComments(
+    id,
+    commentsOn,
+    sheet === 'comments',
+    offline,
+    () => void c.reload(),
+  );
   const [deleting, setDeleting] = useState<'ask' | 'busy' | 'failed' | null>(null);
   /** What a finger is doing right now: the items follow it, and are saved once on release. */
   const [live, setLive] = useState<scene.SceneElement[]>([]);
@@ -315,18 +375,21 @@ export function CanvasScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offline]);
 
+  if (notesOn && c.load === 'missing')
+    return (
+      <PushedScreen title={EDITOR_WORDS.untitled}>
+        <ErrorState title={COMMENT_WORDS.gone} message={COMMENT_WORDS.goneBody} />
+      </PushedScreen>
+    );
   if (c.load === 'loading' || !c.doc || !sc || !shown)
     return c.load === 'missing' ? (
-      <PushedScreen title="Canvas">
-        <ErrorState
-          title="This canvas is not available"
-          message="It may have been deleted, or you may no longer have access."
-        />
+      <PushedScreen title={EDITOR_WORDS.untitled}>
+        <ErrorState title={EDITOR_WORDS.notShared} message={EDITOR_WORDS.notSharedBody} />
       </PushedScreen>
     ) : c.load === 'failed' ? (
-      <PushedScreen title="Canvas">
+      <PushedScreen title={EDITOR_WORDS.untitled}>
         <ErrorState
-          title={ergonomics ? EDITOR_WORDS.notOpened : 'This canvas did not load'}
+          title={ergonomics ? EDITOR_WORDS.notOpened : 'This moodboard did not load'}
           message="Check your connection and try again."
           onRetry={() => void c.reload()}
         />
@@ -352,6 +415,13 @@ export function CanvasScreen({
   }
   const one = selected.length === 1 ? sc.get(selected[0]!) : undefined;
   const top = () => scene.childrenOf(sc, null).at(-1)?.z ?? 0;
+  /** MB-07: an item's notes go where it goes. */
+  const withNotes = (ids: string[]) => (notesOn ? scene.withCallouts(sc, ids) : ids);
+  const noteWords = notesOn && one ? scene.calloutWords(sc, one.id) : null;
+  const openComments = (at: CommentsAt) => {
+    setCommentsAt(at);
+    setSheet('comments');
+  };
 
   /** SMC-09: a finding selects its items and brings them into view. Nothing on the canvas moves. */
   const selectFound = (ids: string[]) => {
@@ -471,7 +541,17 @@ export function CanvasScreen({
     .runOnJS(true)
     .withTestId('canvas-long')
     .onStart((e) => {
-      const hit = hitTest(sc, toCanvas(v, e.x, e.y));
+      if (present !== null && commentsOn) return;
+      const p = toCanvas(v, e.x, e.y);
+      const hit = hitTest(sc, p);
+      if (!hit && commentsOn && c.canComment) {
+        tapHaptic();
+        return openComments({
+          on: 'new',
+          anchor: { kind: 'point', x: Math.round(p.x), y: Math.round(p.y) },
+          item: null,
+        });
+      }
       if (hit) setSelected((s) => (s.includes(hit) ? s.filter((x) => x !== hit) : [...s, hit]));
     });
   const pan = Gesture.Pan()
@@ -490,11 +570,13 @@ export function CanvasScreen({
       const hit = hitTest(sc, p);
       const old = hit && selected.includes(hit) && !sc.get(hit)?.locked ? selected : [];
       const handle = handleUnder(sx, sy);
-      const ids = !edit || handle ? [] : ergonomics ? grabbed(sc, p, selected) : old;
+      const taken = !edit || handle ? [] : ergonomics ? grabbed(sc, p, selected) : old;
+      const ids = withNotes(taken);
       const kind = handle ?? (ids.length ? 'move' : 'pan');
       drag.current = { kind, v, start: sc, from, ids };
       felt.current = '';
-      if (ergonomics && ids.length && !ids.every((i) => selected.includes(i))) setSelected(ids);
+      if (ergonomics && taken.length && !taken.every((i) => selected.includes(i)))
+        setSelected(taken);
       setView(v);
     })
     .onUpdate((e) => {
@@ -750,7 +832,7 @@ export function CanvasScreen({
   const removeItems = (ids: readonly string[]) => {
     const going = ids.filter((i) => sc.has(i) && !sc.get(i)!.locked);
     if (!going.length) return setSaid({ text: EDITOR_WORDS.locked });
-    c.apply(going.map((i) => ({ op: 'delete', id: i })));
+    c.apply(withNotes(going).map((i) => ({ op: 'delete', id: i })));
     setSelected((was) => was.filter((i) => !going.includes(i)));
     const step = c.lastStep();
     const what = going.length === 1 ? itemName(sc.get(going[0]!)!) : `${going.length} items`;
@@ -947,7 +1029,7 @@ export function CanvasScreen({
   };
   const moveBy = (dx: number, dy: number) =>
     c.apply(
-      free.map((s) => ({
+      withNotes(free).map((s) => ({
         op: 'update',
         id: s,
         fields: { x: sc.get(s)!.x + dx, y: sc.get(s)!.y + dy },
@@ -972,12 +1054,28 @@ export function CanvasScreen({
     (ergonomics &&
       (IN_ARRANGE.includes(t.key) || t.key.startsWith('align-') || t.key === 'spread-out'));
   const allLocked = selected.length > 0 && selected.every((s) => sc.get(s)?.locked);
-  const mini = ergonomics
+  const commentTool =
+    commentsOn && c.canComment && one
+      ? [
+          item(COMMENT_WORDS.comment, 'comment', () =>
+            openComments({
+              on: 'new',
+              anchor: { kind: 'element', element_id: one.id },
+              item: itemName(one),
+            }),
+          ),
+        ]
+      : [];
+  const noteTool =
+    notesOn && one && one.type !== 'frame' && !noteWords
+      ? [item(COMMENT_WORDS.note, 'sticky', () => setSheet('note'))]
+      : [];
+  const editMini = ergonomics
     ? [
         item(EDITOR_WORDS.duplicate, 'duplicate', duplicate),
         item(EDITOR_WORDS.arrange, 'layers', () => setSheet('arrange')),
-        ...(unlocked && words !== null
-          ? [item(EDITOR_WORDS.editWords, 'edit', () => setSheet('words'))]
+        ...(unlocked && (words !== null || noteWords)
+          ? [item(EDITOR_WORDS.editWords, 'edit', () => setSheet(noteWords ? 'note' : 'words'))]
           : canStyle && unlocked && !offline && scene.hasPicture(unlocked)
             ? [item(EDITOR_WORDS.crop, 'crop', () => setCropping(unlocked.id))]
             : []),
@@ -986,12 +1084,16 @@ export function CanvasScreen({
           allLocked ? 'unlocked' : 'locked',
           toggleLock,
         ),
+        ...noteTool,
+        ...commentTool,
         item(EDITOR_WORDS.remove, 'delete', () => removeItems(selected)),
       ]
     : [
         ...selectionTools.filter(alsoBeside),
         item(POLISH_WORDS.more, 'more', () => openSheet('item')),
       ];
+  // Someone who may only comment gets that one tool by the item.
+  const mini = edit ? editMini : commentTool;
   const selRect = onCanvas
     ? {
         x: v.x + onCanvas.x * v.scale,
@@ -1060,7 +1162,6 @@ export function CanvasScreen({
       icon: 'add' as const,
       onPress: () => setSheet(importsOn ? 'add' : 'elements'),
       on: sheet === 'add',
-      disabled: importsOn && offline,
     },
     {
       label: EDITOR_WORDS.layers,
@@ -1184,7 +1285,7 @@ export function CanvasScreen({
         {scene.childrenOf(sc, null).length === 0 && !(polish && edit) ? (
           <Text variant="body" tone="secondary" style={styles.empty}>
             {edit
-              ? 'Nothing here yet. Choose Note or Text below, then tap the canvas, or add a photo.'
+              ? 'Nothing here yet. Choose Note or Text below, then tap the page, or add a photo.'
               : 'Nothing here yet.'}
           </Text>
         ) : null}
@@ -1195,7 +1296,7 @@ export function CanvasScreen({
     <PinnedSheets.Provider value={ergonomics ? setSheetHeight : null}>
       <DockedSheets.Provider value={docked}>
         <View style={[styles.fill, styles.row]} testID="canvas-screen">
-          {ergonomics ? <EditorToast said={said} /> : null}
+          {ergonomics || importsOn ? <EditorToast said={said} /> : null}
           {ergonomics && c.lockedAway ? <EditorToast said={lockedSaid} /> : null}
           {polish && !ergonomics && wide && edit ? <ToolBar rail tools={insert} /> : null}
           <View style={styles.fill}>
@@ -1211,10 +1312,20 @@ export function CanvasScreen({
                 onRedo={c.redo}
                 onSay={(text) => setSaid({ text })}
                 onMore={() => setSheet('more')}
+                extra={
+                  commentsOn ? (
+                    <BarButton
+                      icon="comment"
+                      label={comments.unread ? COMMENT_WORDS.commentsNew : COMMENT_WORDS.comments}
+                      dot={comments.unread}
+                      onPress={() => openComments({ on: 'all' })}
+                    />
+                  ) : null
+                }
               />
             ) : (
               <EditorTopBar
-                name={c.title ?? 'Canvas'}
+                name={c.title ?? EDITOR_WORDS.untitled}
                 status={STATUS[c.doc.status]}
                 readOnly={!c.canEdit}
                 canUndo={edit && c.doc.history.past.length > 0}
@@ -1235,7 +1346,7 @@ export function CanvasScreen({
                   message={
                     c.doc.pending.length || c.doc.sending.length
                       ? 'Your last change is kept on this phone and is sent when you are back. You can look until then.'
-                      : 'You can look at this canvas. To change it, reconnect.'
+                      : 'You can look at this moodboard. To change it, reconnect.'
                   }
                 />
               </>
@@ -1293,7 +1404,21 @@ export function CanvasScreen({
                     onText={() => create(toCanvas(v, area.w / 2, area.h / 2), 'text')}
                   />
                 ) : null}
-                {selRect && edit && !(ergonomics && live.length) ? (
+                {commentsOn && !live.length ? (
+                  <CommentPins
+                    pins={pinsOf(sc, comments.threads ?? [], showResolved)}
+                    v={v}
+                    area={area}
+                    onOpen={(p) =>
+                      openComments(
+                        p.threads.length === 1
+                          ? { on: 'thread', id: p.threads[0]!.id }
+                          : { on: 'pin', ids: p.threads.map((t) => t.id) },
+                      )
+                    }
+                  />
+                ) : null}
+                {selRect && mini.length && !(ergonomics && live.length) ? (
                   <MiniBar
                     at={miniBarAt(
                       selRect,
@@ -1308,6 +1433,21 @@ export function CanvasScreen({
               canvas
             )}
             <View onLayout={(e) => setFootHeight(e.nativeEvent.layout.height)}>
+              {cutoutOn && edit ? (
+                <CutoutBar
+                  docId={id}
+                  pictureId={
+                    one &&
+                    (one.type === 'image' || one.type === 'product') &&
+                    c.doc.files.get(one.id)
+                      ? one.id
+                      : null
+                  }
+                  offline={offline}
+                  onPlaced={(r) => showAdded([r], CUTOUT_WORDS.placed)}
+                  onSay={(text) => setSaid({ text })}
+                />
+              ) : null}
               {notice || uploads.sending ? (
                 <Text variant="caption" style={styles.status} accessibilityLiveRegion="polite">
                   {uploads.sending ? up.sending : notice}
@@ -1368,10 +1508,26 @@ export function CanvasScreen({
             )}
             {polish && wide && !ergonomics ? null : (
               <>
-                <ListRow title="Comments" onPress={() => setSheet('comments')} />
+                {commentsOn && ergonomics ? null : (
+                  <ListRow title="Comments" onPress={() => openComments({ on: 'all' })} />
+                )}
                 <ListRow title="Versions" onPress={() => setSheet('versions')} />
               </>
             )}
+            {peopleOn ? (
+              <ListRow
+                title={PEOPLE_WORDS.title}
+                onPress={() => setSheet('people')}
+                testID="canvas-people"
+              />
+            ) : null}
+            {commentsOn ? (
+              <ListRow
+                title={COMMENT_WORDS.summary}
+                onPress={() => setSheet('summary')}
+                testID="canvas-notes-summary"
+              />
+            ) : null}
             {productsOn ? (
               <ListRow
                 title="What is on this moodboard"
@@ -1399,7 +1555,7 @@ export function CanvasScreen({
             ) : null}
             {c.meta?.role === 'owner' && !offline ? (
               <ListRow
-                title="Delete canvas"
+                title="Delete moodboard"
                 onPress={() => {
                   setSheet(null);
                   setDeleting('ask');
@@ -1426,7 +1582,7 @@ export function CanvasScreen({
           />
           <Dialog
             visible={deleting !== null}
-            title="Delete this canvas?"
+            title="Delete this moodboard?"
             body="It goes away for everyone in the project, with everything on it."
             confirmLabel="Delete"
             submittingLabel="Deleting"
@@ -1484,6 +1640,7 @@ export function CanvasScreen({
                 docId={id}
                 sc={sc}
                 files={c.doc.files}
+                removed={c.sourceGone}
                 canEdit={edit}
                 selected={selected}
                 onSelect={(i) => {
@@ -1554,9 +1711,13 @@ export function CanvasScreen({
               inProject={!!c.meta?.project_id}
               centre={toCanvas(v, area.w / 2, area.h / 2)}
               offline={offline}
-              onAdded={(n) => {
-                setNotice(n ? IMPORT_WORDS.added(n) : IMPORT_WORDS.noneAdded);
-                if (n) void c.reload();
+              onAdded={(results, asked) => {
+                const n = results.length;
+                if (!n) return setSaid({ text: IMPORT_WORDS.noneAdded });
+                showAdded(
+                  results,
+                  n < asked ? IMPORT_WORDS.addedSome(n, asked) : IMPORT_WORDS.added(n),
+                );
               }}
               onCamera={() => addPhoto('camera')}
             />
@@ -1569,13 +1730,67 @@ export function CanvasScreen({
               onProps={(props) => c.apply([{ op: 'update', id: one.id, fields: { props } }])}
             />
           ) : null}
-          <CommentsSheet
-            visible={sheet === 'comments'}
-            onClose={() => setSheet(null)}
-            docId={id}
-            canComment={c.canComment && !offline}
-            at={toCanvas(v, area.w / 2, area.h / 2)}
-          />
+          {commentsOn ? (
+            <CommentsPanel
+              visible={sheet === 'comments'}
+              onClose={closeSheet}
+              docId={id}
+              comments={comments}
+              at={commentsAt}
+              onAt={setCommentsAt}
+              itemOf={(t) => {
+                const el = t.element_id && !t.orphaned ? sc.get(t.element_id) : undefined;
+                return el ? itemName(el) : null;
+              }}
+              canComment={c.canComment}
+              offline={offline}
+              showResolved={showResolved}
+              onShowResolved={setShowResolved}
+            />
+          ) : (
+            <CommentsSheet
+              visible={sheet === 'comments'}
+              onClose={() => setSheet(null)}
+              docId={id}
+              canComment={c.canComment && !offline}
+              at={toCanvas(v, area.w / 2, area.h / 2)}
+            />
+          )}
+          {notesOn && sheet === 'note' && one && edit ? (
+            <NoteSheet
+              key={one.id}
+              item={itemName(one)}
+              initial={typeof noteWords?.props.text === 'string' ? noteWords.props.text : ''}
+              onClose={closeSheet}
+              onDone={(text) => {
+                setSheet(null);
+                const ops = noteWords
+                  ? scene.calloutTextOps(sc, one.id, text)
+                  : scene.calloutOps(
+                      sc,
+                      one.id,
+                      text,
+                      () => Crypto.randomUUID(),
+                      scene.childrenOf(sc, one.parent_id).at(-1)?.z ?? 0,
+                      itemName(one),
+                    );
+                applySome(ops);
+                const made = noteWords ? null : ops[0];
+                if (made?.op === 'create') setSelected([made.element.id]);
+              }}
+            />
+          ) : null}
+          {peopleOn && sheet === 'people' ? (
+            <PeopleSheet
+              docId={id}
+              title={c.title ?? EDITOR_WORDS.untitled}
+              offline={offline}
+              onClose={closeSheet}
+            />
+          ) : null}
+          {commentsOn && sheet === 'summary' ? (
+            <NotesSummarySheet docId={id} offline={offline} onClose={closeSheet} />
+          ) : null}
           <VersionsSheet
             visible={sheet === 'versions'}
             onClose={() => setSheet(null)}

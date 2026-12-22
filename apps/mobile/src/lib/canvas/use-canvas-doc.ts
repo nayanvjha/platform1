@@ -1,6 +1,7 @@
 import {
   CanvasElement,
   type CanvasDocument,
+  type CanvasDocumentFull,
   type CanvasOp,
   type CanvasOpResult,
   type DeclaredAi,
@@ -48,11 +49,16 @@ const visits = new Map<string, number>();
 
 export type LoadState = 'loading' | 'ready' | 'missing' | 'failed';
 
+const goneIn = (r: Pick<CanvasDocumentFull, 'notices'>): ReadonlySet<string> =>
+  new Set((r.notices ?? []).flatMap((n) => (n.reason === 'source_removed' ? [n.element_id] : [])));
+
 export function useCanvasDoc(id: string, askToRestore = false, saveOnLeave = false) {
   const [doc, setDoc] = useState<PhoneDoc | null>(null);
   const [meta, setMeta] = useState<CanvasDocument | null>(null);
   /** SMC-07 C: what each picture's own file said about AI, by file, from the last server read. */
   const [declared, setDeclared] = useState<ReadonlyMap<string, DeclaredAi>>(new Map());
+  /** MB-03: items whose saved idea or project picture has been deleted since; the items stay. */
+  const [sourceGone, setSourceGone] = useState<ReadonlySet<string>>(new Set());
   const [load, setLoad] = useState<LoadState>('loading');
   /** An undo asked for a picture its owner has removed since; said until the next change. */
   const [pictureGone, setPictureGone] = useState(false);
@@ -99,6 +105,7 @@ export function useCanvasDoc(id: string, askToRestore = false, saveOnLeave = fal
       setDoc(next);
       setMeta(r.document);
       setDeclared(new Map((r.declared_ai ?? []).map((d) => [d.file_id, d.value])));
+      setSourceGone(goneIn(r));
       setLoad('ready');
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) {
@@ -278,7 +285,10 @@ export function useCanvasDoc(id: string, askToRestore = false, saveOnLeave = fal
       // What the new pictures' own files say about AI comes with a read; the page stays as it is.
       void canvasDocsApi
         .read(id)
-        .then((r) => setDeclared(new Map((r.declared_ai ?? []).map((d) => [d.file_id, d.value]))))
+        .then((r) => {
+          setDeclared(new Map((r.declared_ai ?? []).map((d) => [d.file_id, d.value])));
+          setSourceGone(goneIn(r));
+        })
         .catch(() => undefined);
       return now && now !== was ? (now.past.at(-1) ?? null) : null;
     },
@@ -312,6 +322,7 @@ export function useCanvasDoc(id: string, askToRestore = false, saveOnLeave = fal
     /** Whether Undo would take back the board fill, and not a later change or an older one. */
     fillUndoable: filledAt !== null && doc?.history === filledAt,
     declared,
+    sourceGone,
     load,
     pictureGone,
     reload,
