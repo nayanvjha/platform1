@@ -114,6 +114,29 @@ describe('project context (INT-01)', () => {
     expect(ErrorEnvelope.parse(res.body).error.code).toBe('NOT_FOUND');
   });
 
+  it('returns the kept answers to the owner and editors, never to a viewer', async () => {
+    const kept = {
+      room_focus: 'kitchen',
+      area_sqft: 120,
+      budget_band: '5_to_15l',
+      timeline: '1_to_3_months',
+      pincode: '452001',
+    };
+    await h.db.sql`UPDATE home_projects SET request_brief = ${JSON.stringify(kept)}::jsonb
+                    WHERE id = ${projectId}`;
+    for (const who of [owner, editor]) {
+      const c = ProjectContext.parse((await as(who.token).get(path()).expect(200)).body);
+      expect(c.request_brief).toEqual(kept);
+      expect(c.place).toEqual({ city: 'Indore', pincode_area: '452' });
+    }
+    const seen = ProjectContext.parse((await as(viewer.token).get(path()).expect(200)).body);
+    expect(seen.request_brief).toBeUndefined();
+    expect(seen.place).toEqual({ city: 'Indore' });
+    const ai = JSON.stringify((await as(owner.token).get(path('?for=tatva_ai')).expect(200)).body);
+    expect(ai).toContain('5_to_15l');
+    expect(ai).not.toContain('452001');
+  });
+
   it('a stranger gets 404, and there is no professional audience', async () => {
     const res = await as(stranger.token).get(path()).expect(404);
     expect(ErrorEnvelope.parse(res.body).error.code).toBe('NOT_FOUND');

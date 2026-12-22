@@ -30,6 +30,7 @@ import {
   projectPublicSql,
   readyImageSql,
   type DbHandle,
+  cardMedianReplySql,
 } from '@tatva/db';
 import { reenquiryAfter, type ConversationStatus } from '@tatva/core';
 import type { Storage } from '@tatva/storage';
@@ -42,7 +43,7 @@ import { ENV, type Env } from '../../config/env';
 import { DB, STORAGE } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
-import { FIRST_REPLY_MIN_SAMPLE, isoSql, loadCards } from './cards';
+import { isoSql, loadCards } from './cards';
 import {
   contentTypeOf,
   publicImageVersion,
@@ -192,8 +193,7 @@ export class PublicService {
              pr.years_experience, pr.team_size, pr.is_sample,
              ${sql.unsafe(isoSql('pr.verified_at'))} AS verified_at,
              ${sql.unsafe(isoSql('pr.coa_checked_at'))} AS coa_checked_at,
-             CASE WHEN pr.first_reply_sample_size >= ${FIRST_REPLY_MIN_SAMPLE}
-                  THEN pr.first_reply_median_s END AS first_reply_median_s,
+             ${sql.unsafe(cardMedianReplySql('pr'))} AS first_reply_median_s,
              (SELECT json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name)
                               ORDER BY (c.id = pr.primary_category_id) DESC, c.sort_order, c.name)
                 FROM categories c

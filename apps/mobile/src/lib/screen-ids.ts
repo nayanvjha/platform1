@@ -133,6 +133,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   locality: 'H-04',
   'messages/[id]': 'M-02',
   'messages/new/[slug]': 'M-03',
+  // HZ-09 consultation request (SCR-55): no analytics screen id yet (the ScreenId list is a contract).
+  'messages/consultation/[slug]': null,
   // P2.5 shared project (086-087): no analytics screen id yet (the ScreenId list is a contract).
   'messages/plan/[planId]': null,
   'messages/shared/[shareId]': null,
@@ -158,6 +160,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // HZ-04: import a finished Tatva job into the portfolio, part of the portfolio list (P-13).
   'pro/portfolio/import': 'P-13',
   'pro/portfolio': null,
+  // HZ-10: the leads pipeline is a screen of its own.
+  'pro/pipeline': null,
   'pro/profile': 'P-12',
   // HZ-02: the profile checklist belongs to Edit profile; the client preview to the P-07 preview.
   'pro/completeness': 'P-12',

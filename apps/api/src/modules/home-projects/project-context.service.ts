@@ -9,7 +9,7 @@ import {
   type ProjectContextLine,
   type ProjectContextLinks,
   type ProjectContextRoom,
-  type ProjectRequestBrief,
+  ProjectRequestBrief,
   type ProjectRole,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
@@ -45,6 +45,19 @@ const ADDRESS =
   /(?<!\d)[1-9]\d{2}\s?\d{3}(?!\d)|\b(?:flat|house|plot|door|shop|villa|h)\s*\.?\s*(?:(?:no|number)\b|#)|\b(?:street|road|marg|gali|lane|nagar|colony|sector|apartments?|society)\b/i;
 export function carriesContact(text: string): boolean {
   return redactPersonal(text) !== text || ADDRESS.test(text);
+}
+
+/**
+ * The stored answers, key by key: one value this server cannot read (a later release wrote it) is
+ * left out and the rest still prefill. Null when nothing readable is there.
+ */
+export function readRequestBrief(stored: unknown): ProjectRequestBrief | null {
+  const raw: unknown = typeof stored === 'string' ? JSON.parse(stored) : stored;
+  if (typeof raw !== 'object' || raw === null) return null;
+  const kept = Object.entries(raw as Record<string, unknown>).filter(
+    ([k, v]) => k in ProjectRequestBrief.shape && ProjectRequestBrief.safeParse({ [k]: v }).success,
+  );
+  return kept.length > 0 ? ProjectRequestBrief.parse(Object.fromEntries(kept)) : null;
 }
 
 const mayEdit = (role: ProjectRole) => role === 'owner' || role === 'editor';
@@ -162,11 +175,12 @@ export class ProjectContextService {
   ): Promise<ProjectContext> {
     const { input, role } = await this.brain.gather(actor, id);
     if (audience === 'tatva_ai' && !mayEdit(role)) throw new ApiError('NOT_FOUND');
-    const [linked, styles] = await Promise.all([
+    const [linked, requestBrief, styles] = await Promise.all([
       this.linked(id),
+      mayEdit(role) ? this.requestBrief(id) : null,
       role === 'owner' ? this.styles(actor.userId) : null,
     ]);
-    return buildContext({ brain: input, role, requestBrief: null, styles, linked }, audience);
+    return buildContext({ brain: input, role, requestBrief, styles, linked }, audience);
   }
 
   /** The project's live links, newest first, as `GET /home-projects/:id/assets` lists them. */
@@ -199,6 +213,15 @@ export class ProjectContextService {
       plans: of('plans'),
       products: of('products'),
     };
+  }
+
+  /** The answers kept with "Update my project too" (HZ-09 FR-2), read by `readRequestBrief`. */
+  private async requestBrief(id: string): Promise<ProjectRequestBrief | null> {
+    const [row] = (await this.handle.db.execute(sql`
+      SELECT request_brief FROM home_projects WHERE id = ${id}`)) as unknown as {
+      request_brief: unknown;
+    }[];
+    return readRequestBrief(row?.request_brief);
   }
 
   /** Styles the member picked themselves (`chosen`), never one guessed from behaviour. */

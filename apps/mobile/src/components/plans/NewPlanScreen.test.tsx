@@ -143,7 +143,8 @@ describe('Plan a new house', () => {
     fireEvent.press(screen.getByTestId('new-plan-fill'));
     fireEvent.press(screen.getByTestId('new-plan-make'));
     expect(screen.getAllByText('Enter 10 to 196')).toHaveLength(2);
-    expect(mockRequest).not.toHaveBeenCalled();
+    // The screen reads the switches; nothing about the plan is sent.
+    expect(mockRequest.mock.calls.filter(([path]) => path !== '/app/features')).toEqual([]);
   });
 
   it('says why nothing fits, with the way back to the details', async () => {

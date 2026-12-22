@@ -555,11 +555,17 @@ export const SETTING = {
   mvxHomeNextStepFeatures: { key: 'features.mvx_home_next_step', schema: FeatureSwitchSetting },
   /** UX-07: Project, Job, Room design, Portfolio work, and the link resolver (seed 379). */
   mvxProjectWordsFeatures: { key: 'features.mvx_project_words', schema: FeatureSwitchSetting },
+  /** INT-01: the project chip and prefill in the tools (seed 381). */
+  mvxProjectContextFeatures: { key: 'features.mvx_project_context', schema: FeatureSwitchSetting },
   /** PT-02: the personalised Ideas order, Why and See fewer (seed 251). */
   mvxFeedPersonaliseFeatures: {
     key: 'features.mvx_feed_personalise',
     schema: FeatureSwitchSetting,
   },
+  /** HZ-09: the structured consultation request (seed 361). */
+  mvxConsultationFeatures: { key: 'features.mvx_consultation', schema: FeatureSwitchSetting },
+  /** HZ-10: the professional's leads pipeline and metrics (seed 362). */
+  mvxProPipelineFeatures: { key: 'features.mvx_pro_pipeline', schema: FeatureSwitchSetting },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** PT-05: collaborative boards (seed 242). */

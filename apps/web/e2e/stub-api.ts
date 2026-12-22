@@ -1675,6 +1675,8 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             smc_board_check: { state: 'on', missing: [] },
             smc_canvas_edit: { state: 'on', missing: [] },
             smc_templates: { state: 'on', missing: [] },
+            // INT-01: the chosen project named under the picker (project-context.spec.ts).
+            mvx_project_context: { state: 'on', missing: [] },
             // SMC-15: CANVAS_POLISH=on (canvas-polish.spec.ts only).
             smc_canvas_polish: {
               state: process.env.STUB_CANVAS_POLISH === 'on' ? 'on' : 'off',
@@ -1695,6 +1697,12 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             ...EC_FEATURES.flags,
             web_member_shell: { state: 'on', missing: [] },
             project_spine: { state: 'on', missing: [] },
+            // HZ-09: the consultation request and its thread (consultation.spec.ts).
+            mvx_consultation: { state: 'on', missing: [] },
+            // HZ-09 FR-3: ticked project items and Tatva AI concepts go with the request.
+            enquiry_project_share: { state: 'on', missing: [] },
+            ai_redesign: { state: 'on', missing: [] },
+            sharing: { state: 'on', missing: [] },
             // SMC-26: STUB_JOURNEY=on (project-journey.spec.ts only).
             ...(process.env.STUB_JOURNEY === 'on'
               ? Object.fromEntries(
@@ -1711,6 +1719,19 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
     const r = spineStub(url);
     if (r) return (ecSend(res, r.status, r.body), true);
   }
+  // HZ-10: with STUB_PRO_HOME=on (pro-home.spec.ts only), `/pro` and the thread link are on.
+  if (process.env.STUB_PRO_HOME === 'on' && url.pathname === '/api/v1/app/features')
+    return (
+      ecSend(res, 200, {
+        flags: {
+          ...EC_FEATURES.flags,
+          web_member_shell: { state: 'on', missing: [] },
+          mvx_pro_pipeline: { state: 'on', missing: [] },
+          mvx_consultation: { state: 'on', missing: [] },
+        },
+      }),
+      true
+    );
   // SMC-16: with STUB_NAV_V3=on, navigation V3 and the member shell are on (TEST FIXTURES only).
   if (process.env.STUB_NAV_V3 === 'on' && url.pathname === '/api/v1/app/features')
     return (
@@ -2157,6 +2178,7 @@ function features(s: State) {
       ...(s.scenario === 'studio'
         ? {
             studio_workspace_v2: on,
+            mvx_project_context: on,
             image_edit: on,
             image_generate: on,
             image_outpaint: on,
@@ -3550,9 +3572,13 @@ createServer((req, res) => {
     return;
   }
   // W0.03: a new canvas is filed under a project, so the canvas pages read the member's projects.
-  if (process.env.STUB_CANVAS === 'on' && (req.url ?? '').split('?')[0] === '/api/v1/me/projects') {
-    const r = spineStub(new URL(req.url!, 'http://stub'))!;
-    json(res, r.status, r.body);
+  // INT-01: and the project picked is named from its context.
+  if (
+    process.env.STUB_CANVAS === 'on' &&
+    /^\/api\/v1\/(me\/projects|home-projects\/[^/]+\/context)$/.test((req.url ?? '').split('?')[0]!)
+  ) {
+    const r = spineStub(new URL(req.url!, 'http://stub'));
+    json(res, r?.status ?? 404, r?.body ?? { error: { code: 'NOT_FOUND' } });
     return;
   }
   if (
@@ -3786,6 +3812,15 @@ function spineList(data: unknown[]) {
 }
 function spineStub(url: URL): { status: number; body: unknown } | null {
   const p = url.pathname.replace('/api/v1', '');
+  if (p === `/home-projects/${SPINE_PID}/context`)
+    return {
+      status: 200,
+      body: {
+        context_version: 1,
+        project: { id: SPINE_PID, name: 'Our flat in Whitefield', kind: 'project' },
+        place: { city: 'Bengaluru' },
+      },
+    };
   if (p === '/me/projects')
     return {
       status: 200,

@@ -22,6 +22,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
+import { RequestConsultation } from '@/components/messaging/RequestConsultation';
 import { ContactBar, type ContactState } from '@/components/discovery/ContactBar';
 import { monogram, PROFILE, repliesIn, firstName as firstOf } from '@/components/discovery/copy';
 import { FactsSheet } from '@/components/discovery/FactsSheet';
@@ -480,6 +481,10 @@ export default function ProfileScreen() {
 
               {!v2 ? work : null}
 
+              <RequestConsultation
+                slug={p.slug}
+                hidden={own || Boolean(p.viewer?.contact_disabled_reason)}
+              />
               {p.bio ? (
                 <View style={styles.section}>
                   <Text variant="title2" accessibilityRole="header">

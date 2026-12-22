@@ -1,0 +1,421 @@
+import {
+  CONSULTATION_CONCEPTS_MAX,
+  ProfessionalProfile,
+  type ConsultationWindow,
+  type SpineProject,
+} from '@tatva/contracts';
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { containsPhoneNumber, IdempotencyKeys } from '@tatva/core';
+import { useAuth } from '@/lib/auth';
+import { featureState, useFeatures } from '@/lib/features';
+import { discoveryApi, usePublicRead } from '@/lib/discovery';
+import {
+  BUDGET_OPTIONS,
+  CONSULT_COPY as C,
+  consultationApi,
+  consultationDrafts,
+  consultationIssues,
+  consultationOn,
+  consultationProblem,
+  dayOptions,
+  EMPTY_DRAFT,
+  MODE_OPTIONS,
+  PART_OPTIONS,
+  projectProblem,
+  ROOM_OPTIONS,
+  TIMELINE_OPTIONS,
+  windowLabel,
+  type ConsultationDraft,
+} from '@/lib/consultation';
+import { conceptBody, enquiryShareOn, shareBody, willSeeLines } from '@/lib/enquiry-share';
+import type { ShareChoice, ShareOptions } from '@/lib/enquiry-share';
+import { enquiryProblem, phoneNotice } from '@/lib/messaging';
+import { spineApi } from '@/lib/project-spine';
+import { signInFlow } from '@/lib/sign-in-flow';
+import { space } from '@/theme';
+import { Button } from '../Button';
+import { Checkbox } from '../Choice';
+import { Dialog, useToast } from '../Overlays';
+import { PushedScreen } from '../PushedScreen';
+import { RoleSwitchSheet } from '../RoleSwitchSheet';
+import { Select } from '../Select';
+import { Banner, ErrorState, Skeleton, useOffline } from '../States';
+import { Text } from '../Text';
+import { TextField } from '../TextField';
+import { PROFILE, repliesIn, firstName as firstOf } from '../discovery/copy';
+import { ENQUIRY } from './copy';
+import { ProjectShareBlock } from './EnquiryScreen';
+import { PhoneNumberNotice } from './PhoneNumberNotice';
+import { ProjectShareSheet, WillSeeBox } from './ProjectShareSheet';
+
+const keys = new IdempotencyKeys();
+
+/**
+ * HZ-09 SCR-55: the consultation request. Room, size, budget, timeline, pincode, how to meet, up to
+ * three times and a short message. Sends as the first message of the one conversation with the
+ * professional, then opens it. Shows the professional's typical reply time first, or "New to Tatva".
+ * The request is linked to the member's own project (only they see the link). A board, a plan or the
+ * brief goes with it only when ticked, behind `enquiry_project_share`; nothing starts ticked. A Tatva
+ * AI concept is one more tick. The project keeps the answers only with "Update my project too". The
+ * answers stay on the phone until sent, through a lost connection, a restart or a guest's sign-in.
+ * Behind `mvx_consultation`; the server answers 404 while it is off.
+ */
+// TODO(UX-03): replace the local states with the shared states kit.
+export function ConsultationScreen({ slug, projectId }: { slug: string; projectId?: string }) {
+  const features = useFeatures();
+  const on = consultationOn(features);
+  const { state } = useAuth();
+  const me = state.kind === 'signed_in' ? state.me : null;
+  const offline = useOffline();
+  const toast = useToast();
+  const read = usePublicRead(
+    `profile:${slug}`,
+    () => discoveryApi.profile(slug, 'SCR-55'),
+    ProfessionalProfile,
+  );
+  const p = read.data;
+  const [form, setForm] = useState<ConsultationDraft>(EMPTY_DRAFT);
+  const { room, area, budget, timeline, pincode, mode, windows, message } = form;
+  const [restored, setRestored] = useState(false);
+  const touched = useRef(false);
+  const [day, setDay] = useState<string | null>(null);
+  const [part, setPart] = useState<string | null>('morning');
+  const [tried, setTried] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<null | 'phone' | 'role' | 'roles'>(null);
+  const shareOn = enquiryShareOn(features) && me !== null;
+  const [shared, setShared] = useState<{ options: ShareOptions; choice: ShareChoice } | null>(null);
+  // A concept is one version of a room design, sent with the existing room design sharing.
+  const conceptsOn =
+    shareOn &&
+    featureState(features, 'ai_redesign') === 'on' &&
+    featureState(features, 'sharing') === 'on';
+  // FR-2: never on by itself, and not kept with the answers. The tick is for one project, by id.
+  const [updateFor, setUpdateFor] = useState<string | null>(null);
+  const [shareSheet, setShareSheet] = useState<null | 'project' | 'items'>(null);
+
+  // The unsent answers for this professional, unless something was already typed here.
+  useEffect(() => {
+    let live = true;
+    void consultationDrafts.read(slug).then((d) => {
+      if (!live || !d || touched.current) return;
+      setForm(d);
+      setRestored(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [slug]);
+  const set = (next: Partial<ConsultationDraft>) => {
+    touched.current = true;
+    setRestored(false);
+    const now = { ...form, ...next };
+    setForm(now);
+    consultationDrafts.write(slug, now);
+  };
+
+  // The request is linked to the member's own project (the one asked for, else the most recently
+  // active one they can edit). The plot area is not a room size, so nothing is prefilled from it.
+  const [linked, setLinked] = useState<SpineProject | null>(null);
+  const signedIn = me !== null;
+  useEffect(() => {
+    if (!on || !signedIn) return;
+    let live = true;
+    spineApi
+      .projects()
+      .then((mine) => {
+        const own = mine.data.find(
+          (x) =>
+            x.invite_id === null &&
+            (x.role === 'owner' || x.role === 'editor') &&
+            (!projectId || x.id === projectId),
+        );
+        if (live && own) setLinked(own);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [on, signedIn, projectId]);
+
+  const issues = consultationIssues({ room, budget, timeline, area, pincode });
+  const name = p?.display_name ?? '';
+  const replies = p ? repliesIn(p.first_reply_median_s) : null;
+  const days = dayOptions();
+
+  const addWindow = () => {
+    if (!day || !part || windows.length >= 3) return;
+    const w = { date: day, part: part as ConsultationWindow['part'] };
+    if (windows.some((x) => x.date === w.date && x.part === w.part)) return;
+    set({ windows: [...windows, w] });
+    setDay(null);
+  };
+
+  const share = shareOn && shared ? shareBody(shared.options, shared.choice) : null;
+  const projectShare =
+    share && (share.brief || share.board_ids.length || share.plan_ids.length) ? share : null;
+  const concepts = conceptsOn && shared ? conceptBody(shared.options, shared.choice) : [];
+  const sharing = projectShare !== null || concepts.length > 0;
+  /** The project the request is linked to: the one things are shared from, else the member's own. */
+  const project =
+    sharing && shared ? { id: shared.options.projectId, name: shared.options.projectName } : linked;
+  // Another project behind the request starts unticked, and coming back does not tick it again.
+  if (updateFor !== null && updateFor !== project?.id) setUpdateFor(null);
+  const updateProject = project !== null && updateFor === project.id;
+
+  const send = async (skipNotice = false) => {
+    setTried(true);
+    if (!p || issues.length > 0 || sending) return;
+    if (!me) {
+      // FR-8: sign in, then back here with the answers kept (in memory, on this phone).
+      consultationDrafts.holdForSignIn(slug, form);
+      signInFlow.startGated(PROFILE.signInContext(firstOf(name)), `/messages/consultation/${slug}`);
+      router.push('/sign-in');
+      return;
+    }
+    if (me.active_role === 'professional') {
+      setDialog('role');
+      return;
+    }
+    if (!skipNotice && containsPhoneNumber(message) && !(await phoneNotice.seen(slug))) {
+      setDialog('phone');
+      return;
+    }
+    const body = {
+      professional_id: p.id,
+      ...(project ? { home_project_id: project.id } : {}),
+      room_type: room as never,
+      ...(area.trim() ? { area_sqft: Number(area) } : {}),
+      budget_band: budget as never,
+      timeline: timeline as never,
+      ...(pincode.trim() ? { pincode: pincode.trim() } : {}),
+      mode: mode as never,
+      windows,
+      ...(message.trim() ? { message: message.trim() } : {}),
+      ...(projectShare ? { project_share: projectShare } : {}),
+      ...(concepts.length ? { concept_version_ids: concepts } : {}),
+      ...(project && updateProject ? { update_project: true } : {}),
+    };
+    // One key per set of answers, so a second tap or a retry is the same request.
+    const action = JSON.stringify([slug, body]);
+    setSending(true);
+    setProblem(null);
+    try {
+      const created = await consultationApi.create(
+        { ...body, client_msg_id: keys.keyFor(`${action}#msg`) },
+        keys.keyFor(action),
+      );
+      keys.release(action);
+      keys.release(`${action}#msg`);
+      consultationDrafts.clear(slug);
+      toast(C.sentToast(replies));
+      router.replace({
+        pathname: '/messages/[id]',
+        params: { id: created.conversation.id, from: 'SCR-55' },
+      });
+    } catch (err) {
+      const why = enquiryProblem(err);
+      if (why.kind === 'role') setDialog('role');
+      else setProblem(projectProblem(err) ?? consultationProblem(why));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <PushedScreen
+      title={C.title}
+      subtitle={name ? `To ${firstOf(name)}` : undefined}
+      banner={offline ? <Banner tone="info" title={C.offline} /> : undefined}
+      footer={
+        <Button
+          label={C.send}
+          loading={sending}
+          disabled={offline || !p}
+          reason={offline ? C.offline : undefined}
+          onPress={() => void send()}
+          testID="consultation-send"
+        />
+      }
+    >
+      {!on ? (
+        <ErrorState
+          variant="not-available"
+          title="Not available yet"
+          message="Consultation requests are not switched on for your account."
+        />
+      ) : !p ? (
+        <Skeleton preset="card" />
+      ) : (
+        <View style={styles.column}>
+          <Text variant="small" tone="secondary" testID="consultation-reply">
+            {replies ?? C.newToTatva}
+          </Text>
+          {restored ? (
+            <Text variant="small" tone="secondary">
+              {C.restored}
+            </Text>
+          ) : null}
+          {linked && !sharing ? (
+            <Text variant="small" tone="secondary" testID="consultation-project">
+              {C.forProject(linked.name)}
+            </Text>
+          ) : null}
+          {problem ? <Banner tone="warning" title={problem} /> : null}
+          <Select
+            label={C.room}
+            value={room}
+            options={ROOM_OPTIONS}
+            onChange={(v) => set({ room: v })}
+            error={tried && !room ? C.needRoom : null}
+          />
+          <TextField
+            label={C.area}
+            value={area}
+            onChangeText={(v) => set({ area: v.replace(/[^0-9]/g, '').slice(0, 6) })}
+            keyboardType="number-pad"
+            optional
+            error={tried && issues.includes(C.badArea) ? C.badArea : null}
+          />
+          <Select
+            label={C.budget}
+            value={budget}
+            options={BUDGET_OPTIONS}
+            onChange={(v) => set({ budget: v })}
+            error={tried && !budget ? C.needBudget : null}
+          />
+          <Select
+            label={C.timeline}
+            value={timeline}
+            options={TIMELINE_OPTIONS}
+            onChange={(v) => set({ timeline: v })}
+            error={tried && !timeline ? C.needTimeline : null}
+          />
+          <TextField
+            label={C.pincode}
+            value={pincode}
+            onChangeText={(v) => set({ pincode: v.replace(/[^0-9]/g, '').slice(0, 6) })}
+            keyboardType="number-pad"
+            optional
+            error={tried && issues.includes(C.badPincode) ? C.badPincode : null}
+          />
+          {project ? (
+            <Checkbox
+              label={C.updateProject}
+              description={C.updateProjectHelper(project.name)}
+              checked={updateProject}
+              onChange={(on) => setUpdateFor(on ? project.id : null)}
+            />
+          ) : null}
+          <Select
+            label={C.mode}
+            value={mode}
+            options={MODE_OPTIONS}
+            onChange={(v) => set({ mode: v ?? EMPTY_DRAFT.mode })}
+          />
+          <View style={styles.times}>
+            <Text variant="label" accessibilityRole="header">
+              {C.times}
+            </Text>
+            <Text variant="small" tone="secondary">
+              {C.timesHelper}
+            </Text>
+            {windows.map((w) => (
+              <View key={`${w.date}-${w.part}`} style={styles.row}>
+                <Text variant="body" style={styles.flex}>
+                  {windowLabel(w)}
+                </Text>
+                <Button
+                  label={C.remove}
+                  variant="tertiary"
+                  size="sm"
+                  fullWidth={false}
+                  accessibilityLabel={`${C.remove} ${windowLabel(w)}`}
+                  onPress={() => set({ windows: windows.filter((x) => x !== w) })}
+                />
+              </View>
+            ))}
+            {windows.length < 3 ? (
+              <>
+                <Select label={C.day} value={day} options={days} onChange={setDay} />
+                <Select label={C.part} value={part} options={PART_OPTIONS} onChange={setPart} />
+                <Button label={C.addTime} variant="secondary" disabled={!day} onPress={addWindow} />
+              </>
+            ) : null}
+          </View>
+          <TextField
+            label={C.message}
+            helper={C.messageHelper}
+            value={message}
+            onChangeText={(v) => set({ message: v })}
+            maxLength={500}
+            showCounter
+            multiline
+            optional
+          />
+          {shareOn ? (
+            <ProjectShareBlock
+              shared={shared}
+              disabled={sending}
+              onChoose={() => setShareSheet('project')}
+              onChangeItems={() => setShareSheet('items')}
+              onRemove={() => setShared(null)}
+            />
+          ) : null}
+          {sharing && shared ? (
+            <WillSeeBox first={firstOf(name)} lines={willSeeLines(shared.options, shared.choice)} />
+          ) : (
+            <Text variant="small" tone="secondary">
+              {shareOn ? C.sharedNothing : C.sharedOff}
+            </Text>
+          )}
+        </View>
+      )}
+      {shareOn ? (
+        <ProjectShareSheet
+          visible={shareSheet !== null}
+          counterpartFirst={firstOf(name)}
+          current={shared}
+          startAt={shareSheet ?? 'project'}
+          tickedFirst={false}
+          maxConcepts={conceptsOn ? CONSULTATION_CONCEPTS_MAX : 0}
+          onClose={() => setShareSheet(null)}
+          onDone={(options, choice) => {
+            setShared({ options, choice });
+            setShareSheet(null);
+          }}
+        />
+      ) : null}
+      <PhoneNumberNotice
+        visible={dialog === 'phone'}
+        onEdit={() => setDialog(null)}
+        onSendAnyway={() => {
+          setDialog(null);
+          void phoneNotice.markSeen(slug).then(() => send(true));
+        }}
+      />
+      <Dialog
+        visible={dialog === 'role'}
+        title={ENQUIRY.roleTitle}
+        body={ENQUIRY.roleBody}
+        confirmLabel={ENQUIRY.roleSwitch}
+        cancelLabel={ENQUIRY.notNow}
+        onConfirm={() => setDialog('roles')}
+        onCancel={() => setDialog(null)}
+      />
+      {me ? (
+        <RoleSwitchSheet visible={dialog === 'roles'} onClose={() => setDialog(null)} me={me} />
+      ) : null}
+    </PushedScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  column: { gap: space[16], paddingVertical: space[16] },
+  times: { gap: space[8] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  flex: { flex: 1 },
+});

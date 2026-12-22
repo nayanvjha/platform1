@@ -541,6 +541,8 @@ export const PROJECT_SHARE = {
   board: 'A board',
   plan: 'A plan version',
   planLine: (title: string, v: number) => `${title}, version ${v}`,
+  concept: 'A Tatva AI concept',
+  conceptMost: (n: number) => `You can share up to ${n} concepts at once.`,
   nothingYet: 'This project has no brief, boards or saved plans yet.',
   willSee: (first: string) => `${first} will see`,
   noContact: 'No contact details are shared.',

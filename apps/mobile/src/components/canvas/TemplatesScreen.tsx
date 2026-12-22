@@ -13,6 +13,7 @@ import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
 import { FieldMessage } from '../FieldMessage';
 import { BottomSheet } from '../Overlays';
+import { ProjectChip } from '../projects/ProjectChip';
 import { Select } from '../Select';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
@@ -180,6 +181,9 @@ export function TemplatesScreen({ projectId }: { projectId: string | null }) {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <AppBar variant="back" title={CANVAS_WORDS.templates} />
+      <View style={styles.project}>
+        <ProjectChip projectId={projectId} />
+      </View>
       {list === 'failed' ? (
         <ErrorState
           title={w.failedTitle}
@@ -350,6 +354,7 @@ function Preview({
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.bgPage },
   list: { padding: space[16], gap: space[16] },
+  project: { paddingHorizontal: space[16] },
   row: { gap: space[12] },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space[12] },
   filter: { flexGrow: 1, flexBasis: '45%' },

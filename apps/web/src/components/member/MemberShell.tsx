@@ -11,6 +11,7 @@ import {
 } from '@/lib/site-nav';
 import { Wordmark } from '../Wordmark';
 import { MemberBar, MemberRail } from './MemberNav';
+import { ProLink } from './ProLink';
 import styles from './member-shell.module.css';
 
 const byKey = (k: string) => MEMBER_ITEMS.find((i) => i.key === k)!;
@@ -45,6 +46,8 @@ export function MemberShell({
           <Wordmark width={96} />
         </Link>
         <div className={styles.headerActions}>
+          {/* HZ-10: in the header so every width reaches it; drawn for professionals only. */}
+          {features.proPipeline ? <ProLink /> : null}
           <Link href="/notifications" className={styles.headerIcon} aria-label="Notifications">
             <Icon name="notifications" size={20} />
           </Link>

@@ -206,14 +206,20 @@ describe('linking (DS-058 item 7)', () => {
     expect(after.data.find((l) => l.id === olderLink.id)!.status).toBe('superseded');
   });
 
-  it('refuses a link across a block', async () => {
-    const d = await document(conversation2, pro2.userId);
-    await h.db
-      .sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${ho.userId}, ${pro2.userId})`;
-    const res = await link(ho.token, d);
-    expect(errorOf(res.body).code).toBe('BLOCKED');
-    await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${ho.userId}`;
-  });
+  it.each(['homeowner', 'professional'])(
+    'refuses a link across a block, set by the %s',
+    async (side) => {
+      const d = await document(conversation2, pro2.userId);
+      const [from, to] = side === 'homeowner' ? [ho.userId, pro2.userId] : [pro2.userId, ho.userId];
+      await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${from}, ${to})`;
+      const res = await link(ho.token, d);
+      await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${from}`;
+      expect(errorOf(res.body).code).toBe('BLOCKED');
+      const [row] = await h.db.sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM plan_quotes WHERE pro_document_id = ${d}`;
+      expect(row!.n).toBe(0);
+    },
+  );
 
   it('compares up to four, beside the plan quantities, and refuses more', async () => {
     const d2 = await document(conversation2, pro2.userId, { rate: 55_000 });
