@@ -9,6 +9,9 @@ import {
   EditRegionRequest,
   MaskSelection,
   RoomReadingV3,
+  SURFACE_SEGMENT_LABELS,
+  CLIENT_FEATURE,
+  editSurfaces,
   SegmentHitGrid,
   StartSegmentsRequest,
   WorkspaceSegment,
@@ -31,6 +34,7 @@ import { type DbHandle } from '@tatva/db';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { clientHasFeature } from '../../common/request-context';
 import { DB } from '../../infra/infra.module';
 import { AiGatewayService } from '../ai/gateway.service';
 import { iso } from '../ai/sql-values';
@@ -58,10 +62,16 @@ function json<T>(v: unknown): T | null {
   return v as T;
 }
 
-const invalid = (rule: string, extra: Record<string, unknown> = {}) =>
+/** AI-06: `surfaces` of a "Surfaces and light" edit; nothing for every other edit. */
+function surfacePart(params: unknown, checks: unknown) {
+  const surfaces = editSurfaces(json(params), json(checks));
+  return surfaces ? { surfaces } : {};
+}
+
+export const invalid = (rule: string, extra: Record<string, unknown> = {}) =>
   new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.selection', rule, ...extra }] });
 
-interface StoredSegment {
+export interface StoredSegment {
   label: string;
   file_id: string;
   score: number;
@@ -99,7 +109,7 @@ export class WorkspaceEditsService {
     private readonly gateway: AiGatewayService,
   ) {}
 
-  private async version(projectId: string, versionId: string) {
+  async version(projectId: string, versionId: string) {
     const [v] = await this.db.sql<
       {
         id: string;
@@ -120,7 +130,7 @@ export class WorkspaceEditsService {
   }
 
   /** A done `room_segment` run of this member, with its stored segments (404 for anyone else's). */
-  private async segmentRun(userId: string, runId: string): Promise<StoredSegment[]> {
+  async segmentRun(userId: string, runId: string): Promise<StoredSegment[]> {
     const [r] = await this.db.sql<{ output: unknown }[]>`
       SELECT output FROM ai_runs
        WHERE id = ${runId} AND user_id = ${userId} AND capability = 'room_segment' AND status = 'done'
@@ -129,7 +139,7 @@ export class WorkspaceEditsService {
     return this.parseSegments(r.output);
   }
 
-  private parseSegments(output: unknown): StoredSegment[] {
+  parseSegments(output: unknown): StoredSegment[] {
     const segs = json<{ segments?: unknown[] }>(output)?.segments ?? [];
     return segs.flatMap((s) => {
       const p = WorkspaceSegment.safeParse(s);
@@ -137,7 +147,7 @@ export class WorkspaceEditsService {
     });
   }
 
-  private async feather(): Promise<number> {
+  async feather(): Promise<number> {
     const w = await this.settings.getOptional(SETTING.aiWorkspace.key, SETTING.aiWorkspace.schema);
     return w?.edit_feather_px ?? 8;
   }
@@ -160,12 +170,8 @@ export class WorkspaceEditsService {
       featherPx: await this.feather(),
     });
     // A double press with the same nonce answers the same edit.
-    const [prior] = await this.db.sql<{ edit_id: string; run_id: string }[]>`
-      SELECT e.id AS edit_id, e.run_id FROM workspace_edits e JOIN ai_runs r ON r.id = e.run_id
-       WHERE e.project_id = ${projectId} AND e.user_id = ${actor.userId} AND r.nonce = ${body.nonce}
-         AND r.capability = 'room_edit'
-       LIMIT 1`;
-    if (prior) return { ...prior, replayed: true };
+    const prior = await this.priorEdit(actor, projectId, body.nonce);
+    if (prior) return prior;
 
     await this.gateway.preflight(actor, 'room_edit');
     const base = await this.version(projectId, body.base_version_id);
@@ -250,41 +256,85 @@ export class WorkspaceEditsService {
 
     // Quota answers before any write (429 with reset_at).
     await this.gateway.assertWithinLimits(actor.userId, 'room_edit');
+    return this.queueEdit(actor, projectId, {
+      base,
+      nonce: body.nonce,
+      kind: body.kind,
+      scope,
+      instruction: body.instruction,
+      selection,
+      maskFileId: body.mask_file_id ?? null,
+      reference,
+      params: {
+        ...(selection && scope === 'local' ? { selection } : {}),
+        ...(body.mask_file_id ? { mask_file_id: body.mask_file_id } : {}),
+        ...(label ? { label } : {}),
+        ...(wholeFrame ? { whole_frame: true } : {}),
+        ...(reference
+          ? { reference_file_id: reference.file_id, reference_role: reference.role }
+          : {}),
+        ...(placement && scope === 'local' ? { placement } : {}),
+        feather_px: featherPx,
+        ...(keepList.length ? { keep_list: keepList } : {}),
+      },
+    });
+  }
+
+  /** The answer of an earlier press with the same nonce, or null. */
+  async priorEdit(actor: UserActor, projectId: string, nonce: string) {
+    const [prior] = await this.db.sql<{ edit_id: string; run_id: string }[]>`
+      SELECT e.id AS edit_id, e.run_id FROM workspace_edits e JOIN ai_runs r ON r.id = e.run_id
+       WHERE e.project_id = ${projectId} AND e.user_id = ${actor.userId} AND r.nonce = ${nonce}
+         AND r.capability = 'room_edit'
+       LIMIT 1`;
+    return prior ? { ...prior, replayed: true } : null;
+  }
+
+  /**
+   * The edit row and its one `room_edit` run (region edits and AI-06 surface edits). Every refusal
+   * must have been answered before this; a run the gateway refuses marks the edit `refused`.
+   */
+  async queueEdit(
+    actor: UserActor,
+    projectId: string,
+    e: {
+      base: { id: string; fileId: string };
+      nonce: string;
+      kind: EditKind;
+      scope: EditScope;
+      instruction: string;
+      selection?: MaskSelection;
+      maskFileId?: string | null;
+      reference?: { file_id: string; role: string } | null;
+      params: Record<string, unknown>;
+    },
+  ): Promise<{ edit_id: string; run_id: string; replayed: boolean }> {
     const [edit] = await this.db.sql<{ id: string }[]>`
       INSERT INTO workspace_edits (project_id, user_id, base_version_id, mask_file_id, selection, kind, scope, instruction)
-      VALUES (${projectId}, ${actor.userId}, ${base.id}, ${body.mask_file_id ?? null},
-              ${JSON.stringify(selection ?? {})}::jsonb, ${body.kind}, ${scope}, ${body.instruction})
+      VALUES (${projectId}, ${actor.userId}, ${e.base.id}, ${e.maskFileId ?? null},
+              ${JSON.stringify(e.selection ?? {})}::jsonb, ${e.kind}, ${e.scope}, ${e.instruction})
       RETURNING id`;
     const editId = edit!.id;
     let runId: string;
     try {
       const started = await this.gateway.createRun(actor, {
         capability: 'room_edit',
-        inputFileIds: [base.fileId],
-        ...(reference
-          ? { memberReferences: [reference], memberReferencesProjectId: projectId }
+        inputFileIds: [e.base.fileId],
+        ...(e.reference
+          ? { memberReferences: [e.reference], memberReferencesProjectId: projectId }
           : {}),
         params: {
           workspace_edit: true,
           edit_id: editId,
           project_id: projectId,
-          base_version_id: base.id,
-          kind: body.kind,
-          scope,
-          instruction: body.instruction,
-          ...(selection && scope === 'local' ? { selection } : {}),
-          ...(body.mask_file_id ? { mask_file_id: body.mask_file_id } : {}),
-          ...(label ? { label } : {}),
-          ...(wholeFrame ? { whole_frame: true } : {}),
-          ...(reference
-            ? { reference_file_id: reference.file_id, reference_role: reference.role }
-            : {}),
-          ...(placement && scope === 'local' ? { placement } : {}),
-          feather_px: featherPx,
-          ...(keepList.length ? { keep_list: keepList } : {}),
+          base_version_id: e.base.id,
+          kind: e.kind,
+          scope: e.scope,
+          instruction: e.instruction,
+          ...e.params,
         },
-        nonce: body.nonce,
-        baseVersionId: base.id,
+        nonce: e.nonce,
+        baseVersionId: e.base.id,
         priority: 'interactive',
       });
       runId = started.runId;
@@ -294,7 +344,7 @@ export class WorkspaceEditsService {
       if (err instanceof ApiError && err.code === 'AI_RUN_IN_PROGRESS') {
         const [first] = await this.db.sql<{ edit_id: string; run_id: string }[]>`
           SELECT params->>'edit_id' AS edit_id, id AS run_id FROM ai_runs
-           WHERE user_id = ${actor.userId} AND capability = 'room_edit' AND nonce = ${body.nonce}
+           WHERE user_id = ${actor.userId} AND capability = 'room_edit' AND nonce = ${e.nonce}
              AND params->>'project_id' = ${projectId} AND params->>'edit_id' <> ${editId}
              AND deleted_at IS NULL
            ORDER BY created_at DESC LIMIT 1`;
@@ -322,8 +372,8 @@ export class WorkspaceEditsService {
         project_id: projectId,
         edit_id: editId,
         run_id: runId,
-        kind: body.kind,
-        scope,
+        kind: e.kind,
+        scope: e.scope,
       }),
     );
     return { edit_id: editId, run_id: runId, replayed: false };
@@ -363,7 +413,15 @@ export class WorkspaceEditsService {
     await this.gateway.preflight(actor, 'room_segment');
     const version = await this.version(projectId, body.version_id);
     const labels = [
-      ...new Set((body.labels ?? (await readingLabels())).map((l) => l.toLowerCase())),
+      ...new Set(
+        [
+          // AI-06: the surfaces first, so the reading's objects can never push one out.
+          ...(body.surfaces ? SURFACE_SEGMENT_LABELS : []),
+          ...(body.labels ?? (await readingLabels())),
+        ]
+          .map((l) => l.toLowerCase())
+          .slice(0, 32),
+      ),
     ]
       .sort()
       .slice(0, 32);
@@ -413,11 +471,12 @@ export class WorkspaceEditsService {
         progress: unknown;
         error_code: string | null;
         checks: unknown;
+        params: unknown;
       }[]
     >`
       SELECT e.id, e.base_version_id, e.kind, e.scope, e.instruction, e.status, e.run_id,
              e.result_version_id, e.failure_code, e.created_at, r.status::text AS run_status,
-             r.progress, r.error_code,
+             r.progress, r.error_code, r.params,
              (SELECT o.checks FROM ai_run_outputs o WHERE o.run_id = e.run_id LIMIT 1) AS checks
         FROM workspace_edits e LEFT JOIN ai_runs r ON r.id = e.run_id
        WHERE e.project_id = ${projectId}
@@ -426,6 +485,8 @@ export class WorkspaceEditsService {
     // AHS-P06.7: the worded preservation result only while the photo tools switch is on, so an
     // installed phone app that parses strictly never meets the new field while it is off.
     const photoTools = rows.length > 0 && (await this.features.isOn('ahs_photo_tools'));
+    // AI-06: the surface part of an edit, only for a client that says it reads it.
+    const surfaces = clientHasFeature(CLIENT_FEATURE.aiSurfaces);
     return rows.map((r) => {
       const progress = json<Record<string, unknown>>(r.progress) ?? {};
       const runStatus = AiRunStatus.safeParse(r.run_status);
@@ -463,6 +524,7 @@ export class WorkspaceEditsService {
         use_returned: progress.use_returned === true,
         current_moved: checks.success ? checks.data.current_moved : false,
         ...(photoTools ? outsideMark(r.checks) : {}),
+        ...(surfaces ? surfacePart(r.params, r.checks) : {}),
         created_at: iso(r.created_at),
       };
     });

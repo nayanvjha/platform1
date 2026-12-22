@@ -23,6 +23,7 @@ import {
   AiEnvelopeAlertPctSetting,
   AiRunCeilingSetting,
   AiStylesTestedSetting,
+  SurfaceMaxDeltaESetting,
   AiIntakeSetting,
   AiKillSwitchSetting,
   AiLimitsInForce,
@@ -251,6 +252,8 @@ export const SETTING = {
   aiRunCeiling: { key: 'ai.run_ceiling_paise', schema: AiRunCeilingSetting },
   /** AI-10 (FR-6): staff spend alert threshold; absent means 80. */
   aiEnvelopeAlertPct: { key: 'ai.envelope_alert_pct', schema: AiEnvelopeAlertPctSetting },
+  /** AI-06: how far a painted surface may come out from the chosen colour; absent means 12. */
+  aiSurfaceMaxDeltaE: { key: 'ai.surface.max_delta_e', schema: SurfaceMaxDeltaESetting },
   /** AI-03: styles that passed the quality check (written by AI-11); absent means none yet. */
   aiStylesTested: { key: 'ai.styles_tested', schema: AiStylesTestedSetting },
   aiKillSwitch: { key: 'ai.kill_switch', schema: AiKillSwitchSetting },

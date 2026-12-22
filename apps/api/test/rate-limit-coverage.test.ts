@@ -216,6 +216,7 @@ describe('Track C rate-limit coverage (D-TC-109)', () => {
       'POST /api/v1/workspace/projects/:id/prompt-assist',
       'POST /api/v1/workspace/projects/:id/references',
       'POST /api/v1/workspace/projects/:id/edits',
+      'POST /api/v1/workspace/projects/:id/surface-edits',
       'POST /api/v1/workspace/projects/:id/segments',
       'POST /api/v1/conversations/:id/pro-tools/:tool/drafts',
     ];

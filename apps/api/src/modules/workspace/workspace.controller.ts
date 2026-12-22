@@ -28,6 +28,7 @@ import type {
   WorkspaceRun,
   PromptAssistResponse,
   StartEditResponse,
+  SurfaceEditsResponse,
   StartSegmentsResponse,
   WorkspaceStyleList,
   CreateTurnResponse,
@@ -254,6 +255,33 @@ export class WorkspaceController {
     res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
     if (replayed) res.setHeader('Idempotent-Replayed', 'true');
     return { edit_id, run_id };
+  }
+
+  /**
+   * AI-06: "Surfaces and light": up to three changes as one run and one new picture. 202
+   * `{ edit_id, run_id, uses }`. 404 while `mvx_ai_surfaces` is off; 400 `uses_not_confirmed` when
+   * the count shown to the member is not the count of the changes, `surface_not_found` when a
+   * surface was neither found nor marked; 429 when the allowance does not cover every change.
+   */
+  @Post('projects/:id/surface-edits')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_SPEND)
+  @HttpCode(202)
+  async startSurfaceEdits(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<SurfaceEditsResponse> {
+    const { edit_id, run_id, uses, replayed } = await this.workspace.startSurfaceEdits(
+      actor,
+      id,
+      body,
+    );
+    res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return { edit_id, run_id, uses };
   }
 
   /**

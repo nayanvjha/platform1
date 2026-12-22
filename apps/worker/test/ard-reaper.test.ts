@@ -101,6 +101,27 @@ describe('J-42 stuck-run reaper (D-ARD-05)', () => {
     expect(JSON.stringify(log.info.mock.calls[0]![0])).not.toMatch(/https?:/);
   });
 
+  it('gives back every use of a surface edit (AI-06)', async () => {
+    const user = await newUser(temp.sql, '+919800005011');
+    const startedAt = new Date(Date.now() - 40 * 60_000);
+    const id = await newRun(temp.sql, user, 'room_edit', {
+      status: 'running',
+      startedAt,
+      updatedMinutesAgo: 30,
+      params: { surface_steps: [{}, {}, {}] },
+    });
+    const [l] = await temp.sql<{ days: number | null }[]>`
+      SELECT (value->'room_edit'->>'period_days')::int AS days FROM settings WHERE key = 'ai.limits'`;
+    await temp.sql`
+      INSERT INTO ai_usage (user_id, capability, period_start, count)
+      VALUES (${user}, 'room_edit', ${usagePeriodStart(startedAt, l?.days ?? 30)}::date, 4)`;
+    const queue = new FakeQueue();
+    queue.add(`j30-${id}`, 'active');
+    await runAiReaper(temp.sql, queue, { lockFresh: () => Promise.resolve(false) });
+    expect((await run(id)).status).toBe('failed');
+    expect(await usage(user, 'room_edit')).toBe(1);
+  });
+
   it('skips an active job with a fresh lock and a recently queued waiting job', async () => {
     const user = await newUser(temp.sql, '+919800005002');
     const active = await newRun(temp.sql, user, 'room_redesign', {

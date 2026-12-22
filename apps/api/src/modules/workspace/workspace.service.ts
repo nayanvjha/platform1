@@ -56,6 +56,7 @@ import {
   workspaceRoomTypeList,
   workspaceRunStage,
   type WorkspaceLimits,
+  type SurfaceEditsResponse,
   type WorkspaceProject,
   type WorkspaceProjectList,
   type WorkspaceProjectSummary,
@@ -113,6 +114,7 @@ import { SettingsService } from '../settings/settings.service';
 import { TaxonomyService } from '../taxonomy/taxonomy.service';
 import { bridgeInstruction } from './bridge-instruction';
 import { PromptAssistService } from './prompt-assist';
+import { WorkspaceSurfaceEditsService } from './workspace-surface-edits.service';
 import { WorkspaceTurnsService, type TurnHooks } from './workspace-turns.service';
 import { addMemory, cleanMemoryText, listMemory, removeMemory } from './project-memory';
 import { rememberKeep, storedPreferences, vastuPanel } from './preferences';
@@ -412,6 +414,7 @@ export class WorkspaceService {
     private readonly scenes: WorkspaceSceneService,
     private readonly conceptProducts: ConceptProductsService,
     private readonly signals: DatasetSignalsService,
+    private readonly surfaceEdits: WorkspaceSurfaceEditsService,
   ) {}
 
   /** 404 unless `ai_workspace` is on; every route calls it first. */
@@ -960,6 +963,17 @@ export class WorkspaceService {
     await this.assertWorkspaceOn();
     await this.own(actor, projectId);
     return this.edits.start(actor, projectId, body);
+  }
+
+  /** AI-06: `POST /workspace/projects/:id/surface-edits`: one run, one use for each change. */
+  async startSurfaceEdits(
+    actor: UserActor,
+    projectId: string,
+    body: unknown,
+  ): Promise<SurfaceEditsResponse & { replayed: boolean }> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    return this.surfaceEdits.start(actor, projectId, body);
   }
 
   /** ARD 09: `POST /workspace/projects/:id/segments`. Labels default to the room reading's. */
@@ -1772,7 +1786,7 @@ export class WorkspaceService {
     projectId: string,
     outputId: string,
   ): Promise<{
-    room: ReturnType<typeof toRoomType>;
+    room: RoomType | null;
     direction: ConceptDirection | null;
     styleSlug: string | null;
   }> {

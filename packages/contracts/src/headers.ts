@@ -70,6 +70,8 @@ export const CLIENT_FEATURE = {
    * `confidence_label`. Installed builds parse a project, a run and a reading strictly.
    */
   aiJobs: 'ai_jobs',
+  /** AI-06: a workspace edit may carry `surfaces`. Installed builds parse an edit strictly. */
+  aiSurfaces: 'ai_surfaces',
 } as const;
 
 export const API_PREFIX = '/api/v1';

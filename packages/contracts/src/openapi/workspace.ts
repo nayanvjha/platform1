@@ -24,6 +24,7 @@ import {
   WorkspaceLocks,
   WorkspaceRoomOptions,
 } from '../workspace-rr';
+import { SurfaceEditsRequest, SurfaceEditsResponse } from '../workspace-surfaces';
 import { z } from '../zod';
 
 interface Helpers {
@@ -192,6 +193,26 @@ export function registerWorkspace(registry: OpenAPIRegistry, { error, requestIdH
       200: ok('The reading with the corrections and the new summary', reading),
       400: error('VALIDATION_FAILED'),
       409: error('INVALID_STATE (no finished v3 reading)'),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/workspace/projects/{id}/surface-edits',
+    operationId: 'startWorkspaceSurfaceEdits',
+    summary:
+      'Preview up to three surface and light changes on a finished picture: one run, one use for each change (AI-06, switch mvx_ai_surfaces)',
+    tags: ['Workspace'],
+    security: member,
+    request: {
+      params: z.object({ id: z.uuid() }),
+      body: { content: { 'application/json': { schema: SurfaceEditsRequest } }, required: true },
+    },
+    responses: {
+      202: ok(
+        'The edit and its run',
+        registry.register('SurfaceEditsResponse', SurfaceEditsResponse),
+      ),
       ...common,
     },
   });

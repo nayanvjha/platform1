@@ -12,6 +12,7 @@ import { WorkspaceService } from './workspace.service';
 import { WorkspaceStylesService } from './workspace-styles.service';
 import { WorkspaceReferencesService } from './workspace-references.service';
 import { WorkspaceEditsService } from './workspace-edits.service';
+import { WorkspaceSurfaceEditsService } from './workspace-surface-edits.service';
 import { WorkspaceTurnsService } from './workspace-turns.service';
 import { WorkspaceSceneService } from './workspace-scene.service';
 import { WorkspaceMoodboardController } from './workspace-moodboard.controller';
@@ -53,6 +54,7 @@ import { DatasetSignalsService } from './dataset-signals.service';
     WorkspaceStylesService,
     WorkspaceReferencesService,
     WorkspaceEditsService,
+    WorkspaceSurfaceEditsService,
     WorkspaceTurnsService,
     WorkspaceSceneService,
     WorkspaceMoodboardService,
