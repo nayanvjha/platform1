@@ -83,7 +83,9 @@ test('paint, erase, undo, redo, soft edge, Colour, stages, result and compare', 
   await expect(
     page.getByText('Your change is ready. Compare it with the version before.'),
   ).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('#ws-canvas').getByText('AI edit', { exact: true })).toBeVisible();
+  await expect(
+    page.locator('#ws-canvas').getByText('Tatva AI edit', { exact: true }),
+  ).toBeVisible();
 
   const [sent] = await editCalls(key);
   const body = sent!.body as {
