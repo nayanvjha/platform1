@@ -29,6 +29,18 @@ export const PROJECT_LIST_COPY = {
   moreFailed: 'More could not be loaded. Try again.',
 } as const;
 
+/**
+ * UX-07 FR-5: while `mvx_project_words` is on, this list is called Jobs, the founder's word for an
+ * engagement between a homeowner and a professional. The route and the records are unchanged.
+ */
+export const JOB_LIST_COPY = {
+  ...PROJECT_LIST_COPY,
+  title: 'Jobs',
+  empty: 'No job matches these filters.',
+} as const;
+
+export const listCopy = (jobWords: boolean) => (jobWords ? JOB_LIST_COPY : PROJECT_LIST_COPY);
+
 const STATUSES = Object.keys(PROJECT_STATUS_LABEL) as ProjectStatus[];
 
 /** `YYYY-MM-DD` to "1 Mar 2026" for a created instant, in India time. */
@@ -92,6 +104,7 @@ export function ProjectListView({
   moreFailed,
   onFilters,
   onMore,
+  jobWords = false,
 }: {
   rows: AdminProjectBrowseItem[];
   areas: Pick<Locality, 'id' | 'name'>[];
@@ -103,13 +116,16 @@ export function ProjectListView({
   moreFailed: boolean;
   onFilters: (f: ProjectFilters) => void;
   onMore: () => void;
+  /** `mvx_project_words` is on: call the list Jobs. */
+  jobWords?: boolean;
 }) {
+  const copy = listCopy(jobWords);
   const set = (patch: Partial<ProjectFilters>) => onFilters({ ...filters, ...patch });
   return (
     <section className={styles.stack} aria-labelledby="project-list-title" data-screen="ADM-T17-1">
       <p className={styles.crumbs}>{PROJECT_LIST_COPY.eyebrow}</p>
       <h1 id="project-list-title" className="t-title-1">
-        {PROJECT_LIST_COPY.title}
+        {copy.title}
       </h1>
       <div className={styles.inline}>
         <Tag>
@@ -163,7 +179,7 @@ export function ProjectListView({
         </p>
       ) : rows.length === 0 ? (
         <p className={styles.small} data-testid="projects-empty">
-          {PROJECT_LIST_COPY.empty}
+          {copy.empty}
         </p>
       ) : (
         <Panel title={`Projects (${rows.length}${hasMore ? ' so far' : ''})`} table>

@@ -87,6 +87,7 @@ export function AdminShell({
   counts = {},
   maintenance = false,
   collectionsOn = false,
+  projectWordsOn = false,
   children,
 }: {
   me: AdminMe;
@@ -94,6 +95,8 @@ export function AdminShell({
   maintenance?: boolean;
   /** G-06: `design_collections_admin` is on, so the Collections group shows. */
   collectionsOn?: boolean;
+  /** UX-07 FR-5: `mvx_project_words` is on, so the job oversight list is called Jobs. */
+  projectWordsOn?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -137,7 +140,7 @@ export function AdminShell({
     return () => clearTimeout(timer);
   }, [me.session_expires_at]);
 
-  const nav = navFor(me.role, { collections: collectionsOn });
+  const nav = navFor(me.role, { collections: collectionsOn, projectWords: projectWordsOn });
   const firstHref = nav[0]?.items[0]?.href;
   const [signingOut, setSigningOut] = useState(false);
 
