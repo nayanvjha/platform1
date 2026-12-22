@@ -773,6 +773,8 @@ export function ProjectWorkspace({
   const sharingOn = featureState(features, 'sharing') === 'on';
   const photoTools = featureState(features, 'ahs_photo_tools') === 'on';
   const exportsOn = featureState(features, 'design_exports') === 'on';
+  // INT-03: professionals for the style this design was made in.
+  const lookOn = featureState(features, 'mvx_look_search') === 'on';
   // AI3-14: the Studio layout and the tabs and actions it may show (each behind its own switch).
   const studioUx = studioUxOn(features);
   const checksOn = studioUx && switchOn(features, 'validation_records');
@@ -1211,6 +1213,15 @@ export function ProjectWorkspace({
         >
           {t('ws.canvas.export')}
         </button>
+      ) : null}
+      {lookOn && baseVersion?.made_with_ai ? (
+        <Link
+          className={styles.iconButton}
+          href={`/professionals/look?concept=${baseVersion.id}`}
+          data-studio-action="find-professionals"
+        >
+          {t('ws.canvas.find_pros')}
+        </Link>
       ) : null}
       {furnitureOn && sel.image ? (
         <button
