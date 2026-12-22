@@ -155,6 +155,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'onboarding/pro/verification': 'P-06',
   'onboarding/role': 'A-06',
   'pro/portfolio/[projectId]': 'P-14',
+  // HZ-04: import a finished Tatva job into the portfolio, part of the portfolio list (P-13).
+  'pro/portfolio/import': 'P-13',
   'pro/portfolio': null,
   'pro/profile': 'P-12',
   // HZ-02: the profile checklist belongs to Edit profile; the client preview to the P-07 preview.
