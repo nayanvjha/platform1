@@ -280,6 +280,8 @@ describe('migrations', () => {
       '0303',
       // HZ-11: trust badges.
       '0304',
+      // INT-04: the GSTIN on quote details.
+      '0305',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

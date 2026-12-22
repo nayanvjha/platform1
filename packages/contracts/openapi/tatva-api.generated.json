@@ -153184,6 +153184,10 @@
                   "total_paise": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "fee_option_id": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 },
                 "required": [

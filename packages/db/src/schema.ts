@@ -5727,6 +5727,7 @@ export const proQuoteProfiles = pgTable('pro_quote_profiles', {
   businessName: text('business_name').notNull(),
   address: text('address').notNull().default(''),
   stateCode: text('state_code'),
+  gstin: text('gstin'),
   phone: text('phone'),
   email: text('email'),
   logoFileId: uuid('logo_file_id').references(() => files.id, { onDelete: 'set null' }),

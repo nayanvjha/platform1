@@ -319,6 +319,12 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     DELETE FROM pro_quote_profiles WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // INT-04: the same details as printed on sent quotes, which stay with the client's project.
+  await tx`
+    UPDATE project_estimates SET business_snapshot = NULL
+     WHERE business_snapshot IS NOT NULL AND project_id IN
+       (SELECT p.id FROM projects p JOIN professionals pr ON pr.id = p.professional_id
+         WHERE pr.user_id = ${userId})`;
   await tx`
     DELETE FROM pro_quote_counters WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;

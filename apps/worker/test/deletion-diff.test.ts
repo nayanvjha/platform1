@@ -789,8 +789,9 @@ async function seedEverything(): Promise<void> {
     [myJob!.id, erased],
     [hoProject!.id, ravi!.user_id],
   ] as const) {
-    await sql`INSERT INTO project_estimates (project_id, version, change_reason, pricing_version)
-              VALUES (${project}, 9, 'Two fee options', 1)`;
+    await sql`INSERT INTO project_estimates (project_id, version, change_reason, pricing_version,
+                                             business_snapshot)
+              VALUES (${project}, 9, 'Two fee options', 1, '{"phone":"+919800000999"}')`;
     const [option] = await sql<{ option_key: string }[]>`
       INSERT INTO project_estimate_fee_options (project_id, version, seq, title, method, basis, tax,
                                                 fee_paise, total_paise)
@@ -842,6 +843,19 @@ describe('the deletion diff (D-TC-111)', () => {
     expect((await countsFor(other, ['reports.reporter_user_id']))['reports.reporter_user_id']).toBe(
       1,
     );
+  });
+
+  it("clears the business details printed on the erased professional's sent quotes (INT-04)", async () => {
+    const rows = await temp.sql<{ mine: boolean; printed: boolean }[]>`
+      SELECT pr.deleted_at IS NOT NULL AS mine, e.business_snapshot IS NOT NULL AS printed
+        FROM project_estimates e
+        JOIN projects p ON p.id = e.project_id
+        JOIN professionals pr ON pr.id = p.professional_id
+       WHERE e.version = 9 ORDER BY mine`;
+    expect(rows).toEqual([
+      { mine: false, printed: true },
+      { mine: true, printed: false },
+    ]);
   });
 
   it('removes lead notes, stages and figures, both written by and about the person (HZ-10)', async () => {
