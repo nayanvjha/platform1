@@ -102,3 +102,26 @@ describe('PS-02 canvas dimension basis', () => {
     expect(text).not.toContain('not scaled');
   });
 });
+
+describe('PS-02 an unscaled plan is not read out as a size either', () => {
+  const said = () =>
+    [...host!.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join(' ');
+  /** The picture deleted after tracing: nothing was measured, so nothing may be shown. */
+  const orphaned = applyPlanCommand(
+    applyPlanCommand(uploaded, {
+      type: 'add_wall',
+      a: { x: 0, y: 5_000 },
+      b: { x: 3_000, y: 5_000 },
+      source: 'ai_estimate',
+    }),
+    { type: 'set_underlay', underlay: null },
+  );
+
+  it.each([
+    ['over the picture', uploaded],
+    ['after the picture is deleted', orphaned],
+  ])('%s', (_, plan) => {
+    const text = canvas(plan, true);
+    expect(`${text} ${said()}`).not.toMatch(/\d ?(mm|m²|m\b|metres|square)/);
+  });
+});

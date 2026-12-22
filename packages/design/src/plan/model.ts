@@ -187,10 +187,20 @@ export function planNorth(
   return null;
 }
 
-/** True when a level has an image under it whose scale is not set. */
-export function isUnscaled(plan: Pick<PlanScene, 'levels'>, levelId?: string | null): boolean {
+/**
+ * True when no figure of a level may be shown as a size: an image under it whose scale is not set,
+ * or a wall still carrying the unscaled trace's estimate (PS-02: deleting the picture afterwards
+ * does not measure anything). Every surface that prints a length or an area asks this.
+ */
+export function isUnscaled(
+  plan: Pick<PlanScene, 'levels'> & Partial<Pick<PlanScene, 'walls' | 'nodes'>>,
+  levelId?: string | null,
+): boolean {
   const u = levelUnderlay(plan, levelId);
-  return u !== null && u.calibrated !== true;
+  if (u !== null) return u.calibrated !== true;
+  const id = planLevel(plan, levelId).id;
+  const on = new Set(plan.nodes?.filter((n) => n.level_id === id).map((n) => n.id));
+  return plan.walls?.some((w) => on.has(w.a) && isUnscaledEstimate(w.length)) ?? false;
 }
 
 /** The source for a length a person draws now (DS-002-A): `user` with no image, `calibrated` over a

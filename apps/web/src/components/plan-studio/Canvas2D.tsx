@@ -83,7 +83,7 @@ import {
   readingOrder,
   sameItem,
 } from './a11y/order';
-import { len, type Units } from './format';
+import { len, type Units, shownUnits } from './format';
 import {
   type Finger,
   isDoubleTap,
@@ -944,7 +944,7 @@ export function Canvas2D(props: CanvasProps) {
           ? Math.round(directionDeg({ x: p.x - chain.x, y: p.y - chain.y }) * 10) / 10
           : null;
       props.onHint(
-        `${len(length, units)}${angle !== null ? ` at ${angle} degrees` : ''}${label ? `, ${label}` : ''}. Click to place or type a length, Esc to finish.`,
+        `${len(length, shownUnits(plan, props.scaleGate === true, units))}${angle !== null ? ` at ${angle} degrees` : ''}${label ? `, ${label}` : ''}. Click to place or type a length, Esc to finish.`,
       );
       props.onChain?.({ from: chain, length_mm: length, angle_deg: angle, label });
     }
@@ -2048,8 +2048,8 @@ export function Canvas2D(props: CanvasProps) {
         const from = tool === 'wall' ? chain : dragStart;
         props.announce?.(
           from
-            ? `${len(dist(from, next), units)} from the last point.`
-            : `Cursor at ${len(next.x, units)} across, ${len(next.y, units)} down.`,
+            ? `${len(dist(from, next), shownUnits(plan, props.scaleGate === true, units))} from the last point.`
+            : `Cursor at ${len(next.x, shownUnits(plan, props.scaleGate === true, units))} across, ${len(next.y, shownUnits(plan, props.scaleGate === true, units))} down.`,
         );
         return;
       }
@@ -2171,7 +2171,11 @@ export function Canvas2D(props: CanvasProps) {
           <>
             <SiteShapes site={plan.site} units={units} fontMm={fontMm} />
             {/* BF-042: the open space the house leaves, on the Site layer only. */}
-            <OpenSpaceShape plan={plan} units={units} fontMm={fontMm} />
+            <OpenSpaceShape
+              plan={plan}
+              units={shownUnits(plan, props.scaleGate === true, units)}
+              fontMm={fontMm}
+            />
           </>
         ) : null}
         <StaticLayer
@@ -2415,7 +2419,7 @@ export function Canvas2D(props: CanvasProps) {
             plan={plan}
             analysis={analysis}
             tool={tool}
-            units={units}
+            units={shownUnits(plan, props.scaleGate === true, units)}
             selectedWall={single?.kind === 'wall' ? single.id : null}
             draft={draft}
             marquee={marquee}

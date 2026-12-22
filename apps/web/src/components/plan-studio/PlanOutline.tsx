@@ -5,6 +5,7 @@ import { type PlanAnalysis, selectionFromIds, type SelectionSet, selectOne } fro
 import { useMemo } from 'react';
 import { planOutline } from './a11y/outline';
 import { STEP_LABEL } from './format';
+import { isUnscaled } from '@tatva/design';
 import styles from './studio.module.css';
 
 /**
@@ -21,6 +22,7 @@ export function PlanOutline({
   headingId,
   onSelect,
   vastuZones = [],
+  scaleGate = false,
 }: {
   plan: PlanScene;
   analysis: PlanAnalysis;
@@ -28,13 +30,15 @@ export function PlanOutline({
   status: PlanStatusStep;
   /** The heading's id: the top bar button and the skip link move focus to it. */
   headingId: string;
+  /** PS-02: with the switch on, an unscaled plan lists no sizes. */
+  scaleGate?: boolean;
   onSelect: (s: SelectionSet) => void;
   /** BF-193: the Vastu zone of each room ("Kitchen, south-east"), the overlay's text equivalent. */
   vastuZones?: readonly { id: string; text: string }[];
 }) {
   const data = useMemo(
-    () => planOutline(plan, analysis, findings, status),
-    [plan, analysis, findings, status],
+    () => planOutline(plan, analysis, findings, status, scaleGate && isUnscaled(plan)),
+    [plan, analysis, findings, status, scaleGate],
   );
   const t = data.totals;
   return (

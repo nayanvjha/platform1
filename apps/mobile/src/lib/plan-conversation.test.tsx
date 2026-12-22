@@ -77,6 +77,25 @@ describe('answerPlanQuestion (BF-151 items 5 to 7)', () => {
     expect(said.text).not.toMatch(/guess/);
   });
 
+  it('PS-02: gives no size for a room on a plan whose picture was never scaled', () => {
+    const plan = homePlan('user');
+    const underlay = {
+      file_name: 'plan.png',
+      width_px: 1_000,
+      height_px: 800,
+      mm_per_px: 10,
+      calibrated: false,
+      opacity: 0.5,
+    };
+    const said = answerPlanQuestion('How big is the kitchen?', {
+      ...ctx(),
+      plan: { ...plan, levels: plan.levels.map((l) => ({ ...l, underlay })) },
+      scaleGate: true,
+    });
+    expect(said.text).toContain('not scaled yet');
+    expect(said.text).not.toMatch(/\d/);
+  });
+
   it('asks which room when more than one fits, instead of guessing', () => {
     const a = ask('How big is the bedroom?');
     expect(a.text).toBe(

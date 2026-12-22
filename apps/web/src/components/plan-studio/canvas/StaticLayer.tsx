@@ -131,7 +131,9 @@ const PlanShapes = memo(function PlanShapes({
   scaleGate = false,
 }: Omit<StaticLayerProps, 'fontMm'>) {
   const unscaled = scaleGate && isUnscaled(plan);
-  const size = (mm: number) => (unscaled ? 'not scaled' : len(mm, units));
+  // What the screen readers are told follows what is drawn.
+  const spoken = unscaled ? 'unscaled' : units;
+  const size = (mm: number) => len(mm, spoken);
   const wallLength = (mm: number) =>
     scaleGate && !unscaled ? `${len(mm, units)} ${BASIS_WORDS.centre_line}` : size(mm);
   useEffect(() => {
@@ -181,7 +183,7 @@ const PlanShapes = memo(function PlanShapes({
             key={r.room.id}
             id={elementDomId(idPrefix, 'room', r.room.id)}
             role="graphics-symbol"
-            aria-label={roomLabel(analysis, r, units)}
+            aria-label={roomLabel(analysis, r, spoken)}
             {...(hit.rooms ? { 'data-kind': 'room', 'data-id': r.room.id } : {})}
             className={`${styles.room} ${selectedRooms.has(r.room.id) ? styles.roomSelected : warnRooms.has(r.room.id) ? styles.roomWarn : ''} ${hit.rooms ? '' : styles.noHit}`}
             points={r.polygon.map((p) => `${p.x},${p.y}`).join(' ')}
@@ -199,7 +201,7 @@ const PlanShapes = memo(function PlanShapes({
               ? styles.wallEstimated
               : styles.wall;
         // DS-030: the first piece carries the wall's name; the rest are hidden from screen readers.
-        const label = wallLabel(plan, analysis, w.id, units, sides);
+        const label = wallLabel(plan, analysis, w.id, spoken, sides);
         return b.pieces.map((piece, i) => (
           <polygon
             key={`${w.id}-${i}`}
@@ -302,7 +304,7 @@ const PlanShapes = memo(function PlanShapes({
               className={styles.openingHit}
               id={elementDomId(idPrefix, 'opening', o.opening.id)}
               role="graphics-symbol"
-              aria-label={openingLabel(plan, analysis, o.opening.id, units)}
+              aria-label={openingLabel(plan, analysis, o.opening.id, spoken)}
               x1={a.x}
               y1={a.y}
               x2={c.x}

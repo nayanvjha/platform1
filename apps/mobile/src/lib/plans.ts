@@ -135,6 +135,7 @@ export function usePlanConversation(
   assistant?: (words: string, roomId: string | null, asked?: string) => Promise<TatvaReply>,
 ) {
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
+  const scaleGate = featureOn(useFeatures(), 'mvx_plan_scale_gate');
   const next = useRef(1);
   const update = useCallback(
     (id: number, patch: Partial<ConversationMessage>) =>
@@ -143,7 +144,13 @@ export function usePlanConversation(
   );
   const ask = useCallback(
     (text: string) => {
-      const ctx: PhoneQuestionContext = { plan, findings, units: planUnits(plan), selectedRoomId };
+      const ctx: PhoneQuestionContext = {
+        plan,
+        findings,
+        units: planUnits(plan),
+        selectedRoomId,
+        scaleGate,
+      };
       const a = answerPlanQuestion(text, ctx);
       // An answer to the assistant's own question ("the west side") belongs to it, whatever it says.
       const asked = messages[messages.length - 1]?.reply?.asked;
@@ -164,7 +171,7 @@ export function usePlanConversation(
         );
       return a;
     },
-    [planId, plan, findings, selectedRoomId, assistant, update, messages],
+    [planId, plan, findings, selectedRoomId, scaleGate, assistant, update, messages],
   );
   return { messages, ask, update };
 }
