@@ -1,0 +1,3 @@
+## 19 December 2026, MB-08 Suggest with Tatva AI on a moodboard, part 1 (version bump at merge)
+
+- Additive. `MoodboardAssistBody`, `MoodboardAssistStarted`, `MoodboardAssistState`, `MoodboardAssistApplyBody`; switch `mvx_moodboard_assist` (seed 323, off). Migration 0251 adds `canvas_assist_runs`. New `POST /canvas/documents/{id}/assist` (202; 409 AI_CONSENT_REQUIRED from the gateway; limits are the gateway's), `GET /canvas/documents/{id}/assist/{runId}`, `POST /canvas/documents/{id}/assist/{runId}/apply` (one change). Uses the existing `moodboard` capability, words and colour values only. A live run spends model money, so the switch stays off until the founder approves it. No legal gate beyond the existing Tatva AI consent.

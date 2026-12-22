@@ -48,6 +48,9 @@ describe('Railway service config files (FD-15)', () => {
         assert.equal(cfg.build.builder, 'DOCKERFILE');
         assert.equal(cfg.build.dockerfilePath, code(dockerfile)[0]);
         assert.ok(existsSync(join(root, cfg.build.dockerfilePath)), cfg.build.dockerfilePath);
+        // S3 (18 Dec 2026): a push that changes only docs, Markdown or CI files deploys nothing.
+        // Every other path still deploys (the first rule includes all; negations only narrow it).
+        assert.deepEqual(cfg.build.watchPatterns, ['**', '!/docs/**', '!**/*.md', '!/.github/**']);
         assert.equal(cfg.deploy.startCommand, code(start)[0]);
         assert.deepEqual(
           cfg.deploy.preDeployCommand,

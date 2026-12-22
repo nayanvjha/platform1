@@ -257,7 +257,11 @@ function PlanViewer({
   };
   const levels = useMemo(() => [...plan.levels].sort((a, b) => a.order - b.order), [plan]);
   const [levelId, setLevelId] = useState(levels[0]!.id);
-  const rows = useMemo(() => roomRows(plan, units, links), [plan, units, links]);
+  const scaleGate = featureOn(features, 'mvx_plan_scale_gate');
+  const rows = useMemo(
+    () => roomRows(plan, units, links, { scaleGate }),
+    [plan, units, links, scaleGate],
+  );
   const opened = useRef(false);
   useEffect(() => {
     if (opened.current) return;

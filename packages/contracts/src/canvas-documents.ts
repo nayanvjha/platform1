@@ -214,6 +214,10 @@ export const CANVAS_PROPS = {
       /** G-14 gap: the maker's name, shown under the product name. */
       maker: text(120).optional(),
       size_line: text(120).optional(),
+      /** MB-06: the chosen size variant of the product (only set by the variant route). */
+      variant_id: id.optional(),
+      /** MB-06: a room tag the person gave, for the list of what is on the moodboard. */
+      room: text(60).optional(),
       match: CanvasMatchLabel.optional(),
       from: z.enum(['design', 'catalogue']).optional(),
     })

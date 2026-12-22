@@ -101,16 +101,26 @@ describe('words', () => {
 
 describe('Create sheet', () => {
   const on = { state: 'on' as const, missing: [] };
-  it('offers Create a moodboard only with the switch and the phone editor on', () => {
-    const ids = (f: object) => createChoices(f as never, true, 'homeowner').map((c) => c.id);
-    expect(ids({})).not.toContain('moodboard');
-    expect(ids({ mvx_moodboard_entry: on })).not.toContain('moodboard');
-    expect(ids({ mvx_moodboard_entry: on, canvas_phone: on })).toEqual(
+  it('sends Create a moodboard to the Moodboards list only with the switch and the phone editor on', () => {
+    const mood = (f: object, boards: boolean) =>
+      createChoices(f as never, boards, 'homeowner').find((c) => c.id === 'moodboard');
+    // Switch off: no moodboard row without boards, and the old board flow with them (UX-02).
+    expect(mood({}, false)).toBeUndefined();
+    expect(mood({ mvx_moodboard_entry: on }, false)).toBeUndefined();
+    expect(mood({ mvx_moodboard_entry: on }, true)).toMatchObject({ route: '/boards/new' });
+    // Switch on with the phone editor: the row opens the start sheet over the Moodboards list.
+    expect(mood({ mvx_moodboard_entry: on, canvas_phone: on }, false)).toMatchObject({
+      route: '/moodboards?start=1',
+    });
+    expect(mood({ mvx_moodboard_entry: on, canvas_phone: on }, true)).toMatchObject({
+      route: '/moodboards?start=1',
+    });
+    // A professional keeps New board and gains the moodboard row only with the switch on.
+    const pro = (f: object) => createChoices(f as never, true, 'professional').map((c) => c.id);
+    expect(pro({})).not.toContain('moodboard');
+    expect(pro({ mvx_moodboard_entry: on, canvas_phone: on })).toEqual(
       expect.arrayContaining(['board', 'moodboard']),
     );
-    expect(
-      createChoices({ mvx_moodboard_entry: on, canvas_phone: on }, false, 'homeowner')[0],
-    ).toMatchObject({ id: 'moodboard', route: '/moodboards?start=1' });
   });
 });
 
