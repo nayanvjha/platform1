@@ -3982,34 +3982,6 @@
                   "missing"
                 ]
               },
-              "mvx_ai_shop_look": {
-                "type": "object",
-                "properties": {
-                  "state": {
-                    "type": "string",
-                    "enum": [
-                      "on",
-                      "off",
-                      "not_set_up"
-                    ]
-                  },
-                  "missing": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "ai_key",
-                        "rate_source",
-                        "vastu_source"
-                      ]
-                    }
-                  }
-                },
-                "required": [
-                  "state",
-                  "missing"
-                ]
-              },
               "mvx_profile_v2": {
                 "type": "object",
                 "properties": {
@@ -4738,174 +4710,6 @@
                   "missing"
                 ]
               },
-              "mvx_ai_modes": {
-                "type": "object",
-                "properties": {
-                  "state": {
-                    "type": "string",
-                    "enum": [
-                      "on",
-                      "off",
-                      "not_set_up"
-                    ]
-                  },
-                  "missing": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "ai_key",
-                        "rate_source",
-                        "vastu_source"
-                      ]
-                    }
-                  }
-                },
-                "required": [
-                  "state",
-                  "missing"
-                ]
-              },
-              "mvx_ai_surfaces": {
-                "type": "object",
-                "properties": {
-                  "state": {
-                    "type": "string",
-                    "enum": [
-                      "on",
-                      "off",
-                      "not_set_up"
-                    ]
-                  },
-                  "missing": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "ai_key",
-                        "rate_source",
-                        "vastu_source"
-                      ]
-                    }
-                  }
-                },
-                "required": [
-                  "state",
-                  "missing"
-                ]
-              },
-              "mvx_moodboard_brief": {
-                "type": "object",
-                "properties": {
-                  "state": {
-                    "type": "string",
-                    "enum": [
-                      "on",
-                      "off",
-                      "not_set_up"
-                    ]
-                  },
-                  "missing": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "ai_key",
-                        "rate_source",
-                        "vastu_source"
-                      ]
-                    }
-                  }
-                },
-                "required": [
-                  "state",
-                  "missing"
-                ]
-              },
-              "mvx_moodboard_editing": {
-                "type": "object",
-                "properties": {
-                  "state": {
-                    "type": "string",
-                    "enum": [
-                      "on",
-                      "off",
-                      "not_set_up"
-                    ]
-                  },
-                  "missing": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "ai_key",
-                        "rate_source",
-                        "vastu_source"
-                      ]
-                    }
-                  }
-                },
-                "required": [
-                  "state",
-                  "missing"
-                ]
-              },
-              "mvx_moodboard_imports": {
-                "type": "object",
-                "properties": {
-                  "state": {
-                    "type": "string",
-                    "enum": [
-                      "on",
-                      "off",
-                      "not_set_up"
-                    ]
-                  },
-                  "missing": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "ai_key",
-                        "rate_source",
-                        "vastu_source"
-                      ]
-                    }
-                  }
-                },
-                "required": [
-                  "state",
-                  "missing"
-                ]
-              },
-              "mvx_moodboard_palette": {
-                "type": "object",
-                "properties": {
-                  "state": {
-                    "type": "string",
-                    "enum": [
-                      "on",
-                      "off",
-                      "not_set_up"
-                    ]
-                  },
-                  "missing": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "ai_key",
-                        "rate_source",
-                        "vastu_source"
-                      ]
-                    }
-                  }
-                },
-                "required": [
-                  "state",
-                  "missing"
-                ]
-              },
               "mvx_directory_v2": {
                 "type": "object",
                 "properties": {
@@ -5129,6 +4933,202 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_moodboard_brief": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_moodboard_editing": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_moodboard_imports": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_moodboard_palette": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_ai_modes": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_ai_surfaces": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_ai_shop_look": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -5282,7 +5282,6 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
-                    "mvx_ai_shop_look",
                     "mvx_profile_v2",
                     "mvx_search_v2",
                     "mvx_taste_onboarding",
@@ -5309,12 +5308,6 @@
                     "mvx_rights_notice",
                     "mvx_home_next_step",
                     "mvx_project_words",
-                    "mvx_ai_modes",
-                    "mvx_ai_surfaces",
-                    "mvx_moodboard_brief",
-                    "mvx_moodboard_editing",
-                    "mvx_moodboard_imports",
-                    "mvx_moodboard_palette",
                     "mvx_directory_v2",
                     "mvx_saved_searches",
                     "mvx_look_search",
@@ -5322,7 +5315,14 @@
                     "mvx_consultation",
                     "mvx_pro_pipeline",
                     "mvx_trust_badges",
-                    "mvx_onboarding_intent"
+                    "mvx_onboarding_intent",
+                    "mvx_moodboard_brief",
+                    "mvx_moodboard_editing",
+                    "mvx_moodboard_imports",
+                    "mvx_moodboard_palette",
+                    "mvx_ai_modes",
+                    "mvx_ai_surfaces",
+                    "mvx_ai_shop_look"
                   ]
                 },
                 "title": {
@@ -5477,7 +5477,6 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
-                    "mvx_ai_shop_look",
                     "mvx_profile_v2",
                     "mvx_search_v2",
                     "mvx_taste_onboarding",
@@ -5504,12 +5503,6 @@
                     "mvx_rights_notice",
                     "mvx_home_next_step",
                     "mvx_project_words",
-                    "mvx_ai_modes",
-                    "mvx_ai_surfaces",
-                    "mvx_moodboard_brief",
-                    "mvx_moodboard_editing",
-                    "mvx_moodboard_imports",
-                    "mvx_moodboard_palette",
                     "mvx_directory_v2",
                     "mvx_saved_searches",
                     "mvx_look_search",
@@ -5518,6 +5511,13 @@
                     "mvx_pro_pipeline",
                     "mvx_trust_badges",
                     "mvx_onboarding_intent",
+                    "mvx_moodboard_brief",
+                    "mvx_moodboard_editing",
+                    "mvx_moodboard_imports",
+                    "mvx_moodboard_palette",
+                    "mvx_ai_modes",
+                    "mvx_ai_surfaces",
+                    "mvx_ai_shop_look",
                     null
                   ]
                 },
@@ -5651,7 +5651,6 @@
                       "mvx_plan_scale_gate",
                       "mvx_pro_completeness",
                       "mvx_pro_claims",
-                      "mvx_ai_shop_look",
                       "mvx_profile_v2",
                       "mvx_search_v2",
                       "mvx_taste_onboarding",
@@ -5678,12 +5677,6 @@
                       "mvx_rights_notice",
                       "mvx_home_next_step",
                       "mvx_project_words",
-                      "mvx_ai_modes",
-                      "mvx_ai_surfaces",
-                      "mvx_moodboard_brief",
-                      "mvx_moodboard_editing",
-                      "mvx_moodboard_imports",
-                      "mvx_moodboard_palette",
                       "mvx_directory_v2",
                       "mvx_saved_searches",
                       "mvx_look_search",
@@ -5691,7 +5684,14 @@
                       "mvx_consultation",
                       "mvx_pro_pipeline",
                       "mvx_trust_badges",
-                      "mvx_onboarding_intent"
+                      "mvx_onboarding_intent",
+                      "mvx_moodboard_brief",
+                      "mvx_moodboard_editing",
+                      "mvx_moodboard_imports",
+                      "mvx_moodboard_palette",
+                      "mvx_ai_modes",
+                      "mvx_ai_surfaces",
+                      "mvx_ai_shop_look"
                     ]
                   }
                 },

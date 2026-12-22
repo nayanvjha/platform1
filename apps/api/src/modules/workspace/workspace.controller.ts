@@ -33,7 +33,7 @@ import type {
   CreateTurnResponse,
   TurnDecisionResponse,
   TurnPlanPreview,
-  type ShopTheLook,
+  ShopTheLook,
   ProjectMemoryItem,
   ProjectMemoryList,
   WorkspaceTurnList,
