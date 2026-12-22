@@ -208,17 +208,20 @@ describe('features.ai on', () => {
     expect(mockPush).toHaveBeenCalledWith('/ai');
   });
 
-  it('Account: "My Tatva AI designs" with the locality rows, "Tatva AI processing" under Privacy (70.8)', async () => {
+  it('Account: "My Tatva AI designs" under Your work, "Tatva AI processing" under Privacy (70.8)', async () => {
     await primeFlags(ON);
     show(<AccountScreen />);
     expect(await screen.findByLabelText('Tatva AI processing')).toBeTruthy();
-    // D-A1-07: the designs row follows the locality row in "You"; processing stays with privacy.
+    // Atelier Refined (22 Dec 2026): the designs row leads with "Your work", ahead of "You" and its
+    // locality row (it followed it under D-A1-07); processing stays with privacy.
+    expect(screen.getByRole('header', { name: 'Your work' })).toBeTruthy();
     const labels = screen
       .getAllByRole('button')
       .map((b) => String(b.props.accessibilityLabel ?? ''));
     const at = (re: RegExp) => labels.findIndex((l) => re.test(l));
-    expect(at(/locality/)).toBeLessThan(at(/^My Tatva AI designs$/));
-    expect(at(/^My Tatva AI designs$/)).toBeLessThan(at(/^Privacy and consent$/));
+    expect(at(/^My Tatva AI designs$/)).toBeGreaterThanOrEqual(0);
+    expect(at(/^My Tatva AI designs$/)).toBeLessThan(at(/locality/));
+    expect(at(/locality/)).toBeLessThan(at(/^Privacy and consent$/));
     expect(at(/^Privacy and consent$/)).toBeLessThan(at(/^Tatva AI processing$/));
     fireEvent.press(screen.getByLabelText('My Tatva AI designs'));
     expect(mockPush).toHaveBeenCalledWith('/ai/history');
