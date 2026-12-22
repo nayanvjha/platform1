@@ -43,8 +43,6 @@ export const HOME_BLOCKS_COPY = localised({
     open: 'Open',
     search: 'Search',
     // 017 V2, PROPOSED wording from the reference.
-    offlineTitle: "You're offline.",
-    offlineBody: 'Showing what was loaded. Changes need a connection.',
     // A copy shown while online because the last read failed: never passed off as live.
     lastUpdated: (time: string) => `Last updated ${time}`,
     // 016 V4, V5, V6.
@@ -86,8 +84,6 @@ export const HOME_BLOCKS_COPY = localised({
     answer: 'जवाब दें',
     open: 'खोलें',
     search: 'खोजें',
-    offlineTitle: 'आप ऑफ़लाइन हैं।',
-    offlineBody: 'जो लोड हुआ था वही दिख रहा है। बदलाव के लिए कनेक्शन चाहिए।',
     lastUpdated: (time: string) => `${time} पर अपडेट हुआ`,
     jobs: 'चल रहे काम',
     saved: 'हाल में सहेजा गया',
@@ -310,11 +306,12 @@ function ContinueCard({
           <Icon name={GLYPH[item.kind]} size={size.iconLg} color={color.textSecondary} />
         )}
       </View>
-      <Text variant="body" numberOfLines={1}>
+      {/* UX-03: two lines each, so "Edited 21 minutes ago" is whole at font scale 1.3. */}
+      <Text variant="body" numberOfLines={2}>
         {item.title}
       </Text>
       {sub ? (
-        <Text variant="caption" tone="secondary" numberOfLines={1}>
+        <Text variant="caption" tone="secondary" numberOfLines={2}>
           {sub}
         </Text>
       ) : null}

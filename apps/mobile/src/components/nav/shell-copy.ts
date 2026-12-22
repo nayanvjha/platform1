@@ -40,6 +40,7 @@ export const SHELL = localised({
         body: 'Rooms, floors and a layout for your plot.',
       },
       continue: { title: 'Continue my project' },
+      continueJob: { title: 'Continue a job' },
       startProject: {
         title: 'Start a project',
         body: 'One place for your rooms, ideas and designers.',
@@ -90,6 +91,7 @@ export const SHELL = localised({
         body: 'आपके प्लॉट के लिए कमरे, फ़्लोर और लेआउट।',
       },
       continue: { title: 'मेरा प्रोजेक्ट जारी रखें' },
+      continueJob: { title: 'काम जारी रखें' },
       startProject: {
         title: 'प्रोजेक्ट शुरू करें',
         body: 'आपके कमरे, आइडिया और डिज़ाइनर, सब एक जगह।',

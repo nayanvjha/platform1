@@ -1,4 +1,4 @@
-import type { UserRole } from '@tatva/contracts';
+import type { MeHome, UserRole } from '@tatva/contracts';
 import type { IconName } from '@tatva/icons/native';
 import type { Href } from 'expo-router';
 import { currentFeatures, featureOn, useFeatureSnapshot, type Features } from './features';
@@ -48,7 +48,8 @@ export type CreateChoiceId =
   | 'continue'
   | 'start_project'
   | 'board'
-  | 'portfolio';
+  | 'portfolio'
+  | 'continue_job';
 
 export interface CreateChoice {
   id: CreateChoiceId;
@@ -64,6 +65,21 @@ export interface CreateContext {
   latestProject?: { id: string; name: string } | null;
   /** Whether the project record is on, so "Start a project" has somewhere to go. */
   projectsOn?: boolean;
+  /** A professional's most recently updated job, or null (UX-02 FR-3 "Continue a job"). */
+  latestJob?: { id: string; title: string } | null;
+}
+
+/**
+ * The job a professional most recently worked on, from the Home read (`GET /me/home`, the same
+ * "Jobs in progress" block the professional Home draws). Null for any other face, a failed or
+ * empty block, so the row is absent rather than pointing nowhere.
+ */
+export function latestJobFrom(
+  home: MeHome | null | undefined,
+): { id: string; title: string } | null {
+  if (!home || home.face !== 'professional' || home.jobs.status !== 'ok') return null;
+  const newest = [...home.jobs.items].sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0];
+  return newest ? { id: newest.id, title: newest.title } : null;
 }
 
 /**
@@ -71,7 +87,7 @@ export interface CreateContext {
  * A homeowner gets six intents in this order: Redesign my room with Tatva AI, Find inspiration,
  * Create a moodboard, Find an architect or interior designer, Plan my home or upload a plan, and
  * Continue my project (or "Start a project" while there is none). A professional gets Add a
- * project, New board, Plan a home. Every item opens a flow that works on this phone today: one
+ * project, New board, Plan a home, and Continue a job when they have one. Every item opens a flow that works on this phone today: one
  * whose switch is off is absent, never greyed. Words come from `SHELL` (UX-09: English, Hindi draft).
  */
 export function createChoices(
@@ -114,6 +130,14 @@ export function createChoices(
         body: SHELL.choices.planPro.body,
       }),
     );
+    if (ctx.latestJob)
+      add({
+        id: 'continue_job',
+        icon: 'project',
+        title: SHELL.choices.continueJob.title,
+        body: ctx.latestJob.title,
+        route: { pathname: '/record/[id]', params: { id: ctx.latestJob.id } },
+      });
     return out;
   }
   add(

@@ -548,6 +548,8 @@ export const SETTING = {
   mvxVisualSearchFeatures: { key: 'features.mvx_visual_search', schema: FeatureSwitchSetting },
   /** UX-04: the Home next-step card (seed 300). */
   mvxHomeNextStepFeatures: { key: 'features.mvx_home_next_step', schema: FeatureSwitchSetting },
+  /** UX-07: Project, Job, Room design, Portfolio work, and the link resolver (seed 379). */
+  mvxProjectWordsFeatures: { key: 'features.mvx_project_words', schema: FeatureSwitchSetting },
   /** PT-02: the personalised Ideas order, Why and See fewer (seed 251). */
   mvxFeedPersonaliseFeatures: {
     key: 'features.mvx_feed_personalise',

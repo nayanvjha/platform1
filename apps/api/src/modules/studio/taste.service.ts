@@ -3,6 +3,7 @@ import {
   TASTE_MAX_PICKS,
   TASTE_MIN_PICKS,
   TASTE_ROOMS,
+  styleSwatch,
   type PutTaste,
   type TasteOptions,
   type TasteProfile,
@@ -124,9 +125,7 @@ export class TasteService {
       styles: styles.map((s) => ({
         slug: s.slug,
         name: s.name,
-        swatch: Array.isArray(s.swatch)
-          ? s.swatch.filter((c): c is string => typeof c === 'string').slice(0, 4)
-          : [],
+        swatch: styleSwatch(s.slug, s.swatch).slice(0, 4),
       })),
       trades,
       cities: cities.map((c) => ({ slug: c.slug, name: cityName(c.slug) })),
