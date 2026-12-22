@@ -42,6 +42,7 @@ export const CONSULT_COPY = {
   nothingToShare: 'This project has nothing to share yet.',
   conceptChecking: 'A concept you ticked is still being checked. Untick it, or try again later.',
   notOnProject: 'Something you ticked is no longer on this project. Choose again.',
+  projectGone: 'This project cannot be used. Choose another, or send without it.',
   archived: 'This project is archived. Choose another, or send without it.',
   send: 'Send request',
   sending: 'Sending',
@@ -116,20 +117,8 @@ export const PART_LABELS = {
 } as const;
 
 /** The words for a refused send, by the server's error code. */
-export function sendRefusal(
-  status: number,
-  code: string,
-  details: Record<string, unknown> = {},
-): string {
+export function sendRefusal(status: number, code: string): string {
   switch (code) {
-    case 'AI_OUTPUT_UNDER_REVIEW':
-      return CONSULT_COPY.conceptChecking;
-    case 'PROJECT_ARCHIVED':
-      return CONSULT_COPY.archived;
-    case 'VALIDATION_FAILED':
-      return JSON.stringify(details).includes('not_on_project')
-        ? CONSULT_COPY.notOnProject
-        : CONSULT_COPY.failed;
     case 'CONVERSATION_CLOSED':
       return CONSULT_COPY.closed;
     case 'BLOCKED':

@@ -3,8 +3,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { memberFetch } from '@/lib/member-api';
-import { CONSULT_COPY, sendRefusal } from './consultation-copy';
-import { NO_TICKS, projectBody, type ProjectBody } from './consultation-project';
+import { CONSULT_COPY } from './consultation-copy';
+import { NO_TICKS, projectBody, projectRefusal, type ProjectBody } from './consultation-project';
 import { ProjectPart } from './ProjectPart';
 
 /** HZ-09 FR-2, FR-3 on the web: nothing about the project is sent without its own tick. */
@@ -108,9 +108,16 @@ describe('the rules', () => {
     ).toEqual({ home_project_id: 'p1' });
   });
   it('says in words why a ticked thing was refused', () => {
-    expect(sendRefusal(409, 'AI_OUTPUT_UNDER_REVIEW')).toBe(CONSULT_COPY.conceptChecking);
-    expect(sendRefusal(409, 'PROJECT_ARCHIVED')).toBe(CONSULT_COPY.archived);
+    const project = { home_project_id: 'p1' };
+    const why = (status: number, code: string, details = {}, p: ProjectBody = project) =>
+      projectRefusal({ status, code, details }, p);
+    expect(why(409, 'AI_OUTPUT_UNDER_REVIEW')).toBe(CONSULT_COPY.conceptChecking);
+    expect(why(409, 'PROJECT_ARCHIVED')).toBe(CONSULT_COPY.archived);
     const details = { fields: [{ path: 'concept_version_ids', rule: 'not_on_project' }] };
-    expect(sendRefusal(400, 'VALIDATION_FAILED', details)).toBe(CONSULT_COPY.notOnProject);
+    expect(why(400, 'VALIDATION_FAILED', details)).toBe(CONSULT_COPY.notOnProject);
+    // Not found: the project when one is linked, else the whole feature (the form says that).
+    expect(why(404, 'NOT_FOUND')).toBe(CONSULT_COPY.projectGone);
+    expect(why(404, 'NOT_FOUND', {}, {})).toBeNull();
+    expect(why(409, 'CONVERSATION_CLOSED')).toBeNull();
   });
 });

@@ -18,7 +18,7 @@ import { signInHref } from '../sharing/return-path';
 import { BUDGET_BANDS } from '@/lib/pro-registration';
 import { readDraft, writeDraft } from './consultation-draft';
 import { consultationApi } from './consultation-client';
-import { NO_PROJECT, type ProjectBody } from './consultation-project';
+import { NO_PROJECT, projectRefusal, type ProjectBody } from './consultation-project';
 import { ProjectPart } from './ProjectPart';
 import {
   CONSULT_COPY,
@@ -140,9 +140,11 @@ export function ConsultationForm({
       router.push(`/messages/${r.data.conversation.id}`);
       return;
     }
-    if (r.status === 404) setOff(true);
+    const aboutProject = projectRefusal(r, project);
+    if (aboutProject) setProblem(aboutProject);
+    else if (r.status === 404) setOff(true);
     else if (r.status === 401) setSignedOut(true);
-    else setProblem(sendRefusal(r.status, r.code, r.details));
+    else setProblem(sendRefusal(r.status, r.code));
   }
 
   if (off)
