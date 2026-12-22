@@ -415,6 +415,8 @@ describe('AI-04: the reading suggests the job, and a photo that is not a room is
         .send({ settings: { preservation: 'strict' }, concepts: 1 })
         .expect(400);
       expect(JSON.stringify(res.body)).toContain('not_a_room');
+      // An installed app reads the refusal too: the envelope's rule is free text.
+      expect(ErrorEnvelope.parse(res.body).error.code).toBe('VALIDATION_FAILED');
       const [n] = await h.db.sql<{ n: string }[]>`
         SELECT count(*) AS n FROM room_redesigns WHERE project_id = ${p.id}`;
       expect(n!.n).toBe(kept!.n);
