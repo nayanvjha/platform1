@@ -12,6 +12,7 @@ import { CanvasPrefsRow } from '@/components/canvas/CanvasPrefsRow';
 import { InterestsRow } from '@/components/community/InterestsRow';
 import { YourTasteRow } from '@/components/community/YourTasteRow';
 import { LanguageRow } from '@/components/LanguageRow';
+import { OnboardingGoalsRow } from '@/components/onboarding/OnboardingGoalsRow';
 import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
 import { Avatar, ListRow, STATUS, StatusPill } from '@/components/Display';
@@ -567,6 +568,7 @@ function AccountSettings({ me }: { me: Me }) {
           )}
           <CanvasPrefsRow role={me.active_role} />
           <InterestsRow role={me.active_role} />
+          <OnboardingGoalsRow role={me.active_role} />
           <YourTasteRow />
         </RowGroup>
         {dual ? null : (
