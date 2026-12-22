@@ -617,8 +617,12 @@ describe('R-05-home: the Home blocks from GET /me/home (015, 017)', () => {
     await flush();
     act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
     await flush();
-    expect(screen.getByText("You're offline.")).toBeTruthy();
-    expect(screen.getByText('Showing what was loaded. Changes need a connection.')).toBeTruthy();
+    // UX-03: the kit's one offline line, with the time of the saved copy.
+    expect(
+      screen.getByText(
+        /^You are offline\. Showing what was saved on this phone\. Last synced \d{2}:\d{2}\.$/,
+      ),
+    ).toBeTruthy();
     expect(screen.queryByText('Three things are waiting for you.')).toBeNull();
     expect(screen.queryByText('Waiting on you')).toBeNull();
     expect(screen.getByText('Rao residence')).toBeTruthy();

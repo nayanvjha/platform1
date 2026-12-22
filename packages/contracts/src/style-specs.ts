@@ -417,6 +417,24 @@ export function styleSpec(slug: string | null | undefined): StyleSpec | null {
   return STYLE_SPECS.find((s) => s.slug === slug) ?? null;
 }
 
+/**
+ * D-MVX-STYLES (22 Dec 2026): colour strips for the two taxonomy styles that have no library spec.
+ * They stay out of `STYLE_SLUGS` on purpose: installed apps parse that enum strictly, so a new
+ * library slug would break their style list. Plain colours chosen by Tatva from each descriptor.
+ */
+export const PLAIN_STYLE_SWATCHES: Readonly<Record<string, readonly string[]>> = {
+  // Warm woods, textured fabrics and earthy colours.
+  'warm-modern': ['#f1e6d6', '#c89f73', '#a65f3e', '#5f4632'],
+  // Neutral colours and smooth surfaces with one bold piece.
+  contemporary: ['#f4f4f2', '#cfccc6', '#7d7f82', '#1f4e79'],
+};
+
+/** A style's colour strip: the stored spec's when it has one, else the plain one, else none. */
+export function styleSwatch(slug: string, stored: unknown): string[] {
+  const own = Array.isArray(stored) ? stored.filter((c): c is string => typeof c === 'string') : [];
+  return own.length ? own : [...(PLAIN_STYLE_SWATCHES[slug] ?? [])];
+}
+
 /** Sort order the seed gives each new row; the three existing rows keep theirs. */
 export const STYLE_SORT_ORDER: Readonly<Record<StyleSlug, number>> = Object.fromEntries(
   STYLE_SLUGS.map((s, i) => [s, 100 + i * 10]),

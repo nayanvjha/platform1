@@ -261,6 +261,8 @@ export const FeatureFlagId = z.enum([
   'mvx_moderation_v2',
   // UX-04 (TATVA-MVP-EXPERIENCE).
   'mvx_home_next_step',
+  // UX-07 (TATVA-MVP-EXPERIENCE).
+  'mvx_project_words',
   // MB-02 (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_brief',
   // MB-04 (TATVA-MVP-EXPERIENCE).
@@ -1955,6 +1957,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['smc_nav_v3'],
     testingDefault: false,
     note: 'UX-04: Home shows one next step for the member\'s project, computed from records with no model call (GET /home-projects/{id}/next-step; POST .../next-step/dismiss hides a step for that member for 24 hours). Labelled "Suggested by your project". Gates only the card: the intent tiles and Home work without it. The phone card sits in the navigation V3 Home, so it shows only while smc_nav_v3 is also on (a founder gate in production); the server answer links to the V3 Community. No legal gate, no new spend. Off everywhere (seed 300) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_project_words',
+    title: 'One word for each project',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_project_words')],
+    requires: ['project_spine'],
+    testingDefault: false,
+    note: "UX-07: Project is the home, Job is work with a professional, Room design is one room, Portfolio work is a professional's past work. Part A is the server only: GET /resolve/project/{id} says which one an id is for the member asking, and answers 404 for anything they may not open. The phone and web words follow in parts B and C. Copy only: no legal gate, no new spend. Off everywhere (seed 379); stays off in production until the founder confirms the four words.",
   },
   {
     id: 'mvx_moodboard_brief',

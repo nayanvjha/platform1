@@ -1042,6 +1042,20 @@ describe('C-01 hero, chips and search (canvas polish)', () => {
     expect(screen.getByText(/^Last updated /)).toBeTruthy();
   });
 
+  it('an offline copy reads again by itself when the connection returns (phone walk, 22 Dec 2026)', async () => {
+    writeCache(IDEAS_FIRST_PAGE_CACHE, page([idea(0)]), new Date());
+    await flush();
+    routes['GET /ideas'] = fail(new NetworkError('r', false));
+    await show(<IdeasFeed hero />);
+    goOffline();
+    await flush();
+    expect(screen.getByText(/^Last updated /)).toBeTruthy();
+    routes['GET /ideas'] = () => page([idea(0)]);
+    act(() => netinfo().__emit({ isConnected: true, isInternetReachable: true }));
+    await flush();
+    expect(screen.queryByText(/^Last updated /)).toBeNull();
+  });
+
   it('a restart that does not change the query still reloads (no endless skeleton)', async () => {
     jest.useFakeTimers();
     routes['GET /taxonomy/styles'] = () => ({ data: [] });
