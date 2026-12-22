@@ -1281,7 +1281,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           }
           shop={
             shopOn && sel.image?.ai && target?.outputId
-              ? { onOpen: () => setShopFor(target.outputId!) }
+              ? { onOpen: () => setShopFor(target.outputId) }
               : undefined
           }
           board={
