@@ -41,6 +41,8 @@ const NAMED = ['ink', 'muted', 'accent', 'sage', 'clay', 'sand', 'sky', 'rose', 
 let P: CanvasPalette;
 const colour = (name: unknown, fallback: (typeof NAMED)[number]): string => {
   if (name === 'none') return 'none';
+  // MB-05: a recoloured item holds the palette's own hex.
+  if (typeof name === 'string' && /^#[0-9a-f]{6}$/i.test(name)) return name;
   return typeof name === 'string' && (NAMED as readonly string[]).includes(name)
     ? P[name as (typeof NAMED)[number]]
     : P[fallback];

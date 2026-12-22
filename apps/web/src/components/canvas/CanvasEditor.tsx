@@ -40,6 +40,7 @@ import { BoardBriefPanel, COPIED_WARNING, GENERATED_LABEL } from './BoardBriefPa
 import { CanvasSkeleton, FirstSteps, keyWords, SidePanel, type RightTab } from './CanvasPolish';
 import { CropOverlay, type CropPlace } from './CropOverlay';
 import { ExportDialog } from './ExportDialog';
+import { colourRowOps, PaletteDialog, RecolourBar, recoloured } from './PaletteDialog';
 import { MoodboardListDialog } from './MoodboardListDialog';
 import { NotesDialog } from './NotesDialog';
 import { ImportPanel, importFailureWords, type PlaceFailure } from './ImportPanel';
@@ -148,11 +149,18 @@ const tok = (name: string) =>
 /** A canvas colour name (props) resolved through the token map; `fallback` is another colour name. */
 const colour = (name: unknown, fallback: keyof typeof COLOUR_VAR) => {
   if (name === 'none') return 'transparent';
+  // MB-05: a recoloured item holds the palette's own hex.
+  if (typeof name === 'string' && scene.HEX_COLOUR.test(name)) return name;
   const key = (
     typeof name === 'string' && name in COLOUR_VAR ? name : fallback
   ) as keyof typeof COLOUR_VAR;
   return tok(COLOUR_VAR[key]) || 'transparent';
 };
+/** Every named canvas colour as it looks now, for a recolour to measure from. */
+const namedHexes = () =>
+  Object.fromEntries(
+    (Object.keys(COLOUR_VAR) as (keyof typeof COLOUR_VAR)[]).map((n) => [n, colour(n, n)]),
+  );
 /** Type sizes from the tokens, in pixels. */
 const typePx = (name: string, fallback: string) =>
   parseFloat(tok(name) || tok(fallback)) || parseFloat(tok('--tv-type-body-size')) || 0;
@@ -230,6 +238,8 @@ export interface CanvasFeatures {
   share?: boolean;
   /** MB-06 (`features.mvx_moodboard_products`): the list of real products on the moodboard. */
   products?: boolean;
+  /** MB-05 (`features.mvx_moodboard_palette`): palettes, finishes and recolour. */
+  palette?: boolean;
   /** MB-07 (`features.mvx_moodboard_notes`): notes for the professional. */
   notes?: boolean;
 }
@@ -291,7 +301,11 @@ export function CanvasEditor({
   const [byLink, setByLink] = useState(openBrief);
   /** SMC-02: the history as the last fill left it; the panel's Undo is offered only while it is. */
   const [filledAt, setFilledAt] = useState<scene.History | null>(null);
-  const [dialog, setDialog] = useState<'export' | 'share' | 'list' | 'notes' | null>(null);
+  const [dialog, setDialog] = useState<'export' | 'share' | 'list' | 'notes' | 'palette' | null>(
+    null,
+  );
+  /** MB-05: a recolour being looked at; drawn over the document, never saved until Apply. */
+  const [tint, setTint] = useState<{ name: string; colours: scene.PaletteColour[] } | null>(null);
   const [threads, setThreads] = useState<CanvasThread[]>([]);
   const [unread, setUnread] = useState(0);
   const [pending, setPending] = useState<Anchor | null>(null);
@@ -593,6 +607,13 @@ export function CanvasEditor({
     return { x: -st.x() / s, y: -st.y() / s, w: st.width() / s, h: st.height() / s };
   }, []);
 
+  // Worked out again when the document changes, so Apply never puts back something old.
+  const tintPlan = useMemo(
+    () =>
+      tint && doc ? scene.recolour([...doc.scene.values()], tint.colours, namedHexes()) : null,
+    [tint, doc],
+  );
+
   // Draw the scene (rebuilds the nodes on every model change; pan and zoom only move the stage).
   useEffect(() => {
     const K = konva.current;
@@ -603,7 +624,7 @@ export function CanvasEditor({
     const visible = scene.visibleIds(doc.scene, viewport());
     const nodes = new Map<string, Konva.Group>();
     // Hidden layers are not drawn, so they are not hit either; they stay in the document.
-    const drawn = withoutHidden(doc.scene);
+    const drawn = withoutHidden(tintPlan ? recoloured(doc.scene, tintPlan) : doc.scene);
     dragFrom.current = { lead: null, at: new Map() };
     for (const e of scene.drawOrder(drawn)) {
       const parent = e.parent_id ? nodes.get(e.parent_id) : undefined;
@@ -1016,7 +1037,7 @@ export function CanvasEditor({
     );
     tr.moveToTop();
     layer.batchDraw();
-  }, [doc, selected, canEdit, tool, snapOn, grid, apply, viewport, id, stageReady]);
+  }, [doc, selected, canEdit, tool, snapOn, grid, apply, viewport, id, stageReady, tintPlan]);
 
   // G-13 gap close: show or hide the grid.
   useEffect(() => {
@@ -2137,6 +2158,17 @@ export function CanvasEditor({
           Export
         </button>
       ) : null}
+      {features.palette && canEdit ? (
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-haspopup="dialog"
+          onClick={() => setDialog('palette')}
+          data-testid="canvas-colours"
+        >
+          Colours
+        </button>
+      ) : null}
       {features.products ? (
         <button
           type="button"
@@ -2306,6 +2338,7 @@ export function CanvasEditor({
         place={place}
         key={firstTab}
         first={firstTab}
+        products={!!features.products}
         onClose={closeSide}
       />
     ) : (
@@ -2564,13 +2597,69 @@ export function CanvasEditor({
           onClose={closeDialog}
         />
       ) : null}
-      {dialog === 'list' ? <MoodboardListDialog docId={id} onClose={closeDialog} /> : null}
+      {dialog === 'palette' && doc ? (
+        <PaletteDialog
+          docId={id}
+          one={only}
+          onAdd={(colours) => {
+            const top = scene.childrenOf(doc.scene, null).at(-1)?.z ?? 0;
+            const at = middle();
+            apply(colourRowOps(at, colours, top, () => crypto.randomUUID()));
+            closeDialog();
+            setAnnounce('Colours added.');
+          }}
+          onFinish={(props) => {
+            if (!only) return;
+            apply([{ op: 'update', id: only.id, fields: { props: { ...only.props, ...props } } }]);
+            setAnnounce(`${props.name} chosen.`);
+          }}
+          onRecolour={(name, colours) => {
+            setTint({ name, colours });
+            closeDialog();
+          }}
+          onClose={closeDialog}
+        />
+      ) : null}
+      {tint && tintPlan ? (
+        <RecolourBar
+          name={tint.name}
+          plan={tintPlan}
+          onApply={() => {
+            apply(tintPlan.ops);
+            setTint(null);
+            setAnnounce('New colours applied.');
+          }}
+          onCancel={() => setTint(null)}
+        />
+      ) : null}
+      {dialog === 'list' ? (
+        <MoodboardListDialog
+          docId={id}
+          onClose={closeDialog}
+          onSize={
+            canEdit
+              ? (el, variant_id, size_line) => {
+                  const props = { ...doc?.scene.get(el)?.props, variant_id };
+                  apply([
+                    {
+                      op: 'update',
+                      id: el,
+                      fields: { props: size_line ? { ...props, size_line } : props },
+                    },
+                  ]);
+                }
+              : undefined
+          }
+        />
+      ) : null}
       {dialog === 'notes' ? <NotesDialog docId={id} onClose={closeDialog} /> : null}
       {dialog === 'share' ? (
         <ShareDialog
           docId={id}
           projectId={meta?.project_id ?? null}
           polish={polish}
+          share={!!features.share}
+          ownPhotos={doc ? scene.ownPhotoCount([...doc.scene.values()]) : 0}
           onClose={closeDialog}
         />
       ) : null}

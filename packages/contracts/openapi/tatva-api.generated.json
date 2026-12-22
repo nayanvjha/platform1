@@ -76376,6 +76376,67 @@
         ],
         "additionalProperties": false
       },
+      "MoodboardPalettes": {
+        "type": "object",
+        "properties": {
+          "palettes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "tatva",
+                    "style"
+                  ]
+                },
+                "colours": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "hex": {
+                        "type": "string",
+                        "pattern": "^#[0-9a-f]{6}$"
+                      },
+                      "family": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "hex",
+                      "family"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 3,
+                  "maxItems": 7
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "kind",
+                "colours"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "palettes"
+        ],
+        "additionalProperties": false
+      },
       "MoodboardPalette": {
         "type": "object",
         "properties": {
@@ -134465,6 +134526,23 @@
             "schema": {
               "type": "string",
               "enum": [
+                "living",
+                "bedroom",
+                "dining",
+                "kitchen",
+                "study",
+                "entrance",
+                "bath"
+              ]
+            },
+            "required": false,
+            "name": "fits_room",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
                 "true",
                 "false"
               ]
@@ -170633,6 +170711,85 @@
           },
           "404": {
             "description": "FEATURE_OFF, PROJECT_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/palettes": {
+      "get": {
+        "operationId": "canvasPalettes",
+        "summary": "Ready palettes for a moodboard, from the style library (MB-05)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "contemporary-indian",
+                "modern-indian",
+                "contemporary-luxury",
+                "japandi",
+                "scandinavian",
+                "minimal",
+                "mid-century-modern",
+                "industrial",
+                "mediterranean",
+                "traditional-indian",
+                "transitional",
+                "art-deco",
+                "rustic",
+                "contemporary-classic",
+                "biophilic"
+              ]
+            },
+            "required": false,
+            "name": "style",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The palettes",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoodboardPalettes"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF",
             "headers": {
               "X-Request-Id": {
                 "schema": {

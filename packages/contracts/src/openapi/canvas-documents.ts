@@ -40,6 +40,8 @@ import {
   MoodboardList,
   MoodboardListInclude,
   MoodboardPalette,
+  MoodboardPalettes,
+  MoodboardPalettesQuery,
 } from '../moodboards';
 import { z } from '../zod';
 
@@ -177,6 +179,19 @@ export function registerCanvasDocuments(
     },
   });
   registry.register('MoodboardList', MoodboardList);
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/palettes',
+    operationId: 'canvasPalettes',
+    summary: 'Ready palettes for a moodboard, from the style library (MB-05)',
+    tags,
+    security,
+    request: { query: MoodboardPalettesQuery },
+    responses: {
+      200: ok('The palettes', registry.register('MoodboardPalettes', MoodboardPalettes)),
+      404: error('FEATURE_OFF'),
+    },
+  });
   registry.registerPath({
     method: 'post',
     path: '/canvas/documents/{id}/elements/{elementId}/palette',

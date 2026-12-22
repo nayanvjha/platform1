@@ -21,7 +21,11 @@ import {
   CanvasDocumentFull,
   CanvasDocumentList,
   MoodboardFromBoardResult,
+  CatalogueBrowseResult,
+  CatalogueItemPage,
   MoodboardList,
+  MoodboardPalette,
+  MoodboardPalettes,
   CanvasExport,
   MoodboardProductList,
   MoodboardNotesSummary,
@@ -193,10 +197,15 @@ export const cancelExport = (exportId: string) =>
   });
 export const listShares = (id: string) =>
   memberFetch(`/canvas/documents/${enc(id)}/shares`, CanvasShareList);
-export const createShare = (id: string, role: CanvasShareRole) =>
+export const createShare = (
+  id: string,
+  role: CanvasShareRole,
+  /** MB-09: how long it works, and whether the owner's own photos go with it. */
+  more: { expires_in_days?: number; include_photos?: boolean } = {},
+) =>
   memberFetch(`/canvas/documents/${enc(id)}/shares`, CanvasShareCreated, {
     method: 'POST',
-    body: { role },
+    body: { role, ...more },
   });
 export const revokeShare = (shareId: string) =>
   memberFetch(`/canvas/shares/${enc(shareId)}`, null, { method: 'DELETE' });
@@ -271,6 +280,22 @@ export const planFromBoard = (id: string, body: BoardPlanStartBody) =>
 /** MB-06: the real products on a moodboard (`features.mvx_moodboard_products`). */
 export const readMoodboardProducts = (id: string) =>
   memberFetch(`/canvas/documents/${enc(id)}/products`, MoodboardProductList);
+/** MB-05: ready palettes, and up to five measured colours of one picture. */
+export const readPalettes = () => memberFetch('/canvas/palettes', MoodboardPalettes);
+export const pictureColours = (id: string, elementId: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/elements/${enc(elementId)}/palette`, MoodboardPalette, {
+    method: 'POST',
+    body: '{}',
+  });
+/** MB-06: the same catalogue the product pages read; no price comes with it. */
+export const browseProducts = (q: Record<string, string>, page = 1) => {
+  const query = new URLSearchParams(Object.entries(q).filter(([, v]) => v));
+  if (page > 1) query.set('page', String(page));
+  const s = query.toString();
+  return memberFetch(`/catalogue/browse${s ? `?${s}` : ''}`, CatalogueBrowseResult);
+};
+export const readProduct = (id: string) =>
+  memberFetch(`/catalogue/items/${enc(id)}`, CatalogueItemPage);
 /** MB-07: sticky notes and open comments as lines (`features.mvx_moodboard_notes`). */
 export const readNotesSummary = (id: string) =>
   memberFetch(`/canvas/documents/${enc(id)}/notes-summary`, MoodboardNotesSummary);

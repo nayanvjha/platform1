@@ -1,5 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { MoodboardPalette } from '@tatva/contracts';
+import {
+  STYLE_SPECS,
+  TATVA_PALETTES,
+  type MoodboardPalette,
+  type MoodboardPalettes,
+  type MoodboardPalettesQuery,
+} from '@tatva/contracts';
 import { familyName, hexToLab } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
@@ -71,6 +77,31 @@ export class CanvasPaletteService {
         family: familyName(hexToLab(c.hex), families),
       })),
       from,
+    };
+  }
+
+  /** The ready palettes: Tatva's colour stories, then each style's own colours, with family names. */
+  async ready(style?: MoodboardPalettesQuery['style']): Promise<MoodboardPalettes> {
+    await this.docs.assertOn();
+    await this.features.assertOn('mvx_moodboard_palette', () => new ApiError('FEATURE_OFF'));
+    const families = await colourFamilies(this.handle.db);
+    const colours = (hexes: readonly string[]) =>
+      hexes.map((hex) => ({ hex, family: familyName(hexToLab(hex), families) }));
+    return {
+      palettes: [
+        ...(style ? [] : TATVA_PALETTES).map((p) => ({
+          id: p.id,
+          name: p.name,
+          kind: 'tatva' as const,
+          colours: colours(p.hexes),
+        })),
+        ...STYLE_SPECS.filter((s) => !style || s.slug === style).map((s) => ({
+          id: s.slug,
+          name: s.display_name,
+          kind: 'style' as const,
+          colours: colours(s.palette),
+        })),
+      ],
     };
   }
 }

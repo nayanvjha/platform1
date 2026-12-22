@@ -648,3 +648,4 @@ export * from './templates';
 export * from './ydoc';
 export * from './board-check';
 export * from './outside';
+export * from './recolour';

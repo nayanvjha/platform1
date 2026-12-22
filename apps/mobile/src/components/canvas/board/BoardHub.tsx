@@ -1,0 +1,193 @@
+import { scene } from '@tatva/core';
+import type { IconName } from '@tatva/icons/native';
+import { Icon } from '@tatva/icons/native';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { presentPages } from '@/lib/canvas/moodboard-share';
+import type { useCanvasDoc } from '@/lib/canvas/use-canvas-doc';
+import { featureOn, useFeatures } from '@/lib/features';
+import { color, radius, space } from '@/theme';
+import { Text } from '../../Text';
+import { AskSheet } from '../ProductsSheet';
+import { TAP } from './parts';
+import { PALETTE } from './palette-copy';
+import { PaletteBoard } from './PaletteBoard';
+import { PresentBoard } from './PresentBoard';
+import type { AskFor } from './ProductDetail';
+import { PRODUCT_WORDS } from './products-copy';
+import { ProductsBoard, type ProductsStart } from './ProductsBoard';
+import { SHARE_WORDS } from './share-copy';
+import { ShareSheet } from './ShareSheet';
+
+type Sheet = 'share' | 'present' | 'products' | 'palette';
+interface Entry {
+  key: string;
+  label: string;
+  /** What a screen reader says, when the short word is not enough. */
+  says?: string;
+  icon: IconName;
+  onPress: () => void;
+}
+
+/**
+ * What a moodboard can do besides being edited: share, present and export (MB-09), and its products
+ * (MB-06), its palette and finishes (MB-05). One row of buttons under the title and the sheets they open, mounted by the editor in one
+ * line. Each entry has its own switch; with all of them off nothing is drawn.
+ */
+export function BoardHub({
+  id,
+  canvas,
+  offline,
+  selected,
+}: {
+  id: string;
+  canvas: ReturnType<typeof useCanvasDoc>;
+  offline: boolean;
+  selected: readonly string[];
+}) {
+  const features = useFeatures();
+  const shareOn = featureOn(features, 'mvx_moodboard_share');
+  const productsOn = featureOn(features, 'mvx_moodboard_products');
+  const paletteOn = featureOn(features, 'mvx_moodboard_palette');
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [from, setFrom] = useState<ProductsStart>({ at: 'on' });
+  const [ask, setAsk] = useState<AskFor | null>(null);
+  const sc = canvas.doc?.scene;
+  const pages = useMemo(() => (shareOn && sc ? presentPages([...sc.values()]) : []), [shareOn, sc]);
+  const one = selected.length === 1 ? sc?.get(selected[0]!) : undefined;
+  const products = (start: ProductsStart) => {
+    setFrom(start);
+    setSheet('products');
+  };
+  const entries: Entry[] = [];
+  if (shareOn)
+    entries.push({
+      key: 'share',
+      label: SHARE_WORDS.share,
+      says: SHARE_WORDS.title,
+      icon: 'share',
+      onPress: () => setSheet('share'),
+    });
+  if (productsOn && one?.type === 'product' && one.props.product_id)
+    entries.push({
+      key: 'product',
+      label: PRODUCT_WORDS.thisOne,
+      icon: 'edit',
+      onPress: () => products({ at: 'element', id: one.id }),
+    });
+  if (productsOn)
+    entries.push({
+      key: 'products',
+      label: PRODUCT_WORDS.entry,
+      icon: 'furniture-seating',
+      onPress: () => products({ at: 'on' }),
+    });
+  if (paletteOn && canvas.canEdit)
+    entries.push({
+      key: 'palette',
+      label: PALETTE.entry,
+      says: PALETTE.title,
+      icon: 'palette',
+      onPress: () => setSheet('palette'),
+    });
+  if (!entries.length || !canvas.doc) return null;
+  return (
+    <>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.strip}
+        contentContainerStyle={styles.row}
+        testID="board-hub"
+      >
+        {entries.map((e) => (
+          <Pressable
+            key={e.key}
+            accessibilityRole="button"
+            accessibilityLabel={e.says ?? e.label}
+            onPress={e.onPress}
+            style={({ pressed }) => [styles.entry, pressed && styles.pressed]}
+            testID={`hub-${e.key}`}
+          >
+            <Icon name={e.icon} size={20} color={color.textPrimary} />
+            <Text variant="label">{e.label}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <ShareSheet
+        visible={sheet === 'share'}
+        onClose={() => setSheet(null)}
+        docId={id}
+        offline={offline}
+        canPresent={pages.length > 0}
+        onPresent={() => setSheet('present')}
+      />
+      <ProductsBoard
+        visible={sheet === 'products'}
+        start={from}
+        onClose={() => setSheet(null)}
+        docId={id}
+        canvas={canvas}
+        offline={offline}
+        canAdd={featureOn(features, 'canvas_interior_tools')}
+        centre={freeSpot(sc)}
+        onAsk={(a) => {
+          // One sheet at a time: iOS never shows a second beside the first.
+          setSheet(null);
+          setAsk(a);
+        }}
+      />
+      <PaletteBoard
+        visible={sheet === 'palette'}
+        onClose={() => setSheet(null)}
+        docId={id}
+        canvas={canvas}
+        offline={offline}
+        selected={selected}
+        centre={freeSpot(sc)}
+        onProducts={
+          productsOn && featureOn(features, 'canvas_interior_tools')
+            ? (material) => products({ at: 'add', query: { material } })
+            : undefined
+        }
+      />
+      <AskSheet ask={ask} onClose={() => setAsk(null)} />
+      <PresentBoard
+        visible={sheet === 'present'}
+        onClose={() => setSheet(null)}
+        docId={id}
+        pages={pages}
+        files={canvas.doc.files}
+        declared={canvas.declared}
+      />
+    </>
+  );
+}
+
+/**
+ * Where a new thing goes: the middle of the first page, a step further along for each product there
+ * already, so two added one after the other do not hide each other.
+ */
+export function freeSpot(sc: Map<string, scene.SceneElement> | undefined) {
+  const top = sc ? scene.childrenOf(sc, null) : [];
+  const box = top.find((e) => e.type === 'frame') ?? scene.unionRect(top);
+  if (!box) return { x: 0, y: 0 };
+  const all = sc ? [...sc.values()] : [];
+  const step = (all.filter((e) => e.type === 'product').length % 8) * 32;
+  return { x: Math.round(box.x + box.w / 2 + step), y: Math.round(box.y + box.h / 2 + step) };
+}
+
+const styles = StyleSheet.create({
+  strip: { flexGrow: 0 },
+  row: { paddingHorizontal: space[12], gap: space[4] },
+  entry: {
+    minHeight: TAP,
+    minWidth: TAP,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    paddingHorizontal: space[12],
+    borderRadius: radius.ctl,
+  },
+  pressed: { backgroundColor: color.bgSubtle },
+});

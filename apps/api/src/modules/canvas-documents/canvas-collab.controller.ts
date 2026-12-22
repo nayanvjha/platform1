@@ -33,6 +33,8 @@ import {
   type CanvasVersionList,
   type CanvasVersionRestored,
   type SharedCanvas,
+  MoodboardPalettesQuery,
+  type MoodboardPalettes,
 } from '@tatva/contracts';
 import type { Response } from 'express';
 import { Access, WebSession } from '../../common/access/access.decorator';
@@ -44,6 +46,7 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { CanvasCollabService } from './canvas-collab.service';
 import { CanvasExportsService } from './canvas-exports.service';
+import { CanvasPaletteService } from './canvas-palette.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 const versionNo = new ParseIntPipe({
@@ -68,7 +71,18 @@ export class CanvasCollabController {
   constructor(
     private readonly collab: CanvasCollabService,
     private readonly exportsSvc: CanvasExportsService,
+    private readonly palettes: CanvasPaletteService,
   ) {}
+
+  /** MB-05: ready palettes for the palette sheet; the same for every member, so no board is named. */
+  @Get('canvas/palettes')
+  @Access(MEMBER_READ)
+  @RateLimit(L_READ)
+  readyPalettes(
+    @Query(new ZodPipe(MoodboardPalettesQuery)) query: MoodboardPalettesQuery,
+  ): Promise<MoodboardPalettes> {
+    return this.palettes.ready(query.style);
+  }
 
   // Versions
   @Get('canvas/documents/:id/versions')

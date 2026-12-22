@@ -62,6 +62,7 @@ import { FillSheet } from './FillSheet';
 import { CANVAS_WORDS } from './phone-boards-copy';
 import { POLISH_WORDS } from './phone-polish-copy';
 import { AddSheet } from './AddSheet';
+import { BoardHub } from './board/BoardHub';
 import { ProductsSheet } from './ProductsSheet';
 import { EDITING_WORDS, IMPORT_WORDS, PALETTE_WORDS } from './editing-copy';
 import { paletteApi, swatchRowOps } from '@/lib/canvas/palette-extract';
@@ -910,6 +911,7 @@ export function CanvasScreen({
               />
             </>
           ) : null}
+          <BoardHub id={id} canvas={c} offline={offline} selected={selected} />
           {c.pictureGone ? (
             <Banner
               tone="warning"

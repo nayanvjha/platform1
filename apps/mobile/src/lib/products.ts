@@ -23,7 +23,16 @@ const enc = encodeURIComponent;
 /** The browse filters the phone offers (a subset of `CatalogueBrowseQuery`). */
 export type ProductQuery = Pick<
   CatalogueBrowseQuery,
-  'q' | 'category' | 'brand' | 'material' | 'colour' | 'sort' | 'page' | 'verified_only' | 'in_city'
+  | 'q'
+  | 'category'
+  | 'brand'
+  | 'material'
+  | 'colour'
+  | 'sort'
+  | 'page'
+  | 'verified_only'
+  | 'in_city'
+  | 'fits_room'
 >;
 
 /** `?a=1&b=2` from the set filters only, in a fixed order so the same filters read the same. */
@@ -35,6 +44,7 @@ export function browsePath(q: ProductQuery): string {
     'material',
     'colour',
     'in_city',
+    'fits_room',
     'verified_only',
     'sort',
     'page',

@@ -43,6 +43,9 @@ export const CanvasColour = z.enum([
   'white',
   'none',
 ]);
+/** MB-05: a fill is a named canvas colour, or the hex a recolour took from a palette. */
+export const CanvasFill = z.union([CanvasColour, z.string().regex(/^#[0-9a-f]{6}$/)]);
+export type CanvasFill = z.infer<typeof CanvasFill>;
 const text = (max: number) => z.string().max(max);
 
 /** G-14: where an imported element came from (for credit, Edit in Studio and the live rights re-check). */
@@ -169,7 +172,7 @@ export const CANVAS_PROPS = {
   shape: z
     .object({
       shape: z.enum(['rectangle', 'ellipse']),
-      fill: CanvasColour.optional(),
+      fill: CanvasFill.optional(),
       stroke: CanvasColour.optional(),
       stroke_width: z.number().min(0).max(32).optional(),
       ...fading,
@@ -187,7 +190,7 @@ export const CANVAS_PROPS = {
     .object({
       name: text(120).optional(),
       clip: z.boolean().optional(),
-      fill: CanvasColour.optional(),
+      fill: CanvasFill.optional(),
       generated: CanvasGenerated.optional(),
       artboard: CanvasArtboard.optional(),
       slot: CanvasSlot.optional(),
@@ -202,6 +205,16 @@ export const CANVAS_PROPS = {
       family: text(60).optional(),
       ...suggested,
       finish_id: id.optional(),
+      /** MB-05: the real finish this colour stands for. Its colour is a sample, never a paint match. */
+      finish: z
+        .object({
+          finish_id: text(60),
+          name: text(80),
+          family: text(60),
+          surface: z.enum(['floor', 'wall', 'ceiling', 'furniture']),
+        })
+        .strict()
+        .optional(),
       ...fading,
     })
     .strict(),
@@ -221,6 +234,8 @@ export const CANVAS_PROPS = {
       size_line: text(120).optional(),
       /** MB-06: the chosen size variant of the product (only set by the variant route). */
       variant_id: id.optional(),
+      /** MB-06: the finish of that size the person chose, in words ("Walnut"). */
+      finish: text(60).optional(),
       /** MB-06: a room tag the person gave, for the list of what is on the moodboard. */
       room: text(60).optional(),
       match: CanvasMatchLabel.optional(),
