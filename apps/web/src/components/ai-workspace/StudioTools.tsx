@@ -1,12 +1,21 @@
 'use client';
 
-import type { AiImageRun, AppFeatures, RedesignVersion, WorkspaceEditView } from '@tatva/contracts';
+import type {
+  AiImageRun,
+  AppFeatures,
+  RedesignVersion,
+  WorkspaceEditView,
+  WorkspaceUses,
+} from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import type { IconName } from '@tatva/icons';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useJobStatus } from '@/lib/use-job-status';
 import { webEvent } from '@/lib/web-events';
 import { featureState } from '@/components/ai-helpers/ai-model';
+import { Button } from '@/components/ui/Button';
+import { proposalCost } from './chat-model';
+import { t } from './workspace-copy';
 import { SendToCanvas } from './SendToCanvas';
 import {
   initialMask,
@@ -36,6 +45,10 @@ import styles from './workspace.module.css';
  * Upscale. Each tool is present only when its G-11 flag is on (no disabled placeholder); without the
  * image key the route answers "not set up" and the words say so. The original is never changed: an
  * edit makes a new version.
+ *
+ * AI-08 (founder, 21 Dec 2026): Make variations, Extend frame, Enhance and Upscale each start a paid
+ * run in one press, so a press first shows what it uses with Make it / Not now; only Make it starts
+ * the run, once (a double press is one call).
  */
 export const STUDIO_COPY = {
   mask: 'Change one part',
@@ -72,6 +85,10 @@ export const STUDIO_COPY = {
   variationsLabel: 'Variations are not reproducible',
   madeWithAi: 'Made with Tatva AI',
   stopping: 'Stopping after the current picture',
+  confirmTitle: (tool: string) => `${tool}?`,
+  make: 'Make it',
+  making: 'Starting',
+  notNow: 'Not now',
 };
 
 const TOOL_ICON: Record<MaskToolName, IconName> = {
@@ -129,12 +146,15 @@ export function StudioTools({
   projectId,
   version,
   image,
+  uses,
   onChanged,
 }: {
   features: AppFeatures;
   projectId: string;
   version: RedesignVersion;
   image: { src: string; alt: string };
+  /** AI-08: the room design uses from the project, for the cost line of Make variations. */
+  uses?: WorkspaceUses | null;
   /** Called when a new version or picture exists, so the page reads the project again. */
   onChanged: () => void;
 }) {
@@ -148,6 +168,9 @@ export function StudioTools({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [edit, setEdit] = useState<WorkspaceEditView | null>(null);
   const [run, setRun] = useState<AiImageRun | null>(null);
+  /** AI-08: the one-press tool waiting for Make it, and the guard that makes a double press one. */
+  const [asking, setAsking] = useState<string | null>(null);
+  const starting = useRef(false);
 
   const editPoll = useJobStatus<WorkspaceEditView>({
     read: async () =>
@@ -299,32 +322,52 @@ export function StudioTools({
         ? STUDIO_COPY.stalled
         : null;
 
-  const versionTools: { id: string; label: string; on: boolean; call: () => void }[] = [
+  const versionTools: {
+    id: string;
+    label: string;
+    on: boolean;
+    call: () => Promise<void>;
+    cost: string;
+  }[] = [
     {
       id: 'variations',
       label: STUDIO_COPY.variations,
       on: toolOn(features, 'image_generate') && version.kind !== 'original',
-      call: () => void spend(() => startVariations(projectId, version.id, 3)),
+      call: () => spend(() => startVariations(projectId, version.id, 3)),
+      cost: proposalCost('generate', uses),
     },
     {
       id: 'extend',
       label: STUDIO_COPY.extend,
       on: toolOn(features, 'image_outpaint'),
-      call: () => void spend(() => startOutpaint(version.id, { target_aspect: '16:9' })),
+      call: () => spend(() => startOutpaint(version.id, { target_aspect: '16:9' })),
+      cost: t('ws.cost.picture'),
     },
     {
       id: 'enhance',
       label: STUDIO_COPY.enhance,
       on: toolOn(features, 'image_enhance'),
-      call: () => void spend(() => startEnhance(version.id, { tier: 'basic' })),
+      call: () => spend(() => startEnhance(version.id, { tier: 'basic' })),
+      cost: t('ws.cost.picture'),
     },
     {
       id: 'upscale',
       label: STUDIO_COPY.upscale,
       on: toolOn(features, 'image_upscale'),
-      call: () => void spend(() => startUpscale(version.id, { factor: 2 })),
+      call: () => spend(() => startUpscale(version.id, { factor: 2 })),
+      cost: t('ws.cost.picture'),
     },
   ].filter((t) => t.on);
+
+  const asked = versionTools.find((x) => x.id === asking) ?? null;
+  /** AI-08: Make it on a one-press tool: starts its run once. */
+  const makeIt = async () => {
+    if (!asked || starting.current) return;
+    starting.current = true;
+    await asked.call();
+    starting.current = false;
+    setAsking(null);
+  };
 
   if (!editOn && versionTools.length === 0) return null;
   return (
@@ -345,16 +388,20 @@ export function StudioTools({
             <Icon name="edit" size={16} /> {STUDIO_COPY.mask}
           </button>
         ) : null}
-        {versionTools.map((t) => (
+        {versionTools.map((tool) => (
           <button
-            key={t.id}
+            key={tool.id}
             type="button"
             className={styles.iconButton}
             disabled={busy}
-            onClick={t.call}
-            data-tool={t.id}
+            aria-expanded={asking === tool.id}
+            onClick={() => {
+              setFeedback(null);
+              setAsking(tool.id);
+            }}
+            data-tool={tool.id}
           >
-            {t.label}
+            {tool.label}
           </button>
         ))}
         {featureState(features, 'canvas_web') === 'on' &&
@@ -362,6 +409,35 @@ export function StudioTools({
           <SendToCanvas version={version} />
         ) : null}
       </div>
+      {asked ? (
+        <div className={styles.chatProposal} aria-live="polite" data-tool-confirm={asked.id}>
+          <p className={styles.label}>{STUDIO_COPY.confirmTitle(asked.label)}</p>
+          <p className={styles.meta} data-tool-confirm-cost="">
+            {asked.cost}
+          </p>
+          <div className={styles.row}>
+            <Button
+              size="sm"
+              loading={busy}
+              loadingLabel={STUDIO_COPY.making}
+              disabled={busy}
+              onClick={() => void makeIt()}
+              data-tool-make-it=""
+            >
+              {STUDIO_COPY.make}
+            </Button>
+            <button
+              type="button"
+              className={styles.iconButton}
+              disabled={busy}
+              onClick={() => setAsking(null)}
+              data-tool-not-now=""
+            >
+              {STUDIO_COPY.notNow}
+            </button>
+          </div>
+        </div>
+      ) : null}
       {masking ? (
         <div className={styles.dialogFields} data-testid="mask-layer">
           <p className={styles.help}>{STUDIO_COPY.maskHelp}</p>

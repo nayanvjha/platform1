@@ -55,6 +55,7 @@ const REPORT_REASON: Record<QueueReport['reason'], string> = {
   copyright: 'Copyright',
   inappropriate: 'Inappropriate',
   other: 'Other',
+  privacy: 'Privacy',
 };
 const hoursText = (s: number) => {
   const h = Math.floor(s / 3600);

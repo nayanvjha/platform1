@@ -72,6 +72,8 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   'NTF-60': { group: 'messages', channel: 'messages' },
   'NTF-61': { group: 'safety', channel: 'account' },
   'NTF-62': { group: 'messages', channel: 'messages' },
+  // PT-05: a board invitation (messages group, so the Messages preference and quiet hours apply).
+  'NTF-65': { group: 'messages', channel: 'messages' },
 };
 
 /** Groups the member may turn off (C-5): only messages. Everything else keeps the account safe. */
@@ -154,6 +156,8 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   'NTF-60': { title: 'You have a new review', body: 'Open Tatva to read it and reply.' },
   'NTF-61': { title: 'A review of yours was removed', body: 'See why in Tatva.' },
   'NTF-62': { title: 'A review dispute was decided', body: 'Open Tatva to see the result.' },
+  // PT-05: fixed line; never a name or a board title.
+  'NTF-65': { title: 'You were invited to a board', body: 'Open Tatva to accept or decline.' },
 };
 
 /** The values a push may name (D-P11-03): display labels and fixed-list labels only. */
@@ -304,6 +308,8 @@ export const PUSH_LINK_ROUTES = [
   '/account/portfolio-requests/[id]',
   // NTF-69: a checked profile photo or logo opens the page that holds both.
   '/pro/profile',
+  // PT-05: NTF-65 opens the invitations and shared boards screen.
+  '/boards/invitations',
 ] as const;
 
 const routeRegex = (route: string) =>

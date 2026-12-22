@@ -5,8 +5,10 @@ import {
   copyrightPublishingSuspended,
   distinctReporters,
   holdReason,
+  holdThreshold,
   initialSeverity,
   REPORT_REASONS,
+  reportReasons,
   reportNoteProblem,
   reportTitle,
   type ReportReason,
@@ -102,5 +104,34 @@ describe('safety rules (P10)', () => {
       expect(`${copy.title} ${copy.body}`).not.toMatch(/\d|report(ed)? by|spam|abuse|three/i);
     }
     expect(ntf33DedupeKey('m1')).toBe('ntf33:m1');
+  });
+});
+
+describe('privacy reports (PT-10)', () => {
+  it('a privacy report needs one reporter; the others keep the threshold', () => {
+    expect(holdThreshold(['spam', 'privacy'], 3)).toBe(1);
+    expect(holdThreshold(['spam', 'copyright'], 3)).toBe(3);
+    expect(autoHideOutcome('portfolio_project', 1, holdThreshold(['privacy'], 3), false)).toBe(
+      'hold',
+    );
+    expect(autoHideOutcome('user', 1, holdThreshold(['privacy'], 3), false)).toBe('raise_only');
+  });
+
+  it('a hold with a privacy report names privacy, and privacy starts high', () => {
+    expect(holdReason(['copyright', 'copyright', 'privacy'])).toBe('privacy');
+    expect(initialSeverity('privacy')).toBe('high');
+  });
+
+  it('the sheet offers privacy only when on, before "Something else"', () => {
+    expect(reportReasons(false)).toBe(REPORT_REASONS);
+    expect(reportReasons(true).map((r) => r.code)).toEqual([
+      'spam',
+      'abuse',
+      'fake',
+      'copyright',
+      'inappropriate',
+      'privacy',
+      'other',
+    ]);
   });
 });

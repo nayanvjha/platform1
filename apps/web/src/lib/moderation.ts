@@ -52,6 +52,7 @@ export const REASON_WORD: Record<QueueReport['reason'], string> = {
   copyright: 'Copyright',
   inappropriate: 'Inappropriate',
   other: 'Other',
+  privacy: 'Privacy',
 };
 
 export const ROLE_WORD = { homeowner: 'Homeowner', professional: 'Professional' } as const;

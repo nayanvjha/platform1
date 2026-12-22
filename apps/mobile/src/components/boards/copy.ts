@@ -98,6 +98,11 @@ export const BOARDS = {
   itemNoteCleared: 'Note removed',
   itemNoteBlocked: 'Remove phone numbers and links. Share contact details in Messages.',
   itemNoteA11y: (note: string) => `Your note: ${note}`,
+  // PT-04 (SCR-15): what was liked on save, and the board's room sections with their counts.
+  likedA11y: (aspects: readonly string[]) => `You liked: ${aspects.join(', ')}`,
+  unsorted: 'Unsorted',
+  sectionCount: (n: number) => (n === 1 ? '1 item' : `${n} items`),
+  sectionA11y: (name: string, n: number) => `${name}, ${n === 1 ? '1 item' : `${n} items`}`,
   /** TC-15 (D-EV-05): names, notes and labels are screened like the description. PROPOSED. */
   textBlocked: 'Remove phone numbers and links from the name or description, then save again.',
   boardFull: 'This board is full.',

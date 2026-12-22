@@ -1,0 +1,4 @@
+## 19 December 2026, MB-06 real products inside a moodboard, part 1 (version bump at merge)
+
+- Additive. `MoodboardProductList`, `MoodboardVariantBody`; switch `mvx_moodboard_products` (seed 320, off). New `GET /canvas/documents/{id}/products` (readers; 404 FEATURE_OFF while off) lists the product elements against the catalogue with a status (active, retired, removed), a size label by provenance and the fixed note `Price not shown on Tatva yet`; no price field exists. New `POST /canvas/documents/{id}/elements/{elementId}/variant` (editors; 400 when the variant is not an active variant of an active product) applies one update op and returns the usual op result. No migration. No legal gate.
+- `CanvasElementProps` for `product` gains optional `variant_id` and `room`; they are written only once a person picks a variant, so an older reader sees them only on moodboards where the switch was on.

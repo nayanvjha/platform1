@@ -1,0 +1,4 @@
+## 19 December 2026, PT-05 collaborative boards, server part 1 (version bump at merge)
+
+- Additive. `BoardMemberRole`, `BoardViewerRole`, `BOARD_MEMBERS_MAX` (8), `InviteBoardMember`, `InvitationSent`, `PatchBoardMember`, `BoardMember`, `BoardMembers`, `BoardInvitations`, `SharedWithMe`, `BoardActivityKind`, `BoardActivity`, `BOARD_ROLE_RANK` and `boardRoleAtLeast` for the new routes `GET/POST /boards/{id}/members`, `PATCH/DELETE /boards/{id}/members/{userId}`, `POST /boards/invitations/{id}/accept`, `GET /boards/invitations`, `GET /boards/shared-with-me`, `GET /boards/{id}/activity` and `GET /boards/{id}/as-member` (a `BoardDetail`). All 404 while `mvx_board_collab` is off. No existing shape changes.
+- Migration 0220: `board_members`, `board_activity` and their two types. New switch `mvx_board_collab` (seed 242, off). Legal gate: none.

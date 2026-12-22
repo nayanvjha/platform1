@@ -1,13 +1,14 @@
 import {
   REPORT_NOTE_COUNTER_FROM,
   REPORT_NOTE_MAX,
-  REPORT_REASONS,
   reportNoteProblem,
+  reportReasons,
   reportTitle,
   type ReportReason,
 } from '@tatva/core';
 import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
+import { featureOn, useFeatures } from '@/lib/features';
 import { color, radius, space } from '@/theme';
 import { Button } from '../Button';
 import { Checkbox, Radio } from '../Choice';
@@ -75,6 +76,8 @@ export function BlockReportSheet({
   const initial: Step = target.kind === 'user' ? 'choose' : 'report';
   const [step, setStep] = useState<Step>(initial);
   const [reason, setReason] = useState<ReportReason | null>(null);
+  // PT-10: "Shows my home or my details" only while moderation v2 is on.
+  const reasons = reportReasons(featureOn(useFeatures(), 'mvx_moderation_v2'));
   const [note, setNote] = useState('');
   const [alsoBlock, setAlsoBlock] = useState(false);
   const [tried, setTried] = useState(false);
@@ -263,7 +266,7 @@ export function BlockReportSheet({
           <View accessibilityRole="radiogroup" accessibilityLabel={SHEET.legend}>
             <Text variant="label">{SHEET.legend}</Text>
             {tried && !reason ? <FieldMessage message={SHEET.chooseReason} /> : null}
-            {REPORT_REASONS.map((r) => (
+            {reasons.map((r) => (
               <Radio
                 key={r.code}
                 label={r.label}
@@ -364,5 +367,5 @@ const styles = StyleSheet.create({
     paddingVertical: space[4],
   },
   thumbRow: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
-  thumb: { width: 56, height: 56, borderRadius: radius.ctl },
+  thumb: { width: 56, height: 56, borderRadius: radius.round },
 });

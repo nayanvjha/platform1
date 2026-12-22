@@ -4,6 +4,7 @@ import {
   autoHideOutcome,
   distinctReporters,
   holdReason,
+  holdThreshold,
   initialSeverity,
   ntf15DedupeKey,
   ntf15PortfolioProjectAutoHidden,
@@ -32,6 +33,7 @@ import { IdempotencyService } from '../../common/idempotency/idempotency.service
 import { DB } from '../../infra/infra.module';
 import { NotificationService } from '../notifications/notification.service';
 import { SETTING } from '../settings/keys';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
 import { otherParticipant, visibleTo } from './visibility';
 
@@ -79,6 +81,7 @@ export class ReportsService {
     private readonly audit: AuditService,
     private readonly events: ServerEventsService,
     private readonly notifications: NotificationService,
+    private readonly flags: FeatureFlagsService,
   ) {}
 
   private limits() {
@@ -96,6 +99,9 @@ export class ReportsService {
   ): Promise<{ status: number; body: ReportCreated; replayed: boolean }> {
     const problem = reportNoteProblem(body.reason, body.note);
     if (problem) throw new ApiError('VALIDATION_FAILED', { field: 'note', rule: problem });
+    // PT-10: the privacy reason exists only while moderation v2 is on; off, reporting is unchanged.
+    if (body.reason === 'privacy' && !(await this.flags.isOn('mvx_moderation_v2')))
+      throw new ApiError('VALIDATION_FAILED', { field: 'reason', rule: 'not_available' });
     const limits = await this.limits();
     try {
       return await this.db.db.transaction((tx) =>
@@ -450,7 +456,12 @@ export class ReportsService {
       reason: ReportReason;
     }[];
     const distinct = distinctReporters(open.map((r) => r.reporter_user_id));
-    const outcome = autoHideOutcome(t.targetType, distinct, threshold, alreadyHeld);
+    // PT-10 FR-4: a privacy report holds at once; the others wait for the distinct-reporter threshold.
+    const needed = holdThreshold(
+      open.map((r) => r.reason),
+      threshold,
+    );
+    const outcome = autoHideOutcome(t.targetType, distinct, needed, alreadyHeld);
     if (outcome === 'none') return;
 
     await tx.execute(sql`

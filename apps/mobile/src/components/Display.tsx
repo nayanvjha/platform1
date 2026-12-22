@@ -368,7 +368,7 @@ export function Avatar({
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase())
     .join('');
-  const frame = { width: d, height: d, borderRadius: radius.ctl };
+  const frame = { width: d, height: d, borderRadius: radius.round };
   if (loading) {
     return (
       <View
@@ -587,7 +587,7 @@ const styles = StyleSheet.create({
   badge: {
     minWidth: size.badge,
     minHeight: size.badge,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     paddingHorizontal: space[8],
     alignItems: 'center',
     justifyContent: 'center',

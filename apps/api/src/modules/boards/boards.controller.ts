@@ -46,7 +46,7 @@ import {
   type SharedBoardDetail,
 } from '@tatva/contracts';
 import type { Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -93,6 +93,7 @@ const L32 = {
  * is off. The fixed paths `suggestion`, `saved-in` and `limits` are declared before `:id`.
  */
 @Controller('boards')
+@WebSession()
 export class BoardsController {
   constructor(
     private readonly boards: BoardsService,

@@ -127,7 +127,8 @@ export function RelatedTrades({
 }
 
 const styles = StyleSheet.create({
-  list: { gap: space[16] },
+  // Unboxed cards (prototype 9, 05c) need air between them instead of borders.
+  list: { gap: space[32] },
   more: { gap: space[8], alignItems: 'center' },
   footer: { gap: space[4], alignItems: 'flex-start', paddingTop: space[8] },
   related: { gap: space[8] },
