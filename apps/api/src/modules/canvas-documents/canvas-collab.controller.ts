@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Param,
   ParseIntPipe,
@@ -274,6 +275,7 @@ export class CanvasCollabController {
 
   /** No sign-in. A bad, expired or revoked token gets the same 404 CANVAS_SHARE_REVOKED. */
   @Get('shared/canvas/:token')
+  @Header('Cache-Control', 'private, no-store')
   @Access({ realm: 'app', auth: 'optional' })
   @RateLimit(L_SHARED)
   shared(@Req() req: ActorRequest, @Param('token') token: string): Promise<SharedCanvas> {
