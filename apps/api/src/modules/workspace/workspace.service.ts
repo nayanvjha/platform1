@@ -75,7 +75,9 @@ import {
   type ProjectMemoryItem,
   type ProjectMemoryList,
   roomStateSuggestion,
+  CLIENT_FEATURE,
 } from '@tatva/contracts';
+import { clientHasFeature } from '../../common/request-context';
 import { type DbHandle } from '@tatva/db';
 import { sql as dsql } from 'drizzle-orm';
 import type { TransactionSql } from 'postgres';
@@ -1245,10 +1247,16 @@ export class WorkspaceService {
     return withoutJob(settings);
   }
 
-  /** AI-04: whether the job fields may be stored, sent or answered (both switches on). */
-  private async jobsOn(): Promise<boolean> {
+  /**
+   * AI-04: whether the job fields are answered: both switches on, and a client that says it reads
+   * them (`ai_jobs`). Installed builds parse a project, a run and a reading strictly. What may be
+   * stored and sent to the model depends on the switches alone (`photoToolSettings`).
+   */
+  private async answersJobs(): Promise<boolean> {
     return (
-      (await this.features.isOn('mvx_ai_modes')) && (await this.features.isOn('ahs_photo_tools'))
+      clientHasFeature(CLIENT_FEATURE.aiJobs) &&
+      (await this.features.isOn('mvx_ai_modes')) &&
+      (await this.features.isOn('ahs_photo_tools'))
     );
   }
 
@@ -1334,7 +1342,7 @@ export class WorkspaceService {
     );
     const seedSupported = rows.some((r) => r.seed !== null) ? await this.seedSupported() : false;
     // AI-04: each run states its own job, from its stored spec (never from today's settings).
-    const jobsOn = await this.jobsOn();
+    const jobsOn = await this.answersJobs();
     return rows.map((r) => {
       const progress = json<Record<string, unknown>>(r.progress) ?? {};
       const output = json<Record<string, unknown>>(r.output) ?? {};
@@ -1474,7 +1482,7 @@ export class WorkspaceService {
       this.edits.segments(actor, row.current_version_id),
       this.turns.state(actor),
       this.scenes.state(),
-      this.jobsOn(),
+      this.answersJobs(),
     ]);
     const sceneProjects = sceneState === 'on' ? await this.scenes.list(actor.userId, row.id) : [];
     const versions = meta ? withMeta(timeline.items, meta) : timeline.items;
@@ -1864,7 +1872,7 @@ export class WorkspaceService {
       this.readingRow(actor, runId),
       this.activeReadingPrompt(),
     ]);
-    return r ? this.toReading(r, active, await this.jobsOn()) : null;
+    return r ? this.toReading(r, active, await this.answersJobs()) : null;
   }
 
   /**

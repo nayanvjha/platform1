@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { FAKE_OUTPUTS, FAKE_ROOM_V3 } from '@tatva/ai';
 import {
+  CLIENT_FEATURE,
+  HEADER,
   ErrorEnvelope,
   ROOM_ANALYSIS_V3_JSON_SCHEMA,
   RoomPhotoSet,
@@ -368,7 +370,14 @@ describe('AI-04: the reading suggests the job, and a photo that is not a room is
     const before = await runs();
     try {
       await switches(true);
-      expect((await project(ho.token, p.id)).reading).toMatchObject({
+      // An installed app names no features: the reading stays in the shape it parses.
+      const installed = await project(ho.token, p.id);
+      expect(installed.reading).not.toHaveProperty('room_state_suggestion');
+      expect(installed.reading).not.toHaveProperty('confidence_label');
+      const mine = await api('get', `/workspace/projects/${p.id}`, ho.token)
+        .set(HEADER.clientFeatures, CLIENT_FEATURE.aiJobs)
+        .expect(200);
+      expect(WorkspaceProject.parse(mine.body).reading).toMatchObject({
         room_state_suggestion: 'furnished',
       });
       expect(await runs()).toBe(before);

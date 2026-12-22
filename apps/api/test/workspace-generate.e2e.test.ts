@@ -5,9 +5,14 @@ import {
   RoomPhotoSet,
   WorkspaceProject,
   WorkspaceRun,
+  CLIENT_FEATURE,
+  HEADER,
+  WorkspaceReading,
+  WorkspaceSettings,
 } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { FAKE_FALLBACK_MODEL, runsOf, useFallbackRoute } from './fallback-route';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
@@ -23,6 +28,17 @@ import { bearer, memberFactory } from './member';
  * for by writing `ai_run_outputs` and the run status as the worker does; the worker's own finish
  * (use returned, reservation released) is tested in `apps/worker/test/ard-use-return.test.ts`.
  */
+
+/** The answers as installed builds parse them: `.strict()`, without the AI-04 keys. */
+const INSTALLED_RUN = WorkspaceRun.omit({ job: true });
+const INSTALLED_PROJECT = WorkspaceProject.extend({
+  settings: WorkspaceSettings.omit({ job: true, keep_furniture: true }),
+  runs: z.array(INSTALLED_RUN),
+  reading: WorkspaceReading.omit({
+    room_state_suggestion: true,
+    confidence_label: true,
+  }).nullable(),
+});
 
 let h: Harness;
 let ho: { token: string; userId: string };
@@ -249,7 +265,6 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
         SELECT prompt_version, params FROM ai_runs WHERE id = ${run.run_id}`;
       expect(a!.prompt_version).toBe('c5');
       expect(JSON.stringify(a!.params)).toContain('"compiler_version":5');
-      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${run.run_id}`;
     } finally {
       await h.db.sql`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign'`;
       if (was[0])
@@ -524,10 +539,19 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
       job: 'redesign',
       keep_furniture: true,
     };
-    const project = async () =>
-      WorkspaceProject.parse(
-        (await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body,
-      );
+    /** As this build (`ai_jobs`), or as an installed one, which names nothing new. */
+    const get = async (features: string = CLIENT_FEATURE.aiJobs) =>
+      (
+        await api('get', `/workspace/projects/${p.id}`, ho.token)
+          .set(HEADER.clientFeatures, features)
+          .expect(200)
+      ).body as unknown;
+    const project = async () => WorkspaceProject.parse(await get());
+    const installed = async () => {
+      const body = await get('');
+      const parsed = INSTALLED_PROJECT.safeParse(body);
+      expect(parsed.error?.issues ?? []).toEqual([]);
+    };
     const switches = async (modes: boolean, photo: boolean) => {
       await setting('features.ahs_photo_tools', { enabled: photo });
       await setting('features.mvx_ai_designer_entry', { enabled: modes });
@@ -538,6 +562,7 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
       await api('patch', `/workspace/projects/${p.id}`, ho.token).send({ settings }).expect(200);
       expect((await project()).settings).not.toHaveProperty('job');
       expect((await project()).settings).not.toHaveProperty('keep_furniture');
+      await installed();
 
       await switches(true, true);
       await h.db.sql.begin(async (tx) => {
@@ -547,13 +572,30 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
       await api('patch', `/workspace/projects/${p.id}`, ho.token).send({ settings }).expect(200);
       expect((await project()).settings).toMatchObject({ job: 'redesign', keep_furniture: true });
       const run = WorkspaceRun.parse(
-        (await generate(ho.token, p.id, { settings, concepts: 1 }).expect(202)).body,
+        (
+          await generate(ho.token, p.id, { settings, concepts: 1 })
+            .set(HEADER.clientFeatures, CLIENT_FEATURE.aiJobs)
+            .expect(202)
+        ).body,
       );
+      // On, and an installed app: the same project, run and settings in the shape it parses.
+      await installed();
       const made = await controls(run.run_id);
       expect(made.version).toBe('c17');
       expect(made.params.compiler_version).toBe(17);
       expect(made.params.controls).toMatchObject({ job: 'redesign', keep_furniture: true });
       await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${run.run_id}`;
+      // Finished, the run states its job to this build and leaves it out for an installed one.
+      await workerResult(ho.userId, p.id, run.run_id, ['Calm']);
+      expect((await project()).runs.find((r) => r.run_id === run.run_id)?.job).toBe('redesign');
+      await installed();
+
+      // The POST answer to an installed app, with a job in its body all the same.
+      const old = await generate(ho.token, p.id, { settings, concepts: 1 }).expect(202);
+      expect(INSTALLED_RUN.safeParse(old.body).error?.issues ?? []).toEqual([]);
+      await installed();
+      await h.db
+        .sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${(old.body as { run_id: string }).run_id}`;
 
       // Switched off again: the stored keys are not answered.
       await switches(false, true);

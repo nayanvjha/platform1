@@ -427,6 +427,14 @@ jobs:
         env:
           CI: 'true'
           SPINE_E2E: 'on'
+      # AI-04: the two job journeys (empty room, renovation) and the furnished one, on the stub API
+      # with test fixtures only; no model is ever called.
+      - name: AI workspace job journeys (AI_WORKSPACE_E2E=on)
+        if: matrix.shard == 2
+        run: pnpm --filter @tatva/web exec playwright test e2e/ai-workspace-jobs.spec.ts
+        env:
+          CI: 'true'
+          AI_WORKSPACE_E2E: 'on'
 
   # The Plan Studio suites run beside the smoke suite rather than after it (dev speed policy,
   # 14 Dec 2026): the same tests, in two runners, so the slowest job is roughly halved.
