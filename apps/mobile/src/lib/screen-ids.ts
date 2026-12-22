@@ -133,6 +133,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   locality: 'H-04',
   'messages/[id]': 'M-02',
   'messages/new/[slug]': 'M-03',
+  // HZ-09 consultation request (SCR-55): no analytics screen id yet (the ScreenId list is a contract).
+  'messages/consultation/[slug]': null,
   // P2.5 shared project (086-087): no analytics screen id yet (the ScreenId list is a contract).
   'messages/plan/[planId]': null,
   'messages/shared/[shareId]': null,
