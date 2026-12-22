@@ -102,6 +102,8 @@ export function isNeverIndexed(pathname: string): boolean {
     pathname.startsWith('/rooms/') ||
     // PT-08: a member's published board is shared by link and never listed (FR-7).
     pathname.startsWith('/p/') ||
+    // PT-10: the public rights notice form is a utility page, never listed.
+    pathname.startsWith('/rights/') ||
     // G-03: the signed-in member shell.
     MEMBER_SHELL_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
     // G-04: web onboarding, and site search (`noindex, follow`, see `isFollowOnly`).

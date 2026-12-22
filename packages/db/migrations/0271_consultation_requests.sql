@@ -34,6 +34,8 @@ CREATE TABLE consultation_requests (
   note               text,
   status             text        NOT NULL DEFAULT 'requested',
   accepted_window    jsonb,
+  -- The window last proposed: the same proposal sent twice posts one message.
+  proposed_window    jsonb,
   responded_at       timestamptz,
   created_at         timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT consultation_requests_message_uk UNIQUE (message_id),

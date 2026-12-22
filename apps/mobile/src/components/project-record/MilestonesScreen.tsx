@@ -1,6 +1,6 @@
 import type { Milestone, Project } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,6 +27,7 @@ import { jobHeader, rememberJobHeader } from './job-header-cache';
 import { JOB } from './job-copy';
 import { MilestonePill } from './MilestoneParts';
 import { counterpartOf } from './ProjectHomeScreen';
+import { jobHref } from '@/lib/project-routes';
 
 type Load =
   | { kind: 'loading' }
@@ -78,7 +79,7 @@ export function MilestonesScreen({ id }: { id: string }) {
   // 104 D1: the header this session already saw, so the bar and tabs are not empty while loading.
   const cached = jobHeader(id);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id)));
 
   if (load.kind !== 'ready') {
     return (
@@ -197,9 +198,7 @@ export function MilestonesScreen({ id }: { id: string }) {
                 act={home && !readOnly && m.status === 'submitted'}
                 offline={offline}
                 open={(act) =>
-                  router.push(
-                    `/record/${p.id}/milestones/${m.id}${act ? `?act=${act}` : ''}` as Href,
-                  )
+                  router.push(jobHref(p.id, ['milestones', m.id], { act: act || undefined }))
                 }
               />
             ))}
@@ -211,7 +210,7 @@ export function MilestonesScreen({ id }: { id: string }) {
               label={MILESTONE.add}
               variant="secondary"
               fullWidth={false}
-              onPress={() => router.push(`/record/${p.id}/edit` as Href)}
+              onPress={() => router.push(jobHref(p.id, ['edit']))}
             />
           </View>
         ) : null}

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CONV, conversationKit, errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
+import { setWebSignin, WEB_ORIGIN, webGet, webSignIn, webWrite } from './web-member';
 
 /**
  * HZ-09: a structured consultation request on the first message. The message stays plain text; the
@@ -39,6 +40,12 @@ const body = (professional_id: string, over: object = {}) => ({
   client_msg_id: randomUUID(),
   ...over,
 });
+const latestId = async (conversationId: string) =>
+  (
+    await h.db.sql<{ id: string }[]>`
+      SELECT id FROM consultation_requests WHERE conversation_id = ${conversationId}
+       ORDER BY created_at DESC, id DESC LIMIT 1`
+  )[0]!.id;
 const send = (token: string, b: object, key: string = randomUUID()) =>
   request(k.server())
     .post(`${CONV}/consultation`)
@@ -140,11 +147,12 @@ describe('consultation request', () => {
   it('lets the professional accept a window or propose another, as plain messages', async () => {
     const [conv] = await h.db.sql<{ id: string }[]>`
       SELECT id FROM conversations WHERE professional_id = ${pro.proId}`;
+    const request_id = await latestId(conv!.id);
     const respond = (token: string, b: object) =>
       request(k.server())
         .post(`${CONV}/${conv!.id}/consultation/respond`)
         .set(bearer(token))
-        .send(b);
+        .send({ request_id, ...b });
     // The homeowner cannot answer their own request.
     expect(
       (await respond(ho.token, { action: 'accept', window_index: 0 })).status,
@@ -217,8 +225,12 @@ describe('answering a consultation request', () => {
     const c = ConsultationCreated.parse(res.body);
     return { member, id: c.conversation.id, messageId: c.message.id };
   };
-  const respond = (token: string, id: string, b: object) =>
-    request(k.server()).post(`${CONV}/${id}/consultation/respond`).set(bearer(token)).send(b);
+  /** Answers the latest request, unless the body names another. */
+  const respond = async (token: string, id: string, b: object) =>
+    request(k.server())
+      .post(`${CONV}/${id}/consultation/respond`)
+      .set(bearer(token))
+      .send({ request_id: await latestId(id), ...b });
   const read = (token: string, id: string) =>
     request(k.server()).get(`${CONV}/${id}/consultation`).set(bearer(token));
 
@@ -264,6 +276,57 @@ describe('answering a consultation request', () => {
     const [n] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM messages WHERE conversation_id = ${id}`;
     expect(n!.n).toBe(1);
+  });
+
+  const texts = async (id: string) =>
+    (
+      await h.db.sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM messages WHERE conversation_id = ${id}`
+    )[0]!.n;
+
+  it('answers the request on the screen: 409 when the homeowner has sent a newer one', async () => {
+    const { member, id } = await fresh();
+    const first = await latestId(id);
+    await send(member.token, body(pro.proId, { room_type: 'study' })).expect(200);
+    const newer = await latestId(id);
+    expect(newer).not.toBe(first);
+    const before = await texts(id);
+    for (const b of [
+      { action: 'accept', window_index: 0 },
+      { action: 'propose', window: { date: dayFromNow(5), part: 'morning' } },
+    ]) {
+      const res = await respond(pro.token, id, { ...b, request_id: first });
+      expect(res.status).toBe(409);
+      expect(errorOf(res.body)).toMatchObject({
+        code: 'INVALID_STATE',
+        message: 'They have sent a newer request. Open it and answer that one.',
+        details: { reason: 'newer_request' },
+      });
+    }
+    expect(await texts(id)).toBe(before);
+    const seen = ConsultationRequest.parse((await read(pro.token, id).expect(200)).body);
+    expect(seen).toMatchObject({ id: newer, status: 'requested' });
+    const done = await respond(pro.token, id, {
+      action: 'accept',
+      window_index: 0,
+      request_id: newer,
+    });
+    expect(done.status).toBe(200);
+  });
+
+  it('posts one message for the same proposal sent again, and another for a different one', async () => {
+    const { id } = await fresh();
+    const propose = (part: string) =>
+      respond(pro.token, id, { action: 'propose', window: { date: dayFromNow(5), part } });
+    const answers = await Promise.all([propose('morning'), propose('morning')]);
+    answers.push(await propose('morning'));
+    for (const a of answers) {
+      expect(a.status).toBe(200);
+      expect(ConsultationRequest.parse(a.body).status).toBe('proposed');
+    }
+    expect(await texts(id)).toBe(2);
+    expect((await propose('evening')).status).toBe(200);
+    expect(await texts(id)).toBe(3);
   });
 
   it('marks the request declined when the professional declines the enquiry', async () => {
@@ -415,6 +478,22 @@ describe('the project behind the request', () => {
     expect(read.body).not.toHaveProperty('request_brief');
   });
 
+  it('keeps every other key of the project request brief', async () => {
+    const m = await member('Leela Bose');
+    await h.db
+      .sql`UPDATE home_projects SET request_brief = '{"intent":"renovate","pincode":"560001"}'::jsonb
+                    WHERE id = ${m.project}`;
+    await send(
+      m.token,
+      body(pro.proId, { home_project_id: m.project, update_project: true }),
+    ).expect(201);
+    expect(await brief(m.project)).toMatchObject({
+      intent: 'renovate',
+      room_focus: 'kitchen',
+      pincode: '122011',
+    });
+  });
+
   it('lets a viewer of the project link it but not change it, and a stranger neither', async () => {
     const m = await member('Bina Shah');
     const viewer = await k.homeowner('Chetan Shah', 'homeowner');
@@ -504,5 +583,54 @@ describe('the project behind the request', () => {
     const [n] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM conversations WHERE homeowner_user_id = ${m.userId}`;
     expect(n!.n).toBe(0);
+  });
+});
+
+describe('the web session cookie', () => {
+  it('works on every route the web calls; a write needs the CSRF header; signed out is 401', async () => {
+    await setWebSignin(h, true);
+    const phoneOf = async (userId: string) =>
+      (await h.db.sql<{ phone: string }[]>`SELECT phone FROM users WHERE id = ${userId}`)[0]!.phone;
+    const member = await k.homeowner('Web Asha', 'homeowner');
+    const ask = await webSignIn(h, (await phoneOf(member.userId)).slice(3));
+    const answer = await webSignIn(h, (await phoneOf(pro.userId)).slice(3));
+
+    const sent = await webWrite(h, ask, 'post', `${CONV}/consultation`)
+      .set('Idempotency-Key', randomUUID())
+      .send(body(pro.proId));
+    expect(sent.status).toBe(201);
+    const created = ConsultationCreated.parse(sent.body);
+    const base = `${CONV}/${created.conversation.id}`;
+    const accept = {
+      action: 'accept',
+      request_id: created.consultation.id,
+      window_index: 0,
+    };
+    const reads = [base, `${base}/messages`, `${base}/consultation`];
+    const writes: [typeof ask, string, object, number][] = [
+      [ask, `${CONV}/consultation`, body(pro2.proId), 201],
+      [ask, `${base}/messages`, { body: 'Thank you.', client_msg_id: randomUUID() }, 201],
+      [ask, `${base}/read`, { last_read_message_id: created.message.id }, 204],
+      [answer, `${base}/consultation/respond`, accept, 200],
+    ];
+    for (const path of reads) {
+      for (const who of [ask, answer]) expect((await webGet(h, who, path)).status, path).toBe(200);
+      expect((await request(k.server()).get(path)).status, path).toBe(401);
+    }
+    for (const [who, path, b, ok] of writes) {
+      const plain = () =>
+        request(k.server())
+          .post(path)
+          .set('Origin', WEB_ORIGIN)
+          .set('Idempotency-Key', randomUUID())
+          .send(b);
+      expect((await plain()).status, path).toBe(401);
+      const refused = await plain().set('Cookie', who.cookie);
+      expect(refused.status, path).toBe(403);
+      const done = await webWrite(h, who, 'post', path)
+        .set('Idempotency-Key', randomUUID())
+        .send(b);
+      expect(done.status, path).toBe(ok);
+    }
   });
 });

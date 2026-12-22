@@ -659,6 +659,11 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
 
   // Step 8 (P10): reports are kept (07 §9.1 KEEP) but lose what the person wrote in them.
   await tx`UPDATE reports SET note = NULL WHERE reporter_user_id = ${userId} AND note IS NOT NULL`;
+  // PT-10 (0285): a counter-notice and an appeal are kept the same way, without the words.
+  await tx`UPDATE removal_requests SET counter_notice_text = NULL
+            WHERE counter_notice_by = ${userId} AND counter_notice_text IS NOT NULL`;
+  await tx`UPDATE moderation_appeals SET reason = NULL
+            WHERE requested_by = ${userId} AND reason IS NOT NULL`;
 
   // Step 9: tombstone (07 §9.1 users ANONYMISE, §9.3). The phone can register a new account.
   await tx`

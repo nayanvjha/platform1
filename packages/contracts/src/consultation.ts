@@ -119,9 +119,18 @@ export const ConsultationCreated = ConversationCreated.extend({
 }).strict();
 export type ConsultationCreated = z.infer<typeof ConsultationCreated>;
 
-/** The professional answers: accept one of the windows asked for, or propose another. */
+/**
+ * The professional answers: accept one of the windows asked for, or propose another. `request_id`
+ * is the request on their screen: 409 `INVALID_STATE` when the homeowner has sent a newer one.
+ */
 export const ConsultationRespond = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('accept'), window_index: z.number().int().min(0).max(2) }).strict(),
-  z.object({ action: z.literal('propose'), window: ConsultationWindow }).strict(),
+  z
+    .object({
+      action: z.literal('accept'),
+      request_id: id,
+      window_index: z.number().int().min(0).max(2),
+    })
+    .strict(),
+  z.object({ action: z.literal('propose'), request_id: id, window: ConsultationWindow }).strict(),
 ]);
 export type ConsultationRespond = z.infer<typeof ConsultationRespond>;
