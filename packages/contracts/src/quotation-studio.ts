@@ -1,9 +1,10 @@
-import { EstimateLineInput } from './project-record';
+import { EstimateLineInput, EstimateMilestoneInput, MILESTONES_MAX } from './project-record';
 import {
   Discount,
   FeeBasis,
   GstStateCode,
   LineTax,
+  MilestoneBasis,
   PricingIssueCode,
   PricingMethod,
   QuotationNumberPrefix,
@@ -127,6 +128,16 @@ export const PricedDraftLine = z.object({
 });
 export type PricedDraftLine = z.infer<typeof PricedDraftLine>;
 
+/** A stage as a share of the total or a fixed amount; the server works out the paise. */
+export const PricedMilestone = EstimateMilestoneInput.omit({ agreed_amount_paise: true })
+  .extend({ amount: MilestoneBasis })
+  .strict()
+  .refine((m) => m.amount.basis !== 'percent' || m.amount.percent > 0, {
+    message: 'percent_zero',
+    path: ['amount'],
+  });
+export type PricedMilestone = z.infer<typeof PricedMilestone>;
+
 export const PricedDraftBody = z.object({
   lines: z.array(PricedDraftLine).max(300),
   payment_terms: text(2000),
@@ -136,6 +147,8 @@ export const PricedDraftBody = z.object({
   round_to_rupee: z.boolean(),
   /** Last day the quote can be accepted; default 30 days from today, at most 90. */
   valid_until: z.iso.date().nullable(),
+  /** Absent leaves the draft's stages as they are; an empty list clears them. */
+  milestones: z.array(PricedMilestone).max(MILESTONES_MAX).optional(),
 });
 export type PricedDraftBody = z.infer<typeof PricedDraftBody>;
 
@@ -282,7 +295,16 @@ export const QuoteDocument = z
         })
         .strict(),
     ),
-    milestones: z.array(z.object({ title: z.string(), amount: Money }).strict()),
+    milestones: z.array(
+      z
+        .object({
+          title: z.string(),
+          amount: Money,
+          /** Present when the stage is a share of the total. */
+          percent: z.number().optional(),
+        })
+        .strict(),
+    ),
     amount_in_words: z.string(),
     payment_terms: z.string(),
     terms: z.string(),

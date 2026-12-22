@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { QuoteDocument } from '@tatva/contracts';
 import { connectAs, createTempDatabase } from '@tatva/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { runEstimateExport } from '../src/jobs/estimate-export';
+import sharp from 'sharp';
+import { renderEstimatePdf } from '../src/exports/estimate-pdf';
+import { estimateFonts, runEstimateExport } from '../src/jobs/estimate-export';
 import { MemoryStorage } from './ard-helpers';
 
 /** INT-04 FR-10: the estimate PDF job. TEST FIXTURES only. */
@@ -12,6 +14,7 @@ const storage = new MemoryStorage();
 let worker: ReturnType<typeof connectAs>;
 let projectId: string;
 let userId: string;
+let proUserId: string;
 
 const money = (paise: number, display: string) => ({ paise, display });
 const nil = money(0, '₹0.00');
@@ -64,6 +67,7 @@ beforeAll(async () => {
     )[0]!.id;
   userId = await user('+919042100001');
   const proUser = await user('+919042100002');
+  proUserId = proUser;
   const [pro] = await temp.sql<{ id: string }[]>`
     INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
     SELECT ${proUser}, ${randomUUID()}, 'Ankit Sharma', id FROM categories WHERE slug = 'painters'
@@ -108,6 +112,83 @@ describe('estimate-export', () => {
     });
     expect(storage.objects.get(`exports/estimates/${id}.pdf`)).toBeDefined();
     expect(await runEstimateExport(deps, id)).toBe('skipped');
+    // The file stays between the job's two people: nothing is added to the project's files.
+    const [assets] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM project_assets`;
+    expect(assets!.n).toBe(0);
+  });
+
+  it('prints the logo kept at send, and prints without one it cannot use', async () => {
+    const png = await sharp({
+      create: { width: 600, height: 200, channels: 3, background: { r: 90, g: 70, b: 40 } },
+    })
+      .png()
+      .toBuffer();
+    const [file] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status,
+                         exif_stripped, moderation_status)
+      VALUES (${proUserId}, 'cover', 'logo.png', 'image/png', ${png.byteLength}, 'clean', true,
+              'approved') RETURNING id`;
+    await temp.sql`UPDATE project_estimates
+        SET business_snapshot = ${JSON.stringify({ logo_file_id: file!.id })}::jsonb
+      WHERE project_id = ${projectId}`;
+    const drawn = async () => {
+      let logo: boolean | null = null;
+      const id = await request(doc);
+      const deps = {
+        sql: worker,
+        storage,
+        onRendered: (r: { logo: boolean }) => (logo = r.logo),
+      };
+      expect(await runEstimateExport(deps, id)).toBe('ready');
+      return logo;
+    };
+    // Not in storage, then not an image, then a real one.
+    expect(await drawn()).toBe(false);
+    await storage.write('logo.png', Buffer.from('not an image'));
+    expect(await drawn()).toBe(false);
+    await storage.write('logo.png', png);
+    expect(await drawn()).toBe(true);
+    // Someone else's file, or one taken down, is never printed.
+    await temp.sql`UPDATE files SET owner_user_id = ${userId} WHERE id = ${file!.id}`;
+    expect(await drawn()).toBe(false);
+    await temp.sql`UPDATE files SET owner_user_id = ${proUserId}, moderation_status = 'removed'
+                    WHERE id = ${file!.id}`;
+    expect(await drawn()).toBe(false);
+  });
+
+  it('draws Hindi, long names and many rows without losing a line', async () => {
+    const line = (n: number) => ({
+      line_id: randomUUID(),
+      label: `${n}. रसोई की अलमारी`,
+      description: 'W'.repeat(200),
+      unit: 'sq_ft',
+      quantity: 12.5,
+      length: 5,
+      width: 2.5,
+      rate: money(99_99_99_999_00, '₹99,99,99,999.00'),
+      discount: nil,
+      amount: money(100, '₹12,49,99,99,987.50'),
+      tax_treatment: 'taxable',
+      tax_rate_percent: 18,
+    });
+    const long = QuoteDocument.parse({
+      ...doc,
+      rooms: [
+        {
+          room: 'रसोई',
+          lines: Array.from({ length: 40 }, (_, i) => line(i + 1)),
+          total: money(4_000, '₹40.00'),
+        },
+      ],
+      milestones: [{ title: 'Advance', amount: total, percent: 40 }],
+    });
+    const r = await renderEstimatePdf(long, estimateFonts());
+    expect(r.pageCount).toBeGreaterThan(2);
+    expect(r.texts).toContain('रसोई');
+    for (let n = 1; n <= 40; n += 1)
+      expect(r.texts.some((t) => t.startsWith(`${n}. रसोई की अलमारी 12.5 sq ft`))).toBe(true);
+    expect(r.texts).toContain('Advance ₹2,360.00');
+    expect(r.texts).toContain('40% of the total');
   });
 
   it('marks a request it cannot draw as failed and keeps no document', async () => {

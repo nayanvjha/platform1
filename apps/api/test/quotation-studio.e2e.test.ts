@@ -79,6 +79,23 @@ const draft = {
   valid_until: null,
 };
 
+/** A job of `who` with a client of its own. */
+async function newJob(who: { token: string; proId: string }, name: string) {
+  const c = await k.homeowner(name, 'homeowner');
+  const chat = (await k.enquire(c.token, who.proId)).conversation.id;
+  await as(who.token)
+    .post(`/conversations/${chat}/messages`, { body: 'Hello.', client_msg_id: randomUUID() })
+    .expect(201);
+  const made = await as(who.token)
+    .post(`/conversations/${chat}/projects`, { title: 'Kitchen' })
+    .expect(201);
+  await h.db.sql`UPDATE users SET active_role = 'homeowner' WHERE id = ${c.userId}`;
+  return { id: (made.body as { id: string }).id, client: c };
+}
+const override = (overrides: object) =>
+  h.db.sql`UPDATE settings SET value = ${JSON.stringify({ overrides })}::jsonb
+            WHERE key = 'features.flags'`;
+
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 9 });
   k = conversationKit(h, '9884');
@@ -354,9 +371,6 @@ describe('quotation studio', () => {
   }, 300_000);
 
   it('follows a feature override over the stored row', async () => {
-    const override = (overrides: object) =>
-      h.db.sql`UPDATE settings SET value = ${JSON.stringify({ overrides })}::jsonb
-                WHERE key = 'features.flags'`;
     const made = QuoteShareCreated.parse(
       (await as(pro.token).post(`/projects/${jobs[0]}/estimates/1/shares`).expect(201)).body,
     );
@@ -368,6 +382,223 @@ describe('quotation studio', () => {
     await as(pro.token).get(`/projects/${jobs[0]}/estimates/1/document`).expect(404);
     await override({});
     await as(pro.token).get('/pro/rate-library').expect(200);
+  });
+
+  it('opens on an override alone, and send asks the registry too, not the stored row', async () => {
+    const numberOf = async (id: string) => {
+      const [row] = await h.db.sql<{ quote_number: string | null }[]>`
+        SELECT quote_number FROM project_estimates WHERE project_id = ${id} AND version = 1`;
+      return row!.quote_number;
+    };
+    const [on, off] = [await newJob(pro, 'Override Onward'), await newJob(pro, 'Override Offward')];
+    for (const j of [on, off])
+      await as(pro.token).put(`/projects/${j.id}/estimates/draft/priced`, draft).expect(200);
+    // Stored off, override on: open, and the sent version gets its number.
+    await setFlag('features.quotation_studio', false);
+    await as(pro.token).get('/pro/rate-library').expect(404);
+    await override({ quotation_studio: true });
+    await as(pro.token).get('/pro/rate-library').expect(200);
+    await as(pro.token).post(`/projects/${on.id}/estimates/draft/send`).expect(200);
+    expect(await numberOf(on.id)).toMatch(/^QT\//);
+    // Stored on, override off: an ordinary send, with no number.
+    await setFlag('features.quotation_studio', true);
+    await override({ quotation_studio: false });
+    await as(pro.token).post(`/projects/${off.id}/estimates/draft/send`).expect(200);
+    expect(await numberOf(off.id)).toBeNull();
+    await override({});
+  });
+
+  describe('stages', () => {
+    const later = (days: number) =>
+      new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    const percent = (title: string, value: number, days: number) => ({
+      title,
+      planned_date: later(days),
+      amount: { basis: 'percent', percent: value },
+    });
+    const untaxed = (rate_paise: number) => ({
+      ...draft,
+      lines: [{ ...draft.lines[0]!, quantity: 1, rate_paise, tax_rate_percent: 0 }],
+    });
+    const thirds = [
+      percent('Advance', 33.33, 10),
+      percent('Carcass', 33.33, 20),
+      percent('Finish', 33.34, 30),
+    ];
+    const amounts = (body: unknown) =>
+      QuoteDocument.parse(body).milestones.map((m) => m.amount.paise);
+
+    it('sum to an odd total exactly, follow the draft, and stay as sent', async () => {
+      const { id, client: owner } = await newJob(pro, 'Stage Client');
+      const path = `/projects/${id}/estimates`;
+      const first = (
+        await as(pro.token)
+          .put(`${path}/draft/priced`, { ...untaxed(100_001), milestones: thirds })
+          .expect(200)
+      ).body as unknown;
+      expect(amounts(first)).toEqual([33_330, 33_330, 33_341]);
+      expect(QuoteDocument.parse(first).milestones[0]!.percent).toBe(33.33);
+      // A new total, with the stages not sent again: the shares follow it.
+      const second = (await as(pro.token).put(`${path}/draft/priced`, untaxed(200_003)).expect(200))
+        .body as unknown;
+      expect(amounts(second)).toEqual([66_661, 66_661, 66_681]);
+      await as(pro.token).post(`${path}/draft/send`).expect(200);
+      const read = async () =>
+        (await as(owner.token).get(`${path}/1/document`).expect(200)).body as object;
+      const sent = await read();
+      expect(amounts(sent)).toEqual([66_661, 66_661, 66_681]);
+      await as(owner.token)
+        .post(`${path}/1/accept`, { version: 1, total_paise: 200_003 })
+        .expect(200);
+      const agreed = () =>
+        h.db.sql<{ paise: string }[]>`
+          SELECT agreed_amount_paise AS paise FROM project_milestones
+           WHERE project_id = ${id} ORDER BY seq`;
+      expect((await agreed()).map((m) => Number(m.paise))).toEqual([66_661, 66_661, 66_681]);
+      // A change draft starts from the same shares; the accepted version does not move with it.
+      const change = (await as(pro.token).put(`${path}/draft/priced`, untaxed(300_000)).expect(200))
+        .body as unknown;
+      expect(amounts(change)).toEqual([99_990, 99_990, 100_020]);
+      expect({ ...(await read()), status: null }).toEqual({ ...sent, status: null });
+      expect((await agreed()).map((m) => Number(m.paise))).toEqual([66_661, 66_661, 66_681]);
+      // A stage both people have confirmed keeps its amount in a later draft.
+      await h.db.sql`DELETE FROM project_estimates WHERE project_id = ${id} AND version = 2`;
+      await h.db.sql`UPDATE project_milestones SET status = 'confirmed', started_at = now(),
+                            submitted_at = now(), confirmed_at = now()
+                      WHERE project_id = ${id} AND seq = 1`;
+      const kept = (await as(pro.token).put(`${path}/draft/priced`, untaxed(300_000)).expect(200))
+        .body as unknown;
+      expect(amounts(kept)).toEqual([66_661, 99_990, 100_020]);
+    });
+
+    it('leave an amount typed as a figure alone, and refuse more than the total', async () => {
+      const { id } = await newJob(pro, 'Figure Client');
+      const path = `/projects/${id}/estimates`;
+      const put = (paise: number, milestones?: object[]) =>
+        as(pro.token).put(`${path}/draft/priced`, {
+          ...untaxed(paise),
+          ...(milestones ? { milestones } : {}),
+        });
+      const fixed = {
+        title: 'Site visit',
+        planned_date: later(5),
+        amount: { basis: 'fixed', amount_paise: 30_000 },
+      };
+      const mixed = await put(100_000, [fixed, percent('Work', 50, 10)]).expect(200);
+      expect(amounts(mixed.body)).toEqual([30_000, 50_000]);
+      const over = await put(100_000, [percent('A', 60, 5), percent('B', 60, 10)]).expect(400);
+      expect(JSON.stringify(over.body)).toContain('percent_over_100');
+      const sum = await put(100_000, [fixed, percent('Work', 80, 10)]).expect(400);
+      expect(JSON.stringify(sum.body)).toContain('sum_over_payable');
+      await put(100_000, [percent('None', 0, 5)]).expect(400);
+      // The refused bodies changed nothing; a total the figure no longer fits is refused at send.
+      expect(amounts((await put(50_000).expect(200)).body)).toEqual([30_000, 25_000]);
+      await as(pro.token).post(`${path}/draft/send`).expect(400);
+      // The plain estimate route stores figures; pricing the draft again leaves them as typed.
+      await as(pro.token)
+        .put(`${path}/draft`, {
+          lines: [
+            {
+              room: 'Kitchen',
+              kind: 'item',
+              label: 'Work',
+              quantity: 1,
+              unit: 'nos',
+              rate_paise: 90_000,
+              spec: null,
+              source: null,
+            },
+          ],
+          payment_terms: '',
+          gst_mode: null,
+          gst_rate_percent: null,
+          milestones: [{ title: 'Half', planned_date: later(5), agreed_amount_paise: 45_000 }],
+        })
+        .expect(200);
+      const plain = QuoteDocument.parse((await put(120_000).expect(200)).body);
+      expect(plain.milestones).toEqual([
+        { title: 'Half', amount: expect.objectContaining({ paise: 45_000 }) as unknown },
+      ]);
+    });
+  });
+
+  it('empties the printed details of the erased professional only', async () => {
+    const [mine, theirs] = [await newJob(pro, 'Kept Client'), await newJob(rival, 'Gone Client')];
+    for (const [who, job] of [
+      [pro, mine],
+      [rival, theirs],
+    ] as const) {
+      await as(who.token).put(`/projects/${job.id}/estimates/draft/priced`, draft).expect(200);
+      await as(who.token).post(`/projects/${job.id}/estimates/draft/send`).expect(200);
+    }
+    const worker = connectAs(h.db.url, 'tatva_worker');
+    const clear = (id: string) =>
+      worker`UPDATE project_estimates SET business_snapshot = NULL WHERE project_id = ${id}`;
+    const held = async (id: string) => {
+      const [row] = await h.db.sql<{ held: boolean }[]>`
+        SELECT business_snapshot IS NOT NULL AS held FROM project_estimates WHERE project_id = ${id}`;
+      return row!.held;
+    };
+    try {
+      await h.db.sql`UPDATE professionals SET deleted_at = now() WHERE id = ${rival.proId}`;
+      await expect(clear(mine.id)).rejects.toThrow(/project_estimates_frozen/);
+      await clear(theirs.id);
+      expect([await held(mine.id), await held(theirs.id)]).toEqual([true, false]);
+    } finally {
+      await h.db.sql`UPDATE professionals SET deleted_at = NULL WHERE id = ${rival.proId}`;
+      await worker.end();
+    }
+  });
+
+  it('never refills or rewrites printed details, even for an erased professional', async () => {
+    const job = await newJob(rival, 'Refill Client');
+    await as(rival.token).put(`/projects/${job.id}/estimates/draft/priced`, draft).expect(200);
+    await as(rival.token).post(`/projects/${job.id}/estimates/draft/send`).expect(200);
+    const worker = connectAs(h.db.url, 'tatva_worker');
+    const write = (value: object) =>
+      worker`UPDATE project_estimates SET business_snapshot = ${JSON.stringify(value)}::jsonb
+              WHERE project_id = ${job.id}`;
+    try {
+      await h.db.sql`UPDATE professionals SET deleted_at = now() WHERE id = ${rival.proId}`;
+      await expect(write({ business_name: 'Other' })).rejects.toThrow(/project_estimates_frozen/);
+      await worker`UPDATE project_estimates SET business_snapshot = NULL WHERE project_id = ${job.id}`;
+      await expect(write({ business_name: 'Other' })).rejects.toThrow(/project_estimates_frozen/);
+      const [row] = await h.db.sql<{ snapshot: unknown }[]>`
+        SELECT business_snapshot AS snapshot FROM project_estimates WHERE project_id = ${job.id}`;
+      expect(row!.snapshot).toBeNull();
+    } finally {
+      await h.db.sql`UPDATE professionals SET deleted_at = NULL WHERE id = ${rival.proId}`;
+      await worker.end();
+    }
+  });
+
+  it('keeps the logo chosen at send for the PDF, and out of what is read or shared', async () => {
+    const file = async (userId: string, purpose: string) => {
+      const [f] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status,
+                           exif_stripped, moderation_status)
+        VALUES (${userId}, ${purpose}::file_purpose, ${randomUUID()}, 'image/png', 10, 'clean', true,
+                'approved') RETURNING id`;
+      return f!.id;
+    };
+    const put = (logo_file_id: string) =>
+      as(pro.token).put('/pro/quote-profile', { ...profile, logo_file_id });
+    await put(await file(rival.userId, 'cover')).expect(400);
+    await put(await file(pro.userId, 'message')).expect(400);
+    const logo = await file(pro.userId, 'cover');
+    await put(logo).expect(200);
+    const job = await newJob(pro, 'Logo Client');
+    await as(pro.token).put(`/projects/${job.id}/estimates/draft/priced`, draft).expect(200);
+    await as(pro.token).post(`/projects/${job.id}/estimates/draft/send`).expect(200);
+    const [row] = await h.db.sql<{ logo: string }[]>`
+      SELECT business_snapshot->>'logo_file_id' AS logo FROM project_estimates
+       WHERE project_id = ${job.id}`;
+    expect(row!.logo).toBe(logo);
+    const read = await as(job.client.token)
+      .get(`/projects/${job.id}/estimates/1/document`)
+      .expect(200);
+    expect(JSON.stringify(read.body)).not.toContain(logo);
+    await as(pro.token).put('/pro/quote-profile', profile).expect(200);
   });
 
   it('lets only the deletion role empty an erased professional\u2019s printed details', async () => {

@@ -32,6 +32,10 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
+import {
+  resolveDraftMilestones,
+  writePricedMilestones,
+} from '../project-record/project-milestones.store';
 import { DAY_S, ProjectRecordService } from '../project-record/project-record.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { money } from './library.service';
@@ -206,6 +210,8 @@ export class QuoteService {
              valid_until = ${body.valid_until ?? addDays(today, 30)}::date,
              subtotal_paise = ${subtotal}, gst_paise = ${tax}, total_paise = ${pricing.total_paise}
        WHERE project_id = ${row.id} AND version = ${version} AND status = 'draft'`);
+    if (body.milestones === undefined) await resolveDraftMilestones(tx, row.id, version);
+    else await writePricedMilestones(tx, row.id, version, body.milestones, pricing.total_paise);
     await this.repriceFees(tx, row.id, version);
   }
 
@@ -457,9 +463,13 @@ export class QuoteService {
             FROM project_estimate_fee_options
            WHERE project_id = ${projectId} AND version = ${version} ORDER BY seq`,
     );
-    const milestones = await this.rows<{ title: string; amount_paise: string | null }>(
+    const milestones = await this.rows<{
+      title: string;
+      amount_paise: string | null;
+      percent: string | null;
+    }>(
       run,
-      sql`SELECT title, agreed_amount_paise AS amount_paise FROM project_estimate_milestones
+      sql`SELECT title, agreed_amount_paise AS amount_paise, percent FROM project_estimate_milestones
            WHERE project_id = ${projectId} AND version = ${version} ORDER BY seq`,
     );
     const net = (l: StoredLine) =>
@@ -535,7 +545,11 @@ export class QuoteService {
       })),
       milestones: milestones
         .filter((m) => m.amount_paise !== null)
-        .map((m) => ({ title: m.title, amount: money(m.amount_paise!) })),
+        .map((m) => ({
+          title: m.title,
+          amount: money(m.amount_paise!),
+          ...(m.percent === null ? {} : { percent: Number(m.percent) }),
+        })),
       amount_in_words: amountInWords(Number(v.total_paise)),
       payment_terms: v.payment_terms,
       terms: business?.terms ?? '',
