@@ -60,7 +60,6 @@ import {
   type Runner,
 } from '../conversations/conversation-views';
 import { NTF, type InAppCopy } from '../notifications/catalogue';
-import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { NotificationService } from '../notifications/notification.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
@@ -185,7 +184,6 @@ export class ProjectRecordService {
     private readonly settings: SettingsService,
     private readonly events: ServerEventsService,
     private readonly notifications: NotificationService,
-    private readonly flags: FeatureFlagsService,
     private readonly audit: AuditService,
     private readonly approvals: ApprovalsService,
   ) {
