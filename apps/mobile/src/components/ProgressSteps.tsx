@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   ring: {
     width: RING,
     height: RING,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     borderWidth: size.hairline,
     borderColor: color.borderControl,
   },

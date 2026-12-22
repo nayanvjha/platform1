@@ -25,6 +25,9 @@ describe('reads kept for offline', () => {
     `/projects/${ID}/milestones`,
     `/projects/${ID}/estimates/3`,
     '/me/portfolio-consents',
+    // UX-03 (phone walk 21 Dec): the Projects tab's lists stay readable offline.
+    '/me/projects',
+    '/home-projects?archived=true&limit=50',
   ])('%s opens from the phone', async (at) => {
     keptReads.write(at, value, 'tok');
     await expect(keptReads.read(at, schema, 'tok')).resolves.toEqual(value);

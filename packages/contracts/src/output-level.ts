@@ -45,7 +45,32 @@ export const OUTPUT_LEVEL_REASONS = {
   checked: 'Tatva checks passed',
   noApproval: 'No professional approval recorded',
   approved: 'Professional approval recorded',
+  /** PS-05 (FR-7): a plan drawn over a picture whose scale was never set from a typed length. */
+  notScaled: 'Sizes not measured: scale not set',
 } as const;
+
+/**
+ * PS-05 (FR-7): the words in place of "Level 2: Measured layout" when the plan's sizes were never
+ * measured (an image underlay not calibrated from a typed length). The level number is unchanged,
+ * so stored and older readers keep working; only the words a person reads differ.
+ */
+export const OUTPUT_LEVEL_NOT_SCALED_LABEL = 'Level 2: Sizes not measured';
+export const OUTPUT_LEVEL_NOT_SCALED_HINT =
+  'A layout drawn over a picture whose scale was never set. Set the scale from one length you know before trusting any size.';
+
+/** The label for a read: the level's own words, or the not-measured words (PS-05 FR-7). */
+export function outputLevelLabel(r: OutputLevelResult): string {
+  return r.output_level === 2 && r.output_level_reason === OUTPUT_LEVEL_REASONS.notScaled
+    ? OUTPUT_LEVEL_NOT_SCALED_LABEL
+    : OUTPUT_LEVEL_LABELS[r.output_level];
+}
+
+/** The one-line hint for a read (PS-05 FR-7), matching `outputLevelLabel`. */
+export function outputLevelHint(r: OutputLevelResult): string {
+  return r.output_level === 2 && r.output_level_reason === OUTPUT_LEVEL_REASONS.notScaled
+    ? OUTPUT_LEVEL_NOT_SCALED_HINT
+    : OUTPUT_LEVEL_HINTS[r.output_level];
+}
 
 /** `home_plan_versions.status` (0039_home_plans.sql). */
 export const PlanVersionStatus = z.enum([
@@ -68,6 +93,11 @@ export interface OutputLevelInput {
   planStatus?: string | null;
   /** An approvals row exists for this subject (W0.04). Needed for level 4. */
   hasApproval?: boolean | null;
+  /**
+   * PS-05 (FR-7): the plan's scale is known (PS-02 `scaleKnown`). `false` turns a level 2 read
+   * into "Sizes not measured"; absent or null keeps the earlier behaviour for older readers.
+   */
+  scaleKnown?: boolean | null;
 }
 
 export interface OutputLevelResult {
@@ -125,7 +155,11 @@ export function outputLevel(input: OutputLevelInput): OutputLevelResult {
   if (levels.length === 0) return result(1, OUTPUT_LEVEL_REASONS.notChecked);
   const level = Math.min(...levels) as 1 | 2 | 3 | 4;
   if (level === 1) return result(1, OUTPUT_LEVEL_REASONS.visualConcept);
-  if (level === 2) return result(2, OUTPUT_LEVEL_REASONS.estimated);
+  if (level === 2)
+    return result(
+      2,
+      input.scaleKnown === false ? OUTPUT_LEVEL_REASONS.notScaled : OUTPUT_LEVEL_REASONS.estimated,
+    );
   if (level === 3) return result(3, OUTPUT_LEVEL_REASONS.checked);
   return input.hasApproval === true
     ? result(4, OUTPUT_LEVEL_REASONS.approved)

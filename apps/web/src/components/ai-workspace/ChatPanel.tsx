@@ -11,18 +11,28 @@
  * States: sending and planning (the POST in flight), queued, generating (stages), done, failed
  * (nothing used up when the server says so), blocked (the reply's own words), not set up, limit
  * reached, offline and consent needed.
+ *
+ * AI-08 (founder, 21 Dec 2026): confirm before spend. Every send carries `hold_spend`, so a message
+ * that would make a new picture or an edit comes back as a proposal: the newest one shows a card with
+ * its cost from the server's uses and Make it / Not now. Nothing is made and nothing is used until
+ * Make it; a double press is one call and one nonce per proposal keeps a resend the same press.
  */
 
 import {
+  TURN_PROPOSAL_DECLINED,
+  TURN_PROPOSAL_REPLACED,
   TURN_TEXT_MAX,
+  isTurnProposal,
   type CreateTurnRequest,
   type CreateTurnResponse,
+  type TurnDecisionResponse,
   type MaskSelection,
   type WorkspaceProject,
   type WorkspaceTurn,
   type WorkspaceTurnList,
 } from '@tatva/contracts';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { Button } from '@/components/ui/Button';
 import type { MemberResult } from '@/lib/member-api';
 import {
   TURNS_IN_PAYLOAD,
@@ -31,18 +41,20 @@ import {
   chatRefusalOf,
   chipWords,
   orderedTurns,
+  proposalCost,
   type ChatRefusal,
 } from './chat-model';
 import { editStageLine, newNonce } from './mask-model';
 import { FigureList, MemoryList, type MemoryState } from './MemoryPanel';
 import { StageIndicator } from './StageIndicator';
+import { editsActive, isActiveRun } from './workspace-model';
 import { t } from './workspace-copy';
 import styles from './workspace.module.css';
 
 export interface ChatPanelProps {
   project: Pick<
     WorkspaceProject,
-    'turns' | 'chat_state' | 'reading' | 'versions' | 'runs' | 'edits'
+    'turns' | 'chat_state' | 'reading' | 'versions' | 'runs' | 'edits' | 'uses' | 'edit_uses'
   >;
   /** The version on screen (null on a photo-only project). */
   versionId: string | null;
@@ -51,6 +63,12 @@ export interface ChatPanelProps {
   online: boolean;
   send: (body: CreateTurnRequest) => Promise<MemberResult<CreateTurnResponse>>;
   earlier: (before: string | null) => Promise<MemberResult<WorkspaceTurnList>>;
+  /** AI-08: "Make it" (`yes`) or "Not now" on a proposal. */
+  decide: (
+    turnId: string,
+    yes: boolean,
+    nonce: string,
+  ) => Promise<MemberResult<TurnDecisionResponse>>;
   /** Runs `go` once AI use is allowed on this photo (asks first when it is not). */
   withConsent: (go: () => void) => void;
   /** Called when a send answered "consent needed", so the page reads the AI status again. */
@@ -70,6 +88,7 @@ export function ChatPanel({
   online,
   send,
   earlier,
+  decide,
   withConsent,
   onConsentNeeded,
   onSeeVersion,
@@ -87,6 +106,11 @@ export function ChatPanel({
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const nonce = useRef<{ key: string; sig: string } | null>(null);
   const lastDraft = useRef<Draft | null>(null);
+  /** AI-08: the proposal a Make it or Not now is in flight for (a ref, so a double press is one). */
+  const deciding = useRef<string | null>(null);
+  const [decidingId, setDecidingId] = useState<string | null>(null);
+  /** AI-08: one nonce per proposal, so a resend after a lost answer is the same press. */
+  const confirmNonce = useRef(new Map<string, string>());
 
   const turns = orderedTurns(older, project.turns ?? []);
   const notSetUp = project.chat_state !== 'on' || refusal?.kind === 'not_set_up';
@@ -95,7 +119,9 @@ export function ChatPanel({
     cursor === undefined ? (project.turns ?? []).length >= TURNS_IN_PAYLOAD : cursor !== null;
   const newestAssistant = [...turns].reverse().find((x) => x.role === 'assistant') ?? null;
   const inputDisabled = notSetUp;
-  const sendBlocked = notSetUp || limited || !online || sending !== null;
+  const sendBlocked = notSetUp || limited || !online || sending !== null || decidingId !== null;
+  // AI-08: while a picture or an edit is being made, Make it waits (the server would say busy).
+  const imageBusy = project.runs.some(isActiveRun) || editsActive(project);
   const hasSelection = selection !== null;
 
   async function doSend(draft: Draft) {
@@ -105,7 +131,8 @@ export function ChatPanel({
     lastDraft.current = draft;
     setSending(draft.text);
     setRefusal(null);
-    const r = await send({ ...draft, nonce: nonce.current.key });
+    // AI-08: a new picture or an edit comes back as a proposal; only Make it spends.
+    const r = await send({ ...draft, nonce: nonce.current.key, hold_spend: true });
     setSending(null);
     if (r.ok) {
       nonce.current = null;
@@ -133,6 +160,32 @@ export function ChatPanel({
   function retry() {
     const d = lastDraft.current;
     if (d) withConsent(() => void doSend(d));
+  }
+
+  /** AI-08: "Make it" (`yes`) or "Not now" on a proposal. Never two at once, never twice. */
+  async function doDecide(turnId: string, yes: boolean) {
+    if (deciding.current !== null || !online || notSetUp) return;
+    deciding.current = turnId;
+    setDecidingId(turnId);
+    setRefusal(null);
+    let n = confirmNonce.current.get(turnId);
+    if (!n) {
+      n = newNonce();
+      confirmNonce.current.set(turnId, n);
+    }
+    const r = await decide(turnId, yes, n);
+    deciding.current = null;
+    setDecidingId(null);
+    if (r.ok) return;
+    const why = chatRefusalOf(r);
+    setRefusal(why);
+    if (why.kind === 'consent') onConsentNeeded?.();
+  }
+
+  function onDecide(turnId: string, yes: boolean) {
+    if (deciding.current !== null) return;
+    if (yes) withConsent(() => void doDecide(turnId, true));
+    else void doDecide(turnId, false);
   }
 
   async function loadEarlier() {
@@ -202,6 +255,12 @@ export function ChatPanel({
               newest={turn.id === newestAssistant?.id}
               canSend={!sendBlocked}
               onOption={submit}
+              proposal={{
+                deciding: decidingId,
+                busy: imageBusy,
+                disabled: !online || notSetUp,
+                onDecide: (yes) => onDecide(turn.id, yes),
+              }}
               onSeeVersion={onSeeVersion}
               onSeeDesigns={onSeeDesigns}
             />
@@ -333,6 +392,7 @@ function TurnItem({
   newest,
   canSend,
   onOption,
+  proposal,
   onSeeVersion,
   onSeeDesigns,
 }: {
@@ -341,6 +401,13 @@ function TurnItem({
   newest: boolean;
   canSend: boolean;
   onOption: (words: string) => void;
+  /** AI-08: Make it and Not now on a proposal (the newest reply only). */
+  proposal: {
+    deciding: string | null;
+    busy: boolean;
+    disabled: boolean;
+    onDecide: (yes: boolean) => void;
+  };
   onSeeVersion: (versionId: string) => void;
   onSeeDesigns: () => void;
 }) {
@@ -350,6 +417,10 @@ function TurnItem({
   const keep = turn.keep ?? [];
   const options = newest ? askOptions(turn) : [];
   const view = member ? ({ state: 'none' } as const) : actionView(turn, project);
+  const proposed = isTurnProposal(turn);
+  const proposedKind = turn.intent?.kind === 'edit' ? 'edit' : 'generate';
+  const ended = turn.status === 'blocked' ? (turn.action?.failure_code ?? null) : null;
+  const mine = proposal.deciding === turn.id;
   return (
     <li
       className={styles.chatTurn}
@@ -381,6 +452,53 @@ function TurnItem({
             ))}
           </ul>
         </div>
+      ) : null}
+      {proposed && newest ? (
+        <div className={styles.chatProposal} aria-live="polite" data-chat-proposal="">
+          {proposal.busy ? (
+            <p className={styles.meta} data-chat-proposal-wait="">
+              {t('ws.chat.proposal_wait')}
+            </p>
+          ) : null}
+          <p className={styles.meta} data-chat-proposal-cost="">
+            {proposalCost(proposedKind, proposedKind === 'edit' ? project.edit_uses : project.uses)}
+          </p>
+          <div className={styles.row}>
+            <Button
+              size="sm"
+              loading={mine}
+              loadingLabel={t('ws.chat.making')}
+              disabled={proposal.disabled || proposal.busy || proposal.deciding !== null}
+              onClick={() => proposal.onDecide(true)}
+              data-chat-make-it=""
+            >
+              {t('ws.chat.make_it')}
+            </Button>
+            <button
+              type="button"
+              className={styles.iconButton}
+              disabled={proposal.disabled || proposal.deciding !== null}
+              onClick={() => proposal.onDecide(false)}
+              data-chat-not-now=""
+            >
+              {t('ws.chat.not_now')}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {proposed && !newest ? (
+        <p className={styles.meta} data-chat-proposal-older="">
+          {t('ws.chat.proposal_older')}
+        </p>
+      ) : null}
+      {ended === TURN_PROPOSAL_DECLINED || ended === TURN_PROPOSAL_REPLACED ? (
+        <p className={styles.meta} data-chat-proposal-ended={ended}>
+          {t(
+            ended === TURN_PROPOSAL_DECLINED
+              ? 'ws.chat.proposal_declined'
+              : 'ws.chat.proposal_replaced',
+          )}
+        </p>
       ) : null}
       {view.state === 'settings' ? (
         <p className={styles.meta} data-chat-action="settings">

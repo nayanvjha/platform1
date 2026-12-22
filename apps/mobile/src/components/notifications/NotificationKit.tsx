@@ -467,7 +467,7 @@ const styles = StyleSheet.create({
   icon: {
     width: space[40],
     height: space[40],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
@@ -481,7 +481,7 @@ const styles = StyleSheet.create({
   dot: {
     width: space[8],
     height: space[8],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.actionPrimary,
     marginTop: space[8],
     overflow: 'hidden',

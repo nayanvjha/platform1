@@ -1,9 +1,12 @@
+import { offlineLine } from '@tatva/contracts';
 import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type DimensionValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useConnection } from '@/lib/connection';
 import { trackErrorShown } from '@/lib/error-events';
+import { activeLocale } from '@/lib/i18n';
+import { useLastSync } from '@/lib/last-sync';
 import { setOfflineStripHeight } from '@/lib/offline-strip';
 import { useRevealInSheet } from '@/lib/sheet-reveal';
 import { color, elevation, motion, radius, size, space, toneColor, type Tone } from '@/theme';
@@ -149,7 +152,7 @@ export function Skeleton({
             <View
               style={[
                 styles.bone,
-                { width: size.avatar.md, height: size.avatar.md, borderRadius: radius.ctl },
+                { width: size.avatar.md, height: size.avatar.md, borderRadius: radius.round },
               ]}
             />
           ) : null}
@@ -285,6 +288,8 @@ function useOfflineBannerClaimed(): boolean {
 export function OfflineBanner() {
   const connection = useConnection();
   const claimed = useOfflineBannerClaimed();
+  // UX-03: the kit's one offline line on every screen, with the time the server last answered.
+  const lastSync = useLastSync();
   const insets = useSafeAreaInsets();
   const [previous, setPrevious] = useState(connection);
   const [backOnline, setBackOnline] = useState(false);
@@ -316,8 +321,7 @@ export function OfflineBanner() {
           global
           tone="neutral"
           icon="offline"
-          title="You're offline"
-          message="You can read what is already loaded. Changes are not saved until you reconnect."
+          title={offlineLine(lastSync, 'phone', activeLocale())}
         />
       ) : connection === 'reconnecting' ? (
         <Banner global tone="neutral" icon="refresh" title="Reconnecting" />
@@ -365,19 +369,33 @@ const A16_BODY =
  * store". With no store link on this device the button is absent and the paragraph ends with
  * the instruction. At 200 percent text the column scrolls and the button stays pinned.
  */
-export function ForceUpdateScreen({ onUpdate }: { onUpdate?: () => void }) {
+export function ForceUpdateScreen({
+  onUpdate,
+  onBack,
+}: {
+  onUpdate?: () => void;
+  /** UX-02 FR-8: a notice-opened update screen is not a forced one, so it offers a way out. */
+  onBack?: () => void;
+}) {
+  const update = onUpdate ? (
+    <Button
+      label="Update Tatva"
+      accessibilityLabel="Update Tatva, opens the store"
+      trailingIcon="external-link"
+      onPress={onUpdate}
+    />
+  ) : null;
+  const back = onBack ? <Button label="Not now" variant="tertiary" onPress={onBack} /> : null;
   return (
     <StatusScreen
       title="Time for an update."
       body={onUpdate ? A16_BODY : `${A16_BODY} Open the Play Store or App Store and update Tatva.`}
       action={
-        onUpdate ? (
-          <Button
-            label="Update Tatva"
-            accessibilityLabel="Update Tatva, opens the store"
-            trailingIcon="external-link"
-            onPress={onUpdate}
-          />
+        update || back ? (
+          <>
+            {update}
+            {back}
+          </>
         ) : undefined
       }
     />
@@ -444,7 +462,7 @@ const styles = StyleSheet.create({
   errorIcon: {
     width: size.emptyIconCircle,
     height: size.emptyIconCircle,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.surfaceRaised,
     borderWidth: size.hairline,
     borderColor: color.borderSubtle,

@@ -448,7 +448,7 @@ const styles = StyleSheet.create({
     top: space[4],
     width: space[20],
     height: space[20],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: canvasColor.selection,
