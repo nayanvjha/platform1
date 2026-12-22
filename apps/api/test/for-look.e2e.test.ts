@@ -361,6 +361,12 @@ describe('INT-03 professionals for a look', () => {
       // The concept's picture is private: only its style is used.
       expect(mine.look_image).toBeNull();
     }
+    // Made with no recorded style: the trade and city still answer; every style taken off does not.
+    const plain = await version(4, null, null);
+    expect((await read({ ...base, concept_id: plain }, viewer.token)).total).toBe(3);
+    expect(
+      (await read({ ...base, concept_id: plain, style_ids: [] }, viewer.token)).results,
+    ).toEqual([]);
     // A design with nothing approved names no concept; approved, its own id does.
     await look({ ...base, concept_id: design!.id }, viewer.token).expect(404);
     await h.db.sql`UPDATE design_projects SET approved_redesign_version_id = ${copy},

@@ -893,7 +893,9 @@ export function HomeProjectScreen({
       {drawings.data ? <HubDrawings feed={drawings.data} canOpen={phoneEdit} /> : null}
       {items.data ? <HubItems items={items.data} projectId={id} /> : null}
       <HubShortlist projectId={id} />
-      {items.data && items.data.viewer_role !== 'professional' && !approvals.loading ? (
+      {items.data &&
+      items.data.viewer_role !== 'professional' &&
+      (approvals.data || approvals.error) ? (
         <HubFindPros projectId={id} approvals={approvals.data?.data ?? []} />
       ) : null}
       {viewOnly ? null : peopleBlock}

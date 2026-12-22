@@ -115,9 +115,9 @@ export class ForLookService {
     const band = body.budget_band ?? null;
     const limit = body.limit ?? LOOK_PAGE_MAX;
     // A look with no style left has nothing to fit: suggest nobody rather than the whole trade.
+    // A concept made with no recorded style reads as no look: trade, city and budget still apply.
     const nothingToFit =
-      !ids.length &&
-      !!(body.board_id || body.portfolio_image_id || body.concept_id || body.style_ids);
+      !ids.length && !!(body.board_id || body.portfolio_image_id || body.style_ids);
     const offset = body.offset ?? 0;
     const publicProject = sql.unsafe(projectPublicSql('mp', 'pr', 'u'));
     const rows = nothingToFit
