@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { IntentStep } from '@/components/onboarding/IntentStep';
 import { SettingUp } from '@/components/onboarding/SettingUp';
 import { OnboardingResume } from '@/components/onboarding/OnboardingResume';
+import RoleScreen from '@/app/onboarding/role';
 import type * as ReactModule from 'react';
 import type * as ApiModule from '@/lib/api';
 import { NetworkError } from '@/lib/api';
@@ -35,7 +36,11 @@ jest.mock('expo-router', () => {
 
 const USER = '00000000-0000-4000-8000-000000000001';
 const PROJECT = '00000000-0000-4000-8000-000000000002';
-const mockAuth = { state: { kind: 'signed_in', me: { id: USER } } };
+const mockAuth = {
+  state: { kind: 'signed_in', me: { id: USER } },
+  signIn: jest.fn(),
+  setMe: jest.fn(),
+};
 jest.mock('@/lib/auth', () => ({ useAuth: () => mockAuth }));
 
 let mockOffline = false;
@@ -185,6 +190,48 @@ describe('resume', () => {
     show(<OnboardingResume />);
     await waitFor(() => expect(store.has(KEY)).toBe(false));
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
+
+describe('after choosing homeowner', () => {
+  const choose = async (needed: boolean) => {
+    answer = (path) =>
+      Promise.resolve(
+        path === '/me/roles'
+          ? { session: { token: 't' }, user: { id: USER } }
+          : {
+              needed,
+              completed: !needed,
+              project_id: needed ? null : PROJECT,
+              intent: null,
+              answers: { city: null, pincode: null, room: null, budget_band: null },
+            },
+      );
+    show(<RoleScreen />);
+    fireEvent.press(screen.getByRole('radio', { name: /planning work/ }));
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    });
+  };
+
+  it('opens the intent step for a new member', async () => {
+    await choose(true);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/onboarding/homeowner/intent'));
+    expect(store.has(KEY)).toBe(true);
+  });
+
+  it('sends a member with a project home', async () => {
+    await choose(false);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+    expect(mockReplace).not.toHaveBeenCalledWith('/onboarding/homeowner/intent');
+  });
+
+  it('asks nothing while the switch is off', async () => {
+    on = [];
+    await refreshFeatures();
+    await choose(true);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+    expect(mockRequest.mock.calls.map(([p]) => p)).not.toContain('/me/onboarding/homeowner');
   });
 });
 

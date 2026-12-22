@@ -11,7 +11,13 @@ import { Text } from '@/components/Text';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { currentFeatures, useFeatureSnapshot } from '@/lib/features';
-import { EMPTY_ANSWERS, holdAnswers, onboardingApi, onboardingOn } from '@/lib/onboarding-intent';
+import {
+  EMPTY_ANSWERS,
+  heldAnswers,
+  holdAnswers,
+  onboardingApi,
+  onboardingOn,
+} from '@/lib/onboarding-intent';
 import { routeFor } from '@/lib/routing';
 import { useScreenOffline } from '@/lib/screen-offline';
 import { space } from '@/theme';
@@ -39,7 +45,8 @@ export default function RoleScreen() {
     if (!onboardingOn(currentFeatures())) return false;
     const server = await onboardingApi.state().catch(() => null);
     if (!server?.needed) return false;
-    await holdAnswers(userId, EMPTY_ANSWERS);
+    // Back from the step and on again: what was chosen there stays.
+    await holdAnswers(userId, (await heldAnswers(userId)) ?? EMPTY_ANSWERS);
     router.replace('/onboarding/homeowner/intent');
     return true;
   }
