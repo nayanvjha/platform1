@@ -4,6 +4,7 @@ import { Me } from '@tatva/contracts';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
+import styles from './member-shell.module.css';
 
 /** HZ-10 FR-7: the way to `/pro`, shown only to a member who is acting as a professional. */
 export function ProLink() {
@@ -17,5 +18,9 @@ export function ProLink() {
       current = false;
     };
   }, []);
-  return pro ? <Link href="/pro">Leads</Link> : null;
+  return pro ? (
+    <Link href="/pro" className={styles.headerIcon}>
+      Leads
+    </Link>
+  ) : null;
 }
