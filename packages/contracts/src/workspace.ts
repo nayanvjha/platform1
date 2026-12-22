@@ -1234,6 +1234,9 @@ export const TurnControlsPatch = WorkspaceSettings.omit({
   base_kind: true,
   // AHS-P06.6: the guided flow is the member's own start, never a chat turn's.
   photo_flow: true,
+  // AI-04: the job and keeping the furniture are the member's own choices too.
+  job: true,
+  keep_furniture: true,
   preferences: true,
   references: true,
   seed: true,

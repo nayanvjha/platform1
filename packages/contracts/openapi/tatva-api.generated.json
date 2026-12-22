@@ -64519,16 +64519,6 @@
                                 "multi_purpose"
                               ]
                             },
-                            "job": {
-                              "type": "string",
-                              "enum": [
-                                "furnish",
-                                "redesign"
-                              ]
-                            },
-                            "keep_furniture": {
-                              "type": "boolean"
-                            },
                             "preservation": {
                               "type": "string",
                               "enum": [
