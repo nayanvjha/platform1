@@ -39,6 +39,7 @@ interface Row {
   note: string | null;
   status: ConsultationRequest['status'];
   accepted_window: ConsultationRequest['accepted_window'];
+  proposed_window: ConsultationRequest['accepted_window'];
   created_at: string | Date;
   hidden: boolean;
 }
@@ -71,7 +72,7 @@ export function consultationView(r: Row, side: 'homeowner' | 'professional'): Co
 
 const COLUMNS = sql`cr.id, cr.conversation_id, cr.home_project_id, cr.room_type, cr.area_sqft,
   cr.budget_band, cr.timeline, cr.locality_id, cr.pincode, cr.mode, cr.windows, cr.note, cr.status,
-  cr.accepted_window, cr.created_at,
+  cr.accepted_window, cr.proposed_window, cr.created_at,
   (m.moderation_hidden_at IS NOT NULL) AS hidden`;
 
 const refuse = (path: string, rule: string) =>
@@ -208,8 +209,8 @@ export class ConsultationService {
                     ${body.locality_id ?? null}, ${body.pincode ?? null}, ${body.mode},
                     ${JSON.stringify(body.windows)}::jsonb, ${body.message ?? null})
             RETURNING id, conversation_id, home_project_id, room_type, area_sqft, budget_band, timeline,
-                      locality_id, pincode, mode, windows, note, status, accepted_window, created_at,
-                      false AS hidden`)) as unknown as Row[];
+                      locality_id, pincode, mode, windows, note, status, accepted_window, proposed_window,
+                      created_at, false AS hidden`)) as unknown as Row[];
           return {
             status: started.status,
             resourceType: 'message',
@@ -309,8 +310,23 @@ export class ConsultationService {
         throw new ApiError('ROLE_REQUIRED', { required_role: 'professional' });
       const row = await latest(tx, conversationId);
       if (!row) throw new ApiError('NOT_FOUND');
+      // The answer is for the request on the professional's screen, never for a newer one.
+      if (row.id !== body.request_id)
+        throw new ApiError(
+          'INVALID_STATE',
+          { reason: 'newer_request' },
+          'They have sent a newer request. Open it and answer that one.',
+        );
       if (row.status === 'declined' || row.status === 'accepted')
         throw refuse('action', 'already_answered');
+      // A proposal sent again (a retry, a second tap) changes nothing and posts nothing.
+      if (
+        body.action === 'propose' &&
+        row.status === 'proposed' &&
+        row.proposed_window?.date === body.window.date &&
+        row.proposed_window.part === body.window.part
+      )
+        return { view: consultationView(row, 'professional'), firstReplyOf: null };
       const window = body.action === 'accept' ? row.windows[body.window_index] : body.window;
       if (!window) throw refuse('window_index', 'no_such_window');
       // A day that has gone by since the request was sent cannot be accepted, or proposed.
@@ -326,7 +342,8 @@ export class ConsultationService {
       await tx.execute(sql`
         UPDATE consultation_requests
            SET status = ${body.action === 'accept' ? 'accepted' : 'proposed'}, responded_at = now(),
-               accepted_window = ${body.action === 'accept' ? JSON.stringify(window) : null}::jsonb
+               accepted_window = ${body.action === 'accept' ? JSON.stringify(window) : null}::jsonb,
+               proposed_window = ${body.action === 'propose' ? JSON.stringify(window) : null}::jsonb
          WHERE id = ${row.id}`);
       const updated = await latest(tx, conversationId);
       return { view: consultationView(updated!, 'professional'), firstReplyOf: sent.firstReplyOf };

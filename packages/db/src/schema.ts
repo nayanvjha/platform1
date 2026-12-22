@@ -1179,6 +1179,7 @@ export const consultationRequests = pgTable('consultation_requests', {
   note: text('note'),
   status: text('status').notNull().default('requested'),
   acceptedWindow: jsonb('accepted_window'),
+  proposedWindow: jsonb('proposed_window'),
   respondedAt: tstz('responded_at'),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });

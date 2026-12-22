@@ -39,6 +39,12 @@ const body = (professional_id: string, over: object = {}) => ({
   client_msg_id: randomUUID(),
   ...over,
 });
+const latestId = async (conversationId: string) =>
+  (
+    await h.db.sql<{ id: string }[]>`
+      SELECT id FROM consultation_requests WHERE conversation_id = ${conversationId}
+       ORDER BY created_at DESC, id DESC LIMIT 1`
+  )[0]!.id;
 const send = (token: string, b: object, key: string = randomUUID()) =>
   request(k.server())
     .post(`${CONV}/consultation`)
@@ -140,11 +146,12 @@ describe('consultation request', () => {
   it('lets the professional accept a window or propose another, as plain messages', async () => {
     const [conv] = await h.db.sql<{ id: string }[]>`
       SELECT id FROM conversations WHERE professional_id = ${pro.proId}`;
+    const request_id = await latestId(conv!.id);
     const respond = (token: string, b: object) =>
       request(k.server())
         .post(`${CONV}/${conv!.id}/consultation/respond`)
         .set(bearer(token))
-        .send(b);
+        .send({ request_id, ...b });
     // The homeowner cannot answer their own request.
     expect(
       (await respond(ho.token, { action: 'accept', window_index: 0 })).status,
@@ -217,8 +224,12 @@ describe('answering a consultation request', () => {
     const c = ConsultationCreated.parse(res.body);
     return { member, id: c.conversation.id, messageId: c.message.id };
   };
-  const respond = (token: string, id: string, b: object) =>
-    request(k.server()).post(`${CONV}/${id}/consultation/respond`).set(bearer(token)).send(b);
+  /** Answers the latest request, unless the body names another. */
+  const respond = async (token: string, id: string, b: object) =>
+    request(k.server())
+      .post(`${CONV}/${id}/consultation/respond`)
+      .set(bearer(token))
+      .send({ request_id: await latestId(id), ...b });
   const read = (token: string, id: string) =>
     request(k.server()).get(`${CONV}/${id}/consultation`).set(bearer(token));
 
@@ -264,6 +275,57 @@ describe('answering a consultation request', () => {
     const [n] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM messages WHERE conversation_id = ${id}`;
     expect(n!.n).toBe(1);
+  });
+
+  const texts = async (id: string) =>
+    (
+      await h.db.sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM messages WHERE conversation_id = ${id}`
+    )[0]!.n;
+
+  it('answers the request on the screen: 409 when the homeowner has sent a newer one', async () => {
+    const { member, id } = await fresh();
+    const first = await latestId(id);
+    await send(member.token, body(pro.proId, { room_type: 'study' })).expect(200);
+    const newer = await latestId(id);
+    expect(newer).not.toBe(first);
+    const before = await texts(id);
+    for (const b of [
+      { action: 'accept', window_index: 0 },
+      { action: 'propose', window: { date: dayFromNow(5), part: 'morning' } },
+    ]) {
+      const res = await respond(pro.token, id, { ...b, request_id: first });
+      expect(res.status).toBe(409);
+      expect(errorOf(res.body)).toMatchObject({
+        code: 'INVALID_STATE',
+        message: 'They have sent a newer request. Open it and answer that one.',
+        details: { reason: 'newer_request' },
+      });
+    }
+    expect(await texts(id)).toBe(before);
+    const seen = ConsultationRequest.parse((await read(pro.token, id).expect(200)).body);
+    expect(seen).toMatchObject({ id: newer, status: 'requested' });
+    const done = await respond(pro.token, id, {
+      action: 'accept',
+      window_index: 0,
+      request_id: newer,
+    });
+    expect(done.status).toBe(200);
+  });
+
+  it('posts one message for the same proposal sent again, and another for a different one', async () => {
+    const { id } = await fresh();
+    const propose = (part: string) =>
+      respond(pro.token, id, { action: 'propose', window: { date: dayFromNow(5), part } });
+    const answers = await Promise.all([propose('morning'), propose('morning')]);
+    answers.push(await propose('morning'));
+    for (const a of answers) {
+      expect(a.status).toBe(200);
+      expect(ConsultationRequest.parse(a.body).status).toBe('proposed');
+    }
+    expect(await texts(id)).toBe(2);
+    expect((await propose('evening')).status).toBe(200);
+    expect(await texts(id)).toBe(3);
   });
 
   it('marks the request declined when the professional declines the enquiry', async () => {
