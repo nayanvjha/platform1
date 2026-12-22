@@ -199,3 +199,21 @@ export function ntf69ProjectPhotosApproved(
 
 /** One notice per decided file: the last decision of a project speaks for all its photos. */
 export const ntf69DedupeKey = (fileId: string) => `ntf69:file:${fileId}`;
+
+/**
+ * NTF-28 (PROPOSED, HZ-10 FR-8): a client has waited 48 hours for a reply. The catalogue gave
+ * NTF-28 to a call-link reminder that the free consultation request (MVP-D-119) cannot have. One per
+ * conversation, ever. Names nobody and quotes nothing.
+ */
+export function ntf28LeadWaiting(conversationId: string): SharedInAppCopy {
+  return {
+    code: 'NTF-28',
+    group: 'messages',
+    priority: 'normal',
+    title: 'A client is still waiting for your reply',
+    body: 'Open the conversation to answer.',
+    deepLink: `/messages/${conversationId}`,
+  };
+}
+
+export const ntf28DedupeKey = (conversationId: string) => `ntf28:${conversationId}`;

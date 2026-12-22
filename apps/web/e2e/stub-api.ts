@@ -1717,6 +1717,19 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
     const r = spineStub(url);
     if (r) return (ecSend(res, r.status, r.body), true);
   }
+  // HZ-10: with STUB_PRO_HOME=on (pro-home.spec.ts only), `/pro` and the thread link are on.
+  if (process.env.STUB_PRO_HOME === 'on' && url.pathname === '/api/v1/app/features')
+    return (
+      ecSend(res, 200, {
+        flags: {
+          ...EC_FEATURES.flags,
+          web_member_shell: { state: 'on', missing: [] },
+          mvx_pro_pipeline: { state: 'on', missing: [] },
+          mvx_consultation: { state: 'on', missing: [] },
+        },
+      }),
+      true
+    );
   // SMC-16: with STUB_NAV_V3=on, navigation V3 and the member shell are on (TEST FIXTURES only).
   if (process.env.STUB_NAV_V3 === 'on' && url.pathname === '/api/v1/app/features')
     return (
