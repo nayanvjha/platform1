@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { Me } from '@tatva/contracts';
 import type * as ReactModule from 'react';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { HomeownerHome } from '@/components/home/HomeownerHome';
 import { RootBarContext } from '@/components/nav/RootBarContext';
@@ -240,6 +240,38 @@ describe('Home with the photo lead (navigation V3)', () => {
     expect(filled()).toEqual(['Redesign my room with Tatva AI']);
     await press('Redesign my room with Tatva AI');
     expect(mockPush).toHaveBeenLastCalledWith('/ai');
+  });
+
+  it('a dropped connection keeps the page and the words being typed (UX-03)', async () => {
+    mockFeatures = {
+      ...V3,
+      ai: on,
+      ai_workspace: on,
+      project_spine: on,
+      mvx_ai_designer_entry: on,
+      mvx_home_next_step: on,
+    };
+    show(<HomeownerHome />);
+    await flush();
+    // The page is the only vertical scroll view; the control round it must never come and go.
+    const pageControl = () =>
+      screen
+        .UNSAFE_getAllByType(ScrollView)
+        .map(
+          (v) =>
+            (v.props as { refreshControl?: ReactModule.ReactElement<{ enabled?: boolean }> })
+              .refreshControl,
+        )
+        .find(Boolean);
+    fireEvent.changeText(screen.getByTestId('home-describe-input'), 'A calm bedroom');
+    expect(pageControl()?.props.enabled).toBe(true);
+    act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
+    expect(screen.getByTestId('home-offline')).toBeTruthy();
+    expect(pageControl()?.props.enabled).toBe(false);
+    expect(screen.getByTestId('home-describe-input').props.value).toBe('A calm bedroom');
+    act(() => netinfo().__emit({ isConnected: true, isInternetReachable: true }));
+    expect(pageControl()?.props.enabled).toBe(true);
+    expect(screen.getByTestId('home-describe-input').props.value).toBe('A calm bedroom');
   });
 
   it('with the next step on there is still one filled button', async () => {
