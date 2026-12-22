@@ -176,7 +176,11 @@ export default async function ProfilePage({ params }: Params) {
           {services}
           {v2 ? <BandsSection page={page} /> : null}
           <ProfessionalExtras extras={extras} profile={p} />
-          <WorkGrid projects={p.projects} hrefFor={(id) => projectPath(p.slug, id)} />
+          <WorkGrid
+            projects={p.projects}
+            hrefFor={(id) => projectPath(p.slug, id)}
+            limit={v2 ? 6 : undefined}
+          />
           {/* HZ-05: reviews show whenever their own switch is on (the route answers). */}
           <ReviewsSection reviews={reviews} />
           {v2 ? null : <VerificationSection verification={p.verification} />}

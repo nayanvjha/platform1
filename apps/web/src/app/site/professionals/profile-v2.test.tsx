@@ -128,6 +128,18 @@ describe('HZ-07 Checked by Tatva claims (HZ-03 seam)', () => {
     expect(out).toContain('8 years of experience');
     expect(out).toContain('Self-declared by the professional');
   });
+  it('never puts declared claims under a checked heading', () => {
+    const out = html(
+      <ClaimsSection
+        claims={{
+          verified: [],
+          self_declared: [{ kind: 'gstin', label: 'GST registration', decided_on: null }],
+        }}
+      />,
+    );
+    expect(out).toContain('Self-declared details');
+    expect(out).not.toMatch(/Checked|Verified/);
+  });
   it('draws nothing when empty or unread', () => {
     expect(html(<ClaimsSection claims={null} />)).toBe('');
     expect(html(<ClaimsSection claims={{ verified: [], self_declared: [] }} />)).toBe('');

@@ -120,6 +120,19 @@ describe('HZ-07 Checked by Tatva (HZ-03 claims seam)', () => {
     expect(screen.getByText('Self-declared by the professional')).toBeTruthy();
   });
 
+  it('never puts declared claims under a checked heading', () => {
+    wrap(
+      <ProfileClaims
+        claims={{
+          verified: [],
+          self_declared: [{ kind: 'gstin', label: 'GST registration', decided_on: null }],
+        }}
+      />,
+    );
+    expect(screen.getByText('Self-declared details')).toBeTruthy();
+    expect(screen.queryByText(PROFILE_V2.checkedTitle)).toBeNull();
+  });
+
   it('is hidden when there is nothing to show or it did not load', () => {
     wrap(<ProfileClaims claims={{ verified: [], self_declared: [] }} />);
     expect(screen.queryByTestId('profile-claims')).toBeNull();

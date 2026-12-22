@@ -258,8 +258,9 @@ export function ClaimsSection({ claims }: { claims: PublicClaims | null }) {
   if (!claims || (claims.verified.length === 0 && claims.self_declared.length === 0)) return null;
   return (
     <section className={shared.section} aria-labelledby="claims-title" data-section="claims">
+      {/* Only a verified claim may stand under "Checked by Tatva". */}
       <h2 id="claims-title" className="t-title-2">
-        Checked by Tatva
+        {claims.verified.length > 0 ? 'Checked by Tatva' : 'Self-declared details'}
       </h2>
       {claims.verified.length > 0 ? (
         <ul>

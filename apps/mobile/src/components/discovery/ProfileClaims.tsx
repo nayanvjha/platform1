@@ -17,7 +17,8 @@ export function ProfileClaims({ claims }: { claims: PublicClaims | null }) {
     <View style={styles.section} testID="profile-claims">
       <Stack gap={12}>
         <Text variant="title2" accessibilityRole="header">
-          {PROFILE_V2.checkedTitle}
+          {/* Only a verified claim may stand under "Checked by Tatva". */}
+          {claims.verified.length > 0 ? PROFILE_V2.checkedTitle : 'Self-declared details'}
         </Text>
         {claims.verified.map((c) => (
           <View
