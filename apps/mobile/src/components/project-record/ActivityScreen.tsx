@@ -208,7 +208,7 @@ export function ActivityScreen({ id }: { id: string }) {
               </Text>
               <View style={styles.group}>
                 {day.items.map((item, i) => (
-                  <ActivityRow key={item.id} item={item} first={i === 0} />
+                  <ActivityRow jobs={copy.jobs} key={item.id} item={item} first={i === 0} />
                 ))}
               </View>
             </View>
@@ -238,9 +238,17 @@ export function ActivityScreen({ id }: { id: string }) {
   );
 }
 
-function ActivityRow({ item, first }: { item: ProjectActivityItem; first: boolean }) {
-  const copy = useRecordCopy();
-  const text = activityText(item, copy.jobs);
+function ActivityRow({
+  item,
+  first,
+  jobs,
+}: {
+  item: ProjectActivityItem;
+  first: boolean;
+  /** UX-07: read once by the screen, not once per row. */
+  jobs: boolean;
+}) {
+  const text = activityText(item, jobs);
   const time = formatTime(item.created_at);
   return (
     <View

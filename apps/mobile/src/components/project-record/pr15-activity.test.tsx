@@ -80,6 +80,12 @@ jest.mock('expo-file-system', () => ({
   },
 }));
 
+let mockWords = false;
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<Record<string, unknown>>('@/lib/features'),
+  useFeatures: () => (mockWords ? { mvx_project_words: { state: 'on', missing: [] } } : {}),
+}));
+
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ANKIT = { side: 'professional' as const, display_name: 'Ankit Mehra', is_me: false };
 const ME = { side: 'homeowner' as const, display_name: 'Ananya Rao', is_me: true };
@@ -133,6 +139,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockFiles.clear();
   mockFetchMode.offline = false;
+  mockWords = false;
   emitConnection(true, true);
   pages = {
     [`${BASE}?limit=20`]: { data: [ACCEPTED, SNAG, SENT], next_cursor: 'c1' },
@@ -154,6 +161,14 @@ const show = async () => {
 const paths = () => mockRequest.mock.calls.map(([p]) => p);
 
 describe('P2.4 Activity feed (screen 026)', () => {
+  it('UX-07: the rows and the filter say job with the words on', async () => {
+    mockWords = true;
+    pages[`${BASE}?limit=20`] = { data: [CREATED], next_cursor: null };
+    await show();
+    expect(screen.getByText('Ankit started the job')).toBeTruthy();
+    expect(screen.queryByText('Ankit started the project')).toBeNull();
+  });
+
   it('reads GET /projects/{id}/activity?limit=20 and draws real events newest first, by day', async () => {
     await show();
     expect(paths().filter((p) => p === `${BASE}?limit=20`)).toHaveLength(1);
