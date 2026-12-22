@@ -93,9 +93,14 @@ describe('pipeline', () => {
       (await patchStage(pro.token, convId, 'site_visit').expect(200)).body,
     );
     expect(moved).toMatchObject({ stage: 'site_visit', manual: true });
-    const [e] = await h.db.sql<{ from_stage: string; to_stage: string }[]>`
-      SELECT from_stage, to_stage FROM lead_stage_events WHERE conversation_id = ${convId}`;
-    expect(e).toMatchObject({ from_stage: 'contacted', to_stage: 'site_visit' });
+    // The reply's own move is recorded first, as the system's; then the hand move.
+    const events = await h.db.sql<{ from_stage: string; to_stage: string; actor: string }[]>`
+      SELECT from_stage, to_stage, actor FROM lead_stage_events
+       WHERE conversation_id = ${convId} ORDER BY created_at`;
+    expect(events).toEqual([
+      { from_stage: 'new', to_stage: 'contacted', actor: 'system' },
+      { from_stage: 'contacted', to_stage: 'site_visit', actor: 'professional' },
+    ]);
     expect((await patchStage(pro.token, convId, 'nonsense')).status).toBe(400);
   });
 
@@ -281,8 +286,8 @@ describe('pipeline: privacy, blocks and newer facts', () => {
       ['put', `${base}/conversations/${cid}/note`],
       ['patch', `${base}/conversations/${cid}/stage`],
     ] as const) {
-      const forged = await request(k.server())
-        [method](path)
+      const agent = request(k.server());
+      const forged = await agent[method](path)
         .set('Origin', WEB_ORIGIN)
         .set('Cookie', web.cookie)
         .send(method === 'put' ? { body: 'forged' } : { stage: 'lost' });
@@ -312,5 +317,36 @@ describe('pipeline: privacy, blocks and newer facts', () => {
       expect((await putNote(pro.token, cid, 'x')).status).toBe(404);
       await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${a}`;
     }
+  });
+});
+
+/**
+ * AC-5 asks for the pipeline to load within 1.5 s with 100 conversations. This records the API's
+ * share on whatever machine runs it (the figure is printed); it is not a measurement of a screen
+ * on a phone or in a browser, and the bound is deliberately loose for shared runners.
+ */
+describe('pipeline: 100 conversations', () => {
+  it('answers with all 100 and records how long it took', async () => {
+    const big = await k.verifiedPro('Fixture Hundred');
+    await h.db.sql`
+      WITH clients AS (
+        INSERT INTO users (phone, name, status, active_role)
+        SELECT '+9198829' || lpad(n::text, 5, '0'), 'Fixture ' || n, 'active', 'homeowner'
+          FROM generate_series(1, 100) n
+        RETURNING id)
+      INSERT INTO conversations (homeowner_user_id, professional_id, status)
+      SELECT id, ${big.proId}, 'new' FROM clients`;
+    const times: number[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      const from = performance.now();
+      const res = await get(big.token, '/pipeline').expect(200);
+      times.push(performance.now() - from);
+      expect(Pipeline.parse(res.body).leads).toHaveLength(100);
+    }
+    const median = [...times].sort((a, b) => a - b)[2]!;
+    process.stdout.write(
+      `AC-5 API: GET /pipeline with 100 leads, median of 5: ${median.toFixed(0)} ms\n`,
+    );
+    expect(median).toBeLessThan(5_000);
   });
 });
