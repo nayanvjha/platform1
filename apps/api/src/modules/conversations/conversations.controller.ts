@@ -23,6 +23,7 @@ import {
   type ConsultationRequest,
   type ConversationCreated,
   type ConversationDetail,
+  type EnquiryLook,
   type ConversationList,
   type EnquiryProjectShare,
   type Message,
@@ -141,6 +142,14 @@ export class ConversationsController {
   @WebSession()
   get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<ConversationDetail> {
     return this.conversations.get(actor, id);
+  }
+
+  /** INT-03 FR-6: the look sent with this enquiry, for either participant. */
+  @Get(':id/look')
+  @Access(READ)
+  @WebSession()
+  look(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<EnquiryLook> {
+    return this.conversations.look(actor, id);
   }
 
   /**

@@ -48,7 +48,7 @@ const key = () => crypto.randomUUID();
  * board (a view-only link is made in the Tatva app). A member below the needed role sees no
  * control. A removed member reads a neutral line with no board name. TODO(UX-03).
  */
-export function BoardPage({ boardId }: { boardId: string }) {
+export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn?: boolean }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [tab, setTab] = useState<Tab>('board');
   const [said, setSaid] = useState('');
@@ -119,6 +119,11 @@ export function BoardPage({ boardId }: { boardId: string }) {
             {roleLine(owner, role)}
           </p>
         </div>
+        {lookOn ? (
+          <Link href={`/professionals/look?board=${boardId}`} className={buttonClass('tertiary')}>
+            Find professionals for this look
+          </Link>
+        ) : null}
         <Link href="/boards" className={buttonClass('tertiary')}>
           All boards
         </Link>

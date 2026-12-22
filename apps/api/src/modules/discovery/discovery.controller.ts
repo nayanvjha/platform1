@@ -114,6 +114,7 @@ export class DiscoveryController {
    */
   @Post('directory')
   @HttpCode(200)
+  @WebSession()
   @Access({ realm: 'app', auth: 'optional' })
   @RateLimit(L13)
   directory(
@@ -121,13 +122,15 @@ export class DiscoveryController {
     @Req() req: ActorRequest,
   ): Promise<DirectoryList | ProfessionalCount> {
     const origin = req.get('origin');
-    if (origin && !this.env.ADMIN_ORIGINS.includes(origin)) throw new ApiError('CSRF_REJECTED');
+    // A web session request has already passed the CSRF origin and double-submit check.
+    if (origin && !req.viaWebCookie && !this.env.ADMIN_ORIGINS.includes(origin)) throw new ApiError('CSRF_REJECTED');
     return this.directoryReads.directory(req.actor, body);
   }
 
   /** INT-03: professionals for a board or photo (404 while `mvx_look_search` is off). */
   @Post('for-look')
   @HttpCode(200)
+  @WebSession()
   @Access({ realm: 'app', auth: 'optional' })
   @RateLimit(LOOK_LIMIT)
   forLook(
@@ -135,7 +138,8 @@ export class DiscoveryController {
     @Req() req: ActorRequest,
   ): Promise<LookResults> {
     const origin = req.get('origin');
-    if (origin && !this.env.ADMIN_ORIGINS.includes(origin)) throw new ApiError('CSRF_REJECTED');
+    // A web session request has already passed the CSRF origin and double-submit check.
+    if (origin && !req.viaWebCookie && !this.env.ADMIN_ORIGINS.includes(origin)) throw new ApiError('CSRF_REJECTED');
     return this.lookReads.forLook(req.actor, body);
   }
 

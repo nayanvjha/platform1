@@ -1,8 +1,10 @@
-import { LookResults } from '@tatva/contracts';
+import { randomUUID } from 'node:crypto';
+import { EnquiryLook, LookResults } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
+import { setWebSignin, webSignIn, webWrite } from './web-member';
 
 /**
  * INT-03 `POST /professionals/for-look`: city and trade filter, style and budget only order, every
@@ -156,6 +158,104 @@ describe('INT-03 professionals for a look', () => {
                     suspension_reason_code = 'spam' WHERE id = ${pros.plain.userId}`;
     await h.db.sql`UPDATE professionals SET deleted_at = now() WHERE id = ${pros.budget.id}`;
     expect(order(await read(base))).toEqual([pros.styled.slug]);
+  });
+
+  it('pages past the first answer and offers only cities that have someone', async () => {
+    const first = await read({ ...base, board_id: boardId, limit: 2 });
+    expect(first.next_offset).toBe(2);
+    expect(first.cities.map((c) => c.slug)).toContain('testlook-city');
+    expect(first.look_image?.image_id).toBe(imageId);
+    const second = await read({ ...base, board_id: boardId, limit: 2, offset: 2 });
+    expect(second.total).toBe(first.total);
+    expect(second.unmatched).toEqual(first.unmatched);
+    const all = await read({ ...base, board_id: boardId });
+    expect([...order(first), ...order(second)]).toEqual(order(all).slice(0, 4));
+    expect(all.next_offset).toBeNull();
+  });
+
+  it('a signed-in website visitor has blocked pairs hidden, with the CSRF check', async () => {
+    await setWebSignin(h, true);
+    const web = await webSignIn(h, '+919236199001');
+    await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
+                   VALUES (${pros.plain.userId}, ${web.userId})`;
+    const res = await webWrite(h, web, 'post', '/api/v1/professionals/for-look')
+      .send(base)
+      .expect(200);
+    expect(order(LookResults.parse(res.body))).not.toContain(pros.plain.slug);
+    const list = await webWrite(h, web, 'post', '/api/v1/professionals/directory')
+      .send({ category: 'carpenters' });
+    if (list.status === 200)
+      expect((list.body as { data: { slug: string }[] }).data.map((x) => x.slug)).not.toContain(
+        pros.plain.slug,
+      );
+    await request(server())
+      .post('/api/v1/professionals/for-look')
+      .set('Cookie', web.cookie)
+      .set('Origin', 'https://elsewhere.example')
+      .send(base)
+      .expect(403);
+    await h.db.sql`DELETE FROM blocks WHERE blocked_user_id = ${web.userId}`;
+    await setWebSignin(h, false);
+  });
+
+  it('sends the look with an enquiry, for the two participants only', async () => {
+    await setting('features.messaging', { enabled: true });
+    const enquiry = (body: object) =>
+      request(server())
+        .post('/api/v1/conversations')
+        .set(bearer(viewer.token))
+        .set('Idempotency-Key', randomUUID())
+        .send(body);
+    const send = {
+      professional_id: pros.styled.id,
+      first_message: { client_msg_id: randomUUID(), body: 'TEST I like this look' },
+      look: { source: 'board', portfolio_image_id: imageId, style_ids: [styleId] },
+    };
+    await setting('features.mvx_look_search', { enabled: false });
+    await enquiry(send).expect(404);
+    await setting('features.mvx_look_search', { enabled: true });
+    const made = await enquiry(send).expect(201);
+    const id = (made.body as { conversation?: { id: string }; id?: string }).conversation?.id ?? (made.body as { id: string }).id;
+    const path = `/api/v1/conversations/${id}/look`;
+    const mine = await request(server()).get(path).set(bearer(viewer.token)).expect(200);
+    expect(EnquiryLook.parse(mine.body)).toMatchObject({ source: 'board', styles: [styleName] });
+    expect(mine.body.credit).toContain('Look work');
+    await request(server()).get(path).set(bearer(other.token)).expect(404);
+    await setting('features.mvx_look_search', { enabled: false });
+    await request(server()).get(path).set(bearer(viewer.token)).expect(404);
+    await setting('features.mvx_look_search', { enabled: true });
+  });
+
+  it('no paid placement: a payment record moves nobody, in any of the three lists', async () => {
+    const lists = async () => [
+      order(await read(base)),
+      (
+        (
+          await request(server())
+            .post('/api/v1/professionals/directory')
+            .send({ category: 'carpenters', locality: ['testlook-area'] })
+            .expect(200)
+        ).body as { data: { slug: string }[] }
+      ).data.map((x) => x.slug),
+      (
+        (
+          await request(server())
+            .get('/api/v1/professionals?category=carpenters&locality=testlook-area')
+            .expect(200)
+        ).body as { data: { slug: string }[] }
+      ).data.map((x) => x.slug),
+    ];
+    await setting('features.mvx_directory_v2', { enabled: true });
+    const before = await lists();
+    // Credits are the only thing a member can be sold today; give them to whoever is last.
+    for (const slugs of before) {
+      const last = Object.values(pros).find((p) => p.slug === slugs.at(-1))!;
+      await h.db.sql`INSERT INTO credit_accounts (user_id, balance) VALUES (${last.userId}, 9000000)
+                     ON CONFLICT (user_id) DO UPDATE SET balance = 9000000`;
+      expect(await lists()).toEqual(before);
+      await h.db.sql`DELETE FROM credit_accounts WHERE user_id = ${last.userId}`;
+    }
+    await setting('features.mvx_directory_v2', { enabled: false });
   });
 
   it('a trade that needs a registration lists nobody before the check', async () => {

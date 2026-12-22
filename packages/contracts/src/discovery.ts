@@ -608,6 +608,8 @@ export const DirectoryMeta = z
     rating_filter: z.boolean(),
     /** Whether this order used the member's saved ideas. */
     match_saved: z.boolean(),
+    /** FR-8: what this server's directory understands, so an app sends new keys only then. */
+    capabilities: z.array(z.string()),
   })
   .strict();
 export type DirectoryMeta = z.infer<typeof DirectoryMeta>;

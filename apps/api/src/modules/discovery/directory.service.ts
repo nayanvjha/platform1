@@ -178,6 +178,7 @@ export class DirectoryService {
           relax: result_count === 0 ? await this.relax(sql, filter) : [],
           rating_filter: reviewsOn && (await this.anyRated(sql, filter)),
           match_saved: v2.matchUserId !== null,
+          capabilities: ['directory_v2'],
         };
       }
       return { data, next_cursor, meta };

@@ -35,6 +35,18 @@ export const shortlistApi = {
       method: 'DELETE',
       schema: NoContent,
     }),
+  saved: () => api.request('/me/saved-professionals', { schema: ShortlistList }),
+  save: (professionalId: string) =>
+    api.request(`/me/saved-professionals/${enc(professionalId)}`, {
+      method: 'PUT',
+      body: {},
+      schema: ShortlistList,
+    }),
+  unsave: (professionalId: string) =>
+    api.request(`/me/saved-professionals/${enc(professionalId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+    }),
   compare: (projectId: string, ids: string[]) =>
     api.request(
       `/home-projects/${enc(projectId)}/shortlist/compare?ids=${ids.map(enc).join(',')}`,
@@ -53,7 +65,12 @@ export const SHORTLIST_COPY = {
   undo: 'Undo',
   removed: 'Removed from your shortlist',
   full: 'Remove one to add another',
-  noProject: 'Start a project first, then add professionals to its shortlist.',
+  noProject: 'Saved. Start a project to build a shortlist.',
+  savedTitle: 'Saved professionals',
+  savedEmpty: 'No saved professionals yet.',
+  addSaved: 'Add to this shortlist',
+  savedRemoved: 'Removed from saved',
+  undoAdd: 'Added. Undo',
   empty: 'Nothing shortlisted yet. Add professionals from search or a profile.',
   unavailable: 'No longer available',
   compare: (n: number) => `Compare ${n}`,

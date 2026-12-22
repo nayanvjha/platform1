@@ -4,12 +4,17 @@ import {
   LocalityList,
   ProfessionalList,
   StyleList,
+  MEMBER_SESSION_COOKIE,
   type DirectoryCard as DirectoryResult,
 } from '@tatva/contracts';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { DirectoryCards } from '@/components/directory/DirectoryCards';
+import { MemberDirectory } from '@/components/directory/MemberDirectory';
+import { applyFilters, forgetPincode } from './actions';
 import { loadCardBadges } from '@/lib/public-pages';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { DirectoryCard } from '@/components/public/DirectoryCard';
 import { EmptyState } from '@/components/states/EmptyState';
 import {
   activeFilterCount,
@@ -19,10 +24,10 @@ import {
   directoryRequest,
   FILTER_WORDS,
   LANGUAGE_OPTIONS,
+  PINCODE_COOKIE,
   withoutQuery,
 } from '@/lib/directory-filters';
 import { publicPost, publicRead } from '@/lib/public-api';
-import { profilePath } from '@/lib/seo';
 import { SiteCta } from '@/components/site/SiteCta';
 import site from '@/components/site/site.module.css';
 import { PROFESSIONALS_COPY as P } from '@/content/site/professionals';
@@ -47,6 +52,7 @@ export default async function ProfessionalsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
+  const jar = await cookies();
   const raw = params.cursor;
   const cursor = typeof raw === 'string' && raw.length <= 1024 ? raw : null;
   // HZ-06: while `mvx_directory_v2` is on, the list reads the directory with the URL's filters.
@@ -60,7 +66,9 @@ export default async function ProfessionalsPage({
         publicRead('/taxonomy/styles', StyleList),
       ])
     : [null, null, null];
-  const filters = directoryParams(params);
+  const filters = directoryParams(params, jar.get(PINCODE_COOKIE)?.value);
+  // An old link with a pincode is sent on without it.
+  if (params.pincode !== undefined) redirect(`/professionals?${directoryQuery(filters, cursor)}`);
   const q = new URLSearchParams({ limit: '24' });
   if (cursor) q.set('cursor', cursor);
   const [res, features] = await Promise.all([
@@ -84,6 +92,8 @@ export default async function ProfessionalsPage({
       : `/professionals?cursor=${encodeURIComponent(next)}`
     : null;
   const badges = await loadCardBadges(list.map((p) => p.id));
+  // A signed-in member's list is read in their browser with their session.
+  const member = v2 && features.memberShell && !!jar.get(MEMBER_SESSION_COOKIE);
   return (
     <>
       {features.editorial && !cursor ? (
@@ -126,8 +136,7 @@ export default async function ProfessionalsPage({
         </p>
         {v2 ? (
           <form
-            method="get"
-            action="/professionals"
+            action={applyFilters}
             className={styles.filters}
             aria-label="Filters"
           >
@@ -226,7 +235,7 @@ export default async function ProfessionalsPage({
               </select>
             </label>
             <label className={styles.filter}>
-              <span>Your pincode</span>
+              <span>Your pincode (not put in the page address)</span>
               <input
                 name="pincode"
                 inputMode="numeric"
@@ -241,9 +250,14 @@ export default async function ProfessionalsPage({
                 Show professionals
               </button>
               {activeFilterCount(filters) > 0 ? (
-                <Link href="/professionals" className={styles.more}>
+                <button
+                  type="submit"
+                  formAction={forgetPincode.bind(null, '')}
+                  formNoValidate
+                  className={styles.more}
+                >
                   Clear filters
-                </Link>
+                </button>
               ) : null}
             </div>
           </form>
@@ -259,19 +273,33 @@ export default async function ProfessionalsPage({
             ))}
           </details>
         ) : null}
-        {list.length === 0 ? (
+        {member ? (
+          <MemberDirectory
+            request={directoryRequest({ ...filters, cursor: null }, 24)}
+            savedOn={app?.flags.mvx_saved_searches?.state === 'on'}
+            shortlistOn={app?.flags.mvx_shortlist?.state === 'on'}
+          />
+        ) : list.length === 0 ? (
           v2 && activeFilterCount(filters) > 0 ? (
             <EmptyState icon="people" title="No professionals match these filters">
               Remove a filter to see more professionals.
-              {relax.map((x) => (
-                <Link
-                  key={x.filter}
-                  className={styles.more}
-                  href={`/professionals?${withoutQuery(filters, x.filter)}`}
-                >
-                  Remove {FILTER_WORDS[x.filter]} to see {x.count} more
-                </Link>
-              ))}
+              {relax.map((x) =>
+                x.filter === 'pincode' ? (
+                  <form key={x.filter} action={forgetPincode.bind(null, directoryQuery(filters, null))}>
+                    <button type="submit" className={styles.more}>
+                      Remove {FILTER_WORDS[x.filter]} to see {x.count} more
+                    </button>
+                  </form>
+                ) : (
+                  <Link
+                    key={x.filter}
+                    className={styles.more}
+                    href={`/professionals?${withoutQuery(filters, x.filter)}`}
+                  >
+                    Remove {FILTER_WORDS[x.filter]} to see {x.count} more
+                  </Link>
+                ),
+              )}
             </EmptyState>
           ) : (
             <EmptyState icon="people" title="No professionals listed yet">
@@ -279,20 +307,9 @@ export default async function ProfessionalsPage({
             </EmptyState>
           )
         ) : (
-          <ul className={styles.grid} data-testid="professionals-list">
-            {list.map((p, i) => (
-              <li key={p.id}>
-                <DirectoryCard
-                  card={p}
-                  href={profilePath(p.slug)}
-                  badgeLine={badges.get(p.id)}
-                  priority={i === 0 && !cursor}
-                />
-              </li>
-            ))}
-          </ul>
+          <DirectoryCards list={list} badges={badges} firstPage={!cursor} />
         )}
-        {nextHref ? (
+        {!member && nextHref ? (
           <Link className={styles.more} href={nextHref}>
             More professionals
           </Link>

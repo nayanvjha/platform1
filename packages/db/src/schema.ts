@@ -2453,6 +2453,26 @@ export const savedDirectorySearches = pgTable('saved_directory_searches', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
+/** 0333 (INT-03): the one public photo and styles a homeowner sent with an enquiry. */
+export const INT_03_LOOK_TABLES = ['conversation_looks'] as const;
+
+export const conversationLooks = pgTable('conversation_looks', {
+  conversationId: uuid('conversation_id').primaryKey(),
+  portfolioImageId: uuid('portfolio_image_id'),
+  styleIds: uuid('style_ids').array().notNull(),
+  source: text('source').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** 0334 (HZ-08): professionals kept by a member who has no project for them yet. */
+export const HZ_08_SAVED_PRO_TABLES = ['saved_professionals'] as const;
+
+export const savedProfessionals = pgTable('saved_professionals', {
+  userId: uuid('user_id').notNull(),
+  professionalId: uuid('professional_id').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
 export const ALL_TABLES = [
   ...PT_10_RIGHTS_TABLES,
   ...M1_TABLES,
@@ -2547,6 +2567,8 @@ export const ALL_TABLES = [
   ...MB_08_ASSIST_TABLES,
   ...PT_08_PUBLICATION_TABLES,
   ...HZ_06_SAVED_SEARCH_TABLES,
+  ...INT_03_LOOK_TABLES,
+  ...HZ_08_SAVED_PRO_TABLES,
   ...HZ_09_CONSULTATION_TABLES,
   ...HZ_10_PIPELINE_TABLES,
   ...HZ_11_BADGE_TABLES,

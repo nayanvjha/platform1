@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   ConversationCreated,
   ConversationDetail,
+  EnquiryLook,
   ConversationList,
   ConversationsQuery,
   CreateConversation,
@@ -53,6 +54,7 @@ import { DB, MAINTENANCE_JOBS, STORAGE } from '../../infra/infra.module';
 import { NotificationService } from '../notifications/notification.service';
 import { SETTING } from '../settings/keys';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { attachLook, readLook } from './enquiry-look';
 import { SettingsService } from '../settings/settings.service';
 import {
   CONVERSATION_JOINS,
@@ -312,6 +314,10 @@ export class ConversationsService {
         gates,
       });
       lastId = shared.messageId;
+    }
+    if (body.look) {
+      if (!(await this.flags.isOn('mvx_look_search'))) throw new ApiError('NOT_FOUND');
+      await attachLook(tx, me, conversationId, body.look);
     }
     await tx.execute(sql`
       UPDATE conversations SET last_message_at = now(), homeowner_last_read_message_id = ${lastId}
@@ -909,6 +915,15 @@ export class ConversationsService {
     const { row, viewer } = await this.participant(this.db.db, actor, id);
     const limits = await this.limits();
     return toDetail(row, viewer, this.storage, limits.reenquiry_after_days);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // GET /conversations/{id}/look (INT-03 FR-6)
+
+  async look(actor: UserActor, id: string): Promise<EnquiryLook> {
+    if (!(await this.flags.isOn('mvx_look_search'))) throw new ApiError('NOT_FOUND');
+    await this.participant(this.db.db, actor, id);
+    return readLook(this.db.db, this.storage, actor.userId, id);
   }
 
   // ---------------------------------------------------------------------------------------------

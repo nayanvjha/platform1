@@ -1,5 +1,6 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import ResultsScreen from '@/app/discover/results';
 import { FilterSheet } from '@/components/discovery/FilterSheet';
 import { ProfessionalCard } from '@/components/discovery/ProfessionalCard';
 import { ToastProvider } from '@/components/Overlays';
@@ -10,6 +11,7 @@ import {
   directoryExtras,
   filterGroups,
   fromSavedQuery,
+  handOffFilters,
   NO_FILTERS,
   useResults,
   withoutFilter,
@@ -28,6 +30,13 @@ jest.mock('@/lib/api', () => {
   };
 });
 let mockOn = true;
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true, replace: jest.fn() },
+  useLocalSearchParams: () => ({ run: '1' }),
+  useFocusEffect: () => undefined,
+  usePathname: () => '/discover/results',
+}));
+jest.mock('@/lib/auth', () => ({ useAuth: () => ({ state: { kind: 'signed_out' } }) }));
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
   currentFeatures: () => ({}),
@@ -102,6 +111,7 @@ describe('directory v2 reads', () => {
         relax: [{ filter: 'pincode', count: 2 }],
         rating_filter: true,
         match_saved: false,
+        capabilities: ['directory_v2'],
       },
     });
     const list = await discoveryApi.list(f);
@@ -160,6 +170,50 @@ describe('directory v2 reads', () => {
 });
 
 describe('directory v2 screens', () => {
+  it('the remove-filter button asks again without that filter', async () => {
+    mockRequest.mockImplementation((path, opts) =>
+      Promise.resolve(
+        path === '/professionals/directory'
+          ? {
+              data: [],
+              next_cursor: null,
+              meta: {
+                ordering_explained: 'No one pays to appear higher.',
+                filter_lines: [],
+                result_count: 0,
+                relax: (opts!.body as { pincode?: string }).pincode
+                  ? [{ filter: 'pincode', count: 2 }]
+                  : [],
+                rating_filter: false,
+                match_saved: false,
+                capabilities: ['directory_v2'],
+              },
+            }
+          : { data: [] },
+      ),
+    );
+    handOffFilters({ ...NO_FILTERS, pincode: '560034' });
+    render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ToastProvider>
+          <ResultsScreen />
+        </ToastProvider>
+      </SafeAreaProvider>,
+    );
+    const settle = () =>
+      act(async () => {
+        await new Promise((r) => setTimeout(r, 20));
+      });
+    await settle();
+    fireEvent.press(screen.getByRole('button', { name: /remove pincode to see 2 more/i }));
+    await settle();
+    const bodies = mockRequest.mock.calls
+      .filter(([p]) => p === '/professionals/directory')
+      .map(([, o]) => o!.body as { pincode?: string });
+    expect(bodies.at(-1)).not.toHaveProperty('pincode');
+    expect(screen.queryByRole('button', { name: /remove pincode/i })).toBeNull();
+  });
+
   it('a card says why it is shown and its starting price', () => {
     render(
       <ProfessionalCard

@@ -7,7 +7,7 @@ import { useToast } from '@/components/Overlays';
 import { useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
-import { useFeatures } from '@/lib/features';
+import { featureOn, useFeatures } from '@/lib/features';
 import { SHORTLIST_COPY as C, shortlistApi, shortlistOn } from '@/lib/shortlist';
 import { spineApi } from '@/lib/project-spine';
 import { space } from '@/theme';
@@ -23,27 +23,40 @@ export function AddToShortlist({ professionalId, own }: { professionalId: string
   const toast = useToast();
   const offline = useOffline();
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  /** The project it went to, or '' for the member's saved list. Null until added. */
+  const [done, setDone] = useState<string | null>(null);
   if (!on || own) return null;
 
+  const undo = async () => {
+    if (busy || done === null) return;
+    setBusy(true);
+    try {
+      if (done) await shortlistApi.remove(done, professionalId);
+      else await shortlistApi.unsave(professionalId);
+      setDone(null);
+    } catch {
+      toast('Could not remove. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const add = async () => {
-    if (busy || done) return;
+    if (busy) return;
     setBusy(true);
     try {
       const mine = await spineApi.projects();
       const project = mine.data.find(
         (p) => p.invite_id === null && (p.role === 'owner' || p.role === 'editor'),
       );
-      if (!project) {
-        toast(C.noProject);
-        return;
-      }
-      await shortlistApi.put(project.id, professionalId);
-      setDone(true);
-      toast(C.addedToast, {
+      if (project) await shortlistApi.put(project.id, professionalId);
+      else await shortlistApi.save(professionalId);
+      const target = project?.id ?? '';
+      setDone(target);
+      toast(project ? C.addedToast : C.noProject, {
         label: C.view,
         onPress: () =>
-          router.push({ pathname: '/home-projects/shortlist', params: { project: project.id } }),
+          router.push({ pathname: '/home-projects/shortlist', params: { project: target } }),
       });
     } catch (e) {
       toast(
@@ -59,13 +72,13 @@ export function AddToShortlist({ professionalId, own }: { professionalId: string
   return (
     <View style={styles.root}>
       <Button
-        label={done ? C.added : C.add}
+        label={done !== null ? C.undoAdd : C.add}
         variant="secondary"
-        icon={done ? 'check' : 'add'}
+        icon={done !== null ? 'check' : 'add'}
         loading={busy}
-        disabled={offline || done}
+        disabled={offline}
         reason={offline ? C.offline : undefined}
-        onPress={() => void add()}
+        onPress={() => void (done !== null ? undo() : add())}
         testID="add-to-shortlist"
       />
     </View>
@@ -77,7 +90,9 @@ export function AddToShortlist({ professionalId, own }: { professionalId: string
  * switch is off.
  */
 export function HubShortlist({ projectId }: { projectId: string }) {
-  const on = shortlistOn(useFeatures());
+  const features = useFeatures();
+  const on = shortlistOn(features);
+  const lookOn = featureOn(features, 'mvx_look_search');
   // undefined while reading, null when this member has no shortlist to open (or it cannot be read).
   const [count, setCount] = useState<number | null | undefined>(undefined);
   useEffect(() => {
@@ -105,6 +120,15 @@ export function HubShortlist({ projectId }: { projectId: string }) {
           router.push({ pathname: '/home-projects/shortlist', params: { project: projectId } })
         }
       />
+      {lookOn ? (
+        <ListRow
+          icon="search"
+          title="Find professionals for this project"
+          onPress={() =>
+            router.push({ pathname: '/discover/look', params: { project: projectId } })
+          }
+        />
+      ) : null}
     </View>
   );
 }

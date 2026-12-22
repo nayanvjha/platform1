@@ -13,12 +13,10 @@ import {
 /** HZ-06 web: filters live in the URL as codes only; malformed values are dropped, never sent. */
 describe('directory filters in the URL', () => {
   it('keeps valid codes and drops malformed ones', () => {
-    const p = directoryParams({
-      budget: '5_to_15l',
-      lang: ['hi', 'en', 'xx', 'hi'],
-      replies: '24',
-      pincode: '560034',
-    });
+    const p = directoryParams(
+      { budget: '5_to_15l', lang: ['hi', 'en', 'xx', 'hi'], replies: '24' },
+      '560034',
+    );
     expect(p).toEqual({
       budget: '5_to_15l',
       languages: ['hi', 'en'],
@@ -32,7 +30,7 @@ describe('directory filters in the URL', () => {
       includeNew: false,
     });
     expect(activeFilterCount(p)).toBe(4);
-    const bad = directoryParams({ budget: 'cheap', replies: '12', pincode: '012345' });
+    const bad = directoryParams({ budget: 'cheap', replies: '12' }, '012345');
     expect(bad).toMatchObject({ budget: null, replies: null, pincode: null, languages: [] });
     expect(activeFilterCount(bad)).toBe(0);
   });
@@ -73,8 +71,17 @@ describe('directory filters in the URL', () => {
 
   it('puts only codes in the URL: a free-text address never gets there', () => {
     const address = '14 2nd Cross, Indiranagar';
-    const p = directoryParams({ pincode: address, area: address, trade: address, q: address });
+    const p = directoryParams({ area: address, trade: address, q: address }, address);
     expect(directoryQuery(p, null)).toBe('');
+  });
+
+  it('never takes a pincode from the URL or puts one into it', () => {
+    expect(directoryParams({ pincode: '560034' }).pincode).toBeNull();
+    const held = directoryParams({ budget: 'under_5l' }, '560034');
+    expect(directoryRequest(held, 24)).toMatchObject({ pincode: '560034' });
+    expect(directoryQuery(held, 'abc')).not.toMatch(/pincode|560034/);
+    for (const key of ['budget_band', 'pincode'] as const)
+      expect(withoutQuery(held, key)).not.toMatch(/pincode|560034/);
   });
 
   it('states a rating only from published reviews', () => {

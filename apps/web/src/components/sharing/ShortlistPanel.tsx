@@ -158,6 +158,8 @@ export function ShortlistPanel({ projectId }: { projectId: string }) {
   const [list, setList] = useState<ShortlistList | null>(null);
   const [off, setOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<{ id: string; note: string | null } | null>(null);
+  const [saved, setSaved] = useState<ShortlistList['entries']>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const [cols, setCols] = useState<ShortlistCompareColumn[] | null>(null);
   const [noting, setNoting] = useState<{ id: string; text: string } | null>(null);
@@ -173,6 +175,12 @@ export function ShortlistPanel({ projectId }: { projectId: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const loadSaved = useCallback(async () => {
+    const r = await memberFetch('/me/saved-professionals', ShortlistList);
+    if (r.ok) setSaved(r.data.entries);
+  }, []);
+  useEffect(() => void loadSaved(), [loadSaved]);
 
   if (off) return null;
   if (!list)
@@ -192,6 +200,25 @@ export function ShortlistPanel({ projectId }: { projectId: string }) {
           : p,
     );
   };
+  const addSaved = async (id: string) => {
+    const r = await memberFetch(`/home-projects/${projectId}/shortlist/${id}`, null, {
+      method: 'PUT',
+      body: {},
+    });
+    if (!r.ok) return setError('We could not add that. Try again.');
+    await memberFetch(`/me/saved-professionals/${id}`, null, { method: 'DELETE' });
+    await Promise.all([load(), loadSaved()]);
+  };
+  const undo = async () => {
+    if (!removed) return;
+    const r = await memberFetch(`/home-projects/${projectId}/shortlist/${removed.id}`, null, {
+      method: 'PUT',
+      body: removed.note ? { note: removed.note } : {},
+    });
+    if (!r.ok) return setError('We could not put that back. Try again.');
+    setRemoved(null);
+    await load();
+  };
   const remove = async (e: Pick<ShortlistEntry, 'professional_id'>) => {
     const r = await memberFetch(
       `/home-projects/${projectId}/shortlist/${e.professional_id}`,
@@ -203,6 +230,10 @@ export function ShortlistPanel({ projectId }: { projectId: string }) {
     if (!r.ok) setError('We could not remove that. Try again.');
     else {
       setError(null);
+      setRemoved({
+        id: e.professional_id,
+        note: list?.entries.find((x) => x.professional_id === e.professional_id)?.note ?? null,
+      });
       setPicked((p) => p.filter((x) => x !== e.professional_id));
       setCols(null);
       await load();
@@ -235,10 +266,32 @@ export function ShortlistPanel({ projectId }: { projectId: string }) {
 
   return (
     <section className={styles.panel} aria-label="Shortlist" data-testid="project-shortlist">
+      {removed && list.can_edit ? (
+        <p role="status">
+          Removed.{' '}
+          <button type="button" onClick={() => void undo()}>
+            Undo
+          </button>
+        </p>
+      ) : null}
+      {saved.length && list.can_edit ? (
+        <ul aria-label="Saved professionals">
+          {saved
+            .filter((x) => x.available)
+            .map((x) => (
+              <li key={x.professional_id}>
+                {x.business_name ?? x.display_name}{' '}
+                <button type="button" onClick={() => void addSaved(x.professional_id)}>
+                  Add to this shortlist
+                </button>
+              </li>
+            ))}
+        </ul>
+      ) : null}
       <h3 className={studio.h3}>Shortlist</h3>
       {list.entries.length === 0 ? (
         <p className={studio.muted}>
-          Nobody yet. Open a professional&apos;s profile in the app and choose Add to shortlist.
+          Nobody yet. Choose Add to shortlist on the professionals page or on a profile in the app.
         </p>
       ) : (
         <ul className={styles.people}>
