@@ -1,0 +1,18 @@
+/* PT-10 FR-5: one reading column, as the help page. */
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--tv-space-32) var(--tv-space-16) var(--tv-space-48);
+  display: grid;
+  gap: var(--tv-space-32);
+}
+
+.head {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+
+.head p {
+  margin: 0;
+  color: var(--tv-text-secondary);
+}

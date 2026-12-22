@@ -1,5 +1,5 @@
 import { ProjectList, type ProjectSummary } from '@tatva/contracts';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,6 +21,7 @@ import { color, size, space } from '@/theme';
 import { APPROVALS } from './approvals-copy';
 import { LIST } from './copy';
 import { ProjectRow, ProjectRowSkeleton, RoomHeading, summaryPill } from './parts';
+import { jobHref } from '@/lib/project-routes';
 
 type Group = 'needs' | 'waiting' | 'active' | 'closed' | 'cancelled';
 const ORDER: Group[] = ['needs', 'waiting', 'active', 'closed', 'cancelled'];
@@ -52,7 +53,7 @@ export function visibleSummaries(rows: readonly ProjectSummary[]): ProjectSummar
   return rows.filter((s) => s.my_side === 'professional' || s.current_version !== null);
 }
 
-const open = (s: ProjectSummary) => router.push(`/record/${s.id}` as Href);
+const open = (s: ProjectSummary) => router.push(jobHref(s.id));
 
 function Rows({ rows }: { rows: ProjectSummary[] }) {
   return (

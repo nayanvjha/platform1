@@ -38,6 +38,7 @@ import { ContactBar, type ContactState } from './ContactBar';
 import { firstName as firstOf, PROFILE, PROJECT } from './copy';
 import { useMessageAction } from './MessageAction';
 import { PairToggle, type PairSide } from './PairToggle';
+import { portfolioWorkHref } from '@/lib/project-routes';
 
 const SCREEN = 'H-34';
 
@@ -161,13 +162,13 @@ export function ProjectScreen({
   const profilePath = `/professionals/${p?.professional.slug ?? slug ?? ''}`;
   const { onMessage, dialogs } = useMessageAction(
     first,
-    slug ? `${profilePath}/work/${id}` : `/projects/${id}`,
+    slug ? `${profilePath}/work/${id}` : portfolioWorkHref(id),
     { slug: p?.professional.slug ?? slug ?? null },
   );
 
   // C-04 from the viewer while `features.boards` is on (MB-3, OD-18); a guest signs in first.
   const flags = useAppFlags();
-  const saver = useSaveToBoard(slug ? `${profilePath}/work/${id}` : `/projects/${id}`);
+  const saver = useSaveToBoard(slug ? `${profilePath}/work/${id}` : portfolioWorkHref(id));
 
   // A-22 from the bar's overflow and the viewer (SAFETY-001): never on one's own project.
   const safety = useBlockReport('H-34');
@@ -177,7 +178,10 @@ export function ProjectScreen({
   const report = (request: BlockReportRequest) => {
     if (!me) {
       // A guest signs in first and comes back here (AUTH-014, trust-safety 176).
-      signInFlow.startGated(AFTER.signIn, slug ? `${profilePath}/work/${id}` : `/projects/${id}`);
+      signInFlow.startGated(
+        AFTER.signIn,
+        slug ? `${profilePath}/work/${id}` : portfolioWorkHref(id),
+      );
       router.push('/sign-in');
       return;
     }
