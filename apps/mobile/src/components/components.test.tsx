@@ -3,6 +3,10 @@ import { Button } from './Button';
 import { EmptyState } from './EmptyState';
 
 describe('components', () => {
+  it('EmptyState gives its title the full width, so Android never drops the last word', () => {
+    render(<EmptyState icon="discover" title="Your library is empty" body="Come back later." />);
+    expect(screen.getByText('Your library is empty')).toHaveStyle({ alignSelf: 'stretch' });
+  });
   it('EmptyState exposes its title as a header', () => {
     render(<EmptyState icon="discover" title="Nothing here" body="Come back later." />);
     expect(screen.getByRole('header', { name: 'Nothing here' })).toBeTruthy();

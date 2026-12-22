@@ -269,3 +269,37 @@ export type SaveToProjectResult = z.infer<typeof SaveToProjectResult>;
 
 /** `projects.max_members`: people on one project besides the owner; a target. */
 export const ProjectMembersSetting = z.number().int().min(1).max(50);
+
+/** UX-06: at most this many boards are linked by one call. */
+export const FROM_BOARDS_MAX = 20;
+/** UX-06: the name a project made from saves gets when the member gives none. */
+export const FROM_BOARDS_DEFAULT_NAME = 'My home';
+
+/**
+ * UX-06 `POST /home-projects/from-boards` (needs `Idempotency-Key`): link the member's own boards
+ * to a new project, or with `project_id` to one they can edit. Nothing is copied: each board
+ * becomes one `project_assets` row (kind `board`, source `board`) and stays the member's own.
+ */
+export const HomeProjectFromBoards = z
+  .object({
+    board_ids: z
+      .array(z.uuid())
+      .min(1)
+      .max(FROM_BOARDS_MAX)
+      .refine((ids) => new Set(ids).size === ids.length, { message: 'duplicate board id' }),
+    name: z.string().trim().min(1).max(80).optional(),
+    project_id: z.uuid().optional(),
+  })
+  .strict();
+export type HomeProjectFromBoards = z.infer<typeof HomeProjectFromBoards>;
+
+export const HomeProjectFromBoardsResult = z
+  .object({
+    project_id: z.uuid(),
+    /** Boards this call linked. */
+    linked: z.number().int().min(0),
+    /** Boards already in the project ("Already in this project"). */
+    skipped: z.number().int().min(0),
+  })
+  .strict();
+export type HomeProjectFromBoardsResult = z.infer<typeof HomeProjectFromBoardsResult>;

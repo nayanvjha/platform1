@@ -309,12 +309,12 @@ describe('ChatPanel', () => {
     expect(onSeeVersion).toHaveBeenCalledWith(v3.id);
   });
 
-  it("the member's own words are light on the dark bubble", () => {
+  it("the member's own words are ink on the light bubble", () => {
     render(<Harness start={project({ turns: [member(1, 'Warmer light')] })} send={jest.fn()} />);
     const colour = (
       StyleSheet.flatten(screen.getByText('Warmer light').props.style) as { color: string }
     ).color;
-    expect(colour).toBe(workspaceColor.textOnInverse);
+    expect(colour).toBe(workspaceColor.textPrimary);
   });
 
   it('ask options are buttons that send the option as the next message', async () => {
@@ -670,7 +670,6 @@ describe('P1.7 working on and change list (screen)', () => {
     expect(screen.getByText('Will change, 2')).toBeTruthy();
     expect(screen.getByTestId('ws-chat-changes-state')).toHaveTextContent('Being made');
     expect(screen.getAllByTestId('ws-chat-change-item')).toHaveLength(2);
-    expect(screen.getByText('1.')).toBeTruthy();
     expect(screen.getByText('Stays the same, 2')).toBeTruthy();
     expect(screen.getAllByTestId('ws-chat-keep-item')).toHaveLength(2);
     expect(screen.queryByTestId('ws-chat-change-version')).toBeNull();

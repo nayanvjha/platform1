@@ -323,12 +323,13 @@ describe('preservation line', () => {
 describe('results: the label and swiping between ideas', () => {
   const image = { fileId: wsVersion(5).file_id, label: 'Concept 2', ai: true };
 
-  it('switch off: no idea label and no swipe', () => {
+  it('switch off: the same label line and no swipe hint', () => {
     wrap(<DesignCanvas image={image} beforeFileId={null} compare={false} />);
-    expect(screen.queryByTestId('ws-idea-label')).toBeNull();
+    expect(screen.getByText('Tatva AI image')).toBeTruthy();
+    expect(screen.getByTestId('ws-canvas-stage').props.accessibilityHint).toBeUndefined();
   });
 
-  it('switch on: "Tatva AI visual idea" under the picture; a swipe left is the next idea', () => {
+  it('switch on: what the picture is, under it; a swipe left is the next idea', () => {
     const onSwipe = jest.fn();
     wrap(
       <DesignCanvas
@@ -338,7 +339,9 @@ describe('results: the label and swiping between ideas', () => {
         photo={{ beforeIsOriginal: true, onSwipe }}
       />,
     );
-    expect(screen.getByText('Tatva AI visual idea')).toBeTruthy();
+    expect(screen.getByText('Tatva AI image')).toBeTruthy();
+    expect(screen.getByText('Level 1: Visual idea only')).toBeTruthy();
+    expect(screen.getByTestId('ws-canvas-stage').props.accessibilityHint).toMatch(/^Swipe left/);
     act(() =>
       fireGestureHandler(getByGestureTestId('ws-canvas-swipe-next'), [
         { state: State.BEGAN },

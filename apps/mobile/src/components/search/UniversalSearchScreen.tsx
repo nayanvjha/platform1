@@ -1,8 +1,7 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon } from '@tatva/icons/native';
 import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
@@ -20,7 +19,7 @@ import {
   type SearchEntityKind,
   type SearchSection,
 } from '@/lib/universal-search';
-import { color, radius, size, space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { SearchResultRow } from './SearchResultRow';
 
 /**
@@ -31,6 +30,10 @@ import { SearchResultRow } from './SearchResultRow';
  * Offline there are no groups at all, only the reason and "Try again"; the words typed stay, and
  * the search runs by itself once the phone is connected. Project items and products each need
  * their own switch; the box names products only when they are searched.
+ *
+ * Atelier Refined: serif group names, rows ruled by hairlines, one page gutter. A group with no
+ * match takes no room of its own; once every group has answered, one line at the end names them all.
+ * While the member types, what was found stays and one placeholder at the end says more is coming.
  */
 export const SEARCH_COPY = {
   label: 'Search Tatva',
@@ -46,20 +49,29 @@ export const SEARCH_COPY = {
   recent: 'Recent',
   seeAll: 'See all',
   seeAllItems: 'See all items in your projects',
-  empty: (kind: SearchEntityKind) => `No ${SECTION_EMPTY_NOUN[kind]} matched your search.`,
+  /** The groups with no match, in one sentence: "No matches in ideas, boards or products." */
+  empty: (kinds: SearchEntityKind[]) => `No matches in ${orList(kinds)}.`,
+  nothing: (q: string) => `Nothing matched “${q}”`,
+  nothingHint: 'Check the spelling, or try fewer words.',
   failedTitle: "That didn't load",
   failedOffline: "You're offline. Reconnect to see this.",
   failedGeneric: 'Something went wrong on our side.',
 };
 
 const SECTION_EMPTY_NOUN: Record<SearchEntityKind, string> = {
-  projects: 'projects',
-  items: 'items in your projects',
+  projects: 'your projects',
+  items: 'project items',
   products: 'products',
   ideas: 'ideas',
   people: 'professionals',
   collections: 'boards',
 };
+
+function orList(kinds: SearchEntityKind[]) {
+  const nouns = kinds.map((k) => SECTION_EMPTY_NOUN[k]);
+  const last = nouns.pop();
+  return nouns.length > 0 ? `${nouns.join(', ')} or ${last}` : `${last}`;
+}
 
 /** In "Recent" the groups are mixed, so each line says what the row is (038). */
 const RECENT_LINE: Record<SearchEntityKind, (hit: RecentHit) => string | null> = {
@@ -76,12 +88,56 @@ function open(kind: SearchEntityKind, hit: RecentHit | SearchSection['hits'][num
   router.push(hit.href);
 }
 
+const isEmpty = (x: SearchSection) => x.status === 'ready' && x.hits.length === 0;
+
+/** Result rows with a hairline above, between and below, as on Account. */
+function Rows({ children }: { children: ReactNode[] }) {
+  return (
+    <View style={s.rows}>
+      {children.map((row, i) => (
+        <View key={i} style={s.row}>
+          {row}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** The end of the page: a placeholder while any group loads, then what found nothing, said once. */
+function Tail({ sections, q }: { sections: SearchSection[]; q: string }) {
+  const asked = sections.filter((x) => x.status !== 'idle');
+  const empty = asked.filter(isEmpty);
+  if (asked.some((x) => x.status === 'loading'))
+    return (
+      <View testID="search-loading">
+        <Skeleton preset="row" lines={2} />
+      </View>
+    );
+  if (empty.length === 0) return null;
+  const all = empty.length === asked.length;
+  return (
+    <View style={s.group} accessibilityLiveRegion="polite" testID="search-no-matches">
+      {all ? (
+        <Text variant="title2" accessibilityRole="header">
+          {SEARCH_COPY.nothing(q)}
+        </Text>
+      ) : null}
+      <Text variant="small" tone="tertiary">
+        {all ? SEARCH_COPY.nothingHint : SEARCH_COPY.empty(empty.map((x) => x.kind))}
+      </Text>
+    </View>
+  );
+}
+
 function Section({ section }: { section: SearchSection }) {
-  if (section.status === 'idle') return null;
+  // While loading, a group shows what it had: the page must not jump at every letter.
+  const loading = section.status === 'loading';
+  if (section.status === 'idle' || isEmpty(section)) return null;
+  if (loading && section.hits.length === 0 && !section.problem) return null;
   return (
     <View style={s.group} testID={`search-section-${section.kind}`}>
       <View style={s.groupHead}>
-        <Text variant="title3" accessibilityRole="header" style={s.field}>
+        <Text variant="title2" accessibilityRole="header" style={s.field}>
           {section.title}
         </Text>
         {section.kind === 'items' && section.hits.length > 0 ? (
@@ -94,7 +150,7 @@ function Section({ section }: { section: SearchSection }) {
           />
         ) : null}
       </View>
-      {section.status === 'loading' ? (
+      {loading && section.hits.length === 0 ? (
         <Skeleton preset="row" lines={2} />
       ) : section.status === 'failed' ? (
         <ErrorState
@@ -108,12 +164,8 @@ function Section({ section }: { section: SearchSection }) {
           error={section.problem}
           onRetry={section.retry}
         />
-      ) : section.hits.length === 0 ? (
-        <Text variant="body" tone="secondary">
-          {SEARCH_COPY.empty(section.kind)}
-        </Text>
       ) : (
-        <View>
+        <Rows>
           {section.hits.map((hit) => (
             <SearchResultRow
               key={hit.id}
@@ -124,7 +176,7 @@ function Section({ section }: { section: SearchSection }) {
               testID={`search-hit-${section.kind}-${hit.id}`}
             />
           ))}
-        </View>
+        </Rows>
       )}
     </View>
   );
@@ -135,16 +187,16 @@ function Recent({ shop }: { shop: boolean }) {
   useEffect(() => recentHits.subscribe(setItems), []);
   if (items.length === 0)
     return (
-      <Text variant="body" tone="secondary">
+      <Text variant="title2" tone="secondary">
         {shop ? SEARCH_COPY.promptShop : SEARCH_COPY.prompt}
       </Text>
     );
   return (
     <View style={s.group} testID="search-recent">
-      <Text variant="title3" accessibilityRole="header">
+      <Text variant="title2" accessibilityRole="header">
         {SEARCH_COPY.recent}
       </Text>
-      <View>
+      <Rows>
         {items.map((hit) => (
           <SearchResultRow
             key={`${hit.kind}:${hit.id}`}
@@ -155,7 +207,7 @@ function Recent({ shop }: { shop: boolean }) {
             testID={`search-recent-${hit.kind}-${hit.id}`}
           />
         ))}
-      </View>
+      </Rows>
     </View>
   );
 }
@@ -170,13 +222,6 @@ function Offline() {
         message={SEARCH_COPY.offlineBody}
       />
       <View style={s.offline}>
-        <View
-          style={s.offlineTile}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          <Icon name="offline" size={size.iconLg} color={color.textSecondary} />
-        </View>
         <Button
           label={SEARCH_COPY.retry}
           variant="secondary"
@@ -201,11 +246,13 @@ export function UniversalSearchScreen() {
   return (
     <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
       <View style={s.head}>
-        <IconButton
-          icon="back"
-          label={SEARCH_COPY.back}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-        />
+        <View style={s.back}>
+          <IconButton
+            icon="back"
+            label={SEARCH_COPY.back}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          />
+        </View>
         <View style={s.field}>
           <SearchField
             value={q}
@@ -223,7 +270,12 @@ export function UniversalSearchScreen() {
         {offline ? (
           <Offline />
         ) : started ? (
-          sections.map((section) => <Section key={section.kind} section={section} />)
+          <>
+            {sections.map((section) => (
+              <Section key={section.kind} section={section} />
+            ))}
+            <Tail sections={sections} q={q.trim()} />
+          </>
         ) : (
           <Recent shop={shop} />
         )}
@@ -239,26 +291,21 @@ const s = StyleSheet.create({
     alignItems: 'flex-start',
     gap: space[4],
     paddingLeft: space[4],
-    paddingRight: space[16],
+    paddingRight: size.gutter,
     paddingTop: space[8],
   },
+  // Centred on the box, which grows downwards when it has a caption.
+  back: { height: size.search, justifyContent: 'center' },
   field: { flex: 1 },
   body: {
-    paddingHorizontal: space[16],
-    paddingTop: space[16],
-    paddingBottom: space[24],
-    gap: space[24],
+    paddingHorizontal: size.gutter,
+    paddingTop: space[24],
+    paddingBottom: space[40],
+    gap: space[32],
   },
   group: { gap: space[8] },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
-  offline: { alignItems: 'center', gap: space[16], paddingTop: space[40] },
-  offlineTile: {
-    width: size.target,
-    height: size.target,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: size.hairline,
-    borderColor: color.borderSubtle,
-    borderRadius: radius.round,
-  },
+  rows: { borderBottomWidth: size.hairline, borderColor: color.borderSubtle },
+  row: { borderTopWidth: size.hairline, borderColor: color.borderSubtle },
+  offline: { alignItems: 'flex-start' },
 });

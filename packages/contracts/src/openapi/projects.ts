@@ -5,6 +5,8 @@ import {
   LibrarySearchQuery,
   ProjectAsset,
   ProjectAssetCreate,
+  HomeProjectFromBoards,
+  HomeProjectFromBoardsResult,
   ProjectAssetList,
   ProjectAssetListQuery,
   ProjectAssetPatch,
@@ -24,6 +26,7 @@ import { ApprovalInbox } from '../approval-inbox';
 import { MeHomeMore } from '../home';
 import { HomeProjectActivity, HomeProjectActivityQuery } from '../home-project-activity';
 import { ProjectBrain } from '../project-brain';
+import { ProjectContext, ProjectContextQuery } from '../project-context';
 import { ProjectProgress } from '../project-progress';
 import { ResolvedProject } from '../project-words';
 import { z } from '../zod';
@@ -120,6 +123,32 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
       404: missing,
       409: error('PROJECT_ARCHIVED, IDEMPOTENCY_IN_PROGRESS'),
       422: error('ASSET_KIND_MISMATCH'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/home-projects/from-boards',
+    operationId: 'createHomeProjectFromBoards',
+    summary:
+      'Link the member’s own boards to a new project, or to one they can edit; nothing is copied; idempotent; behind smc_journey (UX-06)',
+    tags,
+    security,
+    request: { body: json(HomeProjectFromBoards) },
+    responses: {
+      200: ok(
+        'Every board was already in the project',
+        registry.register('HomeProjectFromBoardsResult', HomeProjectFromBoardsResult),
+      ),
+      201: ok(
+        'Linked',
+        registry.register('HomeProjectFromBoardsResult', HomeProjectFromBoardsResult),
+      ),
+      400: error('IDEMPOTENCY_KEY_REQUIRED, VALIDATION_FAILED (no board, more than 20, a repeat)'),
+      403: error('FORBIDDEN (a board is not the caller’s own live board)'),
+      404: missing,
+      409: error('PROJECT_ARCHIVED, IDEMPOTENCY_IN_PROGRESS'),
+      422: error('DESIGN_LIMIT_REACHED'),
       429: limited,
     },
   });
@@ -265,6 +294,22 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     request: { params: project },
     responses: {
       200: ok('Project Brain', registry.register('ProjectBrain', ProjectBrain)),
+      404: error('NOT_FOUND'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/home-projects/{id}/context',
+    operationId: 'readProjectContext',
+    summary:
+      'INT-01: what the project already knows, for the tools that would otherwise ask again. `for=self` (default): any member (view). `for=tatva_ai`: the owner or an editor, with no names, contact details, address, pincode or ids. Unknown fields must be ignored; an absent field means not known. Carries an ETag; If-None-Match answers 304. A stranger, or a role that may not read that audience, gets 404 NOT_FOUND',
+    tags,
+    security,
+    request: { params: project, query: ProjectContextQuery },
+    responses: {
+      200: ok('Project context', registry.register('ProjectContext', ProjectContext)),
+      304: { description: 'Not changed since the ETag sent in If-None-Match' },
       404: error('NOT_FOUND'),
       429: limited,
     },

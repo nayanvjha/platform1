@@ -8,6 +8,7 @@ import {
   type Milestone,
   type ProjectIssue,
 } from '@tatva/contracts';
+import { jobTitle, projectWord } from '@tatva/contracts';
 import { MILESTONE_CONFIRM_WORDING_VERSION, milestoneConfirmWording } from '@tatva/core';
 import { buttonClass } from '@tatva/ui-web';
 import { ApprovalSheet } from '@tatva/ui-web/kit/ApprovalSheet';
@@ -53,7 +54,44 @@ type Sheet =
  * same words) and the same route, so the phone sees the result. A job the person cannot use reads
  * "not available" (the API's 404).
  */
-export function JobDecisions({ projectId, jobId }: { projectId: string; jobId: string }) {
+/**
+ * UX-07 FR-6: where a Job sits, as a navigation landmark: Projects, then its Project, then this
+ * Job. Shown only while `mvx_project_words` is on.
+ */
+export function JobBreadcrumb({
+  projectHref,
+  professionalName,
+}: {
+  projectHref: string;
+  professionalName: string | null | undefined;
+}) {
+  return (
+    <nav aria-label="Breadcrumb">
+      <ol className={styles.meta}>
+        <li>
+          <Link href="/projects">{projectWord('project').plural}</Link>
+        </li>
+        <li aria-hidden="true">/</li>
+        <li>
+          <Link href={projectHref}>{projectWord('project').singular}</Link>
+        </li>
+        <li aria-hidden="true">/</li>
+        <li aria-current="page">{jobTitle(professionalName)}</li>
+      </ol>
+    </nav>
+  );
+}
+
+export function JobDecisions({
+  projectId,
+  jobId,
+  projectWords = false,
+}: {
+  projectId: string;
+  jobId: string;
+  /** UX-07 FR-6: `mvx_project_words` is on, so the page names where it sits: Projects, Project, Job. */
+  projectWords?: boolean;
+}) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [busy, setBusy] = useState(false);
@@ -248,6 +286,9 @@ export function JobDecisions({ projectId, jobId }: { projectId: string; jobId: s
 
   return (
     <article className={styles.page} aria-labelledby="job-title">
+      {projectWords ? (
+        <JobBreadcrumb projectHref={back} professionalName={project.professional_name} />
+      ) : null}
       <div className={styles.head}>
         <h1 id="job-title" className="t-title-1">
           {project.title}

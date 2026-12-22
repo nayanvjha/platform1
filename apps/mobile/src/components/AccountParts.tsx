@@ -1,13 +1,14 @@
 import { Icon } from '@tatva/icons/native';
-import { Children, Fragment, type ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { color, size, space } from '@/theme';
 import { Text } from './Text';
 
 /**
- * A-09 group (account sheet x-grp): an eyebrow heading, then rows on the page ground ruled by
- * hairlines above, between and below, with no card fill. An optional caption sits under the rows
- * ("Your public link works once you're verified.").
+ * A-09 group (Atelier Refined): a serif heading, then rows on the page ground ruled by hairlines
+ * above, between and below, with no card fill. An optional caption sits under the rows ("Your
+ * public link works once you're verified."). A row that draws nothing (its switch is off) has no
+ * height, so its hairline is clipped away with it.
  */
 export function RowGroup({
   title,
@@ -22,16 +23,16 @@ export function RowGroup({
   return (
     <View style={styles.group}>
       {title ? (
-        <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
+        <Text variant="title2" accessibilityRole="header">
           {title}
         </Text>
       ) : null}
       <View style={styles.rows}>
         {rows.map((row, i) => (
-          <Fragment key={i}>
-            {i > 0 ? <View style={styles.rule} /> : null}
+          <View key={i} style={styles.row} testID="row-group-row">
             {row}
-          </Fragment>
+            <View style={styles.rule} testID="row-group-rule" />
+          </View>
         ))}
       </View>
       {note ? (
@@ -48,7 +49,7 @@ export function ValueChevron({ value, dense = false }: { value: ReactNode; dense
   return (
     <View style={styles.trail}>
       {typeof value === 'string' ? (
-        <Text variant="small" tone="tertiary">
+        <Text variant="small" tone="tertiary" style={styles.value}>
           {value}
         </Text>
       ) : (
@@ -69,13 +70,19 @@ export function ExternalMark() {
 }
 
 const styles = StyleSheet.create({
-  group: { gap: space[4] },
-  rows: {
-    borderTopWidth: size.hairline,
-    borderBottomWidth: size.hairline,
-    borderColor: color.borderSubtle,
+  group: { gap: space[8] },
+  rows: { borderBottomWidth: size.hairline, borderColor: color.borderSubtle },
+  row: { overflow: 'hidden' },
+  rule: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: size.hairline,
+    backgroundColor: color.borderSubtle,
   },
-  rule: { height: size.hairline, backgroundColor: color.borderSubtle },
   note: { paddingTop: space[8] },
-  trail: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  // A long value wraps in its own half, so it never squeezes the row's title.
+  trail: { flexDirection: 'row', alignItems: 'center', gap: space[8], maxWidth: '50%' },
+  value: { flexShrink: 1, textAlign: 'right' },
 });

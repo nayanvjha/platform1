@@ -50,7 +50,7 @@ describe('project links (UX-07)', () => {
     expect(jobHref('j1', ['estimate', 2])).toBe('/record/j1/estimate/2');
     expect(startJobHref('c1')).toBe('/record/new/c1');
     expect(roomDesignHref('d1')).toBe('/design/d1');
-    expect(portfolioWorkHref('w1', { image: 'i1' })).toBe('/projects/w1?image=i1');
+    expect(portfolioWorkHref('w1', { image: 'i1' })).toBe('/portfolio-projects/w1?image=i1');
   });
 
   it('cannot be steered to another screen by an odd id', () => {

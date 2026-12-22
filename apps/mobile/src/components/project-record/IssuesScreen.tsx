@@ -29,6 +29,7 @@ import { JOB } from './job-copy';
 import { photoSource } from './milestone-api';
 import { counterpartOf } from './ProjectHomeScreen';
 import { jobHref } from '@/lib/project-routes';
+import { useProjectWords } from '@/lib/project-words';
 
 type Load =
   | { kind: 'loading' }
@@ -109,6 +110,7 @@ export function IssuesScreen({ id }: { id: string }) {
   // 104 D1: the header this session already saw, so the bar and strip are not bare while loading.
   const cachedHeader = jobHeader(id);
 
+  const words = useProjectWords();
   const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id)));
 
   if (load.kind !== 'ready') {
@@ -117,7 +119,9 @@ export function IssuesScreen({ id }: { id: string }) {
         <JobAppBar
           title={cachedHeader?.title ?? ISSUE.title}
           subtitle={
-            cachedHeader ? jobSubtitle(cachedHeader.counterpart, cachedHeader.homeProject) : null
+            cachedHeader
+              ? jobSubtitle(cachedHeader.counterpart, cachedHeader.homeProject, words)
+              : null
           }
           projectId={cachedHeader ? id : null}
           onBack={back}
@@ -186,7 +190,7 @@ export function IssuesScreen({ id }: { id: string }) {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <JobAppBar
         title={p.title}
-        subtitle={jobSubtitle(name, p.home_project_name)}
+        subtitle={jobSubtitle(name, p.home_project_name, words)}
         projectId={p.id}
         onBack={back}
       />

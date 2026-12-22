@@ -51,5 +51,5 @@ export const startJobHref = (conversationId: string): `/record/new/${string}` =>
 export const roomDesignHref = (id: string): `/design/${string}` => `/design/${enc(id)}`;
 
 /** A professional's past work, by id; `image` opens it at a photo. */
-export const portfolioWorkHref = (id: string, query?: Query): `/projects/${string}` =>
-  `/projects/${enc(id)}${qs(query)}`;
+export const portfolioWorkHref = (id: string, query?: Query): `/portfolio-projects/${string}` =>
+  `/portfolio-projects/${enc(id)}${qs(query)}`;

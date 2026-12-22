@@ -106,7 +106,11 @@ describe('WorkspaceSheet (04B)', () => {
 
   it('the content scrolls only at full', () => {
     render(<Host />);
-    expect(screen.getByTestId('ws-sheet-scroll').props.scrollEnabled).toBe(false);
+    // At rest the content is there but kept from a screen reader.
+    expect(screen.queryByTestId('ws-sheet-scroll')).toBeNull();
+    expect(
+      screen.getByTestId('ws-sheet-scroll', { includeHiddenElements: true }).props.scrollEnabled,
+    ).toBe(false);
     action('increment');
     action('increment');
     expect(screen.getByTestId('ws-sheet-scroll').props.scrollEnabled).toBe(true);

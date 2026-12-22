@@ -258,7 +258,9 @@ export default function PrivacyScreen() {
                   />
                 ))
               ) : (
-                <Text variant="body">You have no consent in place.</Text>
+                <Text variant="body" style={styles.line}>
+                  You have no consent in place.
+                </Text>
               )}
             </RowGroup>
             {flags.ai ? (
@@ -272,7 +274,7 @@ export default function PrivacyScreen() {
                   trailing={<ValueChevron value={aiValue} />}
                   onPress={() => setAiReview(true)}
                 />
-                <Text variant="caption" tone="tertiary">
+                <Text variant="caption" tone="tertiary" style={styles.line}>
                   {PRIVACY.aiWhere}
                 </Text>
               </RowGroup>
@@ -324,5 +326,6 @@ function RowBones() {
 const styles = StyleSheet.create({
   groups: { gap: space[24] },
   start: { alignSelf: 'flex-start' },
+  line: { paddingVertical: space[12] },
   rowBones: { gap: space[8], paddingVertical: space[12] },
 });

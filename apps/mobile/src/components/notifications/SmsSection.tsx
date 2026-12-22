@@ -32,7 +32,7 @@ export function SmsSection({
   if (!sms || groups.length === 0) return null;
   return (
     <View style={styles.section}>
-      <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
+      <Text variant="title2" accessibilityRole="header">
         {S.heading}
       </Text>
       <Text variant="small" tone="secondary">

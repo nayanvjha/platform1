@@ -101,6 +101,7 @@ export function ProjectHead({
   pill,
   first,
   meta,
+  showName = true,
 }: {
   title: string;
   seat: 'homeowner' | 'professional';
@@ -109,15 +110,19 @@ export function ProjectHead({
   pill: PillKind;
   first?: string;
   meta?: string | null;
+  /** False when the breadcrumb above already says who the job is with (UX-07). */
+  showName?: boolean;
 }) {
   return (
     <View style={styles.head} testID="record-head">
       <Text variant="title2" accessibilityRole="header">
         {title}
       </Text>
-      <Text variant="small" tone="secondary">
-        {seat === 'homeowner' ? HEAD.withPro(name) : HEAD.forClient(name)}
-      </Text>
+      {showName ? (
+        <Text variant="small" tone="secondary">
+          {seat === 'homeowner' ? HEAD.withPro(name) : HEAD.forClient(name)}
+        </Text>
+      ) : null}
       <View style={styles.headRow}>
         <RecordPill kind={pill} first={first ?? firstOf(name)} />
         {meta ? (

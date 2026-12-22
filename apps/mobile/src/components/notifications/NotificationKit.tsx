@@ -362,7 +362,8 @@ export function ChoiceRow({
   );
 }
 
-/** An "Always on" row (C-11): a lock and "Always on", no Switch; a tap explains why. */
+/** A row under the "Always on" heading (C-11): a lock and no Switch; a tap explains why. The
+ * heading says "Always on" once for the eye, the row's spoken name says it each time. */
 export function AlwaysOnRow({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable
@@ -375,9 +376,6 @@ export function AlwaysOnRow({ label, onPress }: { label: string; onPress: () => 
         {label}
       </Text>
       <Icon name="locked" size={size.iconSm} color={color.textTertiary} />
-      <Text variant="small" tone="tertiary">
-        {A19.alwaysOn}
-      </Text>
     </Pressable>
   );
 }
@@ -495,6 +493,8 @@ const styles = StyleSheet.create({
   choice: { gap: space[4] },
   saved: { color: color.successText },
   lockedRow: {
+    borderTopWidth: size.hairline,
+    borderColor: color.borderSubtle,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[8],

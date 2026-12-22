@@ -9,6 +9,7 @@ import { Text } from '@/components/Text';
 import { color, radius, size, space } from '@/theme';
 import { JOB } from './job-copy';
 import { jobHref } from '@/lib/project-routes';
+import { jobWords } from '@/lib/project-words';
 
 export type JobTab = 'needs' | 'milestones' | 'issues' | 'handover' | 'files';
 
@@ -85,7 +86,9 @@ export function JobAppBar({
 }
 
 /** "Meera Nair, Rao residence": the other person, then the home project when it is known. */
-export function jobSubtitle(counterpart: string, home?: string | null): string {
+export function jobSubtitle(counterpart: string, home?: string | null, words = false): string {
+  // UX-07: with the project words on, the Project comes first: "Rao residence, Job with Meera Nair".
+  if (words) return [home, jobWords().with(counterpart)].filter(Boolean).join(', ');
   return home ? `${counterpart}, ${home}` : counterpart;
 }
 

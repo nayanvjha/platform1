@@ -196,7 +196,7 @@ export function EmailSection({
 
   return (
     <View style={styles.section}>
-      <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
+      <Text variant="title2" accessibilityRole="header">
         {E.heading}
       </Text>
       {state}

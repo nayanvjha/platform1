@@ -53,6 +53,7 @@ import { jobHeader, rememberJobHeader } from './job-header-cache';
 import { counterpartOf } from './ProjectHomeScreen';
 import { AcceptScreen } from './AcceptScreen';
 import { jobHref } from '@/lib/project-routes';
+import { useProjectWords } from '@/lib/project-words';
 
 type Load =
   | { kind: 'loading' }
@@ -121,6 +122,7 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
   // never changes.
   const cachedHeader = jobHeader(id);
 
+  const words = useProjectWords();
   const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id)));
   const go = (href: string) => router.push(href);
 
@@ -131,7 +133,9 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
         <JobAppBar
           title={cachedHeader?.title ?? HANDOVER.title}
           subtitle={
-            cachedHeader ? jobSubtitle(cachedHeader.counterpart, cachedHeader.homeProject) : null
+            cachedHeader
+              ? jobSubtitle(cachedHeader.counterpart, cachedHeader.homeProject, words)
+              : null
           }
           projectId={cachedHeader ? id : null}
           onBack={back}
@@ -326,7 +330,7 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <JobAppBar
         title={p.title}
-        subtitle={jobSubtitle(name, p.home_project_name)}
+        subtitle={jobSubtitle(name, p.home_project_name, words)}
         projectId={p.id}
         onBack={back}
       />
