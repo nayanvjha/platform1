@@ -6,4 +6,5 @@ export const MEMBER_SHELL_PATHS = [
   '/notifications',
   '/account',
   '/boards',
+  '/messages',
 ];

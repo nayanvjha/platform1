@@ -423,7 +423,7 @@ jobs:
       # themselves. No secrets.
       - name: Job decisions on the web
         if: matrix.shard == 1
-        run: pnpm --filter @tatva/web exec playwright test e2e/job-decisions.spec.ts e2e/job-estimate.spec.ts --project=desktop
+        run: pnpm --filter @tatva/web exec playwright test e2e/job-decisions.spec.ts e2e/job-estimate.spec.ts e2e/consultation.spec.ts --project=desktop
         env:
           CI: 'true'
           SPINE_E2E: 'on'

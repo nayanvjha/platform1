@@ -44,6 +44,12 @@ export interface SiteFeatures {
   canvasToPlan: boolean;
   /** PT-05: boards shared with family and a designer (`mvx_board_collab`, with web sign-in). Present only while on. */
   boardCollab?: true;
+  /** HZ-09: the consultation request and its thread (`mvx_consultation`, with web sign-in). Present only while on. */
+  consultation?: true;
+  /** HZ-09 FR-3: the request may share ticked project items (`enquiry_project_share`). Present only while on. */
+  consultationShare?: true;
+  /** HZ-09 FR-3: and Tatva AI concepts (`ai_redesign` and `sharing` too). Present only while on. */
+  consultationConcepts?: true;
   /** PT-04 FR-8: "Save to a board" on the web idea page (`mvx_save_v2`, with web sign-in). Present only while on. */
   saveV2?: true;
   /** PT-04: the web save files into the room's section (`smc_board_sections` too). */
@@ -94,6 +100,19 @@ export function siteFeaturesFrom(
         ?.state === 'on',
     ...(memberShell && (flags?.flags.mvx_board_collab?.state ?? 'off') === 'on'
       ? { boardCollab: true as const }
+      : {}),
+    ...(memberShell && (flags?.flags.mvx_consultation?.state ?? 'off') === 'on'
+      ? {
+          consultation: true as const,
+          ...(flags?.flags.enquiry_project_share?.state === 'on'
+            ? {
+                consultationShare: true as const,
+                ...(flags.flags.ai_redesign?.state === 'on' && flags.flags.sharing?.state === 'on'
+                  ? { consultationConcepts: true as const }
+                  : {}),
+              }
+            : {}),
+        }
       : {}),
     ...((flags?.flags.smc_nav_v3?.state ?? 'off') === 'on' ? { navV3: true as const } : {}),
     ...(memberShell && (flags?.flags.mvx_save_v2?.state ?? 'off') === 'on'
