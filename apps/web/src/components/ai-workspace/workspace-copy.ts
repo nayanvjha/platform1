@@ -334,6 +334,7 @@ export const WS = {
   'ws.canvas.edit_region': 'Change one part',
   'ws.canvas.share': 'Share',
   'ws.canvas.export': 'Download',
+  'ws.canvas.find_pros': 'Find professionals for this look',
   'ws.concepts.title': 'Concepts',
   'ws.concepts.item': 'Concept {n}',
   'ws.concepts.item_named': 'Concept {n}: {name}',

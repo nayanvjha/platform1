@@ -3,10 +3,12 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockFetch = vi.fn();
+type Init = { method?: string; body?: unknown };
+type Call = [path: string, schema?: unknown, init?: Init];
+const mockFetch = vi.fn<(...a: Call) => Promise<unknown>>();
 const push = vi.fn();
-const forget = vi.fn();
-vi.mock('@/lib/member-api', () => ({ memberFetch: (...a: unknown[]) => mockFetch(...a) }));
+const forget = vi.fn<(q: string) => void>();
+vi.mock('@/lib/member-api', () => ({ memberFetch: (...a: Call) => mockFetch(...a) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('@/app/site/professionals/actions', () => ({
   forgetPincode: (q: string) => forget(q),
@@ -53,10 +55,10 @@ const button = (words: string) =>
   [...box.querySelectorAll('button')].find((b) => b.textContent?.trim() === words);
 const click = (words: string) => settle(() => button(words)!.click());
 /** Answers by the start of the path; anything else is refused. */
-const answer = (routes: Record<string, (init?: { method?: string; body?: unknown }) => unknown>) =>
-  mockFetch.mockImplementation(async (path: string, _schema: unknown, init?: object) => {
+const answer = (routes: Record<string, (init?: Init) => unknown>) =>
+  mockFetch.mockImplementation((path, _schema, init) => {
     const hit = Object.keys(routes).find((k) => path.startsWith(k));
-    return hit ? routes[hit]!(init) : refused('NOT_FOUND', 404);
+    return Promise.resolve(hit ? routes[hit]!(init) : refused('NOT_FOUND', 404));
   });
 const calls = (method: string) =>
   mockFetch.mock.calls.filter((c) => c[2]?.method === method).map((c) => c[0]);
@@ -168,7 +170,7 @@ describe('MemberDirectory', () => {
     await click('Remove rating to see 5 more');
     expect(push).not.toHaveBeenCalled();
     const last = mockFetch.mock.calls.filter((c) => c[0] === '/professionals/directory').at(-1)!;
-    expect(last[2].body).toEqual({ limit: 24, languages: ['hi'] });
+    expect(last[2]!.body).toEqual({ limit: 24, languages: ['hi'] });
   });
 });
 
@@ -213,7 +215,7 @@ describe('MemberLook', () => {
       `/professionals/rohit-bansal/enquire?look=idea&image=${PRO}`,
     );
     await click('Indore');
-    expect(mockFetch.mock.calls.at(-1)![2].body).toEqual({
+    expect(mockFetch.mock.calls.at(-1)![2]!.body).toEqual({
       portfolio_image_id: PRO,
       city: 'indore',
     });
@@ -243,6 +245,9 @@ describe('Saved professionals and the shortlist page', () => {
       },
     });
     await show(<SavedProfessionals />);
+    expect(box.textContent).toMatch(
+      /move into your next project\. People you invite to it can see them/,
+    );
     await click('Remove');
     expect(box.querySelectorAll('li')).toHaveLength(0);
     await click('Undo');

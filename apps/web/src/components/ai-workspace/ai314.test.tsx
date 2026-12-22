@@ -324,6 +324,22 @@ describe('AI3-14 Studio layout on the project page', () => {
     );
   });
 
+  it('a kept design links to professionals for this look, only while look search is on (INT-03)', async () => {
+    const link = () => host.querySelector('[data-studio-action="find-professionals"]');
+    await open(project(), features({ ...BASE, studio_ux: 'on', mvx_look_search: 'on' }));
+    expect(link()?.getAttribute('href')).toBe(`/professionals/look?concept=${V_AI}`);
+    act(() => root.render(null));
+    await open(project(), STUDIO);
+    expect(link()).toBeNull();
+    // The member's own photo is not a design: no link.
+    act(() => root.render(null));
+    await open(
+      project({ versions: [version(V_ORIG, 1, 'original')], runs: [], current_version_id: V_ORIG }),
+      features({ ...BASE, studio_ux: 'on', mvx_look_search: 'on' }),
+    );
+    expect(link()).toBeNull();
+  });
+
   it('"Write a brief" links to the brief form from the room reading', async () => {
     const reading = {
       run_id: READING,

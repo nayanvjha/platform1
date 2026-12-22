@@ -183,7 +183,9 @@ export function EnquiryScreen({
     const shareKey = projectShare
       ? `|${projectShare.project_id}:${projectShare.brief ? 'b' : ''}:${projectShare.board_ids.join(',')}:${projectShare.plan_ids.join(',')}`
       : '';
-    const lookKey = look ? `|look:${look.portfolio_image_id ?? ''}:${look.style_ids ?? ''}` : '';
+    const lookKey = look
+      ? `|look:${look.portfolio_image_id ?? ''}:${(look.style_ids ?? []).join(',')}`
+      : '';
     const action = `${slug}|${trimmed}|${categoryId ?? ''}|${localityId ?? ''}${shareKey}${lookKey}`;
     setSending(true);
     setProblem(null);

@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const create = vi.fn();
+const create = vi.fn<(...a: unknown[]) => Promise<unknown>>();
 vi.mock('./consultation-client', () => ({
   consultationApi: { create: (...a: unknown[]) => create(...a) },
   threadApi: {},

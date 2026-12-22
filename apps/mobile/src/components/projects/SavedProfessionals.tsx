@@ -73,6 +73,9 @@ export function SavedProfessionals({
       <Text variant="title3" accessibilityRole="header">
         {C.savedTitle}
       </Text>
+      <Text variant="small" tone="secondary">
+        {C.savedMoves}
+      </Text>
       {entries.map((e) => {
         const name = e.available ? (e.business_name ?? e.display_name ?? '') : C.unavailable;
         return (

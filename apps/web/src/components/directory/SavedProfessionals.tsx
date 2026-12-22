@@ -20,6 +20,8 @@ export function SavedProfessionals({ showEmpty = false }: { showEmpty?: boolean 
     setFailed(!r.ok);
     if (r.ok) setEntries(r.data.entries);
   }, []);
+  // Read from the server when this opens; its answer sets the state.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => void load(), [load]);
 
   const change = async (id: string, method: 'PUT' | 'DELETE') => {
@@ -43,7 +45,10 @@ export function SavedProfessionals({ showEmpty = false }: { showEmpty?: boolean 
       <h2 id="saved-pros-title" className="t-title-2">
         Saved professionals
       </h2>
-      <p className={styles.meta}>Your next home project starts with these on its shortlist.</p>
+      <p className={styles.meta}>
+        Saved professionals move into your next project. People you invite to it can see them; only
+        those who can edit it see the notes.
+      </p>
       {removed ? (
         <p role="status">
           Removed.{' '}

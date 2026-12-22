@@ -48,13 +48,13 @@ afterAll(async () => {
 });
 
 describe('blocks on the profile sub-reads', () => {
-  it('hides claims, page facts and reviews from either side of a block, not from others', async () => {
+  it('hides claims, page facts, extras and reviews from either side of a block, not from others', async () => {
     const blocker = await k.homeowner('Ira Shah', 'homeowner');
     const blocked = await k.homeowner('Dev Kapoor', 'homeowner');
     const other = await k.homeowner('Neha Bose', 'homeowner');
     await block(blocker.userId, pro.userId);
     await block(pro.userId, blocked.userId);
-    for (const path of ['/claims', '/page', '/reviews']) {
+    for (const path of ['/claims', '/page', '/extras', '/reviews']) {
       await get(path, blocker.token).expect(404);
       await get(path, blocked.token).expect(404);
       await get(path, other.token).expect(200);

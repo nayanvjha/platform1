@@ -13,6 +13,7 @@ import { ADMIN_ORIGIN, staffSession } from './staff-session';
 let h: Harness;
 let pro: { token: string; userId: string; proId: string };
 let slug: string;
+let k: ReturnType<typeof conversationKit>;
 const cookies: Record<string, string> = {};
 const server = () => h.app.getHttpServer();
 const setFlag = (enabled: boolean) =>
@@ -39,7 +40,7 @@ const revoke = (who: string, badge: string) =>
 
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 8 });
-  const k = conversationKit(h, '9883');
+  k = conversationKit(h, '9883');
   pro = await k.verifiedPro('Meera Shah');
   const [row] = await h.db.sql<{ slug: string }[]>`
     SELECT slug FROM professionals WHERE id = ${pro.proId}`;
@@ -134,13 +135,48 @@ describe('trust badges', () => {
     ]);
     const history = await request(server())
       .get(`/api/v1/admin/professionals/${pro.proId}/badges`)
-      .set('Cookie', cookies.support!)
+      .set('Cookie', cookies.ops!)
       .set('Origin', ADMIN_ORIGIN)
       .expect(200);
+    await request(server())
+      .get(`/api/v1/admin/professionals/${pro.proId}/badges`)
+      .set('Cookie', cookies.support!)
+      .set('Origin', ADMIN_ORIGIN)
+      .expect(403);
     expect(StaffBadges.parse(history.body).items.some((i) => i.revoked_at !== null)).toBe(true);
     const audit = await h.db
       .sql`SELECT 1 FROM audit_log WHERE action = 'professional.badge_revoke'`;
     expect(audit).toHaveLength(1);
+  });
+
+  it('follows the profile page: blocks both ways and the published minimum', async () => {
+    const blocker = await k.homeowner('Ira Shah', 'homeowner');
+    const blocked = await k.homeowner('Dev Kapoor', 'homeowner');
+    const reader = await k.homeowner('Neha Bose', 'homeowner');
+    await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
+                   VALUES (${blocker.userId}, ${pro.userId}), (${pro.userId}, ${blocked.userId})`;
+    const seen = async (token?: string) => {
+      const [page, card] = [
+        request(server()).get(`/api/v1/professionals/${slug}/badges`),
+        request(server()).get(`/api/v1/professionals/badges/cards?ids=${pro.proId}`),
+      ].map((r) => (token ? r.set(bearer(token)) : r));
+      return [(await page!).status, CardBadges.parse((await card!.expect(200)).body).items.length];
+    };
+    expect(await seen(blocker.token)).toEqual([404, 0]);
+    expect(await seen(blocked.token)).toEqual([404, 0]);
+    expect(await seen(reader.token)).toEqual([200, 1]);
+    expect(await seen()).toEqual([200, 1]);
+    const gate = (enabled: boolean) => h.db.sql`
+      INSERT INTO settings (key, value, description)
+      VALUES ('features.mvx_pro_gate', ${JSON.stringify({ enabled })}::jsonb, 'test')
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+    await gate(true);
+    try {
+      // The fixture has no published projects, so it is under the minimum.
+      expect(await seen()).toEqual([404, 0]);
+    } finally {
+      await gate(false);
+    }
   });
 
   it('hides every badge of a suspended account at once', async () => {

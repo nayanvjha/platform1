@@ -3,8 +3,10 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const mockFetch = vi.fn();
-vi.mock('@/lib/member-api', () => ({ memberFetch: (...a: unknown[]) => mockFetch(...a) }));
+const mockFetch = vi.fn<(path: string, ...rest: unknown[]) => Promise<unknown>>();
+vi.mock('@/lib/member-api', () => ({
+  memberFetch: (path: string, ...rest: unknown[]) => mockFetch(path, ...rest),
+}));
 import { compareFacts, compareRows, ShortlistPanel } from './ShortlistPanel';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

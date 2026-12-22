@@ -471,7 +471,7 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     row: 126,
     method: 'GET',
     path: '/admin/professionals/{id}/badges',
-    grants: { ops: 'A', support: 'A', super_admin: 'A' },
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
     reason: 'none',
     audit: [],
   },

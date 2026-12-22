@@ -15,11 +15,14 @@ import {
 } from '@tatva/contracts';
 import { badgeFacts, professionalPublicSql, type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
+import type { PendingQuery, Row } from 'postgres';
+import type { Actor } from '../../common/access/access.guard';
 import type { StaffActor, UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import { runnerOf } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
+import { notBlockedSql } from '../discovery/blocked-sql';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
@@ -89,29 +92,36 @@ export class TrustBadgesService {
     );
   }
 
-  /** The listed professionals among `ids`: a hidden or suspended profile has no public badges. */
-  private async listed(where: ReturnType<typeof sql>): Promise<string[]> {
-    const rows = (await this.handle.db.execute(sql`
+  /**
+   * The professionals whose page facts this viewer can read: public (the published minimum included,
+   * while its switch is on) and no block either way.
+   */
+  private async listed(
+    where: (s: DbHandle['sql']) => PendingQuery<Row[]>,
+    viewer: Actor | undefined,
+  ): Promise<string[]> {
+    const s = this.handle.sql;
+    const rows = await s<{ id: string }[]>`
       SELECT pr.id FROM professionals pr JOIN users u ON u.id = pr.user_id
-       WHERE ${where} AND ${sql.raw(professionalPublicSql('pr', 'u'))}`)) as unknown as {
-      id: string;
-    }[];
+       WHERE ${where(s)} AND ${s.unsafe(professionalPublicSql('pr', 'u'))}
+         AND ${notBlockedSql(s, viewer, 'pr.user_id')}`;
     return rows.map((r) => r.id);
   }
 
-  async publicBadges(slug: string): Promise<PublicBadges> {
+  async publicBadges(slug: string, viewer?: Actor): Promise<PublicBadges> {
     await this.assertOn();
-    const [id] = await this.listed(sql`pr.slug = ${slug}`);
+    const [id] = await this.listed((s) => s`pr.slug = ${slug}`, viewer);
     if (!id) throw new ApiError('NOT_FOUND');
     return { badges: (await this.held([id])).get(id)?.badges ?? [] };
   }
 
-  async cards(raw: string): Promise<CardBadges> {
+  async cards(raw: string, viewer?: Actor): Promise<CardBadges> {
     await this.assertOn();
     const ids = [...new Set(raw.split(',').filter((v) => UUID.test(v)))].slice(0, MAX_CARD_IDS);
     if (ids.length === 0) return { items: [] };
     const shownIds = await this.listed(
-      sql`pr.id = ANY (string_to_array(${ids.join(',')}, ',')::uuid[])`,
+      (s) => s`pr.id = ANY (string_to_array(${ids.join(',')}, ',')::uuid[])`,
+      viewer,
     );
     const held = await this.held(shownIds);
     return {

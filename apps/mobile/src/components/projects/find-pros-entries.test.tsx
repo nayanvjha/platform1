@@ -131,6 +131,9 @@ describe('Saved professionals', () => {
     mockRequest.mockResolvedValue({ entries: [entry], limit: 10, can_edit: true });
     render(<SavedProfessionals showEmpty />);
     await flush();
+    expect(
+      screen.getByText(/move into your next project\. People you invite to it can see them/),
+    ).toBeTruthy();
     fireEvent.press(screen.getByText('TEST Pro'));
     expect(router.push).toHaveBeenCalled();
     fireEvent.press(screen.getByLabelText('Remove TEST Pro from saved'));

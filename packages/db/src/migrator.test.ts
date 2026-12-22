@@ -297,6 +297,8 @@ describe('migrations', () => {
       '0333',
       // HZ-08: saved professionals before a project exists.
       '0334',
+      // HZ-08: who wrote a shortlist note.
+      '0335',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

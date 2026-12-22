@@ -246,6 +246,29 @@ describe('shortlist', () => {
     expect(seenTable.columns.every((c) => c.note === null)).toBe(true);
   });
 
+  it('records who wrote a note, whoever added the entry', async () => {
+    const author = async () =>
+      (
+        await h.db.sql<{ added: string; author: string | null }[]>`
+          SELECT added_by_user_id AS added, note_author_user_id AS author FROM project_shortlist
+           WHERE home_project_id = ${projectId} AND professional_id = ${pros[1]!.proId}`
+      )[0]!;
+    expect(await author()).toEqual({ added: owner.userId, author: owner.userId });
+    await h.db.sql`UPDATE project_members SET role = 'editor'
+                    WHERE project_id = ${projectId} AND user_id = ${viewer.userId}`;
+    await add(viewer.token, 1, { note: 'Rewritten by an editor' }).expect(200);
+    expect(await author()).toEqual({ added: owner.userId, author: viewer.userId });
+    // Adding again with no note changes neither; the same words sent again keep their author.
+    await add(owner.token, 1).expect(200);
+    await add(owner.token, 1, { note: 'Rewritten by an editor' }).expect(200);
+    expect((await author()).author).toBe(viewer.userId);
+    await add(owner.token, 1, { note: null }).expect(200);
+    expect((await author()).author).toBeNull();
+    await add(owner.token, 1, { note: 'Project people only' }).expect(200);
+    await h.db.sql`UPDATE project_members SET role = 'viewer'
+                    WHERE project_id = ${projectId} AND user_id = ${viewer.userId}`;
+  });
+
   it('hides a blocked pair in the list and in compare, either way round', async () => {
     for (const [blocker, blocked] of [
       [owner.userId, pros[1]!.userId],

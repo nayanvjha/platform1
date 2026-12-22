@@ -205,8 +205,15 @@ export class ShortlistService {
       }[];
       if (existing) {
         if (body.note !== undefined) {
+          // The same words sent again keep their author.
           await tx.execute(sql`
-            UPDATE project_shortlist SET note = ${body.note}, updated_at = now()
+            UPDATE project_shortlist
+               SET note = ${body.note}, updated_at = now(),
+                   note_author_user_id = CASE
+                     WHEN ${body.note}::text IS NULL THEN NULL
+                     WHEN note = ${body.note}::text AND note_author_user_id IS NOT NULL
+                       THEN note_author_user_id
+                     ELSE ${actor.userId}::uuid END
              WHERE home_project_id = ${projectId} AND professional_id = ${professionalId}`);
         }
         return;
@@ -227,8 +234,10 @@ export class ShortlistService {
       if ((count?.n ?? 0) >= SHORTLIST_LIMIT)
         throw new ApiError('LIMIT_REACHED', { limit: SHORTLIST_LIMIT, reason: 'shortlist_full' });
       await tx.execute(sql`
-        INSERT INTO project_shortlist (home_project_id, professional_id, added_by_user_id, note)
-        VALUES (${projectId}, ${professionalId}, ${actor.userId}, ${body.note ?? null})`);
+        INSERT INTO project_shortlist
+          (home_project_id, professional_id, added_by_user_id, note, note_author_user_id)
+        VALUES (${projectId}, ${professionalId}, ${actor.userId}, ${body.note ?? null},
+                ${body.note == null ? null : actor.userId})`);
     });
     return this.list(actor, projectId);
   }
