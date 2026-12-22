@@ -1,6 +1,7 @@
 import {
   ProjectMemoryList,
   ApproximateSceneResult,
+  CLIENT_FEATURE,
   HEADER,
   RedesignExport,
   RedesignShareCreated,
@@ -45,7 +46,7 @@ import {
   EngineeringCheckRun,
   type ValidateProjectRequest,
 } from '@tatva/contracts';
-import { memberFetch } from '@/lib/member-api';
+import { memberFetch as plainFetch } from '@/lib/member-api';
 import { PreviewProject } from './approximate-room-model';
 
 /**
@@ -56,6 +57,15 @@ import { PreviewProject } from './approximate-room-model';
  */
 type Fetcher = typeof fetch;
 type Opts = { signal?: AbortSignal; f?: Fetcher };
+
+/** AI-04: this page reads the job fields on a project, a run and a reading, and says so. */
+const memberFetch: typeof plainFetch = (path, schema, init = {}, f) =>
+  plainFetch(
+    path,
+    schema,
+    { ...init, headers: { ...init.headers, [HEADER.clientFeatures]: CLIENT_FEATURE.aiJobs } },
+    f,
+  );
 
 const enc = encodeURIComponent;
 export const newKey = () => crypto.randomUUID();

@@ -1,3 +1,4 @@
+import { designerOn } from '@/components/ai-workspace/designer-model';
 import type { FeatureFlagId } from '@tatva/contracts';
 import { featureOn, type Features } from './features';
 import { localised } from './i18n';
@@ -101,9 +102,12 @@ export function startChoices(features: Features): StartChoice[] {
     id,
     ...START_CHOICE_WORDS[id],
     // SMC-16: with navigation V3, professionals are a segment of Community.
+    // AI-01: with the guided room designer on, Redesign opens "Redesign my room".
     route:
       id === 'professional' && featureOn(features, 'smc_nav_v3')
         ? '/community?segment=professionals'
-        : route,
+        : id === 'redesign' && designerOn(features)
+          ? '/ai/designer'
+          : route,
   }));
 }

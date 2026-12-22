@@ -7,7 +7,7 @@
  * stopped (24 hours) for "Resume your redesign". Nothing here charges or runs without Go.
  */
 
-import { fromRoomType, type StyleSlug, type WorkspaceSettings } from '@tatva/contracts';
+import { fromRoomType, JOB_COPY, type StyleSlug, type WorkspaceSettings } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -29,7 +29,7 @@ import {
   DESIGNER_COPY as COPY,
   DESIGNER_DRAFT_KEY,
   DESIGNER_STEPS,
-  DESIGNER_JOBS,
+  MAIN_JOBS,
   DESIGNER_SENTENCE_MAX,
   DesignerDraft,
   applyJob,
@@ -38,6 +38,9 @@ import {
   canLeave,
   canSkip,
   draftAt,
+  furnishLevelOf,
+  jobSuggestion,
+  twoStepJob,
   nextStep,
   previousStep,
   stepNumber,
@@ -47,6 +50,9 @@ import {
   type DesignerJob,
   type DesignerStep,
 } from './designer-model';
+import { JobCards } from './JobCards';
+import { useFirstPassRun } from './FlowEntry';
+import { flowRequest, generateStep, pictureCountLine } from './PhotoFlows';
 import { WsScreen, leave, useWorkspaceAi, workspaceHref } from './WorkspaceScreens';
 import { allowanceLine, conceptCap, generateRequest, refusalOf } from './workspace-model';
 import { WsButton, WsChips, WsNote, WsText } from './ws-kit';
@@ -240,19 +246,26 @@ function ProjectSteps({
   const offline = useIsOffline();
   const features = useFeatures();
   const photoTools = photoToolsOn(features);
+  const modes = featureOn(features, 'mvx_ai_modes');
   const ai = useWorkspaceAi();
   const ws = useWorkspaceProject(projectId);
+  const [, setFirstPassRun] = useFirstPassRun(projectId);
   useReadingControls(ws, features, offline);
   const { roomTypes, styleLoad } = useWorkspaceData();
   // AI-03: tested looks first while `mvx_ai_looks` is on (null leaves the picker as before).
   const looks = useLooks(featureOn(features, 'mvx_ai_looks'));
   const allowanceLoad = useAiAllowance(featureOn(features, 'mvx_ai_allowance')).load;
   const [step, setStep] = useState<DesignerStep>(initial.step);
-  const [job, setJob] = useState<DesignerJob>(initial.job);
+  const [chosenJob, setJob] = useState<DesignerJob>(initial.job);
+  // AI-04: an extra job kept from a draft counts as Redesign while the job cards are off.
+  const job: DesignerJob =
+    modes || (MAIN_JOBS as readonly DesignerJob[]).includes(chosenJob) ? chosenJob : 'redesign';
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const p = ws.project;
   const draft = ws.draft;
+  // AI-04 FR-9: a photo the reading says is not a room is not run while the job cards are on.
+  const notARoom = modes && p?.reading?.refusal === 'not_a_room';
 
   useEffect(() => {
     keepDraft(projectId, step, job);
@@ -316,7 +329,7 @@ function ProjectSteps({
   };
   const goNext = () => {
     if (!canLeave(step, true)) return;
-    if (step === 'job') save(applyJob(draft, job, photoTools));
+    if (step === 'job') save(applyJob(draft, job, photoTools, modes));
     setStep(nextStep(step));
   };
 
@@ -324,15 +337,23 @@ function ProjectSteps({
     if (!p || sending) return;
     setSending(true);
     setProblem(null);
-    const settings = applyJob(draft, job, photoTools);
-    const body = generateRequest(settings, {
-      cap: conceptCap(p, features),
-      seedSupported: p.seed_supported,
-      regenerate: false,
-    });
+    const settings = applyJob(draft, job, photoTools, modes);
+    // AI-04: a two-step job sends its first step (empty or clean first); the studio then offers
+    // "Continue from this" or "Skip" on those pictures, never automatically.
+    const flow = photoTools ? (settings.photo_flow ?? null) : null;
+    const body = flowRequest(
+      generateRequest(settings, {
+        cap: conceptCap(p, features),
+        seedSupported: p.seed_supported,
+        regenerate: false,
+      }),
+      flow,
+      generateStep(flow, true),
+    );
     const r = await ws.generate(body, uuidV4());
     setSending(false);
     if (r.ok) {
+      if (body.photo_pass) setFirstPassRun(r.data.run_id);
       dropCache(DESIGNER_DRAFT_KEY);
       router.replace(workspaceHref(projectId));
       return;
@@ -355,10 +376,15 @@ function ProjectSteps({
             {allowanceLine(room)}
           </WsText>
         ) : null}
+        {modes && twoStepJob(job, photoTools) ? (
+          <WsText variant="small" tone="secondary" testID="designer-two-steps">
+            {COPY.twoStepCost}
+          </WsText>
+        ) : null}
         <WsButton
           label={COPY.go}
           busy={sending}
-          disabled={offline || !p || sending}
+          disabled={offline || !p || sending || notARoom}
           hint={offline ? COPY.offline : assumptionsLine(rows)}
           testID="designer-go"
           onPress={() => ai.withConsent(() => void run())}
@@ -395,6 +421,9 @@ function ProjectSteps({
             }
           />
         ) : null}
+        {notARoom ? (
+          <WsNote title={JOB_COPY.notARoom} tone="danger" testID="designer-not-a-room" />
+        ) : null}
         {problem ? <WsNote title={problem} tone="danger" testID="designer-problem" /> : null}
         {step === 'room' ? (
           <RoomTypePicker
@@ -407,16 +436,34 @@ function ProjectSteps({
             disabled={!p}
           />
         ) : null}
-        {step === 'job' ? (
+        {step === 'job' && modes ? (
+          <JobCards
+            job={job}
+            onJob={setJob}
+            more={photoTools}
+            suggestion={jobSuggestion(p?.reading ?? null)}
+            furnishing={furnishLevelOf(draft)}
+            onFurnishing={(f) => save({ ...draft, furnishing: f })}
+            keep={
+              photoTools
+                ? {
+                    on: draft.keep_furniture !== false,
+                    set: (keep_furniture) => save({ ...draft, keep_furniture }),
+                  }
+                : undefined
+            }
+          />
+        ) : null}
+        {step === 'job' && !modes ? (
           <WsChips
             testID="designer-job"
             label={COPY.titles.job}
-            options={DESIGNER_JOBS.map((j) => ({ value: j, label: COPY.jobs[j].name }))}
+            options={MAIN_JOBS.map((j) => ({ value: j, label: COPY.jobs[j].name }))}
             value={job}
             onChange={(v) => setJob(v)}
           />
         ) : null}
-        {step === 'job' ? (
+        {step === 'job' && !modes ? (
           <WsText variant="small" tone="secondary" testID="designer-job-body">
             {COPY.jobs[job].body}
           </WsText>
@@ -433,7 +480,24 @@ function ProjectSteps({
             disabled={!p}
           />
         ) : null}
-        {step === 'go' ? <Summary rows={rows} /> : null}
+        {step === 'go' ? (
+          <Summary
+            rows={
+              modes
+                ? [
+                    ...rows,
+                    {
+                      label: COPY.picturesLabel,
+                      value: pictureCountLine(
+                        conceptCap(p, features),
+                        twoStepJob(job, photoTools) ? 2 : 1,
+                      ),
+                    },
+                  ]
+                : rows
+            }
+          />
+        ) : null}
       </Frame>
       <AIConsentSheet {...ai.sheet} />
     </>

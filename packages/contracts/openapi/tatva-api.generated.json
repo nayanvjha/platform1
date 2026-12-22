@@ -4710,6 +4710,34 @@
                   "missing"
                 ]
               },
+              "mvx_ai_modes": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_moodboard_brief": {
                 "type": "object",
                 "properties": {
@@ -5224,6 +5252,7 @@
                     "mvx_rights_notice",
                     "mvx_home_next_step",
                     "mvx_project_words",
+                    "mvx_ai_modes",
                     "mvx_moodboard_brief",
                     "mvx_moodboard_editing",
                     "mvx_moodboard_imports",
@@ -5416,6 +5445,7 @@
                     "mvx_rights_notice",
                     "mvx_home_next_step",
                     "mvx_project_words",
+                    "mvx_ai_modes",
                     "mvx_moodboard_brief",
                     "mvx_moodboard_editing",
                     "mvx_moodboard_imports",
@@ -5587,6 +5617,7 @@
                       "mvx_rights_notice",
                       "mvx_home_next_step",
                       "mvx_project_words",
+                      "mvx_ai_modes",
                       "mvx_moodboard_brief",
                       "mvx_moodboard_editing",
                       "mvx_moodboard_imports",
@@ -63751,6 +63782,16 @@
                   "exterior_redesign"
                 ]
               },
+              "job": {
+                "type": "string",
+                "enum": [
+                  "furnish",
+                  "redesign"
+                ]
+              },
+              "keep_furniture": {
+                "type": "boolean"
+              },
               "style_id": {
                 "type": [
                   "string",
@@ -64661,6 +64702,13 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 3
+                },
+                "job": {
+                  "type": "string",
+                  "enum": [
+                    "furnish",
+                    "redesign"
+                  ]
                 },
                 "created_at": {
                   "type": "string",
@@ -67055,6 +67103,22 @@
                   null
                 ]
               },
+              "room_state_suggestion": {
+                "type": "string",
+                "enum": [
+                  "bare_shell",
+                  "finished_empty",
+                  "furnished",
+                  "old"
+                ]
+              },
+              "confidence_label": {
+                "type": "string",
+                "enum": [
+                  "likely",
+                  "unsure"
+                ]
+              },
               "error_code": {
                 "type": [
                   "string",
@@ -67848,6 +67912,13 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 3
+          },
+          "job": {
+            "type": "string",
+            "enum": [
+              "furnish",
+              "redesign"
+            ]
           },
           "created_at": {
             "type": "string",
@@ -69375,6 +69446,22 @@
               "document",
               "not_a_room",
               null
+            ]
+          },
+          "room_state_suggestion": {
+            "type": "string",
+            "enum": [
+              "bare_shell",
+              "finished_empty",
+              "furnished",
+              "old"
+            ]
+          },
+          "confidence_label": {
+            "type": "string",
+            "enum": [
+              "likely",
+              "unsure"
             ]
           },
           "error_code": {
@@ -158785,6 +158872,16 @@
                           "exterior_redesign"
                         ]
                       },
+                      "job": {
+                        "type": "string",
+                        "enum": [
+                          "furnish",
+                          "redesign"
+                        ]
+                      },
+                      "keep_furniture": {
+                        "type": "boolean"
+                      },
                       "style_id": {
                         "type": [
                           "string",
@@ -159578,6 +159675,16 @@
                           "old_home_renewal",
                           "exterior_redesign"
                         ]
+                      },
+                      "job": {
+                        "type": "string",
+                        "enum": [
+                          "furnish",
+                          "redesign"
+                        ]
+                      },
+                      "keep_furniture": {
+                        "type": "boolean"
                       },
                       "style_id": {
                         "type": [
@@ -162015,6 +162122,16 @@
                           "old_home_renewal",
                           "exterior_redesign"
                         ]
+                      },
+                      "job": {
+                        "type": "string",
+                        "enum": [
+                          "furnish",
+                          "redesign"
+                        ]
+                      },
+                      "keep_furniture": {
+                        "type": "boolean"
                       },
                       "style_id": {
                         "type": [

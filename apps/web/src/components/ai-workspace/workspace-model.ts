@@ -16,6 +16,7 @@ import {
   type WorkspaceSettings,
   type WorkspacePreferences,
   type WorkspaceUses,
+  JOB_COPY,
 } from '@tatva/contracts';
 import { featureState } from '@/components/ai-helpers/ai-model';
 import { t, type WsKey } from './workspace-copy';
@@ -488,6 +489,7 @@ export interface GenState {
 }
 
 export interface GenInput {
+  notARoom?: boolean;
   guest: boolean;
   hasPhoto: boolean;
   online: boolean;
@@ -526,6 +528,8 @@ export function generateState(i: GenInput): GenState {
   if (i.running) return off(t('ws.gen.disabled_running'), t('ws.gen.button_busy'));
   if (!i.hasPhoto) return off(t('ws.gen.need_photo'), t('ws.gen.need_photo'));
   if (!i.online) return off(t('ws.gen.disabled_offline'));
+  // AI-04 FR-9 (`mvx_ai_modes`): the reading says the photo is not a room.
+  if (i.notARoom) return off(JOB_COPY.notARoom);
   if (i.notSetUp) return off(t('ws.gen.disabled_not_set_up'));
   if (i.paused) return off(t('ws.gen.disabled_paused'));
   if (i.runElsewhere) return off(t('ws.gen.disabled_running'));

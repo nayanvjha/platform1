@@ -690,4 +690,6 @@ export const SETTING = {
     key: 'features.mvx_moodboard_palette',
     schema: FeatureSwitchSetting,
   },
+  /** AI-04: the job cards of the room designer (seed 237). */
+  mvxAiModesFeatures: { key: 'features.mvx_ai_modes', schema: FeatureSwitchSetting },
 } as const;

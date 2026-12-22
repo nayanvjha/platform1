@@ -1,4 +1,5 @@
 import {
+  JOB_COPY,
   WORKSPACE_ROOM_TYPE_LABELS,
   readingWord,
   toExplanationLines,
@@ -287,6 +288,13 @@ export function reportChanges(
   const add = (text: string) => {
     if (out.length < 12) out.push({ text: clip(text), status: 'proposed' });
   };
+  // AI-04: the job and what it assumed, first in "What changed" (absent without a job).
+  if (spec?.job === 'furnish')
+    add(`${JOB_COPY.captions.furnish}: ${words(spec.furnishing)} furnishing, as you chose`);
+  if (spec?.job === 'redesign')
+    add(
+      `${JOB_COPY.captions.redesign}: ${spec.keep_furniture === false ? 'furniture may be replaced' : 'your furniture is kept'}`,
+    );
   const walls = palette.find((p) => p.use === 'Walls and large surfaces');
   if (walls) add(`Walls refinished in ${walls.name} (${walls.hex})`);
   if (spec?.materials.walls) add(`Walls in ${words(spec.materials.walls)}, your choice`);

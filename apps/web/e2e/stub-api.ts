@@ -1947,7 +1947,11 @@ export type WsScenario =
   | 'scene'
   // G-12: the Studio tools and the G-11 flags on.
   | 'welcome'
-  | 'studio';
+  | 'studio'
+  // AI-04: the job cards (`mvx_ai_modes`) with the photo tools, and a done room reading of a
+  // furnished room (`jobs`) or an empty one (`jobsempty`).
+  | 'jobs'
+  | 'jobsempty';
 
 const NOW = () => new Date().toISOString();
 const RESET_AT = '2026-11-30T00:00:00.000Z';
@@ -2283,6 +2287,9 @@ function features(s: State) {
             image_upscale: on,
           }
         : {}),
+      ...(s.scenario === 'jobs' || s.scenario === 'jobsempty'
+        ? { mvx_ai_modes: on, ahs_photo_tools: on }
+        : {}),
     },
   };
 }
@@ -2420,7 +2427,14 @@ function payload(s: State, p: Project) {
             items: [],
           },
     seed_supported: false,
-    reading: s.scenario === 'scene' ? sceneReading() : null,
+    reading:
+      s.scenario === 'scene'
+        ? sceneReading()
+        : s.scenario === 'jobs'
+          ? { ...sceneReading(), room_state_suggestion: 'furnished' }
+          : s.scenario === 'jobsempty'
+            ? { ...sceneReading(), room_state_suggestion: 'finished_empty' }
+            : null,
     scene_state: s.scenario === 'scene' ? 'on' : 'off',
     scene_projects: [...p.scenes].reverse().map((r) => ({
       id: r.id,
@@ -3296,6 +3310,8 @@ function route(
       // ARD 08: the stand-in image service takes no pictures, so ready ones go as words.
       references_as_words: p.references.filter((r) => r.status === 'ready').length,
       created_at: NOW(),
+      // AI-04: the run says which job made it.
+      ...(b.settings.job ? { job: b.settings.job as 'furnish' | 'redesign' } : {}),
     };
     p.runs.push(run);
     return { status: 202, body: run };
@@ -3610,13 +3626,21 @@ export function workspaceRoute(req: IncomingMessage, res: ServerResponse, image:
       body = undefined;
     }
     s.calls.push({ method: req.method ?? 'GET', path, body });
+    // AI-04: like the API, the job fields go only to a client that says it reads them.
+    const readsJobs = String(req.headers['x-tatva-client-features'] ?? '').includes('ai_jobs');
     const reply = route(s, req.method ?? 'GET', path, url.searchParams, body) ?? {
       status: 404,
       body: err('NOT_FOUND'),
     };
     if (reply.status === 204) return res.writeHead(204).end();
     res.writeHead(reply.status, { 'content-type': 'application/json' });
-    res.end(JSON.stringify(reply.body));
+    res.end(
+      JSON.stringify(reply.body, (key, value: unknown) =>
+        !readsJobs && ['job', 'keep_furniture', 'room_state_suggestion'].includes(key)
+          ? undefined
+          : value,
+      ),
+    );
   });
   return true;
 }

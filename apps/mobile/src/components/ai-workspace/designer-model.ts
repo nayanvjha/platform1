@@ -6,7 +6,19 @@
  */
 
 import {
+  applyJob,
+  DESIGNER_JOBS,
+  FURNISH_LEVELS,
+  furnishLevelOf,
+  JOB_COPY,
+  jobOf,
+  jobSuggestion,
+  MAIN_JOBS,
+  MORE_JOBS,
+  twoStepJob,
   WORKSPACE_ROOM_TYPE_LABELS,
+  type DesignerJob,
+  type FurnishLevel,
   type WorkspaceRoomType,
   type WorkspaceSettings,
 } from '@tatva/contracts';
@@ -16,9 +28,7 @@ import { featureOn, type Features } from '@/lib/features';
 export const DESIGNER_STEPS = ['photo', 'room', 'job', 'look', 'go'] as const;
 export type DesignerStep = (typeof DESIGNER_STEPS)[number];
 
-/** The two jobs of AI-01 step 3 (AI-04 adds the rest behind "More ways"). */
-export const DESIGNER_JOBS = ['redesign', 'furnish'] as const;
-export type DesignerJob = (typeof DESIGNER_JOBS)[number];
+export { MAIN_JOBS, MORE_JOBS, DESIGNER_JOBS, type DesignerJob };
 
 /** The one sentence on the Look step (FR-2: up to 200 characters). */
 export const DESIGNER_SENTENCE_MAX = 200;
@@ -51,16 +61,18 @@ export const DESIGNER_COPY = {
     look: 'Pick a style, or let Tatva AI choose. Add one sentence if you like.',
     go: 'This is what Tatva AI will use.',
   } satisfies Record<DesignerStep, string>,
-  jobs: {
-    redesign: {
-      name: 'Redesign what is there',
-      body: 'New furniture, colours and decor for a room you live in.',
-    },
-    furnish: {
-      name: 'Furnish an empty room',
-      body: 'A new flat or a cleared room, furnished in your style.',
-    },
-  } satisfies Record<DesignerJob, { name: string; body: string }>,
+  jobs: JOB_COPY.jobs,
+  moreWays: JOB_COPY.moreWays,
+  fewerWays: JOB_COPY.fewerWays,
+  emptyQuestion: JOB_COPY.emptyQuestion,
+  emptyYes: JOB_COPY.emptyYes,
+  emptyNo: JOB_COPY.emptyNo,
+  furnishedWarning: JOB_COPY.furnishedWarning,
+  switchToRedesign: JOB_COPY.switchToRedesign,
+  furnishTitle: JOB_COPY.furnishTitle,
+  furnishLevels: JOB_COPY.furnishLevels,
+  picturesLabel: JOB_COPY.picturesLabel,
+  twoStepCost: JOB_COPY.twoStepCost,
   surprise: 'Surprise me',
   surpriseBody: 'Tatva AI picks a look that suits the room.',
   sentenceLabel: 'In one sentence (optional)',
@@ -105,37 +117,15 @@ export function canLeave(step: DesignerStep, hasProject: boolean): boolean {
 /** Steps 2 to 4 offer "Skip" (keeps the default); the photo and Go do not. */
 export const canSkip = (step: DesignerStep) => step === 'room' || step === 'job' || step === 'look';
 
-const EMPTY_STATES: readonly NonNullable<WorkspaceSettings['room_state']>[] = [
-  'bare_shell',
-  'finished_empty',
-];
-
-/** The job the settings describe: an empty room state means Furnish, anything else Redesign. */
-export function jobOf(s: WorkspaceSettings, fallback: DesignerJob = 'redesign'): DesignerJob {
-  if (s.room_state) return EMPTY_STATES.includes(s.room_state) ? 'furnish' : 'redesign';
-  return fallback;
-}
-
-/**
- * The job as existing settings, never a new key. Both keep Strict (walls, windows and doors stay).
- * Furnish asks for a furnished room (moderate) with the room read as empty; Redesign reads it as
- * lived in. `room_state` is sent only while the photo tools are on (the API drops it otherwise).
- */
-export function applyJob(
-  s: WorkspaceSettings,
-  job: DesignerJob,
-  photoTools: boolean,
-): WorkspaceSettings {
-  const { room_state: _was, ...rest } = s;
-  const next: WorkspaceSettings = { ...rest, preservation: 'strict' };
-  if (job === 'furnish') {
-    next.furnishing = s.furnishing && s.furnishing !== 'auto' ? s.furnishing : 'moderate';
-    if (photoTools) next.room_state = 'finished_empty';
-  } else if (photoTools) {
-    next.room_state = 'furnished';
-  }
-  return next;
-}
+export {
+  applyJob,
+  furnishLevelOf,
+  jobOf,
+  jobSuggestion,
+  twoStepJob,
+  FURNISH_LEVELS,
+  type FurnishLevel,
+};
 
 /** The Look step's sentence, trimmed to the step's limit (FR-2). */
 export function withSentence(s: WorkspaceSettings, text: string): WorkspaceSettings {
@@ -187,7 +177,10 @@ export function assumptions(
     { label: 'Room', value: roomWords(s.room_type) },
     { label: 'Job', value: DESIGNER_COPY.jobs[input.job].name },
     { label: 'Style', value: input.styleName ?? 'Auto, chosen by Tatva AI' },
-    { label: 'Keep', value: 'Walls, windows and doors' },
+    {
+      label: 'Keep',
+      value: s.keep_furniture ? 'Walls, windows, doors and furniture' : 'Walls, windows and doors',
+    },
   ];
   if (s.prompt?.trim()) rows.push({ label: 'Your words', value: s.prompt.trim() });
   return rows;

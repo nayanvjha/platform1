@@ -21,10 +21,13 @@ import {
   type WorkspaceRoomTypeItem,
   type WorkspaceSettings,
   type WorkspaceVastu,
+  JOB_COPY,
+  type WorkspaceReading,
 } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { PreferencesSection, VastuSection } from './FineTuneMemory';
+import { JobCards } from './JobCards';
 import { BuildingStatePicker, FlowIntro, type FlowControl } from './PhotoFlows';
 import { PHOTO_FLOWS_COPY } from './photo-flows-copy';
 import { RadioGroup, type Choice } from './RadioGroup';
@@ -173,6 +176,7 @@ export function SettingsPanel({
   roomState = false,
   roleChips = false,
   photoFlow = null,
+  jobs = null,
 }: {
   draft: WorkspaceSettings;
   onChange: (next: WorkspaceSettings) => void;
@@ -207,6 +211,8 @@ export function SettingsPanel({
   roleChips?: boolean;
   /** AHS-P06.6: the guided photo flow of this design (only while `ahs_photo_tools` is on). */
   photoFlow?: FlowControl | null;
+  /** AI-04: the job cards (only while `mvx_ai_modes` is on), or null to leave them out. */
+  jobs?: { reading: WorkspaceReading | null; photoTools: boolean } | null;
 }) {
   const ids = useId();
   const [improving, setImproving] = useState(false);
@@ -281,6 +287,18 @@ export function SettingsPanel({
         {photoFlow ? <FlowIntro control={photoFlow} disabled={disabled} /> : null}
       </Section>
 
+      {jobs && !exterior ? (
+        <Section title={JOB_COPY.title} id={`${ids}-job`}>
+          <JobCards
+            draft={draft}
+            onChange={onChange}
+            reading={jobs.reading}
+            photoTools={jobs.photoTools}
+            disabled={disabled}
+          />
+        </Section>
+      ) : null}
+
       {/* AHS-P06.6: the front of a house has no room type. */}
       {exterior ? null : (
         <Section title={t('ws.room.title')} id={`${ids}-room`}>
@@ -321,7 +339,8 @@ export function SettingsPanel({
           <RoomStatePicker
             value={draft.room_state ?? null}
             onChange={(v) => {
-              const { room_state: _was, ...rest } = draft;
+              // AI-04: a room state chosen by hand replaces the job card's own.
+              const { room_state: _was, job: _job, keep_furniture: _keep, ...rest } = draft;
               onChange(v ? { ...rest, room_state: v } : rest);
             }}
             disabled={disabled}
