@@ -9,7 +9,6 @@ import {
   type LookResult,
   type LookResults,
   type LookUnmatched,
-  type ProBudgetBand,
 } from '@tatva/contracts';
 import { type DbHandle, imagePublicSql, notBlockedSql, projectPublicSql } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
@@ -84,10 +83,10 @@ export class ForLookService {
       this.settings.get(SETTING.mvxProGateFeatures.key, SETTING.mvxProGateFeatures.schema),
     ]);
     try {
-      return (await this.db.sql.begin('read only', async (tx) => {
+      return await this.db.sql.begin<LookResults>('read only', async (tx) => {
         await tx`SELECT set_config('statement_timeout', ${String(timeouts.statement_ms)}, true)`;
         return this.read(tx as unknown as Sql, viewerId, body, gate.enabled);
-      })) as LookResults;
+      });
     } catch (err) {
       if ((err as { code?: string }).code === QUERY_CANCELED)
         throw new ApiError('SERVICE_UNAVAILABLE', {}, undefined, { 'Retry-After': '5' });
@@ -180,9 +179,7 @@ export class ForLookService {
         reasons.push(`Lists ${joinWords(r.declared_styles)} as a style they work in`);
       if (cityRow) reasons.push(`Works in ${cityRow.name}`);
       if (band && r.budget_ok)
-        reasons.push(
-          `Takes ${DIRECTORY_BUDGET_LABEL[band as ProBudgetBand].toLowerCase()} projects`,
-        );
+        reasons.push(`Takes ${DIRECTORY_BUDGET_LABEL[band].toLowerCase()} projects`);
       reasons.push(
         r.is_primary ? `${tradeRow!.name} is their main trade` : `Also works as ${tradeRow!.name}`,
       );

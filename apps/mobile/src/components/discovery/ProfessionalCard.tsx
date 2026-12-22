@@ -1,6 +1,5 @@
 import type { DirectoryCard, ProfessionalCard as Card } from '@tatva/contracts';
 import { PROFESSIONAL_RATE_BASIS_LABEL } from '@tatva/core';
-import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { inr } from '@/lib/project-record';
