@@ -393,3 +393,22 @@
   gap: var(--tv-space-4);
   color: var(--tv-text-primary);
 }
+
+/* UX-05 web welcome: a field in a column (not the search row), and choices as hairline rows. */
+.stacked {
+  flex: none;
+}
+
+.group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pickRow {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-12);
+  min-height: var(--tv-space-48);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-default);
+}

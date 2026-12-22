@@ -226,7 +226,7 @@ export function IntentStep({
         ) : null}
         {view ? (
           <>
-            <fieldset className={styles.hero}>
+            <fieldset className={`${styles.hero} ${styles.group}`}>
               <legend className="t-title-3">{C.interests.rooms}</legend>
               {view.options.rooms.map((r) =>
                 row(r, sentence(READING_ROOM_LABELS[r]), draft.rooms.includes(r), () =>
@@ -235,7 +235,7 @@ export function IntentStep({
               )}
             </fieldset>
             {view.options.styles.length > 0 ? (
-              <fieldset className={styles.hero}>
+              <fieldset className={`${styles.hero} ${styles.group}`}>
                 <legend className="t-title-3">{C.interests.styles}</legend>
                 {view.options.styles.map((s) =>
                   row(s.slug, s.name, draft.styles.includes(s.slug), () =>
@@ -283,20 +283,18 @@ export function IntentStep({
         next();
       }}
     >
-      <fieldset className={styles.hero}>
+      <fieldset className={`${styles.hero} ${styles.group}`}>
         <legend className={styles.headline}>{C.title}</legend>
         {OnboardingIntent.options.map((i) => (
-          <label key={i} className={styles.choice}>
-            <span>
-              <input
-                type="radio"
-                name="intent"
-                value={i}
-                checked={draft.intent === i}
-                onChange={() => change({ intent: i })}
-              />{' '}
-              <span className="t-title-3">{C.choices[i]}</span>
-            </span>
+          <label key={i} className={styles.pickRow}>
+            <input
+              type="radio"
+              name="intent"
+              value={i}
+              checked={draft.intent === i}
+              onChange={() => change({ intent: i })}
+            />
+            <span className="t-title-3">{C.choices[i]}</span>
           </label>
         ))}
       </fieldset>
@@ -306,7 +304,7 @@ export function IntentStep({
           <label htmlFor="welcome-room">{C.room}</label>
           <select
             id="welcome-room"
-            className={styles.searchInput}
+            className={`${styles.searchInput} ${styles.stacked}`}
             value={draft.room}
             onChange={(e) => change({ room: e.target.value })}
           >
@@ -320,7 +318,7 @@ export function IntentStep({
           <label htmlFor="welcome-city">{C.city}</label>
           <input
             id="welcome-city"
-            className={styles.searchInput}
+            className={`${styles.searchInput} ${styles.stacked}`}
             value={draft.city}
             maxLength={ONBOARDING_CITY_MAX}
             autoComplete="address-level2"
@@ -329,7 +327,7 @@ export function IntentStep({
           <label htmlFor="welcome-pincode">{C.pincode}</label>
           <input
             id="welcome-pincode"
-            className={styles.searchInput}
+            className={`${styles.searchInput} ${styles.stacked}`}
             value={draft.pincode}
             maxLength={6}
             inputMode="numeric"
@@ -339,7 +337,7 @@ export function IntentStep({
           <label htmlFor="welcome-budget">{C.budget}</label>
           <select
             id="welcome-budget"
-            className={styles.searchInput}
+            className={`${styles.searchInput} ${styles.stacked}`}
             value={draft.budget}
             onChange={(e) => change({ budget: e.target.value })}
           >
