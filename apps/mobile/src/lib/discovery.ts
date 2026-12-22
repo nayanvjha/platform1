@@ -130,7 +130,7 @@ export function fromSavedQuery(q: SavedSearchQuery): Filters {
     ...NO_FILTERS,
     categoryId: q.category ?? null,
     localityIds: q.locality ?? [],
-    minYears: (q.years_min ?? null) as Experience,
+    minYears: q.years_min ?? null,
     budgetBand: q.budget_band ?? null,
     languages: q.languages ?? [],
     styleIds: q.style_ids ?? [],

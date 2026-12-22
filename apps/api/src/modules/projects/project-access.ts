@@ -122,6 +122,8 @@ export const PROJECT_ROUTE_NEEDS: Record<
   'GET /home-projects/:id/requirements': 'view',
   'POST /home-projects/:id/requirements/confirmations': 'view',
   'DELETE /home-projects/:id/requirements/confirmations/:key': 'view',
+  // INT-04: the caller's own jobs in the project; the service answers 404 for any other person's.
+  'GET /home-projects/:id/quotes/compare': 'owner',
   'POST /home-projects/:id/duplicate': 'owner',
   'POST /home-projects/:id/archive': 'owner',
   'POST /home-projects/:id/restore': 'owner',

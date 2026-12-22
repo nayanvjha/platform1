@@ -23,8 +23,8 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void) => jest.requireActual<typeof React>('react').useEffect(cb, []),
   useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
 }));
-const mockPick = jest.fn();
-const mockUpload = jest.fn();
+const mockPick = jest.fn<Promise<unknown>, unknown[]>();
+const mockUpload = jest.fn<Promise<unknown>, unknown[]>();
 jest.mock('@/lib/upload', () => ({
   pickImage: (...a: unknown[]) => mockPick(...a),
   uploadFile: (...a: unknown[]) => mockUpload(...a),
