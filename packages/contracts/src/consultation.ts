@@ -15,6 +15,8 @@ const isoInstant = z.iso.datetime({ offset: false });
  */
 export const CONSULTATION_MESSAGE_MAX = 500;
 export const CONSULTATION_WINDOWS_MAX = 3;
+/** Tatva AI concepts one request may share. */
+export const CONSULTATION_CONCEPTS_MAX = 5;
 /** New consultation requests per member per day (spam control). */
 export const CONSULTATION_PER_DAY = 5;
 
@@ -66,8 +68,25 @@ export const ConsultationCreate = z
     client_msg_id: id,
     /** Items ticked to share (existing grants; behind `enquiry_project_share`). Nothing by default. */
     project_share: EnquiryProjectShareInput.optional(),
+    /**
+     * FR-3: Tatva AI concepts ticked to share: versions of the homeowner's own room designs that are
+     * on `home_project_id`. Each gets the existing conversation share of that one version. Behind
+     * `enquiry_project_share`, `ai_redesign` and `sharing`.
+     */
+    concept_version_ids: z
+      .array(id)
+      .min(1)
+      .max(CONSULTATION_CONCEPTS_MAX)
+      .refine((ids) => new Set(ids).size === ids.length, { message: 'duplicate_id' })
+      .optional(),
+    /** FR-2: "Update my project too". Only when true are the answers kept on `home_project_id`. */
+    update_project: z.boolean().optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.home_project_id || !(v.concept_version_ids || v.update_project), {
+    message: 'project_required',
+    path: ['home_project_id'],
+  });
 export type ConsultationCreate = z.infer<typeof ConsultationCreate>;
 
 export const ConsultationStatus = z.enum(['requested', 'accepted', 'proposed', 'declined']);
@@ -100,9 +119,18 @@ export const ConsultationCreated = ConversationCreated.extend({
 }).strict();
 export type ConsultationCreated = z.infer<typeof ConsultationCreated>;
 
-/** The professional answers: accept one of the windows asked for, or propose another. */
+/**
+ * The professional answers: accept one of the windows asked for, or propose another. `request_id`
+ * is the request on their screen: 409 `INVALID_STATE` when the homeowner has sent a newer one.
+ */
 export const ConsultationRespond = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('accept'), window_index: z.number().int().min(0).max(2) }).strict(),
-  z.object({ action: z.literal('propose'), window: ConsultationWindow }).strict(),
+  z
+    .object({
+      action: z.literal('accept'),
+      request_id: id,
+      window_index: z.number().int().min(0).max(2),
+    })
+    .strict(),
+  z.object({ action: z.literal('propose'), request_id: id, window: ConsultationWindow }).strict(),
 ]);
 export type ConsultationRespond = z.infer<typeof ConsultationRespond>;

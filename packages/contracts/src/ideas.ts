@@ -1,6 +1,7 @@
 import { SearchText } from './discovery';
 import { ImagePair, RoomType } from './portfolio';
 import { DeclaredAi } from './provenance';
+import { IdeaSource } from './idea-source';
 import { z } from './zod';
 
 /**
@@ -147,6 +148,13 @@ export const Idea = z
     published_at: isoInstant,
     /** First-open (0.33.0, D-FO-01): a labelled staging sample; the app and web show "Sample". */
     is_sample: z.boolean(),
+    /**
+     * PT-03 (`mvx_idea_source_labels`, client feature `idea_source`): where the picture came from,
+     * from stored provenance (`ideaSourceLabel`). Absent while off or for an older client.
+     */
+    source: IdeaSource.optional(),
+    /** PT-03, with `source`: the project's area as the tile caption names it, or null. */
+    place: z.string().max(80).nullable().optional(),
   })
   .strict();
 export type Idea = z.infer<typeof Idea>;
@@ -300,6 +308,11 @@ export const RelatedIdeas = z
     data: z.array(Idea).max(8),
     seed_id: id,
     tiers_used: z.array(z.number().int().min(0).max(3)),
+    /**
+     * PT-03 (FR-5, with `source`): fewer than 4 ideas shared the seed's room, so the rail also holds
+     * ideas related by style, trade or area, and says so.
+     */
+    relaxed: z.boolean().optional(),
   })
   .strict();
 export type RelatedIdeas = z.infer<typeof RelatedIdeas>;

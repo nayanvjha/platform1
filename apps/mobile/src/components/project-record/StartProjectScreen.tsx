@@ -15,6 +15,7 @@ import { proToolsApi } from '@/lib/pro-tools';
 import { firstOf, projectRecordApi, recordProblemOf } from '@/lib/project-record';
 import { space } from '@/theme';
 import { HOME_SCREEN, START } from './copy';
+import { jobHref } from '@/lib/project-routes';
 
 const NO_BOARD = '';
 
@@ -96,7 +97,7 @@ export function StartProjectScreen({ conversationId }: { conversationId: string 
         title: trimmed,
         ...(board ? { board_id: board } : {}),
       });
-      router.replace(`/record/${project.id}/edit` as Href);
+      router.replace(jobHref(project.id, ['edit']));
     } catch (err) {
       const p = recordProblemOf(err);
       if (p.kind === 'blocked_text') setNameError(START.blocked);

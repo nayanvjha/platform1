@@ -5,10 +5,23 @@ import { firstName, monogram } from '@/components/public/copy';
 import { ActionBar, ActionCard } from '@/components/public/OpenInApp';
 import { ProfessionalExtras } from '@/components/public/ProfessionalExtras';
 import { ProfileHeader } from '@/components/public/ProfileHeader';
+import {
+  BandsSection,
+  HeaderFacts,
+  ReportAndHelp,
+  ReviewsSection,
+} from '@/components/public/ProfilePageV2';
 import { VerificationSection } from '@/components/public/VerificationSection';
 import { WorkGrid } from '@/components/public/WorkGrid';
 import { publicOrigin, storeLinks } from '@/lib/public-api';
-import { cspNonce, isDesktop, loadExtras, loadProfile } from '@/lib/public-pages';
+import {
+  cspNonce,
+  isDesktop,
+  loadExtras,
+  loadProfile,
+  loadProfilePage,
+  loadReviews,
+} from '@/lib/public-pages';
 import {
   NOT_AVAILABLE_TITLE,
   profileDescription,
@@ -73,7 +86,14 @@ export default async function ProfilePage({ params }: Params) {
   if (read.kind === 'gone') notFound();
   if (read.kind === 'failed') throw new Error('profile_unavailable');
   const p = read.data;
-  const extras = await loadExtras(p.slug);
+  // HZ-07: the page v2 reads run side by side; any one failing hides only its own section.
+  const [extras, page, reviews] = await Promise.all([
+    loadExtras(p.slug),
+    loadProfilePage(p.slug),
+    loadReviews(p.slug),
+  ]);
+  // The page v2 is on exactly when its facts route answers (404 while `mvx_profile_v2` is off).
+  const v2 = page !== null;
   const origin = publicOrigin();
   const nonce = await cspNonce();
   const desktop = await isDesktop();
@@ -84,6 +104,32 @@ export default async function ProfilePage({ params }: Params) {
   // The cover is the largest image: its fresh signed link saves the redirect hop on a page that is
   // never stored (D-P8-118); shares and structured data keep the stable route.
   if (p.cover) preload(p.cover.url, { as: 'image', fetchPriority: 'high' });
+
+  // HZ-07 FR-6 asks for a rating in the structured data from 3 reviews; D-P8-43 forbids
+  // `aggregateRating`, so none is emitted until the founder settles it (EVIDENCE/HZ-07/WALK.md).
+  const about = p.bio ? (
+    <section className={styles.section} aria-labelledby="about-title">
+      <h2 id="about-title" className="t-title-2">
+        About
+      </h2>
+      <p className={`${styles.prose} t-body-lg`}>{p.bio}</p>
+    </section>
+  ) : null;
+  const services =
+    p.services.length > 0 ? (
+      <section className={styles.section} aria-labelledby="services-title">
+        <h2 id="services-title" className="t-title-2">
+          Services
+        </h2>
+        <ul className={styles.tags}>
+          {p.services.map((s) => (
+            <li key={s.id} className={styles.tag}>
+              {s.name}
+            </li>
+          ))}
+        </ul>
+      </section>
+    ) : null;
 
   return (
     <article className={styles.page}>
@@ -109,6 +155,7 @@ export default async function ProfilePage({ params }: Params) {
       <div className={styles.layout}>
         <div className={styles.side}>
           <ProfileHeader profile={p} />
+          {v2 ? <HeaderFacts summary={reviews?.summary ?? null} page={page} /> : null}
           <div className={styles.sideCard}>
             <ActionCard
               href={open}
@@ -120,31 +167,15 @@ export default async function ProfilePage({ params }: Params) {
           </div>
         </div>
         <div className={styles.main}>
-          {p.bio ? (
-            <section className={styles.section} aria-labelledby="about-title">
-              <h2 id="about-title" className="t-title-2">
-                About
-              </h2>
-              <p className={`${styles.prose} t-body-lg`}>{p.bio}</p>
-            </section>
-          ) : null}
-          {p.services.length > 0 ? (
-            <section className={styles.section} aria-labelledby="services-title">
-              <h2 id="services-title" className="t-title-2">
-                Services
-              </h2>
-              <ul className={styles.tags}>
-                {p.services.map((s) => (
-                  <li key={s.id} className={styles.tag}>
-                    {s.name}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+          {v2 ? <VerificationSection verification={p.verification} /> : null}
+          {about}
+          {services}
+          {v2 ? <BandsSection page={page} /> : null}
           <ProfessionalExtras extras={extras} profile={p} />
           <WorkGrid projects={p.projects} hrefFor={(id) => projectPath(p.slug, id)} />
-          <VerificationSection verification={p.verification} />
+          {/* HZ-05: reviews show whenever their own switch is on (the route answers). */}
+          <ReviewsSection reviews={reviews} />
+          {v2 ? null : <VerificationSection verification={p.verification} />}
           <ActionCard
             href={open}
             firstName={first}
@@ -154,6 +185,7 @@ export default async function ProfilePage({ params }: Params) {
             outlined
             heading
           />
+          {v2 ? <ReportAndHelp appHref={open} /> : null}
         </div>
       </div>
       {desktop ? null : <ActionBar href={open} firstName={first} />}

@@ -38,12 +38,17 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'account/portfolio-requests/[id]': null,
   // TC-6a (D-TC-95): ST-05 Interests.
   'account/interests': 'ST-05',
+  // PT-01 taste step and Your taste: no analytics screen id yet (the ScreenId list is a contract).
+  'account/taste': null,
+  'account/taste-step': null,
   ai: 'AI-01',
   // P2.7 credits ledger (042-043): no analytics screen id yet (the ScreenId list is a contract).
   'ai/credits': null,
   'ai/history': 'AI-10',
   // The link for one AI design lands in AI-10 (A1, D-A1-26).
   'ai/designs/[id]': 'AI-10',
+  // AI-01 (MVX) Redesign my room: no analytics screen id yet (the ScreenId list is a contract).
+  'ai/designer': null,
   // TB2.4: the room photo and the reading of it.
   'ai/room-photo': 'AI-02',
   'ai/room/[id]': 'AI-03',
@@ -72,6 +77,12 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // SMC-26 "Request supplier quotes": no analytics screen id yet (the ScreenId list is a contract).
   'boards/[id]/quotes': null,
   'boards/[id]/share': 'B-05',
+  // PT-08 publish a board (SCR-17): no analytics screen id yet (the ScreenId list is a contract).
+  'boards/[id]/publish': null,
+  // PT-05: invitations and boards shared with me; joining by an invite link.
+  'boards/invitations': 'B-08',
+  'boards/join/[token]': 'B-08',
+  'boards/member/[id]': 'B-02',
   'boards/[id]/preview': 'B-06',
   'boards/[id]/canvas': 'B-04',
   'boards/[id]/present': 'B-07',
@@ -85,6 +96,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // G-17: a canvas document by id draws the same canvas screen as boards/[id]/canvas.
   'canvases/[id]': 'B-04',
   canvases: 'B-04',
+  moodboards: 'B-04',
   // Design Studio Phase 1 (28-DESIGN-STUDIO doc 07).
   studio: 'ST-01',
   'studio/[id]': 'ST-02',
@@ -151,6 +163,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'pro/verification/documents': 'P-06',
   'pro/verification': 'P-11',
   'professionals/[slug]': 'H-32',
+  // HZ-05: the one-time review link screen; no screen id yet (the ScreenId list is a contract).
+  'review/[token]': null,
   'professionals/[slug]/work/[projectId]': 'H-34',
   'projects/[id]': 'H-34',
   // dp-search: universal search over Projects, Ideas, People and Collections (038-040).

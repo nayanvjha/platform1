@@ -39,7 +39,7 @@ import {
   HubItems,
   HubRooms,
 } from '../projects/HubSections';
-import { ProjectThumb, useToken } from '../projects/ProjectThumb';
+import { ProjectCover, useToken } from '../projects/ProjectThumb';
 import { useProjectBoards } from '../projects/project-boards';
 import { brainApi, ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
@@ -53,11 +53,13 @@ import {
 import { DateField } from '../project-record/MilestoneParts';
 import { BottomSheet } from '../Overlays';
 import { PushedScreen } from '../PushedScreen';
+import { DeniedPanel } from '../states/StateKit';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { PLAN_APP } from './copy';
 import { RequirementsList } from './RequirementsList';
+import { jobHref, projectActivityHref, projectHref } from '@/lib/project-routes';
 
 const enc = encodeURIComponent;
 
@@ -108,6 +110,8 @@ export const homeProjectApi = {
 export const TEAM_APP = localised({
   en: {
     title: 'People and checklist',
+    /** UX-03: the title over the denied panel, which never names the page it could not open. */
+    projectTitle: 'Project',
     people: 'People on this project',
     you: 'You',
     role: {
@@ -185,6 +189,7 @@ export const TEAM_APP = localised({
   } as const,
   hi: {
     title: 'लोग और काम की सूची',
+    projectTitle: 'प्रोजेक्ट',
     people: 'इस प्रोजेक्ट के लोग',
     you: 'आप',
     role: {
@@ -567,6 +572,21 @@ export function HomeProjectScreen({
   const member = !!me && me.role !== 'owner' && me.role !== 'professional';
   const ownerName = people.data?.people.find((p) => p.role === 'owner')?.first_name ?? null;
 
+  // UX-03: an unknown project, or one this member is not in (the server answers 404 for both and
+  // 403 for a removed member), is never "try again": it is the kit's denied panel with Back.
+  const shut =
+    !detail.data &&
+    detail.error instanceof ApiError &&
+    (detail.error.status === 404 || detail.error.status === 403);
+  if (shut) {
+    const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
+    return (
+      <PushedScreen title={TEAM_APP.projectTitle} onBack={leave}>
+        <DeniedPanel onBack={leave} />
+      </PushedScreen>
+    );
+  }
+
   if (mode === 'rooms') {
     return (
       <PushedScreen
@@ -675,9 +695,7 @@ export function HomeProjectScreen({
         <Button
           label={TEAM_APP.invitePeople}
           variant="secondary"
-          onPress={() =>
-            router.push({ pathname: '/home-projects/[id]', params: { id, view: 'files' } })
-          }
+          onPress={() => router.push(projectHref(id, { view: 'files' }))}
         />
       ) : null}
     </View>
@@ -722,10 +740,7 @@ export function HomeProjectScreen({
           title={SPINE_COPY.memberActivity}
           onPress={() => {
             setMemberMenu(false);
-            router.push({
-              pathname: '/home-projects/activity/[id]',
-              params: { id, ...(projectName ? { name: projectName } : {}) },
-            });
+            router.push(projectActivityHref(id, { name: projectName || undefined }));
           }}
           testID="member-activity"
         />
@@ -736,7 +751,7 @@ export function HomeProjectScreen({
             supporting={SPINE_COPY.memberFilesSub}
             onPress={() => {
               setMemberMenu(false);
-              router.push({ pathname: '/home-projects/[id]', params: { id, view: 'files' } });
+              router.push(projectHref(id, { view: 'files' }));
             }}
             testID="member-files"
           />
@@ -763,17 +778,13 @@ export function HomeProjectScreen({
           professional={job?.professional_name ?? proPerson?.first_name ?? null}
           role={me ? TEAM_APP.role[me.role] : null}
           activeAt={card.data?.last_activity_at ?? detail.data.updated_at}
-          cover={card.data?.cover_file_id ? <ProjectThumb id={id} hasCover token={token} /> : null}
+          cover={card.data?.cover_file_id ? <ProjectCover id={id} hasCover token={token} /> : null}
           onRooms={() => setMode('rooms')}
           onBudget={() => {
             setMode('brief');
             setBriefTab('budget');
           }}
-          onProfessional={
-            owner && job
-              ? () => router.push({ pathname: '/record/[id]', params: { id: job.id } })
-              : undefined
-          }
+          onProfessional={owner && job ? () => router.push(jobHref(job.id)) : undefined}
         />
       ) : null}
       {owner && detail.data ? (
@@ -826,7 +837,7 @@ export function HomeProjectScreen({
                 key={j.id}
                 title={j.title}
                 supporting={jobLine(j)}
-                onPress={() => router.push({ pathname: '/record/[id]', params: { id: j.id } })}
+                onPress={() => router.push(jobHref(j.id))}
                 testID={`project-job-${j.id}`}
               />
             ) : (

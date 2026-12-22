@@ -267,7 +267,7 @@ const k = StyleSheet.create({
   dot: {
     width: space[16],
     height: space[16],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     borderWidth: size.hairline,
     borderColor: c.borderSubtle,
   },

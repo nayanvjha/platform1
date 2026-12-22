@@ -19,6 +19,7 @@ import type { IconName } from '@tatva/icons';
 import { api } from './api';
 import { NoContent } from './auth';
 import { featureState, type Features } from './features';
+import { projectItemHref } from './project-routes';
 
 /**
  * G-10: the project spine on the phone (HP-01 Projects, HP-02 a project, HP-03 Library). The same
@@ -245,6 +246,8 @@ export const SPINE_COPY = {
   /** 020: the "New project" sheet. */
   newProject: 'New project',
   newProjectEntry: 'New project',
+  /** UX-03: why New project is off without a connection. */
+  newProjectOffline: "You're offline. Connect to start a project.",
   projectName: 'Project name',
   projectNameEmpty: 'Give the project a name.',
   create: 'Create',
@@ -371,7 +374,7 @@ export function assetRoute(a: ProjectAsset): string | undefined {
   if (a.kind === 'board') return `/boards/${a.ref_id}`;
   if (a.kind === 'plan_version') return `/plans/${a.ref_id}`;
   if (a.kind === 'product') return `/products/${a.ref_id}`;
-  if (pictureOfAsset(a)) return `/home-projects/item/${a.id}?project=${a.project_id}`;
+  if (pictureOfAsset(a)) return projectItemHref(a.id, a.project_id);
   return undefined;
 }
 

@@ -15,7 +15,7 @@
  * content moves the sheet.
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -86,6 +86,7 @@ export function WorkspaceSheet({
   children,
   footer,
   footerAvoidsKeyboard = false,
+  followEnd = false,
   testID = 'ws-sheet',
 }: {
   snap: SheetSnap;
@@ -101,9 +102,23 @@ export function WorkspaceSheet({
    * for the keyboard by itself.
    */
   footerAvoidsKeyboard?: boolean;
+  /**
+   * AI-08 follow-up (phone walk): the content is a conversation, oldest first. The sheet shows its
+   * newest message when it opens and as replies arrive, unless the member has scrolled up to read.
+   */
+  followEnd?: boolean;
   testID?: string;
 }) {
   const { height } = useWindowDimensions();
+  const scrollRef = useRef<ScrollView>(null);
+  // Whether the member is reading the newest message (true until they scroll up).
+  const atEnd = useRef(true);
+  useEffect(() => {
+    if (followEnd && snap !== 'peek') {
+      atEnd.current = true;
+      scrollRef.current?.scrollToEnd({ animated: false });
+    }
+  }, [followEnd, snap]);
   const insets = useSafeAreaInsets();
   const [footerH, setFooterH] = useState(0);
   const peek = footerH > 0 ? size.target + footerH : SHEET_PEEK;
@@ -224,8 +239,18 @@ export function WorkspaceSheet({
         <View style={[s.bodyWrap, bodyLift > 0 && { marginBottom: bodyLift }]}>
           <GestureDetector gesture={scroll}>
             <ScrollView
+              ref={scrollRef}
               testID="ws-sheet-scroll"
               scrollEnabled={snap === 'full'}
+              scrollEventThrottle={100}
+              onScroll={(e) => {
+                const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+                atEnd.current =
+                  contentOffset.y + layoutMeasurement.height >= contentSize.height - space[48];
+              }}
+              onContentSizeChange={() => {
+                if (followEnd && atEnd.current) scrollRef.current?.scrollToEnd({ animated: false });
+              }}
               keyboardShouldPersistTaps="handled"
               automaticallyAdjustKeyboardInsets
               contentContainerStyle={s.body}
@@ -262,8 +287,8 @@ const s = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: c.bgSubtle,
-    borderTopLeftRadius: radius.card,
-    borderTopRightRadius: radius.card,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
     borderTopWidth: size.hairline,
     borderColor: c.borderSubtle,
     elevation: 8,

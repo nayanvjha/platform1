@@ -35,7 +35,9 @@ import { Dialog } from '../Overlays';
 import { InvitePerson } from './InvitePerson';
 import { JOURNEY_APP, JourneyCard } from './JourneyCard';
 import { useNewProject } from './NewProjectSheet';
+import { ProjectCover, useToken } from './ProjectThumb';
 import { ProjectMenuButton, useProjectActions } from './ProjectActions';
+import { projectHref } from '@/lib/project-routes';
 
 type Load<T> =
   { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'gone' } | { kind: 'failed' };
@@ -255,7 +257,7 @@ export function SpineProjectsScreen({
                   icon="project"
                   title={p.name}
                   supporting={`${p.asset_count} ${p.asset_count === 1 ? 'item' : 'items'}${p.role === 'owner' ? '' : ` · ${ROLE_LABEL[p.role]}`}`}
-                  onPress={() => router.push(`/home-projects/${p.id}` as never)}
+                  onPress={() => router.push(projectHref(p.id))}
                   testID="project-row"
                 />
               </ManagedRow>
@@ -317,6 +319,7 @@ export function SpineProjectsScreen({
 /** HP-02: one project, its assets by kind, and the People section (replacing the older people view). */
 export function SpineProjectScreen({ id }: { id: string }) {
   const features = useFeatureSnapshot();
+  const token = useToken();
   const [head, setHead] = useState<Load<SpineProject>>({ kind: 'loading' });
   const [assets, setAssets] = useState<ProjectAsset[]>([]);
   const [counts, setCounts] = useState<Partial<Record<ProjectAssetKind, number>>>({});
@@ -430,6 +433,7 @@ export function SpineProjectScreen({ id }: { id: string }) {
     ).every((k) => featureOn(features, k));
   return (
     <PushedScreen title={p.name}>
+      <ProjectCover id={id} hasCover={p.cover_file_id !== null} token={token} />
       {featureOn(features, 'smc_journey') ? (
         <JourneyCard
           id={id}
