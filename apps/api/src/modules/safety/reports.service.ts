@@ -53,7 +53,7 @@ interface Resolved {
 
 /** The report target as `moderation_target` names it (07 §4). */
 const MODERATION_TARGET: Record<
-  Exclude<ReportTarget, 'user' | 'board' | 'ai_output' | 'library_design' | 'project'>,
+  Exclude<ReportTarget, 'user' | 'board' | 'ai_output' | 'library_design' | 'project' | 'review'>,
   string
 > = {
   message: 'message',
@@ -369,6 +369,21 @@ export class ReportsService {
           subjectUserId: j.homeowner === me ? j.pro : j.homeowner,
         };
       }
+      case 'review': {
+        // HZ-05: a published review of a professional, by its id, while `mvx_reviews` is on. Its
+        // author is the subject and gets SELF_TARGET; held, removed or unknown reviews are 404 (a
+        // report never confirms a hidden review exists). The professional uses the dispute route.
+        const sw = SETTING.mvxReviewsFeatures;
+        if (!(await this.settings.get(sw.key, sw.schema)).enabled) throw new ApiError('NOT_FOUND');
+        const r = await one<{ author: string; pro: string; published: boolean }>(sql`
+          SELECT r.author_user_id AS author, pr.user_id AS pro, r.status = 'published' AS published
+            FROM professional_reviews r
+            JOIN professionals pr ON pr.id = r.professional_id AND pr.deleted_at IS NULL
+           WHERE r.id = ${body.target_id!}`);
+        if (!r || !r.published) throw new ApiError('NOT_FOUND');
+        if (r.author === me || r.pro === me) throw new ApiError('SELF_TARGET');
+        return { targetType: 'review', targetId: body.target_id!, subjectUserId: r.author };
+      }
       case 'user': {
         const u = await one<{ user_id: string }>(
           body.professional_id
@@ -462,6 +477,7 @@ export class ReportsService {
       t.targetType === 'ai_output' ||
       t.targetType === 'library_design' ||
       t.targetType === 'project' ||
+      t.targetType === 'review' ||
       t.subjectUserId === null
     )
       return;

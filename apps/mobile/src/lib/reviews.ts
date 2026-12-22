@@ -109,6 +109,8 @@ export const REVIEW_COPY = {
   removed: 'Removed by Tatva.',
   edited: (day: string) => `Edited ${day}`,
   verifiedJob: 'Verified job',
+  report: 'Report this review',
+  reportThanks: 'Thanks. Our team will review this review.',
   newOnTatva: 'New on Tatva',
   count: (n: number) => (n === 1 ? '1 review' : `${n} reviews`),
   ratingLine: (avg: number, n: number) =>
