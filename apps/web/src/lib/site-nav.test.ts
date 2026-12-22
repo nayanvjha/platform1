@@ -152,5 +152,14 @@ describe('editorial website links (G-04)', () => {
     expect(
       siteFeaturesFrom(flags(['web_member_shell']), { WEB_MEMBER_SIGNIN: 'on' }).consultation,
     ).toBeUndefined();
+    // FR-3: sharing from a project keeps its own switch, and a concept needs two more.
+    const env = { WEB_MEMBER_SIGNIN: 'on' };
+    const base = ['mvx_consultation', 'web_member_shell'] as const;
+    expect(siteFeaturesFrom(on, env).consultationShare).toBeUndefined();
+    const share = siteFeaturesFrom(flags([...base, 'enquiry_project_share', 'sharing']), env);
+    expect(share.consultationShare).toBe(true);
+    expect(share.consultationConcepts).toBeUndefined();
+    const all = flags([...base, 'enquiry_project_share', 'sharing', 'ai_redesign']);
+    expect(siteFeaturesFrom(all, env).consultationConcepts).toBe(true);
   });
 });

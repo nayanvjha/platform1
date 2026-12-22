@@ -14,7 +14,8 @@ export const dynamic = 'force-dynamic';
 /** HZ-09 FR-6: the consultation request to one professional (404 while `mvx_consultation` is off). */
 export default async function EnquirePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  if (!(await siteFeatures()).consultation) notFound();
+  const features = await siteFeatures();
+  if (!features.consultation) notFound();
   const read = await loadProfile(slug);
   if (read.kind === 'moved') permanentRedirect(`/professionals/${read.slug}/enquire`);
   if (read.kind === 'failed') throw new Error('profile_unavailable');
@@ -26,6 +27,8 @@ export default async function EnquirePage({ params }: { params: Promise<{ slug: 
       professionalName={p.display_name}
       slug={p.slug}
       replies={replyTime(p.first_reply_median_s)}
+      share={features.consultationShare === true}
+      concepts={features.consultationConcepts === true}
     />
   );
 }

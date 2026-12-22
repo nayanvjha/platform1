@@ -1,0 +1,220 @@
+'use client';
+
+import {
+  CONSULTATION_CONCEPTS_MAX,
+  ENQUIRY_SHARE_MAX_BOARDS,
+  ENQUIRY_SHARE_MAX_PLANS,
+  HomeProjectDetail,
+  ProjectAssetList,
+  SpineProjectList,
+  type SpineProject,
+} from '@tatva/contracts';
+import { useEffect, useState } from 'react';
+import { memberFetch } from '@/lib/member-api';
+import styles from '../plan-studio/studio.module.css';
+import { CONSULT_COPY } from './consultation-copy';
+import {
+  NO_PROJECT,
+  NO_TICKS,
+  projectBody,
+  type ProjectBody,
+  type ShareOptions,
+  type Ticks,
+} from './consultation-project';
+
+const enc = encodeURIComponent;
+
+/** What the project really has to share; null when it cannot be read. */
+async function loadOptions(projectId: string, concepts: boolean): Promise<ShareOptions | null> {
+  const assets = (q: string) =>
+    memberFetch(`/home-projects/${enc(projectId)}/assets?${q}&limit=60`, ProjectAssetList);
+  const [detail, boards, made] = await Promise.all([
+    memberFetch(`/home-projects/${enc(projectId)}`, HomeProjectDetail),
+    assets('kind=board'),
+    concepts ? assets('kind=redesign_version&made_with_ai=true') : null,
+  ]);
+  if (!boards.ok || (made && !made.ok)) return null;
+  // Plan Studio off (404): the project simply offers no brief and no plans, as on the phone.
+  if (!detail.ok && detail.status !== 404) return null;
+  const items = (list: ProjectAssetList) =>
+    list.data
+      .filter((a) => a.available && a.ref_id)
+      .map((a) => ({ id: a.ref_id!, title: a.title }));
+  return {
+    brief: detail.ok && detail.data.brief !== null,
+    boards: items(boards.data),
+    plans: detail.ok
+      ? detail.data.plans
+          .filter((p) => p.current_version >= 1)
+          .map((p) => ({ id: p.id, title: `${p.title}, version ${p.current_version}` }))
+      : [],
+    concepts: made?.ok ? items(made.data) : [],
+  };
+}
+
+/**
+ * HZ-09 FR-2 and FR-3 on the web: the member's own project behind the request. Linking it is seen by
+ * the member only. "Update my project too" and every item to share start unticked; what is not ticked
+ * is never sent. Draws nothing for a guest or a member with no project.
+ */
+export function ProjectPart({
+  share,
+  concepts,
+  onChange,
+}: {
+  /** `enquiry_project_share` is on. */
+  share: boolean;
+  /** Tatva AI concepts can be shared too. */
+  concepts: boolean;
+  onChange: (body: ProjectBody) => void;
+}) {
+  const [projects, setProjects] = useState<SpineProject[]>([]);
+  const [id, setId] = useState('');
+  const [update, setUpdate] = useState(false);
+  const [loaded, setLoaded] = useState<{ id: string; options: ShareOptions | null } | null>(null);
+  const [ticks, setTicks] = useState<Ticks>(NO_TICKS);
+  const project = projects.find((p) => p.id === id) ?? null;
+  // Only the owner can share from a project.
+  const canShare = share && project?.role === 'owner';
+
+  useEffect(() => {
+    let live = true;
+    void memberFetch('/me/projects', SpineProjectList).then((r) => {
+      if (!live || !r.ok) return;
+      const mine = r.data.data.filter(
+        (p) => !p.invite_id && (p.role === 'owner' || p.role === 'editor'),
+      );
+      setProjects(mine);
+      setId(mine[0]?.id ?? '');
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!canShare) return;
+    let live = true;
+    void loadOptions(id, concepts).then((options) => {
+      if (live) setLoaded({ id, options });
+    });
+    return () => {
+      live = false;
+    };
+  }, [canShare, id, concepts]);
+
+  const options = canShare && loaded?.id === id ? loaded.options : null;
+  useEffect(() => {
+    onChange(id ? projectBody(id, update, options, ticks) : NO_PROJECT);
+  }, [id, update, options, ticks, onChange]);
+
+  if (projects.length === 0) return null;
+  const toggle = (key: 'boards' | 'plans' | 'concepts', item: string) =>
+    setTicks((t) => ({
+      ...t,
+      [key]: t[key].includes(item) ? t[key].filter((x) => x !== item) : [...t[key], item],
+    }));
+  const group = (key: 'boards' | 'plans' | 'concepts', label: string, max: number) =>
+    options?.[key].map((x) => (
+      <Tick
+        key={x.id}
+        label={`${label}: ${x.title}`}
+        checked={ticks[key].includes(x.id)}
+        disabled={ticks[key].length >= max && !ticks[key].includes(x.id)}
+        onChange={() => toggle(key, x.id)}
+      />
+    ));
+  const nothing =
+    options &&
+    !options.brief &&
+    options.boards.length + options.plans.length + options.concepts.length === 0;
+  return (
+    <section
+      aria-label={CONSULT_COPY.project}
+      style={{ display: 'grid', gap: 'var(--tv-space-12)' }}
+      data-testid="consult-project"
+    >
+      <label className={styles.field}>
+        <span>{CONSULT_COPY.project}</span>
+        <select
+          className={styles.select}
+          value={id}
+          onChange={(e) => {
+            setId(e.target.value);
+            setUpdate(false);
+            setTicks(NO_TICKS);
+          }}
+        >
+          <option value="">{CONSULT_COPY.noProject}</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <span className={styles.caption}>{CONSULT_COPY.projectHint}</span>
+      </label>
+      {project ? (
+        <Tick
+          label={CONSULT_COPY.updateProject}
+          hint={CONSULT_COPY.updateProjectHint(project.name)}
+          checked={update}
+          onChange={() => setUpdate(!update)}
+        />
+      ) : null}
+      {canShare ? (
+        <fieldset
+          style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 'var(--tv-space-8)' }}
+        >
+          <legend>{CONSULT_COPY.share}</legend>
+          {loaded?.id !== id ? <p className={styles.muted}>{CONSULT_COPY.loading}</p> : null}
+          {loaded?.id === id && !loaded.options ? (
+            <p className={styles.muted}>{CONSULT_COPY.shareFailed}</p>
+          ) : null}
+          {options?.brief ? (
+            <Tick
+              label={CONSULT_COPY.shareBrief}
+              checked={ticks.brief}
+              onChange={() => setTicks((t) => ({ ...t, brief: !t.brief }))}
+            />
+          ) : null}
+          {group('boards', 'Board', ENQUIRY_SHARE_MAX_BOARDS)}
+          {group('plans', 'Plan', ENQUIRY_SHARE_MAX_PLANS)}
+          {group('concepts', 'Tatva AI concept', CONSULTATION_CONCEPTS_MAX)}
+          {nothing ? <p className={styles.muted}>{CONSULT_COPY.nothingToShare}</p> : null}
+        </fieldset>
+      ) : null}
+    </section>
+  );
+}
+
+function Tick({
+  label,
+  hint,
+  checked,
+  disabled = false,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <div>
+      <label
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 'var(--tv-space-8)',
+          minHeight: 'var(--tv-space-48)',
+        }}
+      >
+        <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
+        <span>{label}</span>
+      </label>
+      {hint ? <p className={styles.caption}>{hint}</p> : null}
+    </div>
+  );
+}

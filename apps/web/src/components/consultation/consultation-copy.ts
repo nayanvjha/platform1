@@ -28,6 +28,20 @@ export const CONSULT_COPY = {
   message: 'Your message (optional, up to 500 characters)',
   messageHint: 'Do not put a phone number here.',
   sharedNothing: 'Nothing from your project is shared. Only these answers are sent.',
+  sharedTicked: 'Only these answers and what you ticked are sent.',
+  project: 'Your project',
+  noProject: 'No project',
+  projectHint: 'Linked for you only. The professional does not see the project.',
+  updateProject: 'Update my project too',
+  updateProjectHint: (name: string) =>
+    `Keeps the room, area, budget, start and pincode on ${name}.`,
+  share: 'Share from this project (optional)',
+  shareBrief: 'The brief',
+  shareFailed: 'Could not read what this project has to share. You can still send the request.',
+  nothingToShare: 'This project has nothing to share yet.',
+  conceptChecking: 'A concept you ticked is still being checked. Untick it, or try again later.',
+  notOnProject: 'Something you ticked is no longer on this project. Choose again.',
+  archived: 'This project is archived. Choose another, or send without it.',
   send: 'Send request',
   sending: 'Sending',
   choose: 'Choose',
@@ -100,8 +114,20 @@ export const PART_LABELS = {
 } as const;
 
 /** The words for a refused send, by the server's error code. */
-export function sendRefusal(status: number, code: string): string {
+export function sendRefusal(
+  status: number,
+  code: string,
+  details: Record<string, unknown> = {},
+): string {
   switch (code) {
+    case 'AI_OUTPUT_UNDER_REVIEW':
+      return CONSULT_COPY.conceptChecking;
+    case 'PROJECT_ARCHIVED':
+      return CONSULT_COPY.archived;
+    case 'VALIDATION_FAILED':
+      return JSON.stringify(details).includes('not_on_project')
+        ? CONSULT_COPY.notOnProject
+        : CONSULT_COPY.failed;
     case 'CONVERSATION_CLOSED':
       return CONSULT_COPY.closed;
     case 'BLOCKED':

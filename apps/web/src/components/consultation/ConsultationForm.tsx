@@ -18,6 +18,8 @@ import { signInHref } from '../sharing/return-path';
 import { BUDGET_BANDS } from '@/lib/pro-registration';
 import { readDraft, writeDraft } from './consultation-draft';
 import { consultationApi } from './consultation-client';
+import { NO_PROJECT, type ProjectBody } from './consultation-project';
+import { ProjectPart } from './ProjectPart';
 import {
   CONSULT_COPY,
   PART_LABELS,
@@ -29,8 +31,8 @@ import {
 /**
  * HZ-09 (web): the structured consultation request to one professional. The answers are checked in
  * words before sending; one idempotency key per set of answers; on success the thread opens. The
- * answers stay in this tab until sent, so signing in or a reload does not lose them. Nothing
- * from the member's project is shared here (the share ticks stay behind `enquiry_project_share`).
+ * answers stay in this tab until sent, so signing in or a reload does not lose them. The ticks about
+ * the member's project are not kept: each is given again for each request (ProjectPart).
  * Behind `mvx_consultation`. TODO(UX-03): replace the plain states with the shared states kit.
  */
 export function ConsultationForm({
@@ -38,12 +40,18 @@ export function ConsultationForm({
   professionalName,
   slug,
   replies,
+  share = false,
+  concepts = false,
 }: {
   professionalId: string;
   professionalName: string;
   slug: string;
   /** The professional's usual reply time, in words; null when there is no figure yet. */
   replies: string | null;
+  /** `enquiry_project_share` is on: the owner may tick things from a project to share. */
+  share?: boolean;
+  /** Tatva AI concepts too (`ai_redesign` and `sharing`). */
+  concepts?: boolean;
 }) {
   const router = useRouter();
   const [room, setRoom] = useState<RoomType | ''>('');
@@ -54,6 +62,7 @@ export function ConsultationForm({
   const [mode, setMode] = useState<ConsultationMode>('message_first');
   const [windows, setWindows] = useState<ConsultationWindow[]>([]);
   const [message, setMessage] = useState('');
+  const [project, setProject] = useState<ProjectBody>(NO_PROJECT);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -115,6 +124,7 @@ export function ConsultationForm({
       mode,
       windows: asked,
       ...(message.trim() ? { message: message.trim() } : {}),
+      ...project,
     };
     const answers = JSON.stringify(body);
     if (attempt.current?.answers !== answers)
@@ -132,7 +142,7 @@ export function ConsultationForm({
     }
     if (r.status === 404) setOff(true);
     else if (r.status === 401) setSignedOut(true);
-    else setProblem(sendRefusal(r.status, r.code));
+    else setProblem(sendRefusal(r.status, r.code, r.details));
   }
 
   if (off)
@@ -284,7 +294,12 @@ export function ConsultationForm({
           />
           <span className={styles.caption}>{CONSULT_COPY.messageHint}</span>
         </label>
-        <p className={styles.muted}>{CONSULT_COPY.sharedNothing}</p>
+        <ProjectPart share={share} concepts={concepts} onChange={setProject} />
+        <p className={styles.muted} data-testid="consult-shared">
+          {project.project_share || project.concept_version_ids
+            ? CONSULT_COPY.sharedTicked
+            : CONSULT_COPY.sharedNothing}
+        </p>
         {problem ? (
           <p role="alert" className={styles.error}>
             {problem}
