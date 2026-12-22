@@ -671,7 +671,8 @@ export class AdminVerificationService {
         action: 'professional.claim_decision',
         entityType: 'professional_claim',
         entityId: claim.id,
-        before: { state: claim.state, value: claim.value },
+        // Never the value: it is erased with the account, the audit log is not.
+        before: { state: claim.state },
         after: { state: row!.state, reason_code: row!.reasonCode },
       });
       return claimView(row!);

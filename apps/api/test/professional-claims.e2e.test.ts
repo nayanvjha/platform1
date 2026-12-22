@@ -113,6 +113,11 @@ describe('HZ-03 professional claims', () => {
        WHERE action = 'professional.claim_decision' AND actor_type = 'staff'
          AND entity_id IN (${coa.id}, ${gst.id})`;
     expect(audits!.n).toBe(2);
+    const [kept] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM audit_log
+       WHERE entity_id IN (${coa.id}, ${gst.id})
+         AND concat(before::text, after::text) LIKE '%value%'`;
+    expect(kept!.n).toBe(0);
   });
 
   it('a changed verified value goes back to submitted (FR-7); resubmitting a rejected one too', async () => {

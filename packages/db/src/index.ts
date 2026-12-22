@@ -13,6 +13,7 @@ export * from './blocks';
 export * from './leads';
 export * from './lead-stage';
 export * from './portfolio-hold';
+export * from './portfolio-consent';
 export * from './waiting-image';
 export * from './roles';
 export * from './sitemap';

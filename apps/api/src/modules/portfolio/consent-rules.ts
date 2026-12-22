@@ -1,25 +1,16 @@
-import { createHash } from 'node:crypto';
+import { type ConsentContentFacts, consentContentSha256 } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
 import type { LatestConsent } from './import-rules';
 import type { LoadedProject, Runner } from './portfolio-views';
+
+export { type ConsentContentFacts, consentContentSha256 };
 
 /**
  * P2.6 design parity (screens 092 and 093): the rules shared by the consent routes and the publish
  * path. A request freezes what was asked as a hash of the words and the photos; the portfolio
  * project still matches the request while the hash of its current state is the same.
  */
-
-/** The parts of a portfolio project a homeowner agrees to: the words and the photos. */
-export interface ConsentContentFacts {
-  title: string;
-  description: string | null;
-  roomType: string | null;
-  year: number | null;
-  localityId: string | null;
-  aiEdited: boolean;
-  images: { id: string; caption: string | null }[];
-}
 
 /** The facts of a loaded portfolio project that a request freezes. */
 export function contentFactsOf(lp: LoadedProject): ConsentContentFacts {
@@ -31,24 +22,10 @@ export function contentFactsOf(lp: LoadedProject): ConsentContentFacts {
     localityId: lp.project.localityId,
     aiEdited: lp.project.aiEdited,
     images: lp.images.map((li) => ({ id: li.image.id, caption: li.image.caption })),
+    areaSqft: lp.project.areaSqft,
+    budgetBand: lp.project.jobBudgetBand,
+    scope: lp.project.scope,
   };
-}
-
-/** sha256 over a stable JSON of the facts; image order does not count, captions do. */
-export function consentContentSha256(f: ConsentContentFacts): string {
-  const images = [...f.images]
-    .map((i) => [i.id, i.caption ?? null] as const)
-    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-  const stable = JSON.stringify({
-    t: f.title,
-    d: f.description ?? null,
-    r: f.roomType ?? null,
-    y: f.year ?? null,
-    l: f.localityId ?? null,
-    a: f.aiEdited,
-    i: images,
-  });
-  return createHash('sha256').update(stable).digest('hex');
 }
 
 /** Why a publish is refused because of a consent request, or null when nothing stands in the way. */

@@ -104,6 +104,10 @@ describe('ProChecklist', () => {
     });
     expect(host.textContent).toContain('Only you can see this preview');
     expect(host.textContent).toContain('Not verified yet');
+    // FR-4: the card as the directory lists it, then the profile and the first project.
+    expect(host.textContent).toContain('Your card in the directory');
+    expect(host.textContent).toContain(profile.primary_category.name);
+    expect(host.textContent).toContain('Your first project');
   });
 
   it('asks a signed-out visitor to sign in', async () => {

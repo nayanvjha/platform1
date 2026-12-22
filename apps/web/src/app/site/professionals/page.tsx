@@ -4,13 +4,12 @@ import {
   LocalityList,
   ProfessionalList,
   StyleList,
-  type DirectoryCard,
+  type DirectoryCard as DirectoryResult,
 } from '@tatva/contracts';
 import { loadCardBadges } from '@/lib/public-pages';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { SiteImage } from '@/components/images/SiteImage';
-import { SIZES } from '@/components/images/site-image';
+import { DirectoryCard } from '@/components/public/DirectoryCard';
 import { EmptyState } from '@/components/states/EmptyState';
 import {
   activeFilterCount,
@@ -20,8 +19,6 @@ import {
   directoryRequest,
   FILTER_WORDS,
   LANGUAGE_OPTIONS,
-  priceLine,
-  ratingLine,
   withoutQuery,
 } from '@/lib/directory-filters';
 import { publicPost, publicRead } from '@/lib/public-api';
@@ -73,7 +70,7 @@ export default async function ProfessionalsPage({
     siteFeatures(),
   ]);
   if (res.kind === 'failed') throw new Error(`professionals list ${res.status}`);
-  const list: (ProfessionalList['data'][number] & Partial<DirectoryCard>)[] =
+  const list: (ProfessionalList['data'][number] & Partial<DirectoryResult>)[] =
     res.kind === 'ok' ? res.data.data : [];
   const next = res.kind === 'ok' ? res.data.next_cursor : null;
   const relax = v2 && res.kind === 'ok' ? ((res.data as DirectoryList).meta?.relax ?? []) : [];
@@ -285,44 +282,12 @@ export default async function ProfessionalsPage({
           <ul className={styles.grid} data-testid="professionals-list">
             {list.map((p, i) => (
               <li key={p.id}>
-                <Link href={profilePath(p.slug)} className={styles.card}>
-                  {p.cover ? (
-                    <SiteImage
-                      fileId={p.cover.file_id}
-                      alt={p.cover.alt}
-                      ratio="landscape"
-                      sizes={SIZES.third}
-                      priority={i === 0 && !cursor}
-                    />
-                  ) : (
-                    <span className={styles.noCover} aria-hidden="true" />
-                  )}
-                  <span className="t-title-3">{p.display_name}</span>
-                  <span className={styles.meta}>
-                    {p.primary_category.name}
-                    {p.localities[0] ? ` · ${p.localities[0].name}` : ''}
-                    {p.is_sample ? ' · Sample' : ''}
-                  </span>
-                  {badges.has(p.id) && badges.get(p.id) ? (
-                    <span className={styles.meta}>{badges.get(p.id)}</span>
-                  ) : null}
-                  {ratingLine(p) ? <span className={styles.meta}>{ratingLine(p)}</span> : null}
-                  {p.price_from_paise !== undefined &&
-                  priceLine({
-                    price_from_paise: p.price_from_paise,
-                    price_basis: p.price_basis ?? null,
-                  }) ? (
-                    <span className={styles.meta}>
-                      {priceLine({
-                        price_from_paise: p.price_from_paise,
-                        price_basis: p.price_basis ?? null,
-                      })}
-                    </span>
-                  ) : null}
-                  {p.why?.length ? (
-                    <span className={styles.why}>Why you see this: {p.why.join(', ')}</span>
-                  ) : null}
-                </Link>
+                <DirectoryCard
+                  card={p}
+                  href={profilePath(p.slug)}
+                  badgeLine={badges.get(p.id)}
+                  priority={i === 0 && !cursor}
+                />
               </li>
             ))}
           </ul>

@@ -167,6 +167,11 @@ describe('private evidence (read side)', () => {
       SELECT count(*)::int AS n FROM audit_log
        WHERE action = 'file.read_private' AND entity_id = ${doc!.id}`;
     expect(audit!.n).toBe(1);
+    const gone = await request(server())
+      .delete(`/api/v1/files/${doc!.id}`)
+      .set(bearer(pro.token))
+      .expect(409);
+    expect(JSON.stringify(gone.body)).toContain('claim_evidence');
     const shown = await get('/claims').expect(200);
     expect(JSON.stringify(shown.body)).not.toContain(doc!.id);
     expect(JSON.stringify(shown.body)).not.toContain('proof-privacy-read');
