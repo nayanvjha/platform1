@@ -25,8 +25,8 @@ const uploaded = room(
     type: 'set_underlay',
     underlay: {
       file_name: 'plan.png',
-        width_px: 1_000,
-        height_px: 800,
+      width_px: 1_000,
+      height_px: 800,
       mm_per_px: 10,
       calibrated: false,
       opacity: 0.6,
