@@ -434,10 +434,18 @@ jobs:
         env:
           CI: 'true'
           DIRECTORY_E2E: 'on'
+      # HZ-02 and HZ-04: the profile checklist and preview, a finished job turned into a portfolio
+      # project, and the client's answer to the request. No secrets.
+      - name: Profile checklist and portfolio import on the web
+        if: matrix.shard == 2
+        run: pnpm --filter @tatva/web exec playwright test e2e/profile-gate-preview.spec.ts e2e/portfolio-import.spec.ts --project=desktop --project=mobile
+        env:
+          CI: 'true'
+          SPINE_E2E: 'on'
       # HZ-10: the professional's web home, with its switches on in the stub. No secrets.
       - name: Professional home on the web
         if: matrix.shard == 1
-        run: pnpm --filter @tatva/web exec playwright test e2e/pro-home.spec.ts --project=desktop --project=mobile
+        run: pnpm --filter @tatva/web exec playwright test e2e/pro-home.spec.ts e2e/trust-badges.spec.ts --project=desktop --project=mobile
         env:
           CI: 'true'
           PRO_HOME_E2E: 'on'

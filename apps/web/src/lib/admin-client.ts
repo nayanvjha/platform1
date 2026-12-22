@@ -1,4 +1,4 @@
-import { ErrorEnvelope, type ErrorCode } from '@tatva/contracts';
+import { ErrorEnvelope, HEADER, type ErrorCode } from '@tatva/contracts';
 import type { ZodType } from 'zod';
 import { safeNext, sessionEndFrom, signInHref } from './admin-paths';
 
@@ -51,9 +51,11 @@ export async function adminSend<T>(
 export function adminRead<T>(
   path: string,
   schema: ZodType<T>,
-  options: { accessReason?: string; actionReason?: string } = {},
+  options: { accessReason?: string; actionReason?: string; features?: string } = {},
 ): Promise<T> {
   const headers: Record<string, string> = { accept: 'application/json' };
+  // Newer answer fields this page reads (`x-tatva-client-features`).
+  if (options.features !== undefined) headers[HEADER.clientFeatures] = options.features;
   if (options.accessReason !== undefined) {
     headers['x-access-reason'] = encodeURIComponent(options.accessReason);
   }

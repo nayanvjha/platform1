@@ -56,6 +56,41 @@ describe('HZ-05 console reviews', () => {
     );
   });
 
+  it('shows what an edited review said before, and the job record behind a dispute', () => {
+    const cols = reviewColumns(null);
+    const cell = (key: string, r: AdminJobReview) =>
+      html(<>{cols.find((c) => c.key === key)!.render(r)}</>);
+    const r = review({
+      edits: [
+        {
+          previous_rating: 5,
+          previous_title: null,
+          previous_body: 'TEST earlier words about the kitchen.',
+          edited_at: '2026-12-12T10:00:00.000Z',
+        },
+      ],
+      job: {
+        status: 'closed',
+        accepted_at: '2026-10-01T06:30:00.000Z',
+        closed_at: '2026-12-01T06:30:00.000Z',
+        milestones: [
+          {
+            title: 'TEST cabinets fitted',
+            status: 'confirmed',
+            due_date: '2026-11-10',
+            confirmed_at: '2026-11-20T06:30:00.000Z',
+          },
+        ],
+      },
+    });
+    expect(cell('review', r)).toContain('Edited once');
+    expect(cell('review', r)).toContain('TEST earlier words about the kitchen.');
+    expect(cell('job', r)).toContain('TEST cabinets fitted: Confirmed');
+    // An API from before the job record: the title alone.
+    expect(cell('job', review())).toContain('TEST Kitchen in Sector 54');
+    expect(cell('job', review())).not.toContain('Job record');
+  });
+
   it('offers publish, hold and remove; a removed review cannot be removed again', () => {
     const out = html(<ReviewRowActions review={review()} canAct />);
     for (const l of ['Publish', 'Hold', 'Remove']) expect(out).toContain(`>${l}<`);

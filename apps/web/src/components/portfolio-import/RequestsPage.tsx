@@ -5,6 +5,7 @@ import {
   type PortfolioConsentSummary,
   portfolioJobFactsLine,
 } from '@tatva/contracts';
+import { ROOM_LABEL } from '@tatva/core';
 import { useCallback, useEffect, useState } from 'react';
 import styles from '../plan-studio/studio.module.css';
 import mine from './portfolio-import.module.css';
@@ -140,6 +141,10 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
   }
 
   const c = d.content;
+  // Everything the agreement covers is read here: room, place, year, job facts, words, captions.
+  const place = c
+    ? [c.room_type ? ROOM_LABEL[c.room_type] : null, c.locality, c.year].filter((x) => x != null)
+    : [];
   return (
     <section aria-labelledby="request-h" data-testid="request-detail">
       <button type="button" className={styles.btnGhost} onClick={onBack}>
@@ -151,8 +156,10 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
       </p>
       {c ? (
         <>
+          {place.length > 0 ? <p>{place.join(', ')}</p> : null}
           {portfolioJobFactsLine(c) ? <p>{portfolioJobFactsLine(c)}</p> : null}
           {c.description ? <p>{c.description}</p> : null}
+          {c.ai_edited ? <p className={styles.muted}>{REQUESTS_COPY.digital}</p> : null}
           <ul className={mine.grid} aria-label="Photos of this project">
             {c.images.map((im, i) => (
               <li key={im.id}>
@@ -166,6 +173,7 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
                     style={{ width: '100%', height: 'auto', display: 'block' }}
                   />
                 ) : null}
+                {im.caption ? <span className={styles.caption}>{im.caption}</span> : null}
               </li>
             ))}
           </ul>

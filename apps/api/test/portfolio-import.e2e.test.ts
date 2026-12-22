@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   ErrorEnvelope,
+  HEADER,
   ImportableJobList,
   ImportableJobPhotoList,
   PORTFOLIO_CONSENT_WORDING_VERSION,
@@ -12,10 +13,54 @@ import {
 import { keys } from '@tatva/storage';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { conversationKit } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
 import { JPEG } from './uploads';
+
+/**
+ * The request as the phone parsed it before the job facts (`PortfolioConsentDetail` on main at
+ * cb421f505), copied so a later contract change cannot loosen it. Strict: one unknown key fails.
+ */
+const oldInstant = z.iso.datetime({ offset: false });
+const OldConsentDetail = z
+  .object({
+    id: z.uuid(),
+    status: z.enum(['pending', 'granted', 'declined', 'revoked', 'cancelled']),
+    professional_name: z.string().min(1).max(120),
+    content: z
+      .object({
+        title: z.string().max(80),
+        room_type: z.string().nullable(),
+        year: z.number().int().nullable(),
+        locality: z.string().max(120).nullable(),
+        description: z.string().max(600).nullable(),
+        ai_edited: z.boolean(),
+        images: z
+          .array(
+            z
+              .object({
+                id: z.uuid(),
+                thumb_url: z.string().nullable(),
+                display_url: z.string().nullable(),
+                caption: z.string().max(300).nullable(),
+              })
+              .strict(),
+          )
+          .max(20),
+      })
+      .strict()
+      .nullable(),
+    agreement: z.object({ version: z.string().min(1).max(64), text: z.string().min(1) }).strict(),
+    can: z.object({ grant: z.boolean(), decline: z.boolean(), withdraw: z.boolean() }).strict(),
+    requested_at: oldInstant,
+    granted_at: oldInstant.nullable(),
+    declined_at: oldInstant.nullable(),
+    revoked_at: oldInstant.nullable(),
+    cancelled_at: oldInstant.nullable(),
+  })
+  .strict();
 
 /**
  * HZ-04: portfolio import from a Tatva job. The properties under test: only the caller's handed-over
@@ -385,11 +430,12 @@ describe('job facts are part of what the client agrees to', () => {
         .send({ decision, wording_version: PORTFOLIO_CONSENT_WORDING_VERSION });
     return { owner, id, asked, answer };
   }
-  const detailFor = async (token: string, consentId: string) =>
+  const detailFor = async (token: string, consentId: string, features = 'consent_facts') =>
     (
       await request(server())
         .get(`/api/v1/me/portfolio-consents/${consentId}`)
         .set(bearer(token))
+        .set(HEADER.clientFeatures, features)
         .expect(200)
     ).body as { content: Record<string, unknown> | null };
 
@@ -420,6 +466,90 @@ describe('job facts are part of what the client agrees to', () => {
     await h.db.sql`UPDATE portfolio_projects SET area_sqft = 1500 WHERE id = ${id}`;
     expect(await proofOf(id)).toMatchObject({ area_sqft: null, budget_band: null, scope: [] });
     await answer(asked.id, 'withdraw').expect(200);
+  });
+
+  it('fills the room from the request the homeowner sent, only when it names one room', async () => {
+    const roomOf = async (rooms: string[], n: number) => {
+      const jobId = await job(
+        'active',
+        pro,
+        `Room job ${n}`,
+        await k.homeowner(`Room Owner ${'ABC'[n - 1]}`, 'homeowner'),
+      );
+      const photo = await evidence(jobId, pro.userId);
+      const [c] = await h.db.sql<{ id: string; homeowner: string }[]>`
+        SELECT conversation_id AS id, homeowner_user_id AS homeowner FROM projects WHERE id = ${jobId}`;
+      for (const room of rooms) {
+        const message = await k.insertMessage(c!.id, c!.homeowner, 'TEST request');
+        await h.db.sql`
+          INSERT INTO consultation_requests (conversation_id, message_id, requested_by_user_id,
+                                             room_type, budget_band, timeline, mode)
+          VALUES (${c!.id}, ${message}, ${c!.homeowner}, ${room}, 'under_5l', 'exploring',
+                  'message_first')`;
+      }
+      await finish(jobId, 'closed');
+      const id = await imported(jobId, [photo]);
+      const [row] = await h.db.sql<{ room_type: string | null }[]>`
+        SELECT room_type FROM portfolio_projects WHERE id = ${id}`;
+      return row?.room_type ?? null;
+    };
+    expect(await roomOf(['kitchen'], 1)).toBe('kitchen');
+    expect(await roomOf(['kitchen', 'bedroom'], 2)).toBeNull();
+    // A job from a plain enquiry has no room anywhere: the professional chooses.
+    expect(await roomOf([], 3)).toBeNull();
+  });
+
+  it('a client who said no is not asked about that job again for 30 days', async () => {
+    const { owner, id, asked: askNow } = await freshImport('Nina Kaul');
+    const asked = await askNow();
+    await request(server())
+      .post(`/api/v1/me/portfolio-consents/${asked.id}/decision`)
+      .set(bearer(owner.token))
+      .send({ decision: 'decline', wording_version: PORTFOLIO_CONSENT_WORDING_VERSION })
+      .expect(200);
+    const jobId = (await facts(id)).source_job!.id;
+    expect((await facts(id)).consent_stage).toBe('declined');
+    expect(ruleOf((await ask(id, jobId).expect(409)).body)).toBe('declined_recently');
+    await h.db.sql`UPDATE portfolio_consents SET requested_at = requested_at - interval '31 days',
+                     declined_at = declined_at - interval '31 days' WHERE id = ${asked.id}`;
+    expect((await facts(id)).consent_stage).toBe('not_asked');
+    await ask(id, jobId).expect(201);
+  });
+
+  it('an app from before the job facts still reads the request, with the same facts in words', async () => {
+    const { owner, id, asked: askNow } = await freshImport('Tara Bose');
+    await k.kit.patch(pro.token, id, { description: 'Oak and lime plaster.' }).expect(200);
+    await patchFacts(id, { area_sqft: 1200, budget_band: '5_to_15l', scope: ['renovation'] });
+    const asked = await askNow();
+    // Other words an installed app sends change nothing.
+    const old = OldConsentDetail.parse(await detailFor(owner.token, asked.id, 'idea_source'));
+    expect(old.content?.description).toBe(
+      'Oak and lime plaster.\n\n1,200 sq ft · 5 to 15 lakh · Renovation',
+    );
+    expect(old.can.grant).toBe(true);
+    // A build that names the feature reads the fields, and the words as they were written.
+    expect((await detailFor(owner.token, asked.id)).content).toMatchObject({
+      description: 'Oak and lime plaster.',
+      area_sqft: 1200,
+    });
+    // The answer to a decision has the same shape.
+    const granted = await request(server())
+      .post(`/api/v1/me/portfolio-consents/${asked.id}/decision`)
+      .set(bearer(owner.token))
+      .send({ decision: 'grant', wording_version: PORTFOLIO_CONSENT_WORDING_VERSION })
+      .expect(200);
+    expect(OldConsentDetail.parse(granted.body).status).toBe('granted');
+  });
+
+  it('an app that cannot show every fact cannot be used to agree', async () => {
+    const { owner, id, asked: askNow, answer } = await freshImport('Dev Nath');
+    await k.kit.patch(pro.token, id, { description: 'x'.repeat(600) }).expect(200);
+    await patchFacts(id, { area_sqft: 1200 }).expect(200);
+    const asked = await askNow();
+    const old = OldConsentDetail.parse(await detailFor(owner.token, asked.id, ''));
+    expect(old.can).toEqual({ grant: false, decline: true, withdraw: false });
+    expect(ruleOf((await answer(asked.id, 'grant').expect(409)).body)).toBe('app_update_needed');
+    await answer(asked.id, 'grant').set(HEADER.clientFeatures, 'consent_facts').expect(200);
   });
 
   it('a withdrawal that lands while a publish is committing still hides the project', async () => {

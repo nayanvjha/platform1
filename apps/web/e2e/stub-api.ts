@@ -866,6 +866,27 @@ const notFound = (res: ServerResponse) =>
     error: { code: 'NOT_FOUND', message: 'NOT_FOUND', details: {}, request_id: 'e2e' },
   });
 
+/** HZ-11: two badges as the API words them (`evaluateBadge`). */
+const STUB_BADGES = [
+  {
+    code: 'verified',
+    label: 'Verified by Tatva',
+    meaning: 'Tatva staff checked this profile and verified it.',
+    basis: [{ label: 'Verification', value: 'Verified' }],
+    granted_at: '2026-12-10T05:00:00.000Z',
+  },
+  {
+    code: 'responds_quickly',
+    label: 'Replies within 4 hours',
+    meaning: 'The median time to the first reply.',
+    basis: [
+      { label: 'Replies, last 90 days', value: '14' },
+      { label: 'Median first reply', value: '2 h' },
+    ],
+    granted_at: '2026-12-12T05:00:00.000Z',
+  },
+];
+
 /** Answers a public read; false when the path is not one of these routes. */
 /** MB-2 stand-ins for the versioned public image: a fixed version and a few WebP-looking bytes. */
 export const STUB_IMAGE_VERSION = 'abcdef12';
@@ -1699,6 +1720,9 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             project_spine: { state: 'on', missing: [] },
             // HZ-09: the consultation request and its thread (consultation.spec.ts).
             mvx_consultation: { state: 'on', missing: [] },
+            // HZ-02: the profile checklist and its link to the job import (profile-gate-preview).
+            mvx_pro_completeness: { state: 'on', missing: [] },
+            mvx_portfolio_import: { state: 'on', missing: [] },
             // HZ-09 FR-3: ticked project items and Tatva AI concepts go with the request.
             enquiry_project_share: { state: 'on', missing: [] },
             ai_redesign: { state: 'on', missing: [] },
@@ -1728,6 +1752,12 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
     const r = spineStub(url);
     if (r) return (ecSend(res, r.status, r.body), true);
   }
+  // HZ-11: a profile's badges, read by the server when it draws the page (trust-badges.spec.ts only).
+  if (
+    process.env.STUB_PRO_HOME === 'on' &&
+    url.pathname === `/api/v1/professionals/${PROFILE.slug}/badges`
+  )
+    return (ecSend(res, 200, { badges: STUB_BADGES }), true);
   // HZ-10: with STUB_PRO_HOME=on (pro-home.spec.ts only), `/pro` and the thread link are on.
   if (process.env.STUB_PRO_HOME === 'on' && url.pathname === '/api/v1/app/features')
     return (
@@ -1736,6 +1766,7 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
           ...EC_FEATURES.flags,
           web_member_shell: { state: 'on', missing: [] },
           mvx_pro_pipeline: { state: 'on', missing: [] },
+          mvx_trust_badges: { state: 'on', missing: [] },
           mvx_consultation: { state: 'on', missing: [] },
         },
       }),

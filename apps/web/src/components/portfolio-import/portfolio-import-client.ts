@@ -1,4 +1,6 @@
 import {
+  CLIENT_FEATURE,
+  HEADER,
   ImportableJobList,
   ImportableJobPhotoList,
   PortfolioConsentDetail,
@@ -6,6 +8,8 @@ import {
   PortfolioConsentOwn,
   PortfolioImportResult,
   PortfolioJobFacts,
+  PortfolioProjectDetail,
+  PortfolioProjectList,
   type PortfolioConsentDecision,
   type PortfolioImportInput,
   type PortfolioJobFactsPatch,
@@ -35,6 +39,13 @@ export const importApi = {
       method: 'PATCH',
       body,
     }),
+  projects: () => memberFetch(`${PRO}/portfolio-projects`, PortfolioProjectList),
+  /** The server publishes an imported project only while its client's agreement is current. */
+  publish: (id: string) =>
+    memberFetch(`${PRO}/portfolio-projects/${enc(id)}`, PortfolioProjectDetail, {
+      method: 'PATCH',
+      body: { status: 'published' },
+    }),
   ask: (portfolioProjectId: string, jobId: string) =>
     memberFetch(
       `${PRO}/portfolio-projects/${enc(portfolioProjectId)}/consent-requests`,
@@ -46,12 +57,19 @@ export const importApi = {
     ),
 };
 
+/** This page draws the job facts of a request (`area_sqft`, `budget_band`, `scope`). */
+const READS_FACTS = { [HEADER.clientFeatures]: CLIENT_FEATURE.consentFacts };
+
 export const requestsApi = {
   list: () => memberFetch('/me/portfolio-consents', PortfolioConsentList),
-  get: (id: string) => memberFetch(`/me/portfolio-consents/${enc(id)}`, PortfolioConsentDetail),
+  get: (id: string) =>
+    memberFetch(`/me/portfolio-consents/${enc(id)}`, PortfolioConsentDetail, {
+      headers: READS_FACTS,
+    }),
   decide: (id: string, body: PortfolioConsentDecision) =>
     memberFetch(`/me/portfolio-consents/${enc(id)}/decision`, PortfolioConsentDetail, {
       method: 'POST',
       body,
+      headers: READS_FACTS,
     }),
 };

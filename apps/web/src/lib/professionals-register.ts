@@ -2,6 +2,7 @@ import type {
   AdminListingBlocker,
   AdminProfessionalRecord,
   AdminProfessionalStage,
+  ProfileMinimumCode,
   RevocationReasonCode,
 } from '@tatva/contracts';
 import { dateTime, REASON_WORD } from './operations';
@@ -133,6 +134,18 @@ export const PROJECT_WORD: Record<AdminProfessionalRecord['projects'][number]['s
 
 /** "service_areas" reads "service areas". */
 export const missingWord = (item: string) => item.replace(/_/g, ' ');
+
+/** HZ-02: the items of the published minimum, as staff read them in the filter and the record. */
+export const MINIMUM_WORD: Record<ProfileMinimumCode, string> = {
+  headline: 'headline',
+  bio: 'about text',
+  service_area: 'service area',
+  budget_band: 'budget',
+  language: 'language',
+  cover: 'logo or cover picture',
+  project_photos: 'project with 3 photos',
+};
+export const MINIMUM_CODES = Object.keys(MINIMUM_WORD) as ProfileMinimumCode[];
 
 export const REGISTER_COPY = {
   title: 'Professionals',

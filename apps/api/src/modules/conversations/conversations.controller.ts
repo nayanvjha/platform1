@@ -208,6 +208,7 @@ export class ConversationsController {
   @Post(':id/decline')
   @HttpCode(200)
   @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'professional' })
+  @WebSession()
   decline(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,

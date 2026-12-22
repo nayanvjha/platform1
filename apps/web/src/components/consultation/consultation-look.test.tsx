@@ -9,6 +9,9 @@ vi.mock('./consultation-client', () => ({
   consultationApi: { create: (...a: unknown[]) => create(...a) },
   threadApi: {},
 }));
+vi.mock('@/lib/member-api', () => ({
+  memberFetch: () => Promise.resolve({ ok: false, status: 404, code: 'NOT_FOUND', details: {} }),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('./ProjectPart', () => ({ ProjectPart: () => null }));
 import { ProjectGallery } from '../public/ProjectGallery';
@@ -53,6 +56,7 @@ beforeEach(() => {
     area: '',
     band: '5_to_15l',
     timeline: 'exploring',
+    locality: '',
     pincode: '',
     mode: 'message_first',
     windows: [],

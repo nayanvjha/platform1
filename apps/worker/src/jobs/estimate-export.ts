@@ -1,9 +1,57 @@
 import { createHash } from 'node:crypto';
 import { QuoteDocument } from '@tatva/contracts';
 import type { Storage } from '@tatva/storage';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Sql } from 'postgres';
-import { renderEstimatePdf } from '../exports/estimate-pdf';
+import sharp from 'sharp';
+import { renderEstimatePdf, type EstimateFonts } from '../exports/estimate-pdf';
 import { loadFonts } from './board-export';
+
+/** Noto Sans Devanagari (OFL 1.1, `assets/fonts`): Plex cannot draw Hindi names or terms. */
+const noto = (weight: 400 | 500) =>
+  readFileSync(join(__dirname, `../../assets/fonts/NotoSansDevanagari-${weight}.ttf`));
+let fonts: EstimateFonts | null = null;
+export const estimateFonts = (): EstimateFonts =>
+  (fonts ??= { ...loadFonts(), devanagari: { regular: noto(400), medium: noto(500) } });
+
+const MAX_LOGO_BYTES = 15 * 1024 * 1024;
+
+/**
+ * The logo as it was chosen when the version was sent: the professional's own approved image, small
+ * enough to print. One that is missing, removed or unreadable is left out; the estimate never waits
+ * for it.
+ */
+async function logoOf(
+  { sql, storage, log }: EstimateExportDeps,
+  exportId: string,
+): Promise<Uint8Array | null> {
+  try {
+    const [file] = await sql<{ storage_key: string }[]>`
+      SELECT f.storage_key
+        FROM project_estimate_exports x
+        JOIN project_estimates e ON e.project_id = x.project_id AND e.version = x.version
+        JOIN projects p ON p.id = e.project_id
+        JOIN professionals pr ON pr.id = p.professional_id AND pr.deleted_at IS NULL
+        JOIN files f ON f.id::text = e.business_snapshot->>'logo_file_id'
+         AND f.owner_user_id = pr.user_id AND f.purpose = 'cover' AND f.deleted_at IS NULL
+         AND f.scan_status = 'clean' AND f.exif_stripped AND f.moderation_status = 'approved'
+       WHERE x.id = ${exportId}`;
+    if (!file) return null;
+    const bytes = await storage.read(file.storage_key, MAX_LOGO_BYTES);
+    return await sharp(bytes)
+      .rotate()
+      .resize({ width: 480, height: 192, fit: 'inside', withoutEnlargement: true })
+      .png()
+      .toBuffer();
+  } catch (err) {
+    log?.warn(
+      { exportId, err: err instanceof Error ? err.name : 'Error' },
+      'estimate logo skipped',
+    );
+    return null;
+  }
+}
 
 /**
  * INT-04 FR-10 (`estimate-export` on the `exports` queue). Draws the document the API stored on the
@@ -13,7 +61,7 @@ import { loadFonts } from './board-export';
  */
 export interface EstimateExportDeps {
   sql: Sql;
-  storage: Pick<Storage, 'write' | 'remove'>;
+  storage: Pick<Storage, 'read' | 'write' | 'remove'>;
   log?: { warn: (obj: object, msg: string) => void };
   onRendered?: (result: Awaited<ReturnType<typeof renderEstimatePdf>>) => void;
 }
@@ -40,7 +88,8 @@ export async function runEstimateExport(
   if (!requester || !row.document) return fail('gone');
   const key = `exports/estimates/${exportId}.pdf`;
   try {
-    const result = await renderEstimatePdf(QuoteDocument.parse(row.document), loadFonts());
+    const doc = QuoteDocument.parse(row.document);
+    const result = await renderEstimatePdf(doc, estimateFonts(), await logoOf(deps, exportId));
     deps.onRendered?.(result);
     const bytes = Buffer.from(result.bytes);
     const hash = createHash('sha256').update(bytes).digest('hex');

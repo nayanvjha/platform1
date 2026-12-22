@@ -3,8 +3,10 @@
 import type { ConsultationRequest, ConversationDetail, Message } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styles from '../plan-studio/studio.module.css';
+import { DECLINE_REASON_LABEL } from '@tatva/core';
 import { AnswerForm } from './AnswerForm';
 import { ThreadLook } from './LookCard';
+import { ProTools } from './ProTools';
 import { threadApi } from './consultation-client';
 import {
   CONSULT_COPY,
@@ -19,15 +21,18 @@ import {
 
 /**
  * HZ-09 FR-6 (web): the one conversation thread. The consultation request sits at the top with where
- * it stands, then the messages, then the reply box. Call links open; anything the web does not draw
- * yet reads as its plain line. Read and reply only; other inbox features stay with UX-08. Refreshes
+ * it stands, then the messages, then the reply box. Call links open, plans open on the web, a board or
+ * brief is named; anything else reads as its plain line. Read and reply only; other inbox features stay with UX-08. Refreshes
  * every 15 seconds while the tab is visible and backs off to 60 seconds after five empty refreshes.
  */
 export function ThreadPage({
   conversationId,
+  plans = false,
   look = false,
 }: {
   conversationId: string;
+  /** The web plan pages are on, so a plan sent here can be opened. */
+  plans?: boolean;
   /** `mvx_look_search` is on: show the look sent with the request. */
   look?: boolean;
 }) {
@@ -172,15 +177,33 @@ export function ThreadPage({
                   {m.sender === 'me' ? 'You' : (name ?? CONSULT_COPY.them)}
                 </span>
               )}
-              <MessageLine message={m} />
+              <MessageLine message={m} conversationId={conversationId} plans={plans} />
             </li>
           ))}
         </ul>
       ) : null}
+      {pro && detail.can_send ? (
+        <ProTools
+          detail={detail}
+          onSent={() => {
+            empties.current = 0;
+            void load();
+          }}
+          onDeclined={(d) => {
+            setDetail(d);
+            void load();
+          }}
+        />
+      ) : null}
       {detail && !detail.can_send ? (
-        <p className={styles.muted} data-testid="read-only">
-          {CONSULT_COPY.readOnly}
-        </p>
+        <div data-testid="read-only">
+          <p className={styles.muted}>{CONSULT_COPY.readOnly}</p>
+          {detail.declined && !pro ? (
+            <a className={styles.btn} href="/professionals">
+              {CONSULT_COPY.findOthers}
+            </a>
+          ) : null}
+        </div>
       ) : (
         <form onSubmit={(e) => void send(e)} style={{ display: 'grid', gap: 'var(--tv-space-8)' }}>
           <label className={styles.field}>
@@ -208,7 +231,15 @@ export function ThreadPage({
   );
 }
 
-function MessageLine({ message: m }: { message: Message }) {
+function MessageLine({
+  message: m,
+  conversationId,
+  plans,
+}: {
+  message: Message;
+  conversationId: string;
+  plans: boolean;
+}) {
   if (m.hidden) return <p className={styles.muted}>{CONSULT_COPY.hidden}</p>;
   if (m.kind === 'call_link' && m.call_link)
     return m.call_link.replaced ? (
@@ -224,9 +255,50 @@ function MessageLine({ message: m }: { message: Message }) {
     return (
       <p className={styles.muted}>
         {m.system_event?.type === 'enquiry_declined'
-          ? CONSULT_COPY.systemDeclined
+          ? m.system_event.reason_code
+            ? CONSULT_COPY.declinedWhy(DECLINE_REASON_LABEL[m.system_event.reason_code])
+            : CONSULT_COPY.systemDeclined
           : CONSULT_COPY.systemOther}
       </p>
+    );
+  // A plan opens for the person it was sent to; the sender has it in their own project.
+  const planLink = (planId: string) =>
+    plans && m.sender === 'counterpart' ? (
+      <a href={`/studio/plan/received/${conversationId}/${planId}`}>{CONSULT_COPY.openPlan}</a>
+    ) : null;
+  if (m.kind === 'plan' && m.plan)
+    return (
+      <p data-testid="card-plan">
+        {CONSULT_COPY.planCard(m.plan.title, m.plan.version)}{' '}
+        {m.plan.shared ? planLink(m.plan.plan_id) : CONSULT_COPY.noLongerShared}
+      </p>
+    );
+  if (m.kind === 'board' && m.card)
+    return (
+      <p data-testid="card-board">
+        {m.card.state === 'active'
+          ? `${CONSULT_COPY.boardCard(m.card.title)}. ${CONSULT_COPY.openInApp}`
+          : CONSULT_COPY.noLongerShared}
+      </p>
+    );
+  if (m.kind === 'project_share' && m.project_share)
+    return (
+      <div data-testid="card-project">
+        <p>{CONSULT_COPY.sharedFrom(m.project_share.project_name)}</p>
+        <ul className={styles.list}>
+          {m.project_share.items.map((x) => (
+            <li key={x.kind === 'brief' ? 'brief' : x.kind === 'plan' ? x.plan_id : x.board_id}>
+              {x.kind === 'plan' ? (
+                <>
+                  {CONSULT_COPY.planCard(x.title, x.version)} {planLink(x.plan_id)}
+                </>
+              ) : (
+                `${x.kind === 'board' ? CONSULT_COPY.boardCard(x.title) : CONSULT_COPY.briefCard}. ${CONSULT_COPY.openInApp}`
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
     );
   // The words keep their line breaks: a request is written one fact to a line.
   const design = receivedDesignPath(m.body);

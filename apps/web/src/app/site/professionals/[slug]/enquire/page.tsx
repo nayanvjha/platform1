@@ -41,6 +41,7 @@ export default async function EnquirePage({
       share={features.consultationShare === true}
       concepts={features.consultationConcepts === true}
       look={look}
+      prefill={features.consultationPrefill === true}
     />
   );
 }

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { ThreadPage } from '@/components/consultation/ThreadPage';
 import { readAppFeatures, siteFeatures } from '@/lib/site-features';
+import { webFlagOn } from '@/lib/web-features';
 
 export const metadata: Metadata = { title: { absolute: 'Messages | Tatva' } };
 
@@ -14,5 +15,7 @@ export default async function MemberThread({ params }: { params: Promise<{ id: s
   const { id } = await params;
   if (!(await siteFeatures()).consultation || !z.uuid().safeParse(id).success) notFound();
   const look = (await readAppFeatures())?.flags.mvx_look_search?.state === 'on';
-  return <ThreadPage conversationId={id} look={look} />;
+  return (
+    <ThreadPage conversationId={id} plans={webFlagOn('plan_generation', process.env)} look={look} />
+  );
 }

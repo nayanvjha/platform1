@@ -20,8 +20,8 @@ export function MyTrustBadges() {
   }, []);
   if (!data) return null;
   return (
-    <section aria-labelledby="my-badges">
-      <h2 id="my-badges" className="t-title-2">
+    <section aria-labelledby="my-badges" className={styles.badges}>
+      <h2 id="my-badges" className="t-title-3">
         How to earn badges
       </h2>
       <ul className={styles.plain}>

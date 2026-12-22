@@ -50,6 +50,8 @@ export interface SiteFeatures {
   consultationShare?: true;
   /** HZ-09 FR-3: and Tatva AI concepts (`ai_redesign` and `sharing` too). Present only while on. */
   consultationConcepts?: true;
+  /** HZ-09 FR-2: the request starts with what the project holds (`mvx_project_context`). Present only while on. */
+  consultationPrefill?: true;
   /** PT-04 FR-8: "Save to a board" on the web idea page (`mvx_save_v2`, with web sign-in). Present only while on. */
   saveV2?: true;
   /** PT-04: the web save files into the room's section (`smc_board_sections` too). */
@@ -108,6 +110,9 @@ export function siteFeaturesFrom(
     ...(memberShell && (flags?.flags.mvx_consultation?.state ?? 'off') === 'on'
       ? {
           consultation: true as const,
+          ...(flags?.flags.mvx_project_context?.state === 'on'
+            ? { consultationPrefill: true as const }
+            : {}),
           ...(flags?.flags.enquiry_project_share?.state === 'on'
             ? {
                 consultationShare: true as const,

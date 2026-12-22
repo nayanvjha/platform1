@@ -9,7 +9,9 @@ import {
   ConsultationTimeline,
   type ConsultationWindow,
   type EnquiryLookInput,
+  LocalityList,
   type ProBudgetBand,
+  ProjectContext,
   RoomType,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
@@ -18,10 +20,17 @@ import styles from '../plan-studio/studio.module.css';
 import { signInHref } from '../sharing/return-path';
 import { enquireHref } from '@/lib/enquiry-look';
 import { BUDGET_BANDS } from '@/lib/pro-registration';
+import { memberFetch } from '@/lib/member-api';
 import { LookCard, type ShownLook } from './LookCard';
-import { readDraft, writeDraft } from './consultation-draft';
+import { type FormDraft, readDraft, writeDraft } from './consultation-draft';
 import { consultationApi } from './consultation-client';
-import { NO_PROJECT, projectRefusal, type ProjectBody } from './consultation-project';
+import {
+  formPrefill,
+  NO_PROJECT,
+  type PrefillField,
+  projectRefusal,
+  type ProjectBody,
+} from './consultation-project';
 import { ProjectPart } from './ProjectPart';
 import {
   CONSULT_COPY,
@@ -31,11 +40,21 @@ import {
   todayInIndia,
 } from './consultation-copy';
 
+const NOTHING_TYPED: Pick<FormDraft, PrefillField> = {
+  room: '',
+  area: '',
+  band: '',
+  timeline: '',
+  locality: '',
+  pincode: '',
+};
+
 /**
  * HZ-09 (web): the structured consultation request to one professional. The answers are checked in
  * words before sending; one idempotency key per set of answers; on success the thread opens. The
  * answers stay in this tab until sent, so signing in or a reload does not lose them. The ticks about
  * the member's project are not kept: each is given again for each request (ProjectPart).
+ * What the project already holds is filled in and marked (FR-2); an answer given here always wins.
  * Behind `mvx_consultation`. TODO(UX-03): replace the plain states with the shared states kit.
  */
 export function ConsultationForm({
@@ -46,6 +65,7 @@ export function ConsultationForm({
   share = false,
   concepts = false,
   look = null,
+  prefill = false,
 }: {
   professionalId: string;
   professionalName: string;
@@ -58,13 +78,14 @@ export function ConsultationForm({
   concepts?: boolean;
   /** INT-03: the look the member came from: the ids to send and what they stand for. */
   look?: { send: EnquiryLookInput; shown: ShownLook } | null;
+  /** `mvx_project_context` is on: the project's own answers are filled in. */
+  prefill?: boolean;
 }) {
   const router = useRouter();
-  const [room, setRoom] = useState<RoomType | ''>('');
-  const [area, setArea] = useState('');
-  const [band, setBand] = useState<ProBudgetBand | ''>('');
-  const [timeline, setTimeline] = useState<ConsultationTimeline | ''>('');
-  const [pincode, setPincode] = useState('');
+  /** What was typed here. What the project fills is worked out below and never kept with it. */
+  const [typed, setTyped] = useState<Pick<FormDraft, PrefillField>>(NOTHING_TYPED);
+  /** Fields answered here, an emptied one included: the project never fills them again. */
+  const [answered, setAnswered] = useState<readonly PrefillField[]>([]);
   const [mode, setMode] = useState<ConsultationMode>('message_first');
   const [windows, setWindows] = useState<ConsultationWindow[]>([]);
   const [message, setMessage] = useState('');
@@ -86,11 +107,14 @@ export function ConsultationForm({
     if (d) {
       // The kept answers live in the browser only, so they arrive after the first paint.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setRoom(d.room);
-      setArea(d.area);
-      setBand(d.band);
-      setTimeline(d.timeline);
-      setPincode(d.pincode);
+      setTyped({
+        room: d.room,
+        area: d.area,
+        band: d.band,
+        timeline: d.timeline,
+        locality: d.locality,
+        pincode: d.pincode,
+      });
       setMode(d.mode);
       setWindows(d.windows);
       setMessage(d.message);
@@ -99,8 +123,51 @@ export function ConsultationForm({
   }, [draftKey]);
   useEffect(() => {
     if (!restored) return;
-    writeDraft(draftKey, { room, area, band, timeline, pincode, mode, windows, message });
-  }, [restored, draftKey, room, area, band, timeline, pincode, mode, windows, message]);
+    writeDraft(draftKey, { ...typed, mode, windows, message });
+  }, [restored, draftKey, typed, mode, windows, message]);
+
+  // FR-2: the project behind the request, read once it is chosen. No answer, or a refusal, fills nothing.
+  const projectId = project.home_project_id ?? null;
+  const [context, setContext] = useState<{ id: string; value: ProjectContext } | null>(null);
+  useEffect(() => {
+    if (!prefill || !projectId) return;
+    const ctl = new AbortController();
+    void memberFetch(
+      `/home-projects/${encodeURIComponent(projectId)}/context?for=self`,
+      ProjectContext,
+      { signal: ctl.signal },
+    ).then((r) => {
+      if (!ctl.signal.aborted && r.ok) setContext({ id: projectId, value: r.data });
+    });
+    return () => ctl.abort();
+  }, [prefill, projectId]);
+  const known = formPrefill(context && context.id === projectId ? context.value : null, typed.room);
+  const fromProject = (k: PrefillField) =>
+    !typed[k] && !answered.includes(k) && known[k] !== undefined;
+  const pick = <K extends PrefillField>(k: K): FormDraft[K] =>
+    fromProject(k) ? (known[k] as FormDraft[K]) : typed[k];
+  const room = pick('room');
+  const area = pick('area');
+  const band = pick('band');
+  const timeline = pick('timeline');
+  const pincode = pick('pincode');
+  const tag = (k: PrefillField) => (fromProject(k) ? CONSULT_COPY.fromProject : undefined);
+  const set = (next: Partial<Pick<FormDraft, PrefillField>>) => {
+    setTyped((t) => ({ ...t, ...next }));
+    setAnswered((a) => [...a, ...(Object.keys(next) as PrefillField[])]);
+  };
+  const [places, setPlaces] = useState<LocalityList['data']>([]);
+  useEffect(() => {
+    let live = true;
+    void memberFetch('/locations', LocalityList).then((r) => {
+      if (live && r.ok) setPlaces(r.data.data);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  // An area that is no longer listed is not shown, so it is not sent either.
+  const place = places.find((l) => l.id === pick('locality')) ?? null;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -127,6 +194,7 @@ export function ConsultationForm({
       ...(areaN !== null ? { area_sqft: areaN } : {}),
       budget_band: band,
       timeline,
+      ...(place ? { locality_id: place.id } : {}),
       ...(pincode.trim() ? { pincode: pincode.trim() } : {}),
       mode,
       windows: asked,
@@ -179,6 +247,11 @@ export function ConsultationForm({
       <p className={styles.muted} data-testid="consult-reply">
         {replies ?? CONSULT_COPY.newToTatva}
       </p>
+      {Object.keys(known).some((k) => fromProject(k as PrefillField)) ? (
+        <p className={styles.muted} data-testid="consult-prefilled">
+          {CONSULT_COPY.prefilled}
+        </p>
+      ) : null}
       <form
         onSubmit={(e) => void submit(e)}
         noValidate
@@ -189,7 +262,8 @@ export function ConsultationForm({
           label={CONSULT_COPY.room}
           value={room}
           error={errors.room}
-          onChange={(v) => setRoom(v as RoomType)}
+          note={tag('room')}
+          onChange={(v) => set({ room: v as RoomType })}
           options={RoomType.options.map((r) => [r, ROOM_LABELS[r]])}
         />
         <label className={styles.field}>
@@ -199,24 +273,37 @@ export function ConsultationForm({
             inputMode="numeric"
             value={area}
             aria-invalid={errors.area ? true : undefined}
-            onChange={(e) => setArea(e.target.value.replace(/[^\d]/g, ''))}
+            onChange={(e) => set({ area: e.target.value.replace(/[^\d]/g, '') })}
           />
+          <Note text={tag('area')} />
           {errors.area ? <span className={styles.error}>{errors.area}</span> : null}
         </label>
         <Select
           label={CONSULT_COPY.budget}
           value={band}
           error={errors.band}
-          onChange={(v) => setBand(v as ProBudgetBand)}
+          note={tag('band')}
+          onChange={(v) => set({ band: v as ProBudgetBand })}
           options={BUDGET_BANDS.map((b) => [b.id, b.label])}
         />
         <Select
           label={CONSULT_COPY.timeline}
           value={timeline}
           error={errors.timeline}
-          onChange={(v) => setTimeline(v as ConsultationTimeline)}
+          note={tag('timeline')}
+          onChange={(v) => set({ timeline: v as ConsultationTimeline })}
           options={ConsultationTimeline.options.map((t) => [t, CONSULTATION_TIMELINE_LABELS[t]])}
         />
+        {places.length > 0 ? (
+          <Select
+            label={CONSULT_COPY.locality}
+            value={place?.id ?? ''}
+            empty={CONSULT_COPY.noLocality}
+            note={place ? tag('locality') : undefined}
+            onChange={(v) => set({ locality: v })}
+            options={places.map((l) => [l.id, l.name])}
+          />
+        ) : null}
         <label className={styles.field}>
           <span>{CONSULT_COPY.pincode}</span>
           <input
@@ -225,8 +312,9 @@ export function ConsultationForm({
             maxLength={6}
             value={pincode}
             aria-invalid={errors.pincode ? true : undefined}
-            onChange={(e) => setPincode(e.target.value.replace(/[^\d]/g, ''))}
+            onChange={(e) => set({ pincode: e.target.value.replace(/[^\d]/g, '') })}
           />
+          <Note text={tag('pincode')} />
           {errors.pincode ? <span className={styles.error}>{errors.pincode}</span> : null}
         </label>
         <Select
@@ -329,17 +417,25 @@ export function ConsultationForm({
   );
 }
 
+/** Where a filled answer came from. */
+const Note = ({ text }: { text?: string | undefined }) =>
+  text ? <span className={styles.caption}>{text}</span> : null;
+
 function Select({
   label,
   value,
   options,
   error,
+  note,
+  empty = CONSULT_COPY.choose,
   onChange,
 }: {
   label: string;
   value: string;
   options: (readonly [string, string])[];
   error?: string | undefined;
+  note?: string | undefined;
+  empty?: string;
   onChange: (v: string) => void;
 }) {
   return (
@@ -351,13 +447,14 @@ function Select({
         aria-invalid={error ? true : undefined}
         onChange={(e) => onChange(e.target.value)}
       >
-        <option value="">{CONSULT_COPY.choose}</option>
+        <option value="">{empty}</option>
         {options.map(([v, l]) => (
           <option key={v} value={v}>
             {l}
           </option>
         ))}
       </select>
+      <Note text={note} />
       {error ? <span className={styles.error}>{error}</span> : null}
     </label>
   );

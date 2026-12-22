@@ -5,6 +5,7 @@ import {
   AdminProfessionalSummary,
   type AdminProfessionalListItem,
   type AdminProfessionalStage,
+  type ProfileMinimumCode,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -18,12 +19,21 @@ import { useOnline } from '@/components/ui/useOnline';
 import { Tag } from '@/components/verification/Parts';
 import { adminRead, adminSend, isSignedOut } from '@/lib/admin-client';
 import { hrefWith, longDate } from '@/lib/admin-list';
-import { REGISTER_COPY, STAGE_PILL, STAGE_WORD, STAGES } from '@/lib/professionals-register';
+import {
+  MINIMUM_CODES,
+  MINIMUM_WORD,
+  REGISTER_COPY,
+  STAGE_PILL,
+  STAGE_WORD,
+  STAGES,
+} from '@/lib/professionals-register';
 
 export interface RegisterFilters {
   stage?: AdminProfessionalStage;
   category?: string;
   area?: string;
+  /** HZ-02: an item of the published minimum the profile misses. */
+  missing?: ProfileMinimumCode;
 }
 type Named = { id: string; name: string };
 
@@ -94,8 +104,8 @@ export function ProfessionalsView({
   /** Pages added with "Show more": the quiet refresh leaves a longer list alone. */
   const extended = useRef(false);
 
-  const { stage, category, area } = filters;
-  const key = JSON.stringify([stage, category, area, name]);
+  const { stage, category, area, missing } = filters;
+  const key = JSON.stringify([stage, category, area, missing, name]);
   const page = useCallback(
     (cursor?: string) =>
       adminSend(
@@ -106,11 +116,12 @@ export function ProfessionalsView({
           ...(stage ? { stage } : {}),
           ...(category ? { category_id: category } : {}),
           ...(area ? { locality_id: area } : {}),
+          ...(missing ? { missing } : {}),
           ...(cursor ? { cursor } : {}),
         },
         AdminProfessionalList,
       ),
-    [name, stage, category, area],
+    [name, stage, category, area, missing],
   );
 
   const load = useCallback(async () => {
@@ -176,7 +187,7 @@ export function ProfessionalsView({
   const href = (patch: Partial<RegisterFilters>) =>
     hrefWith('/professionals', { ...filters, ...patch });
   const current = list?.key === key ? list.rows : null;
-  const narrowed = Boolean(name || category || area);
+  const narrowed = Boolean(name || category || area || missing);
   const clear = () => {
     setText('');
     setName('');
@@ -237,6 +248,22 @@ export function ProfessionalsView({
           {areas.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="Missing from the profile"
+          value={missing ?? ''}
+          disabled={!online}
+          onChange={(e) => {
+            const code = MINIMUM_CODES.find((c) => c === e.target.value);
+            router.push(href({ missing: code }));
+          }}
+        >
+          <option value="">Any</option>
+          {MINIMUM_CODES.map((c) => (
+            <option key={c} value={c}>
+              {MINIMUM_WORD[c].charAt(0).toUpperCase() + MINIMUM_WORD[c].slice(1)}
             </option>
           ))}
         </SelectField>

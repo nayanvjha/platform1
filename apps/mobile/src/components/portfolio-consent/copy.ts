@@ -91,6 +91,7 @@ export const ASK = {
     project_not_started: 'Ask once the job is agreed.',
     too_many_requests: 'You have asked enough for today. Try again tomorrow.',
     already_answered: 'Your client has already answered.',
+    declined_recently: 'Your client said no. You can ask again 30 days after that.',
   } as Record<string, string>,
 } as const;
 

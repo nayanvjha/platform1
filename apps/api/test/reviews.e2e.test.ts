@@ -1,6 +1,8 @@
 import {
   AdminJobReviewList,
+  CLIENT_FEATURE,
   ErrorEnvelope,
+  HEADER,
   JobReview,
   JobReviewState,
   ProfessionalReviewPage,
@@ -307,6 +309,70 @@ describe('numbers, edits, replies, disputes and staff (FR-4 to FR-8)', () => {
       SELECT status, decided_by_staff_id AS staff FROM review_disputes WHERE review_id = ${target.id}`;
     expect(d!.status).toBe('decided');
     expect(d!.staff).not.toBeNull();
+  });
+
+  it('gives staff the job record behind a review, only to a console that reads it (FR-5)', async () => {
+    // Milestones are written while a job runs; then it is handed over and reviewed.
+    const jobId = await job(other, 'active');
+    await h.db.sql`
+      INSERT INTO project_milestones (project_id, milestone_key, seq, title, planned_date, due_date,
+                                      estimate_version, agreed_amount_paise, note)
+      VALUES (${jobId}, gen_random_uuid(), 1, 'Cabinets fitted', '2026-11-10', '2026-11-10',
+              1, 5000000, 'TEST private note')`;
+    await h.db
+      .sql`UPDATE projects SET status = 'handover', handover_requested_at = now() WHERE id = ${jobId}`;
+    const target = JobReview.parse((await write(other.token, jobId, GOOD).expect(201)).body);
+    await decide(target.id, 'hold', 'other').expect(200);
+    const read = async (features: string) =>
+      AdminJobReviewList.parse(
+        (
+          await request(server())
+            .get('/api/v1/admin/reviews')
+            .set('Cookie', ops)
+            .set('Origin', ADMIN_ORIGIN)
+            .set(HEADER.clientFeatures, features)
+            .expect(200)
+        ).body,
+      ).data.find((x) => x.id === target.id)!;
+    expect(await read('')).not.toHaveProperty('job');
+    const { job: record } = await read(CLIENT_FEATURE.reviewJob);
+    expect(record?.milestones).toEqual([
+      { title: 'Cabinets fitted', status: 'planned', due_date: '2026-11-10', confirmed_at: null },
+    ]);
+    expect(JSON.stringify(record)).not.toMatch(/private note|5000000/);
+    await decide(target.id, 'publish', 'staff_restored').expect(200);
+  });
+
+  it('closes editing 30 days after the review, and a link after its own 30 days', async () => {
+    const [mine] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM professional_reviews WHERE author_user_id = ${homeowners[0]!.userId} LIMIT 1`;
+    const edit = () =>
+      request(server())
+        .patch(`/api/v1/reviews/${mine!.id}`)
+        .set(bearer(homeowners[0]!.token))
+        .send({ rating: 4 });
+    await h.db.sql`UPDATE professional_reviews SET created_at = now() - interval '31 days'
+                    WHERE id = ${mine!.id}`;
+    expect(ruleOf((await edit().expect(409)).body)).toBe('edit_window_closed');
+
+    const ho = homeowners[4]!;
+    const [j] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM projects WHERE homeowner_user_id = ${ho.userId} AND status = 'handover' LIMIT 1`;
+    const link = ReviewRequestCreated.parse(
+      (
+        await request(server())
+          .post(`/api/v1/projects/${j!.id}/review-request`)
+          .set(bearer(pro.token))
+          .expect(201)
+      ).body,
+    );
+    await h.db.sql`UPDATE review_requests SET created_at = now() - interval '31 days',
+                     expires_at = now() - interval '1 day' WHERE project_id = ${j!.id}`;
+    const opened = await request(server())
+      .get(`/api/v1/review-requests/${link.token}`)
+      .set(bearer(ho.token))
+      .expect(409);
+    expect(ruleOf(opened.body)).toBe('link_expired');
   });
 
   it('shows an erased author as "A homeowner" (FR-8)', async () => {

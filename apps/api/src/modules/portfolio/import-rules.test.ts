@@ -55,6 +55,17 @@ describe('consentStage', () => {
     expect(consentStage(JOB, { ...granted, status: 'declined' }, SHA)).toBe('declined');
     expect(consentStage(JOB, { ...granted, status: 'revoked' }, SHA)).toBe('withdrawn');
   });
+  it('offers to ask again 30 days after a no, while publishing stays blocked', () => {
+    const now = new Date('2026-12-31T00:00:00.000Z');
+    const no = (days: number) => ({
+      ...granted,
+      status: 'declined' as const,
+      declinedAt: new Date(now.getTime() - days * 86_400_000),
+    });
+    expect(consentStage(JOB, no(29), SHA, now)).toBe('declined');
+    expect(consentStage(JOB, no(30), SHA, now)).toBe('not_asked');
+    expect(importPublishBlock(JOB, no(30), SHA)).toBe('portfolio_consent_declined');
+  });
 });
 
 describe('photoOffered (FR-8)', () => {

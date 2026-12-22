@@ -15,6 +15,8 @@ export interface FormDraft {
   area: string;
   band: ProBudgetBand | '';
   timeline: ConsultationTimeline | '';
+  /** Where the work is: a listed area's id, or empty. */
+  locality: string;
   pincode: string;
   mode: ConsultationMode;
   windows: ConsultationWindow[];
@@ -48,6 +50,7 @@ export function parseDraft(text: string | null): FormDraft | null {
     area: str(d.area),
     band: ProBudgetBand.safeParse(d.band).data ?? '',
     timeline: ConsultationTimeline.safeParse(d.timeline).data ?? '',
+    locality: str(d.locality),
     pincode: str(d.pincode),
     mode: ConsultationMode.safeParse(d.mode).data ?? 'message_first',
     windows: (Array.isArray(d.windows) ? d.windows : [])

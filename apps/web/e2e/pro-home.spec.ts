@@ -14,6 +14,14 @@ const T = '2026-12-10T05:00:00.000Z';
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
+const BADGE = {
+  code: 'verified',
+  label: 'Verified by Tatva',
+  meaning: 'Tatva staff checked this profile and verified it.',
+  basis: [{ label: 'Verification', value: 'Verified' }],
+  granted_at: T,
+};
+
 async function signIn(page: Page, role: 'professional' | 'homeowner') {
   let stage = 'new';
   let replied = false;
@@ -99,6 +107,25 @@ async function signIn(page: Page, role: 'professional' | 'homeowner') {
         min_sample: 10,
         note: 'These numbers help clients choose. You can change them by replying sooner.',
       });
+    if (path === '/professionals/me/badges')
+      return json(route, 200, {
+        held: [BADGE],
+        to_earn: [
+          {
+            code: 'responds_quickly',
+            label: 'Replies within 4 hours',
+            how: '3 of 10 replies, median 2 h (needs 4 h or less).',
+          },
+        ],
+        removed: [
+          {
+            code: 'complete_profile',
+            label: 'Complete profile',
+            reason: 'Details did not match',
+            held_until: '2027-01-09T05:00:00.000Z',
+          },
+        ],
+      });
     if (path === '/professionals/me/completeness')
       return json(route, 200, {
         missing: [],
@@ -129,7 +156,7 @@ async function signIn(page: Page, role: 'professional' | 'homeowner') {
 
 test('a request comes in, the stage moves, and thin numbers say so', async ({ page }) => {
   await signIn(page, 'professional');
-  await page.goto('/pro');
+  await page.goto('http://localhost:3000/pro');
   await page.getByRole('link', { name: 'Leads', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Leads' })).toBeVisible();
   await expect(page.getByText('1 reply due.')).toBeVisible();
@@ -147,9 +174,25 @@ test('a request comes in, the stage moves, and thin numbers say so', async ({ pa
   await expectNoSeriousAxe(page);
 });
 
+// HZ-11 FR-4: what is held, what each other badge takes, and what staff removed and why.
+test('the professional reads how to earn each badge', async ({ page }) => {
+  await signIn(page, 'professional');
+  await page.goto('http://localhost:3000/pro');
+  const badges = page.getByRole('region', { name: 'How to earn badges' });
+  await expect(badges).toBeVisible();
+  await expect(badges.getByRole('listitem')).toHaveCount(3);
+  await expect(badges).toContainText('Verified by Tatva Held since 10 Dec 2026');
+  await expect(badges).toContainText('3 of 10 replies, median 2 h (needs 4 h or less).');
+  await expect(badges).toContainText('Removed by Tatva until 9 Jan 2027: Details did not match');
+  // Badges are never sold: there is nothing to press here.
+  await expect(badges.getByRole('button')).toHaveCount(0);
+  await expect(badges.getByRole('link')).toHaveCount(0);
+  await expectNoSeriousAxe(page);
+});
+
 test('a homeowner has no way in and sees no leads', async ({ page }) => {
   await signIn(page, 'homeowner');
-  await page.goto('/pro');
+  await page.goto('http://localhost:3000/pro');
   await expect(page.getByText('Leads are not available for this account.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Leads', exact: true })).toHaveCount(0);
 });

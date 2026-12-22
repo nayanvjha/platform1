@@ -133,6 +133,27 @@ describe('review notifications', () => {
     expect(decided.length).toBe(1);
   });
 
+  it('tells the author when staff hide their review and when it is shown again, in fixed words', async () => {
+    const { reviewId } = await reviewedJob();
+    const titles = async () =>
+      (
+        await h.db.sql<{ title: string }[]>`
+          SELECT title FROM notifications WHERE user_id = ${author.userId} AND event_code = 'NTF-61'
+           ORDER BY created_at`
+      ).map((r) => r.title);
+    const before = (await titles()).length;
+    // Publishing a review that is already public changes nothing, so it says nothing.
+    await decide(reviewId, 'publish').expect(200);
+    expect(await titles()).toHaveLength(before);
+    await decide(reviewId, 'hold').expect(200);
+    await decide(reviewId, 'hold').expect(200);
+    await decide(reviewId, 'publish').expect(200);
+    const said = (await titles()).slice(before);
+    expect(said).toHaveLength(2);
+    expect(said[0]).toMatch(/is hidden for now\.$/);
+    expect(said[1]).toMatch(/is shown again\.$/);
+  });
+
   it('queues a push for every ready device, Android and iOS', async () => {
     for (const platform of ['ios', 'android']) {
       await h.db.sql`

@@ -81,4 +81,14 @@ describe('HZ-02 profile preview', () => {
     const res = await preview(bare.token).expect(404);
     expect(JSON.stringify(res.body)).toContain('not_started');
   });
+
+  it('answers 30 previews a minute, then 429 for that person only (section 11)', async () => {
+    await setting('features.mvx_pro_completeness', { enabled: true });
+    const keen = await memberFactory(h, '92332')('TEST Keen Previewer');
+    const seen: number[] = [];
+    for (let i = 0; i < 31; i++) seen.push((await preview(keen.token)).status);
+    expect(seen.slice(0, 30)).not.toContain(429);
+    expect(seen[30]).toBe(429);
+    expect((await preview(pro.token)).status).toBe(200);
+  });
 });
