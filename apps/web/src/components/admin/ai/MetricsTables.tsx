@@ -1,6 +1,8 @@
 import type { AdminAiEnvelope, AdminAiMetrics } from '@tatva/contracts';
 import { DataTable } from '@/components/ui/DataTable';
 import { envelopeText, msText, paiseText, percentText } from '@/lib/ai-admin-model';
+import { shortDate } from '@/lib/admin-list';
+import { dateTime } from '@/lib/operations';
 import { CAPABILITY_LABEL, NOT_RECORDED } from '@/lib/ai-model';
 import aiStyles from './ai.module.css';
 
@@ -10,7 +12,7 @@ type Day = AdminAiMetrics['runs_per_day'][number];
 
 function Facts({ label, rows }: { label: string; rows: { label: string; value: string }[] }) {
   return (
-    <section aria-label={label} className={aiStyles.typeCell}>
+    <section aria-label={label} className={aiStyles.facts}>
       <h2 className="t-title-3">{label}</h2>
       <dl className={aiStyles.provenance}>
         {rows.map((r) => (
@@ -33,7 +35,7 @@ export function MetricsTables({ m }: { m: AdminAiMetrics }) {
   return (
     <>
       <p className="t-small">
-        From {m.from} to {m.to}, computed {m.computed_at}.
+        From {shortDate(m.from)} to {shortDate(m.to)}, computed {dateTime(m.computed_at)}.
       </p>
       <Facts
         label="Totals"
@@ -77,7 +79,7 @@ export function MetricsTables({ m }: { m: AdminAiMetrics }) {
       <DataTable
         caption="Runs per day"
         columns={[
-          { key: 'day', label: 'Day', render: (r: Day) => r.day },
+          { key: 'day', label: 'Day', render: (r: Day) => shortDate(r.day) },
           { key: 'runs', label: 'Runs', align: 'end', render: (r: Day) => String(r.runs) },
         ]}
         rows={m.runs_per_day}
@@ -120,7 +122,7 @@ export function EnvelopeFacts({ e }: { e: AdminAiEnvelope }) {
       rows={[
         { label: 'State', value: state },
         {
-          label: `Spend since ${e.month_start}`,
+          label: `Spend since ${shortDate(e.month_start)}`,
           value:
             cap === null
               ? paiseText(e.spend_paise)

@@ -9,8 +9,7 @@
 }
 
 .ruled {
-  padding-bottom: var(--tv-space-24);
-  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  margin-bottom: var(--tv-space-16);
 }
 
 .titles {

@@ -42,17 +42,20 @@
   display: flex;
   flex-direction: column;
   gap: var(--tv-space-4);
-  padding: var(--tv-space-24) var(--tv-space-16) var(--tv-space-8);
+  padding: var(--tv-space-20) var(--tv-space-16) var(--tv-space-16);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
 }
 
 .nav {
+  scroll-padding: var(--tv-space-48) 0;
   flex: 1;
   overflow-y: auto;
-  padding: var(--tv-space-8) 0 var(--tv-space-16);
+  padding: var(--tv-space-16) 0;
+  overscroll-behavior: contain;
 }
 
 .group + .group {
-  margin-top: var(--tv-space-16);
+  margin-top: var(--tv-space-24);
 }
 
 .groupLabel {
@@ -146,9 +149,9 @@
   display: flex;
   align-items: center;
   gap: var(--tv-space-8);
-  /* 56 high with 40 side padding (admin shell sheet, x-topbar). */
+  /* 56 high; the same gutter as the page, so the bar and the title share one left edge. */
   min-height: var(--tv-space-56);
-  padding: 0 var(--tv-space-20);
+  padding: 0 var(--tv-layout-gutter);
   background: var(--tv-bg-page);
   border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
 }
@@ -185,12 +188,161 @@
   min-width: 0;
   max-width: var(--tv-layout-content-max);
   padding: var(--tv-space-32) var(--tv-layout-gutter) var(--tv-space-48);
+  /* A working tool: fields and small buttons share one 44 px height, so a row of them lines up. */
+  --tv-field-height: var(--tv-target-min);
+  --tv-button-height-sm: var(--tv-target-min);
 }
 
-@media (min-width: 768px) {
-  .topbar {
-    padding: 0 var(--tv-space-40);
+/* The parts of a page keep one distance from each other. Block margins collapse, so a part that
+   already asks for more (the page header's 24) keeps it. */
+.content > :where(* + *) {
+  margin-top: var(--tv-space-16);
+}
+
+/* Working text size in every field. The 17 px field text belongs to the member site. */
+.content select,
+.content textarea,
+.content input {
+  font-size: var(--tv-type-small-size);
+}
+
+/* Controls written without a kit class (the staff forms for settings, credits, audit, jobs and
+   collections) take the kit's look here. :where() keeps this below every class of their own, and
+   nothing about how the forms work changes. */
+.content
+  :where(
+    input:not([class], [type='checkbox'], [type='radio'], [type='file'], [type='hidden']),
+    select:not([class]),
+    textarea:not([class])
+  ) {
+  min-width: min(4rem, 100%);
+  max-width: 100%;
+  min-height: var(--tv-field-height);
+  padding: 0 var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-surface-raised);
+  color: var(--tv-text-primary);
+  font-family: inherit;
+}
+.content :where(textarea:not([class])) {
+  min-height: calc(var(--tv-field-height) * 2);
+  padding-block: var(--tv-space-8);
+  line-height: var(--tv-type-small-line);
+  resize: vertical;
+}
+.content :where(input:not([class]), select:not([class]), textarea:not([class])):focus-visible {
+  outline: none;
+  border-color: var(--tv-border-selected);
+  box-shadow: 0 0 0 var(--tv-border-halo) var(--tv-focus-halo);
+}
+.content :where(input:not([class]), select:not([class]), textarea:not([class])):disabled {
+  border-color: var(--tv-border-default);
+  background: var(--tv-bg-subtle);
+  color: var(--tv-text-disabled);
+}
+.content :where(input[type='checkbox'], input[type='radio']) {
+  flex: none;
+  width: var(--tv-icon-size-md);
+  height: var(--tv-icon-size-md);
+  margin: 0;
+  accent-color: var(--tv-action-primary-bg);
+}
+/* Always the outlined button: the page's one filled action is chosen by the page. */
+.content :where(button:not([class])) {
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-action-secondary-border);
+  border-radius: var(--tv-radius-control);
+  background: transparent;
+  color: var(--tv-action-secondary-text);
+  font: inherit;
+  font-size: var(--tv-type-small-size);
+  font-weight: var(--tv-font-weight-medium);
+  cursor: pointer;
+}
+.content :where(button:not([class])):disabled {
+  border-color: transparent;
+  background: var(--tv-bg-subtle);
+  color: var(--tv-text-disabled);
+  cursor: not-allowed;
+}
+@media (hover: hover) {
+  .content :where(button:not([class])):hover:enabled {
+    border-color: var(--tv-border-strong);
+    background: var(--tv-action-secondary-bg-hover);
   }
+}
+/* A label that wraps its field: words above, field below. A label round a tick box stays a line. */
+.content :where(label:not([class])) {
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.content :where(label:not([class]):has(> input[type='checkbox'], > input[type='radio'])) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  min-height: var(--tv-target-min);
+}
+.content
+  :where(
+    label:not([class]):has(
+        > select,
+        > textarea,
+        > input:not([type='checkbox'], [type='radio'], [type='hidden'])
+      )
+  ) {
+  display: inline-grid;
+  gap: var(--tv-space-4);
+  color: var(--tv-text-secondary);
+  font-weight: var(--tv-font-weight-medium);
+}
+.content :where(form:not([class])) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--tv-space-16);
+  margin-block: var(--tv-space-16);
+}
+.content :where(h2:not([class]), h3:not([class])) {
+  margin: var(--tv-space-32) 0 var(--tv-space-8);
+  font-family: var(--tv-font-family-display);
+  font-size: var(--tv-type-title-3-size);
+  line-height: var(--tv-type-title-3-line);
+  font-weight: var(--tv-font-weight-medium);
+}
+.content :where(dd) {
+  margin: 0;
+}
+/* A link in a list opens that row: ink with a quiet rule, so a column of them stays calm. */
+.content :where(td a:not([class])) {
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-font-weight-medium);
+  text-decoration-color: var(--tv-border-default);
+  text-underline-offset: var(--tv-border-focus-offset);
+}
+@media (hover: hover) {
+  .content :where(td a:not([class])):hover {
+    text-decoration-color: currentColor;
+  }
+}
+.content :where(table:not([class])) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.content :where(table:not([class]) :is(th, td)) {
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  text-align: start;
+  vertical-align: top;
+}
+.content :where(table:not([class]) thead th) {
+  border-bottom-color: var(--tv-border-control);
+  color: var(--tv-text-tertiary);
+  font-size: var(--tv-type-caption-size);
+  font-weight: var(--tv-font-weight-medium);
 }
 
 @media (min-width: 1024px) {
@@ -213,4 +365,14 @@
   .menuButton {
     display: none;
   }
+}
+/* A select in a table row keeps clear of the row's hairlines. */
+.content :where(td select) {
+  margin-block: var(--tv-space-4);
+}
+.content :where(summary) {
+  display: list-item;
+  min-height: var(--tv-target-min);
+  line-height: var(--tv-target-min);
+  cursor: pointer;
 }
