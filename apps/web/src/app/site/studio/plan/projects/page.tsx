@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { ProjectsPage } from '@/components/plan-studio/account/ProjectsPage';
 import { accountPagesEnabled } from '@/components/plan-studio/account/pages-enabled';
+import { siteFeatures } from '@/lib/site-features';
 
 /**
  * DS-009 (BF-081): the member's home projects. The DS prompt proposed `/studio`; Track C owns that
@@ -14,7 +15,9 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic';
 
-export default function PlanProjectsPage() {
+export default async function PlanProjectsPage() {
   if (!accountPagesEnabled(process.env)) notFound();
+  // UX-07 FR-4: with the member shell on, Projects live at /projects.
+  if ((await siteFeatures()).memberShell) redirect('/projects');
   return <ProjectsPage />;
 }
