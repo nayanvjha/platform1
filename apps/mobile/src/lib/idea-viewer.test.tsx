@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { IdeaDetail, Me, PortfolioProjectPublic, ProfessionalProfile } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import type * as ApiModule from '@/lib/api';
 import { resetAppFlags } from './boards';
 import { resetDiscoveryCache } from './discovery';
 
-// C-02 Idea detail after the canvas polish (tatva-canvas C-02): on-image AppBar and counter, the
+// C-02 Idea detail after the canvas polish (tatva-canvas C-02): AppBar and counter off the photo, the
 // maker card with the verified line to H-33, the sticky action bar, the project and maker strips,
 // related ideas in the masonry with "How related ideas are chosen", and the overflow with Report.
 // Tests live outside src/app so expo-router never treats them as routes.
@@ -276,8 +276,11 @@ async function show() {
 }
 
 describe('C-02 header and photo', () => {
-  it('draws the counter on the photo and no generic "Idea" title', async () => {
+  it('draws the counter under the photo, nothing on it, and no generic "Idea" title', async () => {
     await show();
+    const photo = within(screen.getByLabelText('Bedroom by Kavya Rao'));
+    expect(photo.queryByText('2 of 3')).toBeNull();
+    expect(within(screen.getByTestId('idea-photo-line')).getByText('2 of 3')).toBeTruthy();
     expect(screen.getByLabelText('Photo 2 of 3')).toBeTruthy();
     expect(screen.getByText('2 of 3')).toBeTruthy();
     expect(screen.queryByText('Idea')).toBeNull();

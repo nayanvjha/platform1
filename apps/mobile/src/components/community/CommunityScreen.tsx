@@ -1,10 +1,12 @@
 import { communitySegment, type CommunitySegment } from '@tatva/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
+import { StyleSheet } from 'react-native';
 import { useRootBar } from '@/components/AccountAvatar';
 import { DiscoverView } from '@/components/discovery/DiscoverView';
 import { Screen } from '@/components/Screen';
 import { SegmentTabs } from '@/components/SegmentTabs';
 import { Text } from '@/components/Text';
+import { space } from '@/theme';
 import { COMMUNITY } from './community-tab-copy';
 import { CommunityProjects } from './CommunityProjects';
 
@@ -24,7 +26,7 @@ export function CommunityScreen() {
   const segment = communitySegment(useLocalSearchParams<{ segment?: string }>().segment);
   const tabs = (
     <>
-      <Text variant="body" tone="secondary" testID="community-line">
+      <Text variant="body" tone="secondary" style={styles.line} testID="community-line">
         {COMMUNITY.line}
       </Text>
       <SegmentTabs
@@ -42,3 +44,6 @@ export function CommunityScreen() {
     </Screen>
   );
 }
+
+// The line belongs to the title above it, as on Home.
+const styles = StyleSheet.create({ line: { marginTop: -space[16] } });

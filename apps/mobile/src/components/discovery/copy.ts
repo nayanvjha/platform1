@@ -152,6 +152,8 @@ export const DISCOVER = {
   filters: 'Filters',
   tradesGroup: 'Trades',
   allTrades: 'All trades',
+  tradesFailed: "The list of trades didn't load.",
+  tradesRetry: 'Load the trades again',
   heading: (area: string | null) => `Verified professionals in ${area ?? 'Gurugram'}`,
   loading: 'Loading professionals',
   loadMore: 'Load more',
