@@ -83,7 +83,7 @@ export default function BlockedPeopleScreen() {
           onRetry={offline ? undefined : () => setAttempt((a) => a + 1)}
         />
       ) : people === null ? (
-        <View accessibilityLabel="Loading blocked people">
+        <View accessibilityLabel="Loading blocked people" style={styles.bones}>
           <Skeleton lines={2} avatar />
           <Skeleton lines={2} avatar />
           <Skeleton lines={2} avatar />
@@ -97,12 +97,9 @@ export default function BlockedPeopleScreen() {
           </Text>
           <View style={styles.list}>
             {people.map((p) => (
-              <BlockedPersonRow
-                key={p.user_id}
-                person={p}
-                offline={offline}
-                onUnblock={() => setConfirm(p)}
-              />
+              <View key={p.user_id} style={styles.person}>
+                <BlockedPersonRow person={p} offline={offline} onUnblock={() => setConfirm(p)} />
+              </View>
             ))}
           </View>
           {cursor ? (
@@ -131,6 +128,11 @@ const styles = StyleSheet.create({
   list: {
     borderTopWidth: size.hairline,
     borderTopColor: color.borderSubtle,
-    paddingTop: space[4],
   },
+  // Rows on the page ground, ruled like the rest of Account.
+  person: {
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.borderSubtle,
+  },
+  bones: { gap: space[24], paddingTop: space[8] },
 });

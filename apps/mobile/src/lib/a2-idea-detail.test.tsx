@@ -495,7 +495,9 @@ describe('C-02 content (T-D04 to T-D06)', () => {
   it('C-02 / Pair, Before / 390: the other side is spoken "Before: " and its caption', async () => {
     pairRoutes();
     await show(<IdeaScreen id={PAIR.id} />);
-    fireEvent.press(screen.getByRole('tab', { name: 'Before' }));
+    // PT-03: the toggle is in the line under the photo, not on it.
+    const line = within(screen.getByTestId('idea-photo-line'));
+    fireEvent.press(line.getByRole('tab', { name: 'Before' }));
     expect(
       screen.getByLabelText('Before: The same room before the work, bare walls and loose wiring'),
     ).toBeTruthy();

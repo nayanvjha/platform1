@@ -30,6 +30,7 @@ export const TASTE = localised({
     loading: 'Loading choices',
     loadFailedTitle: 'Could not load the choices',
     loadFailedMessage: 'Your picks are kept. Try again.',
+    offline: "You're offline. Connect to change your taste.",
     savedOffline: 'Saved when you are online',
     saveFailed: 'Could not save. Your picks are kept.',
     saved: 'Your taste is saved',

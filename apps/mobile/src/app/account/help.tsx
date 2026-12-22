@@ -1,9 +1,8 @@
 import { ECOSYSTEM_HELP } from '@tatva/contracts';
 import { StyleSheet, View } from 'react-native';
-import { Divider } from '@/components/Display';
 import { PushedScreen } from '@/components/PushedScreen';
 import { Text } from '@/components/Text';
-import { space } from '@/theme';
+import { color, size, space } from '@/theme';
 
 /**
  * EC-X-05 Help (EC-003): "How Tatva AI works" and "What the labels mean", the same words as the web
@@ -51,7 +50,6 @@ export default function HelpScreen() {
                 {s.footer}
               </Text>
             ) : null}
-            <Divider />
           </View>
         ))}
       </View>
@@ -60,7 +58,13 @@ export default function HelpScreen() {
 }
 
 const styles = StyleSheet.create({
-  section: { gap: space[12], paddingBottom: space[24] },
-  group: { gap: space[8] },
-  term: { gap: space[4], paddingVertical: space[4] },
+  section: { gap: space[16], paddingBottom: space[24] },
+  group: { gap: space[8], paddingTop: space[8] },
+  // Each label and its meaning is one ruled row, so the eye can run down the labels.
+  term: {
+    gap: space[4],
+    paddingVertical: space[12],
+    borderTopWidth: size.hairline,
+    borderTopColor: color.borderSubtle,
+  },
 });

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react-native';
 import type { RedesignVersion, RedesignVersionList } from '@tatva/contracts';
 import { useState } from 'react';
 import type * as ApiModule from '@/lib/api';
@@ -141,6 +141,15 @@ describe('VersionHistory', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Compare: Version 5' }));
     expect(screen.getByText('Compare Version 2 with Version 5')).toBeTruthy();
     expect(screen.getByRole('adjustable', { name: 'Before and after divider' })).toBeTruthy();
+    // UX-03: the names stand under the picture, the left one on the left.
+    const photo = within(screen.getByTestId('before-after-frame'));
+    expect(photo.queryByText('Version 2')).toBeNull();
+    expect(photo.queryByText('Version 5')).toBeNull();
+    const divider = () => screen.getByTestId('before-after-divider').props.style as object[];
+    fireEvent.press(screen.getByRole('button', { name: 'Left: Version 2' }));
+    expect(divider()).toContainEqual({ left: '100%' });
+    fireEvent.press(screen.getByRole('button', { name: 'Right: Version 5' }));
+    expect(divider()).toContainEqual({ left: '0%' });
     fireEvent.press(screen.getByRole('button', { name: t('ws.versions.compare_close') }));
     expect(screen.queryByTestId('ws-history-pair')).toBeNull();
   });

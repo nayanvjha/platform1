@@ -138,6 +138,7 @@ export function DesignCanvas({
       ) : compare && beforeFileId ? (
         <View style={s.compare}>
           <BeforeAfter
+            captioned
             beforeId={beforeFileId}
             afterId={image.fileId}
             afterLabel={image.label}

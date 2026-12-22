@@ -71,3 +71,20 @@ it('reads the picks once on open and again when shown again', async () => {
   expect(mockRequest).toHaveBeenCalledTimes(2);
   expect(screen.getByText('Kitchen')).toBeTruthy();
 });
+
+it('says why nothing can be changed offline', async () => {
+  const netinfo = jest.requireMock<{ __emit: (s: object) => void }>(
+    '@react-native-community/netinfo',
+  );
+  mockRequest.mockResolvedValue(view(['kitchen', 'living']));
+  render(wrap(<YourTasteScreen />));
+  await flush();
+  const reason = "You're offline. Connect to change your taste.";
+  expect(screen.queryByText(reason)).toBeNull();
+  act(() => netinfo.__emit({ isConnected: false, isInternetReachable: false }));
+  expect(screen.getByText(reason)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Change my picks' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Remove Kitchen' })).toBeDisabled();
+  act(() => netinfo.__emit({ isConnected: true, isInternetReachable: true }));
+  expect(screen.queryByText(reason)).toBeNull();
+});
