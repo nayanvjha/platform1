@@ -23,6 +23,8 @@ import {
 import { type DbHandle, professionalPublicSql } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { StaffActor, UserActor } from '../../common/access/current-user.decorator';
+import { NotificationService } from '../notifications/notification.service';
+import { NTF } from '../notifications/catalogue';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
@@ -108,6 +110,7 @@ export class ReviewsService {
     @Inject(DB) private readonly db: DbHandle,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationService,
   ) {}
 
   private async assertOn(): Promise<void> {
@@ -209,6 +212,14 @@ export class ReviewsService {
                 ${body.body}, ${JSON.stringify(body.answers ?? {})}::jsonb)
         RETURNING id`)) as unknown as { id: string }[];
       await this.recompute(tx, job.professional_id);
+      // NTF-60: the professional hears that a review exists, never what it says.
+      await this.notifications.emit(tx, {
+        userId: job.pro_user_id,
+        actorUserId: actor.userId,
+        copy: NTF.reviewReceived(job.title, job.id),
+        entity: { type: 'project', id: job.id },
+        dedupeKey: `ntf60:${row!.id}`,
+      });
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: actor.userId },
         action: 'review.created',
@@ -351,6 +362,10 @@ export class ReviewsService {
       const r = await this.reviewById(reviewId, tx, true);
       if (!r) throw new ApiError('NOT_FOUND');
       const status = { publish: 'published', hold: 'held', remove: 'removed' }[body.decision];
+      const [openDispute] = (await tx.execute(sql`
+        SELECT d.id FROM review_disputes d WHERE d.review_id = ${r.id} AND d.status = 'open'`)) as unknown as {
+        id: string;
+      }[];
       await tx.execute(sql`
         UPDATE professional_reviews SET status = ${status}, status_reason = ${body.reason_code}
          WHERE id = ${r.id}`);
@@ -359,6 +374,7 @@ export class ReviewsService {
                decided_by_staff_id = ${staff.staffId}, decided_at = now()
          WHERE review_id = ${r.id} AND status = 'open'`);
       await this.recompute(tx, r.professional_id);
+      await this.notifyDecision(tx, r, body.decision, openDispute?.id ?? null);
       await this.audit.write(tx, {
         actor: { actorType: 'staff', actorId: staff.staffId, reason },
         action: `review.${body.decision}`,
@@ -372,6 +388,39 @@ export class ReviewsService {
   }
 
   // ------------------------------------------------------------------------------------------
+
+  /**
+   * NTF-61 to the author when staff newly remove their review; NTF-62 to the professional when a
+   * dispute they raised is decided. Fixed lines: no words of the review, no staff note.
+   */
+  private async notifyDecision(
+    tx: Tx,
+    r: ReviewRow,
+    decision: ReviewDecision['decision'],
+    disputeId: string | null,
+  ): Promise<void> {
+    const [job] = (await tx.execute(sql`
+      SELECT p.title, pr.user_id AS pro_user_id
+        FROM projects p JOIN professionals pr ON pr.id = p.professional_id
+       WHERE p.id = ${r.project_id}`)) as unknown as { title: string; pro_user_id: string }[];
+    if (!job) return;
+    if (decision === 'remove' && r.status !== 'removed') {
+      await this.notifications.emit(tx, {
+        userId: r.author_user_id,
+        copy: NTF.reviewRemoved(job.title, r.project_id),
+        entity: { type: 'project', id: r.project_id },
+        dedupeKey: `ntf61:${r.id}`,
+      });
+    }
+    if (disputeId) {
+      await this.notifications.emit(tx, {
+        userId: job.pro_user_id,
+        copy: NTF.reviewDisputeDecided(decision, job.title, r.project_id),
+        entity: { type: 'project', id: r.project_id },
+        dedupeKey: `ntf62:${disputeId}`,
+      });
+    }
+  }
 
   /** Recomputes the stored numbers from published reviews, inside the caller's transaction. */
   private async recompute(tx: Tx, professionalId: string): Promise<void> {
