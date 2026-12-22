@@ -9,7 +9,13 @@
 -- "consultations" (the `conversation_origin` value stays unused); this is the free structured
 -- enquiry, a different thing under a name the founder's prompt uses.
 --
--- Rollback (forward-only migrator): switch `mvx_consultation` off; a later migration drops the table.
+-- `home_projects.request_brief`: the room, size, budget band, timeline and place the homeowner chose to
+-- keep on their project ("Update my project too", FR-2). Its own column, not a key on `brief`:
+-- installed apps parse `brief` strictly and would refuse the whole project. UX-05 and UX-06 fill
+-- and read the same column (`room_focus` and `budget_band` are UX-05's names). It goes with the project.
+--
+-- Rollback (forward-only migrator): switch `mvx_consultation` off; a later migration drops the table
+-- and the column.
 
 CREATE TABLE consultation_requests (
   id                 uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -28,6 +34,8 @@ CREATE TABLE consultation_requests (
   note               text,
   status             text        NOT NULL DEFAULT 'requested',
   accepted_window    jsonb,
+  -- The window last proposed: the same proposal sent twice posts one message.
+  proposed_window    jsonb,
   responded_at       timestamptz,
   created_at         timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT consultation_requests_message_uk UNIQUE (message_id),
@@ -45,5 +53,11 @@ CREATE TABLE consultation_requests (
 CREATE INDEX consultation_requests_conversation_idx ON consultation_requests (conversation_id);
 CREATE INDEX consultation_requests_requester_idx ON consultation_requests (requested_by_user_id, created_at);
 
+ALTER TABLE home_projects ADD COLUMN request_brief jsonb;
+ALTER TABLE home_projects ADD CONSTRAINT home_projects_request_brief_ck CHECK (
+  request_brief IS NULL OR (jsonb_typeof(request_brief) = 'object' AND pg_column_size(request_brief) <= 4096));
+
 GRANT SELECT, INSERT, UPDATE ON consultation_requests TO tatva_app;
-GRANT SELECT ON consultation_requests TO tatva_admin, tatva_worker;
+GRANT SELECT ON consultation_requests TO tatva_admin;
+-- The account-deletion job (J-10) runs as tatva_worker and removes an erased member's requests.
+GRANT SELECT, DELETE ON consultation_requests TO tatva_worker;

@@ -340,6 +340,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM user_interests WHERE user_id = ${userId}`;
   // TC-15 (D-EV-03): the person's "Real projects only" choice.
   await tx`DELETE FROM studio_preferences WHERE user_id = ${userId}`;
+  // PT-01 (0216): the taste step's city, budget feel and card state (picks are user_interests).
+  await tx`DELETE FROM member_discovery_prefs WHERE user_id = ${userId}`;
   // EC-007: the person's recently viewed Ideas (the tombstone user row keeps the cascade idle).
   await tx`DELETE FROM idea_views WHERE user_id = ${userId}`;
   // G-07 (0072): the member's design views for Trending.
@@ -355,6 +357,12 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
             WHERE project_id IN (SELECT id FROM home_projects WHERE owner_user_id = ${userId})`;
   await tx`DELETE FROM project_members WHERE user_id = ${userId} OR invited_by = ${userId}`;
   await tx`DELETE FROM project_assets WHERE added_by = ${userId}`;
+  // HZ-08 (0270): a professional the person put on another member's shortlist, with the private note they
+  // wrote. The person's own projects' lists cascade with the projects below.
+  await tx`DELETE FROM project_shortlist WHERE added_by_user_id = ${userId}`;
+  // HZ-09 (0271): the structured facts of the consultation requests the person sent (area, budget,
+  // pincode, note). The first message stays with the conversation as any message does (KEEP).
+  await tx`DELETE FROM consultation_requests WHERE requested_by_user_id = ${userId}`;
   // G-13 (0077): elements the person made in other members' canvases are those canvases' content: they
   // pass to the document's owner. The person's own canvases go (with a project they cascade too).
   await tx`
@@ -380,6 +388,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
     UPDATE files SET deleted_at = coalesce(deleted_at, now())
      WHERE id IN (SELECT file_id FROM canvas_exports WHERE requested_by = ${userId} AND file_id IS NOT NULL)`;
   await tx`DELETE FROM canvas_exports WHERE requested_by = ${userId}`;
+  // MB-08 (0251): the person's Tatva AI assist runs on any moodboard go (their brief and picked saves);
+  // the ai_runs row itself is erased with the other AI runs below.
+  await tx`DELETE FROM canvas_assist_runs WHERE member_id = ${userId}`;
   // MB-3 (prompt 04 section 10, D-MB3-10): the person's boards go whole, their items and shares
   // cascading. A `board` card they posted stays with the conversation (messages are KEEP) and reads
   // "No longer shared" without the board name, because its board no longer exists. Ideas on other
@@ -390,7 +401,24 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // their brief runs are erased with the other AI runs below.
   // A4 (D-A4-20): canvases and export rows cascade with the boards; any export PDF still waiting
   // for the sweep is marked deleted below with the AI files.
+  // PT-08 (0260): published pages close first. The proof stays (hash, dates, statement version) but
+  // the person's name, the board's title and the frozen items go.
+  await tx`INSERT INTO publication_events (publication_id, kind, actor_user_id)
+           SELECT id, 'withdrawn', ${userId} FROM publications
+            WHERE owner_user_id = ${userId} AND status <> 'withdrawn'`;
+  await tx`UPDATE publications
+              SET status = 'withdrawn', withdrawn_at = coalesce(withdrawn_at, now()),
+                  display_name = 'Former member', title = 'Former board'
+            WHERE owner_user_id = ${userId}`;
+  await tx`DELETE FROM publication_items
+            WHERE publication_id IN (SELECT id FROM publications WHERE owner_user_id = ${userId})`;
   await tx`DELETE FROM boards WHERE owner_user_id = ${userId}`;
+  // PT-05 (0220): their places on other members' boards go; activity lines keep the change but no
+  // longer name them (the subject id in `detail` is dropped with it).
+  await tx`DELETE FROM board_members WHERE user_id = ${userId} OR invited_by = ${userId}`;
+  await tx`DELETE FROM board_invite_links WHERE created_by = ${userId}`;
+  await tx`UPDATE board_activity SET actor_user_id = NULL WHERE actor_user_id = ${userId}`;
+  await tx`UPDATE board_activity SET detail = detail - 'user_id' WHERE detail->>'user_id' = ${userId}`;
   // EC-012 stage 1 = DS-037 (0052): plan room links go first (they would also cascade with either side).
   await tx`DELETE FROM plan_room_links WHERE owner_user_id = ${userId}`;
   // EC-018 (0065): links and conversation shares the person made, and any approval naming them, go
@@ -631,6 +659,11 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
 
   // Step 8 (P10): reports are kept (07 §9.1 KEEP) but lose what the person wrote in them.
   await tx`UPDATE reports SET note = NULL WHERE reporter_user_id = ${userId} AND note IS NOT NULL`;
+  // PT-10 (0285): a counter-notice and an appeal are kept the same way, without the words.
+  await tx`UPDATE removal_requests SET counter_notice_text = NULL
+            WHERE counter_notice_by = ${userId} AND counter_notice_text IS NOT NULL`;
+  await tx`UPDATE moderation_appeals SET reason = NULL
+            WHERE requested_by = ${userId} AND reason IS NOT NULL`;
 
   // Step 9: tombstone (07 §9.1 users ANONYMISE, §9.3). The phone can register a new account.
   await tx`

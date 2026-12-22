@@ -4,6 +4,8 @@ import { localised } from '@/lib/i18n';
 export const COMMUNITY = localised({
   en: {
     title: 'Community',
+    /** UX-02 FR-5: says what the tab holds, so it does not promise more. */
+    line: 'Verified professionals and their homes',
     professionals: 'Professionals',
     projects: 'Projects',
     projectsHeading: 'Real homes by verified professionals',
@@ -13,5 +15,19 @@ export const COMMUNITY = localised({
     failedTitle: "Projects didn't load",
     failedBody: 'Check your connection and try again.',
     by: (name: string) => `by ${name}`,
+  },
+  // UX-09: Hindi draft; shows only after the person picks Hindi on the preview Language row.
+  hi: {
+    title: 'समुदाय',
+    line: 'Verified प्रोफ़ेशनल और उनके बनाए घर',
+    professionals: 'प्रोफ़ेशनल',
+    projects: 'प्रोजेक्ट',
+    projectsHeading: 'Verified प्रोफ़ेशनल के बनाए असली घर',
+    loading: 'प्रोजेक्ट लोड हो रहे हैं',
+    emptyTitle: 'अभी कोई प्रोजेक्ट पब्लिश नहीं हुआ',
+    emptyBody: 'जब कोई Verified प्रोफ़ेशनल अपना काम पब्लिश करेगा, तब प्रोजेक्ट यहाँ दिखेंगे।',
+    failedTitle: 'प्रोजेक्ट लोड नहीं हुए',
+    failedBody: 'अपना कनेक्शन जाँचें और फिर से कोशिश करें।',
+    by: (name: string) => `${name} द्वारा`,
   },
 });

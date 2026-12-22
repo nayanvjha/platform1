@@ -27,8 +27,18 @@ export type ReportTarget =
    * Scenario 2 W4.01 (0118): a job, reported by one of its two people. The other person is the
    * subject; a job is never held (staff never edit a job, D-PR-18), reports only raise severity.
    */
-  | 'project';
-export type ReportReason = 'spam' | 'abuse' | 'fake' | 'copyright' | 'inappropriate' | 'other';
+  | 'project'
+  /** HZ-05 (0275): a review; never auto-held by reports, staff decide it in Reviews. */
+  | 'review';
+export type ReportReason =
+  | 'spam'
+  | 'abuse'
+  | 'fake'
+  | 'copyright'
+  | 'inappropriate'
+  | 'other'
+  // PT-10 (0284): offered only while mvx_moderation_v2 is on (`reportReasons`).
+  | 'privacy';
 export type ReportSeverity = 'low' | 'normal' | 'high';
 
 /** The six reasons in the fixed A-22 order with their sheet labels (SRS rule 12, trust-safety 126). */
@@ -40,6 +50,24 @@ export const REPORT_REASONS: readonly { code: ReportReason; label: string }[] = 
   { code: 'inappropriate', label: 'Inappropriate content' },
   { code: 'other', label: 'Something else' },
 ];
+
+/**
+ * PT-10 (FR-2): the privacy reason, offered only while `mvx_moderation_v2` is on, before "Something
+ * else". Kept out of REPORT_REASONS so the sheet is unchanged while the switch is off.
+ */
+export const PRIVACY_REPORT_REASON: { code: ReportReason; label: string } = {
+  code: 'privacy',
+  label: 'Shows my home or my details',
+};
+
+/** The sheet's reasons: the fixed list, with the privacy reason before "Something else" when on. */
+export function reportReasons(
+  privacyOn: boolean,
+): readonly { code: ReportReason; label: string }[] {
+  if (!privacyOn) return REPORT_REASONS;
+  const other = REPORT_REASONS.length - 1;
+  return [...REPORT_REASONS.slice(0, other), PRIVACY_REPORT_REASON, REPORT_REASONS[other]!];
+}
 
 /** The A-22 report title per target; a person is named by first name (SAFETY-001). */
 export function reportTitle(target: ReportTarget, first: string): string {
@@ -62,6 +90,8 @@ export function reportTitle(target: ReportTarget, first: string): string {
       return 'Report this comment';
     case 'project':
       return 'Report this job';
+    case 'review':
+      return 'Report this review';
   }
 }
 
@@ -87,7 +117,17 @@ export function reportNoteProblem(
  * are high, the rest normal. Raised to high later by `raisedSeverity`.
  */
 export function initialSeverity(reason: ReportReason): ReportSeverity {
-  return reason === 'abuse' || reason === 'inappropriate' ? 'high' : 'normal';
+  return reason === 'abuse' || reason === 'inappropriate' || reason === 'privacy'
+    ? 'high'
+    : 'normal';
+}
+
+/**
+ * PT-10 FR-4: a privacy report is not threshold based. While any open report on the target gives
+ * the privacy reason, one reporter is enough to hold it, and the hold names privacy.
+ */
+export function holdThreshold(reasons: readonly ReportReason[], threshold: number): number {
+  return reasons.includes('privacy') ? 1 : threshold;
 }
 
 /** Distinct open reporters on one target, given the reporter ids of its open reports. */
@@ -123,7 +163,8 @@ export function autoHideOutcome(
     target === 'board' ||
     target === 'ai_output' ||
     target === 'library_design' ||
-    target === 'project'
+    target === 'project' ||
+    target === 'review'
   )
     return 'raise_only';
   return alreadyHeld ? 'none' : 'hold';
@@ -135,6 +176,7 @@ export function autoHideOutcome(
  */
 export function holdReason(reasons: readonly ReportReason[]): ReportReason {
   if (reasons.length === 0) throw new Error('holdReason: no reports');
+  if (reasons.includes('privacy')) return 'privacy';
   const counts = new Map<ReportReason, number>();
   for (const r of reasons) counts.set(r, (counts.get(r) ?? 0) + 1);
   let best = reasons[0]!;

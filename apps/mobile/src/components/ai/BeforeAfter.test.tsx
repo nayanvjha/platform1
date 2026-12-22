@@ -50,6 +50,18 @@ function show(perFrame = true) {
 }
 
 describe('BeforeAfter (photo tools)', () => {
+  it('AI-08: "After" never sits over the original, nor "Before" over the idea', () => {
+    show();
+    expect(screen.getByTestId('before-after-tag-after')).toBeTruthy();
+    expect(screen.getByTestId('before-after-tag-before')).toBeTruthy();
+    fireEvent.press(screen.getByText('Show original'));
+    expect(screen.queryByTestId('before-after-tag-after')).toBeNull();
+    expect(screen.getByTestId('before-after-tag-before')).toBeTruthy();
+    fireEvent.press(screen.getByText('Show idea'));
+    expect(screen.getByTestId('before-after-tag-after')).toBeTruthy();
+    expect(screen.queryByTestId('before-after-tag-before')).toBeNull();
+  });
+
   it('the label stays whatever the divider shows', () => {
     show();
     expect(screen.getByTestId('before-after-idea-label').props.children).toBe(

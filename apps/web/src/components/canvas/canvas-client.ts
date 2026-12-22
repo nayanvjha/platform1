@@ -20,7 +20,10 @@ import {
   CanvasDocument,
   CanvasDocumentFull,
   CanvasDocumentList,
+  MoodboardFromBoardResult,
+  MoodboardList,
   CanvasExport,
+  MoodboardProductList,
   CanvasFocus,
   CanvasImportList,
   CanvasPasteResult,
@@ -54,6 +57,14 @@ import { memberFetch } from '@/lib/member-api';
 const enc = encodeURIComponent;
 
 export const listDocuments = () => memberFetch('/canvas/documents', CanvasDocumentList);
+/** MB-01: the list with the member's old boards that become moodboards when opened. */
+export const listMoodboards = () => memberFetch('/canvas/documents?include=boards', MoodboardList);
+/** MB-01: the board's moodboard, made once (a retry answers the same one). */
+export const moodboardFromBoard = (boardId: string) =>
+  memberFetch('/canvas/documents/from-board', MoodboardFromBoardResult, {
+    method: 'POST',
+    body: { board_id: boardId },
+  });
 /** W0.03: every new canvas is filed under a home project. */
 export const createDocument = (title: string, homeProjectId: string) =>
   memberFetch('/canvas/documents', CanvasDocument, {
@@ -255,3 +266,7 @@ export const planFromBoard = (id: string, body: BoardPlanStartBody) =>
     method: 'POST',
     body,
   });
+
+/** MB-06: the real products on a moodboard (`features.mvx_moodboard_products`). */
+export const readMoodboardProducts = (id: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/products`, MoodboardProductList);

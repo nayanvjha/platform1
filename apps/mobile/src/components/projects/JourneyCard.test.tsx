@@ -112,8 +112,10 @@ beforeEach(() => {
 describe('the home journey card', () => {
   it('lists the five steps with their counts after one read', async () => {
     await open(FULL);
+    // Each title shows twice on a phone: in the marks row (prototype 10, 05c) and the list.
     for (const t of ['Discover', 'Create', 'Design', 'Specify and estimate', 'Execute'])
-      expect(screen.getByText(t)).toBeTruthy();
+      expect(screen.getAllByText(t)).toHaveLength(2);
+    expect(screen.getByLabelText('Create: Has something')).toBeTruthy();
     expect(screen.getByLabelText('Create: 2 boards')).toBeTruthy();
     expect(screen.getByLabelText('Execute: 3 decisions recorded')).toBeTruthy();
     expect(screen.queryByText(/%|₹|Rs/)).toBeNull();

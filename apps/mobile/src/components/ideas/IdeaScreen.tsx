@@ -76,7 +76,7 @@ const CANVAS_DEPTH = 3;
 
 type Load =
   | { kind: 'loading' }
-  | { kind: 'ready'; idea: IdeaDetail }
+  | { kind: 'ready'; idea: IdeaDetail; cached?: boolean }
   | { kind: 'gone' }
   | { kind: 'failed'; offline: boolean };
 
@@ -191,7 +191,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
         const copy = noConnection ? await readCache(`idea:${id}`, IdeaDetail) : null;
         if (mine !== seq.current) return;
         if (gone) setLoad({ kind: 'gone' });
-        else if (copy) setLoad({ kind: 'ready', idea: copy.value });
+        else if (copy) setLoad({ kind: 'ready', idea: copy.value, cached: true });
         else setLoad({ kind: 'failed', offline: noConnection });
       },
     );
@@ -460,6 +460,15 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
           <Text variant="title1" accessibilityRole="header">
             {idea.project_title}
           </Text>
+          {/* PT-03: where the picture came from, said before the facts (from the server). */}
+          {idea.source ? (
+            <View style={styles.start} testID="idea-source">
+              <Tag label={idea.source.label} />
+            </View>
+          ) : null}
+          {idea.source && load.kind === 'ready' && load.cached ? (
+            <Banner tone="info" title={IDEAS.savedCopy} />
+          ) : null}
           <View style={styles.tags} testID="idea-tags" accessibilityLabel={DETAIL.aboutProject}>
             {tags.map((t) => (
               <Tag key={t} label={t} />
@@ -471,7 +480,8 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
             </View>
           ) : null}
           {/* About this idea's own photo, so not while the other side of a pair is shown. */}
-          {other ? null : <DeclaredAiChip value={idea.declared_ai} />}
+          {/* The source label already says it while PT-03 is on, so not twice. */}
+          {other || idea.source ? null : <DeclaredAiChip value={idea.declared_ai} />}
           {caption ? (
             <Text variant="small" tone="tertiary">
               {caption}
@@ -532,7 +542,11 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
           <IdeaStrip title={DETAIL.fromMaker(first)} testID="idea-maker-strip" items={makerStrip} />
         </View>
         <AdaptToRoom ideaId={idea.id} own={own} />
-        <RelatedRail id={idea.id} depth={depth} />
+        <RelatedRail
+          id={idea.id}
+          depth={depth}
+          room={idea.room_type ? ROOM_LABEL[idea.room_type] : undefined}
+        />
       </ScrollView>
 
       <View

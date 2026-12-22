@@ -1,3 +1,4 @@
+import { JobReviewCard } from '@/components/reviews/JobReviewCard';
 import {
   FORMER_PROFESSIONAL_NAME,
   REASON_MAX,
@@ -40,6 +41,7 @@ import { ISSUE } from './issue-copy';
 import { milestoneApi } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
 import { dayOf, LinesCard, ProjectHead, projectPill, VersionRow } from './parts';
+import { jobHref } from '@/lib/project-routes';
 
 type Load =
   | { kind: 'loading' }
@@ -255,10 +257,10 @@ export function ProjectHomeScreen({
   const draft = ests.find((e) => e.status === 'draft') ?? null;
   const go = (href: string) => router.push(href);
   const openVersion = (e: EstimateSummary) => {
-    if (e.status === 'draft') return go(`/record/${p.id}/edit`);
+    if (e.status === 'draft') return go(jobHref(p.id, ['edit']));
     if (!pro && e.status === 'sent' && p.needs_me.includes('review_change'))
-      return go(`/record/${p.id}/changes/${e.version}`);
-    return go(`/record/${p.id}/estimate/${e.version}`);
+      return go(jobHref(p.id, ['changes', e.version]));
+    return go(jobHref(p.id, ['estimate', e.version]));
   };
 
   const captionOf = (e: EstimateSummary): string => {
@@ -347,7 +349,7 @@ export function ProjectHomeScreen({
             icon="checklist"
             title={MILESTONE.title}
             supporting={MILESTONE.openSub}
-            onPress={() => go(`/record/${p.id}/milestones`)}
+            onPress={() => go(jobHref(p.id, ['milestones']))}
             testID="milestones-row"
           />
         ) : null}
@@ -356,7 +358,7 @@ export function ProjectHomeScreen({
             icon="repair"
             title={ISSUE.open}
             supporting={ISSUE.openSub}
-            onPress={() => go(`/record/${p.id}/issues`)}
+            onPress={() => go(jobHref(p.id, ['issues']))}
             testID="issues-row"
           />
         ) : null}
@@ -372,7 +374,7 @@ export function ProjectHomeScreen({
                   : HANDOVER.rowSub.activeHome
                 : HANDOVER.rowSub[p.status]
             }
-            onPress={() => go(`/record/${p.id}/handover`)}
+            onPress={() => go(jobHref(p.id, ['handover']))}
             testID="handover-row"
           />
         ) : null}
@@ -380,7 +382,7 @@ export function ProjectHomeScreen({
           icon="history"
           title={ACTIVITY.open}
           supporting={ACTIVITY.openSub}
-          onPress={() => go(`/record/${p.id}/activity`)}
+          onPress={() => go(jobHref(p.id, ['activity']))}
           testID="activity-row"
         />
         {/* Design parity P2.17 (073): what waits for a decision across every project. */}
@@ -470,7 +472,7 @@ export function ProjectHomeScreen({
                   variant="secondary"
                   size="sm"
                   fullWidth={false}
-                  onPress={() => go(`/record/${p.id}/handover`)}
+                  onPress={() => go(jobHref(p.id, ['handover']))}
                   testID="closed-download"
                 />
               }
@@ -510,7 +512,7 @@ export function ProjectHomeScreen({
                   variant="secondary"
                   size="sm"
                   fullWidth={false}
-                  onPress={() => go(`/record/${p.id}/milestones/${toConfirm.id}`)}
+                  onPress={() => go(jobHref(p.id, ['milestones', toConfirm.id]))}
                 />
               }
             />
@@ -529,11 +531,21 @@ export function ProjectHomeScreen({
                   variant="secondary"
                   size="sm"
                   fullWidth={false}
-                  onPress={() => go(`/record/${p.id}/issues`)}
+                  onPress={() => go(jobHref(p.id, ['issues']))}
                 />
               }
             />
           </View>
+        ) : null}
+        {p.status === 'handover' || p.status === 'closed' ? (
+          // HZ-05: the job's review lives inside the job (P11); nothing while `mvx_reviews` is off.
+          <JobReviewCard
+            style={styles.block}
+            projectId={p.id}
+            jobTitle={p.title}
+            proName={p.professional_name}
+            offline={offline}
+          />
         ) : null}
         {!pro && p.status === 'handover' ? (
           <View style={styles.block} testID="needs-handover">
@@ -548,7 +560,7 @@ export function ProjectHomeScreen({
                   variant="secondary"
                   size="sm"
                   fullWidth={false}
-                  onPress={() => go(`/record/${p.id}/handover`)}
+                  onPress={() => go(jobHref(p.id, ['handover']))}
                   testID="needs-handover-open"
                 />
               }
@@ -598,7 +610,7 @@ export function ProjectHomeScreen({
         <View style={styles.footer}>
           <Button
             label={current ? HOME_SCREEN.editEstimate : HOME_SCREEN.writeEstimate}
-            onPress={() => go(`/record/${p.id}/edit`)}
+            onPress={() => go(jobHref(p.id, ['edit']))}
           />
         </View>
       ) : null}
@@ -657,7 +669,7 @@ function needsStrip(
             variant="secondary"
             size="sm"
             fullWidth={false}
-            onPress={() => go(`/record/${p.id}/changes/${current.version}`)}
+            onPress={() => go(jobHref(p.id, ['changes', current.version]))}
           />
         }
       />
@@ -676,7 +688,7 @@ function needsStrip(
             variant="secondary"
             size="sm"
             fullWidth={false}
-            onPress={() => go(`/record/${p.id}/estimate/${current.version}`)}
+            onPress={() => go(jobHref(p.id, ['estimate', current.version]))}
           />
         }
       />
@@ -696,7 +708,7 @@ function needsStrip(
             variant="secondary"
             size="sm"
             fullWidth={false}
-            onPress={() => go(`/record/${p.id}/edit`)}
+            onPress={() => go(jobHref(p.id, ['edit']))}
           />
         }
       />

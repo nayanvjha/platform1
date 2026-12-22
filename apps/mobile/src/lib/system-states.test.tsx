@@ -122,11 +122,8 @@ describe('A-15 offline strip', () => {
       wrap();
       expect(screen.queryByTestId('offline-strip')).toBeNull();
       act(() => emitConnection(false, false));
-      expect(screen.getByText("You're offline")).toBeTruthy();
       expect(
-        screen.getByText(
-          'You can read what is already loaded. Changes are not saved until you reconnect.',
-        ),
+        screen.getByText('You are offline. Showing what was saved on this phone.'),
       ).toBeTruthy();
       const strip = StyleSheet.flatten(
         screen.getByTestId('offline-strip').props.style as object,

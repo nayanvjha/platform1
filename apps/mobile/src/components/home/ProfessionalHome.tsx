@@ -8,7 +8,7 @@ import { Card } from '@/components/Display';
 import { Stack } from '@/components/Layout';
 import { Bone, Bones, FinishList } from '@/components/pro/parts';
 import { HOME_BLOCKS_COPY } from '@/components/home/HomeBlocks';
-import { OfflineLine } from '@/components/OfflineLine';
+import { OfflinePanel } from '@/components/states/StateKit';
 import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { WeekCounts } from '@/components/verification/StatusParts';
@@ -43,6 +43,7 @@ import { ProProjectsSection, proProjectsShown } from '../project-record/Projects
 import { useProjects } from '@/lib/project-record';
 import { useFeatures } from '@/lib/features';
 import { pipelineOn } from '@/lib/pro-pipeline';
+import { useLastSync } from '@/lib/last-sync';
 import { useMeHome, useMeHomeMore } from '@/lib/me-home';
 import { startChoices } from '@/lib/start-choices';
 import { HomeBlocks, homeBlockDrawn } from './HomeBlocks';
@@ -79,6 +80,14 @@ export function ProfessionalHome() {
   const enquiries = useInbox(me ? `${me.id}|professional` : null, 'needs_reply');
   // R-05-home (016): the same `GET /me/home` read as the homeowner Home, professional face.
   const home = useMeHome(!!me);
+  const lastSync = useLastSync();
+  // UX-03: the strip's Last synced is the last answer heard, else the newest saved copy shown here.
+  const saved = [home.loadedAt, at]
+    .filter((t): t is string => !!t)
+    .map((t) => new Date(t))
+    .filter((d) => !Number.isNaN(d.getTime()))
+    .sort((x, y) => y.getTime() - x.getTime())[0];
+  const synced = lastSync ?? saved ?? null;
   const blocks = home.data?.face === 'professional' ? home.data : null;
   const later = useMeHomeMore(!!me);
   const features = useFeatures();
@@ -355,9 +364,7 @@ export function ProfessionalHome() {
         }
       />
       {/* 089: said here, as on the homeowner's Home, in place of the app's general strip. */}
-      {offline ? (
-        <OfflineLine title={HOME_BLOCKS_COPY.offlineTitle} message={HOME_BLOCKS_COPY.offlineBody} />
-      ) : null}
+      {offline ? <OfflinePanel lastSync={synced} testID="home-offline" /> : null}
       <ScrollView
         contentContainerStyle={styles.scroll}
         refreshControl={

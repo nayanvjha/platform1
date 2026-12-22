@@ -8,7 +8,9 @@ import {
   type BoardDetail,
   type BoardExtras,
   type BoardItem,
+  type BoardLikedAspect,
   type BoardLimits,
+  type BoardSections,
   type Swatch,
 } from '@tatva/contracts';
 import { IdempotencyKeys, ROOM_LABEL } from '@tatva/core';
@@ -58,6 +60,7 @@ import { JOURNEY_BOARD } from './journey-copy';
 import { BOARDS } from './copy';
 import { useBoardToProject } from '../projects/SaveToProject';
 import { featureOn, useFeatures } from '@/lib/features';
+import { PUBLISH } from '../publications/publish-copy';
 import { useJourneyLink } from '@/lib/journey-links';
 import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
@@ -68,6 +71,7 @@ import { useCanvasSummary } from '@/lib/editor/canvas-summary';
 import { BoardCanvas } from '../editor/BoardCanvas';
 import { IconButton } from '../IconButton';
 import { FromThisDesignLinks } from '../ai-workspace/Plan3d';
+import { portfolioWorkHref } from '@/lib/project-routes';
 
 type Filter = 'all' | 'ideas' | 'notes' | 'swatches';
 const KIND_OF: Record<Exclude<Filter, 'all'>, BoardItem['kind']> = {
@@ -146,7 +150,18 @@ export function BoardDetailScreen({
   const spine = spineOn(features);
   // SMC-26: the links from this board to a project, a comparison and its suppliers.
   const journey = featureOn(features, 'smc_journey');
+  // PT-04 (SCR-15): room sections with their counts, and what was liked on save, while save v2 is
+  // on; sections need `smc_board_sections` too. Off restores the single grid.
+  const saveV2 = featureOn(features, 'mvx_save_v2');
+  const sectionsOn = saveV2 && featureOn(features, 'smc_board_sections');
+  const [sections, setSections] = useState<BoardSections | null>(null);
+  const [likes, setLikes] = useState<ReadonlyMap<string, readonly BoardLikedAspect[]>>(
+    () => new Map(),
+  );
   const catalogue = featureOn(features, 'catalogue');
+  // PT-08: both switches, off everywhere (LEGAL GATE CQ-05, CQ-07: never on in production yet).
+  const publishOn =
+    featureOn(features, 'mvx_publish_v2') && featureOn(features, 'mvx_member_publish');
   const toProject = useBoardToProject(id, journey && featureOn(features, 'plan_generation'));
   const [itemMenu, setItemMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [moving, setMoving] = useState<BoardItem | null>(null);
@@ -218,6 +233,27 @@ export function BoardDetailScreen({
         if (mine === seq.current) setExtras(null);
       },
     );
+    if (saveV2) {
+      // Owner only: a member's read is refused and simply shows no likes.
+      boardsApi.likes(id).then(
+        (l) => {
+          if (mine === seq.current) setLikes(new Map(l.likes.map((x) => [x.item_id, x.aspects])));
+        },
+        () => {
+          if (mine === seq.current) setLikes(new Map());
+        },
+      );
+    } else setLikes(new Map());
+    if (sectionsOn) {
+      boardsApi.sections(id).then(
+        (x) => {
+          if (mine === seq.current) setSections(x);
+        },
+        () => {
+          if (mine === seq.current) setSections(null);
+        },
+      );
+    } else setSections(null);
     loadBoard(id).then(
       (board) => {
         if (mine !== seq.current) return;
@@ -235,7 +271,7 @@ export function BoardDetailScreen({
         );
       },
     );
-  }, [id, refreshProducts]);
+  }, [id, refreshProducts, saveV2, sectionsOn]);
   useFocusEffect(reload);
 
   const board = load.kind === 'ready' ? load.board.value : null;
@@ -439,10 +475,7 @@ export function BoardDetailScreen({
       router.push(`/studio/library/${idea.portfolio_image_id}`);
       return;
     }
-    router.push({
-      pathname: '/projects/[id]',
-      params: { id: idea.project_id, image: idea.portfolio_image_id },
-    });
+    router.push(portfolioWorkHref(idea.project_id, { image: idea.portfolio_image_id }));
   };
 
   const saveItemNote = () => {
@@ -682,10 +715,17 @@ export function BoardDetailScreen({
         width={width}
         onOpen={item.idea ? () => openItem(item) : undefined}
         note={notes.get(item.id) ?? null}
+        liked={likes.get(item.id) ?? []}
         madeWithAi={board?.tag === 'made_with_ai'}
         onMenu={() => setItemMenu({ title: itemTitle(item), items: itemActions(item) })}
       />
     ),
+  }));
+  // PT-04: the same tiles, under their sections.
+  const tiles = new Map(masonry.map((m) => [m.id, m]));
+  const groups = groupBySection(shownItems, sections)?.map((g) => ({
+    ...g,
+    tiles: g.items.flatMap((i) => tiles.get(i.id) ?? []),
   }));
 
   return (
@@ -780,7 +820,31 @@ export function BoardDetailScreen({
       ) : (
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.pad}>{header}</View>
-          {masonry.length > 0 ? (
+          {groups ? (
+            groups.map((g) => (
+              <View key={g.key} testID={`board-section-${g.key}`}>
+                <View
+                  style={[styles.pad, styles.sectionHead]}
+                  accessible
+                  accessibilityRole="header"
+                  accessibilityLabel={BOARDS.sectionA11y(g.name, g.items.length)}
+                >
+                  <Text variant="title3">{g.name}</Text>
+                  <Text variant="small" tone="secondary">
+                    {BOARDS.sectionCount(g.items.length)}
+                  </Text>
+                </View>
+                <MasonryGrid
+                  width={paneWidth}
+                  items={g.tiles}
+                  status="loaded"
+                  listLabel={`${board?.name ?? ''}, ${g.name}`}
+                  captionReserve={CAPTION}
+                  nested
+                />
+              </View>
+            ))
+          ) : masonry.length > 0 ? (
             <MasonryGrid
               width={paneWidth}
               items={masonry}
@@ -872,6 +936,18 @@ export function BoardDetailScreen({
               router.push(`/boards/${id}/edit`);
             },
           },
+          ...(publishOn
+            ? [
+                {
+                  label: PUBLISH.menu,
+                  icon: 'upload' as const,
+                  onPress: () => {
+                    setBarMenu(false);
+                    router.push(`/boards/${id}/publish`);
+                  },
+                },
+              ]
+            : []),
           ...(spine
             ? [
                 {
@@ -1112,8 +1188,41 @@ export function BoardDetailScreen({
 const COACH_KEY = 'tatva.a4.coach_dismissed';
 const THUMB_W = 280;
 
+/**
+ * PT-04 (SCR-15): the shown items under their room sections in board order, "Unsorted" last; empty
+ * sections are left out. Null (one plain grid) when sections are off, unread, or the board has none.
+ */
+export function groupBySection(
+  items: readonly BoardItem[],
+  sections: BoardSections | null,
+): { key: string; name: string; items: BoardItem[] }[] | null {
+  if (!sections || sections.sections.length === 0) return null;
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const placed = new Set<string>();
+  const groups = sections.sections.map((s) => {
+    const list = s.item_ids.flatMap((itemId) => {
+      const item = byId.get(itemId);
+      if (!item || placed.has(itemId)) return [];
+      placed.add(itemId);
+      return [item];
+    });
+    return { key: s.id, name: s.name, items: list };
+  });
+  const rest = items.filter((i) => !placed.has(i.id));
+  return [...groups, { key: 'unsorted', name: BOARDS.unsorted, items: rest }].filter(
+    (g) => g.items.length > 0,
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginTop: space[16],
+    marginBottom: space[8],
+  },
   coach: {
     flexDirection: 'row',
     alignItems: 'center',

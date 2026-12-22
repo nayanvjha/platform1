@@ -632,8 +632,12 @@ describe('P-10 professional home', () => {
     expect(screen.getByText(/^Last updated/)).toBeTruthy();
     expect(screen.queryByText("We couldn't refresh your home. Try again.")).toBeNull();
     // 089: what offline means here, in the same words as the homeowner's Home.
-    expect(screen.getByText("You're offline.")).toBeTruthy();
-    expect(screen.getByText('Showing what was loaded. Changes need a connection.')).toBeTruthy();
+    // UX-03: the kit's one offline line, with the time of the saved copy.
+    expect(
+      screen.getByText(
+        /^You are offline\. Showing what was saved on this phone\. Last synced \d{2}:\d{2}\.$/,
+      ),
+    ).toBeTruthy();
     // Said once: the app's strip, which says something else, stays away.
     expect(appStripShows()).toBe(false);
   });
@@ -884,10 +888,7 @@ describe('R-05-home: the professional Home blocks from GET /me/home (016)', () =
   it('job rows open the job; See all opens the jobs list; Review opens the plan review', async () => {
     await openWith(VERIFIED);
     await press(/^Rahul, Handover, Puja unit/);
-    expect(mockPush).toHaveBeenLastCalledWith({
-      pathname: '/record/[id]',
-      params: { id: '88888888-8888-4888-8888-888888888883' },
-    });
+    expect(mockPush).toHaveBeenLastCalledWith('/record/88888888-8888-4888-8888-888888888883');
     await act(async () => {
       fireEvent.press(
         within(screen.getByTestId('home-jobs')).getByRole('button', { name: 'See all' }),

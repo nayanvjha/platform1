@@ -324,6 +324,19 @@ export const NTF = {
     body: 'Open Projects to accept or decline.',
     deepLink: '/projects',
   }),
+  /**
+   * PT-05 (`mvx_board_collab`): a board invitation, group `messages`. First name only; never the
+   * board name. NTF-65 is "board shared to you" in the Amendment A list (NTF-61 onwards: order placed, order stage changed, delivery slot, problem decision, board shared to you, Tatva AI done), and stays in the 2-digit space the installed apps parse (their reader reads
+   * `NTF-` and two digits only). Pushes on Android and iPhone alike through the one outbox.
+   */
+  boardInvited: (ownerFirstName: string): InAppCopy => ({
+    code: 'NTF-65',
+    group: 'messages',
+    priority: 'normal',
+    title: `${ownerFirstName} invited you to a board`,
+    body: 'Open Boards to accept or decline.',
+    deepLink: '/boards/invitations',
+  }),
   projectInviteAccepted: (memberFirstName: string, projectId: string): InAppCopy => ({
     code: 'NTF-87',
     group: 'messages',
@@ -527,6 +540,42 @@ export const NTF = {
     priority: 'normal',
     title: `${homeownerName} accepted handover. ${projectTitle} is closed.`,
     body: 'The record and the handover pack stay in Tatva for you both.',
+    deepLink: `/record/${projectId}`,
+  }),
+  /** NTF-60 (HZ-05): a homeowner reviewed the job; to the professional. States the fact, never the words. */
+  reviewReceived: (projectTitle: string, projectId: string): InAppCopy => ({
+    code: 'NTF-60',
+    group: 'messages',
+    priority: 'normal',
+    title: `You have a new review for ${projectTitle}.`,
+    body: 'Open it to read it and reply.',
+    deepLink: `/record/${projectId}`,
+  }),
+  /** NTF-61 (HZ-05): staff removed the member's own review; to its author. The staff note stays private. */
+  reviewRemoved: (projectTitle: string, projectId: string): InAppCopy => ({
+    code: 'NTF-61',
+    group: 'safety',
+    priority: 'high',
+    title: `Your review of ${projectTitle} was removed.`,
+    body: 'It did not follow our review rules.',
+    deepLink: `/record/${projectId}`,
+  }),
+  /** NTF-62 (HZ-05): staff decided a dispute the professional raised; to the professional. */
+  reviewDisputeDecided: (
+    decision: 'publish' | 'hold' | 'remove',
+    projectTitle: string,
+    projectId: string,
+  ): InAppCopy => ({
+    code: 'NTF-62',
+    group: 'messages',
+    priority: 'normal',
+    title: `Your dispute about the review of ${projectTitle} was decided.`,
+    body:
+      decision === 'publish'
+        ? 'The review stays on your profile.'
+        : decision === 'hold'
+          ? 'The review is hidden while we keep checking.'
+          : 'The review was taken off your profile.',
     deepLink: `/record/${projectId}`,
   }),
 };

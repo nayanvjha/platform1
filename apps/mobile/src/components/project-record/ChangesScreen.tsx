@@ -1,5 +1,5 @@
 import type { Estimate, EstimateDiff, EstimateLine, Project } from '@tatva/contracts';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -37,6 +37,7 @@ import {
   TotalsBox,
   TotalsRow,
 } from './parts';
+import { jobHref } from '@/lib/project-routes';
 
 type Load =
   | { kind: 'loading' }
@@ -103,7 +104,7 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
     };
   }, [id, version, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id)));
 
   if (load.kind !== 'ready') {
     return (
@@ -158,7 +159,7 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
       await projectRecordApi.accept(id, to.version, to.total_paise, RECORD_SCREEN.changes);
       setSheet(false);
       toast(CHANGES.acceptedToast);
-      router.replace(`/record/${id}` as Href);
+      router.replace(jobHref(id));
     } catch (err) {
       const problem = recordProblemOf(err);
       if (problem.kind === 'stale' || problem.kind === 'state') {
@@ -201,7 +202,7 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
                   variant="secondary"
                   size="sm"
                   fullWidth={false}
-                  onPress={() => router.replace(`/record/${id}` as Href)}
+                  onPress={() => router.replace(jobHref(id))}
                 />
               }
             />

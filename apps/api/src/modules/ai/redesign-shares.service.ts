@@ -5,12 +5,10 @@ import {
   REDESIGN_SHARE_EXPIRY_DAYS,
   REDESIGN_SHARED_URL_TTL_SECONDS,
   RedesignShareToken,
-  redesignReceivedPath,
   redesignSharedPath,
   type CreateRedesignShare,
   type Message,
   type ReceivedRedesign,
-  type RedesignCardPayload,
   type RedesignShareCreated,
   type RedesignSharing,
   type RedesignVersionKind,
@@ -19,7 +17,7 @@ import {
   type SharedRedesign,
 } from '@tatva/contracts';
 import { screenText } from '@tatva/core';
-import type { DbHandle } from '@tatva/db';
+import { blockedBetweenSql, type DbHandle } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -31,23 +29,12 @@ import { DB, STORAGE } from '../../infra/infra.module';
 import { ConversationsService } from '../conversations/conversations.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { assertAiOutputReleasable } from './output-review';
+import { ownedVersion, shareVersionInConversation, type OwnedVersion } from './redesign-card';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || null;
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 type Runner = Pick<Tx, 'execute'>;
-
-interface OwnedVersion {
-  id: string;
-  project_id: string;
-  number: number;
-  kind: RedesignVersionKind;
-  made_with_ai: boolean;
-  title: string;
-  /** ARD 13: the version image's purpose and moderation state (share refusal). */
-  file_purpose: string;
-  file_moderation: string;
-}
 
 interface ImageRow {
   title: string;
@@ -120,23 +107,8 @@ export class RedesignSharesService {
   }
 
   /** The caller's version in a project they own that is not deleted; anything else is 404. */
-  async ownVersion(
-    tx: Runner,
-    userId: string,
-    versionId: string,
-    lock = false,
-  ): Promise<OwnedVersion> {
-    const rows = (await tx.execute(sql`
-      SELECT v.id, v.project_id, v.number, v.kind, v.made_with_ai, p.title,
-             f.purpose::text AS file_purpose, f.moderation_status::text AS file_moderation
-        FROM redesign_versions v
-        JOIN design_projects p ON p.id = v.project_id AND p.deleted_at IS NULL
-        JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
-       WHERE v.id = ${versionId} AND p.owner_user_id = ${userId}
-       ${lock ? sql`FOR UPDATE OF p` : sql``}`)) as unknown as OwnedVersion[];
-    const row = rows[0];
-    if (!row) throw new ApiError('NOT_FOUND');
-    return { ...row, number: Number(row.number) };
+  ownVersion(tx: Runner, userId: string, versionId: string, lock = false): Promise<OwnedVersion> {
+    return ownedVersion(tx, userId, versionId, lock);
   }
 
   async ownProject(tx: Runner, userId: string, projectId: string): Promise<void> {
@@ -322,42 +294,13 @@ export class RedesignSharesService {
         async (tx, info) => {
           const version = await this.ownVersion(tx, me, versionId, true);
           assertAiOutputReleasable(version.file_purpose, version.file_moderation);
-          const live = (await tx.execute(sql`
-            SELECT id FROM redesign_shares
-             WHERE version_id = ${version.id} AND kind = 'conversation'
-               AND conversation_id = ${info.conversationId} AND revoked_at IS NULL
-             LIMIT 1`)) as unknown as { id: string }[];
-          let shareId = live[0]?.id;
-          if (!shareId) {
-            const [row] = (await tx.execute(sql`
-              INSERT INTO redesign_shares (project_id, version_id, kind, conversation_id, created_by)
-              VALUES (${version.project_id}, ${version.id}, 'conversation', ${info.conversationId}, ${me})
-              RETURNING id`)) as unknown as { id: string }[];
-            shareId = row!.id;
-          }
-          const card: RedesignCardPayload = {
-            type: 'redesign',
-            project_id: version.project_id,
-            share_id: shareId,
-            version_id: version.id,
-            version_number: version.number,
-            title: version.title.slice(0, 200),
-            made_with_ai: version.made_with_ai,
-          };
-          const link = `${this.env.PUBLIC_WEB_URL ?? ''}${redesignReceivedPath(info.conversationId, shareId)}`;
-          const fallback = `${info.senderFirstName} sent a room design: ${version.title}, version ${version.number}. Open it on the web: ${link}`;
-          await this.audit.write(tx, {
-            actor: { actorType: 'user', actorId: me },
-            action: 'redesign_share.conversation_send',
-            entityType: 'design_project',
-            entityId: version.project_id,
-            after: {
-              share_id: shareId,
-              version_id: version.id,
-              conversation_id: info.conversationId,
-            },
+          return shareVersionInConversation(tx, this.audit, {
+            me,
+            version,
+            conversationId: info.conversationId,
+            senderFirstName: info.senderFirstName,
+            webUrl: this.env.PUBLIC_WEB_URL ?? '',
           });
-          return { card, fallback: fallback.slice(0, 4000) };
         },
         body.note,
         key,
@@ -415,6 +358,7 @@ export class RedesignSharesService {
        WHERE s.id = ${shareId} AND s.conversation_id = ${conversationId}
          AND s.kind = 'conversation' AND s.revoked_at IS NULL
          AND (c.homeowner_user_id = ${me} OR pr.user_id = ${me})
+         AND NOT ${sql.raw(blockedBetweenSql('c.homeowner_user_id', 'pr.user_id'))}
        LIMIT 1`)) as unknown as (ImageRow & {
       owner_name: string | null;
       sent_at: string | Date;

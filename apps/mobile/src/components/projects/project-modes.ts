@@ -2,6 +2,7 @@ import type { HomeProjectJob, ProjectStatus } from '@tatva/contracts';
 import type { IconName } from '@tatva/icons';
 import { localised } from '@/lib/i18n';
 import { inr } from '@/lib/project-record';
+import { jobHref, projectHref } from '@/lib/project-routes';
 
 /**
  * P0.3 (design parity 006, 007): the home project's mode bar, as data. Each mode names an
@@ -240,7 +241,7 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
     },
     target: (c) => {
       const j = primaryJob(c.jobs);
-      return j ? { kind: 'route', href: `/record/${enc(j.id)}` } : null;
+      return j ? { kind: 'route', href: jobHref(j.id) } : null;
     },
   },
   {
@@ -279,7 +280,7 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
     placement: 'more',
     sub: () => MODE_COPY.filesSub,
     target: (c) =>
-      c.spine ? { kind: 'route', href: `/home-projects/${enc(c.projectId)}?view=files` } : null,
+      c.spine ? { kind: 'route', href: projectHref(c.projectId, { view: 'files' }) } : null,
   },
   {
     // G-17: the project's free canvases. The phone could open one, but nothing here led to one.
@@ -303,7 +304,7 @@ export const PROJECT_MODES: readonly ProjectMode[] = [
     sub: () => MODE_COPY.executionSub,
     target: (c) => {
       const j = primaryJob(c.jobs, true);
-      return j ? { kind: 'route', href: `/record/${enc(j.id)}/milestones` } : null;
+      return j ? { kind: 'route', href: jobHref(j.id, ['milestones']) } : null;
     },
   },
   {

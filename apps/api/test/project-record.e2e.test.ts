@@ -1512,6 +1512,18 @@ describe('estimate staleness after a plan change (Scenario 2 W3.07)', () => {
 
   it('AC-08: a deleted plan gives plan_unavailable and leaves the estimate untouched', async () => {
     const s = await sentFromPlan();
+    // The comparison follows the pair state. (In this test so the suite makes no more plans.)
+    const read = async (token: string) =>
+      EstimateStaleness.parse((await report(s.id, 1, token).expect(200)).body).reason;
+    for (const [from, to] of [
+      [ho.userId, pro.userId],
+      [pro.userId, ho.userId],
+    ] as const) {
+      for (const who of [ho, pro]) expect(await read(who.token)).toBeNull();
+      await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${from}, ${to})`;
+      for (const who of [ho, pro]) expect(await read(who.token)).toBe('plan_unavailable');
+      await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${from}`;
+    }
     await h.db.sql`UPDATE home_plans SET deleted_at = now() WHERE id = ${s.planId}`;
     const r = EstimateStaleness.parse((await report(s.id, 1).expect(200)).body);
     expect(r.reason).toBe('plan_unavailable');

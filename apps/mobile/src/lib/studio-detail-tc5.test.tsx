@@ -18,6 +18,7 @@ import { LibraryDesignScreen } from '@/components/studio/LibraryDesignScreen';
 import { StudioDesignScreen } from '@/components/studio/StudioDesignScreen';
 import type * as ApiModule from '@/lib/api';
 import type * as ShareModule from '@/lib/share';
+import type * as OfflineCacheModule from '@/lib/offline-cache';
 import { size } from '@/theme';
 import { resetAppFlags } from './boards';
 import { resetCommunityStatus } from './community';
@@ -82,6 +83,23 @@ jest.mock('expo-router', () => {
   };
 });
 
+// PT-03 FR-7: an in-memory copy store, so the saved-copy path can be proved without files.
+const mockCache = new Map<string, unknown>();
+jest.mock('@/lib/offline-cache', () => {
+  const actual = jest.requireActual<typeof OfflineCacheModule>('@/lib/offline-cache');
+  return {
+    ...actual,
+    writeCache: (key: string, value: unknown) => void mockCache.set(key, value),
+    dropCache: (key: string) => void mockCache.delete(key),
+    readCache: (key: string, schema: { parse: (v: unknown) => unknown }) =>
+      Promise.resolve(
+        mockCache.has(key)
+          ? { value: schema.parse(mockCache.get(key)), savedAt: '2026-12-21T00:00:00.000Z' }
+          : null,
+      ),
+  };
+});
+
 jest.mock('expo-file-system', () => ({
   Paths: { cache: {} },
   File: class {
@@ -138,7 +156,7 @@ jest.mock('@/lib/sign-in-flow', () => ({
   signInFlow: { startGated: jest.fn() },
 }));
 
-const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
+const { ApiError, NetworkError } = jest.requireActual<typeof ApiModule>('@/lib/api');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const netinfo = () => require('@react-native-community/netinfo') as { __emit: (s: object) => void };
 
@@ -148,6 +166,7 @@ let flags = { canvas: true, boards: true };
 let web = false;
 let shareSpy: jest.SpyInstance;
 beforeEach(() => {
+  mockCache.clear();
   mockRequest.mockReset();
   mockPush.mockReset();
   mockReplace.mockReset();
@@ -883,5 +902,70 @@ describe('"See all" to ST-04 (D-TC-87)', () => {
     mockTrack.mockReset();
     await show(<CategoryPage slug="living-rooms" />);
     expect(sent('studio_category_opened')).toEqual([{ category_id: PAGE.id, from: 'link' }]);
+  });
+});
+
+describe('PT-03 FR-7: a Studio design opened before stays readable offline (phone walk, 21 Dec 2026)', () => {
+  it('shows the saved copy with "Saved copy. Connect to see the latest." when there is no connection', async () => {
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    routes[`GET /studio/designs/${D.id}/attribution`] = () => attribution();
+    const first = await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.getByText(D.title)).toBeTruthy();
+    expect(screen.queryByText('Saved copy. Connect to see the latest.')).toBeNull();
+    first.unmount();
+    routes[`GET /studio/designs/${D.id}`] = fail(new NetworkError('r', false));
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.getByText(D.title)).toBeTruthy();
+    expect(screen.getByText('Saved copy. Connect to see the latest.')).toBeTruthy();
+    expect(screen.queryByText('Could not load this design.')).toBeNull();
+  });
+
+  it('says the phone is offline when no copy was kept', async () => {
+    routes[`GET /studio/designs/${D.id}`] = fail(new NetworkError('r', false));
+    routes[`GET /studio/designs/${D.id}/attribution`] = () => attribution();
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.getByText("You're offline. Connect to see this design.")).toBeTruthy();
+    expect(screen.queryByText(D.title)).toBeNull();
+  });
+
+  it('reads again by itself when the connection returns (phone walk, 22 Dec 2026)', async () => {
+    routes[`GET /studio/designs/${D.id}/attribution`] = () => attribution();
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    (await show(<StudioDesignScreen id={D.id} />)).unmount();
+    routes[`GET /studio/designs/${D.id}`] = fail(new NetworkError('r', false));
+    await show(<StudioDesignScreen id={D.id} />);
+    act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
+    await flush();
+    expect(screen.getByText('Saved copy. Connect to see the latest.')).toBeTruthy();
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    act(() => netinfo().__emit({ isConnected: true, isInternetReachable: true }));
+    // The photo stays on screen while the page reads again.
+    expect(screen.getByText(D.title)).toBeTruthy();
+    await flush();
+    expect(screen.queryByText('Saved copy. Connect to see the latest.')).toBeNull();
+  });
+
+  it('keeps "Saved" on the offline copy of a design saved to a board (phone walk, 22 Dec 2026)', async () => {
+    const community = { likes_count: 0, liked: false, comments_count: 0, saved: true };
+    routes[`GET /studio/designs/${D.id}/attribution`] = () => attribution();
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    routes[`GET /studio/designs/${D.id}/community`] = () => community;
+    (await show(<StudioDesignScreen id={D.id} />)).unmount();
+    routes[`GET /studio/designs/${D.id}`] = fail(new NetworkError('r', false));
+    routes[`GET /studio/designs/${D.id}/community`] = fail(new NetworkError('r', false));
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeTruthy();
+  });
+
+  it('a design that is gone loses its copy, so it never comes back offline', async () => {
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    routes[`GET /studio/designs/${D.id}/attribution`] = () => attribution();
+    (await show(<StudioDesignScreen id={D.id} />)).unmount();
+    routes[`GET /studio/designs/${D.id}`] = fail(new ApiError('STUDIO_DESIGN_NOT_FOUND', 404, 'r'));
+    (await show(<StudioDesignScreen id={D.id} />)).unmount();
+    routes[`GET /studio/designs/${D.id}`] = fail(new NetworkError('r', false));
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.queryByText(D.title)).toBeNull();
+    expect(screen.getByText("You're offline. Connect to see this design.")).toBeTruthy();
   });
 });

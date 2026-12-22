@@ -397,6 +397,8 @@ export const CLIENT_EVENT_PROPS = {
         // SMC-16: navigation V3 (`smc_nav_v3`).
         'community',
         'create',
+        // PT-05: the member Boards page (`mvx_board_collab`).
+        'boards',
       ]),
       placement: z.enum(['header', 'menu', 'footer', 'home', 'member_rail', 'member_bar']),
     })
@@ -846,8 +848,10 @@ export const SERVER_EVENT_PROPS = {
         'plan_comment',
         // Scenario 2 W4.01: an added value.
         'project',
+        // HZ-05: an added value (a review).
+        'review',
       ]),
-      reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other']),
+      reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other', 'privacy']),
       has_note: z.boolean(),
       source_screen_id: screenOrNull,
     })
@@ -1004,8 +1008,10 @@ export const SERVER_EVENT_PROPS = {
         'plan_comment',
         // Scenario 2 W4.01: an added value (a job is never hidden).
         'project',
+        // HZ-05: an added value (a review is decided in Reviews, never hidden from a report).
+        'review',
       ]),
-      reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other']),
+      reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other', 'privacy']),
       action: z.enum(['dismiss', 'hide', 'warn', 'suspend']),
       hours_since_created: count,
     })
