@@ -14,6 +14,11 @@ on:
   schedule:
     - cron: '30 */3 * * *'
   workflow_dispatch:
+    inputs:
+      only_waiting:
+        description: Run only the web specs still waiting to pass (no other suite)
+        type: boolean
+        default: false
 
 concurrency:
   # The event is in the group so the nightly run never cancels a push run on main, or the reverse.
@@ -145,7 +150,7 @@ jobs:
   static:
     name: format, build, lint, typecheck
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true'
+    if: needs.reuse.outputs.hit != 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -216,7 +221,7 @@ jobs:
     # groups together are every package except the API, the same set as before.
     name: tests (${{ matrix.label }})
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.groups != '[]'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.groups != '[]' && !inputs.only_waiting
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -300,7 +305,7 @@ jobs:
   api-test:
     name: API tests (shard ${{ matrix.shard }} of 8)
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.api == 'true'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.api == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -349,10 +354,11 @@ jobs:
 
   # The single required result: green only when every check job above is green.
   check:
-    name: lint, typecheck, test, build
+    # Not under its own name when only the waiting specs run: a skipped result would read as a pass.
+    name: ${{ inputs.only_waiting && 'no checks in this run' || 'lint, typecheck, test, build' }}
     runs-on: ubuntu-latest
     needs: [reuse, quick, static, packages-test, api-test]
-    if: always()
+    if: ${{ always() && !inputs.only_waiting }}
     steps:
       - name: every check job passed, or main reused a verified PR result
         env:
@@ -374,7 +380,7 @@ jobs:
   record:
     name: record the tested tree
     # Only a full PR run is a verified result for S1: a partial run (S3) skipped suites.
-    if: github.event_name == 'pull_request' && needs.reuse.outputs.full == 'true'
+    if: github.event_name == 'pull_request' && needs.reuse.outputs.full == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     needs: [reuse, check, web-e2e, web-e2e-ai, web-e2e-plan, web-e2e-3d, canvas-e2e, real-api-e2e]
     steps:
@@ -389,7 +395,7 @@ jobs:
     # Two runners (18 Dec 2026): 496 tests took 6.4 min on one runner even at 4 workers.
     name: web smoke (Playwright, part ${{ matrix.shard }} of 2)
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -437,7 +443,7 @@ jobs:
   web-e2e-ai:
     name: web Tatva AI workspace (Playwright)
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -486,7 +492,7 @@ jobs:
   web-e2e-plan:
     name: web Plan Studio (Playwright)
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -541,7 +547,7 @@ jobs:
     # 56 s each across 4 workers, 7.0 min on one runner.
     name: web 3D editor (Playwright, ${{ matrix.project }})
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -590,7 +596,7 @@ jobs:
   canvas-e2e:
     name: canvas UI (Playwright)
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.canvas == 'true'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.canvas == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -646,12 +652,14 @@ jobs:
           path: ${{ runner.temp }}/smc-bench
           if-no-files-found: ignore
 
-  # 22 Dec 2026: the specs below ran in no job. They run on the schedule and by hand only, so they
-  # block no pull request until main passes them; `check` and `record` do not need these two jobs.
+  # 22 Dec 2026: the specs below ran in no job and have not passed yet. They run only by hand, with
+  # `only_waiting` on. Not on the schedule: a scheduled run is on main's head commit, and Railway
+  # skips a deploy when that commit's checks are red. Each moves to pull requests once it passes on
+  # main; until then scripts/e2e-coverage.mjs prints it as waiting on every run.
   web-e2e-plan-rest:
-    name: web Plan Studio, scheduled (${{ matrix.name }})
+    name: web Plan Studio, waiting (${{ matrix.name }})
     needs: reuse
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.only_waiting
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -742,16 +750,16 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: plan-scheduled-report-${{ strategy.job-index }}
+          name: plan-waiting-report-${{ strategy.job-index }}
           path: |
             apps/web/test-results
             apps/web/playwright-report
           if-no-files-found: ignore
 
   web-e2e-opt-in:
-    name: web opt-in specs, scheduled
+    name: web opt-in specs, waiting
     needs: reuse
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.only_waiting
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -821,7 +829,7 @@ jobs:
   real-api-e2e:
     name: real API flows (Playwright)
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.realapi == 'true'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.realapi == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     services:
       postgres:

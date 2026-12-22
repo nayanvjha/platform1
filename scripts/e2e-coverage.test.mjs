@@ -46,6 +46,19 @@ describe('testRuns', () => {
     assert.deepEqual(runs[0].args, ['--project=a', '--project=b']);
     assert.equal(runs[0].env.PLAN_STUDIO_SIMPLE_E2E, '');
     assert.equal(runs[0].onlyScheduled, true);
+    assert.equal(runs[0].manual, false);
+  });
+
+  it('knows a job or step that only a person can start', () => {
+    const manual = (jobIf, stepIf) =>
+      testRuns(workflow({ if: jobIf, steps: [{ run: `${web} e2e`, if: stepIf }] }))[0].manual;
+    assert.equal(manual("github.event_name == 'workflow_dispatch' && inputs.only_waiting"), true);
+    assert.equal(manual(undefined, '${{ inputs.only_waiting }}'), true);
+    assert.equal(manual("needs.reuse.outputs.web == 'true' && !inputs.only_waiting"), false);
+    assert.equal(
+      manual("github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"),
+      false,
+    );
   });
 
   it('refuses a command it cannot read, rather than ignoring it', () => {
@@ -125,6 +138,24 @@ describe('verdict', () => {
     );
     assert.deepEqual(got.onlyScheduled, ['c.spec.ts']);
     assert.deepEqual(got.skippedTests, ['c.spec.ts:9']);
+  });
+
+  it('names a manual-only file without failing it, and still fails a file in no job', () => {
+    const got = verdict(
+      ['a.spec.ts', 'b.spec.ts', 'c.spec.ts'],
+      [
+        t('a.spec.ts', true, { manual: true }),
+        t('b.spec.ts', true),
+        t('b.spec.ts', true, { line: 9, manual: true }),
+      ],
+      {},
+    );
+    assert.deepEqual(got.waiting, ['a.spec.ts']);
+    assert.deepEqual(got.waitingTests, ['b.spec.ts:9']);
+    assert.deepEqual(
+      got.uncovered.map((u) => u.file),
+      ['c.spec.ts'],
+    );
   });
 
   it('flags an allowed entry that now runs or no longer exists', () => {

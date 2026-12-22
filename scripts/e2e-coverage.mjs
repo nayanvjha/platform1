@@ -8,7 +8,9 @@
 //
 //   node scripts/e2e-coverage.mjs [--workflow <ci.yml>] [--web <apps/web with node_modules>]
 //
-// A job that runs only on a schedule or by hand counts, and its files are named in the output.
+// A job that runs only on the schedule counts, and its files are named in the output. A job or step
+// that runs only by hand does not count: its files are "manual only, waiting to pass", named on
+// every run without failing it. A file in no job at all fails.
 // Limit: a `test.skip(({ isMobile }) => ...)` fixture gate is not evaluated, so a step that lists
 // only phone projects could hide one; no step does that today.
 import { spawnSync } from 'node:child_process';
@@ -82,16 +84,23 @@ export function testRuns(workflow) {
             env[k] = value.replace(/\$\{\{[^}]*\}\}/g, 'ci');
           }
           const { args, shard } = splitArgs(found[1]);
-          const onlyScheduled = /github\.event_name == '(schedule|workflow_dispatch)'/.test(
-            String(job.if ?? ''),
-          );
-          runs.push({ where, args, env, shard, onlyScheduled });
+          const conditions = [job.if, step.if].map((c) => String(c ?? ''));
+          const manual = conditions.some(byHandOnly);
+          const onlyScheduled =
+            !manual && conditions.some((c) => c.includes("github.event_name == 'schedule'"));
+          runs.push({ where, args, env, shard, manual, onlyScheduled });
         }
       }
     }
   }
   checkShards(runs);
   return runs;
+}
+
+/** True when an `if` can only hold in a run someone starts. `||` is not read: it counts as not. */
+export function byHandOnly(condition) {
+  if (condition.includes('||')) return false;
+  return /github\.event_name == 'workflow_dispatch'|(?<![!\w.])inputs\./.test(condition);
 }
 
 /** The arguments that choose tests; how they are split or reported does not. */
@@ -212,9 +221,11 @@ export function evaluate(ts, node, scope, seen = new Set()) {
   return undefined;
 }
 
-/** Specs that fail the rule, and tests skipped everywhere in files that otherwise run. */
+/** Specs that fail the rule, those waiting on a manual job, and tests that run in no job. */
 export function verdict(files, tests, allowed = ALLOWED) {
   const uncovered = [];
+  const waiting = [];
+  const waitingTests = [];
   const skippedTests = [];
   const onlyScheduled = [];
   const stale = Object.keys(allowed).filter((f) => !files.includes(f));
@@ -232,12 +243,19 @@ export function verdict(files, tests, allowed = ALLOWED) {
       });
       continue;
     }
-    if (running.every((t) => t.onlyScheduled)) onlyScheduled.push(file);
+    const automatic = running.filter((t) => !t.manual);
     const lines = new Set(running.map((t) => t.line));
     for (const line of new Set(mine.map((t) => t.line)))
       if (!lines.has(line)) skippedTests.push(`${file}:${line}`);
+    if (!automatic.length) {
+      waiting.push(file);
+      continue;
+    }
+    if (automatic.every((t) => t.onlyScheduled)) onlyScheduled.push(file);
+    const covered = new Set(automatic.map((t) => t.line));
+    for (const line of lines) if (!covered.has(line)) waitingTests.push(`${file}:${line}`);
   }
-  return { uncovered, skippedTests, onlyScheduled, stale };
+  return { uncovered, waiting, waitingTests, skippedTests, onlyScheduled, stale };
 }
 
 /** Every test of one `--list --reporter=json` report. */
@@ -319,7 +337,12 @@ function main(argv) {
             evaluate(ts, g.condition, { env: run.env, project: t.project, consts: g.consts }),
           ),
       );
-      tests.push({ ...t, runs: !t.skipped && !gated, onlyScheduled: run.onlyScheduled });
+      tests.push({
+        ...t,
+        runs: !t.skipped && !gated,
+        manual: run.manual,
+        onlyScheduled: run.onlyScheduled,
+      });
     }
   }
 
@@ -333,7 +356,9 @@ function main(argv) {
     'Allowed to run nowhere',
     Object.entries(ALLOWED).map(([f, why]) => `${f}: ${why}`),
   );
-  show('Run only on the schedule or by hand, not on pull requests', result.onlyScheduled);
+  show('Run only on the schedule, not on pull requests', result.onlyScheduled);
+  show('Manual only, waiting to pass', result.waiting);
+  show('Single tests that run only by hand, waiting to pass', result.waitingTests);
   show('Single tests skipped in every step (not a failure)', result.skippedTests);
   show(
     'NOT RUN IN CI',
