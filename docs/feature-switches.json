@@ -1103,10 +1103,6 @@
       "production": "off"
     },
     {
-<<<<<<< HEAD
-      "id": "mvx_moodboard_brief",
-      "title": "Moodboard starting brief and starter templates",
-=======
       "id": "mvx_ai_results",
       "title": "Tatva AI results: looks and the refine line",
       "area": "Room photo and Tatva AI",
@@ -1133,30 +1129,18 @@
     {
       "id": "mvx_publish_v2",
       "title": "Publishing with rights",
->>>>>>> fff4ad152
       "area": "Ideas and boards",
       "own_switch": true,
       "staging": "off",
       "production": "off"
-<<<<<<< HEAD
-    },
-    {
-      "id": "mvx_moodboard_editing",
-      "title": "Moodboard editing aids on the phone",
-=======
-<<<<<<< HEAD
-=======
     },
     {
       "id": "mvx_member_publish",
       "title": "Members publish boards",
->>>>>>> e6ffbfea07097137e57ab444bd8303652076b7dd
       "area": "Ideas and boards",
       "own_switch": true,
       "staging": "off",
       "production": "off"
-<<<<<<< HEAD
-=======
     },
     {
       "id": "mvx_moodboard_assist",
@@ -1175,19 +1159,12 @@
       "production": "off"
     },
     {
-<<<<<<< HEAD
-      "id": "mvx_moodboard_imports",
-      "title": "Moodboard Add sheet on the phone",
-=======
       "id": "mvx_moodboard_products",
       "title": "Real products inside a moodboard",
->>>>>>> 6925afcfadcd20eeeba18e3e246e351f6809271b
       "area": "Ideas and boards",
       "own_switch": true,
       "staging": "off",
       "production": "off"
-<<<<<<< HEAD
-=======
     },
     {
       "id": "mvx_visual_search",
@@ -1212,9 +1189,38 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
->>>>>>> fff4ad152
->>>>>>> e6ffbfea07097137e57ab444bd8303652076b7dd
->>>>>>> 6925afcfadcd20eeeba18e3e246e351f6809271b
+    },
+    {
+      "id": "mvx_moodboard_brief",
+      "title": "Moodboard starting brief and starter templates",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_editing",
+      "title": "Moodboard editing aids on the phone",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_imports",
+      "title": "Moodboard Add sheet on the phone",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_palette",
+      "title": "Moodboard palette from a photo",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

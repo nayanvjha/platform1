@@ -6,23 +6,8 @@ JSON, never this page.
 
 Production states read from /api/v1/app/features on 9 Dec 2026 (91 switches: 65 on, 14 off, 12 not set up), with the four switches outside MVP scope turned off and the registry rules applied (a switch whose requirement is off is off). Staging keeps the positions it had on 9 Dec 2026 (76 on, 12 off, 3 not set up): it is where work is tested, so the scope freeze does not turn anything off there. Not decided: the founder decides before any switch is changed.
 
-<<<<<<< HEAD
-129 switches. Intended staging: 81 on, 48 off.
-Intended production: 65 on, 64 off.
-=======
-<<<<<<< HEAD
-128 switches. Intended staging: 81 on, 47 off.
-Intended production: 65 on, 63 off.
-=======
-<<<<<<< HEAD
-127 switches. Intended staging: 81 on, 46 off.
-Intended production: 65 on, 62 off.
-=======
-147 switches. Intended staging: 81 on, 66 off.
-Intended production: 65 on, 82 off.
->>>>>>> fff4ad152
->>>>>>> e6ffbfea07097137e57ab444bd8303652076b7dd
->>>>>>> 6925afcfadcd20eeeba18e3e246e351f6809271b
+151 switches. Intended staging: 81 on, 70 off.
+Intended production: 65 on, 86 off.
 
 Compare a live environment with this matrix (read-only):
 
@@ -194,15 +179,6 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_board_collab` | Collaborative boards | Ideas and boards | yes | off | off |
 | `mvx_plan_upload_in_project` | Upload a plan into a home project | House plans | yes | off | off |
 | `mvx_moodboard_entry` | One Moodboard entry | Ideas and boards | yes | off | off |
-<<<<<<< HEAD
-| `mvx_moodboard_brief` | Moodboard starting brief and starter templates | Ideas and boards | yes | off | off |
-<<<<<<< HEAD
-| `mvx_moodboard_editing` | Moodboard editing aids on the phone | Ideas and boards | yes | off | off |
-<<<<<<< HEAD
-| `mvx_moodboard_imports` | Moodboard Add sheet on the phone | Ideas and boards | yes | off | off |
-=======
-=======
-=======
 | `mvx_ai_results` | Tatva AI results: looks and the refine line | Room photo and Tatva AI | yes | off | off |
 | `mvx_ai_designer_entry` | Redesign my room, the guided Tatva AI flow | Room photo and Tatva AI | yes | off | off |
 | `mvx_pro_gate` | Directory lists only complete profiles | People and projects | yes | off | off |
@@ -214,6 +190,7 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_visual_search` | Find this look (search by photo) | Ideas and boards | yes | off | off |
 | `mvx_moderation_v2` | Moderation v2 (privacy reports) | People and projects | yes | off | off |
 | `mvx_home_next_step` | Home next step | People and projects | yes | off | off |
->>>>>>> fff4ad152
->>>>>>> e6ffbfea07097137e57ab444bd8303652076b7dd
->>>>>>> 6925afcfadcd20eeeba18e3e246e351f6809271b
+| `mvx_moodboard_brief` | Moodboard starting brief and starter templates | Ideas and boards | yes | off | off |
+| `mvx_moodboard_editing` | Moodboard editing aids on the phone | Ideas and boards | yes | off | off |
+| `mvx_moodboard_imports` | Moodboard Add sheet on the phone | Ideas and boards | yes | off | off |
+| `mvx_moodboard_palette` | Moodboard palette from a photo | Ideas and boards | yes | off | off |
