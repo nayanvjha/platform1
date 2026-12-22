@@ -52,7 +52,10 @@ export function proxy(request: NextRequest) {
   response.headers.set('Content-Security-Policy', csp);
   response.headers.set('X-Frame-Options', 'DENY');
   // G-03 (section 8): a share page never sends its token on as a referrer.
-  if (surface === 'public' && shareKindOf(request.nextUrl.pathname)) {
+  // HZ-05: a review link's token is in its address too.
+  const tokenPage =
+    shareKindOf(request.nextUrl.pathname) || request.nextUrl.pathname.startsWith('/reviews/');
+  if (surface === 'public' && tokenPage) {
     response.headers.set('Referrer-Policy', 'no-referrer');
   }
   // BF-140 (DS-059 item 9): the Plan Studio, and above all a shared plan's page, is never indexed,
@@ -102,6 +105,8 @@ export function isNeverIndexed(pathname: string): boolean {
     pathname.startsWith('/rooms/') ||
     // PT-08: a member's published board is shared by link and never listed (FR-7).
     pathname.startsWith('/p/') ||
+    // HZ-05: a one-time review link, shared with one homeowner.
+    pathname.startsWith('/reviews/') ||
     // PT-10: the public rights notice form is a utility page, never listed.
     pathname.startsWith('/rights/') ||
     // G-03: the signed-in member shell.
