@@ -9,6 +9,7 @@ import {
   type HomeProjectPerson,
   type HomeProjectStep,
   type ProjectStatus,
+  stagesOf,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -50,7 +51,6 @@ import { ProjectRooms, ViewOnlyStrip } from '../projects/ProjectRooms';
 import { ProjectNext } from '../projects/ProjectNext';
 import { ProjectStages } from '../projects/ProjectStages';
 import { ProjectStart } from '../projects/ProjectStart';
-import { stagesOf } from '../projects/project-stages';
 import {
   primaryJob,
   type ProjectModeContext,

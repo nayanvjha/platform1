@@ -1,5 +1,10 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
-import type { HomeNextStep, SpineProject } from '@tatva/contracts';
+import {
+  stagesOf,
+  type HomeNextStep,
+  type SpineProject,
+  type StageRecords,
+} from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ReactModule from 'react';
 import { StyleSheet } from 'react-native';
@@ -9,7 +14,6 @@ import { nextStepHref } from '@/lib/home-next-step';
 import { color } from '@/theme';
 import { HomeProjectScreen } from '../plans/HomeProjectScreen';
 import { flush, wrap } from '../project-record/testing';
-import { stagesOf, type StageRecords } from './project-stages';
 import { SpineProjectScreen, SpineProjectsScreen } from './SpineScreens';
 
 /** The Projects list and project page as one journey (prototype 10). Every name is a TEST FIXTURE. */

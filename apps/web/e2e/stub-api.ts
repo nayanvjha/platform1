@@ -1708,6 +1708,12 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
         }),
         true
       );
+    // A project's cover: a bundled sample photo, so the lead is checked with a real picture.
+    if (url.pathname === `/api/v1/home-projects/${SPINE_PID}/cover/image`) {
+      res.writeHead(200, { 'content-type': 'image/jpeg' });
+      res.end(readFileSync('public/wall-samples/living-arch-serene.jpg'));
+      return true;
+    }
     const r = spineStub(url);
     if (r) return (ecSend(res, r.status, r.body), true);
   }
@@ -3796,7 +3802,7 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
             name: 'Our flat in Whitefield',
             role: 'owner',
             invite_id: null,
-            cover_file_id: null,
+            cover_file_id: '00000000-0000-4000-8000-00000000f010',
             asset_count: SPINE_ASSETS.length,
             last_activity_at: SPINE_T,
             owner_first_name: 'Asha',
@@ -3836,6 +3842,23 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
       },
     };
   }
+  // UX-04: the next step, in the server's own words (TEST FIXTURE).
+  if (p === `/home-projects/${SPINE_PID}/next-step`)
+    return {
+      status: 200,
+      body: {
+        step: {
+          id: 'find_professionals',
+          title: 'Find professionals for this look',
+          line: 'Your concept is ready. Ask a verified designer to make it real.',
+          action: {
+            label: 'Find professionals',
+            route: `/community?segment=professionals&project=${SPINE_PID}`,
+          },
+          reason: 'Suggested by your project',
+        },
+      },
+    };
   if (p === `/home-projects/${SPINE_PID}/progress`)
     return {
       status: 200,

@@ -62,7 +62,7 @@ export function RequirementsSection({
       aria-labelledby="requirements-title"
       data-testid="requirements"
     >
-      <h2 id="requirements-title" className="t-title-3">
+      <h2 id="requirements-title" className="t-title-2">
         {REQUIREMENTS_COPY.title}
       </h2>
       {message ? (

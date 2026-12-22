@@ -204,15 +204,17 @@ describe('/projects', () => {
       }),
     );
     await render(<SpineProjects />);
-    const cards = host.querySelectorAll('[data-testid="project-card"]');
-    expect(cards).toHaveLength(2);
-    expect(cards[0]!.textContent).toContain('Our flat');
-    expect(cards[0]!.textContent).toContain('2 items');
-    expect(cards[1]!.textContent).toContain('Asha invited you to a home project');
-    expect(cards[1]!.textContent).not.toContain('Secret');
+    const lead = host.querySelector('[data-testid="project-lead"]')!;
+    expect(lead.textContent).toContain('Our flat');
+    expect(lead.textContent).toContain('2 items');
+    const invite = host.querySelector('[data-testid="project-invite"]')!;
+    expect(invite.textContent).toContain('Asha invited you to a home project');
+    expect(host.textContent).not.toContain('Secret');
+    // An invitation waits on the person, so it comes before their own projects.
+    expect(invite.compareDocumentPosition(lead) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     memberFetch.mockResolvedValueOnce(ok({})).mockResolvedValueOnce(ok({ data: [project()] }));
     await act(async () => {
-      [...cards[1]!.querySelectorAll('button')].find((b) => b.textContent === 'Accept')!.click();
+      [...invite.querySelectorAll('button')].find((b) => b.textContent === 'Accept')!.click();
       await Promise.resolve();
     });
     expect(memberFetch).toHaveBeenCalledWith(
@@ -220,6 +222,43 @@ describe('/projects', () => {
       expect.anything(),
       expect.objectContaining({ method: 'POST' }),
     );
+  });
+
+  it('leads with the newest project’s own photo; one with no photo shows its letter, not a picture', async () => {
+    const B = '00000000-0000-4000-8000-0000000000a2';
+    memberFetch.mockResolvedValueOnce(
+      ok({
+        data: [
+          project({ cover_file_id: '00000000-0000-4000-8000-0000000000f1' }),
+          project({ id: B, name: 'villa', asset_count: 1 }),
+        ],
+      }),
+    );
+    await render(<SpineProjects />);
+    const lead = host.querySelector('[data-testid="project-lead"]')!;
+    expect(lead.querySelector('img')!.getAttribute('src')).toContain(
+      `/home-projects/${PID}/cover/image`,
+    );
+    const cards = host.querySelectorAll('[data-testid="project-card"]');
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.querySelector('img')).toBeNull();
+    expect(cards[0]!.querySelector('[aria-hidden="true"]')!.textContent).toBe('V');
+    expect(cards[0]!.textContent).toContain('1 item');
+    expect(cards[0]!.querySelector('a')!.getAttribute('href')).toBe(`/projects/${B}`);
+  });
+
+  it('an answer that does not go through says so and keeps the invitation', async () => {
+    memberFetch.mockResolvedValueOnce(
+      ok({ data: [project({ invite_id: '00000000-0000-4000-8000-0000000000e9' })] }),
+    );
+    await render(<SpineProjects />);
+    memberFetch.mockResolvedValueOnce({ ok: false, status: 500 });
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('[data-testid="project-invite"] button')!.click();
+      await Promise.resolve();
+    });
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain('did not go through');
+    expect(host.querySelector('[data-testid="project-invite"]')).not.toBeNull();
   });
 
   it('empty and error states', async () => {
@@ -230,7 +269,13 @@ describe('/projects', () => {
     root = createRoot(host);
     memberFetch.mockResolvedValueOnce({ ok: false, status: 500 });
     await render(<SpineProjects />);
-    expect(host.textContent).toContain('Something went wrong on our side.');
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    memberFetch.mockResolvedValueOnce(ok({ data: [project()] }));
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(host.querySelector('[data-testid="project-lead"]')).not.toBeNull();
   });
 });
 
@@ -243,9 +288,15 @@ describe('/projects/[id]', () => {
       jobs?: unknown[];
       brief?: unknown;
       approvals?: unknown[];
+      next?: unknown;
+      failing?: string[];
     } = {},
   ) =>
     memberFetch.mockImplementation((path: string) => {
+      if (o.failing?.some((f) => path.includes(f)))
+        return Promise.resolve({ ok: false, status: 500 });
+      if (path.endsWith('/next-step') && o.next !== undefined)
+        return Promise.resolve(ok({ step: o.next }));
       if (path === '/me/projects')
         return Promise.resolve(ok({ data: [project({ role: o.role ?? 'owner' })] }));
       if (path.endsWith('/members')) return Promise.resolve(ok(o.members ?? people()));
@@ -319,6 +370,71 @@ describe('/projects/[id]', () => {
     expect(host.querySelector('input[name="phone"]')).not.toBeNull();
     expect(host.textContent).toContain('Measure the kitchen');
     expect(host.textContent).toContain('Remove from project');
+  });
+
+  const nextStep = {
+    id: 'find_ideas',
+    title: 'Find ideas for this room',
+    line: 'Save the photos you like.',
+    action: { label: 'Find ideas', route: `/canvas?project=${PID}` },
+    reason: 'Suggested by your project',
+  };
+  const next = () => host.querySelector('[data-testid="project-next"]');
+
+  it('stages come from the project’s own records; one that could not be read is left out', async () => {
+    routes();
+    await render(<SpineProject id={PID} />);
+    const stage = () =>
+      [...host.querySelectorAll('[data-testid="project-stages"] li')].map((l) => l.textContent);
+    expect(stage()).toEqual([
+      'Discover1 saved design',
+      'CreateNot started',
+      'DesignNot started',
+      'Specify and estimateNot started',
+      'ExecuteNot started',
+    ]);
+    act(() => root.unmount());
+    root = createRoot(host);
+    routes({ failing: ['/jobs'] });
+    await render(<SpineProject id={PID} />);
+    expect(stage()).toHaveLength(4);
+    expect(stage().join()).not.toContain('Specify');
+    act(() => root.unmount());
+    root = createRoot(host);
+    // The pictures could not be read: too little is known, so nothing claims "Not started".
+    routes({ failing: ['/assets', '/jobs'] });
+    await render(<SpineProject id={PID} />);
+    expect(stage()).toHaveLength(0);
+  });
+
+  it('shows the server’s next step with a link this site has, and "Not now" asks the server', async () => {
+    routes({ next: nextStep });
+    await render(<SpineProject id={PID} tools={{ ideas: true, canvas: false, design: false }} />);
+    expect(next()!.textContent).toContain('Find ideas for this room');
+    expect(next()!.querySelector('a')!.getAttribute('href')).toBe('/ideas');
+    memberFetch.mockResolvedValueOnce(ok({ step: null }));
+    await act(async () => {
+      next()!.querySelector('button')!.click();
+      await Promise.resolve();
+    });
+    expect(memberFetch).toHaveBeenCalledWith(
+      `/home-projects/${PID}/next-step/dismiss`,
+      expect.anything(),
+      { method: 'POST', body: { step_id: 'find_ideas' } },
+    );
+    expect(next()).toBeNull();
+  });
+
+  it('a step the web cannot do names the app and has no link; with the switch off nothing shows', async () => {
+    routes({ next: nextStep });
+    await render(<SpineProject id={PID} />);
+    expect(next()!.querySelector('a')).toBeNull();
+    expect(next()!.textContent).toContain('in the Tatva app');
+    act(() => root.unmount());
+    root = createRoot(host);
+    routes();
+    await render(<SpineProject id={PID} />);
+    expect(next()).toBeNull();
   });
 
   it('viewer: no invite form, no remove, a Leave button', async () => {
