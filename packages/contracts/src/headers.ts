@@ -72,6 +72,11 @@ export const CLIENT_FEATURE = {
   aiJobs: 'ai_jobs',
   /** AI-06: a workspace edit may carry `surfaces`. Installed builds parse an edit strictly. */
   aiSurfaces: 'ai_surfaces',
+  /**
+   * AI-08: `GET /ai/status` may carry `retention_days`, and workspace versions the words they were
+   * made from. Installed builds parse both strictly.
+   */
+  aiResults: 'ai_results',
 } as const;
 
 export const API_PREFIX = '/api/v1';

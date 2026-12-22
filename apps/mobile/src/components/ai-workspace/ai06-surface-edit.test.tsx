@@ -191,8 +191,11 @@ describe('AI-06 surfaces and light: the cost comes first', () => {
     green();
     press('surface-preview');
     const make = screen.getByTestId('surface-make');
-    fireEvent.press(make);
-    fireEvent.press(make);
+    // Both taps land before the screen redraws, as two quick taps do.
+    act(() => {
+      fireEvent.press(make);
+      fireEvent.press(make);
+    });
     await flush();
     expect(ws.startSurfaceEdits).toHaveBeenCalledTimes(1);
   });

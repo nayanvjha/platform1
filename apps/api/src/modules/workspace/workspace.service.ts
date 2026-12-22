@@ -64,8 +64,11 @@ import {
   type WorkspaceRoomType,
   type WorkspaceRoomTypeList,
   type WorkspacePresets,
+  type WorkspaceDesignSource,
+  DESIGNS_PER_DAY,
   NEVER_GENERATED,
   ROOM_PRESETS,
+  protectedKeepItems,
   type WorkspaceRun,
   type WorkspaceStyleList,
   type WorkspaceVastu,
@@ -120,6 +123,7 @@ import { WorkspaceTurnsService, type TurnHooks } from './workspace-turns.service
 import { addMemory, cleanMemoryText, listMemory, removeMemory } from './project-memory';
 import { rememberKeep, storedPreferences, vastuPanel } from './preferences';
 import { ShopLookService } from './shop-look.service';
+import { IdeasService } from '../ideas/ideas.service';
 import { ConceptProductsService } from './concept-products';
 import { ROOM_OPTION_KEYS, storedRoomOptions, wallGuidance, withBudgetWords } from './room-options';
 import { LOCKS_KEY, dedupeLocks, storedLocks } from './element-locks';
@@ -418,6 +422,7 @@ export class WorkspaceService {
     private readonly signals: DatasetSignalsService,
     private readonly surfaceEdits: WorkspaceSurfaceEditsService,
     private readonly shop: ShopLookService,
+    private readonly ideas: IdeasService,
   ) {}
 
   /** 404 unless `ai_workspace` is on; every route calls it first. */
@@ -510,6 +515,13 @@ export class WorkspaceService {
       }
       await this.homeProjectFor(this.db.db, actor, homeProjectId, false);
     }
+    // AI-01: the guided flow's rules, before any saved room is made.
+    const guided = await this.features.isOn('mvx_ai_designer_entry');
+    if (body.source && !guided)
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.source', rule: 'not_available' }],
+      });
+    const from = body.source ? await this.designSource(actor, body.source) : null;
 
     let setId: string;
     if (body.source_photo_set_id) {
@@ -539,11 +551,15 @@ export class WorkspaceService {
         tx,
         { userId: actor.userId, scope: 'POST /workspace/projects', key, body },
         async () => {
+          if (guided) await this.assertDesignsToday(tx, actor.userId);
           const rows = (await tx.execute(dsql`
             INSERT INTO design_projects (owner_user_id, title, room_type, kind, workspace_settings,
-                                         source_photo_set_id, source_file_id, last_opened_at)
+                                         source_photo_set_id, source_file_id, last_opened_at,
+                                         source_idea_id, attribution, workspace_source)
             VALUES (${actor.userId}, ${title}, ${roomType}::room_type, 'workspace', '{}'::jsonb,
-                    ${setId}, ${sourceFileId}, now())
+                    ${setId}, ${sourceFileId}, now(), ${from?.ideaId ?? null},
+                    ${from?.attribution ? JSON.stringify(from.attribution) : null}::jsonb,
+                    ${body.source ? JSON.stringify(body.source) : null}::jsonb)
             RETURNING id`)) as unknown as { id: string }[];
           const id = rows[0]!.id;
           if (homeProjectId) {
@@ -572,6 +588,60 @@ export class WorkspaceService {
       status: result.status,
       project: await this.payload(actor, await this.own(actor, result.body)),
     };
+  }
+
+  /**
+   * AI-01: checks that the caller may start from this idea or moodboard (404 otherwise), and gives
+   * the idea's maker for the design's existing attribution. Reads only; no picture is copied.
+   */
+  private async designSource(
+    actor: UserActor,
+    source: WorkspaceDesignSource,
+  ): Promise<{ ideaId: string | null; attribution: Record<string, string> | null }> {
+    if (source.kind === 'idea') {
+      const idea = await this.ideas.detail(actor, source.id);
+      return {
+        ideaId: idea.id,
+        attribution: {
+          professional_name: idea.professional.display_name,
+          professional_slug: idea.professional.slug,
+        },
+      };
+    }
+    if (source.kind === 'moodboard') {
+      const [mine] = await this.db.sql<{ id: string }[]>`
+        SELECT id FROM boards
+         WHERE id = ${source.id} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL
+        UNION ALL
+        SELECT id FROM canvas_documents
+         WHERE id = ${source.id} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL`;
+      if (!mine) throw new ApiError('NOT_FOUND');
+    }
+    return { ideaId: null, attribution: null };
+  }
+
+  /** AI-01 (section 8): at most `DESIGNS_PER_DAY` new designs in 24 hours, deleted ones included. */
+  private async assertDesignsToday(
+    tx: Parameters<Parameters<DbHandle['db']['transaction']>[0]>[0],
+    userId: string,
+  ): Promise<void> {
+    // The owner's row lock makes two starts at once count each other.
+    await tx.execute(dsql`SELECT 1 FROM users WHERE id = ${userId} FOR UPDATE`);
+    const [row] = (await tx.execute(dsql`
+      SELECT count(*)::int AS n,
+             ceil(extract(epoch FROM min(created_at) + interval '24 hours' - now()))::int AS wait_s
+        FROM design_projects
+       WHERE owner_user_id = ${userId} AND kind = 'workspace'
+         AND created_at > now() - interval '24 hours'`)) as unknown as {
+      n: number;
+      wait_s: number | null;
+    }[];
+    if (Number(row?.n ?? 0) >= DESIGNS_PER_DAY) {
+      const wait = Math.max(1, Number(row?.wait_s ?? 3600));
+      throw new ApiError('RATE_LIMITED', { retry_after_s: wait }, undefined, {
+        'Retry-After': String(wait),
+      });
+    }
   }
 
   /**
@@ -805,7 +875,12 @@ export class WorkspaceService {
     // the keep list, from the server's own reading and never from the request.
     const furniture =
       content.keep_furniture === true ? keptFurniture(await this.readingOf(actor, project)) : [];
-    const keepList = cleanKeepList([...(opts.keepList ?? []), ...furniture]);
+    // AI-03 (FR-4): a pooja room's mandir, idols and sacred symbols always join the keep list.
+    const sacred =
+      protectedKeepItems(content.room_type).length && (await this.features.isOn('mvx_ai_looks'))
+        ? protectedKeepItems(content.room_type)
+        : [];
+    const keepList = cleanKeepList([...sacred, ...(opts.keepList ?? []), ...furniture]);
     // A double press with the same settings dedupes; Try again (`regenerate`) is always new. A
     // different keep list is a different request.
     // T2: a locked regenerate is a different request from a plain one (locks and base version).
@@ -965,7 +1040,7 @@ export class WorkspaceService {
   ): Promise<{ edit_id: string; run_id: string; replayed: boolean }> {
     await this.assertWorkspaceOn();
     await this.own(actor, projectId);
-    return this.edits.start(actor, projectId, body);
+    return this.edits.start(actor, projectId, body, { editor: true });
   }
 
   /** AI-06: `POST /workspace/projects/:id/surface-edits`: one run, one use for each change. */
@@ -1475,8 +1550,15 @@ export class WorkspaceService {
     ] = await Promise.all([
       this.versions.listFor(actor.userId, row.id),
       // G-12 gap: the history line rides only with the Studio switch (the phone's strict schema).
+      // AI-08: also with the results switch, for a client that says it reads it (`ai_results`).
       this.features
         .isOn('studio_workspace_v2')
+        .then(
+          async (on) =>
+            on ||
+            (clientHasFeature(CLIENT_FEATURE.aiResults) &&
+              (await this.features.isOn('mvx_ai_results'))),
+        )
         .then((on) => (on ? versionMeta(this.db.sql, row.id) : null)),
       // AHS-P06.4: where each picture came from and whether it is out of date, only with the photo
       // tools switch (installed phone apps read the project strictly).

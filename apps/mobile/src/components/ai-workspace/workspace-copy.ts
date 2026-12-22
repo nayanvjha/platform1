@@ -722,6 +722,10 @@ export const WS = {
   'ws.versions.version_n': 'Version {number}',
   'ws.versions.kind_original': 'Photo',
   'ws.versions.branch': 'Branch',
+  'ws.versions.keep_done': 'Kept. It is marked in this list.',
+  'ws.versions.asked': 'You asked: "{text}"',
+  'ws.versions.stay':
+    'Every picture here stays until you delete the design. Keep marks the ones you like. Nothing replaces a kept picture.',
   'ws.versions.branched': 'Branch made. It is now the current version.',
   'ws.versions.keep': 'Keep',
   'ws.versions.compare_pick': 'Pick two versions to compare',

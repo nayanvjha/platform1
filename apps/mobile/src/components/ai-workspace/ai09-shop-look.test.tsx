@@ -288,7 +288,7 @@ describe('AI-09 Shop the look sheet', () => {
     await waitFor(() => screen.getByTestId('ask-text'));
     const boxes = screen.getAllByRole('checkbox');
     expect(boxes).toHaveLength(2);
-    expect(boxes.every((b) => b.props.accessibilityState?.checked === false)).toBe(true);
+    for (const b of boxes) expect(b).not.toBeChecked();
     const send = async () => {
       fireEvent.press(screen.getByText('Send question'));
       await flush();
@@ -366,7 +366,7 @@ describe('AI-09 Shop the look sheet', () => {
       },
     });
     await flush();
-    const pic = screen.getByTestId('ws-shop-picture');
+    const pic = screen.getByTestId('ws-shop-picture', { includeHiddenElements: true });
     fireEvent(pic, 'layout', { nativeEvent: { layout: { width: 200, height: 100 } } });
     fireEvent.press(pic, { nativeEvent: { locationX: 20, locationY: 50 } });
     expect(screen.queryByTestId('ws-shop-item-side_table')).toBeNull();
@@ -378,7 +378,7 @@ describe('AI-09 Shop the look sheet', () => {
   it('copy has no price, no buy words and no em dash, and says similar', () => {
     const copy = Object.entries(WS)
       .filter(([k]) => k.startsWith('ws.shop.'))
-      .map(([, v]) => v)
+      .map(([, v]): string => v)
       .concat(Object.values(SHOP_COPY))
       .join(' ');
     expect(copy).not.toMatch(/—/);

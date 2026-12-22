@@ -28,6 +28,7 @@ import { Banner, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { STUDIO } from '@/components/studio/copy';
 import { designItem } from '@/components/studio/DesignTile';
+import { LooksEntry } from '@/components/ai-workspace/LooksScreen';
 import { StudioEntry } from '@/components/studio/StudioEntry';
 import { CanvasHero } from '@/components/canvas/CanvasHero';
 import { FilterChips } from '@/components/canvas/FilterChips';
@@ -882,6 +883,8 @@ export function IdeasFeed({
       {hero && !compact ? <CanvasHero offline={off} /> : null}
       {/* The Design Studio entry rides under the hero on the Canvas tab only (28-DESIGN-STUDIO). */}
       {hero && !compact ? <StudioEntry /> : null}
+      {/* AI-03 (FR-1): the looks gallery, only while its switch is on. */}
+      {hero && !search ? <LooksEntry /> : null}
       {/* EC-007 (EC-I-01): Recently viewed and Trending, on the plain feed only. */}
       {hero &&
       !compact &&

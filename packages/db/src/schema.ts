@@ -2143,6 +2143,8 @@ export const designProjects = pgTable('design_projects', {
   }),
   sourceFileId: uuid('source_file_id').references(() => files.id, { onDelete: 'restrict' }),
   lastOpenedAt: tstz('last_opened_at'),
+  /** 0371 (AI-01): the idea, moodboard or sample room a guided design started from. */
+  workspaceSource: jsonb('workspace_source').$type<{ kind: string; id: string }>(),
   sourceWorkspaceProjectId: uuid('source_workspace_project_id').references(
     (): AnyPgColumn => designProjects.id,
     { onDelete: 'set null' },

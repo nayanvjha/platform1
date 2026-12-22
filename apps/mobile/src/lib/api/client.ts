@@ -34,6 +34,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.consentFacts,
   CLIENT_FEATURE.aiJobs,
   CLIENT_FEATURE.aiSurfaces,
+  CLIENT_FEATURE.aiResults,
 ].join(',');
 
 /**

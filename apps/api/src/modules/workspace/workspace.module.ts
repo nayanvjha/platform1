@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
 import { BoardsModule } from '../boards/boards.module';
+import { IdeasModule } from '../ideas/ideas.module';
 import { DesignModule } from '../design/design.module';
 import { PlansModule } from '../plans/plans.module';
 import { CatalogueModule } from '../catalogue/catalogue.module';
@@ -36,7 +37,15 @@ import { DatasetSignalsService } from './dataset-signals.service';
  */
 @Module({
   // AI3-11: PlansModule for `PlanAiService` (the spatial_explain rewording).
-  imports: [AiModule, TaxonomyModule, DesignModule, BoardsModule, CatalogueModule, PlansModule],
+  imports: [
+    AiModule,
+    TaxonomyModule,
+    DesignModule,
+    BoardsModule,
+    CatalogueModule,
+    PlansModule,
+    IdeasModule,
+  ],
   controllers: [
     WorkspaceController,
     WorkspaceMoodboardController,

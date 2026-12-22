@@ -1,4 +1,5 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
+import { WorkspaceSampleList } from '../designer-flow';
 import { WorkspaceRoomTypeList } from '../room-types';
 import { WorkspaceStyleList } from '../style-specs';
 import {
@@ -370,6 +371,17 @@ export function registerWorkspace(registry: OpenAPIRegistry, { error, requestIdH
     tags: ['Workspace'],
     responses: {
       200: ok('Styles (id, name, slug)', WorkspaceStyleList),
+      429: error('RATE_LIMITED'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/samples',
+    operationId: 'listWorkspaceSamples',
+    summary: 'The four sample rooms; public (AI-01)',
+    tags: ['Workspace'],
+    responses: {
+      200: ok('Sample rooms with their room type and picture path', WorkspaceSampleList),
       429: error('RATE_LIMITED'),
     },
   });

@@ -10,6 +10,7 @@ import {
   RoomReadingV3Edits,
   readingPartlyRead,
 } from './room-photos';
+import { WorkspaceDesignSource } from './designer-flow';
 import { WorkspaceRoomType } from './room-types';
 import { StyleSlug } from './style-specs';
 
@@ -1919,6 +1920,12 @@ export const CreateWorkspaceProject = z
      * Not with a hand-off (`from_redesign_run_id`), which reuses an existing project.
      */
     home_project_id: id.optional(),
+    /**
+     * AI-01 (behind `mvx_ai_designer_entry`, else 400 `not_available`): the idea, moodboard or
+     * sample room the design started from. An idea must be visible to the caller and a moodboard
+     * theirs (404 otherwise). Kept as a record; no picture is copied or sent.
+     */
+    source: WorkspaceDesignSource.optional(),
   })
   .strict()
   .refine(

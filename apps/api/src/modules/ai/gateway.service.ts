@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   AI_ACTIVE_STATUSES,
   type AiAllowance,
   AiCapabilityLive,
@@ -28,7 +29,7 @@ import {
 } from '@tatva/ai';
 import { type DbHandle } from '@tatva/db';
 import { AI_RUN_JOB, type AiRunData } from '@tatva/storage';
-import { currentRequestId } from '../../common/request-context';
+import { clientHasFeature, currentRequestId } from '../../common/request-context';
 import type { Queue } from 'bullmq';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -361,6 +362,13 @@ export class AiGatewayService {
       active_run_id: active[0]?.id ?? null,
       capabilities,
       data_processing_regions: regions,
+      ...(clientHasFeature(CLIENT_FEATURE.aiResults)
+        ? {
+            retention_days: (
+              await this.settings.get(SETTING.aiRetention.key, SETTING.aiRetention.schema)
+            ).unkept_output_days,
+          }
+        : {}),
     };
   }
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { cleanKeepList } from '@tatva/ai';
+import { cleanKeepList, isSacredLabel } from '@tatva/ai';
 import {
   AiRunStatus,
   AiStage,
@@ -17,6 +17,7 @@ import {
   WorkspaceSegment,
   coverageEstimate,
   editStage,
+  gridCovered,
   hitTest,
   selectionParts,
   validateSelection,
@@ -46,6 +47,9 @@ import { photoToolsEditOptions } from './edit-photo-tools';
 
 /** A mask at or above this share of the picture is the whole picture (prompt 09 H.4). */
 export const FULL_FRAME_COVERAGE = 0.98;
+/** AI-03 (FR-4): the refusal's rule, and the share of a religious item a mask may brush past. */
+export const SACRED_RULE = 'sacred_object';
+const SACRED_COVER = 0.1;
 /** How long a done segment run for the same version and labels is reused. */
 const SEGMENT_CACHE_DAYS = 30;
 const EDITS_IN_PAYLOAD = 20;
@@ -156,8 +160,12 @@ export class WorkspaceEditsService {
     actor: UserActor,
     projectId: string,
     rawBody: unknown,
-    /** RR-5 (chat only, server side): what the member asked to keep unchanged (compiler e3). */
-    opts: { keepList?: string[] } = {},
+    /**
+     * `keepList` (RR-5, chat only, server side): what the member asked to keep unchanged (compiler
+     * e3). `editor` (AI-03 FR-4): the picture editor, which refuses a mask over a religious item;
+     * the chat keeps its own rule (LIVE-02: only when the member's words name one).
+     */
+    opts: { keepList?: string[]; editor?: boolean } = {},
   ): Promise<{ edit_id: string; run_id: string; replayed: boolean }> {
     await this.features.assertOn('ai_workspace_edits');
     const body = new ZodPipe(EditRegionRequest).transform(rawBody ?? {});
@@ -254,6 +262,17 @@ export class WorkspaceEditsService {
       selection = undefined;
     }
 
+    // AI-03 (FR-4): never a mask over a religious item the picture's parts show.
+    if (
+      opts.editor &&
+      selection &&
+      scope === 'local' &&
+      (await this.features.isOn('mvx_ai_looks')) &&
+      (await this.coversSacred(actor.userId, base.id, selection, aspect))
+    ) {
+      throw invalid(SACRED_RULE);
+    }
+
     // Quota answers before any write (429 with reset_at).
     await this.gateway.assertWithinLimits(actor.userId, 'room_edit');
     return this.queueEdit(actor, projectId, {
@@ -278,6 +297,39 @@ export class WorkspaceEditsService {
         ...(keepList.length ? { keep_list: keepList } : {}),
       },
     });
+  }
+
+  /**
+   * Whether a selection takes in a religious item. Known only from the picture's found parts
+   * (`room_segment`): a chosen part by its label, a drawn area by how much of the item it covers.
+   * With no parts found the compiler's own rule still protects them.
+   */
+  private async coversSacred(
+    userId: string,
+    versionId: string,
+    selection: MaskSelection,
+    aspect: number,
+  ): Promise<boolean> {
+    const parts = selectionParts(selection);
+    if (parts.some((p) => p.kind === 'segment' && isSacredLabel(p.label))) return true;
+    const latest = await this.latestSegments(userId, versionId);
+    const sacred = (latest?.segments ?? []).filter((s) => isSacredLabel(s.label));
+    if (sacred.length === 0) return false;
+    const runs = new Map<string, StoredSegment[]>();
+    for (const p of parts) {
+      if (p.kind === 'segment' && !runs.has(p.segment_run_id))
+        runs.set(p.segment_run_id, await this.segmentRun(userId, p.segment_run_id));
+    }
+    const find = (p: { segment_run_id: string; label: string | null }) =>
+      (runs.get(p.segment_run_id) ?? []).find((s) => p.label === null || s.label === p.label);
+    const lookup = {
+      bounds: (p: { segment_run_id: string; label: string | null }) => find(p)?.bounds ?? null,
+      hit: (p: { segment_run_id: string; label: string | null }, x: number, y: number) => {
+        const s = find(p);
+        return s ? hitTest(s.hit_grid, x, y) : false;
+      },
+    };
+    return sacred.some((s) => gridCovered(selection, s.hit_grid, aspect, lookup) >= SACRED_COVER);
   }
 
   /** The answer of an earlier press with the same nonce, or null. */
@@ -385,20 +437,29 @@ export class WorkspaceEditsService {
     versionId: string,
     instruction: string,
   ): Promise<{ runId: string; label: string } | null> {
-    const [r] = await this.db.sql<{ id: string; output: unknown }[]>`
-      SELECT id, output FROM ai_runs
-       WHERE user_id = ${userId} AND capability = 'room_segment' AND status = 'done' AND deleted_at IS NULL
-         AND params->>'version_id' = ${versionId}
-       ORDER BY created_at DESC LIMIT 1`;
-    if (!r) return null;
+    const latest = await this.latestSegments(userId, versionId);
+    if (!latest) return null;
     const words = ` ${instruction.toLowerCase().replace(/[^a-z0-9 ]/g, ' ')} `;
-    const hit = this.parseSegments(r.output)
+    const hit = latest.segments
       .map((s) => s.label)
       .sort((a, b) => b.length - a.length)
       .find(
         (l) => words.includes(` ${l.toLowerCase()} `) || words.includes(` ${l.toLowerCase()}s `),
       );
-    return hit ? { runId: r.id, label: hit } : null;
+    return hit ? { runId: latest.runId, label: hit } : null;
+  }
+
+  /** The parts of the version's latest done segment run, if any. */
+  private async latestSegments(
+    userId: string,
+    versionId: string,
+  ): Promise<{ runId: string; segments: StoredSegment[] } | null> {
+    const [r] = await this.db.sql<{ id: string; output: unknown }[]>`
+      SELECT id, output FROM ai_runs
+       WHERE user_id = ${userId} AND capability = 'room_segment' AND status = 'done' AND deleted_at IS NULL
+         AND params->>'version_id' = ${versionId}
+       ORDER BY created_at DESC LIMIT 1`;
+    return r ? { runId: r.id, segments: this.parseSegments(r.output) } : null;
   }
 
   /** `POST .../segments`: cached per version and label set; not a use (rate limited by L-41). */

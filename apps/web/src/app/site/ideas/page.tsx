@@ -1,10 +1,12 @@
+import { LOOKS_COPY } from '@tatva/contracts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BandLinks, IdeasGrid, ideasHref, WEB_IDEAS_COPY as C } from '@/components/ideas/IdeasGrid';
 import styles from '@/components/ideas/ideas.module.css';
+import { LOOKS_PATH } from '@/components/ai-workspace/paths';
 import { NotAvailable } from '@/components/states/NotAvailable';
 import { NOT_AVAILABLE_COPY } from '@/lib/web-features';
-import { bandsFrom, ideasOn, readCities, readFeed } from '@/lib/web-ideas';
+import { bandsFrom, ideasOn, looksOpen, readCities, readFeed } from '@/lib/web-ideas';
 
 /** Not indexed until the founder signs off production (spec EC-I-10). */
 export const metadata: Metadata = {
@@ -34,7 +36,7 @@ export default async function IdeasPage({
     );
   }
   const sp = await searchParams;
-  const cities = await readCities();
+  const [cities, looks] = await Promise.all([readCities(), looksOpen()]);
   const bands = bandsFrom(sp, cities);
   const cursor = typeof sp.cursor === 'string' ? sp.cursor : undefined;
   const res = await readFeed(bands, cursor);
@@ -44,6 +46,13 @@ export default async function IdeasPage({
       <header className={styles.head}>
         <h1 className="t-title-1">{C.title}</h1>
         <p>{C.lede}</p>
+        {looks ? (
+          <p>
+            <Link href={LOOKS_PATH} className={styles.link}>
+              {LOOKS_COPY.title}
+            </Link>
+          </p>
+        ) : null}
       </header>
       <BandLinks bands={bands} cities={cities} />
       {res.kind !== 'ok' ? (

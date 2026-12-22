@@ -14,6 +14,7 @@ import {
   Query,
   Res,
 } from '@nestjs/common';
+import { workspaceSampleList } from '@tatva/contracts';
 import type {
   ApproximateSceneResult,
   ConceptDesignReport,
@@ -25,6 +26,7 @@ import type {
   WorkspaceProjectList,
   WorkspaceRoomTypeList,
   WorkspacePresets,
+  WorkspaceSampleList,
   WorkspaceRun,
   PromptAssistResponse,
   StartEditResponse,
@@ -651,6 +653,16 @@ export class WorkspaceController {
   async presets(): Promise<WorkspacePresets> {
     await this.workspace.assertWorkspaceOn();
     return this.workspace.presets();
+  }
+
+  /** AI-01, public: the four sample rooms a signed-out person can try (pure data). */
+  @Get('samples')
+  @Public()
+  @RateLimit(L_WORKSPACE_PUBLIC)
+  @Header('Cache-Control', 'public, max-age=300')
+  async samples(): Promise<WorkspaceSampleList> {
+    await this.workspace.assertWorkspaceOn();
+    return workspaceSampleList();
   }
 
   /** Public: the fixed room type list, Indian rooms first (D-ARD-19). */

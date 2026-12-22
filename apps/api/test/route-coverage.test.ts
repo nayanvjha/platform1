@@ -549,6 +549,7 @@ describe('route coverage', () => {
       'GET /api/v1/workspace/projects/:id/turns session',
       'GET /api/v1/workspace/projects/:id/validation session',
       'GET /api/v1/workspace/room-types none',
+      'GET /api/v1/workspace/samples none',
       'GET /api/v1/workspace/shop-preferences session',
       'GET /api/v1/workspace/styles none',
       'PATCH /api/v1/admin/ai/knowledge/items/:id staff',

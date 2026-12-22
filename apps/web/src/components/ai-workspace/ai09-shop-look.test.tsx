@@ -21,7 +21,7 @@ const mockFetch = vi.fn(
     const method = init.method ?? 'GET';
     calls.push({ path, method, body: init.body, key: init.headers?.['idempotency-key'] });
     const hit = answers[`${method} ${path}`];
-    const next = Array.isArray(hit) ? hit.shift() : hit;
+    const next: unknown = Array.isArray(hit) ? hit.shift() : hit;
     return Promise.resolve(next ?? { ok: false, status: 404, code: 'NOT_FOUND', details: {} });
   },
 );
@@ -39,7 +39,7 @@ const card = (over: object = {}) => ({
   brand_slug: 'test-fixture-woods',
   category: 'bed',
   styles: ['japandi'],
-  materials: ['teak'],
+  materials: ['cane_rattan'],
   colours: [],
   cover: null,
   data_state: 'indicative',

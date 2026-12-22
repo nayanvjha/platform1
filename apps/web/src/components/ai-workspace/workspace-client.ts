@@ -20,7 +20,10 @@ import {
   WorkspaceProject,
   WorkspaceProjectList,
   WorkspaceReading,
+  WorkspacePresets,
+  WorkspaceRoomOptions,
   WorkspaceRoomTypeList,
+  type UpdateWorkspaceRoomOptions,
   WorkspaceRun,
   WorkspaceStyleList,
   CreateTurnResponse,
@@ -72,7 +75,7 @@ const memberFetch: typeof plainFetch = (path, schema, init = {}, f) =>
       ...init,
       headers: {
         ...init.headers,
-        [HEADER.clientFeatures]: `${CLIENT_FEATURE.aiJobs},${CLIENT_FEATURE.aiSurfaces}`,
+        [HEADER.clientFeatures]: `${CLIENT_FEATURE.aiJobs},${CLIENT_FEATURE.aiSurfaces},${CLIENT_FEATURE.aiResults}`,
       },
     },
     f,
@@ -259,6 +262,24 @@ export const startSegments = (id: string, body: StartSegmentsRequest, o: Opts = 
 /** Public (D-ARD-14): a guest reads these too. */
 export const readStyles = (o: Opts = {}) =>
   memberFetch('/workspace/styles', WorkspaceStyleList, { signal: o.signal }, o.f);
+/** AI-03: the room presets and the looks tested so far. */
+export const readPresets = (o: Opts = {}) =>
+  memberFetch('/workspace/presets', WorkspacePresets, { signal: o.signal }, o.f);
+/** The budget feel, the wall's direction and the guidance for that wall (RR-8). */
+export const readRoomOptions = (id: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/room-options`,
+    WorkspaceRoomOptions,
+    { signal: o.signal },
+    o.f,
+  );
+export const saveRoomOptions = (id: string, body: UpdateWorkspaceRoomOptions, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/room-options`,
+    WorkspaceRoomOptions,
+    { method: 'PATCH', body, signal: o.signal },
+    o.f,
+  );
 export const readRoomTypes = (o: Opts = {}) =>
   memberFetch('/workspace/room-types', WorkspaceRoomTypeList, { signal: o.signal }, o.f);
 

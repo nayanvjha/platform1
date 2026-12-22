@@ -170,7 +170,7 @@ describe('Track C rate-limit coverage (D-TC-109)', () => {
       .filter((r) => {
         const method = r.route.split(' ')[0]!;
         const path = r.route.split(' ')[1]!;
-        const want = /\/workspace\/(styles|room-types|presets)$/.test(path)
+        const want = /\/workspace\/(styles|room-types|presets|samples)$/.test(path)
           ? 'L-WORKSPACE-PUBLIC'
           : WRITE.has(method)
             ? 'L-41'

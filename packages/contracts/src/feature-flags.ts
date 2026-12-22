@@ -1712,7 +1712,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_ai_looks')],
     requires: ['ai_workspace'],
     testingDefault: false,
-    note: 'AI-03: choosing a room fills its preset (colour mood, furnishing, Vastu, a first style; never loosens Strict) and says so; a pooja room says the mandir and idols stay as they are; tested looks first, the rest marked Early (GET /workspace/presets). Off everywhere (seed 229) until the phone walk passes.',
+    note: 'AI-03: choosing a room fills its preset (colour mood, furnishing, Vastu, a first style; never loosens Strict) and says so; a pooja room says the mandir and idols stay as they are; tested looks first, the rest marked Early (GET /workspace/presets). The looks gallery (/ai/looks in the app, /studio/ai/looks on the web) and the detail sheet work with no connection. While on, the picture editor refuses a mask over a religious item it can see, and a pooja room keeps its mandir, idols and sacred symbols. Off everywhere (seed 229) until the phone walk passes.',
   },
   {
     id: 'mvx_plan_scale_gate',
@@ -1885,7 +1885,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_ai_results')],
     requires: ['ai_workspace'],
     testingDefault: false,
-    note: 'AI-08 part 1: the pictures of a run are named Look A, Look B, Look C (with the concept name when it has one), and a Refine with Tatva AI line sits under the picture where the chat is on (the same chat, consent, limits and turn route). With redesign_variations also on, Another look asks POST /workspace/projects/{id}/variations for two more takes on the version shown, and the server ties that run to the design project (room_redesigns) so its pictures join the strip; off, the route behaves as before. Paid like any room redesign (the existing allowance and ceiling apply). No legal gate. Off everywhere (seed 238) until the phone walk passes.',
+    note: 'AI-08, phone and web: the pictures of a run are named Look A, Look B, Look C (with the concept name when it has one), and a Refine with Tatva AI line sits under the picture where the chat is on (the same chat, consent, limits and turn route). With redesign_variations also on, Another look asks POST /workspace/projects/{id}/variations for two more takes on the version shown, and the server ties that run to the design project (room_redesigns) so its pictures join the strip; off, the route behaves as before. The version list pins kept looks and says what each picture was made from; the idea start says how many days an unkept picture stays (GET /ai/status retention_days, only for an app that names ai_results). Paid like any room redesign (the existing allowance and ceiling apply). No legal gate. Off everywhere (seed 238) until the phone walk passes.',
   },
   {
     id: 'mvx_ai_designer_entry',
@@ -1896,7 +1896,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_ai_designer_entry')],
     requires: ['ai_workspace'],
     testingDefault: false,
-    note: 'AI-01: one door "Redesign my room" (Tatva AI hub, Home, the old room photo and new redesign routes) into five steps on the phone: photo, room, job, look, go, with a draft kept on the phone for 24 hours ("Resume your redesign"). Entry and order only: generation, consent, limits and the per-picture ceiling are the existing ai_workspace path and are enforced by the server whether this is on or off. No legal gate (the consent sheet and its wording are unchanged). Off everywhere (seed 236) until the phone walk passes.',
+    note: 'AI-01: one door "Redesign my room" (Tatva AI hub, Home, the old room photo and new redesign routes) into five steps on the phone and the web (/studio/ai/designer): photo, room, job, look, go, with a draft kept on the device for 24 hours ("Resume your redesign"). Signed out the steps work with a sample room and send nothing; making the picture needs sign-in. An idea can start one with its look (its picture is never sent to a provider). While on, a member can start at most 20 designs in 24 hours. Entry and order only: generation, consent, limits and the per-picture ceiling are the existing ai_workspace path and are enforced by the server whether this is on or off. No legal gate (the consent sheet and its wording are unchanged). Off everywhere (seed 236) until the phone walk passes.',
   },
   {
     id: 'mvx_pro_gate',

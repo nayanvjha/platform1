@@ -620,6 +620,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [looking, setLooking] = useState(false);
   const [lookFailed, setLookFailed] = useState(false);
   const lookPress = useRef<string | null>(null);
+  // AI-08: the press whose answer was lost, with its picture: trying again sends the same key, so
+  // the server answers the run it already started and nothing is counted twice.
+  const lookLost = useRef<{ versionId: string; press: string } | null>(null);
   // AI-10: the room design allowance for the footer line while `mvx_ai_allowance` is on.
   const allowanceState = useAiAllowance(featureOn(features, 'mvx_ai_allowance'));
   const allowanceLoad = allowanceState.load;
@@ -1204,12 +1207,17 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             ai.withConsent(() => {
               // One press at a time, whatever the taps: the ref is set before any await.
               if (lookPress.current !== null) return;
-              const press = uuidV4();
+              const press =
+                lookLost.current?.versionId === lookVersion.id ? lookLost.current.press : uuidV4();
               lookPress.current = press;
               setLooking(true);
               setLookFailed(false);
               void workspaceApi.variations(p.id, lookVersion.id, press).then((r) => {
                 lookPress.current = null;
+                lookLost.current =
+                  !r.ok && (r.status === 0 || r.status >= 500)
+                    ? { versionId: lookVersion.id, press }
+                    : null;
                 setLooking(false);
                 if (r.ok) ws.reload();
                 else setLookFailed(true);
@@ -1943,6 +1951,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           restore={ws.restore}
           branch={ws.branch}
           rename={ws.rename}
+          {...(resultsOn ? { results: { runs: p.runs, keep: ws.keep } } : {})}
         />
       </BottomSheet>
       {keepFor ? (

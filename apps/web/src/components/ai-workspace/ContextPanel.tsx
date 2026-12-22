@@ -51,6 +51,7 @@ export function ContextPanel({
   spec = null,
   layout = 'classic',
   checks = null,
+  stay = false,
   inspector = null,
   tab: controlledTab,
   onTab,
@@ -81,6 +82,8 @@ export function ContextPanel({
   scene?: ReactNode;
   /** G-12 gap: the Versions tab shows each version's instruction summary and model. */
   history?: boolean;
+  /** AI-08 (`mvx_ai_results`): the line on how long pictures stay. */
+  stay?: boolean;
   /** AI3-08: the Spec tab's body (null: no Spec tab, as while the switch is off). */
   spec?: ReactNode;
   /**
@@ -217,6 +220,7 @@ export function ContextPanel({
             actions={actions}
             keptOf={keptOf}
             history={history}
+            stay={stay}
           />
         ) : (
           <>

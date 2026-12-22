@@ -159262,6 +159262,75 @@
                   "home_project_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "source": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "idea"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "moodboard"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "sample"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "living-evening-window",
+                              "bedroom-panelled-headboard",
+                              "living-panelled-cove",
+                              "living-arch-serene"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -164674,6 +164743,108 @@
                   "required": [
                     "items",
                     "auto"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/samples": {
+      "get": {
+        "operationId": "listWorkspaceSamples",
+        "summary": "The four sample rooms; public (AI-01)",
+        "tags": [
+          "Workspace"
+        ],
+        "responses": {
+          "200": {
+            "description": "Sample rooms with their room type and picture path",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "living-evening-window",
+                              "bedroom-panelled-headboard",
+                              "living-panelled-cove",
+                              "living-arch-serene"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "room_type": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "living",
+                              "bedroom_master",
+                              "bedroom_kids",
+                              "bedroom_guest",
+                              "kitchen_modular",
+                              "dining",
+                              "pooja",
+                              "study_home_office",
+                              "balcony",
+                              "utility",
+                              "bathroom",
+                              "foyer",
+                              "multi_purpose"
+                            ]
+                          },
+                          "image_path": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "room_type",
+                          "image_path"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
                   ],
                   "additionalProperties": false
                 }

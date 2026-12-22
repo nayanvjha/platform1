@@ -609,6 +609,32 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     }
   });
 
+  it('AI-03: a pooja room keeps its mandir, idols and sacred symbols, only while the looks are on', async () => {
+    const p = await newProject(ho);
+    const keep = async (on: boolean, room: string) => {
+      await setting('features.mvx_ai_looks', { enabled: on });
+      const run = WorkspaceRun.parse(
+        (
+          await generate(ho.token, p.id, {
+            settings: { preservation: 'strict', room_type: room },
+            concepts: 1,
+          }).expect(202)
+        ).body,
+      );
+      const [r] = await h.db.sql<{ keep: unknown }[]>`
+        SELECT params->'keep_list' AS keep FROM ai_runs WHERE id = ${run.run_id}`;
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${run.run_id}`;
+      return r!.keep;
+    };
+    try {
+      expect(await keep(false, 'pooja')).toBeNull();
+      expect(await keep(true, 'pooja')).toEqual(['the mandir', 'the idols', 'sacred symbols']);
+      expect(await keep(true, 'living')).toBeNull();
+    } finally {
+      await setting('features.mvx_ai_looks', { enabled: false });
+    }
+  });
+
   it('AHS-P06.5 part 2: tool and base kind dropped while off; on, only c14 runs them', async () => {
     const p = await newProject(ho);
     const seeded = await h.db.sql<{ active: boolean }[]>`

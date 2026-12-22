@@ -166,7 +166,7 @@ export function ShopTheLook({
           {picture && picture.segments.length > 0 ? (
             <>
               {/* Pointer shortcut only: the item choices below do the same job from the keyboard. */}
-              {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img className={styles.shopPicture} src={picture.src} alt="" onClick={tap} />
               <p className={styles.help} role="status">
                 {tapNote ?? C.tapPicture}
@@ -178,7 +178,7 @@ export function ShopTheLook({
               label={W.choose}
               choices={[
                 { value: ALL, label: W.all },
-                ...state.data.items.map((i) => ({ value: i.category as string, label: i.label })),
+                ...state.data.items.map((i) => ({ value: i.category, label: i.label })),
               ]}
               value={pick}
               onChange={(v) => {

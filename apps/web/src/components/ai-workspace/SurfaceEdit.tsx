@@ -405,12 +405,12 @@ export function useSurfaceEdit({
             label={C.material}
             choices={[
               { value: NONE, label: C.keep },
-              ...SURFACE_FLOORS.map((f) => ({ value: f as string, label: C.floors[f] })),
+              ...SURFACE_FLOORS.map((f) => ({ value: f, label: C.floors[f] })),
             ]}
             value={chosen && 'floor' in chosen ? chosen.floor : NONE}
             onChange={(v) => {
               const f = SURFACE_FLOORS.find((x) => x === v);
-              pick(f ? ({ floor: f } as SurfacePick) : null);
+              pick(f ? { floor: f } : null);
             }}
           />
         ) : (
@@ -440,7 +440,7 @@ export function useSurfaceEdit({
                 label={C.finish}
                 choices={[
                   { value: NONE, label: C.keep },
-                  ...SURFACE_WALL_FINISHES.map((f) => ({ value: f as string, label: C.walls[f] })),
+                  ...SURFACE_WALL_FINISHES.map((f) => ({ value: f, label: C.walls[f] })),
                 ]}
                 value={chosen && 'wall_finish' in chosen ? chosen.wall_finish : NONE}
                 onChange={(v) => {

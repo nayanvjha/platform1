@@ -482,7 +482,7 @@ describe('Ask the supplier (EC-P-06, D-EC-1707)', () => {
   });
 
   it("AI-09 shares a Tatva AI picture only when ticked, only the asker's own, only for 7 days", async () => {
-    const PIC = `/api/v1/supplier/enquiries/${enquiryId}/picture`;
+    const pictureOf = (id: string) => `/api/v1/supplier/enquiries/${id}/picture`;
     /** One finished concept of this member, with its picture in this moderation state. */
     const concept = async (owner: WebMember, moderation: string) => {
       const file = randomUUID();
@@ -523,16 +523,18 @@ describe('Ask the supplier (EC-P-06, D-EC-1707)', () => {
     const shared = async () =>
       (
         await h.db.sql<{ output_id: string }[]>`
-          SELECT output_id FROM supplier_enquiry_pictures WHERE enquiry_id = ${enquiryId}`
+          SELECT output_id FROM supplier_enquiry_pictures`
       ).map((r) => r.output_id);
     const mine = await concept(homeowner, 'approved');
     const checking = await concept(homeowner, 'pending');
     const theirs = await concept(stranger, 'approved');
 
     await ask(homeowner, share(mine)).expect(404); // Shop the look is off.
-    await setting('features.flags', { overrides: { mvx_ai_shop_look: true } });
+    await setting('features.flags', {
+      overrides: { ai: true, ai_workspace: true, mvx_ai_shop_look: true },
+    });
     // The questions asked so far carried no picture.
-    await webGet(h, ownerA, PIC).expect(404);
+    await webGet(h, ownerA, pictureOf(enquiryId)).expect(404);
     await ask(homeowner, share(mine, { share_picture: false })).expect(400);
     await ask(homeowner, share(mine, { consent_version: 'something-else' })).expect(400);
     await ask(homeowner, share(theirs)).expect(404);
@@ -540,7 +542,8 @@ describe('Ask the supplier (EC-P-06, D-EC-1707)', () => {
     expect(errorOf(held.body).code).toBe('AI_OUTPUT_UNDER_REVIEW');
     expect(await shared()).toEqual([]);
 
-    await ask(homeowner, share(mine)).expect(201);
+    const asked = await ask(homeowner, share(mine)).expect(201);
+    const PIC = pictureOf(SupplierEnquiryThread.parse(asked.body).enquiry.id);
     expect(await shared()).toEqual([mine]);
     const pic = SupplierEnquiryPicture.parse((await webGet(h, ownerA, PIC).expect(200)).body);
     const days = (Date.parse(pic.expires_at) - Date.now()) / 86_400_000;
@@ -560,6 +563,7 @@ describe('Ask the supplier (EC-P-06, D-EC-1707)', () => {
                       SET shared_at = now() - interval '8 days', expires_at = now() - interval '1 day'`;
     await webGet(h, ownerA, PIC).expect(404);
     await setting('features.flags', { overrides: {} });
+    await h.valkey.flushdb(); // the 10 questions an hour of this member, for the tests that follow
   });
 
   it('refuses a product whose supplier has nobody to answer', async () => {
@@ -589,7 +593,8 @@ describe('Ask the supplier (EC-P-06, D-EC-1707)', () => {
     expect(tables).toEqual([]);
     const [n] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM catalogue_supplier_enquiries`;
-    expect(n!.n).toBe(1);
+    // The two questions this file's member asked, the second with a shared picture (AI-09).
+    expect(n!.n).toBe(2);
   });
 });
 

@@ -50,7 +50,8 @@ import { NeedsToKnow } from './NeedsToKnow';
 import { BuildingStatePicker, FLOW_COPY, FlowIntro, type FlowControl } from './PhotoFlows';
 import { RedesignToolSections } from './RedesignToolPicker';
 import { RoomStatePicker, RoomTypePicker, roomChoices } from './RoomTypePicker';
-import { LOOKS_COPY, applyRoomPreset, presetFor, roomPhrase } from './room-presets';
+import { PresetNote } from './Looks';
+import { LOOKS_COPY, applyRoomPreset, presetFor } from './room-presets';
 import { StylePicker } from './StylePicker';
 import { t, type WsKey } from './workspace-copy';
 import {
@@ -487,14 +488,25 @@ export function SettingsPanel({
                 <RoomTypePicker
                   roomTypes={roomTypes}
                   value={draft.room_type}
-                  onChange={(v) =>
-                    looks
-                      ? onChange(applyRoomPreset(draft, v, styleLoad.items))
-                      : set({ room_type: v })
-                  }
+                  onChange={(v) => {
+                    if (!looks) return set({ room_type: v });
+                    onChange(applyRoomPreset(draft, v, styleLoad.items));
+                    // The preset's budget feel, unless the member already chose one.
+                    const band = presetFor(v)?.budget_band;
+                    if (band && budget && budget.value === null) budget.onChange(band);
+                  }}
                   disabled={disabled}
                 />
-                {looks ? <PresetNote room={draft.room_type} /> : null}
+                {looks ? (
+                  <PresetNote
+                    room={draft.room_type}
+                    onSettings={() => {
+                      setMoreSeen(true);
+                      setMoreOpen(true);
+                      setFineOpen(true);
+                    }}
+                  />
+                ) : null}
               </WsSection>
             )}
 
@@ -594,15 +606,15 @@ export function SettingsPanel({
               <Help>{t(`ws.stays.${preservation}_help` as WsKey)}</Help>
             </WsSection>
             {budget ? (
-              <WsSection title={t('ws.budget.title')}>
+              <WsSection title={looks ? LOOKS_COPY.budgetTitle : t('ws.budget.title')}>
                 <WsSegmented
-                  label={t('ws.budget.title')}
+                  label={looks ? LOOKS_COPY.budgetTitle : t('ws.budget.title')}
                   options={budgetChoices()}
                   value={budget.value ?? NO_BAND}
                   onChange={(v) => budget.onChange(v === NO_BAND ? null : v)}
                   disabled={disabled}
                 />
-                <Help>{t('ws.budget.help')}</Help>
+                <Help>{looks ? LOOKS_COPY.budgetHelp : t('ws.budget.help')}</Help>
               </WsSection>
             ) : null}
             <View style={k.fine}>
@@ -1045,24 +1057,3 @@ const k = StyleSheet.create({
   seedRow: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   seed: { flex: 1, minHeight: size.field },
 });
-
-/**
- * AI-03 (FR-4, FR-5): after a room with a preset is chosen, say so plainly, and for a pooja room
- * say the sacred items stay as they are. Announced politely; no colour carries the meaning.
- */
-function PresetNote({ room }: { room: WorkspaceSettings['room_type'] }) {
-  const preset = presetFor(room);
-  if (!preset) return null;
-  return (
-    <View accessibilityLiveRegion="polite" testID="ws-preset-note">
-      <WsText variant="small" tone="secondary">
-        {LOOKS_COPY.presetChosen(roomPhrase(preset.room_type))}
-      </WsText>
-      {preset.protected.length > 0 ? (
-        <WsText variant="small" tone="secondary" testID="ws-preset-protected">
-          {LOOKS_COPY.poojaProtected}
-        </WsText>
-      ) : null}
-    </View>
-  );
-}

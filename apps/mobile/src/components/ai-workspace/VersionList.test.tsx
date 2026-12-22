@@ -2,7 +2,13 @@ import { act, fireEvent, render, renderHook, screen, within } from '@testing-lib
 import type { RedesignVersion, RedesignVersionList } from '@tatva/contracts';
 import { useState } from 'react';
 import type * as ApiModule from '@/lib/api';
-import { WS_PROJECT, wsId, wsProject, wsVersion } from '@/lib/testing/workspace-fixtures';
+import {
+  WS_PROJECT,
+  wsConcept,
+  wsId,
+  wsProject,
+  wsVersion,
+} from '@/lib/testing/workspace-fixtures';
 import { nextComparePick, versionDisplayName, versionTree } from '@/lib/version-history';
 import { useWorkspaceProject, type WsResult } from '@/lib/workspace';
 import { UNDO_MS, VersionHistory } from './VersionList';
@@ -59,7 +65,9 @@ function Harness({
   branch = jest.fn(),
   rename = jest.fn(),
   readOnly = false,
+  results,
 }: {
+  results?: Parameters<typeof VersionHistory>[0]['results'];
   restore?: jest.Mock;
   branch?: jest.Mock;
   rename?: jest.Mock;
@@ -81,6 +89,7 @@ function Harness({
       selectedId={null}
       readOnly={readOnly}
       onView={jest.fn()}
+      results={results}
       restore={async (id) => take((await restore(id, current)) as WsResult<RedesignVersionList>)}
       branch={async (id) => take((await branch(id)) as WsResult<RedesignVersionList>)}
       rename={async (id, label) => {
@@ -229,6 +238,45 @@ describe('VersionHistory', () => {
 });
 
 describe('useWorkspaceProject versions (ARD 10)', () => {
+  it('AI-08: pins kept looks, keeps another, and says what each was made from', async () => {
+    const keep = jest.fn(() => Promise.resolve(ok({})));
+    const concepts = [
+      wsConcept(1, true, { version_id: V2.id }),
+      wsConcept(2, false, { version_id: V5.id }),
+    ];
+    const asked = ALL.map((v) =>
+      v.id === V3.id ? { ...v, instruction_summary: 'Teak floor' } : v,
+    );
+    render(
+      <VersionHistory
+        versions={asked}
+        currentId={V5.id}
+        selectedId={null}
+        readOnly={false}
+        onView={jest.fn()}
+        restore={jest.fn()}
+        branch={jest.fn()}
+        rename={jest.fn()}
+        results={{ runs: [{ concepts }], keep }}
+      />,
+    );
+    expect(screen.getByTestId(`ws-history-kept-${V2.id}`)).toBeTruthy();
+    expect(screen.queryByTestId(`ws-history-keep-${V2.id}`)).toBeNull();
+    // An edit and a copy are saved versions: no pin and nothing to keep.
+    expect(screen.queryByTestId(`ws-history-keep-${V3.id}`)).toBeNull();
+    expect(screen.getByText('You asked: "Teak floor"')).toBeTruthy();
+    expect(screen.getByTestId('ws-history-stay')).toHaveTextContent(/stays until you delete/);
+    fireEvent.press(screen.getByTestId(`ws-history-keep-${V5.id}`));
+    await flush();
+    expect(keep).toHaveBeenCalledWith(concepts[1]!.output_id);
+  });
+
+  it('AI-08: with the switch off the list has no pins and no line on how long pictures stay', () => {
+    render(<Harness />);
+    expect(screen.queryByTestId('ws-history-stay')).toBeNull();
+    expect(screen.queryByTestId(`ws-history-keep-${V5.id}`)).toBeNull();
+  });
+
   it('rename sends label; branch sends same_project and selects the new current version', async () => {
     const copy = wsVersion(6, { kind: 'copy', source_version_id: V2.id });
     mockRequest.mockImplementation((path, opts) => {
