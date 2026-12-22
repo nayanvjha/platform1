@@ -71,9 +71,9 @@ const casesFor = (id: string) => h.db.sql<
     kind: string;
     staff_id: string | null;
     claimant_email: string | null;
-    received_at: Date;
-    due_at: Date;
-    acknowledge_due_at: Date;
+    received_at: Date | string;
+    due_at: Date | string;
+    acknowledge_due_at: Date | string;
   }[]
 >`SELECT id, kind, staff_id, claimant_email, received_at, due_at, acknowledge_due_at
     FROM removal_requests WHERE target_id = ${id}`;
@@ -97,7 +97,9 @@ describe('rights notices from the public (PT-10 part 2)', () => {
       staff_id: null,
       claimant_email: 'kiran@example.com',
     });
-    const hours = (a: Date, b: Date) => (a.getTime() - b.getTime()) / 3_600_000;
+    // The driver answers a timestamptz as text here.
+    const hours = (a: Date | string, b: Date | string) =>
+      (new Date(a).getTime() - new Date(b).getTime()) / 3_600_000;
     expect(hours(c!.due_at, c!.received_at)).toBe(53);
     expect(hours(c!.acknowledge_due_at, c!.received_at)).toBe(7);
     const [stored] = await h.db.sql<

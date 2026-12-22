@@ -1933,7 +1933,7 @@ export const moderationAppeals = pgTable('moderation_appeals', {
   requestedBy: uuid('requested_by')
     .notNull()
     .references(() => users.id, { onDelete: 'restrict' }),
-  reason: text('reason').notNull(),
+  reason: text('reason'),
   originalStaffId: uuid('original_staff_id').references(() => staff.id, { onDelete: 'restrict' }),
   decidedByStaffId: uuid('decided_by_staff_id').references(() => staff.id, {
     onDelete: 'restrict',
@@ -2328,7 +2328,11 @@ export const DQ_QUOTATION_STUDIO_TABLES = [
   'project_estimate_fee_choices',
 ] as const;
 
+/** PT-10 part 2 (0285). */
+export const PT_10_RIGHTS_TABLES = ['rights_notices_public', 'moderation_appeals'] as const;
+
 export const ALL_TABLES = [
+  ...PT_10_RIGHTS_TABLES,
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
   ...M2_DATA_REQUEST_TABLES,

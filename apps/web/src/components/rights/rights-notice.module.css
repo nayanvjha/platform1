@@ -20,7 +20,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--tv-space-12);
-  min-height: 48px;
+  min-height: var(--tv-target-min);
 }
 
 .check input {
@@ -44,7 +44,7 @@
 .trap {
   position: absolute;
   left: -10000px;
-  width: 1px;
-  height: 1px;
+  width: var(--tv-border-width-hairline);
+  height: var(--tv-border-width-hairline);
   overflow: hidden;
 }
