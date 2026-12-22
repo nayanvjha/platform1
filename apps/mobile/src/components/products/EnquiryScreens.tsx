@@ -9,7 +9,7 @@ import { useLoad } from '@/lib/design';
 import { productsApi } from '@/lib/products';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
-import { ListRow } from '../Display';
+import { Divider, ListRow } from '../Display';
 import { EmptyState } from '../EmptyState';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, Skeleton, useOffline } from '../States';
@@ -41,17 +41,23 @@ export function EnquiryListScreen() {
       {data && data.data.length === 0 ? (
         <EmptyState icon="comment" title={A.mineEmpty} body={A.mineEmptyLine} />
       ) : null}
-      {data?.data.map((e) => (
-        <ListRow
-          key={e.id}
-          title={e.product_name}
-          supporting={`${e.other_party}. ${A.status[e.status]}${
-            e.unread ? `. ${A.unread}` : ''
-          }. ${formatDay(e.last_message_at)}`}
-          onPress={() => router.push(`/products/enquiries/${e.id}`)}
-          testID={`enquiry-${e.id}`}
-        />
-      ))}
+      {data && data.data.length > 0 ? (
+        <View>
+          {data.data.map((e) => (
+            <View key={e.id}>
+              <ListRow
+                title={e.product_name}
+                supporting={`${e.other_party}. ${A.status[e.status]}${
+                  e.unread ? `. ${A.unread}` : ''
+                }. ${formatDay(e.last_message_at)}`}
+                onPress={() => router.push(`/products/enquiries/${e.id}`)}
+                testID={`enquiry-${e.id}`}
+              />
+              <Divider />
+            </View>
+          ))}
+        </View>
+      ) : null}
       <Text variant="caption" tone="tertiary">
         {A.noPhone}
       </Text>

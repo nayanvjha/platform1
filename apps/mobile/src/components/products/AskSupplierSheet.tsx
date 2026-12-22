@@ -8,7 +8,7 @@ import { useLoad } from '@/lib/design';
 import { useFeatureSnapshot } from '@/lib/features';
 import { productsApi, variantSizeText } from '@/lib/products';
 import { spineApi, spineOn } from '@/lib/project-spine';
-import { color, radius, space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { Checkbox, Radio } from '../Choice';
 import { BottomSheet } from '../Overlays';
@@ -379,8 +379,9 @@ const styles = StyleSheet.create({
   choice: { gap: space[4] },
   preview: {
     gap: space[4],
-    padding: space[12],
-    borderRadius: radius.field,
-    backgroundColor: color.bgSubtle,
+    paddingVertical: space[12],
+    borderTopWidth: size.hairline,
+    borderBottomWidth: size.hairline,
+    borderColor: color.borderSubtle,
   },
 });
