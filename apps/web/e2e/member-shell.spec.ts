@@ -433,6 +433,13 @@ test.describe('UX-08 member pages', () => {
           });
         });
         expect.soft(await sideways(page), `${p.name} at ${width}, 200%`).toBeLessThanOrEqual(0);
+        // Bottom-bar places keep their words whole and clear of each other.
+        const squeezed = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('[data-testid="member-bar"] li > *')]
+            .filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth)
+            .map((e) => e.textContent),
+        );
+        expect.soft(squeezed, `${p.name} at ${width}, bar at 200%`).toEqual([]);
         if (SHOTS) await shot(page, `${p.name}-${width}-text-200`);
       }
     });
