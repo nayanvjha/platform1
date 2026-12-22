@@ -1999,7 +1999,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_directory_v2')],
     testingDefault: false,
-    note: 'HZ-06: POST /professionals/directory (a new route; GET /professionals and search are unchanged) adds hard filters for budget band, working languages, styles, measured reply time (10 or more replies) and pincode, and each card says why it is shown, its lowest typical price, its reply time and the claims Tatva staff checked. Filters exclude, never rank; the published ordering text is unchanged and nobody pays to rank. Public read, no personal data, no legal gate. Off everywhere (seed 246) until the phone and web walks pass.',
+    note: 'HZ-06: POST /professionals/directory (a new route; GET /professionals and search are unchanged) adds hard filters for budget band, working languages, styles, measured reply time (10 or more replies) and pincode, and each card says why it is shown, its lowest typical price, its reply time and the claims Tatva staff checked. Filters exclude, never rank; the published ordering text is unchanged and nobody pays to rank. Public read, no personal data, no legal gate. Off everywhere (seed 420) until the phone and web walks pass.',
   },
   {
     id: 'mvx_saved_searches',
@@ -2009,7 +2009,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_saved_searches')],
     testingDefault: false,
-    note: 'HZ-06: a signed-in member keeps up to 10 named directory searches (GET, POST, DELETE /me/saved-searches) holding the directory v2 filters, to run the same search again. Private to the member, never used to rank anyone, deleted with the account. Needs the directory v2 switch to be useful. Off everywhere (seed 363) until the phone walk passes. No legal gate.',
+    note: 'HZ-06: a signed-in member keeps up to 10 named directory searches (GET, POST, DELETE /me/saved-searches) holding the directory v2 filters, to run the same search again. Private to the member, never used to rank anyone, deleted with the account. Needs the directory v2 switch to be useful. Off everywhere (seed 421) until the phone walk passes. No legal gate.',
   },
 ];
 

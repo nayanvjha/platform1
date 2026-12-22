@@ -2335,10 +2335,10 @@ export const DQ_QUOTATION_STUDIO_TABLES = [
 /** PT-10 part 2 (0285). */
 export const PT_10_RIGHTS_TABLES = ['rights_notices_public', 'moderation_appeals'] as const;
 
-/** Tables created by migration 0273 (HZ-06, saved directory searches). */
+/** Tables created by migration 0331 (HZ-06, saved directory searches). */
 export const HZ_06_SAVED_SEARCH_TABLES = ['saved_directory_searches'] as const;
 
-/** 0273 (HZ-06): a member's own saved directory filters. */
+/** 0331 (HZ-06): a member's own saved directory filters. */
 export const savedDirectorySearches = pgTable('saved_directory_searches', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull(),

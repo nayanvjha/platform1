@@ -580,9 +580,9 @@ export const SETTING = {
   /** PT-08: publishing with rights, the master switch (seed 340) and member boards (seed 341). */
   mvxPublishV2Features: { key: 'features.mvx_publish_v2', schema: FeatureSwitchSetting },
   mvxMemberPublishFeatures: { key: 'features.mvx_member_publish', schema: FeatureSwitchSetting },
-  /** HZ-06: directory v2 filters and explained results (seed 246). */
+  /** HZ-06: directory v2 filters and explained results (seed 420). */
   mvxDirectoryV2Features: { key: 'features.mvx_directory_v2', schema: FeatureSwitchSetting },
-  /** HZ-06: saved directory searches (seed 363). */
+  /** HZ-06: saved directory searches (seed 421). */
   mvxSavedSearchesFeatures: { key: 'features.mvx_saved_searches', schema: FeatureSwitchSetting },
   /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */
   searchBudgetAmountBands: {
