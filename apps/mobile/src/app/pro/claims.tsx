@@ -131,7 +131,9 @@ export default function ClaimsScreen() {
       setError(
         e instanceof ApiError && e.code === 'VALIDATION_FAILED'
           ? 'Check this value.'
-          : "Couldn't save. Try again in a moment.",
+          : e instanceof ApiError && e.code === 'RATE_LIMITED'
+            ? 'You have sent this claim back 3 times in 30 days. Try again later.'
+            : "Couldn't save. Try again in a moment.",
       );
     } finally {
       setSaving(false);
