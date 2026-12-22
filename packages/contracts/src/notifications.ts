@@ -271,6 +271,18 @@ export const Badges = z
 export type Badges = z.infer<typeof Badges>;
 
 /**
+ * `GET /me/inbox-summary` (UX-08): the web header bell in one call. The same counts as
+ * `GET /me/badges`; 404 while `web_member_shell` is off.
+ */
+export const InboxSummary = z
+  .object({
+    unread_messages: z.number().int().nonnegative(),
+    unread_updates: z.number().int().nonnegative(),
+  })
+  .strict();
+export type InboxSummary = z.infer<typeof InboxSummary>;
+
+/**
  * The `data` part of every push, version 1 (D-P11-24): the notice id, its code and the deep link.
  * Readers take what they know and ignore the rest, so a later version can add fields without
  * breaking an older app; nothing here is required to open something safe (A-13).
