@@ -2,10 +2,12 @@ import { ProfessionalProfile, type StudioDesign, StudioDesignDetail } from '@tat
 import { istMonth, ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { z } from 'zod';
 import { Image, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { track } from '@/lib/analytics';
 import { ApiError, NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useOnReconnect } from '@/lib/connection';
 import { useAppFlags } from '@/lib/boards';
 import { discoveryApi, lastOrderingText, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
@@ -71,6 +73,17 @@ export function StudioDesignScreen({ id }: { id: string }) {
     setAttempt((n) => n + 1);
   };
 
+  /** Counts reconnects, so the parts beside the detail read again too. */
+  const [reconnects, setReconnects] = useState(0);
+  // The saved copy stays on screen while the page reads again; an offline error does the same.
+  useOnReconnect(
+    (load.kind === 'ready' && load.cached === true) || (load.kind === 'error' && load.offline),
+    () => {
+      setAttempt((n) => n + 1);
+      setReconnects((n) => n + 1);
+    },
+  );
+
   useEffect(() => {
     const mine = ++seq.current;
     studioApi.detail(id).then(
@@ -99,11 +112,31 @@ export function StudioDesignScreen({ id }: { id: string }) {
 
   // TC-5b (D-TC-78, D-TC-82, D-TC-86): read beside the detail, never waited on; each part is left
   // out (and logged) if its read fails.
-  const attr = useStudioPart(`attribution:${id}`, 'attribution', () => studioApi.attribution(id));
-  const community = useStudioPart(`community:${id}`, 'community', () => studioApi.community(id));
-  const sameMaker = useStudioPart(`same-maker:${id}`, 'same_maker', () => studioApi.sameMaker(id));
+  const attr = useStudioPart(`attribution:${id}:${reconnects}`, 'attribution', () =>
+    studioApi.attribution(id),
+  );
+  const community = useStudioPart(`community:${id}:${reconnects}`, 'community', () =>
+    studioApi.community(id),
+  );
+  const sameMaker = useStudioPart(`same-maker:${id}:${reconnects}`, 'same_maker', () =>
+    studioApi.sameMaker(id),
+  );
   /** Once the save sheet has opened, the saver knows (it reads saved-in itself), so it wins. */
   const [saveOpened, setSaveOpened] = useState(false);
+  // The saved state is kept with the offline copy (per account, a day), so a design on a board does
+  // not read "Save" without a connection.
+  const [savedCopy, setSavedCopy] = useState(false);
+  const copyShown = load.kind === 'ready' && load.cached === true;
+  useEffect(() => {
+    if (!copyShown) return;
+    let active = true;
+    void readCache(`studio-design-saved:${id}`, z.boolean()).then((c) => {
+      if (active) setSavedCopy(c?.value === true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [copyShown, id]);
 
   const design = load.kind === 'ready' ? load.design : null;
   const pro = design?.idea.professional ?? null;
@@ -125,6 +158,16 @@ export function StudioDesignScreen({ id }: { id: string }) {
   });
   const saveOpen = saver.open;
   const saved = saver.saved;
+  const imageId = load.kind === 'ready' ? load.design.idea.id : null;
+  const liveSaved =
+    imageId === null
+      ? undefined
+      : saveOpened || saved.has(imageId)
+        ? saved.has(imageId)
+        : community?.saved;
+  useEffect(() => {
+    if (liveSaved !== undefined) writeCache(`studio-design-saved:${id}`, liveSaved);
+  }, [id, liveSaved]);
   const tiles = useCallback(
     (list: readonly StudioDesign[]): MasonryItem[] =>
       list.map((r: StudioDesign) =>
@@ -215,7 +258,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
     d.idea.room_type ? ROOM_LABEL[d.idea.room_type] : null,
     ...d.idea.styles.map((st) => st.name),
   ].filter((v): v is string => Boolean(v));
-  const isSaved = saved.has(d.idea.id) || (!saveOpened && community?.saved === true);
+  const isSaved = liveSaved ?? (copyShown && savedCopy);
   const seed = d.is_seed || d.idea.is_sample;
   // An AI concept is never credited to a person (D-TC-79): no maker card, no message, its own line.
   const ai = attr?.content_kind === 'ai_concept';

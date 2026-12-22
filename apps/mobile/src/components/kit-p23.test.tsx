@@ -21,6 +21,7 @@ import { TaskScreen } from './TaskScreen';
 import { Text } from './Text';
 import { TextField } from './TextField';
 import { UploadRow, type UploadRowState } from './UploadRow';
+import { markSynced, resetLastSync } from '@/lib/last-sync';
 
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: jest.fn(() => true), replace: jest.fn() },
@@ -776,12 +777,13 @@ describe('feedback', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const netinfo = require('@react-native-community/netinfo') as { __emit: (s: object) => void };
     act(() => netinfo.__emit({ isConnected: false, isInternetReachable: false }));
-    expect(screen.getByText("You're offline")).toBeTruthy();
+    // UX-03: the kit's one offline line, with the last sync time once the server has answered.
+    expect(screen.getByText('You are offline. Showing what was saved on this phone.')).toBeTruthy();
+    act(() => markSynced(new Date(2026, 11, 21, 17, 42)));
     expect(
-      screen.getByText(
-        'You can read what is already loaded. Changes are not saved until you reconnect.',
-      ),
+      screen.getByText('You are offline. Showing what was saved on this phone. Last synced 17:42.'),
     ).toBeTruthy();
+    act(() => resetLastSync());
   });
 
   it('ErrorState region retries with a secondary md button (QA-05); page keeps the primary', () => {
