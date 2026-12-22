@@ -22,9 +22,11 @@ const box = (name: string) =>
   [...host.querySelectorAll('label')]
     .find((l) => l.textContent === name)
     ?.querySelector<HTMLInputElement>('input');
-const show = (share: boolean, concepts: boolean) =>
+const show = (share: boolean, concepts: boolean, startWith?: string) =>
   act(async () => {
-    root.render(<ProjectPart share={share} concepts={concepts} onChange={onChange} />);
+    root.render(
+      <ProjectPart share={share} concepts={concepts} startWith={startWith} onChange={onChange} />,
+    );
     for (let i = 0; i < 10; i += 1) await Promise.resolve();
   });
 const answer = (role: string) =>
@@ -73,6 +75,16 @@ describe('the project part of the request', () => {
       project_share: { project_id: 'p1', brief: true, board_ids: [], plan_ids: [] },
       concept_version_ids: ['v1'],
     });
+  });
+
+  it('starts on the project the member came from, and on none if they cannot edit it', async () => {
+    answer('owner');
+    await show(false, false, 'p2');
+    expect(sent).toEqual({ home_project_id: 'p2' });
+    act(() => root.unmount());
+    root = createRoot(host);
+    await show(false, false, 'someone-elses');
+    expect(sent).toEqual({});
   });
 
   it('starts every tick again when the project changes', async () => {

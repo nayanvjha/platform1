@@ -25,7 +25,7 @@ export default async function ShortlistPage() {
       <h1 id="shortlist-title" className="t-title-1">
         Your shortlist
       </h1>
-      <MemberShortlist />
+      <MemberShortlist consultation={features.consultation === true} />
     </section>
   );
 }

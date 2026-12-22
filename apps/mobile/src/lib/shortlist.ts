@@ -85,6 +85,7 @@ export const SHORTLIST_COPY = {
   same: 'Same for all',
   noWinner: 'Tatva shows facts side by side. It does not pick a winner for you.',
   consult: 'Request a consultation',
+  openProfile: 'Open profile',
   rows: {
     trade: 'Trade',
     areas: 'Areas served',

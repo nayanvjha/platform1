@@ -60,12 +60,15 @@ async function loadOptions(projectId: string, concepts: boolean): Promise<ShareO
 export function ProjectPart({
   share,
   concepts,
+  startWith = null,
   onChange,
 }: {
   /** `enquiry_project_share` is on. */
   share: boolean;
   /** Tatva AI concepts can be shared too. */
   concepts: boolean;
+  /** The project the member came from. One they cannot edit links no project, never another one. */
+  startWith?: string | null;
   onChange: (body: ProjectBody) => void;
 }) {
   const [projects, setProjects] = useState<SpineProject[]>([]);
@@ -85,12 +88,12 @@ export function ProjectPart({
         (p) => !p.invite_id && (p.role === 'owner' || p.role === 'editor'),
       );
       setProjects(mine);
-      setId(mine[0]?.id ?? '');
+      setId((startWith ? mine.find((p) => p.id === startWith) : mine[0])?.id ?? '');
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [startWith]);
 
   useEffect(() => {
     if (!canShare) return;

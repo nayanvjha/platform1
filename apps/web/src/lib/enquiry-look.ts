@@ -1,4 +1,5 @@
 import { EnquiryLookInput, type LookResults } from '@tatva/contracts';
+import { z } from 'zod';
 import { profilePath } from './seo';
 
 /**
@@ -8,13 +9,24 @@ import { profilePath } from './seo';
 type Params = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (typeof v === 'string' && v ? v : undefined);
 
-export function enquireHref(slug: string, look?: EnquiryLookInput | null): string {
-  const path = `${profilePath(slug)}/enquire`;
-  if (!look) return path;
-  const q = new URLSearchParams({ look: look.source });
-  if (look.portfolio_image_id) q.set('image', look.portfolio_image_id);
-  if (look.style_ids?.length) q.set('styles', look.style_ids.join(','));
-  return `${path}?${q.toString()}`;
+/** `projectId` is the home project the request starts from (a shortlist entry, HZ-09). */
+export function enquireHref(
+  slug: string,
+  look?: EnquiryLookInput | null,
+  projectId?: string | null,
+): string {
+  const q = new URLSearchParams(look ? { look: look.source } : {});
+  if (look?.portfolio_image_id) q.set('image', look.portfolio_image_id);
+  if (look?.style_ids?.length) q.set('styles', look.style_ids.join(','));
+  if (projectId) q.set('project', projectId);
+  const query = q.toString();
+  return `${profilePath(slug)}/enquire${query ? `?${query}` : ''}`;
+}
+
+/** The home project in an address: an id, or null. */
+export function projectFrom(params: Params): string | null {
+  const read = z.uuid().safeParse(one(params.project));
+  return read.success ? read.data : null;
 }
 
 /** The look in an address, or null when there is none or it names nothing. */

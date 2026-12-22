@@ -30,9 +30,12 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void) => jest.requireActual<typeof React>('react').useEffect(cb, []),
   useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
 }));
+let mockConsult = false;
 jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<object>('@/lib/features'),
   useFeatures: () => ({}),
-  featureOn: (_f: unknown, id: string) => id === 'mvx_shortlist',
+  featureOn: (_f: unknown, id: string) =>
+    id === 'mvx_shortlist' || (mockConsult && id === 'mvx_consultation'),
 }));
 
 const P1 = '11111111-1111-4111-8111-111111111111';
@@ -88,6 +91,7 @@ const mount = async (ui: React.ReactElement) => {
 beforeEach(() => {
   mockRequest.mockReset();
   mockPush.mockReset();
+  mockConsult = false;
 });
 
 describe('compareRows', () => {
@@ -229,5 +233,51 @@ describe('CompareScreen', () => {
     expect(screen.queryByText(/best match|score|recommended/i)).toBeNull();
     expect(screen.getAllByText(/winner/i)).toHaveLength(1);
     expect(screen.getByLabelText('Remove Ravi from the shortlist')).toBeTruthy();
+  });
+});
+
+describe('Request a consultation from the shortlist (HZ-09)', () => {
+  const to = {
+    pathname: '/messages/consultation/[slug]',
+    params: { slug: 'asha', project: 'p-1' },
+  };
+  const gone = { available: false, slug: null, display_name: null, trade: null };
+
+  it('opens the request with the project from an entry, never for one who is gone', async () => {
+    const list = {
+      entries: [entry(P1, 'Asha'), entry(P3, 'Gone', gone)],
+      limit: 10,
+      can_edit: true,
+    };
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(path.startsWith('/me/') ? { ...list, entries: [] } : list),
+    );
+    await mount(<ShortlistScreen projectId="p-1" />);
+    expect(screen.queryByText('Request a consultation')).toBeNull();
+    screen.unmount();
+    mockConsult = true;
+    await mount(<ShortlistScreen projectId="p-1" />);
+    expect(screen.getAllByText('Request a consultation')).toHaveLength(1);
+    fireEvent.press(screen.getByLabelText('Request a consultation with Asha'));
+    expect(mockPush).toHaveBeenCalledWith(to);
+  });
+
+  it('does the same from a compare column, which opens the profile while the switch is off', async () => {
+    mockRequest.mockResolvedValue({
+      columns: [column(P1, 'Asha'), column(P2, 'Ravi')],
+      can_edit: true,
+    });
+    await mount(<CompareScreen projectId="p-1" ids={[P1, P2]} />);
+    expect(screen.queryByText('Request a consultation')).toBeNull();
+    fireEvent.press(screen.getAllByText('Open profile')[0]!);
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/professionals/[slug]',
+      params: { slug: 'asha' },
+    });
+    screen.unmount();
+    mockConsult = true;
+    await mount(<CompareScreen projectId="p-1" ids={[P1, P2]} />);
+    fireEvent.press(screen.getAllByText('Request a consultation')[0]!);
+    expect(mockPush).toHaveBeenLastCalledWith(to);
   });
 });

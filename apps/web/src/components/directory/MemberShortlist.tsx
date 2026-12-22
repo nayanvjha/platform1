@@ -13,7 +13,7 @@ type Project = SpineProjectList['data'][number];
  * HZ-08: the shortlist of one of the member's home projects, first the one "Add to shortlist" uses.
  * With no project it is what they saved. Never a project they are on as a professional.
  */
-export function MemberShortlist() {
+export function MemberShortlist({ consultation = false }: { consultation?: boolean }) {
   const [projects, setProjects] = useState<Project[] | 'failed' | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const load = useCallback(async () => {
@@ -50,7 +50,7 @@ export function MemberShortlist() {
           </select>
         </label>
       ) : null}
-      <ShortlistPanel key={picked} projectId={picked} />
+      <ShortlistPanel key={picked} projectId={picked} consultation={consultation} />
     </>
   );
 }
