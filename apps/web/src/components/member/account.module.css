@@ -38,11 +38,56 @@
   min-width: 0;
 }
 
-.sections section {
+.sections section,
+.content {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--tv-space-8);
+}
+
+.content[hidden],
+.anchors[hidden] {
+  display: none;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--tv-target-min);
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.sections h2 {
+  align-self: stretch;
+}
+
+.choice {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-16);
+  min-height: var(--tv-target-min);
+  cursor: pointer;
+}
+
+.choice input {
+  width: var(--tv-space-24);
+  height: var(--tv-space-24);
+  flex: none;
+  accent-color: var(--tv-action-primary-bg);
+}
+
+.sections section {
   padding: var(--tv-space-24) 0;
   border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
   scroll-margin-top: var(--tv-layout-nav-height);
@@ -79,6 +124,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--tv-space-12);
+}
+
+@media (max-width: 767px) {
+  .sections section {
+    padding: var(--tv-space-8) 0;
+  }
 }
 
 @media (min-width: 1024px) {
