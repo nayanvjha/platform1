@@ -8,6 +8,7 @@ import { TrustBadges } from '@/components/public/TrustBadges';
 import { ProfileHeader } from '@/components/public/ProfileHeader';
 import {
   BandsSection,
+  ClaimsSection,
   HeaderFacts,
   ReportAndHelp,
   ReviewsSection,
@@ -19,6 +20,7 @@ import { publicOrigin, storeLinks } from '@/lib/public-api';
 import {
   cspNonce,
   isDesktop,
+  loadClaims,
   loadBadges,
   loadExtras,
   loadProfile,
@@ -91,10 +93,11 @@ export default async function ProfilePage({ params }: Params) {
   if (read.kind === 'failed') throw new Error('profile_unavailable');
   const p = read.data;
   // HZ-07: the page v2 reads run side by side; any one failing hides only its own section.
-  const [extras, page, reviews, badges] = await Promise.all([
+  const [extras, page, reviews, claims, badges] = await Promise.all([
     loadExtras(p.slug),
     loadProfilePage(p.slug),
     loadReviews(p.slug),
+    loadClaims(p.slug),
     loadBadges(p.slug),
   ]);
   // The page v2 is on exactly when its facts route answers (404 while `mvx_profile_v2` is off).
@@ -184,11 +187,16 @@ export default async function ProfilePage({ params }: Params) {
         </div>
         <div className={styles.main}>
           {v2 ? <VerificationSection verification={p.verification} /> : null}
+          {v2 ? <ClaimsSection claims={claims} /> : null}
           {about}
           {services}
           {v2 ? <BandsSection page={page} /> : null}
           <ProfessionalExtras extras={extras} profile={p} />
-          <WorkGrid projects={p.projects} hrefFor={(id) => projectPath(p.slug, id)} />
+          <WorkGrid
+            projects={p.projects}
+            hrefFor={(id) => projectPath(p.slug, id)}
+            limit={v2 ? 6 : undefined}
+          />
           {/* HZ-05: reviews show whenever their own switch is on (the route answers). */}
           <ReviewsSection reviews={reviews} />
           {v2 ? null : <VerificationSection verification={p.verification} />}

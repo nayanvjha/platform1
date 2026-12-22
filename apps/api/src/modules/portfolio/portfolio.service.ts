@@ -39,8 +39,10 @@ import {
   consentContentSha256,
   consentPublishBlock,
   contentFactsOf,
+  latestConsent,
   refuseDriftFromAgreement,
 } from './consent-rules';
+import { importPublishBlock } from './import-rules';
 import { evaluatePublish, imageReady } from './rules';
 import { refreshSearchText } from './search-text';
 
@@ -260,6 +262,21 @@ export class PortfolioService {
       // 7. Status, with every unmet publish rule at once.
       const firstPublication = p.publishedAt === null;
       if (statusChange && target === 'published') {
+        // HZ-04: a project imported from a job publishes only with a granted, current consent from
+        // that job's homeowner, whatever the switches say; the consent then stands for the rights
+        // statement (`portfolio_publish_rights_ck` still needs the time it was given).
+        if (p.sourceJobId !== null) {
+          const pending: LoadedProject = { project: { ...p, ...set }, images: lp.images };
+          const block = importPublishBlock(
+            p.sourceJobId,
+            await latestConsent(tx, p.id),
+            consentContentSha256(contentFactsOf(pending)),
+          );
+          if (block) throw new ApiError('INVALID_STATE', { rule: block });
+          if (!p.rightsConfirmedAt && set.rightsConfirmedAt === undefined) {
+            set.rightsConfirmedAt = new Date();
+          }
+        }
         const after: LoadedProject = { project: { ...p, ...set }, images: lp.images };
         const reasons = evaluatePublish(publishFacts(after));
         if (reasons.length > 0) throw cannotPublish(reasons);

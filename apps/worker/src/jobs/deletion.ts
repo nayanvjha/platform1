@@ -131,6 +131,10 @@ export async function closeConversations(tx: TransactionSql, userId: string): Pr
        WHERE id IN ${tx(gone)}`;
     // PR-1 (D-PR1-14): a project hangs off its conversation with ON DELETE RESTRICT, so the projects of a
     // conversation erased whole go first; versions, lines and events cascade.
+    // HZ-05 (0311): a review holds its job row (ON DELETE RESTRICT) and nobody is left to read it.
+    await tx`
+      DELETE FROM professional_reviews
+       WHERE project_id IN (SELECT id FROM projects WHERE conversation_id IN ${tx(gone)})`;
     await tx`DELETE FROM projects WHERE conversation_id IN ${tx(gone)}`;
     await tx`DELETE FROM messages WHERE conversation_id IN ${tx(gone)}`;
     await tx`DELETE FROM conversations WHERE id IN ${tx(gone)}`;
@@ -290,6 +294,21 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     DELETE FROM professional_rates WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // HZ-03 (0311): claim values are registration and tax numbers and typed words; the tombstone
+  // professional row never cascades, so they are deleted here.
+  await tx`
+    DELETE FROM professional_claims WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // HZ-05 (0311): the professional's own words on reviews they received go; the homeowner's review
+  // is the homeowner's (FR-8).
+  await tx`
+    UPDATE professional_reviews SET reply_body = NULL, replied_at = NULL
+     WHERE professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  await tx`
+    UPDATE review_disputes SET note = NULL
+     WHERE review_id IN (SELECT r.id FROM professional_reviews r
+                           JOIN professionals pr ON pr.id = r.professional_id
+                          WHERE pr.user_id = ${userId})`;
   await tx`
     UPDATE professionals
     SET display_name = 'Former member', business_name = NULL, headline = NULL, bio = NULL,

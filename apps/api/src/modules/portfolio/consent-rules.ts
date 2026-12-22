@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
+import type { LatestConsent } from './import-rules';
 import type { LoadedProject, Runner } from './portfolio-views';
 
 /**
@@ -98,4 +99,23 @@ export async function refuseDriftFromAgreement(runner: Runner, lp: LoadedProject
   if (latest?.status !== 'granted') return;
   if (latest.content_sha256 === consentContentSha256(contentFactsOf(lp))) return;
   throw new ApiError('INVALID_STATE', { rule: 'portfolio_consent_changed' });
+}
+
+/** HZ-04: The latest consent request on a portfolio project that was not taken back. */
+export async function latestConsent(
+  runner: Runner,
+  portfolioProjectId: string,
+): Promise<LatestConsent | null> {
+  const [row] = (await runner.execute(sql`
+    SELECT status, project_id, content_sha256 FROM portfolio_consents
+     WHERE portfolio_project_id = ${portfolioProjectId} AND status <> 'cancelled'
+     ORDER BY requested_at DESC, id DESC
+     LIMIT 1`)) as unknown as {
+    status: LatestConsent['status'];
+    project_id: string | null;
+    content_sha256: string;
+  }[];
+  return row
+    ? { status: row.status, projectId: row.project_id, contentSha256: row.content_sha256 }
+    : null;
 }

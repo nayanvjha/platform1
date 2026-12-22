@@ -121,6 +121,10 @@ export class PortfolioConsentService {
         }[];
         // Another professional's job, or no such job: the same 404 as a missing portfolio project.
         if (!job) throw new ApiError('NOT_FOUND');
+        // HZ-04: a project imported from a job is asked about that job only.
+        if (lp.project.sourceJobId !== null && lp.project.sourceJobId !== job.id) {
+          throw invalid('wrong_job');
+        }
         if (!ASKABLE_JOB_STATES.has(job.status)) throw invalid('project_not_started');
         const [blocked] = (await tx.execute(sql`
           SELECT 1 AS b FROM blocks

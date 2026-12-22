@@ -154,9 +154,10 @@ export class DiscoveryController {
   @RateLimit(L14)
   async claims(
     @Param('slug') slug: string,
+    @Req() req: ActorRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<PublicClaims | CanonicalSlug> {
-    const found = await this.publicReads.claims(slug);
+    const found = await this.publicReads.claims(slug, req.actor);
     if ('canonicalSlug' in found) {
       res.status(301);
       res.setHeader('Location', `/api/v1/professionals/${found.canonicalSlug}/claims`);
@@ -191,15 +192,20 @@ export class DiscoveryController {
   @RateLimit(L14)
   async page(
     @Param('slug') slug: string,
+    @Req() req: ActorRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<ProfessionalPage | CanonicalSlug> {
-    const found = await this.publicReads.page(slug);
+    const found = await this.publicReads.page(slug, req.actor);
     if ('canonicalSlug' in found) {
       res.status(301);
       res.setHeader('Location', `/api/v1/professionals/${found.canonicalSlug}/page`);
       return { canonical_slug: found.canonicalSlug };
     }
-    res.setHeader('Cache-Control', 'public, max-age=60');
+    // A signed-in answer depends on the viewer's blocks, so it is never shared between people.
+    res.setHeader(
+      'Cache-Control',
+      req.actor?.kind === 'user' ? 'private, no-store' : 'public, max-age=60',
+    );
     return found;
   }
 }

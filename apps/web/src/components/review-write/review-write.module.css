@@ -1,0 +1,45 @@
+/* HZ-05 web: the review form. Tatva semantic tokens only; no new colours. */
+.form {
+  display: grid;
+  gap: var(--tv-space-16);
+  max-width: 34rem;
+}
+
+.group {
+  display: grid;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  min-height: 3rem;
+}
+
+.field {
+  display: grid;
+  gap: var(--tv-space-8);
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  min-height: 3rem;
+  padding: var(--tv-space-8);
+  font: inherit;
+  color: inherit;
+  background: var(--tv-surface-card);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+}
+
+.field input:focus-visible,
+.field textarea:focus-visible,
+.choice input:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: 0;
+}
