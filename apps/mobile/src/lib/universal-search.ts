@@ -240,6 +240,12 @@ const FETCHERS: Record<SearchEntityKind, (q: string, spine: boolean) => Promise<
   collections: collectionHits,
 };
 
+/** The member is still typing the same words, so what was found stays while the next answer loads. */
+const related = (before: string, now: string) => {
+  const [a, b] = [before.toLowerCase(), now.toLowerCase()];
+  return a !== '' && (b.startsWith(a) || a.startsWith(b));
+};
+
 /** One group's state, fetched and retried independently of the others. Off asks nothing. */
 function useSearchSection(
   kind: SearchEntityKind,
@@ -250,10 +256,12 @@ function useSearchSection(
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{
     token: string;
+    /** The words these hits answer. */
+    text: string;
     status: SearchSection['status'];
     problem: Problem | null;
     hits: SearchHit[];
-  }>({ token: '', status: 'idle', problem: null, hits: [] });
+  }>({ token: '', text: '', status: 'idle', problem: null, hits: [] });
   const seq = useRef(0);
 
   const text = q.trim();
@@ -269,11 +277,11 @@ function useSearchSection(
       FETCHERS[kind](text, spine)
         .then((hits) => {
           if (my !== seq.current) return;
-          setState({ token, status: 'ready', problem: null, hits });
+          setState({ token, text, status: 'ready', problem: null, hits });
         })
         .catch((err: unknown) => {
           if (my !== seq.current) return;
-          setState({ token, status: 'failed', problem: problemOf(err), hits: [] });
+          setState({ token, text, status: 'failed', problem: problemOf(err), hits: [] });
         });
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(t);
@@ -285,7 +293,11 @@ function useSearchSection(
       ? { status: 'failed', problem: { kind: 'offline' }, hits: [] }
       : state.token === token
         ? state
-        : { status: 'loading', problem: null, hits: state.hits };
+        : {
+            status: 'loading',
+            problem: state.problem,
+            hits: related(state.text, text) ? state.hits : [],
+          };
 
   const retry = useCallback(() => setAttempt((a) => a + 1), []);
   return {

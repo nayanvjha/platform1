@@ -33,6 +33,7 @@ import { SearchResultRow } from './SearchResultRow';
  *
  * Atelier Refined: serif group names, rows ruled by hairlines, one page gutter. A group with no
  * match takes no room of its own; once every group has answered, one line at the end names them all.
+ * While the member types, what was found stays and one placeholder at the end says more is coming.
  */
 export const SEARCH_COPY = {
   label: 'Search Tatva',
@@ -102,11 +103,17 @@ function Rows({ children }: { children: ReactNode[] }) {
   );
 }
 
-/** What found nothing, said once and only after every group has answered. */
-function NoMatches({ sections, q }: { sections: SearchSection[]; q: string }) {
+/** The end of the page: a placeholder while any group loads, then what found nothing, said once. */
+function Tail({ sections, q }: { sections: SearchSection[]; q: string }) {
   const asked = sections.filter((x) => x.status !== 'idle');
   const empty = asked.filter(isEmpty);
-  if (empty.length === 0 || asked.some((x) => x.status === 'loading')) return null;
+  if (asked.some((x) => x.status === 'loading'))
+    return (
+      <View testID="search-loading">
+        <Skeleton preset="row" lines={2} />
+      </View>
+    );
+  if (empty.length === 0) return null;
   const all = empty.length === asked.length;
   return (
     <View style={s.group} accessibilityLiveRegion="polite" testID="search-no-matches">
@@ -123,7 +130,10 @@ function NoMatches({ sections, q }: { sections: SearchSection[]; q: string }) {
 }
 
 function Section({ section }: { section: SearchSection }) {
+  // While loading, a group shows what it had: the page must not jump at every letter.
+  const loading = section.status === 'loading';
   if (section.status === 'idle' || isEmpty(section)) return null;
+  if (loading && section.hits.length === 0 && !section.problem) return null;
   return (
     <View style={s.group} testID={`search-section-${section.kind}`}>
       <View style={s.groupHead}>
@@ -140,7 +150,7 @@ function Section({ section }: { section: SearchSection }) {
           />
         ) : null}
       </View>
-      {section.status === 'loading' ? (
+      {loading && section.hits.length === 0 ? (
         <Skeleton preset="row" lines={2} />
       ) : section.status === 'failed' ? (
         <ErrorState
@@ -264,7 +274,7 @@ export function UniversalSearchScreen() {
             {sections.map((section) => (
               <Section key={section.kind} section={section} />
             ))}
-            <NoMatches sections={sections} q={q.trim()} />
+            <Tail sections={sections} q={q.trim()} />
           </>
         ) : (
           <Recent shop={shop} />

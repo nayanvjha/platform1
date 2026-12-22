@@ -289,6 +289,24 @@ describe('universal search (dp-search, C-05)', () => {
     expect(screen.queryByText(/^Nothing matched/)).toBeNull();
   });
 
+  it('typing on keeps what was found, with one placeholder; other words start clean', async () => {
+    okAll();
+    render(<UniversalSearchScreen />);
+    fireEvent.changeText(screen.getByLabelText('Search Tatva'), 'ju');
+    expect(screen.getAllByTestId('search-loading')).toHaveLength(1);
+    expect(screen.queryByTestId(/^search-section-/)).toBeNull();
+    await type('juhu');
+    await waitFor(() => expect(screen.getByText('Idea by Meera Shah')).toBeTruthy());
+    expect(screen.queryByTestId('search-loading')).toBeNull();
+
+    // Keyboards put in a capital by themselves.
+    fireEvent.changeText(screen.getByLabelText('Search Tatva'), 'Juhu f');
+    expect(screen.getByText('Idea by Meera Shah')).toBeTruthy();
+    expect(screen.getByTestId('search-loading')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Search Tatva'), 'kitchen');
+    expect(screen.queryByText('Idea by Meera Shah')).toBeNull();
+  });
+
   it('offline (040): says why, asks nothing, and Try again checks the connection', () => {
     mockConnection = 'offline';
     render(<UniversalSearchScreen />);
