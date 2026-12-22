@@ -161,22 +161,10 @@ export function IdeaTile({
           {/* Prototype 8 (05c): no words over the photograph; where it came from sits here. */}
           {sample || source ? (
             // One quiet line, as in the prototype: "Licensed photograph · Sample".
-            <View style={styles.sample} pointerEvents="none" testID="idea-source-corner">
-              {source ? (
-                <Text variant="caption" tone="tertiary" numberOfLines={1}>
-                  {source}
-                </Text>
-              ) : null}
-              {source && sample ? (
-                <Text variant="caption" tone="tertiary" numberOfLines={1}>
-                  ·
-                </Text>
-              ) : null}
-              {sample ? (
-                <Text variant="caption" tone="tertiary" numberOfLines={1}>
-                  Sample
-                </Text>
-              ) : null}
+            <View pointerEvents="none" testID="idea-source-corner">
+              <Text variant="caption" tone="tertiary" numberOfLines={2}>
+                {[source, sample ? 'Sample' : null].filter(Boolean).join(' · ')}
+              </Text>
             </View>
           ) : tag ? (
             <View style={styles.sample} pointerEvents="none">

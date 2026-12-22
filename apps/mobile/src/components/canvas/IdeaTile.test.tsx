@@ -77,10 +77,10 @@ describe('IdeaTile', () => {
     wrap(<IdeaTile {...base} source="Licensed photograph" sample />);
     const photo = screen.getByTestId('idea-photo');
     const labels = screen.getByTestId('idea-source-corner');
-    expect(within(labels).getByText('Licensed photograph')).toBeTruthy();
-    expect(within(labels).getByText('Sample')).toBeTruthy();
-    expect(within(photo).queryByText('Licensed photograph')).toBeNull();
-    expect(within(photo).queryByText('Sample')).toBeNull();
+    // One text that wraps, so the source is never cut on a narrow tile (phone walk, 23 Dec 2026).
+    expect(within(labels).getByText('Licensed photograph · Sample')).toBeTruthy();
+    expect(within(photo).queryByText(/Licensed photograph/)).toBeNull();
+    expect(within(photo).queryByText(/Sample/)).toBeNull();
   });
 
   it('PT-03: without a source the tile is exactly as before', () => {
