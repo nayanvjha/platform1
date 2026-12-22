@@ -1,16 +1,22 @@
 import { type PipelineStage, REPLY_DUE_AFTER_HOURS } from '@tatva/contracts';
 
-/** HZ-10 pure rules: which stage the facts say, and when a reply is due. */
+/** HZ-10 pure rules: which stage the facts say, when a hand move stands, and when a reply is due. */
 
 export interface LeadFacts {
   status: 'new' | 'active' | 'declined' | 'closed';
   firstReplyAt: Date | null;
-  /** An estimate of a job from this conversation has been sent. */
-  estimateSent: boolean;
+  /** When an estimate of a job from this conversation was last sent. */
+  estimateSentAt: Date | null;
   /** A job from this conversation is accepted (active, handover or closed). */
   jobAccepted: boolean;
-  /** Every job from this conversation is cancelled (and there is at least one). */
-  jobCancelled: boolean;
+  declinedAt: Date | null;
+  /** When the last job was cancelled, if every job from this conversation is cancelled. */
+  jobCancelledAt: Date | null;
+}
+
+export interface HandMove {
+  stage: PipelineStage;
+  at: Date;
 }
 
 /**
@@ -19,34 +25,53 @@ export interface LeadFacts {
  * hand: no fact in the system says them.
  */
 export function derivedStage(f: LeadFacts): PipelineStage {
-  if (f.jobAccepted) return 'won';
-  if (f.status === 'declined' || f.jobCancelled) return 'lost';
-  if (f.estimateSent) return 'quote_sent';
-  if (f.firstReplyAt) return 'contacted';
-  return 'new';
+  return derived(f).stage;
 }
 
-/** "Reply due": nobody from the professional's side has replied and the lead is past the due time. */
-export function replyDue(
-  f: Pick<LeadFacts, 'status' | 'firstReplyAt'>,
-  createdAt: Date,
-  now: Date,
-): boolean {
-  if (f.firstReplyAt || f.status === 'declined' || f.status === 'closed') return false;
-  return now.getTime() - createdAt.getTime() > REPLY_DUE_AFTER_HOURS * 3_600_000;
+function derived(f: LeadFacts): { stage: PipelineStage; at: Date | null } {
+  if (f.jobAccepted) return { stage: 'won', at: null };
+  if (f.status === 'declined') return { stage: 'lost', at: f.declinedAt };
+  if (f.jobCancelledAt) return { stage: 'lost', at: f.jobCancelledAt };
+  if (f.estimateSentAt) return { stage: 'quote_sent', at: f.estimateSentAt };
+  if (f.firstReplyAt) return { stage: 'contacted', at: f.firstReplyAt };
+  return { stage: 'new', at: null };
 }
 
-/** Oldest waiting first: leads with no reply by age, then the rest by last activity, oldest first. */
+/**
+ * The stage to show. A hand move stands until something newer happens: a decline, a cancellation or
+ * a sent estimate moves it on; a first reply moves it only if it is still New. An accepted job is a
+ * fact nobody can move away from.
+ */
+export function leadStage(
+  f: LeadFacts,
+  hand: HandMove | null,
+): { stage: PipelineStage; manual: boolean } {
+  const fact = derived(f);
+  if (!hand || fact.stage === 'won') return { stage: fact.stage, manual: false };
+  const newer = fact.at !== null && fact.at.getTime() > hand.at.getTime();
+  if (newer && (fact.stage !== 'contacted' || hand.stage === 'new'))
+    return { stage: fact.stage, manual: false };
+  return { stage: hand.stage, manual: true };
+}
+
+/** "Reply due": the client has been waiting longer than the due time. */
+export function replyDue(waitingSince: Date | null, now: Date): boolean {
+  if (!waitingSince) return false;
+  return now.getTime() - waitingSince.getTime() > REPLY_DUE_AFTER_HOURS * 3_600_000;
+}
+
+/** Oldest waiting first; then those not waiting, by last activity, oldest first. */
 export function compareLeads(
-  a: { replied: boolean; waitingSince: Date },
-  b: { replied: boolean; waitingSince: Date },
+  a: { waitingSince: Date | null; lastAt: Date },
+  b: { waitingSince: Date | null; lastAt: Date },
 ): number {
-  if (a.replied !== b.replied) return a.replied ? 1 : -1;
-  return a.waitingSince.getTime() - b.waitingSince.getTime();
+  if (a.waitingSince && b.waitingSince) return a.waitingSince.getTime() - b.waitingSince.getTime();
+  if (a.waitingSince || b.waitingSince) return a.waitingSince ? -1 : 1;
+  return a.lastAt.getTime() - b.lastAt.getTime();
 }
 
 /** Reply rate as a whole percent, or null below the minimum number of requests. */
-export function ratePercent(answered: number, received: number, min: number): number | null {
-  if (received < min) return null;
-  return Math.round((answered / received) * 100);
+export function ratePercent(answered: number, sample: number, min: number): number | null {
+  if (sample < min) return null;
+  return Math.round((answered / sample) * 100);
 }

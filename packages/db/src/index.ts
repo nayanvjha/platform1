@@ -10,6 +10,7 @@ export {
 } from './schema';
 export * from './visibility';
 export * from './blocks';
+export * from './leads';
 export * from './portfolio-hold';
 export * from './waiting-image';
 export * from './roles';

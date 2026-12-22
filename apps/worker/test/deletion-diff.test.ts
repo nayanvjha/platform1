@@ -427,6 +427,21 @@ async function seedEverything(): Promise<void> {
               home_project_id, room_type, budget_band, timeline, mode, pincode, note)
             SELECT ${asHomeowner!.id}, m.id, ${erased}, ${homeProject!.id}, 'kitchen', 'under_5l',
                    'exploring', 'message_first', '122011', 'Call me after six' FROM m`;
+  // HZ-10 (0272, 0302): the other professional's private note and stage about the erased client.
+  await sql`INSERT INTO lead_pipeline (conversation_id, professional_id, stage)
+            VALUES (${asHomeowner!.id}, ${otherPro}, 'site_visit')`;
+  await sql`INSERT INTO lead_stage_events (conversation_id, professional_id, from_stage, to_stage)
+            VALUES (${asHomeowner!.id}, ${otherPro}, 'new', 'site_visit')`;
+  await sql`INSERT INTO lead_notes (conversation_id, professional_id, body)
+            VALUES (${asHomeowner!.id}, ${otherPro}, 'Lives in tower B, call after six')`;
+  // And what the erased person wrote and had worked out as a professional.
+  const [own] = await sql<{ id: string; conversation_id: string }[]>`
+    SELECT p.id, c.id AS conversation_id FROM professionals p
+      JOIN conversations c ON c.professional_id = p.id WHERE p.user_id = ${erased} LIMIT 1`;
+  await sql`INSERT INTO lead_notes (conversation_id, professional_id, body)
+            VALUES (${own!.conversation_id}, ${own!.id}, 'My own note')`;
+  await sql`INSERT INTO professional_metrics (professional_id, reply_sample, rate_sample,
+              requests_received_30d, jobs_won_90d) VALUES (${own!.id}, 1, 1, 1, 0)`;
   await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
             VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
   // G-10 (0073): the person is an editor on another member's project and added an upload and a
@@ -823,6 +838,20 @@ describe('the deletion diff (D-TC-111)', () => {
     expect((await countsFor(other, ['reports.reporter_user_id']))['reports.reporter_user_id']).toBe(
       1,
     );
+  });
+
+  it('removes lead notes, stages and figures, both written by and about the person (HZ-10)', async () => {
+    for (const table of [
+      'lead_pipeline',
+      'lead_stage_events',
+      'lead_notes',
+      'professional_metrics',
+    ]) {
+      const [n] = await temp.sql<
+        { n: number }[]
+      >`SELECT count(*)::int AS n FROM ${temp.sql(table)}`;
+      expect(n!.n, table).toBe(0);
+    }
   });
 
   it('keeps the kept rows free of what the person wrote or who they are', async () => {

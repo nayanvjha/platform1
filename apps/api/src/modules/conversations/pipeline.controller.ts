@@ -6,7 +6,7 @@ import {
   type PipelineLead,
   type ProMetrics,
 } from '@tatva/contracts';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -24,12 +24,16 @@ const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'profes
 const L_READ = { id: 'pipeline.read', limit: 120, windowS: 60, key: 'user' } as const;
 const L_WRITE = { id: 'pipeline.write', limit: 60, windowS: 60, key: 'user' } as const;
 
-/** HZ-10: the professional's own pipeline, private notes and metrics. 404 while off. */
+/**
+ * HZ-10: the professional's own pipeline, private notes and metrics. 404 while off. The web's `/pro`
+ * page reads them too, so the web session cookie is accepted (a cookie write needs the CSRF header).
+ */
 @Controller('professionals/me')
 export class PipelineController {
   constructor(private readonly pipeline: PipelineService) {}
 
   @Get('pipeline')
+  @WebSession()
   @Access(READ)
   @RateLimit(L_READ)
   list(@CurrentUser() actor: UserActor): Promise<Pipeline> {
@@ -37,6 +41,7 @@ export class PipelineController {
   }
 
   @Get('metrics')
+  @WebSession()
   @Access(READ)
   @RateLimit(L_READ)
   metrics(@CurrentUser() actor: UserActor): Promise<ProMetrics> {
@@ -44,6 +49,7 @@ export class PipelineController {
   }
 
   @Patch('conversations/:id/stage')
+  @WebSession()
   @Access(WRITE)
   @RateLimit(L_WRITE)
   stage(
@@ -55,6 +61,7 @@ export class PipelineController {
   }
 
   @Put('conversations/:id/note')
+  @WebSession()
   @Access(WRITE)
   @RateLimit(L_WRITE)
   note(
