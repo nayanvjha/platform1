@@ -519,7 +519,7 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     expect(keep[0]).toBe(
       `/workspace/projects/${WS_PROJECT}/versions/${wsConcept(1).output_id}/keep`,
     );
-    expect(screen.getAllByText('Kept').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /^Concept 1.*, Kept/ })).toBeTruthy();
   });
 
   it('partial: what arrived, and what could not be made', async () => {
@@ -2237,7 +2237,6 @@ describe('AHS-P08.5: the photo tools on the project screen', () => {
     expect(screen.queryByTestId('ws-room-state')).toBeNull();
     expect(screen.queryByTestId('ws-change-photo')).toBeNull();
     expect(screen.queryByTestId('ws-continue')).toBeNull();
-    expect(screen.queryByTestId('ws-idea-label')).toBeNull();
   });
 
   it('switch not set up: still off (the phone fails closed)', async () => {
@@ -2251,7 +2250,8 @@ describe('AHS-P08.5: the photo tools on the project screen', () => {
     serve({ flags: ON, project: project() });
     await openProject();
     expect(screen.getByTestId('ws-room-state')).toBeTruthy();
-    expect(screen.getByText('Tatva AI visual idea')).toBeTruthy();
+    expect(screen.getByText('Tatva AI image')).toBeTruthy();
+    expect(screen.getByText('Level 1: Visual idea only')).toBeTruthy();
     await press(screen.getByTestId('ws-change-photo'));
     expect(mockPush).toHaveBeenLastCalledWith({
       pathname: '/ai/workspace',
