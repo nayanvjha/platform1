@@ -14,6 +14,7 @@ import {
   type PlanCommand,
   type Point,
   type SimpleUnits,
+  isUnscaled,
 } from '@tatva/design';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
@@ -30,6 +31,7 @@ import {
   snapToStep,
   stepText,
 } from '@/lib/plan-edit';
+import { featureOn, useFeatures } from '@/lib/features';
 import { piecesInRoom, piecesOnLevel } from '@/lib/plan-furniture';
 import {
   clearMiddle,
@@ -449,9 +451,13 @@ export function PlanView2D({
   const unmeasured = [...an.walls.values()].some(
     (g) => stateOfSource(g.wall.length.source) === 'estimated',
   );
-  const overall = outer
-    ? [outer.width_mm, outer.depth_mm].map((mm) => `${say(mm)}${unmeasured ? ' est.' : ''}`)
-    : null;
+  // PS-02: an uncalibrated plan has no overall size; a scaled one names each size's basis.
+  const scaleGate = featureOn(useFeatures(), 'mvx_plan_scale_gate');
+  const unscaled = scaleGate && isUnscaled(plan, levelId);
+  const overall =
+    outer && !unscaled
+      ? [outer.width_mm, outer.depth_mm].map((mm) => `${say(mm)}${unmeasured ? ' est.' : ''}`)
+      : null;
   const label = [
     `Plan of ${plan.name}, ${rows.length} rooms.`,
     overall ? PLAN_APP.overall(overall[0]!, overall[1]!) : null,
@@ -764,6 +770,11 @@ export function PlanView2D({
             </Svg>
             <Text variant="label">{PLAN_APP.north}</Text>
           </View>
+        ) : null}
+        {scaleGate && !unscaled ? (
+          <Text variant="caption" tone="tertiary" testID="plan-size-basis">
+            {PLAN_APP.sizeBasis}
+          </Text>
         ) : null}
         {caption ? (
           <Text variant="caption" tone="tertiary" testID="plan-caption">

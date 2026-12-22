@@ -9,6 +9,10 @@ import {
   type PlanAnalysis,
   roomSizeLines,
   runningDimensions,
+  BASIS_WORDS,
+  type DimensionBasis,
+  isUnscaled,
+  outerExtentsOf,
 } from '@tatva/design';
 import { memo, useMemo } from 'react';
 import { len, type Units } from '../format';
@@ -109,6 +113,10 @@ export interface AnnotationLayerProps {
   roomSizes: RoomSizes;
   /** G-22: running dimensions along every wall and the floor's overall width and depth. */
   runningDims?: boolean;
+  /** PS-02 (`features.mvx_plan_scale_gate`): every length names its basis; unscaled says so. */
+  scaleGate?: boolean;
+  /** The room names carry sizes (`roomLabelSizes`), so their basis is said once below the plan. */
+  roomLabels?: boolean;
 }
 
 export const AnnotationLayer = memo(function AnnotationLayer({
@@ -120,7 +128,18 @@ export const AnnotationLayer = memo(function AnnotationLayer({
   selectedNotes,
   roomSizes,
   runningDims = false,
+  scaleGate = false,
+  roomLabels = false,
 }: AnnotationLayerProps) {
+  const unscaled = scaleGate && isUnscaled(plan);
+  /** PS-02 (FR-7): a length with its basis in words, or "not scaled" and no number. */
+  const figure = (mm: number, basis?: DimensionBasis) => {
+    if (!scaleGate) return len(mm, units);
+    if (unscaled) return 'not scaled';
+    return basis ? `${len(mm, units)} ${BASIS_WORDS[basis]}` : len(mm, units);
+  };
+  // The room labels are measured wall centre to wall centre, unlike the inside size lines.
+  const extent = scaleGate && roomLabels && !unscaled ? outerExtentsOf(analysis) : null;
   const hit = hitLayers(plan);
   const showDims = isLayerVisible(plan, 'dimensions');
   const showNotes = isLayerVisible(plan, 'annotations');
@@ -167,7 +186,7 @@ export const AnnotationLayer = memo(function AnnotationLayer({
           <DimFigure
             a={d.la}
             b={d.lb}
-            text={`${d.kind === 'overall' ? 'overall ' : ''}${len(d.value_mm, units)}`}
+            text={`${d.kind === 'overall' ? 'overall ' : ''}${figure(d.value_mm, d.kind === 'overall' ? 'outside_face' : 'centre_line')}`}
             fontMm={fontMm}
             className={styles.roomSizeLine}
             textClass={styles.roomSizeText}
@@ -179,7 +198,7 @@ export const AnnotationLayer = memo(function AnnotationLayer({
           <DimFigure
             a={s.a}
             b={s.b}
-            text={`${s.overall ? 'overall ' : ''}${len(s.value_mm, units)}`}
+            text={`${s.overall ? 'overall ' : ''}${figure(s.value_mm, 'inside_face')}`}
             fontMm={fontMm}
             className={styles.roomSizeLine}
             textClass={styles.roomSizeText}
@@ -201,7 +220,7 @@ export const AnnotationLayer = memo(function AnnotationLayer({
             <DimFigure
               a={g.la}
               b={g.lb}
-              text={len(g.value_mm, units)}
+              text={figure(g.value_mm)}
               fontMm={fontMm}
               className={line}
               textClass={`${styles.dimValue} ${detached ? styles.dimValueDetached : ''}`}
@@ -215,12 +234,23 @@ export const AnnotationLayer = memo(function AnnotationLayer({
               {...common}
             >
               <title>
-                {`Dimension ${len(g.value_mm, units)}${detached ? ', not attached at one end' : ''}`}
+                {`Dimension ${figure(g.value_mm)}${detached ? ', not attached at one end' : ''}`}
               </title>
             </line>
           </g>
         );
       })}
+      {extent && showRooms ? (
+        <text
+          className={styles.roomSizeText}
+          x={extent.minX}
+          y={extent.maxY + fontMm * 2}
+          fontSize={fontMm}
+          data-testid="room-label-basis"
+        >
+          Sizes in room names are wall centre to wall centre.
+        </text>
+      ) : null}
       {showNotes
         ? plan.annotations.map((note) => {
             const f = fontMm * NOTE_SCALE[note.size];

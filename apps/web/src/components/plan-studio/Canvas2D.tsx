@@ -140,6 +140,8 @@ export interface CanvasProps {
   detected: DetectedWall[] | null;
   /** G-22: running dimensions along every wall (the "Wall lengths" switch). */
   runningDims?: boolean;
+  /** PS-02: canvas lengths name their basis; an unscaled plan shows no figure. */
+  scaleGate?: boolean;
   fitKey: number;
   /** "Undo moves that cut off a room" (on this device). */
   snapBack: boolean;
@@ -2186,6 +2188,7 @@ export function Canvas2D(props: CanvasProps) {
           idPrefix={idPrefix}
           ghost={ghostEl}
           roomLabelSizes={props.roomLabelSizes}
+          scaleGate={props.scaleGate === true}
           crowdedSizes={props.crowdedSizes}
         />
         {props.vastuZones ? (
@@ -2404,6 +2407,8 @@ export function Canvas2D(props: CanvasProps) {
           selectedNotes={selectedNotes}
           roomSizes={props.roomSizes ?? NO_ROOM_SIZES}
           runningDims={props.runningDims === true}
+          scaleGate={props.scaleGate === true}
+          roomLabels={props.roomLabelSizes !== undefined}
         />
         <g aria-hidden="true">
           <ActiveLayer

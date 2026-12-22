@@ -11,6 +11,8 @@ import {
   columnPolygon,
   wallBands,
   WALL_TYPES,
+  isUnscaled,
+  BASIS_WORDS,
 } from '@tatva/design';
 import { memo, type ReactNode, useEffect, useMemo } from 'react';
 import { elementDomId, openingLabel, roomLabel, wallLabel, wallSidesMap } from '../a11y/names';
@@ -99,6 +101,8 @@ export interface StaticLayerProps {
   roomLabelSizes?: SimpleUnits;
   /** BF-062 (D-BF-0623): with `roomLabelSizes`, the size line hides where labels crowd. */
   crowdedSizes?: boolean;
+  /** PS-02: a plan never calibrated shows "not scaled" in place of room sizes and areas. */
+  scaleGate?: boolean;
 }
 
 const NO_IDS: ReadonlySet<string> = new Set();
@@ -124,7 +128,12 @@ const PlanShapes = memo(function PlanShapes({
   selectedColumns = NO_IDS,
   idPrefix = 'plan',
   ghost = null,
+  scaleGate = false,
 }: Omit<StaticLayerProps, 'fontMm'>) {
+  const unscaled = scaleGate && isUnscaled(plan);
+  const size = (mm: number) => (unscaled ? 'not scaled' : len(mm, units));
+  const wallLength = (mm: number) =>
+    scaleGate && !unscaled ? `${len(mm, units)} ${BASIS_WORDS.centre_line}` : size(mm);
   useEffect(() => {
     canvasRenderCounts.shapes++;
   });
@@ -205,7 +214,7 @@ const PlanShapes = memo(function PlanShapes({
             className={`${styles.wall} ${WALL_TYPE_CLASS[w.kind]} ${cls} ${hit.walls ? '' : styles.noHit}`}
             points={piece.map((p) => `${p.x},${p.y}`).join(' ')}
           >
-            <title>{`${WALL_TYPES[w.kind].label} wall ${len(analysis.walls.get(w.id)?.length_mm ?? 0, units)}`}</title>
+            <title>{`${WALL_TYPES[w.kind].label} wall ${wallLength(analysis.walls.get(w.id)?.length_mm ?? 0)}`}</title>
           </polygon>
         ));
       })}
@@ -215,14 +224,14 @@ const PlanShapes = memo(function PlanShapes({
           key={c.id}
           id={elementDomId(idPrefix, 'column', c.id)}
           role="graphics-symbol"
-          aria-label={`Column ${len(c.width_mm, units)} by ${len(c.depth_mm, units)}`}
+          aria-label={`Column ${size(c.width_mm)} by ${size(c.depth_mm)}`}
           {...(hit.walls ? { 'data-kind': 'column', 'data-id': c.id } : {})}
           className={`${styles.wall} ${styles.column} ${selectedColumns.has(c.id) ? styles.wallSelected : ''} ${hit.walls ? '' : styles.noHit}`}
           points={columnPolygon(c)
             .map((p) => `${p.x},${p.y}`)
             .join(' ')}
         >
-          <title>{`Column ${len(c.width_mm, units)} by ${len(c.depth_mm, units)}`}</title>
+          <title>{`Column ${size(c.width_mm)} by ${size(c.depth_mm)}`}</title>
         </polygon>
       ))}
       {analysis.openings.map((o) => {
@@ -300,7 +309,7 @@ const PlanShapes = memo(function PlanShapes({
               y2={c.y}
               {...common}
             >
-              <title>{`${o.opening.kind} ${len(o.opening.width_mm, units)}`}</title>
+              <title>{`${o.opening.kind} ${size(o.opening.width_mm)}`}</title>
             </line>
           </g>
         );
@@ -317,6 +326,7 @@ const RoomLabels = memo(function RoomLabels({
   show = true,
   sizes,
   crowded = false,
+  unscaled = false,
 }: {
   analysis: PlanAnalysis;
   units: Units;
@@ -327,6 +337,7 @@ const RoomLabels = memo(function RoomLabels({
   sizes?: SimpleUnits;
   /** BF-062: hide the size line of crowded labels (with `sizes` only). */
   crowded?: boolean;
+  unscaled?: boolean;
 }) {
   useEffect(() => {
     canvasRenderCounts.labels++;
@@ -394,7 +405,11 @@ const RoomLabels = memo(function RoomLabels({
                 fontSize={f * 0.8}
                 textAnchor="middle"
               >
-                {sizes ? roomSize(roomW, roomD, sizes) : area(r.net_area_mm2, units)}
+                {unscaled
+                  ? 'not scaled'
+                  : sizes
+                    ? roomSize(roomW, roomD, sizes)
+                    : area(r.net_area_mm2, units)}
               </text>
             )}
           </g>
@@ -404,10 +419,16 @@ const RoomLabels = memo(function RoomLabels({
   );
 });
 
-export function StaticLayer({ fontMm, roomLabelSizes, crowdedSizes, ...shapes }: StaticLayerProps) {
+export function StaticLayer({
+  fontMm,
+  roomLabelSizes,
+  crowdedSizes,
+  scaleGate,
+  ...shapes
+}: StaticLayerProps) {
   return (
     <>
-      <PlanShapes {...shapes} />
+      <PlanShapes {...shapes} scaleGate={scaleGate} />
       <RoomLabels
         analysis={shapes.analysis}
         units={shapes.units}
@@ -415,6 +436,7 @@ export function StaticLayer({ fontMm, roomLabelSizes, crowdedSizes, ...shapes }:
         show={isLayerVisible(shapes.plan, 'rooms')}
         sizes={roomLabelSizes}
         crowded={crowdedSizes}
+        unscaled={scaleGate === true && isUnscaled(shapes.plan)}
       />
     </>
   );

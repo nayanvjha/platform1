@@ -58,6 +58,8 @@ export const PLAN_APP = {
   versionSaved: (n: number, at: string) => `Plan version ${n}, saved ${at}. Pinch to zoom.`,
   /** 062: the drawing's outside size, for a screen reader; the drawing shows it as lines. */
   overall: (width: string, depth: string) => `${width} wide and ${depth} deep outside.`,
+  /** PS-02: what the sizes on the drawing are measured between. */
+  sizeBasis: 'Room sizes are wall centre to wall centre. Overall sizes are outside.',
   /** The letter beside the north arrow. */
   north: 'N',
   editRoom: (room: string) => `Edit ${room}`,

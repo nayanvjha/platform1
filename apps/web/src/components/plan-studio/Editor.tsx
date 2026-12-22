@@ -1864,6 +1864,7 @@ export function Editor({
           menuKey={menuKey}
           roomSizes={roomSizes}
           runningDims={spatial.runningDims === true && wallDims}
+          scaleGate={spatial.scaleGate === true}
           // BF-060 (D-BF-0604): Simple labels every room with its size in the person's units,
           // without writing the per-plan room size choice (Advanced keeps the person's own).
           roomLabelSizes={simple ? personUnits : undefined}
@@ -3255,7 +3256,12 @@ export function Editor({
           </select>
         </label>
         {view2d && tool === 'wall' ? (
-          <TypedEntry units={units} chain={chainInfo} onPlace={placeTypedCorner} />
+          <TypedEntry
+            units={units}
+            chain={chainInfo}
+            onPlace={placeTypedCorner}
+            nameBasis={spatial.scaleGate === true}
+          />
         ) : null}
         {view2d && tool === 'column' ? (
           <ColumnSizeEntry value={columnText} units={units} onChange={setColumnText} />
