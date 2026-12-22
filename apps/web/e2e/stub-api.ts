@@ -1695,6 +1695,12 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             ...EC_FEATURES.flags,
             web_member_shell: { state: 'on', missing: [] },
             project_spine: { state: 'on', missing: [] },
+            // HZ-09: the consultation request and its thread (consultation.spec.ts).
+            mvx_consultation: { state: 'on', missing: [] },
+            // HZ-09 FR-3: ticked project items and Tatva AI concepts go with the request.
+            enquiry_project_share: { state: 'on', missing: [] },
+            ai_redesign: { state: 'on', missing: [] },
+            sharing: { state: 'on', missing: [] },
             // SMC-26: STUB_JOURNEY=on (project-journey.spec.ts only).
             ...(process.env.STUB_JOURNEY === 'on'
               ? Object.fromEntries(
