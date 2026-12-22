@@ -10,6 +10,8 @@ import { useAccountSaving } from './useAccountSaving';
 import {
   defaultProject,
   isUploadedPlan,
+  keepsDrawingPicture,
+  rememberUploadProject,
   saveUploadToProject,
   UPLOAD_PROJECT_COPY,
   UPLOAD_PROJECT_KEY,
@@ -278,6 +280,23 @@ describe('PS-06 upload to project, the panel', () => {
     });
     await flush();
     expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('a picture is kept only with capture on, a drawing under the plan and read walls', () => {
+    const read = (scene: ReturnType<typeof uploaded>) => ({
+      ...scene,
+      walls: [{ length: { source: 'extracted' } }] as unknown as typeof scene.walls,
+    });
+    expect(keepsDrawingPicture(true, read(uploaded()))).toBe(true);
+    expect(keepsDrawingPicture(false, read(uploaded()))).toBe(false);
+    expect(keepsDrawingPicture(true, read(createBlankPlan('DXF, no picture')))).toBe(false);
+  });
+
+  it("remembers the hub's project, and forgets it when the upload starts without one", () => {
+    rememberUploadProject(P_OLD);
+    expect(window.sessionStorage.getItem(UPLOAD_PROJECT_KEY)).toBe(P_OLD);
+    rememberUploadProject(null);
+    expect(window.sessionStorage.getItem(UPLOAD_PROJECT_KEY)).toBeNull();
   });
 
   it('says where the drawing goes: this device, or kept with the plan', async () => {

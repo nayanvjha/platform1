@@ -139,6 +139,20 @@ describe('PS-06 upload a plan into a home project', () => {
     expect(HomeProjectDetail.parse(asked.body).plans[0]!.plan_label).toBe(
       OUTPUT_LEVEL_NOT_SCALED_LABEL,
     );
+    // A stored scene that no longer parses loses its label, never the whole project.
+    // Saved versions are frozen, so a newer one is added, as a newer release would write it.
+    await h.db.sql`
+      INSERT INTO home_plan_versions
+      SELECT (jsonb_populate_record(v, jsonb_build_object(
+               'version', v.version + 1, 'scene', '{}'::jsonb))).*
+        FROM home_plan_versions v
+        JOIN home_plans p ON p.id = v.plan_id AND p.current_version = v.version
+       WHERE p.project_id = ${pid}`;
+    await h.db.sql`UPDATE home_plans SET current_version = current_version + 1
+      WHERE project_id = ${pid}`;
+    const broken = await hub('?include=plan_label');
+    expect(broken.status).toBe(200);
+    expect(broken.body.plans[0]).not.toHaveProperty('plan_label');
     await flags(false);
     expect((await hub('?include=plan_label')).body.plans[0]).not.toHaveProperty('plan_label');
   });

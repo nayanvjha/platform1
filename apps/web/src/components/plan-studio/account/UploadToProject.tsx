@@ -11,6 +11,7 @@ import { scaleKnown } from '@tatva/design';
 import { Icon } from '@tatva/icons/web';
 import { useEffect, useId, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
+import { planNeedsCapture } from '../spatial-capture';
 import styles from '../studio.module.css';
 import type { AccountLink } from './link';
 
@@ -49,6 +50,18 @@ export const UPLOAD_PROJECT_KEY = 'tatva.plans.upload-project.v1';
 const NEW = 'new';
 
 type Fetcher = typeof fetch;
+
+/** The capture record keeps a picture only where there is one (a DXF has none). */
+export function keepsDrawingPicture(captureOn: boolean, scene: PlanScene): boolean {
+  return captureOn && scene.levels.some((l) => Boolean(l.underlay)) && planNeedsCapture(scene);
+}
+
+/** Remembers the hub's project for the save; from the Create menu there is none to remember. */
+export function rememberUploadProject(project: string | null): void {
+  if (project && /^[0-9a-f-]{36}$/i.test(project))
+    window.sessionStorage.setItem(UPLOAD_PROJECT_KEY, project);
+  else window.sessionStorage.removeItem(UPLOAD_PROJECT_KEY);
+}
 
 /** True for a plan that came from an uploaded drawing (its origin, or an image under a level). */
 export function isUploadedPlan(scene: Pick<PlanScene, 'levels' | 'origin'>): boolean {

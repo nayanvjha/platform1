@@ -236,6 +236,7 @@ test.describe('Upload a plan into a project (PS-06)', () => {
     await page.getByTestId('upload-save-to-project').click();
     await expect.poll(() => posts.length, { timeout: 20_000 }).toBe(1);
     expect(posts[0]).toMatchObject({ project_id: PROJECT, source: 'upload' });
+    expect((posts[0]!.scene as { walls: unknown[] }).walls).toHaveLength(1);
     await expect(panel).toHaveCount(0);
 
     // Back to the project, and open the plan from its card.
@@ -249,10 +250,10 @@ test.describe('Upload a plan into a project (PS-06)', () => {
 
     // Select the wall, then 2D to 3D and back: the same thing is still selected.
     const inspector = page.getByRole('complementary', { name: 'Inspector' });
-    const unselected = await inspector.innerText();
+    const wall = inspector.getByRole('heading', { name: 'Wall', exact: true });
+    await expect(wall).toHaveCount(0);
     await tap(0, 40);
-    await expect.poll(() => inspector.innerText()).not.toBe(unselected);
-    const selected = await inspector.innerText();
+    await expect(wall).toBeVisible();
     await page
       .getByRole('group', { name: 'View' })
       .getByRole('button', { name: '3D', exact: true })
@@ -261,6 +262,6 @@ test.describe('Upload a plan into a project (PS-06)', () => {
     await expect(shell).toBeVisible({ timeout: 30_000 });
     await shell.getByRole('button', { name: 'Back to plan' }).first().click();
     await expect(shell).toBeHidden();
-    await expect.poll(() => inspector.innerText()).toBe(selected);
+    await expect(wall).toBeVisible();
   });
 });

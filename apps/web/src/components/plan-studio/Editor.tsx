@@ -187,6 +187,7 @@ import {
 } from './spatial-overlay';
 import type { SpatialSimLayer } from './SpatialSimulationPanel';
 import { initialCaptureState, planNeedsCapture } from './spatial-capture';
+import { keepsDrawingPicture } from './account/UploadToProject';
 import { useServerCapture } from './spatial-capture-client';
 import { explainSpatialFindingRemote } from './spatial-explain-client';
 import { VastuSection } from './VastuSection';
@@ -1054,7 +1055,7 @@ export function Editor({
       on: spatial.uploadInProject === true,
       onSetScale: () => setTool('calibrate'),
       // The same condition `useSpatialCapture` uploads the underlay under.
-      keepsPicture: Boolean(spatial.capture) && planNeedsCapture(doc),
+      keepsPicture: keepsDrawingPicture(Boolean(spatial.capture), doc),
     },
   });
   // AHS-P05.10 (doc 23 section 5.9): the furniture library, for a person who may edit, with the

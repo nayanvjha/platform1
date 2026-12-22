@@ -58,11 +58,20 @@ function decode(token: string): z.infer<typeof Cursor> {
   }
 }
 
-/** PS-05's words for a plan: never "Measured layout" over a picture whose scale was not set. */
-function planLabel(id: string, status: PlanStatusStep, scene: unknown): string {
-  return outputLevelLabel(
-    outputLevel({ planStatus: status, scaleKnown: scaleKnown(readStoredPlan(id, scene)) }),
-  );
+/**
+ * PS-05's words for a plan: never "Measured layout" over a picture whose scale was not set, with or
+ * without PS-02's gate (PS-06 FR-2 and FR-7). Approval is not read, as in the editor, so the words
+ * can only understate. A stored scene that no longer parses has no label: the hub still opens.
+ */
+function planLabel(id: string, status: PlanStatusStep, scene: unknown): { plan_label?: string } {
+  try {
+    const known = scaleKnown(readStoredPlan(id, scene));
+    return {
+      plan_label: outputLevelLabel(outputLevel({ planStatus: status, scaleKnown: known })),
+    };
+  } catch {
+    return {};
+  }
 }
 
 /** A stored jsonb value read with its contract, or null when it no longer parses. */
@@ -195,7 +204,7 @@ export class HomeProjectsService {
       updated_at: iso(r.updated_at),
       project_id: r.project_id,
       based_on_plan_id: r.based_on_plan_id ?? null,
-      ...(labels ? { plan_label: planLabel(r.id, r.status, r.scene) } : {}),
+      ...(labels ? planLabel(r.id, r.status, r.scene) : {}),
     }));
   }
 
