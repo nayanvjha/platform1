@@ -119,6 +119,28 @@ describe('claims', () => {
   });
 });
 
+describe('qualifications on the profile extras', () => {
+  it('reads checked only while the matching claim is not waiting or refused', async () => {
+    await staffSession(h, 'quals-proof@tatva.test', 'ops');
+    await h.db.sql`
+      INSERT INTO professional_qualifications (professional_id, kind, title, checked_at,
+                                               checked_by_staff_id)
+      VALUES (${pro.proId}, 'degree', 'B.Arch TEST', now(), (SELECT id FROM staff LIMIT 1))`;
+    const checked = async () =>
+      (
+        (await get('/extras').expect(200)).body as { qualifications: { checked: boolean }[] }
+      ).qualifications.map((q) => q.checked);
+    expect(await checked()).toEqual([true]);
+    await put({ kind: 'qualification', value: 'B.Arch TEST', submit: true }).expect(200);
+    expect(await checked()).toEqual([false]);
+    await h.db.sql`
+      UPDATE professional_claims SET state = 'verified', decided_at = now(),
+             decided_by_staff_id = (SELECT id FROM staff LIMIT 1)
+       WHERE professional_id = ${pro.proId} AND kind = 'qualification'`;
+    expect(await checked()).toEqual([true]);
+  });
+});
+
 describe('private evidence (read side)', () => {
   it('only its owner and ops staff read a claim document, and staff reads are audited', async () => {
     const [doc] = await h.db.sql<{ id: string }[]>`
@@ -128,6 +150,8 @@ describe('private evidence (read side)', () => {
               'not_applicable', true, '{"original":"test/proof-privacy-read.jpg"}'::jsonb)
       RETURNING id`;
     await put({ kind: 'award', value: 'Read side', evidence_file_id: doc!.id }).expect(200);
+    // The route exists and its owner gets the signed link, so the refusals below mean something.
+    await request(server()).get(`/api/v1/files/${doc!.id}`).set(bearer(pro.token)).expect(302);
     const other = await k.homeowner('Sana Qureshi', 'homeowner');
     await request(server()).get(`/api/v1/files/${doc!.id}`).set(bearer(other.token)).expect(404);
     await request(server()).get(`/api/v1/files/${doc!.id}`).expect(404);
