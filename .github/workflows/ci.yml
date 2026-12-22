@@ -430,7 +430,7 @@ jobs:
       # HZ-10: the professional's web home, with its switches on in the stub. No secrets.
       - name: Professional home on the web
         if: matrix.shard == 1
-        run: pnpm --filter @tatva/web exec playwright test e2e/pro-home.spec.ts --project=desktop --project=phone
+        run: pnpm --filter @tatva/web exec playwright test e2e/pro-home.spec.ts --project=desktop --project=mobile
         env:
           CI: 'true'
           PRO_HOME_E2E: 'on'

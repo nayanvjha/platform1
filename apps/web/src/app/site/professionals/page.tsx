@@ -1,4 +1,5 @@
 import { ProfessionalList } from '@tatva/contracts';
+import { loadCardBadges } from '@/lib/public-pages';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteImage } from '@/components/images/SiteImage';
@@ -40,6 +41,7 @@ export default async function ProfessionalsPage({
   if (res.kind === 'failed') throw new Error(`professionals list ${res.status}`);
   const list = res.kind === 'ok' ? res.data.data : [];
   const next = res.kind === 'ok' ? res.data.next_cursor : null;
+  const badges = await loadCardBadges(list.map((p) => p.id));
   return (
     <>
       {features.editorial && !cursor ? (
@@ -106,6 +108,9 @@ export default async function ProfessionalsPage({
                     {p.localities[0] ? ` · ${p.localities[0].name}` : ''}
                     {p.is_sample ? ' · Sample' : ''}
                   </span>
+                  {badges.has(p.id) && badges.get(p.id) ? (
+                    <span className={styles.meta}>{badges.get(p.id)}</span>
+                  ) : null}
                 </Link>
               </li>
             ))}

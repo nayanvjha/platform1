@@ -134,7 +134,11 @@ export async function runPushDelivery(
     // has replied, either side has blocked the other, or the switch is off.
     if (
       d.event_code === 'NTF-28' &&
-      !((await pipelineSwitchOn(run)) && (await leadsToNudge(run, d.entity_id)).length > 0)
+      !(
+        d.entity_id &&
+        (await pipelineSwitchOn(run)) &&
+        (await leadsToNudge(run, d.entity_id)).length > 0
+      )
     ) {
       await end('suppressed', 'no_longer_waiting');
       return { ...base, outcome: 'suppressed', reason: 'no_longer_waiting' };

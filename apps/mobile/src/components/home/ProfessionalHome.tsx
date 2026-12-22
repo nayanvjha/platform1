@@ -47,6 +47,7 @@ import { useLastSync } from '@/lib/last-sync';
 import { useMeHome, useMeHomeMore } from '@/lib/me-home';
 import { startChoices } from '@/lib/start-choices';
 import { HomeBlocks, homeBlockDrawn } from './HomeBlocks';
+import { MyTrustBadges } from '../discovery/TrustBadges';
 import { PipelineToday } from '../pro/PipelineToday';
 import { ProfessionalWaits, VerifiedLine, WorkWithProfessionals } from './ProfessionalMore';
 import { START_COPY, StartChooser } from './StartChooser';
@@ -325,6 +326,7 @@ export function ProfessionalHome() {
               ? blocks && (
                   <>
                     {pipelineOn(features) ? <PipelineToday /> : null}
+                    <MyTrustBadges />
                     <HomeBlocks
                       home={blocks}
                       offline={offline}
