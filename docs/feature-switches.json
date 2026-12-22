@@ -1103,10 +1103,6 @@
       "production": "off"
     },
     {
-<<<<<<< HEAD
-      "id": "mvx_moodboard_brief",
-      "title": "Moodboard starting brief and starter templates",
-=======
       "id": "mvx_ai_results",
       "title": "Tatva AI results: looks and the refine line",
       "area": "Room photo and Tatva AI",
@@ -1133,13 +1129,10 @@
     {
       "id": "mvx_publish_v2",
       "title": "Publishing with rights",
->>>>>>> fff4ad152
       "area": "Ideas and boards",
       "own_switch": true,
       "staging": "off",
       "production": "off"
-<<<<<<< HEAD
-=======
     },
     {
       "id": "mvx_member_publish",
@@ -1196,7 +1189,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
->>>>>>> fff4ad152
+    },
+    {
+      "id": "mvx_moodboard_brief",
+      "title": "Moodboard starting brief and starter templates",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

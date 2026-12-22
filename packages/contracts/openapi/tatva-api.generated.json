@@ -4288,9 +4288,6 @@
                   "missing"
                 ]
               },
-<<<<<<< HEAD
-              "mvx_moodboard_brief": {
-=======
               "mvx_ai_results": {
                 "type": "object",
                 "properties": {
@@ -4572,7 +4569,34 @@
                 ]
               },
               "mvx_home_next_step": {
->>>>>>> fff4ad152
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_moodboard_brief": {
                 "type": "object",
                 "properties": {
                   "state": {
@@ -4752,10 +4776,6 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
-<<<<<<< HEAD
-                    "mvx_moodboard_entry",
-                    "mvx_moodboard_brief"
-=======
                     "mvx_profile_v2",
                     "mvx_search_v2",
                     "mvx_taste_onboarding",
@@ -4777,8 +4797,8 @@
                     "mvx_moodboard_products",
                     "mvx_visual_search",
                     "mvx_moderation_v2",
-                    "mvx_home_next_step"
->>>>>>> fff4ad152
+                    "mvx_home_next_step",
+                    "mvx_moodboard_brief"
                   ]
                 },
                 "title": {
@@ -4944,9 +4964,6 @@
                     "mvx_board_collab",
                     "mvx_plan_upload_in_project",
                     "mvx_moodboard_entry",
-<<<<<<< HEAD
-                    "mvx_moodboard_brief",
-=======
                     "mvx_ai_results",
                     "mvx_ai_designer_entry",
                     "mvx_pro_gate",
@@ -4958,7 +4975,7 @@
                     "mvx_visual_search",
                     "mvx_moderation_v2",
                     "mvx_home_next_step",
->>>>>>> fff4ad152
+                    "mvx_moodboard_brief",
                     null
                   ]
                 },
@@ -5092,10 +5109,6 @@
                       "mvx_plan_scale_gate",
                       "mvx_pro_completeness",
                       "mvx_pro_claims",
-<<<<<<< HEAD
-                      "mvx_moodboard_entry",
-                      "mvx_moodboard_brief"
-=======
                       "mvx_profile_v2",
                       "mvx_search_v2",
                       "mvx_taste_onboarding",
@@ -5117,8 +5130,8 @@
                       "mvx_moodboard_products",
                       "mvx_visual_search",
                       "mvx_moderation_v2",
-                      "mvx_home_next_step"
->>>>>>> fff4ad152
+                      "mvx_home_next_step",
+                      "mvx_moodboard_brief"
                     ]
                   }
                 },
