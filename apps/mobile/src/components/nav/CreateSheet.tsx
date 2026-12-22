@@ -1,6 +1,6 @@
 import type { UserRole } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { CreateTile } from '@/components/smc/SmcParts';
 import { BottomSheet } from '@/components/Overlays';
 import type { Features } from '@/lib/features';
@@ -8,7 +8,6 @@ import { useLatestProject } from '@/lib/latest-project';
 import { useMeHome } from '@/lib/me-home';
 import { createChoices, latestJobFrom } from '@/lib/nav-v3';
 import { spineOn } from '@/lib/project-spine';
-import { space } from '@/theme';
 import { SHELL } from './shell-copy';
 
 /**
@@ -34,7 +33,7 @@ export function CreateSheet({
   const latestJob = latestJobFrom(useMeHome(visible && role === 'professional').data);
   return (
     <BottomSheet visible={visible} onClose={onClose} title={SHELL.create} tabletPanel>
-      <View style={styles.list} testID="create-sheet">
+      <View testID="create-sheet">
         {createChoices(features, boards, role, { latestProject, projectsOn, latestJob }).map(
           (c) => (
             <CreateTile
@@ -53,5 +52,3 @@ export function CreateSheet({
     </BottomSheet>
   );
 }
-
-const styles = StyleSheet.create({ list: { gap: space[12] } });

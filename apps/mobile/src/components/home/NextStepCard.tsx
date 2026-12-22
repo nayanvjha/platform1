@@ -22,7 +22,14 @@ import { Text } from '../Text';
  * phone with when it was saved, and "Not now" waits for a connection.
  * TODO(UX-03): swap the local loading and error pieces for the shared states kit once it is merged.
  */
-export function NextStepCard({ enabled }: { enabled: boolean }) {
+export function NextStepCard({
+  enabled,
+  quiet = false,
+}: {
+  enabled: boolean;
+  /** UX w2-home: Home's photo lead holds the one filled button, so this one is outlined. */
+  quiet?: boolean;
+}) {
   const { latest, loaded, failed } = useLatestProjectLoad(enabled);
   const { load, retry, dismiss } = useHomeNextStep(latest?.id ?? null, enabled && !!latest);
   const offline = useOffline();
@@ -40,6 +47,7 @@ export function NextStepCard({ enabled }: { enabled: boolean }) {
   if (!latest)
     return (
       <StepBody
+        quiet={quiet}
         reason={SHELL.home.reason}
         title={SHELL.home.firstTitle}
         line={SHELL.choices.startProject.body}
@@ -61,6 +69,7 @@ export function NextStepCard({ enabled }: { enabled: boolean }) {
   const step = load.step;
   return (
     <StepBody
+      quiet={quiet}
       reason={step.reason}
       title={step.title}
       line={step.line}
@@ -72,6 +81,7 @@ export function NextStepCard({ enabled }: { enabled: boolean }) {
 }
 
 function StepBody({
+  quiet,
   reason,
   title,
   line,
@@ -79,6 +89,7 @@ function StepBody({
   stale,
   onNotNow,
 }: {
+  quiet: boolean;
   reason: string;
   title: string;
   line: string;
@@ -113,7 +124,11 @@ function StepBody({
           </Text>
         ) : null}
         <View style={styles.actions}>
-          <Button label={action.label} onPress={() => router.push(action.route)} />
+          <Button
+            label={action.label}
+            variant={quiet ? 'secondary' : 'primary'}
+            onPress={() => router.push(action.route)}
+          />
           {onNotNow ? (
             <Button
               label={SHELL.home.notNow}
@@ -129,7 +144,10 @@ function StepBody({
   );
 }
 
+/** Atelier Refined: a card in the page's flow has no shadow. */
+const FLAT = { elevation: 0, shadowOpacity: 0, boxShadow: undefined } as const;
+
 const styles = StyleSheet.create({
-  card: { gap: space[8], backgroundColor: color.surfaceSelected, borderWidth: 0 },
+  card: { gap: space[8], backgroundColor: color.surfaceSelected, borderWidth: 0, ...FLAT },
   actions: { gap: space[4], marginTop: space[8] },
 });
