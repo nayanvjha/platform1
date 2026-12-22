@@ -176,6 +176,9 @@ export function counterpartName(d: ConversationDetail): string {
   return (c.kind === 'professional' ? c.display_name : c.name) ?? 'Former member';
 }
 
+/** FR-6: 15 seconds between refreshes, 60 seconds after five in a row that brought nothing. */
+export const refreshDelay = (empties: number) => (empties >= 5 ? 60_000 : 15_000);
+
 /** Messages in server order with no repeats; a newer read of the same message wins. */
 export function mergeMessages(current: Message[], incoming: Message[]): Message[] {
   const byId = new Map(current.map((m) => [m.id, m]));

@@ -8,6 +8,7 @@ import {
   CONSULT_COPY,
   counterpartName,
   mergeMessages,
+  refreshDelay,
   replyRefusal,
   requestFacts,
   requestStatus,
@@ -64,7 +65,7 @@ export function ThreadPage({ conversationId }: { conversationId: string }) {
       if (stopped) return;
       if (document.visibilityState === 'visible') await load();
       if (stopped) return;
-      timer = setTimeout(() => void tick(), empties.current >= 5 ? 60_000 : 15_000);
+      timer = setTimeout(() => void tick(), refreshDelay(empties.current));
     };
     void tick();
     return () => {
