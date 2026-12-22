@@ -15,6 +15,8 @@ import { CanvasDocumentsService } from './canvas-documents.service';
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const MIME = { png: 'image/png', jpg: 'image/jpeg', pdf: 'application/pdf' } as const;
 
+const EXPORTS_PER_HOUR = 10;
+
 interface ExportRow {
   id: string;
   document_id: string;
@@ -58,6 +60,8 @@ export class CanvasExportsService {
 
   async create(actor: UserActor, id: string, body: CanvasExportCreate): Promise<CanvasExport> {
     await this.on();
+    const shared = await this.features.isOn('mvx_moodboard_share');
+    if (shared) await this.assertHourly(actor.userId);
     const created = await this.db.transaction(async (tx) => {
       const { doc } = await this.docs.access(tx, actor.userId, id, 'edit', true);
       const [active] = (await tx.execute(sql`
@@ -83,12 +87,16 @@ export class CanvasExportsService {
           issues: [{ path: '$.save_to_project', rule: 'no_project' }],
         });
       // MB-09: the footer, the shape and (PDF only) the item list need mvx_moodboard_share on.
-      const shared = await this.features.isOn('mvx_moodboard_share');
       const pdfExtras = body.format === 'pdf' && shared;
       const [row] = (await tx.execute(sql`
         INSERT INTO canvas_exports (document_id, requested_by, format, scope, scale, doc_version, paper, footer, item_list, size)
         VALUES (${id}, ${actor.userId}, ${body.format},
-                ${JSON.stringify({ ...body.scope, save_to_project: body.save_to_project })}::jsonb, ${body.scale}, ${doc.version},
+                ${JSON.stringify({
+                  ...body.scope,
+                  save_to_project: body.save_to_project,
+                  // MB-09: private notes and empty template places never leave the editor.
+                  ...(shared ? { outside: true } : {}),
+                })}::jsonb, ${body.scale}, ${doc.version},
                 ${body.format === 'pdf' ? (body.paper ?? null) : null},
                 ${shared && !!body.footer}, ${pdfExtras && !!body.item_list}, ${shared ? (body.size ?? null) : null})
         RETURNING id`)) as unknown as { id: string }[];
@@ -97,6 +105,19 @@ export class CanvasExportsService {
     const data: CanvasExportData = { export_id: created };
     await this.jobs.add(CANVAS_EXPORT_JOB, data, { jobId: `ce-${created}` });
     return this.read(actor, created);
+  }
+
+  /** MB-09 section 8: ten exports an hour for one member. */
+  private async assertHourly(userId: string): Promise<void> {
+    const [r] = (await this.db.execute(sql`
+      SELECT count(*)::int AS n,
+             ceil(extract(epoch FROM min(created_at) + interval '1 hour' - now()))::int AS wait
+        FROM canvas_exports WHERE requested_by = ${userId} AND created_at > now() - interval '1 hour'`)) as unknown as {
+      n: number;
+      wait: number | null;
+    }[];
+    if (r && r.n >= EXPORTS_PER_HOUR)
+      throw new ApiError('RATE_LIMITED', { retry_after_s: Math.max(1, r.wait ?? 1) });
   }
 
   private async row(actor: UserActor, exportId: string): Promise<ExportRow> {

@@ -303,6 +303,8 @@ describe('migrations', () => {
       '0350',
       '0360',
       '0361',
+      // MB-09: whether a share link shows the owner's own photos.
+      '0365',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

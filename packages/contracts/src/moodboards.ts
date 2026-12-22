@@ -1,5 +1,6 @@
 import { CanvasDocumentList } from './canvas-documents';
 import { RoomType } from './portfolio';
+import { StyleSlug } from './style-specs';
 import { z } from './zod';
 
 const id = z.uuid();
@@ -99,3 +100,46 @@ export const MoodboardPalette = z
   })
   .strict();
 export type MoodboardPalette = z.infer<typeof MoodboardPalette>;
+
+/** MB-05: `GET /canvas/palettes`: the ready palettes, from the style library. Never Tatva AI. */
+export const MoodboardPalettes = z
+  .object({
+    palettes: z.array(
+      z
+        .object({
+          id: z.string().max(60),
+          name: z.string().max(60),
+          kind: z.enum(['tatva', 'style']),
+          colours: z
+            .array(
+              z.object({ hex: z.string().regex(/^#[0-9a-f]{6}$/), family: z.string() }).strict(),
+            )
+            .min(3)
+            .max(7),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type MoodboardPalettes = z.infer<typeof MoodboardPalettes>;
+export const MoodboardPalettesQuery = z.object({ style: StyleSlug.optional() }).strict();
+export type MoodboardPalettesQuery = z.infer<typeof MoodboardPalettesQuery>;
+
+/** Colour stories Tatva puts together; every colour is one of the style library's own. */
+export const TATVA_PALETTES: readonly { id: string; name: string; hexes: readonly string[] }[] = [
+  {
+    id: 'clay-and-cream',
+    name: 'Clay and cream',
+    hexes: ['#f7f1e3', '#e3c9a4', '#c66b3d', '#9a6b4b', '#4e3b2c'],
+  },
+  {
+    id: 'sage-and-oak',
+    name: 'Sage and oak',
+    hexes: ['#f1efe6', '#a9b88f', '#8e9a86', '#c8a47e', '#55604a'],
+  },
+  {
+    id: 'blue-and-sand',
+    name: 'Blue and sand',
+    hexes: ['#efe7da', '#d6b98f', '#6f8fa6', '#2d6f8e', '#2f3e46'],
+  },
+];

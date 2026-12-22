@@ -144,6 +144,7 @@ export default defineConfig({
                 ...(canvas ? { STUB_CANVAS: 'on' } : {}),
                 ...(navV3 ? { STUB_NAV_V3: 'on' } : {}),
                 ...(member ? { STUB_MEMBER: 'on' } : {}),
+                ...(process.env.MOODBOARD_E2E === 'on' ? { STUB_MOODBOARD: 'on' } : {}),
                 ...(process.env.CANVAS_POLISH === 'on' ? { STUB_CANVAS_POLISH: 'on' } : {}),
               },
               url: 'http://127.0.0.1:4100/healthz',

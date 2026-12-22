@@ -8,6 +8,7 @@ import type {
   CanvasShare,
   CanvasShareCreate,
   CanvasShareCreated,
+  CanvasShareState,
   CanvasShareList,
   CanvasThread,
   CanvasThreadCreate,
@@ -19,7 +20,7 @@ import type {
   ProjectRole,
   SharedCanvas,
 } from '@tatva/contracts';
-import { screenText } from '@tatva/core';
+import { scene, screenText } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { pgArray } from '../ai/sql-values';
@@ -48,8 +49,15 @@ const isoOrNull = (v: string | Date | null) => (v ? iso(v) : null);
 const json = <T>(v: unknown): T => (typeof v === 'string' ? (JSON.parse(v) as T) : (v as T));
 const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || null;
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
-/** Props a viewer never needs: where an import came from (ids of other records). */
-const HIDDEN_PROPS = new Set(['source', 'board_item_id']);
+/** Props a viewer never gets: where an import came from (ids of other records), and the private brief. */
+const HIDDEN_PROPS = new Set(['source', 'board_item_id', 'brief']);
+
+interface LiveShare {
+  id: string;
+  document_id: string;
+  role: 'viewer' | 'commenter';
+  include_photos: boolean;
+}
 
 /** A thread in the shape the shared page draws. */
 const linkThread = (t: CanvasThread, signedIn: boolean): CanvasThread => ({
@@ -649,6 +657,50 @@ export class CanvasCollabService {
     return { data: rows.map((r) => this.share(r)) };
   }
 
+  /** MB-09: the Share sheet's one read. */
+  async shareState(actor: UserActor, id: string): Promise<CanvasShareState> {
+    await this.docs.assertOn();
+    await this.features.assertOn('mvx_moodboard_share', () => new ApiError('FEATURE_OFF'));
+    const { role } = await this.docs.access(this.db, actor.userId, id, 'view');
+    const [linksOn, exportOn, elements] = await Promise.all([
+      this.features.isOn('canvas_sharing'),
+      this.features.isOn('canvas_export'),
+      this.docs.elementsOf(this.db, id),
+    ]);
+    const mine = role === 'owner' && linksOn;
+    const rows = mine
+      ? ((await this.db.execute(sql`
+          SELECT id, role, created_at, expires_at, last_used_at, include_photos FROM canvas_shares
+           WHERE document_id = ${id} AND invitee_user_id IS NULL
+             AND revoked_at IS NULL AND expires_at > now()
+           ORDER BY created_at DESC LIMIT 50`)) as unknown as {
+          id: string;
+          role: 'viewer' | 'commenter';
+          created_at: string | Date;
+          expires_at: string | Date;
+          last_used_at: string | Date | null;
+          include_photos: boolean;
+        }[])
+      : [];
+    // As on the document itself: a professional on the project works on a moodboard like an editor.
+    const as = role === 'professional' ? 'editor' : role;
+    return {
+      role: as,
+      can_link: mine,
+      can_export: exportOn && (as === 'owner' || as === 'editor'),
+      links: rows.map((r) => ({
+        id: r.id,
+        role: r.role,
+        created_at: iso(r.created_at),
+        expires_at: iso(r.expires_at),
+        last_used_at: isoOrNull(r.last_used_at),
+        include_photos: r.include_photos,
+      })),
+      own_photos: scene.ownPhotoCount(elements),
+      has_tatva_ai: scene.hasTatvaAiItem(scene.outside(elements)),
+    };
+  }
+
   async createShare(
     actor: UserActor,
     id: string,
@@ -658,11 +710,13 @@ export class CanvasCollabService {
     const { share_default_expiry_days } = await this.collab();
     const days = body.expires_in_days ?? share_default_expiry_days;
     const token = randomBytes(32).toString('base64url');
+    // MB-09: own photos go only when the owner says so; before it, a link always showed them.
+    const photos = body.include_photos ?? !(await this.features.isOn('mvx_moodboard_share'));
     return this.db.transaction(async (tx) => {
       await this.open(tx, actor.userId, id, 'owner');
       const [r] = (await tx.execute(sql`
-        INSERT INTO canvas_shares (document_id, token_hash, role, created_by, expires_at)
-        VALUES (${id}, ${hashToken(token)}, ${body.role}, ${actor.userId}, now() + make_interval(days => ${days}))
+        INSERT INTO canvas_shares (document_id, token_hash, role, created_by, expires_at, include_photos)
+        VALUES (${id}, ${hashToken(token)}, ${body.role}, ${actor.userId}, now() + make_interval(days => ${days}), ${photos})
         RETURNING id, role, created_at, expires_at, revoked_at, last_used_at`)) as unknown as Parameters<
         CanvasCollabService['share']
       >[0][];
@@ -671,7 +725,7 @@ export class CanvasCollabService {
         action: 'canvas.share_created',
         entityType: 'canvas_document',
         entityId: id,
-        after: { share_id: r!.id, role: body.role, days },
+        after: { share_id: r!.id, role: body.role, days, include_photos: photos },
       });
       return { ...this.share(r!), token };
     });
@@ -699,18 +753,11 @@ export class CanvasCollabService {
   }
 
   /** A live link, or CANVAS_SHARE_REVOKED: unknown, expired and revoked links get the same answer. */
-  private async shareFor(
-    runner: Runner,
-    token: string,
-  ): Promise<{ id: string; document_id: string; role: 'viewer' | 'commenter' }> {
+  private async shareFor(runner: Runner, token: string): Promise<LiveShare> {
     if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) throw new ApiError('CANVAS_SHARE_REVOKED');
     const [s] = (await runner.execute(sql`
-      SELECT s.id, s.document_id, s.role FROM canvas_shares s JOIN canvas_documents d ON d.id = s.document_id AND ${MEMBER_DOCUMENT}
-       WHERE s.token_hash = ${hashToken(token)} AND s.revoked_at IS NULL AND s.expires_at > now() AND d.deleted_at IS NULL`)) as unknown as {
-      id: string;
-      document_id: string;
-      role: 'viewer' | 'commenter';
-    }[];
+      SELECT s.id, s.document_id, s.role, s.include_photos FROM canvas_shares s JOIN canvas_documents d ON d.id = s.document_id AND ${MEMBER_DOCUMENT}
+       WHERE s.token_hash = ${hashToken(token)} AND s.revoked_at IS NULL AND s.expires_at > now() AND d.deleted_at IS NULL`)) as unknown as LiveShare[];
     if (!s) throw new ApiError('CANVAS_SHARE_REVOKED');
     return s;
   }
@@ -722,8 +769,12 @@ export class CanvasCollabService {
     const [doc] = (await this.db.execute(
       sql`SELECT title, version FROM canvas_documents WHERE id = ${s.document_id}`,
     )) as unknown as { title: string; version: number }[];
-    const elements = (await this.visibleElements(s.document_id)).map((r) => {
+    const rows = await this.sharedElements(s);
+    const byTatvaAi = await this.madeByTatvaAi(rows);
+    const elements = rows.map((r) => {
       const e = this.docs.element(r);
+      // The file says who made a picture, so its mark shows here even if the element lost it.
+      if (r.file_id && byTatvaAi.has(r.file_id)) e.props = { ...e.props, made_with_ai: true };
       return {
         ...e,
         props: Object.fromEntries(Object.entries(e.props).filter(([k]) => !HIDDEN_PROPS.has(k))),
@@ -748,13 +799,40 @@ export class CanvasCollabService {
   async sharedFile(token: string, fileId: string, variant: 'display' | 'thumb'): Promise<string> {
     await this.on('canvas_sharing');
     const s = await this.shareFor(this.db, token);
-    const visible = await this.visibleElements(s.document_id);
+    const visible = await this.sharedElements(s);
     if (!visible.some((r) => r.file_id === fileId)) throw new ApiError('NOT_FOUND');
     return this.docs.signedFile(s.document_id, fileId, variant);
   }
 
+  private async madeByTatvaAi(rows: readonly ElRow[]): Promise<Set<string>> {
+    const files = [...new Set(rows.flatMap((r) => r.file_id ?? []))];
+    if (!files.length) return new Set();
+    const made = (await this.db.execute(sql`
+      SELECT id FROM files WHERE purpose = 'ai_output'
+         AND id IN (SELECT jsonb_array_elements_text(${JSON.stringify(files)}::jsonb)::uuid)`)) as unknown as {
+      id: string;
+    }[];
+    return new Set(made.map((f) => f.id));
+  }
+
   /**
-   * The live elements a share link shows: hidden layers, and what sits inside a hidden group or
+   * What this link shows. Own photos stay out unless the owner chose otherwise; with the Share sheet
+   * on, notes and empty template places never leave the editor. The page and its files use this one
+   * list, so a file that is left out cannot be asked for either.
+   */
+  private async sharedElements(s: LiveShare): Promise<ElRow[]> {
+    const rows = await this.visibleElements(s.document_id);
+    const parsed = rows.map((r) => this.docs.element(r));
+    const keep = new Set(
+      (await this.features.isOn('mvx_moodboard_share'))
+        ? scene.outside(parsed, { photos: s.include_photos }).map((e) => e.id)
+        : parsed.filter((e) => s.include_photos || !scene.isOwnPhoto(e)).map((e) => e.id),
+    );
+    return rows.filter((r) => keep.has(r.id));
+  }
+
+  /**
+   * The live elements a share link may show: hidden layers, and what sits inside a hidden group or
    * frame, are left out. One walk used by the shared payload and the shared file route.
    */
   private async visibleElements(documentId: string): Promise<ElRow[]> {

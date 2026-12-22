@@ -31,6 +31,8 @@ import { MoodboardNotesSummary } from '../moodboard-notes';
 import {
   MoodboardAssistApplyBody,
   MoodboardAssistBody,
+  MoodboardAssistLatest,
+  MoodboardAssistPreview,
   MoodboardAssistStarted,
   MoodboardAssistState,
 } from '../moodboard-assist';
@@ -42,6 +44,8 @@ import {
   MoodboardList,
   MoodboardListInclude,
   MoodboardPalette,
+  MoodboardPalettes,
+  MoodboardPalettesQuery,
 } from '../moodboards';
 import { z } from '../zod';
 
@@ -99,6 +103,36 @@ export function registerCanvasDocuments(
     request: { params: runParams },
     responses: {
       200: ok('The state', registry.register('MoodboardAssistState', MoodboardAssistState)),
+      404: missing,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/assist',
+    operationId: 'latestCanvasAssist',
+    summary: 'The caller’s last Suggest with Tatva AI run here, kept a day (MB-08)',
+    tags,
+    security,
+    request: { params: one },
+    responses: {
+      200: ok(
+        'The run, or none',
+        registry.register('MoodboardAssistLatest', MoodboardAssistLatest),
+      ),
+      404: missing,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/assist/{runId}/preview/{direction}',
+    operationId: 'previewCanvasAssist',
+    summary: 'What a suggested direction would add; nothing is written (MB-08)',
+    tags,
+    security,
+    request: { params: runParams.extend({ direction: z.enum(['0', '1', '2']) }) },
+    responses: {
+      200: ok('The items', registry.register('MoodboardAssistPreview', MoodboardAssistPreview)),
+      400: error('VALIDATION_FAILED'),
       404: missing,
     },
   });
@@ -179,6 +213,19 @@ export function registerCanvasDocuments(
     },
   });
   registry.register('MoodboardList', MoodboardList);
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/palettes',
+    operationId: 'canvasPalettes',
+    summary: 'Ready palettes for a moodboard, from the style library (MB-05)',
+    tags,
+    security,
+    request: { query: MoodboardPalettesQuery },
+    responses: {
+      200: ok('The palettes', registry.register('MoodboardPalettes', MoodboardPalettes)),
+      404: error('FEATURE_OFF'),
+    },
+  });
   registry.registerPath({
     method: 'post',
     path: '/canvas/documents/{id}/elements/{elementId}/palette',

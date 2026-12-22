@@ -11,6 +11,7 @@ import {
   CanvasSlotFillResult,
   CanvasTemplateFull,
   CanvasTemplateList,
+  type CanvasStartBrief,
   type CanvasTemplateApply,
   BoardPlanStartResult,
   type BoardPlanStartBody,
@@ -21,7 +22,16 @@ import {
   CanvasDocumentFull,
   CanvasDocumentList,
   MoodboardFromBoardResult,
+  CatalogueBrowseResult,
+  CatalogueItemPage,
   MoodboardList,
+  MoodboardPalette,
+  MoodboardAssistLatest,
+  MoodboardAssistPreview,
+  MoodboardAssistStarted,
+  MoodboardAssistState,
+  MoodboardPalettes,
+  type MoodboardAssistBody,
   CanvasExport,
   MoodboardProductList,
   MoodboardNotesSummary,
@@ -71,10 +81,10 @@ export const moodboardFromBoard = (boardId: string) =>
     headers: READS_CARDS,
   });
 /** W0.03: every new canvas is filed under a home project. */
-export const createDocument = (title: string, homeProjectId: string) =>
+export const createDocument = (title: string, homeProjectId: string, brief?: CanvasStartBrief) =>
   memberFetch('/canvas/documents', CanvasDocument, {
     method: 'POST',
-    body: { title, home_project_id: homeProjectId },
+    body: { title, home_project_id: homeProjectId, ...(brief ? { brief } : {}) },
     headers: { 'Idempotency-Key': crypto.randomUUID() },
   });
 export const readDocument = (id: string) =>
@@ -197,10 +207,15 @@ export const cancelExport = (exportId: string) =>
   });
 export const listShares = (id: string) =>
   memberFetch(`/canvas/documents/${enc(id)}/shares`, CanvasShareList);
-export const createShare = (id: string, role: CanvasShareRole) =>
+export const createShare = (
+  id: string,
+  role: CanvasShareRole,
+  /** MB-09: how long it works, and whether the owner's own photos go with it. */
+  more: { expires_in_days?: number; include_photos?: boolean } = {},
+) =>
   memberFetch(`/canvas/documents/${enc(id)}/shares`, CanvasShareCreated, {
     method: 'POST',
-    body: { role },
+    body: { role, ...more },
   });
 export const revokeShare = (shareId: string) =>
   memberFetch(`/canvas/shares/${enc(shareId)}`, null, { method: 'DELETE' });
@@ -275,6 +290,42 @@ export const planFromBoard = (id: string, body: BoardPlanStartBody) =>
 /** MB-06: the real products on a moodboard (`features.mvx_moodboard_products`). */
 export const readMoodboardProducts = (id: string) =>
   memberFetch(`/canvas/documents/${enc(id)}/products`, MoodboardProductList);
+/** MB-05: ready palettes, and up to five measured colours of one picture. */
+export const readPalettes = () => memberFetch('/canvas/palettes', MoodboardPalettes);
+export const pictureColours = (id: string, elementId: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/elements/${enc(elementId)}/palette`, MoodboardPalette, {
+    method: 'POST',
+    body: '{}',
+  });
+/** MB-06: the same catalogue the product pages read; no price comes with it. */
+export const browseProducts = (q: Record<string, string>, page = 1) => {
+  const query = new URLSearchParams(Object.entries(q).filter(([, v]) => v));
+  if (page > 1) query.set('page', String(page));
+  const s = query.toString();
+  return memberFetch(`/catalogue/browse${s ? `?${s}` : ''}`, CatalogueBrowseResult);
+};
+export const readProduct = (id: string) =>
+  memberFetch(`/catalogue/items/${enc(id)}`, CatalogueItemPage);
 /** MB-07: sticky notes and open comments as lines (`features.mvx_moodboard_notes`). */
 export const readNotesSummary = (id: string) =>
   memberFetch(`/canvas/documents/${enc(id)}/notes-summary`, MoodboardNotesSummary);
+
+/** MB-08: "Suggest with Tatva AI". */
+const assistAt = (id: string) => `/canvas/documents/${enc(id)}/assist`;
+export const latestAssist = (id: string) => memberFetch(assistAt(id), MoodboardAssistLatest);
+export const startAssist = (id: string, body: MoodboardAssistBody, key: string) =>
+  memberFetch(assistAt(id), MoodboardAssistStarted, {
+    method: 'POST',
+    body,
+    headers: { 'Idempotency-Key': key },
+  });
+export const readAssist = (id: string, runId: string) =>
+  memberFetch(`${assistAt(id)}/${enc(runId)}`, MoodboardAssistState);
+export const previewAssist = (id: string, runId: string, direction: number) =>
+  memberFetch(`${assistAt(id)}/${enc(runId)}/preview/${direction}`, MoodboardAssistPreview);
+export const applyAssist = (id: string, runId: string, direction: number, version: number) =>
+  memberFetch(`${assistAt(id)}/${enc(runId)}/apply`, CanvasOpResult, {
+    method: 'POST',
+    body: { direction, base_version: version },
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+  });

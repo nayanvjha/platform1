@@ -43,6 +43,9 @@ export const CanvasColour = z.enum([
   'white',
   'none',
 ]);
+/** MB-05: a fill is a named canvas colour, or the hex a recolour took from a palette. */
+export const CanvasFill = z.union([CanvasColour, z.string().regex(/^#[0-9a-f]{6}$/)]);
+export type CanvasFill = z.infer<typeof CanvasFill>;
 const text = (max: number) => z.string().max(max);
 
 /** G-14: where an imported element came from (for credit, Edit in Studio and the live rights re-check). */
@@ -110,6 +113,22 @@ export const CanvasArtboard = z
   .strict();
 export type CanvasArtboard = z.infer<typeof CanvasArtboard>;
 
+/** MB-02: the three page shapes a moodboard starts from. */
+export const MoodboardPageSize = z.enum(['4_3', 'a4', '9_16']);
+export type MoodboardPageSize = z.infer<typeof MoodboardPageSize>;
+/** MB-02: the starting brief kept on the first page. Private: a shared link never carries it. */
+export const CanvasFrameBrief = z
+  .object({
+    room: RoomType.optional(),
+    style: StyleSlug.optional(),
+    palette: z
+      .array(z.string().regex(/^#[0-9a-f]{6}$/i))
+      .max(6)
+      .optional(),
+  })
+  .strict();
+export type CanvasFrameBrief = z.infer<typeof CanvasFrameBrief>;
+
 /** SMC-02: what a place in a template waits for. */
 export const CANVAS_SLOT_HINTS = [
   'image',
@@ -135,6 +154,9 @@ const mirrored = { flip_x: z.boolean().optional(), flip_y: z.boolean().optional(
 /** SMC-04: 0 to 1. The "Made with Tatva AI" mark and the credit always stay solid. */
 const fading = { opacity: z.number().min(0).max(1).optional() };
 
+/** MB-08, MB-09: taken from a Tatva AI suggestion. An edit cannot clear it; every output labels it. */
+const suggested = { suggested: z.literal('tatva_ai').optional() };
+
 /** Props per element type (validated by the API; stored as `props` jsonb, 16 KB at most). */
 export const CANVAS_PROPS = {
   image: z
@@ -153,6 +175,7 @@ export const CANVAS_PROPS = {
       credit: text(300).optional(),
       credit_locked: z.boolean().optional(),
       source: CanvasSourceRef.optional(),
+      ...suggested,
       generated: CanvasGenerated.optional(),
     })
     .strict(),
@@ -169,7 +192,7 @@ export const CANVAS_PROPS = {
   shape: z
     .object({
       shape: z.enum(['rectangle', 'ellipse']),
-      fill: CanvasColour.optional(),
+      fill: CanvasFill.optional(),
       stroke: CanvasColour.optional(),
       stroke_width: z.number().min(0).max(32).optional(),
       ...fading,
@@ -187,9 +210,10 @@ export const CANVAS_PROPS = {
     .object({
       name: text(120).optional(),
       clip: z.boolean().optional(),
-      fill: CanvasColour.optional(),
+      fill: CanvasFill.optional(),
       generated: CanvasGenerated.optional(),
       artboard: CanvasArtboard.optional(),
+      brief: CanvasFrameBrief.optional(),
       slot: CanvasSlot.optional(),
     })
     .strict(),
@@ -207,8 +231,19 @@ export const CANVAS_PROPS = {
       name: text(120),
       hex: z.string().regex(/^#[0-9a-f]{6}$/i),
       family: text(60).optional(),
+      ...suggested,
       finish_id: id.optional(),
       source: CanvasSourceRef.optional(),
+      /** MB-05: the real finish this colour stands for. Its colour is a sample, never a paint match. */
+      finish: z
+        .object({
+          finish_id: text(60),
+          name: text(80),
+          family: text(60),
+          surface: z.enum(['floor', 'wall', 'ceiling', 'furniture']),
+        })
+        .strict()
+        .optional(),
       ...fading,
     })
     .strict(),
@@ -228,9 +263,12 @@ export const CANVAS_PROPS = {
       size_line: text(120).optional(),
       /** MB-06: the chosen size variant of the product (only set by the variant route). */
       variant_id: id.optional(),
+      /** MB-06: the finish of that size the person chose, in words ("Walnut"). */
+      finish: text(60).optional(),
       /** MB-06: a room tag the person gave, for the list of what is on the moodboard. */
       room: text(60).optional(),
       match: CanvasMatchLabel.optional(),
+      ...suggested,
       from: z.enum(['design', 'catalogue']).optional(),
       source: CanvasSourceRef.optional(),
     })
@@ -328,6 +366,8 @@ export const CanvasStartBrief = z
       .array(z.string().regex(/^#[0-9a-f]{6}$/i))
       .max(6)
       .optional(),
+    /** A page of this shape with the label and colours on it; absent, an open canvas. */
+    page_size: MoodboardPageSize.optional(),
   })
   .strict();
 export type CanvasStartBrief = z.infer<typeof CanvasStartBrief>;

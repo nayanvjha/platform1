@@ -1,4 +1,5 @@
 import { STYLE_SPECS, type CanvasStartBrief, type RoomType } from '@tatva/contracts';
+import { scene } from '@tatva/core';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ROOM_LABEL } from '@/lib/portfolio';
@@ -34,14 +35,18 @@ export function lookColours(style: CanvasStartBrief['style']): string[] {
  */
 export function BriefSteps({
   busy,
+  forTemplate = false,
   onDone,
 }: {
   busy: boolean;
+  /** The answers narrow the template list instead of starting a page, so no page shape is asked. */
+  forTemplate?: boolean;
   onDone: (brief: CanvasStartBrief) => void;
 }) {
   const [step, setStep] = useState(1);
   const [room, setRoom] = useState<RoomType | undefined>(undefined);
   const [style, setStyle] = useState<CanvasStartBrief['style']>(undefined);
+  const [size, setSize] = useState<CanvasStartBrief['page_size']>(undefined);
   const [more, setMore] = useState(false);
   const colours = lookColours(style);
   const finish = (useColours: boolean) =>
@@ -50,6 +55,7 @@ export function BriefSteps({
       ...(style ? { style } : {}),
       // Without the look's colours the server would still add them for a look; say none.
       ...(style && !useColours ? { palette: [] } : {}),
+      ...(size && !forTemplate ? { page_size: size } : {}),
     });
 
   return (
@@ -132,6 +138,33 @@ export function BriefSteps({
               {B.noLook}
             </Text>
           )}
+          {forTemplate ? null : (
+            <>
+              <Text variant="label">{B.pageTitle}</Text>
+              <View
+                style={styles.chips}
+                accessibilityRole="radiogroup"
+                accessibilityLabel={B.pageTitle}
+              >
+                <FilterChip
+                  single
+                  label={B.openPage}
+                  selected={size === undefined}
+                  onPress={() => setSize(undefined)}
+                />
+                {scene.PAGE_SIZES.map((s) => (
+                  <FilterChip
+                    key={s}
+                    single
+                    label={scene.PAGE_SIZE_LABEL[s]}
+                    selected={size === s}
+                    onPress={() => setSize(s)}
+                    testID={`brief-page-${s}`}
+                  />
+                ))}
+              </View>
+            </>
+          )}
         </>
       )}
       <View style={styles.actions}>
@@ -151,7 +184,7 @@ export function BriefSteps({
             <Button label={B.next} onPress={() => setStep(step + 1)} testID="brief-next" />
           ) : (
             <Button
-              label={colours.length ? B.useColours : B.start}
+              label={forTemplate ? B.seeTemplates : colours.length ? B.useColours : B.start}
               loading={busy}
               loadingLabel={B.start}
               onPress={() => finish(true)}

@@ -655,6 +655,14 @@ export class CanvasDocumentsService {
       throw new ApiError('VALIDATION_FAILED', {
         issues: [{ path: '$.ops', rule: 'generated_locked' }],
       });
+    // MB-09 (AI-Q10): the Tatva AI mark of a picture, or of a suggestion taken, stays with it.
+    if (
+      (op.made_with_ai === true && np.made_with_ai !== true && fileId === row.file_id) ||
+      (op.suggested !== undefined && np.suggested !== op.suggested)
+    )
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.ops', rule: 'tatva_ai_mark_locked' }],
+      });
     if (
       op.credit_locked === true &&
       (np.credit !== op.credit ||
@@ -1618,7 +1626,7 @@ export class CanvasDocumentsService {
     const { elements } = await this.resolveImport(actor, doc, body[source]);
     const fileId = elements[0]?.props.file_id;
     if (typeof fileId !== 'string') throw new ApiError('NOT_FOUND');
-    return this.signedVariant(fileId, 'thumb');
+    return this.readableUrl(fileId, 'thumb');
   }
 
   /** The signed link for a picture on a live element of the document, rights re-checked (G-14, G-15 links). */
@@ -1651,11 +1659,11 @@ export class CanvasDocumentsService {
            AND sp.allow_display AND sp.revoked_at IS NULL AND (sp.expires_on IS NULL OR sp.expires_on >= current_date)`)) as unknown as unknown[];
       if (!ok) throw new ApiError('NOT_FOUND');
     }
-    return this.signedVariant(fileId, variant);
+    return this.readableUrl(fileId, variant);
   }
 
-  /** A checked, cleaned picture's copy. The caller has decided that this person may see it. */
-  private async signedVariant(fileId: string, variant: 'display' | 'thumb'): Promise<string> {
+  /** The short private address of a clean picture. The caller has checked who may see it. */
+  async readableUrl(fileId: string, variant: 'display' | 'thumb'): Promise<string> {
     const [f] = (await this.db.execute(sql`
       SELECT purpose::text AS purpose, scan_status::text AS scan, exif_stripped, variants FROM files WHERE id = ${fileId} AND deleted_at IS NULL`)) as unknown as {
       purpose: string;

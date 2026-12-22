@@ -65,6 +65,7 @@ export function describe(e: scene.SceneElement, parentName?: string, said = ''):
       : p.made_with_ai
         ? `Made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}`
         : said,
+    scene.isSuggested(e) ? scene.SUGGESTED_LABEL : '',
     typeof p.match === 'string' && p.from === 'design' ? (MATCH_WORDS[p.match] ?? '') : '',
     parentName ? `in frame ${parentName}` : '',
   ];
@@ -169,6 +170,13 @@ const Node = memo(function Node({ e, ...props }: NodeProps) {
           {children.map((c) => (
             <Node key={c.id} e={c} {...props} />
           ))}
+          {scene.isSuggested(e) ? (
+            <View style={[styles.badge, { top: scene.suggestedTop(e) }]}>
+              <Text variant="caption" style={{ color: BADGE_FG }}>
+                {scene.SUGGESTED_LABEL}
+              </Text>
+            </View>
+          ) : null}
           {sel ? <View pointerEvents="none" style={[styles.selected, line]} /> : null}
         </View>
       );

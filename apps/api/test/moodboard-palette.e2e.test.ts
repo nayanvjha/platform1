@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { ErrorEnvelope, HomeProjectDetail, MoodboardPalette } from '@tatva/contracts';
+import {
+  ErrorEnvelope,
+  HomeProjectDetail,
+  MoodboardPalette,
+  MoodboardPalettes,
+  STYLE_SPECS,
+} from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
@@ -118,5 +124,63 @@ describe('palette from a photo', () => {
     } finally {
       await setFlag('features.mvx_moodboard_palette', true);
     }
+  });
+});
+
+describe('ready palettes', () => {
+  const read = (token: string, q = '') =>
+    request(server()).get(`/api/v1/canvas/palettes${q}`).set(bearer(token));
+
+  it('gives the Tatva stories and all 15 styles, each colour from the library and named', async () => {
+    const { palettes } = MoodboardPalettes.parse((await read(owner.token).expect(200)).body);
+    expect(palettes.filter((p) => p.kind === 'tatva')).toHaveLength(3);
+    expect(palettes.filter((p) => p.kind === 'style')).toHaveLength(15);
+    const library = new Set(STYLE_SPECS.flatMap((s) => s.palette));
+    for (const c of palettes.flatMap((p) => p.colours)) {
+      expect(library.has(c.hex)).toBe(true);
+      expect(c.family).not.toBe('');
+    }
+    const one = MoodboardPalettes.parse(
+      (await read(owner.token, '?style=japandi').expect(200)).body,
+    );
+    expect(one.palettes.map((p) => p.id)).toEqual(['japandi']);
+    await read(owner.token, '?style=nope').expect(400);
+  });
+
+  it('off answers 404, and needs a signed-in member', async () => {
+    await request(server()).get('/api/v1/canvas/palettes').expect(401);
+    await setFlag('features.mvx_moodboard_palette', false);
+    try {
+      expect(codeOf((await read(owner.token).expect(404)).body)).toBe('FEATURE_OFF');
+    } finally {
+      await setFlag('features.mvx_moodboard_palette', true);
+    }
+  });
+
+  it('a recoloured fill and a finish on a swatch are saved; a wrong colour is refused', async () => {
+    const shape = await place('shape', { shape: 'rectangle', fill: 'sage' });
+    const swatch = await place('swatch', { name: 'Sand', hex: '#eae4d8' });
+    const at = async () =>
+      (
+        await request(server())
+          .get(`/api/v1/canvas/documents/${doc}`)
+          .set(bearer(owner.token))
+          .expect(200)
+      ).body.document.version as number;
+    const send = async (id: string, props: object) =>
+      request(server())
+        .post(`/api/v1/canvas/documents/${doc}/ops`)
+        .set(bearer(owner.token))
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          base_version: await at(),
+          ops: [{ op: 'update', id, fields: { props } }],
+        });
+    const ok = await send(shape, { shape: 'rectangle', fill: '#55604a' });
+    expect(ok.status, JSON.stringify(ok.body)).toBeLessThan(300);
+    const finish = { finish_id: 'teak-matt', name: 'Teak, matt', family: 'wood', surface: 'floor' };
+    const named = await send(swatch, { name: 'Teak, matt', hex: '#7d5d2e', finish });
+    expect(named.status, JSON.stringify(named.body)).toBeLessThan(300);
+    expect((await send(shape, { shape: 'rectangle', fill: 'url(x)' })).status).toBe(400);
   });
 });

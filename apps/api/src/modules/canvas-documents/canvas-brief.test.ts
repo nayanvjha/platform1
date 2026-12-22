@@ -39,4 +39,23 @@ describe('starting brief', () => {
   it('refuses an unknown look', () => {
     expect(CanvasStartBrief.safeParse({ style: 'vaporwave' }).success).toBe(false);
   });
+
+  it('puts the label and colours on a page of the chosen shape, inside its edges', () => {
+    for (const page_size of ['4_3', 'a4', '9_16'] as const) {
+      const [page, ...on] = briefElements({ room: 'pooja', style: 'japandi', page_size }, id);
+      expect(page).toMatchObject({
+        type: 'frame',
+        props: { brief: { room: 'pooja', style: 'japandi' } },
+      });
+      expect(page!.w > page!.h).toBe(page_size === '4_3');
+      expect(on.length).toBeGreaterThan(3);
+      for (const e of on) {
+        expect(e.parent_id).toBe(page!.id);
+        expect(e.x + e.w).toBeLessThanOrEqual(page!.w);
+      }
+      for (const e of [page!, ...on])
+        expect(CANVAS_PROPS[e.type].safeParse(e.props).success).toBe(true);
+    }
+    expect(briefElements({ page_size: 'a4' }, id).map((e) => e.type)).toEqual(['frame']);
+  });
 });

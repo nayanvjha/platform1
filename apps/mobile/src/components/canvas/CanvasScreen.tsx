@@ -87,7 +87,7 @@ import { FillSheet } from './FillSheet';
 import { CANVAS_WORDS } from './phone-boards-copy';
 import { POLISH_WORDS } from './phone-polish-copy';
 import { AddSheet } from './AddSheet';
-import { ProductsSheet } from './ProductsSheet';
+import { BoardHub } from './board/BoardHub';
 import { EDITING_WORDS, CUTOUT_WORDS, IMPORT_WORDS, PALETTE_WORDS } from './editing-copy';
 import { paletteApi, swatchRowOps } from '@/lib/canvas/palette-extract';
 import { CutoutBar } from './CutoutBar';
@@ -187,7 +187,8 @@ export function CanvasScreen({
   // MB-05: "Colours from this photo" adds the photo's measured colours as swatches under it.
   const paletteOn = featureOn(features, 'mvx_moodboard_palette');
   // MB-06: "What is on this moodboard" lists the real products, with the size in words and no price.
-  const productsOn = featureOn(features, 'mvx_moodboard_products');
+  // MB-09: Present is offered beside Share, in the strip under the title.
+  const shareOn = featureOn(features, 'mvx_moodboard_share');
   // MB-07: notes with a line to an item, comment pins, who can open this, notes for the professional.
   const notesOn = featureOn(features, 'mvx_moodboard_notes');
   const commentsOn = notesOn && featureOn(features, 'canvas_comments');
@@ -269,7 +270,6 @@ export function CanvasScreen({
     | 'item'
     | 'move'
     | 'add'
-    | 'products'
     | 'arrange'
     | 'tools'
     | 'colour'
@@ -1351,6 +1351,7 @@ export function CanvasScreen({
                 />
               </>
             ) : null}
+            <BoardHub id={id} canvas={c} offline={offline} selected={selected} />
             {c.pictureGone ? (
               <Banner
                 tone="warning"
@@ -1528,20 +1529,14 @@ export function CanvasScreen({
                 testID="canvas-notes-summary"
               />
             ) : null}
-            {productsOn ? (
-              <ListRow
-                title="What is on this moodboard"
-                onPress={() => setSheet('products')}
-                testID="canvas-products"
-              />
-            ) : null}
             {polish && planThis && edit ? (
               <ListRow title={CANVAS_WORDS.planThis} onPress={() => setSheet('plan')} />
             ) : null}
-            {polish && !frames.length ? (
+            {polish && !shareOn && !frames.length ? (
               <ListRow title="Present" disabled disabledReason={POLISH_WORDS.noFrames} />
             ) : null}
-            {frames.length ? (
+            {/* With sharing on, Present is in the strip under the title. */}
+            {!shareOn && frames.length ? (
               <ListRow
                 title="Present"
                 onPress={() => {
@@ -1692,14 +1687,6 @@ export function CanvasScreen({
               docId={id}
               offline={offline}
               onSelect={selectFound}
-            />
-          ) : null}
-          {productsOn ? (
-            <ProductsSheet
-              visible={sheet === 'products'}
-              onClose={() => setSheet(null)}
-              docId={id}
-              offline={offline}
             />
           ) : null}
           {importsOn && edit ? (

@@ -4980,6 +4980,7 @@ export const canvasShares = pgTable('canvas_shares', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   expiresAt: tstz('expires_at').notNull(),
   revokedAt: tstz('revoked_at'),
+  includePhotos: boolean('include_photos').notNull().default(true),
   lastUsedAt: tstz('last_used_at'),
   /** 0361 (MB-07): a professional asked to this one moodboard; null for a link. */
   inviteeUserId: uuid('invitee_user_id').references(() => users.id, { onDelete: 'cascade' }),

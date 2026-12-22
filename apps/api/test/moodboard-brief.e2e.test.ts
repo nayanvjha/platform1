@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { CanvasDocument, CanvasDocumentFull, HomeProjectDetail } from '@tatva/contracts';
+import {
+  CanvasDocument,
+  CanvasDocumentFull,
+  CanvasTemplateList,
+  HomeProjectDetail,
+} from '@tatva/contracts';
+import { scene } from '@tatva/core';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
@@ -116,6 +122,78 @@ describe('starting brief', () => {
       SELECT count(*)::int AS n FROM canvas_elements
        WHERE file_id IS NOT NULL AND document_id = ANY(${rows.map((r) => r.id)}::uuid[])`;
     expect(pics!.n).toBe(0);
+  });
+
+  it('the 12 starters are four of each page shape, and nothing hangs off a page', async () => {
+    const rows = await h.db.sql<
+      { artboard: { width_mm: number; height_mm: number }; over: number }[]
+    >`
+      SELECT f.props->'artboard' AS artboard,
+             (SELECT count(*)::int FROM canvas_elements c
+               WHERE c.parent_id = f.id AND (c.x + c.w > f.w + 1 OR c.y + c.h > f.h + 1)) AS over
+        FROM canvas_elements f JOIN canvas_documents d ON d.id = f.document_id
+       WHERE d.kind = 'template' AND d.title = ANY(${STARTERS}) AND f.parent_id IS NULL
+         AND f.type = 'frame'`;
+    const sizes = rows.map((r) => scene.pageSizeOf(r.artboard));
+    for (const s of scene.PAGE_SIZES) expect(sizes.filter((x) => x === s)).toHaveLength(4);
+    expect(rows.every((r) => r.over === 0)).toBe(true);
+  });
+
+  it('filters by look, page shape and palette; the brief stays with its owner', async () => {
+    await setFlag('features.smc_templates', true);
+    await setFlag('features.mvx_moodboard_brief', true);
+    await setFlag('features.canvas_sharing', true);
+    // TEST only: published in this test's own database, to see what a member would.
+    await h.db.sql`UPDATE canvas_templates SET status = 'published', published_at = now()
+      WHERE document_id IN (SELECT id FROM canvas_documents WHERE title = ANY(${STARTERS}))`;
+    try {
+      const list = async (q: string) =>
+        CanvasTemplateList.parse(
+          (
+            await request(server())
+              .get(`/api/v1/canvas/templates${q}`)
+              .set(bearer(owner.token))
+              .expect(200)
+          ).body,
+        ).data;
+      const japandi = await list('?style=japandi');
+      expect(japandi.length).toBeGreaterThan(0);
+      // The look is on the card too, so the phone and the web can filter what they hold.
+      expect(japandi.every((t) => t.styles.some((s) => s.slug === 'japandi'))).toBe(true);
+      const tall = await list('?page_size=9_16');
+      expect(tall.map((t) => scene.pageSizeOf(t.page))).toEqual(['9_16', '9_16', '9_16', '9_16']);
+      const inColours = (await list('?palette=japandi')).map((t) => t.title);
+      expect(inColours).toContain('Living room, warm Japandi');
+      expect(inColours).not.toContain('Kids room, bright and playful');
+      expect(await list('?palette=nope')).toEqual([]);
+
+      const made = CanvasDocument.parse(
+        (
+          await request(server())
+            .post(`/api/v1/canvas/templates/${japandi[0]!.id}/apply`)
+            .set(bearer(owner.token))
+            .set('Idempotency-Key', randomUUID())
+            .send({ home_project_id: projectId, brief: { room: 'living', style: 'japandi' } })
+            .expect(201)
+        ).body,
+      );
+      const brief = (els: { props: Record<string, unknown> }[]) =>
+        els.map((e) => e.props.brief).filter(Boolean);
+      expect(brief(await elements(made.id))).toEqual([{ room: 'living', style: 'japandi' }]);
+      const { token } = (
+        await request(server())
+          .post(`/api/v1/canvas/documents/${made.id}/shares`)
+          .set(bearer(owner.token))
+          .set('Idempotency-Key', randomUUID())
+          .send({ role: 'viewer', expires_in_days: 7 })
+          .expect(201)
+      ).body as { token: string };
+      const seen = await request(server()).get(`/api/v1/shared/canvas/${token}`).expect(200);
+      expect(JSON.stringify(seen.body)).not.toContain('"brief"');
+    } finally {
+      await h.db.sql`UPDATE canvas_templates SET status = 'draft', published_at = NULL
+        WHERE document_id IN (SELECT id FROM canvas_documents WHERE title = ANY(${STARTERS}))`;
+    }
   });
 
   it('a starter template, once staff publish it, makes a moodboard with its empty places', async () => {

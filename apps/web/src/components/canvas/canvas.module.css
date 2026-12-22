@@ -647,3 +647,33 @@
   border-right-width: 0;
   border-left-width: 0;
 }
+
+/* MB-05: a palette's colours in a row. The fills are data; the edge keeps a pale one visible. */
+.paletteStrip {
+  display: inline-flex;
+}
+
+.paletteStrip > span {
+  width: var(--tv-space-24);
+  height: var(--tv-space-24);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-default);
+}
+
+.assistStage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: var(--tv-bg-subtle);
+}
+
+.assistStage > div {
+  position: absolute;
+  overflow: hidden;
+  background: var(--tv-surface-raised) center / cover no-repeat;
+  font-size: var(--tv-type-caption-size);
+}
+
+.assistChoices {
+  flex-flow: row wrap;
+  gap: var(--tv-space-8) var(--tv-space-16);
+}

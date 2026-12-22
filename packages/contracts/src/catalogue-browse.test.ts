@@ -13,6 +13,7 @@ import {
   CatalogueColour,
   CatalogueItemPage,
   CatalogueMaterial,
+  CatalogueRoom,
 } from './catalogue-browse';
 import { type z } from './zod';
 
@@ -71,5 +72,12 @@ describe('EC-006 member browse shapes', () => {
       expect(CatalogueCategory.options).toContain(k);
       for (const c of list ?? []) expect(CatalogueCategory.options).toContain(c);
     }
+  });
+});
+
+describe('MB-06 rooms', () => {
+  it('the filter knows exactly the rooms of the shortcuts', () => {
+    expect(CatalogueRoom.options).toEqual(CATALOGUE_ROOM_SHORTCUTS.map((r) => r.id));
+    expect(CatalogueBrowseQuery.safeParse({ fits_room: 'attic' }).success).toBe(false);
   });
 });
