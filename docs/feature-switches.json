@@ -1213,6 +1213,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_palette",
+      "title": "Moodboard palette from a photo",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }
