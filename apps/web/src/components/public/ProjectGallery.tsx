@@ -1,4 +1,5 @@
 import type { PublicProjectImage } from '@tatva/contracts';
+import Link from 'next/link';
 import { SIZES, siteImageSrcSet } from '@/components/images/site-image';
 import { imagePath } from '@/lib/public-paths';
 import { PROFILE } from './copy';
@@ -17,6 +18,7 @@ export function ProjectGallery({
   images,
   title,
   signedFirst = false,
+  askHref,
 }: {
   images: readonly PublicProjectImage[];
   title: string;
@@ -25,6 +27,8 @@ export function ProjectGallery({
    * (D-P8-118); the rest load lazily through the stable route, which outlives five minutes.
    */
   signedFirst?: boolean;
+  /** INT-03 FR-7: where "Ask about this photo" goes; without it there is no such link. */
+  askHref?: (imageId: string) => string;
 }) {
   const n = images.length;
   const shown = images.slice(0, GALLERY_FOLDED);
@@ -55,6 +59,14 @@ export function ProjectGallery({
             ) : null}
             {img.caption}
           </figcaption>
+        ) : null}
+        {askHref ? (
+          <Link href={askHref(img.id)} rel="nofollow" className={styles.askPhoto}>
+            {PROFILE.askPhoto}
+            <span className="visually-hidden">
+              : {img.alt || PROFILE.photoAlt(i + 1, n, title)}
+            </span>
+          </Link>
         ) : null}
       </figure>
     </li>

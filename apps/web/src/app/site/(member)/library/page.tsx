@@ -1,8 +1,9 @@
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import type { Metadata } from 'next';
+import { SavedProfessionals } from '@/components/directory/SavedProfessionals';
 import { SpineLibrary } from '@/components/member/SpineLibrary';
 import { filtersFrom } from '@/lib/project-spine';
-import { siteFeatures } from '@/lib/site-features';
+import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 
 export const metadata: Metadata = { title: { absolute: 'Library | Tatva' } };
 
@@ -20,7 +21,14 @@ export default async function MemberLibrary({
     const raw = await searchParams;
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(raw)) if (typeof v === 'string') q.set(k, v);
-    return <SpineLibrary initial={filtersFrom(q)} />;
+    // HZ-08: Saved also holds the professionals kept without a home project.
+    const shortlist = (await readAppFeatures())?.flags.mvx_shortlist?.state === 'on';
+    return (
+      <>
+        <SpineLibrary initial={filtersFrom(q)} />
+        {shortlist ? <SavedProfessionals /> : null}
+      </>
+    );
   }
   return (
     <EmptyState icon="library" title="Your library is empty" headingLevel={1}>

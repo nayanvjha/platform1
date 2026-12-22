@@ -1,14 +1,25 @@
 'use client';
 
-import { LookResults, type LookQuery } from '@tatva/contracts';
+import { type EnquiryLookInput, LookResults, type LookQuery } from '@tatva/contracts';
 import { useCallback, useEffect, useState } from 'react';
+import { lookOf } from '@/lib/enquiry-look';
 import { memberFetch } from '@/lib/member-api';
 import styles from '@/app/site/professionals/professionals.module.css';
 import { AddToShortlist } from './AddToShortlist';
-import { LookView } from './LookView';
+import { LookConsult, LookView } from './LookView';
 
 /** The signed-in read: their board, their blocks, their shortlist. */
-export function MemberLook({ query, shortlistOn }: { query: LookQuery; shortlistOn: boolean }) {
+export function MemberLook({
+  query,
+  source,
+  shortlistOn,
+  consultationOn,
+}: {
+  query: LookQuery;
+  source: EnquiryLookInput['source'];
+  shortlistOn: boolean;
+  consultationOn: boolean;
+}) {
   const [city, setCity] = useState(query.city ?? null);
   const [data, setData] = useState<LookResults | null>(null);
   const [results, setResults] = useState<LookResults['results']>([]);
@@ -74,8 +85,17 @@ export function MemberLook({ query, shortlistOn }: { query: LookQuery; shortlist
         ) : null
       }
       action={
-        shortlistOn
-          ? (p) => <AddToShortlist professionalId={p.id} name={p.display_name} />
+        shortlistOn || consultationOn
+          ? (p) => (
+              <>
+                {consultationOn ? (
+                  <LookConsult slug={p.slug} name={p.display_name} look={lookOf(source, data)} />
+                ) : null}
+                {shortlistOn ? (
+                  <AddToShortlist professionalId={p.id} name={p.display_name} />
+                ) : null}
+              </>
+            )
           : undefined
       }
     />

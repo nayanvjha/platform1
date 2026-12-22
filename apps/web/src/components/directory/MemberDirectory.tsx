@@ -6,8 +6,13 @@ import {
   SavedSearchList,
   SavedSearch,
   SAVED_SEARCH_NAME_MAX,
+  type DirectoryFilterKey,
+  type DirectoryMeta,
 } from '@tatva/contracts';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
+import { forgetPincode } from '@/app/site/professionals/actions';
+import { directoryParams, FILTER_WORDS, rawFrom, withoutQuery } from '@/lib/directory-filters';
 import { memberFetch } from '@/lib/member-api';
 import styles from '@/app/site/professionals/professionals.module.css';
 import { AddToShortlist } from './AddToShortlist';
@@ -27,9 +32,11 @@ export function MemberDirectory({
   savedOn: boolean;
   shortlistOn: boolean;
 }) {
+  const router = useRouter();
   const [query, setQuery] = useState(request);
   const [match, setMatch] = useState(false);
   const [list, setList] = useState<CardRow[] | null>(null);
+  const [relax, setRelax] = useState<DirectoryMeta['relax']>([]);
   const [next, setNext] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [badges, setBadges] = useState<ReadonlyMap<string, string>>(new Map());
@@ -54,6 +61,7 @@ export function MemberDirectory({
       if (!r.ok) return;
       setList((l) => (cursor && l ? [...l, ...r.data.data] : r.data.data));
       setNext(r.data.next_cursor);
+      setRelax(r.data.meta?.relax ?? []);
       const ids = r.data.data.map((p) => p.id);
       if (ids.length === 0) return;
       const b = await memberFetch(`/professionals/badges/cards?ids=${ids.join(',')}`, CardBadges);
@@ -75,6 +83,19 @@ export function MemberDirectory({
     setList(null);
     void read(null);
   }, [read]);
+
+  /** The page's own filters are dropped from its address; a saved search only from this list. */
+  const drop = (filter: DirectoryFilterKey) => {
+    if (key === JSON.stringify(request)) {
+      const search = new URLSearchParams(window.location.search);
+      if (filter === 'pincode') void forgetPincode(search.toString());
+      else router.push(`/professionals?${withoutQuery(directoryParams(rawFrom(search)), filter)}`);
+      return;
+    }
+    const { [filter]: _dropped, ...rest } = query;
+    if (filter === 'min_rating') delete rest.include_new;
+    setQuery(rest);
+  };
 
   const loadSaved = useCallback(async () => {
     if (!savedOn) return;
@@ -170,7 +191,19 @@ export function MemberDirectory({
       ) : list === null ? (
         <p role="status">Loading professionals...</p>
       ) : list.length === 0 ? (
-        <p>No professionals match these filters.</p>
+        <div role="status">
+          <p>No professionals match these filters.</p>
+          {relax.map((x) => (
+            <button
+              key={x.filter}
+              type="button"
+              className={styles.more}
+              onClick={() => drop(x.filter)}
+            >
+              Remove {FILTER_WORDS[x.filter]} to see {x.count} more
+            </button>
+          ))}
+        </div>
       ) : (
         <DirectoryCards
           list={list}

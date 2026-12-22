@@ -4,6 +4,7 @@ import type { ConsultationRequest, ConversationDetail, Message } from '@tatva/co
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styles from '../plan-studio/studio.module.css';
 import { AnswerForm } from './AnswerForm';
+import { ThreadLook } from './LookCard';
 import { threadApi } from './consultation-client';
 import {
   CONSULT_COPY,
@@ -22,7 +23,14 @@ import {
  * yet reads as its plain line. Read and reply only; other inbox features stay with UX-08. Refreshes
  * every 15 seconds while the tab is visible and backs off to 60 seconds after five empty refreshes.
  */
-export function ThreadPage({ conversationId }: { conversationId: string }) {
+export function ThreadPage({
+  conversationId,
+  look = false,
+}: {
+  conversationId: string;
+  /** `mvx_look_search` is on: show the look sent with the request. */
+  look?: boolean;
+}) {
   const [msgs, setMsgs] = useState<Message[] | 'loading' | 'failed' | 'gone'>('loading');
   const [detail, setDetail] = useState<ConversationDetail | null>(null);
   const [request, setRequest] = useState<ConsultationRequest | null>(null);
@@ -137,6 +145,7 @@ export function ThreadPage({ conversationId }: { conversationId: string }) {
           ) : null}
         </section>
       ) : null}
+      {look ? <ThreadLook conversationId={conversationId} /> : null}
       {msgs === 'loading' ? <p className={styles.muted}>{CONSULT_COPY.loading}</p> : null}
       {msgs === 'failed' ? (
         <div role="alert">

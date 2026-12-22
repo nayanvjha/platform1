@@ -1703,6 +1703,15 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             enquiry_project_share: { state: 'on', missing: [] },
             ai_redesign: { state: 'on', missing: [] },
             sharing: { state: 'on', missing: [] },
+            // HZ-06 and HZ-08: STUB_DIRECTORY=on (directory-v2.spec.ts only).
+            ...(process.env.STUB_DIRECTORY === 'on'
+              ? Object.fromEntries(
+                  ['mvx_directory_v2', 'mvx_saved_searches', 'mvx_shortlist'].map((k) => [
+                    k,
+                    { state: 'on', missing: [] },
+                  ]),
+                )
+              : {}),
             // SMC-26: STUB_JOURNEY=on (project-journey.spec.ts only).
             ...(process.env.STUB_JOURNEY === 'on'
               ? Object.fromEntries(
@@ -3614,6 +3623,28 @@ createServer((req, res) => {
   if (req.method === 'POST' && /^\/api\/v1\/(studio|professionals)\/search$/.test(req.url ?? '')) {
     req.resume();
     if (ecPublicRoute(req.url ?? '', res)) return;
+  }
+  // HZ-06: the directory body holds the filters. A signed-out list is empty; the spec answers the
+  // signed-in one in the browser.
+  if (
+    process.env.STUB_DIRECTORY === 'on' &&
+    req.method === 'POST' &&
+    req.url === '/api/v1/professionals/directory'
+  ) {
+    req.resume();
+    return json(res, 200, {
+      data: [],
+      next_cursor: null,
+      meta: {
+        ordering_explained: 'No one pays to appear higher.',
+        filter_lines: [],
+        result_count: 0,
+        relax: [],
+        rating_filter: false,
+        match_saved: false,
+        capabilities: ['directory_v2'],
+      },
+    });
   }
   const cookie = /__Host-tatva_admin=([^;]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '';
   if (cookie.startsWith('e2e-expired-')) {
