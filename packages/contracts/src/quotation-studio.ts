@@ -219,6 +219,8 @@ export const QuoteDocument = z
       })
       .strict()
       .nullable(),
+    /** Set when the professional's details were erased after sending; the figures remain. */
+    business_note: z.string().nullable(),
     rooms: z.array(
       z
         .object({
@@ -350,3 +352,27 @@ export const JobQuoteCompare = z
   })
   .strict();
 export type JobQuoteCompare = z.infer<typeof JobQuoteCompare>;
+
+// -- the PDF (FR-10) --------------------------------------------------------------------------
+
+export const ESTIMATE_EXPORT_JOB = 'estimate-export';
+export const ESTIMATE_EXPORT_ATTEMPTS = 3;
+export interface EstimateExportData {
+  export_id: string;
+}
+
+export const EstimateExport = z
+  .object({
+    id: uuid,
+    version: z.number().int().min(1),
+    status: z.enum(['queued', 'rendering', 'ready', 'failed']),
+    page_count: z.number().int().min(0).nullable(),
+    byte_size: z.number().int().min(0).nullable(),
+    error_code: z.enum(['render', 'gone', 'stuck']).nullable(),
+    file_name: z.string(),
+    /** A short-lived signed link, present once ready. */
+    url: z.string().nullable(),
+    url_expires_at: z.iso.datetime().nullable(),
+  })
+  .strict();
+export type EstimateExport = z.infer<typeof EstimateExport>;

@@ -32,15 +32,6 @@ export const todayIst = (now = new Date()) =>
 export const addDays = (isoDate: string, days: number) =>
   new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-export async function quotationStudioOn(run: Runner): Promise<boolean> {
-  const [row] = await rowsOf<{ on: boolean }>(
-    run,
-    sql`SELECT coalesce((value->>'enabled')::boolean, false) AS on
-          FROM settings WHERE key = 'features.quotation_studio'`,
-  );
-  return row?.on === true;
-}
-
 export interface ProfileRow {
   business_name: string;
   address: string;
@@ -200,8 +191,8 @@ export const storedHeader = async (run: Runner, projectId: string, version: numb
   )[0] ?? null;
 
 /**
- * FR-6, FR-7: called inside the send transaction, while the version is still a draft. A plain
- * estimate, or the switch off, changes nothing. The counter row is locked until commit, so numbers
+ * FR-6, FR-7: called inside the send transaction, while the version is still a draft, and only
+ * while the switch is on. A plain estimate changes nothing. The counter row is locked until commit, so numbers
  * are distinct and in order, and a send that rolls back gives its number back.
  */
 export async function stampPricedSend(
@@ -211,7 +202,7 @@ export async function stampPricedSend(
   version: number,
 ): Promise<void> {
   const header = await storedHeader(run, projectId, version);
-  if (!header || header.pricing_version === null || !(await quotationStudioOn(run))) return;
+  if (!header || header.pricing_version === null) return;
   const profile = await loadProfileRow(run, professionalId);
   if (!profile) throw new ApiError('PROJECT_STATE', { reason: 'business_details' });
   // Registration may have changed since the draft was priced: the draft must be priced again.

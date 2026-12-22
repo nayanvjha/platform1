@@ -1,6 +1,6 @@
 -- 0305 the professional's GSTIN on their quote details (INT-04). Additive only.
--- Also: the 0142 freeze lets the printed business details of a sent version be cleared (never
--- changed), so account erasure can remove the professional's address, phone, email and GSTIN.
+-- Also: the 0142 freeze lets the deletion job empty (never change) the printed business details of
+-- an erased professional's sent versions, so account erasure can remove the professional's address, phone, email and GSTIN.
 --
 -- A quote may charge GST only for a registered supplier, and a GST quote prints the number; 0142
 -- kept the state code alone, which cannot say whether the supplier is registered. Format is checked
@@ -35,8 +35,13 @@ BEGIN
        (OLD.pricing_version, OLD.supplier_state_code, OLD.place_of_supply_state_code, OLD.document_discount,
         OLD.discount_paise, OLD.round_to_rupee, OLD.round_off_paise, OLD.cgst_paise, OLD.sgst_paise,
         OLD.igst_paise, OLD.quote_number, OLD.valid_until)
-    -- Erasure may clear the printed business details; they can never be rewritten.
-    OR (NEW.business_snapshot IS DISTINCT FROM OLD.business_snapshot AND NEW.business_snapshot IS NOT NULL)) THEN
+    -- Account erasure may empty the printed business details, and nothing else: only the deletion
+    -- job's role, only once the professional is erased. They can never be rewritten or refilled.
+    OR (NEW.business_snapshot IS DISTINCT FROM OLD.business_snapshot AND NOT (
+          NEW.business_snapshot IS NULL
+      AND pg_has_role(current_user, 'tatva_worker', 'MEMBER')
+      AND EXISTS (SELECT 1 FROM projects p JOIN professionals pr ON pr.id = p.professional_id
+                   WHERE p.id = OLD.project_id AND pr.deleted_at IS NOT NULL)))) THEN
     RAISE EXCEPTION 'project_estimates_frozen: a sent estimate is never edited'
       USING ERRCODE = 'check_violation';
   END IF;

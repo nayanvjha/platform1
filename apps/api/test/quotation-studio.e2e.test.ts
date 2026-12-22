@@ -1,5 +1,14 @@
+import { connectAs } from '@tatva/db/testing';
 import { randomUUID } from 'node:crypto';
-import { JobQuoteCompare, QuoteDocument, QuoteShareCreated, RateLibrary } from '@tatva/contracts';
+import {
+  Estimate,
+  EstimateExport,
+  JobQuoteCompare,
+  Project,
+  QuoteDocument,
+  QuoteShareCreated,
+  RateLibrary,
+} from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
@@ -183,7 +192,12 @@ describe('quotation studio', () => {
     const answer = { version: 1, total_paise: 236_000, fee_option_id: option.fee_option_id };
     await as(pro.token).post(`/projects/${job}/estimates/1/accept`, answer).expect(403);
     await h.db.sql`UPDATE users SET active_role = 'homeowner' WHERE id = ${client.userId}`;
-    await as(client.token).post(`/projects/${job}/estimates/1/accept`, answer).expect(200);
+    // Installed apps read these strictly: a priced version must still parse on the plain routes.
+    Estimate.parse((await as(client.token).get(`/projects/${job}/estimates/1`).expect(200)).body);
+    const accepted = await as(client.token)
+      .post(`/projects/${job}/estimates/1/accept`, answer)
+      .expect(200);
+    Project.parse(accepted.body);
     const choices = await h.db.sql<{ kind: string }[]>`
       SELECT kind FROM project_estimate_fee_choices WHERE project_id = ${job} ORDER BY at`;
     expect(choices.map((c) => c.kind)).toEqual(['indicated', 'accepted']);
@@ -257,6 +271,38 @@ describe('quotation studio', () => {
     await as(other.token).get(compare).expect(404);
   });
 
+  it('keeps a fee within its total when rounding to the rupee goes down', async () => {
+    const job = jobs[0]!;
+    await as(pro.token)
+      .put('/pro/quote-profile', { ...profile, gstin: null })
+      .expect(200);
+    await as(pro.token)
+      .put(`/projects/${job}/estimates/draft/priced`, {
+        ...draft,
+        lines: [{ ...draft.lines[0]!, tax_rate_percent: null }],
+        gst_mode: null,
+        round_to_rupee: true,
+      })
+      .expect(200);
+    const res = await as(pro.token)
+      .put(`/projects/${job}/estimates/draft/fee-options`, {
+        options: [
+          {
+            title: 'Small fee',
+            basis: { method: 'fixed', amount_paise: 100_030 },
+            tax: { treatment: 'non_taxable', rate_percent: null },
+            scope: '',
+            deliverables: '',
+            exclusions: '',
+          },
+        ],
+      })
+      .expect(200);
+    const fee = QuoteDocument.parse(res.body).fee_options[0]!;
+    expect([fee.fee.paise, fee.total.paise]).toEqual([100_000, 100_000]);
+    await as(pro.token).put('/pro/quote-profile', profile).expect(200);
+  });
+
   it('refuses acceptance after the last day', async () => {
     const chat = (await k.enquire(client.token, rival.proId)).conversation.id;
     await as(rival.token)
@@ -281,7 +327,7 @@ describe('quotation studio', () => {
     expect(JSON.stringify(res.body)).toContain('expired');
   });
 
-  it('gives sends made at the same moment their own numbers, in order', async () => {
+  it('gives sends made at the same moment, with settings unread, their own numbers in order', async () => {
     const ids: string[] = [];
     for (let n = 0; n < 20; n++) {
       const c = await k.homeowner(`Client ${String.fromCharCode(65 + n)}`, 'homeowner');
@@ -306,6 +352,82 @@ describe('quotation studio', () => {
       Array.from({ length: 20 }, (_, i) => i + 2),
     );
   }, 300_000);
+
+  it('follows a feature override over the stored row', async () => {
+    const override = (overrides: object) =>
+      h.db.sql`UPDATE settings SET value = ${JSON.stringify({ overrides })}::jsonb
+                WHERE key = 'features.flags'`;
+    const made = QuoteShareCreated.parse(
+      (await as(pro.token).post(`/projects/${jobs[0]}/estimates/1/shares`).expect(201)).body,
+    );
+    const link = `${API}/quote-links/${made.token}`;
+    await request(server()).get(link).expect(200);
+    await override({ quotation_studio: false });
+    await as(pro.token).get('/pro/rate-library').expect(404);
+    await request(server()).get(link).expect(404);
+    await as(pro.token).get(`/projects/${jobs[0]}/estimates/1/document`).expect(404);
+    await override({});
+    await as(pro.token).get('/pro/rate-library').expect(200);
+  });
+
+  it('lets only the deletion role empty an erased professional\u2019s printed details', async () => {
+    const job = jobs[0]!;
+    const where = h.db.sql`project_id = ${job} AND version = 1`;
+    const kept = () =>
+      h.db.sql`SELECT status, total_paise, gst_paise, valid_until, sent_at, decided_at, quote_number
+                 FROM project_estimates WHERE ${where}`;
+    const lines = () =>
+      h.db.sql`SELECT * FROM project_estimate_lines WHERE ${where} ORDER BY line_no`;
+    const before = [await kept(), await lines()];
+    const clear = (sql: ReturnType<typeof connectAs>) =>
+      sql`UPDATE project_estimates SET business_snapshot = NULL
+           WHERE project_id = ${job} AND version = 1`;
+    const roles = {
+      app: connectAs(h.db.url, 'tatva_app'),
+      admin: connectAs(h.db.url, 'tatva_admin'),
+      worker: connectAs(h.db.url, 'tatva_worker'),
+    };
+    const frozen = /project_estimates_frozen|permission denied/;
+    try {
+      // Not yet erased: nobody, the deletion role included.
+      for (const sql of Object.values(roles)) await expect(clear(sql)).rejects.toThrow(frozen);
+      await h.db.sql`UPDATE professionals SET deleted_at = now() WHERE id = ${pro.proId}`;
+      await expect(clear(roles.app)).rejects.toThrow(frozen);
+      await expect(clear(roles.admin)).rejects.toThrow(frozen);
+      await expect(roles.worker`UPDATE project_estimates SET total_paise = 1,
+        business_snapshot = NULL WHERE project_id = ${job} AND version = 1`).rejects.toThrow(
+        frozen,
+      );
+      await clear(roles.worker);
+      await expect(roles.worker`UPDATE project_estimates SET business_snapshot = '{}'
+        WHERE project_id = ${job} AND version = 1`).rejects.toThrow(frozen);
+    } finally {
+      for (const sql of Object.values(roles)) await sql.end();
+    }
+    expect([await kept(), await lines()]).toEqual(before);
+    const doc = QuoteDocument.parse(
+      (await as(client.token).get(`/projects/${job}/estimates/1/document`).expect(200)).body,
+    );
+    expect([doc.business, doc.business_note]).toEqual([null, 'Business details removed']);
+    expect(doc.totals.total.paise).toBe(236_000);
+    await h.db.sql`UPDATE professionals SET deleted_at = NULL WHERE id = ${pro.proId}`;
+  });
+
+  it('queues a PDF for either of the two people and for no one else', async () => {
+    const path = `/projects/${jobs[0]}/estimates/1/exports`;
+    await as(rival.token).post(path).expect(404);
+    await as(pro.token).post(`/projects/${jobs[0]}/estimates/2/exports`).expect(409);
+    const made = EstimateExport.parse((await as(client.token).post(path).expect(202)).body);
+    expect([made.status, made.url]).toEqual(['queued', null]);
+    // A second request while one is waiting returns it.
+    expect((await as(pro.token).post(path).expect(202)).body).toMatchObject({ id: made.id });
+    const [stored] = await h.db.sql<{ document: unknown }[]>`
+      SELECT document FROM project_estimate_exports WHERE id = ${made.id}`;
+    expect(QuoteDocument.parse(stored!.document).title).toBe('Estimate');
+    await as(pro.token).get(`${path}/${made.id}`).expect(200);
+    await as(rival.token).get(`${path}/${made.id}`).expect(404);
+    await h.db.sql`DELETE FROM project_estimate_exports`;
+  });
 
   it('answers 404 everywhere while the switch is off', async () => {
     await setFlag('features.quotation_studio', false);

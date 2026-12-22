@@ -26,6 +26,7 @@ import {
   RateRoomCreate,
   RateTypeCreate,
   type JobQuoteCompare,
+  type EstimateExport,
   type QuoteDocument,
   type QuoteIndicated,
   type QuoteProfile,
@@ -189,6 +190,30 @@ export class QuotationStudioController {
     @Body(new ZodPipe(FeeOptionsPut)) body: FeeOptionsPut,
   ): Promise<QuoteDocument> {
     return this.quotes.putFeeOptions(actor, id, body);
+  }
+
+  @Post('projects/:id/estimates/:v/exports')
+  @WebSession()
+  @Access(READ)
+  @HttpCode(202)
+  createExport(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('v', version) v: number,
+  ): Promise<EstimateExport> {
+    return this.quotes.createExport(actor, id, v);
+  }
+
+  @Get('projects/:id/estimates/:v/exports/:exportId')
+  @WebSession()
+  @Access(READ)
+  getExport(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('v', version) v: number,
+    @Param('exportId', uuid) exportId: string,
+  ): Promise<EstimateExport> {
+    return this.quotes.getExport(actor, id, v, exportId);
   }
 
   @Get('projects/:id/estimates/:v/document')

@@ -325,6 +325,17 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
      WHERE business_snapshot IS NOT NULL AND project_id IN
        (SELECT p.id FROM projects p JOIN professionals pr ON pr.id = p.professional_id
          WHERE pr.user_id = ${userId})`;
+  // And every PDF drawn from their quotes, whoever asked for it: it prints the same details.
+  await tx`
+    UPDATE files SET deleted_at = coalesce(deleted_at, now()) WHERE id IN
+      (SELECT x.file_id FROM project_estimate_exports x
+         JOIN projects p ON p.id = x.project_id
+         JOIN professionals pr ON pr.id = p.professional_id
+        WHERE pr.user_id = ${userId})`;
+  await tx`
+    DELETE FROM project_estimate_exports WHERE requested_by_user_id = ${userId} OR project_id IN
+      (SELECT p.id FROM projects p JOIN professionals pr ON pr.id = p.professional_id
+        WHERE pr.user_id = ${userId})`;
   await tx`
     DELETE FROM pro_quote_counters WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;

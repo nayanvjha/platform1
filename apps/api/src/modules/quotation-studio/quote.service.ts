@@ -19,14 +19,21 @@ import {
   type QuoteShareCreate,
   type QuoteShareCreated,
   type QuoteShareList,
+  ESTIMATE_EXPORT_ATTEMPTS,
+  ESTIMATE_EXPORT_JOB,
+  type EstimateExport,
+  type EstimateExportData,
 } from '@tatva/contracts';
 import { screenText } from '@tatva/core';
 import { blockedBetweenSql, type DbHandle } from '@tatva/db';
+import type { Storage } from '@tatva/storage';
+import type { Queue } from 'bullmq';
 import { sql, type SQL } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
-import { DB } from '../../infra/infra.module';
-import { ProjectRecordService } from '../project-record/project-record.service';
+import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
+import { DAY_S, ProjectRecordService } from '../project-record/project-record.service';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { money } from './library.service';
 import {
   addDays,
@@ -35,7 +42,6 @@ import {
   loadProfileRow,
   priceStored,
   pricingInput,
-  quotationStudioOn,
   storedHeader,
   storedLines,
   todayIst,
@@ -85,6 +91,7 @@ interface VersionRow {
   valid_until: string | null;
   business_snapshot: Snapshot | null;
   professional_name: string;
+  professional_removed: boolean | null;
 }
 
 /**
@@ -96,11 +103,14 @@ export class QuoteService {
   constructor(
     @Inject(DB) private readonly db: DbHandle,
     private readonly projects: ProjectRecordService,
+    private readonly flags: FeatureFlagsService,
+    @Inject(STORAGE) private readonly storage: Storage,
+    @Inject(EXPORT_JOBS) private readonly jobs: Queue,
   ) {}
 
   private async assertOn(): Promise<void> {
     await this.projects.assertOn();
-    if (!(await quotationStudioOn(this.db.db))) throw new ApiError('NOT_FOUND');
+    await this.flags.assertOn('quotation_studio');
   }
 
   private async rows<T>(run: Runner, query: SQL): Promise<T[]> {
@@ -374,7 +384,10 @@ export class QuoteService {
     });
   }
 
-  /** Fees follow the quote's own GST context, so they are worked out again whenever it changes. */
+  /**
+   * Fees follow the quote's own GST context, so they are worked out again whenever it changes. A
+   * rounding to the rupee is part of the fee, so the fee is never more than its total.
+   */
   private async repriceFees(tx: Tx, projectId: string, version: number): Promise<void> {
     const header = (await storedHeader(tx, projectId, version))!;
     const options = await this.rows<{ seq: number; basis: never; tax: LineTax }>(
@@ -386,7 +399,7 @@ export class QuoteService {
       const p = priceFeeOption(o.basis, o.tax, gstOf(header), header.round_to_rupee);
       await tx.execute(sql`
         UPDATE project_estimate_fee_options
-           SET fee_paise = ${p.total_paise - p.round_off_paise - (header.gst_mode === 'exclusive' ? p.tax_paise : 0)},
+           SET fee_paise = ${p.total_paise - (header.gst_mode === 'exclusive' ? p.tax_paise : 0)},
                tax_paise = ${p.tax_paise}, total_paise = ${p.total_paise}
          WHERE project_id = ${projectId} AND version = ${version} AND seq = ${o.seq}`);
     }
@@ -410,7 +423,8 @@ export class QuoteService {
                  e.pricing_version, e.quote_number,
                  (e.sent_at AT TIME ZONE 'Asia/Kolkata')::date::text AS sent_on,
                  e.valid_until::text AS valid_until, e.business_snapshot,
-                 coalesce(p.professional_name, pr.display_name, '') AS professional_name
+                 coalesce(p.professional_name, pr.display_name, '') AS professional_name,
+                 pr.deleted_at IS NOT NULL AS professional_removed
             FROM project_estimates e
             JOIN projects p ON p.id = e.project_id
             LEFT JOIN professionals pr ON pr.id = p.professional_id
@@ -469,6 +483,10 @@ export class QuoteService {
             email: business.email,
           }
         : null,
+      business_note:
+        !business && v.status !== 'draft' && v.pricing_version !== null && v.professional_removed
+          ? 'Business details removed'
+          : null,
       rooms: roomNames.map((room) => {
         const own = lines.filter((l) => l.room === room);
         return {
@@ -534,6 +552,87 @@ export class QuoteService {
               message: PRICING_ISSUE_TEXT[i.code],
             }))
           : [],
+    };
+  }
+
+  // -- the PDF --------------------------------------------------------------------------------
+
+  /** FR-10: either of the two people, for a sent version. A request in progress is returned as is. */
+  async createExport(actor: UserActor, id: string, version: number): Promise<EstimateExport> {
+    const doc = await this.read(actor, id, version);
+    if (doc.status === 'draft') throw new ApiError('PROJECT_STATE', { reason: 'not_sent' });
+    // Settings are read before the transaction, which holds one pool connection.
+    const limit = await this.projects.limit('project_export_per_day');
+    const made = await this.db.db.transaction(async (tx) => {
+      const { row } = await this.projects.project(tx, actor, id, { lock: true });
+      const [active] = await this.rows<{ id: string }>(
+        tx,
+        sql`SELECT id FROM project_estimate_exports
+             WHERE project_id = ${row.id} AND version = ${version}
+               AND status IN ('queued', 'rendering')`,
+      );
+      if (active) return { id: active.id, fresh: false };
+      const [day] = await this.rows<{ n: number }>(
+        tx,
+        sql`SELECT count(*)::int AS n FROM project_estimate_exports
+             WHERE project_id = ${row.id} AND created_at > now() - interval '1 day'`,
+      );
+      if (Number(day!.n) >= limit) throw this.projects.rateLimited(null, DAY_S);
+      const [created] = await this.rows<{ id: string }>(
+        tx,
+        sql`INSERT INTO project_estimate_exports
+              (project_id, version, requested_by_user_id, document)
+            VALUES (${row.id}, ${version}, ${actor.userId}, ${JSON.stringify(doc)}::jsonb)
+            RETURNING id`,
+      );
+      return { id: created!.id, fresh: true };
+    });
+    if (made.fresh) {
+      const data: EstimateExportData = { export_id: made.id };
+      await this.jobs.add(ESTIMATE_EXPORT_JOB, data, {
+        jobId: `qe-${made.id}`,
+        attempts: ESTIMATE_EXPORT_ATTEMPTS,
+        backoff: { type: 'exponential', delay: 5_000 },
+      });
+    }
+    return this.getExport(actor, id, version, made.id);
+  }
+
+  async getExport(
+    actor: UserActor,
+    id: string,
+    version: number,
+    exportId: string,
+  ): Promise<EstimateExport> {
+    await this.assertOn();
+    const { row } = await this.projects.project(this.db.db, actor, id);
+    const [r] = await this.rows<{
+      status: EstimateExport['status'];
+      page_count: number | null;
+      byte_size: number | null;
+      error_code: EstimateExport['error_code'];
+      storage_key: string | null;
+    }>(
+      this.db.db,
+      sql`SELECT x.status, x.page_count, x.byte_size, x.error_code, f.storage_key
+            FROM project_estimate_exports x
+            LEFT JOIN files f ON f.id = x.file_id AND f.deleted_at IS NULL
+           WHERE x.id = ${exportId} AND x.project_id = ${row.id} AND x.version = ${version}`,
+    );
+    if (!r) throw new ApiError('NOT_FOUND');
+    const signed = r.storage_key
+      ? await this.storage.signedRead(r.storage_key, 'application/pdf', 300)
+      : null;
+    return {
+      id: exportId,
+      version,
+      status: r.status,
+      page_count: r.page_count,
+      byte_size: r.byte_size,
+      error_code: r.error_code,
+      file_name: `estimate-v${version}.pdf`,
+      url: signed?.url ?? null,
+      url_expires_at: signed?.expiresAt.toISOString() ?? null,
     };
   }
 

@@ -1605,11 +1605,11 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     title: 'Quotation studio',
     area: 'People and projects',
     brief: false,
-    built: false,
+    built: true,
     backing: [feature('quotation_studio')],
     requires: ['project_management'],
     testingDefault: false,
-    note: 'DQ-1 and DQ-2: a professional quotation on the project estimate: own rate library (project type, room, item), area, unit and lump-sum lines, line and document discounts, per-line GST with CGST + SGST or IGST by place of supply, design-fee alternatives, percentage milestones, financial-year numbers, expiring share links (a link never accepts). Migration 0142 and the contracts quotation engine; routes and screens not built yet. Off everywhere (seed 142).',
+    note: 'DQ-1 and DQ-2: a professional quotation on the project estimate: own rate library (project type, room, item), area, unit and lump-sum lines, line and document discounts, per-line GST with CGST + SGST or IGST by place of supply, design-fee alternatives, percentage milestones, financial-year numbers, expiring share links (a link never accepts). Server routes built (INT-04, without the PDF); screens are INT-05. Off everywhere (seed 142).',
   },
   // SMC-07 A and B.
   {

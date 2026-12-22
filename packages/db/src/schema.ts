@@ -2428,6 +2428,8 @@ export const DQ_QUOTATION_STUDIO_TABLES = [
 /** PT-10 part 2 (0285). */
 export const PT_10_RIGHTS_TABLES = ['rights_notices_public', 'moderation_appeals'] as const;
 
+export const INT_04_EXPORT_TABLES = ['project_estimate_exports'] as const;
+
 export const ALL_TABLES = [
   ...PT_10_RIGHTS_TABLES,
   ...M1_TABLES,
@@ -2524,6 +2526,7 @@ export const ALL_TABLES = [
   ...HZ_09_CONSULTATION_TABLES,
   ...HZ_10_PIPELINE_TABLES,
   ...HZ_11_BADGE_TABLES,
+  ...INT_04_EXPORT_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -5615,6 +5618,25 @@ export const projectExports = pgTable('project_exports', {
   stage: text('stage').notNull().default('queued'),
   progressDone: integer('progress_done').notNull().default(0),
   progressTotal: integer('progress_total').notNull().default(0),
+  pageCount: integer('page_count'),
+  byteSize: integer('byte_size'),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  contentHash: text('content_hash'),
+  errorCode: text('error_code'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** INT-04 (0306): one estimate PDF request; `document` is emptied once drawn. */
+export const projectEstimateExports = pgTable('project_estimate_exports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull(),
+  version: integer('version').notNull(),
+  requestedByUserId: uuid('requested_by_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  status: text('status').notNull().default('queued'),
+  document: jsonb('document'),
   pageCount: integer('page_count'),
   byteSize: integer('byte_size'),
   fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),

@@ -61,6 +61,7 @@ import {
 } from '../conversations/conversation-views';
 import { NTF, type InAppCopy } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import {
@@ -87,7 +88,6 @@ import {
 import {
   assertNotExpired,
   copyPricing,
-  quotationStudioOn,
   recordAcceptedFee,
   stampPricedSend,
 } from '../quotation-studio/priced';
@@ -183,6 +183,7 @@ export class ProjectRecordService {
     private readonly settings: SettingsService,
     private readonly events: ServerEventsService,
     private readonly notifications: NotificationService,
+    private readonly flags: FeatureFlagsService,
     private readonly audit: AuditService,
     private readonly approvals: ApprovalsService,
   ) {
@@ -1415,6 +1416,7 @@ export class ProjectRecordService {
     // Read before the transaction: a settings read takes a second pool connection, and sends that
     // each hold one while waiting for another can stall the whole pool.
     const limit = await this.limit('estimate_send_per_hour');
+    const studio = await this.flags.isOn('quotation_studio');
     return this.db.db.transaction(async (tx) => {
       const { row } = await this.project(tx, actor, id, { seat: 'professional', lock: true });
       this.assertWritable(row);
@@ -1444,7 +1446,7 @@ export class ProjectRecordService {
       if (Number(sent?.n ?? 0) >= limit) throw this.rateLimited(sent?.oldest ?? null, HOUR_S);
 
       // INT-04: a priced quote gets its number, validity and business details as it is sent.
-      await stampPricedSend(tx, row.professional_id, row.id, draft.version);
+      if (studio) await stampPricedSend(tx, row.professional_id, row.id, draft.version);
 
       // An older version still waiting on the homeowner is withdrawn: only the newest can be answered.
       await tx.execute(sql`
@@ -1586,6 +1588,7 @@ export class ProjectRecordService {
   ): Promise<Project> {
     await this.assertOn();
     const me = actor.userId;
+    const studio = await this.flags.isOn('quotation_studio');
     return this.db.db.transaction(async (tx) => {
       const { row, e } = await this.answerable(tx, actor, id, version, body, true);
       await assertNotExpired(tx, row.id, version);
@@ -1602,7 +1605,7 @@ export class ProjectRecordService {
          WHERE id = ${row.id}`);
       if (!change) await this.linkSharedHome(tx, row.id, me);
       if (body.fee_option_id !== undefined) {
-        if (!(await quotationStudioOn(tx))) throw new ApiError('NOT_FOUND');
+        if (!studio) throw new ApiError('NOT_FOUND');
         await recordAcceptedFee(tx, row.id, version, body.fee_option_id, me);
       }
       await this.recordEstimate(tx, row, me, version, Number(e.total_paise), 'approved');

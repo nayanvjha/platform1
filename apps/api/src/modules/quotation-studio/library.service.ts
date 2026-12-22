@@ -19,7 +19,8 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
-import { loadProfileRow, quotationStudioOn, type Runner } from './priced';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { loadProfileRow, type Runner } from './priced';
 
 /** Project types and room names only: starter rates would be invented figures (D-DQ-R6). */
 const STARTER: Readonly<Record<string, readonly string[]>> = {
@@ -71,10 +72,13 @@ interface ItemRow {
  */
 @Injectable()
 export class QuoteLibraryService {
-  constructor(@Inject(DB) private readonly db: DbHandle) {}
+  constructor(
+    @Inject(DB) private readonly db: DbHandle,
+    private readonly flags: FeatureFlagsService,
+  ) {}
 
   async professionalId(run: Runner, actor: UserActor): Promise<string> {
-    if (!(await quotationStudioOn(run))) throw new ApiError('NOT_FOUND');
+    await this.flags.assertOn('quotation_studio');
     const [row] = await this.rows<{ id: string }>(
       run,
       sql`SELECT id FROM professionals WHERE user_id = ${actor.userId} AND deleted_at IS NULL`,
