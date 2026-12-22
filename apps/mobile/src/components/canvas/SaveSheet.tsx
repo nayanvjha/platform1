@@ -86,6 +86,17 @@ const LIKE_LABEL: Record<BoardLikedAspect, string> = {
   mood: COPY['C04.like.mood'],
 };
 
+/**
+ * PT-04 (`mvx_save_v2`): the room section the saved idea goes into on its board, ticked by default;
+ * `isNew` when the save will make it. Filed when the sheet closes.
+ */
+export interface SaveSheetSection {
+  name: string;
+  isNew: boolean;
+  checked: boolean;
+  onToggle: () => void;
+}
+
 /** C-04 Default: one suggested row and three recent rows, then "All boards (n)". */
 const SHOWN = 4;
 const THUMB = space[48];
@@ -128,6 +139,7 @@ export function SaveSheet({
   saveKey = '',
   projectScope,
   likes,
+  section,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -169,6 +181,8 @@ export function SaveSheet({
   projectScope?: SaveSheetProjectScope;
   /** Design parity P1.3: the likes chips and the note; omitted, today's sheet. */
   likes?: SaveSheetLikes;
+  /** PT-04: the room section row; omitted, today's sheet. */
+  section?: SaveSheetSection | null;
 }) {
   const [view, setView] = useState<'list' | 'all' | 'creating' | 'projects'>('list');
   const [noteOpen, setNoteOpen] = useState(false);
@@ -453,6 +467,28 @@ export function SaveSheet({
       />
     ) : null;
 
+  const sectionBlock =
+    section && named.length > 0 && !failed ? (
+      <View style={styles.block} testID="save-sheet-section">
+        <Text variant="label" accessibilityRole="header">
+          {COPY['C04.sectionTitle']}
+        </Text>
+        <View style={styles.chips}>
+          <FilterChip
+            label={fmt.sectionChip(section.name, section.isNew)}
+            selected={section.checked}
+            onPress={section.onToggle}
+            testID="save-sheet-section-chip"
+          />
+        </View>
+        {section.checked ? null : (
+          <Text variant="caption" tone="tertiary">
+            {COPY['C04.sectionHint']}
+          </Text>
+        )}
+      </View>
+    ) : null;
+
   const likesBlock =
     likes && named.length > 0 && !failed ? (
       <View style={styles.block} testID="save-sheet-likes">
@@ -665,6 +701,7 @@ export function SaveSheet({
             disabled={offline}
           />
         ) : null}
+        {sectionBlock}
         {likesBlock}
         {keepLoose}
       </>
@@ -726,6 +763,7 @@ export function SaveSheet({
             disabled={offline}
           />
         ) : null}
+        {sectionBlock}
         {likesBlock}
       </>
     );

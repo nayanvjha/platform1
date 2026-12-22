@@ -1,5 +1,12 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import {
+  Image,
+  StyleSheet,
+  View,
+  type ImageSourcePropType,
+  type StyleProp,
+  type ImageStyle,
+} from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Button } from '@/components/Button';
 import { Tag } from '@/components/Display';
@@ -79,6 +86,7 @@ export interface BeforeAfterLabels {
 export function BeforeAfter({
   beforeId,
   afterId,
+  sample,
   afterLabel,
   aspect = 4 / 3,
   labels,
@@ -89,8 +97,11 @@ export function BeforeAfter({
   perFrame?: boolean;
   /** AHS-P08.5: the always visible line under the picture. */
   ideaLabel?: string;
-  beforeId: string;
-  afterId: string;
+  /** The owner's private files; or `sample` for the bundled sample pair (05c landing). */
+  beforeId?: string;
+  afterId?: string;
+  /** Tatva-owned pictures bundled with the app, shown instead of private files. */
+  sample?: { before: ImageSourcePropType; after: ImageSourcePropType };
   afterLabel: string;
   /** Width over height of the picture. */
   aspect?: number;
@@ -135,13 +146,24 @@ export function BeforeAfter({
           }}
           testID="before-after-frame"
         >
-          <PrivateImage fileId={beforeId} style={StyleSheet.absoluteFill} label={words.before} />
+          <Picture
+            id={beforeId}
+            source={sample?.before}
+            // A bundled picture is sized like the after one, so the two line up under the divider.
+            style={sample ? [s.at0, s.full, { width }] : StyleSheet.absoluteFill}
+            label={words.before}
+          />
           <View
             style={[s.clip, { width: `${pos}%` }]}
             accessibilityElementsHidden={pos === 0}
             importantForAccessibility={pos === 0 ? 'no-hide-descendants' : 'auto'}
           >
-            <PrivateImage fileId={afterId} style={[s.full, { width }]} label={afterLabel} />
+            <Picture
+              id={afterId}
+              source={sample?.after}
+              style={[s.full, { width }]}
+              label={afterLabel}
+            />
           </View>
           <View
             style={[s.divider, { left: `${pos}%` }]}
@@ -154,12 +176,18 @@ export function BeforeAfter({
               setPos((p) => clamp(p + (e.nativeEvent.actionName === 'increment' ? STEP : -STEP)))
             }
           />
-          <View style={[s.corner, s.left]} pointerEvents="none">
-            <Tag label={words.after} />
-          </View>
-          <View style={[s.corner, s.right]} pointerEvents="none">
-            <Tag label={labels ? words.before : VERSIONS.beforeTag} />
-          </View>
+          {/* AI-08 (found on the phone, 20 Dec): each tag shows only while its picture shows, so
+              "Show original" never leaves "After" over the original. */}
+          {pos > 0 ? (
+            <View style={[s.corner, s.left]} pointerEvents="none" testID="before-after-tag-after">
+              <Tag label={words.after} />
+            </View>
+          ) : null}
+          {pos < 100 ? (
+            <View style={[s.corner, s.right]} pointerEvents="none" testID="before-after-tag-before">
+              <Tag label={labels ? words.before : VERSIONS.beforeTag} />
+            </View>
+          ) : null}
         </View>
       </GestureDetector>
       {ideaLabel ? (
@@ -187,6 +215,31 @@ export function BeforeAfter({
   );
 }
 
+/** A private file, or a bundled picture. */
+function Picture({
+  id,
+  source,
+  style,
+  label,
+}: {
+  id?: string;
+  source?: ImageSourcePropType;
+  style: StyleProp<ImageStyle>;
+  label: string;
+}) {
+  if (source)
+    return (
+      <Image
+        source={source}
+        style={style}
+        resizeMode="cover"
+        accessibilityLabel={label}
+        accessibilityIgnoresInvertColors
+      />
+    );
+  return id ? <PrivateImage fileId={id} style={style} label={label} /> : null;
+}
+
 const s = StyleSheet.create({
   wrap: { gap: space[8] },
   frame: {
@@ -197,6 +250,7 @@ const s = StyleSheet.create({
   },
   clip: { position: 'absolute', top: 0, bottom: 0, left: 0, overflow: 'hidden' },
   full: { height: '100%' },
+  at0: { position: 'absolute', top: 0, left: 0 },
   divider: {
     position: 'absolute',
     top: 0,

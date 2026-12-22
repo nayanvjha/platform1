@@ -1,22 +1,25 @@
 import type { ProfessionalCard as Card } from '@tatva/contracts';
-import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
-import { SampleTag, VerifiedBadge } from '../Display';
+import { Avatar, SampleTag, VerifiedBadge } from '../Display';
 import { Bone } from '../pro/parts';
 import { Text } from '../Text';
 import { monogram, repliesIn, shortList } from './copy';
 
-/** The cover box is 4:3 in every variant (kit k-procard__cover). */
+/** The cover box is 4:3 on the rail card (kit k-procard__cover). */
 const COVER = 4 / 3;
+/** The list card leads with a wide portfolio photograph (prototype 9, founder approved 21 Dec 2026). */
+const COVER_WIDE = 1 / 0.62;
 /** The rail card is 240 wide (prompt 07.1; 220 at 360). */
 export const COMPACT_WIDTH = 240;
 
 type Variant = 'list' | 'lead' | 'compact';
 
 /**
- * ProfessionalCard (kit k-procard, DISCOVERY-007): cover, name, business, trades, the compact
+ * ProfessionalCard (kit k-procard, DISCOVERY-007; layout from prototype 9, founder approved
+ * 21 Dec 2026, TATVA-UX-BLUEPRINT/05c): a wide portfolio photo leads, then the name beside the
+ * initials, and one quiet block of facts. Cover, name, business, trades, the compact
  * Verified mark, area and years, and "Usually replies in" when known. The whole card is one
  * target named "{name}, {trade}, verified"; the badge is not a separate button. No rating,
  * price, phone or "featured" label exists. A cover that fails, or none, shows the trade monogram
@@ -26,10 +29,13 @@ export function ProfessionalCard({
   card,
   variant = 'list',
   onPress,
+  unverified = false,
 }: {
   card: Card;
   variant?: Variant;
   onPress?: () => void;
+  /** HZ-02 preview of a profile Tatva has not verified yet: no Verified mark. */
+  unverified?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   const trades = card.categories.map((c) => c.name);
@@ -40,9 +46,10 @@ export function ProfessionalCard({
   const replies = repliesIn(card.first_reply_median_s);
   const compact = variant === 'compact';
   const uri = !failed ? card.cover?.url : undefined;
+  const list = !compact;
   const body = (
     <>
-      <View style={[styles.cover, !uri && styles.coverMark]}>
+      <View style={[styles.cover, list && styles.coverWide, !uri && styles.coverMark]}>
         {uri ? (
           <Image
             source={{ uri }}
@@ -57,45 +64,56 @@ export function ProfessionalCard({
           </Text>
         )}
       </View>
-      <Text
-        variant={variant === 'lead' ? 'title1' : compact ? 'title3' : 'title2'}
-        numberOfLines={2}
-      >
-        {card.display_name}
-      </Text>
-      {card.business_name ? (
-        <Text variant="small" tone="secondary" numberOfLines={1}>
-          {card.business_name}
-        </Text>
-      ) : null}
-      <Text variant="small" tone="secondary" numberOfLines={compact ? 1 : 2}>
-        {shortList(trades, 3)}
-      </Text>
-      <View style={styles.marks}>
-        <VerifiedBadge compact />
-        {card.is_sample ? <SampleTag /> : null}
-      </View>
-      {areas ? (
-        <View style={styles.loc}>
-          <Icon name="location" size={size.iconSm} color={color.textTertiary} />
-          <Text variant="small" tone="tertiary" numberOfLines={1} style={styles.flex}>
-            {areas}
+      <View style={list ? styles.row : styles.stack}>
+        {list ? <Avatar name={card.display_name} size="sm" /> : null}
+        <View style={styles.text}>
+          <Text
+            variant={variant === 'lead' ? 'title1' : compact ? 'title3' : 'title2'}
+            numberOfLines={2}
+          >
+            {card.display_name}
           </Text>
+          {card.business_name ? (
+            <Text variant="small" tone="secondary" numberOfLines={1}>
+              {card.business_name}
+            </Text>
+          ) : null}
+          <Text variant="small" tone="secondary" numberOfLines={compact ? 1 : 2}>
+            {shortList(trades, 3)}
+          </Text>
+          {years || areas ? (
+            <View style={styles.meta}>
+              {years ? (
+                <Text variant="caption" tone="tertiary" style={styles.tabular}>
+                  {years}
+                </Text>
+              ) : null}
+              {years && areas ? (
+                <Text variant="caption" tone="tertiary" accessible={false}>
+                  ·
+                </Text>
+              ) : null}
+              {areas ? (
+                <Text variant="caption" tone="tertiary" numberOfLines={1} style={styles.shrink}>
+                  {areas}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+          <View style={styles.marks}>
+            {unverified ? null : <VerifiedBadge compact />}
+            {card.is_sample ? <SampleTag /> : null}
+          </View>
+          {replies && !compact ? (
+            <Text variant="caption" tone="tertiary">
+              {replies}
+            </Text>
+          ) : null}
         </View>
-      ) : null}
-      {years ? (
-        <Text variant="small" tone="tertiary" style={styles.tabular}>
-          {years}
-        </Text>
-      ) : null}
-      {replies && !compact ? (
-        <Text variant="caption" tone="tertiary">
-          {replies}
-        </Text>
-      ) : null}
+      </View>
     </>
   );
-  const label = `${card.display_name}, ${primary}, verified${card.is_sample ? ', sample' : ''}`;
+  const label = `${card.display_name}, ${primary}${unverified ? '' : ', verified'}${card.is_sample ? ', sample' : ''}`;
   const style = [styles.card, compact && styles.compact];
   if (!onPress) {
     return (
@@ -127,7 +145,9 @@ export function ProfessionalCardSkeleton({ variant = 'list' }: { variant?: Varia
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <View style={[styles.cover, styles.coverSkeleton]} />
+      <View
+        style={[styles.cover, variant !== 'compact' && styles.coverWide, styles.coverSkeleton]}
+      />
       <Bone width="80%" height={space[24]} />
       <Bone width="40%" height={space[16]} />
       <Bone width="30%" height={space[16]} />
@@ -137,17 +157,17 @@ export function ProfessionalCardSkeleton({ variant = 'list' }: { variant?: Varia
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: color.surfaceCard,
+  // Prototype 9 (05c): photo first, no box around the list card; the rail card keeps a hairline.
+  card: { gap: space[12], width: '100%' },
+  compact: {
+    width: COMPACT_WIDTH,
+    padding: space[12],
     borderWidth: size.hairline,
     borderColor: color.borderSubtle,
     borderRadius: radius.card,
-    padding: space[20],
-    gap: space[8],
-    width: '100%',
+    backgroundColor: color.surfaceCard,
   },
-  compact: { padding: space[16], width: COMPACT_WIDTH },
-  pressed: { backgroundColor: color.bgSubtle, transform: [{ scale: 0.98 }] },
+  pressed: { opacity: 0.85 },
   cover: {
     width: '100%',
     aspectRatio: COVER,
@@ -156,8 +176,8 @@ const styles = StyleSheet.create({
     backgroundColor: color.bgSunken,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: space[12],
   },
+  coverWide: { aspectRatio: COVER_WIDE },
   coverMark: {
     backgroundColor: color.bgSubtle,
     borderWidth: size.hairline,
@@ -165,8 +185,11 @@ const styles = StyleSheet.create({
   },
   coverSkeleton: { backgroundColor: color.bgSunken },
   image: { width: '100%', height: '100%' },
-  loc: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
-  marks: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
-  flex: { flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: space[12] },
+  stack: { gap: space[4] },
+  text: { flex: 1, minWidth: 0, gap: space[2] },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
+  marks: { flexDirection: 'row', alignItems: 'center', gap: space[8], paddingTop: space[4] },
+  shrink: { flexShrink: 1 },
   tabular: { fontVariant: ['tabular-nums'] },
 });

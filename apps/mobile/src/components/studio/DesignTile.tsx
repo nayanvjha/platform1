@@ -1,5 +1,6 @@
 import type { LibraryDesign, StudioDesign, StudioFeedItem } from '@tatva/contracts';
-import { tileUri } from '@/lib/ideas';
+import { router } from 'expo-router';
+import { ideaSourceProps, tileUri } from '@/lib/ideas';
 import { IdeaTile } from '../canvas/IdeaTile';
 import type { MasonryItem } from '../canvas/MasonryGrid';
 import { shortName } from '../ideas/shortName';
@@ -40,6 +41,7 @@ export function designItem(
         title={opts.inFeed ? d.title : undefined}
         professional={maker}
         sample={seed}
+        {...ideaSourceProps(d.idea, (slug) => router.push(`/professionals/${slug}`))}
         name={STUDIO.tileLabel(d.title, maker, seed)}
         width={width}
         onPress={opts.onPress}
