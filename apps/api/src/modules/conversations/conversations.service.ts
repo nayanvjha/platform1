@@ -125,6 +125,11 @@ export class ConversationsService {
     return this.settings.get(SETTING.messagingLimits.key, SETTING.messagingLimits.schema);
   }
 
+  /** UX-07: whether the inbox preview of a job card says Job. */
+  private jobWords() {
+    return this.flags.isOn('mvx_project_words');
+  }
+
   private viewerOf(actor: UserActor, row: ConversationRow): Viewer {
     const side = sideOf(row, actor.userId);
     // The participant's role must equal the active role (08 §2.11).
@@ -167,7 +172,13 @@ export class ConversationsService {
           const message = await loadMessage(tx, messageId);
           const { row, viewer } = await this.participant(tx, actor, message.conversation_id);
           return {
-            conversation: await toDetail(row, viewer, this.storage, limits.reenquiry_after_days),
+            conversation: await toDetail(
+              row,
+              viewer,
+              this.storage,
+              limits.reenquiry_after_days,
+              await this.jobWords(),
+            ),
             message: toMessage(message, actor.userId),
           };
         },
@@ -365,7 +376,13 @@ export class ConversationsService {
       status: outcome.action === 'append' ? 200 : 201,
       messageId,
       body: {
-        conversation: await toDetail(row, viewer, this.storage, limits.reenquiry_after_days),
+        conversation: await toDetail(
+          row,
+          viewer,
+          this.storage,
+          limits.reenquiry_after_days,
+          await this.jobWords(),
+        ),
         message,
       },
     };
@@ -864,7 +881,8 @@ export class ConversationsService {
       LIMIT ${limit + 1}`)) as unknown as (ConversationRow & { sort_at: string })[];
     const page = rows.slice(0, limit);
     const viewer: Viewer = { userId: me, side, state: memberState(actor.status) };
-    const data = await Promise.all(page.map((r) => toSummary(r, viewer, this.storage)));
+    const jobWords = await this.jobWords();
+    const data = await Promise.all(page.map((r) => toSummary(r, viewer, this.storage, jobWords)));
     const last = page.at(-1);
     const [meta] = (await this.db.db.execute(sql`
       SELECT count(*) FILTER (WHERE EXISTS (
@@ -895,7 +913,7 @@ export class ConversationsService {
   async get(actor: UserActor, id: string): Promise<ConversationDetail> {
     const { row, viewer } = await this.participant(this.db.db, actor, id);
     const limits = await this.limits();
-    return toDetail(row, viewer, this.storage, limits.reenquiry_after_days);
+    return toDetail(row, viewer, this.storage, limits.reenquiry_after_days, await this.jobWords());
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -1192,7 +1210,13 @@ export class ConversationsService {
         },
       );
       const fresh = await loadConversation(tx, id, actor.userId);
-      return toDetail(fresh!, viewer, this.storage, limits.reenquiry_after_days);
+      return toDetail(
+        fresh!,
+        viewer,
+        this.storage,
+        limits.reenquiry_after_days,
+        await this.jobWords(),
+      );
     });
   }
 }
