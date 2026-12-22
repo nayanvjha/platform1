@@ -51,6 +51,16 @@ export const hashToken = (token: string) => createHash('sha256').update(token).d
 /** Props a viewer never needs: where an import came from (ids of other records). */
 const HIDDEN_PROPS = new Set(['source', 'board_item_id']);
 
+/** A thread in the shape the shared page draws. */
+const linkThread = (t: CanvasThread, signedIn: boolean): CanvasThread => ({
+  ...t,
+  comments: t.comments.map((c) => ({
+    ...c,
+    author_name: signedIn || c.author_name === null ? c.author_name : 'Someone',
+    mentions: [],
+  })),
+});
+
 interface ThreadRow {
   id: string;
   anchor_kind: 'element' | 'point';
@@ -718,12 +728,13 @@ export class CanvasCollabService {
       };
     });
     const comments = s.role === 'commenter' && (await this.features.isOn('canvas_comments'));
+    const threads = comments ? (await this.threadsOf(this.db, s.document_id, me)).data : null;
     return {
       title: doc!.title,
       role: s.role,
       version: doc!.version,
       elements,
-      threads: comments ? (await this.threadsOf(this.db, s.document_id, me)).data : null,
+      threads: threads && threads.map((t) => linkThread(t, me !== null)),
     };
   }
 
