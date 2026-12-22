@@ -1,0 +1,7 @@
+## 19 December 2026, HZ-09 consultation request, part 1 (version bump at merge)
+
+- Additive. `ConsultationCreate`, `ConsultationCreated`, `ConsultationRequest`, `ConsultationRespond`, `ConsultationStatus`, `ConsultationTimeline`, `ConsultationMode`, `ConsultationPart`, `ConsultationWindow` and their label and limit constants. New routes, 404 while `mvx_consultation` is off: `POST /conversations/consultation` (homeowner, `Idempotency-Key` required), `GET /conversations/{id}/consultation` (either participant), `POST /conversations/{id}/consultation/respond` (professional: accept a window or propose another). New table `consultation_requests` (migration 0271). Nothing existing changes shape.
+- Older apps: the request is an ordinary `text` first message, and an answer is an ordinary `text` reply. No new message kind, system event or conversation field.
+- Privacy: only the two people in the conversation can read a request; anyone else gets 404. The professional never receives the homeowner's project id, project name or phone number. Boards, plans and the brief are shared only through the existing `enquiry_project_share` grants, item by item. The request's own words are left out while staff have hidden the message that carried them. Account erasure deletes the requests the person sent.
+- Behaviour: declining the enquiry marks the open request declined. An answer and its message are written together, once.
+- Legal gate: none of its own; sharing keeps the `enquiry_project_share` gate.

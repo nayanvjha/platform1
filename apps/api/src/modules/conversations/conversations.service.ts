@@ -133,7 +133,7 @@ export class ConversationsService {
     return { userId: actor.userId, side, state: memberState(actor.status) };
   }
 
-  private async participant(runner: Runner, actor: UserActor, id: string, lock = false) {
+  async participant(runner: Runner, actor: UserActor, id: string, lock = false) {
     const row = await loadConversation(runner, id, actor.userId, lock);
     if (!row) throw new ApiError('NOT_FOUND');
     return { row, viewer: this.viewerOf(actor, row) };
@@ -1015,126 +1015,137 @@ export class ConversationsService {
     body: SendMessage,
   ): Promise<{ message: Message; replayed: boolean }> {
     const limits = await this.limits();
-    const kind = body.kind ?? 'text';
-    const result = await this.db.db.transaction(async (tx) => {
-      const { row, viewer } = await this.participant(tx, actor, id, true);
-      const me = actor.userId;
+    const result = await this.db.db.transaction((tx) => this.sendIn(tx, actor, id, body, limits));
+    if (result.firstReplyOf) await this.enqueueFirstReplyStats(result.firstReplyOf);
+    return { message: result.message, replayed: result.replayed };
+  }
 
-      // A replay of the same client_msg_id returns the stored message and does nothing else
-      // (08 line 1803): no event, no notification (13 line 308).
-      const [seen] = (await tx.execute(sql`
+  /**
+   * One message inside the caller's transaction (HZ-09: an answer to a consultation request and its
+   * message exist together or not at all). The caller enqueues J-19 for `firstReplyOf` after commit.
+   */
+  async sendIn(
+    tx: Tx,
+    actor: UserActor,
+    id: string,
+    body: SendMessage,
+    limits: Awaited<ReturnType<ConversationsService['limits']>>,
+  ): Promise<{ message: Message; replayed: boolean; firstReplyOf: string | null }> {
+    const kind = body.kind ?? 'text';
+    const { row, viewer } = await this.participant(tx, actor, id, true);
+    const me = actor.userId;
+
+    // A replay of the same client_msg_id returns the stored message and does nothing else
+    // (08 line 1803): no event, no notification (13 line 308).
+    const [seen] = (await tx.execute(sql`
         SELECT id, conversation_id FROM messages
          WHERE sender_user_id = ${me} AND client_msg_id = ${body.client_msg_id}`)) as unknown as {
-        id: string;
-        conversation_id: string;
-      }[];
-      if (seen) {
-        if (seen.conversation_id !== id) {
-          throw new ApiError('VALIDATION_FAILED', { field: 'client_msg_id', rule: 'reused' });
-        }
-        return {
-          message: toMessage(await loadMessage(tx, seen.id), me),
-          replayed: true,
-          firstReplyOf: null as string | null,
-        };
+      id: string;
+      conversation_id: string;
+    }[];
+    if (seen) {
+      if (seen.conversation_id !== id) {
+        throw new ApiError('VALIDATION_FAILED', { field: 'client_msg_id', rule: 'reused' });
       }
+      return {
+        message: toMessage(await loadMessage(tx, seen.id), me),
+        replayed: true,
+        firstReplyOf: null,
+      };
+    }
 
-      const refusal = sendRefusal({
-        status: row.status,
-        side: viewer.side,
-        activeRole: actor.activeRole,
-        senderState: viewer.state,
-        counterpartState: counterpartState(row, viewer.side),
-        blocked: row.blocked,
-        kind,
-      });
-      if (refusal) {
-        if (refusal.code === 'ROLE_REQUIRED') {
-          throw new ApiError('ROLE_REQUIRED', { required_role: refusal.requiredRole });
-        }
-        if (refusal.code === 'CONVERSATION_CLOSED') {
-          const after =
-            refusal.reason === 'declined' && viewer.side === 'homeowner' && row.declined_at
-              ? reenquiryAfter(new Date(row.declined_at), limits.reenquiry_after_days).toISOString()
-              : null;
-          throw new ApiError('CONVERSATION_CLOSED', {
-            reason: refusal.reason,
-            reenquiry_after: after,
-          });
-        }
-        throw new ApiError(refusal.code);
+    const refusal = sendRefusal({
+      status: row.status,
+      side: viewer.side,
+      activeRole: actor.activeRole,
+      senderState: viewer.state,
+      counterpartState: counterpartState(row, viewer.side),
+      blocked: row.blocked,
+      kind,
+    });
+    if (refusal) {
+      if (refusal.code === 'ROLE_REQUIRED') {
+        throw new ApiError('ROLE_REQUIRED', { required_role: refusal.requiredRole });
       }
-
-      // P12 (CONSULT-006, D-P12-04): validated, never fetched, never logged.
-      let text: string;
-      if (body.kind === 'call_link') {
-        const hosts = await this.settings.get(
-          SETTING.callLinkHosts.key,
-          SETTING.callLinkHosts.schema,
-        );
-        const result = validateCallLink(body.url, hosts);
-        if (!result.ok) throw new ApiError('CALL_LINK_INVALID', { rule: result.rule });
-        text = result.url;
-      } else {
-        text = body.body;
+      if (refusal.code === 'CONVERSATION_CLOSED') {
+        const after =
+          refusal.reason === 'declined' && viewer.side === 'homeowner' && row.declined_at
+            ? reenquiryAfter(new Date(row.declined_at), limits.reenquiry_after_days).toISOString()
+            : null;
+        throw new ApiError('CONVERSATION_CLOSED', {
+          reason: refusal.reason,
+          reenquiry_after: after,
+        });
       }
+      throw new ApiError(refusal.code);
+    }
 
-      const now = await this.dbNow(tx);
-      await this.checkMessageRate(tx, me, now, limits.messages_per_hour);
-      const messageId = await this.insertText(tx, id, me, text, body.client_msg_id, kind);
-
-      const firstReply = isFirstReply(
-        row.status,
-        viewer.side,
-        kind,
-        row.first_reply_at ? new Date(row.first_reply_at) : null,
+    // P12 (CONSULT-006, D-P12-04): validated, never fetched, never logged.
+    let text: string;
+    if (body.kind === 'call_link') {
+      const hosts = await this.settings.get(
+        SETTING.callLinkHosts.key,
+        SETTING.callLinkHosts.schema,
       );
-      const marker = sql.raw(
-        viewer.side === 'homeowner'
-          ? 'homeowner_last_read_message_id'
-          : 'professional_last_read_message_id',
-      );
-      // The professional's first text reply accepts the enquiry (ENQUIRY-005); J-19 recomputes
-      // the professional's first-reply time after commit (D-P9-14).
-      await tx.execute(sql`
+      const result = validateCallLink(body.url, hosts);
+      if (!result.ok) throw new ApiError('CALL_LINK_INVALID', { rule: result.rule });
+      text = result.url;
+    } else {
+      text = body.body;
+    }
+
+    const now = await this.dbNow(tx);
+    await this.checkMessageRate(tx, me, now, limits.messages_per_hour);
+    const messageId = await this.insertText(tx, id, me, text, body.client_msg_id, kind);
+
+    const firstReply = isFirstReply(
+      row.status,
+      viewer.side,
+      kind,
+      row.first_reply_at ? new Date(row.first_reply_at) : null,
+    );
+    const marker = sql.raw(
+      viewer.side === 'homeowner'
+        ? 'homeowner_last_read_message_id'
+        : 'professional_last_read_message_id',
+    );
+    // The professional's first text reply accepts the enquiry (ENQUIRY-005); J-19 recomputes
+    // the professional's first-reply time after commit (D-P9-14).
+    await tx.execute(sql`
         UPDATE conversations
            SET last_message_at = now(), ${marker} = ${messageId}
                ${firstReply ? sql`, status = 'active', first_reply_at = now()` : sql``}
          WHERE id = ${id}`);
 
-      const recipientSide: ParticipantSide =
-        viewer.side === 'homeowner' ? 'professional' : 'homeowner';
-      const recipientUserId =
-        recipientSide === 'homeowner' ? row.homeowner_user_id : row.pro_user_id;
-      const senderName =
-        viewer.side === 'homeowner' ? (row.ho_name ?? firstName(null)) : row.display_name;
-      await this.notifyMessage(tx, id, recipientUserId, recipientSide, senderName, me);
+    const recipientSide: ParticipantSide =
+      viewer.side === 'homeowner' ? 'professional' : 'homeowner';
+    const recipientUserId = recipientSide === 'homeowner' ? row.homeowner_user_id : row.pro_user_id;
+    const senderName =
+      viewer.side === 'homeowner' ? (row.ho_name ?? firstName(null)) : row.display_name;
+    await this.notifyMessage(tx, id, recipientUserId, recipientSide, senderName, me);
 
-      const startedAt = new Date(row.reopened_at ?? row.created_at);
-      await this.events.write(tx, { userId: me, role: viewer.side }, 'message_sent', {
-        conversation_id: id,
-        sender_role: viewer.side,
-        attachment_count: 0,
-        is_first_reply: firstReply,
-        seconds_since_enquiry: firstReply
-          ? Math.max(0, Math.floor((now.getTime() - startedAt.getTime()) / 1000))
-          : null,
-      });
-      return {
-        message: toMessage(await loadMessage(tx, messageId), me),
-        replayed: false,
-        firstReplyOf: firstReply ? row.professional_id : null,
-      };
+    const startedAt = new Date(row.reopened_at ?? row.created_at);
+    await this.events.write(tx, { userId: me, role: viewer.side }, 'message_sent', {
+      conversation_id: id,
+      sender_role: viewer.side,
+      attachment_count: 0,
+      is_first_reply: firstReply,
+      seconds_since_enquiry: firstReply
+        ? Math.max(0, Math.floor((now.getTime() - startedAt.getTime()) / 1000))
+        : null,
     });
-    if (result.firstReplyOf) await this.enqueueFirstReplyStats(result.firstReplyOf);
-    return { message: result.message, replayed: result.replayed };
+    return {
+      message: toMessage(await loadMessage(tx, messageId), me),
+      replayed: false,
+      firstReplyOf: firstReply ? row.professional_id : null,
+    };
   }
 
   /**
    * After commit: J-19 for the professional (D-P9-14). A lost enqueue is logged, not an error:
    * the next first reply recomputes the same figures from the table.
    */
-  private async enqueueFirstReplyStats(professionalId: string): Promise<void> {
+  async enqueueFirstReplyStats(professionalId: string): Promise<void> {
     try {
       await this.maintenance.add(
         FIRST_REPLY_STATS_JOB,
@@ -1170,6 +1181,10 @@ export class ConversationsService {
            SET status = 'declined', declined_at = now(), declined_reason_code = ${body.reason_code},
                declined_note = ${note}
          WHERE id = ${id}`);
+      // HZ-09: a consultation request still waiting on the professional is declined with it.
+      await tx.execute(sql`
+        UPDATE consultation_requests SET status = 'declined', responded_at = now()
+         WHERE conversation_id = ${id} AND status IN ('requested', 'proposed')`);
       await this.systemLine(tx, id, { type: 'enquiry_declined', reason_code: body.reason_code });
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: actor.userId },
