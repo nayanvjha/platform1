@@ -50,7 +50,7 @@ export const SEARCH_COPY = {
   seeAllItems: 'See all items in your projects',
   /** The groups with no match, in one sentence: "No matches in ideas, boards or products." */
   empty: (kinds: SearchEntityKind[]) => `No matches in ${orList(kinds)}.`,
-  nothing: (q: string) => `Nothing matched "${q}"`,
+  nothing: (q: string) => `Nothing matched “${q}”`,
   nothingHint: 'Check the spelling, or try fewer words.',
   failedTitle: "That didn't load",
   failedOffline: "You're offline. Reconnect to see this.",
@@ -236,11 +236,13 @@ export function UniversalSearchScreen() {
   return (
     <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
       <View style={s.head}>
-        <IconButton
-          icon="back"
-          label={SEARCH_COPY.back}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-        />
+        <View style={s.back}>
+          <IconButton
+            icon="back"
+            label={SEARCH_COPY.back}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          />
+        </View>
         <View style={s.field}>
           <SearchField
             value={q}
@@ -282,6 +284,8 @@ const s = StyleSheet.create({
     paddingRight: size.gutter,
     paddingTop: space[8],
   },
+  // Centred on the box, which grows downwards when it has a caption.
+  back: { height: size.search, justifyContent: 'center' },
   field: { flex: 1 },
   body: {
     paddingHorizontal: size.gutter,

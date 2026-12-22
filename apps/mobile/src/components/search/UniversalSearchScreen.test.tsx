@@ -259,7 +259,7 @@ describe('universal search (dp-search, C-05)', () => {
     render(<UniversalSearchScreen />);
     await type('zz');
 
-    await waitFor(() => expect(screen.getByText('Nothing matched "zz"')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Nothing matched “zz”')).toBeTruthy());
     expect(screen.getByText('Check the spelling, or try fewer words.')).toBeTruthy();
     expect(screen.queryByTestId(/^search-section-/)).toBeNull();
   });
