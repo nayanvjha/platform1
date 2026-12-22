@@ -37,6 +37,7 @@ import {
   totalsOf,
   TotalsBand,
 } from './parts';
+import { jobHref } from '@/lib/project-routes';
 
 type Load =
   | { kind: 'loading' }
@@ -117,7 +118,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
   // The viewer's own name, read before the early returns so the hook order never changes.
   const myName = useSignedInName();
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id)));
 
   if (load.kind !== 'ready') {
     return (
@@ -233,9 +234,9 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
 
   const seeNewest = () => {
     const v = stale?.newest;
-    if (!v) return router.replace(`/record/${id}` as Href);
+    if (!v) return router.replace(jobHref(id));
     return router.replace(
-      p.accepted_estimate_version ? `/record/${id}/changes/${v}` : `/record/${id}/estimate/${v}`,
+      p.accepted_estimate_version ? jobHref(id, ['changes', v]) : jobHref(id, ['estimate', v]),
     );
   };
 
@@ -253,7 +254,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
             variant="secondary"
             size="sm"
             fullWidth={false}
-            onPress={() => router.replace(`/record/${id}/estimate/${v}`)}
+            onPress={() => router.replace(jobHref(id, ['estimate', v]))}
           />
         }
       />
@@ -305,7 +306,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
             variant="secondary"
             size="sm"
             fullWidth={false}
-            onPress={() => router.replace(`/record/${id}` as Href)}
+            onPress={() => router.replace(jobHref(id))}
           />
         }
       />

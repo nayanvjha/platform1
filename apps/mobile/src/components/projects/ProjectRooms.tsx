@@ -37,6 +37,7 @@ import { RowThumb } from './ProjectThumb';
 import { RoomFacts } from './RoomFacts';
 import { ROOMS } from './rooms-copy';
 import { useLocale } from '@/lib/i18n';
+import { roomDesignHref } from '@/lib/project-routes';
 
 const enc = encodeURIComponent;
 const ROOM_TYPES = Object.keys(ROOM_LABEL) as RoomType[];
@@ -592,7 +593,7 @@ function RoomSheet({
             label={ROOMS.openDesign}
             icon="edit"
             variant="secondary"
-            onPress={() => go(`/design/${enc(room.design_project_id!)}`)}
+            onPress={() => go(roomDesignHref(room.design_project_id!))}
             testID="room-sheet-design"
           />
         ) : (

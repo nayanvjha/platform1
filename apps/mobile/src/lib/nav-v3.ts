@@ -4,6 +4,7 @@ import type { Href } from 'expo-router';
 import { currentFeatures, featureOn, useFeatureSnapshot, type Features } from './features';
 import { startChoices, type StartChoiceId } from './start-choices';
 import { SHELL } from '@/components/nav/shell-copy';
+import { jobHref, projectHref } from '@/lib/project-routes';
 
 /**
  * SMC-16 (TATVA-DOCS/50 doc 19 section 3a): navigation V3 on the phone, behind `smc_nav_v3`. With
@@ -106,6 +107,8 @@ export function createChoices(
     const c = start.get(id);
     return c ? { ...mine, route: c.route as Href } : null;
   };
+  // MB-01: with the one Moodboard entry on, the start sheet opens over the Moodboards list.
+  const moodboardEntry = featureOn(f, 'mvx_moodboard_entry') && featureOn(f, 'canvas_phone');
   if (role === 'professional') {
     add({
       id: 'portfolio',
@@ -122,6 +125,14 @@ export function createChoices(
         body: SHELL.choices.board.body,
         route: '/boards/new',
       });
+    if (moodboardEntry)
+      add({
+        id: 'moodboard',
+        icon: 'layers',
+        title: SHELL.choices.moodboard.title,
+        body: SHELL.choices.moodboard.body,
+        route: '/moodboards?start=1',
+      });
     add(
       fromStart('plan', {
         id: 'plan',
@@ -136,7 +147,7 @@ export function createChoices(
         icon: 'project',
         title: SHELL.choices.continueJob.title,
         body: ctx.latestJob.title,
-        route: { pathname: '/record/[id]', params: { id: ctx.latestJob.id } },
+        route: jobHref(ctx.latestJob.id),
       });
     return out;
   }
@@ -156,13 +167,13 @@ export function createChoices(
       body: SHELL.choices.inspiration.body,
     }),
   );
-  if (boards)
+  if (boards || moodboardEntry)
     add({
       id: 'moodboard',
       icon: 'dashboard',
       title: SHELL.choices.moodboard.title,
       body: SHELL.choices.moodboard.body,
-      route: '/boards/new',
+      route: moodboardEntry ? '/moodboards?start=1' : '/boards/new',
     });
   add(
     fromStart('professional', {
@@ -186,7 +197,7 @@ export function createChoices(
       icon: 'project',
       title: SHELL.choices.continue.title,
       body: ctx.latestProject.name,
-      route: { pathname: '/home-projects/[id]', params: { id: ctx.latestProject.id } },
+      route: projectHref(ctx.latestProject.id),
     });
   else if (ctx.projectsOn)
     add({
