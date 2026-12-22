@@ -14,6 +14,8 @@ import {
   DirectoryQuery,
   type DirectoryList,
   ListProfessionalsQuery,
+  LookQuery,
+  type LookResults,
   SearchProfessionalsBody,
   type CanonicalSlug,
   type ProfessionalCount,
@@ -34,6 +36,7 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { ENV, type Env } from '../../config/env';
 import { DirectoryService } from './directory.service';
 import { DiscoveryService } from './discovery.service';
+import { ForLookService } from './for-look.service';
 import { PublicService } from './public.service';
 
 /**
@@ -47,6 +50,9 @@ const L13 = {
   key: 'ip',
   limitSetting: 'search_per_ip_min',
 } as const;
+
+/** INT-03: each look reads photos for every result, so it has its own smaller bucket. */
+const LOOK_LIMIT = { id: 'discovery.for-look', limit: 30, windowS: 60, key: 'ip' } as const;
 
 /** L-14 (08 §1.13): 60 per minute per IP across the profile and project reads. */
 export const L14 = {
@@ -64,6 +70,7 @@ export class DiscoveryController {
     private readonly discovery: DiscoveryService,
     private readonly publicReads: PublicService,
     private readonly directoryReads: DirectoryService,
+    private readonly lookReads: ForLookService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -111,6 +118,20 @@ export class DiscoveryController {
     const origin = req.get('origin');
     if (origin && !this.env.ADMIN_ORIGINS.includes(origin)) throw new ApiError('CSRF_REJECTED');
     return this.directoryReads.directory(req.actor, body);
+  }
+
+  /** INT-03: professionals for a board or photo (404 while `mvx_look_search` is off). */
+  @Post('for-look')
+  @HttpCode(200)
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(LOOK_LIMIT)
+  forLook(
+    @Body(new ZodPipe(LookQuery)) body: LookQuery,
+    @Req() req: ActorRequest,
+  ): Promise<LookResults> {
+    const origin = req.get('origin');
+    if (origin && !this.env.ADMIN_ORIGINS.includes(origin)) throw new ApiError('CSRF_REJECTED');
+    return this.lookReads.forLook(req.actor, body);
   }
 
   /** HZ-02: the owner's profile as clients would see it, listed or not (404 while off). */

@@ -42,6 +42,8 @@ export interface DiscoveryFilter {
    * (`professionalCompleteSql`). Absent or false keeps the old scope.
    */
   completeOnly?: boolean;
+  /** INT-03: only professionals who work in an area of this city. */
+  citySlug?: string | null;
   /**
    * HZ-06 directory v2 hard filters (`POST /professionals/directory` only). They exclude and never
    * rank; absent keeps the old scope, so the older routes are unchanged.
@@ -131,8 +133,11 @@ export async function setTextThresholds(sql: Sql, text: TextMatch): Promise<void
                    set_config('pg_trgm.similarity_threshold', ${String(text.similarity)}, true)`;
 }
 
-/** The rows the filter selects, with their sort keys (k0 to k3). */
-function scoped(sql: Sql, f: DiscoveryFilter): Fragment {
+/**
+ * The rows the filter selects, with their sort keys (k0 to k3). INT-03 orders the same scope its
+ * own way, so "who may appear" has one definition.
+ */
+export function scoped(sql: Sql, f: DiscoveryFilter): Fragment {
   const holds = (category: Fragment) => sql`(
     pr.primary_category_id = ${category}
     OR EXISTS (SELECT 1 FROM professional_categories hc
@@ -177,6 +182,14 @@ function scoped(sql: Sql, f: DiscoveryFilter): Fragment {
                               AND fl.locality_id = ANY(${f.localityIds as string[]}::uuid[]))`
       }
       ${f.yearsMin === null ? sql`` : sql`AND pr.years_experience >= ${f.yearsMin}`}
+      ${
+        f.citySlug
+          ? sql`AND EXISTS (SELECT 1 FROM professional_localities cl
+                              JOIN localities loc ON loc.id = cl.locality_id
+                             WHERE cl.professional_id = pr.id AND loc.active
+                               AND loc.city_slug = ${f.citySlug})`
+          : sql``
+      }
       ${f.v2 ? v2Filters(sql, f.v2) : sql``}
       ${
         f.viewerId

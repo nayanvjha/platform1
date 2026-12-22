@@ -584,6 +584,7 @@ export const SETTING = {
   mvxDirectoryV2Features: { key: 'features.mvx_directory_v2', schema: FeatureSwitchSetting },
   /** HZ-06: saved directory searches (seed 421). */
   mvxSavedSearchesFeatures: { key: 'features.mvx_saved_searches', schema: FeatureSwitchSetting },
+  mvxLookSearchFeatures: { key: 'features.mvx_look_search', schema: FeatureSwitchSetting },
   /** SMC-10 (D-SMC-12): no row until the founder picks the windows; read with `getOptional`. */
   searchBudgetAmountBands: {
     key: 'search.budget_amount_bands',

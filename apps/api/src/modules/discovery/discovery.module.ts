@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
+import { BoardAccess } from '../boards/board-access';
 import { DirectoryService } from './directory.service';
+import { ForLookService } from './for-look.service';
 import { DiscoveryController } from './discovery.controller';
 import { DiscoveryService } from './discovery.service';
 import {
@@ -23,7 +25,7 @@ import { DiscoveryRevisionService } from './revision.service';
     PublicImagesController,
     SavedSearchesController,
   ],
-  providers: [DiscoveryService, DiscoveryRevisionService, PublicService, DirectoryService, SavedSearchesService],
+  providers: [DiscoveryService, DiscoveryRevisionService, PublicService, DirectoryService, SavedSearchesService, ForLookService, BoardAccess],
   exports: [DiscoveryService, PublicService],
 })
 export class DiscoveryModule {}

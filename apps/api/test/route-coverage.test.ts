@@ -870,6 +870,7 @@ describe('route coverage', () => {
       'POST /api/v1/pro-documents/:id/new-version session',
       'POST /api/v1/pro-documents/:id/send session',
       'POST /api/v1/professionals/directory optional',
+      'POST /api/v1/professionals/for-look optional',
       'POST /api/v1/professionals/me session',
       'POST /api/v1/professionals/me/categories session',
       'POST /api/v1/professionals/me/portfolio-projects session',

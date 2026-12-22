@@ -270,6 +270,7 @@ export const FeatureFlagId = z.enum([
   'mvx_directory_v2',
   // HZ-06 saved searches (TATVA-MVP-EXPERIENCE).
   'mvx_saved_searches',
+  'mvx_look_search',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -2010,6 +2011,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_saved_searches')],
     testingDefault: false,
     note: 'HZ-06: a signed-in member keeps up to 10 named directory searches (GET, POST, DELETE /me/saved-searches) holding the directory v2 filters, to run the same search again. Private to the member, never used to rank anyone, deleted with the account. Needs the directory v2 switch to be useful. Off everywhere (seed 421) until the phone walk passes. No legal gate.',
+  },
+  {
+    id: 'mvx_look_search',
+    title: 'Find professionals for this look',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_look_search')],
+    testingDefault: false,
+    note: 'INT-03: POST /professionals/for-look turns a board or a public photo into plain filters (trade, city, styles, budget band) and lists public professionals with counted reasons. City and trade filter; style and budget only order; nobody pays to rank. Nothing is sent to anyone and nothing is stored. Off everywhere (seed 422) until the phone walk passes. No legal gate.',
   },
 ];
 

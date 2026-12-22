@@ -1,0 +1,276 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  DIRECTORY_BUDGET_LABEL,
+  LOOK_DEFAULT_TRADE,
+  LOOK_PAGE_MAX,
+  LOOK_SORT_LINE,
+  LOOK_STYLE_MAX,
+  type LookQuery,
+  type LookResult,
+  type LookResults,
+  type LookUnmatched,
+  type ProBudgetBand,
+} from '@tatva/contracts';
+import {
+  type DbHandle,
+  imagePublicSql,
+  notBlockedSql,
+  projectPublicSql,
+} from '@tatva/db';
+import type { Storage } from '@tatva/storage';
+import type { Sql } from 'postgres';
+import type { Actor } from '../../common/access/access.guard';
+import { ApiError } from '../../common/errors/api-error';
+import { DB, STORAGE } from '../../infra/infra.module';
+import { BoardAccess } from '../boards/board-access';
+import { SETTING } from '../settings/keys';
+import { SettingsService } from '../settings/settings.service';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { loadCards } from './cards';
+import { categoryId } from './discovery.service';
+import { publicImage, type PublicFile } from './images';
+import { scoped } from './query';
+
+/** PostgreSQL `query_canceled` (statement timeout). */
+const QUERY_CANCELED = '57014';
+
+interface Row {
+  id: string;
+  is_primary: boolean;
+  styled_projects: number;
+  project_styles: string[] | null;
+  declared_styles: string[] | null;
+  budget_ok: boolean;
+  budget_any: boolean;
+  total: number;
+}
+
+const joinWords = (names: readonly string[]) =>
+  names.length <= 1
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+const notFound = () => new ApiError('NOT_FOUND');
+
+const titleCase = (slug: string) =>
+  slug
+    .split('-')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+
+/**
+ * INT-03: professionals for a look. The look is styles read from the member's own board or from a
+ * public photo (or the chips they kept). Only listed professionals, never a blocked pair, never the
+ * member themself. City and trade exclude; style and budget order; every reason is counted from
+ * records. Nothing is sent, stored or logged.
+ */
+@Injectable()
+export class ForLookService {
+  constructor(
+    @Inject(DB) private readonly db: DbHandle,
+    @Inject(STORAGE) private readonly storage: Storage,
+    private readonly settings: SettingsService,
+    private readonly flags: FeatureFlagsService,
+    private readonly boards: BoardAccess,
+  ) {}
+
+  async forLook(actor: Actor | undefined, body: LookQuery): Promise<LookResults> {
+    if (!(await this.flags.isOn('mvx_look_search'))) throw notFound();
+    const viewerId = actor?.kind === 'user' ? actor.userId : null;
+    // Another member's board reads 404, as every board route does.
+    if (body.board_id) {
+      if (!viewerId) throw notFound();
+      await this.boards.assertOn();
+      const collab = await this.flags.isOn('mvx_board_collab');
+      await this.boards.accessible(this.db.db, viewerId, body.board_id, 'viewer', collab);
+    }
+    const [timeouts, gate] = await Promise.all([
+      this.settings.get(SETTING.discoveryTimeouts.key, SETTING.discoveryTimeouts.schema),
+      this.settings.get(SETTING.mvxProGateFeatures.key, SETTING.mvxProGateFeatures.schema),
+    ]);
+    try {
+      return (await this.db.sql.begin('read only', async (tx) => {
+        await tx`SELECT set_config('statement_timeout', ${String(timeouts.statement_ms)}, true)`;
+        return this.read(tx as unknown as Sql, viewerId, body, gate.enabled);
+      })) as LookResults;
+    } catch (err) {
+      if ((err as { code?: string }).code === QUERY_CANCELED)
+        throw new ApiError('SERVICE_UNAVAILABLE', {}, undefined, { 'Retry-After': '5' });
+      throw err;
+    }
+  }
+
+  private async read(
+    sql: Sql,
+    viewerId: string | null,
+    body: LookQuery,
+    completeOnly: boolean,
+  ): Promise<LookResults> {
+    const trade = await categoryId(sql, body.trade ?? LOOK_DEFAULT_TRADE);
+    const [tradeRow] = await sql<{ slug: string; name: string }[]>`
+      SELECT slug, name FROM categories WHERE id = ${trade}`;
+    const city = body.city ?? null;
+    const styleIds = body.style_ids ?? (await this.stylesOf(sql, viewerId, body));
+    const styles = styleIds.length
+      ? await sql<{ id: string; name: string }[]>`
+          SELECT id, name FROM styles WHERE id = ANY(${styleIds}::uuid[])
+           ORDER BY array_position(${styleIds}::uuid[], id)`
+      : [];
+    const ids = styles.map((s) => s.id);
+    const band = body.budget_band ?? null;
+    const limit = body.limit ?? LOOK_PAGE_MAX;
+    const publicProject = sql.unsafe(projectPublicSql('mp', 'pr', 'u'));
+    const rows = await sql<Row[]>`
+      SELECT t.*, count(*) OVER ()::int AS total, bool_or(t.budget_ok) OVER () AS budget_any
+        FROM (
+          SELECT pr.id, pr.last_portfolio_published_at AS recent,
+                 (s.k0 = 0) AS is_primary,
+                 (SELECT count(*)::int FROM portfolio_projects mp
+                   WHERE mp.professional_id = pr.id AND ${publicProject}
+                     AND EXISTS (SELECT 1 FROM portfolio_project_styles s
+                                  WHERE s.project_id = mp.id
+                                    AND s.style_id = ANY(${ids}::uuid[]))) AS styled_projects,
+                 (SELECT array_agg(DISTINCT st.name) FROM portfolio_projects mp
+                    JOIN portfolio_project_styles s ON s.project_id = mp.id
+                    JOIN styles st ON st.id = s.style_id
+                   WHERE mp.professional_id = pr.id AND ${publicProject}
+                     AND s.style_id = ANY(${ids}::uuid[])) AS project_styles,
+                 (SELECT array_agg(st.name ORDER BY st.name) FROM professional_styles d
+                    JOIN styles st ON st.id = d.style_id
+                   WHERE d.professional_id = pr.id
+                     AND d.style_id = ANY(${ids}::uuid[])) AS declared_styles,
+                 COALESCE(${band}::text = ANY(pr.budget_bands), false) AS budget_ok
+            FROM (${scoped(sql, {
+              categoryId: trade,
+              localityIds: [],
+              yearsMin: null,
+              text: null,
+              viewerId,
+              completeOnly,
+              citySlug: city,
+            })}) s
+            JOIN professionals pr ON pr.id = s.id
+            JOIN users u ON u.id = pr.user_id
+            JOIN categories c ON c.id = ${trade}
+           -- A trade that needs a registration counts only after it is checked, as on the card.
+           WHERE (c.requires_registration IS NULL OR pr.coa_checked_at IS NOT NULL)
+             ${viewerId ? sql`AND pr.user_id <> ${viewerId}::uuid` : sql``}
+        ) t
+       ORDER BY t.styled_projects DESC,
+                COALESCE(array_length(t.declared_styles, 1), 0) DESC,
+                t.budget_ok DESC, t.recent DESC NULLS LAST, t.id
+       LIMIT ${limit}`;
+
+    const cards = await loadCards(
+      sql,
+      this.storage,
+      rows.map((r) => r.id),
+    );
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const cityRow = city ? { slug: city, name: titleCase(city) } : null;
+    const results: LookResult[] = [];
+    for (const card of cards) {
+      const r = byId.get(card.id)!;
+      const reasons: string[] = [];
+      if (r.styled_projects > 0)
+        reasons.push(
+          `Portfolio has ${r.styled_projects} ${r.styled_projects === 1 ? 'project' : 'projects'} tagged ${joinWords(r.project_styles ?? [])}`,
+        );
+      else if (r.declared_styles?.length)
+        reasons.push(`Lists ${joinWords(r.declared_styles)} as a style they work in`);
+      if (cityRow) reasons.push(`Works in ${cityRow.name}`);
+      if (band && r.budget_ok)
+        reasons.push(
+          `Takes ${DIRECTORY_BUDGET_LABEL[band as ProBudgetBand].toLowerCase()} projects`,
+        );
+      reasons.push(
+        r.is_primary
+          ? `${tradeRow!.name} is their main trade`
+          : `Also works as ${tradeRow!.name}`,
+      );
+      results.push({
+        card,
+        reasons: reasons.slice(0, 3),
+        photos: await this.photos(sql, card.id, ids, card.display_name),
+      });
+    }
+
+    const unmatched: LookUnmatched[] = [];
+    // Ordered by style first, so when the first one matches nothing, nobody does.
+    const top = rows[0];
+    if (top && ids.length && !top.styled_projects && !top.declared_styles?.length)
+      unmatched.push('style');
+    if (top && band && !top.budget_any) unmatched.push('budget_band');
+    return {
+      results,
+      total: top?.total ?? 0,
+      applied: { trade: tradeRow!, city: cityRow, styles, budget_band: band },
+      unmatched,
+      sorted_by: LOOK_SORT_LINE,
+      ranking_version: 1,
+    };
+  }
+
+  /** The five commonest styles of the look's photos, from their public projects. */
+  private async stylesOf(sql: Sql, viewerId: string | null, body: LookQuery): Promise<string[]> {
+    const open = sql.unsafe(imagePublicSql('si', 'f', 'sp', 'spr', 'su'));
+    const notBlocked = viewerId
+      ? sql`AND ${sql.unsafe(notBlockedSql('viewer.id', 'spr.user_id'))}`
+      : sql``;
+    if (body.portfolio_image_id) {
+      const rows = await sql<{ style_id: string | null }[]>`
+        SELECT s.style_id
+          FROM (SELECT ${viewerId}::uuid AS id) viewer
+          JOIN portfolio_images si ON si.id = ${body.portfolio_image_id}
+          JOIN files f ON f.id = si.file_id
+          JOIN portfolio_projects sp ON sp.id = si.project_id
+          JOIN professionals spr ON spr.id = sp.professional_id
+          JOIN users su ON su.id = spr.user_id
+          LEFT JOIN portfolio_project_styles s ON s.project_id = sp.id
+         WHERE ${open} ${notBlocked}
+         ORDER BY s.style_id`;
+      if (rows.length === 0) throw notFound();
+      return rows.flatMap((r) => (r.style_id ? [r.style_id] : [])).slice(0, LOOK_STYLE_MAX);
+    }
+    if (body.board_id) {
+      const rows = await sql<{ style_id: string }[]>`
+        SELECT s.style_id
+          FROM (SELECT ${viewerId}::uuid AS id) viewer
+          JOIN board_items bi ON bi.board_id = ${body.board_id} AND bi.kind = 'idea'
+          JOIN portfolio_images si ON si.id = bi.portfolio_image_id
+          JOIN files f ON f.id = si.file_id
+          JOIN portfolio_projects sp ON sp.id = si.project_id
+          JOIN professionals spr ON spr.id = sp.professional_id
+          JOIN users su ON su.id = spr.user_id
+          JOIN portfolio_project_styles s ON s.project_id = sp.id
+         WHERE ${open} ${notBlocked}
+         GROUP BY s.style_id
+         ORDER BY count(*) DESC, s.style_id
+         LIMIT ${LOOK_STYLE_MAX}`;
+      return rows.map((r) => r.style_id);
+    }
+    return [];
+  }
+
+  private async photos(sql: Sql, professionalId: string, styleIds: string[], name: string) {
+    const files = await sql<PublicFile[]>`
+      SELECT f.id, f.variants, f.variants_meta
+        FROM professionals pr
+        JOIN users u ON u.id = pr.user_id
+        JOIN portfolio_projects pp ON pp.professional_id = pr.id
+        JOIN portfolio_images pi ON pi.project_id = pp.id
+        JOIN files f ON f.id = pi.file_id
+       WHERE pr.id = ${professionalId}
+         AND ${sql.unsafe(imagePublicSql('pi', 'f', 'pp', 'pr', 'u'))}
+       ORDER BY EXISTS (SELECT 1 FROM portfolio_project_styles s
+                         WHERE s.project_id = pp.id AND s.style_id = ANY(${styleIds}::uuid[])) DESC,
+                pp.published_at DESC NULLS LAST, pi.sort_order, pi.id
+       LIMIT 3`;
+    const out = [];
+    for (const f of files) {
+      const image = await publicImage(this.storage, f, 'thumb', `Work by ${name}`);
+      if (image) out.push(image);
+    }
+    return out;
+  }
+}
