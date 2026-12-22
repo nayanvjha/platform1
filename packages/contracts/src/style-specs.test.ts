@@ -10,9 +10,11 @@ import {
 } from './room-types';
 import {
   AUTO_STYLE,
+  PLAIN_STYLE_SWATCHES,
   STYLE_SLUGS,
   STYLE_SPECS,
   StyleSpec,
+  styleSwatch,
   type StyleSpec as Spec,
 } from './style-specs';
 
@@ -165,5 +167,39 @@ describe('seed 064 equals STYLE_SPECS', () => {
       const spec = STYLE_SPECS.find((s) => s.slug === m[1])!;
       expect(m[3]!.split(', ').map((x) => x.replace(/'/g, ''))).toEqual(spec.best_room_types);
     }
+  });
+});
+
+describe('D-MVX-STYLES: every published style has a colour strip', () => {
+  /** The 17 taxonomy styles the seeds create (010 and 064). */
+  const seeded = ['warm-modern', 'contemporary', ...STYLE_SLUGS];
+
+  it('gives all 17 styles 3 to 5 hex colours, from the stored spec first', () => {
+    expect(new Set(seeded).size).toBe(17);
+    for (const slug of seeded) {
+      const swatch = styleSwatch(slug, STYLE_SPECS.find((s) => s.slug === slug)?.swatch);
+      expect(swatch.length, slug).toBeGreaterThanOrEqual(3);
+      expect(swatch.length, slug).toBeLessThanOrEqual(5);
+      for (const hex of swatch) expect(hex).toMatch(/^#[0-9a-f]{6}$/);
+    }
+    expect(styleSwatch('japandi', ['#111111', '#222222', '#333333'])).toEqual([
+      '#111111',
+      '#222222',
+      '#333333',
+    ]);
+    expect(styleSwatch('unknown', null)).toEqual([]);
+  });
+
+  it('keeps the plain styles out of the library enum, which installed apps parse strictly', () => {
+    for (const slug of Object.keys(PLAIN_STYLE_SWATCHES)) {
+      expect(STYLE_SLUGS as readonly string[]).not.toContain(slug);
+    }
+  });
+
+  it('repeats no strip between two styles', () => {
+    const strips = seeded.map((slug) =>
+      styleSwatch(slug, STYLE_SPECS.find((s) => s.slug === slug)?.swatch).join(),
+    );
+    expect(new Set(strips).size).toBe(17);
   });
 });

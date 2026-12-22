@@ -1,3 +1,4 @@
+import { JobReviewCard } from '@/components/reviews/JobReviewCard';
 import {
   FORMER_PROFESSIONAL_NAME,
   REASON_MAX,
@@ -534,6 +535,16 @@ export function ProjectHomeScreen({
               }
             />
           </View>
+        ) : null}
+        {p.status === 'handover' || p.status === 'closed' ? (
+          // HZ-05: the job's review lives inside the job (P11); nothing while `mvx_reviews` is off.
+          <JobReviewCard
+            style={styles.block}
+            projectId={p.id}
+            jobTitle={p.title}
+            proName={p.professional_name}
+            offline={offline}
+          />
         ) : null}
         {!pro && p.status === 'handover' ? (
           <View style={styles.block} testID="needs-handover">

@@ -668,6 +668,25 @@ export class ReportsAdminService {
           },
         };
       }
+      case 'review': {
+        // HZ-05: the review's job, rating and state; staff decide it in Reviews (SCR-82).
+        const v = await one<{ title: string; rating: number; status: string }>(
+          tx,
+          sql`SELECT j.title, r.rating, r.status
+                FROM professional_reviews r JOIN projects j ON j.id = r.project_id
+               WHERE r.id = ${r.target_id}`,
+        );
+        if (!v) throw new ApiError('NOT_FOUND');
+        return {
+          target: {
+            type: 'review',
+            review_id: r.target_id,
+            project_title: v.title,
+            rating: v.rating,
+            status: v.status,
+          },
+        };
+      }
       case 'project': {
         // Scenario 2 W4.01: the job's title and status; staff open ADM-PR-01 for the rest.
         const j = await one<{ title: string; status: string }>(
@@ -849,12 +868,19 @@ export class ReportsAdminService {
       } else {
         if (body.action === 'hide') {
           // BF-140: a plan comment is not hideable by staff until DS-066 (`allowedDecisions`).
-          if (r.target_type === 'plan_comment' || r.target_type === 'project') {
+          if (
+            r.target_type === 'plan_comment' ||
+            r.target_type === 'project' ||
+            r.target_type === 'review'
+          ) {
             throw new ApiError('INVALID_STATE');
           }
           change = await this.moderation.hideTarget(
             tx,
-            r.target_type as Exclude<ReportTargetType, 'user' | 'plan_comment' | 'project'>,
+            r.target_type as Exclude<
+              ReportTargetType,
+              'user' | 'plan_comment' | 'project' | 'review'
+            >,
             r.target_id,
             body.reason_code,
           );

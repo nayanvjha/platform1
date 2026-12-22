@@ -52,6 +52,12 @@ export const ReportTarget = z.enum([
    * is the subject; a job is never held.
    */
   'project',
+  /**
+   * HZ-05 (0275): a published review of a professional, by its id. The review's author is the
+   * subject; a review is never auto-held by reports (it has its own held and dispute path), so
+   * reports only raise severity and staff decide in Reviews.
+   */
+  'review',
 ]);
 export type ReportTarget = z.infer<typeof ReportTarget>;
 
@@ -63,6 +69,11 @@ export const ReportReason = z.enum([
   'copyright',
   'inappropriate',
   'other',
+  /**
+   * PT-10 (0284): "Shows my home or my details". Holds the content at once (FR-4). Refused by the
+   * API while `mvx_moderation_v2` is off. Only ever sent by members and read by the console.
+   */
+  'privacy',
 ]);
 export type ReportReason = z.infer<typeof ReportReason>;
 

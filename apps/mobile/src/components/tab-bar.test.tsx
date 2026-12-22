@@ -63,3 +63,32 @@ describe('floating tab bar (D-TB-01)', () => {
     expect(tabBarHeight({ top: 0, left: 0, right: 0, bottom: 0 })).toBe(8 + 64 + 12);
   });
 });
+
+// UX-02 FR-6 and AC-8: Create is a button (it opens a sheet), and every item says its place.
+describe('tab bar names for TalkBack (UX-02)', () => {
+  it('reads "Home, tab, 1 of 3"; Create is a button with no selected state', () => {
+    const routes = [
+      { key: 'home-1', name: 'home' },
+      { key: 'create-1', name: 'create' },
+      { key: 'projects-1', name: 'projects' },
+    ];
+    const descriptors = {
+      'home-1': { options: { title: 'Home' } },
+      'create-1': { options: { title: 'Create' } },
+      'projects-1': { options: { title: 'Projects' } },
+    };
+    const props = {
+      state: { index: 0, routes, key: 'tabs', routeNames: routes.map((r) => r.name), type: 'tab' },
+      descriptors,
+      navigation: { emit: jest.fn(() => ({ defaultPrevented: false })), navigate: jest.fn() },
+      insets: { top: 0, left: 0, right: 0, bottom: 0 },
+    } as unknown as Parameters<typeof FloatingTabBar>[0];
+    render(<FloatingTabBar {...props} />);
+    const home = screen.getByRole('tab', { name: 'Home' });
+    expect(home.props.accessibilityValue).toEqual({ text: '1 of 3' });
+    const create = screen.getByRole('button', { name: 'Create' });
+    expect(create.props.accessibilityState).toEqual({});
+    expect(create.props.accessibilityValue).toEqual({ text: '2 of 3' });
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
+  });
+});

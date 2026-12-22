@@ -78,7 +78,50 @@ export function ProjectThumb({
   );
 }
 
+/**
+ * The project's cover across the page (prototype 10, founder approved 21 Dec 2026, 05c): the
+ * place, not a folder. Nothing is drawn while there is no cover or it does not load.
+ */
+export function ProjectCover({
+  id,
+  hasCover,
+  token,
+}: {
+  id: string;
+  hasCover: boolean;
+  token: string | null;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (!hasCover || !token || failed) return null;
+  return (
+    <View style={styles.cover}>
+      <Image
+        source={[
+          {
+            uri: `${API_BASE_URL}/home-projects/${encodeURIComponent(id)}/cover/image?variant=display`,
+            headers: { Authorization: `Bearer ${token}` },
+          },
+        ]}
+        style={StyleSheet.absoluteFill}
+        resizeMode="cover"
+        accessibilityIgnoresInvertColors
+        accessible={false}
+        onError={() => setFailed(true)}
+        testID="project-cover-wide"
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  // Wide, inside the page's column, with the photo corners (05c).
+  cover: {
+    width: '100%',
+    aspectRatio: 1 / 0.62,
+    borderRadius: radius.img,
+    backgroundColor: color.bgSunken,
+    overflow: 'hidden',
+  },
   thumb: {
     width: 48,
     height: 48,

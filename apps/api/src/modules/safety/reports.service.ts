@@ -4,6 +4,7 @@ import {
   autoHideOutcome,
   distinctReporters,
   holdReason,
+  holdThreshold,
   initialSeverity,
   ntf15DedupeKey,
   ntf15PortfolioProjectAutoHidden,
@@ -32,6 +33,7 @@ import { IdempotencyService } from '../../common/idempotency/idempotency.service
 import { DB } from '../../infra/infra.module';
 import { NotificationService } from '../notifications/notification.service';
 import { SETTING } from '../settings/keys';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
 import { otherParticipant, visibleTo } from './visibility';
 
@@ -51,7 +53,7 @@ interface Resolved {
 
 /** The report target as `moderation_target` names it (07 §4). */
 const MODERATION_TARGET: Record<
-  Exclude<ReportTarget, 'user' | 'board' | 'ai_output' | 'library_design' | 'project'>,
+  Exclude<ReportTarget, 'user' | 'board' | 'ai_output' | 'library_design' | 'project' | 'review'>,
   string
 > = {
   message: 'message',
@@ -79,6 +81,7 @@ export class ReportsService {
     private readonly audit: AuditService,
     private readonly events: ServerEventsService,
     private readonly notifications: NotificationService,
+    private readonly flags: FeatureFlagsService,
   ) {}
 
   private limits() {
@@ -96,6 +99,9 @@ export class ReportsService {
   ): Promise<{ status: number; body: ReportCreated; replayed: boolean }> {
     const problem = reportNoteProblem(body.reason, body.note);
     if (problem) throw new ApiError('VALIDATION_FAILED', { field: 'note', rule: problem });
+    // PT-10: the privacy reason exists only while moderation v2 is on; off, reporting is unchanged.
+    if (body.reason === 'privacy' && !(await this.flags.isOn('mvx_moderation_v2')))
+      throw new ApiError('VALIDATION_FAILED', { field: 'reason', rule: 'not_available' });
     const limits = await this.limits();
     try {
       return await this.db.db.transaction((tx) =>
@@ -363,6 +369,21 @@ export class ReportsService {
           subjectUserId: j.homeowner === me ? j.pro : j.homeowner,
         };
       }
+      case 'review': {
+        // HZ-05: a published review of a professional, by its id, while `mvx_reviews` is on. Its
+        // author is the subject and gets SELF_TARGET; held, removed or unknown reviews are 404 (a
+        // report never confirms a hidden review exists). The professional uses the dispute route.
+        const sw = SETTING.mvxReviewsFeatures;
+        if (!(await this.settings.get(sw.key, sw.schema)).enabled) throw new ApiError('NOT_FOUND');
+        const r = await one<{ author: string; pro: string; published: boolean }>(sql`
+          SELECT r.author_user_id AS author, pr.user_id AS pro, r.status = 'published' AS published
+            FROM professional_reviews r
+            JOIN professionals pr ON pr.id = r.professional_id AND pr.deleted_at IS NULL
+           WHERE r.id = ${body.target_id!}`);
+        if (!r || !r.published) throw new ApiError('NOT_FOUND');
+        if (r.author === me || r.pro === me) throw new ApiError('SELF_TARGET');
+        return { targetType: 'review', targetId: body.target_id!, subjectUserId: r.author };
+      }
       case 'user': {
         const u = await one<{ user_id: string }>(
           body.professional_id
@@ -435,7 +456,12 @@ export class ReportsService {
       reason: ReportReason;
     }[];
     const distinct = distinctReporters(open.map((r) => r.reporter_user_id));
-    const outcome = autoHideOutcome(t.targetType, distinct, threshold, alreadyHeld);
+    // PT-10 FR-4: a privacy report holds at once; the others wait for the distinct-reporter threshold.
+    const needed = holdThreshold(
+      open.map((r) => r.reason),
+      threshold,
+    );
+    const outcome = autoHideOutcome(t.targetType, distinct, needed, alreadyHeld);
     if (outcome === 'none') return;
 
     await tx.execute(sql`
@@ -451,6 +477,7 @@ export class ReportsService {
       t.targetType === 'ai_output' ||
       t.targetType === 'library_design' ||
       t.targetType === 'project' ||
+      t.targetType === 'review' ||
       t.subjectUserId === null
     )
       return;

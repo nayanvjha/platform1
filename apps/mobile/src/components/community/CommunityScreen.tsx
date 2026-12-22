@@ -4,6 +4,7 @@ import { useRootBar } from '@/components/AccountAvatar';
 import { DiscoverView } from '@/components/discovery/DiscoverView';
 import { Screen } from '@/components/Screen';
 import { SegmentTabs } from '@/components/SegmentTabs';
+import { Text } from '@/components/Text';
 import { COMMUNITY } from './community-tab-copy';
 import { CommunityProjects } from './CommunityProjects';
 
@@ -22,11 +23,16 @@ export function CommunityScreen() {
   const rootBar = useRootBar();
   const segment = communitySegment(useLocalSearchParams<{ segment?: string }>().segment);
   const tabs = (
-    <SegmentTabs
-      items={SEGMENTS}
-      value={segment}
-      onChange={(s) => router.setParams({ segment: s })}
-    />
+    <>
+      <Text variant="body" tone="secondary" testID="community-line">
+        {COMMUNITY.line}
+      </Text>
+      <SegmentTabs
+        items={SEGMENTS}
+        value={segment}
+        onChange={(s) => router.setParams({ segment: s })}
+      />
+    </>
   );
   if (segment === 'professionals') return <DiscoverView title={COMMUNITY.title} header={tabs} />;
   return (
