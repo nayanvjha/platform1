@@ -82,6 +82,7 @@ import {
   redoStep,
   retryDelay,
   SAVE_DEBOUNCE_MS,
+  ITEM_LOCKED,
   PICTURE_GONE,
   SAVE_WORDS,
   saveFailed,
@@ -491,6 +492,11 @@ export function CanvasEditor({
             conflicts: { id: string; field: string }[];
             elements: never[];
           };
+          // MB-04: someone locked the item first. There is nothing to choose: it stays where it is.
+          if (r.details?.reason === 'locked') {
+            setPasteNote(ITEM_LOCKED);
+            return update((s) => keepTheirs(conflicted(s, d)));
+          }
           return update((s) => conflicted(s, d));
         }
         const { element_id, reason } = r.details ?? {};

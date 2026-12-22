@@ -48,6 +48,8 @@ import { briefElements, insertSceneElements } from './canvas-brief';
 import { MEMBER_DOCUMENT } from './canvas-template-sql';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
+/** MB-04: the fields that say where an item is; a locked item keeps them. */
+const PLACE_FIELDS = ['x', 'y', 'w', 'h', 'rotation', 'parent_id'] as const;
 /** W2.03: the parent of an imported picture is the frame imported with it (the first element). */
 const IMPORT_FRAME = 'import:frame';
 const json = <T>(v: unknown): T => (typeof v === 'string' ? (JSON.parse(v) as T) : (v as T));
@@ -467,6 +469,8 @@ export class CanvasDocumentsService {
     id: string,
     batch: CanvasOpBatch,
     trusted?: ReadonlySet<string>,
+    /** `locks: false` for the live service only: its ops are a difference, not what each person did. */
+    options: { locks?: boolean } = {},
   ): Promise<CanvasOpResult> {
     await this.assertOn();
     const limits = await this.limits();
@@ -476,6 +480,7 @@ export class CanvasDocumentsService {
         what: 'ops_per_batch',
       });
     const pages = await this.features.isOn('smc_templates');
+    const locks = options.locks !== false && (await this.features.isOn('mvx_moodboard_editing'));
     return this.db.transaction(async (tx) => {
       const { doc, role } = await this.access(tx, actor.userId, id, 'edit', true);
       if (batch.base_version > doc.version)
@@ -517,7 +522,8 @@ export class CanvasDocumentsService {
           what: 'elements_per_document',
         });
       let deletedByEditor = 0;
-      for (const o of batch.ops)
+      for (const o of batch.ops) {
+        if (locks) this.checkUnlocked(o, byId, doc.version);
         await this.applyOne(
           tx,
           actor.userId,
@@ -529,6 +535,7 @@ export class CanvasDocumentsService {
           () => (deletedByEditor += 1),
           trusted,
         );
+      }
       await tx.execute(sql`UPDATE canvas_documents SET version = ${next} WHERE id = ${id}`);
       if (deletedByEditor && role !== 'owner') {
         await this.audit.write(tx, {
@@ -548,6 +555,43 @@ export class CanvasDocumentsService {
         merged: batch.base_version < doc.version,
         elements: after.map((r) => this.element(r)),
       };
+    });
+  }
+
+  /**
+   * MB-04 (`mvx_moodboard_editing`): a locked item stays where it is for everyone. An op that would
+   * move, resize, turn or re-parent it is refused; unlocking it, alone or earlier in the same batch,
+   * is always allowed. The answer is the ordinary version conflict, naming the fields and carrying the
+   * item as it is, because every installed app already knows how to take that back; `reason: 'locked'`
+   * lets a newer one say why.
+   */
+  private checkUnlocked(o: CanvasOp, byId: Map<string, ElRow>, version: number): void {
+    if (o.op !== 'update') return;
+    const row = byId.get(o.id);
+    if (!row || row.deleted_at) return;
+    const moved = PLACE_FIELDS.filter((f) => {
+      const next = o.fields[f];
+      return next !== undefined && next !== row[f];
+    });
+    if (row.locked && o.fields.locked !== false && moved.length)
+      throw new ApiError('CANVAS_VERSION_CONFLICT', {
+        version,
+        conflicts: moved.map((field) => ({ id: o.id, field })),
+        elements: [this.element(row)],
+        reason: 'locked',
+        element_id: o.id,
+      });
+    // The rows were read once, before the batch: what this op changes counts for the next one.
+    const { x, y, w, h, rotation, parent_id, locked } = o.fields;
+    byId.set(o.id, {
+      ...row,
+      x: x ?? row.x,
+      y: y ?? row.y,
+      w: w ?? row.w,
+      h: h ?? row.h,
+      rotation: rotation ?? row.rotation,
+      parent_id: parent_id === undefined ? row.parent_id : parent_id,
+      locked: locked ?? row.locked,
     });
   }
 

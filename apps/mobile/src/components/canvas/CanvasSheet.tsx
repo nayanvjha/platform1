@@ -5,6 +5,7 @@ import { color, space } from '@/theme';
 import { IconButton } from '../IconButton';
 import { BottomSheet } from '../Overlays';
 import { Text } from '../Text';
+import { PinnedSheet, PinnedSheets } from './PinnedSheet';
 
 /** True inside a canvas that has room for its sheets at the side (SMC-06, F-72). */
 export const DockedSheets = createContext(false);
@@ -14,15 +15,26 @@ interface Props {
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** False while a row inside is being dragged, so the panel does not scroll under it. */
+  scrollable?: boolean;
 }
 
-/** A canvas sheet: from the bottom on a phone, a panel beside the canvas on a tablet. */
+/**
+ * A canvas sheet: from the bottom on a phone, a panel beside the canvas on a tablet. MB-04: in the
+ * phone moodboard editor it slides over the page and leaves the rest of the page in use.
+ */
 export function CanvasSheet(props: Props) {
-  if (!useContext(DockedSheets)) return <BottomSheet {...props} />;
+  const docked = useContext(DockedSheets);
+  const pinned = useContext(PinnedSheets) !== null;
+  if (!docked && pinned) return props.visible ? <PinnedSheet {...props} /> : null;
+  if (!docked) {
+    const { scrollable: _s, ...rest } = props;
+    return <BottomSheet {...rest} />;
+  }
   return props.visible ? <Dock {...props} /> : null;
 }
 
-function Dock({ onClose, title, children }: Props) {
+function Dock({ onClose, title, children, scrollable = true }: Props) {
   useEffect(() => {
     // Android back closes the panel first, then leaves the canvas, as a sheet does.
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -43,6 +55,7 @@ function Dock({ onClose, title, children }: Props) {
         contentContainerStyle={styles.body}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
+        scrollEnabled={scrollable}
       >
         {children}
       </ScrollView>

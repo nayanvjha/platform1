@@ -1,5 +1,5 @@
 import { scene } from '@tatva/core';
-import { guideOnScreen, smartSnap, SNAP_TOLERANCE_PT } from './canvas/smart-guides';
+import { gapOnScreen, guideOnScreen, smartSnap, SNAP_TOLERANCE_PT } from './canvas/smart-guides';
 
 /**
  * MB-04 FR-3: moving items snap to the edges and centres of the items beside them and of their page
@@ -52,6 +52,7 @@ describe('smartSnap', () => {
       dy: 3,
       guides: [],
       spacing: null,
+      gaps: [],
     });
     expect(smartSnap(sc(el('a', 0, 0, 10, 10)), ['a'], 3, 3, 1).guides).toEqual([]);
   });
@@ -67,9 +68,60 @@ describe('smartSnap', () => {
     expect(s.guides).toContainEqual(expect.objectContaining({ axis: 'x', at: 300 }));
   });
 
+  it('settles at equal gaps between, after and before two others, and shows both gaps', () => {
+    const three = (x: number) =>
+      sc(el('a', 0, 0, 100, 60), el('b', 300, 0, 100, 60), el('m', x, 7, 80, 40));
+    const between = smartSnap(three(156), ['m'], 0, 40, 1);
+    expect(between.dx).toBe(4);
+    expect(between.gaps.map((g) => [g.from, g.to])).toEqual([
+      [100, 160],
+      [240, 300],
+    ]);
+    expect(between.spacing).toBe(60);
+    const after = smartSnap(three(597), ['m'], 0, 40, 1);
+    expect(after.dx).toBe(3);
+    expect(after.spacing).toBe(200);
+    expect(smartSnap(three(-283), ['m'], 0, 40, 1).dx).toBe(3);
+    // Seven points away is not near; and items in another row do not count.
+    expect(smartSnap(three(153), ['m'], 0, 40, 1).gaps).toEqual([]);
+    expect(smartSnap(three(156), ['m'], 0, 500, 1).gaps).toEqual([]);
+  });
+
+  it('never moves an item further than the tolerance', () => {
+    const wall = sc(
+      el('a', 0, 0, 100, 60),
+      el('b', 300, 0, 100, 60),
+      el('c', 520, 90, 70, 60),
+      el('m', 0, 0, 80, 40),
+    );
+    for (let x = -120; x < 700; x += 7)
+      for (let y = -90; y < 200; y += 11) {
+        const s = smartSnap(wall, ['m'], x, y, 1);
+        expect(Math.abs(s.dx - x)).toBeLessThanOrEqual(SNAP_TOLERANCE_PT);
+        expect(Math.abs(s.dy - y)).toBeLessThanOrEqual(SNAP_TOLERANCE_PT);
+      }
+  });
+
   it('hidden items are not targets', () => {
     const hidden = sc(el('a', 0, 0, 100, 100, { hidden: true }), el('b', 300, 0, 100, 100));
     expect(smartSnap(hidden, ['b'], -197, 40, 1).dx).toBe(-197);
+  });
+
+  it('draws a gap as a bar between the two items', () => {
+    const v = { x: 10, y: 20, scale: 2 };
+    const g = { from: 100, to: 160, across: 30 };
+    expect(gapOnScreen({ axis: 'x', ...g }, v)).toEqual({
+      left: 210,
+      top: 76,
+      width: 120,
+      height: 8,
+    });
+    expect(gapOnScreen({ axis: 'y', ...g }, v)).toEqual({
+      left: 66,
+      top: 220,
+      width: 8,
+      height: 120,
+    });
   });
 
   it('places a guide on screen through the view', () => {

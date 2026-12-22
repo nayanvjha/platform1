@@ -6,6 +6,7 @@ import {
   GENERATED_PICTURE_LABEL as GENERATED_LABEL,
   OUTPUT_LEVEL_LABELS,
 } from '@tatva/contracts';
+import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Polygon } from 'react-native-svg';
 import { BADGE_BG, BADGE_FG, canvasColour, MATCH_WORDS } from '@/lib/canvas/palette';
@@ -80,7 +81,43 @@ export function SceneView(props: SceneViewProps) {
   );
 }
 
-function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
+type NodeProps = SceneViewProps & { e: scene.SceneElement };
+
+/** Each parent's children, found once per scene rather than once per item. */
+const INDEX = new WeakMap<scene.Scene, Map<string, scene.SceneElement[]>>();
+function childrenIn(sc: scene.Scene, id: string): scene.SceneElement[] {
+  let index = INDEX.get(sc);
+  if (!index) {
+    index = new Map();
+    for (const e of sc.values())
+      if (e.parent_id) index.set(e.parent_id, [...(index.get(e.parent_id) ?? []), e]);
+    INDEX.set(sc, index);
+  }
+  return index.get(id) ?? [];
+}
+
+/**
+ * MB-04 AC-1: while one item is dragged only that item (and the page it is on) is drawn again. An
+ * item is the same when nothing it draws changed: itself, what is on it, its file, whether it is
+ * chosen, whether it is on screen.
+ */
+function sameNode(a: NodeProps, b: NodeProps): boolean {
+  if (a.docId !== b.docId || a.from !== b.from || a.declared !== b.declared) return false;
+  const parent = (p: NodeProps) => (p.e.parent_id ? p.sc.get(p.e.parent_id)?.props.name : null);
+  if (parent(a) !== parent(b)) return false;
+  const same = (x: scene.SceneElement, y: scene.SceneElement): boolean => {
+    if (x !== y || a.files.get(x.id) !== b.files.get(x.id)) return false;
+    if (a.visible.has(x.id) !== b.visible.has(x.id)) return false;
+    const chosen = b.selected.includes(x.id);
+    if (a.selected.includes(x.id) !== chosen || (chosen && a.scale !== b.scale)) return false;
+    const was = childrenIn(a.sc, x.id);
+    const now = childrenIn(b.sc, x.id);
+    return was.length === now.length && was.every((c, i) => same(c, now[i]!));
+  };
+  return same(a.e, b.e);
+}
+
+const Node = memo(function Node({ e, ...props }: NodeProps) {
   // G-17 gap: a hidden layer (hidden on the web, saved for everyone) is not drawn, nor what it holds.
   if (e.hidden) return null;
   const p = e.props;
@@ -325,7 +362,7 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
       {sel ? <View pointerEvents="none" style={[styles.selected, line]} /> : null}
     </View>
   );
-}
+}, sameNode);
 
 const styles = StyleSheet.create({
   pad: { padding: space[8] },

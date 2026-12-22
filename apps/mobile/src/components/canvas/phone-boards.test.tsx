@@ -613,10 +613,14 @@ describe('sheets beside the canvas on a tablet', () => {
     mockWidth = 1024;
     await open([el(11, { w: 1000, h: 100 })]);
     const scale = () => {
-      const parent = screen.getByTestId(`el-${id(11)}`).parent!.parent!.parent!.parent!;
-      const t = (StyleSheet.flatten(parent.props.style as object) as { transform?: object[] })
-        .transform;
-      return (t?.find((x) => 'scale' in x) as { scale: number } | undefined)?.scale;
+      // The page's own view: the nearest one round the item that is zoomed.
+      for (let n = screen.getByTestId(`el-${id(11)}`).parent; n; n = n.parent) {
+        const style = StyleSheet.flatten(n.props.style as object) as
+          { transform?: object[] } | undefined;
+        const t = style?.transform?.find((x) => 'scale' in x) as { scale: number } | undefined;
+        if (t) return t.scale;
+      }
+      return undefined;
     };
     const wide = scale();
     openPanel('Layers');
