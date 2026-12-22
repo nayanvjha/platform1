@@ -1300,6 +1300,8 @@ export const reportTarget = pgEnum('report_target', [
   'plan_comment',
   // 0118 (Scenario 2 W4.01): a job the reporter is one of the two people of.
   'project',
+  // 0275 (HZ-05): a published review of a professional.
+  'review',
 ]);
 export const reportReason = pgEnum('report_reason', [
   'spam',
@@ -1329,6 +1331,8 @@ export const moderationTarget = pgEnum('moderation_target', [
   'plan_comment',
   // 0118 (Scenario 2 W4.01).
   'project',
+  // 0275 (HZ-05).
+  'review',
 ]);
 export const moderationActionType = pgEnum('moderation_action_type', [
   'hold',
