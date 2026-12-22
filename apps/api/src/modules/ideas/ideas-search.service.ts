@@ -51,6 +51,8 @@ import { IdeasService } from './ideas.service';
 const QUERY_CANCELED = '57014';
 /** The dictionaries are re-read at most once a minute (the taxonomy `Cache-Control` TTL). */
 const DICTIONARY_TTL_MS = 60_000;
+/** PT-03 (FR-5): below this many same-room ideas the related rail counts as widened. */
+const RELATED_STRICT_MIN = 4;
 
 /**
  * What a search cursor carries so `GET /ideas` can continue the search without the text ever
@@ -218,7 +220,16 @@ export class IdeasSearchService {
       )) as unknown as RelatedRow[];
     });
     const tiers = [...new Set(rows.map((r) => Number(r.tier)))].sort((a, b) => a - b);
-    return { data: rows.map((r) => this.ideas.toIdea(r)), seed_id: id, tiers_used: tiers };
+    const data = await this.ideas.withSource(rows.map((r) => this.ideas.toIdea(r)));
+    // PT-03 (FR-5): fewer than 4 shared the seed's room, so the rail widened and says so.
+    const sameRoom = rows.filter((r) => Number(r.tier) === 0).length;
+    const relaxed = sameRoom < RELATED_STRICT_MIN && rows.length > sameRoom;
+    return {
+      data,
+      seed_id: id,
+      tiers_used: tiers,
+      ...((await this.ideas.sourceLabelsOn()) ? { relaxed } : {}),
+    };
   }
 
   private async page(
@@ -271,7 +282,7 @@ export class IdeasSearchService {
       active: boolean;
     }[];
     return {
-      data: page.map((r) => this.ideas.toIdea(r)),
+      data: await this.ideas.withSource(page.map((r) => this.ideas.toIdea(r))),
       next_cursor: next,
       meta: {
         thin_supply: false,

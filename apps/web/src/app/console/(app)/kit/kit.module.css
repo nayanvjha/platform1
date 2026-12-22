@@ -94,3 +94,17 @@
   padding: var(--tv-space-8);
   background: var(--tv-color-forest);
 }
+
+/* UX-03 states: the five-way picker scrolls inside its own box on a phone, labels wrap, so the
+   kit page never scrolls sideways at 390. */
+.statesPicker {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.wrapRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+  min-width: 0;
+}

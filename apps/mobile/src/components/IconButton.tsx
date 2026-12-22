@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
   base: {
     width: size.iconButton,
     height: size.iconButton,
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     alignItems: 'center',
     justifyContent: 'center',
   },

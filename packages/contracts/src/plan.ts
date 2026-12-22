@@ -2130,6 +2130,12 @@ export const CreatePlan = z
     scene: PlanSceneAny,
     /** BF-081 / DS-009 (0.95.0): the caller's project; absent, the server makes one named after the plan. */
     project_id: z.uuid().optional(),
+    /**
+     * PS-06 (`mvx_plan_upload_in_project`): the plan came from an uploaded drawing; with the switch
+     * on, version 1 is recorded as an `import`. Clients send it only while the switch is on (an
+     * older server's strict schema refuses unknown keys).
+     */
+    source: z.enum(['upload']).optional(),
   })
   .strict();
 export type CreatePlan = z.infer<typeof CreatePlan>;

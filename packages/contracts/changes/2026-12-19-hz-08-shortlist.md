@@ -1,0 +1,7 @@
+## 19 December 2026, HZ-08 shortlist and compare professionals, part 1 (version bump at merge)
+
+- Additive. `SHORTLIST_LIMIT`, `SHORTLIST_NOTE_MAX`, `SHORTLIST_COMPARE_MIN`, `SHORTLIST_COMPARE_MAX`, `SHORTLIST_AGGREGATE_MIN`, `SHORTLIST_CLAIM_LABELS`, `ShortlistEntry`, `ShortlistList`, `ShortlistPut`, `ShortlistCompareQuery`, `ShortlistCompareColumn`, `ShortlistCompare`. New routes, 404 while `mvx_shortlist` is off and FEATURE_OFF while `project_spine` is off: `GET /home-projects/{id}/shortlist`, `PUT` and `DELETE /home-projects/{id}/shortlist/{professionalId}`, `GET /home-projects/{id}/shortlist/compare?ids=`. New table `project_shortlist` (migration 0270). Nothing existing changes.
+- Behaviour: any project member reads; edit rights write; a stranger gets 404 PROJECT_NOT_FOUND. At most 10 entries (409 LIMIT_REACHED on the 11th). Compare takes 2 or 3 ids (400 otherwise) and returns stored facts only: no score, rank or winner. A professional who is hidden, suspended or gone shows as not available with the note kept. Nothing is returned to a professional and no professional is told who shortlisted them.
+- Not in this part: rating and count (HZ-05 is not merged), price band (no stored source), "Done on Tatva" count (HZ-04 is not merged). Each can be added to `ShortlistCompareColumn` later as an optional field.
+- Privacy choice for founder confirmation: the "saved by N homeowners" aggregate for a professional is hidden below 5 (`SHORTLIST_AGGREGATE_MIN`); it is not built here (HZ-10).
+- Legal gate: none.

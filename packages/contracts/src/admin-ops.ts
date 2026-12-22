@@ -18,8 +18,12 @@ const note = z.string().trim().min(1).max(1000);
 // ---------------------------------------------------------------------------------------------
 // Enums
 
-/** `moderation_reason_code` (07 §4, 0001): the same twelve values as RevocationReasonCode. */
-export const ModerationReasonCode = RevocationReasonCode;
+/**
+ * `moderation_reason_code` (07 §4, 0001): the twelve RevocationReasonCode values, plus `privacy`
+ * (PT-10, 0284), which only an automated privacy hold or a staff decision on one uses. Console
+ * only; the phone reads RevocationReasonCode, which is unchanged.
+ */
+export const ModerationReasonCode = z.enum([...RevocationReasonCode.options, 'privacy']);
 export type ModerationReasonCode = z.infer<typeof ModerationReasonCode>;
 
 /** The suspension subset (`users_suspended_ck`, 0001; 08 §4.5.5). A-17 words each value. */
@@ -540,6 +544,16 @@ export const AdminReportTarget = z.discriminatedUnion('type', [
       type: z.literal('project'),
       project_id: id,
       title: z.string(),
+      status: z.string(),
+    })
+    .strict(),
+  /** HZ-05: a review reported by a member. Staff see its job, rating and state and decide it in Reviews. */
+  z
+    .object({
+      type: z.literal('review'),
+      review_id: id,
+      project_title: z.string(),
+      rating: z.number().int().min(1).max(5),
       status: z.string(),
     })
     .strict(),

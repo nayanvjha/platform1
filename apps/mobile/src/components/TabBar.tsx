@@ -25,6 +25,7 @@ import {
   typography,
 } from '@/theme';
 import { Badge } from './Display';
+import { SHELL } from './nav/shell-copy';
 
 type BarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -148,8 +149,11 @@ export function FloatingTabBar({ state, descriptors, navigation, insets }: BarPr
               style={[styles.capsule, { width: slot, transform: [{ translateX: x }] }]}
             />
           ) : null}
-          {routes.map((route) => {
+          {routes.map((route, i) => {
             const { options } = descriptors[route.key]!;
+            // UX-02 FR-6: Create opens a sheet, so it is a button, never a selected tab. Every item
+            // says where it sits ("1 of 5") without changing its name.
+            const create = route.name === 'create';
             const focused = state.routes[state.index]?.key === route.key;
             const title = typeof options.title === 'string' ? options.title : route.name;
             const onPress = () => {
@@ -165,9 +169,10 @@ export function FloatingTabBar({ state, descriptors, navigation, insets }: BarPr
             return (
               <Pressable
                 key={route.key}
-                accessibilityRole="tab"
+                accessibilityRole={create ? 'button' : 'tab'}
                 accessibilityLabel={options.tabBarAccessibilityLabel ?? title}
-                accessibilityState={{ selected: focused }}
+                accessibilityState={create ? {} : { selected: focused }}
+                accessibilityValue={{ text: SHELL.position(i + 1, routes.length) }}
                 testID={options.tabBarButtonTestID}
                 onPress={onPress}
                 onLongPress={onLongPress}

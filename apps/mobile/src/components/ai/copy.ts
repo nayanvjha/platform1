@@ -663,6 +663,9 @@ export const HUB = {
   title: 'Design with Tatva AI',
   eyebrow: 'Design with Tatva AI',
   headline: 'See your room another way.',
+  /** 05c landing: the bundled sample pair under the headline. */
+  sampleLine: 'A sample room. Drag to compare; the after picture was made with Tatva AI.',
+  sampleAfter: 'Sample room, redesigned with Tatva AI',
   lead: 'Show Tatva a photo of your room. Get concepts to discuss with a verified professional.',
   honesty:
     "Concepts are not plans. Tatva doesn't measure rooms, price work or choose a professional for you.",

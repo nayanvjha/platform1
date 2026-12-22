@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { NetworkError } from '@/lib/api';
 import { useAppFlags } from '@/lib/boards';
-import { ideasApi, tileUri } from '@/lib/ideas';
+import { ideaSourceProps, ideasApi, tileUri } from '@/lib/ideas';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { IdeaTile } from '../canvas/IdeaTile';
@@ -35,18 +35,29 @@ const SKELETON_ASPECTS = [3 / 4, 1, 4 / 3, 1];
  * carries how deep the chain of ideas is (a small integer only), so the third nested idea can
  * offer "Canvas".
  */
-export function RelatedRail({ id, depth = 1 }: { id: string; depth?: number }) {
+export function RelatedRail({
+  id,
+  depth = 1,
+  room,
+}: {
+  id: string;
+  depth?: number;
+  /** PT-03: the seed idea's room label, for the widened rule line. */
+  room?: string;
+}) {
   const flags = useAppFlags();
   const saver = useSaveToBoard(`/ideas/${id}`);
   const { width: windowWidth } = useWindowDimensions();
   const [state, setState] = useState<'loading' | 'loaded' | 'error' | 'offline'>('loading');
   const [items, setItems] = useState<Idea[]>([]);
+  const [relaxed, setRelaxed] = useState(false);
   const [how, setHow] = useState(false);
 
   const fetchRelated = useCallback(() => {
     ideasApi.related(id).then(
       (r) => {
         setItems(r.data);
+        setRelaxed(r.relaxed === true);
         setState('loaded');
       },
       (err: unknown) => setState(err instanceof NetworkError ? 'offline' : 'error'),
@@ -78,6 +89,7 @@ export function RelatedRail({ id, depth = 1 }: { id: string; depth?: number }) {
         room={idea.room_type ? ROOM_LABEL[idea.room_type] : IDEAS.room}
         professional={shortName(idea.professional.display_name)}
         sample={idea.is_sample}
+        {...ideaSourceProps(idea, (slug) => router.push(`/professionals/${slug}`))}
         width={width}
         onPress={() => {
           track('idea_opened', { idea_id: idea.id, from: 'related' }, 'C-02');
@@ -108,8 +120,8 @@ export function RelatedRail({ id, depth = 1 }: { id: string; depth?: number }) {
         </Text>
         {state === 'loaded' ? (
           <>
-            <Text variant="small" tone="secondary">
-              {IDEAS.relatedRule}
+            <Text variant="small" tone="secondary" testID="idea-related-rule">
+              {relaxed && room ? IDEAS.relatedRelaxed(room) : IDEAS.relatedRule}
             </Text>
             <Pressable
               accessibilityRole="button"

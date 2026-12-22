@@ -1,6 +1,6 @@
 import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet } from 'react-native';
-import { color, radius, size, space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { Text } from '../Text';
 import { ANYWHERE } from './copy';
 
@@ -38,21 +38,17 @@ export function AreaPill({
 }
 
 const styles = StyleSheet.create({
+  // Prototype 9 (05c): the area reads as a quiet line with a pin, not a boxed pill.
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: space[8],
-    minHeight: size.chip,
+    gap: space[4],
+    minHeight: size.target,
     minWidth: size.target,
-    paddingHorizontal: size.chipPadX,
-    borderRadius: radius.ctl,
-    borderWidth: size.hairline,
-    borderColor: color.borderDefault,
-    backgroundColor: color.surfaceRaised,
     maxWidth: '100%',
   },
-  pressed: { borderColor: color.borderStrong },
-  off: { backgroundColor: color.bgSubtle, borderColor: color.bgSubtle },
+  pressed: { opacity: 0.6 },
+  off: { opacity: 0.6 },
   text: { flexShrink: 1 },
 });

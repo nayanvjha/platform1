@@ -232,8 +232,11 @@ describe('OrderingSheet', () => {
     expect(
       screen.getByText("We couldn't load this explanation. Close this and try again."),
     ).toBeTruthy();
-    // The scrim and the footer button are both named Close.
+    // UX-02: the scrim is hidden from TalkBack; the header and footer Close buttons remain.
     expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(2);
+    expect(
+      screen.getByTestId('sheet-scrim', { includeHiddenElements: true }).props.accessible,
+    ).toBe(false);
   });
 });
 

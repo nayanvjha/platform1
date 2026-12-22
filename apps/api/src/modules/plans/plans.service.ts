@@ -525,6 +525,9 @@ export class PlansService {
     await this.assertOn();
     const me = actor.userId;
     const limits = await this.settings.get(SETTING.planLimits.key, SETTING.planLimits.schema);
+    // PS-06: an uploaded drawing's first version is an import (switch on); off, `source` is ignored.
+    const imported =
+      body.source === 'upload' && (await this.flags.isOn('mvx_plan_upload_in_project'));
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`SELECT 1 FROM users WHERE id = ${me} FOR UPDATE`);
       const [count] = (await tx.execute(sql`
@@ -547,7 +550,14 @@ export class PlansService {
         VALUES (${me}, ${projectId}, ${ready.scene.name}, 1) RETURNING id`)) as unknown as {
         id: string;
       }[];
-      await PlansService.insertVersionRow(tx, row!.id, 1, ready, me);
+      await PlansService.insertVersionRow(
+        tx,
+        row!.id,
+        1,
+        ready,
+        me,
+        imported ? { kind: 'import', note: 'Uploaded plan' } : {},
+      );
       return this.toDetail((await this.access(tx, me, row!.id, 'owner')).plan);
     });
   }

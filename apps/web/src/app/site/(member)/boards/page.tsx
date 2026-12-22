@@ -1,0 +1,12 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { BoardsHome } from '@/components/member/BoardsHome';
+import { siteFeatures } from '@/lib/site-features';
+
+export const metadata: Metadata = { title: { absolute: 'Boards | Tatva' } };
+
+/** PT-05: `/boards`, behind `mvx_board_collab` (a switched-off page is a plain 404). */
+export default async function MemberBoards() {
+  if (!(await siteFeatures()).boardCollab) notFound();
+  return <BoardsHome />;
+}
