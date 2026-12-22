@@ -1,0 +1,248 @@
+import {
+  PRO_BUDGET_BAND_LABEL,
+  priceBandText,
+  PROFILE_PAGE_REVIEWS_SHOWN,
+  PROFILE_SELF_DECLARED,
+  RATING_WORDS,
+  REVIEW_ANSWER_LABELS,
+  type ProfessionalPage,
+  type ProfessionalReviewPage,
+  type PublicReview,
+  type ReviewSummary,
+} from '@tatva/contracts';
+import { istDay } from '@tatva/core';
+import { LANGUAGES } from '@/lib/pro-registration';
+import styles from './profile-v2.module.css';
+import shared from './public.module.css';
+
+/**
+ * HZ-07, the profile page v2 on the web (FR-1, FR-2, FR-5). Server components only: the page reads
+ * without script. Each section draws nothing when it has nothing to show, never "No data".
+ */
+export const PROFILE_V2_COPY = {
+  newOnTatva: 'New on Tatva',
+  count: (n: number) => (n === 1 ? '1 review' : `${n} reviews`),
+  bandsTitle: 'Budget and languages',
+  bands: 'Project sizes',
+  languages: 'Works in',
+  styles: 'Styles',
+  remote: 'Video consultation available',
+  travel: (km: number) => `Travels up to ${km} km`,
+  pincodes: (n: number) => (n === 1 ? 'Also covers 1 pincode' : `Also covers ${n} pincodes`),
+  reviewsTitle: 'Reviews',
+  verifiedJob: 'Verified job',
+  reply: 'Reply from the professional',
+  seeAll: (n: number) => `See all ${n} reviews`,
+  moreInApp: (n: number) => `${n} more in the Tatva app`,
+  reportTitle: 'Report and help',
+  report: 'Report this profile in the Tatva app',
+  help: 'Help',
+} as const;
+
+/** FR-2: the count always beside the rating; below the minimum, "New on Tatva" with the count. */
+export function ratingLine(summary: ReviewSummary): string {
+  return summary.rating_avg !== null
+    ? `${summary.rating_avg.toFixed(1)} of 5 (${PROFILE_V2_COPY.count(summary.review_count)})`
+    : `${PROFILE_V2_COPY.newOnTatva} · ${PROFILE_V2_COPY.count(summary.review_count)}`;
+}
+
+const languageLabel = (code: string) => LANGUAGES.find((l) => l.id === code)?.label ?? code;
+
+/** The header facts under the identity block: rating with count and the self-declared price band. */
+export function HeaderFacts({
+  summary,
+  page,
+}: {
+  summary: ReviewSummary | null;
+  page: ProfessionalPage | null;
+}) {
+  const band = page ? priceBandText(page.budget_bands) : null;
+  if (!summary && !band) return null;
+  return (
+    <div className={styles.headerFacts} data-testid="profile-header-facts">
+      {summary ? (
+        <a href="#reviews-title" className={`t-body ${styles.rating}`}>
+          {ratingLine(summary)}
+        </a>
+      ) : null}
+      {band ? (
+        <p className="t-body">
+          {band}
+          <span className={`t-caption ${shared.tertiary}`}> · {PROFILE_SELF_DECLARED}</span>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function TagRow({ label, items }: { label: string; items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div className={styles.group}>
+      <h3 className="t-small t-secondary">{label}</h3>
+      <ul className={shared.tags}>
+        {items.map((i) => (
+          <li key={i} className={shared.tag}>
+            {i}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** FR-1 "budget bands and languages": the HZ-01 facts, labelled self-declared (P8). */
+export function BandsSection({ page }: { page: ProfessionalPage | null }) {
+  if (!page) return null;
+  const notes = [
+    page.remote_ok ? PROFILE_V2_COPY.remote : null,
+    page.travel_limit_km !== null ? PROFILE_V2_COPY.travel(page.travel_limit_km) : null,
+    page.pincodes.length > 0 ? PROFILE_V2_COPY.pincodes(page.pincodes.length) : null,
+  ].filter((n): n is string => n !== null);
+  if (
+    page.budget_bands.length === 0 &&
+    page.languages.length === 0 &&
+    page.styles.length === 0 &&
+    notes.length === 0
+  )
+    return null;
+  return (
+    <section className={shared.section} aria-labelledby="bands-title" data-section="bands">
+      <h2 id="bands-title" className="t-title-2">
+        {PROFILE_V2_COPY.bandsTitle}
+      </h2>
+      <TagRow
+        label={PROFILE_V2_COPY.bands}
+        items={page.budget_bands.map((b) => PRO_BUDGET_BAND_LABEL[b])}
+      />
+      <TagRow label={PROFILE_V2_COPY.languages} items={page.languages.map(languageLabel)} />
+      <TagRow label={PROFILE_V2_COPY.styles} items={page.styles.map((s) => s.name)} />
+      {notes.map((n) => (
+        <p key={n} className="t-body">
+          {n}
+        </p>
+      ))}
+      <p className={`t-caption ${shared.tertiary}`}>{PROFILE_SELF_DECLARED}</p>
+    </section>
+  );
+}
+
+function Stars({ value }: { value: number }) {
+  return (
+    <span className={styles.stars} aria-label={`${value} of 5, ${RATING_WORDS[value as 1]}`}>
+      <span aria-hidden="true">{'★'.repeat(value)}</span>
+      <span aria-hidden="true" className={styles.starsOff}>
+        {'★'.repeat(5 - value)}
+      </span>
+    </span>
+  );
+}
+
+function ReviewItem({ r }: { r: PublicReview }) {
+  const ticks = (Object.keys(REVIEW_ANSWER_LABELS) as (keyof typeof REVIEW_ANSWER_LABELS)[]).filter(
+    (k) => r.answers[k] === true,
+  );
+  return (
+    <li className={styles.review}>
+      <Stars value={r.rating} />
+      {r.title ? <p className={shared.checkTitle}>{r.title}</p> : null}
+      <p className="t-body">{r.body}</p>
+      {ticks.length > 0 ? (
+        <p className="t-small t-secondary">
+          {ticks.map((k) => REVIEW_ANSWER_LABELS[k]).join(' · ')}
+        </p>
+      ) : null}
+      <p className={`t-caption ${shared.tertiary}`}>
+        {[r.author_label, r.city, istDay(r.created_at), PROFILE_V2_COPY.verifiedJob]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      {r.reply ? (
+        <div className={styles.reply}>
+          <p className="t-small t-secondary">{PROFILE_V2_COPY.reply}</p>
+          <p className="t-body">{r.reply.body}</p>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * HZ-05 on the web (FR-5): the summary with the count beside the rating, bars with their counts in
+ * text, the first 3 reviews and "See all" (no script: a disclosure with the rest of the first page).
+ */
+export function ReviewsSection({ reviews }: { reviews: ProfessionalReviewPage | null }) {
+  if (!reviews) return null;
+  const { summary, data } = reviews;
+  const first = data.slice(0, PROFILE_PAGE_REVIEWS_SHOWN);
+  const rest = data.slice(PROFILE_PAGE_REVIEWS_SHOWN);
+  const beyond = summary.review_count - data.length;
+  return (
+    <section className={shared.section} aria-labelledby="reviews-title" data-section="reviews">
+      <h2 id="reviews-title" className="t-title-2">
+        {PROFILE_V2_COPY.reviewsTitle}
+      </h2>
+      <p className="t-title-3">{ratingLine(summary)}</p>
+      {summary.review_count > 0 ? (
+        <ul className={styles.bars} aria-label="Ratings by stars">
+          {([5, 4, 3, 2, 1] as const).map((n) => {
+            const c = summary.distribution[String(n) as '5'];
+            const pct = summary.review_count ? Math.round((c / summary.review_count) * 100) : 0;
+            return (
+              <li key={n} className={styles.bar}>
+                <span className="t-small">{n} stars</span>
+                <span className={styles.track} aria-hidden="true">
+                  <span className={styles.fill} style={{ width: `${pct}%` }} />
+                </span>
+                <span className={`t-small ${shared.num}`}>{c}</span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {first.length > 0 ? (
+        <ul className={styles.reviews}>
+          {first.map((r) => (
+            <ReviewItem key={r.id} r={r} />
+          ))}
+        </ul>
+      ) : null}
+      {rest.length > 0 ? (
+        <details className={styles.more}>
+          <summary className="t-body">{PROFILE_V2_COPY.seeAll(summary.review_count)}</summary>
+          <ul className={styles.reviews}>
+            {rest.map((r) => (
+              <ReviewItem key={r.id} r={r} />
+            ))}
+          </ul>
+          {beyond > 0 ? (
+            <p className="t-small t-secondary">{PROFILE_V2_COPY.moreInApp(beyond)}</p>
+          ) : null}
+        </details>
+      ) : null}
+    </section>
+  );
+}
+
+/** FR-1's last section: report (in the app, where the report flow lives) and help, one tap each. */
+export function ReportAndHelp({ appHref }: { appHref: string }) {
+  return (
+    <section className={shared.section} aria-labelledby="report-title" data-section="report">
+      <h2 id="report-title" className="t-title-2">
+        {PROFILE_V2_COPY.reportTitle}
+      </h2>
+      <ul className={styles.links}>
+        <li>
+          <a href={appHref} className="t-body">
+            {PROFILE_V2_COPY.report}
+          </a>
+        </li>
+        <li>
+          <a href="/help" className="t-body">
+            {PROFILE_V2_COPY.help}
+          </a>
+        </li>
+      </ul>
+    </section>
+  );
+}
