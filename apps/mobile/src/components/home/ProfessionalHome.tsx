@@ -47,7 +47,7 @@ import { useLastSync } from '@/lib/last-sync';
 import { useMeHome, useMeHomeMore } from '@/lib/me-home';
 import { startChoices } from '@/lib/start-choices';
 import { HomeBlocks, homeBlockDrawn } from './HomeBlocks';
-import { PipelineEntry } from '../pro/PipelineEntry';
+import { PipelineToday } from '../pro/PipelineToday';
 import { ProfessionalWaits, VerifiedLine, WorkWithProfessionals } from './ProfessionalMore';
 import { START_COPY, StartChooser } from './StartChooser';
 
@@ -324,6 +324,7 @@ export function ProfessionalHome() {
             key === 'blocks'
               ? blocks && (
                   <>
+                    {pipelineOn(features) ? <PipelineToday /> : null}
                     <HomeBlocks
                       home={blocks}
                       offline={offline}
@@ -336,7 +337,6 @@ export function ProfessionalHome() {
                       }
                     />
                     {later.data ? <WorkWithProfessionals more={later.data} /> : null}
-                    {pipelineOn(features) ? <PipelineEntry /> : null}
                   </>
                 )
               : slot[key]();

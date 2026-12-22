@@ -17,13 +17,17 @@ import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { useFeatures } from '@/lib/features';
+import { completenessOn } from '@/lib/pro-completeness';
+import { jobHref } from '@/lib/project-routes';
 import {
+  consultationWords,
   fetchMetrics,
   fetchPipeline,
+  metricLines,
   moveLead,
   pipelineOn,
-  replyWords,
   requestLine,
   saveNote,
   stageLabel,
@@ -39,7 +43,12 @@ import { color, space } from '@/theme';
  */
 // TODO(UX-03): replace the local states with the shared states kit once it lands.
 export function PipelineScreen() {
-  const on = pipelineOn(useFeatures());
+  const features = useFeatures();
+  const on = pipelineOn(features);
+  const { state: auth } = useAuth();
+  const me = auth.kind === 'signed_in' ? auth.me : null;
+  // A suspended professional reads their leads; the server refuses changes.
+  const suspended = me !== null && (me.status === 'suspended' || me.suspension !== null);
   const offline = useOffline();
   const toast = useToast();
   const [data, setData] = useState<Pipeline | null>(null);
@@ -127,20 +136,19 @@ export function PipelineScreen() {
         </Text>
       ) : (
         <View style={styles.column}>
+          {suspended ? (
+            <Banner tone="warning" title="Your account is suspended. Leads are read only." />
+          ) : null}
           {offline ? (
             <Banner tone="info" title="You are offline. This list may be out of date." />
           ) : null}
           <View style={styles.group} accessible accessibilityLabel="Your response numbers">
-            <Text variant="label">Your response numbers</Text>
-            <Text variant="small">
-              {`Typical first reply: ${replyWords(metrics.median_first_reply_s)}`}
-            </Text>
-            <Text variant="small">
-              {metrics.reply_rate_percent === null
-                ? `Replied within 48 hours: not enough requests yet (needs ${metrics.min_sample})`
-                : `Replied within 48 hours: ${metrics.reply_rate_percent}% of requests in the last 30 days`}
-            </Text>
-            <Text variant="small">{`Requests in 30 days: ${metrics.requests_received_30d}. Jobs won in 90 days: ${metrics.jobs_won_90d}.`}</Text>
+            <Text variant="label">How you are doing</Text>
+            {metricLines(metrics).map((line) => (
+              <Text key={line} variant="small">
+                {line}
+              </Text>
+            ))}
             <Text variant="caption" tone="secondary">
               {metrics.note}
             </Text>
@@ -170,11 +178,22 @@ export function PipelineScreen() {
               />
             ))}
           </View>
-          {shown.length === 0 ? (
+          {data.leads.length === 0 ? (
+            <View style={styles.group}>
+              <Text variant="body" tone="secondary">
+                No requests yet. Complete your profile to be found.
+              </Text>
+              <Button
+                label="Complete your profile"
+                variant="secondary"
+                onPress={() =>
+                  router.push(completenessOn(features) ? '/pro/completeness' : '/pro/profile')
+                }
+              />
+            </View>
+          ) : shown.length === 0 ? (
             <Text variant="body" tone="secondary">
-              {data.leads.length === 0
-                ? 'No requests yet. When a client writes to you, it appears here.'
-                : 'Nothing in this stage.'}
+              Nothing in this stage.
             </Text>
           ) : (
             shown.map((l) => (
@@ -216,13 +235,38 @@ export function PipelineScreen() {
       >
         {open ? (
           <View style={styles.column}>
+            <View style={styles.group}>
+              {[
+                requestLine(open),
+                open.consultation ? `Consultation: ${consultationWords(open.consultation)}` : null,
+                open.lost_reason,
+                open.reply_due ? 'Reply due' : null,
+              ]
+                .filter((line): line is string => line !== null)
+                .map((line) => (
+                  <Text key={line} variant="small">
+                    {line}
+                  </Text>
+                ))}
+            </View>
+            {open.project_id ? (
+              <Button
+                label="Open the job"
+                variant="secondary"
+                onPress={() => {
+                  const job = open.project_id!;
+                  setOpen(null);
+                  router.push(jobHref(job));
+                }}
+              />
+            ) : null}
             <View accessibilityRole="radiogroup" accessibilityLabel="Stage">
               {PIPELINE_STAGES.map((s) => (
                 <Radio
                   key={s}
                   label={stageLabel(s)}
                   selected={open.stage === s}
-                  disabled={busy || offline}
+                  disabled={busy || offline || suspended}
                   onSelect={() => void move(s)}
                 />
               ))}
@@ -239,7 +283,7 @@ export function PipelineScreen() {
               label="Save note"
               variant="secondary"
               loading={busy}
-              disabled={offline}
+              disabled={offline || suspended}
               onPress={() => void keepNote()}
             />
             {problem ? (

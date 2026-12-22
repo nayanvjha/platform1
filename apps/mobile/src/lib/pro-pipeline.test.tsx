@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PipelineScreen } from '@/components/pro/PipelineScreen';
+import { PipelineToday } from '@/components/pro/PipelineToday';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { replyWords } from '@/lib/pro-pipeline';
@@ -20,6 +21,10 @@ jest.mock('expo-router', () => ({
   useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
 }));
 let mockOn = true;
+let mockStatus = 'active';
+jest.mock('@/lib/auth', () => ({
+  useAuth: () => ({ state: { kind: 'signed_in', me: { status: mockStatus, suspension: null } } }),
+}));
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
   featureOn: (_f: unknown, id: string) => mockOn && id === 'mvx_pro_pipeline',
@@ -37,6 +42,10 @@ const lead = (n: number, over: Record<string, unknown> = {}) => ({
   reply_due: false,
   request: null,
   note: null,
+  waiting_since: null,
+  lost_reason: null,
+  project_id: null,
+  consultation: null,
   ...over,
 });
 const counts = {
@@ -53,6 +62,7 @@ const metrics = {
   reply_sample: 3,
   reply_window_days: 90,
   reply_rate_percent: null,
+  reply_rate_sample: 2,
   rate_window_days: 30,
   requests_received_30d: 3,
   jobs_won_90d: 0,
@@ -68,6 +78,7 @@ const serve = (leads: unknown[]) =>
             counts,
             leads,
             reply_due: leads.filter((l) => (l as { reply_due: boolean }).reply_due).length,
+            review_requests_due: 1,
           },
     ),
   );
@@ -97,6 +108,7 @@ const press = async (name: string | RegExp) => {
 beforeEach(() => {
   mockRequest.mockReset();
   mockOn = true;
+  mockStatus = 'active';
 });
 
 describe('Leads pipeline', () => {
@@ -104,8 +116,18 @@ describe('Leads pipeline', () => {
     serve([lead(1, { reply_due: true })]);
     await show();
     expect(screen.getByText('1 lead is waiting for a reply')).toBeTruthy();
-    expect(screen.getByText(/Typical first reply: Not enough requests yet/)).toBeTruthy();
-    expect(screen.getByText(/not enough requests yet \(needs 10\)/)).toBeTruthy();
+    // AC-8: every number states its window, and its sample or that there is not enough.
+    expect(
+      screen.getByText(
+        'Typical first reply, last 90 days: Not enough requests yet (needs 10), 3 so far',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Replied within 48 hours, last 30 days: Not enough requests yet (needs 10), 2 so far',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Jobs won in the last 90 days: 0')).toBeTruthy();
     expect(screen.getByText(/Reply due/)).toBeTruthy();
   });
 
@@ -118,7 +140,7 @@ describe('Leads pipeline', () => {
         path.endsWith('/metrics')
           ? metrics
           : path.endsWith('/pipeline')
-            ? { counts, leads: [lead(1)], reply_due: 0 }
+            ? { counts, leads: [lead(1)], reply_due: 0, review_requests_due: 0 }
             : lead(1, { stage: 'site_visit', manual: true }),
       ),
     );
@@ -145,9 +167,31 @@ describe('Leads pipeline', () => {
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
+  it('shows why a lead is Lost and is read only for a suspended account', async () => {
+    mockStatus = 'suspended';
+    serve([lead(1, { stage: 'lost', lost_reason: 'Fully booked right now' })]);
+    await show();
+    expect(screen.getByText('Your account is suspended. Leads are read only.')).toBeTruthy();
+    await press(/Client1/);
+    expect(screen.getByText('Fully booked right now')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save note' })).toBeDisabled();
+  });
+
+  it('shows Today: replies due, the upcoming consultation and reviews to ask for', async () => {
+    serve([lead(1, { reply_due: true, consultation: { date: '2026-12-30', part: 'evening' } })]);
+    render(<PipelineToday />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByText('1 reply due. New 1')).toBeTruthy();
+    expect(screen.getByText('Consultation with Client1')).toBeTruthy();
+    expect(screen.getByText('30 Dec, evening')).toBeTruthy();
+    expect(screen.getByText('1 finished job has no review request')).toBeTruthy();
+  });
+
   it('words a reply time without false precision', () => {
     expect(replyWords(null)).toBe('Not enough requests yet');
     expect(replyWords(5400)).toBe('About 2 hours');
-    expect(replyWords(90000)).toBe('About 1 days');
+    expect(replyWords(90000)).toBe('About 1 day');
   });
 });
