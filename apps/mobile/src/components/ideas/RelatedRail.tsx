@@ -10,7 +10,7 @@ import { ideaSourceProps, ideasApi, tileUri } from '@/lib/ideas';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { IdeaTile } from '../canvas/IdeaTile';
-import { MASONRY_OUTER, columnWidth, columnsFor } from '../canvas/masonry-layout';
+import { THIN_GUTTER, columnWidth, columnsFor } from '../canvas/masonry-layout';
 import { MasonryGrid, type MasonryItem } from '../canvas/MasonryGrid';
 import { useSaveToBoard } from '../canvas/SaveToBoard';
 import { BottomSheet } from '../Overlays';
@@ -20,8 +20,6 @@ import { DETAIL } from './detail-copy';
 import { shortName } from './IdeasFeed';
 import { track } from '@/lib/analytics';
 
-/** The grid keeps its own 16 outer gutter; this tops it up to the 20 content gutter. */
-const INSET = size.gutter - MASONRY_OUTER;
 const SKELETON_ASPECTS = [3 / 4, 1, 4 / 3, 1];
 
 /**
@@ -31,7 +29,7 @@ const SKELETON_ASPECTS = [3 / 4, 1, 4 / 3, 1];
  * loading; nothing at all when there are no related ideas or the rail is switched off (empty
  * `data`). A failure says so in one line with a retry; the rest of C-02 keeps working. Tapping a
  * tile pushes C-02 for that idea, so back returns here. Drawn full width (not inside the padded
- * column), so the grid's outer gutter plus `INSET` lines up with the content above it. The push
+ * column), so the thin grid's own gutter lines up with the content above it. The push
  * carries how deep the chain of ideas is (a small integer only), so the third nested idea can
  * offer "Canvas".
  */
@@ -73,7 +71,6 @@ export function RelatedRail({
     fetchRelated();
   };
 
-  const gridWidth = windowWidth - INSET * 2;
   const tiles: MasonryItem[] = items.map((idea) => ({
     id: idea.id,
     aspect: idea.image.width && idea.image.height ? idea.image.width / idea.image.height : 4 / 3,
@@ -111,7 +108,7 @@ export function RelatedRail({
   }));
 
   if (state === 'loaded' && items.length === 0) return null;
-  const colW = columnWidth(gridWidth, columnsFor(gridWidth));
+  const colW = columnWidth(windowWidth, columnsFor(windowWidth), true);
   return (
     <View style={styles.wrap} testID="idea-related-rail">
       <View style={styles.head}>
@@ -171,15 +168,14 @@ export function RelatedRail({
         </View>
       ) : null}
       {state === 'loaded' ? (
-        <View style={styles.grid}>
-          <MasonryGrid
-            items={tiles}
-            status="loaded"
-            listLabel={IDEAS.relatedList}
-            width={gridWidth}
-            nested
-          />
-        </View>
+        <MasonryGrid
+          thin
+          items={tiles}
+          status="loaded"
+          listLabel={IDEAS.relatedList}
+          width={windowWidth}
+          nested
+        />
       ) : null}
       <BottomSheet
         visible={how}
@@ -205,11 +201,11 @@ const styles = StyleSheet.create({
   how: { flexDirection: 'row', alignItems: 'center', gap: space[4], minHeight: space[24] },
   pressed: { opacity: 0.7 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
-  grid: { paddingHorizontal: INSET },
   ghosts: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: space[12],
+    columnGap: THIN_GUTTER,
+    rowGap: space[12],
     paddingHorizontal: size.gutter,
   },
   ghost: { borderRadius: radius.img, backgroundColor: color.bgSunken },

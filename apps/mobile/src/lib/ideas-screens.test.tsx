@@ -419,7 +419,7 @@ describe('C-02 Idea detail (MB-4)', () => {
   it('the photo, its place in the project, tags and the maker, with no colours (D-A2-16)', async () => {
     routes[`GET /ideas/${D.id}`] = () => D;
     await show(<IdeaScreen id={D.id} />);
-    // The counter sits on the photo (canvas polish): "2 of 5", read as "Photo 2 of 5".
+    // The counter sits under the photo (PT-03): "2 of 5", read as "Photo 2 of 5".
     expect(screen.getByText('2 of 5')).toBeTruthy();
     expect(screen.getByLabelText('Photo 2 of 5')).toBeTruthy();
     expect(screen.getByText('Warm kitchen, Sector 56')).toBeTruthy();
