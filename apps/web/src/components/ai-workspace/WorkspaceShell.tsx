@@ -17,7 +17,9 @@ import {
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type RefObject,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { t } from './workspace-copy';
 import { WORKSPACE_PATH } from './paths';
 import styles from './workspace.module.css';
@@ -80,7 +82,8 @@ export function WorkspaceShell({
   const contextToggle = useRef<HTMLButtonElement>(null);
   const settingsRef = useRef<HTMLElement>(null);
   const contextRef = useRef<HTMLElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
+  // The opener's ref, not its element: the rail button is removed while its panel is open.
+  const opener = useRef<RefObject<HTMLButtonElement | null> | null>(null);
 
   // The context panel is open on a desktop and closed below 1280 px; drawers close when widened.
   const [seen, setSeen] = useState({
@@ -109,12 +112,15 @@ export function WorkspaceShell({
   const anyDrawer = settingsDrawer || (narrow && contextDrawer);
 
   const closeAll = useCallback(() => {
-    setSettingsOpen(false);
-    if (!desktop) setContextOpen(false);
+    // Commit first, so the page is no longer inert, then give focus back in the same task. A later
+    // focus() would pull a keyboard user off whatever they had moved to in the meantime.
+    flushSync(() => {
+      setSettingsOpen(false);
+      if (!desktop) setContextOpen(false);
+    });
     const back = opener.current;
     opener.current = null;
-    // Focus goes back to the button that opened the drawer.
-    setTimeout(() => back?.focus(), 0);
+    back?.current?.focus();
   }, [desktop]);
 
   // Focus moves into an opened drawer; Escape closes it.
@@ -134,12 +140,12 @@ export function WorkspaceShell({
   }, [settingsDrawer, contextDrawer, closeAll]);
 
   const openSettings = () => {
-    opener.current = settingsToggle.current;
+    opener.current = settingsToggle;
     setSettingsOpen(true);
   };
   const toggleContext = () => {
     if (contextOpen) return closeAll();
-    opener.current = contextToggle.current;
+    opener.current = contextToggle;
     setContextOpen(true);
   };
 
