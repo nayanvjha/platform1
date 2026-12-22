@@ -46,12 +46,14 @@ export async function heldAnswers(userId: string): Promise<HeldAnswers | null> {
   return (await readCache(KEY, Held, Date.now(), userId))?.value ?? null;
 }
 
-export async function holdAnswers(userId: string, answers: HeldAnswers): Promise<void> {
+export function holdAnswers(userId: string, answers: HeldAnswers): Promise<void> {
   writeCache(KEY, answers, new Date(), userId);
+  return Promise.resolve();
 }
 
-export async function dropAnswers(): Promise<void> {
+export function dropAnswers(): Promise<void> {
   dropCache(KEY);
+  return Promise.resolve();
 }
 
 /** The request body. An emptied field is left out the first time, and cleared when changing. */
