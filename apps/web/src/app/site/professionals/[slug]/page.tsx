@@ -164,7 +164,8 @@ export default async function ProfilePage({ params }: Params) {
       </div>
       <div className={styles.layout}>
         <div className={styles.side}>
-          <ProfileHeader profile={p} />
+          {/* One verified mark: HZ-11's badge takes it over when it is shown. */}
+          <ProfileHeader profile={p} mark={!badges.some((b) => b.code === 'verified')} />
           <TrustBadges badges={badges} />
           {v2 ? <HeaderFacts summary={reviews?.summary ?? null} page={page} /> : null}
           <div className={styles.sideCard}>

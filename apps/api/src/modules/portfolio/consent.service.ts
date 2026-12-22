@@ -11,6 +11,8 @@ import {
   type PortfolioConsentOwnList,
   type PortfolioConsentRequestInput,
   type PortfolioConsentStatus,
+  type PortfolioScope,
+  type ProBudgetBand,
 } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
@@ -423,6 +425,9 @@ export class PortfolioConsentService {
         description: p.description,
         ai_edited: p.aiEdited,
         images,
+        ...(p.areaSqft !== null ? { area_sqft: p.areaSqft } : {}),
+        ...(p.jobBudgetBand !== null ? { budget_band: p.jobBudgetBand as ProBudgetBand } : {}),
+        ...(p.scope.length > 0 ? { scope: p.scope as PortfolioScope[] } : {}),
       };
     }
     const pending = row.status === 'pending';
@@ -481,6 +486,11 @@ export async function hidePortfolioProject(
   audit: AuditService,
 ): Promise<boolean> {
   if (!portfolioProjectId) return false;
+  // Wait for a publish in flight: an UPDATE alone would not see its row as published yet and
+  // would skip it. The next statement reads what that publish committed.
+  await tx.execute(
+    sql`SELECT 1 FROM portfolio_projects WHERE id = ${portfolioProjectId} FOR UPDATE`,
+  );
   const hidden = (await tx.execute(sql`
     UPDATE portfolio_projects SET status = 'hidden'
      WHERE id = ${portfolioProjectId} AND status = 'published'

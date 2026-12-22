@@ -233,6 +233,8 @@ export async function closePortfolioConsents(tx: TransactionSql, userId: string)
      RETURNING id, portfolio_project_id`;
   const hide = revoked.map((r) => r.portfolio_project_id).filter((id): id is string => id !== null);
   if (hide.length > 0) {
+    // As in the API: wait for a publish in flight before hiding.
+    await tx`SELECT 1 FROM portfolio_projects WHERE id IN ${tx(hide)} ORDER BY id FOR UPDATE`;
     await tx`UPDATE portfolio_projects SET status = 'hidden' WHERE id IN ${tx(hide)} AND status = 'published'`;
   }
   const cancelled = await tx<{ id: string }[]>`

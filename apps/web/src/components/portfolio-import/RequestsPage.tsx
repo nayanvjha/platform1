@@ -1,6 +1,10 @@
 'use client';
 
-import type { PortfolioConsentDetail, PortfolioConsentSummary } from '@tatva/contracts';
+import {
+  type PortfolioConsentDetail,
+  type PortfolioConsentSummary,
+  portfolioJobFactsLine,
+} from '@tatva/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import styles from '../plan-studio/studio.module.css';
 import mine from './portfolio-import.module.css';
@@ -147,6 +151,7 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
       </p>
       {c ? (
         <>
+          {portfolioJobFactsLine(c) ? <p>{portfolioJobFactsLine(c)}</p> : null}
           {c.description ? <p>{c.description}</p> : null}
           <ul className={mine.grid} aria-label="Photos of this project">
             {c.images.map((im, i) => (

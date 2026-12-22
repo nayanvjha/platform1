@@ -2,8 +2,7 @@ import { ProfessionalList } from '@tatva/contracts';
 import { loadCardBadges } from '@/lib/public-pages';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { SiteImage } from '@/components/images/SiteImage';
-import { SIZES } from '@/components/images/site-image';
+import { DirectoryCard } from '@/components/public/DirectoryCard';
 import { EmptyState } from '@/components/states/EmptyState';
 import { publicRead } from '@/lib/public-api';
 import { profilePath } from '@/lib/seo';
@@ -90,28 +89,12 @@ export default async function ProfessionalsPage({
           <ul className={styles.grid} data-testid="professionals-list">
             {list.map((p, i) => (
               <li key={p.id}>
-                <Link href={profilePath(p.slug)} className={styles.card}>
-                  {p.cover ? (
-                    <SiteImage
-                      fileId={p.cover.file_id}
-                      alt={p.cover.alt}
-                      ratio="landscape"
-                      sizes={SIZES.third}
-                      priority={i === 0 && !cursor}
-                    />
-                  ) : (
-                    <span className={styles.noCover} aria-hidden="true" />
-                  )}
-                  <span className="t-title-3">{p.display_name}</span>
-                  <span className={styles.meta}>
-                    {p.primary_category.name}
-                    {p.localities[0] ? ` · ${p.localities[0].name}` : ''}
-                    {p.is_sample ? ' · Sample' : ''}
-                  </span>
-                  {badges.has(p.id) && badges.get(p.id) ? (
-                    <span className={styles.meta}>{badges.get(p.id)}</span>
-                  ) : null}
-                </Link>
+                <DirectoryCard
+                  card={p}
+                  href={profilePath(p.slug)}
+                  badgeLine={badges.get(p.id)}
+                  priority={i === 0 && !cursor}
+                />
               </li>
             ))}
           </ul>

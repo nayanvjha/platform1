@@ -299,3 +299,14 @@ describe('room labels (@tatva/core)', () => {
     expect(Object.keys(ROOM_LABEL).sort()).toEqual([...RoomType.options].sort());
   });
 });
+
+describe('one verified mark', () => {
+  it('leaves the header mark out when a badge already carries it, and keeps the check line', () => {
+    const own = text(html(<ProfileHeader profile={SAMPLE_PROFILE} />));
+    const withBadge = text(html(<ProfileHeader profile={SAMPLE_PROFILE} mark={false} />));
+    expect(own.match(/Verified/g)!.length - withBadge.match(/Verified/g)!.length).toBe(1);
+    expect(html(<ProfileHeader profile={SAMPLE_PROFILE} mark={false} />)).toContain(
+      'href="#verified"',
+    );
+  });
+});

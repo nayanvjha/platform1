@@ -5,12 +5,11 @@ import { StyleSheet, View } from 'react-native';
 import { ListRow } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
 import { Text } from '@/components/Text';
-import { badgeDay, fetchMyBadges, useBadgesOn, useProfileBadges } from '@/lib/trust-badges';
+import { badgeDay, fetchMyBadges, useBadgesOn } from '@/lib/trust-badges';
 import { space } from '@/theme';
 
 /** HZ-11 FR-3: the profile's badges; a tap says what one means and the numbers behind it. */
-export function ProfileBadges({ slug }: { slug: string }) {
-  const badges = useProfileBadges(slug);
+export function ProfileBadges({ badges }: { badges: TrustBadge[] }) {
   const [open, setOpen] = useState<TrustBadge | null>(null);
   if (badges.length === 0) return null;
   return (

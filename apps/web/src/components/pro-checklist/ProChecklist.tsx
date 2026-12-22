@@ -10,6 +10,7 @@ import { Banner } from '@tatva/ui-web/ui/Status';
 import { Skeleton } from '@tatva/ui-web/ui/Skeleton';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { DirectoryCard } from '@/components/public/DirectoryCard';
 import { signInHref } from '@/components/sharing/return-path';
 import { memberFetch } from '@/lib/member-api';
 import { PRO_REGISTER_PATH } from '@/lib/pro-registration';
@@ -174,6 +175,9 @@ function Preview({ p }: { p: ProfessionalPreview }) {
       <div className={styles.banner} role="status">
         {p.banner}
       </div>
+      <h3 className="t-title-3">Your card in the directory</h3>
+      <DirectoryCard card={pr} />
+      <h3 className="t-title-3">Your profile</h3>
       <h2 className="t-title-2">{pr.display_name}</h2>
       {pr.business_name ? <p className={styles.muted}>{pr.business_name}</p> : null}
       {pr.headline ? <p>{pr.headline}</p> : null}

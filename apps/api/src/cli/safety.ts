@@ -1,4 +1,10 @@
-import { createDb, readyImageSql, refreshPortfolioCompleteness, type DbHandle } from '@tatva/db';
+import {
+  consentAllowsPublic,
+  createDb,
+  readyImageSql,
+  refreshPortfolioCompleteness,
+  type DbHandle,
+} from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { AuditService } from '../common/audit/audit.service';
@@ -65,6 +71,8 @@ export async function restoreHold(
     }
 
     let restored: string;
+    const refused =
+      "The project is now hidden, not published: the client's consent does not allow it.";
     if (target === 'message') {
       const rows = (await tx.execute(sql`
         UPDATE messages SET moderation_hidden_at = NULL
@@ -72,14 +80,17 @@ export async function restoreHold(
       if (rows.length === 0) return notHeld();
       restored = 'The message is visible again.';
     } else if (target === 'portfolio_project') {
+      await tx.execute(sql`SELECT 1 FROM portfolio_projects WHERE id = ${id} FOR UPDATE`);
+      const allowed = await consentAllowsPublic(runnerOf(tx), id);
+      const next = allowed ? 'published' : 'hidden';
       const rows = (await tx.execute(sql`
-        UPDATE portfolio_projects pp SET status = 'published'
+        UPDATE portfolio_projects pp SET status = ${next}::portfolio_status
          WHERE pp.id = ${id} AND pp.status = 'held_for_review' AND pp.deleted_at IS NULL
            AND EXISTS (SELECT 1 FROM portfolio_images pi JOIN files f ON f.id = pi.file_id
                         WHERE pi.project_id = pp.id AND ${sql.raw(readyImageSql('pi', 'f'))})
         RETURNING id`)) as unknown as unknown[];
       if (rows.length === 0) return notHeld();
-      restored = 'The project is published again.';
+      restored = allowed ? 'The project is published again.' : refused;
     } else {
       const [img] = (await tx.execute(sql`
         SELECT pi.file_id, pp.id AS project_id, pp.professional_id
@@ -96,8 +107,10 @@ export async function restoreHold(
       if (rows.length === 0) return notHeld();
       // A project the photo's hold had held goes back to published when it has a ready photo
       // again and nothing else holds it (no other report hold on the project or its photos).
-      await tx.execute(sql`
-        UPDATE portfolio_projects pp SET status = 'published'
+      const allowed = await consentAllowsPublic(runnerOf(tx), img.project_id);
+      const next = allowed ? 'published' : 'hidden';
+      const moved = (await tx.execute(sql`
+        UPDATE portfolio_projects pp SET status = ${next}::portfolio_status
          WHERE pp.id = ${img.project_id} AND pp.status = 'held_for_review'
            AND EXISTS (SELECT 1 FROM portfolio_images pi JOIN files f ON f.id = pi.file_id
                         WHERE pi.project_id = pp.id AND ${sql.raw(readyImageSql('pi', 'f'))})
@@ -109,9 +122,13 @@ export async function restoreHold(
                               AND NOT EXISTS (SELECT 1 FROM moderation_actions mr
                                                WHERE mr.target_type = 'portfolio_project'
                                                  AND mr.target_id = pp.id AND mr.action = 'restore'
-                                                 AND mr.created_at > ma.created_at))`);
+                                                 AND mr.created_at > ma.created_at))
+        RETURNING pp.id`)) as unknown as unknown[];
       await refreshPortfolioCompleteness(runnerOf(tx), img.professional_id);
-      restored = 'The photo is visible again.';
+      restored =
+        moved.length > 0 && !allowed
+          ? `The photo is approved. ${refused}`
+          : 'The photo is visible again.';
     }
 
     await tx.execute(sql`

@@ -34,6 +34,7 @@ import { ProfilePageFacts, ReportAndHelp } from '@/components/discovery/ProfileP
 import { ProfileReviews } from '@/components/reviews/ProfileReviews';
 import { ProjectCard } from '@/components/discovery/ProjectCard';
 import { ProfileBadges } from '@/components/discovery/TrustBadges';
+import { useProfileBadges } from '@/lib/trust-badges';
 import { VerificationRow } from '@/components/discovery/VerificationRow';
 import { Avatar, SampleTag, Tag, VerifiedBadge } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
@@ -126,6 +127,7 @@ export default function ProfileScreen() {
   const v2 = v2On && pageRead.status !== 'not_found';
   // HZ-03 part 2 seam: "Checked by Tatva" reads its own route; a 404 or a failure leaves it out.
   const claimsOn = v2 && profileClaimsOn(features);
+  const badges = useProfileBadges(slug);
   const claimsRead = usePublicRead(
     claimsOn && slug ? `profile-claims:${slug}` : null,
     () => profileClaimsApi(slug, SCREEN),
@@ -427,12 +429,14 @@ export default function ProfileScreen() {
               <VerificationRow
                 checks={p.verification.checks}
                 verifiedAt={p.verification.verified_at}
+                // One verified mark: HZ-11's badge takes it over when it is shown.
+                mark={!badges.some((b) => b.code === 'verified')}
                 onPress={() => {
                   track('verification_facts_opened', { professional_id: p.id }, SCREEN);
                   setSheet('facts');
                 }}
               />
-              <ProfileBadges slug={p.slug} />
+              <ProfileBadges badges={badges} />
               {claimsOn ? <ProfileClaims claims={claimsRead.data} /> : null}
               <View style={styles.facts}>
                 {v2 && ratingLine ? (
