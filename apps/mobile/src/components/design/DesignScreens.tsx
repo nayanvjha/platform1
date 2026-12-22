@@ -222,7 +222,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
   const [adapting, setAdapting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<'ask' | 'busy' | 'failed' | null>(null);
+  const [deleting, setDeleting] = useState<'ask' | 'busy' | 'failed' | 'offline' | null>(null);
   const copy = useCopyLink();
   const canReal = featureOn(useFeatures(), 'room_visualise');
   const checking = useOpensAsRedesign(id, !!project && project.version === 0 && !project.scene);
@@ -271,8 +271,10 @@ export function DesignProjectScreen({ id }: { id: string }) {
       const out = await designApi.adapt(project.id);
       setAdapt(out);
       if (!out.candidates.length) setNotice(DS.nothingFits);
-    } catch {
-      setNotice("Couldn't lay out the room. Try again.");
+    } catch (e) {
+      setNotice(
+        e instanceof NetworkError ? DS.offlineAdapt : "Couldn't lay out the room. Try again.",
+      );
     } finally {
       setAdapting(false);
     }
@@ -284,8 +286,10 @@ export function DesignProjectScreen({ id }: { id: string }) {
       setToken(r.token);
       setData({ ...project, visibility: r.visibility });
       if (r.token) await copy(shareLink(r.token));
-    } catch {
-      setNotice("Couldn't change sharing. Try again.");
+    } catch (e) {
+      setNotice(
+        e instanceof NetworkError ? DS.offlineShare : "Couldn't change sharing. Try again.",
+      );
     }
   };
 
@@ -491,13 +495,19 @@ export function DesignProjectScreen({ id }: { id: string }) {
         submittingLabel="Deleting"
         destructive
         submitting={deleting === 'busy'}
-        error={deleting === 'failed' ? DS.deleteFailed : undefined}
+        error={
+          deleting === 'offline'
+            ? DS.offlineDelete
+            : deleting === 'failed'
+              ? DS.deleteFailed
+              : undefined
+        }
         onConfirm={() => {
           setDeleting('busy');
           designApi
             .remove(project.id)
             .then(() => (router.canGoBack() ? router.back() : router.replace('/design')))
-            .catch(() => setDeleting('failed'));
+            .catch((e) => setDeleting(e instanceof NetworkError ? 'offline' : 'failed'));
         }}
         onCancel={() => setDeleting(null)}
       />

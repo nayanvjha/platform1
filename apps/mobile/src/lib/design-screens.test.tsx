@@ -546,6 +546,35 @@ describe('U2: every other room design screen says when it is offline', () => {
   });
 });
 
+describe('U2: the room page says why when offline', () => {
+  it('a failed adapt, share or delete', async () => {
+    const scene = createBlankScene({
+      name: 'Our bedroom',
+      roomType: 'bedroom',
+      width: measurement(3_600, 'tape'),
+      depth: measurement(4_200, 'tape'),
+      ceilingHeight: measurement(2_900, 'tape'),
+    });
+    mockRequest.mockImplementation((path, o) =>
+      path === `/design/projects/${ID}` && !o?.method
+        ? Promise.resolve(project(scene))
+        : Promise.reject(new NetworkError('r', false)),
+    );
+    wrap(<DesignProjectScreen id={ID} />);
+    await flush();
+    fireEvent.press(screen.getByText('Adapt to my room'));
+    await flush();
+    expect(screen.getByText("You're offline. Connect to lay out the room.")).toBeTruthy();
+    fireEvent.press(screen.getByText('Share a view-only link'));
+    await flush();
+    expect(screen.getByText("You're offline. Connect to change sharing.")).toBeTruthy();
+    fireEvent.press(screen.getByTestId('design-delete'));
+    fireEvent.press(screen.getByText('Delete'));
+    await flush();
+    expect(screen.getByText("You're offline. Connect to delete it.")).toBeTruthy();
+  });
+});
+
 describe('U2: one filled button on the real-life page', () => {
   it('leaves the ink to the picture, not to Send', async () => {
     const scene = adaptRoom(room())[0]!.scene;
