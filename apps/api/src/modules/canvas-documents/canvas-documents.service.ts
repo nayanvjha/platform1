@@ -561,6 +561,14 @@ export class CanvasDocumentsService {
       throw new ApiError('VALIDATION_FAILED', {
         issues: [{ path: '$.ops', rule: 'generated_locked' }],
       });
+    // MB-09 (AI-Q10): the Tatva AI mark of a picture, or of a suggestion taken, stays with it.
+    if (
+      (op.made_with_ai === true && np.made_with_ai !== true && fileId === row.file_id) ||
+      (op.suggested !== undefined && np.suggested !== op.suggested)
+    )
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.ops', rule: 'tatva_ai_mark_locked' }],
+      });
     if (
       op.credit_locked === true &&
       (np.credit !== op.credit ||

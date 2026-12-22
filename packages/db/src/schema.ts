@@ -4955,6 +4955,7 @@ export const canvasShares = pgTable('canvas_shares', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   expiresAt: tstz('expires_at').notNull(),
   revokedAt: tstz('revoked_at'),
+  includePhotos: boolean('include_photos').notNull().default(true),
   lastUsedAt: tstz('last_used_at'),
 });
 

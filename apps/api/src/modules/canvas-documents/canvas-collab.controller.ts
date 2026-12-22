@@ -26,6 +26,7 @@ import {
   type CanvasPeople,
   type CanvasShareCreated,
   type CanvasShareList,
+  type CanvasShareState,
   type CanvasThread,
   type CanvasThreadList,
   type CanvasVersion,
@@ -222,6 +223,17 @@ export class CanvasCollabController {
   @RateLimit(L_READ)
   shares(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<CanvasShareList> {
     return this.collab.listShares(actor, id);
+  }
+
+  /** MB-09: role, live links and what the Share sheet warns about, in one read. */
+  @Get('canvas/documents/:id/share-state')
+  @Access(MEMBER_READ)
+  @RateLimit(L_READ)
+  shareState(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<CanvasShareState> {
+    return this.collab.shareState(actor, id);
   }
 
   @Post('canvas/documents/:id/shares')

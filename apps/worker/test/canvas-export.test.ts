@@ -455,6 +455,6 @@ describe('footer and item list (MB-09)', () => {
     expect(await make(true, null)).toEqual([800, 628]);
     const [w, h] = await make(false, '9_16');
     expect(w! / h!).toBeCloseTo(9 / 16, 1);
-    expect(h!).toBeGreaterThanOrEqual(600);
+    expect(h!).toBe(2400);
   });
 });

@@ -242,6 +242,7 @@ describe('route coverage', () => {
       'GET /api/v1/canvas/documents/:id/people session',
       'GET /api/v1/canvas/documents/:id/products session',
       'GET /api/v1/canvas/documents/:id/room-images session',
+      'GET /api/v1/canvas/documents/:id/share-state session',
       'GET /api/v1/canvas/documents/:id/shares session',
       'GET /api/v1/canvas/documents/:id/threads session',
       'GET /api/v1/canvas/documents/:id/versions session',

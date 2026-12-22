@@ -131,6 +131,9 @@ const mirrored = { flip_x: z.boolean().optional(), flip_y: z.boolean().optional(
 /** SMC-04: 0 to 1. The "Made with Tatva AI" mark and the credit always stay solid. */
 const fading = { opacity: z.number().min(0).max(1).optional() };
 
+/** MB-08, MB-09: taken from a Tatva AI suggestion. An edit cannot clear it; every output labels it. */
+const suggested = { suggested: z.literal('tatva_ai').optional() };
+
 /** Props per element type (validated by the API; stored as `props` jsonb, 16 KB at most). */
 export const CANVAS_PROPS = {
   image: z
@@ -149,6 +152,7 @@ export const CANVAS_PROPS = {
       credit: text(300).optional(),
       credit_locked: z.boolean().optional(),
       source: CanvasSourceRef.optional(),
+      ...suggested,
       generated: CanvasGenerated.optional(),
     })
     .strict(),
@@ -196,6 +200,7 @@ export const CANVAS_PROPS = {
       name: text(120),
       hex: z.string().regex(/^#[0-9a-f]{6}$/i),
       family: text(60).optional(),
+      ...suggested,
       finish_id: id.optional(),
       ...fading,
     })
@@ -219,6 +224,7 @@ export const CANVAS_PROPS = {
       /** MB-06: a room tag the person gave, for the list of what is on the moodboard. */
       room: text(60).optional(),
       match: CanvasMatchLabel.optional(),
+      ...suggested,
       from: z.enum(['design', 'catalogue']).optional(),
     })
     .strict(),

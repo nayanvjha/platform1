@@ -301,6 +301,8 @@ describe('migrations', () => {
       '0335',
       // UX-05: the homeowner's intent and when onboarding finished.
       '0350',
+      // MB-09: whether a share link shows the owner's own photos.
+      '0365',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

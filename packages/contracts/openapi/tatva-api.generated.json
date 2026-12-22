@@ -78138,6 +78138,88 @@
         ],
         "additionalProperties": false
       },
+      "CanvasShareState": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "editor",
+              "commenter",
+              "viewer"
+            ]
+          },
+          "can_link": {
+            "type": "boolean"
+          },
+          "can_export": {
+            "type": "boolean"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "viewer",
+                    "commenter"
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "expires_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "last_used_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "include_photos": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "role",
+                "created_at",
+                "expires_at",
+                "last_used_at",
+                "include_photos"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "own_photos": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "has_tatva_ai": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "role",
+          "can_link",
+          "can_export",
+          "links",
+          "own_photos",
+          "has_tatva_ai"
+        ],
+        "additionalProperties": false
+      },
       "CanvasShareList": {
         "type": "object",
         "properties": {
@@ -177781,6 +177863,69 @@
         }
       }
     },
+    "/canvas/documents/{id}/share-state": {
+      "get": {
+        "operationId": "canvasShareState",
+        "summary": "What the Share sheet needs: role, live links, own photos (MB-09)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Share state",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasShareState"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/canvas/documents/{id}/shares": {
       "get": {
         "operationId": "listCanvasShares",
@@ -177882,6 +178027,9 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 365
+                  },
+                  "include_photos": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
