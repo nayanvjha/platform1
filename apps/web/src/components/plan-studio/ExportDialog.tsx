@@ -171,13 +171,8 @@ export function ExportDialog({
     try {
       const files = planDxfByLevel(plan, {
         status: STEP_LABEL[status],
-        label: planLabelLines(
-          planLabel({
-            planStatus: status,
-            scaleKnown: scaleKnown(plan),
-            version: sheets?.savedVersion,
-          }),
-        ),
+        // No version number: the drawing is the plan on screen, which may hold unsaved edits.
+        label: planLabelLines(planLabel({ planStatus: status, scaleKnown: scaleKnown(plan) })),
         version: dxfVersion,
         ...(pro.runningDims ? { runningDims: true } : {}),
       }).filter((f) => !only || f.level_id === only);
