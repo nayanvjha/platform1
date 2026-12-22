@@ -6,6 +6,7 @@ import {
   LegalNoticeList,
   LocalityList,
   Me,
+  OnboardingHomeownerState,
   PersonName,
   WebRoleAddResult,
   type LegalNotice,
@@ -14,11 +15,12 @@ import {
 import { buttonClass } from '@tatva/ui-web';
 import { useCallback, useEffect, useState } from 'react';
 import styles from '@/components/site/site.module.css';
+import { IntentStep } from '@/components/welcome/IntentStep';
 import { WELCOME_COPY as C } from '@/content/site/welcome';
 import { memberFetch } from '@/lib/member-api';
 
 export type WelcomeStep =
-  'loading' | 'signed_out' | 'consent' | 'name' | 'role' | 'area' | 'pro' | 'done' | 'failed';
+  'loading' | 'signed_out' | 'consent' | 'name' | 'role' | 'area' | 'intent' | 'pro' | 'done' | 'failed';
 
 /** Which step a member is on, from `GET /me` alone (the same order as the phone). */
 export function stepFor(me: Me): WelcomeStep {
@@ -36,6 +38,7 @@ const NUMBER: Partial<Record<WelcomeStep, number>> = {
   name: 2,
   role: 3,
   area: 4,
+  intent: 4,
   pro: 4,
 };
 
@@ -57,7 +60,18 @@ export function WelcomeFlow({ doneHref }: { doneHref: string }) {
   const [places, setPlaces] = useState<Locality[]>([]);
   const [place, setPlace] = useState('');
 
-  const advance = useCallback((me: Me) => setStep(stepFor(me)), []);
+  /**
+   * UX-05: while `mvx_onboarding_intent` is on and the server says this member has not been asked
+   * and has no project, the intent step takes the area step's place. Off answers 404.
+   */
+  const advance = useCallback((me: Me) => {
+    const next = stepFor(me);
+    if (next !== 'area') return setStep(next);
+    setStep('loading');
+    void memberFetch('/me/onboarding/homeowner', OnboardingHomeownerState).then((r) =>
+      setStep(r.ok && r.data.needed ? 'intent' : 'area'),
+    );
+  }, []);
 
   useEffect(() => {
     void memberFetch('/me', Me).then((r) => {
@@ -281,6 +295,7 @@ export function WelcomeFlow({ doneHref }: { doneHref: string }) {
           </div>
         </>
       ) : null}
+      {step === 'intent' ? <IntentStep doneHref={doneHref} /> : null}
       {step === 'pro' ? (
         <>
           <h1 className={styles.headline}>{C.pro.title}</h1>
