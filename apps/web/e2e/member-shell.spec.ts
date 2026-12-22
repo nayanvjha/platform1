@@ -92,16 +92,25 @@ const home = (face: 'homeowner' | 'professional') => ({
   },
   projects: {
     status: 'ok',
-    total: 1,
+    total: 2,
     items: [
       {
         id: PROJECT,
         name: 'Our flat in Whitefield',
         role: 'owner',
-        has_cover: false,
+        has_cover: true,
         asset_count: 4,
         last_activity_at: NOW,
         waiting_count: 1,
+      },
+      {
+        id: uid(201),
+        name: 'Parents’ house',
+        role: 'owner',
+        has_cover: false,
+        asset_count: 1,
+        last_activity_at: NOW,
+        waiting_count: 0,
       },
     ],
   },
@@ -155,6 +164,9 @@ async function stubApi(page: Page, opts: { pro?: boolean; failSends?: number } =
     const url = new URL(req.url());
     const path = url.pathname.replace('/api/v1', '');
     const ok = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+    // A project's cover: one of the app's own sample photos.
+    if (path.endsWith('/cover/image'))
+      return route.fulfill({ path: join(process.cwd(), '../mobile/assets/home/canvas.jpg') });
     if (path === '/me/inbox-summary') return ok({ unread_messages: 1, unread_updates: 2 });
     if (path === '/me/home') return ok(home(opts.pro ? 'professional' : 'homeowner'));
     if (path === '/professionals/me/completeness')
@@ -229,8 +241,14 @@ async function stubApi(page: Page, opts: { pro?: boolean; failSends?: number } =
             id: uid(850),
             name: 'Warm kitchens',
             room_type: null,
-            cover: null,
-            cover_kind: 'empty',
+            cover: {
+              file_id: uid(851),
+              url: '/brand/sample-room-after.jpg',
+              width: null,
+              height: null,
+              alt: '',
+            },
+            cover_kind: 'first_image',
             cover_swatches: [],
             thumbs: [],
             item_count: 6,
@@ -386,6 +404,8 @@ test.describe('UX-08 member pages', () => {
     mkdirSync(SHOTS!, { recursive: true });
     // The dev server's own overlay button; a production build has none.
     await page.evaluate(() => document.querySelector('nextjs-portal')?.remove());
+    await page.evaluate(() => [...document.images].forEach((i) => (i.loading = 'eager')));
+    await page.waitForFunction(() => [...document.images].every((i) => i.complete));
     await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage, animations: 'disabled' });
   };
   const sideways = (page: Page) =>
@@ -400,7 +420,10 @@ test.describe('UX-08 member pages', () => {
       for (const p of PICTURES) {
         await page.goto(`${BASE}${p.path}`);
         await expect(page.getByText(p.ready).first()).toBeVisible();
-        await shot(page, `${p.name}-${width}`, p.name === 'account' && width > 390);
+        const long = ['home', 'saved', 'account'].includes(p.name);
+        await shot(page, `${p.name}-${width}`, long && width > 390);
+        // At phone width the sticky bar sits mid-picture in a full one, so both are kept.
+        if (long && width === 390) await shot(page, `${p.name}-${width}-full`, true);
       }
       await page.goto(`${BASE}/home`);
       await expect(page.getByText('Waiting on you')).toBeVisible();
@@ -412,6 +435,17 @@ test.describe('UX-08 member pages', () => {
       await page.getByRole('button', { name: 'Account menu' }).click();
       await expect(page.getByRole('menu')).toBeVisible();
       await shot(page, `account-menu-${width}`);
+    });
+
+    test(`professional Home pictures at ${width}`, async ({ page, context }) => {
+      test.skip(!SHOTS, 'UX08_SHOTS only');
+      await signIn(context, 'professional');
+      await stubApi(page, { pro: true });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${BASE}/home`);
+      await expect(page.getByText('Waiting on you')).toBeVisible();
+      await shot(page, `home-pro-${width}`, width > 390);
+      if (width === 390) await shot(page, `home-pro-${width}-full`, true);
     });
 
     test(`Home and Inbox at ${width}: text at 200%, reduced motion`, async ({ page, context }) => {
@@ -433,6 +467,18 @@ test.describe('UX-08 member pages', () => {
           });
         });
         expect.soft(await sideways(page), `${p.name} at ${width}, 200%`).toBeLessThanOrEqual(0);
+        // The unread count sits beside the bell, never over it.
+        const covered = await page.evaluate(() => {
+          const bell = document.querySelector('[data-testid="member-bell"]');
+          const icon = bell?.querySelector('svg')?.getBoundingClientRect();
+          const count = bell?.querySelector('span[aria-hidden="true"]:not(:has(svg))');
+          const b = count?.getBoundingClientRect();
+          if (!icon?.width || !b?.width) return 'no bell or count';
+          return b.left < icon.right - 1 && b.right > icon.left + 1 && b.top < icon.bottom - 1
+            ? `over by ${Math.round(icon.right - b.left)}px`
+            : '';
+        });
+        expect.soft(covered, `${p.name} at ${width}, bell at 200%`).toBe('');
         // Bottom-bar places keep their words whole and clear of each other.
         const squeezed = await page.evaluate(() =>
           [...document.querySelectorAll<HTMLElement>('[data-testid="member-bar"] li > *')]
@@ -455,6 +501,9 @@ test.describe('UX-08 member pages', () => {
     await page.goto(`${BASE}/home`);
     const order = ['Home', 'Ideas', 'Create', 'Projects', 'Community'];
     expect(await labels(page, 'member-rail')).toEqual(order);
+    await expect(
+      page.getByRole('link', { name: 'Redesign my room with Tatva AI' }),
+    ).toHaveAttribute('href', '/studio/ai/workspace');
     await expect(page.getByTestId('member-bell')).toHaveAccessibleName('Inbox, 3 unread');
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByTestId('member-rail')).toBeHidden();

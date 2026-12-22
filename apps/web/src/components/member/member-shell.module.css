@@ -36,14 +36,14 @@
   cursor: pointer;
 }
 
+/* Beside the bell, in the line: at large text the count grows without covering it. */
 .badge {
-  position: absolute;
-  top: var(--tv-space-4);
-  right: 0;
+  align-self: flex-start;
+  margin-top: var(--tv-space-4);
   min-width: var(--tv-space-16);
   padding: 0 var(--tv-space-4);
   font-size: var(--tv-type-caption-size);
-  line-height: var(--tv-space-16);
+  line-height: var(--tv-type-caption-line);
   text-align: center;
   color: var(--tv-action-primary-text);
   background: var(--tv-action-primary-bg);
