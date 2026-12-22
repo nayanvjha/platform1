@@ -160,10 +160,11 @@ export function IdeaTile({
           {aiTag ? <AITag /> : null}
           {/* Prototype 8 (05c): no words over the photograph; where it came from sits here. */}
           {sample || source ? (
-            // One quiet line, as in the prototype: "Licensed photograph · Sample".
+            // One quiet line. "Sample" leads and nothing is cut: both words are honest labels, so a
+            // narrow tile wraps them.
             <View pointerEvents="none" testID="idea-source-corner">
-              <Text variant="caption" tone="tertiary" numberOfLines={2}>
-                {[source, sample ? 'Sample' : null].filter(Boolean).join(' · ')}
+              <Text variant="caption" tone="tertiary">
+                {[sample ? 'Sample' : null, source].filter(Boolean).join(' · ')}
               </Text>
             </View>
           ) : tag ? (
