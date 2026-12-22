@@ -95,6 +95,7 @@ import {
   applyAcceptedMilestones,
   assertSendable,
   copyMilestones,
+  resolveDraftMilestones,
   writeDraftMilestones,
 } from './project-milestones.store';
 
@@ -873,6 +874,7 @@ export class ProjectRecordService {
              round_off_paise = 0, cgst_paise = NULL, sgst_paise = NULL, igst_paise = NULL,
              valid_until = NULL
        WHERE project_id = ${projectId} AND version = ${version} AND status = 'draft'`);
+    await resolveDraftMilestones(tx, projectId, version);
     await this.touch(tx, projectId);
   }
 

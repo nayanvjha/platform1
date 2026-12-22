@@ -230,6 +230,8 @@ export async function stampPricedSend(
     email: profile.email,
     terms: profile.default_terms,
     payment_instructions: profile.payment_instructions,
+    // Printed on the PDF as it was at send; never part of the document the clients read.
+    logo_file_id: profile.logo_file_id,
   };
   await run.execute(sql`
     UPDATE project_estimates

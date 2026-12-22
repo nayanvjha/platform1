@@ -107,7 +107,8 @@ export class QuoteLibraryService {
     if (body.logo_file_id !== null) {
       const [mine] = await this.rows(
         this.db.db,
-        sql`SELECT 1 FROM files WHERE id = ${body.logo_file_id} AND owner_user_id = ${actor.userId}`,
+        sql`SELECT 1 FROM files WHERE id = ${body.logo_file_id} AND owner_user_id = ${actor.userId}
+               AND purpose = 'cover' AND deleted_at IS NULL`,
       );
       if (!mine) throw issue('$.logo_file_id', 'unknown_file');
     }

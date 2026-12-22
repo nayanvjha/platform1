@@ -5,7 +5,8 @@
   "description": "Tatva background jobs (BullMQ on Valkey): purges, media, portfolio and deletion",
   "main": "dist/main.js",
   "files": [
-    "dist"
+    "dist",
+    "assets"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
