@@ -143,6 +143,19 @@ describe('INT-03 professionals for a look', () => {
     }
   });
 
+  it('pages past the first answer and offers only cities that have someone', async () => {
+    const first = await read({ ...base, board_id: boardId, limit: 2 }, viewer.token);
+    expect(first.next_offset).toBe(2);
+    expect(first.cities.map((c) => c.slug)).toContain('testlook-city');
+    expect(first.look_image?.image_id).toBe(imageId);
+    const second = await read({ ...base, board_id: boardId, limit: 2, offset: 2 }, viewer.token);
+    expect(second.total).toBe(first.total);
+    expect(second.unmatched).toEqual(first.unmatched);
+    const all = await read({ ...base, board_id: boardId }, viewer.token);
+    expect([...order(first), ...order(second)]).toEqual(order(all).slice(0, 4));
+    expect(all.next_offset).toBeNull();
+  });
+
   it('never shows a blocked pair, a suspended or a deleted professional', async () => {
     await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
                    VALUES (${viewer.userId}, ${pros.plain.userId}),
@@ -158,19 +171,6 @@ describe('INT-03 professionals for a look', () => {
                     suspension_reason_code = 'spam' WHERE id = ${pros.plain.userId}`;
     await h.db.sql`UPDATE professionals SET deleted_at = now() WHERE id = ${pros.budget.id}`;
     expect(order(await read(base))).toEqual([pros.styled.slug]);
-  });
-
-  it('pages past the first answer and offers only cities that have someone', async () => {
-    const first = await read({ ...base, board_id: boardId, limit: 2 });
-    expect(first.next_offset).toBe(2);
-    expect(first.cities.map((c) => c.slug)).toContain('testlook-city');
-    expect(first.look_image?.image_id).toBe(imageId);
-    const second = await read({ ...base, board_id: boardId, limit: 2, offset: 2 });
-    expect(second.total).toBe(first.total);
-    expect(second.unmatched).toEqual(first.unmatched);
-    const all = await read({ ...base, board_id: boardId });
-    expect([...order(first), ...order(second)]).toEqual(order(all).slice(0, 4));
-    expect(all.next_offset).toBeNull();
   });
 
   it('a signed-in website visitor has blocked pairs hidden, with the CSRF check', async () => {

@@ -1,5 +1,4 @@
 import type { DirectoryCard as DirectoryResult, ProfessionalCard } from '@tatva/contracts';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { DirectoryCard as PublicDirectoryCard } from '@/components/public/DirectoryCard';
 import { profilePath } from '@/lib/seo';

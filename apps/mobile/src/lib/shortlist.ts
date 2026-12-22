@@ -130,7 +130,6 @@ function priceWords(c: ShortlistCompareColumn): string {
 
 /** The facts of one column as the words each row shows. A column that is gone shows dashes. */
 function valuesOf(c: ShortlistCompareColumn) {
-  const R = SHORTLIST_COPY.rows;
   if (!c.available) {
     const gone = SHORTLIST_COPY.unavailable;
     return {
@@ -146,7 +145,7 @@ function valuesOf(c: ShortlistCompareColumn) {
       rating: gone,
       done: gone,
       note: c.note ?? SHORTLIST_COPY.notStated,
-    } satisfies Record<keyof typeof R, string>;
+    } satisfies Record<keyof typeof SHORTLIST_COPY.rows, string>;
   }
   const reply = repliesIn(c.first_reply_median_s);
   return {
@@ -171,7 +170,7 @@ function valuesOf(c: ShortlistCompareColumn) {
         : `${c.rating_avg.toFixed(1)} from ${c.review_count} ${c.review_count === 1 ? 'review' : 'reviews'}`,
     done: c.completed_jobs > 0 ? String(c.completed_jobs) : SHORTLIST_COPY.noneYet,
     note: c.note ?? SHORTLIST_COPY.notStated,
-  } satisfies Record<keyof typeof R, string>;
+  } satisfies Record<keyof typeof SHORTLIST_COPY.rows, string>;
 }
 
 /**
