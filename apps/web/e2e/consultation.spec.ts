@@ -289,3 +289,78 @@ test('a professional accepts a time from the thread', async ({ page }) => {
   ]);
   await expect(page.getByTestId('consult-answer')).toHaveCount(0);
 });
+
+test('at 360 px wide, a professional sends a call link and declines another request', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const posts: { path: string; body: unknown }[] = [];
+  let declined = false;
+  const thread = () => ({
+    id: CONV,
+    status: declined ? 'declined' : 'new',
+    origin: 'enquiry',
+    counterpart: { kind: 'homeowner', name: 'Asha', is_former_member: false },
+    category: null,
+    locality: null,
+    last_message: null,
+    last_message_at: null,
+    unread_count: 0,
+    can_send: !declined,
+    read_only_reason: declined ? 'declined' : null,
+    has_open_consultation: false,
+    created_at: '2026-12-10T05:00:00.000Z',
+    enquiry_at: '2026-12-10T05:00:00.000Z',
+    declined: declined
+      ? { reason_code: 'fully_booked', note: null, declined_at: '2026-12-10T07:00:00.000Z' }
+      : null,
+    reenquiry_after: null,
+    can_decline: !declined,
+    counterpart_last_read_at: null,
+    consultations: [],
+  });
+  await page.route(`**/api/v1/conversations/${CONV}**`, async (r) => {
+    const path = new URL(r.request().url()).pathname;
+    const post = r.request().method() === 'POST';
+    if (post) posts.push({ path, body: r.request().postDataJSON() });
+    if (path.endsWith('/messages') && post)
+      await json(r, 400, {
+        error: {
+          code: 'CALL_LINK_INVALID',
+          message: 'n',
+          details: { rule: 'host_not_allowed' },
+          request_id: 'r',
+        },
+      });
+    else if (path.endsWith('/messages'))
+      await json(r, 200, { data: [], next_cursor: null, server_time: '2026-12-10T07:00:00.000Z' });
+    else if (path.endsWith('/consultation'))
+      await json(r, 404, {
+        error: { code: 'NOT_FOUND', message: 'n', details: {}, request_id: 'r' },
+      });
+    else {
+      if (path.endsWith('/decline')) declined = true;
+      await json(r, 200, thread());
+    }
+  });
+  const wide = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+  await page.goto(`http://localhost:3000/messages/${CONV}`);
+  await page.getByRole('button', { name: 'Send a call link' }).click();
+  await page.getByLabel('Call link').fill('https://example.com/room');
+  await page.getByRole('button', { name: 'Send link' }).click();
+  await expect(page.getByText(/^Use a Google Meet or Zoom link/)).toBeVisible();
+  expect(posts[0]!.body).toMatchObject({ kind: 'call_link', url: 'https://example.com/room' });
+  expect(await wide()).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Decline this request' }).click();
+  await page.getByLabel('Reason').selectOption('fully_booked');
+  await page.getByRole('button', { name: 'Decline request' }).click();
+  await expect(page.getByTestId('read-only')).toBeVisible();
+  expect(posts.at(-1)).toMatchObject({ body: { reason_code: 'fully_booked' } });
+  await page.goto('http://localhost:3000/professionals/rohit-bansal/enquire');
+  await expect(page.getByTestId('consult-send')).toBeVisible();
+  expect(await wide()).toBeLessThanOrEqual(0);
+});

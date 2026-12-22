@@ -29,6 +29,7 @@ export default async function EnquirePage({ params }: { params: Promise<{ slug: 
       replies={replyTime(p.first_reply_median_s)}
       share={features.consultationShare === true}
       concepts={features.consultationConcepts === true}
+      prefill={features.consultationPrefill === true}
     />
   );
 }

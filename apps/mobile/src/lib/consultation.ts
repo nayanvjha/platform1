@@ -3,6 +3,7 @@ import {
   CONSULTATION_TIMELINE_LABELS,
   ConsultationCreated,
   ConsultationRequest,
+  consultationPrefill,
   type ConsultationCreate,
   type ConsultationMode,
   type ConsultationPart,
@@ -11,6 +12,8 @@ import {
   ConsultationWindow as ConsultationWindowSchema,
   type ConsultationWindow,
   type ErrorCode,
+  type ProjectContext,
+  type RoomType,
 } from '@tatva/contracts';
 import { api, ApiError } from '@/lib/api';
 import { featureOn, type Features } from '@/lib/features';
@@ -57,6 +60,8 @@ export interface ConsultationDraft {
   area: string;
   budget: string | null;
   timeline: string | null;
+  /** Where the work is: one of the listed areas, or empty. */
+  locality: string;
   pincode: string;
   mode: string;
   windows: ConsultationWindow[];
@@ -67,6 +72,7 @@ export const EMPTY_DRAFT: ConsultationDraft = {
   area: '',
   budget: null,
   timeline: null,
+  locality: '',
   pincode: '',
   mode: 'message_first',
   windows: [],
@@ -92,6 +98,7 @@ export function readDraft(text: string | null): ConsultationDraft | null {
     area: str(d.area),
     budget: one(d.budget, BUDGET_OPTIONS),
     timeline: one(d.timeline, TIMELINE_OPTIONS),
+    locality: str(d.locality),
     pincode: str(d.pincode),
     mode: one(d.mode, MODE_OPTIONS) ?? EMPTY_DRAFT.mode,
     windows: Array.isArray(d.windows)
@@ -136,7 +143,10 @@ export const CONSULT_COPY = {
   area: 'Area in square feet',
   budget: 'Budget',
   timeline: 'When do you want to start',
+  locality: 'Where is the work?',
+  noLocality: 'Not chosen',
   pincode: 'Pincode',
+  fromProject: 'From your project',
   mode: 'How would you like to meet',
   times: 'Times that suit you',
   timesHelper: 'Up to three. Optional.',
@@ -153,6 +163,7 @@ export const CONSULT_COPY = {
   sentToast: (reply: string | null) => (reply ? `Sent. ${reply}` : 'Sent.'),
   offline: 'You are offline. Your answers are kept on this phone. Connect to send.',
   restored: 'Your answers from before are here.',
+  prefilled: 'What your project already knows is filled in. Change anything you like.',
   forProject: (name: string) => `For your project ${name}. Only you see this.`,
   updateProject: 'Update my project too',
   updateProjectHelper: (name: string) =>
@@ -173,6 +184,22 @@ export const CONSULT_COPY = {
   gone: 'This professional is no longer on Tatva.',
   suspended: 'Your account cannot send requests right now.',
 } as const;
+
+/** The answers a project can fill, as the form holds them. */
+export type PrefillField = 'room' | 'area' | 'budget' | 'timeline' | 'locality' | 'pincode';
+export type FormPrefill = Partial<Record<PrefillField, string>>;
+export function formPrefill(context: ProjectContext | null, room: string | null): FormPrefill {
+  if (!context) return {};
+  const p = consultationPrefill(context, room as RoomType | null);
+  return {
+    ...(p.room_type ? { room: p.room_type } : {}),
+    ...(p.area_sqft ? { area: String(p.area_sqft) } : {}),
+    ...(p.budget_band ? { budget: p.budget_band } : {}),
+    ...(p.timeline ? { timeline: p.timeline } : {}),
+    ...(p.locality_id ? { locality: p.locality_id } : {}),
+    ...(p.pincode ? { pincode: p.pincode } : {}),
+  };
+}
 
 export const ROOM_OPTIONS: { value: string; label: string }[] = [
   ['living', 'Living room'],

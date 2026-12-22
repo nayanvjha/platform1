@@ -17,6 +17,7 @@ import {
   readDraft,
   windowLabel,
 } from '@/lib/consultation';
+import { forgetProjectContext } from '@/lib/project-context';
 import { isReturnPath, signInFlow } from '@/lib/sign-in-flow';
 
 // HZ-09: the consultation request on the phone. The form says what is missing in words, sends one
@@ -33,6 +34,10 @@ jest.mock('@/lib/api', () => {
 const mockReplace = jest.fn<void, unknown[]>();
 const mockPush = jest.fn<void, unknown[]>();
 jest.mock('expo-router', () => ({
+  useFocusEffect: (run: () => void | (() => void)) => {
+    const { useEffect } = jest.requireActual<typeof React>('react');
+    useEffect(run, [run]);
+  },
   router: {
     push: (...a: unknown[]) => {
       mockPush(...a);
@@ -45,12 +50,16 @@ jest.mock('expo-router', () => ({
   },
 }));
 let mockShareOn = false;
+let mockContextOn = false;
 const MOCK_SHARE_FLAGS = ['enquiry_project_share', 'project_spine', 'ai_redesign', 'sharing'];
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
   featureOn: (_f: unknown, id: string) => id === 'mvx_consultation',
   featureState: (_f: unknown, id: string) =>
-    mockShareOn && MOCK_SHARE_FLAGS.includes(id) ? 'on' : 'off',
+    (mockShareOn && MOCK_SHARE_FLAGS.includes(id)) ||
+    (mockContextOn && id === 'mvx_project_context')
+      ? 'on'
+      : 'off',
 }));
 const mockHomeowner = { id: 'u1', roles: ['homeowner'], active_role: 'homeowner' };
 let mockAuth: { state: { kind: string; me?: unknown } };
@@ -82,6 +91,7 @@ jest.mock('expo-file-system', () => ({
     }
   },
 }));
+const MOCK_AREA = '55555555-5555-4555-8555-555555555555';
 const mockProfile = {
   id: '11111111-1111-4111-8111-111111111111',
   slug: 'asha-rao',
@@ -91,6 +101,7 @@ const mockProfile = {
 jest.mock('@/lib/discovery', () => ({
   cacheFileName: (key: string) => `discovery-${key}.json`,
   discoveryApi: { profile: jest.fn() },
+  useLocalities: () => ({ value: [{ id: MOCK_AREA, name: 'Sector 56' }], failed: false }),
   usePublicRead: () => ({ data: mockProfile, status: 'ready', fromCache: false }),
 }));
 
@@ -116,6 +127,8 @@ beforeEach(() => {
   mockFiles.clear();
   consultationDrafts.clear('asha-rao');
   mockShareOn = false;
+  mockContextOn = false;
+  forgetProjectContext('p-1');
   mockAuth = { state: { kind: 'signed_in', me: mockHomeowner } };
 });
 
@@ -322,6 +335,68 @@ describe('the project behind the request', () => {
     expect(sent()[1]![1]!.body).toMatchObject({ home_project_id: 'p-1', update_project: true });
     // Different answers are a different request.
     expect(sent()[1]![1]!.idempotencyKey).not.toBe(sent()[0]![1]!.idempotencyKey);
+  });
+
+  describe('what the project already knows', () => {
+    const brief = {
+      room_focus: 'kitchen',
+      area_sqft: 120,
+      budget_band: '5_to_15l',
+      timeline: 'exploring',
+      locality_id: MOCK_AREA,
+      pincode: '122011',
+    };
+    const answerWith = (create: () => Promise<unknown>) =>
+      mockRequest.mockImplementation((path) => {
+        if (path.startsWith('/me/projects')) return Promise.resolve({ data: [project] });
+        if (path.endsWith('/context'))
+          return Promise.resolve({
+            context_version: 1,
+            project: { name: 'Rao home', kind: 'project' },
+            request_brief: brief,
+          });
+        return create();
+      });
+
+    it('fills every field, marks it, and sends it without a word typed', async () => {
+      mockContextOn = true;
+      answerWith(ok);
+      await show(<ConsultationScreen slug="asha-rao" />);
+      expect(await screen.findAllByText('From your project')).toHaveLength(6);
+      expect(screen.getByDisplayValue('120')).toBeTruthy();
+      // What came from the project is not written to the kept answers.
+      expect(await consultationDrafts.read('asha-rao')).toBeNull();
+      await press('consultation-send');
+      expect(sent()[0]![1]!.body).toMatchObject({
+        room_type: 'kitchen',
+        area_sqft: 120,
+        budget_band: '5_to_15l',
+        timeline: 'exploring',
+        locality_id: MOCK_AREA,
+        pincode: '122011',
+      });
+      expect(sent()[0]![1]!.body).not.toHaveProperty('update_project');
+    });
+
+    it('keeps what was typed here over the project, and an emptied field stays empty', async () => {
+      mockContextOn = true;
+      answerWith(ok);
+      await show(<ConsultationScreen slug="asha-rao" />);
+      await screen.findAllByText('From your project');
+      fireEvent.changeText(screen.getByDisplayValue('120'), '90');
+      fireEvent.changeText(screen.getByDisplayValue('122011'), '');
+      expect(screen.getAllByText('From your project')).toHaveLength(4);
+      await press('consultation-send');
+      expect(sent()[0]![1]!.body).toMatchObject({ area_sqft: 90, room_type: 'kitchen' });
+      expect(sent()[0]![1]!.body).not.toHaveProperty('pincode');
+    });
+
+    it('asks for nothing while the project context switch is off', async () => {
+      answerWith(ok);
+      await show(<ConsultationScreen slug="asha-rao" />);
+      expect(mockRequest.mock.calls.some(([p]) => p.endsWith('/context'))).toBe(false);
+      expect(screen.queryByText('From your project')).toBeNull();
+    });
   });
 
   it('starts every tick again when the project behind the request changes', async () => {

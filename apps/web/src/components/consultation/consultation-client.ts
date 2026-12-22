@@ -4,6 +4,7 @@ import {
   ConsultationRequest,
   type ConsultationRespond,
   ConversationDetail,
+  type DeclineEnquiry,
   MessageList,
   type SendMessage,
   Message,
@@ -24,11 +25,14 @@ export const consultationApi = {
       headers: { 'Idempotency-Key': key },
     }),
 };
+/** The message kinds this page draws as cards; any other arrives as its plain line. */
+const DRAWS = { 'x-tatva-message-kinds': 'plan,project_share' };
 export const threadApi = {
   messages: (conversationId: string, cursor?: string) =>
     memberFetch(
       `/conversations/${enc(conversationId)}/messages${cursor ? `?cursor=${enc(cursor)}` : ''}`,
       MessageList,
+      { headers: DRAWS },
     ),
   detail: (conversationId: string) =>
     memberFetch(`/conversations/${enc(conversationId)}`, ConversationDetail),
@@ -38,6 +42,12 @@ export const threadApi = {
   /** FR-7: the professional accepts a time or suggests another. */
   respond: (conversationId: string, body: ConsultationRespond) =>
     memberFetch(`/conversations/${enc(conversationId)}/consultation/respond`, ConsultationRequest, {
+      method: 'POST',
+      body,
+    }),
+  /** FR-7: only while the enquiry has no reply yet (`can_decline`). */
+  decline: (conversationId: string, body: DeclineEnquiry) =>
+    memberFetch(`/conversations/${enc(conversationId)}/decline`, ConversationDetail, {
       method: 'POST',
       body,
     }),
