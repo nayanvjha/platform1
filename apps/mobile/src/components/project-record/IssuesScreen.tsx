@@ -1,6 +1,6 @@
 import type { IssueDetail, IssueFilter, IssueRoom, Project, ProjectIssue } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -28,6 +28,7 @@ import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
 import { JOB } from './job-copy';
 import { photoSource } from './milestone-api';
 import { counterpartOf } from './ProjectHomeScreen';
+import { jobHref } from '@/lib/project-routes';
 
 type Load =
   | { kind: 'loading' }
@@ -108,7 +109,7 @@ export function IssuesScreen({ id }: { id: string }) {
   // 104 D1: the header this session already saw, so the bar and strip are not bare while loading.
   const cachedHeader = jobHeader(id);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id)));
 
   if (load.kind !== 'ready') {
     return (
@@ -257,7 +258,7 @@ export function IssuesScreen({ id }: { id: string }) {
                 key={i.id}
                 i={i}
                 owner={sideName(i.owner, p.my_side, name, myName)}
-                onPress={() => router.push(`/record/${p.id}/issues/${i.id}` as Href)}
+                onPress={() => router.push(jobHref(p.id, ['issues', i.id]))}
               />
             ))}
           </View>

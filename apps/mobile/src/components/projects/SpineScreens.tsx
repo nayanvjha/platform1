@@ -37,6 +37,7 @@ import { JOURNEY_APP, JourneyCard } from './JourneyCard';
 import { useNewProject } from './NewProjectSheet';
 import { ProjectCover, useToken } from './ProjectThumb';
 import { ProjectMenuButton, useProjectActions } from './ProjectActions';
+import { projectHref } from '@/lib/project-routes';
 
 type Load<T> =
   { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'gone' } | { kind: 'failed' };
@@ -256,7 +257,7 @@ export function SpineProjectsScreen({
                   icon="project"
                   title={p.name}
                   supporting={`${p.asset_count} ${p.asset_count === 1 ? 'item' : 'items'}${p.role === 'owner' ? '' : ` · ${ROLE_LABEL[p.role]}`}`}
-                  onPress={() => router.push(`/home-projects/${p.id}` as never)}
+                  onPress={() => router.push(projectHref(p.id))}
                   testID="project-row"
                 />
               </ManagedRow>

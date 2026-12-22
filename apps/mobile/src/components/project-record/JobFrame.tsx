@@ -1,5 +1,5 @@
 import type { Project } from '@tatva/contracts';
-import { router, useFocusEffect, type Href } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppBar } from '@/components/AppBar';
@@ -8,6 +8,7 @@ import { Banner, claimOfflineBanner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { color, radius, size, space } from '@/theme';
 import { JOB } from './job-copy';
+import { jobHref } from '@/lib/project-routes';
 
 export type JobTab = 'needs' | 'milestones' | 'issues' | 'handover' | 'files';
 
@@ -17,11 +18,11 @@ const ORDER: JobTab[] = ['needs', 'milestones', 'issues', 'handover', 'files'];
 export function jobTabHref(id: string, tab: JobTab): string {
   switch (tab) {
     case 'needs':
-      return `/record/${id}`;
+      return jobHref(id);
     case 'files':
-      return `/record/${id}?tab=files`;
+      return jobHref(id, [], { tab: 'files' });
     default:
-      return `/record/${id}/${tab}`;
+      return jobHref(id, [tab]);
   }
 }
 
@@ -70,11 +71,11 @@ export function JobAppBar({
           items={[
             {
               label: JOB.menuHome,
-              onPress: () => router.push(`/record/${projectId}` as Href),
+              onPress: () => router.push(jobHref(projectId)),
             },
             {
               label: JOB.menuActivity,
-              onPress: () => router.push(`/record/${projectId}/activity` as Href),
+              onPress: () => router.push(jobHref(projectId, ['activity'])),
             },
           ]}
         />
