@@ -24,17 +24,27 @@ const client = vi.hoisted(() => ({
   createDocument: vi.fn(),
 }));
 const push = vi.hoisted(() => vi.fn());
+const member = vi.hoisted(() => ({ memberFetch: vi.fn() }));
+const flat = { id: 'p1', name: 'Our flat', role: 'owner' };
+const projects = vi.hoisted(() => ({ now: {} }));
+vi.mock('@/lib/member-api', () => member);
 vi.mock('./canvas-client', () => client);
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('./CanvasProjectSelect', () => ({
   CanvasProjectSelect: () => null,
-  useCanvasProjects: () => ({ projects: [], chosen: 'p1', setChosen: () => {} }),
+  useCanvasProjects: () => projects.now,
 }));
 import { CanvasList } from './CanvasList';
+import { START } from './MoodboardStart';
 
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
+  projects.now = { projects: [flat], chosen: 'p1', setChosen: () => undefined };
+  // jsdom has no modal dialogs.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -101,5 +111,76 @@ describe('CanvasList as Moodboards', () => {
     expect(client.listMoodboards).not.toHaveBeenCalled();
     expect(host.querySelector('h1')!.textContent).toBe('Canvas');
     expect(host.querySelector('[data-testid="moodboard-boards"]')).toBeNull();
+  });
+
+  const press = (words: string | RegExp) =>
+    act(async () => {
+      const b = [...host.querySelectorAll('button')].find((x) =>
+        typeof words === 'string'
+          ? x.textContent.trim().startsWith(words)
+          : words.test(x.textContent),
+      );
+      b!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  const sheet = () => host.querySelector('[data-testid="moodboard-start"]');
+
+  it('New moodboard opens one sheet: where it is saved, the ways to start, and what each kind is', async () => {
+    await show(true);
+    expect(sheet()).toBeNull();
+    await press('New moodboard');
+    const words = sheet()!.textContent;
+    for (const w of ['Our flat', START.blankLine, START.boardLine, START.helper, START.kindsTitle])
+      expect(words).toContain(w);
+    expect(words).not.toContain(START.template);
+    expect(words.toLowerCase()).not.toContain('canvas');
+    client.createDocument.mockResolvedValue({ ok: true, data: { id: DOC } });
+    await press(START.blank);
+    expect(client.createDocument).toHaveBeenCalledWith('Untitled moodboard', 'p1');
+    expect(push).toHaveBeenCalledWith(`/canvas/${DOC}`);
+  });
+
+  it('a member with no home names one first, and the moodboard goes there', async () => {
+    projects.now = { projects: [], chosen: null, setChosen: () => undefined };
+    member.memberFetch.mockResolvedValue({ ok: true, data: { id: 'p9' } });
+    client.createDocument.mockResolvedValue({ ok: false, status: 500 });
+    await show(true);
+    await press('New moodboard');
+    expect(sheet()!.textContent).not.toContain(START.blankLine);
+    await press(START.homeContinue);
+    expect(member.memberFetch.mock.calls[0]![2]).toMatchObject({ body: { name: 'My home' } });
+    await press(START.blank);
+    expect(client.createDocument).toHaveBeenCalledWith('Untitled moodboard', 'p9');
+    expect(sheet()!.querySelector('[role="alert"]')!.textContent).toBe(START.failed);
+  });
+
+  it('says which items of a board were left behind before opening it', async () => {
+    client.moodboardFromBoard.mockResolvedValue({
+      ok: true,
+      data: {
+        document_id: DOC,
+        created: true,
+        skipped: [{ placement_id: 'a', reason: 'item_gone', title: 'Blue lamp' }],
+      },
+    });
+    await show(true);
+    await press(/Old kitchen board/);
+    expect(push).not.toHaveBeenCalled();
+    const left = host.querySelector('[data-testid="moodboard-left-behind"]')!;
+    expect(left.textContent).toContain('1 item could not be carried over');
+    expect(left.textContent).toContain('Blue lamp: removed from the board earlier');
+    await press('Open it');
+    expect(push).toHaveBeenCalledWith(`/canvas/${DOC}`);
+  });
+
+  it('a list that did not load can be tried again', async () => {
+    client.listMoodboards.mockResolvedValueOnce({ ok: false, status: 500 });
+    await show(true);
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain(
+      'We could not load your moodboards.',
+    );
+    await press('Try again');
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.querySelector('[data-testid="canvas-list"]')).not.toBeNull();
   });
 });

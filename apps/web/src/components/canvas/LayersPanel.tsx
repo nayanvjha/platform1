@@ -109,7 +109,7 @@ export function LayersPanel({
       <h2 className={styles.panelTitle}>Layers</h2>
       {rows.length === 0 ? (
         <p className={styles.muted}>
-          Nothing here yet. Pick a tool and click the canvas, or drop a picture.
+          Nothing here yet. Pick a tool and click the page, or drop a picture.
         </p>
       ) : null}
       <ul className={styles.outlineList} data-testid="layers-list">

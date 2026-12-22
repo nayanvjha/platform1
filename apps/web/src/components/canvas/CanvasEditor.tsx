@@ -41,6 +41,7 @@ import { CanvasSkeleton, FirstSteps, keyWords, SidePanel, type RightTab } from '
 import { CropOverlay, type CropPlace } from './CropOverlay';
 import { ExportDialog } from './ExportDialog';
 import { MoodboardListDialog } from './MoodboardListDialog';
+import { NoteOnItemDialog } from './NoteOnItemDialog';
 import { NotesDialog } from './NotesDialog';
 import { ImportPanel, importFailureWords, type PlaceFailure } from './ImportPanel';
 import { avatarRow, STATUS_WORDS, useRealtimeCanvas } from './realtime';
@@ -257,7 +258,9 @@ export function CanvasEditor({
   const konva = useRef<typeof Konva | null>(null);
   const images = useRef(new Map<string, HTMLImageElement>());
   // G-14 gap: product cards whose product left the catalogue or whose picture was withdrawn.
-  const notices = useRef(new Map<string, 'product_retired' | 'picture_withdrawn'>());
+  const notices = useRef(
+    new Map<string, 'product_retired' | 'picture_withdrawn' | 'source_removed'>(),
+  );
   /** SMC-07 C: what each picture's own file said about AI, by file, as of the last read. */
   const declared = useRef<ReadonlyMap<string, DeclaredAi>>(new Map());
   const [declaredByFile, setDeclaredByFile] = useState<ReadonlyMap<string, DeclaredAi>>(new Map());
@@ -293,6 +296,8 @@ export function CanvasEditor({
   /** SMC-02: the history as the last fill left it; the panel's Undo is offered only while it is. */
   const [filledAt, setFilledAt] = useState<scene.History | null>(null);
   const [dialog, setDialog] = useState<'export' | 'share' | 'list' | 'notes' | null>(null);
+  /** MB-07: the item a note is being written for. */
+  const [noting, setNoting] = useState<string | null>(null);
   const [threads, setThreads] = useState<CanvasThread[]>([]);
   const [unread, setUnread] = useState(0);
   const [pending, setPending] = useState<Anchor | null>(null);
@@ -987,7 +992,23 @@ export function CanvasEditor({
           }
           return;
         }
-        apply([{ op: 'update', id: e.id, fields: { x: Math.round(g.x()), y: Math.round(g.y()) } }]);
+        const x = Math.round(g.x());
+        const y = Math.round(g.y());
+        // MB-07: a note that is not dragged itself keeps its place beside the item.
+        const notes = scene
+          .withCallouts(doc.scene, [e.id])
+          .filter((n) => n !== e.id && !selected.includes(n));
+        apply([
+          { op: 'update', id: e.id, fields: { x, y } },
+          ...notes.map((n): scene.SceneOp => {
+            const note = doc.scene.get(n)!;
+            return {
+              op: 'update',
+              id: n,
+              fields: { x: note.x + x - e.x, y: note.y + y - e.y },
+            };
+          }),
+        ]);
       });
       g.on('transformend', () => {
         const sx = g.scaleX();
@@ -1413,12 +1434,12 @@ export function CanvasEditor({
 
   /** SMC-02: a template becomes a new canvas in this canvas's project; this one stays as it is. */
   const newFromTemplate = async (t: CanvasTemplate): Promise<string | null> => {
-    if (!meta?.project_id) return 'This canvas is not in a project. Use Browse all templates.';
+    if (!meta?.project_id) return 'This moodboard is not in a project. Use Browse all templates.';
     const r = await applyTemplate(t.id, { home_project_id: meta.project_id }, crypto.randomUUID());
     if (!r.ok)
       return r.status === 404
         ? 'This template is no longer available. Pick another.'
-        : 'The canvas could not be made. Try again.';
+        : 'The moodboard could not be made. Try again.';
     router.push(`/canvas/${r.data.id}`);
     return null;
   };
@@ -1615,8 +1636,18 @@ export function CanvasEditor({
         }
         case 'delete':
           if (!write || !sel.length) return;
-          apply(sel.filter((s) => !d.scene.get(s)?.locked).map((s) => ({ op: 'delete', id: s })));
+          // MB-07: a note goes with the item its line points at.
+          apply(
+            scene
+              .withCallouts(
+                d.scene,
+                sel.filter((s) => !d.scene.get(s)?.locked),
+              )
+              .map((s) => ({ op: 'delete', id: s })),
+          );
           return setSelected([]);
+        case 'note':
+          return write && sel.length === 1 ? setNoting(sel[0]!) : undefined;
         case 'group': {
           if (!write || sel.length < 2) return;
           const rects = sel.map((s) => scene.absoluteRect(d.scene, s)!);
@@ -1713,7 +1744,7 @@ export function CanvasEditor({
             month: 'long',
             year: 'numeric',
           });
-          return apply(titleBlockOps(f, top, { project: meta?.title ?? 'Canvas', date }));
+          return apply(titleBlockOps(f, top, { project: meta?.title ?? 'Moodboard', date }));
         }
         case 'edit_in_studio': {
           const el = sel.length === 1 ? d.scene.get(sel[0]!) : undefined;
@@ -1850,10 +1881,8 @@ export function CanvasEditor({
   if (failed)
     return (
       <div className={styles.state} role="alert">
-        <p>
-          This canvas is not available. It may have been deleted, or you may no longer have access.
-        </p>
-        <Link href="/canvas">All canvases</Link>
+        <p>This moodboard is no longer shared with you, or it was deleted.</p>
+        <Link href="/canvas">All moodboards</Link>
       </div>
     );
 
@@ -2334,7 +2363,7 @@ export function CanvasEditor({
     >
       <header className={styles.topBar}>
         <Link href="/canvas" className={styles.back}>
-          <Icon name="chevron-left" size={16} /> All canvases
+          <Icon name="chevron-left" size={16} /> All moodboards
         </Link>
         <h1 className={styles.title}>{meta?.title ?? 'Canvas'}</h1>
         {polish ? saveState : null}
@@ -2395,7 +2424,7 @@ export function CanvasEditor({
           className={styles.stage}
           tabIndex={0}
           role="application"
-          aria-label="Canvas. Press question mark for keyboard shortcuts."
+          aria-label="Moodboard. Press question mark for keyboard shortcuts."
           aria-roledescription="canvas"
           onKeyDown={onKey}
           onKeyUp={onKeyUp}
@@ -2454,6 +2483,7 @@ export function CanvasEditor({
               canEdit={!!canEdit}
               interior={interior}
               edit={!!features.edit}
+              notes={!!features.notes}
               target={menu.ids.length === 1 ? doc?.scene.get(menu.ids[0]!) : undefined}
               onPick={(c) => {
                 setMenu(null);
@@ -2571,6 +2601,26 @@ export function CanvasEditor({
         />
       ) : null}
       {dialog === 'list' ? <MoodboardListDialog docId={id} onClose={closeDialog} /> : null}
+      {noting && doc?.scene.has(noting) ? (
+        <NoteOnItemDialog
+          item={briefNames(doc.scene).get(noting) ?? 'this item'}
+          onClose={() => setNoting(null)}
+          onDone={(words) => {
+            const top = scene.childrenOf(doc.scene, doc.scene.get(noting)!.parent_id).at(-1)?.z;
+            const ops = scene.calloutOps(
+              doc.scene,
+              noting,
+              words,
+              () => crypto.randomUUID(),
+              top ?? 0,
+              briefNames(doc.scene).get(noting) ?? 'item',
+            );
+            apply(ops);
+            if (ops[0]?.op === 'create') setSelected([ops[0].element.id]);
+            setNoting(null);
+          }}
+        />
+      ) : null}
       {dialog === 'notes' ? <NotesDialog docId={id} onClose={closeDialog} /> : null}
       {dialog === 'share' ? (
         <ShareDialog
@@ -2616,7 +2666,9 @@ export function CanvasEditor({
                   docRef.current = next;
                   setDoc(next);
                 } else
-                  setAnnounce('Those changes no longer fit this canvas, so they were discarded.');
+                  setAnnounce(
+                    'Those changes no longer fit this moodboard, so they were discarded.',
+                  );
                 setOffer(null);
                 setKeepReady(true);
               }}
@@ -2713,12 +2765,22 @@ export function presentFrames(sc: Map<string, scene.SceneElement>): string[] {
 export function menuItems(
   ids: string[],
   canEdit: boolean,
-  ctx: { interior?: boolean; edit?: boolean; target?: scene.SceneElement } = {},
+  ctx: {
+    interior?: boolean;
+    edit?: boolean;
+    notes?: boolean;
+    target?: scene.SceneElement;
+  } = {},
 ): { label: string; command: CanvasCommand }[] {
   const t = ctx.interior ? ctx.target : undefined;
   const src = t?.props.source as { kind?: string; project_id?: string } | undefined;
+  // MB-07: a note with a line, on one item that is not a page or a note already.
+  const noted = ctx.notes && canEdit && ids.length === 1 && ctx.target;
   // G-14: interior items for one target; absent while the interior tools are off.
   const extra: { label: string; command: CanvasCommand }[] = [
+    ...(noted && noted.type !== 'frame' && !noted.props.callout_for
+      ? [{ label: 'Add a note', command: { kind: 'note' } as CanvasCommand }]
+      : []),
     ...(t?.type === 'frame' && canEdit
       ? [
           {
@@ -2792,6 +2854,7 @@ function ContextMenu({
   canEdit,
   interior,
   edit,
+  notes,
   target,
   onPick,
 }: {
@@ -2799,6 +2862,7 @@ function ContextMenu({
   canEdit: boolean;
   interior: boolean;
   edit: boolean;
+  notes: boolean;
   target?: scene.SceneElement;
   onPick: (c: CanvasCommand) => void;
 }) {
@@ -2807,9 +2871,9 @@ function ContextMenu({
       role="menu"
       className={styles.menu}
       style={{ left: menu.x, top: menu.y }}
-      aria-label="Canvas menu"
+      aria-label="Moodboard menu"
     >
-      {menuItems(menu.ids, canEdit, { interior, edit, target }).map((m) => (
+      {menuItems(menu.ids, canEdit, { interior, edit, notes, target }).map((m) => (
         <li key={m.label} role="none">
           <button
             type="button"
@@ -2830,7 +2894,10 @@ export const conflictOf = (body: unknown) => ErrorEnvelope.safeParse(body);
 export type { CanvasOp };
 
 /** G-14 gap: the line a product card shows when its source changed after it was placed. */
-export function productNotice(reason: 'product_retired' | 'picture_withdrawn'): string {
+export function productNotice(
+  reason: 'product_retired' | 'picture_withdrawn' | 'source_removed',
+): string {
+  if (reason === 'source_removed') return 'Source removed';
   return reason === 'product_retired' ? 'No longer listed' : 'Picture no longer available';
 }
 
