@@ -26,7 +26,7 @@ import {
 import type { DbHandle } from '@tatva/db';
 import { ApiError } from '../../common/errors/api-error';
 import { ENV, type Env } from '../../config/env';
-import { DB } from '../../infra/infra.module';
+import { SETTINGS_DB } from '../../infra/infra.module';
 import { SETTING } from './keys';
 import { SettingsService } from './settings.service';
 
@@ -86,7 +86,7 @@ export class FeatureFlagsService {
   constructor(
     private readonly settings: SettingsService,
     @Inject(ENV) private readonly env: Env,
-    @Inject(DB) private readonly db: DbHandle,
+    @Inject(SETTINGS_DB) private readonly db: DbHandle,
   ) {}
 
   /** The stored switches by `key#field`, without the overlay. */
