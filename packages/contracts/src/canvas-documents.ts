@@ -109,6 +109,22 @@ export const CanvasArtboard = z
   .strict();
 export type CanvasArtboard = z.infer<typeof CanvasArtboard>;
 
+/** MB-02: the three page shapes a moodboard starts from. */
+export const MoodboardPageSize = z.enum(['4_3', 'a4', '9_16']);
+export type MoodboardPageSize = z.infer<typeof MoodboardPageSize>;
+/** MB-02: the starting brief kept on the first page. Private: a shared link never carries it. */
+export const CanvasFrameBrief = z
+  .object({
+    room: RoomType.optional(),
+    style: StyleSlug.optional(),
+    palette: z
+      .array(z.string().regex(/^#[0-9a-f]{6}$/i))
+      .max(6)
+      .optional(),
+  })
+  .strict();
+export type CanvasFrameBrief = z.infer<typeof CanvasFrameBrief>;
+
 /** SMC-02: what a place in a template waits for. */
 export const CANVAS_SLOT_HINTS = [
   'image',
@@ -193,6 +209,7 @@ export const CANVAS_PROPS = {
       fill: CanvasFill.optional(),
       generated: CanvasGenerated.optional(),
       artboard: CanvasArtboard.optional(),
+      brief: CanvasFrameBrief.optional(),
       slot: CanvasSlot.optional(),
     })
     .strict(),
@@ -332,6 +349,8 @@ export const CanvasStartBrief = z
       .array(z.string().regex(/^#[0-9a-f]{6}$/i))
       .max(6)
       .optional(),
+    /** A page of this shape with the label and colours on it; absent, an open canvas. */
+    page_size: MoodboardPageSize.optional(),
   })
   .strict();
 export type CanvasStartBrief = z.infer<typeof CanvasStartBrief>;

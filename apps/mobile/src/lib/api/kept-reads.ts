@@ -23,6 +23,9 @@ const ON_PHONE = [
   /^\/catalogue\/browse$/,
   // MB-05: the ready palettes work without a connection.
   path('/canvas/palettes'),
+  // MB-02: the templates seen before can be looked at without a connection.
+  /^\/canvas\/templates$/,
+  path(`/canvas/templates/${ID}`),
   path(`/canvas/documents/${ID}/products`),
   path(`/projects/${ID}(/(milestones|estimates|estimates/\\d+|issues|handover|closure|evidence))?`),
   path('/me/portfolio-consents'),

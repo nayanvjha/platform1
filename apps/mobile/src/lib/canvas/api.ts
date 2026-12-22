@@ -19,6 +19,7 @@ import {
   type BoardPlanStartBody,
   type BoardCheckBody,
   type CanvasOp,
+  type CanvasFrameBrief,
   type CanvasStartBrief,
   type CanvasPasteBody,
 } from '@tatva/contracts';
@@ -31,6 +32,13 @@ import { api } from '../api';
  */
 const enc = encodeURIComponent;
 const S = 'B-04' as const;
+
+const templatesPath = (board?: string, palette?: string) => {
+  const q = [board && `board_id=${enc(board)}`, palette && `palette=${enc(palette)}`].filter(
+    Boolean,
+  );
+  return `/canvas/templates${q.length ? `?${q.join('&')}` : ''}`;
+};
 
 export const canvasDocsApi = {
   list: () => api.request('/canvas/documents', { schema: CanvasDocumentList, screenId: S }),
@@ -152,17 +160,22 @@ export const canvasDocsApi = {
       schema: CanvasSlotFillResult,
       screenId: S,
     }),
-  templates: (boardId?: string) =>
-    api.request(`/canvas/templates${boardId ? `?board_id=${enc(boardId)}` : ''}`, {
+  templates: (boardId?: string, palette?: string) =>
+    api.request(templatesPath(boardId, palette), {
       schema: CanvasTemplateList,
       screenId: S,
     }),
   template: (id: string) =>
     api.request(`/canvas/templates/${enc(id)}`, { schema: CanvasTemplateFull, screenId: S }),
-  applyTemplate: (id: string, projectId: string, idempotencyKey: string) =>
+  applyTemplate: (
+    id: string,
+    projectId: string,
+    idempotencyKey: string,
+    brief?: CanvasFrameBrief,
+  ) =>
     api.request(`/canvas/templates/${enc(id)}/apply`, {
       method: 'POST',
-      body: { home_project_id: projectId },
+      body: { home_project_id: projectId, ...(brief ? { brief } : {}) },
       schema: CanvasDocument,
       idempotencyKey,
       screenId: S,

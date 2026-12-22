@@ -11,6 +11,7 @@ import {
   CanvasSlotFillResult,
   CanvasTemplateFull,
   CanvasTemplateList,
+  type CanvasStartBrief,
   type CanvasTemplateApply,
   BoardPlanStartResult,
   type BoardPlanStartBody,
@@ -71,10 +72,10 @@ export const moodboardFromBoard = (boardId: string) =>
     body: { board_id: boardId },
   });
 /** W0.03: every new canvas is filed under a home project. */
-export const createDocument = (title: string, homeProjectId: string) =>
+export const createDocument = (title: string, homeProjectId: string, brief?: CanvasStartBrief) =>
   memberFetch('/canvas/documents', CanvasDocument, {
     method: 'POST',
-    body: { title, home_project_id: homeProjectId },
+    body: { title, home_project_id: homeProjectId, ...(brief ? { brief } : {}) },
     headers: { 'Idempotency-Key': crypto.randomUUID() },
   });
 export const readDocument = (id: string) =>

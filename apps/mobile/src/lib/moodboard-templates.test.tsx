@@ -1,47 +1,134 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { BriefSteps, lookColours } from '@/components/moodboards/BriefSteps';
+import type { CanvasTemplate } from '@tatva/contracts';
+import { scene } from '@tatva/core';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import { TemplatesScreen } from '@/components/canvas/TemplatesScreen';
+import { CANVAS_WORDS } from '@/components/canvas/phone-boards-copy';
+import { wrap } from '@/components/canvas/test-utils';
+import { BriefSteps } from '@/components/moodboards/BriefSteps';
 import { MOODBOARD_BRIEF as B } from '@/components/moodboards/copy';
 
-/** MB-02: the starting brief, three optional steps whose answer the server turns into a page. */
-describe('BriefSteps', () => {
-  it('room, look and the look colours give the full brief', () => {
-    const onDone = jest.fn();
-    render(<BriefSteps busy={false} onDone={onDone} />);
-    expect(screen.getByText(B.step(1))).toBeTruthy();
-    fireEvent.press(screen.getByTestId('brief-room-living'));
-    fireEvent.press(screen.getByTestId('brief-next'));
-    fireEvent.press(screen.getByTestId('brief-style-japandi'));
-    fireEvent.press(screen.getByTestId('brief-next'));
-    expect(screen.getByText(B.step(3))).toBeTruthy();
-    fireEvent.press(screen.getByTestId('brief-start'));
-    expect(onDone).toHaveBeenCalledWith({ room: 'living', style: 'japandi' });
-  });
+const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const W = CANVAS_WORDS.gallery;
 
-  it('skipping the colours keeps the look but asks for no swatches', () => {
-    const onDone = jest.fn();
-    render(<BriefSteps busy={false} onDone={onDone} />);
-    fireEvent.press(screen.getByText(B.skip));
-    fireEvent.press(screen.getByTestId('brief-style-minimal'));
-    fireEvent.press(screen.getByTestId('brief-next'));
-    fireEvent.press(screen.getByText(B.skip));
-    expect(onDone).toHaveBeenCalledWith({ style: 'minimal', palette: [] });
-  });
+/** MB-02 on the phone. Every template is a TEST FIXTURE. */
+let mockOffline = false;
+jest.mock('@/lib/connection', () => ({
+  ...jest.requireActual<object>('@/lib/connection'),
+  useIsOffline: () => mockOffline,
+}));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual<object>('expo-router'),
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+}));
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<object>('@/lib/features'),
+  useFeatures: () => ({}),
+  featureOn: (_f: unknown, name: string) => name === 'mvx_moodboard_brief',
+}));
+jest.mock('@/components/projects/ProjectChip', () => ({ ProjectChip: () => null }));
+jest.mock('@/components/canvas/use-board-choices', () => ({ useBoardChoices: () => [] }));
+const mockRequest = jest.fn<Promise<unknown>, [string, { method?: string; body?: object }]>();
+jest.mock('@/lib/api', () => {
+  class ApiError extends Error {
+    code = 'NOT_FOUND';
+  }
+  return {
+    ApiError,
+    NetworkError: class extends Error {},
+    api: { request: (p: string, o: { method?: string; body?: object }) => mockRequest(p, o) },
+  };
+});
 
-  it('every step skipped is an empty brief; more rooms come on request', () => {
-    const onDone = jest.fn();
-    render(<BriefSteps busy={false} onDone={onDone} />);
-    expect(screen.queryByTestId('brief-room-utility')).toBeNull();
-    fireEvent.press(screen.getByText(B.moreRooms));
-    expect(screen.getByTestId('brief-room-utility')).toBeTruthy();
-    fireEvent.press(screen.getByText(B.skip));
-    fireEvent.press(screen.getByText(B.skip));
-    expect(screen.getByText(B.noLook)).toBeTruthy();
-    fireEvent.press(screen.getByTestId('brief-start'));
-    expect(onDone).toHaveBeenCalledWith({});
-  });
+const template = (
+  n: number,
+  title: string,
+  room: CanvasTemplate['room_types'][number],
+  slug: string,
+  size: scene.PageSize,
+): CanvasTemplate => ({
+  id: uuid(n),
+  title,
+  category: 'living',
+  styles: [{ slug, name: slug }],
+  room_types: [room],
+  page: scene.pageFor(size),
+  slot_count: 6,
+});
+const LIST = [
+  template(1, 'TEST living', 'living', 'japandi', '4_3'),
+  template(2, 'TEST pooja', 'pooja', 'traditional-indian', 'a4'),
+];
+const doc = { id: uuid(70) };
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockOffline = false;
+  mockRequest.mockImplementation((p, o) =>
+    p === '/canvas/templates'
+      ? Promise.resolve({ data: LIST })
+      : o.method === 'POST'
+        ? Promise.resolve(doc)
+        : Promise.resolve({
+            template: LIST[0],
+            elements: [],
+          }),
+  );
+});
+const posted = () => mockRequest.mock.calls.filter(([, o]) => o.method === 'POST');
 
-  it('a look has between three and six colours; no look has none', () => {
-    expect(lookColours('japandi').length).toBeGreaterThanOrEqual(3);
-    expect(lookColours(undefined)).toEqual([]);
+it('opens narrowed to the brief; using one sends the brief along', async () => {
+  wrap(<TemplatesScreen projectId={uuid(9)} brief={{ room: 'living', style: 'japandi' }} />);
+  expect(await screen.findByText('TEST living')).toBeOnTheScreen();
+  expect(screen.queryByText('TEST pooja')).toBeNull();
+  expect(screen.getByText('4:3 landscape, 6 places to fill')).toBeOnTheScreen();
+  fireEvent.press(screen.getByText('TEST living'));
+  await act(async () => {
+    fireEvent.press(await screen.findByLabelText(W.use));
+    await Promise.resolve();
   });
+  expect(posted()[0]![1].body).toEqual({
+    home_project_id: uuid(9),
+    brief: { room: 'living', style: 'japandi' },
+  });
+});
+
+it('a mix with no template starts a blank page with the same brief', async () => {
+  wrap(<TemplatesScreen projectId={uuid(9)} brief={{ room: 'pooja', style: 'japandi' }} />);
+  expect(await screen.findByText(W.noMix)).toBeOnTheScreen();
+  await act(async () => {
+    fireEvent.press(screen.getByLabelText(W.startBlank));
+    await Promise.resolve();
+  });
+  expect(posted()[0]![0]).toBe('/canvas/documents');
+  expect(posted()[0]![1].body).toMatchObject({ brief: { room: 'pooja', style: 'japandi' } });
+  expect(router.replace).toHaveBeenCalledWith({
+    pathname: '/canvases/[id]',
+    params: { id: uuid(70) },
+  });
+});
+
+it('offline a template can be looked at but not used, and says why', async () => {
+  mockOffline = true;
+  wrap(<TemplatesScreen projectId={uuid(9)} brief={{ room: 'living' }} />);
+  fireEvent.press(await screen.findByText('TEST living'));
+  expect(await screen.findByLabelText(W.use)).toBeDisabled();
+  expect(screen.getByText(W.offline)).toBeOnTheScreen();
+  expect(posted()).toHaveLength(0);
+});
+
+it('the brief asks for a page shape before a blank page, not before a template', () => {
+  const onDone = jest.fn();
+  const view = wrap(<BriefSteps busy={false} onDone={onDone} />);
+  fireEvent.press(screen.getByTestId('brief-room-pooja'));
+  fireEvent.press(screen.getByTestId('brief-next'));
+  fireEvent.press(screen.getByTestId('brief-next'));
+  fireEvent.press(screen.getByTestId('brief-page-9_16'));
+  fireEvent.press(screen.getByTestId('brief-start'));
+  expect(onDone).toHaveBeenCalledWith({ room: 'pooja', page_size: '9_16' });
+  view.unmount();
+  wrap(<BriefSteps busy={false} forTemplate onDone={onDone} />);
+  fireEvent.press(screen.getByTestId('brief-next'));
+  fireEvent.press(screen.getByTestId('brief-next'));
+  expect(screen.queryByTestId('brief-page-9_16')).toBeNull();
+  expect(screen.getByText(B.seeTemplates)).toBeOnTheScreen();
 });

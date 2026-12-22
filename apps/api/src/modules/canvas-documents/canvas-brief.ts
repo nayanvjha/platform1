@@ -1,13 +1,20 @@
-import { ROOM_LABEL, type scene } from '@tatva/core';
-import { styleSpec, type CanvasStartBrief } from '@tatva/contracts';
+import { ROOM_LABEL, scene } from '@tatva/core';
+import { styleSpec, type CanvasFrameBrief, type CanvasStartBrief } from '@tatva/contracts';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../common/database/transaction';
 
 type NewElement = Omit<scene.SceneElement, 'version'>;
 
 /** Label and swatch sizes on a new infinite moodboard, in canvas units (one PDF point). */
-const LABEL = { x: 0, y: 0, w: 640, h: 56 };
-const SWATCH = { y: 72, w: 96, h: 96, gap: 12 };
+const LABEL = { w: 640, h: 56 };
+const SWATCH = { y: 72, w: 96, gap: 12 };
+/** On a page: the space around the edge. */
+const MARGIN = 36;
+
+/** What a page keeps of a brief: the answers, not the shape it already is. */
+export function keptBrief({ page_size: _p, ...brief }: CanvasStartBrief): CanvasFrameBrief | null {
+  return Object.keys(brief).length ? brief : null;
+}
 
 /** "Living room, Japandi", "Japandi", "Living room", or null for an empty brief. */
 export function briefLabel(brief: CanvasStartBrief): string | null {
@@ -30,27 +37,60 @@ export function briefElements(brief: CanvasStartBrief, newId: () => string): New
   const out: NewElement[] = [];
   const label = briefLabel(brief);
   const style = brief.style ? styleSpec(brief.style) : null;
+  const colours = briefPalette(brief);
+  let on = { parent: null as string | null, x: 0, y: 0, w: LABEL.w, side: SWATCH.w };
+  if (brief.page_size) {
+    const page = scene.pageFor(brief.page_size);
+    const box = scene.artboardBox(page);
+    const kept = keptBrief(brief);
+    const parent = newId();
+    out.push({
+      id: parent,
+      type: 'frame',
+      parent_id: null,
+      z: 1,
+      x: 0,
+      y: 0,
+      ...box,
+      rotation: 0,
+      props: {
+        name: 'Page',
+        clip: true,
+        fill: 'white',
+        artboard: page,
+        ...(kept ? { brief: kept } : {}),
+      },
+      locked: false,
+    });
+    const w = box.w - MARGIN * 2;
+    const n = Math.max(1, colours.length);
+    const side = Math.min(SWATCH.w, (w - SWATCH.gap * (n - 1)) / n);
+    on = { parent, x: MARGIN, y: MARGIN, w, side };
+  }
   if (label)
     out.push({
       id: newId(),
       type: 'text',
-      parent_id: null,
+      parent_id: on.parent,
       z: 1,
-      ...LABEL,
+      x: on.x,
+      y: on.y,
+      w: on.w,
+      h: LABEL.h,
       rotation: 0,
       props: { text: label, font: 'display', size: 'l', colour: 'ink', align: 'left' },
       locked: false,
     });
-  briefPalette(brief).forEach((hex, i) =>
+  colours.forEach((hex, i) =>
     out.push({
       id: newId(),
       type: 'swatch',
-      parent_id: null,
+      parent_id: on.parent,
       z: 2 + i,
-      x: i * (SWATCH.w + SWATCH.gap),
-      y: label ? SWATCH.y : 0,
-      w: SWATCH.w,
-      h: SWATCH.h,
+      x: on.x + i * (on.side + SWATCH.gap),
+      y: on.y + (label ? SWATCH.y : 0),
+      w: on.side,
+      h: on.side,
       rotation: 0,
       props: { hex, name: style ? `${style.display_name} ${i + 1}` : hex },
       locked: false,

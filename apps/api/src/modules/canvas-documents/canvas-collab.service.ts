@@ -49,8 +49,8 @@ const isoOrNull = (v: string | Date | null) => (v ? iso(v) : null);
 const json = <T>(v: unknown): T => (typeof v === 'string' ? (JSON.parse(v) as T) : (v as T));
 const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || null;
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
-/** Props a viewer never needs: where an import came from (ids of other records). */
-const HIDDEN_PROPS = new Set(['source', 'board_item_id']);
+/** Props a viewer never gets: where an import came from (ids of other records), and the private brief. */
+const HIDDEN_PROPS = new Set(['source', 'board_item_id', 'brief']);
 
 interface LiveShare {
   id: string;

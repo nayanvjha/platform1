@@ -170658,6 +170658,14 @@
                           "pattern": "^#[0-9a-f]{6}$/i"
                         },
                         "maxItems": 6
+                      },
+                      "page_size": {
+                        "type": "string",
+                        "enum": [
+                          "4_3",
+                          "a4",
+                          "9_16"
+                        ]
                       }
                     },
                     "additionalProperties": false
@@ -173772,6 +173780,28 @@
             "required": false,
             "name": "board_id",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "4_3",
+                "a4",
+                "9_16"
+              ]
+            },
+            "required": false,
+            "name": "page_size",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "required": false,
+            "name": "palette",
+            "in": "query"
           }
         ],
         "responses": {
@@ -174414,6 +174444,58 @@
                   "home_project_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "brief": {
+                    "type": "object",
+                    "properties": {
+                      "room": {
+                        "type": "string",
+                        "enum": [
+                          "living",
+                          "bedroom",
+                          "master_bedroom",
+                          "kids_bedroom",
+                          "kitchen",
+                          "dining",
+                          "bathroom",
+                          "balcony",
+                          "study",
+                          "pooja",
+                          "foyer",
+                          "utility",
+                          "other"
+                        ]
+                      },
+                      "style": {
+                        "type": "string",
+                        "enum": [
+                          "contemporary-indian",
+                          "modern-indian",
+                          "contemporary-luxury",
+                          "japandi",
+                          "scandinavian",
+                          "minimal",
+                          "mid-century-modern",
+                          "industrial",
+                          "mediterranean",
+                          "traditional-indian",
+                          "transitional",
+                          "art-deco",
+                          "rustic",
+                          "contemporary-classic",
+                          "biophilic"
+                        ]
+                      },
+                      "palette": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^#[0-9a-f]{6}$/i"
+                        },
+                        "maxItems": 6
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 },
                 "required": [

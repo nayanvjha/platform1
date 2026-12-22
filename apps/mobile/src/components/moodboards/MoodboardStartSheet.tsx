@@ -19,7 +19,7 @@ import { Text } from '../Text';
 import { BriefSteps } from './BriefSteps';
 import { MOODBOARD, MOODBOARD_BRIEF } from './copy';
 
-type Step = 'start' | 'project' | 'board' | 'brief';
+type Step = 'start' | 'project' | 'board' | 'brief' | 'template';
 
 /**
  * MB-01 SCR-20, "New moodboard": where it will be saved (one of the member's projects they may edit,
@@ -96,6 +96,21 @@ export function MoodboardStartSheet({
     }
   };
 
+  const templates = (brief?: CanvasStartBrief) => {
+    if (!project) return;
+    close();
+    router.push({
+      pathname: '/canvases/templates',
+      params: {
+        project: project.id,
+        ...(brief?.room ? { room: brief.room } : {}),
+        ...(brief?.style ? { style: brief.style } : {}),
+        // The look's colours were turned down: a page made from here has none.
+        ...(brief?.palette ? { colours: 'none' } : {}),
+      },
+    });
+  };
+
   const fromBoard = async (boardId: string) => {
     if (busy) return;
     setBusy(boardId);
@@ -132,6 +147,8 @@ export function MoodboardStartSheet({
           </View>
         ) : step === 'brief' ? (
           <BriefSteps busy={busy === 'blank'} onDone={(b) => void blank(b)} />
+        ) : step === 'template' ? (
+          <BriefSteps busy={false} forTemplate onDone={templates} />
         ) : step === 'board' ? (
           <View style={styles.body}>
             {boards.length === 0 ? (
@@ -212,13 +229,7 @@ export function MoodboardStartSheet({
                     icon="view-grid"
                     label={MOODBOARD_BRIEF.fromTemplate}
                     line={MOODBOARD_BRIEF.fromTemplateLine}
-                    onPress={() => {
-                      close();
-                      router.push({
-                        pathname: '/canvases/templates',
-                        params: { project: project.id },
-                      });
-                    }}
+                    onPress={() => (briefOn ? setStep('template') : templates())}
                   />
                 ) : null}
                 <CreateTile
