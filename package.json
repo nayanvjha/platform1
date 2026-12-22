@@ -23,7 +23,7 @@
     "dev:web": "pnpm --filter @tatva/web dev",
     "dev:worker": "pnpm --filter @tatva/worker dev",
     "dev:mobile": "pnpm --filter @tatva/mobile start",
-    "test:scripts": "node --test scripts/staging-act.test.mjs scripts/plan-beginner-staging-smoke.test.mjs scripts/ideas-related-score.test.mjs scripts/content/licence-dry-run.test.mjs scripts/local-ci.test.mjs scripts/railway-config.test.mjs scripts/feature-switch-matrix.test.mjs scripts/ahs-load.test.mjs scripts/ahs-load-report.test.mjs scripts/ahs-load-setup.test.mjs scripts/ai-eval-ahs-harness.test.mjs scripts/lint-copy.test.mjs scripts/smc-bench-report.test.mjs scripts/qa/journey-runner.test.mjs scripts/qa/frames-latency.test.mjs scripts/qa/check-evidence.test.mjs",
+    "test:scripts": "node --test scripts/staging-act.test.mjs scripts/plan-beginner-staging-smoke.test.mjs scripts/ideas-related-score.test.mjs scripts/content/licence-dry-run.test.mjs scripts/local-ci.test.mjs scripts/railway-config.test.mjs scripts/feature-switch-matrix.test.mjs scripts/ahs-load.test.mjs scripts/ahs-load-report.test.mjs scripts/ahs-load-setup.test.mjs scripts/ai-eval-ahs-harness.test.mjs scripts/lint-copy.test.mjs scripts/smc-bench-report.test.mjs scripts/e2e-coverage.test.mjs scripts/qa/journey-runner.test.mjs scripts/qa/frames-latency.test.mjs scripts/qa/check-evidence.test.mjs",
     "lint:copy": "node scripts/lint-copy.mjs",
     "regen": "pnpm --filter @tatva/contracts build && pnpm --filter @tatva/contracts openapi && node scripts/feature-switch-matrix.mjs doc --write"
   },
@@ -35,6 +35,7 @@
     "prettier": "^3.9.9",
     "turbo": "^2.11.5",
     "typescript": "5.9.3",
-    "typescript-eslint": "^8.71.0"
+    "typescript-eslint": "^8.71.0",
+    "yaml": "^2.9.1"
   }
 }
