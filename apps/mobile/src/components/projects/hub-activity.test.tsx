@@ -369,8 +369,8 @@ describe('activity page (026)', () => {
     });
     show(<HomeActivityScreen id={HP} name="TEST Rao residence" />);
     await flush();
-    expect(screen.getByText('TODAY')).toBeTruthy();
-    expect(screen.getByText('MON 14 DEC 2026')).toBeTruthy();
+    expect(screen.getByText('Today')).toBeTruthy();
+    expect(screen.getByText('Mon 14 Dec 2026')).toBeTruthy();
     expect(screen.queryByTestId('activity-more')).toBeNull();
     // The tabs start at the page margin, not at the edge of the screen.
     expect(screen.getByTestId('activity-tabs')).toHaveStyle({ paddingHorizontal: size.gutter });

@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { formatTime } from '@/lib/dates';
-import { useHomeNextStep } from '@/lib/home-next-step';
+import { nextStepHref, useHomeNextStep } from '@/lib/home-next-step';
 import { useLatestProjectLoad } from '@/lib/latest-project';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, motion, space } from '@/theme';
@@ -73,7 +73,7 @@ export function NextStepCard({
       reason={step.reason}
       title={step.title}
       line={step.line}
-      action={step.action}
+      action={{ ...step.action, route: nextStepHref(step) }}
       stale={load.offline && load.savedAt ? formatTime(load.savedAt) : null}
       onNotNow={offline ? undefined : () => void dismiss(step)}
     />

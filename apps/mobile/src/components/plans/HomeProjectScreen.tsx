@@ -17,12 +17,13 @@ import { api, ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { homeActivityApi } from '@/lib/home-activity';
+import { useHomeNextStep } from '@/lib/home-next-step';
 import { localised } from '@/lib/i18n';
 import { usePhonePlanEdit } from '@/lib/plans';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { featureOn, useFeatures } from '@/lib/features';
 import { SPINE_COPY, spineApi, spineOn } from '@/lib/project-spine';
-import { space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
 import { Button } from '../Button';
 import { Checkbox } from '../Choice';
@@ -31,7 +32,9 @@ import { OfflineLine } from '../OfflineLine';
 import { BriefBoards, BriefFacts, BriefTabStrip, type BriefTab } from '../projects/BriefTabs';
 import { HUB, HubSummary } from '../projects/HubSummary';
 import { useProjectActions } from '../projects/ProjectActions';
+import { LikedBecause } from '../saved/LikedBecause';
 import {
+  HUB_ITEMS,
   HubActivity,
   HubBrain,
   HubDecisions,
@@ -44,7 +47,10 @@ import { useProjectBoards } from '../projects/project-boards';
 import { brainApi, ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
 import { ProjectRooms, ViewOnlyStrip } from '../projects/ProjectRooms';
+import { ProjectNext } from '../projects/ProjectNext';
+import { ProjectStages } from '../projects/ProjectStages';
 import { ProjectStart } from '../projects/ProjectStart';
+import { stagesOf } from '../projects/project-stages';
 import {
   primaryJob,
   type ProjectModeContext,
@@ -132,6 +138,7 @@ export const TEAM_APP = localised({
     stepTitle: 'Step',
     stepWho: 'Who does it (optional)',
     add: 'Add step',
+    addOpen: 'Add a step',
     adding: 'Adding step',
     due: (d: string) => `By ${d}`,
     doneBy: (name: string | null, d: string) => (name ? `Done by ${name} on ${d}` : `Done on ${d}`),
@@ -210,6 +217,7 @@ export const TEAM_APP = localised({
     stepTitle: 'काम',
     stepWho: 'कौन करेगा (ज़रूरी नहीं)',
     add: 'काम जोड़ें',
+    addOpen: 'नया काम जोड़ें',
     adding: 'काम जोड़ा जा रहा है',
     due: (d: string) => `${d} तक`,
     doneBy: (name: string | null, d: string) =>
@@ -404,6 +412,8 @@ export function HomeProjectScreen({
     setDueBlank(true);
     setDueKey((n) => n + 1);
   };
+  /** The add-a-step form is open. */
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // P0.3: the mode bar. `mode` is the inline mode shown in place of the overview (null: overview).
@@ -432,7 +442,7 @@ export function HomeProjectScreen({
     `hp-issued:${id}`,
   );
   const items = useLoad(
-    () => (spine ? spineApi.assets(id, 'limit=3') : Promise.resolve(null)),
+    () => (spine ? spineApi.assets(id, `limit=${HUB_ITEMS}`) : Promise.resolve(null)),
     `hp-items:${id}:${spine}`,
   );
   const card = useLoad(
@@ -443,6 +453,13 @@ export function HomeProjectScreen({
     `hp-card:${id}:${spine}`,
   );
   const token = useToken();
+  // Prototype 10: the one next step, for someone who can act on the project.
+  const myRole = people.data?.people.find((p) => p.is_me)?.role;
+  const nextOn =
+    featureOn(features, 'mvx_home_next_step') &&
+    detail.data?.archived === false &&
+    (myRole === 'owner' || myRole === 'editor');
+  const next = useHomeNextStep(id, nextOn);
   // Back from a plan, a board, a job or an approval made from here: the overview says so.
   useReloadOnReturn(() => {
     for (const part of [
@@ -459,6 +476,7 @@ export function HomeProjectScreen({
       card,
     ])
       part.reload();
+    if (nextOn) next.retry();
   });
   const saved = boards.saved;
   const boardIds = saved?.map((b) => b.id) ?? null;
@@ -530,10 +548,10 @@ export function HomeProjectScreen({
   const brief = (
     <>
       {detail.data ? (
-        <View style={styles.block} testID="project-brief">
+        <View style={mode === 'brief' ? styles.block : styles.part} testID="project-brief">
           {/* 029: on its own page "Brief" is the title in the bar. */}
           {mode === 'brief' ? null : (
-            <Text variant="title3" accessibilityRole="header">
+            <Text variant="title2" accessibilityRole="header">
               {TEAM_APP.brief}
             </Text>
           )}
@@ -558,6 +576,12 @@ export function HomeProjectScreen({
     </>
   );
 
+  const stages = stagesOf({
+    counts: items.data?.counts ?? null,
+    plans: detail.data?.plans.length ?? null,
+    jobs: jobs.data?.data ?? null,
+    approvals: approvals.data?.data.length ?? null,
+  });
   const me = people.data?.people.find((p) => p.is_me);
   // 004: who the project is with. A cancelled job is with nobody.
   const job = primaryJob((jobs.data?.data ?? []).filter((j) => j.status !== 'cancelled'));
@@ -627,7 +651,10 @@ export function HomeProjectScreen({
       >
         <View testID="mode-body-brief" style={styles.briefBody}>
           {tab === 'board' && saved ? (
-            <BriefBoards boards={saved} />
+            <>
+              <BriefBoards boards={saved} />
+              <LikedBecause projectId={id} />
+            </>
           ) : tab === 'rooms' || tab === 'budget' || tab === 'decisions' ? (
             <BriefFacts
               projectId={id}
@@ -659,8 +686,8 @@ export function HomeProjectScreen({
   }
 
   const peopleBlock = people.data ? (
-    <View style={styles.block} testID="project-people">
-      <Text variant="title3" accessibilityRole="header">
+    <View style={styles.part} testID="project-people">
+      <Text variant="title2" accessibilityRole="header">
         {TEAM_APP.people}
       </Text>
       {people.data.people.map((p, i) => (
@@ -703,7 +730,8 @@ export function HomeProjectScreen({
 
   return (
     <PushedScreen
-      title={projectName ?? TEAM_APP.title}
+      // The page says the project's name itself, large, under its photo.
+      title={detail.data ? TEAM_APP.projectTitle : (projectName ?? TEAM_APP.title)}
       banner={offlineLine}
       footer={modeBar}
       footerEdge
@@ -779,6 +807,17 @@ export function HomeProjectScreen({
           role={me ? TEAM_APP.role[me.role] : null}
           activeAt={card.data?.last_activity_at ?? detail.data.updated_at}
           cover={card.data?.cover_file_id ? <ProjectCover id={id} hasCover token={token} /> : null}
+          name={detail.data.name}
+          stages={stages.length ? <ProjectStages steps={stages} testID="hub-stages" /> : null}
+          next={
+            nextOn ? (
+              <ProjectNext
+                load={next.load}
+                onBrief={() => setMode('brief')}
+                onNotNow={(step) => void next.dismiss(step)}
+              />
+            ) : null
+          }
           onRooms={() => setMode('rooms')}
           onBudget={() => {
             setMode('brief');
@@ -821,8 +860,8 @@ export function HomeProjectScreen({
         />
       ) : null}
       {jobs.data ? (
-        <View style={styles.block} testID="project-jobs">
-          <Text variant="title3" accessibilityRole="header">
+        <View style={styles.part} testID="project-jobs">
+          <Text variant="title2" accessibilityRole="header">
             {TEAM_APP.jobs}
           </Text>
           {jobs.data.data.length === 0 ? (
@@ -857,8 +896,8 @@ export function HomeProjectScreen({
         </View>
       ) : null}
       {approvals.data ? (
-        <View style={styles.block} testID="project-approvals">
-          <Text variant="title3" accessibilityRole="header">
+        <View style={styles.part} testID="project-approvals">
+          <Text variant="title2" accessibilityRole="header">
             {TEAM_APP.approvals}
           </Text>
           {approvals.data.data.length === 0 ? (
@@ -889,8 +928,8 @@ export function HomeProjectScreen({
       {items.data ? <HubItems items={items.data} projectId={id} /> : null}
       {viewOnly ? null : peopleBlock}
       {steps.data ? (
-        <View style={styles.block} testID="project-checklist">
-          <Text variant="title3" accessibilityRole="header">
+        <View style={styles.part} testID="project-checklist">
+          <Text variant="title2" accessibilityRole="header">
             {TEAM_APP.checklist}
           </Text>
           {steps.data.items.length === 0 ? (
@@ -909,7 +948,18 @@ export function HomeProjectScreen({
               onChange={(next) => void tick(s, next)}
             />
           ))}
-          {canStep && steps.data.items.length < steps.data.max ? (
+          {canStep && steps.data.items.length < steps.data.max && !adding ? (
+            <Button
+              label={TEAM_APP.addOpen}
+              icon="add"
+              variant="secondary"
+              size="md"
+              fullWidth={false}
+              onPress={() => setAdding(true)}
+              testID="step-open"
+            />
+          ) : null}
+          {canStep && steps.data.items.length < steps.data.max && adding ? (
             <View style={styles.block}>
               <TextField
                 label={TEAM_APP.stepTitle}
@@ -966,6 +1016,12 @@ export function HomeProjectScreen({
 
 const styles = StyleSheet.create({
   block: { gap: space[8] },
+  part: {
+    gap: space[8],
+    paddingTop: space[16],
+    borderTopWidth: size.hairline,
+    borderTopColor: color.borderSubtle,
+  },
   line: { gap: space[2] },
   person: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
   personText: { flex: 1, gap: space[2] },
