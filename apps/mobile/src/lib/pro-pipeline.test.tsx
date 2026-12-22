@@ -1,0 +1,197 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type React from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { PipelineScreen } from '@/components/pro/PipelineScreen';
+import { PipelineToday } from '@/components/pro/PipelineToday';
+import { ToastProvider } from '@/components/Overlays';
+import type * as ApiModule from '@/lib/api';
+import { replyWords } from '@/lib/pro-pipeline';
+
+// HZ-10 phone: stages, Reply due, hand moves, private note, metrics hidden below the sample.
+type RequestOpts = { method?: string; body?: unknown };
+const mockRequest = jest.fn<Promise<unknown>, [string, RequestOpts?]>();
+jest.mock('@/lib/api', () => {
+  const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
+  return { ...actual, api: { request: (p: string, o?: RequestOpts) => mockRequest(p, o) } };
+});
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => ({}),
+  useFocusEffect: (cb: () => void) => jest.requireActual<typeof React>('react').useEffect(cb, []),
+  useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
+}));
+let mockOn = true;
+let mockStatus = 'active';
+jest.mock('@/lib/auth', () => ({
+  useAuth: () => ({ state: { kind: 'signed_in', me: { status: mockStatus, suspension: null } } }),
+}));
+jest.mock('@/lib/features', () => ({
+  useFeatures: () => ({}),
+  featureOn: (_f: unknown, id: string) => mockOn && id === 'mvx_pro_pipeline',
+}));
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const lead = (n: number, over: Record<string, unknown> = {}) => ({
+  conversation_id: id(n),
+  stage: 'new',
+  manual: false,
+  stage_changed_at: null,
+  homeowner_first_name: `Client${n}`,
+  created_at: '2026-12-10T00:00:00.000Z',
+  last_message_at: null,
+  reply_due: false,
+  request: null,
+  note: null,
+  waiting_since: null,
+  lost_reason: null,
+  project_id: null,
+  consultation: null,
+  ...over,
+});
+const counts = {
+  new: 1,
+  contacted: 0,
+  site_visit: 0,
+  quote_sent: 0,
+  negotiating: 0,
+  won: 0,
+  lost: 0,
+};
+const metrics = {
+  median_first_reply_s: null,
+  reply_sample: 3,
+  reply_window_days: 90,
+  reply_rate_percent: null,
+  reply_rate_sample: 2,
+  rate_window_days: 30,
+  requests_received_30d: 3,
+  jobs_won_90d: 0,
+  min_sample: 10,
+  note: 'These numbers help clients choose. You can change them by replying sooner.',
+};
+const serve = (leads: unknown[]) =>
+  mockRequest.mockImplementation((path: string) =>
+    Promise.resolve(
+      path.endsWith('/metrics')
+        ? metrics
+        : {
+            counts,
+            leads,
+            reply_due: leads.filter((l) => (l as { reply_due: boolean }).reply_due).length,
+            review_requests_due: 1,
+          },
+    ),
+  );
+const frame = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+const show = async () => {
+  render(
+    <SafeAreaProvider initialMetrics={frame}>
+      <ToastProvider>
+        <PipelineScreen />
+      </ToastProvider>
+    </SafeAreaProvider>,
+  );
+  await act(async () => {
+    await Promise.resolve();
+  });
+};
+const press = async (name: string | RegExp) => {
+  await act(async () => {
+    fireEvent.press(screen.getAllByRole('button', { name })[0]!);
+    await Promise.resolve();
+  });
+};
+
+beforeEach(() => {
+  mockRequest.mockReset();
+  mockOn = true;
+  mockStatus = 'active';
+});
+
+describe('Leads pipeline', () => {
+  it('says Reply due, hides numbers below the sample and says why', async () => {
+    serve([lead(1, { reply_due: true })]);
+    await show();
+    expect(screen.getByText('1 lead is waiting for a reply')).toBeTruthy();
+    // AC-8: every number states its window, and its sample or that there is not enough.
+    expect(
+      screen.getByText(
+        'Typical first reply, last 90 days: Not enough requests yet (needs 10), 3 so far',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Replied within 48 hours, last 30 days: Not enough requests yet (needs 10), 2 so far',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Jobs won in the last 90 days: 0')).toBeTruthy();
+    expect(screen.getByText(/Reply due/)).toBeTruthy();
+  });
+
+  it('moves a lead by hand and saves a private note', async () => {
+    serve([lead(1)]);
+    await show();
+    await press(/Client1/);
+    mockRequest.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.endsWith('/metrics')
+          ? metrics
+          : path.endsWith('/pipeline')
+            ? { counts, leads: [lead(1)], reply_due: 0, review_requests_due: 0 }
+            : lead(1, { stage: 'site_visit', manual: true }),
+      ),
+    );
+    fireEvent.press(screen.getByRole('radio', { name: 'Site visit' }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/professionals/me/conversations/${id(1)}/stage`,
+      expect.objectContaining({ method: 'PATCH', body: { stage: 'site_visit' } }),
+    );
+    fireEvent.changeText(screen.getByLabelText('Your private note'), 'Call after Diwali');
+    await press('Save note');
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/professionals/me/conversations/${id(1)}/note`,
+      expect.objectContaining({ method: 'PUT', body: { body: 'Call after Diwali' } }),
+    );
+  });
+
+  it('is not available while the switch is off, and reads nothing', async () => {
+    mockOn = false;
+    await show();
+    expect(screen.getByText('Not available yet')).toBeTruthy();
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('shows why a lead is Lost and is read only for a suspended account', async () => {
+    mockStatus = 'suspended';
+    serve([lead(1, { stage: 'lost', lost_reason: 'Fully booked right now' })]);
+    await show();
+    expect(screen.getByText('Your account is suspended. Leads are read only.')).toBeTruthy();
+    await press(/Client1/);
+    expect(screen.getByText('Fully booked right now')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save note' })).toBeDisabled();
+  });
+
+  it('shows Today: replies due, the upcoming consultation and reviews to ask for', async () => {
+    serve([lead(1, { reply_due: true, consultation: { date: '2026-12-30', part: 'evening' } })]);
+    render(<PipelineToday />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByText('1 reply due. New 1')).toBeTruthy();
+    expect(screen.getByText('Consultation with Client1')).toBeTruthy();
+    expect(screen.getByText('30 Dec, evening')).toBeTruthy();
+    expect(screen.getByText('1 finished job has no review request')).toBeTruthy();
+  });
+
+  it('words a reply time without false precision', () => {
+    expect(replyWords(null)).toBe('Not enough requests yet');
+    expect(replyWords(5400)).toBe('About 2 hours');
+    expect(replyWords(90000)).toBe('About 1 day');
+  });
+});
