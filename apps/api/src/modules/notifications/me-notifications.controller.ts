@@ -90,6 +90,7 @@ export class MeNotificationsController {
 
   @Get('notification-preferences')
   @Access({ realm: 'app', auth: 'session', states: ['active', 'suspended'], role: 'any' })
+  @WebSession()
   getPreferences(
     @CurrentUser() actor: UserActor,
     @Query(new ZodPipe(PreferencesQuery)) query: PreferencesQuery,
@@ -99,6 +100,7 @@ export class MeNotificationsController {
 
   @Put('notification-preferences')
   @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'any' })
+  @WebSession()
   updatePreferences(
     @CurrentUser() actor: UserActor,
     @Body(new ZodPipe(UpdatePreferences)) body: UpdatePreferences,

@@ -101,3 +101,18 @@ describe('the web Inbox routes with the member cookie', () => {
       .expect(404);
   });
 });
+
+describe('the web Account routes with the member cookie (FR-5)', () => {
+  it('reads and changes notification choices with CSRF; email stays closed to the cookie', async () => {
+    const PREFS = '/api/v1/me/notification-preferences';
+    const web = await webSignIn(h, '9612900005');
+    await webGet(h, web, `${PREFS}?channels=email,sms`).expect(200);
+    const change = { groups: [{ group: 'messages', enabled: false }] };
+    await request(server()).put(PREFS).set('Cookie', web.cookie).send(change).expect(403);
+    const done = await webWrite(h, web, 'put', PREFS).send(change).expect(200);
+    expect(done.body.groups).toContainEqual(
+      expect.objectContaining({ group: 'messages', channel: 'push', enabled: false }),
+    );
+    await webWrite(h, web, 'put', '/api/v1/me/email').send({ email: 'a@example.com' }).expect(401);
+  });
+});

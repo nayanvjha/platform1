@@ -1,10 +1,11 @@
 'use client';
 
 import { ACCESSIBILITY_COPY, type Me, type MemberSession } from '@tatva/contracts';
+import { Icon } from '@tatva/icons/web';
 import { buttonClass } from '@tatva/ui-web';
 import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   listSessions,
   readMember,
@@ -16,6 +17,7 @@ import { ACCOUNT_COPY } from '@/components/plan-studio/account/AccountPages';
 import { clearAllOutboxes, outboxKeys } from '@/components/plan-studio/account/outbox';
 import { signInFor } from '@/lib/member-shell';
 import { clearDrafts } from '@/lib/reply-draft';
+import { NotificationChoices, TatvaAiUsage } from './AccountSettings';
 import { RowSkeleton } from './NotificationsList';
 import styles from './account.module.css';
 
@@ -28,14 +30,69 @@ const SECTIONS = [
   ['help', 'Help'],
 ] as const;
 
+const SMALL = '(max-width: 767px)';
+
+function useSmallScreen() {
+  return useSyncExternalStore(
+    (changed) => {
+      const q = window.matchMedia?.(SMALL);
+      q?.addEventListener('change', changed);
+      return () => q?.removeEventListener('change', changed);
+    },
+    () => window.matchMedia?.(SMALL).matches ?? false,
+    () => false,
+  );
+}
+
+/** A section head that opens and closes on a small screen, and is a plain heading otherwise. */
+function Section({
+  id,
+  label,
+  small,
+  open,
+  onToggle,
+  children,
+}: {
+  id: string;
+  label: string;
+  small: boolean;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id} className="t-title-3">
+        {small ? (
+          <button
+            type="button"
+            className={styles.toggle}
+            aria-expanded={open}
+            aria-controls={`${id}-body`}
+            onClick={onToggle}
+          >
+            {label}
+            <Icon name={open ? 'chevron-up' : 'chevron-down'} size={20} />
+          </button>
+        ) : (
+          label
+        )}
+      </h2>
+      <div id={`${id}-body`} className={styles.content} hidden={small && !open}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
 const date = (iso: string | null) =>
   iso
     ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
     : 'Not yet';
 
 /**
- * UX-08 FR-5: the account, one heading and anchor per section. What the web session cannot change
- * (notification choices, download, deletion) says where it is done instead of showing a dead
+ * UX-08 FR-5: the account, one heading and anchor per section; below 768 px an accordion. What the
+ * web session cannot do (download, deletion) says where it is done instead of showing a dead
  * control.
  */
 export function MemberAccount({
@@ -51,6 +108,17 @@ export function MemberAccount({
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const small = useSmallScreen();
+  const [opened, setOpened] = useState<string[]>(() => [
+    (typeof window !== 'undefined' && window.location.hash.slice(1)) || 'profile',
+  ]);
+  const section = (id: string) => ({
+    id,
+    label: SECTIONS.find(([s]) => s === id)![1],
+    small,
+    open: opened.includes(id),
+    onToggle: () => setOpened((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id])),
+  });
 
   const loadSessions = useCallback(
     () =>
@@ -82,7 +150,7 @@ export function MemberAccount({
     <div className={styles.page} data-testid="account-page">
       <h1 className="t-title-1">Account</h1>
       <div className={styles.columns}>
-        <nav aria-label="Account sections" className={styles.anchors}>
+        <nav aria-label="Account sections" className={styles.anchors} hidden={small}>
           <ul>
             {SECTIONS.map(([id, label]) => (
               <li key={id}>
@@ -92,10 +160,7 @@ export function MemberAccount({
           </ul>
         </nav>
         <div className={styles.sections}>
-          <section aria-labelledby="profile">
-            <h2 id="profile" className="t-title-3">
-              Profile
-            </h2>
+          <Section {...section('profile')}>
             {me.name ? <p>{me.name}</p> : null}
             <p className={styles.muted}>{ACCOUNT_COPY.phone(me.phone_last2)}</p>
             <p>
@@ -163,46 +228,28 @@ export function MemberAccount({
                 {ACCOUNT_COPY.everywhere}
               </button>
             )}
-          </section>
-          <section aria-labelledby="language">
-            <h2 id="language" className="t-title-3">
-              Language
-            </h2>
+          </Section>
+          <Section {...section('language')}>
             <p>English (India). The website has no other language yet.</p>
-          </section>
-          <section aria-labelledby="notifications">
-            <h2 id="notifications" className="t-title-3">
-              Notifications
-            </h2>
-            <p>Choose what Tatva tells you about in the Tatva app.</p>
+          </Section>
+          <Section {...section('notifications')}>
+            <NotificationChoices professional={me.active_role === 'professional'} />
             <p>
               <Link href="/inbox?segment=updates">See your updates</Link>
             </p>
-          </section>
-          <section aria-labelledby="tatva-ai">
-            <h2 id="tatva-ai" className="t-title-3">
-              Tatva AI
-            </h2>
-            <p>Usage appears here once Tatva AI is on.</p>
-            <p>
-              <Link href="/account/credits">Credits</Link>
-            </p>
-          </section>
-          <section aria-labelledby="privacy">
-            <h2 id="privacy" className="t-title-3">
-              Privacy
-            </h2>
+          </Section>
+          <Section {...section('tatva-ai')}>
+            <TatvaAiUsage />
+          </Section>
+          <Section {...section('privacy')}>
             <p>Download your data or delete your account in the Tatva app.</p>
             {privacyHref ? (
               <p>
                 <a href={privacyHref}>Privacy notice</a>
               </p>
             ) : null}
-          </section>
-          <section aria-labelledby="help">
-            <h2 id="help" className="t-title-3">
-              Help
-            </h2>
+          </Section>
+          <Section {...section('help')}>
             <p>
               <Link href="/help">Help and support</Link>
             </p>
@@ -211,7 +258,7 @@ export function MemberAccount({
                 <Link href="/account/accessibility">{ACCESSIBILITY_COPY.title}</Link>
               </p>
             ) : null}
-          </section>
+          </Section>
         </div>
       </div>
     </div>

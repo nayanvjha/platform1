@@ -1,4 +1,4 @@
-import { act, useState, type ReactElement } from 'react';
+import { act, StrictMode, useState, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -179,6 +179,21 @@ describe('Menu', () => {
     click(document.querySelector('[data-menu="cut"]'));
     expect(log).toEqual(['cut']);
     expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
+});
+
+describe('Menu under StrictMode', () => {
+  it('returns focus to its button on Escape, though the open effect runs twice', () => {
+    render(
+      <StrictMode>
+        <Menu label="Edit" trigger="Edit" items={items([])} />
+      </StrictMode>,
+    );
+    const button = host.querySelector('button')!;
+    act(() => button.focus());
+    click(button);
+    key(active(), 'Escape');
+    expect(active()).toBe(button);
   });
 });
 
