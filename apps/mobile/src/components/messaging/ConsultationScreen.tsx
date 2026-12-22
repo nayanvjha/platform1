@@ -10,7 +10,7 @@ import { StyleSheet, View } from 'react-native';
 import { containsPhoneNumber, IdempotencyKeys } from '@tatva/core';
 import { useAuth } from '@/lib/auth';
 import { featureState, useFeatures } from '@/lib/features';
-import { discoveryApi, usePublicRead } from '@/lib/discovery';
+import { discoveryApi, useLocalities, usePublicRead } from '@/lib/discovery';
 import {
   BUDGET_OPTIONS,
   CONSULT_COPY as C,
@@ -21,6 +21,7 @@ import {
   consultationProblem,
   dayOptions,
   EMPTY_DRAFT,
+  formPrefill,
   MODE_OPTIONS,
   PART_OPTIONS,
   projectProblem,
@@ -28,10 +29,12 @@ import {
   TIMELINE_OPTIONS,
   windowLabel,
   type ConsultationDraft,
+  type PrefillField,
 } from '@/lib/consultation';
 import { conceptBody, enquiryShareOn, shareBody, willSeeLines } from '@/lib/enquiry-share';
 import type { ShareChoice, ShareOptions } from '@/lib/enquiry-share';
 import { enquiryProblem, phoneNotice } from '@/lib/messaging';
+import { forgetProjectContext, projectContextOn, useProjectContext } from '@/lib/project-context';
 import { spineApi } from '@/lib/project-spine';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { space } from '@/theme';
@@ -56,6 +59,8 @@ const keys = new IdempotencyKeys();
  * HZ-09 SCR-55: the consultation request. Room, size, budget, timeline, pincode, how to meet, up to
  * three times and a short message. Sends as the first message of the one conversation with the
  * professional, then opens it. Shows the professional's typical reply time first, or "New to Tatva".
+ * What the project already holds is filled in and marked (FR-2, `mvx_project_context`); an answer given
+ * here always wins, and what came from the project is not kept with the unsent answers.
  * The request is linked to the member's own project (only they see the link). A board, a plan or the
  * brief goes with it only when ticked, behind `enquiry_project_share`; nothing starts ticked. A Tatva
  * AI concept is one more tick. The project keeps the answers only with "Update my project too". The
@@ -77,7 +82,9 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
   );
   const p = read.data;
   const [form, setForm] = useState<ConsultationDraft>(EMPTY_DRAFT);
-  const { room, area, budget, timeline, pincode, mode, windows, message } = form;
+  const { mode, windows, message } = form;
+  /** Fields answered here, an emptied one included: the project never fills them again. */
+  const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
   const [restored, setRestored] = useState(false);
   const touched = useRef(false);
   const [day, setDay] = useState<string | null>(null);
@@ -111,6 +118,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
   }, [slug]);
   const set = (next: Partial<ConsultationDraft>) => {
     touched.current = true;
+    setAnswered((was) => new Set([...was, ...Object.keys(next)]));
     setRestored(false);
     const now = { ...form, ...next };
     setForm(now);
@@ -118,7 +126,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
   };
 
   // The request is linked to the member's own project (the one asked for, else the most recently
-  // active one they can edit). The plot area is not a room size, so nothing is prefilled from it.
+  // active one they can edit).
   const [linked, setLinked] = useState<SpineProject | null>(null);
   const signedIn = me !== null;
   useEffect(() => {
@@ -141,7 +149,6 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
     };
   }, [on, signedIn, projectId]);
 
-  const issues = consultationIssues({ room, budget, timeline, area, pincode });
   const name = p?.display_name ?? '';
   const replies = p ? repliesIn(p.first_reply_median_s) : null;
   const days = dayOptions();
@@ -165,6 +172,25 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
   // Another project behind the request starts unticked, and coming back does not tick it again.
   if (updateFor !== null && updateFor !== project?.id) setUpdateFor(null);
   const updateProject = project !== null && updateFor === project.id;
+
+  // FR-2: the project's own answers under what was typed here.
+  const context = useProjectContext(
+    on && signedIn && projectContextOn(features) ? (project?.id ?? null) : null,
+  );
+  const known = formPrefill(context.status === 'ready' ? context.context : null, form.room);
+  const fromProject = (k: PrefillField) => !form[k] && !answered.has(k) && known[k] !== undefined;
+  const filled = (k: PrefillField) => (fromProject(k) ? known[k]! : (form[k] ?? ''));
+  const tag = (k: PrefillField) => (fromProject(k) ? C.fromProject : undefined);
+  const room = filled('room') || null;
+  const area = filled('area');
+  const budget = filled('budget') || null;
+  const timeline = filled('timeline') || null;
+  const pincode = filled('pincode');
+  const places = useLocalities();
+  // An area that is no longer listed is not shown, so it is not sent either.
+  const place = places.value?.find((l) => l.id === filled('locality')) ?? null;
+  const anyFilled = (['room', 'area', 'budget', 'timeline', 'pincode'] as const).some(fromProject);
+  const issues = consultationIssues({ room, budget, timeline, area, pincode });
 
   const send = async (skipNotice = false) => {
     setTried(true);
@@ -191,6 +217,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
       ...(area.trim() ? { area_sqft: Number(area) } : {}),
       budget_band: budget as never,
       timeline: timeline as never,
+      ...(place ? { locality_id: place.id } : {}),
       ...(pincode.trim() ? { pincode: pincode.trim() } : {}),
       mode: mode as never,
       windows,
@@ -211,6 +238,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
       keys.release(action);
       keys.release(`${action}#msg`);
       consultationDrafts.clear(slug);
+      if (project && updateProject) forgetProjectContext(project.id);
       toast(C.sentToast(replies));
       router.replace({
         pathname: '/messages/[id]',
@@ -264,12 +292,18 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
               {C.forProject(linked.name)}
             </Text>
           ) : null}
+          {anyFilled ? (
+            <Text variant="small" tone="secondary">
+              {C.prefilled}
+            </Text>
+          ) : null}
           {problem ? <Banner tone="warning" title={problem} /> : null}
           <Select
             label={C.room}
             value={room}
             options={ROOM_OPTIONS}
             onChange={(v) => set({ room: v })}
+            helper={tag('room')}
             error={tried && !room ? C.needRoom : null}
           />
           <TextField
@@ -278,6 +312,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
             onChangeText={(v) => set({ area: v.replace(/[^0-9]/g, '').slice(0, 6) })}
             keyboardType="number-pad"
             optional
+            helper={tag('area')}
             error={tried && issues.includes(C.badArea) ? C.badArea : null}
           />
           <Select
@@ -285,6 +320,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
             value={budget}
             options={BUDGET_OPTIONS}
             onChange={(v) => set({ budget: v })}
+            helper={tag('budget')}
             error={tried && !budget ? C.needBudget : null}
           />
           <Select
@@ -292,14 +328,29 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
             value={timeline}
             options={TIMELINE_OPTIONS}
             onChange={(v) => set({ timeline: v })}
+            helper={tag('timeline')}
             error={tried && !timeline ? C.needTimeline : null}
           />
+          {places.value && places.value.length > 0 ? (
+            <Select
+              label={C.locality}
+              value={place?.id ?? null}
+              options={[
+                { value: '', label: C.noLocality },
+                ...places.value.map((l) => ({ value: l.id, label: l.name })),
+              ]}
+              onChange={(v) => set({ locality: v })}
+              helper={place ? tag('locality') : undefined}
+              optional
+            />
+          ) : null}
           <TextField
             label={C.pincode}
             value={pincode}
             onChangeText={(v) => set({ pincode: v.replace(/[^0-9]/g, '').slice(0, 6) })}
             keyboardType="number-pad"
             optional
+            helper={tag('pincode')}
             error={tried && issues.includes(C.badPincode) ? C.badPincode : null}
           />
           {project ? (

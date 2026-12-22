@@ -1,4 +1,11 @@
-import type { ConsultationCreate, ErrorCode } from '@tatva/contracts';
+import {
+  consultationPrefill,
+  type ConsultationCreate,
+  type ErrorCode,
+  type ProjectContext,
+  type RoomType,
+} from '@tatva/contracts';
+import type { FormDraft } from './consultation-draft';
 import { CONSULT_COPY } from './consultation-copy';
 
 /** HZ-09 FR-2, FR-3 (web): the pure rules behind the project part of the request. */
@@ -43,6 +50,22 @@ export function projectBody(
       ? { project_share: { project_id: projectId, brief, board_ids: boards, plan_ids: plans } }
       : {}),
     ...(concepts.length ? { concept_version_ids: concepts } : {}),
+  };
+}
+
+/** The answers a project can fill, as the form holds them (the phone's rule). */
+export type PrefillField = 'room' | 'area' | 'band' | 'timeline' | 'locality' | 'pincode';
+export type FormPrefill = Partial<Pick<FormDraft, PrefillField>>;
+export function formPrefill(context: ProjectContext | null, room: RoomType | ''): FormPrefill {
+  if (!context) return {};
+  const p = consultationPrefill(context, room || null);
+  return {
+    ...(p.room_type ? { room: p.room_type } : {}),
+    ...(p.area_sqft ? { area: String(p.area_sqft) } : {}),
+    ...(p.budget_band ? { band: p.budget_band } : {}),
+    ...(p.timeline ? { timeline: p.timeline } : {}),
+    ...(p.locality_id ? { locality: p.locality_id } : {}),
+    ...(p.pincode ? { pincode: p.pincode } : {}),
   };
 }
 
