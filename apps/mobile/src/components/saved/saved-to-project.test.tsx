@@ -39,8 +39,7 @@ jest.mock('expo-file-system', () => ({
 let mockOn: string[] = [];
 jest.mock('@/lib/features', () => ({
   ...jest.requireActual<object>('@/lib/features'),
-  useFeatures: () => ({ on: mockOn }),
-  featureOn: (f: { on: string[] }, id: string) => f.on.includes(id),
+  useFeatures: () => Object.fromEntries(mockOn.map((id) => [id, { state: 'on', missing: [] }])),
 }));
 const mockAuth = {
   state: {
@@ -112,7 +111,7 @@ describe('the header card', () => {
   it('appears at five saves and not before', async () => {
     boards = [board(A, 'Bedroom', 3), board(B, 'Kitchen', 1)];
     await open();
-    expect(screen.getByText('Kitchen')).toBeTruthy();
+    expect(screen.getByLabelText(/^Kitchen, /)).toBeTruthy();
     expect(screen.queryByTestId('saved-convert')).toBeNull();
     screen.unmount();
     boards = [board(A, 'Bedroom', 3), board(B, 'Kitchen', 2)];
@@ -137,7 +136,7 @@ describe('the header card', () => {
     assets = [linked(A)];
     mockOn = mockOn.filter((f) => f !== flag);
     await open();
-    expect(screen.getByText('Kitchen')).toBeTruthy();
+    expect(screen.getByLabelText(/^Kitchen, /)).toBeTruthy();
     expect(screen.queryByTestId('saved-convert')).toBeNull();
     expect(screen.queryByText(/In project/)).toBeNull();
     expect(mockRequest.mock.calls.some(([p]) => p.startsWith('/me/'))).toBe(false);
@@ -229,6 +228,8 @@ describe('a board and its project', () => {
     await open();
     await press(screen.getByLabelText('More actions, Bedroom'));
     await press(screen.getAllByText('Add to project').at(-1)!);
+    // Who sees what is said on the sheet, before the tap that links the board.
+    expect(screen.getByText(/People on the project see each board’s name and cover/)).toBeTruthy();
     await press(screen.getByTestId(`convert-project-${P}`));
     expect(sent()[0]!.body).toEqual({ board_ids: [A], project_id: P });
     expect(screen.getByText('Already in this project')).toBeTruthy();
@@ -245,7 +246,7 @@ describe('a board and its project', () => {
       expect.objectContaining({ method: 'DELETE' }),
     );
     expect(screen.queryByText('In project: Our flat')).toBeNull();
-    expect(screen.getByText('Bedroom')).toBeTruthy();
+    expect(screen.getByLabelText(/^Bedroom, /)).toBeTruthy();
   });
 
   it('offers no unlink to someone who may only view the project', async () => {

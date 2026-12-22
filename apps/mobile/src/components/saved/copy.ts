@@ -14,8 +14,12 @@ export const SAVED = {
   existingTitle: 'Add to an existing project',
   boards: 'Boards',
   board: (name: string, items: number) => `${name}, ${items === 1 ? '1 item' : `${items} items`}`,
-  /** Nothing moves: said before the member decides, because "add" can read as "move". */
-  linkLine: 'Your boards stay in Saved. People on the project can see the boards you add.',
+  /**
+   * Said before the member decides. A linked board shows its title and cover to everyone on the
+   * project; opening it stays with its owner and the people invited to the board.
+   */
+  linkLine:
+    'Your boards stay in Saved. People on the project see each board’s name and cover, but cannot open it unless you share the board with them.',
   pickOne: 'Choose at least one board.',
   max: (n: number) => `Up to ${n} boards at a time.`,
   create: 'Create project',

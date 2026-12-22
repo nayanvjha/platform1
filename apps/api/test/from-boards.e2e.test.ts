@@ -141,6 +141,24 @@ describe('POST /home-projects/from-boards (UX-06)', () => {
     );
   });
 
+  it('shows people on the project the board’s name, and does not let them open it', async () => {
+    const b = await boardOf(me, 'Private saves');
+    const made = HomeProjectFromBoardsResult.parse(
+      (await post(me.token, { board_ids: [b] }).expect(201)).body,
+    );
+    await h.db.sql`
+      INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+      VALUES (${made.project_id}, ${other.userId}, 'editor', 'active', ${me.userId})`;
+    const get = (t: string, path: string) => request(server()).get(`${API}${path}`).set(bearer(t));
+    const seen = ProjectAssetList.parse(
+      (await get(other.token, `/home-projects/${made.project_id}/assets`).expect(200)).body,
+    );
+    expect(seen.data.map((a) => [a.ref_id, a.title])).toEqual([[b, 'Private saves']]);
+    await get(me.token, `/boards/${b}`).expect(200);
+    const refused = await get(other.token, `/boards/${b}`).expect(404);
+    expect(codeOf(refused.body)).toBe('BOARD_NOT_FOUND');
+  });
+
   it('is 404 while smc_journey is off', async () => {
     await setting('features.smc_journey', { enabled: false });
     await h.valkey.flushdb();
