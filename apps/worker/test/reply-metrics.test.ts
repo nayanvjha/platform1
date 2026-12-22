@@ -7,6 +7,7 @@ import { LEAD_NUDGE_JOB, runLeadNudges, runStageRecords } from '../src/jobs/lead
 import { syncPipelineSchedulers } from '../src/jobs/pipeline-schedulers';
 import { runPushDelivery } from '../src/jobs/push';
 import { REPLY_METRICS_JOB, runReplyMetrics } from '../src/jobs/reply-metrics';
+import { TRUST_BADGES_JOB } from '../src/jobs/trust-badges';
 import { FakePushProvider } from '../src/push/provider';
 
 /**
@@ -238,6 +239,16 @@ describe('HZ-10 schedules', () => {
       await syncPipelineSchedulers(worker, queue);
       const both = [LEAD_NUDGE_JOB, REPLY_METRICS_JOB].sort();
       expect(await names()).toEqual({ schedulers: both, queued: both });
+      // HZ-11: the badge schedule exists only while its own switch is on.
+      const badges = (on: boolean) => temp.sql`
+        UPDATE settings SET value = ${JSON.stringify({ enabled: on })}::jsonb
+         WHERE key = 'features.mvx_trust_badges'`;
+      await badges(true);
+      await syncPipelineSchedulers(worker, queue);
+      expect((await names()).schedulers).toEqual([...both, TRUST_BADGES_JOB].sort());
+      await badges(false);
+      await syncPipelineSchedulers(worker, queue);
+      expect((await names()).schedulers).toEqual(both);
       await flag(false);
       await syncPipelineSchedulers(worker, queue);
       expect(await names()).toEqual({ schedulers: [], queued: [] });

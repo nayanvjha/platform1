@@ -11,6 +11,8 @@ import { createTempDatabase } from './testing/temp-database';
  * runs it in the middle; staging and production run it last. Both must end up the same.
  */
 const FILE = '0142_quotation_studio.sql';
+/** Later files that change what 0142 made: they are only ever applied after it. */
+const BUILDS_ON_IT = ['0305_quote_profile_gstin.sql'];
 type Temp = Awaited<ReturnType<typeof createTempDatabase>>;
 let fresh: Temp;
 let late: Temp;
@@ -71,7 +73,10 @@ async function shape(sql: Sql): Promise<Record<string, string[]>> {
 
 beforeAll(async () => {
   without = mkdtempSync(join(tmpdir(), 'migrations-without-0142-'));
-  cpSync(MIGRATIONS_DIR, without, { recursive: true, filter: (f) => !f.endsWith(FILE) });
+  cpSync(MIGRATIONS_DIR, without, {
+    recursive: true,
+    filter: (f) => ![FILE, ...BUILDS_ON_IT].some((name) => f.endsWith(name)),
+  });
   fresh = await createTempDatabase({ seed: false });
   late = await createTempDatabase({ seed: false, migrationsDir: without });
 });
@@ -82,11 +87,11 @@ afterAll(async () => {
 });
 
 describe('migration 0142 after every later file', () => {
-  it('is the only file applied, and leaves the database a fresh run leaves', async () => {
+  it('is applied with the files that build on it, and leaves the database a fresh run leaves', async () => {
     const pending = (await status(late.sql)).filter((m) => !m.applied).map((m) => m.version);
-    expect(pending).toEqual(['0142']);
+    expect(pending).toEqual(['0142', '0305']);
 
-    expect((await migrate(late.sql)).applied).toEqual(['0142']);
+    expect((await migrate(late.sql)).applied).toEqual(['0142', '0305']);
     expect((await status(late.sql)).every((m) => m.applied)).toBe(true);
 
     const [a, b] = [await shape(late.sql), await shape(fresh.sql)];

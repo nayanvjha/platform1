@@ -33,6 +33,7 @@ export * from './portfolio-import';
 export * from './consultation';
 export * from './pro-pipeline';
 export * from './trust-badges';
+export * from './quotation-studio';
 export * from './safety';
 export * from './boards';
 export * from './board-extras';
