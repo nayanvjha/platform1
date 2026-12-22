@@ -6,13 +6,21 @@
 import { render, screen, within } from '@testing-library/react-native';
 import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { workspaceColor as c } from '@/theme/workspace';
 import { wsVersion } from '@/lib/testing/workspace-fixtures';
 import { DesignCanvas } from './DesignCanvas';
 import { ResultActionRow } from './ResultActions';
+import { StripTile } from './StripTile';
+import { VersionList } from './VersionList';
+import { SHEET_PEEK } from './WorkspaceSheet';
+import { WorkspaceShell } from './WorkspaceShell';
 import { WsButton, WsMenu } from './ws-kit';
 
-jest.mock('@/components/ai/PrivateImage', () => ({ PrivateImage: () => null }));
+const mockPicture = jest.fn((_: { label: string; spokenByParent?: boolean }) => null);
+jest.mock('@/components/ai/PrivateImage', () => ({
+  PrivateImage: (p: { label: string; spokenByParent?: boolean }) => mockPicture(p),
+}));
 
 const wrap = (node: React.ReactElement) =>
   render(<GestureHandlerRootView>{node}</GestureHandlerRootView>);
@@ -93,5 +101,48 @@ describe('the actions', () => {
     expect(StyleSheet.flatten(row.props.style as StyleProp<ViewStyle>).justifyContent).toBe(
       'flex-start',
     );
+  });
+});
+
+describe('with a screen reader (TalkBack walk, 22 Dec 2026)', () => {
+  beforeEach(() => mockPicture.mockClear());
+
+  it('stops once on the photo and once on each tile', () => {
+    wrap(<DesignCanvas image={image} beforeFileId={null} compare={false} />);
+    wrap(<StripTile fileId="f" name="Look A, Kept" title="Look A" selected onPress={noop} />);
+    expect(mockPicture.mock.calls.length).toBeGreaterThanOrEqual(2);
+    for (const [p] of mockPicture.mock.calls) expect(p.spokenByParent).toBe(true);
+    expect(screen.getByRole('button', { name: 'Look A, Kept', selected: true })).toBeTruthy();
+  });
+
+  it('the page ends at the resting sheet, so focus never lands behind it', () => {
+    wrap(
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, width: 390, height: 844 },
+          insets: { top: 0, left: 0, right: 0, bottom: 0 },
+        }}
+      >
+        <WorkspaceShell topBar={null} canvas={null} settings={() => null} generate={null} />
+      </SafeAreaProvider>,
+    );
+    const page = StyleSheet.flatten(
+      screen.getByTestId('ws-shell-scroll').props.style as StyleProp<ViewStyle>,
+    );
+    expect(page.marginBottom).toBeGreaterThan(SHEET_PEEK / 2);
+  });
+
+  it("a member's own version name keeps its colon under the tile", () => {
+    const v = wsVersion(5);
+    wrap(
+      <VersionList
+        versions={[v]}
+        currentId={null}
+        selectedId={null}
+        onView={noop}
+        nameOf={() => 'Living: warm'}
+      />,
+    );
+    expect(screen.getByText('Living: warm')).toBeTruthy();
   });
 });

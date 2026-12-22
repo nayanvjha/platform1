@@ -132,7 +132,6 @@ export function ConceptStrip({
               ? t('ws.canvas.kept')
               : t('ws.canvas.not_kept')
             : null,
-          on ? t('ws.concepts.selected') : null,
         ]
           .filter(Boolean)
           .join(', ');

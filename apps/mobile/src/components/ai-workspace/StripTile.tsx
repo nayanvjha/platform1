@@ -1,8 +1,8 @@
 /*
  * UX w3 (spec 09 section 2): the one tile of the two strips under a design, the looks and the
  * versions. A small picture with its words underneath: nothing is written over a picture. The
- * selected tile has the `border.selected` ring and a heavier name, and its state is in the
- * accessible name the caller passes, so it is never told by colour alone.
+ * selected tile has the `border.selected` ring and a heavier name, and it is `selected` for a screen
+ * reader; the caller's name carries the other states, so nothing is told by colour alone.
  */
 
 import { Icon } from '@tatva/icons/native';
@@ -59,6 +59,7 @@ export function StripTile({
             variant="thumb"
             style={[s.thumb, dimmed && s.dimmed]}
             label={name}
+            spokenByParent
           />
         ) : (
           <View style={s.thumb} />

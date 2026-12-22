@@ -125,7 +125,6 @@ export function VersionList({
                 staleAt !== null ? t('ws.versions.stale', { n: staleAt }) : null,
                 keptWord,
                 current ? t('ws.versions.in_use') : null,
-                on ? t('ws.versions.selected') : null,
               ]
                 .filter(Boolean)
                 .join(', ');
@@ -135,8 +134,9 @@ export function VersionList({
                   testID={`ws-version-${v.id}`}
                   selectedTestID={`ws-version-selected-${v.id}`}
                   name={name}
-                  // The short part of "Version 4: Japandi"; the whole name is in the line below.
-                  title={nameOf(v).split(':')[0]!}
+                  // The short part of "Version 4: Japandi"; the whole name is in the line below. A
+                  // member's own name keeps its colon.
+                  title={nameOf(v).replace(/^(Version \d+):.*$/, '$1')}
                   sub={current ? t('ws.versions.in_use') : null}
                   fileId={v.file_id}
                   selected={on}

@@ -33,7 +33,7 @@ export function OutputLevelBadge({
         accessibilityState={{ expanded: open }}
         accessibilityHint="Shows what this level means"
         onPress={() => setOpen((o) => !o)}
-        hitSlop={quiet ? space[12] : space[8]}
+        hitSlop={quiet ? undefined : space[8]}
         style={quiet ? styles.quiet : styles.chip}
       >
         <Text variant="caption" tone={quiet ? 'secondary' : undefined}>
@@ -72,7 +72,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[4],
-    minHeight: size.tag,
+    // A whole target: `hitSlop` cannot reach past the wrapper, which hugs this row.
+    minHeight: size.target,
   },
   hint: { color: color.textSecondary },
 });

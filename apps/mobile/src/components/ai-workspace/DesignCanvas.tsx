@@ -200,6 +200,7 @@ export function DesignCanvas({
                 label={image.label}
                 style={s.image}
                 resizeMode="contain"
+                spokenByParent
                 onSize={(w, h) => setAspect(w / h)}
                 states={{ failed: t('ws.canvas.image_failed'), retry: t('ws.canvas.image_retry') }}
               />
