@@ -15,10 +15,19 @@ const labelOf = (on: boolean) =>
     .flatMap((g) => g.items)
     .find((i) => i.href === JOB_OVERSIGHT_HREF)?.label;
 
-const list = (jobWords: boolean) =>
+const row = {
+  id: '00000000-0000-4000-8000-000000000001',
+  title: 'Kitchen',
+  status: 'active' as const,
+  area: null,
+  created_at: '2026-11-06T05:00:00.000Z',
+  updated_at: '2026-11-06T05:00:00.000Z',
+};
+
+const list = (jobWords: boolean, rows: (typeof row)[] = []) =>
   renderToStaticMarkup(
     <ProjectListView
-      rows={[]}
+      rows={rows}
       areas={[]}
       filters={{}}
       reason={null}
@@ -51,6 +60,10 @@ describe('UX-07 part C: web and console words', () => {
     expect(on).toContain(`>${JOB_LIST_COPY.title}</h1>`);
     expect(on).toContain(JOB_LIST_COPY.empty);
     expect(on).not.toContain(PROJECT_LIST_COPY.empty);
+    const words = (on: boolean) => list(on, [row]).replace(/<[^>]+>/g, ' ');
+    expect(words(true)).toContain('Jobs (1)');
+    expect(words(true)).not.toMatch(/project/i);
+    expect(words(false)).toContain('Projects (1)');
   });
 
   it('FR-6: a Job names where it sits in a breadcrumb landmark', () => {
