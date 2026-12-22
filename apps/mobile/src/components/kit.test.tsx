@@ -216,10 +216,12 @@ describe('states', () => {
 
   it('OfflineBanner appears when the internet is unreachable', () => {
     wrap(<OfflineBanner />);
-    expect(screen.queryByText("You're offline")).toBeNull();
+    // UX-03: the kit's one offline line.
+    const line = 'You are offline. Showing what was saved on this phone.';
+    expect(screen.queryByText(line)).toBeNull();
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const netinfo = require('@react-native-community/netinfo') as { __emit: (s: object) => void };
     act(() => netinfo.__emit({ isConnected: true, isInternetReachable: false }));
-    expect(screen.getByText("You're offline")).toBeTruthy();
+    expect(screen.getByText(line)).toBeTruthy();
   });
 });

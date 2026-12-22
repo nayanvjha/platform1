@@ -4596,6 +4596,34 @@
                   "missing"
                 ]
               },
+              "mvx_project_words": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_moodboard_brief": {
                 "type": "object",
                 "properties": {
@@ -4882,6 +4910,7 @@
                     "mvx_visual_search",
                     "mvx_moderation_v2",
                     "mvx_home_next_step",
+                    "mvx_project_words",
                     "mvx_moodboard_brief",
                     "mvx_moodboard_editing",
                     "mvx_moodboard_imports",
@@ -5062,6 +5091,7 @@
                     "mvx_visual_search",
                     "mvx_moderation_v2",
                     "mvx_home_next_step",
+                    "mvx_project_words",
                     "mvx_moodboard_brief",
                     "mvx_moodboard_editing",
                     "mvx_moodboard_imports",
@@ -5221,6 +5251,7 @@
                       "mvx_visual_search",
                       "mvx_moderation_v2",
                       "mvx_home_next_step",
+                      "mvx_project_words",
                       "mvx_moodboard_brief",
                       "mvx_moodboard_editing",
                       "mvx_moodboard_imports",
@@ -29214,7 +29245,8 @@
                         "ai_output",
                         "library_design",
                         "plan_comment",
-                        "project"
+                        "project",
+                        "review"
                       ]
                     },
                     "target_id": {
@@ -30044,6 +30076,40 @@
                   "type",
                   "project_id",
                   "title",
+                  "status"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "review"
+                    ]
+                  },
+                  "review_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "project_title": {
+                    "type": "string"
+                  },
+                  "rating": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  },
+                  "status": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "review_id",
+                  "project_title",
+                  "rating",
                   "status"
                 ],
                 "additionalProperties": false
@@ -73505,6 +73571,43 @@
         ],
         "additionalProperties": false
       },
+      "ResolvedProject": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "project",
+              "job",
+              "portfolio_work"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "href_hint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "project_id",
+          "href_hint"
+        ],
+        "additionalProperties": false
+      },
       "ProjectMemberList": {
         "type": "object",
         "properties": {
@@ -98158,7 +98261,8 @@
                       "ai_output",
                       "library_design",
                       "plan_comment",
-                      "project"
+                      "project",
+                      "review"
                     ]
                   },
                   "target_id": {
@@ -115747,7 +115851,8 @@
                 "ai_output",
                 "library_design",
                 "plan_comment",
-                "project"
+                "project",
+                "review"
               ]
             },
             "required": false,
@@ -164838,6 +164943,87 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HomeProjectJobList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, PROJECT_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resolve/project/{id}": {
+      "get": {
+        "operationId": "resolveProject",
+        "summary": "Which record a project id is for this member: project, job or portfolio work; 404 for anything they may not open (UX-07)",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The kind and its web path",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedProject"
                 }
               }
             }
