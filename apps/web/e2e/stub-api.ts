@@ -1755,10 +1755,13 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
           flags: {
             ...EC_FEATURES.flags,
             ...Object.fromEntries(
-              ['web_member_shell', 'project_spine', 'mvx_board_collab', 'smc_nav_v3'].map((k) => [
-                k,
-                { state: 'on', missing: [] },
-              ]),
+              [
+                'web_member_shell',
+                'project_spine',
+                'mvx_board_collab',
+                'smc_nav_v3',
+                'ai_workspace',
+              ].map((k) => [k, { state: 'on', missing: [] }]),
             ),
           },
         }),

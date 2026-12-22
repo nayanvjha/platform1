@@ -7,13 +7,14 @@ import {
   SharedWithMe,
   type BoardCard,
 } from '@tatva/contracts';
-import { buttonClass } from '@tatva/ui-web';
+import { buttonClass, ImageFrame } from '@tatva/ui-web';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import { ROLE_WORDS } from '@/lib/board-collab';
+import cards from './projects.module.css';
 import styles from './spine.module.css';
 
 type Data = { mine: BoardCard[]; inv: BoardInvitations['data']; shared: SharedWithMe['data'] };
@@ -82,7 +83,7 @@ export function BoardsHome({ embedded = false }: { embedded?: boolean } = {}) {
         <>
           {data.inv.length > 0 ? (
             <div className={styles.section}>
-              <h2 className="t-title-3">Invitations</h2>
+              <h2 className="t-title-2">Invitations</h2>
               <ul className={styles.people}>
                 {data.inv.map((i) => (
                   <li key={i.board_id} className={styles.person}>
@@ -106,45 +107,81 @@ export function BoardsHome({ embedded = false }: { embedded?: boolean } = {}) {
               </ul>
             </div>
           ) : null}
+          {data.shared.length > 0 ? <SharedBoards shared={data.shared} /> : null}
           <div className={styles.section}>
-            <h2 className="t-title-3">Shared with you</h2>
-            {data.shared.length === 0 ? (
-              <p className={styles.muted}>
-                When family or a designer invites you to a board, it shows here.
-              </p>
-            ) : (
-              <ul className={styles.people}>
-                {data.shared.map((b) => (
-                  <li key={b.board_id} className={styles.person}>
-                    <Link href={`/boards/${b.board_id}`}>{b.name}</Link>
-                    <span className={styles.muted}>
-                      {b.owner_name}, {ROLE_WORDS[b.role]}, {b.item_count}{' '}
-                      {b.item_count === 1 ? 'item' : 'items'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div className={styles.section}>
-            <h2 className="t-title-3">Your boards</h2>
+            <h2 className="t-title-2">Your boards</h2>
             {data.mine.length === 0 ? (
               <p className={styles.muted}>Save ideas in the Tatva app to start a board.</p>
             ) : (
-              <ul className={styles.people}>
+              <ul className={cards.grid} data-testid="board-tiles">
                 {data.mine.map((b) => (
-                  <li key={b.id} className={styles.person}>
-                    <Link href={`/boards/${b.id}`}>{b.name}</Link>
-                    <span className={styles.muted}>
-                      {b.item_count} {b.item_count === 1 ? 'item' : 'items'}
-                    </span>
-                  </li>
+                  <BoardTile key={b.id} board={b} />
                 ))}
               </ul>
             )}
           </div>
+          {data.shared.length === 0 ? <SharedBoards shared={data.shared} /> : null}
         </>
       )}
     </section>
+  );
+}
+
+/** A board's cover photo with its name and count underneath; its first letter while it has none. */
+function BoardTile({ board }: { board: BoardCard }) {
+  const image = board.cover ?? board.thumbs[0];
+  const letter = (
+    <span className={cards.letter}>{[...board.name.trim()][0]?.toLocaleUpperCase() ?? ''}</span>
+  );
+  return (
+    <li>
+      <Link href={`/boards/${board.id}`} className={`${cards.link} ${cards.small}`}>
+        {image ? (
+          <ImageFrame
+            className={cards.cover}
+            src={image.url}
+            alt=""
+            ratio="landscape"
+            sizes="(min-width: 768px) 33vw, 50vw"
+            missingIcon={letter}
+          />
+        ) : (
+          <span className={cards.blank} aria-hidden="true">
+            {letter}
+          </span>
+        )}
+        <span className={cards.words}>
+          <span className={`t-title-3 ${cards.name}`}>{board.name}</span>
+          <span className={cards.muted}>
+            {board.item_count} {board.item_count === 1 ? 'item' : 'items'}
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function SharedBoards({ shared }: { shared: SharedWithMe['data'] }) {
+  return (
+    <div className={styles.section}>
+      <h2 className="t-title-2">Shared with you</h2>
+      {shared.length === 0 ? (
+        <p className={styles.muted}>
+          When family or a designer invites you to a board, it shows here.
+        </p>
+      ) : (
+        <ul className={styles.people}>
+          {shared.map((b) => (
+            <li key={b.board_id} className={styles.person}>
+              <Link href={`/boards/${b.board_id}`}>{b.name}</Link>
+              <span className={styles.muted}>
+                {b.owner_name}, {ROLE_WORDS[b.role]}, {b.item_count}{' '}
+                {b.item_count === 1 ? 'item' : 'items'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

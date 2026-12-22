@@ -3,23 +3,22 @@
   display: flex;
   flex-direction: column;
   gap: var(--tv-space-32);
-  max-width: var(--tv-layout-reading-max);
-  margin: var(--tv-space-24) 0 var(--tv-space-32);
+  margin: var(--tv-space-32) 0;
 }
 
 .block {
   display: flex;
   flex-direction: column;
-  gap: var(--tv-space-8);
+  gap: var(--tv-space-12);
 }
 
-.block ul {
+.rows {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.block li {
+.rows li {
   display: flex;
   flex-direction: column;
   gap: var(--tv-space-2);
@@ -27,12 +26,24 @@
   border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
 }
 
-.block a {
+.rows a,
+.block p a {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
   min-height: var(--tv-target-min);
   color: var(--tv-text-primary);
+}
+
+.block p {
+  margin: 0;
+}
+
+/* Covers in a row of the page's width: two on a phone, three and four as it widens. */
+@media (min-width: 768px) {
+  .block ul[data-testid='home-projects'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .muted {
@@ -51,8 +62,7 @@
 
 /* The homeowner's live choices: hairline rows, not cards. */
 .choices {
-  max-width: var(--tv-layout-reading-max);
-  margin: var(--tv-space-24) 0 var(--tv-space-32);
+  margin: var(--tv-space-32) 0;
   padding: 0;
   list-style: none;
   border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
@@ -83,6 +93,6 @@
   color: var(--tv-text-secondary);
 }
 
-.block a + * {
+.rows a + * {
   margin-top: calc(-1 * var(--tv-space-8));
 }

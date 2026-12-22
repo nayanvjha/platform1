@@ -66,6 +66,18 @@ export function navItems(f: SiteFeatures): NavItem[] {
 }
 
 /**
+ * UX-08 member Home, as on the phone: the redesign choice leads with its photo, the rest are quiet
+ * rows. With Tatva AI off there is no lead.
+ */
+export function homeLead(f: SiteFeatures): { lead: HomeChoice | null; rows: HomeChoice[] } {
+  const all = homeChoices(f);
+  return {
+    lead: all.find((c) => c.key === 'redesign') ?? null,
+    rows: all.filter((c) => c.key !== 'redesign'),
+  };
+}
+
+/**
  * SMC-16 (doc 19 section 3a.8): the V3 header, only while `smc_nav_v3` is on. Ideas, Studio, Plan,
  * Products, Community; Help becomes a "?" icon, and Collections, Professionals and Pricing move to
  * the footer (their pages are unchanged). Each item is still data-driven, so an off one is absent.

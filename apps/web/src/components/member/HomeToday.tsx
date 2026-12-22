@@ -12,10 +12,13 @@ import Link from 'next/link';
 import { type ReactNode, useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
+import { activityLabel } from '@/lib/project-spine';
 import type { MemberRole } from '@/lib/site-nav';
 import { nameOf } from './Inbox';
+import { ProjectCover } from './ProjectCover';
 import { RowSkeleton } from './NotificationsList';
 import styles from './home-today.module.css';
+import cards from './projects.module.css';
 
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -107,7 +110,7 @@ export function HomeToday({ role, boards }: { role: MemberRole; boards: boolean 
           {enquiries.length === 0 ? (
             <p className={styles.muted}>No enquiry is waiting on you.</p>
           ) : (
-            <ul>
+            <ul className={styles.rows}>
               {enquiries.map((c) => (
                 <li key={c.id}>
                   <Link href={`/inbox?filter=needs_reply&c=${c.id}`}>{nameOf(c)}</Link>
@@ -125,7 +128,7 @@ export function HomeToday({ role, boards }: { role: MemberRole; boards: boolean 
             <p>{profile.visible ? 'Your profile is listed.' : profile.reason_if_hidden}</p>
           ) : (
             <>
-              <ul>
+              <ul className={styles.rows}>
                 {profile.missing.map((m) => (
                   <li key={m.code}>
                     {m.label}
@@ -143,7 +146,7 @@ export function HomeToday({ role, boards }: { role: MemberRole; boards: boolean 
 
       {role === 'professional' && milestones.length > 0 ? (
         <Block id="milestones" title="Next milestones">
-          <ul>
+          <ul className={styles.rows}>
             {milestones.map((j) => (
               <li key={j.id}>
                 {j.next!.title}
@@ -159,7 +162,7 @@ export function HomeToday({ role, boards }: { role: MemberRole; boards: boolean 
 
       {waiting.length > 0 ? (
         <Block id="waiting" title="Waiting on you">
-          <ul>
+          <ul className={styles.rows}>
             {waiting.map((w) => {
               const words = WAITING_WORDS[w.kind];
               const href = w.home_project ? `/projects/${w.home_project.id}` : null;
@@ -178,9 +181,33 @@ export function HomeToday({ role, boards }: { role: MemberRole; boards: boolean 
         </Block>
       ) : null}
 
+      {projects.length > 0 ? (
+        <Block id="projects" title="Your projects">
+          <ul className={cards.grid} data-testid="home-projects">
+            {projects.map((p) => (
+              <li key={p.id}>
+                <Link href={`/projects/${p.id}`} className={`${cards.link} ${cards.small}`}>
+                  <ProjectCover
+                    project={{ id: p.id, name: p.name, cover_file_id: p.has_cover ? p.id : null }}
+                    sizes="(min-width: 768px) 33vw, 50vw"
+                  />
+                  <span className={cards.words}>
+                    <span className={`t-title-3 ${cards.name}`}>{p.name}</span>
+                    <span className={cards.muted}>
+                      {activityLabel(p.last_activity_at)} · {p.asset_count}{' '}
+                      {p.asset_count === 1 ? 'item' : 'items'}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Block>
+      ) : null}
+
       {resume.length > 0 ? (
         <Block id="continue" title="Continue">
-          <ul>
+          <ul className={styles.rows}>
             {resume.map((r) => {
               const href = resumeHref(r.kind, r.id);
               return (
@@ -193,19 +220,6 @@ export function HomeToday({ role, boards }: { role: MemberRole; boards: boolean 
           </ul>
         </Block>
       ) : null}
-
-      {projects.length > 0 ? (
-        <Block id="projects" title="Your projects">
-          <ul>
-            {projects.map((p) => (
-              <li key={p.id}>
-                <Link href={`/projects/${p.id}`}>{p.name}</Link>
-                <span className={styles.muted}>Last activity {day(p.last_activity_at)}</span>
-              </li>
-            ))}
-          </ul>
-        </Block>
-      ) : null}
     </div>
   );
 }
@@ -213,7 +227,7 @@ export function HomeToday({ role, boards }: { role: MemberRole; boards: boolean 
 function Block({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section className={styles.block} aria-labelledby={`today-${id}`}>
-      <h2 id={`today-${id}`} className="t-title-3">
+      <h2 id={`today-${id}`} className="t-title-2">
         {title}
       </h2>
       {children}

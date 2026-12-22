@@ -5,6 +5,7 @@ import {
   createIntents,
   footerItems,
   homeChoices,
+  homeLead,
   navItems,
   shellItems,
   signInItem,
@@ -111,6 +112,21 @@ describe('header, home choices and member rail (G-03)', () => {
       'professionals',
     ]);
     expect(homeChoices(ALL_OFF).map((c) => c.key)).toEqual(['professionals']);
+  });
+
+  it('the member Home leads with the redesign choice and keeps every other one as a row', () => {
+    const on = homeLead(ALL_ON);
+    expect(on.lead?.href).toBe('/studio/ai/workspace');
+    expect(on.rows.map((c) => c.key)).toEqual([
+      'plan_studio',
+      'ideas',
+      'products',
+      'professionals',
+    ]);
+    // Tatva AI off: no lead, and nothing else is lost.
+    const off = homeLead({ ...ALL_ON, redesign: false });
+    expect(off.lead).toBeNull();
+    expect(off.rows).toEqual(on.rows);
   });
 
   it('every link is a site path (no placeholder)', () => {
