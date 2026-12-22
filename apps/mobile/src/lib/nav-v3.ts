@@ -90,6 +90,8 @@ export function createChoices(
     const c = start.get(id);
     return c ? { ...mine, route: c.route as Href } : null;
   };
+  // MB-01: with the one Moodboard entry on, the start sheet opens over the Moodboards list.
+  const moodboardEntry = featureOn(f, 'mvx_moodboard_entry') && featureOn(f, 'canvas_phone');
   if (role === 'professional') {
     add({
       id: 'portfolio',
@@ -105,6 +107,14 @@ export function createChoices(
         title: SHELL.choices.board.title,
         body: SHELL.choices.board.body,
         route: '/boards/new',
+      });
+    if (moodboardEntry)
+      add({
+        id: 'moodboard',
+        icon: 'layers',
+        title: SHELL.choices.moodboard.title,
+        body: SHELL.choices.moodboard.body,
+        route: '/moodboards?start=1',
       });
     add(
       fromStart('plan', {
@@ -132,8 +142,6 @@ export function createChoices(
       body: SHELL.choices.inspiration.body,
     }),
   );
-  // MB-01: with the one Moodboard entry on, the start sheet opens over the Moodboards list.
-  const moodboardEntry = featureOn(f, 'mvx_moodboard_entry') && featureOn(f, 'canvas_phone');
   if (boards || moodboardEntry)
     add({
       id: 'moodboard',
