@@ -150,6 +150,7 @@ describe('ConsultationScreen', () => {
     );
     await act(async () => {
       fireEvent.press(screen.getByTestId('consultation-send'));
+      await Promise.resolve();
     });
     expect(screen.getByText('Choose a room.')).toBeTruthy();
     expect(screen.getByText('Choose a budget range.')).toBeTruthy();
