@@ -286,6 +286,8 @@ export class PlanReviewsService {
             scene: unknown;
           }[];
           if (!version) throw new ApiError('NOT_FOUND');
+          // PS-05 (sections 7 and 14): a version with an error cannot be sent for review.
+          await this.gate.assertPlanMayAdvance(tx, me, planId, body.version, 'review_request');
           const pro = await reviewerRecord(tx, { professionalId: body.professional_id });
           if (!pro || pro.user_id === me || !reviewerEligible(pro, policy))
             throw new ApiError('PLAN_REVIEW_NOT_ELIGIBLE');
@@ -717,7 +719,6 @@ export class PlanReviewsService {
       // PS-05: an outcome that counts on the ladder (the plan is professionally reviewed) only for a
       // version with no error, recomputed (switch on). "Concerns" outcomes are never gated.
       if (LADDER_OUTCOMES.includes(body.outcome)) {
-        await tx.execute(sql`SELECT 1 FROM home_plans WHERE id = ${row.plan_id} FOR UPDATE`);
         await this.gate.assertPlanMayAdvance(
           tx,
           actor.userId,

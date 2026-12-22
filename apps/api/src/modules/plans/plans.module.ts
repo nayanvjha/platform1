@@ -29,7 +29,7 @@ import { PlanBriefService } from './plan-brief.service';
 import { PlanCommentsController } from './plan-comments.controller';
 import { PlanCommentsService } from './plan-comments.service';
 import { PlanSendController } from './plan-send.controller';
-import { PlanGateService } from './plan-gate.service';
+import { PlanGateModule } from './plan-gate.module';
 import { PlanSendService } from './plan-send.service';
 import { PlanInvitesController, PlanSharesController } from './plan-shares.controller';
 import { PlanSharesService } from './plan-shares.service';
@@ -62,6 +62,7 @@ import { RoomLinksService } from './room-links.service';
  */
 @Module({
   imports: [
+    PlanGateModule,
     AiModule,
     HomeProjectsModule,
     CatalogueModule,
@@ -117,8 +118,7 @@ import { RoomLinksService } from './room-links.service';
     PlanSharesService,
     PlanCommentsService,
     PlanSendService,
-    PlanGateService,
   ],
-  exports: [PlanAiService, PlanBriefService, PlanAssistantService, PlansService, PlanGateService],
+  exports: [PlanAiService, PlanBriefService, PlanAssistantService, PlansService, PlanGateModule],
 })
 export class PlansModule {}

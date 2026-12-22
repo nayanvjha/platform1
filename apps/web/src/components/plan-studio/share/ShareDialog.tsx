@@ -8,10 +8,13 @@ import {
   PlanShareList,
   type PlanMemberRole,
   type PlanShareExpiry,
+  planGateRefusalOf,
+  type PlanGateRefusal,
 } from '@tatva/contracts';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { Modal } from '../Modal';
+import { GateRefusal } from '../review/GateRefusal';
 import styles from '../studio.module.css';
 import { DEFAULT_EXPIRY, EXPIRY_WORDS, ROLE_WORDS, SHARE_COPY as C, shareUrl } from './share-copy';
 
@@ -394,6 +397,7 @@ function SendSection({
   const [pick, setPick] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<PlanGateRefusal | null>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const load = useCallback(async () => {
     setFailed(false);
@@ -417,6 +421,12 @@ function SendSection({
       headers: { 'idempotency-key': crypto.randomUUID(), 'x-tatva-message-kinds': 'plan' },
     });
     setBusy(false);
+    const gate = r.ok ? null : planGateRefusalOf(r.details);
+    setRefusal(gate);
+    if (gate) {
+      setMessage(null);
+      return;
+    }
     const text = r.ok
       ? C.sent(nameOf(pick))
       : r.code === 'PLAN_SEND_TARGET_INVALID'
@@ -511,6 +521,7 @@ function SendSection({
           ))}
         </ul>
       ) : null}
+      {refusal ? <GateRefusal refusal={refusal} /> : null}
       {message ? (
         <p
           className={message.error ? styles.notice : styles.muted}

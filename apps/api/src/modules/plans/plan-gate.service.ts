@@ -17,7 +17,14 @@ import { readStoredPlan } from './plan-store';
  * Withdrawing, declining, saving and stepping back are never gated. Off (`mvx_plan_approval_gate`),
  * it does nothing and every transition behaves as before.
  */
-export type PlanTransition = 'review_submit_ready' | 'construction_issue' | 'execution_approval';
+export type PlanTransition =
+  | 'review_request'
+  | 'review_submit_ready'
+  | 'construction_issue'
+  | 'execution_approval'
+  | 'version_approval'
+  | 'drawing_approval'
+  | 'professional_send';
 
 @Injectable()
 export class PlanGateService {
@@ -37,6 +44,8 @@ export class PlanGateService {
     transition: PlanTransition,
   ): Promise<void> {
     if (!(await this.flags.isOn('mvx_plan_approval_gate'))) return;
+    // The plan row is locked here, after the switch, so off takes no lock the callers did not.
+    await tx.execute(sql`SELECT 1 FROM home_plans WHERE id = ${planId} FOR UPDATE`);
     const [row] = (await tx.execute(sql`
       SELECT scene, errors FROM home_plan_versions
        WHERE plan_id = ${planId} AND version = ${version}`)) as unknown as {

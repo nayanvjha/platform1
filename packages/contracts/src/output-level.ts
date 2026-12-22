@@ -44,6 +44,7 @@ export const OUTPUT_LEVEL_REASONS = {
   estimated: 'Sizes are estimates or not checked',
   checked: 'Tatva checks passed',
   noApproval: 'No professional approval recorded',
+  approvalUnread: 'Professional approval not shown here',
   approved: 'Professional approval recorded',
   /** PS-05 (FR-7): a plan drawn over a picture whose scale was never set from a typed length. */
   notScaled: 'Sizes not measured: scale not set',
@@ -186,6 +187,10 @@ export function unscaledNote(read: OutputLevelResult, scaleKnown: boolean): stri
   return !scaleKnown && read.output_level !== 2 ? OUTPUT_LEVEL_REASONS.notScaled : null;
 }
 
+/** PS-05: the hint where the caller did not read the approvals, so it says neither yes nor no. */
+export const APPROVAL_UNREAD_HINT =
+  'Tatva checks passed on the model. A professional approval, if one is recorded, is not shown here.';
+
 export interface PlanLabel extends OutputLevelResult {
   label: string;
   hint: string;
@@ -204,13 +209,17 @@ export function planLabel(input: {
   planStatus: string;
   scaleKnown: boolean;
   version?: number | null;
-  hasApproval?: boolean;
+  /** Absent when this surface cannot read approvals; the label then claims neither way. */
+  hasApproval?: boolean | null;
 }): PlanLabel {
-  const read = outputLevel(input);
+  let read = outputLevel(input);
+  const unread =
+    input.hasApproval == null && read.output_level_reason === OUTPUT_LEVEL_REASONS.noApproval;
+  if (unread) read = result(3, OUTPUT_LEVEL_REASONS.approvalUnread);
   return {
     ...read,
     label: outputLevelLabel(read),
-    hint: outputLevelHint(read),
+    hint: unread ? APPROVAL_UNREAD_HINT : outputLevelHint(read),
     sizes: unscaledNote(read, input.scaleKnown),
     version: input.version ? `Plan version ${input.version}.` : null,
     notChecked: PLAN_NOT_CHECKED,

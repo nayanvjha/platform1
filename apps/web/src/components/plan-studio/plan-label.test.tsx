@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   EXECUTION_APPROVAL_WORDING,
+  OUTPUT_LEVEL_HINTS,
   OUTPUT_LEVEL_NOT_SCALED_HINT,
   OUTPUT_LEVEL_NOT_SCALED_LABEL,
   PLAN_NOT_CHECKED,
@@ -103,6 +104,36 @@ describe('PS-05 plan labels on the web', () => {
 
   it('the approval screen', async () => {
     expectHonest(await label(<ApprovalScreen party={party} />), 3);
+  });
+
+  it('offers no approval when the version cannot be read', async () => {
+    const version = answers['/plans/p/versions/3'];
+    delete answers['/plans/p/versions/3'];
+    await label(<ApprovalScreen party={party} />);
+    expect(host!.querySelector('[data-testid="approval-approve"]')).toBeNull();
+    expect(host!.textContent).toContain('cannot be approved yet');
+    answers['/plans/p/versions/3'] = version;
+  });
+
+  it('an approved plan reads its recorded approval', async () => {
+    const version = answers['/plans/p/versions/3'];
+    answers['/plans/p/versions/3'] = { scene, status: 'professionally_reviewed' };
+    answers['/plans/p'] = { project_id: 'h' };
+    answers['/home-projects/h/approvals'] = {
+      data: [
+        {
+          id: 'a1',
+          supersedes_id: null,
+          subject_kind: 'plan_version',
+          subject_id: 'p',
+          subject_version: 3,
+          approver_role: 'professional',
+          decision: 'approved',
+        },
+      ],
+    };
+    expect(await label(<ApprovalScreen party={party} />)).toContain(OUTPUT_LEVEL_HINTS[4]);
+    answers['/plans/p/versions/3'] = version;
   });
 
   it('the reviewer approval screen', async () => {

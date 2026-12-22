@@ -113,7 +113,12 @@ export async function buildArchitectPack(input: ArchitectPackInput): Promise<Arc
     floors[i]!.hasWalls = hasWalls;
     if (!hasWalls) continue;
     say(fillCopy(PACK_COPY['progress.drawings'], { floor: level.name }));
-    const svg = planSvg(plan, { title: true, status: label, levelId: level.id });
+    const svg = planSvg(plan, {
+      title: true,
+      status: label,
+      planStatus: status,
+      levelId: level.id,
+    });
     const base = `drawings/${name}-${parts[i]}`;
     drawings.push({ path: `${base}.svg`, data: svg });
     if (input.rasterize) {

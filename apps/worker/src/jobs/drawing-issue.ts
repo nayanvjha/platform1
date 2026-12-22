@@ -3,7 +3,9 @@ import {
   PlanSceneAny,
   type DrawingIssuePurpose,
   type PlanStatusStep,
+  outputLevelLabel,
 } from '@tatva/contracts';
+import { planHint, planVersionLevel } from '../exports/output-level';
 import { upgradePlan } from '@tatva/design';
 import type { DrawingIssueData, Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
@@ -110,9 +112,20 @@ export async function runDrawingIssue(
       schedules?: Partial<Record<'doors' | 'windows' | 'furniture' | 'materials', boolean>>;
     };
     const purpose = DRAWING_ISSUE_PURPOSE_LABELS[issue.purpose];
+    // PS-05 (FR-8): the issued and stamped copies say how far to trust them. Files already issued
+    // are never drawn again.
+    const level = await planVersionLevel(
+      sql,
+      issue.plan_id,
+      Number(issue.version),
+      issue.status_at_issue,
+      scene,
+    );
     const result = await renderPlanSheets(
       {
         scene,
+        outputLevelLabel: outputLevelLabel(level),
+        outputLevelHint: planHint(level, scene),
         planName: issue.title,
         statusLabel:
           PLAN_STATUS_LABEL[issue.status_at_issue as PlanStatusStep] ?? issue.status_at_issue,

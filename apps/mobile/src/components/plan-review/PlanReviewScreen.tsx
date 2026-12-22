@@ -1,3 +1,4 @@
+import { planGateRefusalOf } from '@tatva/contracts';
 import type { PlanCommentAnchor, PlanDetail, PlanThread } from '@tatva/contracts';
 import { designApprovalWording } from '@tatva/core';
 import type { Point } from '@tatva/design';
@@ -40,6 +41,8 @@ import {
 export function decisionProblem(e: unknown): string {
   if (e instanceof NetworkError) return PLAN_REVIEW.offline;
   if (e instanceof ApiError) {
+    // PS-05: the gate's own member words say which error to fix.
+    if (planGateRefusalOf(e.details)) return e.message;
     if (e.code === 'APPROVAL_CONFLICT') return PLAN_REVIEW.decideConflict;
     if (e.code === 'APPROVAL_STALE') return PLAN_REVIEW.decideStale;
     if (e.status === 404) return PLAN_REVIEW.decideNotAllowed;

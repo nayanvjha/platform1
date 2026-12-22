@@ -839,11 +839,12 @@ export class SiteVisitsService {
         if (r.current !== body.version)
           throw new ApiError('PLAN_APPROVAL_NOT_READY', { reason: 'not_current_version' });
       }
+      // PS-05: execution approval only for a version with no error, recomputed (switch on). Before
+      // readiness, so a version with an error is told which error.
+      await this.gate.assertPlanMayAdvance(tx, me, planId, body.version, 'execution_approval');
       const { ready, review } = await this.readiness(tx, planId, body.version);
       if (!ready || !review || !review.reviewer_user_id)
         throw new ApiError('PLAN_APPROVAL_NOT_READY', { reason: 'not_site_verified' });
-      // PS-05: execution approval only for a version with no error, recomputed (switch on).
-      await this.gate.assertPlanMayAdvance(tx, me, planId, body.version, 'execution_approval');
       if (party.kind === 'reviewer') {
         if (review.id !== party.reviewId || review.reviewer_user_id !== me)
           throw new ApiError('NOT_FOUND');

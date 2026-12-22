@@ -49,6 +49,8 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
   useEffect(load, [load]);
   // PS-05 (FR-8): the label of the very version being approved, from its own stored scene.
   const [plan, setPlan] = useState<{ scene: PlanScene; status: string } | null>(null);
+  const [planFailed, setPlanFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const version = state?.version;
   useEffect(() => {
     if (!version) return;
@@ -65,12 +67,14 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
               : null,
           );
     void read.then((found) => {
-      if (live) setPlan(found);
+      if (!live) return;
+      setPlan(found);
+      setPlanFailed(!found);
     });
     return () => {
       live = false;
     };
-  }, [party, version]);
+  }, [party, version, attempt]);
 
   if (failed)
     return (
@@ -114,7 +118,12 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
       </h1>
       <p className={styles.muted}>{REVIEW_COPY.whatItIs}</p>
       {plan ? (
-        <PlanLabel scene={plan.scene} status={plan.status} version={state.version} />
+        <PlanLabel
+          scene={plan.scene}
+          status={plan.status}
+          version={state.version}
+          {...(party.kind === 'owner' ? { planId: party.planId } : {})}
+        />
       ) : (
         <p className={styles.caption}>
           Plan version {state.version}. {PLAN_NOT_CHECKED}
@@ -141,6 +150,22 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
         <button type="button" className={styles.btn} onClick={() => void act('withdraw')}>
           Withdraw my approval
         </button>
+      ) : !plan ? (
+        // PS-05: nothing is approved without its label on screen.
+        planFailed ? (
+          <p role="alert" className={styles.notice}>
+            This version could not be read, so it cannot be approved yet.{' '}
+            <button
+              type="button"
+              className={styles.linkBtn}
+              onClick={() => setAttempt((n) => n + 1)}
+            >
+              Try again
+            </button>
+          </p>
+        ) : (
+          <p role="status">Reading the version</p>
+        )
       ) : (
         <>
           <label className={styles.shareChoice}>

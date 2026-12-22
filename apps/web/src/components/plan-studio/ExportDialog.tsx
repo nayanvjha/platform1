@@ -146,7 +146,13 @@ export function ExportDialog({
   const base = safeFileName(multi ? `${plan.name} ${level.name}` : plan.name);
   const fileBase = safeFileName(plan.name);
   const v = fileVersion ? `-v${fileVersion}` : '';
-  const svg = () => planSvg(plan, { title: true, status: STEP_LABEL[status], levelId: level.id });
+  const svg = () =>
+    planSvg(plan, {
+      title: true,
+      status: STEP_LABEL[status],
+      planStatus: status,
+      levelId: level.id,
+    });
   const levelHasWalls = (id: string) =>
     plan.walls.some((w) => plan.nodes.find((n) => n.id === w.a)?.level_id === id);
 

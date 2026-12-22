@@ -1727,7 +1727,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_plan_approval_gate')],
     requires: [],
     testingDefault: false,
-    note: 'PS-05: a plan version with an error finding (recomputed on the server, never the stored count) cannot be marked professionally reviewed (a no or minor concerns review), issued for construction, or given execution approval; the call answers 409 PLAN_APPROVAL_NOT_READY with reason plan_has_errors, the first blockers and the member words, and writes plan.transition_refused (rule ids only). Saving, withdrawing, declining and concerns reviews are never gated. No legal gate. Off everywhere (seed 256) until the refusal walks pass.',
+    note: 'PS-05: a plan version with an error finding (recomputed on the server, never the stored count) cannot be sent for review or to a professional, marked professionally reviewed (a no or minor concerns review), issued for construction, approved (version or drawings) or given execution approval; the call answers 409 PLAN_APPROVAL_NOT_READY with reason plan_has_errors, the first blockers and the member words, and writes plan.transition_refused (rule ids only). Saving, withdrawing, declining and concerns reviews are never gated. No legal gate. Off everywhere (seed 256) until the refusal walks pass.',
   },
   {
     id: 'mvx_profile_v2',

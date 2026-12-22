@@ -6,6 +6,7 @@ import {
   OutputLevel,
   PlanVersionStatus,
   PLAN_NOT_CHECKED,
+  OUTPUT_LEVEL_REASONS,
   planLabel,
   planLabelLines,
   outputLevel,
@@ -118,6 +119,16 @@ describe('PS-05 FR-7: sizes not measured', () => {
 });
 
 describe('PS-05 FR-8: the words every plan surface prints', () => {
+  it('denies an approval only where it was read and none was found', () => {
+    const at = { planStatus: 'professionally_reviewed', scaleKnown: true };
+    expect(planLabel(at).output_level_reason).toBe(OUTPUT_LEVEL_REASONS.approvalUnread);
+    expect(planLabel(at).hint).not.toContain('Not a professional review');
+    expect(planLabel({ ...at, hasApproval: false }).output_level_reason).toBe(
+      OUTPUT_LEVEL_REASONS.noApproval,
+    );
+    expect(planLabel({ ...at, hasApproval: true }).output_level).toBe(4);
+  });
+
   it('says the sizes were not measured at every level, and what was not checked', () => {
     const two = planLabel({ planStatus: 'user_edited', scaleKnown: false, version: 7 });
     expect(planLabelLines(two)).toEqual([
