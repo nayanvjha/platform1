@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PictureForm } from './ChecklistForms';
 import { fixFor, ProChecklist } from './ProChecklist';
 
 /** HZ-02 web checklist: status in words, each item ticked or with its fix, the preview banner. */
@@ -116,6 +117,71 @@ describe('ProChecklist', () => {
     act(() => root.render(<ProChecklist />));
     await flush();
     expect(host.textContent).toContain('Sign in');
+  });
+
+  it('sends a picture through the file pipeline, then keeps it for the check', async () => {
+    const FILE = id(9);
+    const seen: string[] = [];
+    const read = globalThis.fetch as unknown as (url: string) => Promise<Response>;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (method === 'GET') return read(url);
+      seen.push(
+        `${method} ${url.replace(/^.*\/api\/v1/, '')}${typeof init?.body === 'string' ? ` ${init.body}` : ''}`,
+      );
+      if (url.endsWith('/files'))
+        return Promise.resolve(
+          json(201, {
+            file_id: FILE,
+            upload: {
+              url: 'https://storage.test/up',
+              fields: {},
+              expires_at: '2026-12-23T10:00:00.000Z',
+            },
+          }),
+        );
+      if (url === 'https://storage.test/up')
+        return Promise.resolve(new Response(null, { status: 204 }));
+      if (url.endsWith('/complete'))
+        return Promise.resolve(
+          json(200, {
+            file_id: FILE,
+            purpose: 'cover',
+            scan_status: 'pending',
+            moderation_status: 'pending',
+            exif_stripped: false,
+            ready: false,
+            width: null,
+            height: null,
+          }),
+        );
+      return Promise.resolve(json(500, {}));
+    });
+    const onSaved = vi.fn(() => Promise.resolve());
+    act(() => root.render(<PictureForm onSaved={onSaved} />));
+    const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const choose = async (file: File) => {
+      // jsdom's File has no arrayBuffer; browsers do.
+      Object.defineProperty(file, 'arrayBuffer', {
+        value: () => Promise.resolve(new ArrayBuffer(1)),
+      });
+      Object.defineProperty(input, 'files', { value: [file], configurable: true });
+      act(() => {
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await act(() => new Promise((done) => setTimeout(done, 50)));
+    };
+    await choose(new File(['x'], 'plan.pdf', { type: 'application/pdf' }));
+    expect(seen).toEqual([]);
+    expect(host.textContent).toContain('Choose a JPEG, PNG or WebP picture.');
+    await choose(new File(['x'], 'me.jpg', { type: 'image/jpeg' }));
+    expect(seen[0]).toContain('POST /files {"purpose":"cover","mime":"image/jpeg"');
+    expect(seen.at(-1)).toBe(
+      `PUT /professionals/me/photo-checks/profile_photo {"file_id":"${FILE}"}`,
+    );
+    // The last call failed here, so the page says so and does not claim it was saved.
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("That picture didn't send. Try again.");
   });
 
   it('has a web fix for every item the server can name', () => {

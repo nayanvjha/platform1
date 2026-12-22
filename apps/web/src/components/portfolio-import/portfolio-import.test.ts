@@ -20,6 +20,7 @@ describe('portfolio import words', () => {
     expect(refusalWords({ rule: 'images_not_ready' })).toBe(REFUSED.images_not_ready);
     expect(refusalWords({ rule: 'nonsense' })).toBe(IMPORT_COPY.failed);
     expect(refusalWords({})).toBe(IMPORT_COPY.failed);
+    expect(refusalWords({ reasons: ['IMAGES_NOT_READY'] })).toBe(IMPORT_COPY.photosChecking);
   });
   it('writes the job line and the day in India time', () => {
     expect(IMPORT_COPY.jobMeta('Whitefield', '6 Dec 2026', 1)).toBe(

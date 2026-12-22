@@ -40,6 +40,7 @@ export const IMPORT_COPY = {
   publish: 'Publish',
   publishing: 'Publishing',
   published: 'Published. Clients see it once your profile is listed.',
+  photosChecking: 'Tatva is still checking the photos. Publish once they are ready.',
   publishWait: 'You can publish once your client agrees.',
   statusWord: {
     draft: 'Draft',
@@ -88,6 +89,9 @@ export const REFUSED: Record<string, string> = {
 
 /** The words for a refused call: its rule if we know it, else a plain failure line. */
 export function refusalWords(details: Record<string, unknown>): string {
+  // 422 CANNOT_PUBLISH carries `reasons`; the one an imported project can meet is unchecked photos.
+  if (Array.isArray(details.reasons) && details.reasons.includes('IMAGES_NOT_READY'))
+    return IMPORT_COPY.photosChecking;
   const rule = details.rule;
   return (typeof rule === 'string' ? REFUSED[rule] : undefined) ?? IMPORT_COPY.failed;
 }
