@@ -119,6 +119,23 @@ describe('IdeaTile', () => {
     expect(screen.getByRole('button', { name: 'Bedroom is saved. Change board' })).toBeTruthy();
   });
 
+  it('Save stands beside the caption, not over the photo, and the words keep clear of it', () => {
+    const { rerender } = wrap(<IdeaTile {...base} aiTag />);
+    const photo = within(screen.getByTestId('idea-photo'));
+    expect(photo.queryByRole('button')).toBeNull();
+    expect(photo.queryByLabelText('Made with Tatva AI')).toBeNull();
+    // The photo is 240 tall (3:4 at 180 wide): Save starts where it ends.
+    expect(styleOf(screen.getByTestId('idea-save')).top).toBeCloseTo(240);
+    const pad = () => styleOf(screen.getByTestId('idea-caption')).paddingRight;
+    expect(pad()).toBeGreaterThanOrEqual(48);
+    // 48 dp here, above the app's usual 44, with the same icon.
+    const save = within(screen.getByTestId('idea-save')).getByRole('button');
+    expect(hitArea(save)).toEqual({ w: 48, h: 48 });
+    rerender(<IdeaTile {...base} onSave={undefined} />);
+    expect(screen.queryByTestId('idea-save')).toBeNull();
+    expect(pad()).toBeLessThan(TARGET);
+  });
+
   it('shows the blurred thumbhash under the photo when it has one, and nothing flat or shimmering', () => {
     const rgba = new Uint8Array(4 * 4 * 4).fill(200);
     const hash = Buffer.from(rgbaToThumbHash(4, 4, rgba)).toString('base64');

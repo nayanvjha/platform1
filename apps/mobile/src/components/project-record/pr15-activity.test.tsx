@@ -276,3 +276,14 @@ describe('P2.4 row wording', () => {
     ).toBe('Ankit moved Carcass fitted from 14 Dec to 18 Dec');
   });
 });
+
+describe('UX-07: activity lines for a job', () => {
+  it('says job only when asked, and leaves typed titles alone', () => {
+    const gone = item(20, { kind: 'project_cancelled', actor: null });
+    expect(activityText(gone, true)).toBe('The job was cancelled');
+    expect(activityText(gone)).toBe('The project was cancelled');
+    expect(activityText(item(21, { kind: 'project_closed' }), true)).toMatch(/closed the job$/);
+    expect(activityText(item(22, { fields: ['title'] }), true)).toMatch(/renamed the job$/);
+    expect(activityText(item(23, { fields: ['board'] }), true)).toMatch(/changed the job board$/);
+  });
+});

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   computeTotals,
   ConversationList,
+  type ConversationSummary,
   Estimate,
   EstimateDiff,
   EstimateList,
@@ -19,7 +20,8 @@ import {
 } from '@tatva/contracts';
 import request from 'supertest';
 import { applyPlanCommands, createBlankPlan } from '@tatva/design';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NotificationService } from '../src/modules/notifications/notification.service';
 import { CONV, conversationKit, errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
@@ -1240,6 +1242,68 @@ describe('a job started from a chat joins the home shared there when it is accep
     await h.db.sql`UPDATE projects SET home_project_id = NULL WHERE id = ${a.project.id}`;
     await h.db
       .sql`DELETE FROM home_projects WHERE owner_user_id = ${ho.userId} AND name = 'Chat home'`;
+  });
+});
+
+describe('UX-07: with mvx_project_words on, the engagement is called a job', () => {
+  // The words need the project spine (the flag's `requires`), as on the phone.
+  const words = async (on: boolean) => {
+    await setting('features.project_spine', { enabled: on });
+    await setting('features.mvx_project_words', { enabled: on });
+  };
+
+  async function preview() {
+    const inbox = await request(server()).get(CONV).set(bearer(ho.token)).set(DRAWS).expect(200);
+    const row = ConversationList.parse(inbox.body).data.find((c) => c.id === conv);
+    const one = await request(server())
+      .get(`${CONV}/${conv}`)
+      .set(bearer(ho.token))
+      .set(DRAWS)
+      .expect(200);
+    const home = await request(server())
+      .get('/api/v1/home')
+      .set(bearer(ho.token))
+      .set(DRAWS)
+      .expect(200);
+    const recent = (home.body as { conversations: ConversationSummary[] }).conversations;
+    return [
+      row?.last_message?.snippet,
+      ConversationDetail.parse(one.body).last_message?.snippet,
+      recent.find((c) => c.id === conv)?.last_message?.snippet,
+    ];
+  }
+
+  it('names the notices, the push line, the plain line and the previews, then goes back when off', async () => {
+    const emit = vi.spyOn(h.app.get(NotificationService), 'emit');
+    const pushed = (code: string) =>
+      emit.mock.calls.map((c) => c[1]).find((i) => i.copy.code === code)?.push;
+    try {
+      await words(true);
+      const { project } = await sentProject();
+      expect((await notices(ho.userId, 'NTF-71', project.id))[0]?.title).toBe(
+        'Ankit Sharma proposed a job: Kitchen and living room',
+      );
+      expect(pushed('NTF-71')).toEqual({ code: 'NTF-71', jobWords: true });
+      const old = (await messages(ho.token, conv, false)).at(-1);
+      expect(old?.body).toContain('started a job: Kitchen and living room.');
+      expect(await preview()).toEqual(Array(3).fill('Job: Kitchen and living room'));
+      await call('post', `/projects/${project.id}/cancel`, ho.token, {}).expect(200);
+      expect((await notices(pro.userId, 'NTF-75', project.id))[0]?.title).toBe(
+        'Job cancelled: Kitchen and living room',
+      );
+
+      await words(false);
+      emit.mockClear();
+      const again = await sentProject();
+      expect((await notices(ho.userId, 'NTF-71', again.project.id))[0]?.title).toBe(
+        'Ankit Sharma proposed a project: Kitchen and living room',
+      );
+      expect(pushed('NTF-71')).toBeUndefined();
+      expect(await preview()).toEqual(Array(3).fill('Project: Kitchen and living room'));
+    } finally {
+      emit.mockRestore();
+      await words(false);
+    }
   });
 });
 

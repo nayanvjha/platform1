@@ -2,7 +2,6 @@ import { OUTPUT_LEVEL_LABELS, type CollectionItemCard } from '@tatva/contracts';
 import { IdeaTile } from '../canvas/IdeaTile';
 import type { MasonryItem } from '../canvas/MasonryGrid';
 import { imageUri, tileLabel } from '@/lib/collections';
-import { COLLECTIONS } from './copy';
 
 /** Portrait 4:5 (G-01 ratio token) for every phone collections tile. */
 export const TILE_ASPECT = 4 / 5;
@@ -29,10 +28,9 @@ export function collectionItem(
           placeholderHash: null,
         }}
         room={c.title}
-        // W1.01: plain words on a tile (the whole tile is one press target).
-        professional={
-          c.made_with_ai ? `${COLLECTIONS.madeWithAi}. ${OUTPUT_LEVEL_LABELS[1]}` : (c.credit ?? '')
-        }
+        // W1.01: plain words on a tile (the whole tile is one press target). The caption already
+        // starts with the "Made with Tatva AI" mark, so this line says only the level.
+        professional={c.made_with_ai ? OUTPUT_LEVEL_LABELS[1] : (c.credit ?? '')}
         aiTag={c.made_with_ai}
         name={tileLabel(c)}
         width={width}

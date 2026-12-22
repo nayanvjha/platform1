@@ -18,7 +18,10 @@ import { TASTE, TASTE_BUDGET, TASTE_ROOM, styleLabel } from './taste-copy';
  * picks" reopens the step prefilled; "Reset my taste" deletes everything after a confirmation.
  * Removing a pick below 3 is refused by the server, so the screen says "Keep at least 3 picks, or
  * reset your taste" instead of sending it. Offline turns every change off.
- * TODO(UX-03): loading and error states move to the shared states kit.
+ *
+ * UX U1 (Atelier Refined, matching Interests): the bar holds the page's one title, group names are
+ * serif, and the pinned foot has one filled button with "Reset my taste" as quiet text; its
+ * confirmation carries the warning. Offline the reason is written above the buttons.
  */
 export function YourTasteScreen() {
   const toast = useToast();
@@ -82,6 +85,8 @@ export function YourTasteScreen() {
   }
 
   const t = view?.taste;
+  const tradeName = (slug: string) =>
+    view?.options.trades.find((o) => o.slug === slug)?.name ?? slug;
   const removePick = (room: TasteRoom | null, style: string | null) => {
     if (!t) return;
     const rooms = room ? t.rooms.filter((r) => r !== room) : t.rooms;
@@ -100,6 +105,11 @@ export function YourTasteScreen() {
       footer={
         t ? (
           <View style={sheet.footer}>
+            {offline ? (
+              <Text variant="small" tone="secondary" accessibilityLiveRegion="polite">
+                {TASTE.offline}
+              </Text>
+            ) : null}
             <Button
               label={TASTE.change}
               disabled={offline || busy}
@@ -107,7 +117,7 @@ export function YourTasteScreen() {
             />
             <Button
               label={TASTE.reset}
-              variant="destructive"
+              variant="tertiary"
               disabled={offline || busy}
               onPress={() => setConfirm(true)}
             />
@@ -116,16 +126,14 @@ export function YourTasteScreen() {
       }
     >
       <View style={sheet.page}>
-        <Text variant="title1" accessibilityRole="header">
-          {TASTE.yourTaste}
-        </Text>
         <Text variant="body" tone="secondary">
           {TASTE.privacy}
         </Text>
         {!t ? (
           <View accessibilityLabel={TASTE.loading} style={sheet.bones} testID="taste-loading">
-            <View style={sheet.bone} />
-            <View style={sheet.bone} />
+            {BONES.map((width) => (
+              <View key={width} style={[sheet.bone, { width }]} />
+            ))}
           </View>
         ) : (
           <>
@@ -156,8 +164,8 @@ export function YourTasteScreen() {
                 {t.trades.map((tr) => (
                   <Removable
                     key={tr}
-                    label={view.options.trades.find((o) => o.slug === tr)?.name ?? tr}
-                    a11y={TASTE.remove(tr)}
+                    label={tradeName(tr)}
+                    a11y={TASTE.remove(tradeName(tr))}
                     disabled={offline || busy}
                     onPress={() =>
                       run(() => tasteApi.put({ trades: t.trades.filter((x) => x !== tr) }))
@@ -232,11 +240,14 @@ export function YourTasteScreen() {
   );
 }
 
+/** The chips' own shape while the picks load. */
+const BONES = [size.target * 3, size.target * 2, size.target * 2.5] as const;
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const items = Array.isArray(children) ? children.filter(Boolean) : children ? [children] : [];
   return (
     <View style={sheet.group}>
-      <Text variant="label" accessibilityRole="header">
+      <Text variant="title2" accessibilityRole="header">
         {title}
       </Text>
       {items.length === 0 ? (
@@ -271,29 +282,34 @@ function Removable({
       onPress={onPress}
       style={[sheet.chip, disabled ? sheet.chipOff : null]}
     >
-      <Text variant="label">{label}</Text>
-      <Icon name="close" size={size.iconMd} color={color.textSecondary} />
+      <Text variant="label" style={sheet.chipLabel}>
+        {label}
+      </Text>
+      <Icon name="close" size={size.iconSm} color={color.textSecondary} />
     </Pressable>
   );
 }
 
 const sheet = StyleSheet.create({
-  page: { gap: space[16], padding: space[16] },
-  group: { gap: space[8] },
+  page: { gap: space[32] },
+  group: { gap: space[12] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   chip: {
+    maxWidth: '100%',
     minHeight: size.target,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[8],
     paddingHorizontal: space[16],
     borderRadius: radius.ctl,
-    borderWidth: 1,
-    borderColor: color.borderControl,
+    borderWidth: size.hairline,
+    borderColor: color.borderDefault,
     backgroundColor: color.surfaceCard,
   },
+  // At large text a long name wraps inside its chip and never pushes the cross off the screen.
+  chipLabel: { flexShrink: 1 },
   chipOff: { opacity: 0.5 },
   footer: { gap: space[8] },
-  bones: { gap: space[8] },
+  bones: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   bone: { height: size.target, borderRadius: radius.ctl, backgroundColor: color.bgSunken },
 });

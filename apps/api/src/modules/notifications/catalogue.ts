@@ -161,11 +161,17 @@ export const NTF = {
    * quiet hours and the Messages preference apply. Names and the project title only; never an amount, and
    * never anything that says money moves through Tatva (D-PR1-23). Each opens the project, `/record/{id}`.
    */
-  projectProposed: (proName: string, title: string, projectId: string): InAppCopy => ({
+  projectProposed: (
+    proName: string,
+    title: string,
+    projectId: string,
+    /** UX-07: `mvx_project_words` is on, so the engagement is called a job. */
+    jobs = false,
+  ): InAppCopy => ({
     code: 'NTF-71',
     group: 'messages',
     priority: 'high',
-    title: `${proName} proposed a project: ${title}`,
+    title: `${proName} proposed a ${jobs ? 'job' : 'project'}: ${title}`,
     body: 'Open it to review the estimate.',
     deepLink: `/record/${projectId}`,
   }),
@@ -208,11 +214,11 @@ export const NTF = {
     body: 'Open it to edit the estimate.',
     deepLink: `/record/${projectId}`,
   }),
-  projectCancelled: (title: string, projectId: string): InAppCopy => ({
+  projectCancelled: (title: string, projectId: string, jobs = false): InAppCopy => ({
     code: 'NTF-75',
     group: 'messages',
     priority: 'normal',
-    title: `Project cancelled: ${title}`,
+    title: `${jobs ? 'Job' : 'Project'} cancelled: ${title}`,
     body: null,
     deepLink: `/record/${projectId}`,
   }),

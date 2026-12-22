@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Text } from '../Text';
 import { TOOLS_MENU } from '../pro-tools/copy';
 import { START } from '../project-record/copy';
+import { useRecordCopy } from '../project-record/job-words-copy';
 import { ListRow } from '../Display';
 import { IconButton } from '../IconButton';
 import { BottomSheet } from '../Overlays';
@@ -76,18 +77,19 @@ export function ComposerMenu({
   project?: { openTitle: string | null } | null;
   onStartProject?: () => void;
 }) {
+  const copy = useRecordCopy();
   return (
     <BottomSheet visible={visible} onClose={onClose} title={COMPOSER_MENU.title}>
       <View>
         {pro && project && onStartProject ? (
           <ListRow
             testID="tools-start-project"
-            title={START.menuTitle}
+            title={copy.START.menuTitle}
             supporting={START.menuSub(first)}
             icon="checklist"
             disabled={project.openTitle !== null}
             disabledReason={
-              project.openTitle !== null ? START.menuOpen(first, project.openTitle) : undefined
+              project.openTitle !== null ? copy.START.menuOpen(first, project.openTitle) : undefined
             }
             onPress={onStartProject}
           />

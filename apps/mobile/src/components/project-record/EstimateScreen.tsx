@@ -22,6 +22,7 @@ import {
 } from '@/lib/project-record';
 import { color, size, space } from '@/theme';
 import { ESTIMATE, HEAD, HOME_SCREEN } from './copy';
+import { useRecordCopy } from './job-words-copy';
 import { MilestoneTerms } from './MilestoneParts';
 import { counterpartOf } from './ProjectHomeScreen';
 import {
@@ -62,6 +63,7 @@ export function askForChanges(conversationId: string) {
  * a record entry, not a cancellation. The professional reads the same page with no actions.
  */
 export function EstimateScreen({ id, version }: { id: string; version: number }) {
+  const copy = useRecordCopy();
   const offline = useIsOffline();
   const toast = useToast();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -143,7 +145,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
             />
           ) : (
             <ErrorState
-              title={HOME_SCREEN.failedTitle}
+              title={copy.HOME_SCREEN.failedTitle}
               message={HOME_SCREEN.failedBody}
               onRetry={reload}
             />
@@ -207,7 +209,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
     } catch (err) {
       const problem = recordProblemOf(err);
       if (problem.kind === 'state' && problem.reason === 'professional_not_verified')
-        setError(ESTIMATE.notVerified(first));
+        setError(copy.ESTIMATE.notVerified(first));
       else if (!onStale(problem))
         setError(problem.kind === 'offline' ? ESTIMATE.offline : ESTIMATE.failed);
     } finally {

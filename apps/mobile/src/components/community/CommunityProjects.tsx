@@ -1,12 +1,15 @@
 import { COMMUNITY_PROS, communityProjects, ProfessionalProfile } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import { DISCOVER } from '@/components/discovery/copy';
 import { ProjectCard } from '@/components/discovery/ProjectCard';
 import { EmptyState } from '@/components/EmptyState';
-import { ErrorState, Skeleton } from '@/components/States';
+import { Bone, Bones } from '@/components/pro/parts';
+import { ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
+import { formatTime } from '@/lib/dates';
 import { discoveryApi, NO_FILTERS, usePublicRead } from '@/lib/discovery';
-import { space } from '@/theme';
+import { color, radius, space } from '@/theme';
 import { COMMUNITY } from './community-tab-copy';
 
 /** One schema for the life of the app: `usePublicRead` reads again whenever its schema changes, so
@@ -38,11 +41,17 @@ export function CommunityProjects() {
         />
       );
     return (
-      <View accessibilityLabel={COMMUNITY.loading} style={styles.list}>
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} preset="card" />
+      <Bones label={COMMUNITY.loading}>
+        <Bone width="70%" height={space[24]} />
+        {/* The shape of a project: its photo, then its title and one line. */}
+        {[0, 1].map((i) => (
+          <View key={i} style={styles.bone} testID="community-project-bone">
+            <View style={styles.bonePhoto} />
+            <Bone width="60%" height={space[20]} />
+            <Bone width="45%" height={space[16]} />
+          </View>
         ))}
-      </View>
+      </Bones>
     );
   }
   const projects = communityProjects(read.data);
@@ -50,9 +59,16 @@ export function CommunityProjects() {
     return <EmptyState icon="gallery" title={COMMUNITY.emptyTitle} body={COMMUNITY.emptyBody} />;
   return (
     <View style={styles.list} testID="community-projects">
-      <Text variant="title3" accessibilityRole="header">
-        {COMMUNITY.projectsHeading}
-      </Text>
+      <View style={styles.heading}>
+        <Text variant="title2" accessibilityRole="header">
+          {COMMUNITY.projectsHeading}
+        </Text>
+        {read.fromCache && read.loadedAt ? (
+          <Text variant="caption" tone="tertiary">
+            {DISCOVER.lastUpdated(formatTime(read.loadedAt))}
+          </Text>
+        ) : null}
+      </View>
       {projects.map(({ project, pro }) => {
         const name = pro.business_name ?? pro.display_name;
         return (
@@ -72,4 +88,14 @@ export function CommunityProjects() {
   );
 }
 
-const styles = StyleSheet.create({ list: { gap: space[24] } });
+const styles = StyleSheet.create({
+  list: { gap: space[32] },
+  heading: { gap: space[4] },
+  bone: { gap: space[8], paddingBottom: space[16] },
+  bonePhoto: {
+    width: '100%',
+    aspectRatio: 4 / 3,
+    borderRadius: radius.img,
+    backgroundColor: color.bgSunken,
+  },
+});
