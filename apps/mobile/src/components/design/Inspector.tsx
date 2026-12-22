@@ -94,9 +94,7 @@ export function Inspector({
   return (
     <View style={styles.wrap} testID="inspector">
       <View style={styles.head}>
-        <Text variant="title2" accessibilityRole="header">
-          {object.label}
-        </Text>
+        <Text variant="title3">{object.label}</Text>
         {item?.verification === 'demo_template' ? (
           <Text variant="caption" tone="tertiary">
             {DS.demoSize}

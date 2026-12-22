@@ -75,9 +75,7 @@ export function RoomFinishes({
 }) {
   return (
     <View style={styles.wrap} testID="room-finishes">
-      <Text variant="title2" accessibilityRole="header">
-        {DS.finishesTitle}
-      </Text>
+      <Text variant="title3">{DS.finishesTitle}</Text>
       <SurfaceRow
         surface="wall"
         label={DS.walls}
