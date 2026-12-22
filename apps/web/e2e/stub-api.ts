@@ -1829,7 +1829,9 @@ export type WsScenario =
   | 'scene'
   // G-12: the Studio tools and the G-11 flags on.
   | 'welcome'
-  | 'studio';
+  | 'studio'
+  // AI-04: the job cards (`mvx_ai_modes`) with the photo tools, and a done room reading.
+  | 'jobs';
 
 const NOW = () => new Date().toISOString();
 const RESET_AT = '2026-11-30T00:00:00.000Z';
@@ -2164,6 +2166,7 @@ function features(s: State) {
             image_upscale: on,
           }
         : {}),
+      ...(s.scenario === 'jobs' ? { mvx_ai_modes: on, ahs_photo_tools: on } : {}),
     },
   };
 }
@@ -2301,7 +2304,12 @@ function payload(s: State, p: Project) {
             items: [],
           },
     seed_supported: false,
-    reading: s.scenario === 'scene' ? sceneReading() : null,
+    reading:
+      s.scenario === 'scene'
+        ? sceneReading()
+        : s.scenario === 'jobs'
+          ? { ...sceneReading(), room_state_suggestion: 'furnished' }
+          : null,
     scene_state: s.scenario === 'scene' ? 'on' : 'off',
     scene_projects: [...p.scenes].reverse().map((r) => ({
       id: r.id,
@@ -3177,6 +3185,8 @@ function route(
       // ARD 08: the stand-in image service takes no pictures, so ready ones go as words.
       references_as_words: p.references.filter((r) => r.status === 'ready').length,
       created_at: NOW(),
+      // AI-04: the run says which job made it.
+      ...(b.settings.job ? { job: b.settings.job as 'furnish' | 'redesign' } : {}),
     };
     p.runs.push(run);
     return { status: 202, body: run };

@@ -5,7 +5,8 @@
  */
 
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { JOB_COPY } from '@tatva/contracts';
 import { radius, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import {
@@ -30,6 +31,7 @@ export function JobCards({
   suggestion,
   furnishing,
   onFurnishing,
+  keep,
 }: {
   job: DesignerJob;
   onJob: (j: DesignerJob) => void;
@@ -37,6 +39,8 @@ export function JobCards({
   suggestion: 'furnish' | 'redesign' | null;
   furnishing: FurnishLevel;
   onFurnishing: (f: FurnishLevel) => void;
+  /** "Keep my furniture" and the "What stays" row (only while the photo tools are on). */
+  keep?: { on: boolean; set: (on: boolean) => void } | undefined;
 }) {
   const [showMore, setShowMore] = useState((MORE_JOBS as readonly DesignerJob[]).includes(job));
   const [answered, setAnswered] = useState(false);
@@ -129,6 +133,38 @@ export function JobCards({
           {COPY.furnishLevels[furnishing].body}
         </WsText>
       ) : null}
+      {job === 'redesign' && keep ? (
+        <View style={s.stack} testID="designer-keep">
+          <View style={s.keepRow}>
+            <View style={s.keepWords}>
+              <WsText variant="label">{JOB_COPY.keepFurniture}</WsText>
+              <WsText variant="small" tone="secondary">
+                {keep.on ? JOB_COPY.keepFurnitureOn : JOB_COPY.keepFurnitureOff}
+              </WsText>
+            </View>
+            <Switch
+              testID="designer-keep-furniture"
+              accessibilityLabel={JOB_COPY.keepFurniture}
+              value={keep.on}
+              onValueChange={keep.set}
+            />
+          </View>
+          <View
+            testID="designer-what-stays"
+            accessible
+            accessibilityLabel={`${JOB_COPY.whatStaysTitle}: ${JOB_COPY.whatStays.join(', ')}`}
+          >
+            <WsText variant="label">{JOB_COPY.whatStaysTitle}</WsText>
+            <View style={s.stays}>
+              {JOB_COPY.whatStays.map((w) => (
+                <WsText key={w} variant="small" tone="secondary">
+                  {`\u2713 ${w}`}
+                </WsText>
+              ))}
+            </View>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -146,5 +182,8 @@ const s = StyleSheet.create({
     borderRadius: radius.card,
     backgroundColor: c.surfaceCard,
   },
+  keepRow: { flexDirection: 'row', alignItems: 'center', gap: space[12], minHeight: space[48] },
+  keepWords: { flex: 1, gap: space[2] },
+  stays: { flexDirection: 'row', flexWrap: 'wrap', gap: space[12] },
   cardSelected: { borderWidth: 2, borderColor: c.borderSelected },
 });

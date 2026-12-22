@@ -1,5 +1,7 @@
 'use client';
 
+import { jobCaption } from '@tatva/contracts';
+
 /*
  * Concept strip (02-SCREEN-SPECS 4.3): the newest run's concepts first, earlier runs grouped under
  * their time. A concept still being made is a sunken placeholder with "Concept 2 is on its way" (no
@@ -56,7 +58,10 @@ export function stripGroups(
           fileId: c?.file_id ?? null,
           kept: c?.kept ?? false,
           state,
-          label: conceptName(c?.concept_label ?? null, n),
+          // AI-04: a result says which job made it.
+          label: [conceptName(c?.concept_label ?? null, n), jobCaption(run.job)]
+            .filter(Boolean)
+            .join(', '),
           ...(c?.review ? { review: c.review } : {}),
         };
       });

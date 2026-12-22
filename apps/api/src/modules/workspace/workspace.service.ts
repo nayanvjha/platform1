@@ -74,6 +74,7 @@ import {
   CreateProjectMemoryRequest,
   type ProjectMemoryItem,
   type ProjectMemoryList,
+  roomStateSuggestion,
 } from '@tatva/contracts';
 import { type DbHandle } from '@tatva/db';
 import { sql as dsql } from 'drizzle-orm';
@@ -85,6 +86,7 @@ import {
   checkPhotoFlow,
   checkRedesignTools,
   flowBaseOf,
+  withoutJob,
   withoutPhotoTools,
 } from './redesign-tools';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
@@ -211,12 +213,33 @@ export const WORKSPACE_COMPILER_VERSION_V15 = 15;
  */
 export const WORKSPACE_PROMPT_VERSION_V16 = 'c16';
 export const WORKSPACE_COMPILER_VERSION_V16 = 16;
+/**
+ * AI-04: compiler 17 (c16 plus the job block: where furniture may stand, and keeping what is
+ * there), used only while `room_redesign c17` is the active prompt row (seed 390 leaves it
+ * inactive; switching the earlier row back on is the undo). With no job it sends exactly what c16
+ * sends. It counts as c15 for the guided photo flows and the redesign tools.
+ */
+export const WORKSPACE_PROMPT_VERSION_V17 = 'c17';
+export const WORKSPACE_COMPILER_VERSION_V17 = 17;
+
+/** AI-04: the furniture a finished reading saw, in words, with the person's corrections applied. */
+export function keptFurniture(reading: WorkspaceReading | null): string[] {
+  if (!reading || reading.status !== 'done' || !reading.v3 || reading.refusal) return [];
+  return applyReadingEdits(reading.v3, reading.edits).furniture.map((f) =>
+    f.category.replace(/-/g, ' '),
+  );
+}
 
 /** The prompt and compiler a new workspace generation records, from the active prompt row. */
 export function workspaceCompiler(activePrompt: string | null): {
   promptVersion: string;
-  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
+  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
 } {
+  if (activePrompt === WORKSPACE_PROMPT_VERSION_V17)
+    return {
+      promptVersion: WORKSPACE_PROMPT_VERSION_V17,
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V17,
+    };
   if (activePrompt === WORKSPACE_PROMPT_VERSION_V16)
     return {
       promptVersion: WORKSPACE_PROMPT_VERSION_V16,
@@ -686,6 +709,16 @@ export class WorkspaceService {
         )
       : null;
     await this.checkDraft(body.settings, body.concepts);
+    // AI-04 FR-9: no run for a photo the reading says is not a room (before anything is spent). The
+    // house front flow photographs a house on purpose, so it is left alone.
+    if (
+      body.settings.photo_flow !== 'exterior_redesign' &&
+      (await this.features.isOn('mvx_ai_modes')) &&
+      (await this.readingOf(actor, project))?.refusal === 'not_a_room'
+    )
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.source_photo_set_id', rule: 'not_a_room' }],
+      });
     if (!project.source_photo_set_id) {
       throw new ApiError('VALIDATION_FAILED', {
         issues: [{ path: '$.source_photo_set_id', rule: 'no_photo' }],
@@ -750,9 +783,18 @@ export class WorkspaceService {
       // AHS-P06.6: the guided flow and its first pass, by the same rule.
       ...(body.settings.photo_flow ? { photo_flow: body.settings.photo_flow } : {}),
       ...(photoPass ? { photo_pass: photoPass } : {}),
+      // AI-04: the job, and the furniture choice of a Redesign job (stripped above while off).
+      ...(body.settings.job ? { job: body.settings.job } : {}),
+      ...(body.settings.job === 'redesign'
+        ? { keep_furniture: body.settings.keep_furniture !== false }
+        : {}),
     };
     // RR-5: the chat keep list rides in the run params (not the spec); an empty list changes nothing.
-    const keepList = cleanKeepList(opts.keepList);
+    // AI-04 "Keep my furniture": the pieces the reading saw (with the person's corrections) join
+    // the keep list, from the server's own reading and never from the request.
+    const furniture =
+      content.keep_furniture === true ? keptFurniture(await this.readingOf(actor, project)) : [];
+    const keepList = cleanKeepList([...(opts.keepList ?? []), ...furniture]);
     // A double press with the same settings dedupes; Try again (`regenerate`) is always new. A
     // different keep list is a different request.
     // T2: a locked regenerate is a different request from a plain one (locks and base version).
@@ -1193,11 +1235,21 @@ export class WorkspaceService {
       settings.room_state === undefined &&
       settings.photo_tool === undefined &&
       settings.base_kind === undefined &&
-      settings.photo_flow === undefined
+      settings.photo_flow === undefined &&
+      settings.job === undefined &&
+      settings.keep_furniture === undefined
     )
       return settings;
-    if (await this.features.isOn('ahs_photo_tools')) return settings;
-    return withoutPhotoTools(settings);
+    if (!(await this.features.isOn('ahs_photo_tools'))) return withoutPhotoTools(settings);
+    if (await this.features.isOn('mvx_ai_modes')) return settings;
+    return withoutJob(settings);
+  }
+
+  /** AI-04: whether the job fields may be stored, sent or answered (both switches on). */
+  private async jobsOn(): Promise<boolean> {
+    return (
+      (await this.features.isOn('mvx_ai_modes')) && (await this.features.isOn('ahs_photo_tools'))
+    );
   }
 
   /** Replaces the draft whole; the project's room type follows the draft's (nearest stored value). */
@@ -1281,6 +1333,8 @@ export class WorkspaceService {
       rows.map((r) => r.id),
     );
     const seedSupported = rows.some((r) => r.seed !== null) ? await this.seedSupported() : false;
+    // AI-04: each run states its own job, from its stored spec (never from today's settings).
+    const jobsOn = await this.jobsOn();
     return rows.map((r) => {
       const progress = json<Record<string, unknown>>(r.progress) ?? {};
       const output = json<Record<string, unknown>>(r.output) ?? {};
@@ -1302,6 +1356,9 @@ export class WorkspaceService {
           : null;
       return {
         run_id: r.id,
+        ...(jobsOn && spec.success && spec.data.job && !spec.data.photo_pass
+          ? { job: spec.data.job }
+          : {}),
         status,
         stage: workspaceRunStage(status, stage.success ? stage.data : undefined, mine.length),
         concept: whole(progress.concept),
@@ -1386,6 +1443,7 @@ export class WorkspaceService {
       segments,
       chatState,
       sceneState,
+      jobsOn,
     ] = await Promise.all([
       this.versions.listFor(actor.userId, row.id),
       // G-12 gap: the history line rides only with the Studio switch (the phone's strict schema).
@@ -1416,12 +1474,14 @@ export class WorkspaceService {
       this.edits.segments(actor, row.current_version_id),
       this.turns.state(actor),
       this.scenes.state(),
+      this.jobsOn(),
     ]);
     const sceneProjects = sceneState === 'on' ? await this.scenes.list(actor.userId, row.id) : [];
     const versions = meta ? withMeta(timeline.items, meta) : timeline.items;
     return {
       ...this.summary(row),
-      settings: this.draft(row),
+      // AI-04: stored job fields are not answered while off (older apps read this strictly).
+      settings: jobsOn ? this.draft(row) : withoutJob(this.draft(row)),
       source_photo_set_id: row.source_photo_set_id,
       source_file_id: row.source_file_id,
       versions: sources ? withSource(versions, sources) : versions,
@@ -1752,7 +1812,12 @@ export class WorkspaceService {
     return activePrompt !== null && r.prompt_version !== activePrompt;
   }
 
-  private toReading(r: ReadingRow, activePrompt: string | null): WorkspaceReading {
+  private toReading(
+    r: ReadingRow,
+    activePrompt: string | null,
+    /** AI-04: also answer what the room is now (both job switches on). */
+    suggest = false,
+  ): WorkspaceReading {
     const output = json<Record<string, unknown>>(r.output) ?? {};
     const progress = json<Record<string, unknown>>(r.progress) ?? {};
     const analysis = RoomReadingV3.safeParse(json(r.analysis));
@@ -1779,6 +1844,10 @@ export class WorkspaceService {
       v3,
       findings: details.success ? details.data : null,
       edits: savedEdits,
+      // AI-04: from the stored reading alone; it never starts or repeats one.
+      ...(suggest && status === 'done' && !refusal
+        ? (roomStateSuggestion(v3, savedEdits) ?? {})
+        : {}),
       summary: status === 'done' && v3 && !refusal ? summariseRoomReading(v3, savedEdits) : [],
       provenance: provenance.success ? provenance.data : null,
       refusal,
@@ -1795,7 +1864,7 @@ export class WorkspaceService {
       this.readingRow(actor, runId),
       this.activeReadingPrompt(),
     ]);
-    return r ? this.toReading(r, active) : null;
+    return r ? this.toReading(r, active, await this.jobsOn()) : null;
   }
 
   /**

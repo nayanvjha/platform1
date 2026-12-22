@@ -23,6 +23,13 @@ export function withoutPhotoTools(settings: WorkspaceSettings): WorkspaceSetting
     photo_flow: _flow,
     ...rest
   } = settings;
+  // AI-04: the job fields belong to the photo tools too.
+  return withoutJob(rest);
+}
+
+/** AI-04: the draft without the job cards' own fields (`mvx_ai_modes` off). */
+export function withoutJob(settings: WorkspaceSettings): WorkspaceSettings {
+  const { job: _job, keep_furniture: _keep, ...rest } = settings;
   return rest;
 }
 

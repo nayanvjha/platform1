@@ -505,6 +505,68 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     }
   });
 
+  it('AI-04: job fields only with both switches on; c17 runs carry them and the run says its job', async () => {
+    const p = await newProject(ho);
+    const [seeded] = await h.db.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c17'`;
+    expect(seeded).toEqual({ active: false });
+    const was = await h.db.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    const controls = async (runId: string) => {
+      const [r] = await h.db.sql<{ prompt_version: string; params: unknown }[]>`
+        SELECT prompt_version, params FROM ai_runs WHERE id = ${runId}`;
+      const v = typeof r!.params === 'string' ? JSON.parse(r!.params) : r!.params;
+      return { version: r!.prompt_version, params: v as Record<string, unknown> };
+    };
+    const settings = {
+      preservation: 'strict',
+      room_state: 'furnished',
+      job: 'redesign',
+      keep_furniture: true,
+    };
+    const project = async () =>
+      WorkspaceProject.parse(
+        (await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body,
+      );
+    const switches = async (modes: boolean, photo: boolean) => {
+      await setting('features.ahs_photo_tools', { enabled: photo });
+      await setting('features.mvx_ai_designer_entry', { enabled: modes });
+      await setting('features.mvx_ai_modes', { enabled: modes });
+    };
+    try {
+      await switches(false, true);
+      await api('patch', `/workspace/projects/${p.id}`, ho.token).send({ settings }).expect(200);
+      expect((await project()).settings).not.toHaveProperty('job');
+      expect((await project()).settings).not.toHaveProperty('keep_furniture');
+
+      await switches(true, true);
+      await h.db.sql.begin(async (tx) => {
+        await tx`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign' AND active`;
+        await tx`UPDATE ai_prompts SET active = true WHERE capability = 'room_redesign' AND version = 'c17'`;
+      });
+      await api('patch', `/workspace/projects/${p.id}`, ho.token).send({ settings }).expect(200);
+      expect((await project()).settings).toMatchObject({ job: 'redesign', keep_furniture: true });
+      const run = WorkspaceRun.parse(
+        (await generate(ho.token, p.id, { settings, concepts: 1 }).expect(202)).body,
+      );
+      const made = await controls(run.run_id);
+      expect(made.version).toBe('c17');
+      expect(made.params.compiler_version).toBe(17);
+      expect(made.params.controls).toMatchObject({ job: 'redesign', keep_furniture: true });
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${run.run_id}`;
+
+      // Switched off again: the stored keys are not answered.
+      await switches(false, true);
+      expect((await project()).settings).not.toHaveProperty('job');
+    } finally {
+      await switches(false, false);
+      await h.db.sql`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign'`;
+      if (was[0])
+        await h.db.sql`UPDATE ai_prompts SET active = true
+                        WHERE capability = 'room_redesign' AND version = ${was[0].version}`;
+    }
+  });
+
   it('AHS-P06.5 part 2: tool and base kind dropped while off; on, only c14 runs them', async () => {
     const p = await newProject(ho);
     const seeded = await h.db.sql<{ active: boolean }[]>`
