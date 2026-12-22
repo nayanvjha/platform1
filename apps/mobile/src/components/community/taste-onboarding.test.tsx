@@ -102,6 +102,23 @@ describe('PT-01 taste step', () => {
     expect(StyleSheet.flatten(label.props.style)).toMatchObject({ color: color.selectedText });
   });
 
+  it('a chosen style wears its tick on the colour strip, so the name keeps the full width', async () => {
+    render(wrap(<TasteStep onDone={jest.fn()} />));
+    await flush();
+    const tick = (name: string) =>
+      screen.queryByTestId(`taste-tick-${name}`, { includeHiddenElements: true });
+    expect(tick('Japandi')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Japandi'));
+    expect(tick('Japandi')).toBeTruthy();
+    // Nothing shares the name's row: a tick there split "Contemporary" mid-word on the phone.
+    expect(screen.getByTestId('taste-name-Japandi').children).toHaveLength(1);
+    expect(screen.getByLabelText('Japandi')).toBeChecked();
+    // No strip to carry it: the tick stays beside the name.
+    fireEvent.press(screen.getByLabelText('Kitchen'));
+    expect(tick('Kitchen')).toBeNull();
+    expect(screen.getByTestId('taste-name-Kitchen').children).toHaveLength(2);
+  });
+
   it('Continue and Back bring the new page in from its top (RMX3782, 21 Dec 2026)', async () => {
     const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
     try {
