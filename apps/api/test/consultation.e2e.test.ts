@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CONV, conversationKit, errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
+import { setWebSignin, WEB_ORIGIN, webGet, webSignIn, webWrite } from './web-member';
 
 /**
  * HZ-09: a structured consultation request on the first message. The message stays plain text; the
@@ -566,5 +567,54 @@ describe('the project behind the request', () => {
     const [n] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM conversations WHERE homeowner_user_id = ${m.userId}`;
     expect(n!.n).toBe(0);
+  });
+});
+
+describe('the web session cookie', () => {
+  it('works on every route the web calls; a write needs the CSRF header; signed out is 401', async () => {
+    await setWebSignin(h, true);
+    const phoneOf = async (userId: string) =>
+      (await h.db.sql<{ phone: string }[]>`SELECT phone FROM users WHERE id = ${userId}`)[0]!.phone;
+    const member = await k.homeowner('Web Asha', 'homeowner');
+    const ask = await webSignIn(h, (await phoneOf(member.userId)).slice(3));
+    const answer = await webSignIn(h, (await phoneOf(pro.userId)).slice(3));
+
+    const sent = await webWrite(h, ask, 'post', `${CONV}/consultation`)
+      .set('Idempotency-Key', randomUUID())
+      .send(body(pro.proId));
+    expect(sent.status).toBe(201);
+    const created = ConsultationCreated.parse(sent.body);
+    const base = `${CONV}/${created.conversation.id}`;
+    const accept = {
+      action: 'accept',
+      request_id: created.consultation.id,
+      window_index: 0,
+    };
+    const reads = [base, `${base}/messages`, `${base}/consultation`];
+    const writes: [typeof ask, string, object, number][] = [
+      [ask, `${CONV}/consultation`, body(pro2.proId), 201],
+      [ask, `${base}/messages`, { body: 'Thank you.', client_msg_id: randomUUID() }, 201],
+      [ask, `${base}/read`, { last_read_message_id: created.message.id }, 204],
+      [answer, `${base}/consultation/respond`, accept, 200],
+    ];
+    for (const path of reads) {
+      for (const who of [ask, answer]) expect((await webGet(h, who, path)).status, path).toBe(200);
+      expect((await request(k.server()).get(path)).status, path).toBe(401);
+    }
+    for (const [who, path, b, ok] of writes) {
+      const plain = () =>
+        request(k.server())
+          .post(path)
+          .set('Origin', WEB_ORIGIN)
+          .set('Idempotency-Key', randomUUID())
+          .send(b);
+      expect((await plain()).status, path).toBe(401);
+      const refused = await plain().set('Cookie', who.cookie);
+      expect(refused.status, path).toBe(403);
+      const done = await webWrite(h, who, 'post', path)
+        .set('Idempotency-Key', randomUUID())
+        .send(b);
+      expect(done.status, path).toBe(ok);
+    }
   });
 });
