@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { IntentStep, landingHref } from './IntentStep';
+import { EMPTY_DRAFT, IntentStep, landingHref } from './IntentStep';
 import { WelcomeFlow } from './WelcomeFlow';
 
 /** UX-05: the web intent step. TEST FIXTURES only. */
@@ -45,7 +45,8 @@ const type = (selector: string, value: string) => {
 describe('welcome: intent', () => {
   it.each([
     [{ ok: true, data: { needed: true } }, 'intent'],
-    [{ ok: true, data: { needed: false } }, 'area'],
+    [{ ok: true, data: { needed: false, completed: false } }, 'area'],
+    [{ ok: true, data: { needed: false, completed: true } }, 'done'],
     [{ ok: false, status: 404 }, 'area'],
   ])('takes the area step place only when the member is needed (%#)', async (answer, step) => {
     fetchMock.mockImplementation((path: string) =>
@@ -119,6 +120,34 @@ describe('welcome: intent', () => {
     act(() => button('Back').click());
     expect(radios()[0]!.checked).toBe(true);
     expect(bodies()).toEqual([]);
+  });
+
+  it('opens the second screen at its heading, and sends on the budget and city already given', async () => {
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    const known = {
+      ok: true,
+      data: {
+        ...view.data,
+        options: { ...view.data.options, cities: [{ slug: 'pune', name: 'Pune' }] },
+      },
+    };
+    fetchMock.mockImplementation((path: string, _s, init) =>
+      Promise.resolve(
+        path.includes('taste') && !(init as { method?: string } | undefined)?.method
+          ? known
+          : { ok: false, status: 500 },
+      ),
+    );
+    const draft = { ...EMPTY_DRAFT, intent: 'plan' as const, city: ' pune ', budget: '5_to_15l' };
+    act(() => root.render(<IntentStep doneHref="/home" initial={draft} />));
+    await act(() => Promise.resolve(submit().click()));
+    await act(() => Promise.resolve());
+    expect(scroll).toHaveBeenCalledWith(0, 0);
+    expect(document.activeElement?.textContent).toBe('Pick what you like');
+    for (const box of boxes()) act(() => box.click());
+    await act(() => Promise.resolve(button('Finish').click()));
+    expect(bodies()[0]![1].body).toMatchObject({ city_slug: 'pune', budget_band: '5_to_15l' });
+    scroll.mockRestore();
   });
 
   it('keeps Skip when the choices cannot load, and Skip moves on even unsaved', async () => {

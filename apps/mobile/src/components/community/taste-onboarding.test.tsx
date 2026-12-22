@@ -210,6 +210,23 @@ describe('UX-05: the step hosted in onboarding', () => {
     expect(done).toHaveBeenCalled();
   });
 
+  it('sends on the city and budget the intent step already has', async () => {
+    render(
+      wrap(
+        <TasteStep
+          mode="onboarding"
+          onDone={jest.fn()}
+          answers={() => Promise.resolve({ city: ' pune ', budget_band: '5_to_15l' })}
+        />,
+      ),
+    );
+    await flush();
+    for (const label of ['Living room', 'Kitchen', 'Japandi'])
+      fireEvent.press(screen.getByRole('checkbox', { name: label }));
+    await tap('Finish');
+    expect(writes()[0]![1]!.body).toMatchObject({ city_slug: 'pune', budget_band: '5_to_15l' });
+  });
+
   it('keeps Skip when the choices cannot load, and Skip moves on even unsaved', async () => {
     mockRequest.mockRejectedValue(new Error('no'));
     const done = await open();

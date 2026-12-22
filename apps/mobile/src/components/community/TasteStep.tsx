@@ -37,8 +37,11 @@ const CITY_LIST = 8;
 export function TasteStep({
   mode = 'first-run',
   onDone,
+  answers,
 }: {
   mode?: 'first-run' | 'edit' | 'onboarding';
+  /** UX-05: the city and budget the intent step already has, sent on with the picks. */
+  answers?: () => Promise<{ city: string; budget_band: TasteBudgetBand | null } | null>;
   onDone: () => void;
 }) {
   const toast = useToast();
@@ -121,7 +124,10 @@ export function TasteStep({
   };
 
   const hosted = mode === 'onboarding';
-  const finish = () =>
+  const finish = async () => {
+    const asked = hosted ? await answers?.() : null;
+    const typed = asked?.city.trim().toLowerCase();
+    const match = view?.options.cities.find((c) => c.name.toLowerCase() === typed);
     send(
       {
         rooms,
@@ -129,11 +135,14 @@ export function TasteStep({
         role,
         // Hosted: nothing was asked, so nothing is sent (an absent field is kept, null clears).
         ...(hosted ? {} : { city_slug: city }),
+        ...(match && hosted ? { city_slug: match.slug } : {}),
         ...(role === 'professional' ? { trades } : hosted ? {} : { budget_band: budget }),
+        ...(asked?.budget_band ? { budget_band: asked.budget_band } : {}),
         onboarding: 'done',
       },
       TASTE.saved,
     );
+  };
   const skip = () => {
     if (!hosted || offline) return send({ onboarding: 'skipped' }, TASTE.saved);
     // Onboarding never stops on a skip that could not be noted.
@@ -280,7 +289,7 @@ export function TasteStep({
                 label={TASTE.finish}
                 loading={saving}
                 disabled={!picks.enough || saving}
-                onPress={finish}
+                onPress={() => void finish()}
               />
             ) : (
               <Button label={TASTE.continue} disabled={!picks.enough} onPress={() => setPage(2)} />
@@ -288,7 +297,12 @@ export function TasteStep({
           </>
         ) : (
           <>
-            <Button label={TASTE.finish} loading={saving} disabled={saving} onPress={finish} />
+            <Button
+              label={TASTE.finish}
+              loading={saving}
+              disabled={saving}
+              onPress={() => void finish()}
+            />
             <Button label={TASTE.back} variant="tertiary" onPress={() => setPage(1)} />
           </>
         )}

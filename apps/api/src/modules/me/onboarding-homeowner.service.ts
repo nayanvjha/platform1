@@ -90,10 +90,6 @@ export class OnboardingHomeownerService {
           primary_intent = EXCLUDED.primary_intent,
           onboarding_completed_at =
             coalesce(homeowner_profiles.onboarding_completed_at, EXCLUDED.onboarding_completed_at)`);
-      // These steps replace the area step, so it is not asked again (the web welcome reads this).
-      await tx.execute(sql`
-        UPDATE users SET homeowner_onboarded_at = coalesce(homeowner_onboarded_at, now())
-         WHERE id = ${userId}`);
       return { project_id: projectId, landing: body.intent };
     });
   }

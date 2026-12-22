@@ -16,7 +16,7 @@ import {
   type TasteRoom,
 } from '@tatva/contracts';
 import { buttonClass } from '@tatva/ui-web';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from '@/components/site/site.module.css';
 import { WELCOME_COPY } from '@/content/site/welcome';
 import { memberFetch } from '@/lib/member-api';
@@ -99,6 +99,14 @@ export function IntentStep({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // A new screen starts at its heading, not where Continue was pressed.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (screen !== 'interests') return;
+    window.scrollTo(0, 0);
+    heading.current?.focus();
+  }, [screen]);
+
   const change = (patch: Partial<IntentDraft>) => {
     const next = { ...draft, ...patch };
     setDraft(next);
@@ -160,7 +168,13 @@ export function IntentStep({
     if (busy) return;
     setBusy(true);
     setError(null);
+    // City and budget were asked on the screen before; taste keeps them when they match.
+    const city = view?.options.cities.find(
+      (c) => c.name.toLowerCase() === draft.city.trim().toLowerCase(),
+    );
     const r = await putTaste({
+      ...(city ? { city_slug: city.slug } : {}),
+      ...(draft.budget ? { budget_band: ProBudgetBand.parse(draft.budget) } : {}),
       rooms: draft.rooms,
       styles: draft.styles,
       role: 'homeowner',
@@ -205,7 +219,9 @@ export function IntentStep({
     );
     return (
       <div className={styles.hero} data-screen="interests">
-        <h1 className={styles.headline}>{C.interests.title}</h1>
+        <h1 ref={heading} tabIndex={-1} className={styles.headline}>
+          {C.interests.title}
+        </h1>
         <p className={styles.lede}>{C.interests.lede}</p>
         {loadFailed ? (
           <>

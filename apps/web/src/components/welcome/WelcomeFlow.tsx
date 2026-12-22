@@ -87,7 +87,8 @@ export function WelcomeFlow({
     if (next !== 'area') return setStep(next);
     setStep('loading');
     void memberFetch('/me/onboarding/homeowner', OnboardingHomeownerState).then((r) =>
-      setStep(r.ok && r.data.needed ? 'intent' : 'area'),
+      // One who already finished these steps is not asked for an area in their place.
+      setStep(r.ok && r.data.needed ? 'intent' : r.ok && r.data.completed ? 'done' : 'area'),
     );
   }, []);
 
