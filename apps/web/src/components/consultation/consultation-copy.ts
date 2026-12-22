@@ -80,6 +80,7 @@ export const CONSULT_COPY = {
   propose: 'Suggest this time',
   answerHint: 'Your answer is sent as a message in this conversation. You can also reply below.',
   answerChanged: 'This request has already been answered, or the time is not open any more.',
+  answerNewer: 'They have sent a newer request. It is shown here now. Check it, then answer.',
   answerFailed: 'Could not send your answer. Try again.',
   loading: 'Loading',
   tryAgain: 'Try again',
@@ -146,6 +147,7 @@ export function replyRefusal(code: string): string {
 /** The words for a refused answer to the request. */
 export function answerRefusal(status: number, code: string): string {
   if (status === 400) return CONSULT_COPY.answerChanged;
+  if (code === 'INVALID_STATE') return CONSULT_COPY.answerNewer;
   const words = replyRefusal(code);
   return words === CONSULT_COPY.replyFailed ? CONSULT_COPY.answerFailed : words;
 }

@@ -23,9 +23,12 @@ import {
 export function AnswerForm({
   request,
   onAnswered,
+  onRequest,
 }: {
   request: ConsultationRequest;
   onAnswered: (r: ConsultationRequest) => void;
+  /** The homeowner sent a newer request: it takes the place of the one shown. */
+  onRequest: (r: ConsultationRequest) => void;
 }) {
   const [date, setDate] = useState('');
   const [part, setPart] = useState<ConsultationWindow['part']>('morning');
@@ -38,6 +41,11 @@ export function AnswerForm({
     setBusy(true);
     setError(null);
     const r = await threadApi.respond(request.conversation_id, body);
+    // The answer was for an older request: show the one the server holds now, then say so.
+    if (!r.ok && r.code === 'INVALID_STATE') {
+      const now = await threadApi.request(request.conversation_id);
+      if (now.ok) onRequest(now.data);
+    }
     setBusy(false);
     if (r.ok) onAnswered(r.data);
     else setError(answerRefusal(r.status, r.code));
@@ -55,7 +63,9 @@ export function AnswerForm({
               type="button"
               className={styles.btnPrimary}
               disabled={busy}
-              onClick={() => void answer({ action: 'accept', window_index: i })}
+              onClick={() =>
+                void answer({ action: 'accept', request_id: request.id, window_index: i })
+              }
             >
               {CONSULT_COPY.accept(windowWords(w))}
             </button>
@@ -72,7 +82,7 @@ export function AnswerForm({
         onSubmit={(e) => {
           e.preventDefault();
           if (!date || date < today) setError(CONSULT_COPY.pastDay);
-          else void answer({ action: 'propose', window: { date, part } });
+          else void answer({ action: 'propose', request_id: request.id, window: { date, part } });
         }}
         noValidate
       >

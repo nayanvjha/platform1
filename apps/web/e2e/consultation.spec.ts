@@ -284,6 +284,8 @@ test('a professional accepts a time from the thread', async ({ page }) => {
   await expect(page.getByTestId('consult-status')).toHaveText('Waiting for your answer');
   await page.getByRole('button', { name: /^Accept .*evening$/ }).click();
   await expect(page.getByTestId('consult-status')).toContainText('Accepted');
-  expect(answers).toEqual([{ action: 'accept', window_index: 1 }]);
+  expect(answers).toEqual([
+    { action: 'accept', request_id: '00000000-0000-4000-8000-0000000d0009', window_index: 1 },
+  ]);
   await expect(page.getByTestId('consult-answer')).toHaveCount(0);
 });

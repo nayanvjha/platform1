@@ -127,6 +127,7 @@ export function ThreadPage({ conversationId }: { conversationId: string }) {
           (request.status === 'requested' || request.status === 'proposed') ? (
             <AnswerForm
               request={request}
+              onRequest={setRequest}
               onAnswered={(r) => {
                 setRequest(r);
                 empties.current = 0;

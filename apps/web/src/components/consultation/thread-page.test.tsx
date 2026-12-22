@@ -52,6 +52,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   list = [{ id: 'm1', kind: 'text', sender: 'counterpart', body: 'Hello', created_at: '1' }];
   request = {
+    id: 'r1',
     conversation_id: 'c1',
     room_type: 'kitchen',
     budget_band: '5_to_15l',
@@ -133,7 +134,11 @@ describe('the professional answers', () => {
     ).toHaveLength(1);
     await click(button(/^Accept/)!);
     // The place in the list the homeowner sent, not in the list shown.
-    expect(api.respond).toHaveBeenCalledWith('c1', { action: 'accept', window_index: 1 });
+    expect(api.respond).toHaveBeenCalledWith('c1', {
+      action: 'accept',
+      request_id: 'r1',
+      window_index: 1,
+    });
     expect(host.querySelector('[data-testid=consult-status]')!.textContent).toMatch(/^Accepted/);
     expect(host.querySelector('[data-testid=consult-answer]')).toBeNull();
   });
@@ -155,9 +160,28 @@ describe('the professional answers', () => {
     await click(button(CONSULT_COPY.propose)!);
     expect(api.respond).toHaveBeenCalledWith('c1', {
       action: 'propose',
+      request_id: 'r1',
       window: { date: day(5), part: 'morning' },
     });
     expect(host.textContent).toContain(CONSULT_COPY.answerChanged);
+  });
+
+  it('shows the newer request, in words, when the answer was for an older one', async () => {
+    api.respond.mockImplementation(() => {
+      request = { ...request, id: 'r2', windows: [{ date: day(4), part: 'afternoon' }] };
+      return refused(409, 'INVALID_STATE');
+    });
+    await open();
+    await click(button(/^Accept/)!);
+    expect(host.textContent).toContain(CONSULT_COPY.answerNewer);
+    expect(button(/^Accept/)!.textContent).toMatch(/afternoon/i);
+    // The next answer names the request now shown.
+    await click(button(/^Accept/)!);
+    expect(api.respond).toHaveBeenLastCalledWith('c1', {
+      action: 'accept',
+      request_id: 'r2',
+      window_index: 0,
+    });
   });
 
   it('offers no answer to the homeowner or in a read-only conversation', async () => {
