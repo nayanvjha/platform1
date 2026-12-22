@@ -198,11 +198,9 @@ export function IntentStep({
     const toggle = <T extends string>(list: T[], v: T) =>
       list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
     const row = (value: string, label: string, on: boolean, flip: () => void) => (
-      <label key={value} className={styles.choice}>
-        <span>
-          <input type="checkbox" name={value} checked={on} disabled={!on && full} onChange={flip} />{' '}
-          <span className="t-title-3">{label}</span>
-        </span>
+      <label key={value} className={styles.pickRow}>
+        <input type="checkbox" name={value} checked={on} disabled={!on && full} onChange={flip} />
+        <span className="t-title-3">{label}</span>
       </label>
     );
     return (
