@@ -26,8 +26,8 @@ export function describeHref(sentence: string): string {
  * the guided Tatva AI flow as `?brief=` and nothing is called here; the model runs only after the
  * person confirms there with Go. Home never stores the sentence. Present only while the guided
  * flow can open (`ai_workspace` and `mvx_ai_designer_entry`) and `mvx_home_next_step` is on;
- * otherwise absent, never greyed. Offline (FR-7) it stays visible with its action disabled and the
- * reason beside it. The action is secondary: the next-step card holds Home's one primary button.
+ * otherwise absent, never greyed. Offline (FR-7) it stays visible with the field and its action
+ * disabled; the reason shows once, under the field, and the action speaks it as its hint. The action is secondary: the next-step card holds Home's one primary button.
  */
 export function DescribeRoomField() {
   const features = useFeatures();
@@ -48,7 +48,8 @@ export function DescribeRoomField() {
       <TextField
         label={DESCRIBE_COPY.label}
         placeholder={DESCRIBE_COPY.hint}
-        helper={DESCRIBE_COPY.helper}
+        helper={offline ? DESCRIBE_COPY.offline : DESCRIBE_COPY.helper}
+        disabled={offline}
         value={text}
         onChangeText={setText}
         maxLength={DESIGNER_SENTENCE_MAX}
@@ -62,7 +63,7 @@ export function DescribeRoomField() {
         variant="secondary"
         onPress={send}
         disabled={empty || offline}
-        reason={offline ? DESCRIBE_COPY.offline : undefined}
+        accessibilityHint={offline ? DESCRIBE_COPY.offline : undefined}
         testID="home-describe-go"
       />
     </View>

@@ -34,6 +34,11 @@ const KEEP: Record<string, string> = {
   'reports.reporter_user_id': 'reports are kept without the note (07 section 9.1 KEEP, D-P10-31)',
   'reports.subject_user_id': 'reports about the person are kept for safety (D-P10-31)',
   'moderation_actions.subject_user_id': 'the staff and automated record of a decision is kept',
+  // PT-10 (0285): the record of a rights case stays; the person's own words are erased.
+  'removal_requests.counter_notice_by':
+    'the fact and time of a counter-notice are kept without its text, as reports are (PT-10)',
+  'moderation_appeals.requested_by':
+    'the record of an appeal and its outcome is kept without the reason text (PT-10 FR-7)',
   // PR-1 (D-PR1-14): the project record is kept for the other side.
   'projects.homeowner_user_id': 'record kept for the other side, shown as Former member (D-PR1-14)',
   'projects.created_by_user_id':
@@ -356,6 +361,14 @@ async function seedEverything(): Promise<void> {
     INSERT INTO boards (owner_user_id, name) VALUES (${erased}, 'Kitchen ideas') RETURNING id`;
   await sql`INSERT INTO board_items (board_id, kind, note_text, added_by_user_id)
             VALUES (${board!.id}, 'note', 'Brass handles', ${erased})`;
+  // PT-10: their counter-notice on a rights case about the board, and their appeal of it.
+  const [rightsCase] = await sql<{ id: string }[]>`
+    INSERT INTO removal_requests (target_kind, target_id, kind, reference, received_at, due_at,
+                                  counter_notice_at, counter_notice_text, counter_notice_by)
+    VALUES ('board', ${board!.id}, 'rights_holder', 'public notice', now(), now() + interval '5 days', now(),
+            'I took this photograph myself', ${erased}) RETURNING id`;
+  await sql`INSERT INTO moderation_appeals (removal_request_id, requested_by, reason)
+            VALUES (${rightsCase!.id}, ${erased}, 'Please look again, it is my own work')`;
   // PT-08: a published board and its publish event.
   const [pub] = await sql<{ id: string }[]>`
     INSERT INTO publications (item_kind, item_id, owner_user_id, title, display_name,
@@ -837,6 +850,12 @@ describe('the deletion diff (D-TC-111)', () => {
       shares: 0,
       choices: 2,
     });
+    // PT-10: the counter-notice and the appeal stay as facts; the words are gone.
+    const rights = await sql`
+      SELECT rr.counter_notice_at IS NOT NULL AS sent, rr.counter_notice_text AS text, a.reason
+        FROM removal_requests rr JOIN moderation_appeals a ON a.removal_request_id = rr.id
+       WHERE rr.counter_notice_by = ${erased}`;
+    expect(rights).toEqual([{ sent: true, text: null, reason: null }]);
     const [u] = await sql`SELECT status, phone, name, email FROM users WHERE id = ${erased}`;
     expect(u).toEqual({ status: 'deleted', phone: null, name: null, email: null });
     // W4.05: no email row of the erased person is left to send (queued ones went with the notices).
