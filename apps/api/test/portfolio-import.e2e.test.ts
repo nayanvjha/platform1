@@ -319,7 +319,8 @@ describe('import, consent and publish (FR-2 to FR-5)', () => {
       [ho.userId, pro.userId],
       [pro.userId, ho.userId],
     ]) {
-      await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${from!}, ${to!})`;
+      await h.db
+        .sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${from!}, ${to!})`;
       await proofAs(ho.token, 404);
       await proofAs(otherPro.token, 200);
       await h.db.sql`DELETE FROM blocks`;
