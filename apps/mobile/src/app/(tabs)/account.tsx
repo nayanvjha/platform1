@@ -14,7 +14,7 @@ import { YourTasteRow } from '@/components/community/YourTasteRow';
 import { LanguageRow } from '@/components/LanguageRow';
 import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
-import { Avatar, ListRow, STATUS, StatusPill, Tag } from '@/components/Display';
+import { Avatar, ListRow, STATUS, StatusPill } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
 import { BottomSheet, Dialog } from '@/components/Overlays';
 import { SupportContact } from '@/components/Placeholder';
@@ -74,8 +74,8 @@ function ExternalRow({ title, path, dense }: { title: string; path: string; dens
 /**
  * Signed out: the sign-in entry. Signed in: A-09 Account and settings (account sheet), the
  * homeowner and the professional view: identity block, the role switch row for dual-role
- * accounts (A-07), groups You or Your profile, Role, Privacy, Help and Account, then "Log out"
- * and the version. "Blocked people" sits under Privacy with its count, none at zero (P10,
+ * accounts (A-07), groups Your work, You or Your profile, Role, Preferences, Privacy, Help and
+ * Account, then "Log out" and the version. No row has an icon, so every title starts at one edge. "Blocked people" sits under Privacy with its count, none at zero (P10,
  * MVP-D-068). While `features.ai` is on, Privacy also holds "Tatva AI processing" (the AIConsentSheet
  * review mode) and "My Tatva AI designs" (AI-10, MB-8). Rows of later phases (Orders, Addresses,
  * Notifications) are not drawn until their screens exist. A verified professional gets "My public
@@ -178,8 +178,8 @@ function AccountSettings({ me }: { me: Me }) {
   }, [attempt, blockedVersion]);
   const flags = useAppFlags();
   const [aiReview, setAiReview] = useState(false);
-  // 70.8 (D-A1-07): "AI processing" stays with privacy; "My AI designs" or "My AI drafts" is its
-  // own row after "Your locality" (homeowner) or "Edit profile" (professional).
+  // 70.8 (D-A1-07): "Tatva AI processing" stays with privacy; "My Tatva AI designs" is its own row,
+  // under "Your work".
   const aiProcessingRow = flags.ai ? (
     <ListRow
       key="ai-processing"
@@ -233,7 +233,6 @@ function AccountSettings({ me }: { me: Me }) {
     ? [
         <ListRow
           key="spine-projects"
-          icon="project"
           title={SPINE_COPY.projects}
           supporting={SPINE_COPY.projectsRow}
           dense={pro}
@@ -242,7 +241,6 @@ function AccountSettings({ me }: { me: Me }) {
         />,
         <ListRow
           key="spine-library"
-          icon="library"
           title={SPINE_COPY.library}
           supporting={SPINE_COPY.libraryRow}
           dense={pro}
@@ -335,12 +333,12 @@ function AccountSettings({ me }: { me: Me }) {
   const identity =
     load === 'loading' ? (
       <View style={styles.idRow} accessibilityLabel="Loading your details">
-        <Avatar name="" size="lg" loading />
         <View style={[styles.flex, styles.idSkeleton]}>
           <View style={[styles.bone, styles.boneName]} />
-          <View style={[styles.bone, styles.boneTag]} />
+          <View style={[styles.bone, styles.boneLine]} />
           <View style={[styles.bone, styles.boneLine]} />
         </View>
+        <Avatar name="" size="lg" loading />
       </View>
     ) : load === 'failed' ? (
       <ErrorState
@@ -350,9 +348,8 @@ function AccountSettings({ me }: { me: Me }) {
       />
     ) : pro ? (
       <View style={styles.idRow}>
-        <Avatar name={name} uri={profile?.cover_image_url} size="lg" />
-        <View style={[styles.flex, styles.idTextPro]}>
-          <Text variant="title3">{name}</Text>
+        <View style={[styles.flex, styles.idText]}>
+          <Text variant="title1">{name}</Text>
           <Text variant="small" tone="secondary">
             Mobile number ending {me.phone_last2}
           </Text>
@@ -360,13 +357,15 @@ function AccountSettings({ me }: { me: Me }) {
             Viewing as Professional{lastUpdated ? `. Last updated ${lastUpdated}` : ''}
           </Text>
         </View>
+        <Avatar name={name} uri={profile?.cover_image_url} size="lg" />
       </View>
     ) : (
       <View style={styles.idRow}>
-        <Avatar name={name} size="lg" />
         <View style={[styles.flex, styles.idText]}>
-          <Text variant="title2">{name}</Text>
-          <Tag label="Homeowner" />
+          <Text variant="title1">{name}</Text>
+          <Text variant="small" tone="secondary">
+            Homeowner
+          </Text>
           <Text variant="small" tone="secondary">
             Mobile number ending {me.phone_last2}
           </Text>
@@ -376,6 +375,7 @@ function AccountSettings({ me }: { me: Me }) {
             </Text>
           ) : null}
         </View>
+        <Avatar name={name} size="lg" />
       </View>
     );
 
@@ -384,11 +384,21 @@ function AccountSettings({ me }: { me: Me }) {
       <ListRow
         title={pro ? 'Switch to homeowner' : 'Switch to professional'}
         supporting={pro ? 'Viewing as Professional' : 'Viewing as Homeowner'}
-        icon="swap"
         onPress={() => setRoleSheet(true)}
       />
     </RowGroup>
   ) : null;
+
+  // What the member has made stays apart from settings; the group goes when every row is switched off.
+  const workGroup =
+    aiDesignsRow || roomDesignsRow || homePlansRow || spineRows ? (
+      <RowGroup title="Your work">
+        {spineRows}
+        {aiDesignsRow}
+        {roomDesignsRow}
+        {homePlansRow}
+      </RowGroup>
+    ) : null;
 
   const helpGroup = (
     <RowGroup title="Help">
@@ -418,7 +428,6 @@ function AccountSettings({ me }: { me: Me }) {
       />
       <ListRow
         title="Delete account"
-        icon="delete"
         destructive
         dense={pro}
         supporting={offline && !pro ? 'Connect to make changes.' : undefined}
@@ -455,10 +464,6 @@ function AccountSettings({ me }: { me: Me }) {
             dense
             onPress={() => router.push(unfinished ? '/onboarding/pro' : '/pro/profile')}
           />
-          {aiDesignsRow}
-          {roomDesignsRow}
-          {homePlansRow}
-          {spineRows}
           <ListRow
             title="Verification"
             dense
@@ -505,6 +510,7 @@ function AccountSettings({ me }: { me: Me }) {
             />
           ) : null}
         </RowGroup>
+        {workGroup}
         {me.roles.includes('homeowner') ? null : (
           <RowGroup title="Roles">
             <ListRow
@@ -514,13 +520,14 @@ function AccountSettings({ me }: { me: Me }) {
             />
           </RowGroup>
         )}
-        <RowGroup title="Notifications">
+        <RowGroup title="Preferences">
           <ListRow
             title="Notification preferences"
             dense
             onPress={() => router.push('/account/notifications')}
           />
           {accessibilityRow}
+          <LanguageRow dense={pro} />
         </RowGroup>
         <RowGroup title="Privacy">
           <ListRow
@@ -531,7 +538,6 @@ function AccountSettings({ me }: { me: Me }) {
           {aiProcessingRow}
           {blockedRow}
         </RowGroup>
-        <LanguageRow dense={pro} />
         {helpGroup}
         {accountGroup}
       </>
@@ -539,11 +545,9 @@ function AccountSettings({ me }: { me: Me }) {
   } else {
     body = (
       <>
+        {workGroup}
         <RowGroup title="You">
           <ListRow title="Your details" onPress={() => router.push('/account/details')} />
-          <CanvasPrefsRow role={me.active_role} />
-          <InterestsRow role={me.active_role} />
-          <YourTasteRow />
           {locality === null ? (
             <ListRow
               title="Add your locality"
@@ -561,10 +565,9 @@ function AccountSettings({ me }: { me: Me }) {
               onPress={() => router.push('/onboarding/homeowner/place?mode=edit')}
             />
           )}
-          {aiDesignsRow}
-          {roomDesignsRow}
-          {homePlansRow}
-          {spineRows}
+          <CanvasPrefsRow role={me.active_role} />
+          <InterestsRow role={me.active_role} />
+          <YourTasteRow />
         </RowGroup>
         {dual ? null : (
           <RowGroup title="Role">
@@ -575,16 +578,16 @@ function AccountSettings({ me }: { me: Me }) {
             />
           </RowGroup>
         )}
-        <RowGroup title="Notifications">
+        <RowGroup title="Preferences">
           <ListRow title="Notifications" onPress={() => router.push('/account/notifications')} />
           {accessibilityRow}
+          <LanguageRow dense={pro} />
         </RowGroup>
         <RowGroup title="Privacy">
           <ListRow title="Privacy and consent" onPress={() => router.push('/account/privacy')} />
           {aiProcessingRow}
           {blockedRow}
         </RowGroup>
-        <LanguageRow dense={pro} />
         {helpGroup}
         {accountGroup}
       </>
@@ -721,11 +724,9 @@ const styles = StyleSheet.create({
   compact: { gap: space[24] },
   idRow: { flexDirection: 'row', alignItems: 'center', gap: space[16], paddingTop: space[8] },
   idText: { gap: space[4] },
-  idTextPro: { gap: space[2] },
   idSkeleton: { gap: space[8] },
   bone: { backgroundColor: color.bgSunken, borderRadius: radius.xs },
   boneName: { height: space[20], width: '60%' },
-  boneTag: { height: space[24], width: space[80] + space[16], borderRadius: radius.ctl },
   boneLine: { height: space[12], width: '50%' },
   boneValue: { height: space[12], width: space[64] + space[8] },
   bonePill: { height: space[24] + space[4], width: space[80] + space[8], borderRadius: radius.ctl },
