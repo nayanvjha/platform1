@@ -256,6 +256,8 @@ export const FeatureFlagId = z.enum([
   'mvx_moodboard_share',
   // MB-06 (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_products',
+  // MB-07 (TATVA-MVP-EXPERIENCE).
+  'mvx_moodboard_notes',
   // PT-07 (TATVA-MVP-EXPERIENCE).
   'mvx_visual_search',
   'mvx_moderation_v2',
@@ -1921,6 +1923,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['canvas_web'],
     testingDefault: false,
     note: 'MB-06: GET /canvas/documents/{id}/products lists every product on a moodboard against the catalogue (maker, materials, colours, size variants, a status of active, retired or removed) with the words "Sample size, not confirmed by the maker" or "Size confirmed by the maker" by the size provenance, and the fixed note "Price not shown on Tatva yet"; no price is ever sent. POST /canvas/documents/{id}/elements/{elementId}/variant picks another size variant of the product as one undoable change. A retired product keeps its picture. Nothing is ordered. No legal gate. Off everywhere (seed 320) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_moodboard_notes',
+    title: 'Notes for the professional from a moodboard',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_moodboard_notes')],
+    requires: ['canvas_comments'],
+    testingDefault: false,
+    note: 'MB-07: GET /canvas/documents/{id}/notes-summary lists the sticky notes and the open comment threads of a moodboard as one line each (item name, then the text), top to bottom then left to right, written by code from what people typed, never by Tatva AI; a reader of the moodboard may ask; nothing is written. Used later as the enquiry body draft. The phone callout and sheet are a later part. No legal gate. Off everywhere (seed 321) until the phone walk passes.',
   },
   {
     id: 'mvx_visual_search',

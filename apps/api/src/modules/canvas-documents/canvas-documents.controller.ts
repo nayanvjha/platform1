@@ -23,6 +23,7 @@ import {
   MoodboardFromBoard,
   MoodboardListInclude,
   type CanvasFocus,
+  type MoodboardNotesSummary,
   MoodboardVariantBody,
   type MoodboardProductList,
   type MoodboardFromBoardResult,
@@ -43,6 +44,7 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { BoardConvertService } from './board-convert.service';
 import { CanvasDocumentsService } from './canvas-documents.service';
+import { CanvasNotesService } from './canvas-notes.service';
 import { CanvasProductsService } from './canvas-products.service';
 import { CanvasPasteService } from './canvas-paste.service';
 
@@ -67,6 +69,7 @@ export class CanvasDocumentsController {
   constructor(
     private readonly docs: CanvasDocumentsService,
     private readonly pastes: CanvasPasteService,
+    private readonly notes: CanvasNotesService,
     private readonly products: CanvasProductsService,
     private readonly boards: BoardConvertService,
   ) {}
@@ -171,6 +174,16 @@ export class CanvasDocumentsController {
     @Body(new ZodPipe(CanvasPasteBody)) body: CanvasPasteBody,
   ): Promise<CanvasPasteResult> {
     return this.pastes.paste(actor, id, body);
+  }
+
+  /** MB-07: sticky notes and open comments as lines in reading order, for the professional. */
+  @Get(':id/notes-summary')
+  @Access(MEMBER_READ)
+  notesSummary(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<MoodboardNotesSummary> {
+    return this.notes.summary(actor, id);
   }
 
   /** MB-06: the real products on a moodboard, with honest size and status labels; no price. */

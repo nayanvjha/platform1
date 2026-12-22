@@ -25,6 +25,7 @@ import {
   CanvasOpBatch,
   CanvasOpResult,
 } from '../canvas-documents';
+import { MoodboardNotesSummary } from '../moodboard-notes';
 import {
   MoodboardAssistApplyBody,
   MoodboardAssistBody,
@@ -144,6 +145,19 @@ export function registerCanvasDocuments(
       400: error('VALIDATION_FAILED (not an active variant of this product)'),
       404: missing,
       429: error('RATE_LIMITED'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/notes-summary',
+    operationId: 'canvasNotesSummary',
+    summary: 'Sticky notes and open comments in reading order, for the professional (MB-07)',
+    tags,
+    security,
+    request: { params: one },
+    responses: {
+      200: ok('The lines', registry.register('MoodboardNotesSummary', MoodboardNotesSummary)),
+      404: missing,
     },
   });
   registry.registerPath({

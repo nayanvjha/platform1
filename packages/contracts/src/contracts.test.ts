@@ -259,6 +259,7 @@ describe('openapi', () => {
       '/canvas/documents/{id}/import',
       '/canvas/documents/{id}/import-candidates',
       '/canvas/documents/{id}/interpret',
+      '/canvas/documents/{id}/notes-summary',
       '/canvas/documents/{id}/ops',
       '/canvas/documents/{id}/paste',
       '/canvas/documents/{id}/people',

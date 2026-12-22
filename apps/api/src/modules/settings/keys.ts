@@ -520,6 +520,8 @@ export const SETTING = {
   mvxReviewsFeatures: { key: 'features.mvx_reviews', schema: FeatureSwitchSetting },
   /** HZ-08: shortlist and compare professionals on a project (seed 360). */
   mvxShortlistFeatures: { key: 'features.mvx_shortlist', schema: FeatureSwitchSetting },
+  /** MB-07: notes for the professional (seed 321). */
+  mvxMoodboardNotesFeatures: { key: 'features.mvx_moodboard_notes', schema: FeatureSwitchSetting },
   /** PS-06: upload a plan into a home project (seed 233). */
   mvxPlanUploadInProjectFeatures: {
     key: 'features.mvx_plan_upload_in_project',
