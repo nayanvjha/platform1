@@ -25,7 +25,7 @@ import { portfolioErrorCopy } from '@/lib/portfolio';
 import { color, radius, size, space } from '@/theme';
 
 /**
- * HZ-04 (SCR-63, "Import from a Tatva project"): choose a handed-over or closed job, then the photos
+ * HZ-04 (SCR-63, "Import from a finished job"): choose a handed-over or closed job, then the photos
  * to show (none chosen for you), name it, and import. The draft opens in the portfolio editor, where
  * the professional asks the client for permission before publishing. Behind `mvx_portfolio_import`.
  */

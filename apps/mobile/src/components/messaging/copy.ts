@@ -254,12 +254,19 @@ export const PILL = {
   newMessages: (n: number) => (n === 1 ? '1 new message' : `${n} new messages`),
 } as const;
 
+/** A trade in the middle of a sentence: "interior designer"; capitals such as MEP stay. */
+const tradeWords = (trade: string) =>
+  trade
+    .split(' ')
+    .map((w) => (/^[A-Z][a-z]/.test(w) ? w.toLowerCase() : w))
+    .join(' ');
+
 /** M-03 Start an enquiry (tatva-messaging-homeowner section m-03, prompt 14.1). */
 export const ENQUIRY = {
   // 083 V1: the task, then who it goes to and their trade (the trade once the profile is read).
   title: 'Send an enquiry',
   to: (name: string, trade: string | null) =>
-    trade ? `To ${name}, ${trade.charAt(0).toLowerCase()}${trade.slice(1)}` : `To ${name}`,
+    trade ? `To ${name}, ${tradeWords(trade)}` : `To ${name}`,
   cancel: 'Cancel',
   /** M-03 "Blocked" (messaging-homeowner 252), the same for both directions (P10). */
   blocked: "You can't message this professional",
