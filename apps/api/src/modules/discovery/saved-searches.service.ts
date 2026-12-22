@@ -63,10 +63,10 @@ export class SavedSearchesService {
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(hashtextextended(${`saved-search:${actor.userId}`}, 0))`,
       );
-      const [{ n }] = (await tx.execute(
+      const [row] = (await tx.execute(
         sql`SELECT count(*)::int AS n FROM saved_directory_searches WHERE user_id = ${actor.userId}`,
       )) as unknown as { n: number }[];
-      if (n! >= SAVED_SEARCH_LIMIT)
+      if ((row?.n ?? 0) >= SAVED_SEARCH_LIMIT)
         throw new ApiError('LIMIT_REACHED', { limit: SAVED_SEARCH_LIMIT });
       const [row] = (await tx.execute(sql`
         INSERT INTO saved_directory_searches (user_id, name, query)
