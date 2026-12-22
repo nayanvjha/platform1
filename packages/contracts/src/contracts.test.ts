@@ -493,6 +493,7 @@ describe('openapi', () => {
       '/rate-cards',
       '/realtime/tickets',
       '/reports',
+      '/resolve/project/{id}',
       '/rooms/exports/{exportId}',
       '/rooms/photo-sets',
       '/rooms/photo-sets/{id}',
