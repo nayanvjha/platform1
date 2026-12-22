@@ -1215,6 +1215,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_project_context",
+      "title": "Tools know the project",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_consultation",
       "title": "Consultation request that carries the project",
       "area": "People and projects",

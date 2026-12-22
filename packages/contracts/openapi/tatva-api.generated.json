@@ -4682,6 +4682,34 @@
                   "missing"
                 ]
               },
+              "mvx_project_context": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_consultation": {
                 "type": "object",
                 "properties": {
@@ -4915,6 +4943,7 @@
                     "mvx_rights_notice",
                     "mvx_home_next_step",
                     "mvx_project_words",
+                    "mvx_project_context",
                     "mvx_consultation",
                     "mvx_pro_pipeline"
                   ]
@@ -5096,6 +5125,7 @@
                     "mvx_rights_notice",
                     "mvx_home_next_step",
                     "mvx_project_words",
+                    "mvx_project_context",
                     "mvx_consultation",
                     "mvx_pro_pipeline",
                     null
@@ -5256,6 +5286,7 @@
                       "mvx_rights_notice",
                       "mvx_home_next_step",
                       "mvx_project_words",
+                      "mvx_project_context",
                       "mvx_consultation",
                       "mvx_pro_pipeline"
                     ]
@@ -72778,6 +72809,41 @@
           "job_id"
         ],
         "additionalProperties": false
+      },
+      "ProjectSavedNotes": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "board_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 280
+                }
+              },
+              "required": [
+                "item_id",
+                "board_id",
+                "note"
+              ]
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "notes"
+        ]
       },
       "ProjectBrain": {
         "type": "object",
@@ -165546,6 +165612,87 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProjectProgress"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, PROJECT_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-projects/{id}/saved-notes": {
+      "get": {
+        "operationId": "readProjectSavedNotes",
+        "summary": "UX-06: the caller’s own notes on the saves of their boards linked to this project, newest first, at most 20; read from the boards, never copied; other people’s notes are left out",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved notes",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSavedNotes"
                 }
               }
             }

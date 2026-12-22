@@ -1675,6 +1675,8 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             smc_board_check: { state: 'on', missing: [] },
             smc_canvas_edit: { state: 'on', missing: [] },
             smc_templates: { state: 'on', missing: [] },
+            // INT-01: the chosen project named under the picker (project-context.spec.ts).
+            mvx_project_context: { state: 'on', missing: [] },
             // SMC-15: CANVAS_POLISH=on (canvas-polish.spec.ts only).
             smc_canvas_polish: {
               state: process.env.STUB_CANVAS_POLISH === 'on' ? 'on' : 'off',
@@ -2176,6 +2178,7 @@ function features(s: State) {
       ...(s.scenario === 'studio'
         ? {
             studio_workspace_v2: on,
+            mvx_project_context: on,
             image_edit: on,
             image_generate: on,
             image_outpaint: on,
@@ -3569,9 +3572,13 @@ createServer((req, res) => {
     return;
   }
   // W0.03: a new canvas is filed under a project, so the canvas pages read the member's projects.
-  if (process.env.STUB_CANVAS === 'on' && (req.url ?? '').split('?')[0] === '/api/v1/me/projects') {
-    const r = spineStub(new URL(req.url!, 'http://stub'))!;
-    json(res, r.status, r.body);
+  // INT-01: and the project picked is named from its context.
+  if (
+    process.env.STUB_CANVAS === 'on' &&
+    /^\/api\/v1\/(me\/projects|home-projects\/[^/]+\/context)$/.test((req.url ?? '').split('?')[0]!)
+  ) {
+    const r = spineStub(new URL(req.url!, 'http://stub'));
+    json(res, r?.status ?? 404, r?.body ?? { error: { code: 'NOT_FOUND' } });
     return;
   }
   if (
@@ -3805,6 +3812,15 @@ function spineList(data: unknown[]) {
 }
 function spineStub(url: URL): { status: number; body: unknown } | null {
   const p = url.pathname.replace('/api/v1', '');
+  if (p === `/home-projects/${SPINE_PID}/context`)
+    return {
+      status: 200,
+      body: {
+        context_version: 1,
+        project: { id: SPINE_PID, name: 'Our flat in Whitefield', kind: 'project' },
+        place: { city: 'Bengaluru' },
+      },
+    };
   if (p === '/me/projects')
     return {
       status: 200,

@@ -266,6 +266,8 @@ export const FeatureFlagId = z.enum([
   'mvx_home_next_step',
   // UX-07 (TATVA-MVP-EXPERIENCE).
   'mvx_project_words',
+  // INT-01 (TATVA-MVP-EXPERIENCE).
+  'mvx_project_context',
   // HZ-09 (TATVA-MVP-EXPERIENCE).
   'mvx_consultation',
   // HZ-10 (TATVA-MVP-EXPERIENCE).
@@ -1990,6 +1992,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['project_spine'],
     testingDefault: false,
     note: "UX-07: Project is the home, Job is work with a professional, Room design is one room, Portfolio work is a professional's past work. Part A is the server only: GET /resolve/project/{id} says which one an id is for the member asking, and answers 404 for anything they may not open. Parts B and C add the phone, web and console words. Copy only: no legal gate, no new spend. The founder confirmed the four words on 22 Dec 2026. Part C adds the web and console words. Off by default (seed 379); goes on in production only after the staging phone walk passes.",
+  },
+  {
+    id: 'mvx_project_context',
+    title: 'Tools know the project',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_project_context')],
+    requires: ['project_spine', 'plan_generation'],
+    testingDefault: false,
+    note: 'INT-01: a tool opened for a project names it in a chip under the header and saves into it; with no project it offers "Choose a project". Gates only the chip and the prefill: GET /home-projects/{id}/context is there regardless and no older app calls it. Reads records only, no model call. No legal gate, no new spend. Off everywhere (seed 381) until the phone walk passes.',
   },
   {
     id: 'mvx_consultation',
