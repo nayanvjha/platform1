@@ -5,7 +5,7 @@ import { buttonClass } from '@tatva/ui-web';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import { activityLabel, ROLE_LABEL } from '@/lib/project-spine';
@@ -26,9 +26,20 @@ const line = (p: SpineProject) =>
  * Decline, and no project name until accepted), then the project with the newest activity led by
  * its photo, then the others in the server's order.
  */
-export function SpineProjects() {
+export function SpineProjects({
+  start = { collections: false, plan: false },
+}: {
+  /** The tools this site has on, for the one way to begin when there is no project yet. */
+  start?: { collections: boolean; plan: boolean };
+}) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [tick, setTick] = useState(0);
+  const title = useRef<HTMLHeadingElement>(null);
+  /** The pressed button goes away with what it answered, so focus moves to the page heading. */
+  const again = () => {
+    title.current?.focus();
+    setTick((n) => n + 1);
+  };
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -53,18 +64,18 @@ export function SpineProjects() {
       },
     );
     setNotice(r.ok ? null : 'That did not go through. Try again.');
-    if (r.ok) setTick((n) => n + 1);
+    if (r.ok) again();
   };
 
   const [first, ...more] = state.kind === 'ready' ? state.data.filter((p) => !p.invite_id) : [];
   const invites = state.kind === 'ready' ? state.data.filter((p) => p.invite_id) : [];
   return (
     <section className={styles.page} aria-labelledby="projects-title">
-      <h1 id="projects-title" className="t-title-1">
+      <h1 id="projects-title" ref={title} tabIndex={-1} className="t-title-1">
         Projects
       </h1>
       {state.kind === 'loading' ? <ProjectSkeleton label="Loading your projects" /> : null}
-      {state.kind === 'failed' ? <ErrorPanel onRetry={() => setTick((n) => n + 1)} /> : null}
+      {state.kind === 'failed' ? <ErrorPanel onRetry={again} /> : null}
       {notice ? <p role="alert">{notice}</p> : null}
       {invites.length ? (
         <ul className={styles.invites} aria-label="Invitations">
@@ -95,7 +106,22 @@ export function SpineProjects() {
         </ul>
       ) : null}
       {state.kind === 'ready' && state.data.length === 0 ? (
-        <EmptyState icon="project" title="No projects yet" headingLevel={2}>
+        <EmptyState
+          icon="project"
+          title="No projects yet"
+          headingLevel={2}
+          action={
+            start.collections ? (
+              <Link href="/collections" className={buttonClass('primary', 'md')}>
+                Browse Collections
+              </Link>
+            ) : start.plan ? (
+              <Link href="/studio/plan" className={buttonClass('primary', 'md')}>
+                Start a plan
+              </Link>
+            ) : undefined
+          }
+        >
           Save a design from Collections or start a plan, and it will have a home here.
         </EmptyState>
       ) : null}

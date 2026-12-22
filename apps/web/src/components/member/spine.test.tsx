@@ -222,6 +222,8 @@ describe('/projects', () => {
       expect.anything(),
       expect.objectContaining({ method: 'POST' }),
     );
+    // The invitation is gone: focus moves to the page heading, not to nowhere.
+    expect(document.activeElement).toBe(host.querySelector('h1'));
   });
 
   it('leads with the newest project’s own photo; one with no photo shows its letter, not a picture', async () => {
@@ -263,8 +265,21 @@ describe('/projects', () => {
 
   it('empty and error states', async () => {
     memberFetch.mockResolvedValueOnce(ok({ data: [] }));
-    await render(<SpineProjects />);
+    await render(<SpineProjects start={{ collections: true, plan: true }} />);
     expect(host.textContent).toContain('No projects yet');
+    // Never a dead end, and only tools this site has on.
+    const ways = () => [...host.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    expect(ways()).toEqual(['/collections']);
+    act(() => root.unmount());
+    root = createRoot(host);
+    memberFetch.mockResolvedValueOnce(ok({ data: [] }));
+    await render(<SpineProjects start={{ collections: false, plan: true }} />);
+    expect(ways()).toEqual(['/studio/plan']);
+    act(() => root.unmount());
+    root = createRoot(host);
+    memberFetch.mockResolvedValueOnce(ok({ data: [] }));
+    await render(<SpineProjects />);
+    expect(ways()).toEqual([]);
     act(() => root.unmount());
     root = createRoot(host);
     memberFetch.mockResolvedValueOnce({ ok: false, status: 500 });
@@ -276,6 +291,7 @@ describe('/projects', () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(host.querySelector('[data-testid="project-lead"]')).not.toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('h1'));
   });
 });
 
@@ -422,7 +438,9 @@ describe('/projects/[id]', () => {
       expect.anything(),
       { method: 'POST', body: { step_id: 'find_ideas' } },
     );
-    expect(next()).toBeNull();
+    // The button pressed is gone: focus stays here, on the line that says what happened.
+    expect(document.activeElement!.textContent).toBe('Hidden for a day.');
+    expect(next()!.querySelector('button')).toBeNull();
   });
 
   it('a step the web cannot do names the app and has no link; with the switch off nothing shows', async () => {
@@ -435,6 +453,67 @@ describe('/projects/[id]', () => {
     routes();
     await render(<SpineProject id={PID} />);
     expect(next()).toBeNull();
+  });
+
+  it('pictures that could not be read are never called "Nothing here yet"; Retry reads them again', async () => {
+    routes({ failing: ['/assets'] });
+    await render(<SpineProject id={PID} />);
+    expect(host.textContent).not.toContain('Nothing here yet');
+    expect(host.textContent).toContain('These could not be loaded.');
+    routes();
+    await act(async () => {
+      [...host.querySelectorAll('button')].find((b) => b.textContent === 'Retry')!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(host.querySelectorAll('[data-testid="asset-card"]')).toHaveLength(2);
+    expect(document.activeElement).toBe(host.querySelector('#assets-title'));
+  });
+
+  it('there is a way back to the list when the project cannot be shown, and each Remove names its item', async () => {
+    const back = () => host.querySelector('a[href="/projects"]');
+    routes({ failing: ['/me/projects'] });
+    await render(<SpineProject id={PID} />);
+    expect(back()).not.toBeNull();
+    act(() => root.unmount());
+    root = createRoot(host);
+    routes();
+    await render(<SpineProject id="00000000-0000-4000-8000-0000000000ff" />);
+    expect(host.textContent).toContain('This project is not available');
+    expect(back()).not.toBeNull();
+    act(() => root.unmount());
+    root = createRoot(host);
+    routes();
+    await render(<SpineProject id={PID} />);
+    const names = [...host.querySelectorAll('button[aria-label]')].map((b) =>
+      b.getAttribute('aria-label'),
+    );
+    expect(names).toContain('Remove from project: Ground floor');
+    expect(names).toContain('Remove: Ravi');
+  });
+
+  it('keeps keyboard focus on the page when the pressed button goes away', async () => {
+    routes({ failing: ['/me/projects'] });
+    await render(<SpineProject id={PID} />);
+    routes();
+    const press = async (b: HTMLButtonElement) => {
+      b.focus();
+      await act(async () => {
+        b.click();
+        await new Promise((r) => setTimeout(r, 0));
+      });
+    };
+    await press(host.querySelector<HTMLButtonElement>('[role="alert"] button')!);
+    expect(document.activeElement).toBe(host.querySelector('#project-title'));
+    const button = (scope: string, text: string) =>
+      [...host.querySelectorAll<HTMLButtonElement>(`${scope} button`)].find(
+        (b) => b.textContent === text,
+      )!;
+    memberFetch.mockResolvedValueOnce({ ok: true, status: 204, data: null });
+    await press(button('[data-testid="asset-card"]', 'Remove from project'));
+    expect(document.activeElement).toBe(host.querySelector('#assets-title'));
+    memberFetch.mockResolvedValueOnce({ ok: true, status: 204, data: null });
+    await press(button('[data-testid="people"]', 'Remove'));
+    expect(document.activeElement).toBe(host.querySelector('#people-title'));
   });
 
   it('viewer: no invite form, no remove, a Leave button', async () => {

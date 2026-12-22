@@ -21,7 +21,7 @@ import { APPROVAL_SHEET_COPY } from '@tatva/ui-web/kit/ApprovalSheet';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import type { ProjectTools } from '@/lib/next-step-web';
@@ -82,6 +82,7 @@ export function SpineProject({
 }) {
   const [head, setHead] = useState<Head>({ kind: 'loading' });
   const [assets, setAssets] = useState<ProjectAsset[]>([]);
+  const [assetsFailed, setAssetsFailed] = useState(false);
   const [counts, setCounts] = useState<Partial<Record<ProjectAssetKind, number>> | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [kind, setKind] = useState<ProjectAssetKind | undefined>(undefined);
@@ -92,6 +93,16 @@ export function SpineProject({
   const [approvals, setApprovals] = useState<ApprovalList | null>(null);
   const [tick, setTick] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  const page = useRef<HTMLElement>(null);
+  const retried = useRef(false);
+  /** A pressed button that goes away hands its focus to the heading of its own part of the page. */
+  const focusTitle = (part: 'project' | 'assets' | 'people') =>
+    page.current?.querySelector<HTMLElement>(`#${part}-title`)?.focus();
+  useEffect(() => {
+    if (head.kind !== 'ready' || !retried.current) return;
+    retried.current = false;
+    focusTitle('project');
+  }, [head.kind]);
 
   useEffect(() => {
     let live = true;
@@ -128,6 +139,7 @@ export function SpineProject({
         `/home-projects/${id}/assets?${assetQuery({ kind }, after)}`,
         ProjectAssetList,
       ).then((r) => {
+        setAssetsFailed(!r.ok);
         if (!r.ok) return;
         setAssets((x) => (after ? [...x, ...r.data.data] : r.data.data));
         setCounts(r.data.counts);
@@ -139,14 +151,45 @@ export function SpineProject({
     void load(null);
   }, [load, tick]);
 
-  if (head.kind === 'loading') return <ProjectSkeleton label="Loading this project" />;
+  const back = (
+    <Link href="/projects" className={look.back}>
+      All projects
+    </Link>
+  );
+  if (head.kind === 'loading')
+    return (
+      <div className={look.page}>
+        {back}
+        <ProjectSkeleton label="Loading this project" />
+      </div>
+    );
   if (head.kind === 'gone')
     return (
-      <EmptyState icon="project" title="This project is not available" headingLevel={1}>
+      <EmptyState
+        icon="project"
+        title="This project is not available"
+        headingLevel={1}
+        action={
+          <Link href="/projects" className={buttonClass('primary', 'md')}>
+            All projects
+          </Link>
+        }
+      >
         It may have been deleted, or you may no longer have access.
       </EmptyState>
     );
-  if (head.kind === 'failed') return <ErrorPanel onRetry={() => setTick((n) => n + 1)} />;
+  if (head.kind === 'failed')
+    return (
+      <div className={look.page}>
+        {back}
+        <ErrorPanel
+          onRetry={() => {
+            retried.current = true;
+            setTick((n) => n + 1);
+          }}
+        />
+      </div>
+    );
 
   const p = head.project;
   const canEdit = p.role === 'owner' || p.role === 'editor' || p.role === 'professional';
@@ -162,6 +205,7 @@ export function SpineProject({
     const r = await memberFetch(`/home-projects/${id}/assets/${a.id}`, null, { method: 'DELETE' });
     if (r.ok) {
       setNotice(`Removed ${a.title} from this project. The original is unchanged.`);
+      focusTitle('assets');
       setTick((n) => n + 1);
     }
   };
@@ -205,18 +249,19 @@ export function SpineProject({
       method: 'DELETE',
     });
     if (r.ok && self) window.location.assign('/projects');
-    else if (r.ok) setTick((n) => n + 1);
+    else if (r.ok) {
+      focusTitle('people');
+      setTick((n) => n + 1);
+    }
   };
 
   return (
-    <article className={look.page} aria-labelledby="project-title">
-      <Link href="/projects" className={look.back}>
-        All projects
-      </Link>
+    <article ref={page} className={look.page} aria-labelledby="project-title">
+      {back}
       <header className={look.head}>
         <ProjectCover project={p} sizes="(min-width: 768px) 60vw, 100vw" priority />
         <div className={look.words}>
-          <h1 id="project-title" className={`t-title-1 ${look.name}`}>
+          <h1 id="project-title" tabIndex={-1} className={`t-title-1 ${look.name}`}>
             {p.name}
           </h1>
           <span className={styles.muted}>
@@ -241,7 +286,7 @@ export function SpineProject({
       <div className={look.columns}>
         <div className={look.column}>
           <section className={styles.section} aria-labelledby="assets-title">
-            <h2 id="assets-title" className="t-title-2">
+            <h2 id="assets-title" tabIndex={-1} className="t-title-2">
               {kind ? KIND_LABEL[kind] : 'Everything in this project'}
             </h2>
             <KindChips counts={counts ?? {}} current={kind} onPick={setKind} />
@@ -250,11 +295,29 @@ export function SpineProject({
                 New canvas in this project
               </Link>
             ) : null}
+            {assetsFailed ? (
+              <div role="alert" className={look.nextActions}>
+                <p>These could not be loaded.</p>
+                <button
+                  type="button"
+                  className={buttonClass('secondary', 'md')}
+                  onClick={() => {
+                    focusTitle('assets');
+                    void load(assets.length ? cursor : null);
+                  }}
+                >
+                  Retry
+                </button>
+              </div>
+            ) : null}
             {assets.length === 0 ? (
-              <EmptyState icon="library" title="Nothing here yet" headingLevel={2}>
-                Save designs from Collections into this project, and your plans and room versions
-                will join them.
-              </EmptyState>
+              // Said only once the list was read: loading or a failed read is not "nothing".
+              counts === null || assetsFailed ? null : (
+                <EmptyState icon="library" title="Nothing here yet" headingLevel={2}>
+                  Save designs from Collections into this project, and your plans and room versions
+                  will join them.
+                </EmptyState>
+              )
             ) : (
               <AssetGrid
                 assets={assets}
@@ -349,7 +412,7 @@ export function SpineProject({
         </div>
         <div className={look.column}>
           <section className={styles.section} aria-labelledby="people-title">
-            <h2 id="people-title" className="t-title-2">
+            <h2 id="people-title" tabIndex={-1} className="t-title-2">
               People
             </h2>
             <ul className={styles.people} data-testid="people">
@@ -370,6 +433,7 @@ export function SpineProject({
                     <button
                       type="button"
                       className={styles.chip}
+                      aria-label={`Remove: ${m.first_name ?? (m.phone_last4 ? `number ending ${m.phone_last4}` : 'invited person')}`}
                       onClick={() => void removePerson(m.id, false)}
                     >
                       Remove
