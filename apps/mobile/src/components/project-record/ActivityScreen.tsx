@@ -23,6 +23,7 @@ import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { color, size, space } from '@/theme';
 import { ACTIVITY, ACTIVITY_ICON, activityText } from './activity-copy';
 import { HOME_SCREEN } from './copy';
+import { useRecordCopy } from './job-words-copy';
 import { jobHref } from '@/lib/project-routes';
 
 type Filter = 'all' | ProjectActivityGroup;
@@ -50,6 +51,7 @@ function byDay(items: readonly ProjectActivityItem[]) {
  * joining belong to the home project and have no events on a job (ACTIVITY.md, "Not covered yet").
  */
 export function ActivityScreen({ id }: { id: string }) {
+  const copy = useRecordCopy();
   const offline = useIsOffline();
   // Coming back online reads again; going offline falls back to the saved copy.
   const { data, error, reload, setData } = useLoad(
@@ -112,7 +114,7 @@ export function ActivityScreen({ id }: { id: string }) {
                 body={ACTIVITY.nothingLoadedBody}
                 action={
                   <Button
-                    label={ACTIVITY.backToProject}
+                    label={copy.ACTIVITY.backToProject}
                     variant="secondary"
                     fullWidth={false}
                     onPress={back}
@@ -184,7 +186,7 @@ export function ActivityScreen({ id }: { id: string }) {
           <Tabs
             tabs={FILTERS.map((key) => ({
               key,
-              label: key === 'all' ? ACTIVITY.filterAll : ACTIVITY.filters[key],
+              label: key === 'all' ? ACTIVITY.filterAll : copy.ACTIVITY.filters[key],
             }))}
             value={filter}
             onChange={setFilter}
@@ -237,7 +239,8 @@ export function ActivityScreen({ id }: { id: string }) {
 }
 
 function ActivityRow({ item, first }: { item: ProjectActivityItem; first: boolean }) {
-  const text = activityText(item);
+  const copy = useRecordCopy();
+  const text = activityText(item, copy.jobs);
   const time = formatTime(item.created_at);
   return (
     <View
