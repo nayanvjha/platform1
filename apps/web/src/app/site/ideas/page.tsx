@@ -41,22 +41,35 @@ export default async function IdeasPage({
   const filtered = Object.keys(bands).length > 0;
   return (
     <article className={styles.page}>
-      <header>
-        <h1 className="t-display">{C.title}</h1>
+      <header className={styles.head}>
+        <h1 className="t-title-1">{C.title}</h1>
         <p>{C.lede}</p>
       </header>
       <BandLinks bands={bands} cities={cities} />
       {res.kind !== 'ok' ? (
-        <p role="status">{C.failed}</p>
+        <p role="status" className={styles.status}>
+          {C.failed}
+          {/* The same address again: a plain link, so it works without script. */}
+          <a href={ideasHref(bands, cursor)} className={styles.link}>
+            {C.retry}
+          </a>
+        </p>
       ) : res.data.data.length === 0 ? (
-        <p role="status">
-          {C.empty} {filtered ? <Link href="/ideas">{C.clear}</Link> : null}
+        <p role="status" className={styles.status}>
+          {C.empty}{' '}
+          {filtered ? (
+            <Link href="/ideas" className={styles.link}>
+              {C.clear}
+            </Link>
+          ) : null}
         </p>
       ) : (
         <>
           <IdeasGrid ideas={res.data.data} />
           {res.data.next_cursor ? (
-            <Link href={ideasHref(bands, res.data.next_cursor)}>{C.more}</Link>
+            <Link href={ideasHref(bands, res.data.next_cursor)} className={styles.link}>
+              {C.more}
+            </Link>
           ) : null}
         </>
       )}
