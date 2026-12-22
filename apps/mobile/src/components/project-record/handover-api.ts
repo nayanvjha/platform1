@@ -17,6 +17,7 @@ import { api, ApiError } from '@/lib/api';
 import { recordProblemOf } from '@/lib/project-record';
 import { HANDOVER } from './handover-copy';
 import { dateInWords } from './milestone-copy';
+import { jobHref } from '@/lib/project-routes';
 
 /**
  * The structured handover (Scenario 2 W4.02): the typed calls PR-06 makes and the small pure helpers
@@ -99,12 +100,12 @@ export function closureHref(
   item: Pick<ClosureItem, 'kind' | 'id'>,
 ): string | null {
   if (item.kind === 'issue_accepted')
-    return item.id ? `/record/${projectId}/issues/${item.id}` : `/record/${projectId}/issues`;
+    return item.id ? jobHref(projectId, ['issues', item.id]) : jobHref(projectId, ['issues']);
   if (item.kind === 'milestone_confirmed')
     return item.id
-      ? `/record/${projectId}/milestones/${item.id}`
-      : `/record/${projectId}/milestones`;
-  if (item.kind === 'estimate_accepted') return `/record/${projectId}`;
+      ? jobHref(projectId, ['milestones', item.id])
+      : jobHref(projectId, ['milestones']);
+  if (item.kind === 'estimate_accepted') return jobHref(projectId);
   return null;
 }
 
@@ -177,8 +178,8 @@ export function outstandingHref(
   kind: 'issue_open' | 'milestone_open' | 'line_unchecked' | 'line_not_done',
   refId: string,
 ): string | null {
-  if (kind === 'issue_open') return `/record/${projectId}/issues/${refId}`;
-  if (kind === 'milestone_open') return `/record/${projectId}/milestones/${refId}`;
+  if (kind === 'issue_open') return jobHref(projectId, ['issues', refId]);
+  if (kind === 'milestone_open') return jobHref(projectId, ['milestones', refId]);
   return null;
 }
 
@@ -190,13 +191,13 @@ export function blockingHref(
 ): string | null {
   switch (b.reason) {
     case 'open_issue':
-      return b.ref_id ? `/record/${projectId}/issues/${b.ref_id}` : `/record/${projectId}/issues`;
+      return b.ref_id ? jobHref(projectId, ['issues', b.ref_id]) : jobHref(projectId, ['issues']);
     case 'change_waiting':
       return sentVersion !== null
-        ? `/record/${projectId}/changes/${sentVersion}`
-        : `/record/${projectId}`;
+        ? jobHref(projectId, ['changes', sentVersion])
+        : jobHref(projectId);
     case 'no_accepted_estimate':
-      return `/record/${projectId}`;
+      return jobHref(projectId);
     default:
       return null;
   }

@@ -40,7 +40,7 @@ import {
   screenText,
 } from '@tatva/core';
 import { estimateStaleness, libraryMaterial, planBoq, upgradePlan } from '@tatva/design';
-import { type DbHandle } from '@tatva/db';
+import { blockedBetweenSql, type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -1202,7 +1202,9 @@ export class ProjectRecordService {
         JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
        WHERE p.id = ${planId} AND p.deleted_at IS NULL
          AND EXISTS (SELECT 1 FROM projects j
+                      JOIN professionals pr ON pr.id = j.professional_id
                       WHERE j.id = ${jobId}
+                        AND NOT ${sql.raw(blockedBetweenSql('j.homeowner_user_id', 'pr.user_id'))}
                         AND (j.home_project_id IS NOT NULL
                              OR EXISTS (SELECT 1 FROM plan_shares s
                                          WHERE s.conversation_id = j.conversation_id AND s.plan_id = p.id

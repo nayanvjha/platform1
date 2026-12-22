@@ -19,6 +19,7 @@ import { Dialog } from '../Overlays';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
+import { projectHref } from '@/lib/project-routes';
 
 type State =
   | { kind: 'loading' }
@@ -123,7 +124,7 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
       await spineApi.removeAsset(projectId, a.id);
       setAsking(false);
       if (router.canGoBack()) router.back();
-      else router.replace(`/home-projects/${projectId}?view=files` as never);
+      else router.replace(projectHref(projectId, { view: 'files' }));
     } catch {
       setAsking(false);
       setFailed(SPINE_COPY.removeFailed);
