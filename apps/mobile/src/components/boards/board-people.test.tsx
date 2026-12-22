@@ -1,0 +1,122 @@
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import type * as ApiModule from '@/lib/api';
+import { ToastProvider } from '../Overlays';
+import { wrap } from '../canvas/test-utils';
+import { BoardPeople } from './BoardPeople';
+
+type RequestOpts = { method?: string; body?: unknown };
+const mockRequest = jest.fn<Promise<unknown>, [string, RequestOpts?]>();
+jest.mock('@/lib/api', () => {
+  const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
+  return {
+    ...actual,
+    api: { request: (path: string, opts?: RequestOpts) => mockRequest(path, opts) },
+  };
+});
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+
+const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
+const BOARD = uuid(1);
+const OWNER = { user_id: uuid(2), name: 'Asha Iyer', role: 'owner', status: 'active' };
+const RAVI = { user_id: uuid(3), name: 'Ravi Iyer', role: 'editor', status: 'active' };
+const members = (viewer: string, list: object[]) => ({
+  board_id: BOARD,
+  viewer_role: viewer,
+  members: list.map((m) => ({ is_professional: false, ...m })),
+});
+const flush = async () => {
+  await act(async () => {
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+  });
+};
+const show = async () => {
+  wrap(
+    <ToastProvider>
+      <BoardPeople boardId={BOARD} offline={false} />
+    </ToastProvider>,
+  );
+  await flush();
+};
+
+beforeEach(() => mockRequest.mockReset());
+
+describe('BoardPeople (PT-05)', () => {
+  it('the owner sees each person with the role in words and invites family by phone', async () => {
+    mockRequest.mockImplementation((path, opts) =>
+      Promise.resolve(
+        opts?.method === 'POST' ? { status: 'sent' } : members('owner', [OWNER, RAVI]),
+      ),
+    );
+    await show();
+    expect(screen.getByLabelText('Asha Iyer, Owner')).toBeTruthy();
+    expect(screen.getByLabelText('Ravi Iyer, Can edit')).toBeTruthy();
+    fireEvent.changeText(screen.getByTestId('board-people-phone'), '98765 43210');
+    fireEvent.press(screen.getByTestId('board-people-role-viewer'));
+    fireEvent.press(screen.getByTestId('board-people-invite'));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/boards/${BOARD}/members`,
+      expect.objectContaining({ method: 'POST', body: { phone: '98765 43210', role: 'viewer' } }),
+    );
+    expect(
+      screen.getByText('Invitation sent. They will see it when they open Tatva.'),
+    ).toBeTruthy();
+  });
+
+  it('a collaborator sees the people but cannot invite, change or remove', async () => {
+    mockRequest.mockResolvedValue(members('viewer', [OWNER, RAVI]));
+    await show();
+    expect(screen.getByLabelText('Ravi Iyer, Can edit')).toBeTruthy();
+    expect(screen.queryByTestId('board-people-invite')).toBeNull();
+    expect(screen.queryByText('Remove Ravi Iyer')).toBeNull();
+  });
+
+  it('the owner removes a person', async () => {
+    mockRequest.mockImplementation((_path, opts) =>
+      Promise.resolve(opts?.method === 'DELETE' ? undefined : members('owner', [OWNER, RAVI])),
+    );
+    await show();
+    fireEvent.press(screen.getByText('Remove Ravi Iyer'));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/boards/${BOARD}/members/${RAVI.user_id}`,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
+});
+
+describe('BoardPeople part 2 (PT-05)', () => {
+  it('adds a designer from the conversations as a commenter or editor', async () => {
+    mockRequest.mockImplementation((_path, opts) =>
+      Promise.resolve(opts?.method === 'POST' ? { status: 'sent' } : members('owner', [OWNER])),
+    );
+    wrap(
+      <ToastProvider>
+        <BoardPeople
+          boardId={BOARD}
+          offline={false}
+          designers={[{ professionalId: uuid(9), name: 'Studio Kiran' }]}
+        />
+      </ToastProvider>,
+    );
+    await flush();
+    fireEvent.press(screen.getByTestId(`board-people-designer-${uuid(9)}`));
+    fireEvent.press(screen.getByTestId('board-people-designer-role-editor'));
+    fireEvent.press(screen.getByTestId('board-people-add-designer'));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/boards/${BOARD}/members`,
+      expect.objectContaining({ body: { professional_id: uuid(9), role: 'editor' } }),
+    );
+  });
+
+  it('with no conversations it says how to add a designer', async () => {
+    mockRequest.mockResolvedValue(members('owner', [OWNER]));
+    await show();
+    expect(
+      screen.getByText('Start a conversation with a professional first, then add them here.'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('board-people-add-designer')).toBeNull();
+  });
+});

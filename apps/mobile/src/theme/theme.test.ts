@@ -4,7 +4,7 @@ import { workspaceColor } from './workspace';
 
 describe('native theme', () => {
   it('maps semantic colours straight from the tokens', () => {
-    expect(color.actionPrimary).toBe(tokens.color.brand);
+    expect(color.actionPrimary).toBe(tokens.color['ink-1']);
     expect(color.bgPage).toBe(tokens.color['chalk-1']);
     expect(color.textPrimary).toBe(tokens.color['ink-1']);
   });
@@ -27,21 +27,19 @@ describe('native theme', () => {
     expect(typography.eyebrow.textTransform).toBe('uppercase');
   });
 
-  it('workspace colours have the same keys as color and come from the scoped theme (D-ARD-03)', () => {
+  it('workspace colours have the same keys as color and equal it: forest retired (D-UX-01b)', () => {
     expect(Object.keys(workspaceColor)).toEqual(Object.keys(color));
-    expect(workspaceColor.bgPage).toBe(tokens.color['ws-ivory']);
-    expect(workspaceColor.actionPrimary).toBe(tokens.color['ws-green']);
-    expect(workspaceColor.textOnAction).toBe(tokens.color['ws-ivory']);
-    expect(workspaceColor.borderSelected).toBe(tokens.color['ws-gold-deep']);
+    expect(workspaceColor).toEqual(color);
+    expect(Object.values(workspaceColor)).not.toContain(tokens.color['ws-green']);
     expect(Object.values(workspaceColor)).not.toContain(tokens.color['ws-gold']);
   });
 
-  it('no existing color value changed (ivory and bronze before the workspace theme)', () => {
+  it('no color value changed except the D-UX-01 ink action roles (21 Dec 2026)', () => {
     expect({ ...color }).toEqual(BASE_COLOR);
   });
 });
 
-/** `color` as it was on main ae2edd80, before the Tatva AI Redesign workspace theme. */
+/** `color` as it was on main ae2edd80, before the Tatva AI Redesign workspace theme, with the D-UX-01 ink action roles. */
 const BASE_COLOR = {
   bgPage: '#F9F6EE',
   bgSubtle: '#F3EEE4',
@@ -55,26 +53,26 @@ const BASE_COLOR = {
   textTertiary: '#6B675F',
   textDisabled: '#A69C90',
   textLink: '#7D5D2E',
-  textOnAction: '#FFFFFF',
+  textOnAction: '#F9F6EE',
   textOnInverse: '#FFFFFF',
   borderSubtle: '#E3DCD0',
   borderDefault: '#CFC6B8',
-  actionPrimary: '#7D5D2E',
-  actionPrimaryPressed: '#6E5228',
+  actionPrimary: '#1E1D1A',
+  actionPrimaryPressed: '#4A453E',
   focusRing: '#7D5D2E',
   borderControl: '#7C7466',
   borderStrong: '#1E1D1A',
   borderSelected: '#7D5D2E',
   borderError: '#8E1B33',
-  actionPrimaryHover: '#8A6A3C',
+  actionPrimaryHover: '#4A453E',
   actionSecondaryBorder: '#CFC6B8',
   actionTertiaryText: '#7D5D2E',
   actionTertiaryBgHover: '#F5EFE4',
   destructiveText: '#8E1B33',
   destructiveBg: '#8E1B33',
   destructiveBgSoft: '#F5DBD4',
-  selectedBg: '#7D5D2E',
-  selectedText: '#FFFFFF',
+  selectedBg: '#1E1D1A',
+  selectedText: '#F9F6EE',
   focusHalo: '#EFE6D6',
   successText: '#2E7256',
   successBg: '#DBEDE3',

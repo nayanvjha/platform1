@@ -8,13 +8,18 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   BoardItemsMove,
   BoardSearchBody,
   BoardSectionCreate,
   BoardSectionPatch,
+  FileItemInRoom,
+  SectionSuggestionQuery,
   type BoardFacets,
+  type FiledItem,
+  type SectionSuggestion,
   type BoardSearchResult,
   type BoardSections,
 } from '@tatva/contracts';
@@ -101,6 +106,30 @@ export class BoardSectionsController {
     @Param('sectionId', uuid) sectionId: string,
   ): Promise<BoardSections> {
     return this.sections.remove(actor, id, sectionId);
+  }
+
+  /** PT-04: the section a saved idea would go into, from its room (404 while off). */
+  @Get('sections/suggest')
+  @Access(READ)
+  suggest(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+    @Query(new ZodPipe(SectionSuggestionQuery)) query: SectionSuggestionQuery,
+  ): Promise<SectionSuggestion> {
+    return this.sections.suggestFor(actor, id, query.room_type);
+  }
+
+  /** PT-04: files one item in the room's section, making it first when needed (404 while off). */
+  @Post('sections/file-item')
+  @HttpCode(200)
+  @Access(WRITE)
+  @RateLimit(L32)
+  fileItem(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+    @Body(new ZodPipe(FileItemInRoom)) body: FileItemInRoom,
+  ): Promise<FiledItem> {
+    return this.sections.fileInRoom(actor, id, body);
   }
 
   @Post('items/move')

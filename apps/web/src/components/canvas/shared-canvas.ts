@@ -37,3 +37,7 @@ export const SHARED_CANVAS_PALETTE_DARK: scene.CanvasPalette = {
 
 export const sharedFileSrc = (token: string, fileId: string) =>
   `/api/v1/shared/canvas/${encodeURIComponent(token)}/files/${encodeURIComponent(fileId)}?variant=display`;
+
+/** MB-09: the presentation view of a shared link: only with the switch on and `?present=1`. */
+export const presentMode = (switchOn: boolean, param: string | string[] | undefined): boolean =>
+  switchOn && (Array.isArray(param) ? param[0] : param) === '1';

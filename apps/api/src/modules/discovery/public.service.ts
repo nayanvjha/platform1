@@ -25,6 +25,7 @@ import {
 import {
   categoryListedSql,
   imagePublicSql,
+  professionalCompleteSql,
   professionalPublicSql,
   projectPublicSql,
   readyImageSql,
@@ -129,7 +130,7 @@ export class PublicService {
     if (!PublicSlug.safeParse(slug).success || isReservedSlug(slug)) throw notFound();
     const sql = this.db.sql;
     const row = await this.profileRow(
-      sql`pr.slug = ${slug} AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`,
+      sql`pr.slug = ${slug} AND ${sql.unsafe(await this.listedSql())}`,
     );
     if (!row) return this.moved(slug);
     return this.toProfile(actor, row);
@@ -152,6 +153,18 @@ export class PublicService {
       banner: PROFILE_PREVIEW_BANNER,
       profile: await this.toProfile(actor, row),
     };
+  }
+
+  /** HZ-02 part 3: `mvx_pro_gate` lists only profiles meeting the published minimum. */
+  private async gateOn(): Promise<boolean> {
+    const g = SETTING.mvxProGateFeatures;
+    return (await this.settings.get(g.key, g.schema)).enabled;
+  }
+
+  /** The profile is listed: public (verified, active) and, while the gate is on, complete. */
+  private async listedSql(): Promise<string> {
+    const pub = professionalPublicSql('pr', 'u');
+    return (await this.gateOn()) ? `(${pub} AND ${professionalCompleteSql('pr')})` : pub;
   }
 
   private async profileRow(where: PendingQuery<Row[]>): Promise<ProfileRow | undefined> {
@@ -258,7 +271,7 @@ export class PublicService {
     const sql = this.db.sql;
     const [row] = await sql<{ slug: string }[]>`
       SELECT pr.slug FROM professionals pr JOIN users u ON u.id = pr.user_id
-       WHERE ${slug} = ANY(pr.previous_slugs) AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`;
+       WHERE ${slug} = ANY(pr.previous_slugs) AND ${sql.unsafe(await this.listedSql())}`;
     if (!row) throw notFound();
     return { canonicalSlug: row.slug };
   }
@@ -294,7 +307,7 @@ export class PublicService {
                 FROM professional_rates r WHERE r.professional_id = pr.id) AS rates
         FROM professionals pr
         JOIN users u ON u.id = pr.user_id
-       WHERE pr.slug = ${slug} AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`;
+       WHERE pr.slug = ${slug} AND ${sql.unsafe(await this.listedSql())}`;
     if (!row) return this.moved(slug);
     if (!row.shown) throw notFound();
     return {
@@ -622,6 +635,7 @@ export class PublicService {
         yearsMin: null,
         text: null,
         viewerId: userId,
+        completeOnly: await this.gateOn(),
       },
       null,
       10,

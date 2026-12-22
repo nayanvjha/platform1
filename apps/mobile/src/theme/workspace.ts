@@ -2,10 +2,10 @@ import { tokens } from '@tatva/tokens';
 import { type color } from './index';
 
 /**
- * AI Redesign workspace colours (D-ARD-03, prompt 02): forest green, ivory and antique gold,
- * built from the scoped `tokens.theme.workspace` set. Same keys as `color` in ./index, so a
- * workspace screen swaps `color` for `workspaceColor` with no other edits. Not used by any
- * screen yet (P04B wires it into the workspace routes only). Gold is never text on a light ground.
+ * Tatva AI workspace colours, built from the scoped `tokens.theme.workspace` set. Same keys as
+ * `color` in ./index. Atelier Refined (D-UX-01b, 21 Dec 2026) retired the forest-green identity
+ * (D-ARD-03): every leaf now equals the semantic role, so the workspace reads as the rest of Tatva.
+ * The export names stay so the workspace screens need no edits.
  */
 const s = tokens.theme.workspace;
 

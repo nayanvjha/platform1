@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import { AccessibilityInfo, Animated, BackHandler, Text } from 'react-native';
+import { AccessibilityInfo, Animated, BackHandler, ScrollView, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   WorkspaceSheet,
@@ -132,5 +132,65 @@ describe('WorkspaceSheet (04B)', () => {
     action('increment');
     expect(timing).not.toHaveBeenCalled();
     expect(snapNow()).toBe('half');
+  });
+});
+
+describe('AI-08 follow-up: the conversation sheet shows its newest message', () => {
+  function Chat({ follow, initial = 'peek' }: { follow: boolean; initial?: SheetSnap }) {
+    const [snap, setSnap] = useState<SheetSnap>(initial);
+    return (
+      <SafeAreaProvider initialMetrics={metrics}>
+        <WorkspaceSheet snap={snap} onSnap={setSnap} footer={<Text>Send</Text>} followEnd={follow}>
+          <Text>Oldest message</Text>
+          <Text>Newest reply</Text>
+        </WorkspaceSheet>
+      </SafeAreaProvider>
+    );
+  }
+  // The prototype spy can outlive a test, so each test starts it from zero calls.
+  const scrolled = () => {
+    const spy = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    spy.mockClear();
+    return spy;
+  };
+  const size = (h: number) =>
+    fireEvent(screen.getByTestId('ws-sheet-scroll'), 'contentSizeChange', 390, h);
+  const scrollTo = (y: number) =>
+    fireEvent.scroll(screen.getByTestId('ws-sheet-scroll'), {
+      nativeEvent: {
+        contentOffset: { x: 0, y },
+        layoutMeasurement: { width: 390, height: 400 },
+        contentSize: { width: 390, height: 2000 },
+      },
+    });
+
+  it('opening the sheet goes to the newest message, and a new reply keeps it there', () => {
+    const end = scrolled();
+    render(<Chat follow />);
+    expect(end).not.toHaveBeenCalled();
+    act(() => fireEvent.press(screen.getByTestId('ws-sheet-handle')));
+    expect(end).toHaveBeenCalledTimes(1);
+    size(2400);
+    expect(end).toHaveBeenCalledTimes(2);
+  });
+
+  it('a member reading older messages is not pulled down by a new reply', () => {
+    const end = scrolled();
+    render(<Chat follow initial="full" />);
+    end.mockClear();
+    scrollTo(200);
+    size(2400);
+    expect(end).not.toHaveBeenCalled();
+    scrollTo(1600);
+    size(2600);
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it('a sheet of settings (not a conversation) never jumps', () => {
+    const end = scrolled();
+    render(<Chat follow={false} initial="full" />);
+    size(2400);
+    act(() => fireEvent.press(screen.getByTestId('ws-sheet-handle')));
+    expect(end).not.toHaveBeenCalled();
   });
 });

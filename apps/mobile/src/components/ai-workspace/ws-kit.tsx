@@ -1,7 +1,7 @@
 /*
  * 05-DESIGN-SYSTEM.md section 9 on the phone: the small themed controls every workspace screen in
- * 02-SCREEN-SPECS.md uses (sections 1 to 4). They read `workspaceColor` (forest green, ivory and
- * antique gold, D-ARD-03), never the app's `color`, so the rest of Tatva is unchanged. Gold is never
+ * 02-SCREEN-SPECS.md uses (sections 1 to 4). They read `workspaceColor`, which since D-UX-01b (21 Dec 2026)
+ * equals the app's semantic roles: the forest-green identity (D-ARD-03) is retired. Gold is never
  * text; selected states also change weight and add a check mark (gold rule 4).
  */
 
@@ -53,7 +53,7 @@ export function WsText({
   );
 }
 
-/** Workspace button: primary (green), secondary (gold-deep outline on ivory) or tertiary. */
+/** Workspace button: primary (ink, 05c), secondary (outline on ivory) or tertiary. */
 export function WsButton({
   label,
   onPress,

@@ -216,7 +216,7 @@ export class StudioService {
         filters.styles.length > 0 ||
         filters.realOnly === true,
     });
-    return { data: page.map((r) => this.toDesign(r)), next_cursor: next };
+    return { data: await this.withSource(page.map((r) => this.toDesign(r))), next_cursor: next };
   }
 
   async detail(actor: Actor | undefined, id: string): Promise<StudioDesignDetail> {
@@ -245,12 +245,15 @@ export class StudioService {
       weight: c.weight,
       name: families.length > 0 ? familyName(hexToLab(c.hex), families) : null,
     }));
-    const design = this.toDesign(row);
+    const [design, ...relatedDesigns] = await this.withSource([
+      this.toDesign(row),
+      ...related.map((r) => this.toDesign(r)),
+    ]);
     return {
-      ...design,
+      ...design!,
       colours,
-      related: related.map((r) => this.toDesign(r)),
-      ...(await declaredAiField(this.db, this.settings, design.idea.image.file_id)),
+      related: relatedDesigns,
+      ...(await declaredAiField(this.db, this.settings, design!.idea.image.file_id)),
     };
   }
 
@@ -300,7 +303,23 @@ export class StudioService {
         filters.styles.length > 0 ||
         filters.realOnly === true,
     });
-    return { data: items, next_cursor: next };
+    const ideaItems = items.flatMap((it) => (it.kind === 'idea_design' ? [it.design] : []));
+    const labelled = await this.withSource(ideaItems);
+    let n = 0;
+    return {
+      data: items.map((it) => (it.kind === 'idea_design' ? { ...it, design: labelled[n++]! } : it)),
+      next_cursor: next,
+    };
+  }
+
+  /**
+   * PT-03 (FR-1): a design's idea carries the same `source` label as on Ideas, from the one
+   * `ideaSourceLabel` rule via `IdeasService.withSource` (same switch, same client feature), so a
+   * staging sample reads "Licensed photograph" on the tile, the Studio detail and the idea screen.
+   */
+  private async withSource<T extends StudioDesign>(designs: T[]): Promise<T[]> {
+    const ideas = await this.ideas.withSource(designs.map((d) => d.idea));
+    return designs.map((d, i) => ({ ...d, idea: ideas[i] ?? d.idea }));
   }
 
   /**
