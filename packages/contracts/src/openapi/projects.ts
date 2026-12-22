@@ -7,6 +7,7 @@ import {
   ProjectAssetCreate,
   HomeProjectFromBoards,
   HomeProjectFromBoardsResult,
+  ProjectSavedNotes,
   ProjectAssetList,
   ProjectAssetListQuery,
   ProjectAssetPatch,
@@ -278,6 +279,21 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     request: { params: project },
     responses: {
       200: ok('Project progress', registry.register('ProjectProgress', ProjectProgress)),
+      404: error('FEATURE_OFF, PROJECT_NOT_FOUND'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/home-projects/{id}/saved-notes',
+    operationId: 'readProjectSavedNotes',
+    summary:
+      'UX-06: the caller’s own notes on the saves of their boards linked to this project, newest first, at most 20; read from the boards, never copied; other people’s notes are left out',
+    tags,
+    security,
+    request: { params: project },
+    responses: {
+      200: ok('Saved notes', registry.register('ProjectSavedNotes', ProjectSavedNotes)),
       404: error('FEATURE_OFF, PROJECT_NOT_FOUND'),
       429: limited,
     },

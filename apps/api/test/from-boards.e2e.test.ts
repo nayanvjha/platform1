@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { ErrorEnvelope, HomeProjectFromBoardsResult, ProjectAssetList } from '@tatva/contracts';
+import {
+  ErrorEnvelope,
+  HomeProjectFromBoardsResult,
+  ProjectAssetList,
+  ProjectSavedNotes,
+} from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
@@ -157,6 +162,33 @@ describe('POST /home-projects/from-boards (UX-06)', () => {
     await get(me.token, `/boards/${b}`).expect(200);
     const refused = await get(other.token, `/boards/${b}`).expect(404);
     expect(codeOf(refused.body)).toBe('BOARD_NOT_FOUND');
+  });
+
+  it('reads back the notes on linked saves, whole, to their writer only (FR-7)', async () => {
+    const long = `Warm light ${'x'.repeat(260)}`;
+    const b = await boardOf(me, 'Noted', 3);
+    const loose = await boardOf(me, 'Not linked', 1);
+    const items = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM board_items WHERE board_id = ${b} ORDER BY id`;
+    await h.db.sql`UPDATE board_items SET item_note = ${long} WHERE id = ${items[0]!.id}`;
+    await h.db.sql`UPDATE board_items SET item_note = 'The arch' WHERE id = ${items[1]!.id}`;
+    await h.db.sql`UPDATE board_items SET item_note = 'Elsewhere' WHERE board_id = ${loose}`;
+    const made = HomeProjectFromBoardsResult.parse(
+      (await post(me.token, { board_ids: [b] }).expect(201)).body,
+    );
+    const read = (t: string) =>
+      request(server()).get(`${API}/home-projects/${made.project_id}/saved-notes`).set(bearer(t));
+    const mine = ProjectSavedNotes.parse((await read(me.token).expect(200)).body);
+    expect(mine.notes.map((n) => n.note).sort()).toEqual(['The arch', long]);
+    expect(codeOf((await read(other.token).expect(404)).body)).toBe('PROJECT_NOT_FOUND');
+    await h.db.sql`
+      INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+      VALUES (${made.project_id}, ${other.userId}, 'editor', 'active', ${me.userId})`;
+    expect(ProjectSavedNotes.parse((await read(other.token).expect(200)).body).notes).toEqual([]);
+    await h.db.sql`
+      UPDATE project_assets SET deleted_at = now()
+       WHERE project_id = ${made.project_id} AND board_id = ${b}`;
+    expect(ProjectSavedNotes.parse((await read(me.token).expect(200)).body).notes).toEqual([]);
   });
 
   it('is 404 while smc_journey is off', async () => {
