@@ -70,6 +70,8 @@ if (ahsStaging) {
 const ahsStagingOut = ahsStaging
   ? stagingOut(process.env.AHS_STAGING_OUT, repoRootFrom(process.cwd()))
   : undefined;
+// UX-08: MEMBER_E2E=on turns on the member shell fixtures for member-shell.spec.ts only.
+const member = process.env.MEMBER_E2E === 'on';
 const REAL_API_SPECS = /real-api\/.*\.spec\.ts$/;
 // A failed real-API flow keeps its trace beside the API and worker logs (the local-ci report).
 const realApiOut = process.env.REAL_API_LOG_DIR
@@ -141,6 +143,7 @@ export default defineConfig({
                 ...(process.env.JOURNEY_E2E === 'on' ? { STUB_JOURNEY: 'on' } : {}),
                 ...(canvas ? { STUB_CANVAS: 'on' } : {}),
                 ...(navV3 ? { STUB_NAV_V3: 'on' } : {}),
+                ...(member ? { STUB_MEMBER: 'on' } : {}),
                 ...(process.env.CANVAS_POLISH === 'on' ? { STUB_CANVAS_POLISH: 'on' } : {}),
               },
               url: 'http://127.0.0.1:4100/healthz',
@@ -167,7 +170,7 @@ export default defineConfig({
                 // BF-081 (DS-008): web sign-in on in the test server whenever the plan specs run. With no
                 // API behind /api the studio reads it as unavailable and nothing about accounts appears;
                 // plan-account-save stubs the API in the browser.
-                ...(planStudio || aiWorkspace || spine || canvas || proHome || directory
+                ...(planStudio || aiWorkspace || spine || canvas || proHome || directory || member
                   ? { WEB_MEMBER_SIGNIN: 'on' }
                   : {}),
               },

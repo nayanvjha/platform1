@@ -8,6 +8,13 @@ import { breakpoint, size, space, typography } from '@/theme';
 export const MASONRY_OUTER = space[16];
 export const MASONRY_GAP = space[12];
 
+/**
+ * Atelier Refined (PT-03): the Ideas photo grid stands on the page gutter, in line with the words
+ * above it, with a thin line of page between its columns. Other grids keep the values above.
+ */
+export const THIN_GUTTER = space[4];
+export const THIN_OUTER = size.gutter;
+
 /** Width over height, clamped to 3:4 (portrait) and 4:3 (landscape): prompt 60 §60.5. */
 export const MIN_ASPECT = 3 / 4;
 export const MAX_ASPECT = 4 / 3;
@@ -28,8 +35,9 @@ export function clampAspect(width: number, height: number): number {
   return Math.min(MAX_ASPECT, Math.max(MIN_ASPECT, width / height));
 }
 
-export function columnWidth(windowWidth: number, columns: number): number {
-  const inner = windowWidth - MASONRY_OUTER * 2 - MASONRY_GAP * (columns - 1);
+export function columnWidth(windowWidth: number, columns: number, thin = false): number {
+  const [outer, gap] = thin ? [THIN_OUTER, THIN_GUTTER] : [MASONRY_OUTER, MASONRY_GAP];
+  const inner = windowWidth - outer * 2 - gap * (columns - 1);
   return Math.max(0, inner / columns);
 }
 

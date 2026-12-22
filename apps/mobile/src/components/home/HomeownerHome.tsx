@@ -526,7 +526,8 @@ export function HomeownerHome() {
         ) : undefined
       }
       refreshing={read.status === 'loading' && !!feed}
-      onRefresh={offline ? undefined : retry}
+      onRefresh={retry}
+      refreshDisabled={offline}
     >
       {heroLine ? (
         <Text variant="bodyLg" tone="secondary" style={styles.line}>

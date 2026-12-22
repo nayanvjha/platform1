@@ -1,0 +1,180 @@
+/* UX-08 Account: serif section heads, hairlines between, an anchor list on the left from 1024 px. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-24);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-24);
+  align-items: start;
+}
+
+.anchors ul,
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.anchors ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--tv-space-16);
+}
+
+.anchors a,
+.sections p > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
+  color: var(--tv-text-primary);
+}
+
+/* The side list is quiet text; the current section is ink, medium and marked by a rule. */
+.anchors a {
+  padding-left: var(--tv-space-12);
+  color: var(--tv-text-secondary);
+  text-decoration: none;
+  border-left: var(--tv-border-width-indicator) solid transparent;
+}
+
+.anchors a:hover {
+  color: var(--tv-text-primary);
+}
+
+.anchors a[aria-current] {
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-font-weight-medium);
+  border-left-color: var(--tv-border-selected);
+}
+
+/* One spacing inside a section: the gap, not the browser's paragraph margins on top of it. */
+.sections p {
+  margin: 0;
+}
+
+.sections {
+  max-width: var(--tv-layout-reading-max);
+  min-width: 0;
+}
+
+.sections section,
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tv-space-8);
+}
+
+.content {
+  align-self: stretch;
+}
+
+.content[hidden],
+.anchors[hidden] {
+  display: none;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--tv-target-min);
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.sections h2 {
+  align-self: stretch;
+}
+
+.choice {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-16);
+  min-height: var(--tv-target-min);
+  cursor: pointer;
+}
+
+.choice input {
+  width: var(--tv-space-24);
+  height: var(--tv-space-24);
+  flex: none;
+  accent-color: var(--tv-action-primary-bg);
+}
+
+.sections section {
+  padding: var(--tv-space-24) 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  scroll-margin-top: var(--tv-layout-nav-height);
+}
+
+.sections .subhead {
+  margin-top: var(--tv-space-16);
+}
+
+.rows {
+  align-self: stretch;
+}
+
+.rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-8) 0;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.seen,
+.muted {
+  color: var(--tv-text-secondary);
+}
+
+.seen {
+  display: block;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-12);
+}
+
+@media (max-width: 767px) {
+  .sections section {
+    padding: var(--tv-space-8) 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .columns {
+    grid-template-columns: var(--tv-layout-side-nav-width) minmax(0, 1fr);
+  }
+
+  .anchors {
+    position: sticky;
+    top: calc(var(--tv-layout-nav-height) + var(--tv-space-24));
+  }
+
+  .anchors ul {
+    flex-direction: column;
+  }
+}
+
+.sections section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}

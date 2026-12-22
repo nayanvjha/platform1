@@ -42,6 +42,8 @@ import { size, space } from '@/theme';
 
 const SCREEN = 'H-30';
 const ALL_TRADES = 'all';
+/** Widths of the trade chips while they load: "All trades", then longer names. */
+const CHIP_BONES = [size.target * 2, size.target * 3, size.target * 2.5] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** The homeowner's saved area (A-06, H-04), the starting point of the area pill. */
@@ -274,7 +276,8 @@ export function DiscoverView({
       title={title}
       appBar={rootBar}
       refreshing={r.refreshing}
-      onRefresh={offline ? undefined : r.refresh}
+      onRefresh={r.refresh}
+      refreshDisabled={offline}
     >
       {header}
       {/* D-P8-30: the Amendment A "Professionals | Shop" segment sits here, above the search. The
@@ -341,6 +344,31 @@ export function DiscoverView({
           onSelect={(id) => pickTrade(trades.value?.find((t) => t.id === id) ?? null)}
           disabled={locked}
         />
+      ) : trades.failed ? (
+        // The list below does not need the trades: one line, never blocks that stay grey.
+        <View style={styles.tradesFailed}>
+          <Text variant="small" tone="secondary" style={styles.flex}>
+            {DISCOVER.tradesFailed}
+          </Text>
+          <Button
+            label={DISCOVER.retry}
+            accessibilityLabel={DISCOVER.tradesRetry}
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            disabled={locked}
+            onPress={trades.retry}
+          />
+        </View>
+      ) : v3 ? (
+        // The shape of the filter line that replaces it: words in a row, not squares.
+        <Bones label="Loading trades">
+          <View style={styles.chipBones} testID="trade-chip-bones">
+            {CHIP_BONES.map((width) => (
+              <Bone key={width} width={width} height={size.target} round />
+            ))}
+          </View>
+        </Bones>
       ) : (
         <Bones label="Loading trades">
           <View style={styles.markBones}>
@@ -351,7 +379,7 @@ export function DiscoverView({
         </Bones>
       )}
       <View style={styles.heading}>
-        <Text variant="title3" accessibilityRole="header">
+        <Text variant="title2" accessibilityRole="header">
           {DISCOVER.heading(area?.name ?? null)}
         </Text>
         {(offline || r.fromCache) && r.loadedAt ? (
@@ -401,5 +429,8 @@ const styles = StyleSheet.create({
   zero: { gap: space[12], alignItems: 'stretch' },
   // Edge to edge, as the Ideas rooms are; the chips bring their own gutter.
   tradeRow: { marginHorizontal: -size.gutter },
+  // One line that runs off the edge, as the chips do.
+  chipBones: { flexDirection: 'row', gap: space[8], overflow: 'hidden', marginRight: -size.gutter },
+  tradesFailed: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   markBones: { flexDirection: 'row', justifyContent: 'space-between' },
 });

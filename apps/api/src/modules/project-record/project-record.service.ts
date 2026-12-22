@@ -60,6 +60,7 @@ import {
   type Runner,
 } from '../conversations/conversation-views';
 import { NTF, type InAppCopy } from '../notifications/catalogue';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { NotificationService } from '../notifications/notification.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
@@ -187,6 +188,7 @@ export class ProjectRecordService {
     private readonly flags: FeatureFlagsService,
     private readonly audit: AuditService,
     private readonly approvals: ApprovalsService,
+    private readonly flags: FeatureFlagsService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
@@ -436,7 +438,8 @@ export class ProjectRecordService {
       ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined)),
     };
     const actor = side === 'professional' ? proName : homeownerNameOf(row).name;
-    const body = projectEventFallbackText(kind, { actor, title: row.title });
+    const jobWords = await this.flags.isOn('mvx_project_words');
+    const body = projectEventFallbackText(kind, { actor, title: row.title, jobWords });
     const [message] = (await tx.execute(sql`
       INSERT INTO messages (conversation_id, sender_user_id, kind, body, card, client_msg_id, created_at)
       VALUES (${row.conversation_id}, ${actorUserId}, 'project_event', ${body}, ${JSON.stringify(card)}::jsonb,
@@ -461,12 +464,16 @@ export class ProjectRecordService {
     row: ProjectRow,
     to: ProjectSide,
     actorUserId: string,
-    copy: InAppCopy,
+    copy: InAppCopy | ((jobs: boolean) => InAppCopy),
     dedupeKey: string,
   ) {
+    // UX-07: one read decides both the stored notice and the push line.
+    const jobs = await this.flags.isOn('mvx_project_words');
+    const built = typeof copy === 'function' ? copy(jobs) : copy;
     await this.notifications.emit(tx, {
       userId: to === 'homeowner' ? row.homeowner_user_id : row.pro_user_id,
-      copy,
+      copy: built,
+      ...(jobs ? { push: { code: built.code, jobWords: true } } : {}),
       entity: { type: 'project', id: row.id },
       dedupeKey,
       actorUserId,
@@ -678,7 +685,7 @@ export class ProjectRecordService {
         row,
         other,
         me,
-        NTF.projectCancelled(row.title, row.id),
+        (jobs) => NTF.projectCancelled(row.title, row.id, jobs),
         `ntf75:${eventId}`,
       );
       await this.events.write(tx, { userId: me, role: side }, 'project_cancelled', {
@@ -1482,9 +1489,10 @@ export class ProjectRecordService {
         fresh,
         'homeowner',
         me,
-        draft.version === 1
-          ? NTF.projectProposed(proName, fresh.title, fresh.id)
-          : NTF.estimateToReview(proName, fresh.title, fresh.id, agreed),
+        (jobs) =>
+          draft.version === 1
+            ? NTF.projectProposed(proName, fresh.title, fresh.id, jobs)
+            : NTF.estimateToReview(proName, fresh.title, fresh.id, agreed),
         `ntf${draft.version === 1 ? 71 : 72}:${eventId}`,
       );
       const role = { userId: me, role: 'professional' as const };

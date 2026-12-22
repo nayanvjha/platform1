@@ -62,7 +62,7 @@ export function RequirementsSection({
       aria-labelledby="requirements-title"
       data-testid="requirements"
     >
-      <h2 id="requirements-title" className="t-title-3">
+      <h2 id="requirements-title" className="t-title-2">
         {REQUIREMENTS_COPY.title}
       </h2>
       {message ? (
@@ -71,31 +71,44 @@ export function RequirementsSection({
         </p>
       ) : null}
       {list.rows.length === 0 ? <p className={styles.muted}>{REQUIREMENTS_COPY.empty}</p> : null}
-      <ul>
-        {list.rows.map((r) => (
-          <li key={r.key} data-requirement={r.key} data-status={r.status}>
-            <strong>{REQUIREMENT_STATUS_LABELS[r.status]}:</strong> {r.label}. {r.reason}.
-            {r.source === 'board' && r.document_id ? (
-              <>
-                {' '}
-                <a href={`/canvas/${encodeURIComponent(r.document_id)}`} data-testid="from-board">
-                  See it on your board
-                </a>
-              </>
-            ) : null}
-            {r.assumed ? ` ${REQUIREMENTS_COPY.assumed}.` : ''}
-            {r.options.length ? <span className={styles.muted}> {r.options.join(' ')}</span> : null}
-            {canConfirm && r.confirmable && r.status !== 'met' && list.version ? (
-              <>
-                {' '}
-                <button type="button" onClick={() => void confirm(r.key)}>
-                  {REQUIREMENTS_COPY.confirm}
-                </button>
-              </>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+      {list.rows.length ? (
+        <ul className={styles.people}>
+          {list.rows.map((r) => (
+            <li
+              key={r.key}
+              className={styles.requirement}
+              data-requirement={r.key}
+              data-status={r.status}
+            >
+              <strong>{REQUIREMENT_STATUS_LABELS[r.status]}:</strong> {r.label}. {r.reason}.
+              {r.source === 'board' && r.document_id ? (
+                <>
+                  {' '}
+                  <a href={`/canvas/${encodeURIComponent(r.document_id)}`} data-testid="from-board">
+                    See it on your board
+                  </a>
+                </>
+              ) : null}
+              {r.assumed ? ` ${REQUIREMENTS_COPY.assumed}.` : ''}
+              {r.options.length ? (
+                <span className={styles.muted}> {r.options.join(' ')}</span>
+              ) : null}
+              {canConfirm && r.confirmable && r.status !== 'met' && list.version ? (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    className={styles.quiet}
+                    onClick={() => void confirm(r.key)}
+                  >
+                    {REQUIREMENTS_COPY.confirm}
+                  </button>
+                </>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }

@@ -438,6 +438,7 @@ export function VersionHistory({
             {t('ws.versions.compare_with', { a: nameOf(a), b: nameOf(b) })}
           </WsText>
           <BeforeAfter
+            captioned
             beforeId={a.file_id}
             afterId={b.file_id}
             afterLabel={nameOf(b)}

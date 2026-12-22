@@ -24,6 +24,7 @@ jest.mock('@/lib/latest-project', () => ({
   useLatestProjectLoad: () => ({ latest: mock.latest, loaded: mock.loaded, failed: mock.failed }),
 }));
 jest.mock('@/lib/home-next-step', () => ({
+  ...jest.requireActual<object>('@/lib/home-next-step'),
   useHomeNextStep: () => ({ load: mock.load, retry: jest.fn(), dismiss: mock.dismiss }),
 }));
 jest.mock('../States', () => ({

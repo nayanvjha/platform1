@@ -166,13 +166,21 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   'NTF-65': { title: 'You were invited to a board', body: 'Open Tatva to accept or decline.' },
 };
 
+/** UX-07: the fixed lines that say job while `mvx_project_words` is on. */
+const JOB_FIXED: Record<string, PushCopy> = {
+  'NTF-71': { title: 'A job estimate for you', body: 'Open Tatva to review it.' },
+  'NTF-73': { title: 'Your estimate was accepted', body: 'Open Tatva to see the job.' },
+  'NTF-74': { title: 'Changes asked on your estimate', body: 'Open Tatva to see the job.' },
+  'NTF-75': { title: 'A job was cancelled', body: 'Open Tatva to see the job.' },
+};
+
 /** The values a push may name (D-P11-03): display labels and fixed-list labels only. */
 export type PushInput =
   | { code: 'NTF-16'; homeownerFirstName: string; category: string | null; locality: string | null }
   | { code: 'NTF-17'; senderLabel: string; unread: number }
   | { code: 'NTF-18'; professionalLabel: string; reason: DeclineReasonCode }
   | { code: 'NTF-15'; projectTitle: string }
-  | { code: string };
+  | { code: string; jobWords?: boolean };
 
 /** The push for one notice, or null when its code never pushes. */
 export function pushCopy(input: PushInput): PushCopy | null {
@@ -210,7 +218,11 @@ export function pushCopy(input: PushInput): PushCopy | null {
       };
     }
     default:
-      return FIXED[input.code] ?? null;
+      return (
+        ((input as { jobWords?: boolean }).jobWords ? JOB_FIXED[input.code] : undefined) ??
+        FIXED[input.code] ??
+        null
+      );
   }
 }
 

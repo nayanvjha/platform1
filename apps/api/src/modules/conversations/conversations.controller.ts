@@ -168,6 +168,7 @@ export class ConversationsController {
 
   @Get(':id/messages')
   @Access(READ)
+  @WebSession()
   @RateLimit(L19)
   @WebSession()
   messages(

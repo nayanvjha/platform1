@@ -22,6 +22,7 @@ export const WEB_IDEAS_COPY = {
   filters: 'Filter by home, budget and size',
   city: 'City',
   filtersCity: 'Filter by city, home, budget and size',
+  retry: 'Try again',
   filtersHelp: 'Only projects the professional tagged are shown.',
   related: 'Related ideas',
   back: 'All ideas',
@@ -67,15 +68,17 @@ export function IdeaCard({ idea }: { idea: Idea }) {
           loading="lazy"
           className={styles.image}
         />
+        {/* As on the phone: where it came from, the room's name, then who made it. */}
         <span className={styles.meta}>
-          {/* PT-03: where the picture came from, while the server sends it. */}
-          {idea.source ? (
-            <span className={styles.sample} data-testid="idea-source">
-              {idea.source.label}
+          {idea.source || idea.is_sample ? (
+            <span className={`${styles.source} ${styles.sample}`}>
+              {/* PT-03: where the picture came from, while the server sends it. */}
+              {idea.source ? <span data-testid="idea-source">{idea.source.label}</span> : null}
+              {idea.is_sample ? <span>{WEB_IDEAS_COPY.sample}</span> : null}
             </span>
           ) : null}
+          <span className={styles.name}>{idea.project_title}</span>
           <span>{WEB_IDEAS_COPY.byAt(idea.professional.display_name, idea.place)}</span>
-          {idea.is_sample ? <span className={styles.sample}>{WEB_IDEAS_COPY.sample}</span> : null}
         </span>
       </Link>
     </li>
@@ -122,7 +125,7 @@ export function BandLinks({
       aria-label={cities.length > 1 ? WEB_IDEAS_COPY.filtersCity : WEB_IDEAS_COPY.filters}
       className={styles.filters}
     >
-      <p className="t-small">{WEB_IDEAS_COPY.filtersHelp}</p>
+      <p className={`t-small ${styles.filtersHelp}`}>{WEB_IDEAS_COPY.filtersHelp}</p>
       {groups.map(([key, label, values]) => (
         <div key={key} className={styles.group} role="group" aria-label={label}>
           <span className={styles.groupLabel}>{label}</span>
@@ -132,7 +135,7 @@ export function BandLinks({
               <Link
                 key={value}
                 href={ideasHref({ ...bands, [key]: on ? undefined : value })}
-                className={on ? `${styles.chip} ${styles.chipOn}` : styles.chip}
+                className={on ? `${styles.option} ${styles.optionOn}` : styles.option}
                 aria-current={on ? 'true' : undefined}
               >
                 {text}

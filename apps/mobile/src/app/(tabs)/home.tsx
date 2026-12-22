@@ -2,6 +2,7 @@ import { Redirect, router } from 'expo-router';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { HomeownerHome } from '@/components/home/HomeownerHome';
+import { OnboardingResume } from '@/components/onboarding/OnboardingResume';
 import { ProfessionalHome } from '@/components/home/ProfessionalHome';
 import { Screen } from '@/components/Screen';
 import { useScreenViewed } from '@/lib/analytics';
@@ -26,7 +27,13 @@ export default function HomeScreen() {
         : 'P-01';
   useScreenViewed(screenId);
   if (state.kind !== 'signed_in' || !state.me.active_role) return <Redirect href="/" />;
-  if (state.me.active_role === 'homeowner') return <HomeownerHome />;
+  if (state.me.active_role === 'homeowner')
+    return (
+      <>
+        <OnboardingResume />
+        <HomeownerHome />
+      </>
+    );
   if (state.me.onboarding.professional_done) return <ProfessionalHome />;
   const first = state.me.name?.split(' ')[0];
   return (

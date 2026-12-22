@@ -111,6 +111,9 @@ const show = async (ui: ReactNode) => {
   await act(async () => {});
 };
 
+const bones = () =>
+  screen.queryAllByTestId('community-project-bone', { includeHiddenElements: true });
+
 beforeEach(() => {
   jest.clearAllMocks();
   mock.segment = undefined;
@@ -160,6 +163,21 @@ describe('Community', () => {
     expect(titles[1]).toMatch(/^Third project/);
     fireEvent.press(screen.getAllByRole('link')[0]!);
     expect(mockPush).toHaveBeenCalledWith('/professionals/studio-aangan/work/p2');
+  });
+
+  it('Projects: while loading, photo shapes with their words, held back so they never flash', () => {
+    jest.useFakeTimers();
+    try {
+      mock.segment = 'projects';
+      mockList.mockReturnValue(new Promise(() => undefined));
+      render(<CommunityScreen />);
+      expect(bones()).toHaveLength(0);
+      act(() => jest.advanceTimersByTime(300));
+      expect(bones()).toHaveLength(2);
+      expect(screen.getByLabelText('Loading projects')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('Projects: says when nothing is published, and offers a retry when it fails', async () => {

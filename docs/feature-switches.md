@@ -6,8 +6,8 @@ JSON, never this page.
 
 Production states read from /api/v1/app/features on 9 Dec 2026 (91 switches: 65 on, 14 off, 12 not set up), with the four switches outside MVP scope turned off and the registry rules applied (a switch whose requirement is off is off). Staging keeps the positions it had on 9 Dec 2026 (76 on, 12 off, 3 not set up): it is where work is tested, so the scope freeze does not turn anything off there. Not decided: the founder decides before any switch is changed.
 
-158 switches. Intended staging: 81 on, 77 off.
-Intended production: 65 on, 93 off.
+159 switches. Intended staging: 81 on, 78 off.
+Intended production: 65 on, 94 off.
 
 Compare a live environment with this matrix (read-only):
 
@@ -201,3 +201,4 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_consultation` | Consultation request that carries the project | People and projects | yes | off | off |
 | `mvx_pro_pipeline` | Professional leads pipeline and response metrics | People and projects | yes | off | off |
 | `mvx_trust_badges` | System-granted trust badges | People and projects | yes | off | off |
+| `mvx_onboarding_intent` | Ask a new homeowner what they want to do | People and projects | yes | off | off |

@@ -324,7 +324,7 @@ function RowBones() {
 }
 
 const styles = StyleSheet.create({
-  groups: { gap: space[24] },
+  groups: { gap: space[32] },
   start: { alignSelf: 'flex-start' },
   line: { paddingVertical: space[12] },
   rowBones: { gap: space[8], paddingVertical: space[12] },

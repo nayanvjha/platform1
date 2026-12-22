@@ -12,6 +12,7 @@ import { Wordmark } from '../Wordmark';
 import { Button } from '../ui/Button';
 import { Banner } from '../ui/Status';
 import { ToastProvider } from '../ui/Toast';
+import { JobWordsProvider } from './job-words';
 import styles from './admin-shell.module.css';
 import { ADMIN_NAV, navFor, type AdminNavItem } from './nav';
 import { IdleWarning } from './IdleWarning';
@@ -255,7 +256,9 @@ export function AdminShell({
           <IdleWarning idleExpiresAt={me.idle_expires_at} />
         </div>
         <main id="content" className={styles.content} tabIndex={-1}>
-          <ToastProvider>{children}</ToastProvider>
+          <JobWordsProvider on={projectWordsOn}>
+            <ToastProvider>{children}</ToastProvider>
+          </JobWordsProvider>
         </main>
       </div>
     </div>

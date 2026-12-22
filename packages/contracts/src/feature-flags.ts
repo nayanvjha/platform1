@@ -280,6 +280,7 @@ export const FeatureFlagId = z.enum([
   // HZ-10 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_pipeline',
   'mvx_trust_badges',
+  'mvx_onboarding_intent',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -2081,6 +2082,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_trust_badges')],
     testingDefault: false,
     note: 'HZ-11: badges granted and removed by the system from recorded facts (verified, COA checked, rating, reply time, accepted jobs, complete profile), each with its basis; staff may only revoke, with a 30 day hold. Off everywhere (seed 392): the thresholds (4 hours, 4.5, 10 reviews, 90 days) are estimates, not measured on Tatva data, and need the founder to confirm them.',
+  },
+  {
+    id: 'mvx_onboarding_intent',
+    title: 'Ask a new homeowner what they want to do',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_onboarding_intent')],
+    requires: ['plan_generation'],
+    testingDefault: false,
+    note: 'UX-05: after sign-up a homeowner picks what they want to do (one tap; room, city, pincode and budget band optional), picks interests in the existing taste step, and gets a first project "My home" holding the answers in home_projects.request_brief (GET and POST /me/onboarding/homeowner; sending twice makes one project). Phone and web; Account can change the answers on the same project. A member with a project is never asked. While off the routes answer 404 and sign-up is unchanged. LEGAL FLAG: the wording of the interests step wants counsel review. Off everywhere (seed 440) until the phone walk passes.',
   },
 ];
 

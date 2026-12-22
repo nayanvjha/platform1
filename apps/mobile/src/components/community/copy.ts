@@ -13,6 +13,9 @@ export const MEMBER = {
   interestsRow: 'Interests',
   interestsExplainer:
     'Interests narrow what you see first. They never change the order others see.',
+  /** Shown in place of Rooms and Styles while Your taste is on: they are picked there. */
+  inYourTaste: 'Rooms and styles are in Your taste.',
+  openYourTaste: 'Open Your taste',
   rooms: 'Rooms',
   styles: 'Styles',
   materials: 'Materials',

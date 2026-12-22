@@ -39,6 +39,14 @@ export const ACTIVITY = {
   systemName: 'Tatva',
 } as const;
 
+/** UX-07: while `mvx_project_words` is on, the work between the two people is a job. */
+export const ACTIVITY_JOB = {
+  ...ACTIVITY,
+  openSub: 'Everything that has happened on this job',
+  filters: { ...ACTIVITY.filters, project: 'Job' },
+  backToProject: 'Back to the job',
+} as const;
+
 /** The row icon per kind, from the existing icon set. */
 export const ACTIVITY_ICON: Record<ProjectEventKind, IconName> = {
   project_updated: 'edit',
@@ -127,7 +135,11 @@ const WHAT: Record<ProjectEventKind, (i: ProjectActivityItem) => string> = {
 };
 
 /** The row's sentence: "Ankit sent a new estimate, version 2". */
-export function activityText(item: ProjectActivityItem): string {
-  if (item.kind === 'project_cancelled' && !item.actor) return 'The project was cancelled';
-  return `${actorOf(item)} ${WHAT[item.kind](item)}`;
+export function activityText(item: ProjectActivityItem, jobs = false): string {
+  // Only the fixed words change: a milestone or snag title a person typed is left as it is.
+  const own = item.kind === 'project_cancelled' || item.kind === 'project_closed';
+  const word = (text: string) =>
+    jobs && (own || item.kind === 'project_updated') ? text.replace(/\bproject\b/, 'job') : text;
+  if (item.kind === 'project_cancelled' && !item.actor) return word('The project was cancelled');
+  return word(`${actorOf(item)} ${WHAT[item.kind](item)}`);
 }

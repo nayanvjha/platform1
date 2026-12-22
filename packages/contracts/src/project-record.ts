@@ -1629,14 +1629,15 @@ export const FORMER_PROFESSIONAL_NAME = 'Former member';
  */
 export function projectEventFallbackText(
   kind: ProjectEventKind,
-  names: { actor: string; title: string },
+  /** `jobWords`: UX-07, `mvx_project_words` is on, so the engagement is called a job. */
+  names: { actor: string; title: string; jobWords?: boolean },
 ): string {
   const { actor, title } = names;
   const tail = 'Update Tatva to open it.';
   const line = (() => {
     switch (kind) {
       case 'project_proposed':
-        return `${actor} started a project: ${title}.`;
+        return `${actor} started a ${names.jobWords ? 'job' : 'project'}: ${title}.`;
       case 'estimate_sent':
         return `${actor} sent an estimate for ${title}.`;
       case 'estimate_accepted':

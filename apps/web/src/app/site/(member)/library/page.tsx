@@ -1,38 +1,22 @@
-import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import type { Metadata } from 'next';
-import { SavedProfessionals } from '@/components/directory/SavedProfessionals';
-import { SpineLibrary } from '@/components/member/SpineLibrary';
-import { filtersFrom } from '@/lib/project-spine';
+import { SavedPage } from '@/components/member/SavedPage';
 import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 
-export const metadata: Metadata = { title: { absolute: 'Library | Tatva' } };
+export const metadata: Metadata = { title: { absolute: 'Saved | Tatva' } };
 
 /**
- * G-03: the library was empty until project assets existed. G-10: with `features.project_spine` on,
- * every asset across the member's projects (`GET /me/library`), filtered by kind, source and
- * "Made with Tatva AI"; the filters come from the address.
+ * G-03, G-10 and UX-08: the path stays `/library`, the page is "Saved". Boards need
+ * `mvx_board_collab` (their web pages), project files `project_spine`, professionals (HZ-08)
+ * `mvx_shortlist`.
  */
-export default async function MemberLibrary({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  if ((await siteFeatures()).projectSpine) {
-    const raw = await searchParams;
-    const q = new URLSearchParams();
-    for (const [k, v] of Object.entries(raw)) if (typeof v === 'string') q.set(k, v);
-    // HZ-08: Saved also holds the professionals kept without a home project.
-    const shortlist = (await readAppFeatures())?.flags.mvx_shortlist?.state === 'on';
-    return (
-      <>
-        <SpineLibrary initial={filtersFrom(q)} />
-        {shortlist ? <SavedProfessionals /> : null}
-      </>
-    );
-  }
+export default async function MemberSaved() {
+  const f = await siteFeatures();
+  const professionals = (await readAppFeatures())?.flags.mvx_shortlist?.state === 'on';
   return (
-    <EmptyState icon="library" title="Your library is empty" headingLevel={1}>
-      Pictures, plans and files from your projects will collect here.
-    </EmptyState>
+    <SavedPage
+      boards={f.boardCollab === true}
+      files={f.projectSpine}
+      professionals={professionals}
+    />
   );
 }

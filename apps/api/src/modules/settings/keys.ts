@@ -571,6 +571,11 @@ export const SETTING = {
   mvxProPipelineFeatures: { key: 'features.mvx_pro_pipeline', schema: FeatureSwitchSetting },
   /** HZ-11: system-granted trust badges (seed 392). */
   mvxTrustBadgesFeatures: { key: 'features.mvx_trust_badges', schema: FeatureSwitchSetting },
+  /** UX-05: the homeowner's intent step and first project (seed 440). */
+  mvxOnboardingIntentFeatures: {
+    key: 'features.mvx_onboarding_intent',
+    schema: FeatureSwitchSetting,
+  },
   /** PS-02: scale set only from a typed length (seed 230). */
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** PT-05: collaborative boards (seed 242). */

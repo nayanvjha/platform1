@@ -299,6 +299,8 @@ describe('migrations', () => {
       '0334',
       // HZ-08: who wrote a shortlist note.
       '0335',
+      // UX-05: the homeowner's intent and when onboarding finished.
+      '0350',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

@@ -4,13 +4,14 @@ import { AdminProjectRecord } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import consoleStyles from '@/components/admin/console.module.css';
+import { useJobWords } from '@/components/admin/job-words';
 import styles from '@/components/admin/operations.module.css';
 import { PageState } from '@/components/admin/PageState';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { AccessReasonDialog } from '@/components/verification/AccessReason';
 import { AdminApiError, adminRead, isSignedOut } from '@/lib/admin-client';
-import { defaultVersion, PROJECT_ADMIN_COPY as COPY } from '@/lib/project-record-admin';
+import { defaultVersion, recordCopy } from '@/lib/project-record-admin';
 import { reasonFor, rememberReason } from '@/lib/verification-session';
 import { ProjectRecordView } from './ProjectRecordView';
 
@@ -41,6 +42,7 @@ async function readProject(id: string, why: string): Promise<Phase | null> {
  */
 export function ProjectRecordScreen({ projectId }: { projectId: string }) {
   const router = useRouter();
+  const COPY = recordCopy(useJobWords());
   const [reason, setReason] = useState<string | null>(() => reasonFor(reasonKey(projectId)));
   const [phase, setPhase] = useState<Phase>(() => (reason ? { at: 'loading' } : { at: 'reason' }));
   const [version, setVersion] = useState<number | null>(null);

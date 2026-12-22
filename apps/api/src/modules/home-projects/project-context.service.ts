@@ -18,6 +18,7 @@ import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
+import { answersFrom } from '../me/onboarding-homeowner.rules';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { buildBrain, ProjectBrainService, type BrainInput } from './project-brain.service';
 
@@ -32,6 +33,8 @@ export interface ContextInput {
   brain: BrainInput;
   role: ProjectRole;
   requestBrief: ProjectRequestBrief | null;
+  /** UX-05: the city typed at onboarding, when the plan requirements name none. */
+  statedCity?: string | null;
   /** Null: not read, because the reader is not the owner. */
   styles: string[] | null;
   linked: Linked;
@@ -114,7 +117,8 @@ export function buildContext(
   );
 
   const kept = mayEdit(input.role) ? input.requestBrief : null;
-  const city = input.brain.requirements?.city ?? null;
+  const city =
+    input.brain.requirements?.city ?? (mayEdit(input.role) ? (input.statedCity ?? null) : null);
   const cityOk = city !== null && (!ai || !carriesContact(city));
   const place = {
     ...(cityOk ? { city: city.slice(0, 120) } : {}),
@@ -175,12 +179,22 @@ export class ProjectContextService {
   ): Promise<ProjectContext> {
     const { input, role } = await this.brain.gather(actor, id);
     if (audience === 'tatva_ai' && !mayEdit(role)) throw new ApiError('NOT_FOUND');
-    const [linked, requestBrief, styles] = await Promise.all([
+    const [linked, kept, styles] = await Promise.all([
       this.linked(id),
-      mayEdit(role) ? this.requestBrief(id) : null,
+      mayEdit(role) ? this.kept(id) : null,
       role === 'owner' ? this.styles(actor.userId) : null,
     ]);
-    return buildContext({ brain: input, role, requestBrief, styles, linked }, audience);
+    return buildContext(
+      {
+        brain: input,
+        role,
+        requestBrief: kept?.requestBrief ?? null,
+        statedCity: kept?.city ?? null,
+        styles,
+        linked,
+      },
+      audience,
+    );
   }
 
   /** The project's live links, newest first, as `GET /home-projects/:id/assets` lists them. */
@@ -215,13 +229,20 @@ export class ProjectContextService {
     };
   }
 
-  /** The answers kept with "Update my project too" (HZ-09 FR-2), read by `readRequestBrief`. */
-  private async requestBrief(id: string): Promise<ProjectRequestBrief | null> {
+  /**
+   * The answers kept on the project: "Update my project too" (HZ-09 FR-2) and, while
+   * `mvx_onboarding_intent` is on, the city typed at onboarding (UX-05).
+   */
+  private async kept(
+    id: string,
+  ): Promise<{ requestBrief: ProjectRequestBrief | null; city: string | null }> {
     const [row] = (await this.handle.db.execute(sql`
       SELECT request_brief FROM home_projects WHERE id = ${id}`)) as unknown as {
       request_brief: unknown;
     }[];
-    return readRequestBrief(row?.request_brief);
+    const requestBrief = readRequestBrief(row?.request_brief);
+    if (!(await this.features.isOn('mvx_onboarding_intent'))) return { requestBrief, city: null };
+    return { requestBrief, city: answersFrom(row?.request_brief).city };
   }
 
   /** Styles the member picked themselves (`chosen`), never one guessed from behaviour. */

@@ -215,7 +215,11 @@ async function counterpartOf(
   };
 }
 
-function lastMessageOf(row: ConversationRow, me: string): ConversationSummary['last_message'] {
+function lastMessageOf(
+  row: ConversationRow,
+  me: string,
+  jobWords: boolean,
+): ConversationSummary['last_message'] {
   const m = row.last_message;
   if (!m) return null;
   const visibleText = m.kind === 'text' && !m.hidden;
@@ -258,7 +262,10 @@ function lastMessageOf(row: ConversationRow, me: string): ConversationSummary['l
       snippet: m.hidden
         ? null
         : draws
-          ? `Project: ${m.card_title ?? 'Project'}`.slice(0, 100)
+          ? `${jobWords ? 'Job' : 'Project'}: ${m.card_title ?? (jobWords ? 'Job' : 'Project')}`.slice(
+              0,
+              100,
+            )
           : (m.body?.slice(0, 100) ?? null),
       kind: draws ? 'project_event' : 'text',
       sender_is_me: m.sender_user_id === me,
@@ -326,6 +333,8 @@ export async function toSummary(
   row: ConversationRow,
   viewer: Viewer,
   storage: Storage,
+  /** UX-07: `mvx_project_words` is on. */
+  jobWords = false,
 ): Promise<ConversationSummary> {
   return {
     id: row.id,
@@ -334,7 +343,7 @@ export async function toSummary(
     counterpart: await counterpartOf(row, viewer, storage),
     category: row.category,
     locality: row.locality,
-    last_message: lastMessageOf(row, viewer.userId),
+    last_message: lastMessageOf(row, viewer.userId, jobWords),
     last_message_at: row.last_message_at,
     unread_count: Number(row.unread_count),
     can_send: readOnlyOf(row, viewer) === null,
@@ -350,6 +359,7 @@ export async function toDetail(
   viewer: Viewer,
   storage: Storage,
   reenquiryAfterDays: number,
+  jobWords = false,
 ): Promise<ConversationDetail> {
   const declined =
     row.declined_at && row.declined_reason_code
@@ -364,7 +374,7 @@ export async function toDetail(
       ? reenquiryAfter(new Date(row.declined_at), reenquiryAfterDays).toISOString()
       : null;
   return {
-    ...(await toSummary(row, viewer, storage)),
+    ...(await toSummary(row, viewer, storage, jobWords)),
     declined,
     reenquiry_after: after,
     // 079 D1: the thread's subtitle names the job these two have open together.

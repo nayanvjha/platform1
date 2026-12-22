@@ -42,6 +42,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { ENV, type Env } from '../../config/env';
 import { DB, STORAGE } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
 import { isoSql, loadCards } from './cards';
 import {
@@ -123,6 +124,7 @@ export class PublicService {
     @Inject(STORAGE) private readonly storage: Storage,
     @Inject(ENV) private readonly env: Env,
     private readonly settings: SettingsService,
+    private readonly flags: FeatureFlagsService,
   ) {}
 
   // ---------------------------------------------------------------------------------------------
@@ -702,8 +704,11 @@ export class PublicService {
        WHERE c.homeowner_user_id = ${userId}
        ORDER BY coalesce(c.last_message_at, c.created_at) DESC, c.id DESC
        LIMIT ${limit}`)) as unknown as ConversationRow[];
+    const jobWords = await this.flags.isOn('mvx_project_words');
     return Promise.all(
-      recent.map((r) => toSummary(r, { userId, side: 'homeowner', state: 'active' }, this.storage)),
+      recent.map((r) =>
+        toSummary(r, { userId, side: 'homeowner', state: 'active' }, this.storage, jobWords),
+      ),
     );
   }
 

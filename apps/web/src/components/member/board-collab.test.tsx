@@ -151,6 +151,34 @@ describe('BoardPage (PT-05 web)', () => {
 });
 
 describe('BoardsHome (PT-05 web)', () => {
+  const card = (id: string, name: string, cover: object | null) => ({
+    id,
+    name,
+    cover,
+    thumbs: [],
+    item_count: 6,
+  });
+
+  it('shows boards as photo tiles, and an empty Shared with you goes below them', async () => {
+    memberFetch.mockImplementation((path) =>
+      Promise.resolve(
+        ok({
+          data: path.startsWith('/boards?')
+            ? [card('b1', 'Warm kitchens', { url: '/k.jpg' }), card('b2', 'Study', null)]
+            : [],
+        }),
+      ),
+    );
+    await render(<BoardsHome embedded />);
+    const tiles = [...host.querySelectorAll('[data-testid="board-tiles"] a')];
+    expect(tiles.map((a) => a.getAttribute('href'))).toEqual(['/boards/b1', '/boards/b2']);
+    expect(tiles[0]!.querySelector('img')!.getAttribute('src')).toBe('/k.jpg');
+    expect(tiles[1]!.querySelector('img')).toBeNull();
+    expect(tiles[0]!.textContent).toContain('6 items');
+    const heads = [...host.querySelectorAll('h2')].map((h) => h.textContent);
+    expect(heads).toEqual(['Your boards', 'Shared with you']);
+  });
+
   it('lists an invitation with Accept and the shared boards', async () => {
     memberFetch.mockImplementation((path) => {
       if (path.startsWith('/boards?')) return Promise.resolve(ok({ data: [], next_cursor: null }));

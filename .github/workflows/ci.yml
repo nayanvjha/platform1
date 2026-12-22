@@ -420,10 +420,11 @@ jobs:
       # MVP-T16: the homeowner's decisions on a job on the web (accept an estimate, confirm a
       # milestone, reopen a snag). MVP-T28: the estimate itself (lines by room, GST, terms, earlier
       # versions; accept, decline, plan changed). Spine on; the specs answer the job's reads
-      # themselves. No secrets.
-      - name: Job decisions on the web
+      # themselves. No secrets. Projects list and project page (photo lead, stages, next step, axe)
+      # at 390, 820 and 1440 px.
+      - name: Job decisions and Projects on the web
         if: matrix.shard == 1
-        run: pnpm --filter @tatva/web exec playwright test e2e/job-decisions.spec.ts e2e/job-estimate.spec.ts e2e/consultation.spec.ts --project=desktop
+        run: pnpm --filter @tatva/web exec playwright test e2e/job-decisions.spec.ts e2e/job-estimate.spec.ts e2e/consultation.spec.ts e2e/project-spine.spec.ts --project=desktop
         env:
           CI: 'true'
           SPINE_E2E: 'on'
@@ -485,7 +486,7 @@ jobs:
       # The tests in these two files that need web sign-in skip in the smoke job.
       - name: Signed-in checks of the collections and editorial pages
         if: ${{ !cancelled() }}
-        run: pnpm --filter @tatva/web exec playwright test e2e/collections.spec.ts e2e/site-editorial.spec.ts --project=desktop
+        run: pnpm --filter @tatva/web exec playwright test e2e/collections.spec.ts e2e/site-editorial.spec.ts e2e/onboarding-intent.spec.ts --project=desktop
         env:
           CI: 'true'
           AI_WORKSPACE_E2E: 'on'
@@ -637,6 +638,15 @@ jobs:
         env:
           CI: 'true'
           NAV_V3_E2E: 'on'
+      # UX-08: the signed-in website with stubbed data (axe at 1440, 820 and 390, keyboard, reply,
+      # sign-in return), then the same pages with the member shell switch off.
+      - name: Member shell specs (MEMBER_E2E=on, then off)
+        run: |
+          pnpm --filter @tatva/web exec playwright test e2e/member-shell.spec.ts --project=desktop
+          MEMBER_E2E=off pnpm --filter @tatva/web exec playwright test e2e/member-shell.spec.ts --project=desktop
+        env:
+          CI: 'true'
+          MEMBER_E2E: 'on'
       - name: Upload the canvas report
         if: failure()
         uses: actions/upload-artifact@v4

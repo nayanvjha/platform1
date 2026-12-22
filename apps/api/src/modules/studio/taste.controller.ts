@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Put } from '@nestjs/common';
 import { PutTaste, type TasteView } from '@tatva/contracts';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
@@ -28,12 +28,15 @@ export class TasteController {
 
   @Get()
   @Access(TASTE_READ)
+  // UX-05: the web welcome asks interests too.
+  @WebSession()
   get(@CurrentUser() actor: UserActor): Promise<TasteView> {
     return this.taste.get(actor.userId);
   }
 
   @Put()
   @Access(TASTE_WRITE)
+  @WebSession()
   @RateLimit(L_TASTE)
   put(
     @CurrentUser() actor: UserActor,

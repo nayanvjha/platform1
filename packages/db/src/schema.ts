@@ -533,6 +533,9 @@ export const homeownerProfiles = pgTable('homeowner_profiles', {
     .default(sql`'{}'`),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+  /** UX-05 (0350): what the member came to do, and when they finished saying so. */
+  primaryIntent: text('primary_intent'),
+  onboardingCompletedAt: tstz('onboarding_completed_at'),
 });
 
 export const professionals = pgTable('professionals', {

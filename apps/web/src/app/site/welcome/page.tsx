@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { WelcomeFlow } from '@/components/welcome/WelcomeFlow';
 import { WELCOME_COPY } from '@/content/site/welcome';
 import { requireEditorial } from '@/lib/site-editorial';
+import { readAppFeatures } from '@/lib/site-features';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,5 +20,8 @@ export const metadata: Metadata = {
 export default async function WelcomePage() {
   const f = await requireEditorial();
   if (!f.signIn) notFound();
-  return <WelcomeFlow doneHref={f.memberShell ? '/home' : '/'} />;
+  const flags = (await readAppFeatures())?.flags;
+  const interests =
+    flags?.mvx_onboarding_intent?.state === 'on' && flags.mvx_taste_onboarding?.state === 'on';
+  return <WelcomeFlow doneHref={f.memberShell ? '/home' : '/'} interests={interests} />;
 }
