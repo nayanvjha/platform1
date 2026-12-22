@@ -82,6 +82,37 @@ const KEEP: Record<string, string> = {
   'publication_events.actor_user_id': 'append-only proof of a publish or withdraw act (PT-08)',
 };
 
+/**
+ * The same diff for the professional record. The tombstone row is never deleted, so no cascade
+ * fires: every foreign key to `professionals` is either emptied by J-10 or listed here with why.
+ */
+const KEEP_PROFESSIONAL: Record<string, string> = {
+  'conversations.professional_id': 'conversations stay for the other person (MSG-014)',
+  'projects.professional_id': 'the job record stays for the homeowner (D-PR1-14)',
+  'plan_quotes.professional_id':
+    "the homeowner's copy of a quote, with the name replaced (D-DS-331)",
+  'portfolio_consents.professional_id': 'proof of a permission; ids, dates and a hash (0143)',
+  'professional_declarations.professional_id': 'proof: a wording version and a time (0201)',
+  'professional_reviews.professional_id': "the homeowner's review; the reply is erased (FR-8)",
+  'professional_review_stats.professional_id': 'counts worked out from the kept reviews (0217)',
+  'verification_cases.professional_id': 'the decision record, contacts and notes erased (D-P7-16)',
+  'verification_events.professional_id': 'kinds, dates and reason codes only (D-P7-16)',
+  'content_sources.professional_id': "staff's rights record for the content library (0031)",
+  'project_shortlist.professional_id':
+    "the homeowner's own list, shown as no longer available (HZ-08 FR-8)",
+  'saved_professionals.professional_id':
+    "the homeowner's own list, shown as no longer available (HZ-08 FR-8)",
+};
+
+async function professionalColumns(): Promise<string[]> {
+  const rows = await temp.sql<{ col: string }[]>`
+    SELECT DISTINCT c.conrelid::regclass::text || '.' || a.attname AS col
+      FROM pg_constraint c
+      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+     WHERE c.contype = 'f' AND c.confrelid = 'professionals'::regclass`;
+  return rows.map((r) => r.col).sort();
+}
+
 async function userColumns(): Promise<string[]> {
   const fks = await temp.sql<{ col: string }[]>`
     SELECT c.conrelid::regclass::text || '.' || a.attname AS col
@@ -131,6 +162,9 @@ let erased: string;
 let other: string;
 let columns: string[];
 let before: Record<string, number>;
+let erasedPro: string;
+let proColumns: string[];
+let proBefore: Record<string, number>;
 
 /** One member with a row in every user-linked column, plus rows of others that point at them. */
 async function seedEverything(): Promise<void> {
@@ -143,6 +177,7 @@ async function seedEverything(): Promise<void> {
     'Ravi Kumar',
   );
   const myPro = await professional(erased, 'asha-rao-tc14', 'Asha Rao');
+  erasedPro = myPro;
   const [notice] = await sql<{ id: string }[]>`SELECT id FROM legal_notices LIMIT 1`;
   const [locality] = await sql<{ id: string }[]>`SELECT id FROM localities LIMIT 1`;
   const [tag] = await sql<{ id: string }[]>`SELECT id FROM tags LIMIT 1`;
@@ -474,6 +509,16 @@ async function seedEverything(): Promise<void> {
   // HZ-08 (0270): the person put a professional on the other member's shortlist, with a note.
   await sql`INSERT INTO project_shortlist (home_project_id, professional_id, added_by_user_id, note)
             VALUES (${spineProject!.id}, ${otherPro}, ${erased}, 'Call back on Monday')`;
+  // 0335: they also wrote the note on an entry the other member added, whose own entry has a note too.
+  const thirdPro = await professional(
+    await user('+919800000035', 'Kiran Shah'),
+    'kiran-shah-hz08',
+    'Kiran Shah',
+  );
+  await sql`INSERT INTO project_shortlist
+              (home_project_id, professional_id, added_by_user_id, note, note_author_user_id)
+            VALUES (${spineProject!.id}, ${thirdPro}, ${other}, 'My brother knows them', ${erased}),
+                   (${spineProject!.id}, ${myPro}, ${other}, 'Ask for two quotes', ${other})`;
   // HZ-06 (0331): the person's saved directory search goes; another member's stays.
   await sql`INSERT INTO saved_directory_searches (user_id, name, query)
             VALUES (${erased}, 'My area', '{"pincode":"560034"}'::jsonb),
@@ -832,8 +877,65 @@ async function seedEverything(): Promise<void> {
               VALUES (${project}, 9, ${option!.option_key}, ${erased}, ${share!.id}, 'indicated')`;
   }
 
+  // Every other row that hangs off the person's professional record.
+  await seedProfessional(myPro, asProfessional!.id, closedJob!.id);
+
   await sql`INSERT INTO data_requests (user_id, kind, status, requested_at, execute_after)
             VALUES (${erased}, 'deletion', 'pending', now() - interval '15 days', now() - interval '1 hour')`;
+}
+
+async function seedProfessional(pro: string, conversationId: string, jobId: string) {
+  const sql = temp.sql;
+  const [staff] = await sql<{ id: string }[]>`
+    INSERT INTO staff (email, name, role) VALUES ('diff@tatva.test', 'Diff Staff', 'ops')
+    RETURNING id`;
+  await sql`UPDATE professionals
+               SET budget_bands = '{under_5l}', languages = '{hi,en}', travel_limit_km = 10,
+                   remote_ok = true, years_experience = 12, team_size = 3
+             WHERE id = ${pro}`;
+  await sql`INSERT INTO professional_categories (professional_id, category_id)
+            SELECT id, primary_category_id FROM professionals WHERE id = ${pro}`;
+  await sql`
+    WITH s AS (
+      INSERT INTO services (category_id, slug, name)
+      SELECT primary_category_id, 'diff-service', 'Diff service' FROM professionals WHERE id = ${pro}
+      RETURNING id)
+    INSERT INTO professional_services (professional_id, service_id) SELECT ${pro}, id FROM s`;
+  await sql`INSERT INTO professional_localities (professional_id, locality_id)
+            SELECT ${pro}, id FROM localities LIMIT 1`;
+  await sql`INSERT INTO professional_styles (professional_id, style_id)
+            SELECT ${pro}, id FROM styles LIMIT 2`;
+  await sql`INSERT INTO professional_pincodes (professional_id, pincode)
+            VALUES (${pro}, '122011'), (${pro}, '560034')`;
+  await sql`INSERT INTO professional_qualifications (professional_id, kind, title)
+            VALUES (${pro}, 'diploma', 'Paint technology')`;
+  await sql`INSERT INTO professional_rates (professional_id, basis, amount_min_paise)
+            VALUES (${pro}, 'per_sqft', 2000)`;
+  await sql`INSERT INTO professional_notes (professional_id, staff_id, body)
+            VALUES (${pro}, ${staff!.id}, 'Called once')`;
+  await sql`INSERT INTO professional_claims (professional_id, kind, value)
+            VALUES (${pro}, 'award', 'Best painter')`;
+  const [vcase] = await sql<{ id: string }[]>`
+    INSERT INTO verification_cases (professional_id, requirements_version, sla_due_at)
+    VALUES (${pro}, 'v1', now() + interval '2 days') RETURNING id`;
+  await sql`INSERT INTO professional_declarations (professional_id, case_id, version)
+            VALUES (${pro}, ${vcase!.id}, '2026-12-draft-1')`;
+  await sql`INSERT INTO verification_events (professional_id, case_id, kind)
+            VALUES (${pro}, ${vcase!.id}, 'submitted')`;
+  await sql`INSERT INTO content_sources (channel, name, professional_id)
+            SELECT (enum_range(NULL::content_channel))[1], 'Diff source', ${pro}`;
+  await sql`INSERT INTO portfolio_consents (project_id, professional_id, homeowner_user_id,
+                                            wording_version, image_ids, content_sha256)
+            VALUES (${jobId}, ${pro}, ${other}, 'draft', ARRAY[${randomUUID()}]::uuid[], ${'f'.repeat(64)})`;
+  await sql`INSERT INTO professional_reviews (professional_id, project_id, author_user_id, rating, body)
+            VALUES (${pro}, ${jobId}, ${other}, 4, 'On time and tidy, would call again.')`;
+  await sql`INSERT INTO professional_review_stats (professional_id, review_count, rating_avg)
+            VALUES (${pro}, 1, 4) ON CONFLICT (professional_id) DO NOTHING`;
+  await sql`INSERT INTO lead_pipeline (conversation_id, professional_id, stage)
+            VALUES (${conversationId}, ${pro}, 'site_visit')`;
+  await sql`INSERT INTO lead_stage_events (conversation_id, professional_id, from_stage, to_stage)
+            VALUES (${conversationId}, ${pro}, 'new', 'site_visit')`;
+  await sql`INSERT INTO saved_professionals (user_id, professional_id) VALUES (${other}, ${pro})`;
 }
 
 beforeAll(async () => {
@@ -842,6 +944,8 @@ beforeAll(async () => {
   await seedEverything();
   columns = await userColumns();
   before = await countsFor(erased, columns);
+  proColumns = await professionalColumns();
+  proBefore = await countsFor(erasedPro, proColumns);
 });
 
 afterAll(async () => {
@@ -858,6 +962,11 @@ describe('the deletion diff (D-TC-111)', () => {
     for (const col of Object.keys(KEEP)) expect(columns, col).toContain(col);
   });
 
+  it('seeds every column that points at the professional record', () => {
+    expect(proColumns.filter((c) => proBefore[c] === 0)).toEqual([]);
+    for (const col of Object.keys(KEEP_PROFESSIONAL)) expect(proColumns, col).toContain(col);
+  });
+
   it('leaves no row pointing at the erased member outside the keep list', async () => {
     expect(await runDeletion(worker)).toEqual({ erased: 1 });
     const after = await countsFor(erased, columns);
@@ -869,6 +978,35 @@ describe('the deletion diff (D-TC-111)', () => {
     expect((await countsFor(other, ['reports.reporter_user_id']))['reports.reporter_user_id']).toBe(
       1,
     );
+  });
+
+  it('leaves nothing on the professional record outside its keep list', async () => {
+    const after = await countsFor(erasedPro, proColumns);
+    const left = Object.entries(after)
+      .filter(([col, n]) => n > 0 && !(col in KEEP_PROFESSIONAL))
+      .map(([col, n]) => `${col}: ${n}`);
+    expect(left).toEqual([]);
+    const [row] = await temp.sql`
+      SELECT budget_bands, languages, travel_limit_km, remote_ok, years_experience, team_size
+        FROM professionals WHERE id = ${erasedPro}`;
+    expect(row).toEqual({
+      budget_bands: [],
+      languages: [],
+      travel_limit_km: null,
+      remote_ok: false,
+      years_experience: null,
+      team_size: null,
+    });
+  });
+
+  it("clears a shortlist note they wrote on another person's entry, and only that (0335)", async () => {
+    const rows = await temp.sql`
+      SELECT note, note_author_user_id AS author FROM project_shortlist
+       WHERE added_by_user_id = ${other} ORDER BY note NULLS FIRST`;
+    expect(rows).toEqual([
+      { note: null, author: null },
+      { note: 'Ask for two quotes', author: other },
+    ]);
   });
 
   it("clears the business details printed on the erased professional's sent quotes (INT-04)", async () => {
@@ -904,7 +1042,7 @@ describe('the deletion diff (D-TC-111)', () => {
     expect(looks.map((r) => r.homeowner_user_id)).toEqual([other]);
     expect(all!.n).toBe(1);
     const saved = await temp.sql<{ user_id: string }[]>`SELECT user_id FROM saved_professionals`;
-    expect(saved.map((r) => r.user_id)).toEqual([other]);
+    expect([...new Set(saved.map((r) => r.user_id))]).toEqual([other]);
   });
 
   it('removes lead notes, stages and figures, both written by and about the person (HZ-10)', async () => {

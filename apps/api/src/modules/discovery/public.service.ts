@@ -303,9 +303,10 @@ export class PublicService {
   /**
    * `GET /professionals/{slug}/extras` (D-PM-06): available exactly when `profile` is, with the same
    * 404 and the same move from a previous slug. A logo shows only while it is clean and approved, as
-   * the cover. A qualification says whether Tatva checked it, never who or when.
+   * the cover. A qualification says whether Tatva checked it, never who or when. A blocked pair is
+   * answered as for the page facts.
    */
-  async extras(slug: string): Promise<ProfessionalExtras | Moved> {
+  async extras(slug: string, actor?: Actor): Promise<ProfessionalExtras | Moved> {
     if (!PublicSlug.safeParse(slug).success || isReservedSlug(slug)) throw notFound();
     const sql = this.db.sql;
     const k = SETTING.mvxProClaimsFeatures;
@@ -337,7 +338,8 @@ export class PublicService {
                 FROM professional_rates r WHERE r.professional_id = pr.id) AS rates
         FROM professionals pr
         JOIN users u ON u.id = pr.user_id
-       WHERE pr.slug = ${slug} AND ${sql.unsafe(await this.listedSql())}`;
+       WHERE pr.slug = ${slug} AND ${sql.unsafe(await this.listedSql())}
+         AND ${notBlockedSql(sql, actor, 'pr.user_id')}`;
     if (!row) return this.moved(slug);
     if (!row.shown) throw notFound();
     return {

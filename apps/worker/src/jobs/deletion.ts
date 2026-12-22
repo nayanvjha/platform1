@@ -316,6 +316,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
     SET display_name = 'Former member', business_name = NULL, headline = NULL, bio = NULL,
         gstin = NULL, coa_registration_no = NULL, cover_file_id = NULL, logo_file_id = NULL,
         waiting_cover_file_id = NULL, waiting_logo_file_id = NULL, previous_slugs = '{}',
+        budget_bands = '{}', languages = '{}', travel_limit_km = NULL, remote_ok = false,
+        years_experience = NULL, team_size = NULL,
         slug = 'former-' || replace(id::text, '-', ''), deleted_at = coalesce(deleted_at, now())
     WHERE user_id = ${userId}`;
   // BF-131 / DS-058 (D-DS-331, [COUNSEL]): a homeowner's linked copy of this professional's
@@ -334,6 +336,13 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
       (SELECT id FROM professionals WHERE user_id = ${userId})`;
   await tx`
     DELETE FROM professional_localities WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // HZ-01 (0213): the pincodes they serve and the styles they work in.
+  await tx`
+    DELETE FROM professional_pincodes WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  await tx`
+    DELETE FROM professional_styles WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;
   // DQ-2 (0142): the professional's quotation details (name, address, phone, email, payment words),
   // number counters and rate library. Rooms and items go with their project types (cascade).
@@ -398,6 +407,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // HZ-08 (0270): a professional the person put on another member's shortlist, with the private note they
   // wrote. The person's own projects' lists cascade with the projects below.
   await tx`DELETE FROM project_shortlist WHERE added_by_user_id = ${userId}`;
+  // 0335: a note they wrote on an entry someone else added. The entry stays with that project.
+  await tx`UPDATE project_shortlist SET note = NULL, note_author_user_id = NULL
+            WHERE note_author_user_id = ${userId}`;
   // HZ-06 (0331): the person's saved directory searches (their filters, pincode included). The user
   // row is kept and anonymised, so the foreign key never cascades.
   await tx`DELETE FROM saved_directory_searches WHERE user_id = ${userId}`;
@@ -577,13 +589,15 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     UPDATE site_capture_notes SET updated_by_user_id = NULL WHERE updated_by_user_id = ${userId}`;
   await tx`
-    UPDATE plan_reviews SET reviewer_user_id = NULL, reviewer_name_snapshot = 'Former Tatva professional',
+    UPDATE plan_reviews SET reviewer_user_id = NULL, reviewer_professional_id = NULL,
+                            reviewer_name_snapshot = 'Former Tatva professional',
                             registration_body = NULL, registration_no_snapshot = NULL,
                             registration_checked_at = NULL
      WHERE reviewer_user_id = ${userId}`;
   await tx`UPDATE plan_review_comments SET author_user_id = NULL WHERE author_user_id = ${userId}`;
   await tx`
-    UPDATE site_visits SET visitor_user_id = NULL, visitor_name_snapshot = 'Former Tatva professional'
+    UPDATE site_visits SET visitor_user_id = NULL, visitor_professional_id = NULL,
+                           visitor_name_snapshot = 'Former Tatva professional'
      WHERE visitor_user_id = ${userId}`;
   await tx`
     UPDATE execution_approvals SET reviewer_user_id = NULL, reviewer_name_snapshot = 'Former Tatva professional'

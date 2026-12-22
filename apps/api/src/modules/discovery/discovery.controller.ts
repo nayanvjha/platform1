@@ -153,16 +153,19 @@ export class DiscoveryController {
   @Get('badges/cards')
   @Access({ realm: 'app', auth: 'optional' })
   @RateLimit(L13)
-  cardBadges(@Query(new ZodPipe(CardBadgesQuery)) query: CardBadgesQuery): Promise<CardBadges> {
-    return this.badges.cards(query.ids);
+  cardBadges(
+    @Query(new ZodPipe(CardBadgesQuery)) query: CardBadgesQuery,
+    @Req() req: ActorRequest,
+  ): Promise<CardBadges> {
+    return this.badges.cards(query.ids, req.actor);
   }
 
   /** HZ-11 FR-3: every badge of a listed profile, each with its basis. */
   @Get(':slug/badges')
   @Access({ realm: 'app', auth: 'optional' })
   @RateLimit(L14)
-  publicBadges(@Param('slug') slug: string): Promise<PublicBadges> {
-    return this.badges.publicBadges(slug);
+  publicBadges(@Param('slug') slug: string, @Req() req: ActorRequest): Promise<PublicBadges> {
+    return this.badges.publicBadges(slug, req.actor);
   }
 
   /** HZ-02: the owner's profile as clients would see it, listed or not (404 while off). */
@@ -225,9 +228,10 @@ export class DiscoveryController {
   @RateLimit(L14)
   async extras(
     @Param('slug') slug: string,
+    @Req() req: ActorRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<ProfessionalExtras | CanonicalSlug> {
-    const found = await this.publicReads.extras(slug);
+    const found = await this.publicReads.extras(slug, req.actor);
     if ('canonicalSlug' in found) {
       res.status(301);
       res.setHeader('Location', `/api/v1/professionals/${found.canonicalSlug}/extras`);

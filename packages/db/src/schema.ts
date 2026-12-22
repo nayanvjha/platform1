@@ -1149,6 +1149,7 @@ export const projectShortlist = pgTable(
       .notNull()
       .references(() => users.id),
     note: text('note'),
+    noteAuthorUserId: uuid('note_author_user_id').references(() => users.id),
     createdAt: tstz('created_at').notNull().defaultNow(),
     updatedAt: tstz('updated_at').notNull().defaultNow(),
   },
