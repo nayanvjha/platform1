@@ -1020,9 +1020,10 @@ const s = StyleSheet.create({
   none: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space[16] },
   said: {
     gap: space[8],
-    padding: space[16],
-    borderRadius: radius.ctl,
-    backgroundColor: color.bgSubtle,
+    paddingVertical: space[12],
+    borderTopWidth: size.hairline,
+    borderBottomWidth: size.hairline,
+    borderColor: color.borderSubtle,
   },
   pair: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },

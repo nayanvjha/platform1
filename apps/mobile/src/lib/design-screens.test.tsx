@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AdaptToRoom } from '@/components/design/AdaptToRoom';
+import { BenchSizer } from '@/components/design/BenchSizer';
 import { DesignEditor } from '@/components/design/DesignEditor';
 import {
   DesignProjectScreen,
@@ -12,6 +13,7 @@ import {
   NewDesignProject,
   SharedDesignScreen,
 } from '@/components/design/DesignScreens';
+import { RoomRealScreen } from '@/components/design/RoomRealScreen';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { color } from '@/theme';
@@ -43,6 +45,10 @@ jest.mock('expo-router', () => ({
   },
   Redirect: () => null,
   useFocusEffect: () => undefined,
+}));
+jest.mock('@/lib/auth', () => ({
+  useAuth: () => ({ state: { kind: 'signed_out' }, setMe: jest.fn() }),
+  useActiveRole: () => null,
 }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 
@@ -486,5 +492,65 @@ describe('U2: Room designs in Atelier Refined', () => {
     fireEvent.press(screen.getByText('Edit room'));
     await flush();
     expect(filled()).toEqual(['Save room']);
+  });
+});
+
+describe('U2: every other room design screen says when it is offline', () => {
+  const offline = () => mockRequest.mockRejectedValue(new NetworkError('r', false));
+
+  it('a shared link and the real-life page', async () => {
+    offline();
+    const shared = wrap(<SharedDesignScreen token={'a'.repeat(43)} />);
+    await flush();
+    expect(screen.getByText("You're offline. Connect to see this design.")).toBeTruthy();
+    shared.unmount();
+
+    wrap(<RoomRealScreen id={ID} />);
+    await flush();
+    expect(screen.getByText("You're offline. Connect to see this design.")).toBeTruthy();
+    expect(screen.getByText('Try again')).toBeTruthy();
+  });
+
+  it('creating a room design', async () => {
+    offline();
+    wrap(<NewDesignProject />);
+    fireEvent.changeText(screen.getByTestId('design-title'), 'Our bedroom');
+    fireEvent.press(screen.getByText('Create'));
+    await flush();
+    expect(screen.getByText("You're offline. Connect to create it.")).toBeTruthy();
+  });
+
+  it('saving in the editor, and asking for bench sizes', async () => {
+    offline();
+    const editor = wrap(
+      <DesignEditor project={project(adaptRoom(room())[0]!.scene, 3)} onSaved={() => undefined} />,
+    );
+    fireEvent.press(screen.getByText('Cove light'));
+    fireEvent.press(screen.getByText('Save'));
+    await flush();
+    expect(screen.getByText("You're offline. Connect to save your changes.")).toBeTruthy();
+    editor.unmount();
+
+    wrap(<BenchSizer projectId={ID} dirty={false} onPlace={() => undefined} />);
+    fireEvent.press(screen.getByText('Show bench sizes'));
+    await flush();
+    expect(screen.getByText("You're offline. Connect to get bench sizes.")).toBeTruthy();
+  });
+});
+
+describe('U2: one filled button on the real-life page', () => {
+  it('leaves the ink to the picture, not to Send', async () => {
+    const scene = adaptRoom(room())[0]!.scene;
+    mockRequest.mockImplementation((path) => {
+      if (path === `/design/projects/${ID}`) return Promise.resolve(project(scene, 2));
+      if (path === `/design/projects/${ID}/visuals`) return Promise.resolve({ items: [], left: 3 });
+      return Promise.reject(new Error(`unexpected ${path}`));
+    });
+    wrap(<RoomRealScreen id={ID} />);
+    await flush();
+    fireEvent.changeText(screen.getByTestId('real-ask'), 'darker wood');
+    expect(screen.getByTestId('real-send')).toBeTruthy();
+    expect(filled()).toHaveLength(1);
+    expect(filled()).not.toContain('Send');
   });
 });

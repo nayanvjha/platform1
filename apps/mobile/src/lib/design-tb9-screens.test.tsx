@@ -46,7 +46,7 @@ jest.mock('@/lib/api', () => {
   const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
   return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
 });
-const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
+const { ApiError, NetworkError } = jest.requireActual<typeof ApiModule>('@/lib/api');
 
 const mockPush = jest.fn<void, unknown[]>();
 const mockReplace = jest.fn<void, unknown[]>();
@@ -638,5 +638,19 @@ describe('U2: one filled button on the assistant (Atelier Refined)', () => {
       )
       .map((n) => n.props.accessibilityLabel as string);
     expect(filled).toEqual([DS.showLayouts]);
+  });
+});
+
+describe('U2: the assistant offline', () => {
+  it('says why it cannot open, with Try again', async () => {
+    base({
+      [`GET ${A}`]: () => {
+        throw new NetworkError('r', false);
+      },
+    });
+    wrap(<AssistantScreen id={ID} />);
+    await flush();
+    expect(screen.getByText("You're offline. Connect to talk about this room.")).toBeTruthy();
+    expect(screen.getByText('Try again')).toBeTruthy();
   });
 });

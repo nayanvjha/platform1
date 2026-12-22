@@ -24,7 +24,7 @@ import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { aiApi, isTestAnswer, useAiStatus } from '@/lib/ai';
-import { ApiError } from '@/lib/api';
+import { ApiError, NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
 import { featureOn, useFeatures } from '@/lib/features';
@@ -246,7 +246,11 @@ export function AssistantScreen({ id }: { id: string }) {
         ) : (
           <ErrorState
             title={DS.loadFailed}
-            message={offline ? DS.offlineAssistant : 'Check your connection and try again.'}
+            message={
+              offline || sessionLoad.error instanceof NetworkError
+                ? DS.offlineAssistant
+                : 'Check your connection and try again.'
+            }
             onRetry={sessionLoad.reload}
           />
         )}

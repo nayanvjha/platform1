@@ -2,12 +2,13 @@ import type { BenchOption, BenchProposal, SceneObject, WallSide } from '@tatva/c
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
-import { Card, FilterChip } from '@/components/Display';
+import { FilterChip } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
 import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
+import { NetworkError } from '@/lib/api';
 import { designApi } from '@/lib/design';
-import { space } from '@/theme';
+import { color, size, space } from '@/theme';
 
 export const BENCH = {
   title: 'Size a bench',
@@ -16,6 +17,7 @@ export const BENCH = {
   run: 'Show bench sizes',
   saveFirst: 'Save your changes first: sizes come from the last saved plan.',
   failed: "The sizes didn't load. Try again.",
+  offline: "You're offline. Connect to get bench sizes.",
   place: 'Place this bench',
   recommended: 'Suggested',
   misses: (mm: number) => `Does not fit: ${mm} mm too long for the clear run.`,
@@ -41,7 +43,7 @@ function OptionCard({
 }) {
   const fits = option.object !== null;
   return (
-    <Card testID={`bench-option-${option.key}`}>
+    <View style={styles.option} testID={`bench-option-${option.key}`}>
       <Text variant="label">
         {option.label}
         {option.recommended ? ` · ${BENCH.recommended}` : ''}
@@ -80,7 +82,7 @@ function OptionCard({
           onPress={() => onPlace(option.object!)}
         />
       ) : null}
-    </Card>
+    </View>
   );
 }
 
@@ -100,16 +102,16 @@ export function BenchSizer({
 }) {
   const [wall, setWall] = useState<WallSide>('west');
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const [proposal, setProposal] = useState<BenchProposal | null>(null);
 
   async function load() {
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       setProposal(await designApi.benchOptions(projectId, { wall, users: 2 }));
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      setFailed(e instanceof NetworkError ? BENCH.offline : BENCH.failed);
     } finally {
       setBusy(false);
     }
@@ -132,7 +134,7 @@ export function BenchSizer({
           />
         ))}
       </View>
-      {failed ? <Banner tone="danger" title={BENCH.failed} /> : null}
+      {failed ? <Banner tone="danger" title={failed} /> : null}
       <Button
         label={BENCH.run}
         variant="secondary"
@@ -170,4 +172,10 @@ export function BenchSizer({
 const styles = StyleSheet.create({
   group: { gap: space[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  option: {
+    gap: space[4],
+    paddingVertical: space[12],
+    borderTopWidth: size.hairline,
+    borderColor: color.borderSubtle,
+  },
 });

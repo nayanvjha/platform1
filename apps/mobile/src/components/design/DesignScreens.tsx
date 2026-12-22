@@ -158,9 +158,11 @@ export function NewDesignProject({ ideaId }: { ideaId?: string }) {
       router.replace(`/design/${p.id}`);
     } catch (e) {
       setError(
-        e instanceof ApiError && e.code === 'DESIGN_LIMIT_REACHED'
-          ? 'You have reached the number of room designs for now.'
-          : "Couldn't create it. Try again.",
+        e instanceof NetworkError
+          ? DS.offlineCreate
+          : e instanceof ApiError && e.code === 'DESIGN_LIMIT_REACHED'
+            ? 'You have reached the number of room designs for now.'
+            : "Couldn't create it. Try again.",
       );
     } finally {
       setSaving(false);
@@ -251,7 +253,13 @@ export function DesignProjectScreen({ id }: { id: string }) {
       setAdapt(null);
       then?.();
     } catch (e) {
-      setNotice(e instanceof ApiError ? saveErrorText(e.code, e.details) : saveErrorText(null));
+      setNotice(
+        e instanceof NetworkError
+          ? DS.offlineSave
+          : e instanceof ApiError
+            ? saveErrorText(e.code, e.details)
+            : saveErrorText(null),
+      );
     } finally {
       setSaving(false);
     }
