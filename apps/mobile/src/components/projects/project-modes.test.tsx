@@ -582,7 +582,7 @@ describe('HomeProjectScreen mode bar', () => {
       // The Brief's own words for the same answer, so the two pages cannot disagree.
       expect(screen.getByLabelText(`Budget: ${BUDGET_CHOICE_LABEL.balanced}`)).toBeTruthy();
       await press(screen.getByLabelText('Professional: TEST Meera Interiors'));
-      expect(mockPush).toHaveBeenCalledWith({ pathname: '/record/[id]', params: { id: JOB_A } });
+      expect(mockPush).toHaveBeenCalledWith(`/record/${JOB_A}`);
       await press(screen.getByTestId('hub-budget'));
       expect(screen.getByTestId('brief-tab-budget').props.accessibilityState).toEqual({
         selected: true,
@@ -618,16 +618,12 @@ describe('HomeProjectScreen mode bar', () => {
       expect(screen.queryByTestId('project-rename')).toBeNull();
       expect(screen.queryByTestId('project-delete')).toBeNull();
       await press(screen.getByTestId('member-activity'));
-      expect(mockPush).toHaveBeenLastCalledWith({
-        pathname: '/home-projects/activity/[id]',
-        params: { id: HP, name: 'TEST Rao residence' },
-      });
+      expect(mockPush).toHaveBeenLastCalledWith(
+        `/home-projects/activity/${HP}?name=TEST%20Rao%20residence`,
+      );
       await press(screen.getByLabelText(SPINE_COPY.projectMenu('TEST Rao residence')));
       await press(screen.getByTestId('member-files'));
-      expect(mockPush).toHaveBeenLastCalledWith({
-        pathname: '/home-projects/[id]',
-        params: { id: HP, view: 'files' },
-      });
+      expect(mockPush).toHaveBeenLastCalledWith(`/home-projects/${HP}?view=files`);
     });
 
     it('014: without the files page the menu leaves it out, and the professional has no menu here', async () => {

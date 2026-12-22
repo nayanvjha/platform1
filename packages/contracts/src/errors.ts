@@ -141,6 +141,9 @@ export const ERROR_STATUS = {
   STYLE_IN_USE: 409,
   RIGHTS_INCOMPLETE: 422,
   REMOVAL_REQUEST_EXISTS: 409,
+  /** PT-10: one counter-notice per rights case, and none after a decision. */
+  COUNTER_NOTICE_EXISTS: 409,
+  REMOVAL_RESOLVED: 409,
   TAG_NOT_FOUND: 404,
   // MB-8 AI platform
   AI_LIMIT_REACHED: 429,

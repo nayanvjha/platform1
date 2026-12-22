@@ -24,6 +24,7 @@ import {
   spineOn,
 } from './project-spine';
 import { sessionRecents } from './session-recents';
+import { projectHref } from '@/lib/project-routes';
 
 /**
  * Universal search (design parity 038-040, `.wt-dp-search`): one query fanned out, client-side,
@@ -118,7 +119,7 @@ async function projectHits(q: string): Promise<SearchHit[]> {
     id: p.id,
     title: p.name,
     meta: p.plan_count === 1 ? '1 plan' : `${p.plan_count} plans`,
-    href: `/home-projects/${p.id}`,
+    href: projectHref(p.id),
     image: null,
   }));
 }
@@ -144,7 +145,7 @@ async function sharedProjectHits(q: string): Promise<SearchHit[]> {
         p.asset_count === 1 ? '1 item' : `${p.asset_count} items`,
         activeOn(p.last_activity_at),
       ].join(', '),
-      href: `/home-projects/${p.id}`,
+      href: projectHref(p.id),
       image: null,
     }));
 }
@@ -157,7 +158,7 @@ function itemHit(a: ProjectAsset, projectName: string): SearchHit {
     id: a.id,
     title: a.title,
     meta: `${concept ? 'Tatva AI concept' : KIND_ONE[a.kind]}, ${projectName}`,
-    href: assetRoute(a) ?? `/home-projects/${a.project_id}`,
+    href: assetRoute(a) ?? projectHref(a.project_id),
     image: picture === 'public' ? imageUri(a.file_id!) : null,
     ...(picture === 'member'
       ? {
