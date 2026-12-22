@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OnboardingHomeownerRequest, ProjectRequestBrief } from '@tatva/contracts';
+import { OnboardingHomeownerRequest, ProjectContext, ProjectRequestBrief } from '@tatva/contracts';
 import { answersFrom, briefChange, contextFacts } from './onboarding-homeowner.rules';
 
 /** UX-05: the answers kept on the project. TEST FIXTURES only. */
@@ -75,5 +75,32 @@ describe('onboarding answers', () => {
       city: 'Pune',
     });
     expect(contextFacts(null)).toEqual({ requestBrief: null, city: null });
+  });
+});
+
+// `packages/contracts/src/project-context.ts` is the same file on main, so this is the schema an
+// installed app holds.
+describe('the project context an app built from main reads', () => {
+  it('accepts the city and drops the two keys it does not know', () => {
+    const { set } = briefChange({
+      intent: 'plan',
+      room: 'whole_home',
+      city: 'Pune',
+      budget_band: '5_to_15l',
+    });
+    expect(set).toMatchObject({ city: 'Pune', whole_home: true });
+    const { requestBrief, city } = contextFacts(set);
+    expect(requestBrief).toEqual({ budget_band: '5_to_15l' });
+    const sent = {
+      context_version: 1,
+      project: { kind: 'project' },
+      place: { city },
+      request_brief: requestBrief,
+    };
+    expect(ProjectContext.parse(sent)).toEqual(sent);
+    // Even sent whole, the stored object is read, not refused.
+    expect(ProjectContext.parse({ ...sent, request_brief: set }).request_brief).toEqual(
+      requestBrief,
+    );
   });
 });
