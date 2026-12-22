@@ -20,14 +20,16 @@ import {
   type ReviewRequestView,
   type WriteReview,
 } from '@tatva/contracts';
-import { type DbHandle, professionalPublicSql } from '@tatva/db';
+import { type DbHandle, professionalCompleteSql, professionalPublicSql } from '@tatva/db';
 import { sql } from 'drizzle-orm';
+import type { Actor } from '../../common/access/access.guard';
 import type { StaffActor, UserActor } from '../../common/access/current-user.decorator';
 import { NotificationService } from '../notifications/notification.service';
 import { NTF } from '../notifications/catalogue';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
+import { notBlockedSql } from '../discovery/blocked-sql';
 import { DB } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -312,12 +314,22 @@ export class ReviewsService {
   // ------------------------------------------------------------------------------------------
   // Public
 
-  async publicPage(slug: string, cursor: string | undefined): Promise<ProfessionalReviewPage> {
+  async publicPage(
+    slug: string,
+    cursor: string | undefined,
+    viewer?: Actor,
+  ): Promise<ProfessionalReviewPage> {
     await this.assertOn();
     const s = this.db.sql;
+    // The same profile rules as the page it sits on: the completeness gate and blocks.
+    const gate = SETTING.mvxProGateFeatures;
+    const complete = (await this.settings.get(gate.key, gate.schema)).enabled
+      ? professionalCompleteSql('pr')
+      : 'true';
     const [pro] = await s<{ id: string }[]>`
       SELECT pr.id FROM professionals pr JOIN users u ON u.id = pr.user_id
-       WHERE pr.slug = ${slug} AND ${s.unsafe(professionalPublicSql('pr', 'u'))}`;
+       WHERE pr.slug = ${slug} AND ${s.unsafe(professionalPublicSql('pr', 'u'))}
+         AND ${s.unsafe(complete)} AND ${notBlockedSql(s, viewer, 'pr.user_id')}`;
     if (!pro) throw new ApiError('NOT_FOUND');
     const after = decodeCursor(cursor);
     const rows = (await this.db.db.execute(sql`

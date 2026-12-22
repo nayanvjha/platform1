@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Req } from '@nestjs/common';
 import {
   PortfolioImportInput,
   PortfolioJobFactsPatch,
@@ -8,6 +8,7 @@ import {
   type PortfolioJobFacts,
   type PortfolioProof,
 } from '@tatva/contracts';
+import type { ActorRequest } from '../../common/access/access.guard';
 import { Access } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -89,7 +90,7 @@ export class PortfolioProofController {
   @Get(':id/proof')
   @Access({ realm: 'app', auth: 'optional' })
   @RateLimit(L14)
-  proof(@Param('id') id: string): Promise<PortfolioProof> {
-    return this.imports.proof(id);
+  proof(@Param('id') id: string, @Req() req: ActorRequest): Promise<PortfolioProof> {
+    return this.imports.proof(id, req.actor);
   }
 }

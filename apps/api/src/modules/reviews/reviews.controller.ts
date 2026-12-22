@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
 import {
   DisputeReview,
@@ -23,6 +24,7 @@ import {
   type ReviewRequestCreated,
   type ReviewRequestView,
 } from '@tatva/contracts';
+import type { ActorRequest } from '../../common/access/access.guard';
 import { Access } from '../../common/access/access.decorator';
 import {
   CurrentStaff,
@@ -129,8 +131,9 @@ export class PublicReviewsController {
   page(
     @Param('slug') slug: string,
     @Query('cursor') cursor: string | undefined,
+    @Req() req: ActorRequest,
   ): Promise<ProfessionalReviewPage> {
-    return this.reviews.publicPage(slug, cursor);
+    return this.reviews.publicPage(slug, cursor, req.actor);
   }
 }
 

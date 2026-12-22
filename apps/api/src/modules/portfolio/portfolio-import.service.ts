@@ -14,13 +14,15 @@ import type {
   ProBudgetBand,
 } from '@tatva/contracts';
 import { IMPORTABLE_PHOTOS_MAX } from '@tatva/contracts';
-import { type DbHandle, professionalPublicSql, projectPublicSql, schema } from '@tatva/db';
+import { type DbHandle, professionalCompleteSql, professionalPublicSql, projectPublicSql, schema } from '@tatva/db';
 import { keys, PROCESS_FILE_JOB, type Storage } from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import { eq, sql } from 'drizzle-orm';
+import type { Actor } from '../../common/access/access.guard';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import { ApiError } from '../../common/errors/api-error';
+import { notBlockedSql } from '../discovery/blocked-sql';
 import { DB, MEDIA_JOBS, STORAGE } from '../../infra/infra.module';
 import { ProfessionalsService } from '../professionals/professionals.service';
 import { SETTING } from '../settings/keys';
@@ -330,10 +332,14 @@ export class PortfolioImportService {
   // Public proof
 
   /** "Done on Tatva" for a public project; the same 404 as the project itself otherwise. */
-  async proof(portfolioProjectId: string): Promise<PortfolioProof> {
+  async proof(portfolioProjectId: string, viewer?: Actor): Promise<PortfolioProof> {
     await this.assertOn();
     if (!UUID.test(portfolioProjectId)) throw new ApiError('NOT_FOUND');
     const s = this.db.sql;
+    const gate = SETTING.mvxProGateFeatures;
+    const complete = (await this.settings.get(gate.key, gate.schema)).enabled
+      ? professionalCompleteSql('pr')
+      : 'true';
     const [p] = await s<
       {
         year: number | null;
@@ -353,7 +359,8 @@ export class PortfolioImportService {
         JOIN users u ON u.id = pr.user_id
        WHERE pp.id = ${portfolioProjectId}
          AND ${s.unsafe(projectPublicSql('pp', 'pr', 'u'))}
-         AND ${s.unsafe(professionalPublicSql('pr', 'u'))}`;
+         AND ${s.unsafe(professionalPublicSql('pr', 'u'))}
+         AND ${s.unsafe(complete)} AND ${notBlockedSql(s, viewer, 'pr.user_id')}`;
     if (!p) throw new ApiError('NOT_FOUND');
     return {
       done_on_tatva: p.done,
