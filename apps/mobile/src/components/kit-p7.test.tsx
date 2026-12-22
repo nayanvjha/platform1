@@ -63,12 +63,13 @@ const flat = (style: unknown) => StyleSheet.flatten(style as never) as Record<st
 const noop = () => undefined;
 const BASE = { progress: 0, fileId: null, previewUri: null, message: null, size: 3_250_586 };
 
-/** A sm Button is 40 high with a 2 pt slop each side; others are at least 44 themselves. */
+/** A sm Button is 40 high with a slop above and below; others are at least 44 themselves. */
 function expectTarget(name: string) {
   const b = screen.getByRole('button', { name });
   const s = flat(b.props.style);
-  const slop = typeof b.props.hitSlop === 'number' ? b.props.hitSlop : 0;
-  const h = Number(s.minHeight ?? s.height ?? 0) + slop * 2;
+  const slop = b.props.hitSlop as number | { top?: number; bottom?: number } | undefined;
+  const extra = typeof slop === 'number' ? slop * 2 : (slop?.top ?? 0) + (slop?.bottom ?? 0);
+  const h = Number(s.minHeight ?? s.height ?? 0) + extra;
   expect(h).toBeGreaterThanOrEqual(size.target);
 }
 
