@@ -14,7 +14,12 @@ import { ShortlistService } from './shortlist.service';
 /** G-10: the project spine (members, assets, library). `CollectionsModule` imports it for save to project. */
 @Module({
   imports: [AuthModule, FilesModule, NotificationsModule],
-  controllers: [ProjectsController, ShortlistController, SavedProfessionalsController, ResolveProjectController],
+  controllers: [
+    ProjectsController,
+    ShortlistController,
+    SavedProfessionalsController,
+    ResolveProjectController,
+  ],
   providers: [
     ProjectAssetsService,
     ProjectMembersService,

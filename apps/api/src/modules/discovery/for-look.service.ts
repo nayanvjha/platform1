@@ -36,6 +36,7 @@ interface Row {
   declared_styles: string[] | null;
   budget_ok: boolean;
   budget_any: boolean;
+  style_any: boolean;
   total: number;
 }
 

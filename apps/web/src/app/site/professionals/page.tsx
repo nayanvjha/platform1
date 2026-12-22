@@ -135,11 +135,7 @@ export default async function ProfessionalsPage({
           Each one has passed Tatva&apos;s document checks. Open a profile to see their work.
         </p>
         {v2 ? (
-          <form
-            action={applyFilters}
-            className={styles.filters}
-            aria-label="Filters"
-          >
+          <form action={applyFilters} className={styles.filters} aria-label="Filters">
             {trades?.kind === 'ok' ? (
               <label className={styles.filter}>
                 <span>Trade</span>
@@ -285,7 +281,10 @@ export default async function ProfessionalsPage({
               Remove a filter to see more professionals.
               {relax.map((x) =>
                 x.filter === 'pincode' ? (
-                  <form key={x.filter} action={forgetPincode.bind(null, directoryQuery(filters, null))}>
+                  <form
+                    key={x.filter}
+                    action={forgetPincode.bind(null, directoryQuery(filters, null))}
+                  >
                     <button type="submit" className={styles.more}>
                       Remove {FILTER_WORDS[x.filter]} to see {x.count} more
                     </button>

@@ -8,13 +8,7 @@ import { AddToShortlist } from './AddToShortlist';
 import { LookView } from './LookView';
 
 /** The signed-in read: their board, their blocks, their shortlist. */
-export function MemberLook({
-  query,
-  shortlistOn,
-}: {
-  query: LookQuery;
-  shortlistOn: boolean;
-}) {
+export function MemberLook({ query, shortlistOn }: { query: LookQuery; shortlistOn: boolean }) {
   const [city, setCity] = useState(query.city ?? null);
   const [data, setData] = useState<LookResults | null>(null);
   const [results, setResults] = useState<LookResults['results']>([]);

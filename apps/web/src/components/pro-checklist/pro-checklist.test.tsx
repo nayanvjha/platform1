@@ -106,6 +106,7 @@ describe('ProChecklist', () => {
     expect(host.textContent).toContain('Not verified yet');
     // FR-4: the card as the directory lists it, then the profile and the first project.
     expect(host.textContent).toContain('Your card in the directory');
+    expect(host.querySelector('span.t-title-3')?.textContent).toBe(profile.display_name);
     expect(host.textContent).toContain(profile.primary_category.name);
     expect(host.textContent).toContain('Your first project');
   });

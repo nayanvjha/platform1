@@ -23,9 +23,6 @@ export async function applyFilters(form: FormData): Promise<void> {
 /** "Remove pincode" and "Clear filters": forgets the pincode, keeps the query it was given. */
 export async function forgetPincode(query: string): Promise<void> {
   (await cookies()).delete(PINCODE_COOKIE);
-  const clean = directoryQuery(
-    directoryParams(rawFrom(new URLSearchParams(query)), null),
-    null,
-  );
+  const clean = directoryQuery(directoryParams(rawFrom(new URLSearchParams(query)), null), null);
   redirect(`/professionals?${clean}`);
 }

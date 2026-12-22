@@ -254,7 +254,9 @@ describe('INT-03 professionals for a look', () => {
     await enquiry(send).expect(404);
     await setting('features.mvx_look_search', { enabled: true });
     const made = await enquiry(send).expect(201);
-    const id = (made.body as { conversation?: { id: string }; id?: string }).conversation?.id ?? (made.body as { id: string }).id;
+    const id =
+      (made.body as { conversation?: { id: string }; id?: string }).conversation?.id ??
+      (made.body as { id: string }).id;
     const path = `/api/v1/conversations/${id}/look`;
     const mine = await request(server()).get(path).set(bearer(viewer.token)).expect(200);
     expect(EnquiryLook.parse(mine.body)).toMatchObject({ source: 'board', styles: [styleName] });

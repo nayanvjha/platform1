@@ -59,9 +59,9 @@ export function useMessageAction(
         ? `${to}?from=look&${target.lookQuery}`
         : target.designId
           ? `${to}?from=studio&design=${target.designId}`
-        : target.ideaId
-          ? `${to}?from=idea&idea=${target.ideaId}`
-          : to;
+          : target.ideaId
+            ? `${to}?from=idea&idea=${target.ideaId}`
+            : to;
   const onMessage = () => {
     if (!me) {
       signInFlow.startGated(
