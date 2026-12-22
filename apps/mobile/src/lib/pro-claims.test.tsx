@@ -136,6 +136,22 @@ describe('Your claims screen', () => {
     expect(screen.getByText('Submitted, waiting for Tatva')).toBeTruthy();
   });
 
+  it('says why when a rejected claim cannot be sent back again yet', async () => {
+    const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
+    mockRequest.mockImplementation((_path, opts) =>
+      opts?.method === 'PUT'
+        ? Promise.reject(new ApiError('RATE_LIMITED', 429, 'req-1'))
+        : Promise.resolve({
+            claims: [claim({ state: 'rejected', reason_code: 'number_mismatch' })],
+            required: ['coa'],
+          }),
+    );
+    await show();
+    await press('Resubmit');
+    await press('Submit for checking');
+    expect(screen.getByText(/sent this claim back 3 times in 30 days/)).toBeTruthy();
+  });
+
   it('attaches a photo of the document and sends its file id with the claim', async () => {
     mockRequest.mockResolvedValueOnce(
       JSON.parse(
