@@ -106,6 +106,12 @@ describe('A-09 homeowner', () => {
     expect(await screen.findByText('Priya Malhotra')).toBeTruthy();
     expect(screen.getByText('Homeowner')).toBeTruthy();
     expect(screen.getByText('Mobile number ending 42')).toBeTruthy();
+    // The name is read out once: the picture beside it is hidden from screen readers.
+    expect(screen.getByTestId('account-picture', { includeHiddenElements: true })).toHaveProp(
+      'importantForAccessibility',
+      'no-hide-descendants',
+    );
+    expect(screen.queryByLabelText('Priya Malhotra', { includeHiddenElements: false })).toBeNull();
     for (const h of ['You', 'Role', 'Privacy', 'Help']) expect(screen.getByText(h)).toBeTruthy();
     // "Account" is both the bar title and the last group.
     expect(screen.getAllByText('Account')).toHaveLength(2);

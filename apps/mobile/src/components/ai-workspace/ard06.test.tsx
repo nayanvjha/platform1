@@ -29,7 +29,7 @@ const flush = async () => {
 };
 
 describe('concept strip: names and Kept or Not kept', () => {
-  it('shows each made concept by name with its tag, and says both to a screen reader', () => {
+  it('shows each made concept by name, and says kept or not kept to a screen reader', () => {
     const project = wsProject({
       runs: [
         wsRun({
@@ -47,8 +47,8 @@ describe('concept strip: names and Kept or Not kept', () => {
     expect(screen.getByRole('button', { name: 'Concept 1: Warm minimal, Kept' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Concept 2: Earthy calm, Not kept' })).toBeTruthy();
     expect(screen.getByText('Concept 1: Warm minimal')).toBeTruthy();
-    expect(screen.getByText('Kept')).toBeTruthy();
-    expect(screen.getByText('Not kept')).toBeTruthy();
+    // UX w3: no "Not kept" tag under every picture.
+    expect(screen.queryByText('Not kept')).toBeNull();
   });
 
   it('ready concepts of a partial run select at once while the rest are on their way', () => {

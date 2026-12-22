@@ -35,6 +35,7 @@ export function PrivateImage({
   resizeMode,
   onSize,
   via,
+  spokenByParent = false,
 }: {
   fileId: string;
   variant?: 'display' | 'thumb';
@@ -47,6 +48,8 @@ export function PrivateImage({
   onSize?: (width: number, height: number) => void;
   /** The link route for a picture that belongs to someone else on the project (024). */
   via?: string;
+  /** The control around the picture already says `label`, so a screen reader does not stop twice. */
+  spokenByParent?: boolean;
 }) {
   const [attempt, setAttempt] = useState(0);
   // Per picture: whether the quiet retry has been used, and the outcome for one address.
@@ -96,7 +99,9 @@ export function PrivateImage({
       source={{ uri: url }}
       style={states ? StyleSheet.absoluteFill : style}
       resizeMode={resizeMode}
-      accessible
+      accessible={!spokenByParent}
+      importantForAccessibility={spokenByParent ? 'no' : 'auto'}
+      accessibilityElementsHidden={spokenByParent}
       accessibilityLabel={label}
       accessibilityIgnoresInvertColors
       onLoad={(e) => {

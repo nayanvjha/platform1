@@ -19,7 +19,7 @@ import { StyleSheet, View } from 'react-native';
 import { space } from '@/theme';
 import { t } from './workspace-copy';
 import type { ResultActions } from './workspace-model';
-import { WsButton, WsText } from './ws-kit';
+import { WsButton, WsMenu, WsText } from './ws-kit';
 
 export function ResultActionRow({
   actions,
@@ -143,6 +143,7 @@ export function ResultActionRow({
             // AI-08 (blueprint 09): Make it on a proposal is the only filled button on the screen.
             variant="secondary"
             small
+            grow
             disabled={readOnly}
             busy={saving}
             onPress={onSave}
@@ -153,7 +154,10 @@ export function ResultActionRow({
             <WsButton
               testID="ws-save-share"
               label={shareLabel}
+              // UX w3: outlined like Save, so Make it stays the only filled button.
+              variant="secondary"
               small
+              grow
               disabled={closed}
               accessibilityLabel={`${t('ws.result.saved')}. ${shareLabel}`}
               onPress={pressShare}
@@ -170,6 +174,7 @@ export function ResultActionRow({
             label={t('ws.result.continue')}
             variant="secondary"
             small
+            grow
             disabled={readOnly || photo?.notSetUp === true}
             hint={photo?.notSetUp ? t('ws.edit.not_set_up') : undefined}
             onPress={onContinue}
@@ -195,7 +200,9 @@ export function ResultActionRow({
             onPress={onMoreLike}
           />
         ) : null}
-        {menuCount > 0 ? (
+      </View>
+      {menuCount > 0 ? (
+        <WsMenu>
           <WsButton
             testID="ws-more"
             label={open ? t('ws.result.less') : t('ws.result.more')}
@@ -205,8 +212,8 @@ export function ResultActionRow({
             expanded={open}
             onPress={() => setOpen((v) => !v)}
           />
-        ) : null}
-      </View>
+        </WsMenu>
+      ) : null}
       {actions.moreLike && !moreLikeInMenu && moreLike.line ? (
         <WsText variant="caption" tone="secondary" testID="ws-more-like-line">
           {moreLike.line}
@@ -218,7 +225,7 @@ export function ResultActionRow({
         </WsText>
       ) : null}
       {open && menuCount > 0 ? (
-        <View style={s.row} accessibilityLabel={t('ws.result.menu_label')} testID="ws-more-menu">
+        <WsMenu label={t('ws.result.menu_label')} testID="ws-more-menu">
           {refineInMenu ? (
             <WsButton
               testID="ws-refine"
@@ -349,7 +356,7 @@ export function ResultActionRow({
               onPress={onAll}
             />
           ) : null}
-        </View>
+        </WsMenu>
       ) : null}
       {open ? tools : null}
       {open && moreLikeInMenu && moreLike.line ? (

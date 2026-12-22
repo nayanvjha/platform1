@@ -435,17 +435,25 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   },
 ];
 
+/** The console's list of every job (MVP-T17). Its route keeps the old word. */
+export const JOB_OVERSIGHT_HREF = '/projects';
+
 /** Sections a role may use; the others are not rendered (06 §12.6), and the API still checks. */
 export function navFor(
   role: 'ops' | 'support' | 'super_admin',
-  switches: { collections?: boolean } = {},
+  switches: { collections?: boolean; projectWords?: boolean } = {},
 ): AdminNavGroup[] {
   return ADMIN_NAV.filter((g) => g.label !== COLLECTIONS_GROUP || switches.collections === true)
     .map((g) => ({
       ...g,
-      items: g.items.filter(
-        (i) => role === 'super_admin' || (i.roles as readonly string[]).includes(role),
-      ),
+      items: g.items
+        .filter((i) => role === 'super_admin' || (i.roles as readonly string[]).includes(role))
+        // UX-07 FR-5: with `mvx_project_words` on, the job oversight list is called Jobs.
+        .map((i) =>
+          switches.projectWords === true && i.href === JOB_OVERSIGHT_HREF
+            ? { ...i, label: 'Jobs' }
+            : i,
+        ),
     }))
     .filter((g) => g.items.length > 0);
 }

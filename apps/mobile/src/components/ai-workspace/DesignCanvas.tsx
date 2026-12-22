@@ -1,20 +1,23 @@
 /*
  * 02-SCREEN-SPECS.md section 4.1 "Canvas" (and 4.4 "Compare") on the phone: the source photo, the
  * selected concept or version through `PrivateImage` (display variant, fitted, never cropped so the
- * burned-in "Made with Tatva AI" mark stays whole), the "Tatva AI image" chip on generated pictures, pinch to
+ * burned-in "Made with Tatva AI" mark stays whole), the "Tatva AI image" words on generated pictures, pinch to
  * zoom and drag to pan (1x to 4x) with `Gesture.Pinch()` and `Gesture.Pan()` composed together and
  * double tap to toggle fit and 2x, and compare with `BeforeAfter`. Gestures follow
  * `editor/CanvasViewport.tsx` (`.runOnJS(true)`, no Reanimated).
+ *
+ * UX w3 (spec 09): on a phone the picture is as wide as the screen at its own shape, and nothing is
+ * drawn over it. "Tatva AI image", its level and Compare sit in one line underneath.
  */
 
 import { AI_PICTURE_LEVEL } from '@tatva/contracts';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Directions, Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { BeforeAfter } from '@/components/ai/BeforeAfter';
 import { OutputLevelBadge } from '@/components/ai/OutputLevelBadge';
 import { PrivateImage } from '@/components/ai/PrivateImage';
-import { radius, size, space } from '@/theme';
+import { breakpoint, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { usePageScrollLock } from './page-scroll';
 import { t } from './workspace-copy';
@@ -31,6 +34,8 @@ export interface CanvasImage {
 
 export const ZOOM_MIN = 1;
 export const ZOOM_MAX = 4;
+/** The tallest shape shown whole (3:4); a taller picture is fitted inside it, never cropped. */
+const TALLEST = 3 / 4;
 const clampZoom = (z: number) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
 
 export function DesignCanvas({
@@ -44,8 +49,7 @@ export function DesignCanvas({
   photo,
 }: {
   /**
-   * AHS-P08.5 (only while `ahs_photo_tools` is on): the "Tatva AI visual idea" line under a Tatva
-   * AI picture, compare drawn once per frame with "Show original" (or "Show previous" when the
+   * AHS-P08.5 (only while `ahs_photo_tools` is on): compare drawn once per frame with "Show original" (or "Show previous" when the
    * picture is compared with the version it was edited from) and "Show idea", and a swipe left or
    * right at fit size moving to the next or previous idea (`onSwipe`, absent when there is none).
    */
@@ -54,18 +58,20 @@ export function DesignCanvas({
   /** The member's photo, for compare. */
   beforeFileId: string | null;
   compare: boolean;
-  /** Stage line, failure panel or not-set-up note, over the bottom of the picture. */
+  /** Stage line, failure panel or not-set-up note, under the picture (on the empty canvas). */
   overlay?: ReactNode;
   empty?: ReactNode;
   /** Inside the canvas bottom edge: the concept strip. */
   below?: ReactNode;
-  /** RR-4: on the picture, top right: "Compare with original" (shown in compare too, to close it). */
+  /** RR-4: beside the label line: "Compare with original" (shown in compare too, to close it). */
   corner?: ReactNode;
 }) {
   const [zoom, setZoom] = useState({ scale: 1, x: 0, y: 0 });
   const [base, setBase] = useState({ scale: 1, x: 0, y: 0 });
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [aspect, setAspect] = useState<number | null>(null);
+  const { width: screen } = useWindowDimensions();
+  const phone = screen < breakpoint.md;
   const fileId = image?.fileId ?? null;
   // A new picture or a compare toggle starts at fit (adjusted while rendering, not in an effect).
   const [shown, setShown] = useState({ fileId, compare });
@@ -135,7 +141,7 @@ export function DesignCanvas({
             beforeId={beforeFileId}
             afterId={image.fileId}
             afterLabel={image.label}
-            aspect={aspect ?? box.w / Math.max(1, box.h - space[56])}
+            aspect={aspect ?? (box.h > 0 ? box.w / box.h : 1)}
             labels={{
               before: t('ws.compare.before'),
               after: t('ws.compare.after'),
@@ -150,19 +156,19 @@ export function DesignCanvas({
               showAfter: photo ? t('ws.compare.show_idea') : t('ws.compare.after'),
             }}
             perFrame={!!photo}
-            ideaLabel={photo && image.ai ? t('ws.compare.idea_label') : undefined}
           />
         </View>
       ) : (
         <GestureDetector gesture={gesture}>
           <View
-            style={s.stage}
+            style={phone ? [s.stageWide, { aspectRatio: Math.max(TALLEST, aspect ?? 1) }] : s.stage}
             onLayout={(e) =>
               setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
             }
             accessible
             accessibilityRole="image"
             accessibilityLabel={image.label}
+            accessibilityHint={photo?.onSwipe ? t('ws.compare.swipe_hint') : undefined}
             accessibilityActions={[
               { name: 'increment', label: t('ws.canvas.zoom_in') },
               { name: 'decrement', label: t('ws.canvas.zoom_out') },
@@ -194,45 +200,31 @@ export function DesignCanvas({
                 label={image.label}
                 style={s.image}
                 resizeMode="contain"
+                spokenByParent
                 onSize={(w, h) => setAspect(w / h)}
                 states={{ failed: t('ws.canvas.image_failed'), retry: t('ws.canvas.image_retry') }}
               />
             </View>
-            {image.ai ? (
-              <View
-                style={s.chip}
-                pointerEvents="none"
-                accessible
-                accessibilityLabel={t('ws.canvas.ai_mark')}
-              >
-                <WsText variant="caption" tone="onInverse">
-                  {image.chip ?? t('ws.canvas.ai_chip')}
-                </WsText>
-              </View>
-            ) : null}
           </View>
         </GestureDetector>
       )}
-      {photo && image?.ai && !compare ? (
-        <View style={s.idea} testID="ws-idea-label">
-          <WsText variant="caption">{t('ws.compare.idea_label')}</WsText>
-          {photo.onSwipe ? (
-            <WsText variant="caption" tone="secondary">
-              {t('ws.compare.swipe_hint')}
-            </WsText>
-          ) : null}
+      {image && (image.ai || corner) ? (
+        <View style={s.line} testID="ws-canvas-line">
+          <View style={s.words}>
+            {image.ai ? (
+              <>
+                <View accessible accessibilityLabel={t('ws.canvas.ai_mark')}>
+                  <WsText variant="label">{image.chip ?? t('ws.canvas.ai_chip')}</WsText>
+                </View>
+                {/* W1.01: under the picture, never over the burned-in tag. */}
+                <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} quiet />
+              </>
+            ) : null}
+          </View>
+          {corner}
         </View>
       ) : null}
-      {image?.ai ? (
-        // W1.01: under the picture, never over the burned-in tag.
-        <View style={s.level}>
-          <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
-        </View>
-      ) : null}
-      {image && corner ? <View style={s.corner}>{corner}</View> : null}
-      {overlay ? (
-        <View style={[s.overlay, image && corner ? s.overlayUnderCorner : null]}>{overlay}</View>
-      ) : null}
+      {overlay ? <View style={image ? s.under : s.overlay}>{overlay}</View> : null}
       {below ? <View style={s.below}>{below}</View> : null}
     </View>
   );
@@ -240,37 +232,27 @@ export function DesignCanvas({
 
 const s = StyleSheet.create({
   // Grows past its share when the compare view needs more room, so nothing sits on its buttons.
-  canvas: { flexGrow: 1, backgroundColor: c.bgSunken, overflow: 'hidden' },
+  canvas: { flexGrow: 1, backgroundColor: c.bgPage, overflow: 'hidden' },
   stage: { flex: 1, overflow: 'hidden' },
+  stageWide: { width: '100%', overflow: 'hidden' },
   image: { width: '100%', height: '100%', backgroundColor: c.bgSunken },
   empty: { flex: 1, justifyContent: 'center', padding: space[16], gap: space[12] },
-  // 05c: the page gutter, as on every other screen.
-  level: { paddingHorizontal: size.gutter, paddingVertical: space[4] },
   compare: {
     flexGrow: 1,
     justifyContent: 'center',
     paddingVertical: space[8],
     paddingHorizontal: size.gutter,
   },
-  idea: { paddingHorizontal: size.gutter, paddingTop: space[4], gap: space[2] },
-  chip: {
-    position: 'absolute',
-    top: space[8],
-    left: space[8],
-    paddingHorizontal: space[8],
-    paddingVertical: space[2],
-    borderRadius: radius.xs,
-    backgroundColor: c.surfaceInverse,
+  line: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    paddingLeft: size.gutter,
+    paddingRight: space[4],
+    paddingTop: space[8],
   },
-  corner: {
-    position: 'absolute',
-    top: space[8],
-    right: space[8],
-    borderRadius: radius.ctl,
-    backgroundColor: c.surfaceCard,
-  },
+  words: { flex: 1 },
   overlay: { position: 'absolute', left: space[8], right: space[8], top: space[40] },
-  // Clear of the corner button, which stays in use while a run goes on.
-  overlayUnderCorner: { top: size.target + space[24] },
-  below: { backgroundColor: c.bgSubtle },
+  under: { paddingHorizontal: size.gutter, paddingTop: space[8] },
+  below: { paddingTop: space[4] },
 });

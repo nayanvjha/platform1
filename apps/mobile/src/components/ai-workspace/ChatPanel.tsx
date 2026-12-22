@@ -35,7 +35,7 @@ import {
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { withTurns, type Selection, type WsResult } from '@/lib/workspace';
 import { radius, size, space, typography } from '@/theme';
@@ -543,9 +543,15 @@ export function ChatComposer({
           onPress={() => (onSend ? onSend() : void chat.submit(chat.text, target))}
           style={[s.send, quiet && s.sendQuiet, !canSend && s.sendOff]}
         >
-          <WsText variant="label" tone={!canSend ? 'tertiary' : quiet ? 'primary' : 'onInverse'}>
-            {sending ? t('ws.chat.sending') : t('ws.chat.send')}
-          </WsText>
+          {sending ? (
+            <ActivityIndicator size="small" color={c.textTertiary} />
+          ) : (
+            <Icon
+              name="arrow-up"
+              size={size.iconMd}
+              color={!canSend ? c.textTertiary : quiet ? c.textPrimary : c.textOnAction}
+            />
+          )}
         </Pressable>
       </View>
       {chat.paused ? (
@@ -553,11 +559,11 @@ export function ChatComposer({
         <WsText variant="small" live testID="ws-chat-paused-now">
           {offlineOrState}
         </WsText>
-      ) : (
+      ) : chat.count > 0 ? (
         <WsText variant="caption" tone="secondary" testID="ws-chat-counter">
           {t('ws.chat.counter', { count: chat.count, max: TURN_TEXT_MAX })}
         </WsText>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -565,11 +571,9 @@ export function ChatComposer({
 function MemberBubble({ text, note }: { text: string; note?: string }) {
   return (
     <View style={s.member} accessibilityLabel={`${t('ws.chat.you')}: ${text}`}>
-      <WsText variant="body" tone="onInverse">
-        {text}
-      </WsText>
+      <WsText variant="body">{text}</WsText>
       {note ? (
-        <WsText variant="caption" tone="onInverse">
+        <WsText variant="caption" tone="secondary">
           {note}
         </WsText>
       ) : null}
@@ -648,7 +652,7 @@ function ChangeList({ diff }: { diff: ChatDiff }) {
               {applied ? (
                 <Icon name="check" size={size.iconSm} color={c.successText} />
               ) : (
-                <WsText variant="small" tone="secondary">{`${i + 1}.`}</WsText>
+                <Icon name="edit" size={size.iconSm} color={c.textSecondary} />
               )}
               <View style={s.diffText}>
                 <WsText variant="small">{x}</WsText>
@@ -674,7 +678,7 @@ function ChangeList({ diff }: { diff: ChatDiff }) {
         >
           {diff.keep.map((x, i) => (
             <View key={`${i}-${x}`} style={s.diffRow} testID="ws-chat-keep-item">
-              <Icon name="minus" size={size.iconSm} color={c.textTertiary} />
+              <Icon name="locked" size={size.iconSm} color={c.textSecondary} />
               <View style={s.diffText}>
                 <WsText variant="small">{x}</WsText>
               </View>
@@ -775,25 +779,30 @@ function AssistantReply({
   const diff = chatDiff(turn, project);
   return (
     <View style={s.reply} testID={`ws-chat-reply-${turn.id}`}>
-      <WsText variant="caption" tone="secondary">
-        {t('ws.chat.assistant')}
-      </WsText>
+      <View style={s.who}>
+        <Icon name="ai" size={size.iconSm} color={c.textLink} />
+        <WsText variant="eyebrow" tone="secondary">
+          {t('ws.chat.assistant')}
+        </WsText>
+      </View>
       <WsText variant="body">{turn.text}</WsText>
       {turn.figures?.length ? <FigureList figures={turn.figures} /> : null}
-      {diff ? <ChangeList diff={diff} /> : null}
+      {diff && !(proposed && latest) ? <ChangeList diff={diff} /> : null}
       {proposed && latest ? (
+        // Spec 09 section 4: what changes, what stays, the cost and the two answers in one card.
         <View style={s.proposal} testID="ws-chat-proposal" accessibilityLiveRegion="polite">
+          {diff ? <ChangeList diff={diff} /> : null}
           {proposal.busy ? (
             <WsText variant="small" tone="secondary" testID="ws-chat-proposal-wait">
               {PROPOSAL_COPY.wait}
             </WsText>
           ) : null}
           {proposal.cost(proposedKind) ? (
-            <WsText variant="small" testID="ws-chat-proposal-cost">
+            <WsText variant="small" tone="secondary" testID="ws-chat-proposal-cost">
               {proposal.cost(proposedKind)}
             </WsText>
           ) : null}
-          <View style={s.chips}>
+          <View style={s.answers}>
             <WsButton
               testID="ws-chat-make-it"
               label={proposal.deciding === turn.id ? PROPOSAL_COPY.making : PROPOSAL_COPY.make}
@@ -937,13 +946,15 @@ function AssistantReply({
 const s = StyleSheet.create({
   // AI-08: the proposal card (blueprint 09: semantic surface, border and radius only).
   proposal: {
-    gap: space[8],
-    padding: space[12],
+    gap: space[12],
+    padding: space[16],
     borderRadius: radius.card,
     borderWidth: size.hairline,
     borderColor: c.borderSubtle,
     backgroundColor: c.surfaceCard,
   },
+  answers: { gap: space[4] },
+  who: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   wrap: { gap: space[12], paddingVertical: space[8] },
   composer: { gap: space[8] },
   empty: { gap: space[8] },
@@ -960,20 +971,14 @@ const s = StyleSheet.create({
   list: { gap: space[12] },
   member: {
     alignSelf: 'flex-end',
-    maxWidth: '85%',
+    maxWidth: '80%',
     gap: space[2],
     padding: space[12],
-    borderRadius: radius.tile,
-    backgroundColor: c.selectedBg,
+    borderRadius: radius.card,
+    backgroundColor: c.surfaceSelected,
   },
-  reply: {
-    gap: space[8],
-    padding: space[12],
-    borderRadius: radius.tile,
-    backgroundColor: c.surfaceCard,
-    borderWidth: size.hairline,
-    borderColor: c.borderSubtle,
-  },
+  // Spec 09 section 3: Tatva AI answers on the page itself, with no box around the words.
+  reply: { gap: space[8] },
   points: { gap: space[4] },
   diff: { gap: space[4] },
   group: {
@@ -1038,12 +1043,11 @@ const s = StyleSheet.create({
   inputOff: { backgroundColor: c.bgSunken },
   // 44 points at least (prompt 10 E "Frontend app": send button 44 points).
   send: {
-    minWidth: Math.max(size.target, 44),
-    minHeight: Math.max(size.target, 44),
-    paddingHorizontal: space[12],
+    width: Math.max(size.target, 44),
+    height: Math.max(size.target, 44),
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: c.actionPrimary,
   },
   sendOff: { backgroundColor: c.bgSunken },

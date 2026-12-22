@@ -20,6 +20,12 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
 
+let mockWords = false;
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<Record<string, unknown>>('@/lib/features'),
+  useFeatures: () => (mockWords ? { mvx_project_words: { state: 'on', missing: [] } } : {}),
+}));
+const HOME_ID = '00000000-0000-4000-8000-0000000000aa';
 let current: Project;
 let versions: EstimateSummary[];
 function serve(p: Project, list: EstimateSummary[] = [summaryOf(estimate())]) {
@@ -29,10 +35,13 @@ function serve(p: Project, list: EstimateSummary[] = [summaryOf(estimate())]) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockWords = false;
   serve(project());
   mockRequest.mockImplementation((path, opts) => {
     if (path === `/projects/${PID}` && !opts?.method) return Promise.resolve(current);
     if (path === `/projects/${PID}/estimates`) return Promise.resolve({ data: versions });
+    if (path === `/resolve/project/${PID}`)
+      return Promise.resolve({ kind: 'job', id: PID, project_id: HOME_ID, href_hint: null });
     if (path === '/design/projects')
       return Promise.resolve({
         items: [{ id: DESIGN, title: 'Living room', version: 3 }],
@@ -327,5 +336,42 @@ describe('PR-01 project home (professional)', () => {
     await flush();
 
     expect(jobHeader(PID)).toMatchObject({ title: 'Kitchen only', waiting: 0 });
+  });
+});
+
+describe('UX-07: a Job is never taken for its Project', () => {
+  it('names the Project and the Job, and the Project opens', async () => {
+    mockWords = true;
+    serve({ ...project(), home_project_name: 'Rao residence' });
+    await show();
+    expect(screen.getByText('Job')).toBeTruthy();
+    expect(screen.getByText('Job with Ankit Mehra')).toBeTruthy();
+    expect(screen.queryByText('With Ankit Mehra')).toBeNull();
+    fireEvent.press(screen.getByTestId('job-breadcrumb-project'));
+    expect(router.push).toHaveBeenCalledWith(`/home-projects/${HOME_ID}`);
+  });
+
+  it('says when the Job is on no Project', async () => {
+    mockWords = true;
+    serve({ ...project(), home_project_name: null });
+    await show();
+    expect(screen.getByTestId('job-unlinked')).toBeTruthy();
+    expect(screen.queryByTestId('job-breadcrumb-project')).toBeNull();
+  });
+
+  it('tells the professional nothing about the Project', async () => {
+    mockWords = true;
+    serve({ ...project(), my_side: 'professional', home_project_name: null });
+    await show();
+    expect(screen.getByTestId('job-breadcrumb')).toBeTruthy();
+    expect(screen.queryByTestId('job-unlinked')).toBeNull();
+  });
+
+  it('changes nothing while the switch is off', async () => {
+    serve({ ...project(), home_project_name: 'Rao residence' });
+    await show();
+    expect(screen.queryByTestId('job-breadcrumb')).toBeNull();
+    expect(screen.getByText('With Ankit Mehra')).toBeTruthy();
+    expect(mockRequest).not.toHaveBeenCalledWith(`/resolve/project/${PID}`, undefined);
   });
 });

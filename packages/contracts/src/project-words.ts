@@ -5,13 +5,13 @@ import { z } from './zod';
  * share the word in the code (`home_projects`, `projects`, `design_projects`) and a professional's
  * past work is a fourth (`portfolio_projects`). No table, column or API path is renamed.
  *
- * - Project: the home (`home_projects`).
- * - Job: work between a homeowner and a professional (`projects`).
- * - Room design: one room's design (`design_projects`).
- * - Portfolio work: a professional's past work (`portfolio_projects`).
+ * - Project: the homeowner's overall architecture or interior project (`home_projects`).
+ * - Job: an assigned professional engagement or work responsibility (`projects`).
+ * - Room design: a room-specific design, concept or Tatva AI redesign (`design_projects`).
+ * - Portfolio work: a professional's showcase of previous or completed work (`portfolio_projects`).
  *
- * The words show only while `mvx_project_words` is on. The founder has not yet confirmed them, and
- * the Hindi has not had a native read.
+ * The founder confirmed the four words and their meanings on 22 Dec 2026. They show only while
+ * `mvx_project_words` is on. The Hindi has not had a native read.
  */
 export const PROJECT_WORD_KINDS = ['project', 'job', 'room_design', 'portfolio_work'] as const;
 export type ProjectWordKind = (typeof PROJECT_WORD_KINDS)[number];
@@ -27,48 +27,48 @@ export const PROJECT_WORDS: Record<ProjectWordKind, Record<'en' | 'hi', ProjectW
     en: {
       singular: 'Project',
       plural: 'Projects',
-      help: 'Your home, with its rooms, ideas, people and jobs.',
+      help: 'Your overall architecture or interior project for your home.',
     },
     hi: {
       singular: 'प्रोजेक्ट',
       plural: 'प्रोजेक्ट',
-      help: 'आपका घर: उसके कमरे, आइडिया, लोग और काम।',
+      help: 'आपके घर का पूरा आर्किटेक्चर या इंटीरियर प्रोजेक्ट।',
     },
   },
   job: {
     en: {
       singular: 'Job',
       plural: 'Jobs',
-      help: 'Work between a homeowner and one professional.',
+      help: 'Work assigned to a professional, with what they are responsible for.',
     },
     hi: {
       singular: 'काम',
       plural: 'काम',
-      help: 'घर के मालिक और एक प्रोफ़ेशनल के बीच का काम।',
+      help: 'किसी प्रोफ़ेशनल को सौंपा गया काम और उसकी ज़िम्मेदारी।',
     },
   },
   room_design: {
     en: {
       singular: 'Room design',
       plural: 'Room designs',
-      help: 'The design of one room, with its versions.',
+      help: 'A design, concept or Tatva AI redesign for one room.',
     },
     hi: {
       singular: 'कमरे का डिज़ाइन',
       plural: 'कमरों के डिज़ाइन',
-      help: 'एक कमरे का डिज़ाइन और उसके सभी रूप।',
+      help: 'एक कमरे का डिज़ाइन, कॉन्सेप्ट या Tatva AI से नया डिज़ाइन।',
     },
   },
   portfolio_work: {
     en: {
       singular: 'Portfolio work',
       plural: 'Portfolio work',
-      help: 'Past work a professional shows on their profile.',
+      help: 'Previous or completed work a professional shows on their profile.',
     },
     hi: {
       singular: 'पोर्टफ़ोलियो का काम',
       plural: 'पोर्टफ़ोलियो का काम',
-      help: 'प्रोफ़ेशनल का पिछला काम, जो उनकी प्रोफ़ाइल पर दिखता है।',
+      help: 'प्रोफ़ेशनल का पिछला या पूरा हुआ काम, जो उनकी प्रोफ़ाइल पर दिखता है।',
     },
   },
 };
