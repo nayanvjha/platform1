@@ -58,10 +58,10 @@ const contextReads = () =>
 describe('ProjectContextChip', () => {
   it('names the project and its city, links to it, and follows the picker', async () => {
     await show(<ProjectContextChip projectId={A} />);
-    expect(chip()?.textContent).toBe('My home, Indore');
+    expect(chip()?.textContent).toBe('Open My home, Indore');
     expect(chip()?.getAttribute('href')).toBe(`/projects/${A}`);
     await show(<ProjectContextChip projectId={B} />);
-    expect(chip()?.textContent).toBe('Lake house, Indore');
+    expect(chip()?.textContent).toBe('Open Lake house, Indore');
     await show(<ProjectContextChip projectId={null} />);
     expect(chip()).toBeNull();
   });
@@ -78,6 +78,6 @@ describe('ProjectContextChip', () => {
     expect(chip()).toBeNull();
     expect(contextReads()).toBe(0);
     await show(page(true));
-    expect(chip()?.textContent).toBe('My home, Indore');
+    expect(chip()?.textContent).toBe('Open My home, Indore');
   });
 });

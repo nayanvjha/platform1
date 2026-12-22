@@ -8,7 +8,8 @@ import styles from './project-context-chip.module.css';
 
 /**
  * INT-01 FR-5 on the web: the project a tool saves into, named with its city, and a way back to it.
- * The web tools already have a project picker, so this only follows the picker's choice. Drawn only
+ * The web tools already have a project picker, so this only follows the picker's choice, and says
+ * "Open" because the picker beside it already shows the name. Drawn only
  * while `mvx_project_context` is on: the page asks for it, so with the switch off nothing is read.
  */
 export function ProjectContextChip({ projectId }: { projectId: string | null }) {
@@ -41,9 +42,8 @@ export function ProjectContextChip({ projectId }: { projectId: string | null }) 
       href={`/projects/${encodeURIComponent(projectId)}`}
       className={styles.chip}
       data-testid="project-context-chip"
-      aria-label={`Project ${name}, open`}
     >
-      {name}
+      Open {name}
     </Link>
   );
 }

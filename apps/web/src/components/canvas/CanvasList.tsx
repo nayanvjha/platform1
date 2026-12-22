@@ -91,7 +91,6 @@ export function CanvasList({
       <h1 className="t-title-1">{w.title}</h1>
       <div>
         <CanvasProjectSelect projects={projects} chosen={chosen} onChange={setChosen} />
-        {projectContext ? <ProjectContextChip projectId={chosen} /> : null}
         <button
           type="button"
           className={styles.primary}
@@ -110,6 +109,7 @@ export function CanvasList({
           </Link>
         ) : null}
       </div>
+      {projectContext ? <ProjectContextChip projectId={chosen} /> : null}
       {failed ? <p role="alert">Something went wrong on our side.</p> : null}
       {docs === null && !failed ? (
         <p role="status" className={styles.muted}>

@@ -219,7 +219,7 @@ describe('new design screen', () => {
         picker()!.dispatchEvent(new Event('change', { bubbles: true }));
       });
       await flush();
-      expect(chip()?.textContent).toBe(state === 'on' ? 'My home, Indore' : undefined);
+      expect(chip()?.textContent).toBe(state === 'on' ? 'Open My home, Indore' : undefined);
       expect(asked()).toBe(state === 'on' ? 1 : 0);
       if (state === 'on') expect(await seriousViolations(host)).toEqual([]);
     },

@@ -554,7 +554,7 @@ jobs:
         # The realtime spec stops the one live service every canvas spec shares, so it runs on its own,
         # last: beside canvas.spec.ts it decided by timing whether that spec saw "Saved live".
         run: |
-          pnpm --filter @tatva/web exec playwright test e2e/canvas.spec.ts e2e/canvas-collab.spec.ts e2e/canvas-interior.spec.ts e2e/canvas-board-check.spec.ts e2e/canvas-edit.spec.ts --project=desktop
+          pnpm --filter @tatva/web exec playwright test e2e/canvas.spec.ts e2e/canvas-collab.spec.ts e2e/canvas-interior.spec.ts e2e/canvas-board-check.spec.ts e2e/canvas-edit.spec.ts e2e/project-context.spec.ts --project=desktop
           pnpm --filter @tatva/web exec playwright test e2e/canvas-realtime.spec.ts --project=desktop
         env:
           CI: 'true'
