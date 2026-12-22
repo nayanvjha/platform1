@@ -14,14 +14,17 @@ import {
   type ProjectAssetKind,
   type ProjectMemberRole,
   type SpineProject as SpineProjectRow,
+  stagesOf,
 } from '@tatva/contracts';
 import { buttonClass } from '@tatva/ui-web';
 import { APPROVAL_SHEET_COPY } from '@tatva/ui-web/kit/ApprovalSheet';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
+import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
+import type { ProjectTools } from '@/lib/next-step-web';
 import {
   APPROVAL_KIND_LABEL,
   APPROVER_ROLE_LABEL,
@@ -34,6 +37,11 @@ import {
 } from '@/lib/project-spine';
 import { AssetGrid, KindChips } from './AssetGrid';
 import { JourneyCard, type JourneyTools } from './JourneyCard';
+import { ProjectCover } from './ProjectCover';
+import { ProjectNext } from './ProjectNext';
+import { ProjectSkeleton } from './ProjectSkeleton';
+import { ProjectStages } from './ProjectStages';
+import look from './projects.module.css';
 import { RequirementsSection } from './RequirementsSection';
 import styles from './spine.module.css';
 
@@ -62,16 +70,19 @@ export function SpineProject({
   id,
   journey,
   toPlan = false,
+  tools = { ideas: false, canvas: false, design: false },
 }: {
   id: string;
   /** SMC-26: offer "Convert to plan" on this project's canvases. */
   toPlan?: boolean;
   /** SMC-26 (`smc_journey`): the tools a first step may open. Absent: no journey card. */
   journey?: JourneyTools;
+  /** What this site has on, for the next step's link. */
+  tools?: ProjectTools;
 }) {
   const [head, setHead] = useState<Head>({ kind: 'loading' });
   const [assets, setAssets] = useState<ProjectAsset[]>([]);
-  const [counts, setCounts] = useState<Partial<Record<ProjectAssetKind, number>>>({});
+  const [counts, setCounts] = useState<Partial<Record<ProjectAssetKind, number>> | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [kind, setKind] = useState<ProjectAssetKind | undefined>(undefined);
   const [people, setPeople] = useState<ProjectMemberList | null>(null);
@@ -128,35 +139,24 @@ export function SpineProject({
     void load(null);
   }, [load, tick]);
 
-  if (head.kind === 'loading')
-    return (
-      <p role="status" className={styles.muted}>
-        Loading
-      </p>
-    );
+  if (head.kind === 'loading') return <ProjectSkeleton label="Loading this project" />;
   if (head.kind === 'gone')
     return (
       <EmptyState icon="project" title="This project is not available" headingLevel={1}>
         It may have been deleted, or you may no longer have access.
       </EmptyState>
     );
-  if (head.kind === 'failed')
-    return (
-      <div role="alert" className={styles.page}>
-        <p>Something went wrong on our side.</p>
-        <button
-          type="button"
-          className={buttonClass('secondary', 'md')}
-          onClick={() => setTick((n) => n + 1)}
-        >
-          Try again
-        </button>
-      </div>
-    );
+  if (head.kind === 'failed') return <ErrorPanel onRetry={() => setTick((n) => n + 1)} />;
 
   const p = head.project;
   const canEdit = p.role === 'owner' || p.role === 'editor' || p.role === 'professional';
   const owner = p.role === 'owner';
+  const stages = stagesOf({
+    counts,
+    plans: detail?.plans.length ?? null,
+    jobs: jobs === 'failed' ? null : (jobs?.data ?? null),
+    approvals: approvals?.data.length ?? null,
+  });
 
   const remove = async (a: ProjectAsset) => {
     const r = await memberFetch(`/home-projects/${id}/assets/${a.id}`, null, { method: 'DELETE' });
@@ -209,17 +209,22 @@ export function SpineProject({
   };
 
   return (
-    <article className={styles.page} aria-labelledby="project-title">
-      <Link href="/projects">All projects</Link>
-      <div className={styles.head}>
-        <h1 id="project-title" className="t-title-1">
-          {p.name}
-        </h1>
-        <span className={styles.muted}>
-          {activityLabel(p.last_activity_at)}
-          {owner ? '' : ` · ${ROLE_LABEL[p.role]}`}
-        </span>
-      </div>
+    <article className={look.page} aria-labelledby="project-title">
+      <Link href="/projects" className={look.back}>
+        All projects
+      </Link>
+      <header className={look.head}>
+        <ProjectCover project={p} sizes="(min-width: 768px) 60vw, 100vw" priority />
+        <div className={look.words}>
+          <h1 id="project-title" className={`t-title-1 ${look.name}`}>
+            {p.name}
+          </h1>
+          <span className={styles.muted}>
+            {activityLabel(p.last_activity_at)}
+            {owner ? '' : ` · ${ROLE_LABEL[p.role]}`}
+          </span>
+        </div>
+      </header>
       {notice ? (
         <p role="status" className={styles.muted}>
           {notice}
@@ -228,193 +233,212 @@ export function SpineProject({
 
       {journey ? (
         <JourneyCard id={id} owner={owner} canEdit={canEdit} tools={journey} onShow={setKind} />
-      ) : null}
-      <BriefSection detail={detail} owner={owner} />
-      {/* W1.10: each requirement with Met, Open or Conflict. */}
-      <RequirementsSection projectId={id} canConfirm={owner || p.role === 'professional'} />
+      ) : (
+        <ProjectStages steps={stages} />
+      )}
+      <ProjectNext key={id} projectId={id} tools={tools} />
 
-      <section className={styles.section} aria-labelledby="jobs-title" data-testid="jobs">
-        <h2 id="jobs-title" className="t-title-3">
-          Jobs
-        </h2>
-        {jobs === null ? (
-          <p role="status" className={styles.muted}>
-            Loading
-          </p>
-        ) : jobs === 'failed' ? (
-          <p className={styles.muted}>Jobs could not be loaded. Try again later.</p>
-        ) : jobs.data.length === 0 ? (
-          <p className={styles.muted}>
-            No jobs yet. When a professional starts a job for this project, it shows here.
-          </p>
-        ) : (
-          <ul className={styles.people}>
-            {jobs.data.map((j) => (
-              <li key={j.id} className={styles.person}>
-                {/* MVP-T16: the job's own page, where the homeowner decides on the web. */}
-                <Link href={`/projects/${id}/jobs/${j.id}`}>{j.title}</Link>
-                <span className={styles.muted}>
-                  {j.professional_name ?? 'Professional'} · {JOB_STATUS_LABEL[j.status]}
-                  {j.accepted_estimate_version
-                    ? ` · estimate version ${j.accepted_estimate_version} accepted`
-                    : ''}
-                </span>
+      <div className={look.columns}>
+        <div className={look.column}>
+          <section className={styles.section} aria-labelledby="assets-title">
+            <h2 id="assets-title" className="t-title-2">
+              {kind ? KIND_LABEL[kind] : 'Everything in this project'}
+            </h2>
+            <KindChips counts={counts ?? {}} current={kind} onPick={setKind} />
+            {canEdit ? (
+              <Link href={`/canvas?project=${encodeURIComponent(id)}`} className={styles.lone}>
+                New canvas in this project
+              </Link>
+            ) : null}
+            {assets.length === 0 ? (
+              <EmptyState icon="library" title="Nothing here yet" headingLevel={2}>
+                Save designs from Collections into this project, and your plans and room versions
+                will join them.
+              </EmptyState>
+            ) : (
+              <AssetGrid
+                assets={assets}
+                label={`Items in ${p.name}`}
+                onRemove={canEdit ? (a) => void remove(a) : undefined}
+                onMakeCover={canEdit ? (a) => void makeCover(a) : undefined}
+                coverFileId={p.cover_file_id}
+                toPlan={toPlan && canEdit}
+                beside
+              />
+            )}
+            {cursor ? (
+              <button
+                type="button"
+                className={buttonClass('secondary', 'md')}
+                onClick={() => void load(cursor)}
+              >
+                Show more
+              </button>
+            ) : null}
+          </section>
+
+          <BriefSection detail={detail} owner={owner} />
+          {/* W1.10: each requirement with Met, Open or Conflict. */}
+          <RequirementsSection projectId={id} canConfirm={owner || p.role === 'professional'} />
+
+          <section className={styles.section} aria-labelledby="jobs-title" data-testid="jobs">
+            <h2 id="jobs-title" className="t-title-2">
+              Jobs
+            </h2>
+            {jobs === null ? (
+              <p role="status" className={styles.muted}>
+                Loading
+              </p>
+            ) : jobs === 'failed' ? (
+              <p className={styles.muted}>Jobs could not be loaded. Try again later.</p>
+            ) : jobs.data.length === 0 ? (
+              <p className={styles.muted}>
+                No jobs yet. When a professional starts a job for this project, it shows here.
+              </p>
+            ) : (
+              <ul className={styles.people}>
+                {jobs.data.map((j) => (
+                  <li key={j.id} className={styles.person}>
+                    {/* MVP-T16: the job's own page, where the homeowner decides on the web. */}
+                    <Link href={`/projects/${id}/jobs/${j.id}`} className={styles.lone}>
+                      {j.title}
+                    </Link>
+                    <span className={styles.muted}>
+                      {j.professional_name ?? 'Professional'} · {JOB_STATUS_LABEL[j.status]}
+                      {j.accepted_estimate_version
+                        ? ` · estimate version ${j.accepted_estimate_version} accepted`
+                        : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {approvals ? (
+            <section
+              className={styles.section}
+              aria-labelledby="approvals-title"
+              data-testid="approvals"
+            >
+              <h2 id="approvals-title" className="t-title-2">
+                Approvals
+              </h2>
+              {approvals.data.length === 0 ? (
+                <p className={styles.muted}>
+                  No approvals yet. Every sign-off on this project is listed here, newest first.
+                </p>
+              ) : (
+                <ul className={styles.people}>
+                  {approvals.data.map((a) => (
+                    <li key={a.id} className={styles.person}>
+                      <span>
+                        {APPROVAL_KIND_LABEL[a.subject_kind]}, version {a.subject_version}.{' '}
+                        {APPROVAL_SHEET_COPY.decision[a.decision]}
+                      </span>
+                      <span className={styles.muted} title={`Hash ${a.content_hash}`}>
+                        {a.approver_name}, {APPROVER_ROLE_LABEL[a.approver_role]} ·{' '}
+                        {activityLabel(a.decided_at)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : null}
+        </div>
+        <div className={look.column}>
+          <section className={styles.section} aria-labelledby="people-title">
+            <h2 id="people-title" className="t-title-2">
+              People
+            </h2>
+            <ul className={styles.people} data-testid="people">
+              <li className={styles.person}>
+                <span>{people?.owner_first_name ?? 'Owner'}</span>
+                <span className={styles.muted}>{ROLE_LABEL.owner}</span>
               </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {approvals ? (
-        <section
-          className={styles.section}
-          aria-labelledby="approvals-title"
-          data-testid="approvals"
-        >
-          <h2 id="approvals-title" className="t-title-3">
-            Approvals
-          </h2>
-          {approvals.data.length === 0 ? (
-            <p className={styles.muted}>
-              No approvals yet. Every sign-off on this project is listed here, newest first.
-            </p>
-          ) : (
-            <ul className={styles.people}>
-              {approvals.data.map((a) => (
-                <li key={a.id} className={styles.person}>
+              {(people?.data ?? []).map((m) => (
+                <li key={m.id} className={styles.person}>
                   <span>
-                    {APPROVAL_KIND_LABEL[a.subject_kind]}, version {a.subject_version}.{' '}
-                    {APPROVAL_SHEET_COPY.decision[a.decision]}
+                    {m.first_name ?? (m.phone_last4 ? `Number ending ${m.phone_last4}` : 'Invited')}
+                    {m.status === 'invited' ? (
+                      <span className={styles.muted}> · invited</span>
+                    ) : null}
                   </span>
-                  <span className={styles.muted} title={`Hash ${a.content_hash}`}>
-                    {a.approver_name}, {APPROVER_ROLE_LABEL[a.approver_role]} ·{' '}
-                    {activityLabel(a.decided_at)}
-                  </span>
+                  <span className={styles.muted}>{ROLE_LABEL[m.role]}</span>
+                  {owner ? (
+                    <button
+                      type="button"
+                      className={styles.chip}
+                      onClick={() => void removePerson(m.id, false)}
+                    >
+                      Remove
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>
-          )}
-        </section>
-      ) : null}
-
-      <section className={styles.section} aria-labelledby="assets-title">
-        <h2 id="assets-title" className="t-title-3">
-          {kind ? KIND_LABEL[kind] : 'Everything in this project'}
-        </h2>
-        <KindChips counts={counts} current={kind} onPick={setKind} />
-        {canEdit ? (
-          <Link href={`/canvas?project=${encodeURIComponent(id)}`}>New canvas in this project</Link>
-        ) : null}
-        {assets.length === 0 ? (
-          <EmptyState icon="library" title="Nothing here yet" headingLevel={2}>
-            Save designs from Collections into this project, and your plans and room versions will
-            join them.
-          </EmptyState>
-        ) : (
-          <AssetGrid
-            assets={assets}
-            label={`Items in ${p.name}`}
-            onRemove={canEdit ? (a) => void remove(a) : undefined}
-            onMakeCover={canEdit ? (a) => void makeCover(a) : undefined}
-            coverFileId={p.cover_file_id}
-            toPlan={toPlan && canEdit}
-          />
-        )}
-        {cursor ? (
-          <button
-            type="button"
-            className={buttonClass('secondary', 'md')}
-            onClick={() => void load(cursor)}
-          >
-            Show more
-          </button>
-        ) : null}
-      </section>
-
-      <section className={styles.section} aria-labelledby="people-title">
-        <h2 id="people-title" className="t-title-3">
-          People
-        </h2>
-        <ul className={styles.people} data-testid="people">
-          <li className={styles.person}>
-            <span>{people?.owner_first_name ?? 'Owner'}</span>
-            <span className={styles.muted}>{ROLE_LABEL.owner}</span>
-          </li>
-          {(people?.data ?? []).map((m) => (
-            <li key={m.id} className={styles.person}>
-              <span>
-                {m.first_name ?? (m.phone_last4 ? `Number ending ${m.phone_last4}` : 'Invited')}
-                {m.status === 'invited' ? <span className={styles.muted}> · invited</span> : null}
-              </span>
-              <span className={styles.muted}>{ROLE_LABEL[m.role]}</span>
-              {owner ? (
-                <button
-                  type="button"
-                  className={styles.chip}
-                  onClick={() => void removePerson(m.id, false)}
-                >
-                  Remove
+            {owner ? (
+              <form
+                className={styles.form}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void invite(e.currentTarget);
+                }}
+              >
+                <label>
+                  Phone number
+                  <input
+                    name="phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="off"
+                    required
+                    minLength={8}
+                    maxLength={20}
+                  />
+                </label>
+                <label>
+                  Role
+                  <select name="role" defaultValue="viewer">
+                    <option value="viewer">{ROLE_LABEL.viewer}</option>
+                    <option value="commenter">{ROLE_LABEL.commenter}</option>
+                    <option value="editor">{ROLE_LABEL.editor}</option>
+                    <option value="professional">{ROLE_LABEL.professional}</option>
+                  </select>
+                </label>
+                <p className={styles.muted} id="professional-hint">
+                  {PROFESSIONAL_ROLE_HINT}
+                </p>
+                <button type="submit" className={buttonClass('secondary', 'md')}>
+                  Invite
                 </button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-        {owner ? (
-          <form
-            className={styles.form}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void invite(e.currentTarget);
-            }}
-          >
-            <label>
-              Phone number
-              <input
-                name="phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="off"
-                required
-                minLength={8}
-                maxLength={20}
+              </form>
+            ) : (
+              <LeaveButton
+                members={people}
+                onLeave={(memberId) => void removePerson(memberId, true)}
               />
-            </label>
-            <label>
-              Role
-              <select name="role" defaultValue="viewer">
-                <option value="viewer">{ROLE_LABEL.viewer}</option>
-                <option value="commenter">{ROLE_LABEL.commenter}</option>
-                <option value="editor">{ROLE_LABEL.editor}</option>
-                <option value="professional">{ROLE_LABEL.professional}</option>
-              </select>
-            </label>
-            <p className={styles.muted} id="professional-hint">
-              {PROFESSIONAL_ROLE_HINT}
-            </p>
-            <button type="submit" className={buttonClass('primary', 'md')}>
-              Invite
-            </button>
-          </form>
-        ) : (
-          <LeaveButton members={people} onLeave={(memberId) => void removePerson(memberId, true)} />
-        )}
-      </section>
+            )}
+          </section>
 
-      {steps && steps.items.length ? (
-        <section className={styles.section} aria-labelledby="steps-title">
-          <h2 id="steps-title" className="t-title-3">
-            Steps
-          </h2>
-          <ol className={styles.steps}>
-            {steps.items.map((s) => (
-              <li key={s.id}>
-                {s.title}
-                {s.done ? <span className={styles.muted}> · done</span> : null}
-              </li>
-            ))}
-          </ol>
-        </section>
-      ) : null}
+          {steps && steps.items.length ? (
+            <section className={styles.section} aria-labelledby="steps-title">
+              <h2 id="steps-title" className="t-title-2">
+                Steps
+              </h2>
+              <ol className={styles.steps}>
+                {steps.items.map((s) => (
+                  <li key={s.id}>
+                    {s.title}
+                    {s.done ? <span className={styles.muted}> · done</span> : null}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+        </div>
+      </div>
     </article>
   );
 }
@@ -442,7 +466,7 @@ function BriefSection({ detail, owner }: { detail: HomeProjectDetail | null; own
     : 0;
   return (
     <section className={styles.section} aria-labelledby="brief-title" data-testid="brief">
-      <h2 id="brief-title" className="t-title-3">
+      <h2 id="brief-title" className="t-title-2">
         Brief
       </h2>
       {b ? (
