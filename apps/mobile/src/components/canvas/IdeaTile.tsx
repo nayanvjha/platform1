@@ -213,6 +213,7 @@ export function IdeaTile({
           <IconButton
             icon={saved ? 'saved' : 'save'}
             iconSize={size.iconMd}
+            touch={space[48]}
             label={fmt.saveLabel(room, saved)}
             selected={saved}
             loading={saving}
@@ -246,6 +247,6 @@ const styles = StyleSheet.create({
   },
   // The end padding keeps two captions apart across a thin gutter.
   caption: { paddingTop: space[8], paddingRight: space[8], gap: space[2] },
-  beside: { paddingRight: size.iconButton, minHeight: size.iconButton },
+  beside: { paddingRight: space[48], minHeight: space[48] },
   save: { position: 'absolute', right: 0 },
 });
