@@ -7,6 +7,8 @@ import type { PlanSource, PlanStatusStep } from '@tatva/contracts';
  */
 export const PLAN_APP = {
   accountRow: 'Home plans (preview)',
+  /** PS-02: a room on a plan traced over an image that was never scaled. */
+  notScaled: 'Not scaled yet',
   listTitle: 'Your home plans',
   viewOnly: 'View only on the phone',
   /** 065: on the 3D tab, for someone who may edit: where sizes are changed. */

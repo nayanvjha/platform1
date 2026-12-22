@@ -21,6 +21,7 @@ import { TaskScreen } from './TaskScreen';
 import { Text } from './Text';
 import { TextField } from './TextField';
 import { UploadRow, type UploadRowState } from './UploadRow';
+import { markSynced, resetLastSync } from '@/lib/last-sync';
 
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: jest.fn(() => true), replace: jest.fn() },
@@ -259,7 +260,7 @@ describe('Stepper', () => {
 });
 
 describe('OtpField', () => {
-  it('six boxed cells, radius 14, gap 8, flexing from 48 down to 44 (fits a 360 phone)', () => {
+  it('six boxed cells, radius 8 (D-UX-01), gap 8, flexing from 48 down to 44 (fits a 360 phone)', () => {
     render(<OtpField value="48" onChangeText={jest.fn()} />);
     const cell = flat(
       screen.getByTestId('otp-cell-0', { includeHiddenElements: true }).props.style,
@@ -269,7 +270,7 @@ describe('OtpField', () => {
       minWidth: 44,
       maxWidth: 48,
       minHeight: 52,
-      borderRadius: 14,
+      borderRadius: 8,
       borderWidth: 1,
     });
     const narrowest = OTP_CELL.minWidth * 6 + OTP_CELL.gap * 5;
@@ -776,12 +777,13 @@ describe('feedback', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const netinfo = require('@react-native-community/netinfo') as { __emit: (s: object) => void };
     act(() => netinfo.__emit({ isConnected: false, isInternetReachable: false }));
-    expect(screen.getByText("You're offline")).toBeTruthy();
+    // UX-03: the kit's one offline line, with the last sync time once the server has answered.
+    expect(screen.getByText('You are offline. Showing what was saved on this phone.')).toBeTruthy();
+    act(() => markSynced(new Date(2026, 11, 21, 17, 42)));
     expect(
-      screen.getByText(
-        'You can read what is already loaded. Changes are not saved until you reconnect.',
-      ),
+      screen.getByText('You are offline. Showing what was saved on this phone. Last synced 17:42.'),
     ).toBeTruthy();
+    act(() => resetLastSync());
   });
 
   it('ErrorState region retries with a secondary md button (QA-05); page keeps the primary', () => {

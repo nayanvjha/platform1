@@ -682,7 +682,7 @@ const styles = StyleSheet.create({
   circle: {
     width: space[32],
     height: space[32],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',
@@ -691,7 +691,7 @@ const styles = StyleSheet.create({
   circleSm: {
     width: space[24] + space[4],
     height: space[24] + space[4],
-    borderRadius: radius.ctl,
+    borderRadius: radius.round,
     backgroundColor: color.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',

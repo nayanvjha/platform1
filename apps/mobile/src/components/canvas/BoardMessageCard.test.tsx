@@ -43,11 +43,11 @@ describe('BoardMessageCard', () => {
     expect(styleOf(screen.getByTestId('card-cover')).aspectRatio).toBeCloseTo(4 / 3);
   });
 
-  it('uses the shell: raised fill, hairline border, radius 16, padding 12', () => {
+  it('uses the shell: raised fill, hairline border, radius 4 (D-UX-01), padding 12', () => {
     wrap(<BoardMessageCard {...base} state="sent" onOpen={jest.fn()} />);
     const card = styleOf(screen.getByRole('button'));
     expect(card.borderWidth).toBeGreaterThan(0);
-    expect(card.borderRadius).toBe(16);
+    expect(card.borderRadius).toBe(4);
     expect(card.padding).toBe(12);
   });
 

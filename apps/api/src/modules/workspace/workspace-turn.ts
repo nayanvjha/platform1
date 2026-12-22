@@ -90,6 +90,9 @@ export const TURN_NO_VERSION_QUESTION =
   'Make a first design, then I can change one part of it. Shall I restyle the whole room?';
 export const TURN_SEGMENTS_STARTED =
   'I am finding that part in the picture first. Send your message again in a moment, or draw over it.';
+/** AI-08: the code-owned reply of a proposal (the model's words could say it is being made). */
+export const TURN_PROPOSAL_REPLY =
+  'Here is what Tatva AI plans. Nothing is made and no design is used until you press Make it.';
 export const TURN_BUSY_REPLY =
   'A change is already being made. When it is finished, send your message again.';
 export const TURN_NOT_SET_UP_REPLY =
@@ -171,8 +174,13 @@ export interface TurnFacts {
 }
 
 export type ToolFailure = 'busy' | 'not_set_up' | 'limit' | 'consent' | 'invalid' | 'failed';
+/**
+ * AI-08: `held` means the tool queued nothing because the member's app asked to confirm first
+ * (`hold_spend`): the turn becomes a proposal (status `planned`) that only confirm runs.
+ */
 export type ToolResult =
-  { ok: true; action: TurnAction } | { ok: false; code: ToolFailure; reset_at?: string };
+  | { ok: true; action: TurnAction; held?: true }
+  | { ok: false; code: ToolFailure; reset_at?: string };
 
 /** The target an edit resolves to (the service turns it into a 09 edit request). */
 export type EditTarget =
@@ -560,13 +568,13 @@ export async function workspaceTurn(input: WorkspaceTurnInput): Promise<Workspac
       const i = intent;
       if (f.activeImage.includes('room_redesign')) result = { ok: false, code: 'busy' };
       else result = await use('queue_generation', () => input.tools.queue_generation(i));
-      if (result.ok) status = 'queued';
+      if (result.ok) status = result.held ? 'planned' : 'queued';
     } else if (intent.kind === 'edit' && target) {
       const i = intent;
       const tg = target;
       if (f.activeImage.includes('room_edit')) result = { ok: false, code: 'busy' };
       else result = await use('queue_edit', () => input.tools.queue_edit(i, tg));
-      if (result.ok) status = 'queued';
+      if (result.ok) status = result.held ? 'planned' : 'queued';
     } else if (intent.kind === 'set_controls') {
       const i = intent;
       result = await use('apply_settings_patch', () => input.tools.apply_settings_patch(i.patch));
@@ -595,8 +603,10 @@ export async function workspaceTurn(input: WorkspaceTurnInput): Promise<Workspac
     };
   }
 
-  if (result?.ok) action = result.action;
-  else if (result && !result.ok) {
+  if (result?.ok) {
+    action = result.action;
+    if (result.held) reply = TURN_PROPOSAL_REPLY;
+  } else if (result && !result.ok) {
     const kind: TurnAction['kind'] =
       intent.kind === 'generate'
         ? 'generation'
