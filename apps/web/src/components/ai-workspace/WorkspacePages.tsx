@@ -22,6 +22,7 @@ import {
   type WorkspaceProject,
   type WorkspaceSettings,
   type WorkspaceUses,
+  jobCaption,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
 import {
@@ -704,6 +705,10 @@ export function ProjectWorkspace({
   const lastFailed = !!newest && !isActiveRun(newest) && runView(newest) === 'failure';
   const gen = generateState({
     guest: false,
+    notARoom:
+      featureState(features, 'mvx_ai_modes') === 'on' &&
+      ws.draft.photo_flow !== 'exterior_redesign' &&
+      p.reading?.refusal === 'not_a_room',
     hasPhoto: p.source_file_id !== null,
     online,
     running: active !== null,
@@ -1289,6 +1294,12 @@ export function ProjectWorkspace({
             }
           : null
       }
+      // AI-04: the job cards, only while `mvx_ai_modes` is on.
+      jobs={
+        featureState(features, 'mvx_ai_modes') === 'on'
+          ? { reading: p.reading, photoTools: featureState(features, 'ahs_photo_tools') === 'on' }
+          : null
+      }
       // AHS-P06.1: the room state step, only while the photo tools switch is on.
       roomState={featureState(features, 'ahs_photo_tools') === 'on'}
       // AHS-P06.5: role chips on each reference picture, same switch.
@@ -1833,7 +1844,10 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
       const c = outputId ? made.find((x) => x.output_id === outputId) : made[0];
       if (c?.file_id) {
         const n = run.concepts.indexOf(c) + 1;
-        const label = conceptName(c.concept_label, n);
+        // AI-04: the result says which job made it.
+        const caption = jobCaption(run.job);
+        const name = conceptName(c.concept_label, n);
+        const label = caption ? `${name}, ${caption}` : name;
         return {
           kind: 'concept',
           image: {

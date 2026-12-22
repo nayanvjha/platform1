@@ -7,7 +7,7 @@
  * stopped (24 hours) for "Resume your redesign". Nothing here charges or runs without Go.
  */
 
-import { fromRoomType, type StyleSlug, type WorkspaceSettings } from '@tatva/contracts';
+import { fromRoomType, JOB_COPY, type StyleSlug, type WorkspaceSettings } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -248,6 +248,8 @@ function ProjectSteps({
   const [problem, setProblem] = useState<string | null>(null);
   const p = ws.project;
   const draft = ws.draft;
+  // AI-04 FR-9: a photo the reading says is not a room is not run while the job cards are on.
+  const notARoom = modes && p?.reading?.refusal === 'not_a_room';
 
   useEffect(() => {
     keepDraft(projectId, step, job);
@@ -366,7 +368,7 @@ function ProjectSteps({
         <WsButton
           label={COPY.go}
           busy={sending}
-          disabled={offline || !p || sending}
+          disabled={offline || !p || sending || notARoom}
           hint={offline ? COPY.offline : assumptionsLine(rows)}
           testID="designer-go"
           onPress={() => ai.withConsent(() => void run())}
@@ -403,6 +405,9 @@ function ProjectSteps({
             }
           />
         ) : null}
+        {notARoom ? (
+          <WsNote title={JOB_COPY.notARoom} tone="danger" testID="designer-not-a-room" />
+        ) : null}
         {problem ? <WsNote title={problem} tone="danger" testID="designer-problem" /> : null}
         {step === 'room' ? (
           <RoomTypePicker
@@ -423,6 +428,14 @@ function ProjectSteps({
             suggestion={jobSuggestion(p?.reading ?? null)}
             furnishing={furnishLevelOf(draft)}
             onFurnishing={(f) => save({ ...draft, furnishing: f })}
+            keep={
+              photoTools
+                ? {
+                    on: draft.keep_furniture !== false,
+                    set: (keep_furniture) => save({ ...draft, keep_furniture }),
+                  }
+                : undefined
+            }
           />
         ) : null}
         {step === 'job' && !modes ? (

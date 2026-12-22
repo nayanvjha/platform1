@@ -19,6 +19,7 @@ import {
   type WorkspaceSettings,
   type WorkspaceUses,
   type AiRunOutput,
+  jobCaption,
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import * as Haptics from 'expo-haptics';
@@ -1616,6 +1617,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   ) : null}
                   {conceptSelected ? (
                     <>
+                      {jobCaption(conceptSelected.run.job) ? (
+                        <WsText variant="small" tone="secondary" testID="ws-job-caption">
+                          {jobCaption(conceptSelected.run.job)}
+                        </WsText>
+                      ) : null}
                       <DesignStatusChip status={statuses.get(conceptSelected.concept.output_id)} />
                       <DesignChanges
                         outputId={conceptSelected.outputId}
@@ -1915,9 +1921,12 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
       const cpt = outputId ? made.find((x) => x.output_id === outputId) : made[0];
       if (cpt?.file_id) {
         const n = run.concepts.indexOf(cpt) + 1;
-        const label = cpt.concept_label
+        const named = cpt.concept_label
           ? t('ws.concepts.item_named', { n, name: cpt.concept_label })
           : t('ws.concepts.item', { n });
+        // AI-04: the result says which job made it.
+        const caption = jobCaption(run.job);
+        const label = caption ? `${named}, ${caption}` : named;
         return {
           kind: 'concept',
           image: { fileId: cpt.file_id, label: `${label}. ${t('ws.canvas.ai_mark')}`, ai: true },

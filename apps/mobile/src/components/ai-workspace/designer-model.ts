@@ -6,7 +6,19 @@
  */
 
 import {
+  applyJob,
+  DESIGNER_JOBS,
+  FURNISH_LEVELS,
+  furnishLevelOf,
+  JOB_COPY,
+  jobOf,
+  jobSuggestion,
+  MAIN_JOBS,
+  MORE_JOBS,
+  twoStepJob,
   WORKSPACE_ROOM_TYPE_LABELS,
+  type DesignerJob,
+  type FurnishLevel,
   type WorkspaceRoomType,
   type WorkspaceSettings,
 } from '@tatva/contracts';
@@ -16,12 +28,7 @@ import { featureOn, type Features } from '@/lib/features';
 export const DESIGNER_STEPS = ['photo', 'room', 'job', 'look', 'go'] as const;
 export type DesignerStep = (typeof DESIGNER_STEPS)[number];
 
-/** The two jobs of AI-01 step 3. */
-export const MAIN_JOBS = ['redesign', 'furnish'] as const;
-/** AI-04 (`mvx_ai_modes`, with the photo tools on): the three jobs behind "More ways". */
-export const MORE_JOBS = ['renovate', 'renew', 'soft'] as const;
-export const DESIGNER_JOBS = [...MAIN_JOBS, ...MORE_JOBS] as const;
-export type DesignerJob = (typeof DESIGNER_JOBS)[number];
+export { MAIN_JOBS, MORE_JOBS, DESIGNER_JOBS, type DesignerJob };
 
 /** The one sentence on the Look step (FR-2: up to 200 characters). */
 export const DESIGNER_SENTENCE_MAX = 200;
@@ -54,43 +61,18 @@ export const DESIGNER_COPY = {
     look: 'Pick a style, or let Tatva AI choose. Add one sentence if you like.',
     go: 'This is what Tatva AI will use.',
   } satisfies Record<DesignerStep, string>,
-  jobs: {
-    redesign: {
-      name: 'Redesign what is there',
-      body: 'New furniture, colours and decor for a room you live in.',
-    },
-    furnish: {
-      name: 'Furnish an empty room',
-      body: 'A new flat or a cleared room, furnished in your style.',
-    },
-    renovate: {
-      name: 'Renovate a bare room',
-      body: 'Tatva AI empties it first, you pick the picture to keep, then it designs the room.',
-    },
-    renew: {
-      name: 'Renew an old room',
-      body: 'Tatva AI can clean it up first, then renews the surfaces and the look.',
-    },
-    soft: {
-      name: 'Soft furnishings only',
-      body: 'Curtains, cushions, rugs and throws change. Furniture and walls stay.',
-    },
-  } satisfies Record<DesignerJob, { name: string; body: string }>,
-  moreWays: 'More ways',
-  fewerWays: 'Fewer ways',
-  emptyQuestion: 'This looks like an empty room. Is that right?',
-  emptyYes: 'Yes',
-  emptyNo: 'No, it has furniture',
-  furnishedWarning: 'This room already has furniture. Redesign it instead?',
-  switchToRedesign: 'Redesign it instead',
-  furnishTitle: 'How much furniture?',
-  furnishLevels: {
-    minimal: { name: 'Minimal', body: 'Sofa, table, rug' },
-    moderate: { name: 'Moderate', body: 'Adds chairs, storage, lamps and some decor' },
-    full: { name: 'Full', body: 'A fully styled room with art, plants and accessories' },
-  },
-  picturesLabel: 'Pictures',
-  twoStepCost: 'This job has two steps, and each step uses 1 design.',
+  jobs: JOB_COPY.jobs,
+  moreWays: JOB_COPY.moreWays,
+  fewerWays: JOB_COPY.fewerWays,
+  emptyQuestion: JOB_COPY.emptyQuestion,
+  emptyYes: JOB_COPY.emptyYes,
+  emptyNo: JOB_COPY.emptyNo,
+  furnishedWarning: JOB_COPY.furnishedWarning,
+  switchToRedesign: JOB_COPY.switchToRedesign,
+  furnishTitle: JOB_COPY.furnishTitle,
+  furnishLevels: JOB_COPY.furnishLevels,
+  picturesLabel: JOB_COPY.picturesLabel,
+  twoStepCost: JOB_COPY.twoStepCost,
   surprise: 'Surprise me',
   surpriseBody: 'Tatva AI picks a look that suits the room.',
   sentenceLabel: 'In one sentence (optional)',
@@ -135,83 +117,15 @@ export function canLeave(step: DesignerStep, hasProject: boolean): boolean {
 /** Steps 2 to 4 offer "Skip" (keeps the default); the photo and Go do not. */
 export const canSkip = (step: DesignerStep) => step === 'room' || step === 'job' || step === 'look';
 
-const EMPTY_STATES: readonly NonNullable<WorkspaceSettings['room_state']>[] = [
-  'bare_shell',
-  'finished_empty',
-];
-
-/** The job the settings describe: an empty room state means Furnish, anything else Redesign. */
-export function jobOf(s: WorkspaceSettings, fallback: DesignerJob = 'redesign'): DesignerJob {
-  if (s.photo_flow === 'room_renovation') return 'renovate';
-  if (s.photo_flow === 'old_home_renewal') return 'renew';
-  if (s.photo_tool === 'soft_furnishing') return 'soft';
-  if (s.room_state) return EMPTY_STATES.includes(s.room_state) ? 'furnish' : 'redesign';
-  return fallback;
-}
-
-/**
- * The job as existing settings, never a new key. Both keep Strict (walls, windows and doors stay).
- * Furnish asks for a furnished room (moderate) with the room read as empty; Redesign reads it as
- * lived in. `room_state` is sent only while the photo tools are on (the API drops it otherwise).
- */
-export function applyJob(
-  s: WorkspaceSettings,
-  job: DesignerJob,
-  photoTools: boolean,
-  /** AI-04 (`mvx_ai_modes`): Furnish also asks for some plants and styled accessories. */
-  modes = false,
-): WorkspaceSettings {
-  const { room_state: _state, photo_flow: _flow, photo_tool: _tool, ...rest } = s;
-  const next: WorkspaceSettings = { ...rest, preservation: 'strict' };
-  const unset = (v: string | undefined) => !v || v === 'auto';
-  switch (job) {
-    case 'furnish':
-      next.furnishing = unset(s.furnishing) ? 'moderate' : s.furnishing;
-      if (modes && unset(s.plants)) next.plants = 'some';
-      if (modes && unset(s.accessories)) next.accessories = 'styled';
-      if (photoTools) next.room_state = 'finished_empty';
-      break;
-    case 'redesign':
-      if (photoTools) next.room_state = 'furnished';
-      break;
-    // The three extras exist only with the photo tools on (the API drops these keys otherwise).
-    case 'renovate':
-      if (photoTools)
-        Object.assign(next, { photo_flow: 'room_renovation', room_state: 'bare_shell' });
-      break;
-    case 'renew':
-      if (photoTools) Object.assign(next, { photo_flow: 'old_home_renewal', room_state: 'old' });
-      break;
-    case 'soft':
-      if (photoTools)
-        Object.assign(next, { photo_tool: 'soft_furnishing', room_state: 'furnished' });
-      break;
-  }
-  return next;
-}
-
-/** AI-04 FR-2: the furnishing a Furnish job shows as chosen (moderate until changed). */
-export const FURNISH_LEVELS = ['minimal', 'moderate', 'full'] as const;
-export type FurnishLevel = (typeof FURNISH_LEVELS)[number];
-export const furnishLevelOf = (s: WorkspaceSettings): FurnishLevel =>
-  (FURNISH_LEVELS as readonly string[]).includes(s.furnishing ?? '')
-    ? (s.furnishing as FurnishLevel)
-    : 'moderate';
-
-/**
- * AI-04 FR-1 and FR-6: what the room reading suggests, from the furniture it saw (words only, never
- * a number shown): `furnish` when it saw none, `redesign` when it saw some, null before it is done.
- */
-export function jobSuggestion(
-  reading: { status: string; v3: { furniture: readonly unknown[] } | null } | null,
-): 'furnish' | 'redesign' | null {
-  if (!reading || reading.status !== 'done' || !reading.v3) return null;
-  return reading.v3.furniture.length === 0 ? 'furnish' : 'redesign';
-}
-
-/** AI-04: the two-step flows ask for two runs (empty or clean first, then the design). */
-export const twoStepJob = (job: DesignerJob, photoTools: boolean) =>
-  photoTools && (job === 'renovate' || job === 'renew');
+export {
+  applyJob,
+  furnishLevelOf,
+  jobOf,
+  jobSuggestion,
+  twoStepJob,
+  FURNISH_LEVELS,
+  type FurnishLevel,
+};
 
 /** The Look step's sentence, trimmed to the step's limit (FR-2). */
 export function withSentence(s: WorkspaceSettings, text: string): WorkspaceSettings {
@@ -263,7 +177,10 @@ export function assumptions(
     { label: 'Room', value: roomWords(s.room_type) },
     { label: 'Job', value: DESIGNER_COPY.jobs[input.job].name },
     { label: 'Style', value: input.styleName ?? 'Auto, chosen by Tatva AI' },
-    { label: 'Keep', value: 'Walls, windows and doors' },
+    {
+      label: 'Keep',
+      value: s.keep_furniture ? 'Walls, windows, doors and furniture' : 'Walls, windows and doors',
+    },
   ];
   if (s.prompt?.trim()) rows.push({ label: 'Your words', value: s.prompt.trim() });
   return rows;

@@ -56,6 +56,11 @@ export const CLIENT_FEATURE = {
   openFlags: 'open_flags',
   /** PT-03: ideas may carry `source` and `place`, related ideas `relaxed`. Same reason. */
   ideaSource: 'idea_source',
+  /**
+   * AI-04: workspace answers may carry `job`, `keep_furniture`, `room_state_suggestion` and
+   * `confidence_label`. Installed builds parse a project, a run and a reading strictly.
+   */
+  aiJobs: 'ai_jobs',
 } as const;
 
 export const API_PREFIX = '/api/v1';

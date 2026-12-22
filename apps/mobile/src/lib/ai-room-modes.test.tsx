@@ -26,6 +26,7 @@ describe('AI-04 jobs as existing settings', () => {
       plants: 'some',
       accessories: 'styled',
       room_state: 'finished_empty',
+      job: 'furnish',
     });
     expect(applyJob({ plants: 'lush', accessories: 'none' }, 'furnish', true, true)).toMatchObject({
       plants: 'lush',
@@ -124,5 +125,12 @@ describe('AI-04 JobCards', () => {
     expect(screen.getByTestId('designer-furnishing')).toBeTruthy();
     fireEvent.press(screen.getByTestId('designer-switch-redesign'));
     expect(onJob).toHaveBeenCalledWith('redesign');
+  });
+});
+
+describe('AI-04 keep my furniture and captions', () => {
+  it('keeps the furniture unless switched off', () => {
+    expect(applyJob({}, 'redesign', true, true).keep_furniture).toBe(true);
+    expect(applyJob({ keep_furniture: false }, 'redesign', true, true).keep_furniture).toBe(false);
   });
 });

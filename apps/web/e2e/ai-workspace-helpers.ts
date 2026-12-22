@@ -25,7 +25,9 @@ export type Scenario =
   | 'chat'
   | 'scene'
   | 'welcome'
-  | 'studio';
+  | 'studio'
+  | 'jobs'
+  | 'jobsempty';
 
 export async function useWorkspaceStub(page: Page, scenario: Scenario): Promise<string> {
   const key = `${scenario}.${randomUUID()}`;

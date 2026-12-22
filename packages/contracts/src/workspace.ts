@@ -128,6 +128,10 @@ export const TWO_PASS_PHOTO_FLOWS: readonly WorkspacePhotoFlow[] = [
 export const WorkspacePhotoPass = z.enum(['clear']);
 export type WorkspacePhotoPass = z.infer<typeof WorkspacePhotoPass>;
 
+/** AI-04 (`mvx_ai_modes`): which of the two plain jobs the person chose. */
+export const WorkspaceJob = z.enum(['furnish', 'redesign']);
+export type WorkspaceJob = z.infer<typeof WorkspaceJob>;
+
 export const FurnishingLevel = z.enum(['auto', 'empty', 'minimal', 'moderate', 'full']);
 export type FurnishingLevel = z.infer<typeof FurnishingLevel>;
 export const PlantsLevel = z.enum(['auto', 'none', 'some', 'lush']);
@@ -635,6 +639,10 @@ export const GenerationSpec = z
     photo_flow: WorkspacePhotoFlow.optional(),
     /** AHS-P06.6: the first pass of a two-pass flow (compiler v15); absent: the design pass. */
     photo_pass: WorkspacePhotoPass.optional(),
+    /** AI-04: the job (compiler v17 states its placement rules); absent when none or off. */
+    job: WorkspaceJob.optional(),
+    /** AI-04: keep the furniture in the photo (a Redesign job); false: it may be replaced. */
+    keep_furniture: z.boolean().optional(),
   })
   .strict();
 export type GenerationSpec = z.infer<typeof GenerationSpec>;
@@ -655,6 +663,9 @@ export const WorkspaceSettings = z
     base_kind: WorkspaceBaseKind.optional(),
     /** AHS-P06.6: the guided photo flow (behind the same switch). */
     photo_flow: WorkspacePhotoFlow.optional(),
+    /** AI-04: the job and its furniture choice (behind `mvx_ai_modes` and the photo tools). */
+    job: WorkspaceJob.optional(),
+    keep_furniture: z.boolean().optional(),
     style_id: id.nullable().optional(),
     prompt: PromptText.optional(),
     preservation: PreservationMode.optional(),
@@ -702,6 +713,8 @@ export type ResolvedWorkspaceSettings = Omit<
   | 'base_kind'
   | 'photo_flow'
   | 'photo_pass'
+  | 'job'
+  | 'keep_furniture'
 >;
 
 export const WORKSPACE_DEFAULT_CONCEPTS = 3;
@@ -851,6 +864,8 @@ export const WorkspaceRun = z
      * pictures, or none), so the generate bar can say "1 reference was used as words only".
      */
     references_as_words: z.number().int().min(0).max(WORKSPACE_MAX_REFERENCES),
+    /** AI-04: the job this run was asked for (the result caption); absent when none or off. */
+    job: WorkspaceJob.optional(),
     created_at: isoInstant,
   })
   .strict();
@@ -1219,6 +1234,9 @@ export const TurnControlsPatch = WorkspaceSettings.omit({
   base_kind: true,
   // AHS-P06.6: the guided flow is the member's own start, never a chat turn's.
   photo_flow: true,
+  // AI-04: the job and keeping the furniture are the member's own choices too.
+  job: true,
+  keep_furniture: true,
   preferences: true,
   references: true,
   seed: true,
@@ -1708,6 +1726,9 @@ export const WorkspaceReading = z
     provenance: RoomProvenance.nullable(),
     /** The photo refusal the reading found (person, document, not a room), else null. */
     refusal: z.enum(['person', 'document', 'not_a_room']).nullable(),
+    /** AI-04: what the room is now, from this reading (only while the job cards are on). */
+    room_state_suggestion: WorkspaceRoomState.optional(),
+    confidence_label: z.enum(['likely', 'unsure']).optional(),
     error_code: AiRunErrorCode.nullable(),
     /** D-ARD-12: the run ended with nothing made and its use was given back. */
     use_returned: z.boolean(),
