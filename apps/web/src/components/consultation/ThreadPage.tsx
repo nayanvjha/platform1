@@ -3,6 +3,7 @@
 import type { ConsultationRequest, ConversationDetail, Message } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styles from '../plan-studio/studio.module.css';
+import { AnswerForm } from './AnswerForm';
 import { threadApi } from './consultation-client';
 import {
   CONSULT_COPY,
@@ -120,8 +121,17 @@ export function ThreadPage({ conversationId }: { conversationId: string }) {
               <li key={f}>{f}</li>
             ))}
           </ul>
-          {pro && (request.status === 'requested' || request.status === 'proposed') ? (
-            <p className={styles.caption}>{CONSULT_COPY.answerHint}</p>
+          {pro &&
+          detail.can_send &&
+          (request.status === 'requested' || request.status === 'proposed') ? (
+            <AnswerForm
+              request={request}
+              onAnswered={(r) => {
+                setRequest(r);
+                empties.current = 0;
+                void load();
+              }}
+            />
           ) : null}
         </section>
       ) : null}

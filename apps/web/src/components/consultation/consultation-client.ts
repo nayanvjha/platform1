@@ -2,6 +2,7 @@ import {
   type ConsultationCreate,
   ConsultationCreated,
   ConsultationRequest,
+  type ConsultationRespond,
   ConversationDetail,
   MessageList,
   type SendMessage,
@@ -34,6 +35,12 @@ export const threadApi = {
   /** The request on the conversation; 404 when there is none. */
   request: (conversationId: string) =>
     memberFetch(`/conversations/${enc(conversationId)}/consultation`, ConsultationRequest),
+  /** FR-7: the professional accepts a time or suggests another. */
+  respond: (conversationId: string, body: ConsultationRespond) =>
+    memberFetch(`/conversations/${enc(conversationId)}/consultation/respond`, ConsultationRequest, {
+      method: 'POST',
+      body,
+    }),
   markRead: (conversationId: string, messageId: string) =>
     memberFetch(`/conversations/${enc(conversationId)}/read`, null, {
       method: 'POST',

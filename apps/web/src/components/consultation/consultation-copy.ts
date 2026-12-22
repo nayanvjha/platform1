@@ -59,7 +59,12 @@ export const CONSULT_COPY = {
   readOnly: 'You can read this conversation but not write in it.',
   threadGone: 'This conversation is not available.',
   cardTitle: 'Consultation request',
-  answerHint: 'Accept a time or suggest another in the Tatva app, or reply below.',
+  accept: (when: string) => `Accept ${when}`,
+  dayPassed: (when: string) => `${when}. This day has passed.`,
+  propose: 'Suggest this time',
+  answerHint: 'Your answer is sent as a message in this conversation. You can also reply below.',
+  answerChanged: 'This request has already been answered, or the time is not open any more.',
+  answerFailed: 'Could not send your answer. Try again.',
   loading: 'Loading',
   tryAgain: 'Try again',
   earlier: 'Show earlier messages',
@@ -119,6 +124,13 @@ export function replyRefusal(code: string): string {
   if (code === 'BLOCKED' || code === 'CONVERSATION_CLOSED' || code === 'ACCOUNT_SUSPENDED')
     return CONSULT_COPY.readOnly;
   return CONSULT_COPY.replyFailed;
+}
+
+/** The words for a refused answer to the request. */
+export function answerRefusal(status: number, code: string): string {
+  if (status === 400) return CONSULT_COPY.answerChanged;
+  const words = replyRefusal(code);
+  return words === CONSULT_COPY.replyFailed ? CONSULT_COPY.answerFailed : words;
 }
 
 /** Today in India, as the server reads a day. */

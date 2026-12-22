@@ -3,10 +3,10 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { threadApi } from './consultation-client';
-import { todayInIndia } from './consultation-copy';
+import { CONSULT_COPY, todayInIndia } from './consultation-copy';
 import { ThreadPage } from './ThreadPage';
 
-/** HZ-09 FR-6 on the web: how often the open thread refreshes. */
+/** HZ-09 FR-6 and FR-7 on the web: how often the open thread refreshes, and the professional's answer. */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock('./consultation-client', () => ({
   threadApi: {
@@ -15,10 +15,13 @@ vi.mock('./consultation-client', () => ({
     request: vi.fn(),
     markRead: vi.fn(),
     send: vi.fn(),
+    respond: vi.fn(),
   },
 }));
 const api = vi.mocked(threadApi);
 const ok = (data: unknown) => Promise.resolve({ ok: true, status: 200, data } as never);
+const refused = (status: number, code: string) =>
+  Promise.resolve({ ok: false, status, code, details: {} } as never);
 
 const day = (n: number) => todayInIndia(new Date(Date.now() + n * 86_400_000));
 let list: { id: string; kind: string; sender: string; body: string; created_at: string }[];
@@ -34,6 +37,15 @@ const open = async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
 };
+const button = (name: string | RegExp) =>
+  [...host.querySelectorAll('button')].find((b) =>
+    typeof name === 'string' ? b.textContent === name : name.test(b.textContent ?? ''),
+  );
+const click = (b: HTMLElement) =>
+  act(async () => {
+    b.click();
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -101,5 +113,62 @@ describe('the thread refresh', () => {
     expect(reads()).toBe(2);
     visible.mockRestore();
     root = createRoot(host);
+  });
+});
+
+describe('the professional answers', () => {
+  it('accepts a time that has not passed, and the card says so', async () => {
+    api.respond.mockImplementation(() => {
+      request = {
+        ...request,
+        status: 'accepted',
+        accepted_window: { date: day(3), part: 'evening' },
+      };
+      return ok(request);
+    });
+    await open();
+    expect(host.textContent).toContain('This day has passed.');
+    expect(
+      [...host.querySelectorAll('button')].filter((b) => /^Accept/.test(b.textContent)),
+    ).toHaveLength(1);
+    await click(button(/^Accept/)!);
+    // The place in the list the homeowner sent, not in the list shown.
+    expect(api.respond).toHaveBeenCalledWith('c1', { action: 'accept', window_index: 1 });
+    expect(host.querySelector('[data-testid=consult-status]')!.textContent).toMatch(/^Accepted/);
+    expect(host.querySelector('[data-testid=consult-answer]')).toBeNull();
+  });
+
+  it('suggests another time, needs a day first, and says when it was already answered', async () => {
+    api.respond.mockImplementation(() => refused(400, 'VALIDATION_FAILED'));
+    await open();
+    await click(button(CONSULT_COPY.propose)!);
+    expect(host.textContent).toContain(CONSULT_COPY.pastDay);
+    expect(api.respond).not.toHaveBeenCalled();
+    const input = host.querySelector<HTMLInputElement>('input[type=date]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+        input,
+        day(5),
+      );
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click(button(CONSULT_COPY.propose)!);
+    expect(api.respond).toHaveBeenCalledWith('c1', {
+      action: 'propose',
+      window: { date: day(5), part: 'morning' },
+    });
+    expect(host.textContent).toContain(CONSULT_COPY.answerChanged);
+  });
+
+  it('offers no answer to the homeowner or in a read-only conversation', async () => {
+    detail = { counterpart: { kind: 'professional', display_name: 'Rohit' }, can_send: true };
+    await open();
+    expect(host.querySelector('[data-testid=consult-status]')).not.toBeNull();
+    expect(host.querySelector('[data-testid=consult-answer]')).toBeNull();
+    act(() => root.unmount());
+    root = createRoot(host);
+    detail = { counterpart: { kind: 'homeowner', name: 'Asha' }, can_send: false };
+    await open();
+    expect(host.querySelector('[data-testid=consult-answer]')).toBeNull();
   });
 });
