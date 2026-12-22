@@ -88,6 +88,32 @@ describe('api client', () => {
     );
   });
 
+  it('tells onSuccess only when the server answered well (UX-03 Last synced)', async () => {
+    const onSuccess = jest.fn();
+    const make = (fetchImpl: jest.Mock) =>
+      createApiClient({
+        baseUrl: 'https://api.tatva.test/api/v1',
+        getToken: () => Promise.resolve(null),
+        appVersion: '0.1.0',
+        platform: 'android',
+        fetchImpl,
+        onSuccess,
+      });
+    await make(jest.fn().mockResolvedValue(json(status))).request('/app/status', {
+      schema: AppStatus,
+    });
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+    const failing = jest
+      .fn()
+      .mockResolvedValue(
+        json({ error: { code: 'X', message: 'm', request_id: 'r', details: {} } }, { status: 500 }),
+      );
+    await expect(make(failing).request('/me', { schema: AppStatus })).rejects.toBeInstanceOf(
+      ApiError,
+    );
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
   it('omits Authorization when there is no session', async () => {
     const fetchImpl = jest.fn().mockResolvedValue(json(status));
     await client(fetchImpl).request('/app/status', { schema: AppStatus });

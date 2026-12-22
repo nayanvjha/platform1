@@ -632,8 +632,12 @@ describe('P-10 professional home', () => {
     expect(screen.getByText(/^Last updated/)).toBeTruthy();
     expect(screen.queryByText("We couldn't refresh your home. Try again.")).toBeNull();
     // 089: what offline means here, in the same words as the homeowner's Home.
-    expect(screen.getByText("You're offline.")).toBeTruthy();
-    expect(screen.getByText('Showing what was loaded. Changes need a connection.')).toBeTruthy();
+    // UX-03: the kit's one offline line, with the time of the saved copy.
+    expect(
+      screen.getByText(
+        /^You are offline\. Showing what was saved on this phone\. Last synced \d{2}:\d{2}\.$/,
+      ),
+    ).toBeTruthy();
     // Said once: the app's strip, which says something else, stays away.
     expect(appStripShows()).toBe(false);
   });
