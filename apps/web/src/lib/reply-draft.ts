@@ -12,8 +12,12 @@ const PREFIX = 'tatva.reply.';
 
 export function readDraft(conversationId: string): ReplyDraft | null {
   try {
-    const v = JSON.parse(window.sessionStorage.getItem(PREFIX + conversationId) ?? 'null');
-    return typeof v?.body === 'string' && typeof v?.id === 'string' ? v : null;
+    const v = JSON.parse(
+      window.sessionStorage.getItem(PREFIX + conversationId) ?? 'null',
+    ) as Partial<ReplyDraft> | null;
+    return typeof v?.body === 'string' && typeof v.id === 'string'
+      ? { body: v.body, id: v.id }
+      : null;
   } catch {
     return null;
   }

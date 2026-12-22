@@ -121,18 +121,18 @@ function Messages({
   const base = waiting ? '/conversations?limit=50&filter=needs_reply' : '/conversations?limit=50';
 
   const load = useCallback(
-    async (after: string | null) => {
-      const r = await memberFetch(
+    (after: string | null) =>
+      memberFetch(
         after ? `${base}&cursor=${encodeURIComponent(after)}` : base,
         ConversationList,
-      );
-      if (!r.ok && r.status === 401) return window.location.assign(signInFor(here()));
-      setList((was) => {
-        if (!r.ok) return was.kind === 'ready' ? was : { kind: 'failed' };
-        const before = after && was.kind === 'ready' ? was.rows : [];
-        return { kind: 'ready', rows: [...before, ...r.data.data], cursor: r.data.next_cursor };
-      });
-    },
+      ).then((r) => {
+        if (!r.ok && r.status === 401) return window.location.assign(signInFor(here()));
+        setList((was) => {
+          if (!r.ok) return was.kind === 'ready' ? was : { kind: 'failed' };
+          const before = after && was.kind === 'ready' ? was.rows : [];
+          return { kind: 'ready', rows: [...before, ...r.data.data], cursor: r.data.next_cursor };
+        });
+      }),
     [base],
   );
   useEffect(() => {

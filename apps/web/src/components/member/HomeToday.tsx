@@ -80,10 +80,10 @@ export function HomeToday({ role, boards }: { role: MemberRole; boards: boolean 
   if (state.kind === 'loading') return <RowSkeleton label="Loading your day" />;
   if (state.kind === 'failed') return <ErrorPanel onRetry={() => setTick((n) => n + 1)} />;
   const { home, enquiries, profile } = state;
-  const waiting = home.waiting.status === 'ok' ? home.waiting.data : [];
-  const projects = home.projects.status === 'ok' ? home.projects.data : [];
-  const resume = home.continue.status === 'ok' ? home.continue.data : [];
-  const jobs = home.jobs.status === 'ok' ? home.jobs.data : [];
+  const waiting = home.waiting.status === 'ok' ? home.waiting.items : [];
+  const projects = home.projects.status === 'ok' ? home.projects.items : [];
+  const resume = home.continue.status === 'ok' ? home.continue.items : [];
+  const jobs = home.jobs.status === 'ok' ? home.jobs.items : [];
   const milestones = jobs.filter((j) => j.next);
   const some = [home.waiting, home.projects, home.continue, home.jobs].some(
     (b) => b.status === 'failed',

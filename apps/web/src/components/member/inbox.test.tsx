@@ -93,11 +93,14 @@ const posts = () =>
 
 /** A thread whose sends answer from `sends`, in order. */
 const thread = (...sends: Reply[]) => {
-  memberFetch.mockImplementation(async (path, _schema, init) => {
-    if (init?.method === 'POST' && path.endsWith('/messages')) return sends.shift()!;
-    if (path === `/conversations/${ID}`) return ok(detail);
-    return ok({ data: [msg('m1', 'counterpart', 'Hello')], next_cursor: null, server_time: T });
-  });
+  const rows = { data: [msg('m1', 'counterpart', 'Hello')], next_cursor: null, server_time: T };
+  memberFetch.mockImplementation((path, _schema, init) =>
+    Promise.resolve(
+      init?.method === 'POST' && path.endsWith('/messages')
+        ? sends.shift()!
+        : ok(path === `/conversations/${ID}` ? detail : rows),
+    ),
+  );
   return <Thread id={ID} onBack={() => {}} onChanged={() => {}} />;
 };
 
@@ -164,14 +167,13 @@ describe('a reply', () => {
   });
 
   it('message text is drawn as text, never as markup', async () => {
-    memberFetch.mockImplementation(async (path) =>
-      path === `/conversations/${ID}`
-        ? ok(detail)
-        : ok({
-            data: [msg('m1', 'counterpart', '<img src=x onerror=alert(1)>')],
-            next_cursor: null,
-            server_time: T,
-          }),
+    const rows = {
+      data: [msg('m1', 'counterpart', '<img src=x onerror=alert(1)>')],
+      next_cursor: null,
+      server_time: T,
+    };
+    memberFetch.mockImplementation((path) =>
+      Promise.resolve(ok(path === `/conversations/${ID}` ? detail : rows)),
     );
     await render(<Thread id={ID} onBack={() => {}} onChanged={() => {}} />);
     expect(host.querySelector('img')).toBeNull();

@@ -243,7 +243,7 @@
   }
 
   .panes {
-    grid-template-columns: 360px minmax(0, 1fr);
+    grid-template-columns: calc(var(--tv-layout-side-nav-width) * 1.5) minmax(0, 1fr);
   }
 
   .listPaneHidden {

@@ -79,7 +79,7 @@ const home = (face: 'homeowner' | 'professional') => ({
   order: ['waiting', 'continue', 'projects'],
   continue: {
     status: 'ok',
-    data: [
+    items: [
       {
         kind: 'canvas',
         id: uid(500),
@@ -93,7 +93,7 @@ const home = (face: 'homeowner' | 'professional') => ({
   projects: {
     status: 'ok',
     total: 1,
-    data: [
+    items: [
       {
         id: PROJECT,
         name: 'Our flat in Whitefield',
@@ -108,7 +108,7 @@ const home = (face: 'homeowner' | 'professional') => ({
   waiting: {
     status: 'ok',
     total: 1,
-    data: [
+    items: [
       {
         kind: 'review_estimate',
         id: uid(600),
@@ -127,7 +127,7 @@ const home = (face: 'homeowner' | 'professional') => ({
       ? {
           status: 'ok',
           total: 1,
-          data: [
+          items: [
             {
               id: uid(700),
               title: 'Kitchen for the Rao family',
