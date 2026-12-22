@@ -115,6 +115,7 @@ import { WorkspaceFrame, type WorkspaceCtx } from './WorkspaceFrame';
 import { IdeaEntry } from './IdeaStudio';
 import { GuestHome, WorkspaceHome } from './WorkspaceHome';
 import { NARROW_QUERY, WorkspaceShell, useMedia } from './WorkspaceShell';
+import { ProjectContextChip } from '../member/ProjectContextChip';
 import { HomeProjectPicker, newProjectBody, pickableProjects } from './HomeProjectPicker';
 import {
   createProject,
@@ -509,6 +510,9 @@ export function StartWorkspace({
                   onChange={setHomeProject}
                   disabled={!online || busy}
                 />
+              ) : null}
+              {studio && featureState(features, 'mvx_project_context') === 'on' ? (
+                <ProjectContextChip projectId={homeProject} />
               ) : null}
             </>
           }

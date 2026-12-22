@@ -1,0 +1,14 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  max-width: 100%;
+  color: var(--tv-text-primary);
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+}
+
+.note {
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+}
