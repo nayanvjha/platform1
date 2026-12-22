@@ -1,17 +1,20 @@
-/* EC-I-10 web Ideas: a calm masonry in columns on the public shell's tokens. */
+/* EC-I-10 web Ideas, Atelier Refined: photos in columns with a thin gutter, the words under them,
+   filters as quiet text. The shell gives the page its gutter. */
 .page {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: var(--tv-space-32) var(--tv-space-16) var(--tv-space-48);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--tv-space-24);
+}
+.head p {
+  margin: var(--tv-space-8) 0 0;
+  color: var(--tv-text-secondary);
 }
 .grid {
   list-style: none;
   margin: 0;
   padding: 0;
   column-count: 2;
-  column-gap: var(--tv-space-12);
+  column-gap: var(--tv-space-4);
 }
 @media (min-width: 768px) {
   .grid {
@@ -25,64 +28,159 @@
 }
 .card {
   break-inside: avoid;
-  margin-bottom: var(--tv-space-12);
+  margin-bottom: var(--tv-space-24);
 }
 .cardLink {
   display: grid;
   gap: var(--tv-space-8);
-  color: inherit;
+  color: var(--tv-text-primary);
   text-decoration: none;
+}
+.cardLink:hover .name {
+  text-decoration: underline;
 }
 .image {
   width: 100%;
   height: auto;
-  border-radius: var(--tv-radius-ctl);
+  border-radius: var(--tv-radius-img);
+  background: var(--tv-bg-sunken);
   display: block;
 }
+/* A picture with no stored size still holds its place while it loads. */
+.image:not([height]),
+.detailImage:not([height]) {
+  aspect-ratio: var(--tv-ratio-landscape);
+  object-fit: cover;
+}
+/* The end padding keeps two captions apart across the thin gutter. */
 .meta {
-  display: flex;
-  gap: var(--tv-space-8);
+  display: grid;
+  gap: var(--tv-space-2);
+  padding-right: var(--tv-space-8);
   font-size: var(--tv-type-small-size);
   line-height: var(--tv-type-small-line);
   color: var(--tv-text-secondary);
+}
+.source {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--tv-space-4);
+}
+.source > span + span::before {
+  content: '·';
+  margin-right: var(--tv-space-4);
+}
+.name {
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-font-weight-medium);
 }
 .sample {
   color: var(--tv-text-tertiary);
 }
 .filters {
   display: grid;
-  gap: var(--tv-space-12);
+}
+.filtersHelp {
+  margin: 0 0 var(--tv-space-8);
+  color: var(--tv-text-secondary);
 }
 .group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--tv-space-8);
+  column-gap: var(--tv-space-24);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
 }
 .groupLabel {
   font-weight: var(--tv-font-weight-medium);
   min-width: 6rem;
 }
-.chip {
+.option {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: var(--tv-target-min);
-  padding: 0 var(--tv-space-12);
-  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
-  border-radius: var(--tv-radius-ctl);
-  color: inherit;
+  min-width: var(--tv-target-min);
+  border-bottom: var(--tv-border-width-indicator) solid transparent;
+  color: var(--tv-text-secondary);
   text-decoration: none;
+  white-space: nowrap;
 }
-.chipOn {
-  border-color: currentColor;
+.option:hover {
+  color: var(--tv-text-primary);
+}
+.optionOn {
+  border-bottom-color: var(--tv-border-selected);
+  color: var(--tv-text-primary);
   font-weight: var(--tv-font-weight-medium);
+}
+/* On a narrow screen each group is one line that scrolls, so the photos come sooner. */
+@media (max-width: 767px) {
+  .group {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .groupLabel {
+    flex: none;
+  }
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--tv-target-min);
+}
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--tv-space-16);
+  margin: 0;
 }
 .detail {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--tv-space-16);
 }
 .detailImage {
   width: 100%;
   height: auto;
-  border-radius: var(--tv-radius-ctl);
+  max-height: 80vh;
+  object-fit: contain;
+  border-radius: var(--tv-radius-img);
+}
+.facts {
+  display: grid;
+  gap: var(--tv-space-12);
+  align-content: start;
+}
+.facts p {
+  margin: 0;
+}
+/* The room's name with its one Save beside it. */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--tv-space-12);
+}
+.maker {
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  padding-top: var(--tv-space-4);
+}
+.related {
+  display: grid;
+  gap: var(--tv-space-16);
+}
+.related p {
+  margin: 0;
+  color: var(--tv-text-secondary);
+}
+@media (min-width: 1024px) {
+  .detail {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--tv-space-32);
+    align-items: start;
+  }
 }
