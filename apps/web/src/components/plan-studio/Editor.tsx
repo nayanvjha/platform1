@@ -2202,7 +2202,7 @@ export function Editor({
       <Modal open={calib !== null} onClose={() => setCalib(null)} title="Set the scale">
         <p
           className={styles.muted}
-        >{`You picked two points ${len(calib ? Math.hypot(calib.b.x - calib.a.x, calib.b.y - calib.a.y) : 0, shownUnits(plan, spatial.scaleGate === true, units))} apart at the current scale. What is the real length between them, as printed on the plan?`}</p>
+        >{`You picked two points ${len(calib ? Math.hypot(calib.b.x - calib.a.x, calib.b.y - calib.a.y) : 0, units)} apart at the current scale. What is the real length between them, as printed on the plan?`}</p>
         <form
           className={styles.field}
           onSubmit={(e) => {

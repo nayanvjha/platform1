@@ -2046,10 +2046,13 @@ export function Canvas2D(props: CanvasProps) {
         setKbCursor(next);
         setCursor(next);
         const from = tool === 'wall' ? chain : dragStart;
+        const shown = shownUnits(plan, props.scaleGate === true, units);
         props.announce?.(
-          from
-            ? `${len(dist(from, next), shownUnits(plan, props.scaleGate === true, units))} from the last point.`
-            : `Cursor at ${len(next.x, shownUnits(plan, props.scaleGate === true, units))} across, ${len(next.y, shownUnits(plan, props.scaleGate === true, units))} down.`,
+          shown === 'unscaled'
+            ? 'Cursor moved. This plan is not scaled.'
+            : from
+              ? `${len(dist(from, next), shown)} from the last point.`
+              : `Cursor at ${len(next.x, shown)} across, ${len(next.y, shown)} down.`,
         );
         return;
       }
