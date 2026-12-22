@@ -283,6 +283,7 @@ export function IssueDetailScreen({ id, issueId }: { id: string; issueId: string
             {can.fix ? (
               <Button
                 label={ISSUE.markFixed}
+                variant={can.start ? 'secondary' : 'primary'}
                 disabled={idle}
                 onPress={() => openSheet('fix')}
                 testID="issue-fix"

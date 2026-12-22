@@ -295,6 +295,7 @@ export function PackPanel({
           </Text>
           <Button
             label={HANDOVER.packOpen}
+            variant="secondary"
             icon="download"
             loading={busy === 'open'}
             loadingLabel={HANDOVER.packOpening}
