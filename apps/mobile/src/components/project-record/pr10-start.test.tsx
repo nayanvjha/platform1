@@ -19,6 +19,12 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
 
+let mockWords = false;
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<Record<string, unknown>>('@/lib/features'),
+  useFeatures: () => (mockWords ? { mvx_project_words: { state: 'on', missing: [] } } : {}),
+}));
+
 const detail = (status = 'active') => ({
   id: CONV,
   status,
@@ -45,6 +51,7 @@ let create: () => Promise<unknown>;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockWords = false;
   conv = detail();
   create = () => Promise.resolve(project({ my_side: 'professional' }));
   mockRequest.mockImplementation((path) => {
@@ -154,5 +161,15 @@ describe('PR-10 form', () => {
     expect(isDisabled(screen.getByRole('button', { name: 'Create and write estimate' }))).toBe(
       true,
     );
+  });
+});
+
+describe('UX-07: starting a job', () => {
+  it('says job in the Tools row and on the form with the words on', async () => {
+    mockWords = true;
+    await show();
+    expect(screen.getByText('Job name')).toBeTruthy();
+    expect(screen.queryByText('Project name')).toBeNull();
+    expect(screen.queryByText('Start a project')).toBeNull();
   });
 });

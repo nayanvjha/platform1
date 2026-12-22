@@ -127,7 +127,10 @@ describe('IdeaTile', () => {
     // The photo is 240 tall (3:4 at 180 wide): Save starts where it ends.
     expect(styleOf(screen.getByTestId('idea-save')).top).toBeCloseTo(240);
     const pad = () => styleOf(screen.getByTestId('idea-caption')).paddingRight;
-    expect(pad()).toBeGreaterThanOrEqual(TARGET);
+    expect(pad()).toBeGreaterThanOrEqual(48);
+    // 48 dp here, above the app's usual 44, with the same icon.
+    const save = within(screen.getByTestId('idea-save')).getByRole('button');
+    expect(hitArea(save)).toEqual({ w: 48, h: 48 });
     rerender(<IdeaTile {...base} onSave={undefined} />);
     expect(screen.queryByTestId('idea-save')).toBeNull();
     expect(pad()).toBeLessThan(TARGET);

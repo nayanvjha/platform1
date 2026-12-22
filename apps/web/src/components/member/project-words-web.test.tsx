@@ -7,6 +7,7 @@ import {
   PROJECT_LIST_COPY,
   ProjectListView,
 } from '@/app/console/(app)/projects/ProjectListView';
+import { ESTIMATE_COPY } from '@/lib/job-estimate';
 import { JobBreadcrumb } from './JobDecisions';
 
 const labelOf = (on: boolean) =>
@@ -67,5 +68,12 @@ describe('UX-07 part C: web and console words', () => {
     expect(PROJECT_WORDS.job.en.help).toMatch(/assigned to a professional/);
     expect(PROJECT_WORDS.room_design.en.help).toMatch(/Tatva AI redesign/);
     expect(PROJECT_WORDS.portfolio_work.en.help).toMatch(/completed work/);
+  });
+});
+
+describe('UX-07: the refused acceptance line', () => {
+  it('says jobs only while the words are on', () => {
+    expect(ESTIMATE_COPY.notVerified('Ankit')).toContain("isn't taking new projects right now");
+    expect(ESTIMATE_COPY.notVerified('Ankit', true)).toContain("isn't taking new jobs right now");
   });
 });
