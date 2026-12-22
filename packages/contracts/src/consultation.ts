@@ -79,9 +79,11 @@ export const ConsultationCreate = z
       .max(CONSULTATION_CONCEPTS_MAX)
       .refine((ids) => new Set(ids).size === ids.length, { message: 'duplicate_id' })
       .optional(),
+    /** FR-2: "Update my project too". Only when true are the answers kept on `home_project_id`. */
+    update_project: z.boolean().optional(),
   })
   .strict()
-  .refine((v) => v.home_project_id || !v.concept_version_ids, {
+  .refine((v) => v.home_project_id || !(v.concept_version_ids || v.update_project), {
     message: 'project_required',
     path: ['home_project_id'],
   });

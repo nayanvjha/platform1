@@ -364,6 +364,12 @@ describe('the project behind the request', () => {
     };
     return { photo: await version(1, false), made: await version(2, true) };
   };
+  const brief = async (project: string) => {
+    const [row] = await h.db.sql<{ request_brief: unknown }[]>`
+      SELECT request_brief FROM home_projects WHERE id = ${project}`;
+    return row!.request_brief;
+  };
+
   beforeAll(async () => {
     await setFlag('features.enquiry_project_share', true);
     await setting('features.ai', { enabled: true });
@@ -374,6 +380,49 @@ describe('the project behind the request', () => {
       room_redesign: true,
       moodboard: false,
     });
+  });
+
+  it('changes the project only with "Update my project too", and keeps what was left empty', async () => {
+    const m = await member('Anil Mehta');
+    await send(m.token, body(pro.proId, { home_project_id: m.project })).expect(201);
+    expect(await brief(m.project)).toBeNull();
+    const update = { home_project_id: m.project, update_project: true };
+    await send(m.token, body(pro.proId, update)).expect(200);
+    expect(await brief(m.project)).toEqual({
+      room_focus: 'kitchen',
+      budget_band: '5_to_15l',
+      timeline: 'within_1_month',
+      area_sqft: 120,
+      pincode: '122011',
+    });
+    await send(
+      m.token,
+      body(pro.proId, {
+        ...update,
+        budget_band: '15_to_40l',
+        area_sqft: undefined,
+        pincode: undefined,
+      }),
+    ).expect(200);
+    expect(await brief(m.project)).toMatchObject({ budget_band: '15_to_40l', area_sqft: 120 });
+    // The project read keeps its shape: installed apps parse it strictly.
+    const read = await request(k.server())
+      .get(`/api/v1/home-projects/${m.project}`)
+      .set(bearer(m.token))
+      .expect(200);
+    expect(read.body).not.toHaveProperty('request_brief');
+  });
+
+  it('lets a viewer of the project link it but not change it, and a stranger neither', async () => {
+    const m = await member('Bina Shah');
+    const viewer = await k.homeowner('Chetan Shah', 'homeowner');
+    await h.db.sql`INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+                   VALUES (${m.project}, ${viewer.userId}, 'viewer', 'active', ${m.userId})`;
+    const update = { home_project_id: m.project, update_project: true };
+    expect((await send(viewer.token, body(pro.proId, update))).status).toBe(404);
+    const stranger = await k.homeowner('Dev Nair', 'homeowner');
+    expect((await send(stranger.token, body(pro.proId, update))).status).toBe(404);
+    expect(await brief(m.project)).toBeNull();
   });
 
   it('shares the ticked concept only, and the professional opens that one version', async () => {

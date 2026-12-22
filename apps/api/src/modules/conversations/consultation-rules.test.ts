@@ -1,7 +1,7 @@
 import type { ConsultationCreate } from '@tatva/contracts';
 import { ConsultationCreate as Schema } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
-import { requestText, responseText, windowsIssue } from './consultation-rules';
+import { projectFacts, requestText, responseText, windowsIssue } from './consultation-rules';
 
 const base: ConsultationCreate = Schema.parse({
   professional_id: '11111111-1111-4111-8111-111111111111',
@@ -45,6 +45,32 @@ describe('contract', () => {
       false,
     );
     expect(Schema.safeParse({ ...base, message: 'x'.repeat(501) }).success).toBe(false);
+  });
+  it('needs the project for a concept or an update, and at most five different concepts', () => {
+    const project = { home_project_id: '33333333-3333-4333-8333-333333333333' };
+    const v = (n: number) => `44444444-4444-4444-8444-44444444444${n}`;
+    expect(Schema.safeParse({ ...base, update_project: true }).success).toBe(false);
+    expect(Schema.safeParse({ ...base, concept_version_ids: [v(1)] }).success).toBe(false);
+    const ok = { ...base, ...project, update_project: true };
+    expect(Schema.safeParse({ ...ok, concept_version_ids: [v(1)] }).success).toBe(true);
+    expect(Schema.safeParse({ ...ok, concept_version_ids: [v(1), v(1)] }).success).toBe(false);
+    expect(
+      Schema.safeParse({ ...ok, concept_version_ids: [1, 2, 3, 4, 5, 6].map(v) }).success,
+    ).toBe(false);
+  });
+});
+
+describe('projectFacts', () => {
+  it('keeps the answers about the project, never the message, the times or an empty field', () => {
+    expect(projectFacts(base)).toEqual({
+      room_focus: 'kitchen',
+      budget_band: '5_to_15l',
+      timeline: 'within_1_month',
+      area_sqft: 120,
+      pincode: '122011',
+    });
+    const { area_sqft: _a, pincode: _p, ...less } = base;
+    expect(Object.keys(projectFacts(less))).toEqual(['room_focus', 'budget_band', 'timeline']);
   });
 });
 

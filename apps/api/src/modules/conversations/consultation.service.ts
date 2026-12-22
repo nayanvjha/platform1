@@ -20,7 +20,7 @@ import { assertAiOutputReleasable } from '../ai/output-review';
 import { ownedVersion, shareVersionInConversation } from '../ai/redesign-card';
 import { projectAccess } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
-import { requestText, responseText, windowsIssue } from './consultation-rules';
+import { projectFacts, requestText, responseText, windowsIssue } from './consultation-rules';
 import { firstName, type Runner } from './conversation-views';
 import { ConversationsService } from './conversations.service';
 
@@ -185,6 +185,20 @@ export class ConsultationService {
               body.home_project_id!,
               body.concept_version_ids,
             );
+          if (body.update_project) {
+            // The owner or an editor, as any other change to the project.
+            const head = await projectAccess(tx, me, body.home_project_id!, 'edit', {
+              lock: true,
+              missing: 'NOT_FOUND',
+            });
+            if (head.archived) throw new ApiError('PROJECT_ARCHIVED');
+            await tx.execute(sql`
+              UPDATE home_projects
+                 SET request_brief = coalesce(request_brief, '{}'::jsonb)
+                                     || ${JSON.stringify(projectFacts(body))}::jsonb,
+                     last_activity_at = now()
+               WHERE id = ${head.id}`);
+          }
           const [row] = (await tx.execute(sql`
             INSERT INTO consultation_requests
               (conversation_id, message_id, requested_by_user_id, home_project_id, room_type, area_sqft,

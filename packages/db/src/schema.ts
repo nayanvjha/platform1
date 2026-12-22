@@ -2909,6 +2909,8 @@ export const homeProjects = pgTable('home_projects', {
   brief: jsonb('brief'),
   requirements: jsonb('requirements'),
   design: jsonb('design'),
+  /** HZ-09 (0271): answers the owner chose to keep from a consultation request. */
+  requestBrief: jsonb('request_brief'),
   archivedAt: tstz('archived_at'),
   /** G-10 (0073): the cover and the list order. */
   coverFileId: uuid('cover_file_id').references(() => files.id, { onDelete: 'set null' }),

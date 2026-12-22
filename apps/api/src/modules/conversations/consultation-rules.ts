@@ -63,6 +63,22 @@ export function requestText(b: ConsultationCreate, localityName: string | null):
   return lines.join('\n');
 }
 
+/**
+ * FR-2: the answers that describe the project, for `home_projects.request_brief`. Only what the
+ * member gave, so a field left empty never clears one kept before. Not the message, the times or how
+ * to meet: those belong to this request.
+ */
+export function projectFacts(b: ConsultationCreate): Record<string, string | number> {
+  return {
+    room_focus: b.room_type,
+    budget_band: b.budget_band,
+    timeline: b.timeline,
+    ...(b.area_sqft !== undefined ? { area_sqft: b.area_sqft } : {}),
+    ...(b.locality_id ? { locality_id: b.locality_id } : {}),
+    ...(b.pincode ? { pincode: b.pincode } : {}),
+  };
+}
+
 /** The professional's reply as a plain message. */
 export function responseText(action: 'accept' | 'propose', w: ConsultationWindow): string {
   return action === 'accept'
