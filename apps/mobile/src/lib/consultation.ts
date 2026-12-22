@@ -315,7 +315,7 @@ export function answerProblem(err: unknown): string {
   const newer =
     err instanceof ApiError &&
     err.code === 'INVALID_STATE' &&
-    JSON.stringify(err.details).includes('newer_request');
+    err.details.reason === 'newer_request';
   return newer ? CONSULT_ANSWER.newer : CONSULT_ANSWER.failed;
 }
 

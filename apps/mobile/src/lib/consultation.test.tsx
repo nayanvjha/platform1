@@ -7,6 +7,7 @@ import { ToastProvider } from '@/components/Overlays';
 import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 import {
+  answerProblem,
   CONSULT_ANSWER,
   consultationDrafts,
   consultationIssues,
@@ -454,6 +455,15 @@ describe('the request on the conversation', () => {
       '/conversations/c1/consultation/respond',
       expect.objectContaining({ body: { action: 'accept', request_id: 'r-2', window_index: 0 } }),
     );
+  });
+
+  it('says a newer request came only when the server gives that reason', () => {
+    const refused = (details?: Record<string, unknown>) =>
+      answerProblem(new ApiError('INVALID_STATE', 409, 'req', details));
+    expect(refused({ reason: 'newer_request' })).toBe(CONSULT_ANSWER.newer);
+    expect(refused({ reason: 'something_else' })).toBe(CONSULT_ANSWER.failed);
+    expect(refused()).toBe(CONSULT_ANSWER.failed);
+    expect(answerProblem(new Error('no answer'))).toBe(CONSULT_ANSWER.failed);
   });
 
   it('gives the homeowner the status and no answer button', async () => {
