@@ -241,7 +241,7 @@ export function IntentStep({
         {view ? (
           <>
             <fieldset className={`${styles.hero} ${styles.group}`}>
-              <legend className="t-title-3">{C.interests.rooms}</legend>
+              <legend className="t-title-2">{C.interests.rooms}</legend>
               {view.options.rooms.map((r) =>
                 row(r, sentence(READING_ROOM_LABELS[r]), draft.rooms.includes(r), () =>
                   change({ rooms: toggle(draft.rooms, r) }),
@@ -250,7 +250,7 @@ export function IntentStep({
             </fieldset>
             {view.options.styles.length > 0 ? (
               <fieldset className={`${styles.hero} ${styles.group}`}>
-                <legend className="t-title-3">{C.interests.styles}</legend>
+                <legend className="t-title-2">{C.interests.styles}</legend>
                 {view.options.styles.map((s) =>
                   row(s.slug, s.name, draft.styles.includes(s.slug), () =>
                     change({ styles: toggle(draft.styles, s.slug) }),
@@ -312,7 +312,7 @@ export function IntentStep({
           </label>
         ))}
       </fieldset>
-      <details>
+      <details className={styles.pickMore}>
         <summary>{C.details}</summary>
         <div className={styles.hero}>
           <label htmlFor="welcome-room">{C.room}</label>

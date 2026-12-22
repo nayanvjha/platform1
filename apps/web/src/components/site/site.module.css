@@ -405,6 +405,20 @@
   border: 0;
 }
 
+/* A legend is not a flex item, so the column's gap does not reach it. */
+.group > legend {
+  margin-bottom: var(--tv-space-12);
+}
+
+.pickRow input {
+  accent-color: var(--tv-action-primary-bg);
+}
+
+.pickMore > summary {
+  padding-block: var(--tv-space-12);
+  cursor: pointer;
+}
+
 .pickRow {
   display: flex;
   align-items: center;
