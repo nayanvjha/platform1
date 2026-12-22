@@ -1,7 +1,7 @@
 .chip {
   display: inline-flex;
   align-items: center;
-  min-height: var(--tv-target-min);
+  min-height: var(--tv-space-48);
   max-width: 100%;
   color: var(--tv-text-primary);
   overflow-wrap: anywhere;
