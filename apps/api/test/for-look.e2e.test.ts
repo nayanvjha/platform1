@@ -156,6 +156,70 @@ describe('INT-03 professionals for a look', () => {
     expect(all.next_offset).toBeNull();
   });
 
+  it('a signed-in website visitor has blocked pairs hidden, with the CSRF check', async () => {
+    await setWebSignin(h, true);
+    const web = await webSignIn(h, '+919236199001');
+    await setting('features.mvx_directory_v2', { enabled: true });
+    const listed = async () => {
+      const look = await webWrite(h, web, 'post', '/api/v1/professionals/for-look')
+        .send(base)
+        .expect(200);
+      const dir = await webWrite(h, web, 'post', '/api/v1/professionals/directory')
+        .send({ category: 'carpenters', locality: ['testlook-area'] })
+        .expect(200);
+      return [
+        order(LookResults.parse(look.body)),
+        (dir.body as { data: { slug: string }[] }).data.map((x) => x.slug),
+      ];
+    };
+    for (const slugs of await listed()) expect(slugs).toContain(pros.plain.slug);
+    await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
+                   VALUES (${pros.plain.userId}, ${web.userId})`;
+    for (const slugs of await listed()) expect(slugs).not.toContain(pros.plain.slug);
+    await request(server())
+      .post('/api/v1/professionals/for-look')
+      .set('Cookie', web.cookie)
+      .set('Origin', 'https://elsewhere.example')
+      .send(base)
+      .expect(403);
+    await h.db.sql`DELETE FROM blocks WHERE blocked_user_id = ${web.userId}`;
+    await setWebSignin(h, false);
+    await setting('features.mvx_directory_v2', { enabled: false });
+  });
+
+  it('no paid placement: a payment record moves nobody, in any of the three lists', async () => {
+    const lists = async () => [
+      order(await read(base)),
+      (
+        (
+          await request(server())
+            .post('/api/v1/professionals/directory')
+            .send({ category: 'carpenters', locality: ['testlook-area'] })
+            .expect(200)
+        ).body as { data: { slug: string }[] }
+      ).data.map((x) => x.slug),
+      (
+        (
+          await request(server())
+            .get('/api/v1/professionals?category=carpenters&locality=testlook-area')
+            .expect(200)
+        ).body as { data: { slug: string }[] }
+      ).data.map((x) => x.slug),
+    ];
+    await setting('features.mvx_directory_v2', { enabled: true });
+    const before = await lists();
+    // Credits are the only thing a member can be sold today; give them to whoever is last.
+    for (const slugs of before) {
+      expect(slugs.length).toBeGreaterThan(1);
+      const last = Object.values(pros).find((p) => p.slug === slugs.at(-1))!;
+      await h.db.sql`INSERT INTO credit_accounts (user_id, balance) VALUES (${last.userId}, 9000000)
+                     ON CONFLICT (user_id) DO UPDATE SET balance = 9000000`;
+      expect(await lists()).toEqual(before);
+      await h.db.sql`DELETE FROM credit_accounts WHERE user_id = ${last.userId}`;
+    }
+    await setting('features.mvx_directory_v2', { enabled: false });
+  });
+
   it('never shows a blocked pair, a suspended or a deleted professional', async () => {
     await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
                    VALUES (${viewer.userId}, ${pros.plain.userId}),
@@ -171,31 +235,6 @@ describe('INT-03 professionals for a look', () => {
                     suspension_reason_code = 'spam' WHERE id = ${pros.plain.userId}`;
     await h.db.sql`UPDATE professionals SET deleted_at = now() WHERE id = ${pros.budget.id}`;
     expect(order(await read(base))).toEqual([pros.styled.slug]);
-  });
-
-  it('a signed-in website visitor has blocked pairs hidden, with the CSRF check', async () => {
-    await setWebSignin(h, true);
-    const web = await webSignIn(h, '+919236199001');
-    await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
-                   VALUES (${pros.plain.userId}, ${web.userId})`;
-    const res = await webWrite(h, web, 'post', '/api/v1/professionals/for-look')
-      .send(base)
-      .expect(200);
-    expect(order(LookResults.parse(res.body))).not.toContain(pros.plain.slug);
-    const list = await webWrite(h, web, 'post', '/api/v1/professionals/directory')
-      .send({ category: 'carpenters' });
-    if (list.status === 200)
-      expect((list.body as { data: { slug: string }[] }).data.map((x) => x.slug)).not.toContain(
-        pros.plain.slug,
-      );
-    await request(server())
-      .post('/api/v1/professionals/for-look')
-      .set('Cookie', web.cookie)
-      .set('Origin', 'https://elsewhere.example')
-      .send(base)
-      .expect(403);
-    await h.db.sql`DELETE FROM blocks WHERE blocked_user_id = ${web.userId}`;
-    await setWebSignin(h, false);
   });
 
   it('sends the look with an enquiry, for the two participants only', async () => {
@@ -224,38 +263,6 @@ describe('INT-03 professionals for a look', () => {
     await setting('features.mvx_look_search', { enabled: false });
     await request(server()).get(path).set(bearer(viewer.token)).expect(404);
     await setting('features.mvx_look_search', { enabled: true });
-  });
-
-  it('no paid placement: a payment record moves nobody, in any of the three lists', async () => {
-    const lists = async () => [
-      order(await read(base)),
-      (
-        (
-          await request(server())
-            .post('/api/v1/professionals/directory')
-            .send({ category: 'carpenters', locality: ['testlook-area'] })
-            .expect(200)
-        ).body as { data: { slug: string }[] }
-      ).data.map((x) => x.slug),
-      (
-        (
-          await request(server())
-            .get('/api/v1/professionals?category=carpenters&locality=testlook-area')
-            .expect(200)
-        ).body as { data: { slug: string }[] }
-      ).data.map((x) => x.slug),
-    ];
-    await setting('features.mvx_directory_v2', { enabled: true });
-    const before = await lists();
-    // Credits are the only thing a member can be sold today; give them to whoever is last.
-    for (const slugs of before) {
-      const last = Object.values(pros).find((p) => p.slug === slugs.at(-1))!;
-      await h.db.sql`INSERT INTO credit_accounts (user_id, balance) VALUES (${last.userId}, 9000000)
-                     ON CONFLICT (user_id) DO UPDATE SET balance = 9000000`;
-      expect(await lists()).toEqual(before);
-      await h.db.sql`DELETE FROM credit_accounts WHERE user_id = ${last.userId}`;
-    }
-    await setting('features.mvx_directory_v2', { enabled: false });
   });
 
   it('a trade that needs a registration lists nobody before the check', async () => {
