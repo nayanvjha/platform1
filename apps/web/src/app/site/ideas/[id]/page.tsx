@@ -40,7 +40,9 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
   const idea = res.data;
   return (
     <article className={styles.page}>
-      <Link href="/ideas">{C.back}</Link>
+      <Link href="/ideas" className={styles.link}>
+        {C.back}
+      </Link>
       <section className={styles.detail}>
         {/* eslint-disable-next-line @next/next/no-img-element -- immutable public image route */}
         <img
@@ -50,33 +52,39 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
           height={idea.image.height ?? undefined}
           className={styles.detailImage}
         />
-        <h1 className="t-title-1">{idea.project_title}</h1>
-        {features.saveV2 ? (
-          <SaveIdea
-            ideaId={idea.id}
-            title={idea.project_title}
-            roomType={idea.room_type}
-            sections={features.saveSections === true}
-            boardsPage={features.boardCollab === true}
-          />
-        ) : null}
-        {/* PT-03: the source label says it once; the SMC-07 line only when it is absent. */}
-        {idea.source ? (
-          <p className={styles.sample} data-testid="idea-source">
-            {idea.source.label}
+        <div className={styles.facts}>
+          <div className={styles.heading}>
+            <h1 className="t-title-1">{idea.project_title}</h1>
+            {features.saveV2 ? (
+              <SaveIdea
+                ideaId={idea.id}
+                title={idea.project_title}
+                roomType={idea.room_type}
+                sections={features.saveSections === true}
+                boardsPage={features.boardCollab === true}
+              />
+            ) : null}
+          </div>
+          {/* PT-03: the source label says it once; the SMC-07 line only when it is absent. */}
+          {idea.source ? (
+            <p className={`t-small ${styles.sample}`} data-testid="idea-source">
+              {idea.source.label}
+            </p>
+          ) : (
+            <DeclaredAiLabel value={idea.declared_ai} />
+          )}
+          {idea.caption ? <p>{idea.caption}</p> : null}
+          <p className={styles.maker}>
+            {C.byAt(idea.professional.display_name, idea.place)}.{' '}
+            <Link href={`/professionals/${idea.professional.slug}`} className={styles.link}>
+              {C.professional}
+            </Link>
           </p>
-        ) : (
-          <DeclaredAiLabel value={idea.declared_ai} />
-        )}
-        {idea.caption ? <p>{idea.caption}</p> : null}
-        <p>
-          {C.byAt(idea.professional.display_name, idea.place)}.{' '}
-          <Link href={`/professionals/${idea.professional.slug}`}>{C.professional}</Link>
-        </p>
-        {idea.is_sample ? <p className="t-small">{C.sample}</p> : null}
+          {idea.is_sample ? <p className={`t-small ${styles.sample}`}>{C.sample}</p> : null}
+        </div>
       </section>
       {related.kind === 'ok' && related.data.data.length > 0 ? (
-        <section aria-labelledby="related">
+        <section aria-labelledby="related" className={styles.related}>
           <h2 id="related" className="t-title-2">
             {C.related}
           </h2>

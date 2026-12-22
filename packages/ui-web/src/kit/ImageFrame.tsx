@@ -19,7 +19,7 @@ export function focalPosition(focal?: { x: number; y: number }): string {
  * frame with no known width or height never shifts the layout. Crop is display-time: cover plus
  * object-position from the focal point. While loading it shows the decoded thumbhash or the
  * `bg-sunken` tone, never a spinner. A missing or failed image shows `bg-sunken`, the icon slot
- * and the alt text as a caption. Square corners; caption and credit sit below the image.
+ * and the alt text as a caption. Corners follow `radius.img`; caption and credit sit below the image.
  */
 export function ImageFrame({
   src,

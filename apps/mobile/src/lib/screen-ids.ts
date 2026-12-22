@@ -139,7 +139,11 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'messages/on-hold': 'M-01',
   notifications: 'A-13',
   'onboarding/consent': 'A-18',
+  // UX-05: no canonical screen id yet, as `place`.
+  'onboarding/homeowner/intent': null,
+  'onboarding/homeowner/interests': null,
   'onboarding/homeowner/place': null,
+  'onboarding/homeowner/setting-up': null,
   'onboarding/name': 'A-05',
   'onboarding/pro/area': 'P-03',
   'onboarding/pro/category': 'P-02',

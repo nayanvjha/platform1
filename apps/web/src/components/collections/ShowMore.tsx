@@ -110,6 +110,7 @@ export function ShowMoreGrid({
           href={showMoreHref(path, pageQuery, cursor)}
           onClick={(e) => void more(e)}
           aria-busy={state === 'loading' || undefined}
+          className={styles.link}
           data-testid="show-more"
         >
           {state === 'loading' ? 'Loading more designs' : 'Show more'}
