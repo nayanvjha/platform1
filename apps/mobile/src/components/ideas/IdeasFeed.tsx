@@ -67,6 +67,7 @@ import { useTaste } from '@/lib/taste';
 import { feedWhyApi, SEE_FEWER_UNDO_MS } from '@/lib/feed-why';
 import { featureOn, useFeatures } from '@/lib/features';
 import { ApiError, NetworkError } from '@/lib/api';
+import { useOnReconnect } from '@/lib/connection';
 import { canvasApi, loadCanvasFirstPage, splitCanvasPage } from '@/lib/canvas-feed';
 import { studioApi, useStudioStatus } from '@/lib/studio';
 import {
@@ -342,6 +343,8 @@ export function IdeasFeed({
     setStuck(false);
     setReloadKey((k) => k + 1);
   }, []);
+  // A saved page reads again by itself when the connection returns; the tiles stay meanwhile.
+  useOnReconnect(offline, () => setReloadKey((k) => k + 1));
 
   const { wantsFirstRun, markFirstRun } = taste;
   useEffect(() => {
