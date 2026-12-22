@@ -3,35 +3,48 @@ import { Button } from '@/components/Button';
 import { BottomSheet } from '@/components/Overlays';
 import { space } from '@/theme';
 import { MEMBER } from './copy';
+import { FEED_WHY } from './taste-copy';
 
 /**
  * The tile overflow menu (Track C Part 6a, D-TC-93): opened by a long press on a tile or the screen
- * reader's "More options" action. Today it holds "Not for me" only; it is never drawn for a guest.
+ * reader's "More options" action. "Not for me", and with PT-02 (`mvx_feed_personalise`) "Why am I
+ * seeing this" and "See fewer like this"; each shows only when its handler is given, so the
+ * Studio feed's menu is unchanged. It is never drawn for a guest.
  */
 export function TileMenu({
   visible,
   onClose,
   onNotForMe,
+  onWhy,
+  onSeeFewer,
   disabled = false,
 }: {
   visible: boolean;
   onClose: () => void;
-  onNotForMe: () => void;
+  onNotForMe?: () => void;
+  onWhy?: () => void;
+  onSeeFewer?: () => void;
   disabled?: boolean;
 }) {
+  const item = (label: string, icon: 'hide' | undefined, run: () => void, off: boolean) => (
+    <Button
+      key={label}
+      label={label}
+      variant="secondary"
+      icon={icon}
+      disabled={off}
+      onPress={() => {
+        onClose();
+        run();
+      }}
+    />
+  );
   return (
     <BottomSheet visible={visible} onClose={onClose} title={MEMBER.menuTitle}>
       <View style={menu.body}>
-        <Button
-          label={MEMBER.notForMe}
-          variant="secondary"
-          icon="hide"
-          disabled={disabled}
-          onPress={() => {
-            onClose();
-            onNotForMe();
-          }}
-        />
+        {onWhy ? item(FEED_WHY.why, undefined, onWhy, false) : null}
+        {onSeeFewer ? item(FEED_WHY.seeFewer, undefined, onSeeFewer, disabled) : null}
+        {onNotForMe ? item(MEMBER.notForMe, 'hide', onNotForMe, disabled) : null}
       </View>
     </BottomSheet>
   );

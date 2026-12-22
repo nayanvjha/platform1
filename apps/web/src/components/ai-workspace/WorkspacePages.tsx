@@ -1368,6 +1368,7 @@ export function ProjectWorkspace({
       selection={chatSelection}
       online={online}
       send={ws.sendTurn}
+      decide={ws.decideTurn}
       earlier={ws.earlierTurns}
       memory={memory}
       withConsent={(go) => ai.withConsent(go)}
@@ -1584,6 +1585,7 @@ export function ProjectWorkspace({
                 projectId={p.id}
                 version={shownVersion}
                 image={{ src: sel.image.src, alt: sel.image.alt }}
+                uses={p.uses}
                 onChanged={ws.reload}
               />
             ) : null}

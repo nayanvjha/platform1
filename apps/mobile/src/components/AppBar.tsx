@@ -108,7 +108,12 @@ export function AppBar({
   const extras = variant === 'root' ? shell : null;
   const avatar = ownAvatar ?? extras?.avatar;
   const trailing = ownTrailing ?? extras?.trailing;
-  const icons = actions.slice(0, 2);
+  // UX-02 FR-2: the header's one Inbox bell counts updates too, so a screen's own notifications
+  // bell is not drawn beside it (Home, Portfolio, Account and the rest build their own bar).
+  const icons = (extras?.inbox ? actions.filter((a) => a.icon !== 'notifications') : actions).slice(
+    0,
+    2,
+  );
   const mark = (
     <BrandMark
       kind="wordmark"

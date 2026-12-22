@@ -346,6 +346,39 @@ describe('the other routes', () => {
     expect(r!.concepts).toBe('3');
   });
 
+  it('AI-08: with mvx_ai_results on, a variations run joins the design project; off, it does not', async () => {
+    const ws = await version(ho.userId);
+    const run = async () =>
+      AiImageRun.parse(
+        (
+          await post(ho.token, `/workspace/projects/${ws.project}/variations`, {
+            version_id: ws.version,
+            count: 2,
+          }).expect(202)
+        ).body,
+      ).run_id;
+    const linked = async (runId: string) =>
+      h.db.sql<{ project_id: string }[]>`
+        SELECT project_id FROM room_redesigns WHERE run_id = ${runId}`;
+    // One room redesign at a time per member: end any open run before each request.
+    const endOpen = () =>
+      h.db.sql`UPDATE ai_runs SET status = 'cancelled'
+                WHERE user_id = ${ho.userId} AND status IN ('queued', 'running', 'partial')`;
+    await endOpen();
+    const off = await run();
+    expect(await linked(off)).toHaveLength(0);
+    await endOpen();
+    await setting('features.ai_workspace', { enabled: true });
+    await setting('features.mvx_ai_results', { enabled: true });
+    try {
+      const on = await run();
+      expect((await linked(on)).map((r) => r.project_id)).toEqual([ws.project]);
+    } finally {
+      await setting('features.mvx_ai_results', { enabled: false });
+      await setting('features.ai_workspace', { enabled: false });
+    }
+  });
+
   it('a spine project the caller cannot edit is 404 PROJECT_NOT_FOUND', async () => {
     const [p] = await h.db.sql<
       { id: string }[]

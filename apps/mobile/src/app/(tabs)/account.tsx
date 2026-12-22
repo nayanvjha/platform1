@@ -10,6 +10,7 @@ import { AiProcessingReview } from '@/components/ai/AiProcessingReview';
 import { ACCOUNT_ROWS } from '@/components/ai/copy';
 import { CanvasPrefsRow } from '@/components/canvas/CanvasPrefsRow';
 import { InterestsRow } from '@/components/community/InterestsRow';
+import { YourTasteRow } from '@/components/community/YourTasteRow';
 import { LanguageRow } from '@/components/LanguageRow';
 import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
@@ -542,6 +543,7 @@ function AccountSettings({ me }: { me: Me }) {
           <ListRow title="Your details" onPress={() => router.push('/account/details')} />
           <CanvasPrefsRow role={me.active_role} />
           <InterestsRow role={me.active_role} />
+          <YourTasteRow />
           {locality === null ? (
             <ListRow
               title="Add your locality"
@@ -738,7 +740,7 @@ const styles = StyleSheet.create({
     borderWidth: size.hairline,
     borderColor: color.borderSubtle,
   },
-  dot: { width: space[8], height: space[8], borderRadius: radius.ctl },
+  dot: { width: space[8], height: space[8], borderRadius: radius.round },
   dotOk: { backgroundColor: color.infoText },
   dotIdle: { backgroundColor: color.textDisabled },
 });

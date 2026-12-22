@@ -1,0 +1,301 @@
+import type * as ReactModule from 'react';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import {
+  AUTO_STYLE_CARD,
+  workspaceRoomTypeList,
+  type AiStatus,
+  type Me,
+  type WorkspaceProject,
+} from '@tatva/contracts';
+import type * as Zod from 'zod';
+import DesignerRoute from '@/app/ai/designer';
+import type * as ApiModule from '@/lib/api';
+import { ApiError } from '@/lib/api';
+import { resetFeatures } from '@/lib/features';
+import { emitConnection, show } from '@/lib/testing/fixtures';
+import { WS_PROJECT, wsId, wsProject, wsRun } from '@/lib/testing/workspace-fixtures';
+import {
+  DESIGNER_COPY,
+  DESIGNER_DRAFT_KEY,
+  DESIGNER_SENTENCE_MAX,
+  briefFromParam,
+} from '@/components/ai-workspace/designer-model';
+
+// AI-01: the guided flow rendered end to end from a kept draft, with the API stubbed in the real
+// contracts shape (every id is a TEST FIXTURE): Next through job and look to Go, the sentence kept
+// across steps, the generate body, and a draft whose design is gone falling back to the photo.
+
+type RequestOpts = { method?: string; body?: unknown };
+const mockRequest = jest.fn<Promise<unknown>, [string, RequestOpts?]>();
+jest.mock('@/lib/api', () => {
+  const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
+  return {
+    ...actual,
+    api: { request: (path: string, opts?: RequestOpts) => mockRequest(path, opts) },
+  };
+});
+const mockPush = jest.fn<void, unknown[]>();
+const mockReplace = jest.fn<void, unknown[]>();
+let mockParams: Record<string, string | undefined> = {};
+jest.mock('expo-router', () => ({
+  router: {
+    push: (...a: unknown[]) => mockPush(...a),
+    replace: (...a: unknown[]) => mockReplace(...a),
+    back: jest.fn(),
+    canGoBack: () => true,
+  },
+  useLocalSearchParams: () => mockParams,
+  useFocusEffect: (cb: () => void) => {
+    const React = jest.requireActual<typeof ReactModule>('react');
+    React.useEffect(cb, [cb]);
+  },
+}));
+jest.mock('@/lib/session/store', () => ({ sessionStore: { get: () => Promise.resolve('token') } }));
+const mockAuth = {
+  state: {
+    kind: 'signed_in',
+    me: { active_role: 'homeowner', status: 'active', suspension: null } as unknown as Me,
+  },
+  setMe: jest.fn(),
+};
+jest.mock('@/lib/auth', () => {
+  const { z } = jest.requireActual<typeof Zod>('zod');
+  return { useAuth: () => mockAuth, NoContent: z.undefined() };
+});
+const mockCache = new Map<string, unknown>();
+jest.mock('@/lib/offline-cache', () => ({
+  readLaunch: () => Promise.resolve(null),
+  writeLaunch: () => undefined,
+  readCache: (key: string) =>
+    Promise.resolve(
+      mockCache.has(key)
+        ? { value: mockCache.get(key), savedAt: '2026-11-23T09:00:00.000Z' }
+        : null,
+    ),
+  writeCache: (key: string, value: unknown) => mockCache.set(key, value),
+  dropCache: (key: string) => mockCache.delete(key),
+}));
+type IntakeOpts = { onProgress: (p: number) => void };
+const mockIntake = jest.fn<Promise<unknown>, [unknown, IntakeOpts]>();
+const mockSample = jest.fn<Promise<unknown>, unknown[]>();
+jest.mock('@/lib/photo-intake', () => ({
+  STILL_CHECKING_RETRY_MS: 5000,
+  intakeStart: () => ({ kind: 'upload' }),
+  intakePhoto: (p: unknown, o: IntakeOpts) => mockIntake(p, o),
+  sampleAsPicked: (...a: unknown[]) => mockSample(...a),
+}));
+
+type Flags = Record<string, 'on' | 'off' | 'not_set_up'>;
+const status = (over: Partial<AiStatus> = {}): AiStatus => ({
+  enabled: true,
+  paused: false,
+  consent: {
+    required: false,
+    given_at: '2026-11-01T00:00:00.000Z',
+    notice_id: wsId(99),
+    notice_version: '1',
+  },
+  active_run_id: null,
+  capabilities: {
+    room_redesign: { enabled: true, remaining: 5, reset_at: '2026-11-26T00:00:00.000Z' },
+  },
+  data_processing_regions: [],
+  ...over,
+});
+
+type Handler = (opts?: RequestOpts) => Promise<unknown>;
+function serve(
+  {
+    flags = { ai: 'on', ai_workspace: 'on', ai_redesign: 'on', mvx_ai_designer_entry: 'on' },
+    project = wsProject(),
+    ai = status(),
+  }: { flags?: Flags; project?: WorkspaceProject | (() => WorkspaceProject); ai?: AiStatus } = {},
+  over: Record<string, Handler> = {},
+) {
+  mockRequest.mockImplementation((path, opts) => {
+    const key = `${opts?.method ?? 'GET'} ${path}`;
+    const hit = Object.keys(over).find((k) => key === k || key.startsWith(k));
+    if (hit) return over[hit]!(opts);
+    if (key === 'GET /app/features')
+      return Promise.resolve({
+        flags: Object.fromEntries(
+          Object.entries(flags).map(([k, s]) => [k, { state: s, missing: [] }]),
+        ),
+      });
+    if (key === 'GET /ai/status') return Promise.resolve(ai);
+    if (key === 'GET /workspace/styles')
+      return Promise.resolve({ items: [], auto: { ...AUTO_STYLE_CARD } });
+    if (key === 'GET /workspace/room-types') return Promise.resolve(workspaceRoomTypeList());
+    if (key === `GET /workspace/projects/${WS_PROJECT}`)
+      return Promise.resolve(typeof project === 'function' ? project() : project);
+    if (key === `PATCH /workspace/projects/${WS_PROJECT}`) {
+      const body = opts?.body as { settings?: object; title?: string };
+      const p = typeof project === 'function' ? project() : project;
+      return Promise.resolve({
+        ...p,
+        ...(body.settings ? { settings: body.settings } : {}),
+        ...(body.title ? { title: body.title } : {}),
+      });
+    }
+    return Promise.reject(new Error(`unexpected ${key}`));
+  });
+}
+const calls = (method: string, prefix: string) =>
+  mockRequest.mock.calls.filter(
+    ([p, o]) => (o?.method ?? 'GET') === method && p.startsWith(prefix),
+  );
+const flush = async (n = 12) => {
+  await act(async () => {
+    for (let i = 0; i < n; i += 1) await Promise.resolve();
+  });
+};
+const press = async (el: Parameters<typeof fireEvent.press>[0]) => {
+  await act(async () => {
+    fireEvent.press(el);
+    await Promise.resolve();
+  });
+  await flush();
+};
+
+beforeEach(() => {
+  mockRequest.mockReset();
+  mockReplace.mockReset();
+  mockCache.clear();
+  mockParams = { resume: '1' };
+  resetFeatures();
+  emitConnection(true, true);
+});
+
+describe('AI-01 DesignerFlow', () => {
+  it('resumes at step 2, keeps the sentence across steps, and Go sends the choices', async () => {
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'room', job: 'redesign' });
+    serve(
+      {},
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.resolve(wsRun({ run_id: wsId(21), status: 'queued', stage: 'queued' })),
+      },
+    );
+    show(<DesignerRoute />);
+    await flush();
+    expect(screen.getByText('Step 2 of 5')).toBeTruthy();
+    await press(screen.getByTestId('designer-next'));
+    expect(screen.getByText('Step 3 of 5')).toBeTruthy();
+    await press(screen.getByText(DESIGNER_COPY.jobs.furnish.name));
+    await press(screen.getByTestId('designer-next'));
+    expect(screen.getByText('Step 4 of 5')).toBeTruthy();
+    act(() => {
+      fireEvent.changeText(screen.getByTestId('designer-sentence'), 'warm and calm');
+    });
+    await press(screen.getByTestId('designer-next'));
+    expect(screen.getByText('Step 5 of 5')).toBeTruthy();
+    expect(screen.getByText('warm and calm')).toBeTruthy();
+    expect(screen.getByText('Furnish an empty room')).toBeTruthy();
+    expect(screen.getByText(DESIGNER_COPY.label)).toBeTruthy();
+    await press(screen.getByTestId('designer-go'));
+    const sent = calls('POST', `/workspace/projects/${WS_PROJECT}/generations`);
+    expect(sent).toHaveLength(1);
+    const body = sent[0]![1]!.body as { settings: Record<string, unknown>; regenerate: boolean };
+    expect(body.regenerate).toBe(false);
+    expect(body.settings).toMatchObject({
+      prompt: 'warm and calm',
+      preservation: 'strict',
+      furnishing: 'moderate',
+    });
+    expect(mockReplace).toHaveBeenCalled();
+    expect(mockCache.has(DESIGNER_DRAFT_KEY)).toBe(false);
+  });
+
+  it('resumed at step 4, the sentence typed before the app closed is back in the box', async () => {
+    // Found on the RMX3782 (19 Dec): the box read its text once, before the design had loaded.
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'look', job: 'redesign' });
+    serve({ project: wsProject({ settings: { prompt: 'warm and calm' } }) });
+    show(<DesignerRoute />);
+    await flush();
+    expect(screen.getByText('Step 4 of 5')).toBeTruthy();
+    expect(screen.getByTestId('designer-sentence').props.value).toBe('warm and calm');
+    expect(screen.getByText('13 of 200')).toBeTruthy();
+  });
+
+  it('a kept draft whose design is gone drops the draft and starts from the photo', async () => {
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'look', job: 'redesign' });
+    serve(
+      {},
+      {
+        [`GET /workspace/projects/${WS_PROJECT}`]: () =>
+          Promise.reject(new ApiError('NOT_FOUND', 404, 'r')),
+      },
+    );
+    show(<DesignerRoute />);
+    await flush();
+    expect(screen.getByText('Step 1 of 5')).toBeTruthy();
+    expect(mockCache.has(DESIGNER_DRAFT_KEY)).toBe(false);
+  });
+});
+
+// UX-04 FR-4: the Home "Describe the room you want" sentence arrives as `?brief=`.
+describe('AI-01 DesignerFlow with ?brief= (UX-04)', () => {
+  const toLook = async () => {
+    await press(screen.getByTestId('designer-next'));
+    await press(screen.getByTestId('designer-next'));
+    expect(screen.getByText('Step 4 of 5')).toBeTruthy();
+  };
+
+  it('fills the step 4 sentence and runs nothing before Go', async () => {
+    mockParams = { resume: '1', brief: '  a calm reading corner\nby the window ' };
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'room', job: 'redesign' });
+    serve(
+      {},
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.resolve(wsRun({ run_id: wsId(22), status: 'queued', stage: 'queued' })),
+      },
+    );
+    show(<DesignerRoute />);
+    await flush();
+    await toLook();
+    expect(screen.getByTestId('designer-sentence').props.value).toBe(
+      'a calm reading corner by the window',
+    );
+    expect(calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)).toHaveLength(0);
+    await press(screen.getByTestId('designer-next'));
+    await press(screen.getByTestId('designer-go'));
+    const sent = calls('POST', `/workspace/projects/${WS_PROJECT}/generations`);
+    expect(sent).toHaveLength(1);
+    const body = sent[0]![1]!.body as { settings: Record<string, unknown> };
+    expect(body.settings.prompt).toBe('a calm reading corner by the window');
+  });
+
+  it('never replaces a sentence the person already wrote', async () => {
+    mockParams = { resume: '1', brief: 'something else' };
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'room', job: 'redesign' });
+    serve({ project: wsProject({ settings: { prompt: 'my own words' } }) });
+    show(<DesignerRoute />);
+    await flush();
+    await toLook();
+    expect(screen.getByTestId('designer-sentence').props.value).toBe('my own words');
+  });
+
+  it('resumed at step 4 it leaves the sentence alone, so nothing unseen is sent', async () => {
+    mockParams = { resume: '1', brief: 'something new' };
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'look', job: 'redesign' });
+    serve();
+    show(<DesignerRoute />);
+    await flush();
+    expect(screen.getByText('Step 4 of 5')).toBeTruthy();
+    expect(screen.getByTestId('designer-sentence').props.value).toBe('');
+    await press(screen.getByTestId('designer-next'));
+    expect(screen.getByText('Step 5 of 5')).toBeTruthy();
+    expect(screen.queryByText('something new')).toBeNull();
+  });
+
+  it('cleans the parameter and cuts it to the step limit', () => {
+    expect(briefFromParam(undefined)).toBeNull();
+    expect(briefFromParam('   ')).toBeNull();
+    expect(briefFromParam(['first', 'second'])).toBe('first');
+    expect(briefFromParam('a\tb\u0000c')).toBe('a b c');
+    expect(briefFromParam('x'.repeat(DESIGNER_SENTENCE_MAX + 50))).toHaveLength(
+      DESIGNER_SENTENCE_MAX,
+    );
+  });
+});

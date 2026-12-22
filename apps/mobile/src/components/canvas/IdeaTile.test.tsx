@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { Image, StyleSheet, type TextStyle } from 'react-native';
 import { rgbaToThumbHash } from 'thumbhash';
 import { IdeaTile } from './IdeaTile';
@@ -48,6 +48,45 @@ describe('IdeaTile', () => {
         StyleSheet.flatten(screen.getByText(words).props.style as TextStyle).fontFamily;
       expect(weight('Bedroom')).toBe(weight('Kavya R.'));
     }
+  });
+
+  it('PT-03: says the source first, shows it under the photo, and the maker with the place', () => {
+    const onProfessional = jest.fn();
+    wrap(
+      <IdeaTile
+        {...base}
+        source="Real project"
+        place="Sector 56"
+        onProfessional={onProfessional}
+      />,
+    );
+    const tile = screen.getByRole('button', {
+      name: 'Real project. Bedroom, by Kavya R., Sector 56, not saved',
+    });
+    expect(screen.getByTestId('idea-source-corner')).toBeTruthy();
+    expect(screen.getByText('Real project')).toBeTruthy();
+    // A tap on the maker opens the profile, not the idea.
+    fireEvent.press(screen.getByRole('link', { name: 'Kavya R.' }));
+    expect(onProfessional).toHaveBeenCalledTimes(1);
+    expect(base.onPress).not.toHaveBeenCalled();
+    fireEvent.press(tile);
+    expect(base.onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('PT-03: the source label and "Sample" sit under the photo, never on it (no words over photographs)', () => {
+    wrap(<IdeaTile {...base} source="Licensed photograph" sample />);
+    const photo = screen.getByTestId('idea-photo');
+    const labels = screen.getByTestId('idea-source-corner');
+    expect(within(labels).getByText('Licensed photograph')).toBeTruthy();
+    expect(within(labels).getByText('Sample')).toBeTruthy();
+    expect(within(photo).queryByText('Licensed photograph')).toBeNull();
+    expect(within(photo).queryByText('Sample')).toBeNull();
+  });
+
+  it('PT-03: without a source the tile is exactly as before', () => {
+    wrap(<IdeaTile {...base} />);
+    expect(screen.queryByTestId('idea-source-corner')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('reserves its exact height from the stored size before the image loads', () => {

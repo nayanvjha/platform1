@@ -88,6 +88,34 @@ export const BoardItemsMove = z
   });
 export type BoardItemsMove = z.infer<typeof BoardItemsMove>;
 
+/**
+ * PT-04 save flow v2 (`mvx_save_v2`, with `smc_board_sections`): the section a saved idea goes into,
+ * proposed from its room. `GET /boards/{id}/sections/suggest?room_type=`.
+ */
+export const SectionSuggestionQuery = z.object({ room_type: RoomType }).strict();
+export type SectionSuggestionQuery = z.infer<typeof SectionSuggestionQuery>;
+
+const SectionRef = z.object({ id, name: z.string().min(1).max(60) }).strict();
+
+/**
+ * The board's section for that room (made from the room, or named as it), or the name a new one
+ * would take (`create_name`); both null when the board already has `BOARD_SECTIONS_MAX` sections.
+ */
+export const SectionSuggestion = z
+  .object({ section: SectionRef.nullable(), create_name: z.string().min(1).max(60).nullable() })
+  .strict();
+export type SectionSuggestion = z.infer<typeof SectionSuggestion>;
+
+/**
+ * `POST /boards/{id}/sections/file-item`: puts one item of the board at the end of the room's
+ * section, making the section first when the board has none for that room (PT-04 FR-4).
+ */
+export const FileItemInRoom = z.object({ item_id: id, room_type: RoomType }).strict();
+export type FileItemInRoom = z.infer<typeof FileItemInRoom>;
+
+export const FiledItem = z.object({ section: SectionRef, created: z.boolean() }).strict();
+export type FiledItem = z.infer<typeof FiledItem>;
+
 /** The text is in the body, never in the address, and is never logged (MVP-D-077). */
 export const BoardSearchBody = z
   .object({

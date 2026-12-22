@@ -1,0 +1,156 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { TasteView } from '@tatva/contracts';
+import type * as ReactModule from 'react';
+import { ScrollView, StyleSheet } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ToastProvider } from '@/components/Overlays';
+import type * as ApiModule from '@/lib/api';
+import { pendingTaste, resetTasteSession } from '@/lib/taste';
+import { color } from '@/theme';
+import { TasteStep } from './TasteStep';
+
+/**
+ * PT-01 taste step on the phone: Continue only from 3 picks (FR-1), Skip stores no picks, and an
+ * offline Finish keeps the picks for later ("Saved when you are online") without a request.
+ */
+type Opts = { method?: string; body?: unknown };
+const mockRequest = jest.fn<Promise<unknown>, [string, Opts?]>();
+jest.mock('@/lib/api', () => {
+  const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
+  return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
+});
+let mockConnection: 'online' | 'offline' = 'online';
+jest.mock('@/lib/connection', () => ({
+  ...jest.requireActual<object>('@/lib/connection'),
+  useConnection: () => mockConnection,
+  useIsOffline: () => mockConnection !== 'online',
+}));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => ({}),
+}));
+
+const VIEW: TasteView = {
+  taste: {
+    rooms: [],
+    styles: [],
+    trades: [],
+    city_slug: null,
+    city_name: null,
+    budget_band: null,
+    role: null,
+    onboarding: null,
+    show_card: false,
+    see_fewer: { styles: [], rooms: [] },
+  },
+  options: {
+    rooms: ['living', 'kitchen', 'bedroom', 'dining'],
+    styles: [
+      { slug: 'japandi', name: 'Japandi', swatch: ['#e9dfcf'] },
+      { slug: 'minimal', name: 'Minimalist', swatch: [] },
+    ],
+    trades: [],
+    cities: [
+      { slug: 'pune', name: 'Pune' },
+      { slug: 'gurugram', name: 'Gurugram' },
+    ],
+  },
+};
+
+const wrap = (ui: ReactModule.ReactElement) => (
+  <SafeAreaProvider
+    initialMetrics={{
+      frame: { x: 0, y: 0, width: 390, height: 844 },
+      insets: { top: 0, left: 0, right: 0, bottom: 0 },
+    }}
+  >
+    <ToastProvider>{ui}</ToastProvider>
+  </SafeAreaProvider>
+);
+const flush = () => act(() => Promise.resolve());
+const writes = () => mockRequest.mock.calls.filter(([, o]) => o?.method === 'PUT');
+
+beforeEach(() => {
+  mockRequest.mockReset();
+  mockRequest.mockImplementation((_p, o) => Promise.resolve(o?.method ? VIEW : VIEW));
+  mockConnection = 'online';
+  resetTasteSession();
+});
+
+describe('PT-01 taste step', () => {
+  it('enables Continue only at 3 picks and counts them in the footer', async () => {
+    render(wrap(<TasteStep onDone={jest.fn()} />));
+    await flush();
+    fireEvent.press(screen.getByLabelText('Living room'));
+    fireEvent.press(screen.getByLabelText('Japandi'));
+    expect(screen.getByTestId('taste-count')).toHaveTextContent('2 chosen, pick at least 3');
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    fireEvent.press(screen.getByLabelText('Kitchen'));
+    expect(screen.getByTestId('taste-count')).toHaveTextContent('3 chosen');
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+  });
+
+  it('a chosen tile shows its name on the selected colour; no Styles heading with no styles', async () => {
+    mockRequest.mockImplementation(() =>
+      Promise.resolve({ ...VIEW, options: { ...VIEW.options, styles: [] } }),
+    );
+    render(wrap(<TasteStep onDone={jest.fn()} />));
+    await flush();
+    expect(screen.queryByText('Styles')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Kitchen'));
+    const label = screen.getByText('Kitchen');
+    expect(StyleSheet.flatten(label.props.style)).toMatchObject({ color: color.selectedText });
+  });
+
+  it('Continue and Back bring the new page in from its top (RMX3782, 21 Dec 2026)', async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    try {
+      render(wrap(<TasteStep onDone={jest.fn()} />));
+      await flush();
+      for (const t of ['Living room', 'Kitchen', 'Japandi'])
+        fireEvent.press(screen.getByLabelText(t));
+      scrollTo.mockClear();
+      fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 0 }));
+      scrollTo.mockClear();
+      // The footer's Back (the app bar has a Back too).
+      fireEvent.press(screen.getAllByRole('button', { name: 'Back' }).at(-1)!);
+      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 0 }));
+    } finally {
+      scrollTo.mockRestore();
+    }
+  });
+
+  it('Skip sends only the skipped state and no picks', async () => {
+    const done = jest.fn();
+    render(wrap(<TasteStep onDone={done} />));
+    await flush();
+    fireEvent.press(screen.getByLabelText('Living room'));
+    fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+    await flush();
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0]![1]!.body).toEqual({ onboarding: 'skipped' });
+    expect(done).toHaveBeenCalled();
+  });
+
+  it('an offline Finish keeps the picks for later and sends nothing', async () => {
+    render(wrap(<TasteStep onDone={jest.fn()} />));
+    await flush();
+    for (const t of ['Living room', 'Kitchen', 'Japandi'])
+      fireEvent.press(screen.getByLabelText(t));
+    fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.changeText(screen.getByLabelText('Search your city'), 'pu');
+    mockConnection = 'offline';
+    fireEvent.press(screen.getByLabelText('Pune'));
+    fireEvent.press(screen.getByRole('button', { name: 'Finish' }));
+    await flush();
+    expect(writes()).toHaveLength(0);
+    expect(pendingTaste()).toMatchObject({
+      rooms: ['living', 'kitchen'],
+      styles: ['japandi'],
+      city_slug: 'pune',
+      onboarding: 'done',
+    });
+    expect(screen.getByText('Saved when you are online')).toBeTruthy();
+  });
+});

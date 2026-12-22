@@ -9,7 +9,9 @@ import {
 } from './redesign-tools';
 import {
   WORKSPACE_COMPILER_VERSION_V15,
+  WORKSPACE_COMPILER_VERSION_V16,
   WORKSPACE_PROMPT_VERSION_V15,
+  WORKSPACE_PROMPT_VERSION_V16,
   workspaceCompiler,
 } from './workspace.service';
 
@@ -44,6 +46,21 @@ describe('guided photo flows in the API (AHS-P06.6)', () => {
     // No flow: compiler 14 still serves the c14 tools as before.
     expect(
       err(() => checkRedesignTools({ photo_tool: 'soft_furnishing', references: [] }, 14)),
+    ).toBeNull();
+  });
+
+  it('c16 maps to compiler 16 and counts as c15 for the flows and the tools', () => {
+    expect(workspaceCompiler(WORKSPACE_PROMPT_VERSION_V16)).toEqual({
+      promptVersion: 'c16',
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V16,
+    });
+    expect(WORKSPACE_COMPILER_VERSION_V16).toBe(16);
+    const v = WORKSPACE_COMPILER_VERSION_V16;
+    expect(
+      err(() => checkRedesignTools({ photo_flow: 'room_renovation', references: [] }, v)),
+    ).toBeNull();
+    expect(
+      err(() => checkRedesignTools({ photo_tool: 'soft_furnishing', references: [] }, v)),
     ).toBeNull();
   });
 
