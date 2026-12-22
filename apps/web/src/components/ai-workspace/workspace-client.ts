@@ -12,6 +12,9 @@ import {
   SpineProjectList,
   StartEditResponse,
   StartSegmentsResponse,
+  SurfaceEditsResponse,
+  CatalogueFinishList,
+  type SurfaceEditsRequest,
   WorkspaceProject,
   WorkspaceProjectList,
   WorkspaceReading,
@@ -229,6 +232,18 @@ export const startEdit = (id: string, body: EditRegionRequest, o: Opts = {}) =>
     { method: 'POST', body, signal: o.signal },
     o.f,
   );
+
+/** AI-06: up to three surface and light changes, one run. The nonce works as for `startEdit`. */
+export const startSurfaceEdits = (id: string, body: SurfaceEditsRequest, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/surface-edits`,
+    SurfaceEditsResponse,
+    { method: 'POST', body, signal: o.signal },
+    o.f,
+  );
+/** AI-06: the named finishes that can go with a wall or floor choice. */
+export const readFinishes = (o: Opts = {}) =>
+  memberFetch('/catalogue/finishes', CatalogueFinishList, { signal: o.signal }, o.f);
 
 /** Find the tap-to-select objects of a version (202 `{ run_id }`); progress comes with the project. */
 export const startSegments = (id: string, body: StartSegmentsRequest, o: Opts = {}) =>

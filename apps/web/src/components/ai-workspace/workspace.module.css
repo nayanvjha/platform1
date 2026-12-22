@@ -2031,3 +2031,49 @@ span.readingChip {
   opacity: 0.4;
   filter: grayscale(1);
 }
+
+/* ---------- AI-06: Surfaces and light ---------- */
+.surfaceSwatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-12);
+}
+
+.surfaceSwatch {
+  display: grid;
+  place-items: center;
+  width: var(--tv-space-48);
+  height: var(--tv-space-48);
+  padding: 0;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-tile);
+  cursor: pointer;
+}
+
+.surfaceSwatch[aria-pressed='true'] {
+  outline: var(--tv-border-width-focus) solid var(--tv-text-primary);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.surfaceSwatch:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.surfaceCheck {
+  padding: 0 var(--tv-space-4);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+}
+
+.surfacePair {
+  display: grid;
+  justify-items: center;
+  gap: var(--tv-space-4);
+  margin: 0;
+}
+
+.surfacePair .surfaceSwatch {
+  cursor: default;
+}

@@ -15,6 +15,7 @@ import {
   type EditKind,
   type EditKeepSurface,
   type EditRegionRequest,
+  SURFACE_COPY,
   type RedesignVersion,
   type ReferencePlacement,
   type SpineProject,
@@ -74,6 +75,7 @@ import { StudioTools } from './StudioTools';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
 import { EditBar, editBarState } from './EditBar';
 import { MaskEditor } from './MaskEditor';
+import { useSurfaceEdit } from './SurfaceEdit';
 import {
   editActive,
   editFailureLines,
@@ -648,6 +650,15 @@ export function ProjectWorkspace({
   const [watchEdit, setWatchEdit] = useState<string | null>(null);
   const [shownEdit, setShownEdit] = useState<string | null>(null);
   const editNonce = useRef<{ key: string; body: string } | null>(null);
+  // AI-06: "Surfaces and light" on the picture shown.
+  const surfaceEdit = useSurfaceEdit({
+    ws,
+    online,
+    withConsent: ai.withConsent,
+    reloadAi: ai.reloadStatus,
+    onCompare: setCompare,
+    styleSlug: styleLoad.items.find((x) => x.id === ws.project?.settings.style_id)?.slug ?? null,
+  });
   const watchedEdit = ws.project?.edits?.find((e) => e.id === watchEdit) ?? null;
   // A finished edit of this visit becomes the shown version, unless the current version moved.
   if (
@@ -864,6 +875,7 @@ export function ProjectWorkspace({
       ? (p.versions.find((v) => v.id === conceptSelected.versionId) ?? null)
       : null) ??
     (sel.kind === 'original' ? (p.versions.find((v) => v.kind === 'original') ?? null) : null);
+  const surfaces = surfaceEdit.nodes(p);
   const editBase = editing ? (p.versions.find((v) => v.id === editing.baseId) ?? null) : null;
   const segRunId =
     p.segments?.state === 'ready' && p.segments.version_id === editing?.baseId
@@ -1085,17 +1097,35 @@ export function ProjectWorkspace({
     );
   })();
 
+  const surfacesOn = editsOn && switchOn(features, 'mvx_ai_surfaces');
   const editAction =
-    editsOn && baseVersion && !editing ? (
-      <button
-        type="button"
-        className={styles.iconButton}
-        data-edit-action="edit-region"
-        disabled={!online}
-        onClick={() => openEdit(baseVersion.id)}
-      >
-        {t('ws.canvas.edit_region')}
-      </button>
+    editsOn && baseVersion && !editing && !surfaces.open ? (
+      <>
+        {surfacesOn && (baseVersion.made_with_ai || baseVersion.kind === 'ai_edit') ? (
+          <button
+            type="button"
+            className={styles.iconButton}
+            data-edit-action="surfaces"
+            disabled={!online}
+            onClick={() => {
+              setCompare(false);
+              setCompareTwo(false);
+              surfaceEdit.start(baseVersion);
+            }}
+          >
+            {SURFACE_COPY.open}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className={styles.iconButton}
+          data-edit-action="edit-region"
+          disabled={!online}
+          onClick={() => openEdit(baseVersion.id)}
+        >
+          {t('ws.canvas.edit_region')}
+        </button>
+      </>
     ) : null;
 
   async function keep(outputId = conceptSelected?.outputId) {
@@ -1555,9 +1585,11 @@ export function ProjectWorkspace({
         before={before}
         compare={compare}
         beforeAfter={photoTools}
-        overlay={editStagePanel ?? overlay}
+        overlay={surfaces.overlay ?? editStagePanel ?? overlay}
         editor={
-          editing && editBase && collageOn && collage && collageRef ? (
+          surfaces.editor ? (
+            surfaces.editor
+          ) : editing && editBase && collageOn && collage && collageRef ? (
             <CollagePlacer
               src={fileSrc(editBase.file_id)}
               alt={versionName(editBase)}
@@ -1656,11 +1688,13 @@ export function ProjectWorkspace({
           </>
         }
         saved={savedLine}
-        modeKey={editing ? 'edit' : 'design'}
+        modeKey={surfaces.open ? 'surfaces' : editing ? 'edit' : 'design'}
         settingsLabel={studioUx ? UX_COPY.project : undefined}
         contextRequest={ctxRequest}
         settings={
-          editing ? (
+          surfaces.open ? (
+            surfaces.settings
+          ) : editing ? (
             narrowScreen ? (
               <p className={styles.help}>{t('ws.edit.help')}</p>
             ) : (
@@ -1691,7 +1725,9 @@ export function ProjectWorkspace({
           )
         }
         generate={
-          editing ? null : (
+          surfaces.open ? (
+            surfaces.footer
+          ) : editing ? null : (
             <GenerateBar
               state={gen}
               onPress={press}
