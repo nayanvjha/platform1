@@ -132,6 +132,26 @@ export const HOME_SCREEN = {
   offlineAccept: "You're offline. Accepting needs a connection.",
 };
 
+/**
+ * UX-07: the same words while `mvx_project_words` is on, where the work between the two people is a
+ * job. A `*_JOB` set replaces its base only then, so with the switch off nothing reads differently.
+ */
+export const HOME_SCREEN_JOB: typeof HOME_SCREEN = {
+  ...HOME_SCREEN,
+  cancelTitle: 'Cancel this job?',
+  cancelBodyHome: (first: string) =>
+    `${first} will be told. The job and its estimates stay in your records.`,
+  cancelReasonHelp: 'Needed for an active job. No phone numbers or links.',
+  cancelReasonOptional: 'Optional for a proposed job. No phone numbers or links.',
+  cancelConfirm: 'Cancel job',
+  cancelKeep: 'Keep job',
+  cancelMenu: 'Cancel job',
+  cancelledTitle: 'This job was cancelled',
+  frozenBody: 'This job stays readable.',
+  notFoundTitle: 'This job is not available',
+  failedTitle: 'The job could not load',
+};
+
 export const ESTIMATE = {
   title: 'Estimate',
   subtotal: 'Subtotal',
@@ -223,6 +243,12 @@ export const ESTIMATE = {
   notFoundTitle: 'This estimate is not available',
 };
 
+export const ESTIMATE_JOB: typeof ESTIMATE = {
+  ...ESTIMATE,
+  notVerified: (first: string) =>
+    `${first} isn't taking new jobs right now, so this estimate cannot be accepted. You can still decline it or keep talking in the chat.`,
+};
+
 export const CHANGES = {
   title: 'Changes to the estimate',
   reasonFrom: (first: string) => `Reason from ${first}`,
@@ -286,6 +312,23 @@ export const START = {
   notVerified:
     'Your verification is paused, so a new project cannot start. This conversation continues.',
   offline: "You're offline. Connect to create the project.",
+};
+
+export const START_JOB: typeof START = {
+  ...START,
+  title: 'Start a job',
+  menuTitle: 'Start a job',
+  menuOpen: (first: string, title: string) => `${first} already has an open job with you: ${title}`,
+  name: 'Job name',
+  nameNeeded: 'Give the job a name.',
+  open: (title?: string) =>
+    title ? `There is already an open job here: ${title}` : 'There is already an open job here.',
+  notActive: 'A job can start once the conversation is active.',
+  frozen: 'This conversation is closed, so a job cannot start here.',
+  failed: 'The job could not be created. Try again.',
+  notVerified:
+    'Your verification is paused, so a new job cannot start. This conversation continues.',
+  offline: "You're offline. Connect to create the job.",
 };
 
 export const EDITOR = {
@@ -406,6 +449,12 @@ export const EDITOR = {
   recalculated: 'Quantities updated from the plan. Check the rates and send.',
 };
 
+export const EDITOR_JOB: typeof EDITOR = {
+  ...EDITOR,
+  openProject: 'Open job',
+  readOnlyBody: 'The job is cancelled or closed.',
+};
+
 export const LIST = {
   title: 'Projects',
   homeTitle: 'Your projects',
@@ -434,6 +483,19 @@ export const LIST = {
   failedBody: 'Check your connection and try again.',
   offTitle: 'Projects are not available yet',
   offBody: 'This part of Tatva is not switched on for your account.',
+};
+
+export const LIST_JOB: typeof LIST = {
+  ...LIST,
+  title: 'Jobs',
+  homeTitle: 'Your jobs',
+  seeAll: 'See all jobs',
+  emptyTitle: 'No jobs yet',
+  emptyBody: 'Start one from a conversation: open Tools and choose Start a job.',
+  emptyHomeBody: 'Jobs appear here when a professional sends you an estimate.',
+  loading: 'Loading jobs',
+  failedTitle: 'Jobs could not load',
+  offTitle: 'Jobs are not available yet',
 };
 
 export const CARD = {
@@ -499,4 +561,15 @@ export const CARD = {
   totalLabel: 'Estimate total',
   agreedLabel: 'Agreed amount',
   newTotalLabel: 'New total',
+};
+
+export const CARD_JOB: typeof CARD = {
+  ...CARD,
+  label: 'Job',
+  open: 'Open job',
+  proposedMine: 'You proposed a job',
+  proposed: (first: string) => `${first} proposed a job`,
+  cancelled: 'Job cancelled',
+  cancelledClosed: 'Job cancelled: account closed',
+  updated: 'Job updated',
 };

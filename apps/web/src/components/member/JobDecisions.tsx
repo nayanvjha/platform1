@@ -176,7 +176,7 @@ export function JobDecisions({
       r.details.reason === 'professional_not_verified' &&
       state.kind === 'ready'
     ) {
-      setError(ESTIMATE_COPY.notVerified(firstName(state.project.professional_name)));
+      setError(ESTIMATE_COPY.notVerified(firstName(state.project.professional_name), projectWords));
       return;
     }
     setError(C.error);
