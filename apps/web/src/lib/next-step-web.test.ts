@@ -30,8 +30,8 @@ describe('where a next step opens on the web', () => {
     expect(nextStepWebHref(step('create_concept', '/ai'), PID, ALL)).toBe('/studio/ai');
     expect(nextStepWebHref(step('create_concept', '/ai'), PID, none)).toBeNull();
   });
-  it('has no web page for the brief or messages', () => {
+  it('opens messages in the inbox, and has no web page for the brief', () => {
     expect(nextStepWebHref(step('add_brief', `/home-projects/${PID}`), PID, ALL)).toBeNull();
-    expect(nextStepWebHref(step('check_messages', '/messages'), PID, ALL)).toBeNull();
+    expect(nextStepWebHref(step('check_messages', '/messages'), PID, ALL)).toBe('/inbox');
   });
 });
