@@ -272,11 +272,12 @@ export function quoteChanges(
   after: QuoteDocument,
   dateInWords: (iso: string) => string,
 ): { title: string; before: string[]; after: string[] }[] {
-  const option = (doc: QuoteDocument) => {
-    // An accepted quote, replaced since or not, is what was agreed: the option chosen.
-    const settled = doc.fee_options.filter((o) => o.fee_option_id === doc.chosen_fee_option_id);
-    return (doc.chosen_fee_option_id ? settled : doc.fee_options).map((o) =>
-      [
+  // Compared by what was written, not by what is shown: once an option is chosen a stage reads as an
+  // amount instead of a share, though nobody changed it.
+  type Said = { key: string; words: string }[];
+  const options = (doc: QuoteDocument): Said =>
+    doc.fee_options.map((o) => {
+      const parts = [
         `${o.title}, ${o.total.display}`,
         ...(
           [
@@ -285,26 +286,40 @@ export function quoteChanges(
             [QUOTE_WORDS.exclusions, o.exclusions],
           ] as const
         ).flatMap(([name, words]) => (words.trim() ? [`${name}: ${words.trim()}`] : [])),
-      ].join('. '),
-    );
-  };
-  const stages = (doc: QuoteDocument) => {
+      ];
+      const settled = o.fee_option_id === doc.chosen_fee_option_id;
+      return {
+        key: parts.join('. '),
+        words: [...parts, ...(settled ? [QUOTE_WORDS.chosen] : [])].join('. '),
+      };
+    });
+  const stages = (doc: QuoteDocument): Said => {
     const amounts = stageAmountsFor(doc, doc.chosen_fee_option_id ?? null);
-    return doc.milestones.map((m, i) =>
-      [m.title, amounts[i]!, m.planned_date ? dateInWords(m.planned_date) : null]
+    return doc.milestones.map((m, i) => ({
+      key: JSON.stringify([
+        m.title,
+        m.planned_date ?? null,
+        m.percent ?? null,
+        m.percent === undefined ? m.amount.paise : null,
+      ]),
+      words: [m.title, amounts[i]!, m.planned_date ? dateInWords(m.planned_date) : null]
         .filter(Boolean)
         .join(', '),
-    );
+    }));
   };
-  const gst = (doc: QuoteDocument) => [doc.totals.tax.display];
+  const gst = (doc: QuoteDocument): Said => [
+    { key: String(doc.totals.tax.paise), words: doc.totals.tax.display },
+  ];
+  const same = (a: Said, b: Said) =>
+    a.length === b.length && a.every((x, i) => x.key === b[i]!.key);
   return (
     [
-      [QUOTE_WORDS.optionsChanged, option(before), option(after)],
+      [QUOTE_WORDS.optionsChanged, options(before), options(after)],
       [QUOTE_WORDS.stagesChanged, stages(before), stages(after)],
       [QUOTE_WORDS.gstChanged, gst(before), gst(after)],
     ] as const
   ).flatMap(([title, b, a]) =>
-    b.join('\n') === a.join('\n') ? [] : [{ title, before: b, after: a }],
+    same(b, a) ? [] : [{ title, before: b.map((x) => x.words), after: a.map((x) => x.words) }],
   );
 }
 

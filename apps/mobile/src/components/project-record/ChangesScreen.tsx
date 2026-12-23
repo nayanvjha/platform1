@@ -279,7 +279,7 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
           <ReasonQuote label={CHANGES.reasonFrom(first)} reason={to.change_reason} />
         ) : null}
         <TotalsBox>
-          {delta === 0 && lineChanges === 0 && quoted.length === 0 ? (
+          {delta === 0 && lineChanges + quoted.length + options.length === 0 ? (
             <TotalsRow label={CHANGES.totalLabel} value={CHANGES.noChange(inr(newTotal))} total />
           ) : (
             <>
