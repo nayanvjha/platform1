@@ -37,7 +37,7 @@ beforeEach(() => {
   mock.saved = null;
   mock.on = false;
   mock.read = jest.fn<Promise<unknown>, []>();
-  mock.request = jest.fn(() => Promise.resolve({ last: null }));
+  mock.request.mockReset().mockResolvedValue({ last: null });
 });
 
 describe('useLatestProjectLoad (UX-04)', () => {
@@ -99,9 +99,12 @@ describe('where the member left off (INT-08)', () => {
 
   it('remembers an opened job only once it is known to be theirs', () => {
     mock.on = true;
-    const { rerender } = renderHook(({ ready }) => useRememberOpened('job', 'j1', ready), {
-      initialProps: { ready: false },
-    });
+    const { rerender } = renderHook(
+      ({ ready }: { ready: boolean }) => useRememberOpened('job', 'j1', ready),
+      {
+        initialProps: { ready: false },
+      },
+    );
     expect(mock.request).not.toHaveBeenCalled();
     rerender({ ready: true });
     rerender({ ready: true });
