@@ -1,6 +1,6 @@
 import type { Approval } from '@tatva/contracts';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ListRow } from '@/components/Display';
 import { Button } from '@/components/Button';
@@ -21,6 +21,43 @@ const currentProject = async () =>
     (p) => p.invite_id === null && (p.role === 'owner' || p.role === 'editor'),
   );
 
+/** The list "Add to shortlist" adds to: a project's id, or '' for the saved list, and who is on it. */
+export interface MyShortlist {
+  project: string;
+  ids: ReadonlySet<string>;
+}
+
+/** Read again each time the page comes back to the front, so a removal made on the list shows here. */
+export function useMyShortlist(wanted: boolean): MyShortlist | null {
+  const on = shortlistOn(useFeatures());
+  const read = useAuth().state.kind === 'signed_in' && on && wanted;
+  const [mine, setMine] = useState<MyShortlist | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!read) return;
+      let live = true;
+      void (async () => {
+        const project = await currentProject();
+        const list = project ? await shortlistApi.list(project.id) : await shortlistApi.saved();
+        if (live)
+          setMine({
+            project: project?.id ?? '',
+            ids: new Set(list.entries.map((e) => e.professional_id)),
+          });
+      })().catch(() => undefined); // Not known: the button still adds, and adding twice changes nothing.
+      return () => {
+        live = false;
+      };
+    }, [read]),
+  );
+  return read ? mine : null;
+}
+
+/** The button on one professional's own page. */
+export function ProfileShortlist(p: { professionalId: string; own: boolean; returnTo: string }) {
+  return <AddToShortlist {...p} mine={useMyShortlist(!p.own)} />;
+}
+
 /**
  * HZ-08 FR-1: "Add to shortlist" on a professional's profile. It adds to the member's current
  * project (the most recently active one they can edit). A member with no project is told to start
@@ -32,9 +69,12 @@ export function AddToShortlist({
   professionalId,
   own,
   returnTo,
+  mine,
 }: {
   professionalId: string;
   own: boolean;
+  /** Read once for the whole page (`useMyShortlist`), never once per card. */
+  mine: MyShortlist | null;
   /** This profile's own address, for a guest who signs in here. */
   returnTo: string;
 }) {
@@ -44,22 +84,7 @@ export function AddToShortlist({
   const [busy, setBusy] = useState(false);
   /** The project it went to, or '' for the member's saved list. Null until added. */
   const [done, setDone] = useState<string | null>(null);
-  /** The list they were already on when the page opened: a project's id, or '' for the saved list. */
-  const [listed, setListed] = useState<string | null>(null);
   const signedIn = useAuth().state.kind === 'signed_in';
-  useEffect(() => {
-    if (!on || own || !signedIn) return;
-    let live = true;
-    void (async () => {
-      const project = await currentProject();
-      const list = project ? await shortlistApi.list(project.id) : await shortlistApi.saved();
-      if (live && list.entries.some((e) => e.professional_id === professionalId))
-        setListed(project?.id ?? '');
-    })().catch(() => undefined); // Not known: the button still adds, and adding twice changes nothing.
-    return () => {
-      live = false;
-    };
-  }, [on, own, signedIn, professionalId]);
   if (!on || own) return null;
   const openList = (project: string) =>
     router.push({ pathname: '/home-projects/shortlist', params: { project } });
@@ -72,7 +97,6 @@ export function AddToShortlist({
       if (from) await shortlistApi.remove(from, professionalId);
       else await shortlistApi.unsave(professionalId);
       setDone(null);
-      setListed(null);
     } catch {
       toast('Could not remove. Try again.');
     } finally {
@@ -110,7 +134,7 @@ export function AddToShortlist({
     }
   };
 
-  if (listed !== null && done === null)
+  if (mine?.ids.has(professionalId) && done === null)
     return (
       <View style={styles.root}>
         <Button
@@ -118,7 +142,7 @@ export function AddToShortlist({
           variant="secondary"
           icon="check"
           accessibilityHint={C.viewList}
-          onPress={() => openList(listed)}
+          onPress={() => openList(mine.project)}
           testID="on-shortlist"
         />
       </View>

@@ -2,9 +2,10 @@ import type { Approval } from '@tatva/contracts';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { isReturnPath } from '@/lib/sign-in-flow';
+import { CardList } from '../discovery/ResultParts';
 import { useMessageAction } from '../discovery/MessageAction';
 import { SavedProfessionals } from './SavedProfessionals';
-import { AddToShortlist, HubFindPros, selectedConcept } from './ShortlistActions';
+import { ProfileShortlist, HubFindPros, selectedConcept } from './ShortlistActions';
 
 /** INT-03 and HZ-08: the project page's way in, a message about one photo, and Saved professionals. */
 let mockFlags: Record<string, { state: string }> = {};
@@ -34,6 +35,7 @@ jest.mock('@/components/Overlays', () => ({
   ...jest.requireActual<object>('@/components/Overlays'),
   useToast: () => mockToast,
 }));
+jest.mock('../discovery/ProfessionalCard', () => ({ ProfessionalCard: () => null }));
 jest.mock('@/components/RoleSwitchSheet', () => ({ RoleSwitchSheet: () => null }));
 jest.mock('expo-router', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -180,7 +182,7 @@ describe('Add to shortlist', () => {
     mockRequest.mockImplementation((p) =>
       Promise.resolve(p === '/me/projects' ? { data } : { entries: [], limit: 10, can_edit: true }),
     );
-    render(<AddToShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
+    render(<ProfileShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
     fireEvent.press(screen.getByTestId('add-to-shortlist'));
     await flush();
     expect(calls('PUT')).toEqual([path]);
@@ -207,7 +209,7 @@ describe('Add to shortlist', () => {
         p === '/me/projects' ? { data: [home] } : { entries: [], limit: 10, can_edit: true },
       ),
     );
-    render(<AddToShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
+    render(<ProfileShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
     fireEvent.press(screen.getByTestId('add-to-shortlist'));
     await flush();
     act(() => (mockToast.mock.calls.at(-1) as [string, { onPress: () => void }])[1].onPress());
@@ -224,7 +226,7 @@ describe('Add to shortlist', () => {
           : { entries: [{ professional_id: id(9) }], limit: 10, can_edit: true },
       ),
     );
-    render(<AddToShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
+    render(<ProfileShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
     await flush();
     expect(screen.queryByTestId('add-to-shortlist')).toBeNull();
     fireEvent.press(screen.getByText('On your shortlist'));
@@ -235,9 +237,33 @@ describe('Add to shortlist', () => {
     expect(calls('PUT')).toEqual([]);
   });
 
+  it('under search results, the shortlist is read once for the whole list', async () => {
+    mockRequest.mockImplementation((p) =>
+      Promise.resolve(
+        p === '/me/projects'
+          ? { data: [home] }
+          : { entries: [{ professional_id: id(9) }], limit: 10, can_edit: true },
+      ),
+    );
+    const card = (n: number) => ({ id: id(n), slug: `test-${n}` }) as never;
+    render(
+      <CardList
+        items={[card(8), card(9), card(10)]}
+        shortlist
+        more="idle"
+        hasMore={false}
+        onLoadMore={() => undefined}
+      />,
+    );
+    await flush();
+    expect(mockRequest.mock.calls.filter(([p]) => p === '/me/projects')).toHaveLength(1);
+    expect(screen.getAllByText('On your shortlist')).toHaveLength(1);
+    expect(screen.getAllByTestId('add-to-shortlist')).toHaveLength(2);
+  });
+
   it('a guest signs in and comes back to the profile, and nothing is read before that', async () => {
     mockMe = null;
-    render(<AddToShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
+    render(<ProfileShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
     await flush();
     fireEvent.press(screen.getByTestId('add-to-shortlist'));
     expect(mockStartGated).toHaveBeenCalledWith(expect.any(String), BACK);
@@ -246,10 +272,10 @@ describe('Add to shortlist', () => {
   });
 
   it('is not on their own profile, or while the switch is off', () => {
-    const view = render(<AddToShortlist professionalId={id(9)} own returnTo={BACK} />);
+    const view = render(<ProfileShortlist professionalId={id(9)} own returnTo={BACK} />);
     expect(screen.queryByTestId('add-to-shortlist')).toBeNull();
     mockFlags = {};
-    view.rerender(<AddToShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
+    view.rerender(<ProfileShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
     expect(screen.queryByTestId('add-to-shortlist')).toBeNull();
   });
 });

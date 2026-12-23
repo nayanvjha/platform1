@@ -330,7 +330,7 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
         offline ? (
           <>
             <OwnsOfflineNotice />
-            {data ? <Banner tone="info" title={C.offline} /> : null}
+            {columns ? <Banner tone="info" title={C.offline} /> : null}
           </>
         ) : undefined
       }
