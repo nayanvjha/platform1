@@ -324,6 +324,8 @@ describe('migrations', () => {
       '0399',
       // PT-10 part 3: what a removal changed, and fingerprints from a report hide.
       '0400',
+      // PT-05: comments on a shared board.
+      '0404',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

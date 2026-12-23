@@ -5,11 +5,46 @@ export const MEMBER_BOARD = {
   eyebrow: 'Shared board',
   roleLine: (owner: string, role: BoardMemberRole) =>
     `${owner}'s board. ${
-      role === 'editor' ? 'You can add ideas and notes.' : 'You can view this board.'
+      role === 'editor'
+        ? 'You can add ideas, notes and comments.'
+        : role === 'commenter'
+          ? 'You can view and comment.'
+          : 'You can view this board.'
     }`,
   ownerLine: 'This is your board.',
   viewOnly: 'You can view this board',
-  tabs: { board: 'Board', recent: 'Recent', people: 'People' },
+  tabs: { board: 'Board', comments: 'Comments', recent: 'Recent', people: 'People' },
+  /** PT-05 "Can comment" (PROPOSED). */
+  comments: {
+    box: 'Say something about this board',
+    boxAbout: (item: string) => `Your comment on ${item}`,
+    wholeBoard: 'Comment on the whole board instead',
+    send: 'Add comment',
+    added: 'Comment added.',
+    onItem: 'Comment',
+    onItemA11y: (item: string) => `Comment on ${item}`,
+    on: (item: string) => `On ${item}`,
+    onGone: 'On an item that is no longer here',
+    anItem: 'an item',
+    you: 'You',
+    former: 'Former member',
+    none: 'No comments yet. Yours can be the first.',
+    noneToRead: 'No comments yet.',
+    readOnly: 'You can read the comments on this board.',
+    remove: 'Delete comment',
+    removeA11y: (who: string) =>
+      who === 'You' ? 'Delete your comment' : `Delete the comment by ${who}`,
+    removeTitle: 'Delete this comment?',
+    removed: 'Comment deleted.',
+    removeFailed: "Couldn't delete the comment. Try again.",
+    older: 'Show older comments',
+    loadFailed: "Couldn't load the comments.",
+    failed: "Couldn't add your comment. Try again.",
+    blockedText: 'Some of these words are not allowed. Change them and try again.',
+    tooMany: 'You have added a lot of comments. Wait a little, then try again.',
+    notAllowed: 'You can no longer comment on this board.',
+    offline: 'Connect to comment.',
+  },
   addedBy: (name: string) => `Added by ${name}`,
   empty: 'Nothing on this board yet.',
   noteLabel: 'Add a note for the family',
@@ -39,8 +74,7 @@ export const MEMBER_BOARD = {
 
 const ROLE_WORDS: Record<BoardMemberRole, string> = {
   editor: 'can edit',
-  // Read only until boards have comments, so it says what it does today.
-  commenter: 'can view',
+  commenter: 'can comment',
   viewer: 'can view',
 };
 

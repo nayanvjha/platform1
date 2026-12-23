@@ -1721,6 +1721,20 @@ export const boardActivity = pgTable('board_activity', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
+/** PT-05 (0404): what the people on a board say about it or one item; emptied when removed. */
+export const boardComments = pgTable('board_comments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  itemId: uuid('item_id').references((): AnyPgColumn => boardItems.id, { onDelete: 'set null' }),
+  onItem: boolean('on_item').notNull().default(false),
+  authorUserId: uuid('author_user_id').references(() => users.id, { onDelete: 'set null' }),
+  body: text('body'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
 export const boardItems = pgTable('board_items', {
   id: uuid('id').primaryKey().defaultRandom(),
   boardId: uuid('board_id')
@@ -1906,6 +1920,8 @@ export const M10_BOARD_TABLES = [
   'board_activity',
   // PT-05 part 2 (0228): seven-day invite links.
   'board_invite_links',
+  // PT-05 (0404): comments on a shared board.
+  'board_comments',
 ] as const;
 
 /** Tables created by migration 0017 (batch M10 ideas, MB-4). The `ideas` view is read with raw SQL. */

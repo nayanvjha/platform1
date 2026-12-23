@@ -98,7 +98,7 @@ describe('BoardPage (PT-05 web)', () => {
   it('an editor sees Added by, the add form, and removes only their own item', async () => {
     serve('editor');
     await render(<BoardPage boardId={BOARD} />);
-    expect(text()).toContain("Asha Iyer's board. You can add notes.");
+    expect(text()).toContain("Asha Iyer's board. You can add notes and comments.");
     expect(text()).toContain('Added by Ravi Iyer');
     expect(host.querySelector('textarea')).not.toBeNull();
     const removes = [...host.querySelectorAll('button')].filter((b) =>
@@ -146,9 +146,111 @@ describe('BoardPage (PT-05 web)', () => {
     expect(text()).toContain('Ravi Iyer, Can edit');
     expect(text()).toContain('Who can see this board');
     expect(text()).toContain('Only you.');
-    // Boards have no comments, so no role offers them.
-    expect(text()).not.toMatch(/comment/i);
+    // Family can be asked to view, comment or edit.
+    const roles = [...host.querySelectorAll('select')].map((s) =>
+      [...s.options].map((o) => o.textContent),
+    );
+    expect(roles).toEqual([
+      ['Can view', 'Can comment', 'Can edit'],
+      ['Can view', 'Can comment', 'Can edit'],
+    ]);
     expect(text()).not.toMatch(/Anyone with the link\b(?!.*app)/);
+  });
+});
+
+describe('BoardPage comments (PT-05, "Can comment")', () => {
+  const comment = (n: number, over: object = {}) => ({
+    id: ID(400 + n),
+    item_id: null,
+    on_item: false,
+    author_name: 'Asha Iyer',
+    mine: false,
+    can_delete: false,
+    body: `Words ${n}`,
+    created_at: T,
+    ...over,
+  });
+  const press = async (label: string) => {
+    const b = [...host.querySelectorAll('button')].find(
+      (x) => (x.getAttribute('aria-label') ?? x.textContent) === label,
+    )!;
+    await act(async () => {
+      b.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  };
+  const withComments = (viewer: string, data: object[]) => {
+    serve(viewer);
+    const base = memberFetch.getMockImplementation()!;
+    memberFetch.mockImplementation((path, schema, init) => {
+      if (!path.includes('/comments')) return base(path, schema, init);
+      if (init?.method === 'POST')
+        return Promise.resolve(
+          ok(
+            comment(9, {
+              mine: true,
+              can_delete: true,
+              body: 'New words',
+              on_item: true,
+              item_id: ID(101),
+            }),
+          ),
+        );
+      if (init?.method === 'DELETE') return Promise.resolve({ ok: true, status: 204, data: null });
+      return Promise.resolve(
+        ok({ board_id: BOARD, can_comment: viewer !== 'viewer', data, next_before: null }),
+      );
+    });
+  };
+
+  it('a viewer reads them with no box and no way to comment on an item', async () => {
+    withComments('viewer', [comment(1)]);
+    await render(<BoardPage boardId={BOARD} />);
+    expect(host.querySelector('[aria-label^="Comment on"]')).toBeNull();
+    await press('Comments');
+    expect(text()).toContain('Words 1');
+    expect(host.querySelector('textarea')).toBeNull();
+    expect(text()).not.toContain('Delete');
+  });
+
+  it('a commenter comments on one item, then deletes it after a second press', async () => {
+    withComments('commenter', [comment(1)]);
+    await render(<BoardPage boardId={BOARD} />);
+    expect(host.querySelector('textarea')).toBeNull();
+    await press('Comment on Warm lamp');
+    expect(text()).toContain('Your comment on Warm lamp');
+    const box = host.querySelector('textarea')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+        box,
+        ' New words ',
+      );
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await press('Add comment');
+    expect(memberFetch).toHaveBeenCalledWith(`/boards/${BOARD}/comments`, expect.anything(), {
+      method: 'POST',
+      body: { body: 'New words', item_id: ID(101) },
+    });
+    expect(host.querySelector('[aria-label="Comments"] li')!.textContent).toContain('New words');
+    await press('Delete your comment');
+    expect(text()).toContain('New words');
+    await press('Delete');
+    expect(text()).not.toContain('New words');
+    expect(text()).toContain('Comment deleted.');
+  });
+
+  it('a board taken away meanwhile reads the neutral line', async () => {
+    serve('commenter');
+    const base = memberFetch.getMockImplementation()!;
+    memberFetch.mockImplementation((path, schema, init) =>
+      path.endsWith('/comments')
+        ? Promise.resolve({ ok: false, status: 404 })
+        : base(path, schema, init),
+    );
+    await render(<BoardPage boardId={BOARD} />);
+    await press('Comments');
+    expect(text()).toContain('This board is no longer shared with you');
   });
 });
 

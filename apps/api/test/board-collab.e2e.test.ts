@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import {
   BoardActivity,
   BoardAddedBy,
+  BoardComment,
+  BoardComments,
   BoardInviteLink,
   BoardPrivacyState,
   BoardDetail,
@@ -406,5 +408,189 @@ describe('collaborative boards, part 2 (PT-05)', () => {
     const [n] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM boards WHERE privacy = 'public'`;
     expect(n!.n).toBe(0);
+  });
+});
+
+describe('comments on a shared board (PT-05, "Can comment")', () => {
+  const read = async (b: string, who: Member = owner, q = '') =>
+    BoardComments.parse((await call('get', `/${b}/comments${q}`, who).expect(200)).body);
+  const say = (b: string, body: object, who: Member = owner) =>
+    call('post', `/${b}/comments`, who).send(body);
+  const saying = async (b: string, body: object, who: Member = owner) =>
+    BoardComment.parse((await say(b, body, who).expect(201)).body);
+  const bodies = (l: { data: { body: string }[] }) => l.data.map((c) => c.body);
+  const join = async (b: string, who: Member, role: string) => {
+    await invite(b, { phone: await phoneOf(who), role }).expect(200);
+    await call('post', `/invitations/${b}/accept`, who).expect(200);
+  };
+  const setRole = (b: string, who: Member, role: string) =>
+    call('patch', `/${b}/members/${who.userId}`).send({ role }).expect(200);
+  const note = async (b: string) => {
+    const [i] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO board_items (board_id, kind, note_text, added_by_user_id)
+      VALUES (${b}, 'note', 'Brass handles', ${owner.userId}) RETURNING id`;
+    return i!.id;
+  };
+  // The hourly limit counts what is kept; each test starts with none.
+  beforeEach(async () => {
+    await h.db.sql`DELETE FROM board_comments`;
+  });
+
+  it('every comment route answers 404 while the switch is off', async () => {
+    const b = await board('Quiet board');
+    const c = await saying(b, { body: 'Hello' });
+    await overrides({ ...ON, mvx_board_collab: false });
+    await call('get', `/${b}/comments`).expect(404);
+    await say(b, { body: 'Hello again' }).expect(404);
+    await call('delete', `/${b}/comments/${c.id}`).expect(404);
+  });
+
+  it('the owner, an editor and a commenter comment, on the board or one item; a viewer only reads', async () => {
+    const b = await board('Talk board');
+    const item = await note(b);
+    await join(b, family, 'commenter');
+    const first = await saying(b, { body: '  यह रंग अच्छा है  ', item_id: item }, family);
+    expect(first).toMatchObject({
+      body: 'यह रंग अच्छा है',
+      item_id: item,
+      on_item: true,
+      author_name: 'Ravi Iyer',
+      mine: true,
+      can_delete: true,
+    });
+    await saying(b, { body: 'I agree' });
+    await setRole(b, family, 'editor');
+    await saying(b, { body: 'Shall we order?' }, family);
+
+    await setRole(b, family, 'viewer');
+    const seen = await read(b, family);
+    expect(seen.can_comment).toBe(false);
+    expect(bodies(seen)).toEqual(['Shall we order?', 'I agree', 'यह रंग अच्छा है']);
+    const res = await say(b, { body: 'Let me in' }, family).expect(403);
+    expect((res.body as { error: { code: string } }).error.code).toBe('FORBIDDEN');
+    expect((await read(b)).can_comment).toBe(true);
+    // The item goes; what was said about it stays, without a way to it.
+    await h.db.sql`DELETE FROM board_items WHERE id = ${item}`;
+    expect((await read(b)).data.at(-1)).toMatchObject({ item_id: null, on_item: true });
+  });
+
+  it('someone who joined by the link is a viewer: no comment', async () => {
+    const b = await board('Link talk');
+    const link = BoardInviteLink.parse((await call('post', `/${b}/invite-link`).expect(200)).body);
+    await call('post', '/invite-links/join', family).send({ token: link.token }).expect(200);
+    expect((await read(b, family)).can_comment).toBe(false);
+    await say(b, { body: 'Hello' }, family).expect(403);
+  });
+
+  it('a stranger, an unanswered invitation and a removed member read the same 404', async () => {
+    const b = await board('Closed talk');
+    const mine = await saying(b, { body: 'Only us' });
+    const shut = async (who: Member) => {
+      for (const res of [
+        await call('get', `/${b}/comments`, who),
+        await say(b, { body: 'Hello' }, who),
+        await call('delete', `/${b}/comments/${mine.id}`, who),
+      ]) {
+        expect(res.status).toBe(404);
+        expect((res.body as { error: { code: string } }).error.code).toBe('BOARD_NOT_FOUND');
+      }
+    };
+    await shut(stranger);
+    await invite(b, { phone: await phoneOf(family), role: 'commenter' }).expect(200);
+    await shut(family);
+    await call('post', `/invitations/${b}/accept`, family).expect(200);
+    const theirs = await saying(b, { body: 'Hi' }, family);
+    await call('delete', `/${b}/members/${family.userId}`).expect(204);
+    await shut(family);
+    await call('delete', `/${b}/comments/${theirs.id}`, family).expect(404);
+  });
+
+  it('a person deletes their own, also once a viewer; the owner any, audited; nobody else', async () => {
+    const b = await board('Tidy board');
+    await join(b, family, 'commenter');
+    await join(b, stranger, 'editor');
+    const owners = await saying(b, { body: 'From the owner' });
+    const familys = await saying(b, { body: 'From family' }, family);
+    const second = await saying(b, { body: 'Family again' }, family);
+    expect((await read(b, stranger)).data.map((c) => c.can_delete)).toEqual([false, false, false]);
+    await call('delete', `/${b}/comments/${familys.id}`, stranger).expect(404);
+    await call('delete', `/${b}/comments/${owners.id}`, family).expect(404);
+    // Not through another board either.
+    const other = await board('Other board');
+    await call('delete', `/${other}/comments/${familys.id}`).expect(404);
+    await setRole(b, family, 'viewer');
+    await call('delete', `/${b}/comments/${familys.id}`, family).expect(204);
+    await call('delete', `/${b}/comments/${second.id}`).expect(204);
+    await call('delete', `/${b}/comments/${second.id}`).expect(404);
+    expect(bodies(await read(b))).toEqual(['From the owner']);
+    const rows = await h.db.sql<{ body: string | null }[]>`
+      SELECT body FROM board_comments WHERE id IN (${familys.id}, ${second.id})`;
+    expect(rows.map((r) => r.body)).toEqual([null, null]);
+    const audits = await h.db.sql<{ after: unknown }[]>`
+      SELECT after FROM audit_log WHERE entity_id = ${b} AND action = 'board.comment_removed'`;
+    expect(audits).toEqual([{ after: { comment_id: second.id } }]);
+  });
+
+  it('two members who blocked each other never read each other; a block with the owner closes it, both ways', async () => {
+    const b = await board('Blocked talk');
+    await join(b, family, 'commenter');
+    await join(b, stranger, 'commenter');
+    await saying(b, { body: 'From family' }, family);
+    await saying(b, { body: 'From Dev' }, stranger);
+    const blocked = async (from: Member, to: Member, check: () => Promise<void>) => {
+      await h.db
+        .sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${from.userId}, ${to.userId})`;
+      try {
+        await check();
+      } finally {
+        await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${from.userId}`;
+      }
+    };
+    for (const [from, to] of [
+      [family, stranger],
+      [stranger, family],
+    ] as const)
+      await blocked(from, to, async () => {
+        expect(bodies(await read(b, family))).toEqual(['From family']);
+        expect(bodies(await read(b, stranger))).toEqual(['From Dev']);
+        expect(bodies(await read(b))).toEqual(['From Dev', 'From family']);
+      });
+    for (const [from, to] of [
+      [owner, family],
+      [family, owner],
+    ] as const)
+      await blocked(from, to, async () => {
+        await call('get', `/${b}/comments`, family).expect(404);
+        await say(b, { body: 'Hello' }, family).expect(404);
+        expect(bodies(await read(b))).toEqual(['From Dev']);
+      });
+    expect(bodies(await read(b, family))).toEqual(['From Dev', 'From family']);
+  });
+
+  it('refuses too long, empty, screened words, an item of another board, and the 31st in an hour', async () => {
+    const b = await board('Rules board');
+    await saying(b, { body: 'क'.repeat(1000) });
+    await say(b, { body: 'x'.repeat(1001) }).expect(400);
+    await say(b, { body: '   ' }).expect(400);
+    const elsewhere = await note(await board('Elsewhere'));
+    await say(b, { body: 'On what?', item_id: elsewhere }).expect(404);
+    await h.db.sql`INSERT INTO board_comments (board_id, author_user_id, body)
+                   SELECT ${b}, ${owner.userId}, 'n' FROM generate_series(1, 29)`;
+    await say(b, { body: 'One more' }).expect(429);
+  });
+
+  it('pages newest first with nothing repeated, and a deleted comment still marks the place', async () => {
+    const b = await board('Long talk');
+    await h.db.sql`
+      INSERT INTO board_comments (board_id, author_user_id, body, created_at)
+      SELECT ${b}, ${owner.userId}, 'c' || n, now() - interval '2 hours' + n * interval '1 second'
+        FROM generate_series(1, 53) n`;
+    const one = await read(b);
+    expect(one.data).toHaveLength(50);
+    expect(one.data[0]!.body).toBe('c53');
+    await call('delete', `/${b}/comments/${one.next_before!}`).expect(204);
+    const two = await read(b, owner, `?before=${one.next_before!}`);
+    expect(bodies(two)).toEqual(['c3', 'c2', 'c1']);
+    expect(two.next_before).toBeNull();
   });
 });

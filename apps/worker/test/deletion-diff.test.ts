@@ -446,6 +446,11 @@ async function seedEverything(): Promise<void> {
             VALUES (${othersBoard!.id}, ${erased}, 'editor', 'active', ${other}, now())`;
   await sql`INSERT INTO board_activity (board_id, actor_user_id, kind, detail)
             VALUES (${othersBoard!.id}, ${erased}, 'member_joined', '{}'::jsonb)`;
+  // PT-05 (0404): what the person said on their own board and on another's.
+  await sql`INSERT INTO board_comments (board_id, author_user_id, body)
+            VALUES (${board!.id}, ${erased}, 'Which handles do you like?'),
+                   (${othersBoard!.id}, ${erased}, 'I like the green tiles'),
+                   (${othersBoard!.id}, ${other}, 'Me too')`;
 
   const [project] = await sql<{ id: string }[]>`
     INSERT INTO design_projects (owner_user_id, title, room_type) VALUES (${erased}, 'My kitchen', 'kitchen')
@@ -1042,6 +1047,16 @@ describe('the deletion diff (D-TC-111)', () => {
     expect((await countsFor(other, ['reports.reporter_user_id']))['reports.reporter_user_id']).toBe(
       1,
     );
+  });
+
+  it('takes their words off a board that stays, and leaves the others there (0404)', async () => {
+    const rows = await temp.sql`
+      SELECT author_user_id, body, deleted_at IS NOT NULL AS gone FROM board_comments ORDER BY body`;
+    // Their own board went, with what was said on it.
+    expect(rows).toEqual([
+      { author_user_id: other, body: 'Me too', gone: false },
+      { author_user_id: null, body: null, gone: true },
+    ]);
   });
 
   it('leaves nothing on the professional record outside its keep list', async () => {

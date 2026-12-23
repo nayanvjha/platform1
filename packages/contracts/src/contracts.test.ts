@@ -218,6 +218,8 @@ describe('openapi', () => {
       '/boards/{id}/ai-pictures',
       '/boards/{id}/as-member',
       '/boards/{id}/canvas',
+      '/boards/{id}/comments',
+      '/boards/{id}/comments/{commentId}',
       '/boards/{id}/copy',
       '/boards/{id}/details',
       '/boards/{id}/exports',

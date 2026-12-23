@@ -17,6 +17,9 @@ import {
   BoardMembers,
   BoardActivity,
   BoardAddedBy,
+  BoardComment,
+  BoardComments,
+  type CreateBoardComment,
   BoardPrivacyState,
   type BoardPrivacy,
   InvitationSent,
@@ -163,6 +166,26 @@ export const boardsApi = {
   /** PT-05: who added each item that is not the owner's, for "Added by". */
   addedBy: (boardId: string) =>
     api.request(`/boards/${enc(boardId)}/added-by`, { schema: BoardAddedBy, screenId: 'B-02' }),
+  /** PT-05 "Can comment": the newest first; `before` is the last page's `next_before`. */
+  comments: (boardId: string, before?: string) =>
+    api.request(`/boards/${enc(boardId)}/comments${before ? `?before=${enc(before)}` : ''}`, {
+      schema: BoardComments,
+      screenId: 'B-02',
+    }),
+  addComment: (boardId: string, body: CreateBoardComment) =>
+    api.request(`/boards/${enc(boardId)}/comments`, {
+      method: 'POST',
+      body,
+      schema: BoardComment,
+      screenId: 'B-02',
+    }),
+  /** The person who wrote it, or the owner. */
+  removeComment: (boardId: string, commentId: string) =>
+    api.request(`/boards/${enc(boardId)}/comments/${enc(commentId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+      screenId: 'B-02',
+    }),
   /** PT-05: an editor adds an item to someone else's board. */
   addMemberItem: (boardId: string, body: AddBoardItem, idempotencyKey: string) =>
     api.request(`/boards/${enc(boardId)}/member-items`, {

@@ -7,6 +7,8 @@ import { BoardAccess } from './board-access';
 import { BoardsController, SharedBoardsController } from './boards.controller';
 import { BoardsService } from './boards.service';
 import { CanvasService } from './canvas.service';
+import { BoardCommentsController } from './comments.controller';
+import { BoardCommentsService } from './comments.service';
 import { ExportsService } from './exports.service';
 import { BoardMembersController } from './members.controller';
 import { BoardMembersService } from './members.service';
@@ -23,6 +25,7 @@ import { SharesService } from './shares.service';
   // PT-05: members first, so `boards/invitations` and `boards/shared-with-me` beat `boards/:id`.
   controllers: [
     BoardMembersController,
+    BoardCommentsController,
     BoardSectionsController,
     BoardsController,
     SharedBoardsController,
@@ -30,6 +33,7 @@ import { SharesService } from './shares.service';
   providers: [
     BoardAccess,
     BoardMembersService,
+    BoardCommentsService,
     BoardSectionsService,
     BoardsService,
     SharesService,

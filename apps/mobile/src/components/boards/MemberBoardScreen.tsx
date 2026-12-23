@@ -3,7 +3,7 @@ import { boardRoleAtLeast } from '@tatva/contracts';
 import { IdempotencyKeys, ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -21,10 +21,11 @@ import { StatusScreen } from '../StatusScreen';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { aspectOf, BoardItemTile } from './BoardItemTile';
+import { BoardComments, boardItemName } from './BoardComments';
 import { BoardPeople, PEOPLE } from './BoardPeople';
 import { MEMBER_BOARD, activityLine } from './member-board-copy';
 
-type Tab = 'board' | 'recent' | 'people';
+type Tab = 'board' | 'comments' | 'recent' | 'people';
 type Load =
   | { kind: 'loading' }
   | { kind: 'ready'; board: BoardDetail; role: BoardViewerRole; owner: string }
@@ -34,7 +35,8 @@ type Load =
 /**
  * PT-05 (`mvx_board_collab`): the contents of a board shared with me. The board's items in the
  * masonry, each non-owner item with "Added by {name}"; an editor may add a note and remove only
- * what they added; a viewer or commenter reads only. "Recent" lists the activity, "People" the
+ * what they added; a viewer or commenter does not change it. "Comments" is where everyone but a viewer
+ * says what they think, about the board or one item. "Recent" lists the activity, "People" the
  * members, and "Leave this board" is always there for a collaborator. A removed member reads a
  * neutral "no longer shared with you" with no board name. Offline the board stays readable from
  * the last answer and adding is paused. TODO(UX-03): the shared states kit.
@@ -49,6 +51,7 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
   const [tab, setTab] = useState<Tab>('board');
   const [activity, setActivity] = useState<BoardActivity | null | 'failed'>(null);
   const [note, setNote] = useState('');
+  const [about, setAbout] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const keys = useRef(new IdempotencyKeys());
   const [tick, setTick] = useState(0);
@@ -112,6 +115,7 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
   const board = load.kind === 'ready' ? load.board : null;
   const role: BoardViewerRole = load.kind === 'ready' ? load.role : 'viewer';
   const canEdit = boardRoleAtLeast(role, 'editor');
+  const canComment = boardRoleAtLeast(role, 'commenter');
   const addedBy = new Map(added.map((a) => [a.item_id, a]));
   const items = (board?.items ?? []).filter((i) => i.state === 'ok');
   const notes = items.filter((i) => i.kind === 'note');
@@ -203,12 +207,15 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
         }))}
       />
       <View style={styles.chips} accessibilityRole="radiogroup">
-        {(['board', 'recent', 'people'] as const).map((t) => (
+        {(['board', 'comments', 'recent', 'people'] as const).map((t) => (
           <FilterChip
             key={t}
             label={MEMBER_BOARD.tabs[t]}
             selected={tab === t}
-            onPress={() => setTab(t)}
+            onPress={() => {
+              setAbout(null);
+              setTab(t);
+            }}
             testID={`member-board-tab-${t}`}
           />
         ))}
@@ -234,7 +241,7 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
           />
         </View>
       ) : null}
-      {tab === 'board' && !canEdit ? (
+      {tab === 'board' && !canComment ? (
         <Text variant="small" tone="secondary">
           {MEMBER_BOARD.viewOnly}
         </Text>
@@ -264,6 +271,19 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
             <Text variant="caption" tone="tertiary" testID={`added-by-${item.id}`}>
               {MEMBER_BOARD.addedBy(by.name)}
             </Text>
+          ) : null}
+          {canComment ? (
+            <Button
+              label={MEMBER_BOARD.comments.onItem}
+              accessibilityLabel={MEMBER_BOARD.comments.onItemA11y(boardItemName(item))}
+              variant="tertiary"
+              fullWidth={false}
+              onPress={() => {
+                setAbout(item.id);
+                setTab('comments');
+              }}
+              testID={`member-board-comment-${item.id}`}
+            />
           ) : null}
         </View>
       );
@@ -315,9 +335,22 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
           />
         )
       ) : (
-        <View style={styles.pad}>
+        <ScrollView
+          contentContainerStyle={styles.pad}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
           {header}
-          {tab === 'recent' ? (
+          {tab === 'comments' ? (
+            <BoardComments
+              boardId={boardId}
+              items={items}
+              about={about}
+              onAbout={setAbout}
+              offline={offline}
+              onGone={() => setLoad({ kind: 'gone' })}
+            />
+          ) : tab === 'recent' ? (
             activity === 'failed' ? (
               <Banner tone="danger" title={MEMBER_BOARD.recentFailed} />
             ) : activity === null ? (
@@ -339,7 +372,7 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
           ) : (
             <BoardPeople boardId={boardId} offline={offline} />
           )}
-        </View>
+        </ScrollView>
       )}
       {footer}
     </SafeAreaView>
