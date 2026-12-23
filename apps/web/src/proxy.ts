@@ -53,8 +53,11 @@ export function proxy(request: NextRequest) {
   response.headers.set('X-Frame-Options', 'DENY');
   // G-03 (section 8): a share page never sends its token on as a referrer.
   // HZ-05: a review link's token is in its address too.
+  // INT-05: and so is a quote link's.
   const tokenPage =
-    shareKindOf(request.nextUrl.pathname) || request.nextUrl.pathname.startsWith('/reviews/');
+    shareKindOf(request.nextUrl.pathname) ||
+    request.nextUrl.pathname.startsWith('/reviews/') ||
+    request.nextUrl.pathname.startsWith('/shared/quote/');
   if (surface === 'public' && tokenPage) {
     response.headers.set('Referrer-Policy', 'no-referrer');
   }

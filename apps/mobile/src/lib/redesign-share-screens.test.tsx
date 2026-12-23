@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import type { RedesignSharing, RedesignVersion } from '@tatva/contracts';
+import { SAVE_SHARE_COPY, type RedesignSharing, type RedesignVersion } from '@tatva/contracts';
 import { RedesignShareSheet } from '@/components/ai/RedesignShareSheet';
 import { AI_REVIEW, SHARE } from '@/components/ai/redesign-copy';
 import type * as ApiModule from '@/lib/api';
@@ -109,6 +109,11 @@ function serve() {
       state = { ...state, links: [] };
       return Promise.resolve(undefined);
     }
+    if (key === `POST /rooms/versions/${V2}/shares/revoke-all`) {
+      const revoked = state.links.length;
+      state = { ...state, links: [] };
+      return Promise.resolve({ revoked });
+    }
     if (key === `POST /rooms/versions/${V2}/approve`) {
       state = {
         ...state,
@@ -136,13 +141,14 @@ function serve() {
   });
 }
 
-const render = async () => {
+const render = async (shortLinks?: boolean) => {
   show(
     <RedesignShareSheet
       projectId={PROJECT}
       projectTitle="TEST FIXTURE bedroom"
       version={version}
       onClose={jest.fn()}
+      shortLinks={shortLinks}
     />,
   );
   await flush();
@@ -219,5 +225,37 @@ describe('EC-018 share this version', () => {
     await press(SHARE.makeLink);
     expect(screen.getByText(AI_REVIEW.checking)).toBeTruthy();
     expect(screen.queryByText(/Works until/)).toBeNull();
+  });
+});
+
+describe('AI-12 Save and share: short links and one stop for all', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    serve();
+  });
+  it('makes a 14-day link unless another life is picked, then stops them all and says what stays', async () => {
+    await render(true);
+    expect(screen.queryByText(SHARE.days30)).toBeNull();
+    await press(SHARE.makeLink);
+    fireEvent.press(screen.getByLabelText(SAVE_SHARE_COPY.days[1]));
+    await press(SHARE.makeLink);
+    expect(calls('POST', `/rooms/versions/${V2}/shares`).map(([, o]) => o?.body)).toEqual([
+      { expires_in_days: 14 },
+      { expires_in_days: 1 },
+    ]);
+    await press(SAVE_SHARE_COPY.stopAll);
+    expect(calls('POST', `/rooms/versions/${V2}/shares/revoke-all`)).toHaveLength(1);
+    expect(
+      screen.getByText(`${SAVE_SHARE_COPY.stoppedAll} ${SAVE_SHARE_COPY.copiesStay}`),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('share-stop-all')).toBeNull();
+  });
+  it('with the switch off nothing changes: 30 or 7 days, no "stop all"', async () => {
+    await render();
+    await press(SHARE.makeLink);
+    expect(calls('POST', `/rooms/versions/${V2}/shares`)[0]![1]!.body).toEqual({
+      expiry: '30_days',
+    });
+    expect(screen.queryByTestId('share-stop-all')).toBeNull();
   });
 });

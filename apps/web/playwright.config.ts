@@ -19,6 +19,7 @@ const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
 // adds the projects plan-beginner-desktop, -tablet and -phone; without it the earlier plan specs
 // keep running against the PS-1 screens.
 const planBeginner = planStudio && process.env.PLAN_BEGINNER_E2E === 'on';
+const planUpload = planStudio && process.env.PLAN_UPLOAD_E2E === 'on';
 const planSimple = planStudio && (process.env.PLAN_STUDIO_SIMPLE_E2E === 'on' || planBeginner);
 // BF-050: PLAN_GENERATOR_V2_E2E=on also turns generator v2 on in the test server (opt-in; the
 // option cards walk on one floor needs it until BF-046 makes v2 the default).
@@ -39,7 +40,7 @@ const remoteBase = process.env.PLAN_E2E_BASE_URL;
 // browser's API calls are forwarded per test to the stateful workspace stub in e2e/stub-api.ts.
 const aiWorkspace = process.env.AI_WORKSPACE_E2E === 'on';
 // G-10: the project spine screenshot run (member shell and spine on in the stub).
-const spine = process.env.SPINE_E2E === 'on';
+const spine = process.env.SPINE_E2E === 'on' || process.env.QUOTES_E2E === 'on';
 // HZ-10: the professional's web home (pro-home.spec.ts).
 const proHome = process.env.PRO_HOME_E2E === 'on';
 // HZ-06 and HZ-08: the web directory, saved searches and shortlist (directory-v2.spec.ts).
@@ -48,6 +49,9 @@ const directory = process.env.DIRECTORY_E2E === 'on';
 const canvas = process.env.CANVAS_E2E === 'on';
 // SMC-16: the navigation V3 run (`smc_nav_v3` on in the stub).
 const navV3 = process.env.NAV_V3_E2E === 'on';
+// PS-02, PS-04, PS-05: the plan scale, export hash and approval switches on in the stub, for the
+// plan-gates project only.
+const planGates = planStudio && process.env.PLAN_GATES_E2E === 'on';
 const AI_WORKSPACE_SPECS = /ai-workspace.*\.spec\.ts$/;
 // W0.07 (WP-06): REAL_API_E2E=on runs only the `real-api` projects, against the real API, worker and
 // a temporary database (e2e/real-api/stack.ts), with the web test server pointed at that API. The
@@ -139,10 +143,12 @@ export default defineConfig({
               env: {
                 ...(spine ? { STUB_SPINE: 'on' } : {}),
                 ...(directory ? { STUB_SPINE: 'on', STUB_DIRECTORY: 'on' } : {}),
+                ...(process.env.QUOTES_E2E === 'on' ? { STUB_SPINE: 'on', STUB_QUOTES: 'on' } : {}),
                 ...(proHome ? { STUB_PRO_HOME: 'on' } : {}),
                 ...(process.env.JOURNEY_E2E === 'on' ? { STUB_JOURNEY: 'on' } : {}),
                 ...(canvas ? { STUB_CANVAS: 'on' } : {}),
                 ...(navV3 ? { STUB_NAV_V3: 'on' } : {}),
+                ...(planGates ? { STUB_PLAN_GATES: 'on' } : {}),
                 ...(member ? { STUB_MEMBER: 'on' } : {}),
                 ...(process.env.MOODBOARD_E2E === 'on' ? { STUB_MOODBOARD: 'on' } : {}),
                 ...(process.env.CANVAS_POLISH === 'on' ? { STUB_CANVAS_POLISH: 'on' } : {}),
@@ -203,6 +209,27 @@ export default defineConfig({
                       // AHS-P07.1: "Picture from this view" (the spec answers the picture API in the
                       // browser); off on every other test server.
                       PLAN_PICTURE_FROM_VIEW: 'on',
+                    },
+                  },
+                ]
+              : []),
+            // PS-06: port 3012 is its own server, so the member shell and project hub it needs stay
+            // off for every other spec (PLAN_UPLOAD_E2E=on, with plan-upload-to-project).
+            ...(planUpload
+              ? [
+                  {
+                    command: 'pnpm exec next start --port 3012',
+                    url: 'http://localhost:3012/healthz',
+                    reuseExistingServer: false,
+                    env: {
+                      PUBLIC_HOST: 'localhost:3012',
+                      ADMIN_HOST: 'admin.localhost:3012',
+                      APP_ENV: 'test',
+                      PUBLIC_INDEXING: 'off',
+                      API_INTERNAL_URL: 'http://127.0.0.1:4100/ps06',
+                      IMAGE_ORIGINS: 'http://127.0.0.1:4100',
+                      PLAN_STUDIO: 'on',
+                      WEB_MEMBER_SIGNIN: 'on',
                     },
                   },
                 ]
@@ -291,6 +318,15 @@ export default defineConfig({
                   name: 'ai-workspace-phone',
                   testMatch: AI_WORKSPACE_SPECS,
                   use: { ...devices['Pixel 7'] },
+                },
+              ]
+            : []),
+          ...(planGates
+            ? [
+                {
+                  name: 'plan-gates',
+                  testMatch: /plan-(scale-gate|export-line|approval-gate)\.spec\.ts$/,
+                  use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
                 },
               ]
             : []),
@@ -616,6 +652,19 @@ export default defineConfig({
                 },
                 // AHS-P08.2: the page the phone app shows in a WebView (port 3011, phone_3d on there,
                 // off on 3000), on a touch phone viewport.
+                // PS-06: upload, set the scale, save, open from the hub (port 3012, stubbed account API).
+                ...(planUpload
+                  ? [
+                      {
+                        name: 'plan-upload-to-project',
+                        testMatch: /plan-upload-to-project\.spec\.ts$/,
+                        use: {
+                          ...devices['Desktop Chrome'],
+                          viewport: { width: 1440, height: 900 },
+                        },
+                      },
+                    ]
+                  : []),
                 {
                   name: 'plan-phone-3d',
                   testMatch: /plan-phone-3d\.spec\.ts$/,

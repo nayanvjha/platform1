@@ -70,3 +70,13 @@ export const PictureFromViewFlag = createContext(false);
 export function usePictureFromViewOn(): boolean {
   return useContext(PictureFromViewFlag);
 }
+
+/**
+ * PS-02 (`features.mvx_plan_scale_gate`): a level whose picture was never scaled shows no size in
+ * any list, drawing, file or estimate. Read on the server by the page and provided here.
+ */
+export const ScaleGateFlag = createContext(false);
+
+export function useScaleGateOn(): boolean {
+  return useContext(ScaleGateFlag);
+}

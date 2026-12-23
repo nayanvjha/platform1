@@ -88,7 +88,13 @@ const BOX = { kind: 'box', x: 0.25, y: 0.25, w: 0.5, h: 0.5, mode: 'paint' };
 
 async function edit(
   base: { projectId: string; versionId: string; fileId: string },
-  over: { kind?: string; scope?: string; selection?: unknown; test?: unknown } = {},
+  over: {
+    kind?: string;
+    scope?: string;
+    selection?: unknown;
+    test?: unknown;
+    preview?: boolean;
+  } = {},
 ) {
   const [e] = await temp.sql<{ id: string }[]>`
     INSERT INTO workspace_edits (project_id, user_id, base_version_id, selection, kind, scope, instruction)
@@ -106,6 +112,7 @@ async function edit(
       instruction: 'make the sofa deep olive',
       ...(over.scope === 'whole' ? {} : { selection: over.selection ?? BOX }),
       feather_px: 8,
+      ...(over.preview ? { preview: true } : {}),
       ...(over.test ? { test: over.test } : {}),
     },
   });
@@ -251,6 +258,27 @@ describe('room_edit success (ARD 09)', () => {
       current_moved: boolean;
     };
     expect(c.current_moved).toBe(true);
+  });
+
+  it('AI-05: a preview is a new version that is not current, and the base is untouched', async () => {
+    const base = await photoVersion();
+    const before = storage.objects.get(base.originalKey)!.toString('base64');
+    const { editId, runId } = await edit(base, { preview: true });
+    expect((await runAiJob(deps(), runId)).status).toBe('done');
+    const [p] = await temp.sql<{ current: string; result: string; checks: unknown }[]>`
+      SELECT d.current_redesign_version_id AS current, e.result_version_id AS result, o.checks
+        FROM workspace_edits e JOIN design_projects d ON d.id = e.project_id
+        JOIN ai_run_outputs o ON o.run_id = e.run_id WHERE e.id = ${editId}`;
+    expect(p!.current).toBe(base.versionId);
+    expect(p!.result).not.toBe(base.versionId);
+    const c = (typeof p!.checks === 'string' ? JSON.parse(p!.checks) : p!.checks) as {
+      current_moved: boolean;
+      outside_mask: { final_changed_pixels: number };
+    };
+    // Not "the current picture moved": the member decides, and nothing outside the mark changed.
+    expect(c.current_moved).toBe(false);
+    expect(c.outside_mask.final_changed_pixels).toBe(0);
+    expect(storage.objects.get(base.originalKey)!.toString('base64')).toBe(before);
   });
 
   it('stores a whole lighting edit as made, without a mask or outside checks', async () => {

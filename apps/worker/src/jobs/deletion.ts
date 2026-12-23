@@ -406,6 +406,10 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // other people's projects and the invitations they made, then the assets they added to other
   // people's projects (those projects keep everything else). Assets never own bytes; dropping them
   // releases the RESTRICT file references, so J-15 can remove the files marked deleted below.
+  // INT-02 (0395): Tatva AI choices the person made on other people's projects, and a note they wrote
+  // on someone else's choice. Their own projects' rows go with the assets below (cascade).
+  await tx`DELETE FROM project_ai_selections WHERE created_by = ${userId}`;
+  await tx`UPDATE project_ai_selections SET note = NULL, note_by = NULL WHERE note_by = ${userId}`;
   await tx`DELETE FROM project_assets
             WHERE project_id IN (SELECT id FROM home_projects WHERE owner_user_id = ${userId})`;
   await tx`DELETE FROM project_members
@@ -674,6 +678,12 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`UPDATE home_project_steps SET done_by = NULL WHERE done_by = ${userId}`;
   // BF-081 / DS-009: then the person's home projects (plans point at them with RESTRICT).
   await tx`DELETE FROM home_projects WHERE owner_user_id = ${userId}`;
+  // INT-07 (0385): stages they marked "Not needed" on someone else's project.
+  await tx`DELETE FROM home_project_stage_skips WHERE user_id = ${userId}`;
+  // INT-05 (0385): why they declined a quote, in their own words. The declined version stays.
+  await tx`
+    UPDATE project_estimates SET decline_reason = NULL
+     WHERE decline_reason IS NOT NULL AND decided_by_user_id = ${userId}`;
   // TB-11 (D-TB-112): the person's professional documents go, drafts and sent ones. A `document` card
   // they sent is a message and stays with the conversation under the KEEP rule, with its frozen snapshot.
   await tx`DELETE FROM pro_documents WHERE author_user_id = ${userId}`;

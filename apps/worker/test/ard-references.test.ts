@@ -300,6 +300,9 @@ describe('generation with references (tasks 15 and 16)', () => {
     const [e] = await temp.sql<{ detail: { checks: { copied_reference?: boolean } } }[]>`
       SELECT detail FROM ai_run_events WHERE run_id = ${id} AND step = 'check:1'`;
     expect(e!.detail.checks.copied_reference).toBe(true);
+    const [said] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM ai_runs WHERE output->'notes' ? 'copied_reference'`;
+    expect(said!.n).toBeGreaterThan(0);
     const [r] = await temp.sql<{ progress: { use_returned?: boolean } }[]>`
       SELECT progress FROM ai_runs WHERE id = ${id}`;
     expect(r!.progress.use_returned).toBe(true);

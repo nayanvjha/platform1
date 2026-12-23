@@ -9,14 +9,29 @@ import { MM_PER_INCH, isUnscaled, lengthWords, parseLength, wallLengths } from '
 
 export type Units = 'metric' | 'imperial';
 
-export function len(mm: number, units: Units): string {
+/** PS-02: the person's units, or `unscaled`: a plan whose sizes may not be shown at all. */
+export type ShownUnits = Units | 'unscaled';
+
+/** PS-02: what `len` and `area` are given for a plan's own geometry (never for typed sizes). */
+export function shownUnits(
+  plan: PlanScene,
+  scaleGate: boolean,
+  units: Units,
+  levelId?: string | null,
+): ShownUnits {
+  return scaleGate && isUnscaled(plan, levelId) ? 'unscaled' : units;
+}
+
+export function len(mm: number, units: ShownUnits): string {
+  if (units === 'unscaled') return 'not scaled';
   if (units === 'metric') return `${Math.round(mm).toLocaleString('en-IN')} mm`;
   const inches = Math.round(mm / MM_PER_INCH);
   return `${Math.floor(inches / 12)} ft ${inches % 12} in`;
 }
 
 /** Both systems, metric first: "3,600 mm (11 ft 10 in)". */
-export function lenBoth(mm: number): string {
+export function lenBoth(mm: number, hidden = false): string {
+  if (hidden) return 'not scaled';
   return `${len(mm, 'metric')} (${len(mm, 'imperial')})`;
 }
 
@@ -52,7 +67,8 @@ export function scaledFigure(
   return scaleGate && isUnscaled(plan) ? 'not scaled' : figure();
 }
 
-export function area(mm2: number, units: Units): string {
+export function area(mm2: number, units: ShownUnits): string {
+  if (units === 'unscaled') return 'not scaled';
   if (units === 'metric')
     return `${(mm2 / 1_000_000).toLocaleString('en-IN', { maximumFractionDigits: 1 })} m²`;
   return `${Math.round(mm2 / 92_903.04).toLocaleString('en-IN')} sq ft`;
@@ -150,3 +166,19 @@ export function parseAngle(text: string): number | null {
   const m = /^(-?\d+(?:\.\d+)?)\s*(?:°|deg|degs|degree|degrees)?$/i.exec(text.trim());
   return m ? Number(m[1]) : null;
 }
+
+/**
+ * PS-02 (FR-1, FR-7): what the "Set the scale" dialog will use, said before anything changes: the
+ * picked distance in the picture's own pixels and the typed length in millimetres.
+ */
+export function calibReadout(pixels: number, typed: string): string {
+  const px = Math.round(pixels).toLocaleString('en-IN');
+  const mm = parseLength(typed);
+  return mm
+    ? `You picked ${px} px, you typed ${mm.toLocaleString('en-IN')} mm.`
+    : `You picked ${px} px on the picture. Type the real length between the two points.`;
+}
+
+/** Which length is meant: a point pair has no wall faces, so it is exactly point to point. */
+export const CALIB_BASIS =
+  'The length runs from the first point you picked to the second. For a room size printed on the plan, pick the two inside faces. For a grid size, pick the two wall centres.';

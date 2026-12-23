@@ -218,3 +218,46 @@
   margin: 0;
   padding-left: var(--tv-space-20);
 }
+
+/* INT-02: a Tatva AI picture in the project, on the picture's page and in "From Tatva AI". */
+.useIn {
+  display: grid;
+  gap: var(--tv-space-8);
+  min-width: 0;
+}
+
+.useIn > * {
+  justify-self: start;
+  max-width: 100%;
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-12);
+}
+
+.actions p {
+  margin: 0;
+}
+
+.actions select {
+  max-width: 100%;
+}
+
+.useIn .note {
+  width: 100%;
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-default);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+}
+
+.useIn > summary {
+  display: flex;
+  align-items: center;
+}

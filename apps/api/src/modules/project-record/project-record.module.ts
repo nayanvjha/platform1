@@ -4,6 +4,8 @@ import { ApprovalInboxController } from './approval-inbox.controller';
 import { ApprovalInboxService } from './approval-inbox.service';
 import { FilesModule } from '../files/files.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { JobStartController } from './job-start.controller';
+import { JobStartService } from './job-start.service';
 import { ProjectActivityService } from './project-activity.service';
 import { ProjectCloseService } from './project-close.service';
 import { ProjectHandoverService } from './project-handover.service';
@@ -27,6 +29,7 @@ import { QuotationStudioController } from '../quotation-studio/quotation-studio.
     ProjectRecordAdminController,
     ApprovalInboxController,
     QuotationStudioController,
+    JobStartController,
   ],
   providers: [
     ProjectRecordService,
@@ -37,6 +40,7 @@ import { QuotationStudioController } from '../quotation-studio/quotation-studio.
     ProjectHandoverService,
     ProjectCloseService,
     ProjectActivityService,
+    JobStartService,
     ProjectRecordAdminService,
     ProjectHomeLinksAdminService,
     ApprovalInboxService,

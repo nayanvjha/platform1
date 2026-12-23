@@ -13,7 +13,9 @@
 import { Icon } from '@tatva/icons/native';
 import {
   REFERENCE_ROLE_ORDER,
+  REFERENCE_COPY,
   colourName,
+  freeReferenceRole,
   type ReferenceRole,
   type WorkspaceProject,
   type WorkspaceReference,
@@ -30,6 +32,7 @@ import { pollUntilSettled, uploadFile, UploadFailed, type PickedImage } from '@/
 import { failureOf, type WsResult } from '@/lib/workspace';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
+import { ReferenceWords } from './ReferenceTools';
 import { t, type WsKey } from './workspace-copy';
 import {
   REFERENCE_MIN_EDGE,
@@ -203,6 +206,8 @@ export interface ReferenceSlotsProps {
   onRole: (refId: string, role: ReferenceRole) => Promise<AnyResult>;
   onRetry: (refId: string) => Promise<AnyResult>;
   onRemove: (refId: string) => Promise<AnyResult>;
+  /** AI-07 (`mvx_ai_references`): the reading as one line the member can change. */
+  onWords?: (refId: string, words: string[]) => Promise<AnyResult>;
 }
 
 export function ReferenceSlots({
@@ -217,6 +222,7 @@ export function ReferenceSlots({
   onRole,
   onRetry,
   onRemove,
+  onWords,
 }: ReferenceSlotsProps) {
   const [noteSeen, dismissNote] = useNoteSeen();
   const [busy, setBusy] = useState<string[]>([]);
@@ -256,9 +262,9 @@ export function ReferenceSlots({
 
   return (
     <View testID="ws-refs">
-      <WsSection title={t('ws.refs.title')}>
+      <WsSection title={onWords ? REFERENCE_COPY.title : t('ws.refs.title')}>
         <WsText variant="small" tone="secondary">
-          {t('ws.refs.help', { max })}
+          {onWords && used === 0 ? REFERENCE_COPY.empty : t('ws.refs.help', { max })}
         </WsText>
         {noteSeen === false && !addOff ? (
           <WsNote title={t('ws.refs.note')} testID="ws-refs-note" />
@@ -278,6 +284,9 @@ export function ReferenceSlots({
               onRole={() => setRoleFor(ref)}
               onRetry={() => void act(ref.id, () => onRetry(ref.id))}
               onRemove={() => void act(ref.id, () => onRemove(ref.id))}
+              {...(onWords
+                ? { onWords: (words: string[]) => act(ref.id, () => onWords(ref.id, words)) }
+                : {})}
             />
           ))}
           {uploads.map((u) => (
@@ -353,6 +362,7 @@ export function ReferenceSection({
   addReference,
   patchReference,
   removeReference,
+  references07 = false,
 }: {
   project: Pick<WorkspaceProject, 'references' | 'references_state' | 'limits'>;
   offline: boolean;
@@ -363,14 +373,22 @@ export function ReferenceSection({
   }) => Promise<WsResult<WorkspaceProject>>;
   patchReference: (
     refId: string,
-    body: { role: ReferenceRole } | { retry: true },
+    body: { role: ReferenceRole } | { retry: true } | { words: string[] },
   ) => Promise<WsResult<WorkspaceProject>>;
   removeReference: (refId: string) => Promise<WsResult<undefined>>;
+  /** AI-07 (`mvx_ai_references`): a free part for each new picture, and words that can change. */
+  references07?: boolean;
 }) {
   const max = project.limits.max_references;
   const up = useReferenceUploads({
     max,
-    add: (file_id, role) => addReference({ file_id, role }),
+    add: (file_id, role) =>
+      addReference({
+        file_id,
+        role: references07
+          ? (freeReferenceRole(project.references.map((r) => r.role)) ?? role)
+          : role,
+      }),
   });
   if (project.references_state === 'off') return null;
   return (
@@ -386,6 +404,9 @@ export function ReferenceSection({
       onRole={(id, role) => patchReference(id, { role })}
       onRetry={(id) => patchReference(id, { retry: true })}
       onRemove={removeReference}
+      {...(references07
+        ? { onWords: (id: string, words: string[]) => patchReference(id, { words }) }
+        : {})}
     />
   );
 }
@@ -397,6 +418,7 @@ function FilledSlot({
   onRole,
   onRetry,
   onRemove,
+  onWords,
 }: {
   reference: WorkspaceReference;
   n: number;
@@ -404,6 +426,7 @@ function FilledSlot({
   onRole: () => void;
   onRetry: () => void;
   onRemove: () => void;
+  onWords?: (words: string[]) => Promise<boolean>;
 }) {
   const refused = ref.status === 'refused';
   const failed = ref.status === 'failed';
@@ -456,7 +479,9 @@ function FilledSlot({
           ))}
         </View>
       ) : null}
-      {words.length > 0 ? (
+      {onWords && ref.status === 'ready' && ref.analysis ? (
+        <ReferenceWords reference={ref} busy={busy} onSave={onWords} />
+      ) : words.length > 0 ? (
         <WsText variant="caption" tone="secondary" testID={`ws-ref-words-${ref.id}`}>
           {words.join(', ')}
         </WsText>
@@ -464,6 +489,7 @@ function FilledSlot({
       {refusal ? (
         <WsText variant="caption" tone="danger" testID={`ws-ref-refused-${ref.id}`}>
           {t(REFUSAL_KEYS[refusal])}
+          {onWords ? `. ${REFERENCE_COPY.refused}` : ''}
         </WsText>
       ) : null}
       {failed ? (

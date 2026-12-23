@@ -261,6 +261,34 @@ describe('multi-select inspector (DS-028)', () => {
     // One item keeps the PS-1 panel.
     expect(render(['w1'])).toContain('Length (moves the far end)');
   });
+
+  it('PS-02: with the scale gate on, the wall length field says it is centre to centre', () => {
+    const plan = applyPlanCommand(createBlankPlan('Basis'), {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 4000,
+      h_mm: 3000,
+      name: 'R',
+      room_type: 'bedroom',
+    });
+    const render = (scaleGate: boolean) =>
+      renderToStaticMarkup(
+        <Inspector
+          plan={plan}
+          analysis={analysePlan(plan)}
+          selection={selectionFromIds(plan, [plan.walls[0]!.id])}
+          findings={[]}
+          units="metric"
+          run={() => {}}
+          onSelect={() => {}}
+          scaleGate={scaleGate}
+        />,
+      );
+    expect(render(true)).toContain('Length, centre to centre (moves the far end)');
+    expect(render(false)).toContain('Length (moves the far end)');
+    expect(render(false)).not.toContain('centre to centre (moves');
+  });
 });
 
 describe('shortcut sheet (DS-029)', () => {

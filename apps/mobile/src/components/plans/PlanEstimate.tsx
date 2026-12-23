@@ -1,5 +1,6 @@
 import { BOQ_DISCLAIMER, RATE_DEFAULT_CITY, RateCardList, type PlanScene } from '@tatva/contracts';
 import {
+  BOQ_NOT_SCALED_REASON,
   BAND_COPY,
   ESTIMATE_COPY,
   estimateView,
@@ -15,6 +16,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { api, ApiError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
+import { featureOn, useFeatures } from '@/lib/features';
 import { space } from '@/theme';
 import { Tabs } from '../Display';
 import { PLAN_EDIT } from '../plan-edit/copy';
@@ -140,7 +142,9 @@ export function PlanEstimate({
   /** The list that opens first: a project's Materials opens on By material (007). */
   by?: EstimateGroup;
 }) {
-  const view = useMemo(() => estimateView(plan, null), [plan]);
+  // PS-02: a plan never scaled gives no size, so no range either.
+  const scaleGate = featureOn(useFeatures(), 'mvx_plan_scale_gate');
+  const view = useMemo(() => estimateView(plan, null, { scaleGate }), [plan, scaleGate]);
   const [read, setRead] = useState<RatesInput | null>(rates ?? null);
   useEffect(() => {
     if (rates) return;
@@ -289,7 +293,9 @@ export function RoomEstimate({
   empty: string;
   unmeasured: string;
 }) {
-  const view = useMemo(() => estimateView(plan, null), [plan]);
+  // PS-02: a plan never scaled gives no size, so no range either.
+  const scaleGate = featureOn(useFeatures(), 'mvx_plan_scale_gate');
+  const view = useMemo(() => estimateView(plan, null, { scaleGate }), [plan, scaleGate]);
   const read = useLoad(() => (rates ? Promise.resolve(rates) : readPhoneRates()), 'phone-rates');
   const bands = useMemo(() => viewBands(view, read.data ?? { state: 'off' }), [view, read.data]);
   const room = view.boq.rooms.find((r) => r.room_id === roomId) ?? null;
@@ -303,7 +309,7 @@ export function RoomEstimate({
   if (room && room.status !== 'measured')
     return (
       <Text variant="small" tone="secondary" testID="room-estimate-unmeasured">
-        {unmeasured}
+        {room.reason === BOQ_NOT_SCALED_REASON ? room.reason : unmeasured}
       </Text>
     );
   return (

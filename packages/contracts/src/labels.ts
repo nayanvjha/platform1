@@ -7,6 +7,8 @@
  * `icon` is a name from `@tatva/icons`. A label always shows its icon and its text, never colour
  * alone, and is never removable (North Star P4).
  */
+import { AI_CONCEPT_LABEL } from './ai-label';
+
 export const HONESTY_LABEL_KINDS = [
   'ai_concept',
   'estimate',
@@ -21,7 +23,7 @@ export const HONESTY_LABELS: Record<
   { text: string; hint: string; icon: string }
 > = {
   ai_concept: {
-    text: 'Tatva AI concept, not measured',
+    text: AI_CONCEPT_LABEL,
     hint: 'Tatva AI drew this as an idea. It is not a building drawing and its sizes are not checked.',
     icon: 'ai',
   },

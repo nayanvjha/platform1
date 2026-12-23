@@ -1,5 +1,6 @@
 'use client';
 
+import { useScaleGateOn } from './furniture-flag';
 import type { PlanFinding, PlanScene, PlanStairKind } from '@tatva/contracts';
 import {
   DRAWN_STAIR_KINDS,
@@ -10,7 +11,7 @@ import {
   suggestRiserCount,
 } from '@tatva/design';
 import { useState } from 'react';
-import { area, len, type Units } from './format';
+import { area, len, type Units, shownUnits } from './format';
 import { LengthField } from './Inspector';
 import styles from './studio.module.css';
 
@@ -35,6 +36,7 @@ export function LevelPartInspector({
   onClose: () => void;
 }) {
   const mine = findings.filter((f) => f.element_ids.includes(part.id));
+  const scaleGate = useScaleGateOn();
   if (part.kind === 'void') {
     const v = doc.voids.find((x) => x.id === part.id);
     if (!v) return null;
@@ -42,7 +44,9 @@ export function LevelPartInspector({
     return (
       <div className={styles.panel}>
         <h2 className={styles.h2}>Floor opening</h2>
-        <p className={styles.muted}>{`${area(a, units)}, ${v.kind.replace('_', ' ')}`}</p>
+        <p
+          className={styles.muted}
+        >{`${area(a, shownUnits(doc, scaleGate, units, v.level_id))}, ${v.kind.replace('_', ' ')}`}</p>
         <p className={styles.caption}>
           Its area is left out of the floor and carpet area of the room it is in.
         </p>

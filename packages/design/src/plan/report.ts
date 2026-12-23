@@ -10,9 +10,10 @@ import {
   type PlanValidationReport,
 } from '@tatva/contracts';
 import { analysePlan, type PlanAnalysis } from './analyse';
-import { allProvenance } from './model';
+import { allProvenance, isUnscaled } from './model';
 import { lightAirTable, ruleFamily } from './rules-extended';
 import {
+  findingsShown,
   currentStatus,
   findingKey,
   PLAN_RULES_VERSION,
@@ -34,6 +35,8 @@ export interface ReportMeta {
   title: string;
   generated_at: string;
   stored_status?: PlanStatusStep | null;
+  /** PS-02 (`mvx_plan_scale_gate`): leave out the areas of a level whose scale was never set. */
+  scaleGate?: boolean;
 }
 
 export const PLAN_REPORT_FAMILY_ORDER: readonly PlanReportFamily[] = [
@@ -122,6 +125,8 @@ export function buildValidationReport(
   for (const p of allProvenance(plan)) counts.set(p.source, (counts.get(p.source) ?? 0) + 1);
   const lightAir = [...plan.levels]
     .sort((a, b) => a.order - b.order)
+    // PS-02: a level never scaled has no areas to print.
+    .filter((l) => !meta.scaleGate || !isUnscaled(plan, l.id))
     .flatMap((l) => lightAirTable(l.id, analysePlan(plan, l.id)));
   return {
     plan_id: meta.plan_id,
@@ -148,13 +153,19 @@ export function buildValidationReport(
 }
 
 /** The report of a plan on the device (signed out): version null, ladder without reviews. */
-export function deviceReport(plan: PlanScene, generatedAt: string): PlanValidationReport {
+export function deviceReport(
+  plan: PlanScene,
+  generatedAt: string,
+  scaleGate = false,
+): PlanValidationReport {
   const findings = reportFindings(plan);
-  return buildValidationReport(plan, findings, statusLadder(plan, findings, null), {
+  const shown = findingsShown(plan, findings, scaleGate);
+  return buildValidationReport(plan, shown, statusLadder(plan, findings, null), {
     plan_id: null,
     version: null,
     title: plan.name,
     generated_at: generatedAt,
+    scaleGate,
   });
 }
 

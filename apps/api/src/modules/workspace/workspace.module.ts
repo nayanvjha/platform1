@@ -28,6 +28,7 @@ import { FurnitureSpecController } from './furniture-spec.controller';
 import { SpatialPlanController } from './spatial-plan.controller';
 import { SpatialPlanService } from './spatial-plan.service';
 import { FurnitureSpecService } from './furniture-spec.service';
+import { ReferenceRightsController } from './reference-rights.controller';
 import { DatasetSignalsController } from './dataset-signals.controller';
 import { DatasetSignalsService } from './dataset-signals.service';
 
@@ -49,6 +50,7 @@ import { DatasetSignalsService } from './dataset-signals.service';
   controllers: [
     WorkspaceController,
     WorkspaceMoodboardController,
+    ReferenceRightsController,
     WorkspaceSpatialController,
     WorkspaceSpecController,
     FurnitureSpecController,

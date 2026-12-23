@@ -1015,6 +1015,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_plan_approval_gate",
+      "title": "Plan approval gate",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_profile_v2",
       "title": "Professional profile page v2",
       "area": "People and projects",
@@ -1346,6 +1354,78 @@
       "id": "mvx_moodboard_cutout",
       "title": "Cut a picture out of its background",
       "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_plan_export_hash",
+      "title": "Exports name the plan they were made from",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_plan_site_inside_face",
+      "title": "Inside-face site readings and owner corrections",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_quote_compare",
+      "title": "Compare quotes",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_job_start",
+      "title": "Your job has started",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_brain_panel",
+      "title": "Project journey and what the project knows",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_save_share",
+      "title": "Tatva AI: Save and share step",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_project_records",
+      "title": "Tatva AI results as project records",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_object_edit",
+      "title": "Tatva AI: Edit one object",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_references",
+      "title": "Tatva AI: References and moodboards",
+      "area": "Room photo and Tatva AI",
       "own_switch": true,
       "staging": "off",
       "production": "off"

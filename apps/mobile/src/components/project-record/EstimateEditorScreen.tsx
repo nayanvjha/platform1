@@ -356,7 +356,13 @@ export function EstimateEditorScreen({ id }: { id: string }) {
       toast(EDITOR.fillAdded(Math.max(0, e.lines.length - before)));
     } catch (err) {
       const prob = recordProblemOf(err);
-      toast(prob.kind === 'not_found' ? notFound : EDITOR.fillFailed);
+      toast(
+        prob.kind === 'not_found'
+          ? notFound
+          : prob.kind === 'plan_not_scaled'
+            ? EDITOR.fillPlanUnscaled
+            : EDITOR.fillFailed,
+      );
     } finally {
       setBusy(false);
     }

@@ -1,8 +1,14 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { goldenPlanFixtures } from './plan-fixtures';
-import { compareBaselines, runBaseline, stableJson, type BaselineReport } from './run-baseline';
+import {
+  angledPlanFixtures,
+  compareBaselines,
+  runBaseline,
+  stableJson,
+  type BaselineReport,
+} from './run-baseline';
 
 /**
  * PS-01: the Plan Studio regression baseline. The committed report is
@@ -24,10 +30,16 @@ describe('PS-01 baseline report', () => {
     expect(Object.keys(parsed)).toEqual([...Object.keys(parsed)].sort());
   });
 
-  it('covers the benchmark home and every golden plan', () => {
+  it('covers the benchmark home, every golden plan file and the angled plans', () => {
     const ids = (JSON.parse(first) as BaselineReport).plans.map((p) => p.plan_id);
     expect(ids).toContain('benchmark-home');
-    for (const f of goldenPlanFixtures()) expect(ids).toContain(f.name);
+    for (const f of [...goldenPlanFixtures(), ...angledPlanFixtures()])
+      expect(ids).toContain(f.name);
+    // AC-2: counted against the files, so a golden plan cannot be left out of the list.
+    const golden = readdirSync(join(__dirname, '..', '__golden__')).filter(
+      (f) => f.endsWith('.json') && !f.endsWith('.solid-ops.json'),
+    );
+    expect(ids).toHaveLength(golden.length + angledPlanFixtures().length + 1);
   });
 
   it('compare: passes on identical input and lists a deleted wall, a new rule and an export change', () => {
@@ -51,7 +63,20 @@ describe('PS-01 baseline report', () => {
   it('matches the committed baseline (CI gate; refresh only with a reason)', () => {
     if (process.env.PS_BASELINE_WRITE === '1') writeFileSync(FILE, first);
     expect(existsSync(FILE)).toBe(true);
-    const committed = JSON.parse(readFileSync(FILE, 'utf8')) as BaselineReport;
+    // FR-3: the report as a file, with when and where it was made kept outside the compared body.
+    if (process.env.PS_BASELINE_REPORT)
+      writeFileSync(
+        process.env.PS_BASELINE_REPORT,
+        stableJson({
+          commit: process.env.GITHUB_SHA ?? 'local',
+          date: new Date().toISOString(),
+          node: process.version,
+          report: JSON.parse(first),
+        }),
+      );
+    // FR-4: `PS_BASELINE_COMPARE=<file>` compares with another report instead of the committed one.
+    const against = process.env.PS_BASELINE_COMPARE ?? FILE;
+    const committed = JSON.parse(readFileSync(against, 'utf8')) as BaselineReport;
     const changes = existsSync(CHANGES) ? readFileSync(CHANGES, 'utf8') : '';
     expect(compareBaselines(committed, JSON.parse(first) as BaselineReport, changes)).toEqual([]);
   });

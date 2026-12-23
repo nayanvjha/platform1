@@ -1,6 +1,11 @@
 'use client';
 
-import type { PlanReviewDetail, ReviewOutcome } from '@tatva/contracts';
+import {
+  planGateRefusalOf,
+  type PlanGateRefusal,
+  type PlanReviewDetail,
+  type ReviewOutcome,
+} from '@tatva/contracts';
 import { REVIEW_COPY } from '@tatva/design';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
@@ -9,6 +14,7 @@ import { Modal } from '../Modal';
 import styles from '../studio.module.css';
 import { reviewerDetail } from './review-client';
 import { ValidationReport } from './ValidationReport';
+import { GateRefusal } from './GateRefusal';
 
 /**
  * DS-054 item 7 (BF-141): the reviewer's web workspace for one request. The named version only:
@@ -154,16 +160,20 @@ function SubmitDialog({
   const [summary, setSummary] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState('');
+  const [refusal, setRefusal] = useState<PlanGateRefusal | null>(null);
   const submit = async () => {
     const res = await memberFetch(`/plan-reviews/${detail.review.id}/submit`, PlanReviewSummary, {
       method: 'POST',
       body: { outcome, summary: summary.trim(), confirm: true },
     });
+    const gate = res.ok ? null : planGateRefusalOf(res.details);
+    setRefusal(gate);
     if (res.ok) onDone();
-    else
+    else if (!gate)
       setError(
         res.code === 'PLAN_REVIEW_NOT_ELIGIBLE' ? REVIEW_COPY.notEligible : 'Not sent: try again',
       );
+    else setError('');
   };
   return (
     <Modal open={open} onClose={onClose} title="Submit review">
@@ -198,6 +208,7 @@ function SubmitDialog({
         <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />{' '}
         {CONFIRM_SENTENCE}
       </label>
+      {refusal ? <GateRefusal refusal={refusal} /> : null}
       {error ? (
         <p role="alert" className={styles.notice}>
           {error}

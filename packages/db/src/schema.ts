@@ -1175,6 +1175,22 @@ export const homeProjectStepDismissals = pgTable(
   },
   (t) => [primaryKey({ columns: [t.homeProjectId, t.userId, t.stepId] })],
 );
+
+/** INT-07 (0385): a journey stage marked "Not needed", for the whole project. */
+export const homeProjectStageSkips = pgTable(
+  'home_project_stage_skips',
+  {
+    homeProjectId: uuid('home_project_id')
+      .notNull()
+      .references(() => homeProjects.id, { onDelete: 'cascade' }),
+    stageKey: text('stage_key').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.homeProjectId, t.stageKey] })],
+);
 /** 0271 (HZ-09): the structured facts of a consultation request on a conversation. */
 export const consultationRequests = pgTable('consultation_requests', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -2400,6 +2416,9 @@ export const HZ_08_SHORTLIST_TABLES = ['project_shortlist'] as const;
 /** Tables created by migration 0240 (UX-04, the Home next-step card). */
 export const UX_04_NEXT_STEP_TABLES = ['home_project_step_dismissals'] as const;
 
+/** Tables created by migration 0385 (INT-07, the project journey). */
+export const INT_07_JOURNEY_TABLES = ['home_project_stage_skips'] as const;
+
 /** Tables created by migration 0251 (MB-08, Suggest with Tatva AI on a moodboard). */
 export const MB_08_ASSIST_TABLES = ['canvas_assist_runs'] as const;
 
@@ -2515,7 +2534,45 @@ export const shopPreferences = pgTable('shop_preferences', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+/** 0395 (INT-02): Tatva AI pictures and products chosen for a home project. */
+export const INT_02_SELECTION_TABLES = ['project_ai_selections'] as const;
+
+export const projectAiSelections = pgTable('project_ai_selections', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  homeProjectId: uuid('home_project_id').notNull(),
+  assetId: uuid('asset_id').notNull(),
+  roomKey: text('room_key'),
+  roomName: text('room_name').notNull(),
+  role: text('role').notNull(),
+  sourceRunId: uuid('source_run_id'),
+  labelKey: text('label_key'),
+  note: text('note'),
+  noteBy: uuid('note_by'),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  removedAt: tstz('removed_at'),
+});
+
+/** 0397: Tatva AI's own reading of the built-in sample rooms. No member data. */
+export const SAMPLE_ROOM_TABLES = ['sample_room_readings'] as const;
+
+export const sampleRoomReadings = pgTable(
+  'sample_room_readings',
+  {
+    sha256: text('sha256').notNull(),
+    stage: text('stage').notNull(),
+    promptVersion: text('prompt_version').notNull(),
+    provider: text('provider').notNull(),
+    modelId: text('model_id').notNull(),
+    answer: jsonb('answer').notNull(),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.sha256, t.stage, t.promptVersion, t.provider, t.modelId] })],
+);
+
 export const ALL_TABLES = [
+  ...SAMPLE_ROOM_TABLES,
+  ...INT_02_SELECTION_TABLES,
   ...AI_09_SHOP_TABLES,
   ...PT_10_RIGHTS_TABLES,
   ...M1_TABLES,
@@ -2607,6 +2664,7 @@ export const ALL_TABLES = [
   ...HZ_05_REVIEWS_TABLES,
   ...HZ_08_SHORTLIST_TABLES,
   ...UX_04_NEXT_STEP_TABLES,
+  ...INT_07_JOURNEY_TABLES,
   ...MB_08_ASSIST_TABLES,
   ...MB_03_CUTOUT_TABLES,
   ...PT_08_PUBLICATION_TABLES,
@@ -3122,6 +3180,8 @@ export const homeProjects = pgTable('home_projects', {
   design: jsonb('design'),
   /** HZ-09 (0271): answers the owner chose to keep from a consultation request. */
   requestBrief: jsonb('request_brief'),
+  /** INT-07 (0385): the owner's answers where a quote and the budget band disagree. */
+  budgetDecisions: jsonb('budget_decisions'),
   archivedAt: tstz('archived_at'),
   /** G-10 (0073): the cover and the list order. */
   coverFileId: uuid('cover_file_id').references(() => files.id, { onDelete: 'set null' }),
@@ -3394,6 +3454,8 @@ export const projects = pgTable('projects', {
   }),
   acceptedEstimateVersion: integer('accepted_estimate_version'),
   acceptedAt: tstz('accepted_at'),
+  /** INT-06 (0385): the homeowner put the start checklist away. */
+  startChecklistDismissedAt: tstz('start_checklist_dismissed_at'),
   closedAt: tstz('closed_at'),
   cancelledAt: tstz('cancelled_at'),
   cancelReason: text('cancel_reason'),
@@ -3426,6 +3488,8 @@ export const projectEstimates = pgTable(
     totalPaise: bigint('total_paise', { mode: 'number' }).notNull().default(0),
     sentAt: tstz('sent_at'),
     decidedAt: tstz('decided_at'),
+    /** INT-05 (0385): the homeowner's words when they decline. Cleared with their account. */
+    declineReason: text('decline_reason'),
     decidedByUserId: uuid('decided_by_user_id').references(() => users.id),
     createdAt: tstz('created_at').notNull().defaultNow(),
     updatedAt: tstz('updated_at').notNull().defaultNow(),
@@ -4307,6 +4371,10 @@ export const siteMeasurements = pgTable('site_measurements', {
   measuredMm: integer('measured_mm').notNull(),
   note: text('note'),
   createdAt: tstz('created_at').notNull().defaultNow(),
+  /** PS-03 (0230): `inside_face` or `centre_line_legacy`; null is a legacy reading. */
+  basis: text('basis'),
+  /** PS-03 (0230): the closed room an inside-face reading was taken from. */
+  roomId: text('room_id'),
 });
 
 /** BF-141 / DS-055 (0058): the photos of a measurement (`site_photo` files). */
@@ -4510,6 +4578,8 @@ export const workspaceReferences = pgTable('workspace_references', {
   analysisStatus: text('analysis_status').notNull().default('pending'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
+  /** AI-07: the idea or moodboard item the picture was taken from (ids only). */
+  source: jsonb('source'),
 });
 
 /** One region or whole-image edit of a version (P09). */

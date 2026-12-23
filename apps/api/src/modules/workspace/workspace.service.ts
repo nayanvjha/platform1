@@ -1018,6 +1018,18 @@ export class WorkspaceService {
     return this.payload(actor, await this.own(actor, projectId));
   }
 
+  /** AI-07: `POST /workspace/projects/:id/references/from-moodboard`: 201 with the project. */
+  async addMoodboardReferences(
+    actor: UserActor,
+    projectId: string,
+    body: unknown,
+  ): Promise<WorkspaceProject> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    await this.references.addFromMoodboard(actor, projectId, body);
+    return this.payload(actor, await this.own(actor, projectId));
+  }
+
   /** `PATCH /workspace/projects/:id/references/:refId`: 200 with the project. */
   async patchReference(
     actor: UserActor,
@@ -1447,6 +1459,7 @@ export class WorkspaceService {
     const seedSupported = rows.some((r) => r.seed !== null) ? await this.seedSupported() : false;
     // AI-04: each run states its own job, from its stored spec (never from today's settings).
     const jobsOn = await this.answersJobs();
+    const saysCopied = await this.references.answersSources();
     return rows.map((r) => {
       const progress = json<Record<string, unknown>>(r.progress) ?? {};
       const output = json<Record<string, unknown>>(r.output) ?? {};
@@ -1513,6 +1526,9 @@ export class WorkspaceService {
           WORKSPACE_MAX_REFERENCES,
           Math.max(0, Number(params.references_as_words ?? 0) || 0),
         ),
+        ...(saysCopied && notes.includes('copied_reference')
+          ? { copied_reference: true as const }
+          : {}),
         created_at: iso(r.created_at),
       };
     });
@@ -1595,6 +1611,7 @@ export class WorkspaceService {
       this.scenes.state(),
       this.answersJobs(),
     ]);
+    const withReferenceSource = await this.references.answersSources();
     const sceneProjects = sceneState === 'on' ? await this.scenes.list(actor.userId, row.id) : [];
     const versions = meta ? withMeta(timeline.items, meta) : timeline.items;
     return {
@@ -1605,7 +1622,10 @@ export class WorkspaceService {
       source_file_id: row.source_file_id,
       versions: sources ? withSource(versions, sources) : versions,
       runs,
-      references: referencesState === 'off' ? [] : references.map(toWorkspaceReference),
+      references:
+        referencesState === 'off'
+          ? []
+          : references.map((r) => toWorkspaceReference(r, withReferenceSource)),
       turns: chatState === 'off' ? [] : turns,
       uses,
       limits,

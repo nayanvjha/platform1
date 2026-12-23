@@ -1,6 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   AI_ACTIVE_STATUSES,
+  AI_USAGE_CAPABILITIES,
+  AI_USAGE_RUNS,
+  runUses,
+  type AiMemberUsage,
   type AiRun,
   type AiRunList,
   type AiRunOutput,
@@ -207,6 +211,62 @@ export class AiRunsService {
                   AND EXISTS (SELECT 1 FROM ai_run_outputs o WHERE o.run_id = r.id AND o.kept)))
        ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit}`;
     return this.summaries(rows);
+  }
+
+  /**
+   * AI-10 (`GET /ai/usage`): the caller's newest picture runs and whether each used something. The
+   * typical time is the median over everybody's good runs: a duration only, no run or person in it.
+   */
+  async usage(actor: UserActor): Promise<AiMemberUsage> {
+    const caps = pgArray([...AI_USAGE_CAPABILITIES]);
+    const [runs, typical] = await Promise.all([
+      this.db.sql<
+        {
+          id: string;
+          capability: AiMemberUsage['runs'][number]['capability'];
+          status: string;
+          created_at: Date | string;
+          started_at: Date | string | null;
+          returned: boolean;
+          surface_steps: number;
+        }[]
+      >`
+        SELECT id, capability::text AS capability, status::text AS status, created_at, started_at,
+               (coalesce(output->>'usage_returned', '') = 'true'
+                 OR coalesce(progress->>'use_returned', '') = 'true') AS returned,
+               CASE WHEN jsonb_typeof(params->'surface_steps') = 'array'
+                    THEN jsonb_array_length(params->'surface_steps') ELSE 0 END AS surface_steps
+          FROM ai_runs
+         WHERE user_id = ${actor.userId} AND deleted_at IS NULL
+           AND capability::text = ANY (${caps}::text[])
+         ORDER BY created_at DESC, id DESC LIMIT ${AI_USAGE_RUNS}`,
+      this.db.sql<{ capability: AiMemberUsage['typical'][number]['capability']; ms: number }[]>`
+        SELECT capability, percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms)::float8 AS ms
+          FROM (SELECT capability::text AS capability, latency_ms,
+                       row_number() OVER (PARTITION BY capability ORDER BY created_at DESC) AS n
+                  FROM ai_runs
+                 WHERE status = 'done' AND latency_ms > 0
+                   AND created_at > now() - interval '30 days'
+                   AND capability::text = ANY (${caps}::text[])) r
+         WHERE n <= 50 GROUP BY capability HAVING count(*) >= 10`,
+    ]);
+    return {
+      typical: typical.map((t) => ({
+        capability: t.capability,
+        seconds: Math.max(5, Math.round(Number(t.ms) / 5000) * 5),
+      })),
+      runs: runs.map((r) => ({
+        run_id: r.id,
+        capability: r.capability,
+        at: iso(r.created_at),
+        use: (AI_ACTIVE_STATUSES as readonly string[]).includes(r.status)
+          ? 'pending'
+          : r.returned || !r.started_at
+            ? 'returned'
+            : 'used',
+        uses: runUses(r.capability, { surface_steps: Array(Number(r.surface_steps)).fill(null) }),
+      })),
+    };
   }
 
   private async summaries(rows: SummaryRow[]): Promise<AiRunSummary[]> {

@@ -14,6 +14,11 @@ on:
   schedule:
     - cron: '30 */3 * * *'
   workflow_dispatch:
+    inputs:
+      only_waiting:
+        description: Run only the web specs still waiting to pass (no other suite)
+        type: boolean
+        default: false
 
 concurrency:
   # The event is in the group so the nightly run never cancels a push run on main, or the reverse.
@@ -145,7 +150,7 @@ jobs:
   static:
     name: format, build, lint, typecheck
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true'
+    if: needs.reuse.outputs.hit != 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -176,6 +181,10 @@ jobs:
       - name: No raw colours or radii in added lines
         run: RAW_COLOUR_BASE=$(git rev-parse HEAD^1) pnpm --filter @tatva/tokens exec vitest run src/no-raw-colour.test.ts
       - run: pnpm turbo run build
+      # 22 Dec 2026: every file under apps/web/e2e must run in some job (Playwright's own --list with
+      # each step's env). On every run, not only full ones: a new spec is a web-only change.
+      - name: Every web spec runs in CI
+        run: node scripts/e2e-coverage.mjs
       # Two tasks at a time: all at once starved the 7 GB runner (it "lost communication", 19 Nov 2026)
       # once the API lint needed 4 GB.
       # `--continue`: one run shows every package's errors, not only the first one's.
@@ -213,7 +222,7 @@ jobs:
     # groups together are every package except the API, the same set as before.
     name: tests (${{ matrix.label }})
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.groups != '[]'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.groups != '[]' && !inputs.only_waiting
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -285,6 +294,45 @@ jobs:
           path: ${{ runner.temp }}/smc-bench
           if-no-files-found: ignore
 
+      # PS-04: the export consistency report (GLB, IFC, DXF and SVG read back against the plan: ids,
+      # corners and the geometry hash), then 200 random homes through the same check. Both also run
+      # inside the worker tests (5 homes); this run saves the JSON.
+      - name: Export consistency report (PS-04)
+        if: matrix.group == 'worker-1'
+        env:
+          PS_CONSISTENCY_REPORT: ${{ runner.temp }}/export-consistency/consistency-report.json
+        run: pnpm --filter @tatva/worker exec vitest run test/export-consistency.test.ts
+      - name: 200 random homes through the export check (PS-04)
+        if: matrix.group == 'worker-1'
+        env:
+          PLAN_FUZZ_RUNS: '200'
+        run: pnpm --filter @tatva/worker exec vitest run test/export-consistency-random.test.ts
+      - name: Export consistency on 200 random plans (PS-04)
+        if: matrix.group == 'design'
+        env:
+          PLAN_FUZZ_RUNS: '200'
+        run: pnpm --filter @tatva/design exec vitest run src/plan/export-fuzz.test.ts
+      # PS-01: the Plan Studio baseline compared with the committed one, saved with commit and date.
+      - name: Plan Studio baseline report (PS-01)
+        if: matrix.group == 'design'
+        env:
+          PS_BASELINE_REPORT: ${{ runner.temp }}/plan-baseline-report.json
+        run: pnpm --filter @tatva/design exec vitest run src/plan/baseline/run-baseline.test.ts
+      - name: Upload the Plan Studio baseline report
+        if: ${{ !cancelled() && matrix.group == 'design' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan-baseline-report
+          path: ${{ runner.temp }}/plan-baseline-report.json
+          if-no-files-found: ignore
+      - name: Upload the export consistency report
+        if: ${{ !cancelled() && matrix.group == 'worker-1' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-consistency-report
+          path: ${{ runner.temp }}/export-consistency
+          if-no-files-found: ignore
+
       # Only main saves the Turborepo cache (PRs restore main's). Saving per PR and per job filled the
       # 10 GB repository cache, so GitHub evicted entries before any run could reuse them (0 of 23
       # tasks replayed, 18 Dec 2026). Tests still run in full on every PR.
@@ -297,7 +345,7 @@ jobs:
   api-test:
     name: API tests (shard ${{ matrix.shard }} of 8)
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.api == 'true'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.api == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -346,10 +394,11 @@ jobs:
 
   # The single required result: green only when every check job above is green.
   check:
-    name: lint, typecheck, test, build
+    # Not under its own name when only the waiting specs run: a skipped result would read as a pass.
+    name: ${{ inputs.only_waiting && 'no checks in this run' || 'lint, typecheck, test, build' }}
     runs-on: ubuntu-latest
     needs: [reuse, quick, static, packages-test, api-test]
-    if: always()
+    if: ${{ always() && !inputs.only_waiting }}
     steps:
       - name: every check job passed, or main reused a verified PR result
         env:
@@ -371,7 +420,7 @@ jobs:
   record:
     name: record the tested tree
     # Only a full PR run is a verified result for S1: a partial run (S3) skipped suites.
-    if: github.event_name == 'pull_request' && needs.reuse.outputs.full == 'true'
+    if: github.event_name == 'pull_request' && needs.reuse.outputs.full == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     needs: [reuse, check, web-e2e, web-e2e-ai, web-e2e-plan, web-e2e-3d, canvas-e2e, real-api-e2e]
     steps:
@@ -386,7 +435,7 @@ jobs:
     # Two runners (18 Dec 2026): 496 tests took 6.4 min on one runner even at 4 workers.
     name: web smoke (Playwright, part ${{ matrix.shard }} of 2)
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -436,6 +485,14 @@ jobs:
         env:
           CI: 'true'
           DIRECTORY_E2E: 'on'
+      # INT-05 to INT-07: a quote built, sent, compared and accepted, the job it starts, the project's
+      # steps and its Brain. The spec answers the reads itself. No secrets.
+      - name: Quotes, jobs and the Project Brain on the web
+        if: matrix.shard == 2
+        run: pnpm --filter @tatva/web exec playwright test e2e/quote-to-job.spec.ts --project=desktop --project=mobile
+        env:
+          CI: 'true'
+          QUOTES_E2E: 'on'
       # HZ-02 and HZ-04: the profile checklist and preview, a finished job turned into a portfolio
       # project, and the client's answer to the request. No secrets.
       - name: Profile checklist and portfolio import on the web
@@ -457,7 +514,7 @@ jobs:
   web-e2e-ai:
     name: web Tatva AI workspace (Playwright)
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -506,7 +563,7 @@ jobs:
   web-e2e-plan:
     name: web Plan Studio (Playwright)
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -529,11 +586,12 @@ jobs:
       - name: Install Chromium for Playwright, retried because apt mirrors fail now and then
         run: for i in 1 2 3; do pnpm --filter @tatva/web exec playwright install --with-deps chromium && exit 0; sleep $((i * 15)); done; exit 1
       - name: Beginner suite (Plan Studio)
-        run: pnpm --filter @tatva/web exec playwright test --project=plan-beginner-desktop --project=plan-beginner-tablet --project=plan-beginner-phone
+        run: pnpm --filter @tatva/web exec playwright test --project=plan-beginner-desktop --project=plan-beginner-tablet --project=plan-beginner-phone --project=plan-upload-to-project
         env:
           CI: 'true'
           PLAN_STUDIO_E2E: 'on'
           PLAN_BEGINNER_E2E: 'on'
+          PLAN_UPLOAD_E2E: 'on'
       - name: Upload the beginner suite report
         if: failure()
         uses: actions/upload-artifact@v4
@@ -550,6 +608,14 @@ jobs:
         env:
           CI: 'true'
           PLAN_STUDIO_E2E: 'on'
+      # PS-02, PS-04, PS-05: an unscaled plan shows no sizes, an export says if it matches the plan, a
+      # refused step says what to fix. The three switches are on in the stub only. No secrets.
+      - name: Scale, export and approval checks (Plan Studio)
+        run: pnpm --filter @tatva/web exec playwright test --project=plan-gates
+        env:
+          CI: 'true'
+          PLAN_STUDIO_E2E: 'on'
+          PLAN_GATES_E2E: 'on'
       # AHS-P05.2 to P05.5: the web 3D editor (selection, move and turn handles, the object
       # inspector, measure and clearances) at 1440, 1024 and 768, on the third test server (port
       # 3011, `editor_3d` on from the stub's stored switch). Stub API only; no secrets. Screenshots
@@ -561,7 +627,7 @@ jobs:
     # 56 s each across 4 workers, 7.0 min on one runner.
     name: web 3D editor (Playwright, ${{ matrix.project }})
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.web == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -610,7 +676,7 @@ jobs:
   canvas-e2e:
     name: canvas UI (Playwright)
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.canvas == 'true'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.canvas == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -691,13 +757,185 @@ jobs:
           path: ${{ runner.temp }}/smc-bench
           if-no-files-found: ignore
 
+  # 22 Dec 2026: the specs below ran in no job and have not passed yet. They run only by hand, with
+  # `only_waiting` on. Not on the schedule: a scheduled run is on main's head commit, and Railway
+  # skips a deploy when that commit's checks are red. Each moves to pull requests once it passes on
+  # main; until then scripts/e2e-coverage.mjs prints it as waiting on every run.
+  web-e2e-plan-rest:
+    name: web Plan Studio, waiting (${{ matrix.name }})
+    needs: reuse
+    if: github.event_name == 'workflow_dispatch' && inputs.only_waiting
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # Which switches each file needs comes from its header and playwright.config.ts.
+        # Generator v2 is on in production, and APP_ENV=test does not turn it on by itself.
+        include:
+          - name: walks
+            simple: ''
+            v2: 'on'
+            shard: 1/1
+            extra: ''
+            projects: >-
+              --project=plan-a11y --project=plan-behaviour --project=plan-boq --project=plan-floors --project=plan-generator-v2 --project=plan-multi-floor --project=plan-site --project=plan-touch --project=plan-furniture --project=plan-furniture-tablet --project=plan-furniture-phone --project=plan-furniture-catalogue --project=plan-phone-3d
+          - name: simple
+            simple: 'on'
+            v2: 'on'
+            shard: 1/1
+            extra: ''
+            projects: >-
+              --project=plan-account-save --project=plan-account-save-phone --project=plan-confirm --project=plan-confirm-phone --project=plan-conversation --project=plan-conversation-phone --project=plan-durable-save --project=plan-durable-save-phone --project=plan-home --project=plan-home-phone --project=plan-modes --project=plan-modes-phone --project=plan-requirements --project=plan-requirements-phone --project=plan-review --project=plan-share --project=plan-share-phone
+          - name: simple and generator v2, part 1 of 3
+            simple: 'on'
+            v2: 'on'
+            shard: 1/3
+            extra: ''
+            projects: >-
+              --project=plan-3d --project=plan-3d-phone --project=plan-compare-3d --project=plan-compare-3d-phone --project=plan-checks-simple --project=plan-estimate --project=plan-estimate-bands --project=plan-rule-provenance --project=plan-vastu --project=plan-vastu-phone --project=plan-vastu-edit --project=plan-vastu-edit-phone --project=plan-furniture-words --project=plan-furniture-words-phone --project=plan-model-path --project=plan-pack --project=plan-simple-actions --project=plan-simple-edits --project=plan-simple-options --project=plan-simple-options-phone --project=plan-simple-phone-375 --project=plan-simple-phone-pixel --project=plan-simple-safety --project=plan-simple-workspace --project=plan-phone-375 --project=plan-phone-390 --project=plan-phone-412 --project=plan-beginner-768 --project=plan-beginner-1440
+          - name: simple and generator v2, part 2 of 3
+            simple: 'on'
+            v2: 'on'
+            shard: 2/3
+            extra: ''
+            projects: >-
+              --project=plan-3d --project=plan-3d-phone --project=plan-compare-3d --project=plan-compare-3d-phone --project=plan-checks-simple --project=plan-estimate --project=plan-estimate-bands --project=plan-rule-provenance --project=plan-vastu --project=plan-vastu-phone --project=plan-vastu-edit --project=plan-vastu-edit-phone --project=plan-furniture-words --project=plan-furniture-words-phone --project=plan-model-path --project=plan-pack --project=plan-simple-actions --project=plan-simple-edits --project=plan-simple-options --project=plan-simple-options-phone --project=plan-simple-phone-375 --project=plan-simple-phone-pixel --project=plan-simple-safety --project=plan-simple-workspace --project=plan-phone-375 --project=plan-phone-390 --project=plan-phone-412 --project=plan-beginner-768 --project=plan-beginner-1440
+          - name: simple and generator v2, part 3 of 3
+            simple: 'on'
+            v2: 'on'
+            shard: 3/3
+            extra: ''
+            projects: >-
+              --project=plan-3d --project=plan-3d-phone --project=plan-compare-3d --project=plan-compare-3d-phone --project=plan-checks-simple --project=plan-estimate --project=plan-estimate-bands --project=plan-rule-provenance --project=plan-vastu --project=plan-vastu-phone --project=plan-vastu-edit --project=plan-vastu-edit-phone --project=plan-furniture-words --project=plan-furniture-words-phone --project=plan-model-path --project=plan-pack --project=plan-simple-actions --project=plan-simple-edits --project=plan-simple-options --project=plan-simple-options-phone --project=plan-simple-phone-375 --project=plan-simple-phone-pixel --project=plan-simple-safety --project=plan-simple-workspace --project=plan-phone-375 --project=plan-phone-390 --project=plan-phone-412 --project=plan-beginner-768 --project=plan-beginner-1440
+          - name: timings
+            simple: ''
+            v2: ''
+            shard: 1/1
+            extra: '--workers=1'
+            projects: >-
+              --project=plan-perf --project=plan-load
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache/restore@v4
+        with:
+          path: .turbo/cache
+          key: turbo-web-e2e-plan-${{ github.sha }}
+          restore-keys: |
+            turbo-web-e2e-plan-
+            turbo-web-e2e-
+            turbo-static-
+      - run: pnpm turbo run build --filter=@tatva/web
+      - name: Install Chromium for Playwright, retried because apt mirrors fail now and then
+        run: for i in 1 2 3; do pnpm --filter @tatva/web exec playwright install --with-deps chromium && exit 0; sleep $((i * 15)); done; exit 1
+      - name: Plan Studio specs (${{ matrix.name }})
+        run: pnpm --filter @tatva/web exec playwright test ${{ matrix.projects }} --shard=${{ matrix.shard }} ${{ matrix.extra }}
+        env:
+          CI: 'true'
+          PLAN_STUDIO_E2E: 'on'
+          PLAN_STUDIO_SIMPLE_E2E: ${{ matrix.simple }}
+          PLAN_GENERATOR_V2_E2E: ${{ matrix.v2 }}
+          # Walks that skip unless asked for by name.
+          PLAN_A11Y: '1'
+          PLAN_BEHAVIOUR: '1'
+          PLAN_BOQ_WALK: '1'
+          PLAN_FLOORS: '1'
+          PLAN_GENERATOR_V2_WALK: '1'
+          PLAN_LOAD: '1'
+          PLAN_MULTI_FLOOR_WALK: '1'
+          PLAN_PERF: '1'
+          PLAN_SITE: '1'
+          PLAN_TOUCH: '1'
+      - name: Upload the Plan Studio report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan-waiting-report-${{ strategy.job-index }}
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report
+          if-no-files-found: ignore
+
+  web-e2e-opt-in:
+    name: web opt-in specs, waiting
+    needs: reuse
+    if: github.event_name == 'workflow_dispatch' && inputs.only_waiting
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache/restore@v4
+        with:
+          path: .turbo/cache
+          key: turbo-web-e2e-opt-in-${{ github.sha }}
+          restore-keys: |
+            turbo-web-e2e-opt-in-
+            turbo-web-e2e-
+            turbo-static-
+      - run: pnpm turbo run build --filter=@tatva/web --filter=@tatva/realtime
+      - name: Install Chromium for Playwright, retried because apt mirrors fail now and then
+        run: for i in 1 2 3; do pnpm --filter @tatva/web exec playwright install --with-deps chromium && exit 0; sleep $((i * 15)); done; exit 1
+      - name: Canvas templates and labels
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @tatva/web exec playwright test e2e/canvas-templates.spec.ts e2e/smc-labels.spec.ts --project=desktop
+        env:
+          CI: 'true'
+          CANVAS_E2E: 'on'
+      - name: Canvas polish
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @tatva/web exec playwright test e2e/canvas-polish.spec.ts --project=desktop
+        env:
+          CI: 'true'
+          CANVAS_E2E: 'on'
+          CANVAS_POLISH: 'on'
+      - name: Project spine
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @tatva/web exec playwright test e2e/project-spine.spec.ts --project=desktop
+        env:
+          CI: 'true'
+          SPINE_E2E: 'on'
+      - name: Home journey card
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @tatva/web exec playwright test e2e/project-journey.spec.ts --project=desktop
+        env:
+          CI: 'true'
+          SPINE_E2E: 'on'
+          JOURNEY_E2E: 'on'
+      - name: Share links, with the shared plan page
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @tatva/web exec playwright test e2e/share-links.spec.ts --project=desktop
+        env:
+          CI: 'true'
+          PLAN_STUDIO_E2E: 'on'
+      - name: Upload the opt-in report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opt-in-specs-report
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report
+          if-no-files-found: ignore
+
   # W0.07: five flows (sign in, plan save and restore, estimate accept, share link, export) against
   # the real API and worker on a temporary database, Valkey and the S3 stand-in. No stub, no secret:
   # the test sign-in code, the fake Tatva AI adapter and test-only S3 identities.
   real-api-e2e:
     name: real API flows (Playwright)
     needs: reuse
-    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.realapi == 'true'
+    if: needs.reuse.outputs.hit != 'true' && needs.reuse.outputs.realapi == 'true' && !inputs.only_waiting
     runs-on: ubuntu-latest
     services:
       postgres:

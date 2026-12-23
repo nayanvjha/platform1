@@ -11,8 +11,15 @@ export const designerSamplePath = (file: string) =>
   `${DESIGNER_PATH}?sample=${encodeURIComponent(file)}`;
 export const designerLookPath = (slug: string) =>
   `${DESIGNER_PATH}?look=${encodeURIComponent(slug)}`;
+/** AI-07: a design that offers this moodboard's or idea's pictures as references. */
+export const designerMoodboardPath = (documentId: string) =>
+  `${DESIGNER_PATH}?moodboard=${encodeURIComponent(documentId)}`;
+export const designerIdeaPath = (ideaId: string) =>
+  `${DESIGNER_PATH}?idea=${encodeURIComponent(ideaId)}`;
 /** AI-03: the looks gallery (`mvx_ai_looks`). */
 export const LOOKS_PATH = '/studio/ai/looks';
+/** AI-10: the allowance and recent runs (`mvx_ai_allowance`). */
+export const USAGE_PATH = '/studio/ai/usage';
 export const DESIGNER_RESUME_PATH = `${DESIGNER_PATH}?resume=1`;
 /** Where the browser remembers the design and step to resume (24 hours, ids only, no words). */
 export const DESIGNER_DRAFT_KEY = 'tatva:designer-draft';

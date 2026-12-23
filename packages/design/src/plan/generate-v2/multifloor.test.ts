@@ -144,6 +144,22 @@ describe('multi-floor homes (DS-021)', () => {
     }
   });
 
+  it('a duplex whose only upstairs bedroom moves down for elders says to add one upstairs', () => {
+    const r = generatePlansMultiFloor({
+      brief: {
+        ...base,
+        priorities: ['elders'],
+        kind: 'duplex',
+        floors: [fl(0, 1, 'closed'), fl(1, 1, 'none')],
+      },
+      site: null,
+    });
+    if (r.ok) throw new Error('expected a refusal');
+    expect(r.suggestion).toBe(
+      'The first floor has no bedroom. Add one there, or plan fewer floors.',
+    );
+  });
+
   it('a G+2 has three levels, two stairs and two linked openings', () => {
     const r = generatePlansMultiFloor({
       brief: {

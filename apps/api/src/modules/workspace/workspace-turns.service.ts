@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { WORKSPACE_TURN_TOOLS_MARKER, stripPii, type AiRegistry, type JsonSchema } from '@tatva/ai';
 import {
+  EDIT_LOCKED_LIGHT_REASON,
+  OBJECT_EDIT_COPY,
   AiProviderError,
   CHAT_CONTEXT_TURNS,
   ChatFigure,
@@ -218,6 +220,8 @@ const apiFailure = (err: unknown): { code: ToolFailure; reset_at?: string } | nu
       };
     case 'AI_CONSENT_REQUIRED':
       return { code: 'consent' };
+    case 'INVALID_STATE':
+      return details.reason === EDIT_LOCKED_LIGHT_REASON ? { code: 'locked_light' } : null;
     case 'VALIDATION_FAILED':
     case 'NOT_FOUND':
     case 'AI_INPUT_NOT_ALLOWED':
@@ -917,6 +921,8 @@ export class WorkspaceTurnsService {
             };
             // AI-08: the member's app confirms first: store exactly this, queue nothing.
             if (body.hold_spend) {
+              if (request.kind === 'lighting')
+                await this.edits.assertLightOpen(actor.userId, project.id, base!.id);
               hold.held = {
                 kind: 'edit',
                 base_version_id: base!.id,
@@ -1210,6 +1216,10 @@ export class WorkspaceTurnsService {
         failure_code: code,
         use_returned: true,
       });
+      // Locked after it was planned: the plan's words give way to the reason.
+      if (code === 'locked_light')
+        await this.db.sql`
+          UPDATE workspace_turns SET text = ${OBJECT_EDIT_COPY.lockedLight} WHERE id = ${turnId}`;
       if (!f) throw err;
     }
     this.logger.log(

@@ -47,6 +47,7 @@ export type CreateChoiceId =
   | 'moodboard'
   | 'professional'
   | 'plan'
+  | 'upload_plan'
   | 'continue'
   | 'start_project'
   | 'board'
@@ -110,6 +111,17 @@ export function createChoices(
   };
   // MB-01: with the one Moodboard entry on, the start sheet opens over the Moodboards list.
   const moodboardEntry = featureOn(f, 'mvx_moodboard_entry') && featureOn(f, 'canvas_phone');
+  // PS-06 (FR-1): the upload itself is done on a computer; the choice opens that hand-over.
+  const upload: CreateChoice | null =
+    featureOn(f, 'mvx_plan_upload_in_project') && featureOn(f, 'plan_app_viewer')
+      ? {
+          id: 'upload_plan',
+          icon: 'file-upload',
+          title: SHELL.choices.uploadPlan.title,
+          body: SHELL.choices.uploadPlan.body,
+          route: '/plans/upload',
+        }
+      : null;
   if (role === 'professional') {
     add({
       id: 'portfolio',
@@ -142,6 +154,7 @@ export function createChoices(
         body: SHELL.choices.planPro.body,
       }),
     );
+    add(upload);
     if (ctx.latestJob)
       add({
         id: 'continue_job',
@@ -192,6 +205,7 @@ export function createChoices(
       body: SHELL.choices.plan.body,
     }),
   );
+  add(upload);
   if (ctx.latestProject)
     add({
       id: 'continue',

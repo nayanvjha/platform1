@@ -1,0 +1,912 @@
+import {
+  overOptions,
+  blankDraftLine,
+  draftSaver,
+  GST_STATES,
+  lineTaxFrom,
+  lineTaxValue,
+  QUOTE_BUILDER_WORDS as B,
+  QUOTE_WORDS as Q,
+  sendProblems,
+  withMethod,
+  type DraftFeeOption,
+  type DraftSaveState,
+  type PricedDraftLine,
+  type QuoteDocument,
+  type QuoteDraft,
+  type QuoteDraftBody,
+  type RateLibrary,
+} from '@tatva/contracts';
+import { uuidV4 } from '@tatva/core';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { ApiError } from '@/lib/api';
+import { useIsOffline } from '@/lib/connection';
+import { jobHref } from '@/lib/project-routes';
+import { projectRecordApi } from '@/lib/project-record';
+import { quoteDraftStore, sameBase, type KeptQuote } from '@/lib/quote-draft-store';
+import { proQuoteApi } from '@/lib/quotes';
+import { color, space } from '@/theme';
+import { Button } from '../Button';
+import { BottomSheet, useToast } from '../Overlays';
+import { todayIst } from '../project-record/milestone-api';
+import { dateInWords } from '../project-record/milestone-copy';
+import { DateField } from '../project-record/MilestoneParts';
+import { PushedScreen } from '../PushedScreen';
+import { Select } from '../Select';
+import { ErrorState, Skeleton } from '../states/StateKit';
+import { Text } from '../Text';
+import { TextField } from '../TextField';
+import {
+  DiscountFields,
+  MethodSelect,
+  NumberField,
+  RupeesField,
+  TaxSelect,
+  unitsFor,
+  UnitSelect,
+} from './fields';
+import { AmountRow } from './QuoteDocumentView';
+
+const SAVE_AFTER_MS = 1_000;
+const daysOn = (iso: string, n: number) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+type Open =
+  | { kind: 'ready'; draft: QuoteDraft; kept: KeptQuote | null }
+  | { kind: 'changed'; draft: QuoteDraft; kept: KeptQuote };
+
+/**
+ * INT-05 FR-3 to FR-5, FR-9 and FR-10 (switch `quotation_studio`): the professional builds, checks
+ * and sends one job's quote. What is typed is kept on the phone until Tatva has it, and the page says
+ * which of the two is true. Every figure shown is the server's.
+ */
+export function QuoteBuilderScreen({ id }: { id: string }) {
+  const [open, setOpen] = useState<Open | 'failed' | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const kept = await quoteDraftStore.read(id);
+      try {
+        const draft = await proQuoteApi.draft(id);
+        if (!live) return;
+        if (!kept || sameBase(kept, draft)) return setOpen({ kind: 'ready', draft, kept });
+        setOpen({ kind: 'changed', draft, kept });
+      } catch (e) {
+        if (!live) return;
+        // Without a connection the kept work opens; a refusal from Tatva is never covered by it.
+        const refused = e instanceof ApiError;
+        setOpen(kept && !refused ? { kind: 'ready', draft: kept.draft, kept } : 'failed');
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [id, tick]);
+  const back = useCallback(
+    () => (router.canGoBack() ? router.back() : router.replace('/pro/quotes')),
+    [],
+  );
+  if (open === null)
+    return (
+      <PushedScreen title={B.title} onBack={back}>
+        <Skeleton preset="lines" lines={8} />
+      </PushedScreen>
+    );
+  if (open === 'failed')
+    return (
+      <PushedScreen title={B.title} onBack={back}>
+        <ErrorState
+          title={B.title}
+          message={Q.loadFailed}
+          onRetry={() => {
+            setOpen(null);
+            setTick((n) => n + 1);
+          }}
+        />
+      </PushedScreen>
+    );
+  if (open.kind === 'changed')
+    return (
+      <PushedScreen title={B.title} onBack={back}>
+        <View style={styles.section} testID="quote-two-copies">
+          <Text variant="title3" accessibilityRole="header">
+            This quote changed somewhere else
+          </Text>
+          <Text variant="body">
+            This phone holds changes that Tatva does not have. Choose which copy to go on with. The
+            other is not kept.
+          </Text>
+          <Button
+            label="Use the copy on this phone"
+            onPress={() => setOpen({ ...open, kind: 'ready' })}
+          />
+          <Button
+            label="Use the copy on Tatva"
+            variant="secondary"
+            onPress={() => {
+              quoteDraftStore.clear(id);
+              setOpen({ kind: 'ready', draft: open.draft, kept: null });
+            }}
+          />
+        </View>
+      </PushedScreen>
+    );
+  return <Builder id={id} draft={open.draft} kept={open.kept} onBack={back} />;
+}
+
+const saveWords = (e: unknown): string | null => {
+  if (!(e instanceof ApiError)) return null;
+  return e.code === 'BLOCKED_TEXT'
+    ? 'Remove phone numbers and links from the names and descriptions.'
+    : 'Tatva could not save this. Check the last thing you changed.';
+};
+
+function Builder({
+  id,
+  draft,
+  kept,
+  onBack,
+}: {
+  id: string;
+  draft: QuoteDraft;
+  kept: KeptQuote | null;
+  onBack: () => void;
+}) {
+  const offline = useIsOffline();
+  const toast = useToast();
+  const [body, setBody] = useState<QuoteDraftBody>(kept?.body ?? draft.body);
+  const [fees, setFees] = useState<DraftFeeOption[]>(kept?.fees ?? draft.fee_options);
+  const [doc, setDoc] = useState<QuoteDocument | null>(draft.document);
+  const [state, setState] = useState<DraftSaveState>(kept ? 'unsaved' : 'clean');
+  const [onPhone, setOnPhone] = useState(true);
+  const [reason, setReason] = useState('');
+  const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [rates, setRates] = useState<RateLibrary | null>(null);
+  /** The part open in the sheet: `line:<key>`, `fee:<n>`, `stage:<n>`, `details` or `add`. */
+  const [part, setPart] = useState<string | null>(null);
+  const [room, setRoom] = useState('');
+
+  const saver = useMemo(
+    () =>
+      draftSaver({
+        save: (b, f) => proQuoteApi.saveDraft(id, b, f),
+        onState: (s, d, e) => {
+          setState(s);
+          if (d) setDoc(d);
+          if (s === 'saved') quoteDraftStore.clear(id);
+          setError(s === 'failed' ? saveWords(e) : null);
+        },
+        later: (fn) => {
+          const t = setTimeout(fn, SAVE_AFTER_MS);
+          return () => clearTimeout(t);
+        },
+      }),
+    [id],
+  );
+  const waiting = useRef(kept);
+  useEffect(() => {
+    // What was kept on the phone goes to Tatva as soon as the builder opens.
+    if (waiting.current) saver.change(waiting.current.body, waiting.current.fees);
+    waiting.current = null;
+    return () => saver.stop();
+  }, [saver]);
+  useEffect(() => {
+    if (!offline) void saver.flush();
+  }, [offline, saver]);
+  useEffect(() => {
+    let live = true;
+    proQuoteApi.rates().then(
+      (r) => live && setRates(r),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // Back from the business details: the send stops asking for them.
+  const [ready, setReady] = useState(draft.business_ready);
+  useFocusEffect(
+    useCallback(() => {
+      if (ready) return;
+      proQuoteApi.draft(id).then(
+        (d) => setReady(d.business_ready),
+        () => undefined,
+      );
+    }, [id, ready]),
+  );
+
+  const change = (next: Partial<QuoteDraftBody>, nextFees = fees) => {
+    const b = { ...body, ...next };
+    setBody(b);
+    setFees(nextFees);
+    setOnPhone(quoteDraftStore.write(id, { draft, body: b, fees: nextFees }));
+    saver.change(b, nextFees);
+  };
+  const setLine = (key: string, next: PricedDraftLine | null) =>
+    change({
+      lines: next
+        ? body.lines.map((l) => (l.line_key === key ? next : l))
+        : body.lines.filter((l) => l.line_key !== key),
+    });
+  const setFee = (n: number, next: DraftFeeOption | null) =>
+    change({}, next ? fees.map((f, i) => (i === n ? next : f)) : fees.filter((_, i) => i !== n));
+  const setStage = (n: number, next: QuoteDraftBody['milestones'][number] | null) =>
+    change({
+      milestones: next
+        ? body.milestones.map((m, i) => (i === n ? next : m))
+        : body.milestones.filter((_, i) => i !== n),
+    });
+  const addLine = (l: Partial<PricedDraftLine>, inRoom: string) => {
+    const line = { ...blankDraftLine(uuidV4(), inRoom.trim() || null), ...l };
+    change({ lines: [...body.lines, line] });
+    setPart(`line:${line.line_key}`);
+  };
+
+  const today = todayIst();
+  const unsaved = state === 'unsaved' || state === 'saving' || state === 'failed';
+  const problems = sendProblems(
+    { ...draft, business_ready: ready },
+    body,
+    fees,
+    doc,
+    reason,
+    today,
+  );
+  const rooms = [...new Set(body.lines.map((l) => l.room))];
+  const amounts = new Map(
+    (doc?.rooms ?? []).flatMap((r) => r.lines.map((l) => [l.line_id, l.amount.display] as const)),
+  );
+  const close = () => setPart(null);
+
+  const send = async () => {
+    if (busy) return;
+    setChecked(true);
+    setError(null);
+    if (problems.length > 0) return;
+    setBusy(true);
+    try {
+      // The figures the client will see come from the last save, so it is finished first.
+      if (!(await saver.flush())) return;
+      const sent = await projectRecordApi.send(id, draft.needs_reason ? reason.trim() : undefined);
+      quoteDraftStore.clear(id);
+      toast(B.sent(null));
+      router.replace(jobHref(id, ['estimate', sent.version]));
+    } catch (e) {
+      const why = e instanceof ApiError ? e.details.reason : undefined;
+      setError(
+        why === 'business_details' || why === 'business_details_changed'
+          ? 'Your business details changed. Open them, save, and try again.'
+          : why === 'stages_over_option'
+            ? Q.stagesOverSend(e instanceof ApiError ? overOptions(e.details) : [])
+            : why === 'professional_not_verified'
+              ? 'Tatva is still checking your profile. You can send once it is verified.'
+              : e instanceof ApiError && e.code === 'BLOCKED_TEXT'
+                ? 'Remove phone numbers and links from what you wrote.'
+                : e instanceof ApiError && e.code === 'RATE_LIMITED'
+                  ? 'You have sent many quotes this hour. Try again later.'
+                  : 'The quote was not sent. Try again.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  const goTo = (at: string) => {
+    if (at === 'business') router.push('/pro/quotes/details');
+    else setPart(at === 'lines' ? 'add' : at);
+  };
+
+  const line = part?.startsWith('line:')
+    ? body.lines.find((l) => l.line_key === part.slice(5))
+    : undefined;
+  const feeAt = part?.startsWith('fee:') ? Number(part.slice(4)) : -1;
+  const stageAt = part?.startsWith('stage:') ? Number(part.slice(6)) : -1;
+  const fee = fees[feeAt];
+  const stage = body.milestones[stageAt];
+  const done = <Button label="Done" onPress={close} />;
+  const sheetTitle =
+    part === 'add'
+      ? B.addLine
+      : part === 'details'
+        ? 'GST, discount and dates'
+        : line
+          ? 'Item'
+          : fee
+            ? Q.options
+            : stage
+              ? 'Milestone'
+              : null;
+
+  return (
+    <PushedScreen
+      title={B.title}
+      subtitle={`${draft.client_name}, ${draft.job_title}`}
+      onBack={onBack}
+      banner={
+        <View style={styles.state} accessibilityLiveRegion="polite" testID="save-state">
+          <Text variant="small" tone="secondary">
+            {state === 'saving' && !offline
+              ? B.saving
+              : unsaved
+                ? onPhone
+                  ? `${B.notSaved}. ${B.notSavedHelp}`
+                  : `${B.notSaved}. This phone could not keep a copy, so do not close this page.`
+                : state === 'saved'
+                  ? B.saved
+                  : Q.number(null, draft.version)}
+          </Text>
+        </View>
+      }
+      footer={
+        <Button
+          label={B.send}
+          loading={busy}
+          disabled={offline}
+          reason={offline ? 'You are offline. Your changes are kept.' : undefined}
+          onPress={() => void send()}
+        />
+      }
+    >
+      {ready ? null : (
+        <View style={styles.section}>
+          <Text variant="body">{B.detailsNeeded}</Text>
+          <Button
+            label={B.details}
+            variant="secondary"
+            onPress={() => router.push('/pro/quotes/details')}
+          />
+        </View>
+      )}
+      {checked && problems.length > 0 ? (
+        <View style={styles.section} accessibilityLiveRegion="polite" testID="quote-issues">
+          <Text variant="title3" accessibilityRole="header">
+            {B.sendCheck}
+          </Text>
+          {problems.map((p) => (
+            <View key={`${p.at}-${p.text}`} style={styles.issue}>
+              <Text variant="body">{p.text}</Text>
+              {p.at === 'reason' ? null : (
+                <Button
+                  label={B.goTo}
+                  accessibilityLabel={`${B.goTo}: ${p.text}`}
+                  variant="tertiary"
+                  fullWidth={false}
+                  onPress={() => goTo(p.at)}
+                />
+              )}
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {error ? (
+        <Text variant="body" tone="danger" accessibilityRole="alert">
+          {error}
+        </Text>
+      ) : null}
+      {draft.needs_reason ? (
+        <View style={styles.section}>
+          <TextField
+            label={B.reason}
+            value={reason}
+            maxLength={280}
+            onChangeText={setReason}
+            error={checked && !reason.trim() ? B.reasonNeeded : null}
+          />
+        </View>
+      ) : null}
+
+      <View style={styles.section}>
+        <Text variant="title3" accessibilityRole="header">
+          {B.rooms}
+        </Text>
+        {rooms.map((r) => (
+          <View key={r ?? ''} style={styles.group}>
+            <Text variant="label" accessibilityRole="header">
+              {r ?? Q.noRoom}
+            </Text>
+            {body.lines
+              .filter((l) => l.room === r)
+              .map((l) => (
+                <Row
+                  key={l.line_key}
+                  title={l.label.trim() || 'Item with no name'}
+                  value={unsaved ? '' : (amounts.get(l.line_key!) ?? '')}
+                  onPress={() => setPart(`line:${l.line_key}`)}
+                />
+              ))}
+          </View>
+        ))}
+        <Button label={B.addLine} variant="secondary" onPress={() => setPart('add')} />
+      </View>
+
+      <View style={styles.section}>
+        <Text variant="title3" accessibilityRole="header">
+          {Q.options}
+        </Text>
+        {fees.map((f, i) => (
+          <Row
+            key={i}
+            title={f.title.trim() || `Option ${i + 1}`}
+            value={unsaved ? '' : (doc?.fee_options[i]?.total.display ?? '')}
+            onPress={() => setPart(`fee:${i}`)}
+          />
+        ))}
+        {fees.length < 3 ? (
+          <Button
+            label={B.addFee}
+            variant="secondary"
+            onPress={() => {
+              change({}, [
+                ...fees,
+                {
+                  title: '',
+                  basis: { method: 'fixed', amount_paise: 0 },
+                  tax: { treatment: 'taxable', rate_percent: null },
+                  scope: '',
+                  deliverables: '',
+                  exclusions: '',
+                },
+              ]);
+              setPart(`fee:${fees.length}`);
+            }}
+          />
+        ) : (
+          <Text variant="small" tone="secondary">
+            {B.feeMax}
+          </Text>
+        )}
+      </View>
+
+      <View style={styles.section}>
+        <Text variant="title3" accessibilityRole="header">
+          {Q.milestones}
+        </Text>
+        <Text variant="small" tone="secondary">
+          {Q.milestonesNote}
+        </Text>
+        {body.milestones.map((m, i) => (
+          <Row
+            key={m.milestone_key ?? i}
+            title={m.title.trim() || `Milestone ${i + 1}`}
+            value={[
+              m.amount.basis === 'percent' ? `${m.amount.percent}%` : '',
+              m.planned_date ? dateInWords(m.planned_date) : '',
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            onPress={() => setPart(`stage:${i}`)}
+          />
+        ))}
+        <Button
+          label={B.addStage}
+          variant="secondary"
+          onPress={() => {
+            change({
+              milestones: [
+                ...body.milestones,
+                // The date is the professional's to choose: it is never filled in for them.
+                { title: '', planned_date: '', amount: { basis: 'percent', percent: 0 } },
+              ],
+            });
+            setPart(`stage:${body.milestones.length}`);
+          }}
+        />
+      </View>
+
+      <View style={styles.section}>
+        <Row
+          title="GST, discount and dates"
+          value={body.valid_until ? Q.validUntil(dateInWords(body.valid_until)) : ''}
+          onPress={() => setPart('details')}
+        />
+        {doc && !unsaved ? (
+          <>
+            {doc.tax_rows.map((r) => (
+              <AmountRow
+                key={r.rate_percent}
+                label={Q.taxRow(r.rate_percent, r.taxable.display)}
+                value={r.tax.display}
+              />
+            ))}
+            <AmountRow label={Q.total} value={doc.totals.total.display} strong />
+          </>
+        ) : (
+          <Text variant="small" tone="secondary">
+            The total shows once your changes are saved.
+          </Text>
+        )}
+        <Text variant="small" tone="secondary">
+          {Q.record}
+        </Text>
+      </View>
+
+      {/* One sheet for every part: two could not change places on iOS while one is closing. */}
+      <BottomSheet
+        visible={sheetTitle !== null}
+        onClose={close}
+        title={sheetTitle ?? ''}
+        footer={part === 'add' ? undefined : done}
+      >
+        {part === 'add' ? (
+          <View style={styles.sheet}>
+            <TextField
+              label="Room"
+              optional
+              helper="Leave empty for the whole home."
+              value={room}
+              maxLength={60}
+              onChangeText={setRoom}
+            />
+            <Button label={B.addLine} onPress={() => addLine({}, room)} />
+            {(rates?.project_types ?? [])
+              .filter((t) => !t.archived)
+              .flatMap((t) => t.rooms.filter((r) => !r.archived))
+              .map((r) => {
+                const items = r.items.filter((i) => !i.archived);
+                return items.length === 0 ? null : (
+                  <View key={r.id} style={styles.group}>
+                    <Text variant="label" accessibilityRole="header">
+                      {r.name}
+                    </Text>
+                    {items.map((i) => (
+                      <Row
+                        key={i.id}
+                        title={i.name}
+                        value={i.rate.display}
+                        onPress={() =>
+                          addLine(
+                            {
+                              label: i.name,
+                              description: i.description || null,
+                              unit: i.unit,
+                              rate_paise: i.rate_paise,
+                              pricing_method: i.pricing_method,
+                              quantity: i.pricing_method === 'unit' ? 1 : null,
+                              tax_treatment: i.tax_treatment,
+                              tax_rate_percent: i.tax_rate_percent,
+                            },
+                            room || r.name,
+                          )
+                        }
+                      />
+                    ))}
+                  </View>
+                );
+              })}
+          </View>
+        ) : null}
+        {line ? (
+          <View style={styles.sheet} key={line.line_key}>
+            <TextField
+              label="Item"
+              value={line.label}
+              maxLength={120}
+              onChangeText={(label) => setLine(line.line_key!, { ...line, label })}
+              testID="line-name"
+            />
+            <MethodSelect
+              value={line.pricing_method}
+              onChange={(m) => setLine(line.line_key!, withMethod(line, m))}
+            />
+            {line.pricing_method === 'unit' ? (
+              <NumberField
+                label="Quantity"
+                value={line.quantity}
+                max={1_000_000}
+                onChange={(quantity) => setLine(line.line_key!, { ...line, quantity })}
+              />
+            ) : null}
+            {line.pricing_method === 'area'
+              ? (['length', 'width'] as const).map((k) => (
+                  <NumberField
+                    key={k}
+                    label={k === 'length' ? 'Length' : 'Width'}
+                    value={line[k]}
+                    max={100_000}
+                    onChange={(n) => setLine(line.line_key!, { ...line, [k]: n })}
+                  />
+                ))
+              : null}
+            {unitsFor(line.pricing_method).length > 1 ? (
+              <UnitSelect
+                method={line.pricing_method}
+                value={line.unit}
+                onChange={(unit) => setLine(line.line_key!, { ...line, unit })}
+              />
+            ) : null}
+            <RupeesField
+              label={line.pricing_method === 'lump_sum' ? 'Amount in rupees' : 'Rate in rupees'}
+              paise={line.rate_paise}
+              onChange={(rate_paise) => setLine(line.line_key!, { ...line, rate_paise })}
+              testID="line-rate"
+            />
+            <TaxSelect
+              value={lineTaxValue(line)}
+              onChange={(v) => setLine(line.line_key!, { ...line, ...lineTaxFrom(v) })}
+            />
+            <DiscountFields
+              label={Q.discount}
+              value={line.discount}
+              onChange={(discount) => setLine(line.line_key!, { ...line, discount })}
+            />
+            <Button
+              label={B.removeLine(line.label.trim() || 'this item')}
+              variant="tertiary"
+              onPress={() => {
+                close();
+                setLine(line.line_key!, null);
+              }}
+            />
+          </View>
+        ) : null}
+        {fee ? (
+          <View style={styles.sheet} key={feeAt}>
+            <TextField
+              label="Name"
+              value={fee.title}
+              maxLength={80}
+              onChangeText={(title) => setFee(feeAt, { ...fee, title })}
+            />
+            <FeeFields value={fee.basis} onChange={(basis) => setFee(feeAt, { ...fee, basis })} />
+            <TaxSelect
+              value={lineTaxValue({
+                tax_treatment: fee.tax.treatment,
+                tax_rate_percent: fee.tax.rate_percent,
+              })}
+              onChange={(v) => {
+                const t = lineTaxFrom(v);
+                setFee(feeAt, {
+                  ...fee,
+                  tax: { treatment: t.tax_treatment, rate_percent: t.tax_rate_percent },
+                });
+              }}
+            />
+            {(
+              [
+                ['scope', Q.scope],
+                ['deliverables', Q.deliverables],
+                ['exclusions', Q.exclusions],
+              ] as const
+            ).map(([k, label]) => (
+              <TextField
+                key={k}
+                label={label}
+                optional
+                multiline
+                maxLength={2000}
+                value={fee[k]}
+                onChangeText={(t) => setFee(feeAt, { ...fee, [k]: t })}
+              />
+            ))}
+            <Button
+              label={B.removeLine(fee.title.trim() || `option ${feeAt + 1}`)}
+              variant="tertiary"
+              onPress={() => {
+                close();
+                setFee(feeAt, null);
+              }}
+            />
+          </View>
+        ) : null}
+        {stage ? (
+          <View style={styles.sheet} key={stageAt}>
+            <TextField
+              label="Name"
+              value={stage.title}
+              maxLength={120}
+              onChangeText={(title) => setStage(stageAt, { ...stage, title })}
+            />
+            {stage.amount.basis === 'percent' ? (
+              <NumberField
+                label={B.stageShare}
+                value={stage.amount.percent}
+                max={100}
+                onChange={(percent) =>
+                  setStage(stageAt, { ...stage, amount: { basis: 'percent', percent } })
+                }
+              />
+            ) : (
+              <RupeesField
+                label="Amount in rupees"
+                paise={stage.amount.amount_paise}
+                onChange={(amount_paise) =>
+                  setStage(stageAt, { ...stage, amount: { basis: 'fixed', amount_paise } })
+                }
+              />
+            )}
+            <DateField
+              label="Planned date"
+              initial={stage.planned_date || null}
+              onChange={(iso) => setStage(stageAt, { ...stage, planned_date: iso ?? '' })}
+              testID="stage-date"
+            />
+            <Button
+              label={B.removeLine(stage.title.trim() || `milestone ${stageAt + 1}`)}
+              variant="tertiary"
+              onPress={() => {
+                close();
+                setStage(stageAt, null);
+              }}
+            />
+          </View>
+        ) : null}
+        {part === 'details' ? (
+          <View style={styles.sheet}>
+            <Select
+              label="Prices"
+              value={body.gst_mode ?? 'none'}
+              options={[
+                { value: 'exclusive', label: 'Before GST' },
+                { value: 'inclusive', label: 'Including GST' },
+                { value: 'none', label: 'No GST on this quote' },
+              ]}
+              onChange={(v) =>
+                change({ gst_mode: v === 'exclusive' || v === 'inclusive' ? v : null })
+              }
+            />
+            <Select
+              label={B.place}
+              value={body.place_of_supply_state_code}
+              options={Object.entries(GST_STATES).map(([value, label]) => ({ value, label }))}
+              onChange={(place_of_supply_state_code) => change({ place_of_supply_state_code })}
+            />
+            <DiscountFields
+              label="Discount on the whole quote"
+              value={body.document_discount}
+              onChange={(document_discount) => change({ document_discount })}
+            />
+            <Validity
+              value={body.valid_until}
+              today={today}
+              onChange={(valid_until) => change({ valid_until })}
+            />
+            <TextField
+              label={Q.paymentTerms}
+              optional
+              multiline
+              maxLength={2000}
+              value={body.payment_terms}
+              onChangeText={(payment_terms) => change({ payment_terms })}
+            />
+          </View>
+        ) : null}
+      </BottomSheet>
+    </PushedScreen>
+  );
+}
+
+/** A date outside the allowed days is said to be wrong and not taken: Tatva would refuse the draft. */
+function Validity({
+  value,
+  today,
+  onChange,
+}: {
+  value: string | null;
+  today: string;
+  onChange: (iso: string) => void;
+}) {
+  const [wrong, setWrong] = useState(false);
+  return (
+    <DateField
+      label={B.validity}
+      initial={value}
+      error={wrong ? 'Choose a date from today to 90 days from now.' : null}
+      onChange={(iso) => {
+        const fits = iso !== null && iso >= today && iso <= daysOn(today, 90);
+        setWrong(!fits);
+        if (fits) onChange(iso);
+      }}
+      testID="valid-until"
+    />
+  );
+}
+
+function FeeFields({
+  value: b,
+  onChange,
+}: {
+  value: DraftFeeOption['basis'];
+  onChange: (basis: DraftFeeOption['basis']) => void;
+}) {
+  return (
+    <>
+      <Select
+        label="How the fee is worked out"
+        value={b.method}
+        options={[
+          { value: 'fixed', label: 'Fixed amount' },
+          { value: 'per_sq_ft', label: 'Per sq ft' },
+          { value: 'percentage', label: 'Percent of a cost' },
+        ]}
+        onChange={(m) =>
+          onChange(
+            m === 'per_sq_ft'
+              ? { method: 'per_sq_ft', area_sq_ft: 0, rate_paise: 0 }
+              : m === 'percentage'
+                ? { method: 'percentage', percent: 0, cost_base_paise: 0 }
+                : { method: 'fixed', amount_paise: 0 },
+          )
+        }
+      />
+      {b.method === 'fixed' ? (
+        <RupeesField
+          key="fixed"
+          label="Fee in rupees"
+          paise={b.amount_paise}
+          onChange={(amount_paise) => onChange({ ...b, amount_paise })}
+        />
+      ) : b.method === 'per_sq_ft' ? (
+        <>
+          <NumberField
+            key="area"
+            label="Area in sq ft"
+            value={b.area_sq_ft}
+            max={1_000_000}
+            onChange={(area_sq_ft) => onChange({ ...b, area_sq_ft })}
+          />
+          <RupeesField
+            key="rate"
+            label="Rate per sq ft"
+            paise={b.rate_paise}
+            onChange={(rate_paise) => onChange({ ...b, rate_paise })}
+          />
+        </>
+      ) : (
+        <>
+          <NumberField
+            key="percent"
+            label="Percent"
+            value={b.percent}
+            max={100}
+            onChange={(percent) => onChange({ ...b, percent })}
+          />
+          <RupeesField
+            key="base"
+            label="Of a cost of (rupees)"
+            paise={b.cost_base_paise}
+            onChange={(cost_base_paise) => onChange({ ...b, cost_base_paise })}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
+function Row({ title, value, onPress }: { title: string; value: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={value ? `${title}, ${value}` : title}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <Text variant="body">{title}</Text>
+      {value ? (
+        <Text variant="small" tone="secondary">
+          {value}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  state: { paddingHorizontal: space[16], paddingVertical: space[8] },
+  section: { gap: space[12], marginBottom: space[24] },
+  group: { gap: space[4] },
+  issue: { gap: space[4] },
+  sheet: { gap: space[16] },
+  row: {
+    minHeight: space[48],
+    justifyContent: 'center',
+    paddingVertical: space[8],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: color.borderSubtle,
+  },
+  pressed: { backgroundColor: color.bgSubtle },
+});

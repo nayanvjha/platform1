@@ -18,6 +18,7 @@ import {
 } from './part-profiles';
 import { RoomType } from './portfolio';
 import { z } from './zod';
+import { PLAN_NOT_CHECKED } from './output-level';
 
 /**
  * Plan Studio (PS-1, TATVA-DOCS/32-AI-DESIGN-STUDIO/03 §6, D-PS-03). A whole-home floor plan as
@@ -1971,11 +1972,55 @@ export const PlanSummary = z
     updated_at: isoInstant,
     /** BF-081 / DS-009 (0.95.0): the home project the plan belongs to (always sent by the server). */
     project_id: z.uuid().nullable().optional(),
+    /** PS-05 (FR-8): the sizes rest on a known scale. Lists only, for a client that says it reads it. */
+    scale_known: z.boolean().optional(),
   })
   .strict();
 export type PlanSummary = z.infer<typeof PlanSummary>;
 
+/**
+ * PS-05 (FR-5): the details of a 409 `PLAN_APPROVAL_NOT_READY` refused by the approval gate
+ * (`reason: "plan_has_errors"`). Read leniently: a refusal for another reason does not match.
+ */
+export const PlanGateRefusal = z.object({
+  reason: z.literal('plan_has_errors'),
+  transition: z.string(),
+  version: z.number().int(),
+  rule_ids: z.array(z.string()),
+  blockers: z.array(
+    z.object({ rule_id: z.string(), message: z.string(), element_ids: z.array(z.string()) }),
+  ),
+  more: z.number().int().min(0),
+});
+export type PlanGateRefusal = z.infer<typeof PlanGateRefusal>;
+
+/** PS-05: the refusal's details when the gate refused, else null. */
+export function planGateRefusalOf(details: unknown): PlanGateRefusal | null {
+  const r = PlanGateRefusal.safeParse(details);
+  return r.success ? r.data : null;
+}
+
+export const PLAN_GATE_COPY = {
+  title: 'Fix these first',
+  intro: (v: number) => `Version ${v} has an error, so it cannot move forward yet.`,
+  more: (n: number) => `And ${n} more.`,
+  next: 'Open Checks in the Plan Studio, fix it, save, then try again.',
+  openChecks: 'Open Checks',
+  scope: PLAN_NOT_CHECKED,
+} as const;
+
 export const PlanList = z.object({ items: z.array(PlanSummary) }).strict();
+
+/** PS-06 (FR-8): how long a deleted plan can be restored. */
+export const PLAN_TRASH_DAYS = 30;
+/** PS-06 (`mvx_plan_upload_in_project`): `GET /plans/trash?project_id=`, the owner's deleted plans. */
+export const PlanTrashItem = PlanSummary.extend({
+  deleted_at: isoInstant,
+  restore_until: isoInstant,
+}).strict();
+export type PlanTrashItem = z.infer<typeof PlanTrashItem>;
+export const PlanTrashList = z.object({ items: z.array(PlanTrashItem) }).strict();
+export type PlanTrashList = z.infer<typeof PlanTrashList>;
 
 /** BF-081 / DS-009 (0.95.0): `GET /plans?project_id=` lists one home project's plans. */
 export const PlanListQuery = z.object({ project_id: z.uuid().optional() }).strict();

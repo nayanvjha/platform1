@@ -87,10 +87,12 @@ function expectSegments(d: Parsed, layer: string, segments: [Point, Point][]) {
   }
 }
 
-/** The DXF segments of a level's wall pieces, flipped as the plan writer flips. */
+/** The DXF segments of a level's wall pieces: corners on whole millimetres (PS-04 FR-3), then
+ * flipped as the plan writer flips. */
 function wallSegments(scene: PlanScene, levelId?: string): [Point, Point][] {
-  const maxY = planBounds(scene).maxY;
-  const P = (p: Point) => ({ x: p.x, y: maxY - p.y });
+  const whole = (v: number) => Math.sign(v) * Math.floor(Math.abs(v) + 0.5);
+  const maxY = whole(planBounds(scene).maxY);
+  const P = (p: Point) => ({ x: whole(p.x), y: maxY - whole(p.y) });
   return wallBands(scene, analysePlan(scene, levelId), levelId).flatMap((b) =>
     b.pieces.flatMap((piece) =>
       piece.map((p, i) => [P(p), P(piece[(i + 1) % piece.length]!)] as [Point, Point]),
@@ -260,7 +262,7 @@ describe('plan DXF read back by the parser', () => {
     expect(ground!.header.$EXTMIN).toEqual(first!.header.$EXTMIN);
   });
 
-  it('angled walls: wall faces exact and dimensions along each wall', () => {
+  it('angled walls: wall faces to the whole millimetre and dimensions along each wall', () => {
     const pts: [number, number][] = [
       [0, 0],
       [6_000, 0],

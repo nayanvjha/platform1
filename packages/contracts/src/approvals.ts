@@ -61,6 +61,24 @@ export type Approval = z.infer<typeof Approval>;
 export const ApprovalList = z.object({ data: z.array(Approval).max(200) }).strict();
 export type ApprovalList = z.infer<typeof ApprovalList>;
 
+/** PS-05: a professional's approval of exactly this plan version, not replaced since. */
+export function professionalApprovalOf(
+  rows: readonly Approval[],
+  planId: string,
+  version: number,
+): boolean {
+  const replaced = new Set(rows.map((r) => r.supersedes_id));
+  return rows.some(
+    (r) =>
+      r.subject_kind === 'plan_version' &&
+      r.subject_id === planId &&
+      r.subject_version === version &&
+      r.approver_role === 'professional' &&
+      r.decision === 'approved' &&
+      !replaced.has(r.id),
+  );
+}
+
 /**
  * `POST /home-projects/{id}/approvals`: a person approves or rejects a plan or studio design version
  * in the project. The four existing flows keep their own routes. 409 APPROVAL_CONFLICT when a live

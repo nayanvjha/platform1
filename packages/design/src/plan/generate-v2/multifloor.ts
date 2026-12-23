@@ -1256,10 +1256,15 @@ export function generatePlansMultiFloor(
         `Layout ${slot.key} (${CORE_TITLE[kinds[0]!][slot.family].toLowerCase()}) is not shown: ${why ?? 'no arrangement fitted'}.`,
       );
   }
+  // An upper floor can be left with nothing to sleep in ("Elders at home" moves the only bedroom
+  // down): then there is no bedroom up there to remove.
+  const bare = fps.find((f, i) => i > 0 && f.floor.bedrooms === 0 && !f.hasKitchen);
   if (!chosen.length)
     return refuse(
       'The rooms do not fit round a stair on this plot with every room reachable and the checks met.',
-      'Remove a bedroom from an upper floor, or choose a larger plot.',
+      bare
+        ? `The ${bare.name.toLowerCase()} has no bedroom. Add one there, or plan fewer floors.`
+        : 'Remove a bedroom from an upper floor, or choose a larger plot.',
       problems,
     );
   const variants = chosen.map((c) =>

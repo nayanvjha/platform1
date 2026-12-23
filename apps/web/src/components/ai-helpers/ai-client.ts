@@ -142,9 +142,9 @@ export async function uploadRoomPhoto(
     signal?: AbortSignal;
     /**
      * ARD 08: `ai_reference` for a member inspiration picture; a room photo is `ai_input`. HZ-02:
-     * `cover` for a professional's profile picture.
+     * `cover` for a professional's profile picture. INT-06: `project_evidence` for a job's photo.
      */
-    purpose?: 'ai_input' | 'ai_reference' | 'cover';
+    purpose?: 'ai_input' | 'ai_reference' | 'cover' | 'project_evidence';
   } = {},
 ): Promise<UploadResult> {
   const created = await memberFetch(

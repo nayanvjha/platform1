@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AiRegistry } from '@tatva/ai';
-import { AiAllowance, AdminAiEnvelope } from '@tatva/contracts';
+import { AiAllowance, AdminAiEnvelope, AiMemberUsage } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { UserActor } from '../src/common/access/current-user.decorator';
@@ -151,6 +151,50 @@ describe('AI-10 GET /ai/allowance', () => {
     expect((await allowance(a)).capabilities[0]).toMatchObject({ used: 1, remaining: 2 });
     await setUsed(b.userId, 0);
     await setUsed(a.userId, 0);
+  });
+
+  it('GET /ai/usage: what each run used, the typical time, and nothing of anybody else', async () => {
+    const read = (who: { token: string }) =>
+      request(server()).get('/api/v1/ai/usage').set(bearer(who.token));
+    expect((await read(a).expect(404)).body.error.code).toBe('NOT_FOUND');
+    await setting('features.mvx_ai_allowance', { enabled: true });
+    const run = async (
+      userId: string,
+      status: string,
+      o: { started?: boolean; output?: object; params?: object; cap?: string; ms?: number } = {},
+    ) => {
+      const [r] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version,
+                             data_left_india, started_at, output, params, latency_ms)
+        VALUES (${userId}, ${o.cap ?? 'room_redesign'}::ai_capability, ${status}::ai_run_status, 'test',
+                ${'b'.repeat(64)}, 'v1', false,
+                ${o.started === false ? null : new Date().toISOString()}::timestamptz,
+                ${JSON.stringify(o.output ?? {})}::jsonb, ${JSON.stringify(o.params ?? {})}::jsonb,
+                ${o.ms ?? null})
+        RETURNING id`;
+      return r!.id;
+    };
+    const used = await run(a.userId, 'done');
+    const back = await run(a.userId, 'failed', { output: { usage_returned: true } });
+    const never = await run(a.userId, 'cancelled', { started: false });
+    const edit = await run(a.userId, 'done', {
+      cap: 'room_edit',
+      params: { surface_steps: [{}, {}, {}] },
+    });
+    const theirs = await run(b.userId, 'done');
+    const first = AiMemberUsage.parse((await read(a).expect(200)).body);
+    const by = (id: string) => first.runs.find((r) => r.run_id === id);
+    expect(by(used)).toMatchObject({ use: 'used', uses: 1 });
+    expect(by(back)).toMatchObject({ use: 'returned' });
+    expect(by(never)).toMatchObject({ use: 'returned' });
+    expect(by(edit)).toMatchObject({ use: 'used', uses: 3 });
+    expect(by(theirs)).toBeUndefined();
+    // Too few runs to say how long it takes: nothing is said.
+    expect(first.typical).toEqual([]);
+    for (let i = 0; i < 10; i += 1) await run(b.userId, 'done', { ms: 23_000 + i * 100 });
+    const later = AiMemberUsage.parse((await read(a).expect(200)).body);
+    expect(later.typical).toEqual([{ capability: 'room_redesign', seconds: 25 }]);
+    await setting('features.mvx_ai_allowance', { enabled: false });
   });
 
   it('answers 401 without a session', async () => {

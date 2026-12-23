@@ -19,7 +19,7 @@ import {
   type PlanScene,
 } from '@tatva/contracts';
 import request from 'supertest';
-import { applyPlanCommands, createBlankPlan } from '@tatva/design';
+import { applyPlanCommands, BOQ_NOT_SCALED_REASON, createBlankPlan } from '@tatva/design';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotificationService } from '../src/modules/notifications/notification.service';
 import { CONV, conversationKit, errorOf } from './conversations';
@@ -1339,11 +1339,26 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
     call('post', `/projects/${id}/estimates/draft/fill-from-plan`, token, body);
 
   /** A measured 4 by 3 m living room plan in a home project linked to a new job. */
-  async function linked(): Promise<{ id: string; planId: string }> {
+  async function linked(picture = false): Promise<{ id: string; planId: string }> {
     await setting('features.plan_studio', { enabled: true });
     await setting('features.estimate_fill_from_plan', { enabled: true });
     const p = await newProject();
     const scene = applyPlanCommands(createBlankPlan('Fill flat'), [
+      ...(picture
+        ? [
+            {
+              type: 'set_underlay' as const,
+              underlay: {
+                file_name: 'TEST-plan.png',
+                width_px: 1_000,
+                height_px: 800,
+                mm_per_px: 10,
+                calibrated: false,
+                opacity: 0.5,
+              },
+            },
+          ]
+        : []),
       {
         type: 'add_rect_room',
         x_mm: 0,
@@ -1430,10 +1445,53 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
     expect(n!.n).toBe(298);
   });
 
-  it('AC-04: the homeowner cannot fill', async () => {
-    const { id } = await linked();
-    const res = await fillPlan(id, {}, ho.token);
-    expect([403]).toContain(res.status);
+  it('AC-04, PS-02: the homeowner cannot fill; a plan never scaled cannot fill or refresh a quote; scaled, or with the gate off, it can', async () => {
+    // One plan for both checks: the server also limits how many plans a member makes in an hour.
+    const { id, planId } = await linked(true);
+    expect((await fillPlan(id, {}, ho.token)).status).toBe(403);
+    const gate = (on: boolean) =>
+      setting('features.flags', {
+        overrides: { spatial_capture: true, mvx_plan_scale_gate: on },
+      });
+    const [flagsBefore] = await h.db.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.flags'`;
+    try {
+      await gate(true);
+      const refused = err(await fillPlan(id).expect(409));
+      expect(refused).toMatchObject({
+        code: 'INVALID_STATE',
+        details: { reason: 'plan_not_scaled' },
+      });
+      const [n] = await h.db.sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM project_estimate_lines
+         WHERE project_id = ${id} AND source_ref IS NOT NULL`;
+      expect(n!.n).toBe(0);
+      const boq = (await call('get', `/plans/${planId}/boq`, ho.token).expect(200)).body as {
+        rooms: { status: string; reason: string | null; lines: unknown[] }[];
+      };
+      expect(boq.rooms[0]).toMatchObject({ status: 'failed', lines: [] });
+      expect(boq.rooms[0]!.reason).toBe(BOQ_NOT_SCALED_REASON);
+
+      // Off: exactly as before. On again: the drafted lines are not refreshed from it either.
+      await gate(false);
+      expect(FillFromPlanResult.parse((await fillPlan(id).expect(200)).body).added).toBeGreaterThan(
+        0,
+      );
+      await gate(true);
+      const recalc = () =>
+        call('post', `/projects/${id}/estimates/draft/recalculate-from-plan`, pro.token, {});
+      expect(err(await recalc().expect(409)).details).toEqual({ reason: 'plan_not_scaled' });
+
+      const plan = PlanDetail.parse((await call('get', `/plans/${planId}`, ho.token)).body);
+      const scaled = applyPlanCommands(plan.scene, [{ type: 'calibrate_underlay', factor: 1.1 }]);
+      await call('put', `/plans/${planId}`, ho.token, {
+        scene: scaled,
+        base_version: plan.current_version,
+      }).expect(200);
+      await recalc().expect(200);
+    } finally {
+      await setting('features.flags', flagsBefore?.value ?? { overrides: {} });
+    }
   });
 
   it('AC-05: a published card with band low prices matching lines at its low rate', async () => {

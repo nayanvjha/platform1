@@ -1,5 +1,6 @@
 'use client';
 
+import { useScaleGateOn } from '../furniture-flag';
 import type { PlanScene } from '@tatva/contracts';
 import { finishById, type FinishInfo, type PlanCommand, type SelectionItem } from '@tatva/design';
 import { type DragEvent, useId, useMemo, useState } from 'react';
@@ -67,6 +68,7 @@ export function MaterialsPanel({
   const ids = useId();
   const targets = useMemo(() => materialTargets(plan, item, pro), [plan, item, pro]);
   const [chosen, setChosen] = useState<string | null>(null);
+  const scaleGate = useScaleGateOn();
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const subject = materialSubject(plan, item);
@@ -220,7 +222,7 @@ export function MaterialsPanel({
         <h4 className={styles.legend}>{C.schedule}</h4>
         {subject.kind === 'room' ? (
           <FinishScheduleTable
-            schedule={roomScheduleOf(plan, subject.id, units, list)}
+            schedule={roomScheduleOf(plan, subject.id, units, list, scaleGate)}
             units={units}
           />
         ) : (

@@ -1014,6 +1014,8 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
       await ctx.event(`check:${i + 1}`, checkAt, ok ? 'ok' : 'CHECK_FAILED', {
         detail: { checks },
       });
+      // AI-07: the run says why, so the member reads that it was too close to their picture.
+      if (copied) out.notes.push('copied_reference');
       if (!ok) return { ...out, code: 'CHECK_FAILED' };
 
       await ctx.progress({ stage: 'saving', concept: i + 1, of: n });

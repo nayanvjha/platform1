@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  HONESTY_LABELS,
   PlanBrief,
   type Approval,
   type BrainAttention,
@@ -33,6 +34,7 @@ import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { DB } from '../../infra/infra.module';
 import { ApprovalsService } from '../projects/approvals.service';
+import { AiSelectionsService, type ChosenRoom } from '../projects/ai-selections.service';
 import { projectAccess } from '../projects/project-access';
 import { ProjectJobsService } from '../projects/project-jobs.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -56,7 +58,11 @@ export interface BrainInput {
    * project (AI3-06). Null: not read (`features.ai_workspace` or `features.ai_project_chat` off).
    */
   remembered: { id: string; text: string; at: string }[] | null;
+  /** INT-02: the picture chosen per room. Absent or null: switched off, or not the household's reader. */
+  chosen?: ChosenRoom[] | null;
   generatedAt: string;
+  /** PS-02 (`mvx_plan_scale_gate`): a room on a level never scaled has no size. */
+  scaleGate?: boolean;
 }
 
 const cap = (s: string, n = 300) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
@@ -80,8 +86,18 @@ function evidenceOf(req: HomeRequirements | null, field: RequirementField): Brai
   return req.sources[field]?.kind === 'assumed' ? 'inferred' : 'project_provided';
 }
 
+const dayOf = (at: string) =>
+  new Date(at).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  });
+
 /** "Budget and constraints": the brief values that bound the design, then accepted estimates. */
-function constraintsOf(input: BrainInput): BrainFact[] {
+export function constraintsOf(
+  input: Pick<BrainInput, 'requirements' | 'brief' | 'jobs'>,
+): BrainFact[] {
   const out: BrainFact[] = [];
   const req = input.requirements;
   const brief = input.brief;
@@ -200,6 +216,7 @@ export function buildBrain(input: BrainInput): ProjectBrain {
       generated_at: input.generatedAt,
       plan_id: input.plan.id,
       version: input.plan.version,
+      scaleGate: input.scaleGate === true,
     });
     const byFinish = new Map<
       string,
@@ -271,6 +288,17 @@ export function buildBrain(input: BrainInput): ProjectBrain {
       });
   }
 
+  // INT-02: the picture chosen for a room, beside the finishes and before them. The picture is
+  // generated, so the fact says so; no new evidence or source name, which older apps would refuse.
+  finishes.unshift(
+    ...(input.chosen ?? []).slice(0, 30).map((c): BrainFact => ({
+      key: `ai_selection:${c.id}`,
+      text: cap(`${c.room_name}: Tatva AI concept chosen, ${dayOf(c.at)}`),
+      detail: cap(`${c.title}. ${HONESTY_LABELS.ai_concept.text}`),
+      evidence: 'generated',
+    })),
+  );
+
   const sources: BrainSource[] = [];
   if (input.brief) sources.push('brief');
   sources.push('requirements', 'decisions');
@@ -315,6 +343,7 @@ export class ProjectBrainService {
     private readonly approvals: ApprovalsService,
     private readonly jobs: ProjectJobsService,
     private readonly features: FeatureFlagsService,
+    private readonly selections: AiSelectionsService,
   ) {}
 
   async read(actor: UserActor, id: string): Promise<ProjectBrain> {
@@ -377,7 +406,10 @@ export class ProjectBrainService {
       approvals: approvals?.data ?? null,
       jobs: jobs?.data ?? null,
       remembered: base.remembered,
+      chosen:
+        spine && base.head.role !== 'professional' ? await this.selections.chosenRooms(id) : null,
       generatedAt: iso(),
+      scaleGate: await this.features.isOn('mvx_plan_scale_gate'),
     };
     return { input, role: base.head.role };
   }

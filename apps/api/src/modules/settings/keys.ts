@@ -704,4 +704,39 @@ export const SETTING = {
     key: 'features.mvx_moodboard_cutout',
     schema: FeatureSwitchSetting,
   },
+  /** PS-05: the plan approval gate (seed 256). */
+  mvxPlanApprovalGateFeatures: {
+    key: 'features.mvx_plan_approval_gate',
+    schema: FeatureSwitchSetting,
+  },
+  /** PS-04: exports name the geometry hash of the plan they were made from (seed 330). */
+  mvxPlanExportHashFeatures: { key: 'features.mvx_plan_export_hash', schema: FeatureSwitchSetting },
+  /** PS-03: inside-face site readings and owner corrections (seed 280; needs planSiteVisit). */
+  mvxPlanSiteInsideFaceFeatures: {
+    key: 'features.mvx_plan_site_inside_face',
+    schema: FeatureSwitchSetting,
+  },
+  /** INT-05: compare quotes (seed 475). */
+  mvxQuoteCompareFeatures: { key: 'features.mvx_quote_compare', schema: FeatureSwitchSetting },
+  /** INT-06: the start of a job (seed 476). */
+  mvxJobStartFeatures: { key: 'features.mvx_job_start', schema: FeatureSwitchSetting },
+  /** INT-07: the project journey and Brain panel (seed 477). */
+  mvxBrainPanelFeatures: { key: 'features.mvx_brain_panel', schema: FeatureSwitchSetting },
+  /** AI-12: the Save and share step on the phone (seed 311). */
+  mvxAiSaveShareFeatures: { key: 'features.mvx_ai_save_share', schema: FeatureSwitchSetting },
+  /** Tatva AI results as project records (seed 485). */
+  mvxAiProjectRecordsFeatures: {
+    key: 'features.mvx_ai_project_records',
+    schema: FeatureSwitchSetting,
+  },
+  /** Tatva AI: Edit one object (seed 486). */
+  mvxAiObjectEditFeatures: {
+    key: 'features.mvx_ai_object_edit',
+    schema: FeatureSwitchSetting,
+  },
+  /** Tatva AI: References and moodboards (seed 487). */
+  mvxAiReferencesFeatures: {
+    key: 'features.mvx_ai_references',
+    schema: FeatureSwitchSetting,
+  },
 } as const;

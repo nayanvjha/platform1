@@ -4,9 +4,13 @@ import {
   type PlanScene,
   type PlanWall,
   type WallKind,
+  planLabel,
+  planLabelLines,
 } from '@tatva/contracts';
+import { scaleKnown } from '../capture/confirm';
 import type { Point } from '../geometry';
 import { weakestState } from '../validate';
+import { wholeOutline } from './canonical-geometry';
 import { analysePlan, interiorPoint, type PlanAnalysis, pointAt } from './analyse';
 import {
   builtUpArea,
@@ -20,7 +24,14 @@ import { outerExtentsOf, storedDimensionLines, storedDimensionPoints } from './d
 import { type WallFace, wallFaces } from './faces';
 import { BUILT_UP_DEFINITION, RERA_CARPET_CITATION, WALL_TYPES } from './india';
 import { levelsByElevation } from './levels';
-import { levelView, levelWallHeight, planLevel, stateOfSource } from './model';
+import {
+  isUnscaled,
+  levelView,
+  levelWallHeight,
+  NOT_SCALED_WORDS,
+  planLevel,
+  stateOfSource,
+} from './model';
 import { stairGeometry, stairsStartingOn } from './stairs';
 import { levelVoids } from './voids';
 
@@ -68,6 +79,31 @@ function lengthOnLine(poly: Point[], a: Point, b: Point): number {
  * appended before the room floor lines. Existing ids keep their place.
  */
 export function planQuantities(
+  scene: PlanScene,
+  analysis?: PlanAnalysis,
+  levelId?: string | null,
+  options: { scaleGate?: boolean } = {},
+): PlanQuantity[] {
+  const lines = levelQuantities(scene, analysis, levelId);
+  // PS-02 (FR-5, `mvx_plan_scale_gate`): no length or area from a level whose scale was never set.
+  return options.scaleGate && isUnscaled(scene, levelId)
+    ? lines.map((l) =>
+        l.unit === 'nos'
+          ? l
+          : {
+              ...l,
+              quantity: 0,
+              depends_on_state: null,
+              unavailable: QUANTITY_NOT_SCALED,
+            },
+      )
+    : lines;
+}
+
+/** Why a length or an area has no number on a level whose scale was never set. */
+export const QUANTITY_NOT_SCALED = 'Not scaled yet: set the scale from one length you know';
+
+function levelQuantities(
   scene: PlanScene,
   analysis?: PlanAnalysis,
   levelId?: string | null,
@@ -303,13 +339,16 @@ export function planQuantities(
  * floor cannot give (no closed outer wall) is still summed over the floors that can, and says
  * which floors are missing.
  */
-export function planQuantitiesWholeHome(scene: PlanScene): PlanQuantity[] {
+export function planQuantitiesWholeHome(
+  scene: PlanScene,
+  options: { scaleGate?: boolean } = {},
+): PlanQuantity[] {
   const levels = levelsByElevation(scene);
   const multi = levels.length > 1;
   const out: PlanQuantity[] = [];
   const byId = new Map<string, { line: PlanQuantity; floors: number; missing: string[] }>();
   for (const level of levels) {
-    for (const line of planQuantities(scene, undefined, level.id)) {
+    for (const line of planQuantities(scene, undefined, level.id, options)) {
       const room = line.id.startsWith('floor_');
       const item = room && multi ? `${level.name}, ${line.item}` : line.item;
       const got = byId.get(line.id);
@@ -414,18 +453,33 @@ const esc = (s: string) =>
 /** A self-contained SVG drawing of the plan (mm units), for download, PNG and the PDF sheet. */
 export function planSvg(
   scene: PlanScene,
-  options: { title?: boolean; status?: string; levelId?: string | null } = {},
+  options: {
+    title?: boolean;
+    status?: string;
+    levelId?: string | null;
+    /** PS-05: the version's status, for its level words; unsaid reads as a user's edit. */
+    planStatus?: string;
+    /** PS-02 (`mvx_plan_scale_gate`): a level never scaled prints "not scaled", never a size. */
+    scaleGate?: boolean;
+  } = {},
 ): string {
   const plan = levelView(scene, options.levelId);
+  // PS-05 (FR-8): every drawing says how far to trust it, so no caller can leave it off.
+  const honest = planLabelLines(
+    planLabel({ planStatus: options.planStatus ?? 'user_edited', scaleKnown: scaleKnown(scene) }),
+  );
   const an = analysePlan(scene, options.levelId);
   const levelId = planLevel(scene, options.levelId).id;
+  const hidden = options.scaleGate === true && isUnscaled(scene, levelId);
+  const sized = (words: string) => (hidden ? NOT_SCALED_WORDS : words);
   // W1.04: the member's stored dimension lines, drawn as the DXF draws them; the frame grows
   // past the 1.5 m margin only when one of them reaches beyond it.
   const stored = storedDimensionLines(scene, plan, an, levelId);
   const b = withPoints(planBounds(plan, 1_500), storedDimensionPoints(stored), 600);
   const w = b.maxX - b.minX;
   // G-23: a third title line carries the precision sentence.
-  const h = b.maxY - b.minY + (options.title ? 1_800 : 0);
+  const labelTop = b.maxY + (options.title ? 1_800 : 0);
+  const h = labelTop - b.minY + honest.length * 260 + 200;
   const parts: string[] = [];
   parts.push(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.minX} ${b.minY} ${w} ${h}" width="${Math.round(w / 10)}" height="${Math.round(h / 10)}" font-family="Helvetica, Arial, sans-serif">`,
@@ -438,16 +492,19 @@ export function planSvg(
     );
   }
   // DS-014: face polygons with their joins; glass walls as a thin double line; columns with the
-  // wall fill, so a column in a wall reads as one with it.
+  // wall fill, so a column in a wall reads as one with it. PS-04 (FR-4): each wall polygon names
+  // its plan wall id (`data-wall-id`), which viewers ignore and the export checker reads.
   const pts = (poly: Point[]) =>
-    poly.map((p) => `${Math.round(p.x * 10) / 10},${Math.round(p.y * 10) / 10}`).join(' ');
+    wholeOutline(poly)
+      .map((p) => `${p.x},${p.y}`)
+      .join(' ');
   for (const band of wallBands(scene, an, options.levelId)) {
     const t = WALL_TYPES[band.kind];
     for (const piece of band.pieces)
       parts.push(
         t.line === 'outline'
-          ? `<polygon class="wall-face wall-${band.kind}" points="${pts(piece)}" fill="${t.fill}" fill-opacity="0.35" stroke="${t.stroke}" stroke-width="12"/>`
-          : `<polygon class="wall-face wall-${band.kind}" points="${pts(piece)}" fill="${t.fill}"/>`,
+          ? `<polygon class="wall-face wall-${band.kind}" data-wall-id="${esc(band.wall_id)}" points="${pts(piece)}" fill="${t.fill}" fill-opacity="0.35" stroke="${t.stroke}" stroke-width="12"/>`
+          : `<polygon class="wall-face wall-${band.kind}" data-wall-id="${esc(band.wall_id)}" points="${pts(piece)}" fill="${t.fill}"/>`,
       );
   }
   for (const c of plan.columns)
@@ -496,7 +553,7 @@ export function planSvg(
       `<text x="${p.x}" y="${p.y - 120}" font-size="260" text-anchor="middle" fill="#1E1D1A">${esc(r.room.name)}</text>`,
     );
     parts.push(
-      `<text x="${p.x}" y="${p.y + 220}" font-size="200" text-anchor="middle" fill="#5C5A54">${(r.net_area_mm2 / 1_000_000).toFixed(1)} m²</text>`,
+      `<text x="${p.x}" y="${p.y + 220}" font-size="200" text-anchor="middle" fill="#5C5A54">${sized(`${(r.net_area_mm2 / 1_000_000).toFixed(1)} m²`)}</text>`,
     );
   }
   // W1.04: overall dimensions over the outer wall faces (`outerExtents`), " est." when any wall on
@@ -511,13 +568,13 @@ export function planSvg(
       `<line class="dim-overall" x1="${x0}" y1="${y0 - 700}" x2="${x1}" y2="${y0 - 700}" stroke="#5C5A54" stroke-width="15"/>`,
     );
     parts.push(
-      `<text class="dim-overall" x="${(x0 + x1) / 2}" y="${y0 - 800}" font-size="220" text-anchor="middle" fill="#5C5A54">${ext.width_mm.toLocaleString('en-IN')} mm${est}</text>`,
+      `<text class="dim-overall" x="${(x0 + x1) / 2}" y="${y0 - 800}" font-size="220" text-anchor="middle" fill="#5C5A54">${sized(`${ext.width_mm.toLocaleString('en-IN')} mm${est}`)}</text>`,
     );
     parts.push(
       `<line class="dim-overall" x1="${x0 - 700}" y1="${y0}" x2="${x0 - 700}" y2="${y1}" stroke="#5C5A54" stroke-width="15"/>`,
     );
     parts.push(
-      `<text class="dim-overall" x="${x0 - 800}" y="${(y0 + y1) / 2}" font-size="220" text-anchor="middle" fill="#5C5A54" transform="rotate(-90 ${x0 - 800} ${(y0 + y1) / 2})">${ext.depth_mm.toLocaleString('en-IN')} mm${est}</text>`,
+      `<text class="dim-overall" x="${x0 - 800}" y="${(y0 + y1) / 2}" font-size="220" text-anchor="middle" fill="#5C5A54" transform="rotate(-90 ${x0 - 800} ${(y0 + y1) / 2})">${sized(`${ext.depth_mm.toLocaleString('en-IN')} mm${est}`)}</text>`,
     );
   }
   // W1.04: stored dimension lines with extension lines from the measured points (DS-029); an end
@@ -536,7 +593,7 @@ export function planSvg(
       `<line class="dim-stored" x1="${f(d.a.x)}" y1="${f(d.a.y)}" x2="${f(d.la.x)}" y2="${f(d.la.y)}" stroke="#5C5A54" stroke-width="10"${ext1}/>`,
       `<line class="dim-stored" x1="${f(d.b.x)}" y1="${f(d.b.y)}" x2="${f(d.lb.x)}" y2="${f(d.lb.y)}" stroke="#5C5A54" stroke-width="10"${ext2}/>`,
       `<line class="dim-stored" x1="${f(d.la.x)}" y1="${f(d.la.y)}" x2="${f(d.lb.x)}" y2="${f(d.lb.y)}" stroke="#5C5A54" stroke-width="15"/>`,
-      `<text class="dim-stored" x="${f(mid.x)}" y="${f(mid.y)}" dy="-80" font-size="200" text-anchor="middle" fill="#5C5A54" transform="rotate(${f(deg)} ${f(mid.x)} ${f(mid.y)})">${d.shown_mm.toLocaleString('en-IN')} mm${d.estimated ? ' est.' : ''}</text>`,
+      `<text class="dim-stored" x="${f(mid.x)}" y="${f(mid.y)}" dy="-80" font-size="200" text-anchor="middle" fill="#5C5A54" transform="rotate(${f(deg)} ${f(mid.x)} ${f(mid.y)})">${sized(`${d.shown_mm.toLocaleString('en-IN')} mm${d.estimated ? ' est.' : ''}`)}</text>`,
     );
   }
   if (options.title) {
@@ -546,10 +603,15 @@ export function planSvg(
     );
     const facing = plan.facing ? `Entrance faces ${plan.facing}` : 'Orientation not given';
     parts.push(
-      `<text x="${b.minX + 300}" y="${y + 700}" font-size="200" fill="#5C5A54">${esc(`${facing}. Status: ${options.status ?? 'not checked'}. Lengths in mm. Concept drawing: not for construction until professionally reviewed and site verified. Made in Tatva Plan Studio.`)}</text>`,
+      `<text x="${b.minX + 300}" y="${y + 700}" font-size="200" fill="#5C5A54">${esc(`${facing}. Status: ${options.status ?? 'not checked'}. ${hidden ? 'Not to scale' : 'Lengths in mm'}. Concept drawing: not for construction until professionally reviewed and site verified. Made in Tatva Plan Studio.`)}</text>`,
       `<text x="${b.minX + 300}" y="${y + 1100}" font-size="160" fill="#5C5A54">${esc(PLAN_PRECISION_SENTENCE)}</text>`,
     );
   }
+  honest.forEach((line, i) =>
+    parts.push(
+      `<text class="plan-label" x="${b.minX + 300}" y="${labelTop + 260 * (i + 1)}" font-size="180" fill="#1E1D1A">${esc(line)}</text>`,
+    ),
+  );
   // G-23: the precision sentence also travels as the drawing's description, title or not.
   parts.splice(1, 0, `<desc>${esc(PLAN_PRECISION_SENTENCE)}</desc>`);
   parts.push('</svg>');

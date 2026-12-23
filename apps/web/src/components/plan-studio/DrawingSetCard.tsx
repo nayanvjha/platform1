@@ -4,6 +4,7 @@ import {
   DRAWING_ISSUE_PURPOSE_LABELS,
   type A3SetInclude,
   type DrawingIssue,
+  type PlanScene,
 } from '@tatva/contracts';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -19,6 +20,7 @@ import {
   type SheetsAccount,
   type SheetsView,
 } from './DrawingSheetsCard';
+import { useServerFileLine } from './export-hash-line';
 import styles from './studio.module.css';
 
 /**
@@ -69,13 +71,21 @@ export function latestIssueOf(issues: readonly DrawingIssue[], version: number) 
 
 type View = SheetsView | { kind: 'forbidden' };
 
-export function DrawingSetCard({ account }: { account: SheetsAccount | null }) {
+export function DrawingSetCard({
+  account,
+  plan,
+}: {
+  account: SheetsAccount | null;
+  /** The plan on screen: a finished file says whether it still matches (PS-04). */
+  plan?: PlanScene;
+}) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [include, setInclude] = useState<A3SetInclude>(ALL);
   const [view, setView] = useState<View>({ kind: 'idle' });
   const [issue, setIssue] = useState<DrawingIssue | null>(null);
   const runningId = view.kind === 'running' ? view.exp.id : null;
   useExportPoll(account, runningId, setView);
+  const line = useServerFileLine(plan, view.kind === 'ready' ? view.exp : null);
 
   const planId = account?.planId;
   const savedVersion = account?.savedVersion;
@@ -181,6 +191,11 @@ export function DrawingSetCard({ account }: { account: SheetsAccount | null }) {
       <p className={styles.muted} role="status" aria-live="polite">
         {status}
       </p>
+      {line ? (
+        <p className={styles.muted} role="note">
+          {line}
+        </p>
+      ) : null}
       {view.kind === 'ready' && view.exp.url ? (
         <a
           className={styles.btnPrimary}

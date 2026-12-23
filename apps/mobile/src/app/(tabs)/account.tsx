@@ -1,4 +1,10 @@
-import { ACCESSIBILITY_COPY, HomeownerProfile, Me, ProfessionalSelf } from '@tatva/contracts';
+import {
+  ACCESSIBILITY_COPY,
+  HomeownerProfile,
+  Me,
+  ProfessionalSelf,
+  QUOTE_BUILDER_WORDS,
+} from '@tatva/contracts';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { Icon } from '@tatva/icons/native';
@@ -220,6 +226,7 @@ function AccountSettings({ me }: { me: Me }) {
   // G-10: Projects and Library rows, behind `features.project_spine` (the five tabs are unchanged).
   const features = useFeatures();
   const checklistOn = featureOn(features, 'mvx_pro_completeness');
+  const quotesOn = featureOn(features, 'quotation_studio');
   const spine = spineOn(features);
   // S-26 (SMC-29): beside Notification preferences, in both looks of this page.
   const accessibilityRow = featureOn(features, 'smc_accessibility_settings') ? (
@@ -485,6 +492,14 @@ function AccountSettings({ me }: { me: Me }) {
               supporting="What clients need to see before you are listed"
               dense
               onPress={() => router.push('/pro/completeness')}
+            />
+          ) : null}
+          {/* INT-05: quotes, business details and rates. */}
+          {quotesOn && !unfinished ? (
+            <ListRow
+              title={QUOTE_BUILDER_WORDS.list}
+              dense
+              onPress={() => router.push('/pro/quotes')}
             />
           ) : null}
           {/* Verified opens the real public profile; before that, the P-07 preview (D-NG-40). */}

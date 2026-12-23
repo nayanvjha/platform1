@@ -1,4 +1,10 @@
-import type { Estimate, EstimateDiff, EstimateLine, Project } from '@tatva/contracts';
+import {
+  QUOTE_WORDS,
+  type Estimate,
+  type EstimateDiff,
+  type EstimateLine,
+  type Project,
+} from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -81,6 +87,8 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
+  // INT-06: a quote with fee options is accepted on its own page, where one can be chosen.
+  const [choose, setChoose] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -167,6 +175,9 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
       if (problem.kind === 'stale' || problem.kind === 'state') {
         setSheet(false);
         setStale(true);
+      } else if (problem.kind === 'fee_option') {
+        setSheet(false);
+        setChoose(true);
       } else setError(problem.kind === 'offline' ? ESTIMATE.offline : ESTIMATE.failed);
     } finally {
       setBusy(false);
@@ -205,6 +216,23 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
                   size="sm"
                   fullWidth={false}
                   onPress={() => router.replace(jobHref(id))}
+                />
+              }
+            />
+          </View>
+        ) : null}
+        {choose ? (
+          <View style={styles.block}>
+            <Banner
+              tone="warning"
+              title={QUOTE_WORDS.refused.fee_option_required}
+              action={
+                <Button
+                  label={QUOTE_WORDS.open}
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => router.replace(jobHref(id, ['estimate', to.version]))}
                 />
               }
             />
@@ -313,7 +341,7 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
           </Text>
         ) : null}
       </ScrollView>
-      {waiting && !stale ? (
+      {waiting && !stale && !choose ? (
         <View style={styles.footer} testID="changes-bar">
           <Button
             label={CHANGES.accept}

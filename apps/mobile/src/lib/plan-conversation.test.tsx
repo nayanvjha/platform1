@@ -77,6 +77,25 @@ describe('answerPlanQuestion (BF-151 items 5 to 7)', () => {
     expect(said.text).not.toMatch(/guess/);
   });
 
+  it('PS-02: gives no size for a room on a plan whose picture was never scaled', () => {
+    const plan = homePlan('user');
+    const underlay = {
+      file_name: 'plan.png',
+      width_px: 1_000,
+      height_px: 800,
+      mm_per_px: 10,
+      calibrated: false,
+      opacity: 0.5,
+    };
+    const said = answerPlanQuestion('How big is the kitchen?', {
+      ...ctx(),
+      plan: { ...plan, levels: plan.levels.map((l) => ({ ...l, underlay })) },
+      scaleGate: true,
+    });
+    expect(said.text).toContain('not scaled yet');
+    expect(said.text).not.toMatch(/\d/);
+  });
+
   it('asks which room when more than one fits, instead of guessing', () => {
     const a = ask('How big is the bedroom?');
     expect(a.text).toBe(
@@ -219,7 +238,8 @@ describe('ConversationSheet (BF-151 items 4 to 8, 11)', () => {
     expect(screen.getByText(PLAN_APP.changeOnLaptop)).toBeTruthy();
     // No preview, no save, no undo on the phone.
     expect(screen.queryByText(/^(Apply|Undo|Save|Preview)/)).toBeNull();
-    expect(mockRequest).not.toHaveBeenCalled();
+    // PS-02: the sheet reads the app's switch list once; the question itself goes nowhere.
+    expect(mockRequest.mock.calls.map(([path]) => path)).toEqual(['/app/features']);
   });
 
   it('offers example buttons when it cannot read a sentence, and a tap asks that example', () => {

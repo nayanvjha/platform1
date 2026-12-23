@@ -594,6 +594,17 @@ export class ProjectAssetsService {
     return { id: existing.id, already_present: true };
   }
 
+  /** INT-02: the same add, inside a caller's transaction that has already checked edit rights. */
+  async addInTx(
+    tx: Tx,
+    actor: UserActor,
+    projectId: string,
+    body: ProjectAssetCreate,
+  ): Promise<string> {
+    return (await this.insertAsset(tx, actor, projectId, await this.target(tx, actor.userId, body)))
+      .id;
+  }
+
   async create(
     actor: UserActor,
     projectId: string,

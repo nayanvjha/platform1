@@ -1,3 +1,4 @@
+import { NOT_SCALED_WORDS } from '../model';
 import type { PlanScene } from '@tatva/contracts';
 import { analysePlan, projectOnWall, roomGeom, wallGeoms, type WallGeom } from '../analyse';
 import { wallFaces } from '../faces';
@@ -225,7 +226,15 @@ const esc = (s: string) =>
 const mmText = (v: number) => `${v.toLocaleString('en-IN')} mm`;
 
 /** The elevation as SVG in mm (y down), with the same conventions as the plan SVG. */
-export function elevationSvg(d: ElevationDrawing, options: { title?: string } = {}): string {
+export function elevationSvg(
+  d: ElevationDrawing,
+  options: {
+    title?: string;
+    /** PS-02 (`mvx_plan_scale_gate`): the level was never scaled, so widths say so. Heights are
+     * typed, never read off the picture, and stay. */
+    unscaled?: boolean;
+  } = {},
+): string {
   const W = d.width_mm;
   const H = d.height_mm;
   const pad = 900;
@@ -258,7 +267,7 @@ export function elevationSvg(d: ElevationDrawing, options: { title?: string } = 
     const yy = H + (dm.kind === 'overall' ? 600 : below);
     out.push(
       `<line class="dim-${dm.kind}" x1="${dm.from}" y1="${yy}" x2="${dm.to}" y2="${yy}" stroke="#5C5A54" stroke-width="10"/>`,
-      `<text x="${r((dm.from + dm.to) / 2)}" y="${yy - 60}" font-size="200" text-anchor="middle" fill="#1E1D1A">${mmText(dm.value)}</text>`,
+      `<text x="${r((dm.from + dm.to) / 2)}" y="${yy - 60}" font-size="200" text-anchor="middle" fill="#1E1D1A">${options.unscaled ? NOT_SCALED_WORDS : mmText(dm.value)}</text>`,
     );
     if (dm.kind === 'chain') below = 300;
   }

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  OBJECT_EDIT_COPY,
   CreateTurnResponse,
   ErrorEnvelope,
   RoomPhotoSet,
@@ -331,6 +332,77 @@ describe('POST /workspace/projects/:id/turns', () => {
     expect(a.text).toMatch(/already being made/);
     const after = await h.db.sql`SELECT id FROM workspace_edits WHERE project_id = ${p.id}`;
     expect(after).toHaveLength(before.length);
+  });
+
+  it('AI-05: a locked light is not changed from the chat either, and the words say why', async () => {
+    type Room = Awaited<ReturnType<typeof project>>;
+    const plan = JSON.stringify({
+      reply: 'Warmer light it is.',
+      intent: {
+        kind: 'edit',
+        target: { label: 'room' },
+        change: 'warmer light',
+        edit_kind: 'lighting',
+      },
+      planned_changes: ['Light: warmer'],
+      keep: [],
+    });
+    const ask = async (p: Room, over: Record<string, unknown> = {}) =>
+      CreateTurnResponse.parse(
+        (
+          await turn(
+            ho,
+            p.id,
+            say(p.versionId, `make the light warmer [[fake:output]]${plan}`, over),
+          ).expect(200)
+        ).body,
+      ).assistant_turn;
+    const lock = (p: Room) => h.db.sql`
+      UPDATE design_projects SET workspace_settings = ${JSON.stringify({
+        element_locks: {
+          source_version_id: p.versionId,
+          locks: [{ element: 'lighting', source_version_id: p.versionId }],
+          updated_at: new Date().toISOString(),
+        },
+      })}::jsonb WHERE id = ${p.id}`;
+    const blocked = { status: 'blocked', action: { failure_code: 'locked_light' } };
+    await setting('features.mvx_ai_object_edit', { enabled: true });
+    try {
+      // Planned while the light was free, then locked before "Make it".
+      const p = await project(ho);
+      const planned = await ask(p, { hold_spend: true });
+      expect(planned.status, JSON.stringify(planned)).toBe('planned');
+      await lock(p);
+      const late = await api(
+        'post',
+        `/workspace/projects/${p.id}/turns/${planned.id}/confirm`,
+        ho.token,
+      )
+        .send({ nonce: nonce() })
+        .expect(200);
+      expect(late.body.assistant_turn).toMatchObject({
+        ...blocked,
+        text: OBJECT_EDIT_COPY.lockedLight,
+      });
+      // One planted answer per project: the fake planner reads the chat's history too.
+      const edits = (q: Room) =>
+        h.db.sql`SELECT id FROM workspace_edits WHERE project_id = ${q.id}`;
+      expect(await edits(p)).toHaveLength(0);
+      for (const over of [{}, { hold_spend: true }]) {
+        const q = await project(ho);
+        await lock(q);
+        const a = await ask(q, over);
+        expect(a).toMatchObject(blocked);
+        expect(a.text).toBe(OBJECT_EDIT_COPY.lockedLight);
+        expect(await edits(q)).toHaveLength(0);
+      }
+      await setting('features.mvx_ai_object_edit', { enabled: false });
+      const free = await project(ho);
+      await lock(free);
+      expect((await ask(free)).status).toBe('queued');
+    } finally {
+      await h.db.sql`DELETE FROM settings WHERE key = 'features.mvx_ai_object_edit'`;
+    }
   });
 
   it('an injection attempt queues nothing and is recorded', async () => {

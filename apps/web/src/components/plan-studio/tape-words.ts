@@ -38,11 +38,15 @@ export interface TapeExtras {
   precision: string;
 }
 
-export function tapeExtras(an: Pick<PlanAnalysis, 'walls'>, points: readonly Pt[]): TapeExtras {
+export function tapeExtras(
+  an: Pick<PlanAnalysis, 'walls'>,
+  points: readonly Pt[],
+  hidden = false,
+): TapeExtras {
   let clear: string | null = null;
   if (points.length === 2) {
     const r = clearBetweenWalls(an, points[0]!, points[1]!);
-    if (r.ok) clear = `Clear between the walls, face to face: ${lenBoth(r.clear_mm)}`;
+    if (r.ok) clear = `Clear between the walls, face to face: ${lenBoth(r.clear_mm, hidden)}`;
     else if (r.reason !== 'no_wall') clear = WALL_CLEAR_WORDS[r.reason];
   }
   const a = points.length >= 3 ? shapeAreaMm2(points) : null;
@@ -51,7 +55,9 @@ export function tapeExtras(an: Pick<PlanAnalysis, 'walls'>, points: readonly Pt[
     area:
       a === null
         ? null
-        : `Area of the shape: ${area(a, 'metric')} (${area(a, 'imperial')}), closed back to the first point`,
+        : hidden
+          ? 'Area of the shape: not scaled'
+          : `Area of the shape: ${area(a, 'metric')} (${area(a, 'imperial')}), closed back to the first point`,
     precision: tapePrecision(an),
   };
 }

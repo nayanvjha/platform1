@@ -1,5 +1,6 @@
 'use client';
 
+import { useScaleGateOn } from './furniture-flag';
 import type { PanelFamily, PlanPanelDesign, PlanScene } from '@tatva/contracts';
 import {
   PANEL_FAMILY_LABEL,
@@ -9,6 +10,7 @@ import {
   panelProblems,
   panelsView,
   type PlanCommand,
+  isUnscaled,
 } from '@tatva/design';
 import { useMemo, useState } from 'react';
 import { FindingCard } from './FindingCard';
@@ -60,6 +62,7 @@ export function PanelTool({
 }) {
   const room = plan.rooms.find((r) => r.id === roomId);
   const levelId = room?.level_id ?? plan.levels[0]!.id;
+  const hidden = useScaleGateOn() && isUnscaled(plan, levelId);
   const an = useMemo(() => analysePlan(plan, levelId), [plan, levelId]);
   const wall = an.walls.get(wallId);
   const roomGeom = an.rooms.find((g) => g.room.id === roomId);
@@ -140,7 +143,7 @@ export function PanelTool({
         return (
           <div key={d.id}>
             <p>
-              {`${PANEL_FAMILY_LABEL[d.family]}: ${v.pieces.length} pieces, ${v.area_m2} m² (${v.cut_out_m2} m² cut out for openings)${d.finish ? `, ${d.finish}` : ''}`}
+              {`${PANEL_FAMILY_LABEL[d.family]}: ${v.pieces.length} pieces, ${hidden ? 'not scaled' : `${v.area_m2} m² (${v.cut_out_m2} m² cut out for openings)`}${d.finish ? `, ${d.finish}` : ''}`}
             </p>
             <svg
               role="img"

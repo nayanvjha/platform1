@@ -1,8 +1,15 @@
 'use client';
 
 import type { PlanScene } from '@tatva/contracts';
-import { comparePlanPieces, comparePlans, focusLevel } from '@tatva/design';
+import {
+  comparePlanPieces,
+  comparePlans,
+  focusLevel,
+  NOT_SCALED_WORDS,
+  scaleKnown,
+} from '@tatva/design';
 import { useMemo, useState } from 'react';
+import { useScaleGateOn } from '../furniture-flag';
 import type { LinkedCamera } from '../View3D';
 import { View3D } from '../View3DLazy';
 import optionStyles from '../options/options.module.css';
@@ -50,7 +57,14 @@ export interface CompareRow {
 }
 
 /** The changed objects, rooms then pieces then parts, from the engine's comparisons. */
-export function compareRows(before: PlanScene, after: PlanScene): CompareRow[] {
+export function compareRows(
+  before: PlanScene,
+  after: PlanScene,
+  /** PS-02: a plan never scaled shows no room area. */
+  scaleGate = false,
+): CompareRow[] {
+  const was = (mm2: number) => (scaleGate && !scaleKnown(before) ? NOT_SCALED_WORDS : m2(mm2));
+  const is = (mm2: number) => (scaleGate && !scaleKnown(after) ? NOT_SCALED_WORDS : m2(mm2));
   const c = comparePlans(before, after);
   const rows: CompareRow[] = [];
   for (const r of c.rooms.added)
@@ -59,14 +73,14 @@ export function compareRows(before: PlanScene, after: PlanScene): CompareRow[] {
       kind: 'room',
       name: `${r.name} (added)`,
       before: COMPARE_COPY.none_value,
-      after: m2(r.area_mm2),
+      after: is(r.area_mm2),
     });
   for (const r of c.rooms.removed)
     rows.push({
       key: `rr-${r.id}`,
       kind: 'room',
       name: `${r.name} (removed)`,
-      before: m2(r.area_mm2),
+      before: was(r.area_mm2),
       after: COMPARE_COPY.none_value,
     });
   for (const r of c.rooms.resized)
@@ -74,8 +88,8 @@ export function compareRows(before: PlanScene, after: PlanScene): CompareRow[] {
       key: `rs-${r.id}`,
       kind: 'room',
       name: `${r.name} (resized)`,
-      before: m2(r.area_before_mm2),
-      after: m2(r.area_after_mm2),
+      before: was(r.area_before_mm2),
+      after: is(r.area_after_mm2),
     });
   for (const p of comparePlanPieces(before, after))
     rows.push({
@@ -122,7 +136,8 @@ export function ComparePanel({
   /** The change's words, for the caption. */
   words: string;
 }) {
-  const rows = useMemo(() => compareRows(before, after), [before, after]);
+  const scaleGate = useScaleGateOn();
+  const rows = useMemo(() => compareRows(before, after, scaleGate), [before, after, scaleGate]);
   const [show3d, setShow3d] = useState(false);
   const [linked, setLinked] = useState<LinkedCamera | null>(null);
   const [failed, setFailed] = useState(false);

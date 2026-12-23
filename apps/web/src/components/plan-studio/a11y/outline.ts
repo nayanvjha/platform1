@@ -49,13 +49,18 @@ export function planOutline(
   an: PlanAnalysis,
   findings: readonly PlanFinding[],
   status: PlanStatusStep,
+  hidden = false,
 ): PlanOutlineData {
+  const metric = hidden ? 'unscaled' : 'metric';
+  const imperial = hidden ? 'unscaled' : 'imperial';
   const nameOf = (id: string | null) =>
     id ? (plan.rooms.find((r) => r.id === id)?.name ?? 'a room') : 'outside';
   const rooms = an.rooms.map((g): OutlineRoom => {
     const s = roomSize(an, g.room.id);
     const size = s
-      ? `${s.overall ? 'overall ' : ''}${len(s.width_mm, 'metric')} by ${len(s.depth_mm, 'metric')} (${len(s.width_mm, 'imperial')} by ${len(s.depth_mm, 'imperial')})`
+      ? hidden
+        ? 'not scaled'
+        : `${s.overall ? 'overall ' : ''}${len(s.width_mm, 'metric')} by ${len(s.depth_mm, 'metric')} (${len(s.width_mm, 'imperial')} by ${len(s.depth_mm, 'imperial')})`
       : 'not closed';
     const openings: OutlineOpening[] = [];
     const opensInto: { id: string; name: string }[] = [];
@@ -69,7 +74,7 @@ export function planOutline(
       openings.push({
         id: o.opening.id,
         kind,
-        text: `${word}, ${len(o.opening.width_mm, 'metric')}, to ${nameOf(other)}`,
+        text: `${word}, ${len(o.opening.width_mm, metric)}, to ${nameOf(other)}`,
       });
       if (
         kind !== 'window' &&
@@ -84,9 +89,11 @@ export function planOutline(
       name: g.room.name,
       type: ROOM_TYPE_LABEL[g.room.type],
       size,
-      area: g.polygon
-        ? `${area(g.net_area_mm2, 'metric')} (${area(g.net_area_mm2, 'imperial')})`
-        : 'not closed',
+      area: !g.polygon
+        ? 'not closed'
+        : hidden
+          ? 'not scaled'
+          : `${area(g.net_area_mm2, metric)} (${area(g.net_area_mm2, imperial)})`,
       openings,
       opensInto,
     };

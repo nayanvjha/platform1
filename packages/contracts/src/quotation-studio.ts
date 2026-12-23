@@ -1,7 +1,13 @@
-import { EstimateLineInput, EstimateMilestoneInput, MILESTONES_MAX } from './project-record';
+import {
+  EstimateLineInput,
+  EstimateMilestoneInput,
+  LineKind,
+  MILESTONES_MAX,
+} from './project-record';
 import {
   Discount,
   FeeBasis,
+  formatInr,
   GstStateCode,
   LineTax,
   MilestoneBasis,
@@ -211,6 +217,9 @@ export const PRICING_ISSUE_TEXT: Readonly<Record<PricingIssueCode, string>> = Ob
   tax_on_unregistered_supplier: 'Add your GSTIN before charging GST.',
 });
 
+/** The rule named when a quote with fee options is accepted without one (`$.fee_option_id`). */
+export const FEE_OPTION_REQUIRED = 'fee_option_required';
+
 export const QuoteDocument = z
   .object({
     /** Always "Estimate" until accepted. */
@@ -234,6 +243,8 @@ export const QuoteDocument = z
       .nullable(),
     /** Set when the professional's details were erased after sending; the figures remain. */
     business_note: z.string().nullable(),
+    /** INT-05: the professional is verified today (Tatva checked them). */
+    professional_verified: z.boolean().optional(),
     rooms: z.array(
       z
         .object({
@@ -242,6 +253,8 @@ export const QuoteDocument = z
             z
               .object({
                 line_id: uuid,
+                /** INT-05: `item` lines make the shopping list. */
+                kind: LineKind.optional(),
                 label: z.string(),
                 description: z.string().nullable(),
                 unit: z.string(),
@@ -292,14 +305,21 @@ export const QuoteDocument = z
           fee: Money,
           tax: Money,
           total: Money,
+          /** What is agreed if this option is chosen: the quote's total plus this one's. */
+          agreed: Money.optional(),
+          /** INT-06: each stage's amount if this option is chosen, in the order of `milestones`. */
+          stages: z.array(Money).optional(),
         })
         .strict(),
     ),
+    /** INT-05: the option chosen with the acceptance. */
+    chosen_fee_option_id: uuid.nullable().optional(),
     milestones: z.array(
       z
         .object({
           title: z.string(),
           amount: Money,
+          planned_date: z.iso.date().optional(),
           /** Present when the stage is a share of the total. */
           percent: z.number().optional(),
         })
@@ -347,6 +367,9 @@ export type QuoteIndicated = z.infer<typeof QuoteIndicated>;
 
 // -- comparison -------------------------------------------------------------------------------
 
+/** How many quotes can be compared at once. */
+export const COMPARE_JOBS_MAX = 3;
+
 export const JobQuoteCompareQuery = z.object({ job_ids: z.string().max(200) }).strict();
 export type JobQuoteCompareQuery = z.infer<typeof JobQuoteCompareQuery>;
 
@@ -364,16 +387,76 @@ export const JobQuoteCompare = z
           tax: Money,
           total: Money,
           fee_options: z.array(z.object({ title: z.string(), total: Money }).strict()),
+          /** Against the first quote chosen, in words ("Rs 41,000 lower"); null for the first. */
+          difference: z.string().nullable(),
         })
         .strict(),
     ),
     /** One row per room name; an entry is null where that job has no such room. */
     rooms: z.array(
-      z.object({ room: z.string().nullable(), totals: z.array(Money.nullable()) }).strict(),
+      z
+        .object({
+          room: z.string().nullable(),
+          totals: z.array(Money.nullable()),
+          /** As `difference`, for this room; null where either quote has no such room. */
+          differences: z.array(z.string().nullable()),
+        })
+        .strict(),
     ),
   })
   .strict();
 export type JobQuoteCompare = z.infer<typeof JobQuoteCompare>;
+
+/** "Rs 41,000 lower": a fact about two totals, never advice. */
+export function quoteDifference(paise: number, againstPaise: number): string {
+  const d = paise - againstPaise;
+  if (d === 0) return 'Same amount';
+  const amount = formatInr(Math.abs(d), { symbol: false, decimals: d % 100 !== 0 });
+  return `Rs ${amount} ${d < 0 ? 'lower' : 'higher'}`;
+}
+
+// -- the professional's quotes (INT-05 FR-5) ---------------------------------------------------
+
+export const ProQuoteStatus = z.enum([
+  'draft',
+  'sent',
+  'accepted',
+  'declined',
+  'expired',
+  'superseded',
+]);
+export type ProQuoteStatus = z.infer<typeof ProQuoteStatus>;
+
+/** `GET /pro/quotes`: the newest quote of each of the professional's own jobs. */
+export const ProQuote = z
+  .object({
+    job_id: uuid,
+    job_title: z.string(),
+    client_name: z.string(),
+    version: z.number().int().min(1),
+    quote_number: z.string().nullable(),
+    status: ProQuoteStatus,
+    total: Money,
+    valid_until: z.iso.date().nullable(),
+    /** Opens of the share links; nobody is identified. */
+    view_count: z.number().int().min(0),
+    last_viewed_at: z.iso.datetime({ offset: false }).nullable(),
+    /** The option last indicated through a link. It is not an acceptance. */
+    indicated_option: z.string().nullable(),
+    decline_reason: z.string().nullable(),
+  })
+  .strict();
+export type ProQuote = z.infer<typeof ProQuote>;
+export const ProQuoteList = z
+  .object({
+    items: z.array(ProQuote).max(100),
+    /** Open jobs that have no quote yet, so one can be started. */
+    to_start: z
+      .array(z.object({ job_id: uuid, job_title: z.string(), client_name: z.string() }).strict())
+      .max(100),
+  })
+  .strict();
+export type ProQuoteList = z.infer<typeof ProQuoteList>;
 
 // -- the PDF (FR-10) --------------------------------------------------------------------------
 

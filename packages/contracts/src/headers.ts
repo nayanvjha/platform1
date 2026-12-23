@@ -84,6 +84,26 @@ export const CLIENT_FEATURE = {
    * made from. Installed builds parse both strictly.
    */
   aiResults: 'ai_results',
+  /** PS-05: a listed plan may carry `scale_known`. Installed builds parse a listed plan strictly. */
+  planLabel: 'plan_label',
+  /** PS-04: a plan export may carry `geometry_hash`. Pages from before it parse one strictly. */
+  exportHash: 'export_hash',
+  /**
+   * PS-03: site visit reads may carry a reading's `basis` and `room_id`, a wall's `room_options`
+   * and `open_wall`, and `measurement_basis_supported`. Older builds parse those objects strictly.
+   */
+  siteBasis: 'site_basis',
+  /** INT-06: the answer to an acceptance may carry `job_started`. Older builds parse a job strictly. */
+  jobStarted: 'job_started',
+  /** INT-06: activity may carry the Monday line in `summary`. Older builds parse a row strictly. */
+  jobWeekly: 'job_weekly',
+  /** INT-06: the card of an acceptance may carry `fee_option_title`. Older builds parse a card strictly. */
+  cardOption: 'card_option',
+  /**
+   * AI-07: a workspace reference may carry `source` (the idea or moodboard item it came from).
+   * Installed builds parse a reference strictly, and do not know the one-per-part rule.
+   */
+  aiReferences: 'ai_references',
 } as const;
 
 export const API_PREFIX = '/api/v1';

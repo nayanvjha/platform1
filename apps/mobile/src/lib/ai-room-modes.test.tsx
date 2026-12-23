@@ -1,4 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { JOB_COPY } from '@tatva/contracts';
+import { Switch } from 'react-native';
 import { JobCards } from '@/components/ai-workspace/JobCards';
 import {
   DESIGNER_COPY,
@@ -99,6 +101,26 @@ describe('AI-04 JobCards', () => {
     expect(screen.getByTestId('designer-job-furnish')).toBeTruthy();
     expect(screen.queryByTestId('designer-more-ways')).toBeNull();
     expect(screen.queryByTestId('designer-job-renovate')).toBeNull();
+  });
+
+  it('"Keep my furniture" is Tatva\'s own switch, in its own colours, never the bare one', () => {
+    const set = jest.fn();
+    render(
+      <JobCards
+        job="redesign"
+        onJob={() => undefined}
+        more={false}
+        suggestion={null}
+        furnishing="moderate"
+        onFurnishing={() => undefined}
+        keep={{ on: true, set }}
+      />,
+    );
+    expect(screen.UNSAFE_queryAllByType(Switch)).toHaveLength(0);
+    const keep = screen.getByRole('switch', { name: JOB_COPY.keepFurniture });
+    expect(keep.props.accessibilityState).toMatchObject({ checked: true });
+    fireEvent.press(keep);
+    expect(set).toHaveBeenCalledWith(false);
   });
 
   it('"More ways" opens the three extras while the photo tools are on', () => {

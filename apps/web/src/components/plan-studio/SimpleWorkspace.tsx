@@ -1,5 +1,6 @@
 'use client';
 
+import { useScaleGateOn } from './furniture-flag';
 import {
   type BudgetBand,
   type HomeRequirements,
@@ -276,6 +277,7 @@ export function SimpleWorkspace({
   const [spatialOpen, setSpatialOpen] = useState(false);
   // BF-130: "What it takes to build your home" (from the menu, the chip or the cost question).
   const [estimateOpen, setEstimateOpen] = useState(false);
+  const scaleGate = useScaleGateOn();
   // BF-131: the rate card read, once per page load, when the estimate view first opens. The
   // server answers 404 (off) until the member display is switched on.
   const [rates, setRates] = useState<RatesInput>({ state: 'off' });
@@ -393,9 +395,12 @@ export function SimpleWorkspace({
   const estimate = useMemo(
     () =>
       estimateOpen
-        ? estimateView(doc, budgetHere ? { budget: budgetHere } : requirements, { units })
+        ? estimateView(doc, budgetHere ? { budget: budgetHere } : requirements, {
+            units,
+            scaleGate,
+          })
         : null,
-    [estimateOpen, doc, requirements, budgetHere, units],
+    [estimateOpen, doc, requirements, budgetHere, units, scaleGate],
   );
   const bands = useMemo(
     () => (estimate ? viewBands(estimate, rates) : ({ state: 'off' } as const)),
@@ -433,9 +438,9 @@ export function SimpleWorkspace({
     if (hasPreview && layout === 'sheet')
       setSheetRequest((r) => ({ height: 'half', key: (r?.key ?? 0) + 1 }));
   }
-  // int-7 (BF-051 with BF-060): "Show me other designs" sits under the plan on a laptop and in the
-  // conversation's bottom sheet on a phone, as on the option cards screen; the plan's lower edge
-  // is under the sheet there, so the panel could not be reached. New designs raise the sheet.
+  // int-7 (BF-051 with BF-060): "Show me other designs" sits under the input of the conversation at
+  // every width, as on the option cards screen. The plan fills its own area, so a panel after it was
+  // cut off below, and in 3D it lay under the view buttons. New designs raise the sheet on a phone.
   const regenInSheet = layout === 'sheet';
   const regenerate = (
     <RegeneratePanel
@@ -761,8 +766,6 @@ export function SimpleWorkspace({
               ) : null}
             </div>
           )}
-          {/* BF-051: "Show me other designs" under the plan bar (in the sheet on a phone). */}
-          {regenInSheet ? null : regenerate}
         </main>
         <Conversation
           turns={turns}
@@ -801,9 +804,9 @@ export function SimpleWorkspace({
           }
           belowComposer={
             // BF-062: while a thing is selected the sheet shows it; other designs come back after.
-            regenInSheet && !selected ? (
+            regenInSheet && selected ? null : (
               <div className={styles.wsSheetRegen}>{regenerate}</div>
-            ) : null
+            )
           }
         />
       </div>

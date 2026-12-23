@@ -45,6 +45,7 @@ import {
 } from './jobs/canvas-export';
 import { runA3Set } from './jobs/a3-set';
 import { runCabinetSchedule } from './jobs/cabinet-schedule';
+import { runWeeklyJobUpdates, WEEKLY_JOB_UPDATE_JOB } from './jobs/weekly-job-update';
 import { LEAD_NUDGE_JOB, runLeadNudges, runStageRecords } from './jobs/lead-nudge';
 import { PIPELINE_SYNC_MS, syncPipelineSchedulers } from './jobs/pipeline-schedulers';
 import { runTrustBadges, TRUST_BADGES_JOB } from './jobs/trust-badges';
@@ -631,6 +632,11 @@ async function main(): Promise<void> {
           ...(await runLeadNudges(db.sql)),
         };
         log.info({ job: job.name, ...result }, 'lead reminders sent');
+        return result;
+      }
+      if (job.name === WEEKLY_JOB_UPDATE_JOB) {
+        const result = await runWeeklyJobUpdates(db.sql);
+        log.info({ job: job.name, ...result }, 'weekly job updates written');
         return result;
       }
       if (job.name === TRUST_BADGES_JOB) {

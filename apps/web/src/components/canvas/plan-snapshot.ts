@@ -17,8 +17,12 @@ export function snapshotSize(
   return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
 }
 
-export async function planSnapshotPng(scene: PlanScene): Promise<Blob | null> {
-  const svg = planSvg(scene, { title: true });
+export async function planSnapshotPng(
+  scene: PlanScene,
+  /** PS-02 (`mvx_plan_scale_gate`): a plan never scaled is drawn without sizes. */
+  scaleGate = false,
+): Promise<Blob | null> {
+  const svg = planSvg(scene, { title: true, scaleGate });
   const vb = /viewBox="([-\d.\s]+)"/.exec(svg)?.[1]?.trim().split(/\s+/).map(Number);
   const size = snapshotSize(vb?.[2] ?? 1600, vb?.[3] ?? 1200);
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));

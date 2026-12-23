@@ -1,3 +1,4 @@
 ## 19 December 2026, PS-06 upload a plan into a home project (version bump at merge)
 
 - Additive. New feature switch `mvx_plan_upload_in_project` (area House plans, requires `plan_input`, stored off, seed 233). No legal gate applies. `CreatePlan` (`POST /plans`) takes an optional `source: "upload"`; with the switch on, version 1 of such a plan is recorded with kind `import` and the note "Uploaded plan". Clients send the field only while the switch reads on, because older servers refuse unknown keys. No response shape changed. OpenAPI regenerated.
+- Additive. With `mvx_plan_upload_in_project` on: `GET /plans/trash?project_id=` lists the owner's plans deleted in the last 30 days (`PlanTrashList`, each `PlanSummary` plus `deleted_at` and `restore_until`), and `POST /plans/{id}/restore` brings one back (owner only, project not deleted or archived, plan limit applies). Off, both answer 404. New exports `PLAN_TRASH_DAYS`, `PlanTrashItem`, `PlanTrashList`.

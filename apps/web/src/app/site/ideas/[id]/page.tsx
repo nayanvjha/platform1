@@ -1,6 +1,8 @@
+import { REFERENCE_COPY } from '@tatva/contracts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { designerIdeaPath } from '@/components/ai-workspace/paths';
 import { SaveIdea } from '@/components/ideas/SaveIdea';
 import { DeclaredAiLabel } from '@/components/site/DeclaredAiLabel';
 import { IdeasGrid, WEB_IDEAS_COPY as C } from '@/components/ideas/IdeasGrid';
@@ -38,7 +40,13 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
   ]);
   if (res.kind !== 'ok') notFound();
   const idea = res.data;
-  const lookOn = (await readAppFeatures())?.flags.mvx_look_search?.state === 'on';
+  const flags = (await readAppFeatures())?.flags;
+  const lookOn = flags?.mvx_look_search?.state === 'on';
+  // AI-07: the look as a reference for the member's own room (the server checks the rights there).
+  const useLook =
+    flags?.mvx_ai_references?.state === 'on' &&
+    flags.mvx_ai_designer_entry?.state === 'on' &&
+    flags.ai_workspace?.state === 'on';
   return (
     <article className={styles.page}>
       <Link href="/ideas" className={styles.link}>
@@ -66,6 +74,13 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
               />
             ) : null}
           </div>
+          {useLook ? (
+            <p>
+              <Link className={styles.link} href={designerIdeaPath(id)}>
+                {REFERENCE_COPY.useLook}
+              </Link>
+            </p>
+          ) : null}
           {/* PT-03: the source label says it once; the SMC-07 line only when it is absent. */}
           {idea.source ? (
             <p className={`t-small ${styles.sample}`} data-testid="idea-source">

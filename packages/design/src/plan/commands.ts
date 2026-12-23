@@ -1000,9 +1000,27 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
       return applyPartCommand(plan, c);
     case 'set_underlay': {
       const id = levelIdOf(plan, c.level_id);
+      const was = plan.levels.find((l) => l.id === id)?.underlay ?? null;
+      const levels = plan.levels.map((l) => (l.id === id ? { ...l, underlay: c.underlay } : l));
+      if (!was || was.calibrated || c.underlay) return { ...plan, levels };
+      // PS-02: walls the finder read from a picture that was never scaled stay "not scaled" when
+      // the picture is taken away. They carried no mark of it, so the plan would look measured.
       return {
         ...plan,
-        levels: plan.levels.map((l) => (l.id === id ? { ...l, underlay: c.underlay } : l)),
+        levels,
+        walls: plan.walls.map((w) =>
+          w.length.source === 'extracted' && wallLevelId(plan, w) === id
+            ? {
+                ...w,
+                length: {
+                  ...w.length,
+                  source: 'ai_estimate' as const,
+                  confidence: null,
+                  note: UNSCALED_TRACED_NOTE,
+                },
+              }
+            : w,
+        ),
       };
     }
   }

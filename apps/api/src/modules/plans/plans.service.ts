@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   type CreatePlan,
   type GeneratePlanResult,
   type PlanBrief,
@@ -16,6 +17,8 @@ import {
   type PlanReview,
   type PlanValidationReport,
   type PlanList,
+  PLAN_TRASH_DAYS,
+  type PlanTrashList,
   type PlanStatus,
   type PlanStatusStep,
   type PlanRole,
@@ -48,11 +51,13 @@ import {
   statusLadder,
   validatePlan,
   scaleKnown,
+  findingsShown,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
@@ -149,6 +154,15 @@ export class PlansService {
   /** A stored scene of either version, upgraded to `plan-2` (`plan-store.ts`). */
   static readStored = readStoredPlan;
 
+  /** A scene that cannot be read is never said to be to scale, and never fails the list. */
+  private static scaleKnownOf(r: { id: string; scene: unknown }): boolean {
+    try {
+      return scaleKnown(PlansService.readStored(r.id, r.scene));
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * BF-141: with `live` (the review entries from `reviewEntriesFor`), the ladder and the status are
    * worked out again from the stored review, site visit and approval records, so a review submitted
@@ -177,8 +191,11 @@ export class PlansService {
 
   async list(actor: UserActor, projectId?: string): Promise<PlanList> {
     await this.assertOn();
+    // PS-05 (FR-8): the scene is read only for a client that shows the honest label on its list.
+    const labelled = clientHasFeature(CLIENT_FEATURE.planLabel);
     const rows = (await this.db.execute(sql`
       SELECT p.id, p.title, p.current_version, p.updated_at, p.project_id, v.errors, v.warnings, v.status
+             ${labelled ? sql`, v.scene` : sql``}
         FROM home_plans p
         JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
        WHERE p.owner_user_id = ${actor.userId} AND p.deleted_at IS NULL
@@ -195,8 +212,77 @@ export class PlansService {
         warnings: r.warnings ?? 0,
         updated_at: iso(r.updated_at),
         project_id: r.project_id ?? null,
+        ...(labelled ? { scale_known: PlansService.scaleKnownOf(r) } : {}),
       })),
     };
+  }
+
+  /**
+   * PS-06 (FR-8, `mvx_plan_upload_in_project`): the owner's plans deleted in the last
+   * `PLAN_TRASH_DAYS` days, newest first. A deleted plan is kept (soft delete); restoring it brings
+   * back the plan and its versions, not the shares and memberships the delete revoked.
+   */
+  async trash(actor: UserActor, projectId?: string): Promise<PlanTrashList> {
+    await this.assertOn();
+    if (!(await this.flags.isOn('mvx_plan_upload_in_project'))) throw new ApiError('NOT_FOUND');
+    const rows = (await this.db.execute(sql`
+      SELECT p.id, p.title, p.current_version, p.updated_at, p.project_id, p.deleted_at,
+             v.errors, v.warnings, v.status
+        FROM home_plans p
+        JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
+       WHERE p.owner_user_id = ${actor.userId} AND p.deleted_at IS NOT NULL
+         AND p.deleted_at > now() - make_interval(days => ${PLAN_TRASH_DAYS})
+         ${projectId ? sql`AND p.project_id = ${projectId}` : sql``}
+       ORDER BY p.deleted_at DESC, p.id DESC
+       LIMIT 100`)) as unknown as (PlanRow & { deleted_at: Date | string })[];
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        current_version: r.current_version,
+        status: r.status ?? 'user_edited',
+        errors: r.errors ?? 0,
+        warnings: r.warnings ?? 0,
+        updated_at: iso(r.updated_at),
+        project_id: r.project_id ?? null,
+        deleted_at: iso(r.deleted_at),
+        restore_until: iso(
+          new Date(new Date(r.deleted_at).getTime() + PLAN_TRASH_DAYS * 86_400_000),
+        ),
+      })),
+    };
+  }
+
+  /** PS-06 (FR-8): the owner restores a plan deleted in the last `PLAN_TRASH_DAYS` days. */
+  async restore(actor: UserActor, id: string): Promise<PlanDetail> {
+    await this.assertOn();
+    if (!(await this.flags.isOn('mvx_plan_upload_in_project'))) throw new ApiError('NOT_FOUND');
+    const me = actor.userId;
+    const limits = await this.settings.get(SETTING.planLimits.key, SETTING.planLimits.schema);
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT 1 FROM users WHERE id = ${me} FOR UPDATE`);
+      const [row] = (await tx.execute(sql`
+        SELECT p.id, hp.id AS project_live, (hp.archived_at IS NOT NULL) AS archived
+          FROM home_plans p
+          LEFT JOIN home_projects hp ON hp.id = p.project_id AND hp.deleted_at IS NULL
+         WHERE p.id = ${id} AND p.owner_user_id = ${me} AND p.deleted_at IS NOT NULL
+           AND p.deleted_at > now() - make_interval(days => ${PLAN_TRASH_DAYS})
+         FOR UPDATE OF p`)) as unknown as {
+        id: string;
+        project_live: string | null;
+        archived: boolean | null;
+      }[];
+      if (!row || !row.project_live) throw new ApiError('NOT_FOUND');
+      if (row.archived) throw new ApiError('PROJECT_ARCHIVED');
+      const [count] = (await tx.execute(sql`
+        SELECT count(*)::int AS n FROM home_plans WHERE owner_user_id = ${me} AND deleted_at IS NULL`)) as unknown as {
+        n: number;
+      }[];
+      if (Number(count?.n ?? 0) >= limits.plans_per_user)
+        throw new ApiError('DESIGN_LIMIT_REACHED', { limit: limits.plans_per_user });
+      await tx.execute(sql`UPDATE home_plans SET deleted_at = NULL WHERE id = ${id}`);
+      return this.toDetail((await this.access(tx, me, id, 'owner')).plan);
+    });
   }
 
   async get(actor: UserActor, id: string, need: PlanNeed = 'read'): Promise<PlanDetail> {
@@ -242,13 +328,21 @@ export class PlansService {
     const stored = PlansService.readStored(id, row.scene);
     const scene = { ...stored, reviews: await reviewEntriesFor(this.db, id, row.version, stored) };
     const findings = validatePlan(scene, undefined, { extended: true });
-    return buildValidationReport(scene, findings, statusLadder(scene, findings, row.version), {
+    const scaleGate = await this.scaleGateOn();
+    const shown = findingsShown(scene, findings, scaleGate);
+    return buildValidationReport(scene, shown, statusLadder(scene, findings, row.version), {
       plan_id: id,
       version: row.version,
       title: plan.title,
       generated_at: iso(new Date()),
       stored_status: row.status,
+      scaleGate,
     });
+  }
+
+  /** PS-02 (`mvx_plan_scale_gate`): sizes of a level whose scale was never set are not shown. */
+  scaleGateOn(): Promise<boolean> {
+    return this.flags.isOn('mvx_plan_scale_gate');
   }
 
   /**
@@ -286,6 +380,8 @@ export class PlansService {
       plan_id: row.id,
       version: row.version,
       ...(query.units ? { units: query.units } : {}),
+      // PS-02 (FR-5): a level never scaled gives its reason, never a size.
+      scaleGate: await this.flags.isOn('mvx_plan_scale_gate'),
     };
     // Scenario 2 W2.08: by material, the same surfaces grouped by finish (labels from the W0.06
     // catalogue finishes, the code list as fallback).
@@ -347,6 +443,7 @@ export class PlansService {
       version: row.version,
       finishes,
       ...(query.units ? { units: query.units } : {}),
+      scaleGate: await this.flags.isOn('mvx_plan_scale_gate'),
     });
     // AHS-P09.1: the furniture section, only while `features.part_model` is on and the plan has a
     // modelled piece (absent otherwise, so the schedule is unchanged for everyone else).

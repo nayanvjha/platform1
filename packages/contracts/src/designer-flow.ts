@@ -1,3 +1,4 @@
+import { AI_CONCEPT_LABEL } from './ai-label';
 import { JOB_COPY, type DesignerJob } from './workspace-jobs';
 import { WORKSPACE_ROOM_TYPE_LABELS, WorkspaceRoomType } from './room-types';
 import type { WorkspaceSettings } from './workspace';
@@ -66,7 +67,7 @@ export const DESIGNER_COPY = {
   close: 'Close',
   needPhoto: 'Add a photo to go on.',
   offline: 'Connect to the internet to design your room. Your choices are kept.',
-  label: 'Tatva AI concept, not measured',
+  label: AI_CONCEPT_LABEL,
   planNote: 'A picture is an idea, not a plan. Sizes are never read from it.',
   assumedTitle: 'We will use',
   startFailed: 'The design did not start. Your choices are kept. Try again.',
@@ -193,6 +194,17 @@ export type WorkspaceSampleId = z.infer<typeof WorkspaceSampleId>;
 /** The sample with this file name ("living-evening-window.jpg"), or null. */
 export const sampleRoomOf = (file: string | null | undefined) =>
   WORKSPACE_SAMPLE_ROOMS.find((s) => `${s.id}.jpg` === file) ?? null;
+
+/** The sha256 of each sample file, in the order above: the same bytes on the phone and the web. */
+const SAMPLE_ROOM_SHA256: readonly string[] = [
+  'da36e5e311649c07b661c84dbcfb0933be35e65f41db581d230f5739af181723',
+  'e3a2fd8c14815da4e278151705024fd572915ec604e609ee833f70efe4b01c47',
+  'dc40af4e7400e776233dd21bfd475fdf6dd5856bd46280f938d6c9d46eb9ab24',
+  '5d5da3cba2e593165307c47809d650654a585c1c4a5bc09b6bde704dbdf4e266',
+];
+/** Whether a photo is a built-in sample itself, by its bytes, never by what an app says it is. */
+export const isSampleRoomPhoto = (sha256: string | null | undefined): boolean =>
+  !!sha256 && SAMPLE_ROOM_SHA256.includes(sha256);
 
 /** `GET /workspace/samples` (public): pure data, readable signed out. */
 export const WorkspaceSampleList = z

@@ -2,6 +2,7 @@ import type { PlanScene } from '@tatva/contracts';
 import { triangulate } from '../export-gltf';
 import type { Point } from '../geometry';
 import { ENGINE } from '../validate';
+import { wholeOutline } from './canonical-geometry';
 import { analysePlan } from './analyse';
 import { furnitureBoxes } from './furniture/boxes';
 import { modelPlacement } from './furniture/models';
@@ -15,6 +16,7 @@ import {
   unitScale,
 } from './parts/assembly-merge';
 import { checkGlb } from './parts/glb-guard';
+import { PLAN_RULES_VERSION } from './validate';
 
 /**
  * Scenario 2 W2.09: the plan as one binary glTF (metres, y up; plan x is glTF x and plan y is glTF
@@ -70,9 +72,11 @@ class Prism {
     }
     this.indices.push(i, i + 1, i + 2);
   }
-  /** A plan outline (mm) raised from z0 to z1 (mm above this floor) plus `base` (mm). */
-  extrude(outline: readonly Point[], z0: number, z1: number, base: number) {
-    const poly = counterClockwise(outline);
+  /** A plan outline (mm) raised from z0 to z1 (mm above this floor) plus `base` (mm). `exact` keeps
+   * the corners: a piece of furniture has its true size (RT-1), wherever its centre stands. */
+  extrude(outline: readonly Point[], z0: number, z1: number, base: number, exact = false) {
+    const poly = counterClockwise(exact ? outline : wholeOutline(outline));
+    if (poly.length < 3) return;
     const v = (p: Point, z: number): Vec3 => [p.x * K, (z + base) * K, p.y * K];
     for (const [i, j, k] of triangulate([...poly])) {
       this.tri(v(poly[i]!, z1), v(poly[k]!, z1), v(poly[j]!, z1), [0, 1, 0]);
@@ -90,7 +94,8 @@ class Prism {
   }
   /** A flat outline at height z (mm) plus `base`, facing up. */
   flat(outline: readonly Point[], z: number, base: number) {
-    const poly = counterClockwise(outline);
+    const poly = counterClockwise(wholeOutline(outline));
+    if (poly.length < 3) return;
     const v = (p: Point): Vec3 => [p.x * K, (z + base) * K, p.y * K];
     for (const [i, j, k] of triangulate([...poly]))
       this.tri(v(poly[i]!), v(poly[k]!), v(poly[j]!), [0, 1, 0]);
@@ -140,6 +145,9 @@ export function planToGlb(
   scene: PlanScene,
   models: ReadonlyMap<string, PlanGlbModel> = new Map(),
   assemblies: ReadonlyMap<string, PlanGlbAssembly> = new Map(),
+  /** PS-04 (`mvx_plan_export_hash`): the scene's `sceneGeometryHash`, written in `asset.extras`
+   * with the rules version. Absent: the bytes are what they were. */
+  geometryHash?: string,
 ): { glb: Uint8Array; embedded: PlanGlbEmbedded[] } {
   const chunks: Uint8Array[] = [];
   let byteLength = 0;
@@ -317,7 +325,7 @@ export function planToGlb(
           continue;
         }
         const p = new Prism();
-        p.extrude(b.polygon, b.z0, b.z1, base);
+        p.extrude(b.polygon, b.z0, b.z1, base, true);
         children.push(
           meshNode(b.label, p, BOX, {
             kind: 'furniture',
@@ -390,7 +398,7 @@ export function planToGlb(
         }
       }
       const p = new Prism();
-      p.extrude(b.polygon, b.z0, b.z1, base);
+      p.extrude(b.polygon, b.z0, b.z1, base, true);
       children.push(
         meshNode(b.label, p, BOX, {
           kind: 'furniture',
@@ -414,7 +422,13 @@ export function planToGlb(
   }
 
   const gltf: Record<string, unknown> = {
-    asset: { version: '2.0', generator: `Tatva plan ${ENGINE}` },
+    asset: {
+      version: '2.0',
+      generator: `Tatva plan ${ENGINE}`,
+      ...(geometryHash
+        ? { extras: { geometry_hash: geometryHash, rules_version: PLAN_RULES_VERSION } }
+        : {}),
+    },
     scene: 0,
     scenes: [
       {

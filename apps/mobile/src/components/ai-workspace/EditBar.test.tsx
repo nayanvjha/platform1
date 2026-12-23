@@ -441,6 +441,20 @@ describe('region edit flow', () => {
     expect(screen.queryByTestId('edit-open')).toBeNull();
   });
 
+  it('AI-05: a server fault keeps the key; marking another area makes a new press', async () => {
+    const { ws } = setup();
+    paint();
+    fireEvent.changeText(screen.getByTestId('ws-edit-instruction'), 'make the sofa deep olive');
+    ws.startEdit.mockResolvedValue({ ok: false, status: 502, code: 'UNKNOWN', details: {} });
+    await apply();
+    await apply();
+    const [first, second] = ws.startEdit.mock.calls.map((c) => c[0]);
+    expect(second).toEqual(first);
+    paint();
+    await apply();
+    expect(ws.startEdit.mock.calls[2]![0].nonce).not.toBe(first!.nonce);
+  });
+
   it('only Lighting says the whole picture changes, before anything is marked', () => {
     setup();
     for (const name of ['Colour', 'Replace', 'Remove']) {

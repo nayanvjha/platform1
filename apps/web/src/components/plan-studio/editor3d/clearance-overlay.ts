@@ -9,7 +9,7 @@ import {
   planLevel,
   zonePolygon,
 } from '@tatva/design';
-import { len, type Units } from '../format';
+import { len, type ShownUnits } from '../format';
 
 /**
  * AHS-P05.5 (doc 23 section 4.3, Measure and Clearance rows): what the 3D view draws for clearances.
@@ -146,7 +146,7 @@ export const CLEARANCE3D_COPY = {
  * A tag's words in the person's units: "540 mm clear, needs 600 mm" (the engine's numbers), or
  * the engine's title for a piece in a door's swing. Never a number the engine did not give.
  */
-export function tagWords(t: OverlayTag, units: Units): string {
+export function tagWords(t: OverlayTag, units: ShownUnits): string {
   if (t.kind === 'clearance' && t.measured_mm !== null && t.required_mm !== null)
     return `${len(t.measured_mm, units)} clear, needs ${len(t.required_mm, units)}`;
   return FURNITURE_FINDING_TITLES['PL-FURN-03'];

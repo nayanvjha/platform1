@@ -151,6 +151,25 @@ describe('typed length and angle fields (DS-013 sub-task 12)', () => {
 });
 
 describe('angled walls on the canvas (DS-013 sub-task 13)', () => {
+  it('Escape finishes a wall and keeps the Wall tool; pressed again, it goes back to Select', async () => {
+    const { d, key } = mount(createBlankPlan('Walls'));
+    const wallTool = () =>
+      d.host.querySelector('button[title^="Wall ("]')?.getAttribute('aria-pressed');
+    d.key('w');
+    d.click(1_000, 1_000);
+    d.click(4_000, 1_000);
+    d.key('Escape');
+    expect(wallTool()).toBe('true');
+    // The next wall starts on its own, not joined to the last corner.
+    d.click(1_000, 4_000);
+    d.click(4_000, 4_000);
+    expect((await d.savedPlan(key)).walls).toHaveLength(2);
+    d.key('Escape');
+    d.key('Escape');
+    expect(wallTool()).toBe('false');
+    d.unmount();
+  });
+
   it('snaps a wall end onto an angled wall', async () => {
     const p = loops([slant], [['Slant', 3_000, -700]]);
     const { d, key } = mount(p);

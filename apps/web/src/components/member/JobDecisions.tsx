@@ -4,7 +4,11 @@ import {
   EstimateStaleness,
   IssueList,
   MilestoneList,
+  needsFeeOption,
   Project,
+  QUOTE_BUILDER_WORDS,
+  QUOTE_WORDS as Q,
+  QuoteDocument,
   type Milestone,
   type ProjectIssue,
 } from '@tatva/contracts';
@@ -27,6 +31,10 @@ import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import { inr } from '@/lib/project-record-admin';
 import { JobEstimate } from './JobEstimate';
+import { JobHub, JobStarted } from './JobHub';
+import { QuotePdfButton } from './ProQuotes';
+import { AgreedAmounts, QuoteView } from './QuoteView';
+import quoteStyles from './quote.module.css';
 import styles from './spine.module.css';
 
 type State =
@@ -38,6 +46,8 @@ type State =
       issues: ProjectIssue[];
       /** MVP-T28: has the plan changed since the waiting version was filled from it? */
       planStale: EstimateStaleness | null;
+      /** INT-05: the current version as a quote; null when it could not be read or is not asked for. */
+      quote: QuoteDocument | null;
     }
   | { kind: 'gone' }
   | { kind: 'failed' };
@@ -86,9 +96,18 @@ export function JobDecisions({
   projectId,
   jobId,
   projectWords = false,
+  quotes = false,
+  compare = false,
+  jobStart = false,
 }: {
   projectId: string;
   jobId: string;
+  /** INT-05 (`quotation_studio`): the estimate is drawn as a quote, with its fee options. */
+  quotes?: boolean;
+  /** INT-05 FR-7 (`mvx_quote_compare`): a link to compare with another quote. */
+  compare?: boolean;
+  /** INT-06 (`mvx_job_start`): the start of the job, its tabs and its first things to do. */
+  jobStart?: boolean;
   /** UX-07 FR-6: `mvx_project_words` is on, so the page names where it sits: Projects, Project, Job. */
   projectWords?: boolean;
 }) {
@@ -99,6 +118,7 @@ export function JobDecisions({
   const [reason, setReason] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const [option, setOption] = useState<string | null>(null);
   const back = `/projects/${projectId}`;
   const base = `/projects/${jobId}`;
 
@@ -112,11 +132,15 @@ export function JobDecisions({
     if (p.status === 404) return { kind: 'gone' };
     if (!p.ok) return { kind: 'failed' };
     const sent = p.data.current_estimate?.status === 'sent' ? p.data.current_estimate : null;
-    const [m, i, st] = await Promise.all([
+    const version = p.data.current_estimate?.version;
+    const [m, i, st, q] = await Promise.all([
       memberFetch(`${base}/milestones`, MilestoneList),
       memberFetch(`${base}/issues`, IssueList),
       // As the phone: a version whose plan changed cannot be accepted (the API refuses it too).
       sent ? memberFetch(`${base}/estimates/${sent.version}/staleness`, EstimateStaleness) : null,
+      quotes && version
+        ? memberFetch(`${base}/estimates/${version}/document`, QuoteDocument)
+        : null,
     ]);
     return {
       kind: 'ready',
@@ -124,8 +148,9 @@ export function JobDecisions({
       milestones: m.ok ? m.data.data : [],
       issues: i.ok ? i.data.data : [],
       planStale: st?.ok ? st.data : null,
+      quote: q?.ok ? q.data : null,
     };
-  }, [back, base, jobId]);
+  }, [back, base, jobId, quotes]);
   const load = async () => {
     const next = await fetchJob();
     if (next) setState(next);
@@ -160,6 +185,25 @@ export function JobDecisions({
       await load();
       return;
     }
+    if (quotes && r.code === 'ESTIMATE_STALE' && r.details.reason === 'expired') {
+      close();
+      setNotice(Q.refused.expired);
+      await load();
+      return;
+    }
+    if (quotes && r.code === 'PROJECT_STATE' && r.details.reason === 'already_accepted') {
+      close();
+      setNotice(Q.refused.already_accepted);
+      await load();
+      return;
+    }
+    if (quotes && r.code === 'PROJECT_STATE' && r.details.reason === 'cancelled')
+      return setError(Q.refused.cancelled);
+    if (quotes && r.code === 'PROJECT_STATE' && r.details.reason === 'stages_over_option')
+      return setError(Q.stagesOverAccept(chosen?.title ?? ''));
+    if (r.code === 'VALIDATION_FAILED' && needsFeeOption(r.details))
+      return setError(Q.refused.fee_option_required);
+    if (quotes && r.code === 'BLOCKED_TEXT') return setError(Q.reasonBlocked);
     if (r.code === 'ESTIMATE_STALE' && state.kind === 'ready') {
       close();
       const who = firstName(state.project.professional_name);
@@ -218,6 +262,53 @@ export function JobDecisions({
   const approver = project.homeowner.display_name;
   const planStale = state.planStale?.stale ? state.planStale : null;
 
+  const { quote } = state;
+  const chosen = quote?.fee_options.find((o) => o.fee_option_id === option) ?? null;
+  const waiting = project.current_estimate?.status === 'sent';
+  /** INT-05: why this quote cannot be accepted yet, in words; null when it can. */
+  const hold =
+    !quotes || !waiting
+      ? null
+      : !quote
+        ? Q.loadFailed
+        : quote.expired
+          ? Q.expiredAsk(first)
+          : quote.fee_options.length > 0 && !chosen
+            ? Q.chooseOption
+            : null;
+  const estimate = <JobEstimate project={project} planStale={state.planStale} refresh={refresh} />;
+  const document = quote ? (
+    <section id="estimate" className={styles.section} aria-label={Q.tabs.quote}>
+      <QuoteView
+        doc={quote}
+        name={first}
+        chosen={option}
+        onChoose={
+          waiting && !quote.expired && !project.frozen && project.my_side === 'homeowner'
+            ? setOption
+            : undefined
+        }
+        compareHref={
+          compare && project.my_side === 'homeowner'
+            ? `${back}/quotes?job=${encodeURIComponent(jobId)}`
+            : null
+        }
+      />
+      {project.my_side === 'professional' ? (
+        <Link href={`/pro/quotes/${encodeURIComponent(jobId)}`}>{QUOTE_BUILDER_WORDS.revise}</Link>
+      ) : null}
+      {quote.status === 'draft' ? null : <QuotePdfButton jobId={jobId} version={quote.version} />}
+      {quote.version > 1 ? (
+        <details className={quoteStyles.tight}>
+          <summary>All versions of this quote</summary>
+          {estimate}
+        </details>
+      ) : null}
+    </section>
+  ) : (
+    estimate
+  );
+
   const row = (d: Decision, n: number) => {
     // One filled action on the page: the first decision that waits.
     const lead = buttonClass(n === 0 ? 'primary' : 'secondary');
@@ -234,14 +325,14 @@ export function JobDecisions({
             <button
               type="button"
               className={lead}
-              disabled={!!planStale}
-              aria-disabled={planStale ? true : undefined}
-              aria-describedby={planStale ? 'plan-stale-reason' : undefined}
+              disabled={!!planStale || hold !== null}
+              aria-disabled={planStale || hold ? true : undefined}
+              aria-describedby={planStale ? 'plan-stale-reason' : hold ? 'quote-hold' : undefined}
               onClick={() =>
                 setSheet({ kind: 'estimate-accept', version: d.version, total: d.total_paise })
               }
             >
-              {C.estimate.accept}
+              {quotes ? Q.accept : C.estimate.accept}
             </button>
             <button
               type="button"
@@ -337,17 +428,49 @@ export function JobDecisions({
             {ESTIMATE_COPY.planChangedBody(first)}
           </p>
         ) : null}
+        {hold && !planStale && !project.frozen && project.my_side === 'homeowner' ? (
+          <p id="quote-hold" className={styles.muted} data-testid="quote-hold">
+            {hold}{' '}
+            {quote ? null : (
+              <button type="button" className={buttonClass('tertiary')} onClick={() => void load()}>
+                Retry
+              </button>
+            )}
+          </p>
+        ) : null}
       </section>
-      <JobEstimate project={project} planStale={state.planStale} refresh={refresh} />
+      {jobStart && project.accepted_estimate_version && project.my_side === 'homeowner' ? (
+        <JobStarted jobId={jobId} refresh={refresh} />
+      ) : null}
+      {jobStart && project.accepted_estimate_version ? (
+        <>
+          {/* A new version that waits is read above the tabs; the agreed one is under Documents. */}
+          {waiting ? document : null}
+          <JobHub
+            jobId={jobId}
+            homeowner={project.my_side === 'homeowner'}
+            milestones={state.milestones}
+            agreedPaise={quotes ? (project.accepted_total_paise ?? null) : null}
+            issues={state.issues}
+            documents={waiting ? estimate : document}
+            refresh={refresh}
+            onChanged={() => void load()}
+          />
+        </>
+      ) : (
+        document
+      )}
 
       <ApprovalSheet
         open={sheet?.kind === 'estimate-accept'}
-        title={C.estimate.acceptTitle}
+        title={quotes ? Q.acceptTitle : C.estimate.acceptTitle}
         subject={C.estimate.subject(project.title)}
         version={sheet?.kind === 'estimate-accept' ? sheet.version : 1}
         scope="commercial"
         approverName={approver}
-        confirmLabel={C.estimate.accept}
+        wording={quotes ? Q.acceptBody : null}
+        pins={chosen ? [Q.acceptOption(chosen.title, chosen.total.display)] : undefined}
+        confirmLabel={quotes ? Q.accept : C.estimate.accept}
         confirmLoadingLabel={C.estimate.accepting}
         submitting={busy}
         error={error}
@@ -356,11 +479,17 @@ export function JobDecisions({
           if (sheet?.kind !== 'estimate-accept') return;
           void act(
             `${base}/estimates/${sheet.version}/accept`,
-            { version: sheet.version, total_paise: sheet.total },
+            {
+              version: sheet.version,
+              total_paise: sheet.total,
+              ...(chosen ? { fee_option_id: chosen.fee_option_id } : {}),
+            },
             C.estimate.accepted,
           );
         }}
-      />
+      >
+        {quote ? <AgreedAmounts doc={quote} optionId={option} /> : null}
+      </ApprovalSheet>
       <Dialog
         open={sheet?.kind === 'estimate-decline'}
         title={sheet?.kind === 'estimate-decline' ? C.estimate.declineTitle(sheet.version) : ''}
@@ -375,11 +504,31 @@ export function JobDecisions({
           if (sheet?.kind !== 'estimate-decline') return;
           void act(
             `${base}/estimates/${sheet.version}/decline`,
-            { version: sheet.version, total_paise: sheet.total },
+            {
+              version: sheet.version,
+              total_paise: sheet.total,
+              ...(quotes && reason.trim() ? { reason: reason.trim() } : {}),
+            },
             C.estimate.declined,
           );
         }}
-      />
+      >
+        {quotes ? (
+          <label className={styles.form}>
+            <span>{Q.declineReason}</span>
+            <textarea
+              value={reason}
+              rows={3}
+              maxLength={300}
+              aria-describedby="decline-help"
+              onChange={(e) => setReason(e.target.value)}
+            />
+            <span id="decline-help" className={styles.muted}>
+              {Q.declineReasonHelp}
+            </span>
+          </label>
+        ) : null}
+      </Dialog>
       <ApprovalSheet
         open={sheet?.kind === 'milestone'}
         title={C.milestone.confirmTitle}

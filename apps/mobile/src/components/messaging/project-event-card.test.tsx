@@ -67,6 +67,11 @@ describe('project cards', () => {
       amountLabel: 'Agreed amount',
       pill: 'accepted',
     });
+    for (const kind of ['estimate_accepted', 'change_accepted'] as const)
+      expect(
+        projectCardView(card(kind, { fee_option_title: 'Design and site' }), 'homeowner', true, 'A')
+          .line,
+      ).toBe('Version 1. Design and site');
     const change = projectCardView(
       card('change_sent', { version: 2, reason: 'Client asked for a tall unit.' }),
       'homeowner',

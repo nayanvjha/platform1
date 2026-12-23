@@ -15,6 +15,7 @@ import {
   suggestLevelName,
   withActiveLevel,
 } from './levels';
+import { createBlankPlan } from './model';
 import { planQuantities, planQuantitiesWholeHome, planSvg } from './outputs';
 import { validatePlan } from './validate';
 
@@ -56,6 +57,34 @@ describe('levels (DS-015)', () => {
     expect(p.openings).toHaveLength(base.openings.length);
     expect(p.rooms.filter((r) => r.level_id === 'l2')).toHaveLength(1);
     expect(p.rooms.find((r) => r.level_id === 'l2')!.name).toMatch(/^Room/);
+  });
+
+  it('copies the outer walls of a floor drawn by hand, where no wall is marked exterior', () => {
+    const room = (plan: PlanScene, x_mm: number) =>
+      applyPlanCommand(plan, {
+        type: 'add_rect_room',
+        x_mm,
+        y_mm: 0,
+        w_mm: 4_000,
+        h_mm: 3_000,
+        name: `Room ${x_mm}`,
+        room_type: 'living',
+      });
+    const drawn = room(room(createBlankPlan('Drawn'), 0), 4_000);
+    expect(drawn.walls.some((w) => w.kind === 'exterior')).toBe(false);
+    const p = applyPlanCommand(drawn, {
+      type: 'add_level',
+      id: 'l2',
+      name: 'First floor',
+      height_mm: 3_000,
+      copy: 'outline',
+      copy_from: 'l1',
+    });
+    const at = new Map(p.nodes.filter((n) => n.level_id === 'l2').map((n) => [n.id, n.x_mm]));
+    const up = p.walls.filter((w) => at.has(w.a));
+    // All but the wall the two rooms share.
+    expect(up).toHaveLength(drawn.walls.length - 1);
+    expect(up.some((w) => at.get(w.a) === 4_000 && at.get(w.b) === 4_000)).toBe(false);
   });
 
   it('copies everything with a deterministic id map', () => {

@@ -42,6 +42,7 @@ interface SourceRow {
   after_key: string | null;
   before_key: string | null;
   made_with_ai: boolean;
+  created_at: Date | string;
   run_id: string | null;
   provider: string | null;
   model_id: string | null;
@@ -82,7 +83,7 @@ export async function runRedesignExport(
   if (row.kind === 'spec_pdf') return runSpecPdf(deps, row, stillPreparing);
   try {
     const [src] = await sql<SourceRow[]>`
-      SELECT v.file_id, fa.storage_key AS after_key, fb.storage_key AS before_key, v.made_with_ai,
+      SELECT v.file_id, fa.storage_key AS after_key, fb.storage_key AS before_key, v.made_with_ai, v.created_at,
              v.run_id, r.provider, r.model_id
         FROM redesign_versions v
         JOIN design_projects p ON p.id = v.project_id AND p.deleted_at IS NULL
@@ -107,7 +108,7 @@ export async function runRedesignExport(
     });
     const png: PngResult = before
       ? await renderBeforeAfterPng(before, after, xmp)
-      : await renderRedesignPng(after, xmp);
+      : await renderRedesignPng(after, xmp, new Date(src.created_at).toISOString());
     await deps.afterRender?.();
     if (!(await stillPreparing())) return 'skipped';
 

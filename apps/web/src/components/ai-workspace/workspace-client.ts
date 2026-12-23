@@ -5,6 +5,7 @@ import {
   HEADER,
   RedesignExport,
   RedesignShareCreated,
+  RedesignSharesRevoked,
   RedesignSharing,
   RedesignVersion,
   RedesignVersionList,
@@ -13,6 +14,7 @@ import {
   StartEditResponse,
   StartSegmentsResponse,
   SurfaceEditsResponse,
+  IdeaReferenceRights,
   ShopPreferences,
   ShopTheLook,
   CatalogueFinishList,
@@ -49,6 +51,7 @@ import {
   type PromptAssistRequest,
   type StartWorkspaceReading,
   type RedesignShareExpiry,
+  type SaveShareDays,
   type UpdateWorkspaceSettings,
   EngineeringCheckLatest,
   EngineeringCheckRun,
@@ -75,7 +78,7 @@ const memberFetch: typeof plainFetch = (path, schema, init = {}, f) =>
       ...init,
       headers: {
         ...init.headers,
-        [HEADER.clientFeatures]: `${CLIENT_FEATURE.aiJobs},${CLIENT_FEATURE.aiSurfaces},${CLIENT_FEATURE.aiResults}`,
+        [HEADER.clientFeatures]: `${CLIENT_FEATURE.aiJobs},${CLIENT_FEATURE.aiSurfaces},${CLIENT_FEATURE.aiResults},${CLIENT_FEATURE.aiReferences}`,
       },
     },
     f,
@@ -178,6 +181,24 @@ export const addReference = (id: string, body: AddWorkspaceReference, o: Opts = 
     `/workspace/projects/${enc(id)}/references`,
     WorkspaceProject,
     { method: 'POST', body, signal: o.signal },
+    o.f,
+  );
+
+/** AI-07: up to three of a moodboard's largest pictures as references. */
+export const addMoodboardReferences = (id: string, documentId: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/references/from-moodboard`,
+    WorkspaceProject,
+    { method: 'POST', body: { document_id: documentId }, signal: o.signal },
+    o.f,
+  );
+
+/** AI-07: whether an idea's picture may be used as a reference. */
+export const ideaReferenceRights = (ideaId: string, o: Opts = {}) =>
+  memberFetch(
+    `/ideas/${enc(ideaId)}/reference-rights`,
+    IdeaReferenceRights,
+    { signal: o.signal },
     o.f,
   );
 
@@ -383,11 +404,28 @@ export const readSharing = (projectId: string, o: Opts = {}) =>
     o.f,
   );
 
-export const createShare = (versionId: string, expiry: RedesignShareExpiry, o: Opts = {}) =>
+export const createShare = (
+  versionId: string,
+  life: RedesignShareExpiry | SaveShareDays,
+  o: Opts = {},
+) =>
   memberFetch(
     `/rooms/versions/${enc(versionId)}/shares`,
     RedesignShareCreated,
-    { method: 'POST', body: { expiry }, signal: o.signal },
+    {
+      method: 'POST',
+      body: typeof life === 'number' ? { expires_in_days: life } : { expiry: life },
+      signal: o.signal,
+    },
+    o.f,
+  );
+
+/** AI-12: every open link and send of one version at once. */
+export const revokeAllShares = (versionId: string, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}/shares/revoke-all`,
+    RedesignSharesRevoked,
+    { method: 'POST', signal: o.signal },
     o.f,
   );
 

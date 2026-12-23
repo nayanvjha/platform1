@@ -16,7 +16,10 @@ type Opts = { method?: string; body?: unknown };
 const mockRequest = jest.fn<Promise<unknown>, [string, Opts?]>();
 jest.mock('@/lib/api', () => {
   const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
-  return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
+  // The switches are read in the background: never one of the answers a test queues.
+  const request = (path: string, opts?: Opts) =>
+    path.startsWith('/app/') ? Promise.resolve({ flags: {} }) : mockRequest(path, opts);
+  return { ...actual, api: { request } };
 });
 const { ApiError, NetworkError } = jest.requireActual<typeof ApiModule>('@/lib/api');
 jest.mock('@/lib/analytics', () => ({ track: jest.fn(), useScreenView: () => undefined }));

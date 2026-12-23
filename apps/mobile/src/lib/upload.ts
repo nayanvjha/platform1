@@ -33,6 +33,8 @@ export interface PickedImage {
    * has nowhere to store a crop). Kept on the picked image so Try again sends the same crop.
    */
   crop?: ImageCrop | null;
+  /** A built-in sample room: its own bytes are sent, so the server knows it and reads it once. */
+  asIs?: boolean;
 }
 
 /** A normalised crop as whole pixels, never past the photo's edge and at least one pixel. */
@@ -95,6 +97,10 @@ export async function prepareImage(
   /** AHS-P08.5: a smaller long edge for one caller (the photo tools); never larger than 3,000. */
   maxEdge = MAX_EDGE,
 ): Promise<PreparedImage> {
+  if (picked.asIs) {
+    const own = await hashed(picked.uri).catch(() => null);
+    if (own) return own;
+  }
   const edge = Math.min(MAX_EDGE, maxEdge);
   const context = ImageManipulator.manipulate(picked.uri);
   let { width, height } = picked;
@@ -109,10 +115,14 @@ export async function prepareImage(
   }
   const rendered = await context.renderAsync();
   const saved = await rendered.saveAsync({ compress: COMPRESS, format: SaveFormat.JPEG });
-  const file = new File(saved.uri);
-  const bytes = await file.arrayBuffer();
+  return hashed(saved.uri);
+}
+
+/** A JPEG on the phone with its size and checksum. */
+async function hashed(uri: string): Promise<PreparedImage> {
+  const bytes = await new File(uri).arrayBuffer();
   return {
-    uri: saved.uri,
+    uri,
     size: bytes.byteLength,
     // The native digest takes a typed array; an ArrayBuffer is refused at runtime.
     sha256: hex(await digest(CryptoDigestAlgorithm.SHA256, new Uint8Array(bytes))),

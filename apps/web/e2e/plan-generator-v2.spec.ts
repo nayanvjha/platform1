@@ -31,6 +31,8 @@ async function openWizard(page: Page) {
     .getByRole('button', { name: /Generate/ })
     .first()
     .click();
+  // DS-044: the wizard opens on "Describe your home".
+  await next(page);
 }
 
 test.describe('Generator v2 walk (DS-019)', () => {
@@ -56,14 +58,22 @@ test.describe('Generator v2 walk (DS-019)', () => {
     await expect(page.getByText(/Tatva assumptions/).first()).toBeVisible();
     await shot(page, '1-3bhk-rectangle');
     await page.getByRole('button', { name: 'Open this layout' }).click();
-    await expect(page.getByText(/AI generated/).first()).toBeVisible();
+    // Made by layout rules with no error to fix, so it opens as "Rule checked", not edited.
+    await expect(page.getByText('Rule checked', { exact: true }).first()).toBeVisible();
+    await page.getByRole('tab', { name: 'Status' }).click();
+    await expect(page.getByText('Made by the Tatva generator from your brief.')).toBeVisible();
+    await expect(page.getByText('Change anything to make this your plan.')).toBeVisible();
     // 4. Move a room side: the ladder moves to "user edited".
+    await page.locator('svg[role="application"]').focus();
     await page.keyboard.press('v');
     const svg = page.locator('svg[role="application"]');
     const box = (await svg.boundingBox())!;
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
-    await page.keyboard.press('ArrowRight');
-    await expect(page.getByText(/User edited/i).first()).toBeVisible();
+    await page
+      .getByRole('button', { name: /^Grow side/ })
+      .first()
+      .click();
+    await expect(page.getByText('A person has shaped this plan.')).toBeVisible();
     await shot(page, '4-v2-edited');
   });
 
@@ -97,11 +107,17 @@ test.describe('Generator v2 walk (DS-019)', () => {
     await page.getByLabel('Side setback').fill('1 m');
     await next(page);
     await page.getByRole('button', { name: 'Use this plot' }).click();
-    await next(page, 3);
+    await next(page, 4);
     await page.getByRole('checkbox', { name: 'Show Vastu preferences' }).check();
     await next(page);
     await page.getByRole('button', { name: 'Generate layouts' }).click();
-    await expect(page.getByText(/Vastu preferences: \d of \d met/).first()).toBeVisible();
+    // The result is said in words, with each preference listed under it.
+    await expect(
+      page
+        .getByText(/(Matches well|Some considerations|Significant conflicts)\. A preference/)
+        .first(),
+    ).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Vastu preferences for layout A' })).toBeVisible();
     await expect(page.getByText('A preference, not a building rule.').first()).toBeVisible();
     await shot(page, '2-l-corner-vastu');
   });

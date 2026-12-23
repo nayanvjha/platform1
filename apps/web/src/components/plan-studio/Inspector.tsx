@@ -10,6 +10,7 @@ import {
 import {
   simpleFinishes,
   type PlanAnalysis,
+  isUnscaled,
   isUnscaledEstimate,
   levelUnderlay,
   type PlanCommand,
@@ -46,6 +47,7 @@ import {
   len,
   lenBoth,
   scaledFigure,
+  shownUnits,
   wallLengthCaption,
   parseAngle,
   parseTypedLength,
@@ -223,6 +225,7 @@ export function Inspector({
         set={set}
         findings={findings}
         units={units}
+        hidden={scaleGate && isUnscaled(plan)}
         run={run}
         onRotate={onRotate}
         onDuplicate={onDuplicate}
@@ -331,7 +334,7 @@ export function Inspector({
             plan={plan}
             analysis={analysis}
             roomId={room.id}
-            units={units}
+            units={shownUnits(plan, scaleGate, units, room.level_id)}
             pick={kitchenPick?.roomId === room.id ? kitchenPick.kind : null}
             onPick={(kind) => onKitchenPick(kind ? { roomId: room.id, kind } : null)}
           />
@@ -362,7 +365,13 @@ export function Inspector({
             {WET_NOTE}
           </p>
         ) : null}
-        <RoomSides analysis={analysis} roomId={room.id} units={units} run={run} />
+        <RoomSides
+          analysis={analysis}
+          roomId={room.id}
+          units={units}
+          hidden={scaleGate && isUnscaled(plan)}
+          run={run}
+        />
         <p className={styles.caption}>
           {isAxisRectangle(g)
             ? 'Drag the room, or use the arrow keys (Shift for ten steps), to move it; neighbours give or take.'
@@ -412,7 +421,12 @@ export function Inspector({
       <div className={styles.panel}>
         <h2 className={styles.h2}>Wall</h2>
         <LengthField
-          label="Length (moves the far end)"
+          // PS-02 (FR-7): with the scale gate on, the label names the basis a typed length means.
+          label={
+            scaleGate
+              ? 'Length, centre to centre (moves the far end)'
+              : 'Length (moves the far end)'
+          }
           mm={g.length_mm}
           min={100}
           onCommit={(v) =>
@@ -772,7 +786,7 @@ export function Inspector({
     return (
       <div className={styles.panel}>
         <h2 className={styles.h2}>Dimension</h2>
-        <p className={styles.num}>{lenBoth(g.value_mm)}</p>
+        <p className={styles.num}>{lenBoth(g.value_mm, scaleGate && isUnscaled(plan))}</p>
         <p className={styles.caption}>
           {ends === 2
             ? 'Both ends follow corners: when they move, this dimension follows and shows the new length.'
@@ -1071,11 +1085,13 @@ function RoomSides({
   analysis,
   roomId,
   units,
+  hidden = false,
   run,
 }: {
   analysis: PlanAnalysis;
   roomId: string;
   units: Units;
+  hidden?: boolean;
   run: (c: PlanCommand) => void;
 }) {
   const [text, setText] = useState(units === 'metric' ? '300' : '1 ft');
@@ -1135,7 +1151,7 @@ function RoomSides({
         {sides.map((s) => (
           <li key={s.index} className={styles.sideRow}>
             <span>{`Side ${s.index}, facing ${s.facing}`}</span>
-            <span className={styles.num}>{len(s.length_mm, units)}</span>
+            <span className={styles.num}>{len(s.length_mm, hidden ? 'unscaled' : units)}</span>
             <button
               type="button"
               className={styles.btn}
@@ -1243,6 +1259,7 @@ function MultiPanel({
   set,
   findings,
   units,
+  hidden,
   run,
   onRotate,
   onDuplicate,
@@ -1252,6 +1269,7 @@ function MultiPanel({
   set: SelectionSet;
   findings: PlanFinding[];
   units: Units;
+  hidden: boolean;
   run: (c: PlanCommand | PlanCommand[]) => void;
   onRotate: (quarterTurns: number) => void;
   onDuplicate: () => void;
@@ -1321,7 +1339,7 @@ function MultiPanel({
               const b = plan.nodes.find((n) => n.id === w.b);
               return sum + (a && b ? Math.hypot(b.x_mm - a.x_mm, b.y_mm - a.y_mm) : 0);
             }, 0),
-            units,
+            hidden ? 'unscaled' : units,
           )}`}</p>
         </>
       ) : null}

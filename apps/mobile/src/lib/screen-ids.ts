@@ -51,6 +51,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'ai/designer': null,
   // AI-03 Looks gallery: no analytics screen id yet, same reason.
   'ai/looks': null,
+  // AI-10 (SCR-37): the allowance and recent runs; no analytics screen id yet.
+  'ai/usage': null,
   // TB2.4: the room photo and the reading of it.
   'ai/room-photo': 'AI-02',
   'ai/room/[id]': 'AI-03',
@@ -117,6 +119,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // HZ-08: the shortlist and the side-by-side compare have no design sheet id yet (no analytics screen id).
   'home-projects/shortlist': null,
   'home-projects/compare': null,
+  // INT-05, INT-06: no analytics screen id yet (the ScreenId list is a contract).
+  'home-projects/quotes/[id]': null,
+  'record/[id]/started': null,
   library: 'HP-03',
   // TC3.3 (D-TC-46): ST-02 for a library design, on its own route.
   'studio/library/[id]': 'ST-02',
@@ -199,6 +204,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   plans: null,
   'plans/[id]': null,
   'plans/new': null,
+  'plans/upload': null,
   'plans/visit/[visitId]': null,
   // Design parity P2.10 (106 to 111): site capture, behind the same switch as the site visit.
   'plans/capture/[planId]': null,
@@ -237,6 +243,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'record/[id]/activity': 'PR-15',
   // Scenario 2 W4.02: structured handover, both seats.
   'record/[id]/handover': 'PR-06',
+  'pro/quotes/details': null,
+  'pro/quotes': null,
+  'pro/quotes/rates': null,
   'pro/records': 'PR-13',
   record: 'PR-14',
   // Design parity P2.17 (screen 073): the approvals inbox. No analytics screen id yet (the ScreenId

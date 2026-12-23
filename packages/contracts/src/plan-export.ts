@@ -201,6 +201,14 @@ export const PlanExport = z
     object_id: PlanId.optional(),
     /** AHS-P03.5: `PART_EXPORT_LABELS[kind]` on a piece export; absent on every other kind. */
     label: z.string().min(1).max(80).optional(),
+    /**
+     * PS-04 (`features.mvx_plan_export_hash`): `sceneGeometryHash` of the version the file was made
+     * from. Only on a finished file, and only for a client that sent `CLIENT_FEATURE.exportHash`.
+     */
+    geometry_hash: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
     created_at: isoInstant,
   })
   .strict();

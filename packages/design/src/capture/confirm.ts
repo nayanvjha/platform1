@@ -10,6 +10,7 @@
  * confirm the room types, and (optionally) place doors and windows.
  */
 
+import { isUnscaled } from '../plan/model';
 import type { PlanScene } from '@tatva/contracts';
 
 /** The user-confirmation flags the capture UI records as the person completes each step. */
@@ -52,8 +53,10 @@ const hasNorth = (scene: PlanScene): boolean => Boolean(scene.north ?? scene.fac
  * PS-02 (FR-2): the plan's scale is known only when no level carries an image underlay that was
  * never calibrated from a typed length. A plan with no image (drawn or typed) is in real units.
  */
-export function scaleKnown(scene: Pick<PlanScene, 'levels'>): boolean {
-  return scene.levels.every((l) => !l.underlay || l.underlay.calibrated === true);
+export function scaleKnown(
+  scene: Pick<PlanScene, 'levels'> & Partial<Pick<PlanScene, 'walls' | 'nodes'>>,
+): boolean {
+  return scene.levels.every((l) => !isUnscaled(scene, l.id));
 }
 
 /**

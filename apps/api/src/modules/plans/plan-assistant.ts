@@ -92,13 +92,21 @@ export interface PlanAssistantTurnInput {
   text: string;
   plan: PlanScene;
   selection: readonly string[];
+  /** PS-02 (`mvx_plan_scale_gate`): tell the model no size of a level never scaled. */
+  scaleGate?: boolean;
   /** System texts of the prompt in use, for the echo check. */
   systemTexts?: readonly string[];
 }
 
 /** The user text sent to the model: the fenced plan summary, then the person's request last. */
-export function planAssistantUserText(plan: PlanScene, selection: readonly string[], said: string) {
-  return `${planSummaryText(planSummaryForModel(plan, selection))}\n${PLAN_EDIT_REQUEST_MARKER}\n${said}`;
+export function planAssistantUserText(
+  plan: PlanScene,
+  selection: readonly string[],
+  said: string,
+  scaleGate = false,
+) {
+  const summary = planSummaryForModel(plan, selection, undefined, undefined, scaleGate);
+  return `${planSummaryText(summary)}\n${PLAN_EDIT_REQUEST_MARKER}\n${said}`;
 }
 
 /** Sentences of at least 25 characters from each system text (DS-043's echo rule). */
@@ -157,7 +165,7 @@ export async function planAssistantTurn(
   if (!input.call)
     return grammar(words, plan, selection, { fallback_reason: input.offReason ?? 'ai_off' });
 
-  const userText = planAssistantUserText(plan, selection, said);
+  const userText = planAssistantUserText(plan, selection, said, input.scaleGate);
   let step: PlanEditStep | null = null;
   let runId = '';
   let failure: { kind?: PlanAssistantBlockKind; timeout: boolean } = { timeout: false };
@@ -198,7 +206,7 @@ export async function planAssistantTurn(
 
   const an = analysePlan(plan);
   const before = validatePlan(plan, an);
-  const summary = planSummaryForModel(plan, selection, before, an);
+  const summary = planSummaryForModel(plan, selection, before, an, input.scaleGate);
   const allowed: AssistantNumber[] = planSummaryNumbers(summary);
   const ask = step.ask ? { ask: step.ask } : {};
 

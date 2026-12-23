@@ -73,7 +73,7 @@ test.describe('Simple home screen (BF-012)', () => {
     await expect(page.getByRole('link', { name: 'See examples' })).toBeVisible();
     // Nothing saved yet, so no "Continue my design".
     await expect(page.getByRole('button', { name: 'Continue my design' })).toHaveCount(0);
-    await expect(page.getByText(/\bAI\b/)).toHaveCount(0);
+    await expect(page.getByText(/(?<!Tatva )\bAI\b/)).toHaveCount(0);
     await serious(page, 'home');
 
     if (phone(info.project.name)) {
@@ -130,7 +130,7 @@ test.describe('Example homes (BF-012)', () => {
       ),
     ).toHaveCount(3);
     await expect(page.getByText('One example could not be made on this device.')).toHaveCount(0);
-    await expect(page.getByText(/\bAI\b/)).toHaveCount(0);
+    await expect(page.getByText(/(?<!Tatva )\bAI\b/)).toHaveCount(0);
     await serious(page, 'examples');
     if (phone(info.project.name)) {
       await page.setViewportSize({ width: 375, height: 812 });

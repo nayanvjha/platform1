@@ -47,6 +47,8 @@ export function ResultActionRow({
   photo,
   tools,
   shop,
+  saveShare,
+  useInProject,
 }: {
   /** AHS-P08.5: the photo tools row; `onContinue` null when there is no picture to edit. */
   photo?: { onContinue: (() => void) | null; notSetUp: boolean };
@@ -91,6 +93,10 @@ export function ResultActionRow({
   problem?: { sent: boolean; onOpen: () => void };
   /** AI-09: "Shop the look" (a Tatva AI picture, while `mvx_ai_shop_look` is on). */
   shop?: { onOpen: () => void };
+  /** AI-12: "Save and share" (a Tatva AI picture, while `mvx_ai_save_share` is on). */
+  saveShare?: { onOpen: () => void };
+  /** INT-02: "Use in my project" on a kept Tatva AI picture (while `mvx_ai_project_records` is on). */
+  useInProject?: ReactNode;
   /** Make it wider, Adjust light and Enlarge, for a Tatva AI picture whose tools are on. */
   tools?: ReactNode;
 }) {
@@ -120,13 +126,15 @@ export function ResultActionRow({
     (findPros ? 1 : 0) +
     (problem ? 1 : 0) +
     (shop ? 1 : 0) +
+    (saveShare ? 1 : 0) +
     (tools ? 1 : 0);
   const anything =
     actions.save !== null ||
     actions.refine ||
     actions.moreLike ||
     onContinue !== null ||
-    menuCount > 0;
+    menuCount > 0 ||
+    !!useInProject;
   if (!anything) return null;
 
   // Once saved, the save place offers sharing: one of the two at once, or both in the More row.
@@ -214,6 +222,7 @@ export function ResultActionRow({
           />
         ) : null}
       </View>
+      {useInProject}
       {menuCount > 0 ? (
         <WsMenu>
           <WsButton
@@ -263,11 +272,26 @@ export function ResultActionRow({
             <WsButton
               testID="ws-shop-look"
               label={t('ws.shop.open')}
-              hint={t('ws.shop.open_hint')}
+              hint={review === 'checking' ? t('ws.shop.checking') : t('ws.shop.open_hint')}
               variant="secondary"
               small
               disabled={closed}
               onPress={shop.onOpen}
+            />
+          ) : null}
+          {shop && review === 'checking' ? (
+            <WsText variant="caption" tone="secondary" testID="ws-shop-checking">
+              {t('ws.shop.checking')}
+            </WsText>
+          ) : null}
+          {saveShare ? (
+            <WsButton
+              testID="ws-save-share-open"
+              label={t('ws.saveshare.open')}
+              hint={t('ws.saveshare.open_hint')}
+              variant="secondary"
+              small
+              onPress={saveShare.onOpen}
             />
           ) : null}
           {onDetails ? (

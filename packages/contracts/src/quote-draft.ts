@@ -1,0 +1,319 @@
+import { GST_RATES_VALIDATED, MAX_LINE_RATE_PAISE } from './quotation-engine';
+import {
+  FeeOptionsPut,
+  PRICING_ISSUE_TEXT,
+  PricedDraftBody,
+  QuoteDocument,
+  type PricedDraftLine,
+} from './quotation-studio';
+import { z } from './zod';
+
+/**
+ * INT-05 FR-3: what the quote builder opens with. `GET /projects/{id}/estimates/draft/priced`: the
+ * saved draft, or the newest version ready to be revised, or a blank one. Reading it writes nothing.
+ */
+export const QuoteDraft = z
+  .object({
+    job_id: z.uuid(),
+    job_title: z.string(),
+    client_name: z.string(),
+    /** The version this draft is, or will be once saved. */
+    version: z.number().int().min(1),
+    /** A draft of this version is stored already. */
+    saved: z.boolean(),
+    /** From version 2 the send needs a reason. */
+    needs_reason: z.boolean(),
+    /** The professional's business details are filled in. */
+    business_ready: z.boolean(),
+    /** The professional has a GSTIN, so a line may carry GST. */
+    gst_registered: z.boolean(),
+    body: PricedDraftBody.required({ milestones: true }),
+    fee_options: FeeOptionsPut.shape.options,
+    /** The stored draft with its figures; null until something is saved. */
+    document: QuoteDocument.nullable(),
+  })
+  .strict();
+export type QuoteDraft = z.infer<typeof QuoteDraft>;
+export type QuoteDraftBody = QuoteDraft['body'];
+export type DraftFeeOption = QuoteDraft['fee_options'][number];
+
+/** One thing to put right, and the part of the builder it is in. */
+export interface DraftProblem {
+  /** `line:<key>`, `fee:<n>`, `stage:<n>`, `details` or `lines`. */
+  at: string;
+  text: string;
+}
+
+export const QUOTE_BUILDER_WORDS = Object.freeze({
+  title: 'Quote',
+  list: 'Quotes',
+  listEmpty: 'No quotes yet. A quote starts from a job.',
+  start: 'Start a quote',
+  startHelp: 'Jobs with no quote yet.',
+  details: 'Business details',
+  detailsHelp: 'Printed on every quote you send. Saved once.',
+  detailsNeeded: 'Add your business details before you send.',
+  logo: 'Print my profile logo on my quotes',
+  rates: 'Rate library',
+  ratesHelp: 'Your own rooms, items and rates. Only you can see them.',
+  rooms: 'Items by room',
+  addLine: 'Add an item',
+  addFromRates: 'Add from your rates',
+  removeLine: (name: string) => `Remove ${name}`,
+  noLines: 'Add at least one item.',
+  addFee: 'Add a fee option',
+  feeMax: 'A quote can hold 3 fee options.',
+  addStage: 'Add a milestone',
+  stageShare: 'Share of the total (%)',
+  validity: 'Valid until',
+  place: 'State where the work is done',
+  send: 'Send this quote',
+  sendCheck: 'Before you send',
+  goTo: 'Go to it',
+  reason: 'What changed in this version',
+  reasonNeeded: 'Say what changed in this version.',
+  sent: (number: string | null) => (number ? `Quote ${number} sent` : 'Quote sent'),
+  copyLink: 'Copy link',
+  copied: 'Link copied. It works for 30 days.',
+  whatsapp: 'Share to WhatsApp',
+  pdf: 'Get the PDF',
+  revise: 'Revise this quote',
+  saving: 'Saving',
+  saved: 'Saved',
+  notSaved: 'Not saved to Tatva yet',
+  notSavedHelp: 'Your changes are kept here and saved when you are connected.',
+  viewed: (n: number) =>
+    n === 0 ? 'Link not opened yet' : `Link opened ${n} ${n === 1 ? 'time' : 'times'}`,
+  indicated: (option: string) => `Client is leaning to: ${option}. This is not an acceptance.`,
+  declined: (reason: string) => `Reason: ${reason}`,
+  status: {
+    draft: 'Draft',
+    sent: 'Sent',
+    accepted: 'Accepted',
+    declined: 'Declined',
+    expired: 'Expired',
+    superseded: 'Superseded',
+  },
+  linkGone: 'This link does not work any more. Ask for a new one.',
+  linkChoose: 'Tell them which option you are leaning to',
+  linkChosen: 'Sent. This is not an acceptance.',
+  linkAccept: 'To accept this quote, sign in to Tatva and open the job.',
+});
+
+/** Paise from what a person typed ("1,250.50"); null when it is not an amount. */
+export function paiseFromText(typed: string): number | null {
+  const plain = typed.replace(/[,\s₹]/g, '');
+  if (!/^\d{1,9}(\.\d{1,2})?$/.test(plain)) return null;
+  const [whole, part = ''] = plain.split('.');
+  const paise = Number(whole) * 100 + Number(part.padEnd(2, '0'));
+  return paise <= MAX_LINE_RATE_PAISE ? paise : null;
+}
+/** The same amount as a person types it. */
+export const paiseAsText = (paise: number): string =>
+  paise % 100 === 0
+    ? String(paise / 100)
+    : `${Math.floor(paise / 100)}.${String(paise % 100).padStart(2, '0')}`;
+
+/** A number with at most two decimals, or null. */
+export function numberFromText(typed: string): number | null {
+  const plain = typed.replace(/[,\s]/g, '');
+  return /^\d{1,7}(\.\d{1,2})?$/.test(plain) ? Number(plain) : null;
+}
+
+/** An empty line for one room. The GST rate is left for the professional: it is never guessed. */
+export const blankDraftLine = (line_key: string, room: string | null): PricedDraftLine => ({
+  line_key,
+  room,
+  kind: 'item',
+  label: '',
+  unit: 'nos',
+  rate_paise: 0,
+  spec: null,
+  source: null,
+  description: null,
+  pricing_method: 'unit',
+  quantity: 1,
+  length: null,
+  width: null,
+  discount: null,
+  tax_treatment: 'taxable',
+  tax_rate_percent: null,
+});
+
+/** A line priced another way keeps only what that way uses. */
+export function withMethod(
+  l: PricedDraftLine,
+  method: PricedDraftLine['pricing_method'],
+): PricedDraftLine {
+  if (method === 'area')
+    return {
+      ...l,
+      pricing_method: method,
+      unit: l.unit === 'sq_m' ? 'sq_m' : 'sq_ft',
+      quantity: null,
+    };
+  if (method === 'lump_sum')
+    return { ...l, pricing_method: method, unit: 'lot', quantity: null, length: null, width: null };
+  return { ...l, pricing_method: method, quantity: l.quantity ?? 1, length: null, width: null };
+}
+
+/** What stops the draft being stored at all. While any is open the last saved copy stays. */
+export function storeProblems(
+  body: QuoteDraftBody,
+  fees: readonly DraftFeeOption[],
+): DraftProblem[] {
+  const out: DraftProblem[] = [];
+  for (const l of body.lines) {
+    const at = `line:${l.line_key}`;
+    const name = l.label.trim();
+    if (!name) out.push({ at, text: 'Give this item a name.' });
+    if (l.pricing_method === 'unit' && !l.quantity)
+      out.push({ at, text: `${name || 'Item'}: ${PRICING_ISSUE_TEXT.line_quantity_missing}` });
+    if (l.pricing_method === 'area' && (!l.length || !l.width))
+      out.push({ at, text: `${name || 'Item'}: ${PRICING_ISSUE_TEXT.line_dimensions_missing}` });
+  }
+  fees.forEach((f, i) => {
+    if (!f.title.trim()) out.push({ at: `fee:${i}`, text: 'Give this fee option a name.' });
+  });
+  const percents = body.milestones.reduce(
+    (n, m) => n + (m.amount.basis === 'percent' ? Math.round(m.amount.percent * 100) : 0),
+    0,
+  );
+  body.milestones.forEach((m, i) => {
+    if (!m.title.trim()) out.push({ at: `stage:${i}`, text: 'Give this milestone a name.' });
+    if (!m.planned_date) out.push({ at: `stage:${i}`, text: 'Choose a date for this milestone.' });
+    if (m.amount.basis === 'percent' && !(m.amount.percent > 0))
+      out.push({ at: `stage:${i}`, text: 'Enter this milestone’s share.' });
+  });
+  if (percents > 10_000)
+    out.push({ at: 'stage:0', text: 'The milestones come to more than 100% of the total.' });
+  return out;
+}
+
+/** Everything still open before a send, in the order it is met on the page. */
+export function sendProblems(
+  draft: Pick<QuoteDraft, 'business_ready' | 'needs_reason'>,
+  body: QuoteDraftBody,
+  fees: readonly DraftFeeOption[],
+  document: Pick<QuoteDocument, 'issues'> | null,
+  reason: string,
+  today: string,
+): DraftProblem[] {
+  const out: DraftProblem[] = [];
+  const W = QUOTE_BUILDER_WORDS;
+  if (!draft.business_ready) out.push({ at: 'business', text: W.detailsNeeded });
+  if (body.lines.length === 0) out.push({ at: 'lines', text: W.noLines });
+  out.push(...storeProblems(body, fees));
+  const nameOf = new Map(body.lines.map((l) => [l.line_key, l.label.trim() || 'Item']));
+  for (const l of body.lines)
+    if (l.label.trim() && l.rate_paise === 0)
+      out.push({ at: `line:${l.line_key}`, text: `${l.label.trim()}: enter the rate.` });
+  for (const i of document?.issues ?? []) {
+    const name = i.line_id ? nameOf.get(i.line_id) : undefined;
+    // A line taken out since the last save has nothing left to put right.
+    if (i.line_id && !name) continue;
+    out.push({
+      at: i.line_id ? `line:${i.line_id}` : 'details',
+      text: name ? `${name}: ${i.message}` : i.message,
+    });
+  }
+  body.milestones.forEach((m, i) => {
+    if (m.planned_date && m.planned_date < today)
+      out.push({
+        at: `stage:${i}`,
+        text: `${m.title.trim() || 'Milestone'}: this date has passed.`,
+      });
+    else if (i > 0 && m.planned_date && m.planned_date < body.milestones[i - 1]!.planned_date)
+      out.push({
+        at: `stage:${i}`,
+        text: `${m.title.trim() || 'Milestone'}: this date is before the one above it.`,
+      });
+  });
+  if (draft.needs_reason && !reason.trim()) out.push({ at: 'reason', text: W.reasonNeeded });
+  return out.filter((p, i) => out.findIndex((q) => q.at === p.at && q.text === p.text) === i);
+}
+
+/** The GST choices of one line, as `treatment` or `taxable:<rate>`. */
+export const LINE_TAX_CHOICES: readonly { value: string; label: string }[] = Object.freeze([
+  { value: '', label: 'Choose the GST rate' },
+  ...GST_RATES_VALIDATED.map((r) => ({ value: `taxable:${r}`, label: `GST ${r}%` })),
+  { value: 'exempt', label: 'Exempt from GST' },
+  { value: 'non_taxable', label: 'Not a GST supply' },
+]);
+export function lineTaxValue(t: {
+  tax_treatment: PricedDraftLine['tax_treatment'];
+  tax_rate_percent: number | null;
+}): string {
+  if (t.tax_treatment !== 'taxable') return t.tax_treatment;
+  return t.tax_rate_percent === null ? '' : `taxable:${t.tax_rate_percent}`;
+}
+export function lineTaxFrom(
+  value: string,
+): Pick<PricedDraftLine, 'tax_treatment' | 'tax_rate_percent'> {
+  if (value === 'exempt' || value === 'non_taxable')
+    return { tax_treatment: value, tax_rate_percent: null };
+  const rate = value.startsWith('taxable:') ? Number(value.slice(8)) : null;
+  return { tax_treatment: 'taxable', tax_rate_percent: rate };
+}
+
+export type DraftSaveState = 'clean' | 'unsaved' | 'saving' | 'saved' | 'failed';
+
+/**
+ * INT-05 FR-10: one save at a time, the newest words win, and nothing is called saved that is not.
+ * The phone and the web both drive it; each brings its own request and its own timer.
+ */
+export function draftSaver(o: {
+  save: (body: QuoteDraftBody, fees: DraftFeeOption[]) => Promise<QuoteDocument>;
+  onState: (state: DraftSaveState, document?: QuoteDocument, error?: unknown) => void;
+  /** Runs `fn` after a pause; returns how to call it off. */
+  later: (fn: () => void) => () => void;
+}) {
+  let latest: { body: QuoteDraftBody; fees: DraftFeeOption[] } | null = null;
+  let stop: (() => void) | null = null;
+  let running: Promise<boolean> | null = null;
+  const storable = () => latest !== null && storeProblems(latest.body, latest.fees).length === 0;
+  const work = async (): Promise<boolean> => {
+    while (latest) {
+      if (!storable()) return false;
+      const sent = latest;
+      o.onState('saving');
+      try {
+        const document = await o.save(sent.body, sent.fees);
+        if (latest !== sent) {
+          o.onState('unsaved', document);
+          continue;
+        }
+        latest = null;
+        o.onState('saved', document);
+      } catch (error) {
+        o.onState('failed', undefined, error);
+        return false;
+      }
+    }
+    return true;
+  };
+  /** Saves what waits now. True when everything typed has reached Tatva. */
+  const flush = (): Promise<boolean> => {
+    stop?.();
+    stop = null;
+    running ??= work().finally(() => {
+      running = null;
+    });
+    return running;
+  };
+  return {
+    change(body: QuoteDraftBody, fees: DraftFeeOption[]) {
+      latest = { body, fees };
+      stop?.();
+      stop = null;
+      if (running) return;
+      o.onState('unsaved');
+      if (storable()) stop = o.later(() => void flush());
+    },
+    flush,
+    stop() {
+      stop?.();
+      stop = null;
+    },
+  };
+}

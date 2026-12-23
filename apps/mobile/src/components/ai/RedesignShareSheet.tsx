@@ -1,8 +1,12 @@
-import type {
-  ConversationSummary,
-  RedesignShareExpiry,
-  RedesignSharing,
-  RedesignVersion,
+import {
+  SAVE_SHARE_COPY,
+  SAVE_SHARE_DAYS,
+  SAVE_SHARE_DEFAULT_DAYS,
+  type ConversationSummary,
+  type RedesignShareExpiry,
+  type RedesignSharing,
+  type RedesignVersion,
+  type SaveShareDays,
 } from '@tatva/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -52,17 +56,21 @@ export function RedesignShareSheet({
   projectTitle,
   version,
   onClose,
+  shortLinks = false,
 }: {
   projectId: string;
   projectTitle: string;
   /** The version to share; null keeps the sheet closed. */
   version: RedesignVersion | null;
   onClose: () => void;
+  /** AI-12 (`mvx_ai_save_share`): links of 1, 7 or 14 days, and one button that stops them all. */
+  shortLinks?: boolean;
 }) {
   const [sharing, setSharing] = useState<RedesignSharing | null>(null);
   const [convs, setConvs] = useState<ConversationSummary[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [expiry, setExpiry] = useState<RedesignShareExpiry>('30_days');
+  const [days, setDays] = useState<SaveShareDays>(SAVE_SHARE_DEFAULT_DAYS);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'neutral' | 'danger'; text: string } | null>(null);
   const [target, setTarget] = useState<string | null>(null);
@@ -125,7 +133,7 @@ export function RedesignShareSheet({
   const makeLink = () =>
     run(async () => {
       if (!version) return;
-      const link = await redesignShareApi.createLink(version.id, expiry);
+      const link = await redesignShareApi.createLink(version.id, shortLinks ? days : expiry);
       await refresh();
       const url = publicUrl(link.path);
       if (!url) {
@@ -141,6 +149,20 @@ export function RedesignShareSheet({
       await redesignShareApi.revoke(version.id, shareId);
       await refresh();
       setNotice({ tone: 'neutral', text: SHARE.stopped });
+    });
+
+  const stopAll = () =>
+    run(async () => {
+      if (!version) return;
+      const { revoked } = await redesignShareApi.revokeAll(version.id);
+      await refresh();
+      setNotice({
+        tone: 'neutral',
+        text:
+          revoked > 0
+            ? `${SAVE_SHARE_COPY.stoppedAll} ${SAVE_SHARE_COPY.copiesStay}`
+            : SAVE_SHARE_COPY.noneOpen,
+      });
     });
 
   const send = () =>
@@ -236,16 +258,29 @@ export function RedesignShareSheet({
               <Text variant="caption" tone="secondary">
                 {SHARE.life}
               </Text>
-              <Radio
-                label={SHARE.days30}
-                selected={expiry === '30_days'}
-                onSelect={() => setExpiry('30_days')}
-              />
-              <Radio
-                label={SHARE.days7}
-                selected={expiry === '7_days'}
-                onSelect={() => setExpiry('7_days')}
-              />
+              {shortLinks ? (
+                SAVE_SHARE_DAYS.map((n) => (
+                  <Radio
+                    key={n}
+                    label={SAVE_SHARE_COPY.days[n]}
+                    selected={days === n}
+                    onSelect={() => setDays(n)}
+                  />
+                ))
+              ) : (
+                <>
+                  <Radio
+                    label={SHARE.days30}
+                    selected={expiry === '30_days'}
+                    onSelect={() => setExpiry('30_days')}
+                  />
+                  <Radio
+                    label={SHARE.days7}
+                    selected={expiry === '7_days'}
+                    onSelect={() => setExpiry('7_days')}
+                  />
+                </>
+              )}
               <Button
                 label={busy ? SHARE.making : SHARE.makeLink}
                 disabled={busy}
@@ -304,6 +339,20 @@ export function RedesignShareSheet({
                 </>
               ) : null}
             </View>
+            {shortLinks && links.length + sent.length > 0 ? (
+              <View style={s.section}>
+                <Button
+                  label={SAVE_SHARE_COPY.stopAll}
+                  variant="secondary"
+                  disabled={busy}
+                  onPress={() => void stopAll()}
+                  testID="share-stop-all"
+                />
+                <Text variant="caption" tone="secondary">
+                  {SAVE_SHARE_COPY.copiesStay}
+                </Text>
+              </View>
+            ) : null}
           </>
         )}
         {loadFailed ? (
