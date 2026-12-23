@@ -7,6 +7,7 @@
  */
 
 import {
+  AI_SELECTION_COPY,
   workspaceReadingState,
   type AiCapabilityStatus,
   type AiStatus,
@@ -37,6 +38,8 @@ import { useAiConsent } from '@/components/ai/useAiConsent';
 import { NotSetUp } from '@/components/NotSetUp';
 import { BottomSheet, Dialog, useToast } from '@/components/Overlays';
 import { useAttachToProject } from '@/components/projects/SaveToProject';
+import { UseInProject } from '@/components/projects/UseInProject';
+import { aiRecordsOn } from '@/lib/ai-selections';
 import { Skeleton } from '@/components/States';
 import { useAiAllowance, useAiStatus } from '@/lib/ai';
 import { useIsOffline } from '@/lib/connection';
@@ -939,6 +942,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const sharingOn = featureState(features, 'sharing') === 'on';
   const exportsOn = featureState(features, 'design_exports') === 'on';
   const shopOn = featureState(features, 'mvx_ai_shop_look') === 'on';
+  const recordsOn = aiRecordsOn(features);
   const saveShareOn = featureState(features, 'mvx_ai_save_share') === 'on';
   const conceptSelected = sel.kind === 'concept' ? sel : null;
   const shownVersion = sel.kind === 'version' ? sel.version : null;
@@ -1310,8 +1314,19 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           onDetails={
             sel.image?.ai && target?.outputId ? () => setDetailsFor(target.outputId) : undefined
           }
+          useInProject={
+            recordsOn && targetVersion?.made_with_ai && review !== 'held' ? (
+              <UseInProject
+                key={targetVersion.id}
+                versionId={targetVersion.id}
+                disabledReason={
+                  readOnly ? AI_SELECTION_COPY.offline : review ? AI_SELECTION_COPY.checking : null
+                }
+              />
+            ) : undefined
+          }
           project={
-            targetVersion
+            targetVersion && !recordsOn
               ? {
                   note: toProject.note,
                   onAdd: () =>

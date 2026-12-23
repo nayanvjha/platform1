@@ -103,6 +103,7 @@ export const PROJECT_ROUTE_NEEDS: Record<
   'PATCH /home-projects/:id/ai-selections/:selectionId': 'edit',
   'DELETE /home-projects/:id/ai-selections/:selectionId': 'edit',
   'POST /home-projects/:id/ai-selections/:selectionId/undo': 'edit',
+  'GET /me/ai-selections/target': 'member',
   // W0.03: the jobs linked to the project, the one People list and the checklist (GET
   // /home-projects/:id, the brief, is `view` too; its writes stay `owner`).
   'GET /home-projects/:id/jobs': 'view',

@@ -43,6 +43,7 @@ import {
   HubItems,
   HubRooms,
 } from '../projects/HubSections';
+import { HubSelections } from '../projects/HubSelections';
 import { HubFindPros, HubShortlist } from '../projects/ShortlistActions';
 import { ProjectCover, useToken } from '../projects/ProjectThumb';
 import { useProjectBoards } from '../projects/project-boards';
@@ -851,6 +852,7 @@ export function HomeProjectScreen({
       {viewOnly ? peopleBlock : null}
       {brief}
       {brain.data ? <HubBrain brain={brain.data} onOpen={() => setMode('brain')} /> : null}
+      <HubSelections projectId={id} />
       {brain.data ? (
         <HubDecisions
           brain={brain.data}

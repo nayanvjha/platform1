@@ -1,5 +1,6 @@
 import {
   AiSelectionList,
+  AiSelectionTarget,
   AiSelectionWrite,
   Approval,
   ErrorEnvelope,
@@ -158,12 +159,37 @@ describe('choosing', () => {
     expect(again.list.selections[0]!.note).toBe('Warm wood');
   });
 
+  it("says where one press goes: the design's own project, the only one, or asks", async () => {
+    const target = (v: string, who: Who = owner) =>
+      api('get', `/me/ai-selections/target?redesign_version_id=${v}`, who);
+    const version = await design(editor);
+    const before = AiSelectionTarget.parse((await target(version, editor).expect(200)).body);
+    expect(before).toMatchObject({ project: { id: projectId, name: 'My home' }, selection: null });
+    expect(before.rooms.length).toBeGreaterThan(0);
+    const w = await choose({ redesign_version_id: version }, 201, editor);
+    const after = AiSelectionTarget.parse((await target(version, editor).expect(200)).body);
+    expect(after.selection?.id).toBe(w.selection_id);
+    // A second project they can change: nothing is guessed for a picture in neither.
+    const second = HomeProjectDetail.parse(
+      (await api('post', '/home-projects', editor, { name: 'Flat two' }).expect(201)).body,
+    ).id;
+    const open = AiSelectionTarget.parse((await target(await design(editor), editor)).body);
+    expect([open.project, open.projects.length]).toEqual([null, 2]);
+    const filed = await design(editor, { homeProject: second });
+    expect(AiSelectionTarget.parse((await target(filed, editor)).body).project?.id).toBe(second);
+    // A viewer's own picture has nowhere to go, and nobody can ask about another person's.
+    const none = AiSelectionTarget.parse((await target(await design(viewer), viewer)).body);
+    expect([none.project, none.projects]).toEqual([null, []]);
+    await target(version, owner).expect(404);
+  });
+
   it('asks before replacing, then keeps the old one as a concept', async () => {
     const a = await choose({ redesign_version_id: await design(owner) });
     const second = await design(owner);
     const no = await api('post', base(), owner, { redesign_version_id: second });
     expect(no.status).toBe(409);
     expect(codeOf(no.body)).toBe('AI_SELECTION_ROOM_TAKEN');
+    expect(ErrorEnvelope.parse(no.body).error.details).toEqual({ room_name: 'Living room' });
     // Nothing was written by the refusal, the asset included.
     expect((await list()).selections.map((s) => s.id)).toEqual([a.selection_id]);
     const b = await choose({ redesign_version_id: second, replace: true });
@@ -188,15 +214,13 @@ describe('choosing', () => {
       expect(bad).toHaveLength(0);
     }
     const two = await Promise.all(
-      versions
-        .slice(0, 2)
-        .map((v) =>
-          api('post', base(), owner, {
-            redesign_version_id: v,
-            room_key: 't:dining',
-            replace: true,
-          }),
-        ),
+      versions.slice(0, 2).map((v) =>
+        api('post', base(), owner, {
+          redesign_version_id: v,
+          room_key: 't:dining',
+          replace: true,
+        }),
+      ),
     );
     expect(two.every((r) => r.status < 300)).toBe(true);
     const chosen = (await list()).selections.filter(

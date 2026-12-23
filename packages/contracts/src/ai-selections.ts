@@ -121,6 +121,28 @@ export type AiSelectionList = z.infer<typeof AiSelectionList>;
 export const AiSelectionWrite = z.object({ selection_id: id, list: AiSelectionList }).strict();
 export type AiSelectionWrite = z.infer<typeof AiSelectionWrite>;
 
+/** `GET /me/ai-selections/target?redesign_version_id=`: where one press would put this picture. */
+export const AiSelectionTargetQuery = z.object({ redesign_version_id: id }).strict();
+export type AiSelectionTargetQuery = z.infer<typeof AiSelectionTargetQuery>;
+export const AiSelectionTarget = z
+  .object({
+    /**
+     * The project the picture is already in, else the design's own project, else the only one the
+     * member can change. Null: they have none, or more than one and must say which.
+     */
+    project: z
+      .object({ id, name: z.string().min(1).max(120) })
+      .strict()
+      .nullable(),
+    /** The live record for this picture in that project, if there is one. */
+    selection: AiSelection.nullable(),
+    rooms: z.array(AiSelectionRoom).max(300),
+    /** The projects this member may change, the latest first. */
+    projects: z.array(z.object({ id, name: z.string().min(1).max(120) }).strict()).max(50),
+  })
+  .strict();
+export type AiSelectionTarget = z.infer<typeof AiSelectionTarget>;
+
 export const WHOLE_HOME = 'Whole home';
 
 /** The room list when the plan names no rooms. */

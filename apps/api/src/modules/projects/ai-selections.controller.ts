@@ -8,12 +8,15 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Res,
 } from '@nestjs/common';
 import {
   AiSelectionCreate,
   AiSelectionPatch,
+  AiSelectionTargetQuery,
   type AiSelectionList,
+  type AiSelectionTarget,
   type AiSelectionWrite,
 } from '@tatva/contracts';
 import type { Response } from 'express';
@@ -101,5 +104,22 @@ export class AiSelectionsController {
     @Param('selectionId', selectionUuid) selectionId: string,
   ): Promise<AiSelectionWrite> {
     return this.selections.undo(actor, id, selectionId);
+  }
+}
+
+/** INT-02: where one press would put a picture. Declared apart from the project routes: no project yet. */
+@Controller('me/ai-selections')
+@WebSession()
+export class AiSelectionTargetController {
+  constructor(private readonly selections: AiSelectionsService) {}
+
+  @Get('target')
+  @Access(MEMBER_READ)
+  @RateLimit(L_READ)
+  target(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(AiSelectionTargetQuery)) q: AiSelectionTargetQuery,
+  ): Promise<AiSelectionTarget> {
+    return this.selections.target(actor, q.redesign_version_id);
   }
 }

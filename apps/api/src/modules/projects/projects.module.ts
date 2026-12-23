@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { FilesModule } from '../files/files.module';
 import { NotificationsModule } from '../notifications/notifications.module';
-import { AiSelectionsController } from './ai-selections.controller';
+import { AiSelectionTargetController, AiSelectionsController } from './ai-selections.controller';
 import { AiSelectionsService } from './ai-selections.service';
 import { ProjectAssetsService } from './project-assets.service';
 import { ProjectJobsService } from './project-jobs.service';
@@ -20,6 +20,7 @@ import { ShortlistService } from './shortlist.service';
     ProjectsController,
     ShortlistController,
     AiSelectionsController,
+    AiSelectionTargetController,
     SavedProfessionalsController,
     ResolveProjectController,
   ],

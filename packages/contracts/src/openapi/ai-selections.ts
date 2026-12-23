@@ -3,6 +3,8 @@ import {
   AiSelectionCreate,
   AiSelectionList,
   AiSelectionPatch,
+  AiSelectionTarget,
+  AiSelectionTargetQuery,
   AiSelectionWrite,
 } from '../ai-selections';
 import { z } from '../zod';
@@ -39,6 +41,19 @@ export function registerAiSelections(
     responses: {
       200: ok('Choices by room', registry.register('AiSelectionList', AiSelectionList)),
       404: gone,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/me/ai-selections/target',
+    operationId: 'aiSelectionTarget',
+    summary: 'Which project and room one press would put this picture in (INT-02)',
+    tags,
+    security,
+    request: { query: AiSelectionTargetQuery },
+    responses: {
+      200: ok('Where it goes', registry.register('AiSelectionTarget', AiSelectionTarget)),
+      404: error('NOT_FOUND, FEATURE_OFF'),
     },
   });
   registry.registerPath({

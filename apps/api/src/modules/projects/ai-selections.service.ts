@@ -13,6 +13,7 @@ import {
   type AiSelectionPatch,
   type AiSelectionRole,
   type AiSelectionRoom,
+  type AiSelectionTarget,
   type AiSelectionWrite,
   type ProjectAssetCreate,
   type ProjectRole,
@@ -218,6 +219,49 @@ export class AiSelectionsService {
       .map((s) => ({ id: s.id, room_name: s.room_name, title: s.title, at: s.created_at }));
   }
 
+  /** Where one press puts this picture. Only the maker of the picture is answered. */
+  async target(actor: UserActor, versionId: string): Promise<AiSelectionTarget> {
+    await this.assertOn();
+    const db = this.handle.db;
+    const [v] = (await db.execute(sql`
+      SELECT dp.home_project_id FROM redesign_versions rv
+        JOIN design_projects dp ON dp.id = rv.project_id AND dp.deleted_at IS NULL
+       WHERE rv.id = ${versionId} AND rv.user_id = ${actor.userId}`)) as unknown as {
+      home_project_id: string | null;
+    }[];
+    if (!v) throw new ApiError('NOT_FOUND');
+    const projects = (await db.execute(sql`
+      SELECT hp.id, hp.name,
+             (SELECT s.id FROM project_ai_selections s
+                JOIN project_assets a ON a.id = s.asset_id AND a.deleted_at IS NULL
+               WHERE s.home_project_id = hp.id AND a.redesign_version_id = ${versionId}
+                 AND s.removed_at IS NULL
+               ORDER BY (s.role = 'selected') DESC, s.created_at DESC LIMIT 1) AS selection_id
+        FROM home_projects hp
+       WHERE hp.deleted_at IS NULL AND hp.archived_at IS NULL
+         AND (hp.owner_user_id = ${actor.userId}
+              OR EXISTS (SELECT 1 FROM project_members m
+                          WHERE m.project_id = hp.id AND m.user_id = ${actor.userId}
+                            AND m.status = 'active' AND m.role = 'editor'))
+       ORDER BY hp.last_activity_at DESC, hp.id LIMIT 50`)) as unknown as {
+      id: string;
+      name: string;
+      selection_id: string | null;
+    }[];
+    // A design filed under a project goes there or nowhere: `assetFor` refuses any other.
+    const open = v.home_project_id ? projects.filter((p) => p.id === v.home_project_id) : projects;
+    const project = open.find((p) => p.selection_id) ?? (open.length === 1 ? open[0]! : null);
+    const now = project
+      ? await this.read(db, project.id, { name: project.name, role: 'editor', archived: false })
+      : null;
+    return {
+      project: project ? { id: project.id, name: project.name } : null,
+      selection: now?.selections.find((s) => s.id === project?.selection_id) ?? null,
+      rooms: now?.rooms ?? [],
+      projects: open.map((p) => ({ id: p.id, name: p.name })),
+    };
+  }
+
   async list(actor: UserActor, projectId: string): Promise<AiSelectionList> {
     await this.assertOn();
     const head = await this.access(this.handle.db, actor, projectId, 'view');
@@ -296,16 +340,18 @@ export class AiSelectionsService {
     replace: boolean,
   ): Promise<void> {
     const [now] = (await tx.execute(sql`
-      SELECT s.id, a.deleted_at IS NULL AS shown FROM project_ai_selections s
+      SELECT s.id, s.room_name, a.deleted_at IS NULL AS shown FROM project_ai_selections s
         JOIN project_assets a ON a.id = s.asset_id
        WHERE s.home_project_id = ${projectId} AND coalesce(s.room_key, '') = ${roomKey ?? ''}
          AND s.role = 'selected' AND s.removed_at IS NULL
          ${exceptId ? sql`AND s.id <> ${exceptId}` : sql``}`)) as unknown as {
       id: string;
+      room_name: string;
       shown: boolean;
     }[];
     if (!now) return;
-    if (now.shown && !replace) throw new ApiError('AI_SELECTION_ROOM_TAKEN');
+    if (now.shown && !replace)
+      throw new ApiError('AI_SELECTION_ROOM_TAKEN', { room_name: now.room_name });
     await tx.execute(sql`UPDATE project_ai_selections SET role = 'concept' WHERE id = ${now.id}`);
   }
 

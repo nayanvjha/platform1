@@ -48,6 +48,7 @@ export function ResultActionRow({
   tools,
   shop,
   saveShare,
+  useInProject,
 }: {
   /** AHS-P08.5: the photo tools row; `onContinue` null when there is no picture to edit. */
   photo?: { onContinue: (() => void) | null; notSetUp: boolean };
@@ -94,6 +95,8 @@ export function ResultActionRow({
   shop?: { onOpen: () => void };
   /** AI-12: "Save and share" (a Tatva AI picture, while `mvx_ai_save_share` is on). */
   saveShare?: { onOpen: () => void };
+  /** INT-02: "Use in my project" on a kept Tatva AI picture (while `mvx_ai_project_records` is on). */
+  useInProject?: ReactNode;
   /** Make it wider, Adjust light and Enlarge, for a Tatva AI picture whose tools are on. */
   tools?: ReactNode;
 }) {
@@ -130,7 +133,8 @@ export function ResultActionRow({
     actions.refine ||
     actions.moreLike ||
     onContinue !== null ||
-    menuCount > 0;
+    menuCount > 0 ||
+    !!useInProject;
   if (!anything) return null;
 
   // Once saved, the save place offers sharing: one of the two at once, or both in the More row.
@@ -218,6 +222,7 @@ export function ResultActionRow({
           />
         ) : null}
       </View>
+      {useInProject}
       {menuCount > 0 ? (
         <WsMenu>
           <WsButton
