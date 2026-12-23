@@ -198,20 +198,26 @@ describe('PT-09 follow', () => {
   });
 
   it('stops at 200 follows, also when ten arrive together', async () => {
-    await h.db.sql`INSERT INTO follows (follower_user_id, target_kind, target_id)
-                   SELECT ${member.userId}, 'professional', gen_random_uuid() FROM generate_series(1, 199)`;
     const targets: string[] = [];
-    for (let i = 0; i < 10; i += 1)
+    for (let i = 0; i < 10; i += 1) {
       targets.push((await k.verifiedPro(`Many ${'ABCDEFGHIJ'[i]}`)).proId);
-    const sent = await Promise.all(targets.map((id) => follow(member, id)));
-    expect(sent.filter((r) => r.status === 200)).toHaveLength(1);
-    const refused = sent.filter((r) => r.status !== 200);
-    expect(new Set(refused.map((r) => errorOf(r.body).code))).toEqual(
-      new Set(['FOLLOW_LIMIT_REACHED']),
-    );
-    const [n] = await h.db.sql<{ n: number }[]>`
-      SELECT count(*)::int AS n FROM follows WHERE follower_user_id = ${member.userId}`;
-    expect(n!.n).toBe(200);
+    }
+    // Several rounds, so a missing lock cannot pass by lucky timing.
+    for (let round = 0; round < 5; round += 1) {
+      await h.valkey.flushdb();
+      await h.db.sql`DELETE FROM follows`;
+      await h.db.sql`INSERT INTO follows (follower_user_id, target_kind, target_id)
+                     SELECT ${member.userId}, 'professional', gen_random_uuid() FROM generate_series(1, 199)`;
+      const sent = await Promise.all(targets.map((id) => follow(member, id)));
+      expect(sent.filter((r) => r.status === 200)).toHaveLength(1);
+      const refused = sent.filter((r) => r.status !== 200);
+      expect(new Set(refused.map((r) => errorOf(r.body).code))).toEqual(
+        new Set(['FOLLOW_LIMIT_REACHED']),
+      );
+      const [n] = await h.db.sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM follows WHERE follower_user_id = ${member.userId}`;
+      expect(n!.n).toBe(200);
+    }
   });
 });
 
