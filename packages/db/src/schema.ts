@@ -1376,6 +1376,9 @@ export const reportTarget = pgEnum('report_target', [
   'project',
   // 0275 (HZ-05): a published review of a professional.
   'review',
+  // 0399 (PT-09): a question on a photo, and the professional's answer to it.
+  'photo_question',
+  'photo_answer',
 ]);
 export const reportReason = pgEnum('report_reason', [
   'spam',
@@ -1407,6 +1410,9 @@ export const moderationTarget = pgEnum('moderation_target', [
   'project',
   // 0275 (HZ-05).
   'review',
+  // 0399 (PT-09): a question on a photo, and the professional's answer to it.
+  'photo_question',
+  'photo_answer',
 ]);
 export const moderationActionType = pgEnum('moderation_action_type', [
   'hold',
@@ -2465,6 +2471,50 @@ export const DQ_QUOTATION_STUDIO_TABLES = [
   'project_estimate_fee_choices',
 ] as const;
 
+/** 0399 (PT-09): follows, private questions on a photo, and the answer figures. */
+export const PT_09_COMMUNITY_TABLES = [
+  'follows',
+  'photo_questions',
+  'professional_question_stats',
+] as const;
+
+export const follows = pgTable('follows', {
+  followerUserId: uuid('follower_user_id').notNull(),
+  targetKind: text('target_kind').$type<'professional' | 'board'>().notNull(),
+  targetId: uuid('target_id').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+export const photoQuestions = pgTable('photo_questions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  portfolioImageId: uuid('portfolio_image_id').notNull(),
+  askerUserId: uuid('asker_user_id').notNull(),
+  professionalId: uuid('professional_id').notNull(),
+  body: text('body').notNull(),
+  status: text('status')
+    .$type<'waiting' | 'answered' | 'declined' | 'expired'>()
+    .notNull()
+    .default('waiting'),
+  declineReason: text('decline_reason'),
+  answerBody: text('answer_body'),
+  /** What the professional asked for; public only when `answer_published_at` is set. */
+  answerPublishWished: boolean('answer_publish_wished').notNull().default(false),
+  answerPublishedAt: tstz('answer_published_at'),
+  questionHiddenAt: tstz('question_hidden_at'),
+  answerHiddenAt: tstz('answer_hidden_at'),
+  askedAt: tstz('asked_at').notNull().defaultNow(),
+  answeredAt: tstz('answered_at'),
+  closedAt: tstz('closed_at'),
+  expiresAt: tstz('expires_at').notNull(),
+});
+
+export const professionalQuestionStats = pgTable('professional_question_stats', {
+  professionalId: uuid('professional_id').primaryKey(),
+  sample: integer('sample').notNull(),
+  answered: integer('answered').notNull(),
+  computedAt: tstz('computed_at').notNull().defaultNow(),
+});
+
 /** PT-10 part 2 (0285). */
 export const PT_10_RIGHTS_TABLES = ['rights_notices_public', 'moderation_appeals'] as const;
 
@@ -2675,6 +2725,7 @@ export const ALL_TABLES = [
   ...HZ_10_PIPELINE_TABLES,
   ...HZ_11_BADGE_TABLES,
   ...INT_04_EXPORT_TABLES,
+  ...PT_09_COMMUNITY_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------

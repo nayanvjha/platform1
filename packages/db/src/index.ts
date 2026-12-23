@@ -23,3 +23,4 @@ export * from './handover';
 export * from './spine-integrity';
 export * from './workflow-context';
 export * from './trust-badges';
+export * from './community';
