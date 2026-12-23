@@ -1,6 +1,7 @@
 import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View, type ViewProps } from 'react-native';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import {
   color,
   elevation,
@@ -362,7 +363,7 @@ export function Avatar({
   size?: AvatarSize;
   loading?: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useFailedPhoto<boolean>(false);
   const d = size.avatar[sz];
   const initials = name
     .split(/\s+/)

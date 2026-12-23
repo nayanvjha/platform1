@@ -1,11 +1,11 @@
 import { ProfessionalExtras as Extras, type ProfessionalProfile } from '@tatva/contracts';
 import { PROFESSIONAL_RATE_BASIS_LABEL } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
-import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
 import { usePublicRead } from '@/lib/discovery';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import { localised, useLocale } from '@/lib/i18n';
 import { rupees } from '@/lib/pro-tools';
 import { color, radius, size, space } from '@/theme';
@@ -76,7 +76,7 @@ export function LogoMark({
   /** What to say in place of a picture, for the owner. */
   placeholder?: string;
 }) {
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useFailedPhoto<string | null>(null);
   const shown = uri && failed !== uri ? uri : null;
   if (!shown && !placeholder) return null;
   return (

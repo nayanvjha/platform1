@@ -1,6 +1,6 @@
 import { Icon } from '@tatva/icons/native';
-import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, radius, size, space } from '@/theme';
 import { Tag } from '../Display';
@@ -290,7 +290,7 @@ function CoverArt({
   compact?: boolean;
 }) {
   // tatva-boards "B-01 / Cover failed": only the failed card falls back to the typographic cover.
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useFailedPhoto<boolean>(false);
   if (cover && !failed) {
     const blur = decodeThumbhashToDataUri(cover.placeholderHash);
     return (

@@ -1,8 +1,8 @@
 import type { PublicProjectSummary } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
-import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import { color, radius, space } from '@/theme';
 import { monogram, PROFILE } from './copy';
 
@@ -28,7 +28,7 @@ export function ProjectCard({
   by?: string;
   onPress: () => void;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useFailedPhoto<boolean>(false);
   const uri = !failed ? project.cover?.url : undefined;
   const meta = [summaryMeta(project), by].filter(Boolean).join(' · ');
   return (

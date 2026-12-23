@@ -13,6 +13,7 @@ import { Banner, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { api, ApiError } from '@/lib/api';
 import { messageFor } from '@/lib/errors';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import {
   STEP_NAME,
   isNetworkError,
@@ -37,7 +38,7 @@ export default function ProfessionalIntro() {
   const role = useProfessionalRole();
   const { pro, loading, errorCode, reload } = useProfessional();
   const requirements = useRequirements();
-  const [photoFailed, setPhotoFailed] = useState(false);
+  const [photoFailed, setPhotoFailed] = useFailedPhoto<boolean>(false);
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {

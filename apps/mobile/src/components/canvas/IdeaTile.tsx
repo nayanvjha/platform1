@@ -1,6 +1,7 @@
 import { Icon } from '@tatva/icons/native';
 import { useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, radius, size, space } from '@/theme';
 import { IconButton } from '../IconButton';
@@ -97,7 +98,7 @@ export function IdeaTile({
   onProfessional?: () => void;
 }) {
   const reduce = useReducedMotion();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useFailedPhoto<boolean>(false);
   const [attempt, setAttempt] = useState(0);
   const aspect = clampAspect(image.width, image.height);
   const height = width / aspect;

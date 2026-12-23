@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import { color, radius, size, space } from '@/theme';
 import { Text } from '../Text';
 
@@ -17,7 +18,7 @@ export interface StripItem {
 }
 
 function StripTile({ item }: { item: StripItem }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useFailedPhoto<boolean>(false);
   return (
     <Pressable
       accessibilityRole="button"
