@@ -351,6 +351,16 @@ export const SavedIn = z.object({ board_ids: z.array(id) }).strict();
 export type SavedIn = z.infer<typeof SavedIn>;
 
 /**
+ * Every idea photo on the caller's own live boards, newest first and capped, so a feed can show
+ * which ones are already saved without one read per tile (`GET /boards/saved-ideas`).
+ */
+export const SAVED_IDEAS_MAX = 2000;
+export const SavedIdeas = z
+  .object({ portfolio_image_ids: z.array(id).max(SAVED_IDEAS_MAX) })
+  .strict();
+export type SavedIdeas = z.infer<typeof SavedIdeas>;
+
+/**
  * The card a `board` message carries in M-02 (prompt 61 B-05, 69.29). `state` is computed from
  * the share at read time; a revoked card carries no board name, cover or count.
  */

@@ -21336,6 +21336,23 @@
         ],
         "additionalProperties": false
       },
+      "SavedIdeas": {
+        "type": "object",
+        "properties": {
+          "portfolio_image_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 2000
+          }
+        },
+        "required": [
+          "portfolio_image_ids"
+        ],
+        "additionalProperties": false
+      },
       "BoardLimits": {
         "type": "object",
         "properties": {
@@ -107739,6 +107756,94 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SavedIn"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boards off, or not the caller's board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/boards/saved-ideas": {
+      "get": {
+        "operationId": "boardsSavedIdeas",
+        "summary": "The idea photos on the caller's own boards, for the saved mark in a feed (C-01)",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Portfolio image ids",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedIdeas"
                 }
               }
             }

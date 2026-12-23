@@ -40,6 +40,7 @@ import {
   type BoardLimits,
   type BoardList,
   type SaveSuggestion,
+  type SavedIdeas,
   type SavedIn,
   type Share,
   type ShareList,
@@ -90,7 +91,7 @@ const L32 = {
 
 /**
  * MB-3 boards (Batch A19 MVP subset, 21/08 C.2). Every route answers 404 while `features.boards`
- * is off. The fixed paths `suggestion`, `saved-in` and `limits` are declared before `:id`.
+ * is off. The fixed paths `suggestion`, `saved-in`, `saved-ideas` and `limits` are declared before `:id`.
  */
 @Controller('boards')
 @WebSession()
@@ -128,6 +129,12 @@ export class BoardsController {
     @Query(new ZodPipe(SavedInQuery)) query: SavedInQuery,
   ): Promise<SavedIn> {
     return this.boards.savedIn(actor, query);
+  }
+
+  @Get('saved-ideas')
+  @Access(READ)
+  savedIdeas(@CurrentUser() actor: UserActor): Promise<SavedIdeas> {
+    return this.boards.savedIdeas(actor);
   }
 
   @Get('limits')
