@@ -455,7 +455,7 @@ export const MESSAGE_COLUMNS = sql`
   CASE WHEN m.kind::text = 'project_event' THEN (
     SELECT pe.payload->>'fee_option_title' FROM project_events pe
      WHERE pe.id = (m.card->>'event_id')::uuid) END AS card_option,
-  CASE WHEN m.card->>'kind' IN ('estimate_sent', 'change_sent') THEN (
+  CASE WHEN m.card->>'kind' IN ('project_proposed', 'estimate_sent', 'change_sent') THEN (
     SELECT count(*)::int FROM project_estimate_fee_options fo
      WHERE fo.project_id = (m.card->>'project_id')::uuid
        AND fo.version = (m.card->>'version')::int) END AS card_fees,

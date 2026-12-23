@@ -214,7 +214,7 @@ describe('accepting a quote starts the job once (INT-06)', () => {
         .expect(200);
       const card = (page.body as { data: { project_event?: { kind: string } }[] }).data
         .map((m) => m.project_event)
-        .find((c) => c?.kind === 'estimate_sent');
+        .find((c) => c?.kind === 'project_proposed');
       return [
         ProQuoteList.parse(mine.body).items.find((q) => q.job_id === id)!,
         EstimateList.parse(list.body).data[0]!,

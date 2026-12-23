@@ -91,6 +91,7 @@ import {
   summaryColumns,
   toEstimate,
   toProject,
+  toSummary,
   toProjectSummary,
   type EstimateRow,
   type ProjectRow,
@@ -736,16 +737,7 @@ export class ProjectRecordService {
     await this.assertOn();
     const { row, side } = await this.project(this.db.db, actor, id);
     const rows = await loadEstimates(this.db.db, row.id, side);
-    return {
-      data: rows.map((e) => ({
-        version: e.version,
-        status: e.status,
-        total_paise: Number(e.total_paise),
-        line_count: Number(e.line_count),
-        sent_at: e.sent_at,
-        decided_at: e.decided_at,
-      })),
-    };
+    return { data: rows.map(toSummary) };
   }
 
   /** A version the viewer may see: the draft only to the professional. */

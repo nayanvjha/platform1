@@ -57,7 +57,7 @@ export function projectCardView(
     case 'project_proposed':
       return {
         title: mine ? words.proposedMine : words.proposed(who),
-        line: card.title,
+        line: [card.title, ...plusFee].join('. '),
         amount: total,
         amountLabel: total === null ? null : words.totalLabel,
         pill: null,
