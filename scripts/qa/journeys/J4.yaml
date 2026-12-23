@@ -1,0 +1,71 @@
+id: J4
+title: From a saved look to an enquiry that is read
+role: homeowner
+preconditions:
+  switches: [mvx_look_search, mvx_shortlist, mvx_consultation, enquiry_project_share]
+  account: staging test homeowner and staging test professional
+  network: wifi
+steps:
+  - n: 1
+    do: Open a saved board
+    screen: SCR-15
+    expect: The board shows its ideas
+    kind: observe
+    evidence: board
+    criteria: [MK-5]
+  - n: 2
+    do: Ask for professionals for this look
+    screen: SCR-11
+    expect: Matching professionals show with the reason for each
+    kind: observe
+    evidence: professionals for the look
+    criteria: [MK-5]
+  - n: 3
+    do: Open the first profile
+    screen: SCR-51
+    expect: The profile opens within three taps of the board
+    kind: observe
+    evidence: profile in three taps
+    criteria: [MK-5]
+  - n: 4
+    do: Add two professionals to the shortlist and compare them
+    screen: SCR-54
+    expect: Facts sit side by side and none is called best
+    kind: observe
+    evidence: compare
+    criteria: [MK-5]
+  - n: 5
+    do: Ask for a consultation
+    screen: SCR-55
+    expect: The brief is already filled from the project
+    kind: observe
+    evidence: filled brief
+    criteria: [MK-6]
+  - n: 6
+    do: Send the test enquiry
+    screen: SCR-55
+    expect: It says the enquiry was sent
+    kind: founder
+    evidence: enquiry sent
+    criteria: [MK-6]
+  - n: 7
+    do: Open the conversation
+    screen: SCR-56
+    expect: The enquiry is the first message
+    kind: observe
+    evidence: conversation
+    criteria: [MK-7]
+  - n: 8
+    do: As the professional, open the notice
+    screen: SCR-64
+    expect: The notice arrived within a minute and opens the lead
+    kind: observe
+    evidence: lead notice
+    criteria: [MK-7]
+  - n: 9
+    do: Read the lead
+    screen: SCR-65
+    expect: The brief is complete and the homeowner sees it was read
+    kind: observe
+    evidence: lead read
+    criteria: [MK-7]
