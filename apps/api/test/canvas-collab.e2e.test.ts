@@ -471,7 +471,7 @@ describe('share links', () => {
       .post(`/shared/canvas/${c.token}/threads/${thread.id}/comments`, { body: 'Thank you' })
       .expect(201);
     expect(JSON.stringify(answered.body)).not.toContain(editor.userId);
-    const member = await read(as(stranger.token) as typeof anon);
+    const member = await read(as(stranger.token));
     expect(member.some((m) => m.author_name && m.author_name !== 'Someone')).toBe(true);
     expect(member.every((m) => m.mentions.length === 0)).toBe(true);
     await as(stranger.token)
