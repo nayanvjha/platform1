@@ -4530,6 +4530,8 @@ export const workspaceReferences = pgTable('workspace_references', {
   analysisStatus: text('analysis_status').notNull().default('pending'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
+  /** AI-07: the idea or moodboard item the picture was taken from (ids only). */
+  source: jsonb('source'),
 });
 
 /** One region or whole-image edit of a version (P09). */

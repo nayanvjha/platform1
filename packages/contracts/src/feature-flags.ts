@@ -1708,7 +1708,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_ai_allowance')],
     testingDefault: false,
-    note: 'AI-10: the phone counter "X of N designs left" with its reset date (GET /ai/allowance) and the cost line before Go. Display only: the limits in ai.limits and the per-picture ceiling ai.run_ceiling_paise are enforced by the server whether this is on or off. Off everywhere (seed 228) until the phone walk passes.',
+    note: 'AI-10: the counter "X of N designs left" with its reset date (GET /ai/allowance), the cost line before Go, the usual time and Cancel while a design is made, a plain line for each kind of failure, and the page of recent runs with what each used or gave back (GET /ai/usage, 404 while off), on the phone and the web. Display only: the limits in ai.limits and the per-picture ceiling ai.run_ceiling_paise are enforced by the server whether this is on or off. Off everywhere (seed 228) until the phone walk passes.',
   },
   {
     id: 'mvx_ai_looks',
@@ -2212,7 +2212,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_ai_save_share')],
     requires: ['ai_workspace'],
     testingDefault: false,
-    note: 'AI-12 part 1: one Save and share sheet on the phone results screen (Keep, Add to a project, Share a link or send, Download), each row saying what happens and what the receiver sees, under the one label "Tatva AI concept, not measured. Not to scale." from packages/contracts/src/ai-label.ts. Each row calls the existing action (keep, project attach, redesign_share, redesign_export), so those switches still decide what is offered. POST /rooms/versions/{versionId}/shares/revoke-all (stop every link of a version) is an additive route and needs no switch. No model call, no spend, no legal gate. Concept-to-project record kind and the label on export files wait for INT-02. Off everywhere (seed 311) until the phone walk passes.',
+    note: 'AI-12 part 1: one Save and share sheet on the phone results screen (Keep, Add to a project, Share a link or send, Download), each row saying what happens and what the receiver sees, under the one label "Tatva AI concept, not measured. Not to scale." from packages/contracts/src/ai-label.ts. Each row calls the existing action (keep, project attach, redesign_share, redesign_export), so those switches still decide what is offered. POST /rooms/versions/{versionId}/shares/revoke-all (stop every link of a version) is an additive route and needs no switch. No model call, no spend, no legal gate. The same sheet on the web. Saving to a project makes a record (INT-02, POST /home-projects/{id}/ai-selections, role concept) while mvx_ai_project_records is on, and the member then picks a link of 1, 7 or 14 days. The label line under a downloaded picture is drawn by the export job. Off everywhere (seed 311) until the phone walk passes.',
   },
   {
     id: 'mvx_ai_project_records',
@@ -2234,7 +2234,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_ai_object_edit')],
     requires: ['ai_workspace', 'ai_workspace_edits'],
     testingDefault: false,
-    note: 'AI-05: tap one thing in a picture, then Remove, Replace, Change its material or Change its colour. The result is a preview that the member applies or discards; a locked part is refused before anything is used; twenty edits in a row ask for a new start. Runs only on the existing room_edit capability, so its own switch and caps still decide whether any model is called: this switch opens no spend by itself. Seed 486 (off) until the phone walk passes and D-MVX-01 is recorded.',
+    note: 'AI-05: tap one thing in a picture, then Remove, Replace, Change its material or Change its colour. The result is a preview that the member applies or discards; a locked part is refused before anything is used; twenty edits in a row ask for a new start. Runs only on the existing room_edit capability, so its own switch and caps still decide whether any model is called: this switch opens no spend by itself. A preview is a normal version that is not current; Undo and Redo move the current version and delete nothing. Seed 486 (off) until the phone walk passes and D-MVX-01 is recorded.',
   },
   {
     id: 'mvx_ai_references',

@@ -310,6 +310,8 @@ describe('migrations', () => {
       '0371',
       // INT-02: Tatva AI pictures and products chosen for a home project.
       '0395',
+      // AI-07: workspace_references.source (nullable).
+      '0396',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

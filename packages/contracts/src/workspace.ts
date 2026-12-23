@@ -499,7 +499,20 @@ export const SpecReference = z
 export type SpecReference = z.infer<typeof SpecReference>;
 
 /** `POST /workspace/projects/:id/references`. */
-export const AddWorkspaceReference = z.object({ file_id: id, role: ReferenceRole }).strict();
+/**
+ * AI-07: where a reference came from. The server finds the picture, checks the member may use it and
+ * keeps a private copy; the maker's file is never shown to anybody else.
+ */
+export const ReferenceSource = z.object({ kind: z.enum(['idea', 'moodboard_item']), id }).strict();
+export type ReferenceSource = z.infer<typeof ReferenceSource>;
+
+/** The member's own upload (`file_id`), or (`mvx_ai_references`) a saved idea or moodboard item. */
+export const AddWorkspaceReference = z
+  .object({ file_id: id.optional(), source: ReferenceSource.optional(), role: ReferenceRole })
+  .strict()
+  .refine((b) => (b.file_id === undefined) !== (b.source === undefined), {
+    message: 'exactly_one_picture',
+  });
 export type AddWorkspaceReference = z.infer<typeof AddWorkspaceReference>;
 
 /**
@@ -507,10 +520,94 @@ export type AddWorkspaceReference = z.infer<typeof AddWorkspaceReference>;
  * failed picture again (`retry: true`, a new `reference_analysis` run). At least one key.
  */
 export const PatchWorkspaceReference = z
-  .object({ role: ReferenceRole.optional(), retry: z.literal(true).optional() })
+  .object({
+    role: ReferenceRole.optional(),
+    retry: z.literal(true).optional(),
+    /** AI-07 (`mvx_ai_references`): the member's own words for what to take, for the row's role. */
+    words: z.array(z.string().trim().min(1).max(60)).min(1).max(8).optional(),
+  })
   .strict()
-  .refine((b) => b.role !== undefined || b.retry !== undefined, { message: 'nothing_to_change' });
+  .refine((b) => b.role !== undefined || b.retry !== undefined || b.words !== undefined, {
+    message: 'nothing_to_change',
+  });
 export type PatchWorkspaceReference = z.infer<typeof PatchWorkspaceReference>;
+
+/** AI-07 (FR-3): `POST /workspace/projects/:id/references/from-moodboard`. */
+export const AddMoodboardReferences = z
+  .object({
+    document_id: id,
+    max_refs: z.number().int().min(1).max(WORKSPACE_MAX_REFERENCES).optional(),
+  })
+  .strict();
+export type AddMoodboardReferences = z.infer<typeof AddMoodboardReferences>;
+
+/** AI-07 (FR-7): `GET /ideas/:id/reference-rights`. */
+export const IdeaReferenceRights = z
+  .object({ allowed: z.boolean(), reason: z.literal('not_allowed').optional() })
+  .strict();
+export type IdeaReferenceRights = z.infer<typeof IdeaReferenceRights>;
+
+/** AI-07 (FR-2): how many pictures one part may take. */
+export const referenceRoleLimit = (role: ReferenceRole): number => (role === 'style' ? 2 : 1);
+/** The parts a moodboard's pictures fill, in order (FR-3). */
+export const MOODBOARD_REFERENCE_ROLES: readonly ReferenceRole[] = [
+  'style',
+  'colour',
+  'material',
+  'style',
+  'furniture',
+  'lighting',
+];
+
+/** The first part still free for a new picture (style first), or null when every part is taken. */
+export function freeReferenceRole(taken: readonly ReferenceRole[]): ReferenceRole | null {
+  return (
+    REFERENCE_ROLE_ORDER.find(
+      (r) => taken.filter((x) => x === r).length < referenceRoleLimit(r) && r !== 'layout',
+    ) ?? null
+  );
+}
+
+/** The reading field a role takes its words from; colour and layout are read, not written. */
+export const REFERENCE_WORDS_FIELD = {
+  style: { field: 'style_words', max: 4 },
+  material: { field: 'materials', max: 6 },
+  furniture: { field: 'furniture', max: 8 },
+  lighting: { field: 'lighting', max: 3 },
+} as const satisfies Partial<
+  Record<ReferenceRole, { field: keyof ReferenceAnalysis; max: number }>
+>;
+export const canEditReferenceWords = (
+  role: ReferenceRole,
+): role is keyof typeof REFERENCE_WORDS_FIELD => role in REFERENCE_WORDS_FIELD;
+
+/** "Warm timber, white walls, rattan": what is taken from the picture for its role. */
+export function referenceLine(role: ReferenceRole, a: ReferenceAnalysis): string {
+  const say = (tags: readonly string[]) => {
+    const line = tags.map((x) => x.replace(/-/g, ' ')).join(', ');
+    return line ? line[0]!.toUpperCase() + line.slice(1) : '';
+  };
+  if (canEditReferenceWords(role)) return say(a[REFERENCE_WORDS_FIELD[role].field]);
+  if (role === 'colour') return `${a.palette.length} colours`;
+  return say([a.composition.view.replace(/_/g, ' '), ...a.mood]);
+}
+
+/** The member's words as reading tags (letters only, so no number or address gets through), or null when none is usable. */
+export function referenceWordTags(role: ReferenceRole, words: readonly string[]): string[] | null {
+  if (!canEditReferenceWords(role)) return null;
+  const tags = words
+    .map((w) =>
+      w
+        .toLowerCase()
+        .replace(/[^a-z]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 60)
+        .replace(/-+$/, ''),
+    )
+    .filter((w) => w !== '');
+  const unique = [...new Set(tags)].slice(0, REFERENCE_WORDS_FIELD[role].max);
+  return unique.length > 0 ? unique : null;
+}
 
 /** References in the order they are sent and described: role order, then oldest first. */
 export function sortReferences<T extends { role: ReferenceRole; created_at?: string }>(
@@ -867,6 +964,8 @@ export const WorkspaceRun = z
     references_as_words: z.number().int().min(0).max(WORKSPACE_MAX_REFERENCES),
     /** AI-04: the job this run was asked for (the result caption); absent when none or off. */
     job: WorkspaceJob.optional(),
+    /** AI-07: a picture was refused as too close to a reference (only for `ai_references`). */
+    copied_reference: z.literal(true).optional(),
     created_at: isoInstant,
   })
   .strict();
@@ -896,6 +995,11 @@ export const WorkspaceReference = z
     status: WorkspaceReferenceStatus,
     analysis: ReferenceAnalysis.nullable(),
     created_at: isoInstant,
+    /**
+     * AI-07: only while `mvx_ai_references` is on and the client says `ai_references`. A moodboard
+     * item also names its moodboard.
+     */
+    source: ReferenceSource.extend({ document_id: id.optional() }).strict().optional(),
   })
   .strict();
 export type WorkspaceReference = z.infer<typeof WorkspaceReference>;
@@ -1006,6 +1110,11 @@ export const EditRegionRequest = z
     /** AHS-P06.5 collage: the box for the one reference; it replaces `selection` and `mask_file_id`. */
     placement: ReferencePlacement.optional(),
     nonce: z.string().min(16).max(64),
+    /**
+     * AI-05 (`mvx_ai_object_edit`): the result is a preview. It becomes a version, but the project's
+     * current picture does not move until the member applies it.
+     */
+    preview: z.literal(true).optional(),
     /**
      * AHS-P06.3: surfaces to keep unchanged, added to the edit's keep list. The API ignores it
      * while `features.ahs_photo_tools` is off.
@@ -2048,3 +2157,19 @@ export const ConceptDesignReport = z
   })
   .strict();
 export type ConceptDesignReport = z.infer<typeof ConceptDesignReport>;
+
+/**
+ * AI-07 (FR-8): the pictures a run was based on: ready, and on the design before the run began. One
+ * added afterwards is never credited to an earlier picture.
+ */
+export function basedOnReferences(
+  references: readonly WorkspaceReference[],
+  run: { created_at: string } | null | undefined,
+): WorkspaceReference[] {
+  if (!run) return [];
+  return sortReferences(
+    references.filter(
+      (r) => r.status === 'ready' && Date.parse(r.created_at) <= Date.parse(run.created_at),
+    ),
+  );
+}

@@ -397,6 +397,45 @@ export const AiAllowance = z
   .strict();
 export type AiAllowance = z.infer<typeof AiAllowance>;
 
+/** The pictures a member asks for and waits on: what the usage screen lists. */
+export const AI_USAGE_CAPABILITIES = ['room_redesign', 'room_edit', 'image_generate'] as const;
+export const AI_USAGE_RUNS = 20;
+
+/**
+ * AI-10 (FR-7, FR-8; `mvx_ai_allowance`, 404 while off): `GET /ai/usage`, the member's newest runs
+ * with what each used, and how long a picture usually takes. A route of its own, so installed apps
+ * that read `AiAllowance` strictly are never handed a field they do not know.
+ */
+export const AiMemberUsage = z
+  .object({
+    /** Median of the last 50 good runs, rounded to 5 seconds. Left out below 10 runs. */
+    typical: z.array(
+      z
+        .object({
+          capability: z.enum(AI_USAGE_CAPABILITIES),
+          seconds: z.number().int().min(5),
+        })
+        .strict(),
+    ),
+    runs: z
+      .array(
+        z
+          .object({
+            run_id: id,
+            capability: z.enum(AI_USAGE_CAPABILITIES),
+            at: isoInstant,
+            /** `returned`: it gave its use back, or never started. */
+            use: z.enum(['pending', 'used', 'returned']),
+            /** How many uses it took or would take (one for each change of a surface edit). */
+            uses: z.number().int().min(1),
+          })
+          .strict(),
+      )
+      .max(AI_USAGE_RUNS),
+  })
+  .strict();
+export type AiMemberUsage = z.infer<typeof AiMemberUsage>;
+
 export const UpdateAiRunOutput = z
   .object({
     kept: z.boolean().optional(),
