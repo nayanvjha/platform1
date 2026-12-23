@@ -28,11 +28,12 @@ export function AddToShortlist({ professionalId, own }: { professionalId: string
   const [done, setDone] = useState<string | null>(null);
   if (!on || own) return null;
 
-  const undo = async () => {
-    if (busy || done === null) return;
+  // The project is passed in: the toast's Undo is pressed after this render.
+  const undo = async (from: string) => {
+    if (busy) return;
     setBusy(true);
     try {
-      if (done) await shortlistApi.remove(done, professionalId);
+      if (from) await shortlistApi.remove(from, professionalId);
       else await shortlistApi.unsave(professionalId);
       setDone(null);
     } catch {
@@ -54,10 +55,10 @@ export function AddToShortlist({ professionalId, own }: { professionalId: string
       else await shortlistApi.save(professionalId);
       const target = project?.id ?? '';
       setDone(target);
-      toast(project ? C.addedToast : C.noProject, {
-        label: C.view,
-        onPress: () =>
-          router.push({ pathname: '/home-projects/shortlist', params: { project: target } }),
+      // The toast lies over this button, so it carries the Undo; the way to the list stays below.
+      toast(project ? C.addedTo(project.name) : C.noProject, {
+        label: C.undo,
+        onPress: () => void undo(target),
       });
     } catch (e) {
       toast(
@@ -79,9 +80,18 @@ export function AddToShortlist({ professionalId, own }: { professionalId: string
         loading={busy}
         disabled={offline}
         reason={offline ? C.offline : undefined}
-        onPress={() => void (done !== null ? undo() : add())}
+        onPress={() => void (done !== null ? undo(done) : add())}
         testID="add-to-shortlist"
       />
+      {done !== null ? (
+        <Button
+          label={C.viewList}
+          variant="tertiary"
+          onPress={() =>
+            router.push({ pathname: '/home-projects/shortlist', params: { project: done } })
+          }
+        />
+      ) : null}
     </View>
   );
 }
@@ -114,7 +124,7 @@ export function HubShortlist({ projectId }: { projectId: string }) {
       <ListRow
         icon="people"
         title={C.title}
-        supporting={count === 0 ? C.empty : `${count} professionals`}
+        supporting={count === 0 ? C.empty : C.count(count)}
         onPress={() =>
           router.push({ pathname: '/home-projects/shortlist', params: { project: projectId } })
         }

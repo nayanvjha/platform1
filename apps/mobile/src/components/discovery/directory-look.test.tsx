@@ -3,7 +3,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NO_FILTERS, type Filters } from '@/lib/discovery';
 import { ASK_PHOTO, ImageViewer } from '../ImageViewer';
 import { ConversationLook, LookAttachment } from '../messaging/EnquiryLook';
-import { DirectoryFilters } from './DirectoryFilters';
+import { DirectoryFilters, SavedSearches } from './DirectoryFilters';
 
 /** HZ-06 filters and saved searches; INT-03 look cards and "Ask about this photo". */
 const mockRequest = jest.fn<Promise<unknown>, [string, { method?: string; body?: unknown }?]>();
@@ -27,15 +27,15 @@ const on = { state: 'on' };
 const flush = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
 const names = ['Warm', 'Classic', 'Coastal', 'Rustic'];
 const onChange = jest.fn<void, [Filters]>();
-const filters = (over: Partial<Filters> = {}, signedIn = true) =>
-  render(
-    <DirectoryFilters
-      visible
-      draft={{ ...NO_FILTERS, ...over }}
-      onChange={onChange}
-      signedIn={signedIn}
-    />,
+const filters = (over: Partial<Filters> = {}, signedIn = true) => {
+  const props = { visible: true, draft: { ...NO_FILTERS, ...over }, onChange, signedIn };
+  return render(
+    <>
+      <DirectoryFilters {...props} />
+      <SavedSearches {...props} />
+    </>,
   );
+};
 
 beforeEach(() => {
   jest.clearAllMocks();

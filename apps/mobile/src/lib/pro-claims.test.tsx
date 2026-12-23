@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type React from 'react';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ClaimsScreen from '@/app/pro/claims';
 import { ToastProvider } from '@/components/Overlays';
@@ -134,6 +135,24 @@ describe('Your claims screen', () => {
       body: { kind: 'coa', value: 'CA/2020/54321', submit: true },
     });
     expect(screen.getByText('Submitted, waiting for Tatva')).toBeTruthy();
+  });
+
+  it('puts the status under the title, so a long one never squeezes it', async () => {
+    mockRequest.mockResolvedValue({
+      claims: [claim({ state: 'verified', decided_on: '2026-12-16' })],
+      required: ['coa'],
+    });
+    await show();
+    const status = screen.getByTestId('claim-status-coa');
+    expect(status).toHaveTextContent(/^Verified by Tatva on /);
+    expect(status).not.toHaveTextContent(/Council of Architecture/);
+    let card = status.parent;
+    while (card && (typeof card.type !== 'string' || card.props.testID === status.props.testID))
+      card = card.parent;
+    expect(card).toBeTruthy();
+    expect(StyleSheet.flatten(card!.props.style as object)).not.toMatchObject({
+      flexDirection: 'row',
+    });
   });
 
   it('says why when a rejected claim cannot be sent back again yet', async () => {
