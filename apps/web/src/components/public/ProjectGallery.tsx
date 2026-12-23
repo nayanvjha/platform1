@@ -1,5 +1,6 @@
 import type { PublicProjectImage } from '@tatva/contracts';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { SIZES, siteImageSrcSet } from '@/components/images/site-image';
 import { imagePath } from '@/lib/public-paths';
 import { PROFILE } from './copy';
@@ -19,6 +20,7 @@ export function ProjectGallery({
   title,
   signedFirst = false,
   askHref,
+  under,
 }: {
   images: readonly PublicProjectImage[];
   title: string;
@@ -29,6 +31,8 @@ export function ProjectGallery({
   signedFirst?: boolean;
   /** INT-03 FR-7: where "Ask about this photo" goes; without it there is no such link. */
   askHref?: (imageId: string) => string;
+  /** PT-09: what goes under a photo on a home story; it takes the place of `askHref`. */
+  under?: (image: PublicProjectImage, alt: string) => ReactNode;
 }) {
   const n = images.length;
   const shown = images.slice(0, GALLERY_FOLDED);
@@ -36,7 +40,7 @@ export function ProjectGallery({
   const item = (img: PublicProjectImage, i: number) => (
     <li key={img.id}>
       <figure className={styles.photo}>
-        <span className={styles.photoBox}>
+        <span className={under ? `${styles.photoBox} ${styles.photoFixed}` : styles.photoBox}>
           {/* eslint-disable-next-line @next/next/no-img-element -- signed redirect route, sizes from variants_meta */}
           <img
             src={signedFirst && i === 0 ? img.url : imagePath(img.file_id)}
@@ -60,7 +64,9 @@ export function ProjectGallery({
             {img.caption}
           </figcaption>
         ) : null}
-        {askHref ? (
+        {under ? (
+          under(img, img.alt || PROFILE.photoAlt(i + 1, n, title))
+        ) : askHref ? (
           <Link href={askHref(img.id)} rel="nofollow" className={styles.askPhoto}>
             {PROFILE.askPhoto}
             <span className="visually-hidden">

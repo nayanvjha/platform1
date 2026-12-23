@@ -49,6 +49,7 @@ import { useMeHome, useMeHomeMore } from '@/lib/me-home';
 import { startChoices } from '@/lib/start-choices';
 import { HomeBlocks, homeBlockDrawn } from './HomeBlocks';
 import { MyTrustBadges } from '../discovery/TrustBadges';
+import { ProQuestionsEntry } from '../community/ProQuestionsEntry';
 import { PipelineToday } from '../pro/PipelineToday';
 import { ProfessionalWaits, VerifiedLine, WorkWithProfessionals } from './ProfessionalMore';
 import { START_COPY, StartChooser } from './StartChooser';
@@ -328,6 +329,7 @@ export function ProfessionalHome() {
               ? blocks && (
                   <>
                     {pipelineOn(features) ? <PipelineToday /> : null}
+                    <ProQuestionsEntry />
                     <MyTrustBadges />
                     <HomeBlocks
                       home={blocks}

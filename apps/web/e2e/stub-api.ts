@@ -846,6 +846,37 @@ const PROJECT = {
   viewer: null,
 };
 
+/** PT-09: home stories (STUB_COMMUNITY only), TEST FIXTURES. */
+let communityPublic = false;
+export const COMMUNITY_HOMES = (
+  [
+    [9501, 'Compact modular kitchen for a 3 BHK', 'kitchen', 'DLF Phase 2', 4],
+    [9502, 'A calm living room with a reading corner', 'living', 'Sushant Lok', 6],
+    [9503, 'Bedroom with full-height storage', 'bedroom', 'Golf Course Road', 1],
+  ] as const
+).map(([n, title, room_type, area, photo_count], i) => ({
+  project_id: pid(n),
+  title,
+  room_type,
+  city_slug: 'gurugram',
+  area: ref(9300 + i, area),
+  published_at: `2026-12-${20 - i}T06:00:00.000Z`,
+  cover: {
+    file_id: pid(9701 + i),
+    url: `http://127.0.0.1:4100/img/${i + 1}.jpg`,
+    width: 1600,
+    height: 1200,
+    alt: `Work by Rohit Bansal: ${title}`,
+  },
+  photo_count,
+  professional: {
+    id: PROFILE.id,
+    slug: PROFILE.slug,
+    display_name: PROFILE.display_name,
+    is_sample: false,
+  },
+}));
+
 const SITEMAPS: Record<string, unknown> = {
   listings: { entries: [] },
   professionals: { entries: [{ path: '/professionals/rohit-bansal', lastmod: AT }] },
@@ -1683,7 +1714,8 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
       );
     // SMC-16: with STUB_NAV_V3=on (the navigation V3 run only), one verified professional, so the
     // Community page has a card and a project to show (TEST FIXTURES only).
-    if (process.env.STUB_NAV_V3 === 'on') return (ecSend(res, 200, NAV_V3_PROS), true);
+    if (process.env.STUB_NAV_V3 === 'on' || process.env.STUB_COMMUNITY === 'on')
+      return (ecSend(res, 200, NAV_V3_PROS), true);
     return (ecSend(res, 200, { data: [], next_cursor: null, meta: null }), true);
   }
   // PT-03: an idea with its source label, area and a widened related rail.
@@ -1862,6 +1894,52 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
       }),
       true
     );
+  // PT-09: with STUB_COMMUNITY=on (community-questions.spec.ts only), homes, follows and questions
+  // are on (TEST FIXTURES only). The public switch follows `POST /__e2e/community`.
+  if (process.env.STUB_COMMUNITY === 'on') {
+    if (url.pathname === '/api/v1/app/features')
+      return (
+        ecSend(res, 200, {
+          flags: {
+            ...EC_FEATURES.flags,
+            ...Object.fromEntries(
+              [
+                'smc_nav_v3',
+                'web_member_shell',
+                'mvx_consultation',
+                'mvx_look_search',
+                'mvx_community_follows',
+                'mvx_photo_questions',
+                ...(communityPublic ? ['mvx_photo_answers_public'] : []),
+              ].map((k) => [k, { state: 'on', missing: [] }]),
+            ),
+          },
+        }),
+        true
+      );
+    if (url.pathname === '/api/v1/community/homes') {
+      if (url.searchParams.get('style') === 'japandi')
+        return (
+          ecSend(res, 500, {
+            error: { code: 'INTERNAL_ERROR', message: 'x', details: {}, request_id: 'e2e' },
+          }),
+          true
+        );
+      const room = url.searchParams.get('room');
+      const data = COMMUNITY_HOMES.filter((h) => !room || h.room_type === room);
+      return (ecSend(res, 200, { data, next_cursor: null }), true);
+    }
+    if (url.pathname === '/api/v1/taxonomy/styles')
+      return (
+        ecSend(res, 200, {
+          data: [
+            { id: pid(9951), slug: 'warm-minimal', name: 'Warm minimal', descriptor: null },
+            { id: pid(9952), slug: 'japandi', name: 'Japandi', descriptor: null },
+          ],
+        }),
+        true
+      );
+  }
   // SMC-16: with STUB_NAV_V3=on, navigation V3 and the member shell are on (TEST FIXTURES only).
   if (process.env.STUB_NAV_V3 === 'on' && url.pathname === '/api/v1/app/features')
     return (
@@ -3747,7 +3825,17 @@ const SIGNED_IMAGE = readFileSync(new URL('../public/brand/tatva-share.png', imp
 createServer((req, res) => {
   if (req.url === '/healthz') return res.writeHead(200).end('ok');
   // UX-08: the member shell reads the signed-in role on the server; the cookie picks it.
-  if (process.env.STUB_MEMBER === 'on' && req.url === '/api/v1/me') {
+  if (process.env.STUB_COMMUNITY === 'on' && req.method === 'POST') {
+    // PT-09: the spec turns the public switch on and off (one worker, one spec).
+    if (req.url === '/__e2e/community?public=on' || req.url === '/__e2e/community?public=off') {
+      communityPublic = req.url.endsWith('=on');
+      return res.writeHead(204).end();
+    }
+  }
+  if (
+    (process.env.STUB_MEMBER === 'on' || process.env.STUB_COMMUNITY === 'on') &&
+    req.url === '/api/v1/me'
+  ) {
     const pro = (req.headers.cookie ?? '').includes('e2e-pro');
     return json(res, 200, memberMe(pro ? 'professional' : 'homeowner'));
   }

@@ -12,8 +12,8 @@ import {
 } from './web-member';
 
 /**
- * HZ-02, HZ-04, HZ-05: the checklist, portfolio import, portfolio requests and review pages on the
- * web sign in with the web session cookie, so each route they call accepts it (`@WebSession`), with
+ * HZ-02, HZ-04, HZ-05 and PT-09: the checklist, portfolio import, portfolio requests, review and
+ * community pages on the web sign in with the web session cookie, so each route they call accepts it (`@WebSession`), with
  * the CSRF check on every write. A stubbed page test cannot see a missing marker; this one can.
  */
 let h: Harness;
@@ -32,6 +32,9 @@ const READS = [
   `/me/portfolio-consents/${id}`,
   `/projects/${id}/review`,
   `/review-requests/${'a'.repeat(43)}`,
+  '/community/following',
+  '/me/questions',
+  '/professionals/me/questions',
 ];
 const WRITES: ['post' | 'put' | 'patch', string][] = [
   ['patch', '/professionals/me'],
@@ -43,6 +46,12 @@ const WRITES: ['post' | 'put' | 'patch', string][] = [
   ['post', `/me/portfolio-consents/${id}/decision`],
   ['post', `/projects/${id}/review`],
   ['patch', `/reviews/${id}`],
+  ['put', `/follows/professional/${id}`],
+  ['post', `/photos/${id}/questions`],
+  ['post', `/questions/${id}/answer`],
+  ['post', `/questions/${id}/decline`],
+  ['post', '/reports'],
+  ['post', '/blocks'],
 ];
 
 beforeAll(async () => {
@@ -58,7 +67,7 @@ afterAll(async () => {
   await h?.close();
 });
 
-describe('the web pages of HZ-02, HZ-04 and HZ-05 with the web cookie', () => {
+describe('the web pages of HZ-02, HZ-04, HZ-05 and PT-09 with the web cookie', () => {
   it.each(READS)('GET %s accepts the cookie', async (path) => {
     const res = await webGet(h, m, `${API}${path}`);
     expect(res.status, JSON.stringify(res.body)).not.toBe(401);

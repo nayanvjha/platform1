@@ -76,6 +76,8 @@ const ahsStagingOut = ahsStaging
   : undefined;
 // UX-08: MEMBER_E2E=on turns on the member shell fixtures for member-shell.spec.ts only.
 const member = process.env.MEMBER_E2E === 'on';
+// PT-09: homes, follows and photo questions (community-questions.spec.ts).
+const community = process.env.COMMUNITY_E2E === 'on';
 const REAL_API_SPECS = /real-api\/.*\.spec\.ts$/;
 // A failed real-API flow keeps its trace beside the API and worker logs (the local-ci report).
 const realApiOut = process.env.REAL_API_LOG_DIR
@@ -152,6 +154,7 @@ export default defineConfig({
                 ...(navV3 ? { STUB_NAV_V3: 'on' } : {}),
                 ...(planGates ? { STUB_PLAN_GATES: 'on' } : {}),
                 ...(member ? { STUB_MEMBER: 'on' } : {}),
+                ...(community ? { STUB_COMMUNITY: 'on' } : {}),
                 ...(process.env.MOODBOARD_E2E === 'on' ? { STUB_MOODBOARD: 'on' } : {}),
                 ...(process.env.CANVAS_POLISH === 'on' ? { STUB_CANVAS_POLISH: 'on' } : {}),
               },
@@ -179,7 +182,14 @@ export default defineConfig({
                 // BF-081 (DS-008): web sign-in on in the test server whenever the plan specs run. With no
                 // API behind /api the studio reads it as unavailable and nothing about accounts appears;
                 // plan-account-save stubs the API in the browser.
-                ...(planStudio || aiWorkspace || spine || canvas || proHome || directory || member
+                ...(planStudio ||
+                aiWorkspace ||
+                spine ||
+                canvas ||
+                proHome ||
+                directory ||
+                member ||
+                community
                   ? { WEB_MEMBER_SIGNIN: 'on' }
                   : {}),
               },
