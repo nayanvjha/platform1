@@ -22,6 +22,7 @@ import {
   stateOf,
   valueProblem,
 } from '@/lib/pro-claims';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { color, radius, space } from '@/theme';
 
 type Editing = { kind: ClaimKind; current: ProfessionalClaim | null };
@@ -205,7 +206,7 @@ export default function ClaimsScreen() {
           title="Couldn't load your claims"
           message={offline ? 'You are offline. Connect and try again.' : 'Try again in a moment.'}
           error={failed}
-          onRetry={offline ? undefined : load}
+          onRetry={load}
         />
       ) : !data ? (
         <Bones label="Loading your claims">
@@ -220,7 +221,10 @@ export default function ClaimsScreen() {
             staff, and the rest as self-declared by you. Rejected claims are never shown.
           </Text>
           {offline ? (
-            <Banner tone="info" title="You are offline. Your claims are read only for now." />
+            <>
+              <OwnsOfflineNotice />
+              <Banner tone="info" title="You are offline. Your claims are read only for now." />
+            </>
           ) : null}
           {kinds.map((kind) => {
             const mine = data.claims.filter((c) => c.kind === kind);

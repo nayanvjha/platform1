@@ -8,25 +8,61 @@ import { useToast } from '@/components/Overlays';
 import { useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { signInFlow } from '@/lib/sign-in-flow';
 import { featureOn, useFeatures } from '@/lib/features';
 import { SHORTLIST_COPY as C, shortlistApi, shortlistOn } from '@/lib/shortlist';
 import { spineApi } from '@/lib/project-spine';
 import { space } from '@/theme';
 
+/** The member's current project: the most recently active one they can edit. */
+const currentProject = async () =>
+  (await spineApi.projects()).data.find(
+    (p) => p.invite_id === null && (p.role === 'owner' || p.role === 'editor'),
+  );
+
 /**
  * HZ-08 FR-1: "Add to shortlist" on a professional's profile. It adds to the member's current
  * project (the most recently active one they can edit). A member with no project is told to start
- * one; there is no second list. Renders nothing while `mvx_shortlist` is off, or for the
+ * one; there is no second list. Someone already on that project's shortlist is shown as such, and a
+ * guest signs in first and comes back. Renders nothing while `mvx_shortlist` is off, or for the
  * professional's own profile.
  */
-export function AddToShortlist({ professionalId, own }: { professionalId: string; own: boolean }) {
+export function AddToShortlist({
+  professionalId,
+  own,
+  returnTo,
+}: {
+  professionalId: string;
+  own: boolean;
+  /** This profile's own address, for a guest who signs in here. */
+  returnTo: string;
+}) {
   const on = shortlistOn(useFeatures());
   const toast = useToast();
   const offline = useOffline();
   const [busy, setBusy] = useState(false);
   /** The project it went to, or '' for the member's saved list. Null until added. */
   const [done, setDone] = useState<string | null>(null);
+  /** The list they were already on when the page opened: a project's id, or '' for the saved list. */
+  const [listed, setListed] = useState<string | null>(null);
+  const signedIn = useAuth().state.kind === 'signed_in';
+  useEffect(() => {
+    if (!on || own || !signedIn) return;
+    let live = true;
+    void (async () => {
+      const project = await currentProject();
+      const list = project ? await shortlistApi.list(project.id) : await shortlistApi.saved();
+      if (live && list.entries.some((e) => e.professional_id === professionalId))
+        setListed(project?.id ?? '');
+    })().catch(() => undefined); // Not known: the button still adds, and adding twice changes nothing.
+    return () => {
+      live = false;
+    };
+  }, [on, own, signedIn, professionalId]);
   if (!on || own) return null;
+  const openList = (project: string) =>
+    router.push({ pathname: '/home-projects/shortlist', params: { project } });
 
   // The project is passed in: the toast's Undo is pressed after this render.
   const undo = async (from: string) => {
@@ -36,6 +72,7 @@ export function AddToShortlist({ professionalId, own }: { professionalId: string
       if (from) await shortlistApi.remove(from, professionalId);
       else await shortlistApi.unsave(professionalId);
       setDone(null);
+      setListed(null);
     } catch {
       toast('Could not remove. Try again.');
     } finally {
@@ -45,12 +82,14 @@ export function AddToShortlist({ professionalId, own }: { professionalId: string
 
   const add = async () => {
     if (busy) return;
+    if (!signedIn) {
+      signInFlow.startGated(C.signIn, returnTo);
+      router.push('/sign-in');
+      return;
+    }
     setBusy(true);
     try {
-      const mine = await spineApi.projects();
-      const project = mine.data.find(
-        (p) => p.invite_id === null && (p.role === 'owner' || p.role === 'editor'),
-      );
+      const project = await currentProject();
       if (project) await shortlistApi.put(project.id, professionalId);
       else await shortlistApi.save(professionalId);
       const target = project?.id ?? '';
@@ -71,6 +110,19 @@ export function AddToShortlist({ professionalId, own }: { professionalId: string
     }
   };
 
+  if (listed !== null && done === null)
+    return (
+      <View style={styles.root}>
+        <Button
+          label={C.added}
+          variant="secondary"
+          icon="check"
+          accessibilityHint={C.viewList}
+          onPress={() => openList(listed)}
+          testID="on-shortlist"
+        />
+      </View>
+    );
   return (
     <View style={styles.root}>
       <Button
@@ -84,13 +136,7 @@ export function AddToShortlist({ professionalId, own }: { professionalId: string
         testID="add-to-shortlist"
       />
       {done !== null ? (
-        <Button
-          label={C.viewList}
-          variant="tertiary"
-          onPress={() =>
-            router.push({ pathname: '/home-projects/shortlist', params: { project: done } })
-          }
-        />
+        <Button label={C.viewList} variant="tertiary" onPress={() => openList(done)} />
       ) : null}
     </View>
   );

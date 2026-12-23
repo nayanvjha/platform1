@@ -62,6 +62,7 @@ export const SHORTLIST_COPY = {
   added: 'On your shortlist',
   addedTo: (project: string) => `Added to the shortlist for ${project}`,
   count: (n: number) => (n === 1 ? '1 professional' : `${n} professionals`),
+  signIn: 'Sign in to keep a shortlist',
   viewList: 'View shortlist',
   view: 'View',
   undo: 'Undo',

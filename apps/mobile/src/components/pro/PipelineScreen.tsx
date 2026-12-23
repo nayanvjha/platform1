@@ -33,6 +33,7 @@ import {
   saveNote,
   stageLabel,
 } from '@/lib/pro-pipeline';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { color, space } from '@/theme';
 
 /**
@@ -141,7 +142,10 @@ export function PipelineScreen() {
             <Banner tone="warning" title="Your account is suspended. Leads are read only." />
           ) : null}
           {offline ? (
-            <Banner tone="info" title="You are offline. This list may be out of date." />
+            <>
+              <OwnsOfflineNotice />
+              <Banner tone="info" title="You are offline. This list may be out of date." />
+            </>
           ) : null}
           {data.reply_due > 0 ? (
             <Banner
