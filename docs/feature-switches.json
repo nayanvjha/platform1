@@ -1423,6 +1423,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_journey_notices",
+      "title": "Job notices and quiet hours",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_ai_save_share",
       "title": "Tatva AI: Save and share step",
       "area": "Room photo and Tatva AI",

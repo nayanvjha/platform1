@@ -5415,6 +5415,34 @@
                   "missing"
                 ]
               },
+              "mvx_journey_notices": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_ai_save_share": {
                 "type": "object",
                 "properties": {
@@ -5730,6 +5758,7 @@
                     "mvx_quote_compare",
                     "mvx_job_start",
                     "mvx_brain_panel",
+                    "mvx_journey_notices",
                     "mvx_ai_save_share",
                     "mvx_ai_project_records",
                     "mvx_ai_object_edit",
@@ -5939,6 +5968,7 @@
                     "mvx_quote_compare",
                     "mvx_job_start",
                     "mvx_brain_panel",
+                    "mvx_journey_notices",
                     "mvx_ai_save_share",
                     "mvx_ai_project_records",
                     "mvx_ai_object_edit",
@@ -6127,6 +6157,7 @@
                       "mvx_quote_compare",
                       "mvx_job_start",
                       "mvx_brain_panel",
+                      "mvx_journey_notices",
                       "mvx_ai_save_share",
                       "mvx_ai_project_records",
                       "mvx_ai_object_edit",

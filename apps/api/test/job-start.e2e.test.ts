@@ -612,4 +612,34 @@ describe('comparing, declining and the professional’s list (INT-05)', () => {
     expect(mine.items.some((q) => q.job_id === one)).toBe(false);
     await as(owner.token).get('/pro/quotes').expect(403);
   });
+
+  it('INT-08: the professional hears once per version that the homeowner opened the estimate', async () => {
+    const told = async (id: string) =>
+      (
+        await h.db.sql<{ user_id: string; title: string }[]>`
+          SELECT user_id, title FROM notifications WHERE event_code = 'NTF-26' AND entity_id = ${id}`
+      ).map((r) => ({ ...r }));
+    const id = await job(pro, quote(5_000_00, []), null);
+    const [proUser] = await h.db.sql<{ id: string }[]>`
+      SELECT user_id AS id FROM professionals WHERE id = ${pro.proId}`;
+    await send(pro, id).expect(200);
+    await setFlag('mvx_journey_notices', false);
+    await document(id);
+    expect(await told(id)).toEqual([]);
+
+    await setFlag('mvx_journey_notices', true);
+    try {
+      // The professional reading their own estimate is not a view.
+      await as(pro.token).get(`/projects/${id}/estimates/1/document`).expect(200);
+      expect(await told(id)).toEqual([]);
+      await document(id);
+      await as(owner.token).get(`/projects/${id}/estimates/1`).expect(200);
+      await document(id);
+      expect(await told(id)).toEqual([
+        { user_id: proUser!.id, title: 'Asha opened the estimate for Kitchen' },
+      ]);
+    } finally {
+      await setFlag('mvx_journey_notices', false);
+    }
+  });
 });

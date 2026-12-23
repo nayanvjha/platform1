@@ -34,6 +34,10 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   'NTF-18': { group: 'messages', channel: 'messages' },
   // HZ-10: the one reminder that a client has waited 48 hours (messages group, so it can be off).
   'NTF-28': { group: 'messages', channel: 'messages' },
+  // INT-08: a milestone is due in two days (to both sides of the job).
+  'NTF-27': { group: 'messages', channel: 'messages' },
+  // INT-08: a home project invitation; pushed only while `mvx_journey_notices` is on.
+  'NTF-86': { group: 'messages', channel: 'messages' },
   'NTF-33': { group: 'safety', channel: 'account' },
   'NTF-34': { group: 'safety', channel: 'account' },
   'NTF-35': { group: 'safety', channel: 'account' },
@@ -78,6 +82,49 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   'NTF-65': { group: 'messages', channel: 'messages' },
 };
 
+/**
+ * INT-08 FR-7: the notices of a job's stages, which wait for the morning. A message, an enquiry and
+ * its answer (NTF-16 to 18) are a person talking and still go at once, and so does everything about
+ * the account, safety and verification.
+ */
+export const JOURNEY_PUSH_CODES: ReadonlySet<string> = new Set([
+  'NTF-27',
+  'NTF-40',
+  'NTF-41',
+  'NTF-71',
+  'NTF-72',
+  'NTF-73',
+  'NTF-74',
+  'NTF-75',
+  'NTF-76',
+  'NTF-86',
+  'NTF-91',
+  'NTF-92',
+  'NTF-93',
+  'NTF-94',
+  'NTF-95',
+  'NTF-96',
+  'NTF-97',
+  'NTF-98',
+  'NTF-99',
+]);
+
+const HOUR_MS = 3_600_000;
+/** India keeps one offset all year. */
+const IST_OFFSET_MS = 5.5 * HOUR_MS;
+export const QUIET_FROM_HOUR = 21;
+export const QUIET_UNTIL_HOUR = 8;
+
+/** When a push written now may go: 08:00 in India if it is between 21:00 and 08:00, else null. */
+export function quietUntil(now: Date): Date | null {
+  const ist = now.getTime() + IST_OFFSET_MS;
+  const midnight = Math.floor(ist / (24 * HOUR_MS)) * 24 * HOUR_MS;
+  const hour = (ist - midnight) / HOUR_MS;
+  if (hour >= QUIET_UNTIL_HOUR && hour < QUIET_FROM_HOUR) return null;
+  const morning = midnight + (hour >= QUIET_FROM_HOUR ? 24 : 0) * HOUR_MS;
+  return new Date(morning + QUIET_UNTIL_HOUR * HOUR_MS - IST_OFFSET_MS);
+}
+
 /** Groups the member may turn off (C-5): only messages. Everything else keeps the account safe. */
 export const OFFABLE_GROUPS: ReadonlySet<PushGroup> = new Set(['messages']);
 
@@ -97,6 +144,13 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   'NTF-28': {
     title: 'A client is still waiting for your reply',
     body: 'Open the conversation to answer.',
+  },
+  // INT-08: a fixed line; never the milestone's title, its date or an amount.
+  'NTF-27': { title: 'A milestone is due in 2 days', body: 'Open Tatva to see it.' },
+  // INT-08: a fixed line; never a name or a project title.
+  'NTF-86': {
+    title: 'You were invited to a home project',
+    body: 'Open Tatva to accept or decline.',
   },
   'NTF-10': {
     title: 'You are verified',

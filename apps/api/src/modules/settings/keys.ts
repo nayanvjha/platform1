@@ -584,6 +584,8 @@ export const SETTING = {
     key: 'features.mvx_photo_answers_public',
     schema: FeatureSwitchSetting,
   },
+  /** INT-08: quiet hours and the notices of a job's stages (seed 493). */
+  mvxJourneyNoticesFeatures: { key: 'features.mvx_journey_notices', schema: FeatureSwitchSetting },
   communityLimits: { key: COMMUNITY_LIMITS_KEY, schema: CommunityLimitsSetting },
   /** HZ-11: system-granted trust badges (seed 392). */
   mvxTrustBadgesFeatures: { key: 'features.mvx_trust_badges', schema: FeatureSwitchSetting },

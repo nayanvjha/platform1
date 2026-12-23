@@ -3,6 +3,7 @@
  * the notice is written (API, inside its transaction) and again just before sending (worker). The
  * rule itself is `pushDecision` in `@tatva/core`; this file only reads.
  */
+import { JOURNEY_PUSH_CODES, quietUntil } from '@tatva/core';
 import { blockedBetweenSql } from './blocks';
 import type { SqlRunner } from './portfolio-hold';
 
@@ -84,4 +85,29 @@ export async function conversationRead(
     [userId, conversationId],
   );
   return Boolean(row?.read);
+}
+
+/** INT-08: the switch for quiet hours and the notices of a job's stages. */
+export async function journeyNoticesOn(run: SqlRunner): Promise<boolean> {
+  const [row] = await run(
+    `SELECT coalesce((SELECT (value->>'enabled')::boolean FROM settings
+                       WHERE key = 'features.mvx_journey_notices'), false) AS enabled`,
+    [],
+  );
+  return row?.enabled === true;
+}
+
+/**
+ * INT-08 FR-7: when a push of this code may first go, for both places that write one (the API's
+ * `NotificationService` and the worker's `emitMemberNotice`). Now, unless it is about a job's stage,
+ * it is night in India and the switch is on; then 08:00, when the push sweeper picks it up.
+ */
+export async function pushSendAt(
+  run: SqlRunner,
+  code: string,
+  now: Date = new Date(),
+): Promise<Date> {
+  if (!JOURNEY_PUSH_CODES.has(code)) return now;
+  const morning = quietUntil(now);
+  return morning && (await journeyNoticesOn(run)) ? morning : now;
 }

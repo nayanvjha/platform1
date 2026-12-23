@@ -1,5 +1,11 @@
 import { isPushCode, pushCopy, pushDecision, type SharedInAppCopy } from '@tatva/core';
-import { pushFacts, queueEmailDelivery, queueSmsDelivery, readyDevices } from '@tatva/db';
+import {
+  pushFacts,
+  pushSendAt,
+  queueEmailDelivery,
+  queueSmsDelivery,
+  readyDevices,
+} from '@tatva/db';
 import type { TransactionSql } from 'postgres';
 import { runnerOf } from '../media/portfolio-hook';
 
@@ -66,11 +72,12 @@ export async function emitMemberNotice(
     deviceReady: devices.length > 0,
   });
   if (decision !== 'send') return true;
+  const sendAt = await pushSendAt(run, copy.code);
   for (const d of devices) {
     await tx`
       INSERT INTO notification_deliveries (notification_id, channel, template_version, status,
                                            next_attempt_at, device_id, push_title, push_body)
-      VALUES (${row.id}, 'push', ${PUSH_TEMPLATE_VERSION}, 'queued', now(), ${d.id}, ${push.title},
+      VALUES (${row.id}, 'push', ${PUSH_TEMPLATE_VERSION}, 'queued', ${sendAt}, ${d.id}, ${push.title},
               ${push.body})`;
   }
   await tx`SELECT pg_notify(${PUSH_CHANNEL}, '')`;
