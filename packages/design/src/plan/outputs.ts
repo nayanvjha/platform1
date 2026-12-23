@@ -10,6 +10,7 @@ import {
 import { scaleKnown } from '../capture/confirm';
 import type { Point } from '../geometry';
 import { weakestState } from '../validate';
+import { wholeOutline } from './canonical-geometry';
 import { analysePlan, interiorPoint, type PlanAnalysis, pointAt } from './analyse';
 import {
   builtUpArea,
@@ -494,7 +495,9 @@ export function planSvg(
   // wall fill, so a column in a wall reads as one with it. PS-04 (FR-4): each wall polygon names
   // its plan wall id (`data-wall-id`), which viewers ignore and the export checker reads.
   const pts = (poly: Point[]) =>
-    poly.map((p) => `${Math.round(p.x * 10) / 10},${Math.round(p.y * 10) / 10}`).join(' ');
+    wholeOutline(poly)
+      .map((p) => `${p.x},${p.y}`)
+      .join(' ');
   for (const band of wallBands(scene, an, options.levelId)) {
     const t = WALL_TYPES[band.kind];
     for (const piece of band.pieces)

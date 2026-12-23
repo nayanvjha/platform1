@@ -1,5 +1,6 @@
 import { PLAN_PRECISION_SENTENCE, type PlanScene, type PlanStairKind } from '@tatva/contracts';
 import type { Point } from '../geometry';
+import { wholeOutline } from './canonical-geometry';
 import { analysePlan, type PlanAnalysis, pointAt, type WallGeom } from './analyse';
 import { type WallFace, wallFaces } from './faces';
 import { furnitureBoxes } from './furniture/boxes';
@@ -300,7 +301,13 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
       const wPlace = place(sPlace, w.a.x, -w.a.y, 0, w.dir.x, -w.dir.y);
       const pieces = faces.get(w.wall.id) ?? [];
       const shape = pieces.length
-        ? prisms(pieces.map((f) => ({ poly: f.polygon.map(ifcWallFrame(w)), h: H, z0: 0 })))
+        ? prisms(
+            pieces.map((f) => ({
+              poly: wholeOutline(f.polygon).map(ifcWallFrame(w)),
+              h: H,
+              z0: 0,
+            })),
+          )
         : box(w.length_mm / 2, 0, w.length_mm, w.wall.thickness_mm, H);
       const join = pieces.some((f) => f.fallback) ? 'fallback' : 'resolved';
       const wall = add(
@@ -356,7 +363,7 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
       if (!parts.length) continue;
       const shape = prisms(
         parts.map((p) => ({
-          poly: p.polygon.map((q) => ({ x: q.x, y: -q.y })),
+          poly: wholeOutline(p.polygon).map((q) => ({ x: q.x, y: -q.y })),
           h: p.z1 - p.z0,
           z0: p.z0,
         })),
@@ -371,7 +378,7 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
     const spaces: string[] = [];
     for (const r of an.rooms) {
       if (!r.polygon || r.polygon.length < 3) continue;
-      const poly = r.polygon.map((p) => ({ x: p.x, y: -p.y }));
+      const poly = wholeOutline(r.polygon).map((p) => ({ x: p.x, y: -p.y }));
       const key = `${level.id}:${r.room.id}`;
       const space = add(
         `IFCSPACE('${ifcGuid(`space:${key}`)}',$,${stepString(r.room.name)},$,$,${place(sPlace)},${prism(poly, H)},${stepString(r.room.type)},.ELEMENT.,.SPACE.,$)`,
@@ -396,7 +403,7 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
       );
 
     for (const b of furnitureBoxes(lp)) {
-      const poly = [...b.polygon].map((p) => ({ x: p.x, y: -p.y }));
+      const poly = wholeOutline(b.polygon).map((p) => ({ x: p.x, y: -p.y }));
       const f = add(
         `IFCFURNISHINGELEMENT('${ifcGuid(`furn:${level.id}:${b.id}`)}',$,${stepString(b.label)},$,$,${place(sPlace)},${prism(poly, b.z1 - b.z0, b.z0)},$)`,
       );

@@ -39,6 +39,19 @@ export interface CanonicalElement {
 /** Half away from zero, so a value and its negative round the same distance (FR-1). */
 export const roundHalfAwayMm = (v: number): number => Math.sign(v) * Math.round(Math.abs(v));
 
+/**
+ * FR-3: an outline as every writer draws it: corners on whole millimetres, a corner that lands on
+ * the one before it dropped. Rounded once, here, so two formats (or a 32-bit float) cannot round the
+ * same corner two ways, and neighbours that share a corner still share it.
+ */
+export function wholeOutline(pts: readonly { x: number; y: number }[]): { x: number; y: number }[] {
+  const all = pts.map((p) => ({ x: roundHalfAwayMm(p.x), y: roundHalfAwayMm(p.y) }));
+  return all.filter((p, i) => {
+    const before = all[(i + all.length - 1) % all.length]!;
+    return p.x !== before.x || p.y !== before.y;
+  });
+}
+
 const poly = (pts: readonly { x: number; y: number }[]): [number, number][] =>
   pts.map((p) => [roundHalfAwayMm(p.x), roundHalfAwayMm(p.y)]);
 

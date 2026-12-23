@@ -311,6 +311,19 @@ jobs:
         env:
           PLAN_FUZZ_RUNS: '200'
         run: pnpm --filter @tatva/design exec vitest run src/plan/export-fuzz.test.ts
+      # PS-01: the Plan Studio baseline compared with the committed one, saved with commit and date.
+      - name: Plan Studio baseline report (PS-01)
+        if: matrix.group == 'design'
+        env:
+          PS_BASELINE_REPORT: ${{ runner.temp }}/plan-baseline-report.json
+        run: pnpm --filter @tatva/design exec vitest run src/plan/baseline/run-baseline.test.ts
+      - name: Upload the Plan Studio baseline report
+        if: ${{ !cancelled() && matrix.group == 'design' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan-baseline-report
+          path: ${{ runner.temp }}/plan-baseline-report.json
+          if-no-files-found: ignore
       - name: Upload the export consistency report
         if: ${{ !cancelled() && matrix.group == 'worker-1' }}
         uses: actions/upload-artifact@v4

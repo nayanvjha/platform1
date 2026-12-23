@@ -2,6 +2,7 @@ import type { PlanScene } from '@tatva/contracts';
 import { triangulate } from '../export-gltf';
 import type { Point } from '../geometry';
 import { ENGINE } from '../validate';
+import { wholeOutline } from './canonical-geometry';
 import { analysePlan } from './analyse';
 import { furnitureBoxes } from './furniture/boxes';
 import { modelPlacement } from './furniture/models';
@@ -73,7 +74,8 @@ class Prism {
   }
   /** A plan outline (mm) raised from z0 to z1 (mm above this floor) plus `base` (mm). */
   extrude(outline: readonly Point[], z0: number, z1: number, base: number) {
-    const poly = counterClockwise(outline);
+    const poly = counterClockwise(wholeOutline(outline));
+    if (poly.length < 3) return;
     const v = (p: Point, z: number): Vec3 => [p.x * K, (z + base) * K, p.y * K];
     for (const [i, j, k] of triangulate([...poly])) {
       this.tri(v(poly[i]!, z1), v(poly[k]!, z1), v(poly[j]!, z1), [0, 1, 0]);
@@ -91,7 +93,8 @@ class Prism {
   }
   /** A flat outline at height z (mm) plus `base`, facing up. */
   flat(outline: readonly Point[], z: number, base: number) {
-    const poly = counterClockwise(outline);
+    const poly = counterClockwise(wholeOutline(outline));
+    if (poly.length < 3) return;
     const v = (p: Point): Vec3 => [p.x * K, (z + base) * K, p.y * K];
     for (const [i, j, k] of triangulate([...poly]))
       this.tri(v(poly[i]!), v(poly[k]!), v(poly[j]!), [0, 1, 0]);

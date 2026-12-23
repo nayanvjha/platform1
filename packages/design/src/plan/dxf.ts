@@ -16,6 +16,7 @@ import {
 import type { Point } from '../geometry';
 import { pointInPolygon } from '../geometry';
 import { scaleKnown } from '../capture/confirm';
+import { roundHalfAwayMm } from './canonical-geometry';
 import { analysePlan, interiorPoint, type PlanAnalysis, pointAt, type WallGeom } from './analyse';
 import { wallFaces } from './faces';
 import { columnPolygon } from './columns';
@@ -109,9 +110,11 @@ export interface PlanDxfFile {
   empty: boolean;
 }
 
-/** Plan point to DXF point: y flipped about the bounds' largest y (D-DS-212). */
+/** Plan point to DXF point, on whole millimetres (PS-04 FR-3): y flipped about the bounds' largest y
+ * (D-DS-212). */
 export function toDxfPoint(bounds: Pick<Bounds, 'maxY'>): (p: Point) => Point {
-  return (p) => ({ x: p.x, y: bounds.maxY - p.y });
+  const top = roundHalfAwayMm(bounds.maxY);
+  return (p) => ({ x: roundHalfAwayMm(p.x), y: top - roundHalfAwayMm(p.y) });
 }
 
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
