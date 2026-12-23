@@ -1,5 +1,6 @@
 import type { CanvasElement, CanvasImportList } from '@tatva/contracts';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CanvasScreen } from '@/components/canvas/CanvasScreen';
 import { IMPORT_WORDS as W } from '@/components/canvas/editing-copy';
@@ -262,4 +263,89 @@ it('Layers says when the saved idea has been deleted, and keeps the item', async
   fireEvent.press(screen.getAllByLabelText('Layers')[0]!);
   expect(await screen.findAllByText(/Source removed/)).toHaveLength(1);
   expect(screen.getAllByText(/Meera Iyer/).length).toBeGreaterThan(0);
+});
+
+describe("a template's empty places", () => {
+  const frame = (n: number, o: Partial<CanvasElement>) =>
+    picture(n, { type: 'frame', file_id: null, ...o });
+  const place = (n: number, order: number, y: number, h: number) =>
+    frame(n, {
+      parent_id: id(50),
+      x: 130,
+      y,
+      w: 140,
+      h,
+      props: { name: 'Add a photo', slot: { kind_hint: 'image', order, placeholder: true } },
+    });
+  const board = () => [
+    frame(50, { w: 400, h: 400, props: { artboard: { preset: 'custom' }, name: 'Page' } }),
+    place(51, 0, 40, 280),
+    place(52, 1, 330, 60),
+  ];
+  /** The gesture knows the page's size only once the layout has settled. */
+  const settled = () => act(() => new Promise<void>((r) => setTimeout(r, 50)));
+  const tapMiddle = async () => {
+    await settled();
+    act(() => fireGestureHandler(getByGestureTestId('canvas-tap'), [{ x: 195, y: 195 }]));
+    await settled();
+  };
+
+  it('say what to add, open the Add sheet at a tap, and take the picture cut to fit', async () => {
+    await open(board());
+    expect(screen.getAllByText('+ Add a photo')).toHaveLength(2);
+    await tapMiddle();
+    expect(await screen.findByTestId('canvas-add-sheet')).toBeTruthy();
+    fireEvent.press(await screen.findByLabelText('Idea 1, saved from Meera Iyer'));
+    await waitFor(() => expect(mockApi.ops).toHaveBeenCalled());
+    expect(mockApi.ops.mock.calls[0]![2]).toEqual([
+      {
+        op: 'update',
+        id: id(1),
+        fields: expect.objectContaining({
+          parent_id: id(51),
+          x: 0,
+          y: 0,
+          w: 140,
+          h: 280,
+          props: expect.objectContaining({
+            credit: 'Meera Iyer',
+            crop: { t: 0, b: 0, l: 0.25, r: 0.25 },
+          }) as unknown,
+        }) as unknown,
+      },
+    ]);
+    // One Undo takes it off again; the place is still there.
+    fireEvent.press(await screen.findByText('Undo'));
+    expect(await sentOps()).toEqual([expect.objectContaining({ op: 'delete', id: id(1) })]);
+  });
+
+  it('several pictures fill the next places, and what is left over goes beside them', async () => {
+    await open(board());
+    await tapMiddle();
+    await screen.findByTestId('canvas-add-sheet');
+    fireEvent(await screen.findByTestId(`canvas-add-${id(701)}`), 'longPress');
+    fireEvent.press(screen.getByTestId(`canvas-add-${id(702)}`));
+    fireEvent.press(screen.getByTestId(`canvas-add-${id(703)}`));
+    fireEvent.press(screen.getByTestId('canvas-add-many'));
+    await waitFor(() => expect(mockApi.ops).toHaveBeenCalled());
+    const ops = mockApi.ops.mock.calls[0]![2] as { id: string; fields: { parent_id: string } }[];
+    expect(ops.map((o) => [o.id, o.fields.parent_id])).toEqual([
+      [id(1), id(51)],
+      [id(2), id(52)],
+      [id(3), id(50)],
+    ]);
+  });
+
+  it('a filled place, or one while imports are off, is only chosen', async () => {
+    await open([...board(), picture(60, { parent_id: id(51), w: 140, h: 280 })]);
+    await tapMiddle();
+    expect(screen.getByTestId('canvas-chosen')).toBeTruthy();
+    expect(screen.queryByTestId('canvas-add-sheet')).toBeNull();
+    screen.unmount();
+    mockOn = mockOn.filter((f) => f !== 'mvx_moodboard_imports');
+    await open(board());
+    expect(screen.queryByText('+ Add a photo')).toBeNull();
+    await tapMiddle();
+    expect(screen.queryByTestId('canvas-add-sheet')).toBeNull();
+  });
 });

@@ -122,8 +122,8 @@ describe('the gallery', () => {
   it('names each card, filters, and clears when nothing matches', async () => {
     await show(gallery());
     expect(cards().map((c) => c.getAttribute('aria-label'))).toEqual([
-      'Calm living room, Living room, A4 (210 x 297 mm)',
-      'Warm kitchen, Kitchen, A4 (210 x 297 mm)',
+      'Calm living room, Living room, A4 portrait',
+      'Warm kitchen, Kitchen, A4 portrait',
     ]);
     await pick('Room', 'kitchen');
     expect(cards()).toHaveLength(1);
