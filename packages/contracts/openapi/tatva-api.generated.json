@@ -18609,6 +18609,7 @@
                     "review",
                     "photo_question",
                     "photo_answer",
+                    "board_comment",
                     "file"
                   ]
                 },
@@ -18764,6 +18765,7 @@
               "review",
               "photo_question",
               "photo_answer",
+              "board_comment",
               "file"
             ]
           },
@@ -18992,7 +18994,8 @@
                         "project",
                         "review",
                         "photo_question",
-                        "photo_answer"
+                        "photo_answer",
+                        "board_comment"
                       ]
                     },
                     "reason": {
@@ -31089,7 +31092,8 @@
                         "project",
                         "review",
                         "photo_question",
-                        "photo_answer"
+                        "photo_answer",
+                        "board_comment"
                       ]
                     },
                     "target_id": {
@@ -32039,6 +32043,46 @@
                   "question",
                   "answer",
                   "status",
+                  "held"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "board_comment"
+                    ]
+                  },
+                  "comment_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "board_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "body": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "removed": {
+                    "type": "boolean"
+                  },
+                  "held": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "comment_id",
+                  "board_id",
+                  "body",
+                  "removed",
                   "held"
                 ],
                 "additionalProperties": false
@@ -103909,6 +103953,10 @@
                     "type": "string",
                     "format": "uuid"
                   },
+                  "board_comment_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "source_screen_id": {
                     "type": "string",
                     "pattern": "^(A|H|P|M|N|ADM|C|B|AI|ST|DS|PR|COL|HP)-\\d{2}$"
@@ -104309,7 +104357,8 @@
                       "project",
                       "review",
                       "photo_question",
-                      "photo_answer"
+                      "photo_answer",
+                      "board_comment"
                     ]
                   },
                   "target_id": {
@@ -105543,6 +105592,7 @@
                 "review",
                 "photo_question",
                 "photo_answer",
+                "board_comment",
                 "file"
               ]
             },
@@ -123953,7 +124003,8 @@
                 "project",
                 "review",
                 "photo_question",
-                "photo_answer"
+                "photo_answer",
+                "board_comment"
               ]
             },
             "required": false,
@@ -124922,7 +124973,8 @@
                       "portfolio_project",
                       "portfolio_image",
                       "photo_question",
-                      "photo_answer"
+                      "photo_answer",
+                      "board_comment"
                     ]
                   },
                   "target_id": {

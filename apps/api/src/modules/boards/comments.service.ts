@@ -75,6 +75,8 @@ export class BoardCommentsService {
         -- An item moved to another board is not on this one any more.
         LEFT JOIN board_items i ON i.id = c.item_id AND i.board_id = c.board_id
        WHERE c.deleted_at IS NULL AND ${where}
+         -- Held by reports, or hidden by staff: only the person who wrote it still reads it.
+         AND (c.hidden_at IS NULL OR c.author_user_id = ${me})
          AND NOT EXISTS (SELECT 1 FROM blocks k
               WHERE (k.blocker_user_id = ${me} AND k.blocked_user_id = c.author_user_id)
                  OR (k.blocker_user_id = c.author_user_id AND k.blocked_user_id = ${me}))

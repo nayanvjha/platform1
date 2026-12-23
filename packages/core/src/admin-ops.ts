@@ -583,7 +583,9 @@ export type ReportTargetType =
   | 'review'
   /** PT-09: a question on a photo and its answer; each is hidden on its own. */
   | 'photo_question'
-  | 'photo_answer';
+  | 'photo_answer'
+  /** PT-05: a comment on a shared board. */
+  | 'board_comment';
 export type DecisionAction = 'dismiss' | 'hide' | 'warn' | 'suspend';
 
 /** The reason level each decision needs (08 §4.6.4). */
@@ -604,6 +606,7 @@ const HIDEABLE: ReadonlySet<ReportTargetType> = new Set([
   'library_design',
   'photo_question',
   'photo_answer',
+  'board_comment',
 ]);
 
 /**

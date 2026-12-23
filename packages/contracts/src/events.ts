@@ -853,6 +853,8 @@ export const SERVER_EVENT_PROPS = {
         // PT-09: added values.
         'photo_question',
         'photo_answer',
+        // PT-05: an added value.
+        'board_comment',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other', 'privacy']),
       has_note: z.boolean(),
@@ -1016,6 +1018,8 @@ export const SERVER_EVENT_PROPS = {
         // PT-09: added values.
         'photo_question',
         'photo_answer',
+        // PT-05: an added value.
+        'board_comment',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other', 'privacy']),
       action: z.enum(['dismiss', 'hide', 'warn', 'suspend']),

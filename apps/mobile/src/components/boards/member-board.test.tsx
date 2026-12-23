@@ -302,6 +302,29 @@ describe('comments on a shared board (PT-05, "Can comment")', () => {
     asked.mockRestore();
   });
 
+  it("someone else's comment can be reported, with its writer blocked too; never one's own", async () => {
+    route('commenter', (p) =>
+      p.endsWith('/comments') ? list(true, [comment(1), comment(2, { mine: true })]) : undefined,
+    );
+    await show();
+    await open();
+    expect(screen.getAllByText('Report comment')).toHaveLength(1);
+    fireEvent.press(screen.getByLabelText('Report the comment by Asha Iyer'));
+    expect(screen.getByText('Report this comment')).toBeTruthy();
+    fireEvent.press(screen.getByText('Spam'));
+    fireEvent.press(screen.getByText('Also block Asha Iyer'));
+    fireEvent.press(screen.getByText('Send report'));
+    await flush();
+    const sent = (path: string) =>
+      mockRequest.mock.calls.find(([p]) => p === path)?.[1]?.body as Record<string, unknown>;
+    expect(sent('/reports')).toMatchObject({
+      target_type: 'board_comment',
+      target_id: uuid(401),
+      reason: 'spam',
+    });
+    expect(sent('/blocks')).toMatchObject({ board_comment_id: uuid(401) });
+  });
+
   it('taken off the board meanwhile: the neutral line, no board name', async () => {
     mockRequest.mockImplementation((path) => {
       if (path.endsWith('/comments'))
