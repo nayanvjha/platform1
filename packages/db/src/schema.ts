@@ -1838,6 +1838,8 @@ export const M2_NOTIFICATION_TABLES = [
   'notification_preferences',
 ] as const;
 
+/** INT-08 (0403): the Project or Job each member opened last. */
+export const INT_08_TABLES = ['member_last_opened'] as const;
 /** SMC-29 (0192): the member's accessibility choices. */
 export const ACCESSIBILITY_TABLES = ['accessibility_preferences'] as const;
 /** 0200: internal staff notes on a professional. */
@@ -2630,6 +2632,7 @@ export const ALL_TABLES = [
   ...M2_DATA_REQUEST_TABLES,
   ...M2_NOTIFICATION_TABLES,
   ...ACCESSIBILITY_TABLES,
+  ...INT_08_TABLES,
   ...PROFESSIONAL_MANAGEMENT_TABLES,
   ...PROFESSIONAL_EXTRAS_TABLES,
   ...M3_TABLES,

@@ -466,6 +466,8 @@ async function seedEverything(): Promise<void> {
   // UX-04 (0240): a Home next step the person chose "Not now" on.
   await sql`INSERT INTO home_project_step_dismissals (home_project_id, user_id, step_id, until)
             VALUES (${homeProject!.id}, ${erased}, 'add_brief', now() + interval '1 day')`;
+  // INT-08 (0403): where the person left off.
+  await sql`INSERT INTO member_last_opened (user_id, home_project_id) VALUES (${erased}, ${homeProject!.id})`;
   // P2.5 design parity (0140): a project the person shared into an enquiry.
   await sql`INSERT INTO enquiry_project_shares (conversation_id, project_id, shared_by, project_name)
             VALUES (${asHomeowner!.id}, ${homeProject!.id}, ${erased}, 'My flat')`;

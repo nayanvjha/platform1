@@ -322,6 +322,8 @@ describe('migrations', () => {
       '0398',
       // PT-09: follows, private questions on a photo, and the answer figures.
       '0399',
+      // INT-08: the Project or Job a member opened last.
+      '0403',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

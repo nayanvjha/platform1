@@ -738,6 +738,7 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM user_roles WHERE user_id = ${userId}`;
   await tx`DELETE FROM notification_preferences WHERE user_id = ${userId}`;
   await tx`DELETE FROM accessibility_preferences WHERE user_id = ${userId}`; // SMC-29
+  await tx`DELETE FROM member_last_opened WHERE user_id = ${userId}`; // INT-08
   await tx`DELETE FROM notifications WHERE user_id = ${userId}`; // deliveries cascade
   // P10 (07 step 5, blocks ERASE): the person's blocks, both ways. The user row stays as a
   // tombstone, so the foreign key cascade alone would never remove them.

@@ -2,6 +2,7 @@
 
 import {
   ConversationList,
+  LastOpened,
   MeHome,
   ProfileCompleteness,
   type ConversationSummary,
@@ -40,6 +41,7 @@ type Data = {
   home: MeHome;
   enquiries: ConversationSummary[] | null;
   profile: ProfileCompleteness | null;
+  last: LastOpened['last'];
 };
 type State = { kind: 'loading' } | { kind: 'failed' } | ({ kind: 'ready' } & Data);
 
@@ -48,7 +50,16 @@ type State = { kind: 'loading' } | { kind: 'failed' } | ({ kind: 'ready' } & Dat
  * a professional also the enquiries waiting on them and what the profile still needs). A block with
  * nothing is left out. Where the web has no page for a thing, its words say the app has it.
  */
-export function HomeToday({ role, boards }: { role: MemberRole; boards: boolean }) {
+export function HomeToday({
+  role,
+  boards,
+  lastProject = false,
+}: {
+  role: MemberRole;
+  boards: boolean;
+  /** INT-08: "Continue" starts with the Project or Job the homeowner had open last. */
+  lastProject?: boolean;
+}) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -62,7 +73,8 @@ export function HomeToday({ role, boards }: { role: MemberRole; boards: boolean 
       role === 'professional'
         ? memberFetch('/professionals/me/completeness', ProfileCompleteness)
         : null,
-    ]).then(([home, enquiries, profile]) => {
+      lastProject && role === 'homeowner' ? memberFetch('/me/last-project', LastOpened) : null,
+    ]).then(([home, enquiries, profile, last]) => {
       if (!live) return;
       if (!home.ok) {
         if (home.status === 401) return window.location.assign(signInFor('/home'));
@@ -73,16 +85,17 @@ export function HomeToday({ role, boards }: { role: MemberRole; boards: boolean 
         home: home.data,
         enquiries: enquiries?.ok ? enquiries.data.data : null,
         profile: profile?.ok ? profile.data : null,
+        last: last?.ok ? last.data.last : null,
       });
     });
     return () => {
       live = false;
     };
-  }, [role, tick]);
+  }, [role, lastProject, tick]);
 
   if (state.kind === 'loading') return <RowSkeleton label="Loading your day" />;
   if (state.kind === 'failed') return <ErrorPanel onRetry={() => setTick((n) => n + 1)} />;
-  const { home, enquiries, profile } = state;
+  const { home, enquiries, profile, last } = state;
   const waiting = home.waiting.status === 'ok' ? home.waiting.items : [];
   const projects = home.projects.status === 'ok' ? home.projects.items : [];
   const resume = home.continue.status === 'ok' ? home.continue.items : [];
@@ -205,9 +218,19 @@ export function HomeToday({ role, boards }: { role: MemberRole; boards: boolean 
         </Block>
       ) : null}
 
-      {resume.length > 0 ? (
+      {resume.length > 0 || last ? (
         <Block id="continue" title="Continue">
           <ul className={styles.rows}>
+            {last ? (
+              <li key="last">
+                <Link
+                  href={`/projects/${last.project_id}${last.job_id ? `/jobs/${last.job_id}` : ''}`}
+                >
+                  {last.name}
+                </Link>
+                <span className={styles.muted}>Where you left off</span>
+              </li>
+            ) : null}
             {resume.map((r) => {
               const href = resumeHref(r.kind, r.id);
               return (

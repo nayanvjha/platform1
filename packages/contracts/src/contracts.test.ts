@@ -390,6 +390,7 @@ describe('openapi', () => {
       '/me/home/more',
       '/me/inbox-summary',
       '/me/interests',
+      '/me/last-project',
       '/me/library',
       '/me/library/search',
       '/me/notification-preferences',
