@@ -118,10 +118,7 @@ export class PhotoQuestionsController {
   @Get('portfolio-images/:id/questions')
   @Access({ realm: 'app', auth: 'optional' })
   @RateLimit(L_PUBLIC)
-  published(
-    @Req() req: ActorRequest,
-    @Param('id', uuid) id: string,
-  ): Promise<PublicPhotoAnswers> {
+  published(@Req() req: ActorRequest, @Param('id', uuid) id: string): Promise<PublicPhotoAnswers> {
     return this.questions.published(req.actor, id);
   }
 }

@@ -943,11 +943,7 @@ export class ReportsAdminService {
           });
         }
         // A dismiss of auto-hidden content restores it (12 §3.4) with its own `restore` action.
-        if (
-          body.action === 'dismiss' &&
-          r.auto_hidden_at &&
-          RESTORABLE.has(r.target_type)
-        ) {
+        if (body.action === 'dismiss' && r.auto_hidden_at && RESTORABLE.has(r.target_type)) {
           restored = await this.moderation.restoreTarget(
             tx,
             r.target_type as RestoreTarget,

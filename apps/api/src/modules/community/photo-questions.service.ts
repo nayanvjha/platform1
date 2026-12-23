@@ -226,12 +226,9 @@ export class PhotoQuestionsService {
     }[];
     if (row!.n < limit) return;
     const retryAfterS = Math.min(DAY_S, Math.max(1, row!.wait ?? DAY_S));
-    throw new ApiError(
-      'QUESTION_LIMIT_REACHED',
-      { limit, retry_after_s: retryAfterS },
-      undefined,
-      { 'Retry-After': String(retryAfterS) },
-    );
+    throw new ApiError('QUESTION_LIMIT_REACHED', { limit, retry_after_s: retryAfterS }, undefined, {
+      'Retry-After': String(retryAfterS),
+    });
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -339,11 +336,7 @@ export class PhotoQuestionsService {
   // ---------------------------------------------------------------------------------------------
   // Answering and declining
 
-  async answer(
-    actor: UserActor,
-    id: string,
-    body: PhotoQuestionAnswer,
-  ): Promise<ProPhotoQuestion> {
+  async answer(actor: UserActor, id: string, body: PhotoQuestionAnswer): Promise<ProPhotoQuestion> {
     await this.assertOn();
     const limits = await this.limits.get();
     const publicOn = await this.publicOn();

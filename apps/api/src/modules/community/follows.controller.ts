@@ -64,10 +64,7 @@ export class HomesController {
   @Get('homes/:id')
   @Access(OPTIONAL)
   @RateLimit(L_HOMES)
-  state(
-    @Req() req: ActorRequest,
-    @Param('id', uuid) id: string,
-  ): Promise<HomeStoryState> {
+  state(@Req() req: ActorRequest, @Param('id', uuid) id: string): Promise<HomeStoryState> {
     return this.follows.homeState(req.actor, id);
   }
 
