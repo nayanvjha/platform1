@@ -173,6 +173,8 @@ export const fmt = {
   endTitleRoom: (room: string) => `You've seen every ${room} idea so far.`,
   /** "Saved to Our bedroom" (prompt 60.4) */
   savedTo: (board: string) => `Saved to ${board}`,
+  /** PT-04 FR-9: once per board, after the fifth thing in a board that is in a project. */
+  readyForConcept: (saved: string) => `${saved}\nReady to turn these into a concept?`,
   /** "Removed from Our bedroom" (prompt 60.4) */
   removedFrom: (board: string) => `Removed from ${board}`,
   /** "You already have a board called Bedroom." (prompt 60.4) */

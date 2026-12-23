@@ -5,12 +5,9 @@ export const MEMBER_BOARD = {
   eyebrow: 'Shared board',
   roleLine: (owner: string, role: BoardMemberRole) =>
     `${owner}'s board. ${
-      role === 'editor'
-        ? 'You can add ideas and notes.'
-        : role === 'commenter'
-          ? 'You can look and comment.'
-          : 'You can view this board.'
+      role === 'editor' ? 'You can add ideas and notes.' : 'You can view this board.'
     }`,
+  ownerLine: 'This is your board.',
   viewOnly: 'You can view this board',
   tabs: { board: 'Board', recent: 'Recent', people: 'People' },
   addedBy: (name: string) => `Added by ${name}`,
@@ -42,7 +39,8 @@ export const MEMBER_BOARD = {
 
 const ROLE_WORDS: Record<BoardMemberRole, string> = {
   editor: 'can edit',
-  commenter: 'can comment',
+  // Read only until boards have comments, so it says what it does today.
+  commenter: 'can view',
   viewer: 'can view',
 };
 
@@ -80,6 +78,7 @@ export const PRIVACY = {
   } as Record<BoardPrivacy, { label: string; hint: string }>,
   publicSoon: 'Publishing opens soon.',
   saved: (label: string) => `This board is now: ${label}.`,
+  removeFirst: 'Remove the people on it first. Then only you can see it.',
   failed: "Couldn't change who can see this board.",
   offline: 'Connect to change who can see this board.',
   linkUntil: (day: string) => `The link works until ${day}.`,
