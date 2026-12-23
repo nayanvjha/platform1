@@ -1,4 +1,5 @@
 import {
+  IdeaReferenceRights,
   AiImageRun,
   ApproximateSceneCheck,
   ApproximateSceneResult,
@@ -516,6 +517,22 @@ export const workspaceApi = {
       screenId: WS_SCREEN.settings,
       signal: o.signal,
     }),
+  /** AI-07: up to three of a moodboard's largest pictures as references. */
+  addMoodboardReferences: (id: string, documentId: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/references/from-moodboard`, {
+      method: 'POST',
+      body: { document_id: documentId },
+      schema: ProjectPayload,
+      screenId: WS_SCREEN.settings,
+      signal: o.signal,
+    }),
+  /** AI-07: whether an idea's picture may be used as a reference. */
+  ideaReferenceRights: (ideaId: string, o: Opts = {}) =>
+    call(`/ideas/${enc(ideaId)}/reference-rights`, {
+      schema: IdeaReferenceRights,
+      screenId: WS_SCREEN.settings,
+      signal: o.signal,
+    }),
   /** ARD 08: change a reference's role (no new reading), or `{ retry: true }` to read it again. */
   patchReference: (id: string, refId: string, body: PatchWorkspaceReference, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}/references/${enc(refId)}`, {
@@ -945,6 +962,8 @@ export interface WorkspaceProjectHook {
   startReading: (body: StartWorkspaceReading) => Promise<WsResult<WorkspaceReading>>;
   /** ARD 05: the person's correction to the reading. */
   editReading: (body: PatchWorkspaceReading) => Promise<WsResult<WorkspaceReading>>;
+  /** AI-10: stop a design on its way; the server gives its use back. */
+  cancelGeneration: (runId: string) => Promise<WsResult<undefined>>;
   /** ARD 05: Cancel while the room is being read. */
   cancelReading: () => Promise<WsResult<undefined>>;
   /**
@@ -954,6 +973,8 @@ export interface WorkspaceProjectHook {
   setPreferences: (prefs: WorkspacePreferences) => Promise<WsResult<WorkspaceProject>>;
   /** ARD 08: attach an uploaded inspiration picture; the poller then follows its reading. */
   addReference: (body: AddWorkspaceReference) => Promise<WsResult<WorkspaceProject>>;
+  /** AI-07: a moodboard's pictures as references. */
+  addMoodboardReferences: (documentId: string) => Promise<WsResult<WorkspaceProject>>;
   /** ARD 08: change a reference's role, or read it again (`{ retry: true }`). */
   patchReference: (
     refId: string,
@@ -1431,6 +1452,15 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [projectId, write, withReading],
   );
 
+  const cancelGeneration = useCallback(
+    async (runId: string): Promise<WsResult<undefined>> => {
+      const r = await write((signal) => workspaceApi.cancelRun(runId, { signal }));
+      if (alive.current) reload();
+      return r;
+    },
+    [write, reload],
+  );
+
   const cancelReading = useCallback(async (): Promise<WsResult<undefined>> => {
     const runId = projectRef.current?.reading?.run_id;
     if (!runId) return { ok: false, status: 0, code: 'NOT_FOUND', details: {} };
@@ -1495,6 +1525,17 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
   const addReference = useCallback(
     async (body: AddWorkspaceReference) => {
       const r = await write((signal) => workspaceApi.addReference(projectId, body, { signal }));
+      if (r.ok && alive.current) takeReferences(r.data);
+      return r;
+    },
+    [projectId, write, takeReferences],
+  );
+
+  const addMoodboardReferences = useCallback(
+    async (documentId: string) => {
+      const r = await write((signal) =>
+        workspaceApi.addMoodboardReferences(projectId, documentId, { signal }),
+      );
       if (r.ok && alive.current) takeReferences(r.data);
       return r;
     },
@@ -1625,6 +1666,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     startSurfaceEdits,
     startSegments,
     addReference,
+    addMoodboardReferences,
     patchReference,
     removeReference,
     setPreferences,
@@ -1647,6 +1689,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     rename,
     startReading,
     editReading,
+    cancelGeneration,
     cancelReading,
   };
 }

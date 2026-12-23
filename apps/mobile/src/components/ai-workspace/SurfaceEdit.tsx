@@ -20,6 +20,7 @@ import {
   SURFACE_WALL_FINISHES,
   SurfaceLabel,
   addRecentColour,
+  answerLost,
   colourName,
   draftUses,
   draftWords,
@@ -170,7 +171,7 @@ export interface SurfaceEditPieces {
   /** The mask editor while an area is being marked, else null (the picture shows as usual). */
   canvas: ReactNode;
   overlay: ReactNode;
-  settings: () => ReactNode;
+  settings: (openFull?: () => void) => ReactNode;
   footer: ReactNode;
 }
 
@@ -324,7 +325,7 @@ export function useSurfaceEdit({
         setWatched(r.data.edit_id);
         return;
       }
-      if (r.status === 0) {
+      if (answerLost(r)) {
         // No answer: the press may have arrived, so only this same press can be sent again.
         lostBody.current = body;
         setLost(true);

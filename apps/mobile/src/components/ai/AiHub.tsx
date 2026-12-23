@@ -1,3 +1,4 @@
+import { AI_USAGE_COPY } from '@tatva/contracts';
 import { featureOn, featureState, useFeatures } from '@/lib/features';
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
@@ -226,6 +227,14 @@ export function AiHub() {
         <RecentRuns jobsAbove={showWorkspace || showWall || showStart || showBrief} />
       ) : null}
       <ListRow title={designsTitle} icon="history" onPress={() => router.push('/ai/history')} />
+      {featureOn(features, 'mvx_ai_allowance') ? (
+        <ListRow
+          title={AI_USAGE_COPY.title}
+          icon="score"
+          onPress={() => router.push('/ai/usage')}
+          testID="ai-usage-row"
+        />
+      ) : null}
       {/* P2.7: the credits ledger, only while `features.credits` (G-24, off by default) is on. */}
       {featureOn(features, 'credits') ? (
         <ListRow title={CREDITS.hubRow} icon="score" onPress={() => router.push('/ai/credits')} />

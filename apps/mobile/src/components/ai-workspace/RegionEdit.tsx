@@ -13,14 +13,16 @@
  * offline (the bar is off, the selection stays).
  */
 
-import type {
-  EditKeepSurface,
-  EditKind,
-  EditRegionRequest,
-  MaskSelection,
-  RedesignVersion,
-  WorkspaceEdit,
-  WorkspaceProject,
+import {
+  answerLost,
+  sameObjectEdit,
+  type EditKeepSurface,
+  type EditKind,
+  type EditRegionRequest,
+  type MaskSelection,
+  type RedesignVersion,
+  type WorkspaceEdit,
+  type WorkspaceProject,
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { useRef, useState, type ReactNode } from 'react';
@@ -109,8 +111,8 @@ export function useRegionEdit({
   const [watched, setWatched] = useState<string | null>(null);
   const [handled, setHandled] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
-  /** The nonce of a press whose answer was lost: a resend reuses it. */
-  const nonce = useRef<string | null>(null);
+  /** A press whose answer was lost: the very same edit is sent again with its key, any other is new. */
+  const lostPress = useRef<EditRegionRequest | null>(null);
 
   const start = (v: RedesignVersion, words?: string) => {
     if (base !== v.id) {
@@ -120,7 +122,7 @@ export function useRegionEdit({
       setTool('brush');
     }
     if (words) setInstruction(words);
-    nonce.current = null;
+    lostPress.current = null;
     setBase(v.id);
     setRefusal(null);
     setNote(null);
@@ -170,7 +172,7 @@ export function useRegionEdit({
       busy: !!active || refusal?.kind === 'busy',
       limit: refusal?.kind === 'limit' ? { resetAt: refusal.resetAt } : null,
       uses: p.edit_uses ?? null,
-      retry: refusal?.kind === 'network' && nonce.current !== null,
+      retry: refusal?.kind === 'network' && lostPress.current !== null,
     });
 
     async function send() {
@@ -180,31 +182,33 @@ export function useRegionEdit({
         return;
       }
       const selection = state.local ? opsToSelection(history.ops) : null;
-      const press = nonce.current ?? uuidV4();
-      nonce.current = press;
-      const body: EditRegionRequest = {
+      const next: EditRegionRequest = {
         base_version_id: version.id,
         kind,
         instruction: instruction.trim(),
-        nonce: press,
+        nonce: uuidV4(),
         ...(selection ? { selection } : {}),
         ...(referenceId ? { reference_ids: [referenceId] } : {}),
         ...(photoTools ? { soft_edge: softEdge, ...(keep.length ? { keep } : {}) } : {}),
       };
+      const kept = lostPress.current;
+      const body = kept && sameObjectEdit(kept, next) ? kept : next;
+      lostPress.current = body;
       setSending(true);
       setRefusal(null);
       setNote(null);
       const r = await ws.startEdit(body);
       setSending(false);
       if (r.ok) {
-        nonce.current = null;
+        lostPress.current = null;
         setWatched(r.data.edit_id);
         setDismissed(null);
         setOpen(false);
         return;
       }
       if (r.aborted) return;
-      if (r.status !== 0) nonce.current = null;
+      // A press whose answer was lost keeps its key: Try again is the same edit, never a second one.
+      if (!answerLost(r)) lostPress.current = null;
       const why = editRefusalOf(r);
       if (why.kind === 'consent') {
         reloadAi();
@@ -280,12 +284,10 @@ export function useRegionEdit({
               ? {
                   keep,
                   onKeep: (next) => {
-                    nonce.current = null;
                     setKeep(next);
                   },
                   softEdge,
                   onSoftEdge: (on) => {
-                    nonce.current = null;
                     setSoftEdge(on);
                   },
                 }

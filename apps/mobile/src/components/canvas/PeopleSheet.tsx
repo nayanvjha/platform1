@@ -1,9 +1,17 @@
-import type { CanvasAccessList, CanvasShareRole, ProjectMemberRole } from '@tatva/contracts';
+import {
+  REFERENCE_COPY,
+  type CanvasAccessList,
+  type CanvasShareRole,
+  type ProjectMemberRole,
+} from '@tatva/contracts';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Share, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { peopleApi, useRemovals } from '@/lib/canvas/people';
 import { formatDay } from '@/lib/dates';
+import { featureOn, useFeatures } from '@/lib/features';
+import { designerOn } from '../ai-workspace/designer-model';
 import { publicUrl } from '@/lib/share';
 import { color, space } from '@/theme';
 import { Button } from '../Button';
@@ -42,6 +50,7 @@ export function PeopleSheet({
   offline: boolean;
   onClose: () => void;
 }) {
+  const features = useFeatures();
   const [data, setData] = useState<CanvasAccessList | 'failed' | null>(null);
   const [part, setPart] = useState<Part>({ at: 'list' });
   const [changing, setChanging] = useState<string | null>(null);
@@ -332,6 +341,21 @@ export function PeopleSheet({
           ) : data.can_manage ? null : (
             <Text tone="secondary">{W.ownerOnly}</Text>
           )}
+          {list?.can_manage && featureOn(features, 'mvx_ai_references') && designerOn(features) ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              fullWidth={false}
+              icon="ai"
+              label={REFERENCE_COPY.useMoodboard}
+              disabled={offline}
+              onPress={() => {
+                onClose();
+                router.push({ pathname: '/ai/designer', params: { moodboard: docId } });
+              }}
+              testID="moodboard-redesign"
+            />
+          ) : null}
           <View>
             <Text variant="caption" tone="secondary">
               {data.project_id ? W.whole : W.noProject}

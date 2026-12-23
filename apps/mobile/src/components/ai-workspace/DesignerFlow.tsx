@@ -61,6 +61,7 @@ import { surfaceRows } from './SurfacesPanel';
 import { useFirstPassRun } from './FlowEntry';
 import { flowRequest, generateStep, pictureCountLine } from './PhotoFlows';
 import { WsScreen, leave, useWorkspaceAi, workspaceHref } from './WorkspaceScreens';
+import { LookReferences } from './ReferenceTools';
 import { allowanceLine, conceptCap, generateRequest, refusalOf } from './workspace-model';
 import { sampleLabel } from './samples';
 import { WsButton, WsChips, WsNote, WsText } from './ws-kit';
@@ -87,6 +88,8 @@ interface DesignerProps {
   ideaId?: string | null;
   /** AI-03: a look chosen in the looks gallery (`?look=`), used unless an idea names one. */
   look?: string | null;
+  /** AI-07: the moodboard whose pictures are offered as references (`?moodboard=`). */
+  moodboardId?: string | null;
 }
 
 /** What a fresh design starts with besides its photo: a guest's choices, or the idea's look. */
@@ -131,6 +134,7 @@ function MemberDesigner({
   homeProject = null,
   ideaId = null,
   look = null,
+  moodboardId = null,
 }: DesignerProps) {
   const idea = useIdea(ideaId);
   const [seed, setSeed] = useState<DesignerSeed | null>(null);
@@ -160,6 +164,7 @@ function MemberDesigner({
       <PhotoStep
         homeProject={homeProject}
         idea={idea}
+        moodboardId={moodboardId}
         onReady={(id, kept) => {
           // A guest who chose everything before signing in goes on at step 5, with those choices.
           const at = kept
@@ -187,6 +192,7 @@ function MemberDesigner({
       projectId={projectId}
       brief={brief}
       idea={idea}
+      moodboardId={moodboardId}
       seed={seed}
       initial={start ?? { step: 'room', job: 'redesign' }}
       onNewPhoto={() => {
@@ -218,10 +224,12 @@ type GuestDesign = NonNullable<ReturnType<typeof keptGuestDesign>>;
 function PhotoStep({
   homeProject,
   idea,
+  moodboardId,
   onReady,
 }: {
   homeProject: string | null;
   idea: IdeaDetail | null;
+  moodboardId: string | null;
   /** `kept`: the photo was the sample room a guest chose, so their choices come with it. */
   onReady: (projectId: string, kept: GuestDesign | null) => void;
 }) {
@@ -241,9 +249,11 @@ function PhotoStep({
           : {}),
         ...(idea
           ? { source: { kind: 'idea' as const, id: idea.id } }
-          : sampleId
-            ? { source: { kind: 'sample' as const, id: sampleId } }
-            : {}),
+          : moodboardId
+            ? { source: { kind: 'moodboard' as const, id: moodboardId } }
+            : sampleId
+              ? { source: { kind: 'sample' as const, id: sampleId } }
+              : {}),
       });
       if (!created.ok) return refusalOf(created).text;
       onReady(
@@ -306,6 +316,7 @@ function ProjectSteps({
   projectId,
   brief,
   idea,
+  moodboardId,
   seed,
   initial,
   onNewPhoto,
@@ -313,6 +324,7 @@ function ProjectSteps({
   projectId: string;
   brief: string | null;
   idea: IdeaDetail | null;
+  moodboardId: string | null;
   seed: DesignerSeed | null;
   initial: { step: DesignerStep; job: DesignerJob };
   onNewPhoto: () => void;
@@ -576,7 +588,22 @@ function ProjectSteps({
             {COPY.jobs[job].body}
           </WsText>
         ) : null}
-        {step === 'look' ? <IdeaNote idea={idea} /> : null}
+        {step === 'look' && !p?.references.some((r) => r.source?.kind === 'idea') ? (
+          <IdeaNote idea={idea} />
+        ) : null}
+        {step === 'look' && p && featureOn(features, 'mvx_ai_references') ? (
+          <LookReferences
+            project={p}
+            idea={idea}
+            moodboardId={moodboardId}
+            offline={offline}
+            withConsent={ai.withConsent}
+            addReference={ws.addReference}
+            addMoodboardReferences={ws.addMoodboardReferences}
+            patchReference={ws.patchReference}
+            removeReference={ws.removeReference}
+          />
+        ) : null}
         {step === 'look' ? (
           <LookStep
             // Remount once the design has loaded: the box reads the kept sentence when it first
