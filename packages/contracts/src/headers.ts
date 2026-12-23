@@ -56,6 +56,15 @@ export const CLIENT_FEATURE = {
   openFlags: 'open_flags',
   /** PT-03: ideas may carry `source` and `place`, related ideas `relaxed`. Same reason. */
   ideaSource: 'idea_source',
+  /**
+   * HZ-04: a portfolio consent request may carry `area_sqft`, `budget_band` and `scope`. Older
+   * builds parse the request strictly, so they read the same facts as a line of the description.
+   */
+  consentFacts: 'consent_facts',
+  /** HZ-02: the staff record may carry `minimum_missing`. A console from before it parses strictly. */
+  profileMinimum: 'profile_minimum',
+  /** HZ-05: a review in the staff queue may carry its `job` record. As above, for older consoles. */
+  reviewJob: 'review_job',
 } as const;
 
 export const API_PREFIX = '/api/v1';

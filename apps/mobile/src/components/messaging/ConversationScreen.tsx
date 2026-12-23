@@ -45,6 +45,8 @@ import { BoardPickerSheet } from './BoardPickerSheet';
 import { CallLinkSheet, JoinCallDialog, type CallLinkOutcome } from './CallLink';
 import { Composer, takeComposerFocus, takeComposerText } from './Composer';
 import { ComposerMenu, ComposerMenuButton } from './ComposerMenu';
+import { ConsultationCard } from './ConsultationCard';
+import { ConversationLook } from './EnquiryLook';
 import { ConversationHeader } from './ConversationHeader';
 import { BUBBLE, CARD, COMPOSER, COMPOSER_MENU, DECLINE, DELIVERY, THREAD } from './copy';
 import { DeclineSheet } from './DeclineSheet';
@@ -535,6 +537,18 @@ function Loaded({
         {offline ? <ThreadOfflineBanner /> : null}
         {banner}
         {pro ? <EnquiryStrip detail={d} open={newEnquiry} /> : null}
+        <ConversationLook conversationId={id} />
+        <ConsultationCard
+          conversationId={id}
+          pro={pro}
+          canAnswer={!readOnly}
+          offline={offline}
+          version={`${last?.id ?? ''}:${d.status}`}
+          onAnswered={() => {
+            thread.refresh();
+            toEnd();
+          }}
+        />
         <ScrollView
           ref={scroll}
           testID="thread"

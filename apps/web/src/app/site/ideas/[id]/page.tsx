@@ -6,7 +6,7 @@ import { DeclaredAiLabel } from '@/components/site/DeclaredAiLabel';
 import { IdeasGrid, WEB_IDEAS_COPY as C } from '@/components/ideas/IdeasGrid';
 import styles from '@/components/ideas/ideas.module.css';
 import { NotAvailable } from '@/components/states/NotAvailable';
-import { siteFeatures } from '@/lib/site-features';
+import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 import { NOT_AVAILABLE_COPY } from '@/lib/web-features';
 import { ideasOn, readIdea, readRelated } from '@/lib/web-ideas';
 
@@ -38,6 +38,7 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
   ]);
   if (res.kind !== 'ok') notFound();
   const idea = res.data;
+  const lookOn = (await readAppFeatures())?.flags.mvx_look_search?.state === 'on';
   return (
     <article className={styles.page}>
       <Link href="/ideas" className={styles.link}>
@@ -81,6 +82,13 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
             </Link>
           </p>
           {idea.is_sample ? <p className={`t-small ${styles.sample}`}>{C.sample}</p> : null}
+          {lookOn ? (
+            <p>
+              <Link href={`/professionals/look?image=${idea.id}`} className={styles.link}>
+                Find professionals for this look
+              </Link>
+            </p>
+          ) : null}
         </div>
       </section>
       {related.kind === 'ok' && related.data.data.length > 0 ? (

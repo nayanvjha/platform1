@@ -30,19 +30,21 @@ import {
   projectPublicSql,
   readyImageSql,
   type DbHandle,
+  cardMedianReplySql,
 } from '@tatva/db';
 import { reenquiryAfter, type ConversationStatus } from '@tatva/core';
 import type { Storage } from '@tatva/storage';
 import { sql as dsql } from 'drizzle-orm';
 import type { PendingQuery, Row, Sql } from 'postgres';
 import type { Actor } from '../../common/access/access.guard';
+import { notBlockedSql } from './blocked-sql';
 import { ApiError } from '../../common/errors/api-error';
 import { ENV, type Env } from '../../config/env';
 import { DB, STORAGE } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
-import { FIRST_REPLY_MIN_SAMPLE, isoSql, loadCards } from './cards';
+import { isoSql, loadCards } from './cards';
 import {
   contentTypeOf,
   publicImageVersion,
@@ -163,6 +165,23 @@ export class PublicService {
     return (await this.settings.get(g.key, g.schema)).enabled;
   }
 
+  /**
+   * HZ-03: the older "COA checked" line never says more than the claim's own evidence state. While
+   * claims are on, a COA claim that is rejected or waiting for a new check hides it.
+   */
+  private async shownCoaCheck(
+    sql: Sql,
+    professionalId: string,
+    checkedAt: string | null,
+  ): Promise<string | null> {
+    const k = SETTING.mvxProClaimsFeatures;
+    if (!checkedAt || !(await this.settings.get(k.key, k.schema)).enabled) return checkedAt;
+    const [claim] = await sql`
+      SELECT 1 FROM professional_claims
+       WHERE professional_id = ${professionalId} AND kind = 'coa' AND state <> 'verified'`;
+    return claim ? null : checkedAt;
+  }
+
   /** The profile is listed: public (verified, active) and, while the gate is on, complete. */
   private async listedSql(): Promise<string> {
     const pub = professionalPublicSql('pr', 'u');
@@ -176,8 +195,7 @@ export class PublicService {
              pr.years_experience, pr.team_size, pr.is_sample,
              ${sql.unsafe(isoSql('pr.verified_at'))} AS verified_at,
              ${sql.unsafe(isoSql('pr.coa_checked_at'))} AS coa_checked_at,
-             CASE WHEN pr.first_reply_sample_size >= ${FIRST_REPLY_MIN_SAMPLE}
-                  THEN pr.first_reply_median_s END AS first_reply_median_s,
+             ${sql.unsafe(cardMedianReplySql('pr'))} AS first_reply_median_s,
              (SELECT json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name)
                               ORDER BY (c.id = pr.primary_category_id) DESC, c.sort_order, c.name)
                 FROM categories c
@@ -229,7 +247,12 @@ export class PublicService {
       years_experience: row.years_experience,
       team_size: row.team_size,
       cover,
-      verification: await this.verification(sql, row.id, row.verified_at, row.coa_checked_at),
+      verification: await this.verification(
+        sql,
+        row.id,
+        row.verified_at,
+        await this.shownCoaCheck(sql, row.id, row.coa_checked_at),
+      ),
       first_reply_median_s: row.first_reply_median_s,
       projects,
       share_url: this.publicUrl(`/professionals/${row.slug}`),
@@ -253,7 +276,7 @@ export class PublicService {
    * previous slug). A new route, so the strict public profile is unchanged for installed apps.
    * 404 while `mvx_pro_claims` is off.
    */
-  async claims(slug: string): Promise<PublicClaims | Moved> {
+  async claims(slug: string, actor?: Actor): Promise<PublicClaims | Moved> {
     const s = SETTING.mvxProClaimsFeatures;
     if (!(await this.settings.get(s.key, s.schema)).enabled) throw notFound();
     if (!PublicSlug.safeParse(slug).success || isReservedSlug(slug)) throw notFound();
@@ -262,7 +285,8 @@ export class PublicService {
       SELECT pr.id, EXISTS (SELECT 1 FROM categories c WHERE ${sql.unsafe(SHOWN_CATEGORY)}) AS shown
         FROM professionals pr
         JOIN users u ON u.id = pr.user_id
-       WHERE pr.slug = ${slug} AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`;
+       WHERE pr.slug = ${slug} AND ${sql.unsafe(await this.listedSql())}
+         AND ${notBlockedSql(sql, actor, 'pr.user_id')}`;
     if (!row) return this.moved(slug);
     if (!row.shown) throw notFound();
     return publicClaimsOf(this.db.db, row.id);
@@ -281,11 +305,14 @@ export class PublicService {
   /**
    * `GET /professionals/{slug}/extras` (D-PM-06): available exactly when `profile` is, with the same
    * 404 and the same move from a previous slug. A logo shows only while it is clean and approved, as
-   * the cover. A qualification says whether Tatva checked it, never who or when.
+   * the cover. A qualification says whether Tatva checked it, never who or when. A blocked pair is
+   * answered as for the page facts.
    */
-  async extras(slug: string): Promise<ProfessionalExtras | Moved> {
+  async extras(slug: string, actor?: Actor): Promise<ProfessionalExtras | Moved> {
     if (!PublicSlug.safeParse(slug).success || isReservedSlug(slug)) throw notFound();
     const sql = this.db.sql;
+    const k = SETTING.mvxProClaimsFeatures;
+    const claimsOn = (await this.settings.get(k.key, k.schema)).enabled;
     const [row] = await sql<
       (Omit<ProfessionalExtras, 'logo'> & {
         display_name: string;
@@ -300,7 +327,11 @@ export class PublicService {
                WHERE lf.id = pr.logo_file_id AND lf.scan_status = 'clean' AND lf.exif_stripped
                  AND lf.moderation_status = 'approved' AND lf.deleted_at IS NULL) AS logo,
              (SELECT coalesce(json_agg(json_build_object('kind', q.kind, 'title', q.title,
-                       'institution', q.institution, 'year', q.year, 'checked', q.checked_at IS NOT NULL)
+                       'institution', q.institution, 'year', q.year, 'checked', q.checked_at IS NOT NULL
+                       AND NOT (${claimsOn}::boolean AND EXISTS (
+                             SELECT 1 FROM professional_claims pc
+                              WHERE pc.professional_id = pr.id AND pc.kind = 'qualification'
+                                AND pc.value = left(q.title, 200) AND pc.state <> 'verified')))
                        ORDER BY q.sort_order, q.created_at, q.id), '[]'::json)
                 FROM professional_qualifications q WHERE q.professional_id = pr.id) AS qualifications,
              (SELECT coalesce(json_agg(json_build_object('basis', r.basis,
@@ -309,7 +340,8 @@ export class PublicService {
                 FROM professional_rates r WHERE r.professional_id = pr.id) AS rates
         FROM professionals pr
         JOIN users u ON u.id = pr.user_id
-       WHERE pr.slug = ${slug} AND ${sql.unsafe(await this.listedSql())}`;
+       WHERE pr.slug = ${slug} AND ${sql.unsafe(await this.listedSql())}
+         AND ${notBlockedSql(sql, actor, 'pr.user_id')}`;
     if (!row) return this.moved(slug);
     if (!row.shown) throw notFound();
     return {
@@ -782,7 +814,7 @@ export class PublicService {
    * previous slug). A new route, so the strict public profile is unchanged for installed apps.
    * 404 while `mvx_profile_v2` is off, which sends both surfaces back to the old page.
    */
-  async page(slug: string): Promise<ProfessionalPage | Moved> {
+  async page(slug: string, actor?: Actor): Promise<ProfessionalPage | Moved> {
     const s = SETTING.mvxProfileV2Features;
     if (!(await this.settings.get(s.key, s.schema)).enabled) throw notFound();
     if (!PublicSlug.safeParse(slug).success || isReservedSlug(slug)) throw notFound();
@@ -804,7 +836,8 @@ export class PublicService {
                 FROM professional_pincodes pp WHERE pp.professional_id = pr.id) AS pincodes
         FROM professionals pr
         JOIN users u ON u.id = pr.user_id
-       WHERE pr.slug = ${slug} AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}`;
+       WHERE pr.slug = ${slug} AND ${sql.unsafe(await this.listedSql())}
+         AND ${notBlockedSql(sql, actor, 'pr.user_id')}`;
     if (!row) return this.moved(slug);
     if (!row.shown) throw notFound();
     // Stored arrays keep the order the professional ticked; the page reads them in a fixed order.

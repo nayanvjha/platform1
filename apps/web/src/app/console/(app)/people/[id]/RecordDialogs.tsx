@@ -15,6 +15,7 @@ import { WhatHappens } from '@/components/admin/Operations';
 import { ReasonDialog } from '@/components/admin/ReasonDialog';
 import { SelectField } from '@/components/ui/Field';
 import { Banner } from '@/components/ui/Status';
+import { RESTORED_HIDDEN } from '@/lib/restore-copy';
 import { AdminApiError, adminSend, isSignedOut, writeError } from '@/lib/admin-client';
 import {
   firstName,
@@ -107,14 +108,14 @@ export function RecordDialogs({
     body: unknown,
     schema: ZodType<T>,
     reason: string,
-    toast: string,
+    toast: string | ((result: T) => string),
   ) {
     if (!action) return;
     setSaving(true);
     setError(null);
     try {
-      await adminSend('POST', path, body, schema, reason);
-      onDone(toast);
+      const result = await adminSend('POST', path, body, schema, reason);
+      onDone(typeof toast === 'function' ? toast(result) : toast);
     } catch (err) {
       if (isSignedOut(err)) return;
       const p = problemOf(err, action);
@@ -272,7 +273,7 @@ export function RecordDialogs({
             },
             AdminRestoreResult,
             reason,
-            'Project restored.',
+            (r) => (r.status === 'hidden' ? RESTORED_HIDDEN : 'Project restored.'),
           )
         }
       />

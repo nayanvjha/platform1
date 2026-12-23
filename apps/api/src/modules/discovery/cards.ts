@@ -1,11 +1,8 @@
 import type { CategoryRef, LocalityRef, ProfessionalCard } from '@tatva/contracts';
-import { projectPublicSql, readyImageSql } from '@tatva/db';
+import { cardMedianReplySql, projectPublicSql, readyImageSql } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import { publicImage, type PublicFile } from './images';
-
-/** "Usually replies in" only after this many enquiries (DISCOVERY-007, REQ-PRO-012, SC-29). */
-export const FIRST_REPLY_MIN_SAMPLE = 10;
 
 interface CardRow {
   id: string;
@@ -43,8 +40,7 @@ export async function loadCards(
   const rows = await sql<CardRow[]>`
     SELECT pr.id, pr.slug, pr.display_name, pr.business_name, pr.years_experience, pr.is_sample,
            ${sql.unsafe(isoSql('pr.verified_at'))} AS verified_at,
-           CASE WHEN pr.first_reply_sample_size >= ${FIRST_REPLY_MIN_SAMPLE}
-                THEN pr.first_reply_median_s END AS first_reply_median_s,
+           ${sql.unsafe(cardMedianReplySql('pr'))} AS first_reply_median_s,
            (SELECT json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name)
                             ORDER BY (c.id = pr.primary_category_id) DESC, c.sort_order, c.name)
               FROM categories c

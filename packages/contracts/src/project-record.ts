@@ -1388,12 +1388,12 @@ export type EstimateList = z.infer<typeof EstimateList>;
  * Accept or decline: the version and its total as the homeowner saw them. The server refuses with
  * ESTIMATE_STALE unless it is the newest `sent` version with that total (D-PR1-12).
  */
-export const AcceptEstimateBody = z
-  .object({ version: z.number().int().min(1), total_paise: z.number().int().min(0) })
-  .strict();
+const answered = { version: z.number().int().min(1), total_paise: z.number().int().min(0) };
+/** INT-04: `fee_option_id` records the fee alternative chosen with the acceptance. */
+export const AcceptEstimateBody = z.object({ ...answered, fee_option_id: id.optional() }).strict();
 export type AcceptEstimateBody = z.infer<typeof AcceptEstimateBody>;
-export const DeclineEstimateBody = AcceptEstimateBody;
-export type DeclineEstimateBody = AcceptEstimateBody;
+export const DeclineEstimateBody = z.object(answered).strict();
+export type DeclineEstimateBody = z.infer<typeof DeclineEstimateBody>;
 
 /** Fill from design reads only the version the homeowner linked; there is nothing to choose (D-PR1-10). */
 export const FillFromDesignBody = z.object({}).strict();

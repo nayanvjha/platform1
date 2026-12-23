@@ -167,6 +167,28 @@ describe('editorial website links (G-04)', () => {
     expect(siteFeaturesFrom(flags(FEATURE_FLAGS.map((f) => f.id)), {}).canvas).toBe(true);
     expect(siteFeaturesFrom(flags(['site_editorial']), {}).canvas).toBe(false);
   });
+  it('HZ-09: the consultation pages need their switch, the member shell and web sign-in', () => {
+    const on = flags(['mvx_consultation', 'web_member_shell']);
+    expect(siteFeaturesFrom(on, { WEB_MEMBER_SIGNIN: 'on' }).consultation).toBe(true);
+    expect(siteFeaturesFrom(on, {}).consultation).toBeUndefined();
+    expect(
+      siteFeaturesFrom(flags(['web_member_shell']), { WEB_MEMBER_SIGNIN: 'on' }).consultation,
+    ).toBeUndefined();
+    // FR-3: sharing from a project keeps its own switch, and a concept needs two more.
+    const env = { WEB_MEMBER_SIGNIN: 'on' };
+    const base = ['mvx_consultation', 'web_member_shell'] as const;
+    expect(siteFeaturesFrom(on, env).consultationShare).toBeUndefined();
+    const share = siteFeaturesFrom(flags([...base, 'enquiry_project_share', 'sharing']), env);
+    expect(share.consultationShare).toBe(true);
+    expect(share.consultationConcepts).toBeUndefined();
+    const all = flags([...base, 'enquiry_project_share', 'sharing', 'ai_redesign']);
+    expect(siteFeaturesFrom(all, env).consultationConcepts).toBe(true);
+    // FR-2: the answers are filled only with the project context switch.
+    expect(siteFeaturesFrom(on, env).consultationPrefill).toBeUndefined();
+    expect(siteFeaturesFrom(flags([...base, 'mvx_project_context']), env).consultationPrefill).toBe(
+      true,
+    );
+  });
 });
 
 /** UX-08 FR-1 and AC-1: the signed-in web navigation, in the V3 order, for both roles. */

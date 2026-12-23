@@ -7,10 +7,12 @@ import { Image, StyleSheet, View } from 'react-native';
 import { imageUri } from '@/lib/collections';
 import { useOfflineGate } from '@/lib/connection';
 import { formatDay } from '@/lib/dates';
+import { featureOn, useFeatures } from '@/lib/features';
 import { fetchPrivateLink } from '@/lib/private-link-fetch';
 import { assetMeta, pictureOfAsset, SPINE_COPY, spineApi } from '@/lib/project-spine';
 import { color, radius, space } from '@/theme';
 import { AITag } from '../ai/AITag';
+import { REDESIGN } from '../ai/redesign-copy';
 import { OutputLevelBadge } from '../ai/OutputLevelBadge';
 import { PrivateImage } from '../ai/PrivateImage';
 import { Button } from '../Button';
@@ -25,7 +27,7 @@ type State =
   | { kind: 'loading' }
   | { kind: 'failed' }
   | { kind: 'gone' }
-  | { kind: 'ready'; asset: ProjectAsset; canEdit: boolean };
+  | { kind: 'ready'; asset: ProjectAsset; canEdit: boolean; professional: boolean };
 
 /** The item, from the project's own list (there is no read of one item). */
 async function findItem(projectId: string, itemId: string): Promise<State> {
@@ -41,6 +43,7 @@ async function findItem(projectId: string, itemId: string): Promise<State> {
         kind: 'ready',
         asset,
         canEdit: r.viewer_role === 'owner' || r.viewer_role === 'editor',
+        professional: r.viewer_role === 'professional',
       };
     cursor = r.next_cursor;
   } while (cursor);
@@ -53,6 +56,7 @@ async function findItem(projectId: string, itemId: string): Promise<State> {
  */
 export function ProjectItemScreen({ projectId, itemId }: { projectId: string; itemId: string }) {
   const gate = useOfflineGate();
+  const lookOn = featureOn(useFeatures(), 'mvx_look_search');
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [tick, setTick] = useState(0);
   // The frame takes the picture's own shape, so nothing is cut off.
@@ -92,7 +96,7 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
       </PushedScreen>
     );
 
-  const { asset: a, canEdit } = state;
+  const { asset: a, canEdit, professional } = state;
   const picture = pictureOfAsset(a);
   const via = `/home-projects/${projectId}/assets/${a.id}/link`;
 
@@ -185,6 +189,20 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
         ) : null}
       </View>
       {failed ? <Banner tone="danger" title={failed} /> : null}
+      {lookOn && !professional && a.kind === 'redesign_version' && a.made_with_ai && a.ref_id ? (
+        <Button
+          label={REDESIGN.findPros}
+          variant="secondary"
+          icon="search"
+          onPress={() =>
+            router.push({
+              pathname: '/discover/look',
+              params: { concept: a.ref_id!, project: projectId },
+            })
+          }
+          testID="item-find-pros"
+        />
+      ) : null}
       {picture ? (
         <Button
           label={SPINE_COPY.download}

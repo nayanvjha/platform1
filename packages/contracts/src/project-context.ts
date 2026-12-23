@@ -115,3 +115,37 @@ export const ProjectContext = z.object({
   generated_at: z.iso.datetime({ offset: false }).optional(),
 });
 export type ProjectContext = z.infer<typeof ProjectContext>;
+
+/** What a consultation request can take from the project, never asked again (HZ-09 FR-2). */
+export type ConsultationPrefill = Pick<
+  ProjectRequestBrief,
+  'area_sqft' | 'budget_band' | 'timeline' | 'locality_id' | 'pincode'
+> & { room_type?: RoomType };
+
+/**
+ * HZ-09 FR-2: the request's answers the project already holds. The kept answers come first; a plan
+ * gives the room only when it has a single one, and an area only for the one room of that type.
+ * `room` is the room chosen on the form, so another room never takes the kept room's area.
+ */
+export function consultationPrefill(
+  context: ProjectContext,
+  room?: RoomType | null,
+): ConsultationPrefill {
+  const kept = context.request_brief ?? {};
+  const rooms = context.rooms ?? [];
+  const known = kept.room_focus ?? (rooms.length === 1 ? rooms[0]?.type : undefined);
+  const chosen = room ?? known;
+  const same = rooms.filter((r) => r.type === chosen);
+  const planned = same.length === 1 ? same[0]?.area_sqft : undefined;
+  const keptArea =
+    kept.room_focus === undefined || kept.room_focus === chosen ? kept.area_sqft : undefined;
+  const area = keptArea ?? (planned !== undefined && planned >= 20 ? planned : undefined);
+  return {
+    ...(known ? { room_type: known } : {}),
+    ...(area !== undefined ? { area_sqft: area } : {}),
+    ...(kept.budget_band ? { budget_band: kept.budget_band } : {}),
+    ...(kept.timeline ? { timeline: kept.timeline } : {}),
+    ...(kept.locality_id ? { locality_id: kept.locality_id } : {}),
+    ...(kept.pincode ? { pincode: kept.pincode } : {}),
+  };
+}

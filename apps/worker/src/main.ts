@@ -44,7 +44,12 @@ import {
 } from './jobs/canvas-export';
 import { runA3Set } from './jobs/a3-set';
 import { runCabinetSchedule } from './jobs/cabinet-schedule';
+import { LEAD_NUDGE_JOB, runLeadNudges, runStageRecords } from './jobs/lead-nudge';
+import { PIPELINE_SYNC_MS, syncPipelineSchedulers } from './jobs/pipeline-schedulers';
+import { runTrustBadges, TRUST_BADGES_JOB } from './jobs/trust-badges';
+import { REPLY_METRICS_JOB, runReplyMetrics } from './jobs/reply-metrics';
 import { PLAN_SHEETS_SWEEP_JOB, runPlanSheets, runPlanSheetsSweep } from './jobs/plan-sheets';
+import { runEstimateExport } from './jobs/estimate-export';
 import { runProjectExport, runProjectExportSweep } from './jobs/project-export';
 import { runSpatialSnapshot } from './jobs/spatial-snapshot';
 import {
@@ -185,6 +190,7 @@ import {
   type AiRunData,
   type AiTagSuggestData,
 } from '@tatva/storage';
+import { ESTIMATE_EXPORT_JOB, type EstimateExportData } from '@tatva/contracts';
 import { AI_REAPER_JOB, AI_REAPER_PATTERN, runAiReaper } from './ai/reaper';
 import { qualityCheckTargets, runQualityCheck } from './ai/quality-checks';
 import { runAiJob } from './ai/run';
@@ -269,6 +275,16 @@ async function main(): Promise<void> {
       opts: { removeOnComplete: 100, removeOnFail: 500 },
     },
   );
+
+  // HZ-10: the two schedules exist only while `mvx_pro_pipeline` is on; a change to the switch is
+  // picked up within a minute.
+  const syncPipeline = () =>
+    syncPipelineSchedulers(db.sql, maintenance).catch((err: unknown) =>
+      log.warn({ err: { type: (err as Error).name } }, 'hz10 schedules not synced'),
+    );
+  await syncPipeline();
+  const pipelineTimer = setInterval(() => void syncPipeline(), PIPELINE_SYNC_MS);
+  pipelineTimer.unref();
 
   // J-08 sweeper (D-P7-15): catches any delayed SLA job that was lost.
   await maintenance.upsertJobScheduler(
@@ -599,6 +615,24 @@ async function main(): Promise<void> {
       if (job.name === VERIFICATION_SLA_JOB) {
         const result = await runSlaCheck(db.sql, job.data as VerificationSlaData);
         log.info({ job: job.name, ...result }, 'verification sla checked');
+        return result;
+      }
+      if (job.name === REPLY_METRICS_JOB) {
+        const result = await runReplyMetrics(db.sql);
+        log.info({ job: job.name, ...result }, 'reply metrics updated');
+        return result;
+      }
+      if (job.name === LEAD_NUDGE_JOB) {
+        const result = {
+          ...(await runStageRecords(db.sql)),
+          ...(await runLeadNudges(db.sql)),
+        };
+        log.info({ job: job.name, ...result }, 'lead reminders sent');
+        return result;
+      }
+      if (job.name === TRUST_BADGES_JOB) {
+        const result = await runTrustBadges(db.sql);
+        log.info({ job: job.name, ...result }, 'trust badges evaluated');
         return result;
       }
       if (job.name === FIRST_REPLY_STATS_JOB) {
@@ -972,6 +1006,15 @@ async function main(): Promise<void> {
         log.info({ job: job.name, exportId: export_id, outcome }, 'handover pack');
         return { outcome };
       }
+      if (job.name === ESTIMATE_EXPORT_JOB) {
+        const { export_id } = job.data as EstimateExportData;
+        const final = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+        const outcome = await runEstimateExport({ sql: db.sql, storage, log }, export_id, {
+          final,
+        });
+        log.info({ job: job.name, exportId: export_id, outcome }, 'estimate pdf');
+        return { outcome };
+      }
       if (job.name === DRAWING_ISSUE_JOB) {
         const data = job.data as DrawingIssueData;
         const outcome = await runDrawingIssue({ sql: db.sql, storage }, data);
@@ -1068,6 +1111,7 @@ async function main(): Promise<void> {
   );
 
   const shutdown = async (signal: string) => {
+    clearInterval(pipelineTimer);
     log.info({ signal }, 'worker stopping');
     health?.stop();
     await worker.close();

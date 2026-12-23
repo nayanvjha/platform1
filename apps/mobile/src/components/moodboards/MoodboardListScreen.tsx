@@ -15,6 +15,7 @@ import { messageFor } from '@/lib/errors';
 import { space } from '@/theme';
 import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
+import { ProjectChip } from '../projects/ProjectChip';
 import { PushedScreen } from '../PushedScreen';
 import { SegmentTabs } from '../SegmentTabs';
 import { Banner, ErrorState, Skeleton, useOffline } from '../States';
@@ -100,6 +101,7 @@ export function MoodboardListScreen({
         />
       }
     >
+      <ProjectChip projectId={projectId} />
       <SegmentTabs items={filters} value={filter} onChange={setFilter} />
       {problem ? <Banner tone="neutral" title={problem} /> : null}
       {opening ? <Banner tone="neutral" title={MOODBOARD.preparing} /> : null}

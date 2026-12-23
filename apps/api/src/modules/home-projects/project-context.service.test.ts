@@ -1,7 +1,12 @@
 import { ProjectContext, type ProjectRole } from '@tatva/contracts';
 import { emptyRequirements, oneRoomScene } from '@tatva/design';
 import { describe, expect, it } from 'vitest';
-import { buildContext, carriesContact, type ContextInput } from './project-context.service';
+import {
+  buildContext,
+  carriesContact,
+  readRequestBrief,
+  type ContextInput,
+} from './project-context.service';
 
 /** INT-01: what each audience may read. The limits are pure code, so no database is needed. */
 const PID = '11111111-1111-4111-8111-111111111111';
@@ -170,6 +175,17 @@ describe('buildContext', () => {
     'keeps the ordinary line "%s"',
     (words) => expect(carriesContact(words)).toBe(false),
   );
+});
+
+describe('readRequestBrief', () => {
+  it('reads what is kept, leaving out a key or a value it does not know', () => {
+    expect(readRequestBrief(null)).toBeNull();
+    expect(readRequestBrief({})).toBeNull();
+    expect(readRequestBrief({ intent: 'renovate' })).toBeNull();
+    expect(
+      readRequestBrief({ room_focus: 'kitchen', budget_band: 'a_later_band', intent: 'renovate' }),
+    ).toEqual({ room_focus: 'kitchen' });
+  });
 });
 
 describe('UX-05: the answers an installed app receives', () => {

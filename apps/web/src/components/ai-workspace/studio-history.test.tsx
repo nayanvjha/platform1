@@ -194,6 +194,37 @@ describe('new design screen', () => {
     expect(picker()).toBeNull();
   });
 
+  it.each(['on', 'off'] as const)(
+    'INT-01 with the project context %s: a chosen project is named, and read, only when on',
+    async (state) => {
+      const f = vi.fn((url: string) => {
+        if (url === '/api/v1/me/projects') return json(200, { data: LIST });
+        if (url.includes('/context'))
+          return json(200, {
+            context_version: 1,
+            project: { id: ID(3), name: 'My home', kind: 'project' },
+            place: { city: 'Indore' },
+          });
+        return json(200, { items: [] });
+      });
+      vi.stubGlobal('fetch', f);
+      const chip = () => host.querySelector('[data-testid="project-context-chip"]');
+      const asked = () => f.mock.calls.filter(([url]) => url.includes('/context')).length;
+      render(features({ ...BASE, studio_workspace_v2: 'on', mvx_project_context: state }));
+      await flush();
+      expect(chip()).toBeNull();
+      expect(asked()).toBe(0);
+      act(() => {
+        picker()!.value = ID(3);
+        picker()!.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await flush();
+      expect(chip()?.textContent).toBe(state === 'on' ? 'Open My home, Indore' : undefined);
+      expect(asked()).toBe(state === 'on' ? 1 : 0);
+      if (state === 'on') expect(await seriousViolations(host)).toEqual([]);
+    },
+  );
+
   it('when the list cannot load (project spine off): no picker', async () => {
     stub(() =>
       json(404, { error: { code: 'FEATURE_OFF', message: 'x', details: {}, request_id: 'r' } }),

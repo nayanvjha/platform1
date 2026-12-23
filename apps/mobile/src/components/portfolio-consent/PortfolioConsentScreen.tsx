@@ -1,4 +1,8 @@
-import type { PortfolioConsentDetail, PortfolioConsentImage } from '@tatva/contracts';
+import {
+  type PortfolioConsentDetail,
+  type PortfolioConsentImage,
+  portfolioJobFactsLine,
+} from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -243,6 +247,7 @@ function Content({ consent: c }: { consent: PortfolioConsentDetail }) {
             {meta}
           </Text>
         ) : null}
+        {portfolioJobFactsLine(p) ? <Text variant="body">{portfolioJobFactsLine(p)}</Text> : null}
         {p.description ? <Text variant="body">{p.description}</Text> : null}
       </Stack>
     </Stack>

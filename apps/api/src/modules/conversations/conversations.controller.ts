@@ -23,6 +23,7 @@ import {
   type ConsultationRequest,
   type ConversationCreated,
   type ConversationDetail,
+  type EnquiryLook,
   type ConversationList,
   type EnquiryProjectShare,
   type Message,
@@ -143,6 +144,14 @@ export class ConversationsController {
     return this.conversations.get(actor, id);
   }
 
+  /** INT-03 FR-6: the look sent with this enquiry, for either participant. */
+  @Get(':id/look')
+  @Access(READ)
+  @WebSession()
+  look(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<EnquiryLook> {
+    return this.conversations.look(actor, id);
+  }
+
   /**
    * P2.5 (087): what the homeowner shared from a project with this enquiry, for either participant;
    * anyone else, or the switch off, is 404. Boards and plans open through their own share routes.
@@ -200,6 +209,7 @@ export class ConversationsController {
   @Post(':id/decline')
   @HttpCode(200)
   @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'professional' })
+  @WebSession()
   decline(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,

@@ -557,13 +557,25 @@ export const NTF = {
     body: 'Open it to read it and reply.',
     deepLink: `/record/${projectId}`,
   }),
-  /** NTF-61 (HZ-05): staff removed the member's own review; to its author. The staff note stays private. */
-  reviewRemoved: (projectTitle: string, projectId: string): InAppCopy => ({
+  /** NTF-61 (HZ-05): staff removed, hid or restored the member's own review; to its author. The staff note stays private. */
+  reviewDecided: (
+    decision: 'publish' | 'hold' | 'remove',
+    projectTitle: string,
+    projectId: string,
+  ): InAppCopy => ({
     code: 'NTF-61',
     group: 'safety',
     priority: 'high',
-    title: `Your review of ${projectTitle} was removed.`,
-    body: 'It did not follow our review rules.',
+    title: {
+      remove: `Your review of ${projectTitle} was removed.`,
+      hold: `Your review of ${projectTitle} is hidden for now.`,
+      publish: `Your review of ${projectTitle} is shown again.`,
+    }[decision],
+    body: {
+      remove: 'It did not follow our review rules.',
+      hold: 'Tatva is checking it.',
+      publish: 'Tatva checked it. Nothing was changed.',
+    }[decision],
     deepLink: `/record/${projectId}`,
   }),
   /** NTF-62 (HZ-05): staff decided a dispute the professional raised; to the professional. */

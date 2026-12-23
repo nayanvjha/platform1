@@ -10,5 +10,5 @@ export default async function CanvasTemplatesRoute() {
   const flags = (await readAppFeatures())?.flags as
     Record<string, { state: string } | undefined> | undefined;
   if (flags?.smc_templates?.state !== 'on') notFound();
-  return <TemplatesPage />;
+  return <TemplatesPage projectContext={flags?.mvx_project_context?.state === 'on'} />;
 }

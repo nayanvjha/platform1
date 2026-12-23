@@ -867,6 +867,27 @@ const notFound = (res: ServerResponse) =>
     error: { code: 'NOT_FOUND', message: 'NOT_FOUND', details: {}, request_id: 'e2e' },
   });
 
+/** HZ-11: two badges as the API words them (`evaluateBadge`). */
+const STUB_BADGES = [
+  {
+    code: 'verified',
+    label: 'Verified by Tatva',
+    meaning: 'Tatva staff checked this profile and verified it.',
+    basis: [{ label: 'Verification', value: 'Verified' }],
+    granted_at: '2026-12-10T05:00:00.000Z',
+  },
+  {
+    code: 'responds_quickly',
+    label: 'Replies within 4 hours',
+    meaning: 'The median time to the first reply.',
+    basis: [
+      { label: 'Replies, last 90 days', value: '14' },
+      { label: 'Median first reply', value: '2 h' },
+    ],
+    granted_at: '2026-12-12T05:00:00.000Z',
+  },
+];
+
 /** Answers a public read; false when the path is not one of these routes. */
 /** MB-2 stand-ins for the versioned public image: a fixed version and a few WebP-looking bytes. */
 export const STUB_IMAGE_VERSION = 'abcdef12';
@@ -1367,6 +1388,8 @@ export const EC_FEATURES = {
     smc_search_suggest: { state: 'on', missing: [] },
     // SMC-10: "Describe it" on the search page.
     smc_nl_search: { state: 'on', missing: [] },
+    // HZ-05: the review link page (reviews.spec.ts).
+    mvx_reviews: { state: 'on', missing: [] },
   },
 };
 
@@ -1704,6 +1727,8 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             smc_board_check: { state: 'on', missing: [] },
             smc_canvas_edit: { state: 'on', missing: [] },
             smc_templates: { state: 'on', missing: [] },
+            // INT-01: the chosen project named under the picker (project-context.spec.ts).
+            mvx_project_context: { state: 'on', missing: [] },
             // SMC-15: CANVAS_POLISH=on (canvas-polish.spec.ts only).
             smc_canvas_polish: {
               state: process.env.STUB_CANVAS_POLISH === 'on' ? 'on' : 'off',
@@ -1724,6 +1749,24 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             ...EC_FEATURES.flags,
             web_member_shell: { state: 'on', missing: [] },
             project_spine: { state: 'on', missing: [] },
+            // HZ-09: the consultation request and its thread (consultation.spec.ts).
+            mvx_consultation: { state: 'on', missing: [] },
+            // HZ-02: the profile checklist and its link to the job import (profile-gate-preview).
+            mvx_pro_completeness: { state: 'on', missing: [] },
+            mvx_portfolio_import: { state: 'on', missing: [] },
+            // HZ-09 FR-3: ticked project items and Tatva AI concepts go with the request.
+            enquiry_project_share: { state: 'on', missing: [] },
+            ai_redesign: { state: 'on', missing: [] },
+            sharing: { state: 'on', missing: [] },
+            // HZ-06 and HZ-08: STUB_DIRECTORY=on (directory-v2.spec.ts only).
+            ...(process.env.STUB_DIRECTORY === 'on'
+              ? Object.fromEntries(
+                  ['mvx_directory_v2', 'mvx_saved_searches', 'mvx_shortlist'].map((k) => [
+                    k,
+                    { state: 'on', missing: [] },
+                  ]),
+                )
+              : {}),
             // SMC-26: STUB_JOURNEY=on (project-journey.spec.ts only).
             ...(process.env.STUB_JOURNEY === 'on'
               ? Object.fromEntries(
@@ -1746,6 +1789,26 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
     const r = spineStub(url);
     if (r) return (ecSend(res, r.status, r.body), true);
   }
+  // HZ-11: a profile's badges, read by the server when it draws the page (trust-badges.spec.ts only).
+  if (
+    process.env.STUB_PRO_HOME === 'on' &&
+    url.pathname === `/api/v1/professionals/${PROFILE.slug}/badges`
+  )
+    return (ecSend(res, 200, { badges: STUB_BADGES }), true);
+  // HZ-10: with STUB_PRO_HOME=on (pro-home.spec.ts only), `/pro` and the thread link are on.
+  if (process.env.STUB_PRO_HOME === 'on' && url.pathname === '/api/v1/app/features')
+    return (
+      ecSend(res, 200, {
+        flags: {
+          ...EC_FEATURES.flags,
+          web_member_shell: { state: 'on', missing: [] },
+          mvx_pro_pipeline: { state: 'on', missing: [] },
+          mvx_trust_badges: { state: 'on', missing: [] },
+          mvx_consultation: { state: 'on', missing: [] },
+        },
+      }),
+      true
+    );
   // UX-08: with STUB_MEMBER=on (member-shell.spec.ts only), the member shell and its server-side
   // reads are on (TEST FIXTURES only). The member cookie picks the role; the spec answers the rest.
   if (process.env.STUB_MEMBER === 'on') {
@@ -2214,6 +2277,7 @@ function features(s: State) {
       ...(s.scenario === 'studio'
         ? {
             studio_workspace_v2: on,
+            mvx_project_context: on,
             image_edit: on,
             image_generate: on,
             image_outpaint: on,
@@ -3612,9 +3676,13 @@ createServer((req, res) => {
     return;
   }
   // W0.03: a new canvas is filed under a project, so the canvas pages read the member's projects.
-  if (process.env.STUB_CANVAS === 'on' && (req.url ?? '').split('?')[0] === '/api/v1/me/projects') {
-    const r = spineStub(new URL(req.url!, 'http://stub'))!;
-    json(res, r.status, r.body);
+  // INT-01: and the project picked is named from its context.
+  if (
+    process.env.STUB_CANVAS === 'on' &&
+    /^\/api\/v1\/(me\/projects|home-projects\/[^/]+\/context)$/.test((req.url ?? '').split('?')[0]!)
+  ) {
+    const r = spineStub(new URL(req.url!, 'http://stub'));
+    json(res, r?.status ?? 404, r?.body ?? { error: { code: 'NOT_FOUND' } });
     return;
   }
   if (
@@ -3650,6 +3718,28 @@ createServer((req, res) => {
   if (req.method === 'POST' && /^\/api\/v1\/(studio|professionals)\/search$/.test(req.url ?? '')) {
     req.resume();
     if (ecPublicRoute(req.url ?? '', res)) return;
+  }
+  // HZ-06: the directory body holds the filters. A signed-out list is empty; the spec answers the
+  // signed-in one in the browser.
+  if (
+    process.env.STUB_DIRECTORY === 'on' &&
+    req.method === 'POST' &&
+    req.url === '/api/v1/professionals/directory'
+  ) {
+    req.resume();
+    return json(res, 200, {
+      data: [],
+      next_cursor: null,
+      meta: {
+        ordering_explained: 'No one pays to appear higher.',
+        filter_lines: [],
+        result_count: 0,
+        relax: [],
+        rating_filter: false,
+        match_saved: false,
+        capabilities: ['directory_v2'],
+      },
+    });
   }
   const cookie = /__Host-tatva_admin=([^;]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '';
   if (cookie.startsWith('e2e-expired-')) {
@@ -3848,6 +3938,15 @@ function spineList(data: unknown[]) {
 }
 function spineStub(url: URL): { status: number; body: unknown } | null {
   const p = url.pathname.replace('/api/v1', '');
+  if (p === `/home-projects/${SPINE_PID}/context`)
+    return {
+      status: 200,
+      body: {
+        context_version: 1,
+        project: { id: SPINE_PID, name: 'Our flat in Whitefield', kind: 'project' },
+        place: { city: 'Bengaluru' },
+      },
+    };
   if (p === '/me/projects')
     return {
       status: 200,

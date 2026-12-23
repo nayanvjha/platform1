@@ -1,22 +1,31 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  AdminListingBlocker,
-  AdminProfessionalList,
-  AdminProfessionalRecord,
-  AdminProfessionalSearch,
-  AdminProfessionalStage,
-  AdminProfessionalSummary,
-  AdminQualification,
-  ProfessionalStandingResult,
+import {
+  CLIENT_FEATURE,
+  type AdminListingBlocker,
+  type AdminProfessionalList,
+  type AdminProfessionalRecord,
+  type AdminProfessionalSearch,
+  type AdminProfessionalStage,
+  type AdminProfessionalSummary,
+  type AdminQualification,
+  type ProfessionalStandingResult,
+  type ProfileMinimumCode,
 } from '@tatva/contracts';
 import { maskIndianPhone } from '@tatva/core';
-import { professionalPublicSql, readyImageSql, schema, type DbHandle } from '@tatva/db';
+import {
+  professionalPublicSql,
+  profileItemSql,
+  readyImageSql,
+  schema,
+  type DbHandle,
+} from '@tatva/db';
 import { asc, desc, eq } from 'drizzle-orm';
 import type { StaffActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
 import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
@@ -28,6 +37,12 @@ const HISTORY_LIMIT = 50;
 const iso = (d: Date | string | null) => (d ? new Date(d).toISOString() : null);
 /** `%` and `_` typed by staff are literal characters, not patterns. */
 const likeLiteral = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/** The published profile minimum, item by item (HZ-02). */
+const MINIMUM_SQL: Readonly<Record<ProfileMinimumCode, string>> = profileItemSql('pr');
+const MINIMUM_MISSING_SQL = `array_remove(ARRAY[${Object.entries(MINIMUM_SQL)
+  .map(([code, has]) => `CASE WHEN ${has} THEN NULL ELSE '${code}' END`)
+  .join(', ')}]::text[], NULL)`;
 
 const LIVE = professionalPublicSql('pr', 'u');
 /** Holds an active category, primary or additional: the same test as `ownerPublicSql`. */
@@ -116,6 +131,7 @@ interface RecordRow extends StandingRow {
   created_at: Date;
   onboarding_completed_at: Date | null;
   profile_missing_items: string[];
+  minimum_missing: ProfileMinimumCode[];
   verified_at: Date | null;
   verification_suspended_at: Date | null;
   verification_suspension_reason_code:
@@ -196,6 +212,7 @@ export class AdminProfessionalReads {
       stage: body.stage ?? null,
       category,
       locality,
+      missing: body.missing ?? null,
     });
     const after = body.cursor ? decodeCursor(this.cursorKey, body.cursor, hash) : null;
     const afterAt = after ? String(after.k[0]) : null;
@@ -213,6 +230,7 @@ export class AdminProfessionalReads {
         FROM ${sql.unsafe(FROM_SQL)}
          AND (${pattern}::text IS NULL OR pr.search_text LIKE ${pattern} OR lower(u.name) LIKE ${pattern})
          AND ${sql.unsafe(body.stage ? STAGE_SQL[body.stage] : 'true')}
+         AND ${sql.unsafe(body.missing ? `NOT (${MINIMUM_SQL[body.missing]})` : 'true')}
          AND (${category}::uuid IS NULL OR pr.primary_category_id = ${category}::uuid
               OR EXISTS (SELECT 1 FROM professional_categories pc
                           WHERE pc.professional_id = pr.id AND pc.category_id = ${category}::uuid))
@@ -254,6 +272,7 @@ export class AdminProfessionalReads {
       SELECT pr.id, pr.user_id, pr.slug, pr.display_name, pr.business_name, pr.headline, pr.bio,
              pr.years_experience, pr.team_size, u.phone, u.status AS user_status, pr.is_sample,
              pr.created_at, pr.onboarding_completed_at, pr.profile_missing_items,
+             ${sql.unsafe(MINIMUM_MISSING_SQL)} AS minimum_missing,
              pr.verification_status, pr.verified_at, pr.verification_suspended_at,
              pr.verification_suspension_reason_code::text AS verification_suspension_reason_code,
              pr.verification_suspended_by_staff_id, vs.name AS verification_suspended_by,
@@ -343,6 +362,9 @@ export class AdminProfessionalReads {
       registered_at: iso(r.created_at)!,
       onboarding_completed_at: iso(r.onboarding_completed_at),
       missing_items: r.profile_missing_items,
+      ...(clientHasFeature(CLIENT_FEATURE.profileMinimum)
+        ? { minimum_missing: r.minimum_missing }
+        : {}),
       stage: r.stage,
       verification_status: r.verification_status,
       verified_at: iso(r.verified_at),

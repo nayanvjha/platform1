@@ -1,15 +1,37 @@
-import { ProfessionalList } from '@tatva/contracts';
+import {
+  CategoryList,
+  DirectoryList,
+  LocalityList,
+  ProfessionalList,
+  StyleList,
+  MEMBER_SESSION_COOKIE,
+  type DirectoryCard as DirectoryResult,
+} from '@tatva/contracts';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { DirectoryCards } from '@/components/directory/DirectoryCards';
+import { MemberDirectory } from '@/components/directory/MemberDirectory';
+import { applyFilters, forgetPincode } from './actions';
+import { loadCardBadges } from '@/lib/public-pages';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { SiteImage } from '@/components/images/SiteImage';
-import { SIZES } from '@/components/images/site-image';
 import { EmptyState } from '@/components/states/EmptyState';
-import { publicRead } from '@/lib/public-api';
-import { profilePath } from '@/lib/seo';
+import {
+  activeFilterCount,
+  BUDGET_OPTIONS,
+  directoryParams,
+  directoryQuery,
+  directoryRequest,
+  FILTER_WORDS,
+  LANGUAGE_OPTIONS,
+  PINCODE_COOKIE,
+  withoutQuery,
+} from '@/lib/directory-filters';
+import { publicPost, publicRead } from '@/lib/public-api';
 import { SiteCta } from '@/components/site/SiteCta';
 import site from '@/components/site/site.module.css';
 import { PROFESSIONALS_COPY as P } from '@/content/site/professionals';
-import { siteFeatures } from '@/lib/site-features';
+import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 import styles from './professionals.module.css';
 
 export const metadata: Metadata = {
@@ -29,17 +51,49 @@ export default async function ProfessionalsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const raw = (await searchParams).cursor;
+  const params = await searchParams;
+  const jar = await cookies();
+  const raw = params.cursor;
   const cursor = typeof raw === 'string' && raw.length <= 1024 ? raw : null;
+  // HZ-06: while `mvx_directory_v2` is on, the list reads the directory with the URL's filters.
+  const app = await readAppFeatures();
+  const v2 = app?.flags.mvx_directory_v2?.state === 'on';
+  // The choices for the trade, area and style lists; a list that cannot be read is left out.
+  const [trades, areas, styleList] = v2
+    ? await Promise.all([
+        publicRead('/taxonomy/categories?listed=true', CategoryList),
+        publicRead('/locations', LocalityList),
+        publicRead('/taxonomy/styles', StyleList),
+      ])
+    : [null, null, null];
+  const filters = directoryParams(params, jar.get(PINCODE_COOKIE)?.value);
+  // An old link with a pincode is sent on without it.
+  if (params.pincode !== undefined) redirect(`/professionals?${directoryQuery(filters, cursor)}`);
   const q = new URLSearchParams({ limit: '24' });
   if (cursor) q.set('cursor', cursor);
   const [res, features] = await Promise.all([
-    publicRead(`/professionals?${q.toString()}`, ProfessionalList),
+    v2
+      ? publicPost('/professionals/directory', directoryRequest(filters, 24), DirectoryList)
+      : publicRead(`/professionals?${q.toString()}`, ProfessionalList),
     siteFeatures(),
   ]);
   if (res.kind === 'failed') throw new Error(`professionals list ${res.status}`);
-  const list = res.kind === 'ok' ? res.data.data : [];
+  const list: (ProfessionalList['data'][number] & Partial<DirectoryResult>)[] =
+    res.kind === 'ok' ? res.data.data : [];
   const next = res.kind === 'ok' ? res.data.next_cursor : null;
+  const relax = v2 && res.kind === 'ok' ? ((res.data as DirectoryList).meta?.relax ?? []) : [];
+  const dirMeta =
+    v2 && res.kind === 'ok' && 'filter_lines' in (res.data.meta ?? {})
+      ? (res.data as DirectoryList).meta
+      : null;
+  const nextHref = next
+    ? v2
+      ? `/professionals?${directoryQuery(filters, next)}`
+      : `/professionals?cursor=${encodeURIComponent(next)}`
+    : null;
+  const badges = await loadCardBadges(list.map((p) => p.id));
+  // A signed-in member's list is read in their browser with their session.
+  const member = v2 && features.memberShell && !!jar.get(MEMBER_SESSION_COOKIE);
   return (
     <>
       {features.editorial && !cursor ? (
@@ -80,39 +134,182 @@ export default async function ProfessionalsPage({
         <p className={styles.lede}>
           Each one has passed Tatva&apos;s document checks. Open a profile to see their work.
         </p>
-        {list.length === 0 ? (
-          <EmptyState icon="people" title="No professionals listed yet">
-            Profiles appear here once a professional has passed Tatva&apos;s checks.
-          </EmptyState>
-        ) : (
-          <ul className={styles.grid} data-testid="professionals-list">
-            {list.map((p, i) => (
-              <li key={p.id}>
-                <Link href={profilePath(p.slug)} className={styles.card}>
-                  {p.cover ? (
-                    <SiteImage
-                      fileId={p.cover.file_id}
-                      alt={p.cover.alt}
-                      ratio="landscape"
-                      sizes={SIZES.third}
-                      priority={i === 0 && !cursor}
-                    />
-                  ) : (
-                    <span className={styles.noCover} aria-hidden="true" />
-                  )}
-                  <span className="t-title-3">{p.display_name}</span>
-                  <span className={styles.meta}>
-                    {p.primary_category.name}
-                    {p.localities[0] ? ` · ${p.localities[0].name}` : ''}
-                    {p.is_sample ? ' · Sample' : ''}
-                  </span>
-                </Link>
-              </li>
+        {v2 ? (
+          <form action={applyFilters} className={styles.filters} aria-label="Filters">
+            {trades?.kind === 'ok' ? (
+              <label className={styles.filter}>
+                <span>Trade</span>
+                <select name="trade" defaultValue={filters.trade ?? ''}>
+                  <option value="">Any trade</option>
+                  {trades.data.data.map((c) => (
+                    <option key={c.id} value={c.slug}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {areas?.kind === 'ok' ? (
+              <label className={styles.filter}>
+                <span>Area</span>
+                <select name="area" defaultValue={filters.area ?? ''}>
+                  <option value="">Any area</option>
+                  {areas.data.data.map((l) => (
+                    <option key={l.id} value={l.slug}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {styleList?.kind === 'ok' && styleList.data.data.length > 0 ? (
+              <fieldset className={styles.filter}>
+                <legend>Style (up to 3)</legend>
+                <div className={styles.checks}>
+                  {styleList.data.data.map((s) => (
+                    <label key={s.id}>
+                      <input
+                        type="checkbox"
+                        name="style"
+                        value={s.id}
+                        defaultChecked={filters.styles.includes(s.id)}
+                      />{' '}
+                      {s.name}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ) : null}
+            {dirMeta?.rating_filter || filters.rating ? (
+              <label className={styles.filter}>
+                <span>Rating</span>
+                <select name="rating" defaultValue={filters.rating ? String(filters.rating) : ''}>
+                  <option value="">Any rating</option>
+                  <option value="3">Rated 3 or more</option>
+                  <option value="4">Rated 4 or more</option>
+                  <option value="4.5">Rated 4.5 or more</option>
+                </select>
+                <span>
+                  <input type="checkbox" name="new" value="1" defaultChecked={filters.includeNew} />{' '}
+                  Include new professionals
+                </span>
+              </label>
+            ) : null}
+            <label className={styles.filter}>
+              <span>Budget</span>
+              <select name="budget" defaultValue={filters.budget ?? ''}>
+                <option value="">Any budget</option>
+                {BUDGET_OPTIONS.map(([code, label]) => (
+                  <option key={code} value={code}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <fieldset className={styles.filter}>
+              <legend>Language</legend>
+              <div className={styles.checks}>
+                {LANGUAGE_OPTIONS.map(([code, label]) => (
+                  <label key={code}>
+                    <input
+                      type="checkbox"
+                      name="lang"
+                      value={code}
+                      defaultChecked={filters.languages.includes(code)}
+                    />{' '}
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <label className={styles.filter}>
+              <span>Replies</span>
+              <select name="replies" defaultValue={filters.replies ? String(filters.replies) : ''}>
+                <option value="">Any reply time</option>
+                <option value="24">Usually within 24 hours</option>
+                <option value="48">Usually within 48 hours</option>
+              </select>
+            </label>
+            <label className={styles.filter}>
+              <span>Your pincode (not put in the page address)</span>
+              <input
+                name="pincode"
+                inputMode="numeric"
+                pattern="[1-9][0-9]{5}"
+                maxLength={6}
+                placeholder="560034"
+                defaultValue={filters.pincode ?? ''}
+              />
+            </label>
+            <div className={styles.filterActions}>
+              <button type="submit" className={styles.apply}>
+                Show professionals
+              </button>
+              {activeFilterCount(filters) > 0 ? (
+                <button
+                  type="submit"
+                  formAction={forgetPincode.bind(null, '')}
+                  formNoValidate
+                  className={styles.more}
+                >
+                  Clear filters
+                </button>
+              ) : null}
+            </div>
+          </form>
+        ) : null}
+        {dirMeta ? (
+          <details className={styles.ordering}>
+            <summary>
+              {dirMeta.result_count} {dirMeta.result_count === 1 ? 'professional' : 'professionals'}
+              . How results are ordered
+            </summary>
+            {[...dirMeta.ordering_explained.split('\n'), ...dirMeta.filter_lines].map((line) => (
+              <p key={line}>{line}</p>
             ))}
-          </ul>
+          </details>
+        ) : null}
+        {member ? (
+          <MemberDirectory
+            request={directoryRequest({ ...filters, cursor: null }, 24)}
+            savedOn={app?.flags.mvx_saved_searches?.state === 'on'}
+            shortlistOn={app?.flags.mvx_shortlist?.state === 'on'}
+          />
+        ) : list.length === 0 ? (
+          v2 && activeFilterCount(filters) > 0 ? (
+            <EmptyState icon="people" title="No professionals match these filters">
+              Remove a filter to see more professionals.
+              {relax.map((x) =>
+                x.filter === 'pincode' ? (
+                  <form
+                    key={x.filter}
+                    action={forgetPincode.bind(null, directoryQuery(filters, null))}
+                  >
+                    <button type="submit" className={styles.more}>
+                      Remove {FILTER_WORDS[x.filter]} to see {x.count} more
+                    </button>
+                  </form>
+                ) : (
+                  <Link
+                    key={x.filter}
+                    className={styles.more}
+                    href={`/professionals?${withoutQuery(filters, x.filter)}`}
+                  >
+                    Remove {FILTER_WORDS[x.filter]} to see {x.count} more
+                  </Link>
+                ),
+              )}
+            </EmptyState>
+          ) : (
+            <EmptyState icon="people" title="No professionals listed yet">
+              Profiles appear here once a professional has passed Tatva&apos;s checks.
+            </EmptyState>
+          )
+        ) : (
+          <DirectoryCards list={list} badges={badges} firstPage={!cursor} />
         )}
-        {next ? (
-          <Link className={styles.more} href={`/professionals?cursor=${encodeURIComponent(next)}`}>
+        {!member && nextHref ? (
+          <Link className={styles.more} href={nextHref}>
             More professionals
           </Link>
         ) : null}

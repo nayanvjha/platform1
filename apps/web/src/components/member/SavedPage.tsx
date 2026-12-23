@@ -4,30 +4,51 @@ import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import { tabId, tabPanelId, Tabs } from '@tatva/ui-web/ui/Tabs';
 import { useSearchParams } from 'next/navigation';
 import { filtersFrom } from '@/lib/project-spine';
+import { SavedProfessionals } from '../directory/SavedProfessionals';
 import { BoardsHome } from './BoardsHome';
 import { SpineLibrary } from './SpineLibrary';
 import styles from './spine.module.css';
 
-type Segment = 'boards' | 'files';
+type Segment = 'boards' | 'files' | 'professionals';
+
+const LABELS: Record<Segment, string> = {
+  boards: 'Boards',
+  files: 'Project files',
+  professionals: 'Professionals',
+};
 
 /**
  * UX-08 FR-3: `/library`, called "Saved". Segments show only what has a store behind it: Boards
- * (saved ideas live on them) and Project files. Saved products and saved professionals have none
- * yet, so they are absent. UX-06 adds the project chip and "make a project from this" header here,
- * above the segments.
+ * (saved ideas live on them), Project files, and the professionals kept without a home project
+ * (HZ-08). Saved products have none yet, so they are absent. UX-06 adds the project chip and "make
+ * a project from this" header here, above the segments.
  */
-export function SavedPage({ boards, files }: { boards: boolean; files: boolean }) {
+export function SavedPage({
+  boards,
+  files,
+  professionals = false,
+}: {
+  boards: boolean;
+  files: boolean;
+  professionals?: boolean;
+}) {
   const params = useSearchParams();
   const q = new URLSearchParams(params.toString());
   const filtered = ['kind', 'source', 'made_with_ai'].some((k) => q.has(k));
-  const segment: Segment =
-    boards && !(files && (q.get('segment') === 'files' || filtered)) ? 'boards' : 'files';
-  const both = boards && files;
+  const shown: Segment[] = [
+    ...(boards ? (['boards'] as const) : []),
+    ...(files ? (['files'] as const) : []),
+    ...(professionals ? (['professionals'] as const) : []),
+  ];
+  const asked = q.get('segment') ?? (filtered ? 'files' : null);
+  const segment = shown.find((s) => s === asked) ?? shown[0];
   const body =
     segment === 'boards' ? (
       <BoardsHome embedded />
-    ) : files ? (
+    ) : segment === 'files' ? (
       <SpineLibrary initial={filtersFrom(q)} embedded />
+    ) : segment === 'professionals' ? (
+      <SavedProfessionals showEmpty />
     ) : (
       <EmptyState icon="saved" title="Nothing saved yet">
         Pictures, plans and files from your projects will collect here.
@@ -38,7 +59,7 @@ export function SavedPage({ boards, files }: { boards: boolean; files: boolean }
       <h1 id="saved-title" className="t-title-1">
         Saved
       </h1>
-      {both ? (
+      {segment && shown.length > 1 ? (
         <>
           <Tabs<Segment>
             label="Saved"
@@ -48,13 +69,10 @@ export function SavedPage({ boards, files }: { boards: boolean; files: boolean }
               window.history.pushState(
                 null,
                 '',
-                k === 'files' ? '/library?segment=files' : '/library',
+                k === shown[0] ? '/library' : `/library?segment=${k}`,
               )
             }
-            tabs={[
-              { key: 'boards', label: 'Boards' },
-              { key: 'files', label: 'Project files' },
-            ]}
+            tabs={shown.map((key) => ({ key, label: LABELS[key] }))}
           />
           <div
             role="tabpanel"

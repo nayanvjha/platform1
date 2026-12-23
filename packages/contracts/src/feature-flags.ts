@@ -231,6 +231,8 @@ export const FeatureFlagId = z.enum([
   'mvx_reviews',
   // HZ-08 (TATVA-MVP-EXPERIENCE).
   'mvx_shortlist',
+  // HZ-04 (TATVA-MVP-EXPERIENCE).
+  'mvx_portfolio_import',
   // PT-03 (TATVA-MVP-EXPERIENCE).
   'mvx_idea_source_labels',
   // PT-04 (TATVA-MVP-EXPERIENCE).
@@ -266,8 +268,18 @@ export const FeatureFlagId = z.enum([
   'mvx_home_next_step',
   // UX-07 (TATVA-MVP-EXPERIENCE).
   'mvx_project_words',
+  // HZ-06 (TATVA-MVP-EXPERIENCE).
+  'mvx_directory_v2',
+  // HZ-06 saved searches (TATVA-MVP-EXPERIENCE).
+  'mvx_saved_searches',
+  'mvx_look_search',
+  // INT-01 (TATVA-MVP-EXPERIENCE).
+  'mvx_project_context',
   // HZ-09 (TATVA-MVP-EXPERIENCE).
   'mvx_consultation',
+  // HZ-10 (TATVA-MVP-EXPERIENCE).
+  'mvx_pro_pipeline',
+  'mvx_trust_badges',
   'mvx_onboarding_intent',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
@@ -1603,11 +1615,11 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     title: 'Quotation studio',
     area: 'People and projects',
     brief: false,
-    built: false,
+    built: true,
     backing: [feature('quotation_studio')],
     requires: ['project_management'],
     testingDefault: false,
-    note: 'DQ-1 and DQ-2: a professional quotation on the project estimate: own rate library (project type, room, item), area, unit and lump-sum lines, line and document discounts, per-line GST with CGST + SGST or IGST by place of supply, design-fee alternatives, percentage milestones, financial-year numbers, expiring share links (a link never accepts). Migration 0142 and the contracts quotation engine; routes and screens not built yet. Off everywhere (seed 142).',
+    note: 'DQ-1 and DQ-2: a professional quotation on the project estimate: own rate library (project type, room, item), area, unit and lump-sum lines, line and document discounts, per-line GST with CGST + SGST or IGST by place of supply, design-fee alternatives, percentage milestones, financial-year numbers, expiring share links (a link never accepts). Server routes built (INT-04, without the PDF); screens are INT-05. Off everywhere (seed 142).',
   },
   // SMC-07 A and B.
   {
@@ -1784,6 +1796,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['project_spine'],
     testingDefault: false,
     note: 'HZ-08: a project keeps up to 10 professionals on a shortlist with a private note for project members (GET /home-projects/{id}/shortlist, PUT and DELETE .../{professionalId}), and compares 2 or 3 side by side on stored facts only (GET .../shortlist/compare?ids=): trade, areas, budget bands, languages, experience, reply time, what Tatva staff checked, published projects, the note. No score and no winner. The professional is never told who shortlisted them; nothing here is returned to a professional. Off everywhere (seed 360) until the phone walk passes. No legal gate.',
+  },
+  {
+    id: 'mvx_portfolio_import',
+    title: 'Portfolio import from a Tatva job',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_portfolio_import')],
+    testingDefault: false,
+    note: 'HZ-04: a professional imports a handed-over or closed job as a draft portfolio project (GET /professionals/me/importable-jobs, GET .../{jobId}/photos, POST /professionals/me/portfolio-projects/import); only camera photos of the job with no sign of AI are offered, and each chosen photo is copied into a new portfolio file that goes through the usual checks. Job facts on any project: area in sq ft, budget band (HZ-01 codes), scope tags (GET and PATCH .../{id}/job-facts); public "Done on Tatva" proof (GET /portfolio-projects/{id}/proof). An imported project is published only with a granted, current consent from that job\'s homeowner, whatever this switch says; a database trigger (0310) backs it. Asking for consent is portfolio_consent, which has a legal gate (counsel wording): while it is off, an imported draft cannot be published. This switch has no legal gate of its own. Off everywhere (seed 400) until the phone walk passes.',
   },
   {
     id: 'mvx_idea_source_labels',
@@ -1991,6 +2013,47 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     note: "UX-07: Project is the home, Job is work with a professional, Room design is one room, Portfolio work is a professional's past work. Part A is the server only: GET /resolve/project/{id} says which one an id is for the member asking, and answers 404 for anything they may not open. Parts B and C add the phone, web and console words. Copy only: no legal gate, no new spend. The founder confirmed the four words on 22 Dec 2026. Part C adds the web and console words. Off by default (seed 379); goes on in production only after the staging phone walk passes.",
   },
   {
+    id: 'mvx_directory_v2',
+    title: 'Directory filters and explained results',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_directory_v2')],
+    testingDefault: false,
+    note: 'HZ-06: POST /professionals/directory (a new route; GET /professionals and search are unchanged) adds hard filters for budget band, working languages, styles, measured reply time (10 or more replies) and pincode, and each card says why it is shown, its lowest typical price, its reply time and the claims Tatva staff checked. Filters exclude, never rank; the published ordering text is unchanged and nobody pays to rank. Public read, no personal data, no legal gate. Off everywhere (seed 420) until the phone and web walks pass.',
+  },
+  {
+    id: 'mvx_saved_searches',
+    title: 'Saved directory searches',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_saved_searches')],
+    testingDefault: false,
+    note: 'HZ-06: a signed-in member keeps up to 10 named directory searches (GET, POST, DELETE /me/saved-searches) holding the directory v2 filters, to run the same search again. Private to the member, never used to rank anyone, deleted with the account. Needs the directory v2 switch to be useful. Off everywhere (seed 421) until the phone walk passes. No legal gate.',
+  },
+  {
+    id: 'mvx_look_search',
+    title: 'Find professionals for this look',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_look_search')],
+    testingDefault: false,
+    note: 'INT-03: POST /professionals/for-look turns a board or a public photo into plain filters (trade, city, styles, budget band) and lists public professionals with counted reasons. City and trade filter; style and budget only order; nobody pays to rank. Nothing is sent to anyone and nothing is stored. Off everywhere (seed 422) until the phone walk passes. No legal gate.',
+  },
+  {
+    id: 'mvx_project_context',
+    title: 'Tools know the project',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_project_context')],
+    requires: ['project_spine', 'plan_generation'],
+    testingDefault: false,
+    note: 'INT-01: a tool opened for a project names it in a chip under the header and saves into it; with no project it offers "Choose a project". Gates only the chip and the prefill: GET /home-projects/{id}/context is there regardless and no older app calls it. Reads records only, no model call. No legal gate, no new spend. Off everywhere (seed 381) until the phone walk passes.',
+  },
+  {
     id: 'mvx_consultation',
     title: 'Consultation request that carries the project',
     area: 'People and projects',
@@ -1999,6 +2062,26 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_consultation')],
     testingDefault: false,
     note: "HZ-09: a homeowner sends a structured consultation request (room, size, budget band, timeline, area, mode, up to three time windows, a message of up to 500 characters) as the first message of the one conversation with a professional (POST /conversations/consultation, Idempotency-Key required; GET /conversations/{id}/consultation; POST /conversations/{id}/consultation/respond for the professional: accept a window or propose another). The message is plain text for older apps; the professional never sees the homeowner's project id. Sharing a board, plan or concept stays the existing enquiry_project_share grants (its own legal gate). Five new requests per member per day. Off everywhere (seed 361) until the phone walk passes. No legal gate of its own. In the MVP by founder decision of 22 Dec 2026, which updates MVP-D-119: the free structured enquiry only, no payment, no calendar and no meeting link made by Tatva.",
+  },
+  {
+    id: 'mvx_pro_pipeline',
+    title: 'Professional leads pipeline and response metrics',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_pro_pipeline')],
+    testingDefault: false,
+    note: 'HZ-10: a professional sees their enquiries and consultation requests in seven stages (New, Contacted, Site visit, Quote sent, Negotiating, Won, Lost) with Reply due after 24 hours (GET /professionals/me/pipeline), moves a lead by hand (PATCH /professionals/me/conversations/{id}/stage), keeps a private note of up to 500 characters (PUT .../note), and reads their own response numbers (GET /professionals/me/metrics): median first reply and reply rate in 90 and 30 day windows, hidden below 10 requests. The stage follows the facts (a reply, a sent estimate, an accepted job, a decline) unless moved by hand, and a newer fact moves it on; an accepted job is always Won. While on, the public card median covers 90 days, recomputed nightly (off restores the all-time figure at once), and the professional gets one reminder (NTF-28, copy PROPOSED) for a client waiting 48 hours. Only the owner reads it; the homeowner never sees notes. Off everywhere (seed 362) until the phone walk passes. No legal gate. Whether the reply time shows to homeowners before 10 requests exist is a founder question (default hidden, as the directory card already does).',
+  },
+  {
+    id: 'mvx_trust_badges',
+    title: 'System-granted trust badges',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_trust_badges')],
+    testingDefault: false,
+    note: 'HZ-11: badges granted and removed by the system from recorded facts (verified, COA checked, rating, reply time, accepted jobs, complete profile), each with its basis; staff may only revoke, with a 30 day hold. Off everywhere (seed 392): the thresholds (4 hours, 4.5, 10 reviews, 90 days) are estimates, not measured on Tatva data, and need the founder to confirm them.',
   },
   {
     id: 'mvx_onboarding_intent',

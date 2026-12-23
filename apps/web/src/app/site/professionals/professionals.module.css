@@ -68,3 +68,98 @@ section + .page {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* HZ-06: the directory filters, a plain GET form so the URL keeps them. */
+.filters {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--tv-space-16);
+  padding: var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+}
+
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.filter select,
+.filter input:not([type='checkbox']) {
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8) var(--tv-space-16);
+}
+
+.checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  min-height: var(--tv-target-min);
+}
+
+.filterActions {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-16);
+}
+
+.apply {
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-24);
+  border: 0;
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-action-primary-bg);
+  color: var(--tv-action-primary-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.apply:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.ordering {
+  color: var(--tv-text-secondary);
+}
+
+.ordering p {
+  margin: var(--tv-space-4) 0 0;
+}
+
+.why {
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size, var(--tv-type-small-size));
+}
+
+@media (min-width: 768px) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filters fieldset,
+  .filterActions {
+    grid-column: 1 / -1;
+  }
+}
+
+.apply:hover {
+  background: var(--tv-action-primary-bg-hover);
+}

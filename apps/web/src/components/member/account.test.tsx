@@ -111,6 +111,18 @@ describe('the side list', () => {
   });
 });
 
+describe('a professional portfolio (HZ-04)', () => {
+  it('links to the import and the requests only while each is on', async () => {
+    memberFetch.mockImplementation(() => no());
+    const hrefs = () => [...host.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    await render(<MemberAccount />);
+    expect(hrefs().some((h) => h?.includes('portfolio'))).toBe(false);
+    await render(<MemberAccount portfolioImport portfolioRequests />);
+    expect(hrefs()).toContain('/account/portfolio-import');
+    expect(hrefs()).toContain('/account/portfolio-requests');
+  });
+});
+
 describe('a small screen', () => {
   it('opens Profile only, and the others on their heads', async () => {
     vi.stubGlobal('matchMedia', () => ({

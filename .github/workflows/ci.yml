@@ -424,10 +424,32 @@ jobs:
       # at 390, 820 and 1440 px.
       - name: Job decisions and Projects on the web
         if: matrix.shard == 1
-        run: pnpm --filter @tatva/web exec playwright test e2e/job-decisions.spec.ts e2e/job-estimate.spec.ts e2e/project-spine.spec.ts --project=desktop
+        run: pnpm --filter @tatva/web exec playwright test e2e/job-decisions.spec.ts e2e/job-estimate.spec.ts e2e/consultation.spec.ts e2e/project-spine.spec.ts --project=desktop
         env:
           CI: 'true'
           SPINE_E2E: 'on'
+      # HZ-06 and HZ-08: filters, a saved search, the shortlist with undo, and compare. No secrets.
+      - name: Professional directory on the web
+        if: matrix.shard == 1
+        run: pnpm --filter @tatva/web exec playwright test e2e/directory-v2.spec.ts --project=desktop --project=mobile
+        env:
+          CI: 'true'
+          DIRECTORY_E2E: 'on'
+      # HZ-02 and HZ-04: the profile checklist and preview, a finished job turned into a portfolio
+      # project, and the client's answer to the request. No secrets.
+      - name: Profile checklist and portfolio import on the web
+        if: matrix.shard == 2
+        run: pnpm --filter @tatva/web exec playwright test e2e/profile-gate-preview.spec.ts e2e/portfolio-import.spec.ts --project=desktop --project=mobile
+        env:
+          CI: 'true'
+          SPINE_E2E: 'on'
+      # HZ-10: the professional's web home, with its switches on in the stub. No secrets.
+      - name: Professional home on the web
+        if: matrix.shard == 1
+        run: pnpm --filter @tatva/web exec playwright test e2e/pro-home.spec.ts e2e/trust-badges.spec.ts --project=desktop --project=mobile
+        env:
+          CI: 'true'
+          PRO_HOME_E2E: 'on'
 
   # 22 Dec 2026: `ai_workspace` is on in production, but no job set AI_WORKSPACE_E2E, so its specs never
   # ran here and a keyboard fault went unnoticed. Three widths; the stub API; no secrets, no paid model.
@@ -604,7 +626,7 @@ jobs:
         # The realtime spec stops the one live service every canvas spec shares, so it runs on its own,
         # last: beside canvas.spec.ts it decided by timing whether that spec saw "Saved live".
         run: |
-          pnpm --filter @tatva/web exec playwright test e2e/canvas.spec.ts e2e/canvas-collab.spec.ts e2e/canvas-interior.spec.ts e2e/canvas-board-check.spec.ts e2e/canvas-edit.spec.ts --project=desktop
+          pnpm --filter @tatva/web exec playwright test e2e/canvas.spec.ts e2e/canvas-collab.spec.ts e2e/canvas-interior.spec.ts e2e/canvas-board-check.spec.ts e2e/canvas-edit.spec.ts e2e/project-context.spec.ts --project=desktop
           pnpm --filter @tatva/web exec playwright test e2e/canvas-realtime.spec.ts --project=desktop
         env:
           CI: 'true'

@@ -330,6 +330,64 @@ describe('a published project keeps showing what was agreed', () => {
   });
 });
 
+describe('an answer while the professional acts on the same project', () => {
+  /** Resolves once a transaction of this test database waits for a row lock. */
+  async function someoneWaits() {
+    for (let i = 0; i < 200; i += 1) {
+      const [w] = await h.db.sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM pg_stat_activity
+         WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      if (w!.n > 0) return;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    throw new Error('nothing waited for a lock');
+  }
+
+  // Asking again and taking a request back hold the project, then reach for the consent. An answer
+  // takes them in the same order, so it waits its turn and both finish.
+  it.each(['withdraw', 'decline'] as const)('%s waits its turn and is kept', async (decision) => {
+    const p = await draftPortfolio(`Same moment ${decision}`);
+    const asked = PortfolioConsentOwn.parse((await ask(pro.token, p.id, jobId).expect(201)).body);
+    if (decision === 'withdraw') {
+      await decide(ho.token, asked.id, 'grant').expect(200);
+      await k.kit.patch(pro.token, p.id, { status: 'published' }).expect(200);
+    }
+    let answer!: Promise<{ status: number }>;
+    await h.db.sql.begin(async (tx) => {
+      await tx`SELECT 1 FROM portfolio_projects WHERE id = ${p.id} FOR UPDATE`;
+      answer = decide(ho.token, asked.id, decision).then((r) => ({ status: r.status }));
+      await someoneWaits();
+      await tx`SELECT 1 FROM portfolio_consents WHERE id = ${asked.id} FOR UPDATE`;
+    });
+    expect(await answer).toEqual({ status: 200 });
+    const [row] = await h.db.sql<{ status: string }[]>`
+      SELECT status FROM portfolio_consents WHERE id = ${asked.id}`;
+    expect(row!.status).toBe(decision === 'withdraw' ? 'revoked' : 'declined');
+    expect((await k.kit.detail(pro.token, p.id)).status).toBe(
+      decision === 'withdraw' ? 'hidden' : 'draft',
+    );
+  });
+
+  it('an answer that waited reads the request again: one taken back meanwhile is refused', async () => {
+    const p = await draftPortfolio('Taken back meanwhile');
+    const asked = PortfolioConsentOwn.parse((await ask(pro.token, p.id, jobId).expect(201)).body);
+    let answer!: Promise<{ status: number; body: unknown }>;
+    await h.db.sql.begin(async (tx) => {
+      await tx`SELECT 1 FROM portfolio_projects WHERE id = ${p.id} FOR UPDATE`;
+      answer = decide(ho.token, asked.id, 'grant').then((r) => ({
+        status: r.status,
+        body: r.body as unknown,
+      }));
+      await someoneWaits();
+      await tx`UPDATE portfolio_consents SET status = 'cancelled', cancelled_at = now(),
+                      cancel_reason = 'professional' WHERE id = ${asked.id}`;
+    });
+    const refused = await answer;
+    expect(refused.status).toBe(409);
+    expect(ruleOf(refused.body)).toBe('not_pending');
+  });
+});
+
 describe('who may ask and who may read', () => {
   it('asks only for the professional own job, once at a time, with every photo ready', async () => {
     const p = await draftPortfolio('Rules room');

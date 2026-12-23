@@ -32,6 +32,8 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   'NTF-16': { group: 'messages', channel: 'messages' },
   'NTF-17': { group: 'messages', channel: 'messages' },
   'NTF-18': { group: 'messages', channel: 'messages' },
+  // HZ-10: the one reminder that a client has waited 48 hours (messages group, so it can be off).
+  'NTF-28': { group: 'messages', channel: 'messages' },
   'NTF-33': { group: 'safety', channel: 'account' },
   'NTF-34': { group: 'safety', channel: 'account' },
   'NTF-35': { group: 'safety', channel: 'account' },
@@ -92,6 +94,10 @@ export function fit(text: string, max: number): string {
 
 /** The fixed sentences (main sheet push table, SRS 10202 to 10216, D-P11-05). */
 const FIXED: Readonly<Record<string, PushCopy>> = {
+  'NTF-28': {
+    title: 'A client is still waiting for your reply',
+    body: 'Open the conversation to answer.',
+  },
   'NTF-10': {
     title: 'You are verified',
     body: 'Your profile is now visible to homeowners in Gurugram.',
@@ -154,7 +160,7 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   'NTF-41': { title: 'Handover was accepted', body: 'Open Tatva to see the closed job.' },
   // HZ-05: fixed lines; never the reviewer's name, the rating or any of the words.
   'NTF-60': { title: 'You have a new review', body: 'Open Tatva to read it and reply.' },
-  'NTF-61': { title: 'A review of yours was removed', body: 'See why in Tatva.' },
+  'NTF-61': { title: 'An update on your review', body: 'See what changed in Tatva.' },
   'NTF-62': { title: 'A review dispute was decided', body: 'Open Tatva to see the result.' },
   // PT-05: fixed line; never a name or a board title.
   'NTF-65': { title: 'You were invited to a board', body: 'Open Tatva to accept or decline.' },

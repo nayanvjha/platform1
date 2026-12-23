@@ -4150,6 +4150,34 @@
                   "missing"
                 ]
               },
+              "mvx_portfolio_import": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_idea_source_labels": {
                 "type": "object",
                 "properties": {
@@ -4682,7 +4710,175 @@
                   "missing"
                 ]
               },
+              "mvx_directory_v2": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_saved_searches": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_look_search": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_project_context": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_consultation": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_pro_pipeline": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_trust_badges": {
                 "type": "object",
                 "properties": {
                   "state": {
@@ -4896,6 +5092,7 @@
                     "mvx_feed_personalise",
                     "mvx_reviews",
                     "mvx_shortlist",
+                    "mvx_portfolio_import",
                     "mvx_idea_source_labels",
                     "mvx_save_v2",
                     "mvx_board_collab",
@@ -4915,7 +5112,13 @@
                     "mvx_rights_notice",
                     "mvx_home_next_step",
                     "mvx_project_words",
+                    "mvx_directory_v2",
+                    "mvx_saved_searches",
+                    "mvx_look_search",
+                    "mvx_project_context",
                     "mvx_consultation",
+                    "mvx_pro_pipeline",
+                    "mvx_trust_badges",
                     "mvx_onboarding_intent"
                   ]
                 },
@@ -5077,6 +5280,7 @@
                     "mvx_feed_personalise",
                     "mvx_reviews",
                     "mvx_shortlist",
+                    "mvx_portfolio_import",
                     "mvx_idea_source_labels",
                     "mvx_save_v2",
                     "mvx_board_collab",
@@ -5096,7 +5300,13 @@
                     "mvx_rights_notice",
                     "mvx_home_next_step",
                     "mvx_project_words",
+                    "mvx_directory_v2",
+                    "mvx_saved_searches",
+                    "mvx_look_search",
+                    "mvx_project_context",
                     "mvx_consultation",
+                    "mvx_pro_pipeline",
+                    "mvx_trust_badges",
                     "mvx_onboarding_intent",
                     null
                   ]
@@ -5237,6 +5447,7 @@
                       "mvx_feed_personalise",
                       "mvx_reviews",
                       "mvx_shortlist",
+                      "mvx_portfolio_import",
                       "mvx_idea_source_labels",
                       "mvx_save_v2",
                       "mvx_board_collab",
@@ -5256,7 +5467,13 @@
                       "mvx_rights_notice",
                       "mvx_home_next_step",
                       "mvx_project_words",
+                      "mvx_directory_v2",
+                      "mvx_saved_searches",
+                      "mvx_look_search",
+                      "mvx_project_context",
                       "mvx_consultation",
+                      "mvx_pro_pipeline",
+                      "mvx_trust_badges",
                       "mvx_onboarding_intent"
                     ]
                   }
@@ -7062,6 +7279,38 @@
                   "additionalProperties": false
                 },
                 "maxItems": 20
+              },
+              "area_sqft": {
+                "type": "integer"
+              },
+              "budget_band": {
+                "type": "string",
+                "enum": [
+                  "under_5l",
+                  "5_to_15l",
+                  "15_to_40l",
+                  "40l_plus"
+                ]
+              },
+              "scope": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "full_home",
+                    "kitchen_only",
+                    "single_room",
+                    "renovation",
+                    "new_build",
+                    "furniture_only",
+                    "bathroom",
+                    "false_ceiling",
+                    "painting",
+                    "lighting"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 5
               }
             },
             "required": [
@@ -31052,6 +31301,21 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "minimum_missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "headline",
+                "bio",
+                "service_area",
+                "budget_band",
+                "language",
+                "cover",
+                "project_photos"
+              ]
             }
           },
           "stage": {
@@ -97272,6 +97536,35 @@
                       "plan_ids"
                     ],
                     "additionalProperties": false
+                  },
+                  "look": {
+                    "type": "object",
+                    "properties": {
+                      "portfolio_image_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "style_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "maxItems": 5
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "board",
+                          "idea",
+                          "concept"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -118457,6 +118750,18 @@
                   "locality_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "missing": {
+                    "type": "string",
+                    "enum": [
+                      "headline",
+                      "bio",
+                      "service_area",
+                      "budget_band",
+                      "language",
+                      "cover",
+                      "project_photos"
+                    ]
                   },
                   "cursor": {
                     "type": "string",
@@ -153392,6 +153697,10 @@
                   "total_paise": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "fee_option_id": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 },
                 "required": [

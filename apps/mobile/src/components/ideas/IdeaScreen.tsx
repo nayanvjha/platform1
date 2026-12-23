@@ -24,6 +24,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ApiError, NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { boardsApi, useAppFlags } from '@/lib/boards';
+import { featureOn, useFeatures } from '@/lib/features';
 import { formatDay } from '@/lib/dates';
 import { discoveryApi, lastOrderingText, usePublicRead } from '@/lib/discovery';
 import { ideasApi, makerVerifiedNow, tileUri } from '@/lib/ideas';
@@ -108,6 +109,7 @@ export function similarHref(idea: Pick<IdeaDetail, 'category' | 'locality'>) {
 export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
   const offline = useOffline();
   const flags = useAppFlags();
+  const lookOn = featureOn(useFeatures(), 'mvx_look_search');
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { state } = useAuth();
@@ -553,6 +555,20 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
             </Text>
             <Icon name="arrow-right" size={size.iconMd} color={color.textLink} />
           </Pressable>
+          {lookOn ? (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() =>
+                router.push({ pathname: '/discover/look', params: { image: idea.id } })
+              }
+              style={({ pressed }) => [styles.find, pressed && styles.pressed]}
+            >
+              <Text variant="body" tone="link" style={styles.flexShrink}>
+                Find professionals for this look
+              </Text>
+              <Icon name="arrow-right" size={size.iconMd} color={color.textLink} />
+            </Pressable>
+          ) : null}
 
           <IdeaStrip
             title={DETAIL.fromProject}

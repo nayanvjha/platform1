@@ -173,6 +173,7 @@ export class ConsultationService {
                 file_ids: [],
               },
               ...(body.project_share ? { project_share: body.project_share } : {}),
+              ...(body.look ? { look: body.look } : {}),
             },
             limits,
             gates,
@@ -192,6 +193,8 @@ export class ConsultationService {
               lock: true,
               missing: 'NOT_FOUND',
             });
+            // "edit" also admits other member roles; this write is the owner's and editors'.
+            if (head.role !== 'owner' && head.role !== 'editor') throw new ApiError('NOT_FOUND');
             if (head.archived) throw new ApiError('PROJECT_ARCHIVED');
             await tx.execute(sql`
               UPDATE home_projects

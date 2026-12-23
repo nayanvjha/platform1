@@ -72,7 +72,8 @@ describe('slugs (SEO-001)', () => {
     expect(isReservedSlug('me')).toBe(true);
     expect(isReservedSlug('search')).toBe(true);
     expect(isReservedSlug('former-sharma')).toBe(true);
-    expect(isReservedSlug('requirements')).toBe(true);
+    for (const route of ['requirements', 'register', 'look', 'checklist', 'shortlist'])
+      expect(isReservedSlug(route)).toBe(true);
     expect(isReservedSlug('sharma-interiors')).toBe(false);
   });
 });

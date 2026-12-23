@@ -203,7 +203,7 @@ describe('EC-R-10 versions (EC-011)', () => {
   });
 
   it('a failed load offers Try again', async () => {
-    mockRequest.mockRejectedValueOnce(new Error('offline'));
+    mockRequest.mockImplementation(() => Promise.reject(new Error('offline')));
     show(<RedesignVersions projectId={PROJECT} />);
     await flush();
     expect(

@@ -524,6 +524,12 @@ export class FilesService {
         ),
       );
     if (document) throw new ApiError('FILE_IN_USE', { used_as: 'verification' });
+    // HZ-03: evidence stays while a claim names it.
+    const [claim] = await this.db.db
+      .select({ id: schema.professionalClaims.id })
+      .from(schema.professionalClaims)
+      .where(eq(schema.professionalClaims.evidenceFileId, id));
+    if (claim) throw new ApiError('FILE_IN_USE', { used_as: 'claim_evidence' });
     // Scenario 2 W3.02: a recorded sample photo stays with the plan's specification record.
     const [sample] = await this.db.db
       .select({ id: schema.specSamples.id })

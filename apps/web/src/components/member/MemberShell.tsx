@@ -6,6 +6,7 @@ import type { SiteFeatures } from '@/lib/site-features';
 import { createIntents, shellItems, type MemberRole } from '@/lib/site-nav';
 import { Wordmark } from '../Wordmark';
 import { AccountMenu, InboxBell, MemberBar, MemberRail } from './MemberNav';
+import { ProLink } from './ProLink';
 import styles from './member-shell.module.css';
 
 /**
@@ -33,6 +34,8 @@ export function MemberShell({
           <Wordmark width={96} />
         </Link>
         <div className={styles.headerActions}>
+          {/* HZ-10: in the header so every width reaches it; drawn for professionals only. */}
+          {features.proPipeline ? <ProLink /> : null}
           {features.editorial ? (
             <Link href="/search" className={styles.headerIcon} aria-label="Search" prefetch={false}>
               <Icon name="search" size={20} />

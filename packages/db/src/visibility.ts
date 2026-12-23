@@ -116,23 +116,35 @@ export function imagePublicSql(
  * `pro` aliases `professionals`.
  */
 export function professionalCompleteSql(pro = 'pr'): string {
+  return `(${Object.values(profileItemSql(pro)).join('\n    AND ')})`;
+}
+
+/**
+ * Each item of the published minimum on its own, true when the profile has it, keyed by the
+ * contracts `ProfileMinimumCode`. The gate above is all of them together, so the staff filter on a
+ * missing item and the gate cannot drift. Read live: `profile_missing_items` holds the older
+ * onboarding codes, which installed apps parse strictly, and is never written with these.
+ */
+export function profileItemSql(pro = 'pr') {
   const p = alias(pro);
   const len = (col: string) =>
     `char_length(regexp_replace(coalesce(${p}.${col}, ''), '^\\s+|\\s+$', '', 'g'))`;
-  return `(${len('headline')} BETWEEN 10 AND 80
-    AND ${len('bio')} BETWEEN 80 AND 400
-    AND (EXISTS (SELECT 1 FROM professional_localities cmp_l WHERE cmp_l.professional_id = ${p}.id)
-      OR EXISTS (SELECT 1 FROM professional_pincodes cmp_pc WHERE cmp_pc.professional_id = ${p}.id))
-    AND cardinality(${p}.budget_bands) > 0
-    AND cardinality(${p}.languages) > 0
-    AND (${p}.cover_file_id IS NOT NULL OR ${p}.logo_file_id IS NOT NULL)
-    AND EXISTS (SELECT 1 FROM portfolio_projects cmp_pp
+  return {
+    headline: `${len('headline')} BETWEEN 10 AND 80`,
+    bio: `${len('bio')} BETWEEN 80 AND 400`,
+    service_area: `(EXISTS (SELECT 1 FROM professional_localities cmp_l WHERE cmp_l.professional_id = ${p}.id)
+      OR EXISTS (SELECT 1 FROM professional_pincodes cmp_pc WHERE cmp_pc.professional_id = ${p}.id))`,
+    budget_band: `cardinality(${p}.budget_bands) > 0`,
+    language: `cardinality(${p}.languages) > 0`,
+    cover: `(${p}.cover_file_id IS NOT NULL OR ${p}.logo_file_id IS NOT NULL)`,
+    project_photos: `EXISTS (SELECT 1 FROM portfolio_projects cmp_pp
                  WHERE cmp_pp.professional_id = ${p}.id AND cmp_pp.status = 'published'
                    AND cmp_pp.deleted_at IS NULL
                    AND (SELECT count(*) FROM portfolio_images cmp_pi
                           JOIN files cmp_f ON cmp_f.id = cmp_pi.file_id
                          WHERE cmp_pi.project_id = cmp_pp.id
-                           AND ${readyImageSql('cmp_pi', 'cmp_f')}) >= 3))`;
+                           AND ${readyImageSql('cmp_pi', 'cmp_f')}) >= 3)`,
+  };
 }
 
 /**

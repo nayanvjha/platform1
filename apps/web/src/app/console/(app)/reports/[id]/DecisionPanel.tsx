@@ -99,7 +99,7 @@ export function DecisionPanel({
   role: 'ops' | 'support' | 'super_admin';
   onDecided: (result: AdminReportDecisionResult, action: ReportDecisionAction) => void;
   onConflict: (line: string) => void;
-  onRestored: () => void;
+  onRestored: (status: string) => void;
 }) {
   const online = useOnline();
   const [action, setAction] = useState<ReportDecisionAction | null>(null);
@@ -194,9 +194,9 @@ export function DecisionPanel({
               AdminRestoreResult,
               text,
             )
-              .then(() => {
+              .then((r) => {
                 setRestoring(false);
-                onRestored();
+                onRestored(r.status);
               })
               .catch((err: unknown) => {
                 if (!isSignedOut(err)) setRestoreError(CASE_COPY.restoreFailed);
