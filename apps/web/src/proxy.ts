@@ -57,7 +57,9 @@ export function proxy(request: NextRequest) {
   const tokenPage =
     shareKindOf(request.nextUrl.pathname) ||
     request.nextUrl.pathname.startsWith('/reviews/') ||
-    request.nextUrl.pathname.startsWith('/shared/quote/');
+    request.nextUrl.pathname.startsWith('/shared/quote/') ||
+    // PT-05: and a board invite's.
+    request.nextUrl.pathname.startsWith('/shared/board/');
   if (surface === 'public' && tokenPage) {
     response.headers.set('Referrer-Policy', 'no-referrer');
   }

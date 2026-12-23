@@ -64,3 +64,11 @@ export const TEAM_COPY = {
   limit: 'This checklist has the most steps it can have.',
   failed: 'Something went wrong. Try again.',
 } as const;
+
+/** PT-05 (PROPOSED): a moodboard's view-only invite link on the web. */
+export const BOARD_INVITE_COPY = {
+  title: 'A moodboard shared with you',
+  body: 'Open it in the Tatva app to look at the board. You can view it, and its owner can stop the link at any time.',
+  open: 'Open in the Tatva app',
+  help: 'Nothing opens? Open this link on the phone that has the Tatva app, and sign in there first.',
+} as const;

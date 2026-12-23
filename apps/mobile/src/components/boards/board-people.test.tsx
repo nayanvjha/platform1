@@ -14,6 +14,13 @@ jest.mock('@/lib/api', () => {
   };
 });
 
+const mockShare = jest.fn((_title: string, _url: string) => Promise.resolve(true));
+const mockPublicUrl = jest.fn<string | null, [string]>();
+jest.mock('@/lib/share', () => ({
+  shareLink: (title: string, url: string) => mockShare(title, url),
+  publicUrl: (path: string) => mockPublicUrl(path),
+}));
+
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
@@ -141,5 +148,25 @@ describe('BoardPeople part 2 (PT-05)', () => {
       screen.getByText('Start a conversation with a professional first, then add them here.'),
     ).toBeTruthy();
     expect(screen.queryByTestId('board-people-add-designer')).toBeNull();
+  });
+
+  it.each([
+    ['https://web.test/shared/board/tok-1', 'https://web.test/shared/board/tok-1'],
+    [null, 'tatva://boards/join/tok-1'],
+  ])('shares the link as a web address, or the app one without it (%s)', async (web, sent) => {
+    mockShare.mockClear();
+    mockPublicUrl.mockReturnValue(web);
+    mockRequest.mockImplementation((path, opts) =>
+      Promise.resolve(
+        opts?.method === 'POST' && path.endsWith('invite-link')
+          ? { token: 'tok-1', expires_at: '2027-01-01T00:00:00Z' }
+          : members('owner', [OWNER]),
+      ),
+    );
+    await show();
+    fireEvent.press(screen.getByTestId('board-people-link'));
+    await flush();
+    expect(mockPublicUrl).toHaveBeenCalledWith('/shared/board/tok-1');
+    expect(mockShare).toHaveBeenCalledWith(expect.any(String), sent);
   });
 });
