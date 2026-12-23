@@ -1,7 +1,10 @@
 import { ProfessionalClaim, ProfessionalClaimList } from '@tatva/contracts';
+import { type DbHandle, schema } from '@tatva/db';
 import { connectAs } from '@tatva/db/testing';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ProfessionalClaimsService } from '../src/modules/professionals/professional-claims.service';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
 import { ADMIN_ORIGIN, staffSession } from './staff-session';
@@ -11,12 +14,15 @@ import { verificationKit } from './verification';
  * HZ-03 verification v2: claims with evidence states. A professional declares or submits; only a
  * staff decision verifies (FR-2), and the database refuses a verified row without staff or a
  * worker write. A changed verified value goes back to submitted (FR-7). TEST FIXTURES only.
+ * The member route runs here with the grants it has in production (`tatva_app`): the harness connects
+ * as the owner, which hid that the API could not save any claim (0402).
  */
 let h: Harness;
 let kit: ReturnType<typeof verificationKit>;
 let ops: string;
 let pro: { token: string; userId: string; proId: string };
 let caseId: string;
+let appSql: ReturnType<typeof connectAs>;
 const server = () => h.app.getHttpServer();
 const setting = (key: string, value: unknown) =>
   h.db
@@ -38,6 +44,13 @@ const claim = async (kind: string) =>
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 8 });
   kit = verificationKit(h, '92320');
+  appSql = connectAs(h.db.url, 'tatva_app');
+  const asApp: DbHandle = {
+    sql: appSql,
+    db: drizzle(appSql, { schema }),
+    close: () => appSql.end(),
+  };
+  Object.assign(h.app.get(ProfessionalClaimsService), { db: asApp });
   ops = await staffSession(h, 'ops-claims@tatva.test', 'ops');
   await setting('features.mvx_pro_claims', { enabled: true });
   const a = await kit.professional('TEST Claims Architect', { primary: 'architects' });
@@ -51,6 +64,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (h) await setting('features.mvx_pro_claims', { enabled: false });
+  await appSql?.end();
   await h?.close();
 });
 
@@ -122,7 +136,12 @@ describe('HZ-03 professional claims', () => {
 
   it('a changed verified value goes back to submitted (FR-7); resubmitting a rejected one too', async () => {
     await put({ kind: 'coa', value: 'CA/2020/54321' }).expect(200);
-    expect(await claim('coa')).toMatchObject({ state: 'submitted', value: 'CA/2020/54321' });
+    const changed = await claim('coa');
+    expect(changed).toMatchObject({ state: 'submitted', value: 'CA/2020/54321', decided_on: null });
+    const [old] = await h.db.sql<{ staff: string | null; at: string | null }[]>`
+      SELECT decided_by_staff_id AS staff, decided_at AS at
+        FROM professional_claims WHERE id = ${changed.id}`;
+    expect(old).toEqual({ staff: null, at: null });
     await put({ kind: 'gstin', value: '27AAPFU0939F1ZV', submit: true }).expect(200);
     expect((await claim('gstin')).state).toBe('submitted');
   });
@@ -175,6 +194,9 @@ describe('HZ-03 professional claims', () => {
     await expect(
       h.db.sql`UPDATE professional_claims SET state = 'verified' WHERE id = ${coa.id}`,
     ).rejects.toThrow(/professional_claims_verified_by_staff_ck/);
+    await expect(
+      appSql`UPDATE professional_claims SET decided_at = now() WHERE id = ${coa.id}`,
+    ).rejects.toThrow(/permission denied/);
     const worker = connectAs(h.db.url, 'tatva_worker');
     try {
       await expect(

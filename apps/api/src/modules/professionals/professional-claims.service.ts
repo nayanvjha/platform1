@@ -10,7 +10,7 @@ import {
   claimValueIssue,
 } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
@@ -155,18 +155,16 @@ export class ProfessionalClaimsService {
             .for('update');
       const cur = existing[0];
       if (!cur) {
-        await tx.insert(t).values({
-          professionalId: row.id,
-          kind: body.kind,
-          value,
-          state: claimStateAfterSave(null, value, body.submit === true),
-          evidenceFileId: body.evidence_file_id ?? null,
-        });
+        // Only the columns the API role may write (0214): the query builder names every column of the
+        // table, the staff ones too, and the database then refuses the whole row.
+        await tx.execute(sql`
+          INSERT INTO professional_claims (professional_id, kind, value, state, evidence_file_id)
+          VALUES (${row.id}, ${body.kind}, ${value},
+                  ${claimStateAfterSave(null, value, body.submit === true)}, ${body.evidence_file_id ?? null})`);
         return;
       }
       // The same value already verified stays verified: nothing to resubmit.
       if (cur.value === value && cur.state === 'verified') return;
-      const changed = cur.value !== value;
       let resubmit: ReturnType<typeof nextResubmit> = null;
       if (cur.state === 'rejected') {
         resubmit = nextResubmit(cur.resubmitCount, cur.resubmitSince, new Date());
@@ -176,10 +174,9 @@ export class ProfessionalClaimsService {
         .update(t)
         .set({
           value,
-          // FR-7: a changed value waits for a staff check again, and the old decision is cleared,
-          // so no stale staff decision can stand behind a later `verified`.
+          // FR-7: a changed value waits for a staff check again. The database clears the old
+          // decision (0402), so no stale staff decision can stand behind a later `verified`.
           state: claimStateAfterSave(cur, value, body.submit === true),
-          ...(changed ? { decidedByStaffId: null, decidedAt: null, reasonCode: null } : {}),
           evidenceFileId: body.evidence_file_id ?? cur.evidenceFileId,
           ...resubmit,
           updatedAt: new Date(),
