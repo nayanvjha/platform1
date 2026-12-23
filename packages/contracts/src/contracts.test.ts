@@ -410,6 +410,7 @@ describe('openapi', () => {
       '/me/removals',
       '/me/removals/{id}/appeal',
       '/me/removals/{id}/counter-notice',
+      '/me/rights-cases',
       '/me/supplier-enquiries',
       '/me/supplier-enquiries/{id}',
       '/me/supplier-enquiries/{id}/replies',

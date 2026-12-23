@@ -62,6 +62,30 @@ export type MemberRemoval = z.infer<typeof MemberRemoval>;
 export const MemberRemovalList = z.object({ data: z.array(MemberRemoval) }).strict();
 export type MemberRemovalList = z.infer<typeof MemberRemovalList>;
 
+/**
+ * `GET /me/rights-cases` (PT-10 FR-6, behind `mvx_rights_notice`): open complaints about who owns
+ * something of the member's, which `POST /me/removals/{id}/counter-notice` answers once. It says what
+ * the content is and since when, and never that a named person complained, what they wrote or claimed,
+ * or how to reach them.
+ */
+export const MemberRightsCase = z
+  .object({
+    /** The id the counter-notice takes. */
+    id,
+    content: MemberDecisionContent.extract(['photo', 'project', 'board']),
+    /** The member's own project or board title, when there is one. */
+    title: z.string().nullable(),
+    received_at: isoInstant,
+    /** When the member answered; null while they still can. */
+    answered_at: isoInstant.nullable(),
+  })
+  .strict();
+export type MemberRightsCase = z.infer<typeof MemberRightsCase>;
+
+/** Those still waiting for an answer first, then the newest; at most 100. */
+export const MemberRightsCaseList = z.object({ data: z.array(MemberRightsCase) }).strict();
+export type MemberRightsCaseList = z.infer<typeof MemberRightsCaseList>;
+
 export const RequestAppeal = z
   .object({ reason: z.string().trim().min(1).max(APPEAL_REASON_MAX) })
   .strict();

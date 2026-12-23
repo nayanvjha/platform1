@@ -227,9 +227,10 @@ export type RightsNoticeReceived = z.infer<typeof RightsNoticeReceived>;
 export const RIGHTS_NOTICE_RECEIVED_MESSAGE = 'We have received your notice.';
 
 /** `POST /me/removals/{id}/counter-notice`: the publisher answers a rights notice once. */
+export const COUNTER_NOTICE_MAX = 2000;
 export const CounterNotice = z
   .object({
-    text: z.string().trim().min(1).max(2000),
+    text: z.string().trim().min(1).max(COUNTER_NOTICE_MAX),
     statement: z.literal(true),
   })
   .strict();

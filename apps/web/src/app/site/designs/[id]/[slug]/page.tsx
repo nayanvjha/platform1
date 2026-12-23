@@ -10,11 +10,13 @@ import { SaveToProject } from '@/components/collections/SaveToProject';
 import { ShareButton } from '@/components/collections/ShareButton';
 import { ViewBeacon } from '@/components/collections/ViewBeacon';
 import styles from '@/components/collections/collections.module.css';
+import { ReportHere } from '@/components/community/ReportHere';
 import { SiteImage } from '@/components/images/SiteImage';
 import { DeclaredAiLabel } from '@/components/site/DeclaredAiLabel';
 import { cspNonce } from '@/lib/public-pages';
 import { publicOrigin } from '@/lib/public-api';
 import { designGraph, serializeJsonLd } from '@/lib/seo';
+import { signedIn } from '@/lib/signed-in';
 import { siteFeatures } from '@/lib/site-features';
 import { siteMetadata } from '@/lib/site-meta';
 import { designPath, FAMILY_TITLES, readItem } from '@/lib/web-collections';
@@ -55,6 +57,15 @@ export default async function DesignPage({ params }: P) {
   const { id, slug } = await params;
   const d = await load(id, slug);
   const f = await siteFeatures();
+  // PT-10: members report a design here, as on the phone: ours as a design, a professional's as the
+  // photo behind it. A Tatva AI concept made for a collection has no report target of its own yet.
+  const reportable =
+    d.item.source === 'library'
+      ? ({ type: 'library_design', id: d.item.design_id } as const)
+      : d.item.source === 'professional' && d.item.portfolio_image_id
+        ? ({ type: 'portfolio_image', id: d.item.portfolio_image_id } as const)
+        : null;
+  const report = (await signedIn(f)) ? reportable : null;
   const path = designPath(id, d.item.slug);
   const node =
     d.nodes.find((n) => !n.path.startsWith('styles/') && !n.path.startsWith('colours/')) ??
@@ -135,6 +146,7 @@ export default async function DesignPage({ params }: P) {
           <SaveToProject itemId={d.item.id} title={d.item.title} />
         ) : null}
         <ShareButton url={`${publicOrigin()}${path}`} title={d.item.title} target="design" />
+        {report ? <ReportHere target={report} /> : null}
       </div>
       {d.spec.length ? (
         <section aria-labelledby="spec-title">

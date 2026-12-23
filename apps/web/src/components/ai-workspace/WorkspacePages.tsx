@@ -81,6 +81,7 @@ import {
 } from './studio-ux';
 import { VersionList, type VersionActions } from './VersionList';
 import Link from 'next/link';
+import { ReportBlock } from '@/components/community/ReportBlock';
 import { buttonClass } from '@/components/ui/button-class';
 import { newBriefFromReading } from '@/components/ai-helpers/paths';
 import { useDesignStatuses } from './DesignStatusChip';
@@ -1331,6 +1332,10 @@ export function ProjectWorkspace({
             {t('ws.canvas.keep')}
           </Button>
         )
+      ) : null}
+      {/* PT-10: report the Tatva AI picture on show, as on the phone. */}
+      {sel.image?.ai && saveOutput ? (
+        <ReportBlock key={saveOutput} target={{ type: 'ai_output', id: saveOutput }} />
       ) : null}
       {recordsOn && baseVersion?.made_with_ai && review !== 'held' ? (
         <UseInProject

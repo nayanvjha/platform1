@@ -116,3 +116,44 @@ export function appealProblemText(code: string | null): string {
   if (code === 'RATE_LIMITED') return DECISIONS.tooMany;
   return DECISIONS.sendFailed;
 }
+
+/**
+ * PT-10 (FR-6), member side: a complaint about who owns something of the member's, and their one
+ * answer to it (a counter-notice), the same words on the phone and the web.
+ *
+ * AWAITING LEGAL REVIEW: every line below, the statement above all, waits for counsel (CQ-05, CQ-07).
+ * `mvx_rights_notice` stays off until the wording is signed. It never says who complained.
+ */
+export const RIGHTS_CASES = {
+  heading: 'Waiting for your answer',
+  intro:
+    'We received a complaint about who owns something of yours. You can answer once. Our team reads your answer with the complaint.',
+  received: (day: string) => `Received on ${day}`,
+  answered: (day: string) => `You answered on ${day}. Our team is looking at it.`,
+  empty: 'Nothing is waiting for your answer.',
+  emptyBody: 'If someone tells us that something of yours belongs to them, you can answer here.',
+  failed: "We couldn't load the complaints waiting for your answer.",
+  answer: 'Answer this',
+  sheetTitle: 'Your answer',
+  note: 'You can answer once, so say everything that matters: who made it, when, and what lets you show it.',
+  text: 'Why is this yours to show?',
+  textHelper: 'Only our team reads this here.',
+  statement: 'What I have written is true, and I have the right to show this.',
+  needWords: 'Write a few words first.',
+  needStatement: 'Tick the box to confirm this first.',
+  sent: 'Sent. Our team will read it.',
+  exists: 'You have already answered this.',
+  closed: 'This has been decided, so it can no longer be answered.',
+  sendFailed: DECISIONS.sendFailed,
+} as const;
+
+/** What to say when an answer to a rights case is refused, by the API's error code. */
+export function counterNoticeProblemText(code: string | null): string {
+  if (code === 'COUNTER_NOTICE_EXISTS') return RIGHTS_CASES.exists;
+  if (code === 'REMOVAL_RESOLVED' || code === 'NOT_FOUND') return RIGHTS_CASES.closed;
+  if (code === 'RATE_LIMITED') return DECISIONS.tooMany;
+  return RIGHTS_CASES.sendFailed;
+}
+/** Refusals after which the case cannot be answered any more: the list is read again. */
+export const counterNoticeSettled = (code: string | null): boolean =>
+  code === 'COUNTER_NOTICE_EXISTS' || code === 'REMOVAL_RESOLVED' || code === 'NOT_FOUND';

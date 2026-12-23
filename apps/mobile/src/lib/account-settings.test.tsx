@@ -163,15 +163,13 @@ describe('A-09 homeowner', () => {
     expect(screen.queryByLabelText(/Blocked people, /)).toBeNull();
   });
 
-  it('Decisions about your content is there only while the switch is on, for both roles (PT-10)', async () => {
-    const answer = (on: boolean) => ({
+  it('Decisions about your content is there only while either of its switches is on, for both roles (PT-10)', async () => {
+    const answer = (on: string | null) => ({
       'GET /app/features': () =>
-        Promise.resolve({
-          flags: on ? { mvx_moderation_appeals: { state: 'on', missing: [] } } : {},
-        }),
+        Promise.resolve({ flags: on ? { [on]: { state: 'on', missing: [] } } : {} }),
     });
     for (const me of [baseMe, proMe]) {
-      for (const on of [false, true]) {
+      for (const on of [null, 'mvx_moderation_appeals', 'mvx_rights_notice']) {
         serve(me, answer(on));
         await act(() => refreshFeatures());
         const { unmount } = show(<AccountScreen />);
@@ -181,7 +179,7 @@ describe('A-09 homeowner', () => {
         unmount();
       }
     }
-    expect(mockPush.mock.calls).toEqual([['/account/decisions'], ['/account/decisions']]);
+    expect(mockPush.mock.calls).toEqual(Array(4).fill(['/account/decisions']));
     act(() => resetFeatures());
   });
 

@@ -372,6 +372,7 @@ describe('route coverage', () => {
       'GET /api/v1/me/projects session',
       'GET /api/v1/me/questions session',
       'GET /api/v1/me/removals session',
+      'GET /api/v1/me/rights-cases session',
       'GET /api/v1/me/saved-professionals session',
       'GET /api/v1/me/saved-searches session',
       'GET /api/v1/me/supplier-enquiries session',

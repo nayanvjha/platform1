@@ -6,6 +6,7 @@ import {
   AdminAppealList,
   AppealRequested,
   MemberRemovalList,
+  MemberRightsCaseList,
   ModerationCaseList,
   ModerationCasesQuery,
   RequestAppeal,
@@ -54,6 +55,22 @@ export function registerModerationAppeals(
     security: session,
     responses: {
       200: ok('OK, newest first', mine),
+      401: error('Signed out'),
+      404: error('Switched off'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/me/rights-cases',
+    operationId: 'listMyRightsCases',
+    summary: 'Open complaints about who owns my content, to answer once (PT-10 FR-6)',
+    tags: ['Safety'],
+    security: session,
+    responses: {
+      200: ok(
+        'OK, those waiting for an answer first',
+        registry.register('MemberRightsCaseList', MemberRightsCaseList),
+      ),
       401: error('Signed out'),
       404: error('Switched off'),
     },

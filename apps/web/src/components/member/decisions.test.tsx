@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { MemberRemoval } from '@tatva/contracts';
-import { DECISIONS } from '@tatva/core';
+import type { MemberRemoval, MemberRightsCase } from '@tatva/contracts';
+import { DECISIONS, RIGHTS_CASES } from '@tatva/core';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,9 +35,9 @@ let onAppeal: Reply;
 let root: Root;
 let host: HTMLElement;
 const settle = () => new Promise<void>((r) => setTimeout(r, 0));
-const show = () =>
+const show = (props: { decisions?: boolean; rights?: boolean } = {}) =>
   act(() => {
-    root.render(<DecisionsPage />);
+    root.render(<DecisionsPage {...props} />);
     return settle();
   });
 const press = (name: string) =>
@@ -119,5 +119,74 @@ describe('decisions about my content', () => {
     list = { ok: true, status: 200, data: { data: [] } };
     await press(DECISIONS.retry);
     expect(host.textContent).toContain(DECISIONS.empty);
+  });
+});
+
+describe('complaints waiting for my answer (PT-10 FR-6)', () => {
+  const open = (over: Partial<MemberRightsCase> = {}): MemberRightsCase => ({
+    id: ID,
+    content: 'project',
+    title: 'TEST Hall',
+    received_at: '2026-12-20T20:00:00.000Z',
+    answered_at: null,
+    ...over,
+  });
+  let cases: Reply;
+  let onAnswer: Reply;
+  beforeEach(() => {
+    cases = { ok: true, status: 200, data: { data: [open()] } };
+    onAnswer = { ok: true, status: 200, data: {} };
+    memberFetch.mockImplementation((path, _s, init) =>
+      Promise.resolve(
+        init?.method === 'POST' ? onAnswer : path === '/me/rights-cases' ? cases : list,
+      ),
+    );
+  });
+  const posts = () => memberFetch.mock.calls.filter((c) => c[2]?.method === 'POST');
+
+  it('needs words and the ticked statement, then sends one answer', async () => {
+    await show({ rights: true, decisions: false });
+    expect(memberFetch.mock.calls.map((c) => c[0])).toEqual(['/me/rights-cases']);
+    expect(host.textContent).toContain('Your project, TEST Hall');
+    expect(host.textContent).toContain('Received on 21 Dec 2026');
+    await press(RIGHTS_CASES.answer);
+    type(' TEST I built it ');
+    await press(DECISIONS.send);
+    expect(document.querySelector('[role="alert"]')!.textContent).toBe(RIGHTS_CASES.needStatement);
+    expect(posts()).toEqual([]);
+    act(() => document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+    cases = {
+      ok: true,
+      status: 200,
+      data: { data: [open({ answered_at: '2026-12-23T10:00:00.000Z' })] },
+    };
+    await press(DECISIONS.send);
+    expect(posts().map((c) => [c[0], c[2]!.body])).toEqual([
+      [`/me/removals/${ID}/counter-notice`, { text: 'TEST I built it', statement: true }],
+    ]);
+    expect(host.textContent).toContain('You answered on 23 Dec 2026');
+    expect(host.textContent).not.toContain(RIGHTS_CASES.answer);
+  });
+
+  it('keeps the words when refused, and says why', async () => {
+    onAnswer = { ok: false, status: 409, code: 'COUNTER_NOTICE_EXISTS' };
+    await show({ rights: true });
+    await press(RIGHTS_CASES.answer);
+    type('TEST words');
+    act(() => document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+    await press(DECISIONS.send);
+    expect(document.querySelector('[role="alert"]')!.textContent).toBe(RIGHTS_CASES.exists);
+    expect(document.querySelector('textarea')!.value).toBe('TEST words');
+  });
+
+  it('one part failing or switched off never hides the other', async () => {
+    cases = { ok: false, status: 500, code: 'INTERNAL' };
+    await show({ rights: true });
+    expect(host.textContent).toContain(RIGHTS_CASES.failed);
+    expect(host.textContent).toContain('Your photo in TEST Kitchen');
+    cases = { ok: false, status: 404, code: 'NOT_FOUND' };
+    await press(DECISIONS.retry);
+    expect(host.textContent).not.toContain(RIGHTS_CASES.failed);
+    expect(host.textContent).toContain('Your photo in TEST Kitchen');
   });
 });

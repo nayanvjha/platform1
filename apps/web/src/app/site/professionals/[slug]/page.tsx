@@ -30,6 +30,7 @@ import {
   loadProfilePage,
   loadReviews,
 } from '@/lib/public-pages';
+import { signedIn } from '@/lib/signed-in';
 import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 import {
   NOT_AVAILABLE_TITLE,
@@ -111,6 +112,8 @@ export default async function ProfilePage({ params }: Params) {
   // HZ-09: only while `mvx_consultation` is on; else the page is exactly as before.
   const [features, app, jar] = await Promise.all([siteFeatures(), readAppFeatures(), cookies()]);
   const consultation = features.consultation === true;
+  // PT-10: members report the person or a review here, as on the phone.
+  const member = await signedIn(features);
   // HZ-08: signed-in members only, while `mvx_shortlist` is on.
   const shortlist =
     features.memberShell &&
@@ -209,7 +212,7 @@ export default async function ProfilePage({ params }: Params) {
             limit={v2 ? 6 : undefined}
           />
           {/* HZ-05: reviews show whenever their own switch is on (the route answers). */}
-          <ReviewsSection reviews={reviews} />
+          <ReviewsSection reviews={reviews} canReport={member} />
           {v2 ? null : <VerificationSection verification={p.verification} />}
           <ActionCard
             href={open}
@@ -220,7 +223,12 @@ export default async function ProfilePage({ params }: Params) {
             outlined
             heading
           />
-          {v2 ? <ReportAndHelp appHref={open} /> : null}
+          {v2 || member ? (
+            <ReportAndHelp
+              appHref={open}
+              person={member ? { id: p.id, name: p.display_name } : null}
+            />
+          ) : null}
         </div>
       </div>
       {desktop ? null : <ActionBar href={open} firstName={first} />}

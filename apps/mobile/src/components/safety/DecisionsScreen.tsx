@@ -17,6 +17,7 @@ import { TextField } from '@/components/TextField';
 import { api, ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { color, size, space } from '@/theme';
+import { RightsCases } from './RightsCases';
 
 const decisionsApi = {
   list: () => api.request('/me/removals', { schema: MemberRemovalList }),
@@ -32,7 +33,7 @@ const decisionsApi = {
  * PT-10 part 3 (FR-7): what our team hid or removed of the member's own, why in one plain sentence,
  * and the one second look each decision allows. Never who reported it. A refusal keeps the words.
  */
-export function DecisionsScreen() {
+function DecisionList() {
   const offline = useOffline();
   const [items, setItems] = useState<MemberRemoval[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -58,7 +59,7 @@ export function DecisionsScreen() {
   const reload = () => setAttempt((a) => a + 1);
 
   return (
-    <PushedScreen title={DECISIONS.title}>
+    <>
       {items === null && failed ? (
         <ErrorState
           title={DECISIONS.failed}
@@ -108,6 +109,26 @@ export function DecisionsScreen() {
         </>
       )}
       <AppealSheet decision={asking} onClose={() => setAsking(null)} onSettled={reload} />
+    </>
+  );
+}
+
+/**
+ * "Decisions about your content" (PT-10): complaints waiting for the member's answer
+ * (`mvx_rights_notice`) above what our team decided (`mvx_moderation_appeals`). Each part has its own
+ * switch and its own read, so one never hides the other.
+ */
+export function DecisionsScreen({
+  decisions = true,
+  rights = false,
+}: {
+  decisions?: boolean;
+  rights?: boolean;
+}) {
+  return (
+    <PushedScreen title={DECISIONS.title}>
+      {rights ? <RightsCases alone={!decisions} /> : null}
+      {decisions ? <DecisionList /> : null}
     </PushedScreen>
   );
 }

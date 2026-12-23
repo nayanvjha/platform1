@@ -124,7 +124,7 @@ export function MemberAccount({
   portfolioImport?: boolean;
   /** HZ-04: "Portfolio requests", while `portfolio_consent` is on. */
   portfolioRequests?: boolean;
-  /** PT-10 part 3: "Decisions about your content", while `mvx_moderation_appeals` is on. */
+  /** PT-10 part 3: "Decisions about your content", while `mvx_moderation_appeals` or `mvx_rights_notice` is on. */
   decisions?: boolean;
 }) {
   const [me, setMe] = useState<Me | null>(null);

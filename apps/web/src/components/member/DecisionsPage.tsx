@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import { RowSkeleton } from './NotificationsList';
+import { RightsCases } from './RightsCases';
 import styles from './decisions.module.css';
 
 const day = (iso: string) =>
@@ -28,12 +29,11 @@ const day = (iso: string) =>
  * PT-10 part 3 (FR-7) on the web: what our team hid or removed of the member's own, why in one plain
  * sentence, and the one second look each decision allows. Never who reported it.
  */
-export function DecisionsPage() {
+function DecisionList({ onSaid }: { onSaid: (said: string) => void }) {
   const [items, setItems] = useState<MemberRemoval[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
   const [asking, setAsking] = useState<MemberRemoval | null>(null);
-  const [said, setSaid] = useState('');
   useEffect(() => {
     let live = true;
     void memberFetch('/me/removals', MemberRemovalList).then((r) => {
@@ -49,13 +49,7 @@ export function DecisionsPage() {
   const reload = () => setTick((t) => t + 1);
 
   return (
-    <section className={styles.page} aria-labelledby="decisions-title">
-      <h1 id="decisions-title" className="t-title-1">
-        {DECISIONS.title}
-      </h1>
-      <p role="status" className={said ? styles.muted : 'visually-hidden'}>
-        {said}
-      </p>
+    <>
       {items === null && failed ? (
         <EmptyState icon="status-attention" title={DECISIONS.failed} headingLevel={2}>
           <button type="button" className={buttonClass('secondary')} onClick={reload}>
@@ -101,12 +95,39 @@ export function DecisionsPage() {
             decision={asking}
             onSettled={reload}
             onSent={() => {
-              setSaid(DECISIONS.sent);
+              onSaid(DECISIONS.sent);
               setAsking(null);
             }}
           />
         ) : null}
       </Sheet>
+    </>
+  );
+}
+
+/**
+ * "Decisions about your content" (PT-10): complaints waiting for the member's answer
+ * (`mvx_rights_notice`) above what our team decided (`mvx_moderation_appeals`). Each part has its own
+ * switch and its own read, so one never hides the other.
+ */
+export function DecisionsPage({
+  decisions = true,
+  rights = false,
+}: {
+  decisions?: boolean;
+  rights?: boolean;
+}) {
+  const [said, setSaid] = useState('');
+  return (
+    <section className={styles.page} aria-labelledby="decisions-title">
+      <h1 id="decisions-title" className="t-title-1">
+        {DECISIONS.title}
+      </h1>
+      <p role="status" className={said ? styles.muted : 'visually-hidden'}>
+        {said}
+      </p>
+      {rights ? <RightsCases alone={!decisions} day={day} onSaid={setSaid} /> : null}
+      {decisions ? <DecisionList onSaid={setSaid} /> : null}
     </section>
   );
 }

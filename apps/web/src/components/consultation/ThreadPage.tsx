@@ -4,6 +4,7 @@ import type { ConsultationRequest, ConversationDetail, Message } from '@tatva/co
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styles from '../plan-studio/studio.module.css';
 import { DECLINE_REASON_LABEL } from '@tatva/core';
+import { ReportBlock } from '@/components/community/ReportBlock';
 import { AnswerForm } from './AnswerForm';
 import { ThreadLook } from './LookCard';
 import { ProTools } from './ProTools';
@@ -89,6 +90,14 @@ export function ThreadPage({
     };
   }, [load]);
 
+  /** After a report or a block: the messages, and whether the thread still takes a reply. */
+  async function refresh() {
+    empties.current = 0;
+    await load();
+    const d = await threadApi.detail(conversationId);
+    if (d.ok) setDetail(d.data);
+  }
+
   async function showEarlier() {
     if (!earlier) return;
     const r = await threadApi.messages(conversationId, earlier);
@@ -116,6 +125,16 @@ export function ThreadPage({
 
   const name = detail ? counterpartName(detail) : null;
   const pro = detail?.counterpart.kind === 'homeowner';
+  // PT-10: report or block the other person, or one message, as on the phone. Read again after either.
+  const safety =
+    detail && !detail.counterpart.is_former_member
+      ? {
+          block: { conversation_id: conversationId },
+          name: name ?? CONSULT_COPY.them,
+          onBlocked: () => void refresh(),
+          onReported: () => void refresh(),
+        }
+      : null;
   if (msgs === 'gone')
     return (
       <main className={styles.accountPage} data-testid="thread">
@@ -126,6 +145,9 @@ export function ThreadPage({
   return (
     <main className={styles.accountPage} data-testid="thread">
       <h1 className={styles.display}>{name ?? CONSULT_COPY.threadTitle}</h1>
+      {safety ? (
+        <ReportBlock target={{ type: 'user', conversation_id: conversationId }} {...safety} />
+      ) : null}
       {request ? (
         <section aria-labelledby="request-title" data-testid="consult-card">
           <h2 id="request-title">{CONSULT_COPY.cardTitle}</h2>
@@ -178,6 +200,9 @@ export function ThreadPage({
                 </span>
               )}
               <MessageLine message={m} conversationId={conversationId} plans={plans} />
+              {safety && m.sender === 'counterpart' && !m.hidden ? (
+                <ReportBlock target={{ type: 'message', id: m.id }} {...safety} />
+              ) : null}
             </li>
           ))}
         </ul>

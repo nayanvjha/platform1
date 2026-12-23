@@ -258,8 +258,10 @@ function AccountSettings({ me }: { me: Me }) {
         />,
       ]
     : null;
-  // PT-10 part 3: what our team hid or removed, and the one second look.
-  const decisionsRow = featureOn(features, 'mvx_moderation_appeals') ? (
+  // PT-10: what our team hid or removed, the one second look, and complaints waiting for an answer.
+  const decisionsOn =
+    featureOn(features, 'mvx_moderation_appeals') || featureOn(features, 'mvx_rights_notice');
+  const decisionsRow = decisionsOn ? (
     <ListRow
       title={DECISIONS.row}
       dense={pro}

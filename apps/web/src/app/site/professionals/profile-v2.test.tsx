@@ -95,6 +95,19 @@ describe('HZ-07 sections', () => {
     const out = html(<ReportAndHelp appHref="tatva://professionals/x" />);
     expect(out).toContain('href="tatva://professionals/x"');
     expect(out).toContain('href="/help"');
+    expect(out).not.toContain('Report or block');
+  });
+
+  it('a signed-in member reports the person and each review on the page (PT-10)', () => {
+    const out = html(
+      <ReportAndHelp appHref="tatva://professionals/x" person={{ id: 'p1', name: 'TEST Asha' }} />,
+    );
+    expect(out).not.toContain('href="tatva://professionals/x"');
+    expect(out).toContain('Report or block');
+    expect(html(<ReviewsSection reviews={reviewsOf(5, 5)} />)).not.toContain('Report this review');
+    expect(
+      html(<ReviewsSection reviews={reviewsOf(5, 5)} canReport />).match(/Report this review/g),
+    ).toHaveLength(5);
   });
 });
 

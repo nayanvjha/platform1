@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import type { MemberRemoval } from '@tatva/contracts';
-import { DECISIONS } from '@tatva/core';
+import type { MemberRemoval, MemberRightsCase } from '@tatva/contracts';
+import { DECISIONS, RIGHTS_CASES } from '@tatva/core';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/Overlays';
 import { DecisionsScreen } from '@/components/safety/DecisionsScreen';
@@ -60,11 +60,11 @@ const flush = () =>
   act(async () => {
     for (let i = 0; i < 12; i += 1) await Promise.resolve();
   });
-const show = async () => {
+const show = async (props: { decisions?: boolean; rights?: boolean } = {}) => {
   render(
     <SafeAreaProvider initialMetrics={metrics}>
       <ToastProvider>
-        <DecisionsScreen />
+        <DecisionsScreen {...props} />
       </ToastProvider>
     </SafeAreaProvider>,
   );
@@ -128,4 +128,93 @@ it('has an empty state, and a failed state that tries again', async () => {
   fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
   await flush();
   expect(screen.getByText(DECISIONS.empty)).toBeTruthy();
+});
+
+describe('complaints waiting for my answer (PT-10 FR-6)', () => {
+  const open = (n: number, over: Partial<MemberRightsCase> = {}): MemberRightsCase => ({
+    id: id(n),
+    content: 'photo',
+    title: 'TEST Hall',
+    received_at: '2026-12-20T10:00:00.000Z',
+    answered_at: null,
+    ...over,
+  });
+  let cases: MemberRightsCase[] | Error;
+  let onAnswer: () => Promise<unknown>;
+  beforeEach(() => {
+    cases = [open(7)];
+    onAnswer = () => {
+      cases = [open(7, { answered_at: '2026-12-23T10:00:00.000Z' })];
+      return Promise.resolve({});
+    };
+    mockRequest.mockImplementation((path, opts) => {
+      if (opts?.method === 'POST') return onAnswer();
+      const answer = path === '/me/rights-cases' ? cases : list;
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve({ data: answer });
+    });
+  });
+  const open7 = async () => {
+    fireEvent.press(screen.getByTestId(`rights-answer-${id(7)}`));
+    await flush();
+  };
+
+  it('is not read while its switch is off', async () => {
+    await show();
+    expect(mockRequest.mock.calls.map((c) => c[0])).toEqual(['/me/removals']);
+  });
+
+  it('needs the words and the ticked statement, then sends one answer and says it was answered', async () => {
+    await show({ rights: true });
+    expect(screen.getByText('Your photo in TEST Hall')).toBeTruthy();
+    await open7();
+    fireEvent.changeText(screen.getByLabelText(RIGHTS_CASES.text), '  TEST I took it  ');
+    fireEvent.press(screen.getByTestId('rights-send'));
+    await flush();
+    expect(mockRequest.mock.calls.some((c) => c[1]?.method === 'POST')).toBe(false);
+    fireEvent.press(screen.getByLabelText(RIGHTS_CASES.statement));
+    fireEvent.press(screen.getByTestId('rights-send'));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/me/removals/${id(7)}/counter-notice`,
+      expect.objectContaining({
+        method: 'POST',
+        body: { text: 'TEST I took it', statement: true },
+      }),
+    );
+    expect(screen.getByText(/You answered on/)).toBeTruthy();
+    expect(screen.queryByTestId(`rights-answer-${id(7)}`)).toBeNull();
+  });
+
+  it('keeps the words when sending fails; says when it was decided meanwhile', async () => {
+    onAnswer = () => Promise.reject(new Error('down'));
+    await show({ rights: true });
+    await open7();
+    fireEvent.changeText(screen.getByLabelText(RIGHTS_CASES.text), 'TEST words');
+    fireEvent.press(screen.getByLabelText(RIGHTS_CASES.statement));
+    fireEvent.press(screen.getByTestId('rights-send'));
+    await flush();
+    expect(screen.getByText(RIGHTS_CASES.sendFailed)).toBeTruthy();
+    expect(screen.getByLabelText(RIGHTS_CASES.text).props.value).toBe('TEST words');
+    onAnswer = () => Promise.reject(new ApiError('REMOVAL_RESOLVED', 409, 'req'));
+    fireEvent.press(screen.getByTestId('rights-send'));
+    await flush();
+    expect(screen.getByText(RIGHTS_CASES.closed)).toBeTruthy();
+  });
+
+  it('one part failing or switched off never hides the other', async () => {
+    cases = new Error('down');
+    await show({ rights: true });
+    expect(screen.getByText(RIGHTS_CASES.failed)).toBeTruthy();
+    expect(screen.getByText('Your project, TEST Kitchen')).toBeTruthy();
+    screen.unmount();
+    cases = [open(7)];
+    list = new ApiError('NOT_FOUND', 404, 'req');
+    await show({ rights: true, decisions: false });
+    expect(screen.getByText('Your photo in TEST Hall')).toBeTruthy();
+    expect(screen.queryByText(DECISIONS.failed)).toBeNull();
+    screen.unmount();
+    cases = [];
+    await show({ rights: true, decisions: false });
+    expect(screen.getByText(RIGHTS_CASES.empty)).toBeTruthy();
+  });
 });
