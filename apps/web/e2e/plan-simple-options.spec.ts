@@ -101,7 +101,7 @@ async function describe(page: Page, sentence: string) {
   await go.click();
 }
 
-const plan = (page: Page) => page.locator('main[data-plan-area]');
+const plan = (page: Page) => page.locator('[data-plan-area]');
 
 /** The conversation log; on a phone the sheet is raised to read it and lowered again. */
 async function expectLog(page: Page, onPhone: boolean, text: string | RegExp) {

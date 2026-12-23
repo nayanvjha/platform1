@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * QA-07: a page has one main landmark, and its frame draws it (PublicShell, MemberShell, the staff
- * AdminShell). A page inside a frame that draws its own makes two. The plan editors and the design
- * workspace still name their working area this way; new pages must not.
+ * AdminShell). A page inside a frame that draws its own makes two. The phone's 3D page has no
+ * frame, so it draws its own.
  */
 const SRC = join(__dirname, '..');
 const ALLOWED = [
@@ -15,12 +15,7 @@ const ALLOWED = [
   'app/global-error.tsx',
   'app/not-found.tsx',
   'components/admin/AdminShell.tsx',
-  'components/ai-workspace/WorkspaceShell.tsx',
   'components/member/MemberShell.tsx',
-  'components/plan-studio/Editor.tsx',
-  'components/plan-studio/SimpleWorkspace.tsx',
-  'components/plan-studio/conversation/ConversationScreen.tsx',
-  'components/plan-studio/editor3d/EditorShell3D.tsx',
   'components/plan-studio/phone3d/Phone3DPage.tsx',
   'components/public/PublicShell.tsx',
 ];
@@ -31,7 +26,7 @@ const files = (dir: string): string[] =>
   );
 
 describe('one main landmark on a page', () => {
-  it('only the frames and full-screen workspaces draw <main>', () => {
+  it('only the frames and pages without one draw <main>', () => {
     const found = files(SRC)
       .filter((f) => f.endsWith('.tsx') && !f.endsWith('.test.tsx'))
       .filter((f) => /<main[\s>]/.test(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')))

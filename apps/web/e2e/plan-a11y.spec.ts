@@ -97,6 +97,7 @@ test.describe('Plan Studio accessibility (DS-030)', () => {
       const where = await page.evaluate(() => {
         const el = document.activeElement;
         return (
+          (el?.closest('[data-plan-view]') ? 'plan' : null) ??
           el?.closest('header, aside, main, footer')?.tagName.toLowerCase() ??
           el?.tagName.toLowerCase() ??
           ''
@@ -104,7 +105,7 @@ test.describe('Plan Studio accessibility (DS-030)', () => {
       });
       if (order[order.length - 1] !== where) order.push(where);
     }
-    expect(order.slice(0, 5)).toEqual(['header', 'aside', 'main', 'aside', 'footer']);
+    expect(order.slice(0, 5)).toEqual(['header', 'aside', 'plan', 'aside', 'footer']);
   });
 
   test('keyboard only: select, rename, nudge, undo, menu, sheet, and leave every dialog', async ({

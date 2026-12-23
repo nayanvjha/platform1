@@ -386,7 +386,7 @@ export function ConversationScreen({
         <span className={studio.brand}>{C['brand.name']}</span>
       </header>
       <div className={`${styles.screen} ${layout === 'panel' ? styles.screenPanel : ''}`}>
-        <main className={planArea ? optionStyles.area : styles.planArea} data-plan-area="">
+        <div className={planArea ? optionStyles.area : styles.planArea} data-plan-area="">
           {planArea ? (
             <>
               {notSaved ? (
@@ -406,7 +406,7 @@ export function ConversationScreen({
               <p className={styles.planEmpty}>{C['conv.plan_empty']}</p>
             </div>
           )}
-        </main>
+        </div>
         <Conversation
           turns={draft.conversation.turns}
           onTurns={(turns: PlanConversationTurn[]) =>

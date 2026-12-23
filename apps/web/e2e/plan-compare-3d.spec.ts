@@ -84,7 +84,7 @@ async function describeHome(page: Page, sentence: string) {
   await page.getByRole('button', { name: 'Looks right, make my designs' }).click();
 }
 
-const plan = (page: Page) => page.locator('main[data-plan-area]');
+const plan = (page: Page) => page.locator('[data-plan-area]');
 
 const viewCam = (page: Page, name: string) =>
   page.evaluate(

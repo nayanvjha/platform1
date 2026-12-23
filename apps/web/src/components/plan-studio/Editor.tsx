@@ -3210,14 +3210,14 @@ export function Editor({
           />
         </aside>
 
-        <main className={styles.canvasWrap} aria-label="Plan">
+        <section className={styles.canvasWrap} aria-label="Plan" data-plan-view="">
           {layoutCanvas}
           {layoutToast}
           {levelBar}
 
           <div className={styles.hud}>{layoutHud}</div>
           {northLabel}
-        </main>
+        </section>
 
         <aside
           id={inspectorId}

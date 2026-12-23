@@ -26,7 +26,7 @@ const box = () =>
 const nodeAt = (p: PlanScene, x: number, y: number) =>
   p.nodes.find((n) => n.x_mm === x && n.y_mm === y)!.id;
 
-const hud = (d: EditorDriver) => d.host.querySelector('main')?.textContent ?? '';
+const hud = (d: EditorDriver) => d.host.querySelector('[data-plan-view]')?.textContent ?? '';
 
 let n = 0;
 let d: EditorDriver | null = null;

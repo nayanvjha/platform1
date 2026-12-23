@@ -673,7 +673,11 @@ export function SimpleWorkspace({
         ref={bodyRef}
         className={`${conv.screen} ${styles.wsBody} ${layout === 'panel' ? conv.screenPanel : ''}`}
       >
-        <main className={`${styles.canvasWrap} ${styles.wsPlan}`} aria-label={WS_COPY['plan.aria']}>
+        <section
+          className={`${styles.canvasWrap} ${styles.wsPlan}`}
+          aria-label={WS_COPY['plan.aria']}
+          data-plan-view=""
+        >
           {/* The pill comes first, so the Tab order is top bar, pill, plan, conversation. */}
           <div ref={hudRef} className={styles.hud}>
             <ChecksPill
@@ -766,7 +770,7 @@ export function SimpleWorkspace({
               ) : null}
             </div>
           )}
-        </main>
+        </section>
         <Conversation
           turns={turns}
           onTurns={saveTurns}

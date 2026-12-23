@@ -150,7 +150,10 @@ const walls = (page: Page) =>
 
 /** The plan's visible area: below the top bar and above the sheet's peek. */
 async function planArea(page: Page) {
-  const main = (await page.getByTestId('simple-workspace').locator('main').boundingBox())!;
+  const main = (await page
+    .getByTestId('simple-workspace')
+    .locator('[data-plan-view]')
+    .boundingBox())!;
   const peek = (await sheet(page).boundingBox())!;
   return {
     x0: main.x,
@@ -205,7 +208,10 @@ test.describe('Simple workspace on a phone (BF-062)', () => {
     for (const name of ['Zoom in', 'Zoom out', 'Fit to screen'])
       await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
     // The plan ends where the sheet's peek begins.
-    const main = (await page.getByTestId('simple-workspace').locator('main').boundingBox())!;
+    const main = (await page
+      .getByTestId('simple-workspace')
+      .locator('[data-plan-view]')
+      .boundingBox())!;
     const peek = (await sheet(page).boundingBox())!;
     expect(Math.abs(main.y + main.height - peek.y)).toBeLessThan(4);
 

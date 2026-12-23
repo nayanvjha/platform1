@@ -399,7 +399,7 @@ export function SelectedThingCard({
   const close = () => {
     const plan = cardRef.current
       ?.closest('[data-testid="simple-workspace"]')
-      ?.querySelector<SVGElement>('main svg[tabindex]');
+      ?.querySelector<SVGElement>('[data-plan-view] svg[tabindex]');
     seq.current += 1;
     onClose();
     plan?.focus();

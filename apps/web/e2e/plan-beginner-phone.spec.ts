@@ -208,7 +208,10 @@ async function say(page: Page, words: string) {
 
 /** A room in the plan's visible area whose middle is the room itself, in client pixels. */
 async function roomPoint(page: Page) {
-  const main = (await page.getByTestId('simple-workspace').locator('main').boundingBox())!;
+  const main = (await page
+    .getByTestId('simple-workspace')
+    .locator('[data-plan-view]')
+    .boundingBox())!;
   const peek = await sheet(page).boundingBox();
   const area = {
     x0: main.x,
@@ -419,7 +422,7 @@ test.describe('The beginner journey on phone widths (BF-150)', () => {
         await page.keyboard.press('Escape');
         await page
           .getByTestId('simple-workspace')
-          .locator('main')
+          .locator('[data-plan-view]')
           .click({ position: { x: 4, y: 200 } });
       }
 
@@ -457,7 +460,10 @@ test.describe('The beginner journey on phone widths (BF-150)', () => {
       const back = page.getByRole('button', { name: 'Back to plan', exact: true });
       check(await back.count(), `${tag} 3D: Back to plan`).toBe(1);
       const vp = page.viewportSize()!;
-      const plan = (await page.getByTestId('simple-workspace').locator('main').boundingBox())!;
+      const plan = (await page
+        .getByTestId('simple-workspace')
+        .locator('[data-plan-view]')
+        .boundingBox())!;
       check(plan.height, `${tag} 3D: full screen`).toBeGreaterThanOrEqual(vp.height - 2);
       await step(page, tag, '10-3d');
       if (await back.count()) await back.click();

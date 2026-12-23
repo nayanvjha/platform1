@@ -307,7 +307,7 @@ export function EditorShell3D({
             </button>
           </aside>
         ) : null}
-        <main className={styles.viewport} aria-label="3D view" data-region="viewport">
+        <section className={styles.viewport} aria-label="3D view" data-region="viewport">
           {viewport}
           {hud ? (
             <div className={styles.hud} data-region="hud">
@@ -315,7 +315,7 @@ export function EditorShell3D({
             </div>
           ) : null}
           {library}
-        </main>
+        </section>
         {layout.inspector === 'column' ? (
           <aside
             className={styles.panel}

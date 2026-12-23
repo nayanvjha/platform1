@@ -146,7 +146,10 @@ test.describe('Simple workspace (BF-060)', () => {
     await expect(page.getByTestId('checks-pill')).toBeVisible();
     await expect(btn(page, 'Read my plan as a list')).toBeVisible();
     await expect(conversation(page)).toHaveAttribute('data-layout', 'panel');
-    const planBox = (await page.getByTestId('simple-workspace').locator('main').boundingBox())!;
+    const planBox = (await page
+      .getByTestId('simple-workspace')
+      .locator('[data-plan-view]')
+      .boundingBox())!;
     const convBox = (await conversation(page).boundingBox())!;
     expect(convBox.x).toBeGreaterThanOrEqual(planBox.x + planBox.width - 1);
     expect(convBox.width).toBeGreaterThanOrEqual(380);

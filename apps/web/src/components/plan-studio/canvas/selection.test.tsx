@@ -41,7 +41,7 @@ const geometry = (p: PlanScene) => ({
 const wall = (d: EditorDriver, id: string) => d.find(`polygon[data-kind="wall"][data-id="${id}"]`);
 const room = (d: EditorDriver, id: string) => d.find(`polygon[data-kind="room"][data-id="${id}"]`);
 const inspector = (d: EditorDriver) => d.find('aside[aria-label="Inspector"]').textContent ?? '';
-const hud = (d: EditorDriver) => d.host.querySelector('main')?.textContent ?? '';
+const hud = (d: EditorDriver) => d.host.querySelector('[data-plan-view]')?.textContent ?? '';
 const viewBox = (d: EditorDriver) => d.svg().getAttribute('viewBox');
 
 let id = 0;
