@@ -632,6 +632,22 @@ jobs:
         env:
           CI: 'true'
           CANVAS_E2E: 'on'
+      # MB-05 to MB-09: the moodboard's own switches on in the stub; the pictures are kept to look at.
+      - name: Moodboard tools specs (MOODBOARD_E2E=on)
+        run: pnpm --filter @tatva/web exec playwright test e2e/moodboard-tools.spec.ts e2e/moodboard-assist.spec.ts --project=desktop
+        env:
+          CI: 'true'
+          CANVAS_E2E: 'on'
+          MOODBOARD_E2E: 'on'
+          MOODBOARD_SHOTS: ${{ runner.temp }}/moodboard-shots
+      - name: Upload the moodboard pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: moodboard-shots
+          path: ${{ runner.temp }}/moodboard-shots
+          retention-days: 7
+          if-no-files-found: ignore
       # SMC-16: navigation V3 (`smc_nav_v3` on in the stub): header, Create, /community, axe at
       # 1440, 834 and 390. Rides this job because it already builds the web.
       - name: Navigation V3 specs (NAV_V3_E2E=on)

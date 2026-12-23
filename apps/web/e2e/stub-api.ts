@@ -1734,10 +1734,10 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
               state: process.env.STUB_CANVAS_POLISH === 'on' ? 'on' : 'off',
               missing: [],
             },
-            // MB-05, MB-06, MB-08, MB-09: STUB_MOODBOARD=on (moodboard-assist.spec.ts only).
+            // MB-05, MB-06, MB-08, MB-09: STUB_MOODBOARD=on (moodboard-*.spec.ts only).
             ...(process.env.STUB_MOODBOARD === 'on'
               ? Object.fromEntries(
-                  ['assist', 'palette', 'products', 'share'].map((k) => [
+                  ['assist', 'notes', 'palette', 'products', 'share'].map((k) => [
                     `mvx_moodboard_${k}`,
                     { state: 'on', missing: [] },
                   ]),

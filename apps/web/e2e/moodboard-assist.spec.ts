@@ -127,7 +127,7 @@ const shot = async (page: Page, name: string) => {
 };
 const open = async (page: Page) => {
   await page.goto(`${BASE}/canvas`);
-  await page.getByRole('button', { name: 'New canvas' }).click();
+  await page.getByRole('button', { name: /^New (canvas|moodboard)$/ }).click();
   await page.waitForURL(/\/canvas\/[0-9a-f-]{36}$/);
   await expect(page.getByTestId('canvas-stage')).toHaveAttribute('data-ready', 'true');
   await page.getByTestId('canvas-assist').click();
