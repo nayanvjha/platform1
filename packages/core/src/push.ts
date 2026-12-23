@@ -330,6 +330,16 @@ export const PUSH_LINK_ROUTES = [
   '/boards/invitations',
   // MB-07: NTF-42 opens the moodboard; NTF-89 opens it at the comment (`?thread=`).
   '/canvas/[id]',
+  // INT-08: the job's own pages. NTF-93 to 95 open the milestone, NTF-96 to 98 the snag, NTF-99 handover.
+  '/record/[id]/milestones/[mid]',
+  '/record/[id]/issues/[issueId]',
+  '/record/[id]/handover',
+  // INT-08: in-app rows use the same list. NTF-86 to 88 open Projects or one project, NTF-67 the
+  // member's own Tatva AI runs, and the deletion notice its own page.
+  '/projects',
+  '/projects/[id]',
+  '/ai/history',
+  '/account/delete',
 ] as const;
 
 const routeRegex = (route: string) =>
@@ -341,4 +351,19 @@ export function routeForLink(link: string | null): (typeof PUSH_LINK_ROUTES)[num
   // Only a moodboard's link may carry more: the comment to open it at.
   const path = link.replace(/^(\/canvas\/[A-Za-z0-9-]+)\?thread=[A-Za-z0-9-]+$/, '$1');
   return PUSH_LINK_ROUTES.find((r) => routeRegex(r).test(path)) ?? null;
+}
+
+/**
+ * INT-08: the path the phone opens for a stored link, or null when it has no screen for it. Plan
+ * notices carry the website's address (`/studio/plan/...`); the phone shows the same plan in its own
+ * viewer. A plan review has no phone screen, so it stays in the notification centre.
+ */
+export function phonePathForLink(link: string | null): string | null {
+  if (!link) return null;
+  const plan =
+    /^\/studio\/plan\/(?:projects\?plan=)?([0-9a-f]{8}-[0-9a-f-]{27})(?:\?thread=[A-Za-z0-9-]+)?$/i.exec(
+      link,
+    );
+  const path = plan ? `/plans/${plan[1]}` : link;
+  return routeForLink(path) ? path : null;
 }
