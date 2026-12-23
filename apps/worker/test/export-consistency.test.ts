@@ -1,5 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { BENCHMARK_HOME, canonicalGeometry, sceneGeometryHash } from '@tatva/design';
 import { goldenPlanFixtures } from '@tatva/design/dist/plan/baseline/plan-fixtures.js';
 import {
@@ -31,7 +31,7 @@ describe('export consistency report (PS-04 part 9)', () => {
   const reports: ConsistencyReport[] = [];
 
   it.each(plans)(
-    '%s: GLB, IFC and DXF agree with the plan, ids and hash included',
+    '%s: GLB, IFC, DXF and SVG agree with the plan, ids and hash included',
     async (name, scene) => {
       const r = await checkConsistency(scene, name);
       reports.push(r);
@@ -61,6 +61,26 @@ describe('export consistency report (PS-04 part 9)', () => {
     expect(r.ok).toBe(false);
     expect(r.dxf.missing_ids.length).toBeGreaterThan(0);
     expect(r.dxf.failures.join(' ')).toContain('ids missing');
+  });
+
+  it('AC-7: web-ifc (MPL-2.0) is a test tool: no app or package source imports it, no package ships it', () => {
+    const root = join(__dirname, '..', '..', '..');
+    for (const area of ['apps', 'packages'])
+      for (const name of readdirSync(join(root, area))) {
+        const dir = join(root, area, name);
+        if (!existsSync(join(dir, 'package.json'))) continue;
+        const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+          dependencies?: Record<string, string>;
+        };
+        expect(Object.keys(pkg.dependencies ?? {}), name).not.toContain('web-ifc');
+        for (const f of existsSync(join(dir, 'src'))
+          ? readdirSync(join(dir, 'src'), { recursive: true, encoding: 'utf8' })
+          : [])
+          if (/\.(ts|tsx|mjs)$/.test(f) && !f.includes('.test.'))
+            expect(readFileSync(join(dir, 'src', f), 'utf8'), `${name}/src/${f}`).not.toMatch(
+              /(from|import|require)\s*\(?\s*['"]web-ifc/,
+            );
+      }
   });
 
   it('AC-4: one DXF vertex moved 5 mm is caught, and the element is named', async () => {

@@ -99,6 +99,8 @@ function compare(
     idOnly?: (key: string) => boolean;
     may_miss?: Set<string>;
     solids?: boolean;
+    /** Where a solid is cut at an opening. */
+    at?: Pt[];
     cuts?: Pt[];
   } = {},
 ): FormatReport {
@@ -110,8 +112,13 @@ function compare(
     const file = got.get(key);
     if (!file?.length || options.idOnly?.(key)) continue;
     const near = (p: Pt, segs: Seg[]) => Math.min(...segs.map((q) => toSegment(p, q)));
-    // A solid cut at an opening or a join has corners inside its wall; that is still its wall.
-    const stray = (p: Pt) => (options.solids && inside(p, plan) ? 0 : near(p, plan));
+    // A solid cut at an opening or a join has corners inside its wall; that is still its wall. A cut
+    // at an opening is at the plan's own opening corner: both are whole millimetres, so on an angled
+    // wall that corner can stand a little off the wall's drawn line.
+    const cut = (p: Pt) =>
+      Math.min(Infinity, ...(options.at ?? []).map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])));
+    const stray = (p: Pt) =>
+      options.solids && inside(p, plan) ? 0 : Math.min(near(p, plan), cut(p));
     // A drawing has corners only where the plan has one: its own, or where an opening is cut.
     const known = options.cuts ? [...plan.flat(), ...options.cuts] : null;
     const placed = (p: Pt) =>
@@ -161,7 +168,10 @@ async function checkGlb(scene: PlanScene, hash: string): Promise<FormatReport> {
   const json = JSON.parse(
     new TextDecoder().decode(bytes.subarray(20, 20 + dv.getUint32(12, true))),
   );
-  return compare('GLB', want, got, json.asset?.extras?.geometry_hash === hash, { solids: true });
+  return compare('GLB', want, got, json.asset?.extras?.geometry_hash === hash, {
+    solids: true,
+    at: cutsOf(canonicalGeometry(scene)),
+  });
 }
 
 async function checkIfc(
@@ -188,7 +198,7 @@ async function checkIfc(
     got,
     text.split('\nENDSEC;')[0]!.includes(`geometry_hash ${hash}`),
     // The void is cut deeper than its wall so it always passes through; a slab: see above.
-    { idOnly: (k) => !k.startsWith('wall:'), solids: true },
+    { idOnly: (k) => !k.startsWith('wall:'), solids: true, at: cutsOf(canonicalGeometry(scene)) },
   );
 }
 

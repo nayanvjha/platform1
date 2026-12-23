@@ -31,23 +31,24 @@ const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
  * AHS-P03.4 (branch base ef86fafb, `export-plan-gltf.ts` equal to origin/main after PR #110).
  * Re-recorded 18 Dec 2026 for PS-04 part 3a: floors moved from the centre-line outline to the
  * floor inside the wall faces (the outline the drawings use); nothing else in the GLB changed.
+ * Re-recorded 23 Dec 2026 for PS-04 FR-3: corners are written on whole millimetres.
  */
 const BEFORE: Record<string, string> = {
-  'benchmark-home': '47262827bc2b6f0541d1e459fdf147aefc51011138f831d4f8ce101137ac7fe4',
-  'ie-01-small-living': 'fe9765d14fe79a20ca2b4785f040cf3189dc35c155ef5f6e24289911cc132219',
-  'ie-02-large-living': 'f36b7a6f77abb77f0aa4bf9ed16da8ba614639e8f6916c2e5735fe2cc0f53f09',
-  'ie-03-small-bedroom': '45a7bff0e3455173cbd5b893bec3b3ae1fab8f8ce1cdf9d1890794daa0c50412',
-  'ie-04-master-bedroom': 'a6ff53f901a54d6eb71467301cd49eb0efc377ceaf8a487a8b6e4fb19a99fe50',
-  'ie-05-modular-kitchen': '1a4ccf777303a07cd6e9f2df9b0c73670716825e8ef0be2a71286b8aa657fa3b',
-  'ie-06-dining': '1bf122d2f8f5f5375768e534429927c696a50b7eca11c98e56e062aac052476b',
-  'ie-07-bathroom': '663b57f18931b4674334d011878bef968f202f4b0cffadfeb1c48f273f1b7719',
-  'ie-08-home-office': 'eff7862f1d4905acbbd85e99567879706840e71bf9e25df3dcc29bc4f952fe27',
-  'ie-09-indian-2bhk': 'c1f2b987d15834aca069fff4508fddfae8d9d9d3f0a248b5296b1081fc82e860',
-  'ie-10-open-plan': 'baf448b5653342b2b7558e0f1a42ed71593ce337a2748a561c5f20c6ab9c0b08',
-  'ie-09-drm05-home': '55b87ebf3ed1c13d3746c1f289e9b222a43884192564f5317f1bcebb17d14481',
+  'benchmark-home': '67e93ba0e6e0a5773b71902bb0d91514d32627f657d65c68b511fe572b360100',
+  'ie-01-small-living': 'a168f956fc126ac0eca9db7213c18528d6f14d60399e433cd1cd0b70350087f8',
+  'ie-02-large-living': 'f60012f1d6f0984e2b5f5ee923762692303ca471757de65cf0b1dac9de7ac07c',
+  'ie-03-small-bedroom': 'edcb6f06cf9da6621e60ddd31b2fb8031adad95c48537e3152433f77fe91b0bf',
+  'ie-04-master-bedroom': '04cb118bd55a997457d0c438ce77575d2e2c3b9fa3925e2b00c741c9843265fd',
+  'ie-05-modular-kitchen': '23b2e2858ee0e901642f101f29512445fb2c73231610ec12a71534bf589bb87e',
+  'ie-06-dining': '82bb4db89d8699ae7382c59a65dd545b1b2f612f461b2897f225d38033bc09a9',
+  'ie-07-bathroom': '48441836e3eac41798e68256b4a00fe6eea40334d5b9bb264fa2564d785839ab',
+  'ie-08-home-office': '744318e7ab53e48d8fc9a096465a7fb3f2f249186e99a562239705d44e3ca70e',
+  'ie-09-indian-2bhk': '22735d68c0473d3b735cfa5f40f620c30d1b9d4d9ab545e97dbc5ecb079445db',
+  'ie-10-open-plan': '6a52f5905fd942db495c8094c5be34c5081cfa4047d3ec2484ce0c33871ff174',
+  'ie-09-drm05-home': 'e4fcd15ef77f9725e10e2dff63147a1127dfb071b09fa204decd22736ea599a6',
   'two-floors-stair': '8d5ed0046fd1e5ba025de0e7d8b43f6e2a0130611d105f8ec55a676bf73ad5d5',
-  'grid-50': '79900170382633fdc3d46e65712ece23ccbd6db1a7cb800efa597ac44fa4d9ad',
-  'plan-with-table': 'cbd677f3a7e07378c38ffed7d7dbcede86355ad17d97c98d69a5f63eb361436a',
+  'grid-50': 'da9c83efc1e64d71350d59e2325a51ca80d43de705977340a01ad38fea4722ce',
+  'plan-with-table': '64a6bacb09dcd41169c60ad928a4409a95ec45fc2e1fc6d9a5d32420fb226e74',
 };
 
 const TABLE_PARAMS = { overall_width: 1200, overall_depth: 600, table_height: 750 };
@@ -385,9 +386,14 @@ describe('AHS-P03.4 round trips (doc 19 section 4)', () => {
     expect(merged).toHaveLength(1);
     const a = bboxOf(asBox);
     const b = bboxOf(merged);
+    // PS-04 FR-3: the plain box is written on whole millimetres (half away from zero); a part keeps
+    // its exact place. The 679 mm depth centred on 340 puts two faces on half a millimetre.
+    const whole = (m: number) =>
+      (Math.sign(m) * Math.round(Number(Math.abs(m * 1000).toFixed(3)))) / 1000;
     for (let i = 0; i < 3; i++) {
-      expect(Math.abs(a.lo[i]! - b.lo[i]!)).toBeLessThan(1e-7);
-      expect(Math.abs(a.hi[i]! - b.hi[i]!)).toBeLessThan(1e-7);
+      expect(Math.abs(a.lo[i]! - whole(b.lo[i]!))).toBeLessThan(1e-7);
+      expect(Math.abs(a.hi[i]! - whole(b.hi[i]!))).toBeLessThan(1e-7);
+      expect(Math.abs(a.lo[i]! - b.lo[i]!)).toBeLessThan(0.000501);
     }
   });
 
