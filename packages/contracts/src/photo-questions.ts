@@ -34,7 +34,9 @@ export const QUESTION_EXPIRED_TEXT =
   'This question was not answered in time. You can request a consultation instead.';
 
 /** Outer bounds only; the working lengths come from `community.limits`. */
-export const PhotoQuestionCreate = z.object({ question: z.string().trim().min(1).max(1000) }).strict();
+export const PhotoQuestionCreate = z
+  .object({ question: z.string().trim().min(1).max(1000) })
+  .strict();
 export type PhotoQuestionCreate = z.infer<typeof PhotoQuestionCreate>;
 
 export const PhotoQuestionAnswer = z

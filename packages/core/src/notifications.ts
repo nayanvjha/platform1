@@ -120,6 +120,18 @@ export function ntf33PhotoUnderReview(projectTitle: string, projectId: string): 
   };
 }
 
+/** NTF-33 review variant for a photo question or its answer (PT-09, PROPOSED). Never quotes it. */
+export function ntf33PhotoQuestionUnderReview(half: 'question' | 'answer'): SharedInAppCopy {
+  return {
+    code: 'NTF-33',
+    group: 'verification',
+    priority: 'high',
+    title: 'Some of your content is being reviewed',
+    body: `We've hidden ${half === 'question' ? 'a question you asked' : 'an answer you gave'} about a photo while our team reviews a report about it. You'll hear from us when the review is done.`,
+    deepLink: '/notifications',
+  };
+}
+
 /** One NTF-33 per automated hold (11 dedupe `ntf33:{moderation_action_id}`). */
 export const ntf33DedupeKey = (moderationActionId: string) => `ntf33:${moderationActionId}`;
 

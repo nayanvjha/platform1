@@ -728,7 +728,14 @@ export type AdminHideResult = z.infer<typeof AdminHideResult>;
 
 export const AdminRestore = z
   .object({
-    target_type: z.enum(['message', 'portfolio_project', 'portfolio_image']),
+    target_type: z.enum([
+      'message',
+      'portfolio_project',
+      'portfolio_image',
+      // PT-09: a held or hidden question on a photo, or its answer.
+      'photo_question',
+      'photo_answer',
+    ]),
     target_id: id,
     report_id: id.optional(),
     reason_code: ModerationReasonCode,

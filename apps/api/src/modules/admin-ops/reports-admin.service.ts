@@ -36,9 +36,17 @@ import { NotificationService } from '../notifications/notification.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { AccountActionsService } from './account-actions.service';
-import { ModerationService, type TargetChange } from './moderation.service';
+import { ModerationService, type RestoreTarget, type TargetChange } from './moderation.service';
 
 const PAGE = 20;
+/** Held content a dismissed report gives back (12 §3.4). */
+const RESTORABLE: ReadonlySet<string> = new Set<RestoreTarget>([
+  'message',
+  'portfolio_project',
+  'portfolio_image',
+  'photo_question',
+  'photo_answer',
+]);
 const EXCERPT_EACH_SIDE = 5;
 const OPEN = ['open', 'in_review'] as const;
 type Severity = 'high' | 'normal' | 'low';
@@ -668,6 +676,37 @@ export class ReportsAdminService {
           },
         };
       }
+      case 'photo_question':
+      case 'photo_answer': {
+        // PT-09: both texts, because one is read in the light of the other. Never the asker's name.
+        const q = await one<{
+          title: string;
+          body: string;
+          answer_body: string | null;
+          status: string;
+          held: boolean;
+        }>(
+          tx,
+          sql`SELECT pp.title, q.body, q.answer_body, q.status,
+                     ${r.target_type === 'photo_question' ? sql`q.question_hidden_at` : sql`q.answer_hidden_at`} IS NOT NULL AS held
+                FROM photo_questions q
+                JOIN portfolio_images pi ON pi.id = q.portfolio_image_id
+                JOIN portfolio_projects pp ON pp.id = pi.project_id
+               WHERE q.id = ${r.target_id}`,
+        );
+        if (!q) throw new ApiError('NOT_FOUND');
+        return {
+          target: {
+            type: r.target_type,
+            question_id: r.target_id,
+            project_title: q.title,
+            question: q.body,
+            answer: q.answer_body,
+            status: q.status,
+            held: q.held,
+          },
+        };
+      }
       case 'review': {
         // HZ-05: the review's job, rating and state; staff decide it in Reviews (SCR-82).
         const v = await one<{ title: string; rating: number; status: string }>(
@@ -907,11 +946,11 @@ export class ReportsAdminService {
         if (
           body.action === 'dismiss' &&
           r.auto_hidden_at &&
-          ['message', 'portfolio_project', 'portfolio_image'].includes(r.target_type)
+          RESTORABLE.has(r.target_type)
         ) {
           restored = await this.moderation.restoreTarget(
             tx,
-            r.target_type as 'message' | 'portfolio_project' | 'portfolio_image',
+            r.target_type as RestoreTarget,
             r.target_id,
           );
           await this.actions.moderationAction(tx, staff, {

@@ -101,18 +101,20 @@ const exactlyOne = (...values: (string | undefined)[]) =>
 /**
  * Exactly one target (08 line 2003): a professional by profile, a member by user id, or the other
  * person in one of the caller's conversations by `conversation_id` (D-P10-55: M-02 never carries
- * a homeowner's user id, MSG-014).
+ * a homeowner's user id, MSG-014), or the other person of a photo question by `question_id` (PT-09:
+ * the professional never gets the asker's user id).
  */
 export const CreateBlock = z
   .object({
     user_id: id.optional(),
     professional_id: id.optional(),
     conversation_id: id.optional(),
+    question_id: id.optional(),
     source_screen_id: ScreenId.optional(),
   })
   .strict()
-  .refine((b) => exactlyOne(b.user_id, b.professional_id, b.conversation_id), {
-    message: 'Give exactly one of user_id, professional_id or conversation_id',
+  .refine((b) => exactlyOne(b.user_id, b.professional_id, b.conversation_id, b.question_id), {
+    message: 'Give exactly one of user_id, professional_id, conversation_id or question_id',
     path: ['user_id'],
   });
 export type CreateBlock = z.infer<typeof CreateBlock>;

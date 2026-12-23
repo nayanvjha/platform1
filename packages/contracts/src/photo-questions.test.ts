@@ -29,7 +29,9 @@ describe('PT-09 limits and the answer-rate rule', () => {
   });
 
   it('trims the words, refuses empty ones, and answers privately unless asked', () => {
-    expect(PhotoQuestionCreate.parse({ question: '  Which stone? ' }).question).toBe('Which stone?');
+    expect(PhotoQuestionCreate.parse({ question: '  Which stone? ' }).question).toBe(
+      'Which stone?',
+    );
     expect(PhotoQuestionCreate.safeParse({ question: '    ' }).success).toBe(false);
     expect(PhotoQuestionAnswer.parse({ answer: 'Kota stone' }).publish).toBe(false);
   });

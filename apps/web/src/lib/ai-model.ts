@@ -79,6 +79,9 @@ export const REPORT_TARGET_LABEL: Readonly<Record<ReportTarget, string>> = {
   project: 'Job',
   // HZ-05: a review of a professional.
   review: 'Review',
+  // PT-09: a question on a photo, and its answer.
+  photo_question: 'Photo question',
+  photo_answer: 'Photo answer',
 };
 
 /** The provenance a run carries (`AiProvenance` plus the capability it ran for). */

@@ -102781,6 +102781,10 @@
                     "type": "string",
                     "format": "uuid"
                   },
+                  "question_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "source_screen_id": {
                     "type": "string",
                     "pattern": "^(A|H|P|M|N|ADM|C|B|AI|ST|DS|PR|COL|HP)-\\d{2}$"
@@ -122115,7 +122119,9 @@
                     "enum": [
                       "message",
                       "portfolio_project",
-                      "portfolio_image"
+                      "portfolio_image",
+                      "photo_question",
+                      "photo_answer"
                     ]
                   },
                   "target_id": {

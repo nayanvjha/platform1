@@ -32,8 +32,22 @@ import { refundRunAfterTakedown } from '../credits/refund';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
 
 export type HideTarget =
-  'message' | 'portfolio_project' | 'portfolio_image' | 'board' | 'ai_output' | 'library_design';
-export type RestoreTarget = 'message' | 'portfolio_project' | 'portfolio_image';
+  | 'message'
+  | 'portfolio_project'
+  | 'portfolio_image'
+  | 'board'
+  | 'ai_output'
+  | 'library_design'
+  | 'photo_question'
+  | 'photo_answer';
+export type RestoreTarget =
+  'message' | 'portfolio_project' | 'portfolio_image' | 'photo_question' | 'photo_answer';
+
+/** The hold column of each half of a photo question. */
+const PHOTO_QUESTION_HOLD = {
+  photo_question: sql.raw('question_hidden_at'),
+  photo_answer: sql.raw('answer_hidden_at'),
+} as const;
 
 /** What a hide or restore changed, for the audit row and the subject's notice. */
 export interface TargetChange {
@@ -333,6 +347,27 @@ export class ModerationService {
           },
         };
       }
+      case 'photo_question':
+      case 'photo_answer': {
+        // PT-09: the reported half only. Held by a report already: the decision makes it final.
+        const q = await this.lockPhotoQuestion(tx, type, id);
+        await tx.execute(sql`
+          UPDATE photo_questions SET ${PHOTO_QUESTION_HOLD[type]} = coalesce(${PHOTO_QUESTION_HOLD[type]}, now())
+           WHERE id = ${id}`);
+        return {
+          subjectUserId: q.subject,
+          before: { hidden_at: iso(q.hidden_at) },
+          after: { hidden_at: 'set' },
+          notice: {
+            copy: NTF.contentHidden(
+              type === 'photo_question' ? 'question' : 'photo answer',
+              reasonCode,
+              null,
+            ),
+            entity: { type: 'photo_question', id },
+          },
+        };
+      }
       case 'library_design': {
         // TC-15 (D-EV-01): the library file is removed, so `library_designs_eligible` drops the
         // design everywhere (feeds, detail, boards) at once. Nobody authored it: no notice. The
@@ -466,9 +501,39 @@ export class ModerationService {
         };
         break;
       }
+      case 'photo_question':
+      case 'photo_answer': {
+        const q = await this.lockPhotoQuestion(tx, type, id);
+        if (!q.hidden_at) throw new ApiError('INVALID_STATE', { hidden: false });
+        await tx.execute(
+          sql`UPDATE photo_questions SET ${PHOTO_QUESTION_HOLD[type]} = NULL WHERE id = ${id}`,
+        );
+        await this.clearAutoHide(tx, type, id);
+        change = {
+          subjectUserId: q.subject,
+          before: { hidden_at: iso(q.hidden_at) },
+          after: { hidden_at: null, status: 'visible' },
+          notice: null,
+        };
+        break;
+      }
     }
     if (type === 'message') await this.clearAutoHide(tx, 'message', id);
     return change;
+  }
+
+  /** A question or its answer (PT-09), locked, with its author: the asker or the professional. */
+  private async lockPhotoQuestion(tx: Tx, type: 'photo_question' | 'photo_answer', id: string) {
+    const q = await one<{ subject: string; hidden_at: Date | null }>(
+      tx,
+      sql`SELECT ${type === 'photo_question' ? sql`q.asker_user_id` : sql`pr.user_id`} AS subject,
+                 q.${PHOTO_QUESTION_HOLD[type]} AS hidden_at
+            FROM photo_questions q JOIN professionals pr ON pr.id = q.professional_id
+           WHERE q.id = ${id} ${type === 'photo_answer' ? sql`AND q.answer_body IS NOT NULL` : sql``}
+             FOR UPDATE OF q`,
+    );
+    if (!q) throw new ApiError('NOT_FOUND');
+    return q;
   }
 
   /** The three-reporter hold is released: open reports on the target keep their high severity. */

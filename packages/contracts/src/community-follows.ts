@@ -40,9 +40,7 @@ export const FollowKind = z.enum(['professional', 'board']);
 export type FollowKind = z.infer<typeof FollowKind>;
 
 /** The answer to `PUT /follows/{kind}/{id}`: the caller's own state, nothing about anyone else. */
-export const FollowState = z
-  .object({ kind: FollowKind, id, following: z.literal(true) })
-  .strict();
+export const FollowState = z.object({ kind: FollowKind, id, following: z.literal(true) }).strict();
 export type FollowState = z.infer<typeof FollowState>;
 
 const slug = z

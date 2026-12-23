@@ -45,7 +45,8 @@ export function screenText(text: string): TextScreenHit | null {
 }
 
 /** Every quantifier is bounded, as above. Spaces around the @ and the dot are allowed. */
-const EMAIL = /[a-z0-9][a-z0-9._%+-]{0,63} {0,2}(?:@|\(at\)|\[at\]) {0,2}[a-z0-9-]{1,63}(?: {0,2}\. {0,2}[a-z0-9-]{1,63}){1,4}/i;
+const EMAIL =
+  /[a-z0-9][a-z0-9._%+-]{0,63} {0,2}(?:@|\(at\)|\[at\]) {0,2}[a-z0-9-]{1,63}(?: {0,2}\. {0,2}[a-z0-9-]{1,63}){1,4}/i;
 
 export type ContactHit = TextScreenHit | 'email';
 

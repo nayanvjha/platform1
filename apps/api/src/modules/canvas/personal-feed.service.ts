@@ -24,9 +24,11 @@ import {
   type IdeaFilters,
   type IdeaRow,
 } from '../ideas/ideas.query';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import {
+  followsSql,
   hasPicks,
   interleave,
   notNegativeSql,
@@ -101,6 +103,7 @@ export class PersonalFeedService {
     @Inject(ENV) env: Env,
     private readonly settings: SettingsService,
     private readonly events: ServerEventsService,
+    private readonly flags: FeatureFlagsService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
@@ -128,6 +131,7 @@ export class PersonalFeedService {
       city: prefs?.city_slug ?? null,
       negativeRooms: pick('room', true),
       negativeStyles: pick('style', true),
+      ...((await this.flags.isOn('mvx_community_follows')) ? { follower: userId } : {}),
     };
   }
 
@@ -236,7 +240,7 @@ export class PersonalFeedService {
         room: facts.room,
         styles: facts.styles.map((s) => s.slug),
         inCity: facts.inCity(signals.city),
-        followed: false,
+        followed: signals.follower !== undefined && facts.followed,
       },
       signals,
     );
@@ -316,18 +320,21 @@ export class PersonalFeedService {
              (SELECT l.city_slug FROM localities l WHERE l.id = i.locality_id) AS locality_city,
              (SELECT array_agg(DISTINCT l.city_slug) FROM professional_localities pl
                 JOIN localities l ON l.id = pl.locality_id
-               WHERE pl.professional_id = i.professional_id) AS pro_cities
+               WHERE pl.professional_id = i.professional_id) AS pro_cities,
+             ${followsSql(userId)} AS followed
         FROM ideas i
        WHERE i.idea_id = ${ideaId} AND ${ideaConditions(NO_FILTERS, userId, null)}`)) as unknown as {
       room_type: string | null;
       styles: { slug: string; name: string }[] | null;
       locality_city: string | null;
       pro_cities: string[] | null;
+      followed: boolean;
     }[];
     if (!row) throw new ApiError('NOT_FOUND');
     return {
       room: row.room_type,
       styles: row.styles ?? [],
+      followed: row.followed,
       inCity: (city: string | null) =>
         city !== null && (row.locality_city === city || (row.pro_cities ?? []).includes(city)),
     };
