@@ -404,6 +404,42 @@ describe('AI-08 Another look', () => {
     expect(calls('GET', '/ai/allowance').length).toBeGreaterThan(reads);
   });
 
+  it('says so when the run fails with the picture still chosen (fault 25)', async () => {
+    let runs: ReturnType<typeof wsRun>[] = [];
+    serve(
+      {
+        flags: VARIATIONS,
+        project: () => wsProject({ versions: [v], current_version_id: v.id, runs }),
+      },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/variations`]: () => {
+          runs = [
+            wsRun({
+              run_id: wsId(30),
+              status: 'failed',
+              stage: 'failed',
+              error_code: 'NO_ADAPTER',
+            }),
+          ];
+          return Promise.resolve({
+            run_id: wsId(30),
+            capability: 'room_redesign',
+            status: 'queued',
+            outputs: [],
+          });
+        },
+      },
+    );
+    await open();
+    expect(screen.queryByTestId('ws-another-look-failed')).toBeNull();
+    await press(screen.getByTestId('ws-another-look'));
+    await press(screen.getByTestId('ws-another-look-make'));
+    await flush();
+    expect(screen.getByTestId('ws-another-look-failed')).toHaveTextContent(/\S/);
+    // It can be asked for again.
+    expect(screen.getByTestId('ws-another-look')).toBeTruthy();
+  });
+
   it('is absent without redesign_variations', async () => {
     serve({ flags: ON, project });
     await open();

@@ -119,6 +119,12 @@ export function WorkspaceSheet({
       scrollRef.current?.scrollToEnd({ animated: false });
     }
   }, [followEnd, snap]);
+  // The conversation gave way to a panel: that is read from its title, not from where the chat was.
+  const followed = useRef(followEnd);
+  useEffect(() => {
+    if (followed.current && !followEnd) scrollRef.current?.scrollTo({ y: 0, animated: false });
+    followed.current = followEnd;
+  }, [followEnd]);
   const insets = useSafeAreaInsets();
   const [footerH, setFooterH] = useState(0);
   const peek = footerH > 0 ? size.target + footerH : SHEET_PEEK;

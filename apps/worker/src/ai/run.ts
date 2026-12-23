@@ -227,6 +227,17 @@ export const SETUP_REFUSALS: ReadonlySet<string> = new Set([
   'provider_403',
 ]);
 
+/**
+ * Why a call was refused, as a code safe to log: one of the setup refusals, or the provider's status
+ * number. Any other message is left out, since it may carry words that are not ours.
+ */
+export function refusalCode(err: unknown): string | null {
+  return err instanceof AiProviderError &&
+    (SETUP_REFUSALS.has(err.message) || /^provider_\d{3}$/.test(err.message))
+    ? err.message
+    : null;
+}
+
 export function mapError(err: unknown): RunFailure {
   if (err instanceof RunFailure) return err;
   if (err instanceof AiProviderError) {
@@ -493,7 +504,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     step: string,
     at: number,
     outcome: string,
-    extra: { provider?: string; detail?: Record<string, unknown> } = {},
+    extra: { provider?: string; detail?: Record<string, unknown>; reason?: string | null } = {},
   ) => {
     const latency = Math.max(0, Date.now() - at);
     // ARD 13 (D-ARD-20): the request id rides in `detail.request_id`; no new column.
@@ -516,6 +527,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         provider: extra.provider,
         stage: step,
         outcome,
+        // A code from `refusalCode` only.
+        ...(extra.reason ? { reason: extra.reason } : {}),
         latency_ms: latency,
         request_id: deps.requestId,
       }),
@@ -803,6 +816,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
             const malformed = malformedReason(err);
             await event(step, at, err instanceof AiProviderError ? err.kind : mapError(err).code, {
               provider: p.name,
+              reason: refusalCode(err),
               ...(d || err instanceof FitRefusal || malformed
                 ? {
                     detail: {
