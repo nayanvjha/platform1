@@ -268,6 +268,28 @@ export function ResultActionRow({
               onPress={onMoreLike}
             />
           ) : null}
+          {/* Changing the picture comes first: below the rest of this list it was not found. */}
+          {surfaces ? (
+            <WsButton
+              testID="ws-surfaces"
+              label={SURFACE_COPY.open}
+              variant="secondary"
+              small
+              disabled={surfaces.disabled}
+              onPress={surfaces.onOpen}
+            />
+          ) : null}
+          {editInMenu ? (
+            <WsButton
+              testID="ws-edit-region"
+              label={t('ws.canvas.edit_region')}
+              variant="secondary"
+              small
+              disabled={editInMenu.notSetUp}
+              hint={editInMenu.notSetUp ? t('ws.edit.not_set_up') : undefined}
+              onPress={editInMenu.onEdit}
+            />
+          ) : null}
           {shop ? (
             <WsButton
               testID="ws-shop-look"
@@ -382,27 +404,6 @@ export function ResultActionRow({
               small
               disabled={closed}
               onPress={onDownload}
-            />
-          ) : null}
-          {surfaces ? (
-            <WsButton
-              testID="ws-surfaces"
-              label={SURFACE_COPY.open}
-              variant="secondary"
-              small
-              disabled={surfaces.disabled}
-              onPress={surfaces.onOpen}
-            />
-          ) : null}
-          {editInMenu ? (
-            <WsButton
-              testID="ws-edit-region"
-              label={t('ws.canvas.edit_region')}
-              variant="secondary"
-              small
-              disabled={editInMenu.notSetUp}
-              hint={editInMenu.notSetUp ? t('ws.edit.not_set_up') : undefined}
-              onPress={editInMenu.onEdit}
             />
           ) : null}
           {problem ? (

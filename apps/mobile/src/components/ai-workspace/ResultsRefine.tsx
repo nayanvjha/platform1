@@ -34,7 +34,8 @@ export function ResultsRefine({
     onPress: () => void;
     busy: boolean;
     disabled: boolean;
-    failed: boolean;
+    /** Why the last press made no picture, in words; null while there is nothing to say. */
+    failed: string | null;
     /** The cost line with the designs left ("This uses 1 design. 19 of 20 designs left."). */
     cost: string;
   };
@@ -79,9 +80,11 @@ export function ResultsRefine({
         />
       )}
       {anotherLook.failed ? (
-        <WsText variant="small" tone="danger" testID="ws-another-look-failed">
-          {RESULTS_COPY.anotherLookFailed}
-        </WsText>
+        <View accessibilityRole="alert" accessibilityLiveRegion="polite">
+          <WsText variant="small" tone="danger" testID="ws-another-look-failed">
+            {anotherLook.failed}
+          </WsText>
+        </View>
       ) : null}
     </View>
   );

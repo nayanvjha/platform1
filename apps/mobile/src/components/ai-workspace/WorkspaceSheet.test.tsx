@@ -190,6 +190,16 @@ describe('AI-08 follow-up: the conversation sheet shows its newest message', () 
     expect(end).toHaveBeenCalledTimes(1);
   });
 
+  it('a panel that takes the place of the conversation opens at its title (fault 24)', () => {
+    scrolled();
+    const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    const view = render(<Chat follow initial="full" />);
+    to.mockClear();
+    view.rerender(<Chat follow={false} initial="full" />);
+    expect(to).toHaveBeenCalledWith({ y: 0, animated: false });
+    to.mockRestore();
+  });
+
   it('a sheet of settings (not a conversation) never jumps', () => {
     const end = scrolled();
     render(<Chat follow={false} initial="full" />);

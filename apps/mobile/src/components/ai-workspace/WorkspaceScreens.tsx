@@ -88,7 +88,7 @@ import { useRegionEdit } from './RegionEdit';
 import { useObjectEdit } from './ObjectEdit';
 import { useSurfaceEdit } from './SurfaceEdit';
 import { ResultActionRow } from './ResultActions';
-import { ResultsRefine } from './ResultsRefine';
+import { RESULTS_COPY, ResultsRefine } from './ResultsRefine';
 import { proposalCost } from './proposal';
 import { SaveShareSheet, saveShareRows } from './SaveShareSheet';
 import { SendToBoardSheet } from './SendToBoardSheet';
@@ -631,6 +631,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   // a double tap one press; the key is minted once per confirmed press (its idempotency key).
   const [looking, setLooking] = useState(false);
   const [lookFailed, setLookFailed] = useState(false);
+  // The run the last press started. The failure panel shows only with no picture chosen, and here one
+  // always is, so a run that fails is said beside the button that started it.
+  const [lookRun, setLookRun] = useState<string | null>(null);
   const lookPress = useRef<string | null>(null);
   // AI-08: the press whose answer was lost, with its picture: trying again sends the same key, so
   // the server answers the run it already started and nothing is counted twice.
@@ -1258,12 +1261,21 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const variationsOn = resultsOn && featureState(features, 'redesign_variations') === 'on';
   const lookVersion = variationsOn && sel.image?.ai ? targetVersion : null;
   // AI-08: one chat box on the result screen (the sheet's composer); "Another look" asks first.
+  const lookEnded =
+    newest && lastFailed && newest.run_id === lookRun
+      ? [
+          plainFailure ?? runErrorLine(newest),
+          !plainFailure && newest.use_returned ? t('ws.state.failure_returned') : null,
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : null;
   const inlineRefine =
     resultsOn && sel.image?.ai && lookVersion ? (
       <ResultsRefine
         anotherLook={{
           busy: looking,
-          failed: lookFailed,
+          failed: lookFailed ? RESULTS_COPY.anotherLookFailed : lookEnded,
           disabled: readOnly || looking || active !== null,
           cost: proposalCost('generate', roomAllowance, p.uses.remaining ?? null),
           onPress: () =>
@@ -1275,6 +1287,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               lookPress.current = press;
               setLooking(true);
               setLookFailed(false);
+              setLookRun(null);
               void workspaceApi.variations(p.id, lookVersion.id, press).then((r) => {
                 lookPress.current = null;
                 lookLost.current =
@@ -1282,8 +1295,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                     ? { versionId: lookVersion.id, press }
                     : null;
                 setLooking(false);
-                if (r.ok) ws.reload();
-                else setLookFailed(true);
+                if (r.ok) {
+                  setLookRun(r.data.run_id);
+                  ws.reload();
+                } else setLookFailed(true);
               });
             }),
         }}
