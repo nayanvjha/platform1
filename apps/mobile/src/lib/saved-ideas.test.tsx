@@ -41,7 +41,10 @@ describe('useSavedIdeas', () => {
     mock.read.mockReturnValue(new Promise((r) => (answer = r)));
     const { result } = show();
     act(() => result.current.mark('b', true));
-    await act(async () => answer(holds('a')));
+    await act(async () => {
+      answer(holds('a'));
+      await Promise.resolve();
+    });
     expect(ids(result)).toEqual(['a', 'b']);
   });
 
@@ -57,7 +60,10 @@ describe('useSavedIdeas', () => {
     await waitFor(() => expect(ids(result)).toEqual(['a']));
     act(() => result.current.mark('b', true));
     mock.read.mockResolvedValue(holds('a'));
-    await act(async () => mock.back());
+    await act(async () => {
+      mock.back();
+      await Promise.resolve();
+    });
     expect(ids(result)).toEqual(['a']);
   });
 
@@ -65,7 +71,10 @@ describe('useSavedIdeas', () => {
     const { result } = show();
     await waitFor(() => expect(ids(result)).toEqual(['a']));
     mock.read.mockRejectedValue(new Error('offline'));
-    await act(async () => mock.back());
+    await act(async () => {
+      mock.back();
+      await Promise.resolve();
+    });
     expect(ids(result)).toEqual(['a']);
   });
 });
