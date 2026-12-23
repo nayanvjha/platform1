@@ -133,6 +133,8 @@ export default defineConfig({
                 // Signed picture links point at the S3 stand-in.
                 IMAGE_ORIGINS: process.env.TEST_S3_ENDPOINT ?? 'http://127.0.0.1:9002',
                 WEB_MEMBER_SIGNIN: 'on',
+                // PS-04 and PS-05 in export.spec.ts open the studio itself.
+                PLAN_STUDIO: 'on',
               },
             },
           ]
