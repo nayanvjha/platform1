@@ -1,12 +1,16 @@
 import { claimPublicLabel, type PublicClaims } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
-import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, ne, or, sql } from 'drizzle-orm';
 
 /**
  * HZ-03 claim reads and writes that other services share without a dependency on
  * `ProfessionalsService` (which itself calls `syncProfileClaim`).
  */
 type Runner = Pick<DbHandle['db'], 'select' | 'update' | 'delete'>;
+
+/** The day in India as YYYY-MM-DD: a decision made after midnight there is not the day before. */
+export const indiaDate = (d: Date): string =>
+  new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10);
 
 /**
  * HZ-03 FR-7 for numbers edited on the profile itself (Edit profile, or a re-review applied): a
@@ -43,13 +47,22 @@ export async function syncProfileClaim(
     .where(and(mine, ne(t.value, value)));
 }
 
-/** Homeowners' view of one professional's claims (FR-6): verified with the day, never rejected. */
+/**
+ * Homeowners' view of one professional's claims (FR-6): verified with the day, never rejected. A
+ * claim staff refused stays hidden when it is sent or saved again, until they have checked it.
+ */
 export async function publicClaimsOf(tx: Runner, professionalId: string): Promise<PublicClaims> {
   const t = schema.professionalClaims;
   const rows = await tx
     .select()
     .from(t)
-    .where(and(eq(t.professionalId, professionalId), ne(t.state, 'rejected')))
+    .where(
+      and(
+        eq(t.professionalId, professionalId),
+        ne(t.state, 'rejected'),
+        or(eq(t.state, 'verified'), eq(t.resubmitCount, 0)),
+      ),
+    )
     .orderBy(asc(t.kind), asc(t.createdAt));
   const out: PublicClaims = { verified: [], self_declared: [] };
   for (const r of rows) {
@@ -58,7 +71,7 @@ export async function publicClaimsOf(tx: Runner, professionalId: string): Promis
       out.verified.push({
         kind: r.kind,
         label,
-        decided_on: r.decidedAt ? r.decidedAt.toISOString().slice(0, 10) : null,
+        decided_on: r.decidedAt ? indiaDate(r.decidedAt) : null,
       });
     else out.self_declared.push({ kind: r.kind, label, decided_on: null });
   }

@@ -139,7 +139,7 @@ describe('Your claims screen', () => {
     expect(path).toBe('/professionals/me/claims');
     expect(opts).toMatchObject({
       method: 'PUT',
-      body: { kind: 'coa', value: 'CA/2020/54321', submit: true },
+      body: { id: expect.any(String) as string, kind: 'coa', value: 'CA/2020/54321', submit: true },
     });
     expect(screen.getByText('Submitted, waiting for Tatva')).toBeTruthy();
   });
