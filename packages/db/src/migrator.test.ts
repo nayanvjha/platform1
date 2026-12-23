@@ -322,6 +322,8 @@ describe('migrations', () => {
       '0398',
       // PT-09: follows, private questions on a photo, and the answer figures.
       '0399',
+      // HZ-03: a changed claim loses the decision made on its old value.
+      '0402',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
