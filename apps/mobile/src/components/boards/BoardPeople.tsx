@@ -1,9 +1,4 @@
-import {
-  BOARD_MEMBER_ROLES,
-  BOARD_MEMBERS_MAX,
-  type BoardMemberRole,
-  type BoardMembers,
-} from '@tatva/contracts';
+import { BOARD_MEMBERS_MAX, type BoardMemberRole, type BoardMembers } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -26,7 +21,8 @@ export const PEOPLE = {
   role: {
     owner: 'Owner',
     editor: 'Can edit',
-    commenter: 'Can comment',
+    // Boards have no comments yet (MB-07 is the canvas), so the role says what it does today.
+    commenter: 'Can view',
     viewer: 'Can view',
   } as Record<BoardMemberRole | 'owner', string>,
   invited: 'Invited',
@@ -54,6 +50,10 @@ export const PEOPLE = {
   seeAdded: 'See what the family added',
   seeAddedHint: 'The board with who added each item, and what happened lately.',
 } as const;
+
+/** Family views or edits; a professional's view-only role is `commenter` (the server's rule). */
+const FAMILY_ROLES: readonly BoardMemberRole[] = ['viewer', 'editor'];
+const PRO_ROLES = ['commenter', 'editor'] as const;
 
 /** A professional from the owner's conversations, for "Add your designer" (FR-3). */
 export interface DesignerChoice {
@@ -243,18 +243,17 @@ export function BoardPeople({
             />
             {editable ? (
               <View style={styles.chips} accessibilityRole="radiogroup">
-                {BOARD_MEMBER_ROLES.filter((r) => !(m.is_professional && r === 'viewer')).map(
-                  (r) => (
+                {(m.is_professional ? PRO_ROLES : FAMILY_ROLES).map((r) => {
+                  const now = PEOPLE.role[m.role] === PEOPLE.role[r];
+                  return (
                     <FilterChip
                       key={r}
                       label={PEOPLE.role[r]}
-                      selected={m.role === r}
-                      onPress={() =>
-                        m.role === r || offline ? undefined : void changeRole(m.user_id, r)
-                      }
+                      selected={now}
+                      onPress={() => (now || offline ? undefined : void changeRole(m.user_id, r))}
                     />
-                  ),
-                )}
+                  );
+                })}
               </View>
             ) : null}
           </View>
@@ -274,7 +273,7 @@ export function BoardPeople({
             boardId={boardId}
             offline={offline}
             onShareLink={shareViewLink}
-            refreshKey={privacyTick}
+            refreshKey={privacyTick + tick}
           />
           <Text variant="label">{PEOPLE.inviteFamily}</Text>
           {offline ? <Banner tone="warning" title={PEOPLE.offline} /> : null}
@@ -288,7 +287,7 @@ export function BoardPeople({
             testID="board-people-phone"
           />
           <View style={styles.chips} accessibilityRole="radiogroup">
-            {BOARD_MEMBER_ROLES.map((r) => (
+            {FAMILY_ROLES.map((r) => (
               <FilterChip
                 key={r}
                 label={PEOPLE.role[r]}
@@ -324,7 +323,7 @@ export function BoardPeople({
                 ))}
               </View>
               <View style={styles.chips} accessibilityRole="radiogroup">
-                {(['commenter', 'editor'] as const).map((r) => (
+                {PRO_ROLES.map((r) => (
                   <FilterChip
                     key={r}
                     label={PEOPLE.role[r]}

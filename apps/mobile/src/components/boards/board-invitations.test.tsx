@@ -19,6 +19,10 @@ jest.mock('expo-router', () => ({
   useFocusEffect: jest.fn(),
 }));
 
+jest.mock('@/lib/auth', () => ({
+  useAuth: () => ({ state: { kind: 'signed_in', me: { id: 'me-1', name: 'Ravi Iyer' } } }),
+}));
+
 const BOARD = '00000000-0000-4000-8000-000000000001';
 const flush = async () => {
   await act(async () => {
@@ -77,6 +81,44 @@ describe('BoardInvitationsScreen (PT-05)', () => {
       expect.objectContaining({ method: 'POST' }),
     );
     expect(screen.getByTestId(`board-shared-${BOARD}`)).toBeTruthy();
+  });
+
+  it('declines an invitation without opening the board', async () => {
+    let gone = false;
+    mockRequest.mockImplementation((path, opts) => {
+      if (opts?.method === 'DELETE') {
+        gone = true;
+        return Promise.resolve(undefined);
+      }
+      return Promise.resolve({
+        data:
+          path === '/boards/invitations' && !gone
+            ? [
+                {
+                  board_id: BOARD,
+                  board_name: 'Our flat',
+                  owner_name: 'Asha Iyer',
+                  role: 'viewer',
+                  invited_at: '2026-12-19T10:00:00.000Z',
+                },
+              ]
+            : [],
+      });
+    });
+    wrap(
+      <ToastProvider>
+        <BoardInvitationsScreen />
+      </ToastProvider>,
+    );
+    await flush();
+    fireEvent.press(screen.getByLabelText('Decline Our flat'));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/boards/${BOARD}/members/me-1`,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+    expect(screen.getByText('You declined Our flat.')).toBeTruthy();
+    expect(screen.queryByText('Decline')).toBeNull();
   });
 
   it('says what the screen is for when there is nothing yet', async () => {

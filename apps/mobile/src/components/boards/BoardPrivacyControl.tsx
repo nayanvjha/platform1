@@ -56,7 +56,11 @@ export function BoardPrivacyControl({
     try {
       const saved = await boardsApi.setPrivacy(boardId, next);
       setState(saved);
-      toast(PRIVACY.saved(PRIVACY.options[saved.privacy].label));
+      toast(
+        next === 'private' && saved.privacy !== 'private'
+          ? PRIVACY.removeFirst
+          : PRIVACY.saved(PRIVACY.options[saved.privacy].label),
+      );
     } catch (err) {
       toast(err instanceof ApiError && err.status === 422 ? PRIVACY.publicSoon : PRIVACY.failed);
     }

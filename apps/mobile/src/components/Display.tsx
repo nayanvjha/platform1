@@ -12,7 +12,7 @@ import {
   typography,
   type Tone,
 } from '@/theme';
-import { Text } from './Text';
+import { chipFit, Text } from './Text';
 
 /** Card: surface with a hairline and soft shadow; never cards inside cards. */
 export function Card({ children, style, ...rest }: ViewProps & { children: ReactNode }) {
@@ -469,6 +469,7 @@ export function FilterChip({
   disabled?: boolean;
   testID?: string;
 }) {
+  const fit = chipFit(label);
   return (
     <Pressable
       testID={testID}
@@ -496,8 +497,9 @@ export function FilterChip({
               ? color.selectedText
               : color.textSecondary,
         }}
+        {...(fit ? { textBreakStrategy: 'simple' as const } : {})}
       >
-        {label}
+        {fit ?? label}
       </Text>
     </Pressable>
   );

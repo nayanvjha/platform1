@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import type { BoardCard, BoardDetail, BoardItem, IdeaDetail, Me } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import { Text as RNText } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SaveSheet, type BoardOption } from '@/components/canvas/SaveSheet';
 import { useSaveToBoard } from '@/components/canvas/SaveToBoard';
@@ -12,6 +13,7 @@ import type * as SignInFlowModule from '@/lib/sign-in-flow';
 import { resetAppFlags } from './boards';
 import { resetDiscoveryCache } from './discovery';
 import { refreshFeatures, resetFeatures } from './features';
+import * as fromBoards from './from-boards';
 
 // Phase 9.2 (A2 plan section 11, T-F01 to T-F11 and T-G02): the C-04 save sheet as the
 // tatva-canvas frames draw it, and the guest's Save on C-02. Each test is named after its frame.
@@ -879,5 +881,74 @@ describe('PT-04 save flow v2: the room section', () => {
     await done();
     expect(filed).not.toHaveBeenCalled();
     expect(mockRequest.mock.calls.some(([p]) => p.includes('/sections/'))).toBe(false);
+  });
+});
+
+describe('PT-04 FR-9: ready to turn these into a concept', () => {
+  const LINE = 'Saved to Our bedroom\nReady to turn these into a concept?';
+  const P1 = uuid(0xc1);
+  const go = async (count: number, on = ['mvx_save_v2', 'smc_board_sections', 'smc_journey']) => {
+    routes['GET /app/features'] = () => ({
+      flags: Object.fromEntries(
+        [...on, 'project_spine'].map((k) => [k, { state: 'on', missing: [] }]),
+      ),
+    });
+    await refreshFeatures();
+    saveRoutes([card({ item_count: count })]);
+    routes[`POST /boards/${B1}/items`] = added(B1, 1);
+    await show(<SaveHarness />);
+    fireEvent.press(screen.getByText('open'));
+    await flush();
+    fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    await flush();
+  };
+  const links = (boards: string[]) =>
+    jest.spyOn(fromBoards, 'loadSavedLinks').mockResolvedValue({
+      editable: [],
+      byBoard: new Map(
+        boards.map((b) => [
+          b,
+          [{ projectId: P1, projectName: 'My home', assetId: uuid(0xc2), canUnlink: true }],
+        ]),
+      ),
+    });
+  beforeEach(async () => {
+    await SecureStore.deleteItemAsync('tatva.save.concept-hint');
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    resetFeatures();
+  });
+
+  it('says it with the fifth thing in a project board, opens the board, and only once', async () => {
+    links([B1]);
+    await go(4);
+    expect(screen.getByText(LINE)).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'See board' }));
+    expect(mockPush).toHaveBeenLastCalledWith(`/boards/${B1}`);
+    screen.unmount();
+    await go(5);
+    expect(screen.queryByText(LINE)).toBeNull();
+    expect(screen.getByText('Saved to Our bedroom')).toBeTruthy();
+  });
+
+  it('says nothing with the fourth thing', async () => {
+    const read = links([B1]);
+    await go(3);
+    expect(screen.getByText('Saved to Our bedroom')).toBeTruthy();
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('says nothing for a board in no project', async () => {
+    links([]);
+    await go(4);
+    expect(screen.getByText('Saved to Our bedroom')).toBeTruthy();
+  });
+
+  it('reads and says nothing while the home journey is off', async () => {
+    const read = links([B1]);
+    await go(4, ['mvx_save_v2', 'smc_board_sections']);
+    expect(screen.getByText('Saved to Our bedroom')).toBeTruthy();
+    expect(read).not.toHaveBeenCalled();
   });
 });
