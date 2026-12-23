@@ -204,11 +204,6 @@ export function MemberAccount({
                 <Link href="/account/portfolio-requests">Portfolio requests</Link>
               </p>
             ) : null}
-            {decisions ? (
-              <p>
-                <Link href="/account/decisions">{DECISIONS.row}</Link>
-              </p>
-            ) : null}
             <h3 className={`t-title-2 ${styles.subhead}`}>{ACCOUNT_COPY.sessions}</h3>
             {outboxKeys().length > 0 ? <p>{ACCOUNT_COPY.unsent}</p> : null}
             {error ? <p role="alert">{error}</p> : null}
@@ -285,6 +280,11 @@ export function MemberAccount({
             <TatvaAiUsage />
           </Section>
           <Section {...section('privacy')}>
+            {decisions ? (
+              <p>
+                <Link href="/account/decisions">{DECISIONS.row}</Link>
+              </p>
+            ) : null}
             <p>Download your data or delete your account in the Tatva app.</p>
             {privacyHref ? (
               <p>

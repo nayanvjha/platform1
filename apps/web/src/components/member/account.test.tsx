@@ -123,6 +123,17 @@ describe('a professional portfolio (HZ-04)', () => {
   });
 });
 
+describe('decisions about my content (PT-10)', () => {
+  it('is linked only while the switch is on', async () => {
+    memberFetch.mockImplementation(() => no());
+    const link = () => host.querySelector('a[href="/account/decisions"]');
+    await render(<MemberAccount />);
+    expect(link()).toBeNull();
+    await render(<MemberAccount decisions />);
+    expect(link()?.textContent).toBe('Decisions about your content');
+  });
+});
+
 describe('a small screen', () => {
   it('opens Profile only, and the others on their heads', async () => {
     vi.stubGlobal('matchMedia', () => ({

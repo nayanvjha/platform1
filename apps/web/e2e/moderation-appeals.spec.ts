@@ -1,14 +1,14 @@
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import type { MemberRemoval } from '@tatva/contracts';
+import type { Me, MemberRemoval } from '@tatva/contracts';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { signInStaff } from './session';
 import { SAMPLE_APPEAL, SAMPLE_APPEAL_CASE } from './stub-console';
 
 /**
  * PT-10 part 3 (web and console): decisions about my content and the second look; the staff appeals
- * and the one queue, at 1440, 768 and 375 px (the console from 1024). TEST FIXTURES only; the rules
+ * and the one queue, at 1440, 768 and 375 px (the console at 1440, 1024 and 900). TEST FIXTURES only; the rules
  * are in apps/api/test/moderation-appeals.e2e.test.ts. Runs only with COMMUNITY_E2E=on.
  */
 test.skip(process.env.COMMUNITY_E2E !== 'on', 'COMMUNITY_E2E=on only');
@@ -24,6 +24,7 @@ const SITE = [
 const CONSOLE = [
   { width: 1440, height: 900 },
   { width: 1024, height: 768 },
+  { width: 900, height: 900 },
 ];
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const json = (route: Route, status: number, body: unknown) =>
@@ -40,7 +41,9 @@ async function sound(page: Page) {
   expect(
     await page.evaluate(() =>
       [...document.querySelectorAll('main *')]
-        .filter((e) => !e.closest('table') && e.getBoundingClientRect().right > innerWidth + 1)
+        // A cell may run past a table that scrolls sideways; the table itself may not.
+        .filter((e) => !e.parentElement?.closest('table'))
+        .filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
         .map((e) => e.outerHTML.slice(0, 80)),
     ),
   ).toEqual([]);
@@ -66,6 +69,32 @@ async function sound(page: Page) {
   expect(bad).toEqual([]);
 }
 
+const ME: Me = {
+  id: id(9),
+  name: 'Sample Member',
+  phone_last2: '04',
+  email: null,
+  email_verified: false,
+  email_pending: false,
+  locale: 'en-IN',
+  roles: ['homeowner'],
+  active_role: 'homeowner',
+  status: 'active',
+  push_quiet_hours: false,
+  contact_warning_seen: false,
+  consent: { required: false, reason: null, notice_ids: [] },
+  onboarding: {
+    name_done: true,
+    role_done: true,
+    homeowner_done: true,
+    professional_step: null,
+    professional_done: null,
+  },
+  suspension: null,
+  deletion: null,
+  professional: null,
+  created_at: '2026-11-01T00:00:00.000Z',
+};
 const decisions = (): MemberRemoval[] => [
   {
     id: id(1),
@@ -108,6 +137,9 @@ test('A member reads the decisions and asks once for a second look', async ({ pa
   let sent: unknown = null;
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname === '/api/v1/auth/web/status') return json(route, 200, { enabled: true });
+    if (url.pathname === '/api/v1/me') return json(route, 200, ME);
+    if (url.pathname === '/api/v1/auth/sessions') return json(route, 200, { items: [] });
     if (url.pathname === '/api/v1/me/removals') return json(route, 200, { data: list });
     if (url.pathname.endsWith('/appeal')) {
       sent = route.request().postDataJSON();
@@ -124,7 +156,15 @@ test('A member reads the decisions and asks once for a second look', async ({ pa
   });
   for (const size of SITE) {
     await page.setViewportSize(size);
-    await page.goto(`${BASE}/account/decisions`);
+    // The way in: Account, Privacy.
+    await page.goto(`${BASE}/account#privacy`);
+    const way = page.getByRole('link', { name: 'Decisions about your content' });
+    // On a phone the sections are closed until pressed, unless the address names one.
+    await expect(way).toBeVisible();
+    await way.scrollIntoViewIfNeeded();
+    await shot(page, '00-account');
+    await way.click();
+    await expect(page).toHaveURL(/account\/decisions/);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Decisions about your content' }),
     ).toBeVisible();

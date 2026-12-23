@@ -246,9 +246,18 @@ export function AppealCase({
             />
             {a.kind === 'report' ? (
               <p className={styles.small}>
-                <Link href={`/reports/${a.case_id}`}>Open the report and the content</Link>
+                <Link
+                  href={`/reports/${a.case_id}${a.target_type === 'message' ? '?t=message' : ''}`}
+                >
+                  Open the report and the content
+                </Link>
               </p>
-            ) : null}
+            ) : (
+              <p className={styles.small}>
+                <Link href="/removal-requests?status=resolved">Open the removal requests</Link>
+                {`, request ${shortId(a.case_id)}`}
+              </p>
+            )}
           </Region>
           {/* A reported photo is its place in a project, not a file: the report page shows it. */}
           {a.target_type === 'file' ? (

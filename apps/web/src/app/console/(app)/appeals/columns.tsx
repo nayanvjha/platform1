@@ -14,6 +14,14 @@ import { dueText, shortId } from '@/lib/content-model';
 
 type Role = 'ops' | 'support' | 'super_admin';
 
+/** The block in a few words; the case says it in full. */
+const shortBlock = (a: AdminAppeal, role: Role) =>
+  role === 'support'
+    ? 'Requires Ops role'
+    : a.original_staff
+      ? 'Someone else must decide'
+      : 'Cannot be decided here';
+
 export function AppealPill({ appeal }: { appeal: Pick<AdminAppeal, 'outcome'> }) {
   if (appeal.outcome)
     return <StatusPill tone="neutral" icon="status-success" label={OUTCOME_WORD[appeal.outcome]} />;
@@ -58,9 +66,7 @@ export function appealColumns(role: Role | null): Column<AdminAppeal>[] {
       render: (a) => (
         <span className={content.stack}>
           <AppealPill appeal={a} />
-          {role && blockedLine(a, role) ? (
-            <span>{role === 'support' ? 'Requires Ops role' : 'Someone else must decide'}</span>
-          ) : null}
+          {role && blockedLine(a, role) ? <span>{shortBlock(a, role)}</span> : null}
         </span>
       ),
     },

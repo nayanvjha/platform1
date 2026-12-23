@@ -91,6 +91,13 @@ describe('appeals list', () => {
     expect(cell(appealColumns('ops'), 'target', appeal()).querySelector('a')).not.toBeNull();
     const own = cell(appealColumns('ops'), 'status', appeal({ can_decide: false }));
     expect(own.textContent).toContain('Someone else must decide');
+    // Nobody knows who decided first, so nobody can decide it here.
+    const unknown = cell(
+      appealColumns('ops'),
+      'status',
+      appeal({ can_decide: false, original_staff: null }),
+    );
+    expect(unknown.textContent).toContain('Cannot be decided here');
   });
 });
 
