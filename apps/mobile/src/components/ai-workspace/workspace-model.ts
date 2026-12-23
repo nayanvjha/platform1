@@ -781,7 +781,7 @@ export function referenceErrorLine(
  * was held (no image). Undefined when approved, or for a version not made in this project's runs.
  */
 export function reviewOf(
-  p: Pick<WorkspaceProject, 'runs'>,
+  p: { runs: readonly Pick<WorkspaceRun, 'concepts'>[] },
   at: { outputId?: string | null; versionId?: string | null },
 ): 'checking' | 'held' | undefined {
   for (const run of p.runs) {

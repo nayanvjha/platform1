@@ -27,3 +27,15 @@ export function assertAiOutputReleasable(
   const state = aiOutputReview(purpose, moderationStatus);
   if (state) throw new ApiError('AI_OUTPUT_UNDER_REVIEW', { state });
 }
+
+/**
+ * Refuses to keep, put in use or start a redesign from an AI image that was held. One still being
+ * checked stays usable by its owner, as D-ARD-20 says.
+ */
+export function assertAiOutputNotHeld(
+  purpose: string | null | undefined,
+  moderationStatus: string | null | undefined,
+): void {
+  const state = aiOutputReview(purpose, moderationStatus);
+  if (state === 'held') throw new ApiError('AI_OUTPUT_UNDER_REVIEW', { state });
+}
