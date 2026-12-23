@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { CreatePlanSheets, PlanExport } from '@tatva/contracts';
-import { createBlankPlan } from '@tatva/design';
+import type { CreatePlanSheets, PlanExport, PlanScene } from '@tatva/contracts';
+import { BENCHMARK_HOME, createBlankPlan, sceneGeometryHash } from '@tatva/design';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -80,9 +80,9 @@ afterEach(() => {
 const status = () => host.querySelector('[role="status"]')?.textContent ?? '';
 const button = (text: string) =>
   [...host.querySelectorAll('button')].find((b) => b.textContent === text) ?? null;
-async function render(account: SheetsAccount | null) {
+async function render(account: SheetsAccount | null, plan?: PlanScene) {
   await act(async () => {
-    root.render(<DrawingSheetsCard account={account} />);
+    root.render(<DrawingSheetsCard account={account} plan={plan} />);
     await Promise.resolve();
   });
 }
@@ -167,6 +167,33 @@ describe('drawing sheets card (DS-063)', () => {
     await tick(SHEETS_DELETE_AFTER_MS);
     expect(calls.remove).toEqual([EXP]);
     expect(document.activeElement).toBe(host.querySelector('[data-testid="sheets-card"]'));
+  });
+
+  it('ready: says the file matches the plan on screen, or that an edit came after it (PS-04)', async () => {
+    const plan = BENCHMARK_HOME;
+    const geometry_hash = await sceneGeometryHash(plan);
+    const moved = {
+      ...plan,
+      openings: plan.openings.map((o, i) => (i ? o : { ...o, offset_mm: o.offset_mm + 50 })),
+    };
+    const ready = exp({ status: 'ready', stage: 'ready', page_count: 4, url: 'https://f.test/x' });
+    for (const [file, shown, want] of [
+      [{ ...ready, geometry_hash }, plan, /Matches the plan on screen/],
+      [{ ...ready, geometry_hash }, moved, /Made from an earlier version 3\./],
+      [ready, plan, null],
+    ] as const) {
+      const { client } = fakeClient(file, []);
+      await render({ planId: PLAN, savedVersion: 3, unsaved: false, client }, shown);
+      await click(button('Make drawing sheets'));
+      await vi.waitFor(() => {
+        if (want) expect(host.textContent).toMatch(want);
+        else expect(button('Make drawing sheets')).toBeFalsy();
+      });
+      if (!want) expect(host.textContent).not.toMatch(/on screen \(|earlier version/);
+      // The next case starts as a card just opened.
+      act(() => root.unmount());
+      root = createRoot(host);
+    }
   });
 
   it('failed: says why, for a render fault and for a deleted version, and offers to try again', async () => {

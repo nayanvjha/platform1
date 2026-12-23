@@ -7,8 +7,10 @@ import type {
   DrawingIssue,
   PlanExport,
   PlanSheetPaper,
+  PlanScene,
 } from '@tatva/contracts';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useServerFileLine } from './export-hash-line';
 import styles from './studio.module.css';
 
 /**
@@ -140,7 +142,14 @@ const SCHEDULES = [
   ['materials', 'Materials'],
 ] as const;
 
-export function DrawingSheetsCard({ account }: { account: SheetsAccount | null }) {
+export function DrawingSheetsCard({
+  account,
+  plan,
+}: {
+  account: SheetsAccount | null;
+  /** The plan on screen: a finished file says whether it still matches (PS-04). */
+  plan?: PlanScene;
+}) {
   const name = useId();
   const cardRef = useRef<HTMLDivElement>(null);
   const [paper, setPaper] = useState<PlanSheetPaper>('A4');
@@ -150,6 +159,7 @@ export function DrawingSheetsCard({ account }: { account: SheetsAccount | null }
   // Poll the running export every SHEETS_POLL_MS until it ends.
   const runningId = view.kind === 'running' ? view.exp.id : null;
   useExportPoll(account, runningId, setView);
+  const line = useServerFileLine(plan, view.kind === 'ready' ? view.exp : null);
 
   if (!account) {
     return (
@@ -252,6 +262,11 @@ export function DrawingSheetsCard({ account }: { account: SheetsAccount | null }
                   ? SHEETS_DELIVERED
                   : ''}
       </p>
+      {line ? (
+        <p className={styles.muted} role="note">
+          {line}
+        </p>
+      ) : null}
       {view.kind === 'ready' && view.exp.url ? (
         <a
           className={styles.btnPrimary}

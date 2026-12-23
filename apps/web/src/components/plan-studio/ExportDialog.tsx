@@ -334,8 +334,8 @@ export function ExportDialog({
         </p>
       ) : null}
       <div className={styles.grid2}>
-        <DrawingSheetsCard account={sheets} />
-        <DrawingSetCard account={sheets} />
+        <DrawingSheetsCard account={sheets} plan={plan} />
+        <DrawingSetCard account={sheets} plan={plan} />
         {piece ? <PartExportCard account={sheets} piece={piece} /> : null}
         <button type="button" className={`${styles.card}`} onClick={pdf}>
           <span className={styles.cardTitle}>Quick print (this browser)</span>

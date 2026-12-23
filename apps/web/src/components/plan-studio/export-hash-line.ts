@@ -1,5 +1,6 @@
 import type { PlanScene } from '@tatva/contracts';
 import { sceneGeometryHash } from '@tatva/design';
+import { useEffect, useState } from 'react';
 
 /**
  * PS-04 (`features.mvx_plan_export_hash`): the line under an export. A file made on this computer
@@ -36,4 +37,26 @@ export async function serverFileLine(
   const mine = await exportHashFor(plan);
   if (!mine) return null;
   return mine === fileHash ? EXPORT_LINE_COPY.match(lineDate()) : EXPORT_LINE_COPY.earlier(version);
+}
+
+/** The same line for a finished drawing PDF, checked again whenever the plan on screen changes. */
+export function useServerFileLine(
+  plan: PlanScene | undefined,
+  file: { geometry_hash?: string; version: number } | null,
+): string | null {
+  // Kept with what it was read from, so a line about an earlier plan or file is never shown.
+  const [found, setFound] = useState<{ plan: PlanScene; hash: string; line: string | null }>();
+  const hash = file?.geometry_hash ?? null;
+  const version = file?.version ?? null;
+  useEffect(() => {
+    let current = true;
+    if (plan && hash)
+      void serverFileLine(plan, hash, version).then((l) => {
+        if (current) setFound({ plan, hash, line: l });
+      });
+    return () => {
+      current = false;
+    };
+  }, [plan, hash, version]);
+  return found && found.plan === plan && found.hash === hash ? found.line : null;
 }

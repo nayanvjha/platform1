@@ -86,6 +86,8 @@ export const CLIENT_FEATURE = {
   aiResults: 'ai_results',
   /** PS-05: a listed plan may carry `scale_known`. Installed builds parse a listed plan strictly. */
   planLabel: 'plan_label',
+  /** PS-04: a plan export may carry `geometry_hash`. Pages from before it parse one strictly. */
+  exportHash: 'export_hash',
 } as const;
 
 export const API_PREFIX = '/api/v1';
