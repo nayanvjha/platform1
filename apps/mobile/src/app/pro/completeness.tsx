@@ -17,6 +17,7 @@ import {
   jumpHref,
   statusLine,
 } from '@/lib/pro-completeness';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { color, radius, size, space } from '@/theme';
 
 /**
@@ -84,6 +85,7 @@ export default function ProfileChecklist() {
           message={offline ? 'You are offline. Connect and try again.' : 'Try again in a moment.'}
           error={failed}
           onRetry={offline ? undefined : load}
+          action={offline ? <OwnsOfflineNotice /> : undefined}
         />
       ) : !data || !status ? (
         <Bones label="Loading your checklist">

@@ -279,7 +279,7 @@ describe('A-09 homeowner', () => {
     serve(baseMe);
     mockUnsaved = { canvases: 1, photos: 0, messages: 0, visits: 0 };
     show(<AccountScreen />);
-    const one = /^1 canvas or board with unsaved changes\. Logging out removes it/;
+    const one = /^1 moodboard with unsaved changes\. Logging out removes it/;
     fireEvent.press(await screen.findByRole('button', { name: 'Log out' }));
     expect(await screen.findByText(one)).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
@@ -288,7 +288,7 @@ describe('A-09 homeowner', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Sign out of all devices' }));
     expect(
       await screen.findByText(
-        /^2 canvases or boards with unsaved changes, 1 photo not uploaded, 1 message not sent and 1 site visit not sent\./,
+        /^2 moodboards with unsaved changes, 1 photo not uploaded, 1 message not sent and 1 site visit not sent\./,
       ),
     ).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));

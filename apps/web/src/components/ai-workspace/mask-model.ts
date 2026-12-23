@@ -17,6 +17,7 @@ import {
   type SegmentLookup,
   type WorkspaceEdit,
   type WorkspaceSegment,
+  LOOKS_COPY,
 } from '@tatva/contracts';
 import { t, type WsKey } from './workspace-copy';
 import { shortDate } from './workspace-model';
@@ -452,6 +453,8 @@ export function editRefusalOf(r: {
       return { kind: 'busy', text: t('ws.edit.busy') };
     case 'VALIDATION_FAILED': {
       const rules = issueRules(r.details);
+      if (rules.includes('sacred_object'))
+        return { kind: 'selection', text: LOOKS_COPY.sacredRefused };
       if (rules.includes('mask_too_large_for_local'))
         return { kind: 'selection', text: t('ws.edit.mask_too_large') };
       if (rules.includes('mask_size_mismatch'))

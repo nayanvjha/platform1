@@ -301,6 +301,13 @@ describe('migrations', () => {
       '0335',
       // UX-05: the homeowner's intent and when onboarding finished.
       '0350',
+      '0360',
+      '0361',
+      // MB-09: whether a share link shows the owner's own photos.
+      '0365',
+      // AI-09: products shown for a concept, a picture sent to a maker, the notify choice.
+      '0370',
+      '0371',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -448,6 +455,16 @@ describe('seeds', () => {
     const live = await temp.sql<{ version: string }[]>`
       SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
     expect(live.map((r) => r.version)).not.toContain('c16');
+  });
+
+  it('seed 390: room_redesign c17 inactive, nothing activated', async () => {
+    await seed(temp.sql);
+    const [c17] = await temp.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c17'`;
+    expect(c17).toEqual({ active: false });
+    const live = await temp.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    expect(live.map((r) => r.version)).not.toContain('c17');
   });
 
   it('AHS-P08.2 seed 165: features.phone_plan_edit stored off', async () => {
@@ -3001,8 +3018,16 @@ describe('0030 and 0031 content library (TC3.1, D-TC-37 to D-TC-41, D-TC-47, D-T
     expect(refs.length).toBeGreaterThan(0);
     for (const r of refs) {
       if (r.tbl === 'files') continue; // library files made by the tests below are the holder's
+      // MB-02 seed 272: starter templates belong to the library author by rule (0210
+      // canvas_documents_template_ck); any other canvas row pointing at the holder still counts.
+      const notTemplate =
+        r.tbl === 'canvas_documents'
+          ? ` AND kind <> 'template'`
+          : r.tbl === 'canvas_elements'
+            ? ` AND document_id NOT IN (SELECT id FROM canvas_documents WHERE kind = 'template')`
+            : '';
       const [row] = await temp.sql.unsafe<{ n: number }[]>(
-        `SELECT count(*)::int AS n FROM ${r.tbl} WHERE "${r.col}" = $1`,
+        `SELECT count(*)::int AS n FROM ${r.tbl} WHERE "${r.col}" = $1${notTemplate}`,
         [HOLDER],
       );
       expect({ ref: `${r.tbl}.${r.col}`, n: row!.n }).toEqual({ ref: `${r.tbl}.${r.col}`, n: 0 });

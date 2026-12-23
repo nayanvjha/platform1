@@ -105,7 +105,11 @@ export interface CanvasUploads {
 }
 
 /** `on`: the canvas is open, may be changed and can reach the server. */
-export function useCanvasUploads(docId: string, on: boolean, placed: () => void): CanvasUploads {
+export function useCanvasUploads(
+  docId: string,
+  on: boolean,
+  placed: (r: CanvasOpResult) => void,
+): CanvasUploads {
   const [list, setList] = useState<KeptUpload[]>([]);
   const [sending, setSending] = useState(0);
   const kept = useRef<KeptUpload[]>([]);
@@ -148,13 +152,13 @@ export function useCanvasUploads(docId: string, on: boolean, placed: () => void)
               true,
             );
           }
-          await place(docId, u);
+          const result = await place(docId, u);
           save(
             kept.current.filter((k) => k.id !== u.id),
             true,
           );
           letGo(u);
-          done.current();
+          done.current(result);
           break;
         } catch {
           // It stays written down; the canvas says so and offers Retry and Remove.

@@ -33,7 +33,7 @@ export function LayersSheet({
   return (
     <CanvasSheet visible={visible} onClose={onClose} title="Layers">
       <ScrollView>
-        {order.length === 0 ? <Text tone="secondary">Nothing on this canvas yet.</Text> : null}
+        {order.length === 0 ? <Text tone="secondary">Nothing on this moodboard yet.</Text> : null}
         {order.map((e) => (
           <View key={e.id} style={[styles.row, selected.includes(e.id) && styles.on]}>
             <Pressable
@@ -242,7 +242,7 @@ function Thread({
 
 /** The same confirm words as the web (`VersionsPanel.tsx`). */
 export const RESTORE_WORDS =
-  'The canvas will look as it did then. This is saved as a new version, so nothing is lost.';
+  'The moodboard will look as it did then. This is saved as a new version, so nothing is lost.';
 
 /** G-17: the versions sheet: read-only list; editors restore after the same confirm as the web. */
 export function VersionsSheet({

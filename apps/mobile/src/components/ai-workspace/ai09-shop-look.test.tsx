@@ -1,0 +1,388 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { SHOP_COPY, SHOP_PICTURE_CONSENT_VERSION, ShopTheLook } from '@tatva/contracts';
+import type { ReactNode } from 'react';
+import { Share } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { wsId } from '@/lib/testing/workspace-fixtures';
+import type { WsResult } from '@/lib/workspace';
+import { ShopTheLookSheet, itemsFor } from './ShopTheLook';
+import { WS, t } from './workspace-copy';
+
+// AI-09 "Shop the look" on the phone. Every product and line here is a TEST FIXTURE.
+
+const mockItem = jest.fn();
+const mockRequest = jest.fn();
+const mockProjects = jest.fn();
+const mockAttach = jest.fn();
+const mockBoardOpen = jest.fn();
+const mockPrefs = jest.fn();
+const mockSavePrefs = jest.fn();
+const mockCache = new Map<string, unknown>();
+let mockSpine = true;
+
+jest.mock('@/lib/api', () => {
+  const actual = jest.requireActual<object>('@/lib/api');
+  return { ...actual, api: { request: (...a: unknown[]): unknown => mockRequest(...a) } };
+});
+jest.mock('@/components/ai/PrivateImage', () => ({ PrivateImage: () => null }));
+jest.mock('@/components/canvas/SaveToBoard', () => ({
+  useSaveToBoard: () => ({ open: mockBoardOpen, sheet: null }),
+}));
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<object>('@/lib/features'),
+  useFeatureSnapshot: () => ({}),
+}));
+jest.mock('@/lib/project-spine', () => ({
+  spineOn: () => mockSpine,
+  spineApi: {
+    projects: (): unknown => mockProjects(),
+    attach: (...a: unknown[]): unknown => mockAttach(...a),
+  },
+}));
+jest.mock('@/lib/products', () => {
+  const actual = jest.requireActual<{ productsApi: object }>('@/lib/products');
+  return {
+    ...actual,
+    productsApi: { ...actual.productsApi, item: (id: string): unknown => mockItem(id) },
+  };
+});
+jest.mock('@/lib/workspace', () => ({
+  ...jest.requireActual<object>('@/lib/workspace'),
+  workspaceApi: {
+    shopPreferences: (): unknown => mockPrefs(),
+    saveShopPreferences: (b: unknown): unknown => mockSavePrefs(b),
+  },
+}));
+jest.mock('@/lib/offline-cache', () => ({
+  ...jest.requireActual<object>('@/lib/offline-cache'),
+  writeCache: (k: string, v: unknown) => mockCache.set(k, v),
+  readCache: (k: string) =>
+    Promise.resolve(
+      mockCache.has(k) ? { value: mockCache.get(k), savedAt: '2026-12-22T09:30:00.000Z' } : null,
+    ),
+}));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockCache.clear();
+  mockSpine = true;
+  mockPrefs.mockResolvedValue({ ok: true, data: { notify_when_listed: false } });
+  mockSavePrefs.mockResolvedValue({ ok: true, data: { notify_when_listed: true } });
+});
+
+const metrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+const wrap = (node: ReactNode) =>
+  render(<SafeAreaProvider initialMetrics={metrics}>{node}</SafeAreaProvider>);
+const flush = async () => {
+  await act(async () => {
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+  });
+};
+
+const card = (n: number, category: string) => ({
+  id: wsId(600 + n),
+  name: `TEST product ${n}`,
+  brand: 'TEST Maker',
+  brand_slug: 'test-maker',
+  category,
+  styles: ['japandi'],
+  materials: ['cane_rattan'],
+  colours: [],
+  cover: null,
+  data_state: 'verified',
+  size: {
+    min_width_mm: 1600,
+    max_width_mm: 1600,
+    min_depth_mm: 2000,
+    max_depth_mm: 2000,
+    min_height_mm: 400,
+    max_height_mm: 400,
+  },
+  size_count: 1,
+});
+const hit = (n: number, category: string, label: string) => ({
+  label: 'similar',
+  category,
+  category_label: label,
+  reasons: ['style'],
+  product: card(n, category),
+});
+const data = (items: unknown[], matching: 'on' | 'off' = 'on') => {
+  const r = ShopTheLook.safeParse({
+    output_id: wsId(41),
+    matching,
+    items,
+    price_display: 'not_shown',
+  });
+  if (!r.success) throw new Error(r.error.message);
+  return r.data;
+};
+const ok = (d: ShopTheLook): WsResult<ShopTheLook> => ({ ok: true, data: d }) as never;
+const bad = (): WsResult<ShopTheLook> => ({ ok: false, status: 404 }) as never;
+
+const TWO = data([
+  { category: 'bed', label: 'Beds', products: [hit(1, 'bed', 'Beds')] },
+  { category: 'side_table', label: 'Side tables', products: [] },
+]);
+
+describe('AI-09 Shop the look sheet', () => {
+  it('lists each item with its similar products, the note, and no price', async () => {
+    wrap(
+      <ShopTheLookSheet
+        load={() => Promise.resolve(ok(TWO))}
+        onOpenProduct={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+    await flush();
+    expect(screen.getByTestId('ws-shop-item-bed')).toBeTruthy();
+    expect(screen.getByText('TEST product 1')).toBeTruthy();
+    expect(screen.getByText(t('ws.details.similar_label'))).toBeTruthy();
+    expect(screen.getByText(t('ws.details.similar_style'))).toBeTruthy();
+    expect(screen.getByText(t('ws.shop.none_item'))).toBeTruthy();
+    expect(screen.getByTestId('ws-shop-note')).toBeTruthy();
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(/₹|\bRs\.? ?\d|add to cart/i);
+  });
+
+  it('opens the product page on a tap', async () => {
+    const open = jest.fn();
+    wrap(
+      <ShopTheLookSheet
+        load={() => Promise.resolve(ok(TWO))}
+        onOpenProduct={open}
+        onClose={jest.fn()}
+      />,
+    );
+    await flush();
+    fireEvent.press(screen.getByTestId(`ws-shop-product-${wsId(601)}`));
+    expect(open).toHaveBeenCalledWith(wsId(601));
+  });
+
+  it('narrows to one item with the chips', async () => {
+    wrap(
+      <ShopTheLookSheet
+        load={() => Promise.resolve(ok(TWO))}
+        onOpenProduct={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+    await flush();
+    fireEvent.press(screen.getByLabelText('Side tables'));
+    expect(screen.queryByTestId('ws-shop-item-bed')).toBeNull();
+    expect(screen.getByTestId('ws-shop-item-side_table')).toBeTruthy();
+    expect(itemsFor(TWO.items, 'bed').map((i) => i.category)).toEqual(['bed']);
+  });
+
+  it('says so when nothing matches, when matching is off, and offers Retry on a failure', async () => {
+    const none = data([{ category: 'bed', label: 'Beds', products: [] }]);
+    const a = wrap(
+      <ShopTheLookSheet
+        load={() => Promise.resolve(ok(none))}
+        onOpenProduct={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+    await flush();
+    expect(screen.getByTestId('ws-shop-none')).toBeTruthy();
+    a.unmount();
+    const b = wrap(
+      <ShopTheLookSheet
+        load={() => Promise.resolve(ok(data([], 'off')))}
+        onOpenProduct={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+    await flush();
+    expect(screen.getByTestId('ws-shop-off')).toBeTruthy();
+    b.unmount();
+    const load = jest.fn().mockResolvedValueOnce(bad()).mockResolvedValueOnce(ok(TWO));
+    wrap(<ShopTheLookSheet load={load} onOpenProduct={jest.fn()} onClose={jest.fn()} />);
+    await flush();
+    expect(screen.getByTestId('ws-shop-failed')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('ws-shop-retry'));
+    await flush();
+    expect(screen.getByTestId('ws-shop-item-bed')).toBeTruthy();
+  });
+
+  const ID1 = wsId(601);
+  const PICTURE = { outputId: wsId(41), fileId: wsId(42), segments: [] };
+  const sheet = (over: Partial<Parameters<typeof ShopTheLookSheet>[0]> = {}) =>
+    wrap(
+      <ShopTheLookSheet
+        load={() => Promise.resolve(ok(TWO))}
+        onOpenProduct={jest.fn()}
+        onClose={jest.fn()}
+        picture={PICTURE}
+        {...over}
+      />,
+    );
+  const more = async () => {
+    await flush();
+    fireEvent.press(screen.getByTestId(`ws-shop-more-${ID1}`));
+  };
+
+  it('says the size only when the maker confirmed it, and reads the row as one name', async () => {
+    const unconfirmed = data([
+      {
+        category: 'bed',
+        label: 'Beds',
+        products: [
+          {
+            ...hit(1, 'bed', 'Beds'),
+            product: { ...card(1, 'bed'), data_state: 'indicative' },
+          },
+        ],
+      },
+    ]);
+    const a = sheet({ load: () => Promise.resolve(ok(unconfirmed)) });
+    await flush();
+    expect(screen.getByTestId(`ws-shop-size-${ID1}`)).toHaveTextContent(SHOP_COPY.sizeUnknown);
+    a.unmount();
+    sheet();
+    await flush();
+    expect(screen.getByTestId(`ws-shop-size-${ID1}`)).toHaveTextContent(/W 160 x D 200 x H 40 cm/);
+    expect(screen.getByTestId(`ws-shop-product-${ID1}`).props.accessibilityLabel).toMatch(
+      /^Similar product, TEST product 1, .*160/,
+    );
+  });
+
+  it('saves to a moodboard with the product, and to the one project once per press', async () => {
+    mockProjects.mockResolvedValue({
+      data: [
+        { id: wsId(1), name: 'TEST home', role: 'owner', invite_id: null },
+        { id: wsId(2), name: 'TEST viewed', role: 'viewer', invite_id: null },
+      ],
+    });
+    mockAttach.mockRejectedValueOnce(new Error('lost')).mockResolvedValue({});
+    sheet();
+    await more();
+    fireEvent.press(screen.getByTestId(`ws-shop-project-${ID1}`));
+    await waitFor(() => screen.getByText(SHOP_COPY.projectFailed));
+    fireEvent.press(screen.getByTestId(`ws-shop-project-${ID1}`));
+    await waitFor(() => screen.getByText(SHOP_COPY.savedProject.replace('{name}', 'TEST home')));
+    const calls = mockAttach.mock.calls as [string, unknown, string][];
+    expect(calls.map((c) => c[0])).toEqual([wsId(1), wsId(1)]);
+    expect(calls[0]![1]).toEqual({ kind: 'product', catalogue_product_id: ID1 });
+    // The retry carries the same key, so a lost answer never saves it twice.
+    expect(calls[1]![2]).toBe(calls[0]![2]);
+    fireEvent.press(screen.getByTestId(`ws-shop-save-${ID1}`));
+    expect(mockBoardOpen).toHaveBeenCalledWith(expect.objectContaining({ productId: ID1 }));
+  });
+
+  it('offers no project while projects are off', async () => {
+    mockSpine = false;
+    sheet();
+    await more();
+    expect(screen.queryByTestId(`ws-shop-project-${ID1}`)).toBeNull();
+  });
+
+  it('asks the maker; the picture goes only when ticked', async () => {
+    mockItem.mockResolvedValue({ supplier: { name: 'TEST Woodline', takes_enquiries: true } });
+    mockRequest.mockRejectedValue(new Error('lost'));
+    sheet();
+    await more();
+    fireEvent.press(screen.getByTestId(`ws-shop-ask-${ID1}`));
+    await waitFor(() => screen.getByTestId('ask-text'));
+    const boxes = screen.getAllByRole('checkbox');
+    expect(boxes).toHaveLength(2);
+    for (const b of boxes) expect(b).not.toBeChecked();
+    const send = async () => {
+      fireEvent.press(screen.getByText('Send question'));
+      await flush();
+      return (mockRequest.mock.calls.at(-1) as [string, { body: Record<string, unknown> }])[1].body;
+    };
+    fireEvent.press(boxes[1]!);
+    expect(await send()).not.toHaveProperty('context');
+    fireEvent.press(screen.getAllByRole('checkbox')[0]!);
+    expect((await send()).context).toEqual({
+      kind: 'concept_match',
+      output_id: PICTURE.outputId,
+      share_picture: true,
+      consent_version: SHOP_PICTURE_CONSENT_VERSION,
+    });
+  });
+
+  it('says so when the maker takes no questions', async () => {
+    mockItem.mockResolvedValue({ supplier: null });
+    sheet();
+    await more();
+    fireEvent.press(screen.getByTestId(`ws-shop-ask-${ID1}`));
+    await waitFor(() => screen.getByText(SHOP_COPY.askNotTaken));
+  });
+
+  it('shares the list without a price', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    sheet();
+    await flush();
+    fireEvent.press(screen.getByTestId('ws-shop-share'));
+    const text = (share.mock.calls[0]![0] as { message: string }).message;
+    expect(text).toContain('TEST product 1');
+    expect(text).toContain(SHOP_COPY.note);
+    expect(text).not.toMatch(/₹|\bRs\b/);
+  });
+
+  it('keeps the choice to be told when nothing is listed, and undoes it when it is not kept', async () => {
+    mockSavePrefs.mockResolvedValueOnce({ ok: false });
+    sheet({
+      load: () => Promise.resolve(ok(data([{ category: 'bed', label: 'Beds', products: [] }]))),
+    });
+    await flush();
+    fireEvent.press(screen.getByRole('checkbox'));
+    expect(mockSavePrefs).toHaveBeenCalledWith({ notify_when_listed: true });
+    await flush();
+    expect(screen.getByRole('checkbox').props.accessibilityState).toMatchObject({ checked: false });
+  });
+
+  it('reads the last list offline with its time, but never after a refusal', async () => {
+    const a = sheet({ cacheKey: 'k' });
+    await flush();
+    a.unmount();
+    const lost = { ok: false, status: 0 } as never;
+    const b = sheet({ cacheKey: 'k', load: () => Promise.resolve(lost) });
+    await flush();
+    expect(screen.getByTestId('ws-shop-cached')).toBeTruthy();
+    expect(screen.getByTestId('ws-shop-item-bed')).toBeTruthy();
+    b.unmount();
+    sheet({ cacheKey: 'k', load: () => Promise.resolve(bad()) });
+    await flush();
+    expect(screen.getByTestId('ws-shop-failed')).toBeTruthy();
+  });
+
+  it('a tap on an object narrows the list; on anything else it says so and keeps the list', async () => {
+    // One row, two columns: the bed on the left half, a window on the right half.
+    const seg = (label: string, x0: number, runs: number[]) => ({
+      label,
+      score: 0.9,
+      bounds: { x0, y0: 0, x1: x0 + 0.5, y1: 1 },
+      hit_grid: { cols: 2, rows: 1, runs },
+    });
+    sheet({
+      picture: {
+        ...PICTURE,
+        segments: [seg('bed', 0, [0, 1, 1]), seg('window', 0.5, [1, 1])] as never,
+      },
+    });
+    await flush();
+    const pic = screen.getByTestId('ws-shop-picture', { includeHiddenElements: true });
+    fireEvent(pic, 'layout', { nativeEvent: { layout: { width: 200, height: 100 } } });
+    fireEvent.press(pic, { nativeEvent: { locationX: 20, locationY: 50 } });
+    expect(screen.queryByTestId('ws-shop-item-side_table')).toBeNull();
+    fireEvent.press(pic, { nativeEvent: { locationX: 180, locationY: 50 } });
+    expect(screen.getByTestId('ws-shop-item-side_table')).toBeTruthy();
+    expect(screen.getByTestId('ws-shop-tap')).toHaveTextContent(SHOP_COPY.tapUnknown);
+  });
+
+  it('copy has no price, no buy words and no em dash, and says similar', () => {
+    const copy = Object.entries(WS)
+      .filter(([k]) => k.startsWith('ws.shop.'))
+      .map(([, v]): string => v)
+      .concat(Object.values(SHOP_COPY))
+      .join(' ');
+    expect(copy).not.toMatch(/—/);
+    expect(copy).not.toMatch(/\bbuy\b|₹|Rs\.? ?\d/i);
+    expect(SHOP_COPY.note).toContain('does not show these exact items');
+  });
+});

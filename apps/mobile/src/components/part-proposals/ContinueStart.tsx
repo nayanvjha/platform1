@@ -1,3 +1,4 @@
+import { designerOn } from '@/components/ai-workspace/designer-model';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { ListRow } from '@/components/Display';
@@ -69,7 +70,11 @@ export function ContinueStart() {
         <ListRow
           title={HOME.redesign}
           icon="ai"
-          onPress={() => (wsOn ? router.push('/ai/workspace') : router.push('/ai/room-photo'))}
+          onPress={() =>
+            router.push(
+              designerOn(features) ? '/ai/designer' : wsOn ? '/ai/workspace' : '/ai/room-photo',
+            )
+          }
           testID="start-redesign"
         />
         <ListRow

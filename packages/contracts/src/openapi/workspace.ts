@@ -1,4 +1,5 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
+import { WorkspaceSampleList } from '../designer-flow';
 import { WorkspaceRoomTypeList } from '../room-types';
 import { WorkspaceStyleList } from '../style-specs';
 import {
@@ -18,11 +19,14 @@ import {
 import { PatchWorkspaceReading } from '../room-photos';
 import {
   ConceptSimilarProducts,
+  ShopPreferences,
+  ShopTheLook,
   UpdateWorkspaceLocks,
   UpdateWorkspaceRoomOptions,
   WorkspaceLocks,
   WorkspaceRoomOptions,
 } from '../workspace-rr';
+import { SurfaceEditsRequest, SurfaceEditsResponse } from '../workspace-surfaces';
 import { z } from '../zod';
 
 interface Helpers {
@@ -195,6 +199,26 @@ export function registerWorkspace(registry: OpenAPIRegistry, { error, requestIdH
     },
   });
   registry.registerPath({
+    method: 'post',
+    path: '/workspace/projects/{id}/surface-edits',
+    operationId: 'startWorkspaceSurfaceEdits',
+    summary:
+      'Preview up to three surface and light changes on a finished picture: one run, one use for each change (AI-06, switch mvx_ai_surfaces)',
+    tags: ['Workspace'],
+    security: member,
+    request: {
+      params: z.object({ id: z.uuid() }),
+      body: { content: { 'application/json': { schema: SurfaceEditsRequest } }, required: true },
+    },
+    responses: {
+      202: ok(
+        'The edit and its run',
+        registry.register('SurfaceEditsResponse', SurfaceEditsResponse),
+      ),
+      ...common,
+    },
+  });
+  registry.registerPath({
     method: 'get',
     path: '/workspace/projects/{id}/concepts/{outputId}/report',
     operationId: 'getWorkspaceConceptReport',
@@ -224,6 +248,49 @@ export function registerWorkspace(registry: OpenAPIRegistry, { error, requestIdH
       ),
       ...common,
     },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/projects/{id}/concepts/{outputId}/shop-the-look',
+    operationId: 'getWorkspaceShopTheLook',
+    summary:
+      'Shop the look: the items a concept names, each with up to three similar listed catalogue products; no price, no model call (AI-09, switch mvx_ai_shop_look)',
+    tags: ['Workspace'],
+    security: member,
+    request: {
+      params: z.object({ id: z.uuid(), outputId: z.uuid() }),
+      query: z.object({ category: z.string().optional() }),
+    },
+    responses: {
+      200: ok(
+        'Up to six items with similar products; matching off is an empty list',
+        registry.register('ShopTheLook', ShopTheLook),
+      ),
+      ...common,
+    },
+  });
+  const shopPreferences = registry.register('ShopPreferences', ShopPreferences);
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/shop-preferences',
+    operationId: 'getWorkspaceShopPreferences',
+    summary:
+      'Whether the member asked to be told when makers list more (AI-09); nothing is sent yet',
+    tags: ['Workspace'],
+    security: member,
+    responses: { 200: ok('The choice, off until made', shopPreferences), ...common },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/workspace/shop-preferences',
+    operationId: 'putWorkspaceShopPreferences',
+    summary: 'Keep that choice (AI-09)',
+    tags: ['Workspace'],
+    security: member,
+    request: {
+      body: { required: true, content: { 'application/json': { schema: shopPreferences } } },
+    },
+    responses: { 200: ok('The choice as kept', shopPreferences), ...common },
   });
   const roomOptions = registry.register('WorkspaceRoomOptions', WorkspaceRoomOptions);
   registry.registerPath({
@@ -304,6 +371,17 @@ export function registerWorkspace(registry: OpenAPIRegistry, { error, requestIdH
     tags: ['Workspace'],
     responses: {
       200: ok('Styles (id, name, slug)', WorkspaceStyleList),
+      429: error('RATE_LIMITED'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/samples',
+    operationId: 'listWorkspaceSamples',
+    summary: 'The four sample rooms; public (AI-01)',
+    tags: ['Workspace'],
+    responses: {
+      200: ok('Sample rooms with their room type and picture path', WorkspaceSampleList),
       429: error('RATE_LIMITED'),
     },
   });

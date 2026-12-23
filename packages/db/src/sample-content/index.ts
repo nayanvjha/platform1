@@ -15,7 +15,13 @@ import {
 } from '@tatva/storage';
 import type { Sql, TransactionSql } from 'postgres';
 import sharp from 'sharp';
-import { SAMPLE_PHOTOS, SAMPLE_PROFESSIONALS, type SampleProfessional } from './data';
+import {
+  SAMPLE_BUDGET_BANDS,
+  SAMPLE_LANGUAGES,
+  SAMPLE_PHOTOS,
+  SAMPLE_PROFESSIONALS,
+  type SampleProfessional,
+} from './data';
 
 export { SAMPLE_PHOTOS, SAMPLE_PROFESSIONALS } from './data';
 
@@ -297,6 +303,15 @@ export async function seedSampleContent(
           INSERT INTO verification_events (professional_id, kind, reason_code)
           VALUES (${proId}, 'verified', 'sample_content')`;
       }
+
+      // `mvx_pro_gate` lists only complete profiles. Filled when empty, so a value set by hand stays.
+      await tx`
+        UPDATE professionals
+           SET budget_bands = CASE WHEN cardinality(budget_bands) = 0
+                                   THEN ${tx.array([...SAMPLE_BUDGET_BANDS])}::text[] ELSE budget_bands END,
+               languages = CASE WHEN cardinality(languages) = 0
+                                THEN ${tx.array([...SAMPLE_LANGUAGES])}::text[] ELSE languages END
+         WHERE id = ${proId} AND is_sample`;
 
       await tx`DELETE FROM professional_localities WHERE professional_id = ${proId}`;
       for (const l of localities) {

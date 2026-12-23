@@ -34,6 +34,7 @@ export function TemplateGallery({
   onBoard,
   use,
   compact = false,
+  onBlank,
 }: {
   boards: readonly BoardCard[];
   board: string | null;
@@ -42,6 +43,8 @@ export function TemplateGallery({
   use: (t: CanvasTemplate) => Promise<string | null>;
   /** In the editor's panel: search and room only, so the templates themselves stay in view. */
   compact?: boolean;
+  /** MB-02: nothing fits the mix, so the same answers start a blank page. Absent while its switch is off. */
+  onBlank?: (filter: TemplateFilter) => void;
 }) {
   const [read, setRead] = useState<{
     board: string | null;
@@ -137,6 +140,15 @@ export function TemplateGallery({
             options={options.styles}
           />
         ) : null}
+        {onBlank && options.sizes.length > 1 && !compact ? (
+          <Choice
+            label="Page"
+            all="All pages"
+            value={filter.size ?? null}
+            onChange={(size) => set({ size: size as TemplateFilter['size'] })}
+            options={options.sizes}
+          />
+        ) : null}
         {options.categories.length > 1 && !compact ? (
           <Choice
             label="Kind"
@@ -186,7 +198,14 @@ export function TemplateGallery({
         </ul>
       ) : (
         <div className={styles.note}>
-          <p>No templates match.</p>
+          {onBlank ? (
+            <>
+              <p>No template for this mix yet. Start blank with this brief.</p>
+              <Button onClick={() => onBlank(filter)}>Start blank with this brief</Button>
+            </>
+          ) : (
+            <p>No templates match.</p>
+          )}
           <Button variant="secondary" onClick={() => setFilter(NO_FILTER)}>
             Clear filters
           </Button>

@@ -48,7 +48,8 @@ export const VISIBLE_TEMPLATE: SQL = sql`d.kind = 'template' AND d.deleted_at IS
 
 export const TEMPLATE_COLUMNS: SQL = sql`d.id, d.title, t.category, array_to_json(t.room_types::text[]) AS room_types,
   coalesce((SELECT json_agg(json_build_object('slug', s.slug, 'name', s.name) ORDER BY s.slug)
-              FROM styles s WHERE s.slug::text = ANY (t.style_slugs) AND s.status = 'active'), '[]'::json) AS styles,
+              FROM styles s WHERE s.slug::text = ANY (t.style_slugs)
+               AND (s.status = 'active' OR (s.spec IS NOT NULL AND s.status <> 'inactive'))), '[]'::json) AS styles,
   (SELECT e.props->'artboard' FROM canvas_elements e
     WHERE ${live} AND e.type = 'frame' AND e.parent_id IS NULL AND e.props->'artboard' IS NOT NULL
     ORDER BY e.z, e.id LIMIT 1) AS page,

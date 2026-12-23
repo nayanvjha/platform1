@@ -63,6 +63,7 @@ import { IdeaStrip, type StripItem } from './IdeaStrips';
 import { MakerCard } from './MakerCard';
 import { RelatedRail } from './RelatedRail';
 import { useIdeaToProject } from './useIdeaToProject';
+import { DESIGNER_COPY, designerOn } from '@/components/ai-workspace/designer-model';
 import { AdaptToRoom } from '@/components/design/AdaptToRoom';
 import { track } from '@/lib/analytics';
 import { publicUrl, shareLink } from '@/lib/share';
@@ -109,7 +110,8 @@ export function similarHref(idea: Pick<IdeaDetail, 'category' | 'locality'>) {
 export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
   const offline = useOffline();
   const flags = useAppFlags();
-  const lookOn = featureOn(useFeatures(), 'mvx_look_search');
+  const features = useFeatures();
+  const lookOn = featureOn(features, 'mvx_look_search');
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { state } = useAuth();
@@ -555,6 +557,19 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
             </Text>
             <Icon name="arrow-right" size={size.iconMd} color={color.textLink} />
           </Pressable>
+          {designerOn(features) ? (
+            <Pressable
+              testID="idea-redesign"
+              accessibilityRole="link"
+              onPress={() => router.push({ pathname: '/ai/designer', params: { idea: idea.id } })}
+              style={({ pressed }) => [styles.find, pressed && styles.pressed]}
+            >
+              <Text variant="body" tone="link" style={styles.flexShrink}>
+                {DESIGNER_COPY.ideaDoor}
+              </Text>
+              <Icon name="arrow-right" size={size.iconMd} color={color.textLink} />
+            </Pressable>
+          ) : null}
           {lookOn ? (
             <Pressable
               accessibilityRole="link"

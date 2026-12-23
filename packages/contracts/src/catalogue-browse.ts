@@ -228,6 +228,18 @@ export type CatalogueBrowseSort = z.infer<typeof CatalogueBrowseSort>;
  * the rest are filters on stored facts. `in_city` keeps products a supplier says are available or
  * made to order there. `verified_only` keeps Verified products. No price band (D-EC-0601).
  */
+/** The rooms of `CATALOGUE_ROOM_SHORTCUTS`, in its order (a test compares). */
+export const CatalogueRoom = z.enum([
+  'living',
+  'bedroom',
+  'dining',
+  'kitchen',
+  'study',
+  'entrance',
+  'bath',
+]);
+export type CatalogueRoom = z.infer<typeof CatalogueRoom>;
+
 export const CatalogueBrowseQuery = z
   .object({
     q: z.string().trim().min(2).max(80).optional(),
@@ -241,6 +253,8 @@ export const CatalogueBrowseQuery = z
     min_depth_mm: intParam(10, 20_000).optional(),
     max_depth_mm: intParam(10, 20_000).optional(),
     in_city: slug.optional(),
+    /** MB-06: only what belongs in this room (`CATALOGUE_ROOM_SHORTCUTS`). */
+    fits_room: CatalogueRoom.optional(),
     verified_only: z
       .enum(['true', 'false'])
       .transform((v) => v === 'true')

@@ -14,6 +14,7 @@
  * moved into More. Nothing is removed, only grouped.
  */
 
+import { SURFACE_COPY } from '@tatva/contracts';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { space } from '@/theme';
@@ -28,6 +29,7 @@ export function ResultActionRow({
   saving,
   moreLike,
   edit,
+  surfaces,
   keepParts,
   onSave,
   onShare,
@@ -44,6 +46,7 @@ export function ResultActionRow({
   problem,
   photo,
   tools,
+  shop,
 }: {
   /** AHS-P08.5: the photo tools row; `onContinue` null when there is no picture to edit. */
   photo?: { onContinue: (() => void) | null; notSetUp: boolean };
@@ -58,6 +61,8 @@ export function ResultActionRow({
   moreLike: { disabled: boolean; line: string | null };
   /** "Change one part" (only while `edits_state` is not `off`). */
   edit?: { notSetUp: boolean; onEdit: () => void };
+  /** AI-06: "Surfaces and light" (only while `mvx_ai_surfaces` is on). */
+  surfaces?: { disabled: boolean; onOpen: () => void };
   /**
    * T2 lock elements: "Keep parts and redesign the rest" (a generated version only), and `kept`,
    * the "Kept: bed, walls" line when this design holds the saved locks.
@@ -84,6 +89,8 @@ export function ResultActionRow({
   findPros?: () => void;
   /** 052: "What is wrong?" on this picture (a Tatva AI one only); `sent` once it was told. */
   problem?: { sent: boolean; onOpen: () => void };
+  /** AI-09: "Shop the look" (a Tatva AI picture, while `mvx_ai_shop_look` is on). */
+  shop?: { onOpen: () => void };
   /** Make it wider, Adjust light and Enlarge, for a Tatva AI picture whose tools are on. */
   tools?: ReactNode;
 }) {
@@ -103,6 +110,7 @@ export function ResultActionRow({
     (actions.share ? 1 : 0) +
     (actions.download ? 1 : 0) +
     (editInMenu ? 1 : 0) +
+    (surfaces ? 1 : 0) +
     (onAll ? 1 : 0) +
     (onDetails ? 1 : 0) +
     (board ? 1 : 0) +
@@ -111,6 +119,7 @@ export function ResultActionRow({
     (project ? 1 : 0) +
     (findPros ? 1 : 0) +
     (problem ? 1 : 0) +
+    (shop ? 1 : 0) +
     (tools ? 1 : 0);
   const anything =
     actions.save !== null ||
@@ -250,6 +259,17 @@ export function ResultActionRow({
               onPress={onMoreLike}
             />
           ) : null}
+          {shop ? (
+            <WsButton
+              testID="ws-shop-look"
+              label={t('ws.shop.open')}
+              hint={t('ws.shop.open_hint')}
+              variant="secondary"
+              small
+              disabled={closed}
+              onPress={shop.onOpen}
+            />
+          ) : null}
           {onDetails ? (
             <WsButton
               testID="ws-design-details"
@@ -338,6 +358,16 @@ export function ResultActionRow({
               small
               disabled={closed}
               onPress={onDownload}
+            />
+          ) : null}
+          {surfaces ? (
+            <WsButton
+              testID="ws-surfaces"
+              label={SURFACE_COPY.open}
+              variant="secondary"
+              small
+              disabled={surfaces.disabled}
+              onPress={surfaces.onOpen}
             />
           ) : null}
           {editInMenu ? (

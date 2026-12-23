@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   AI_ACTIVE_STATUSES,
   type AiAllowance,
   AiCapabilityLive,
@@ -12,6 +13,7 @@ import {
   type ImageEditRequest,
   type StructuredRequest,
   ROOM_VISUAL_KIND,
+  runUses,
   ROOM_VISUAL_MAX_PAID_CALLS,
 } from '@tatva/contracts';
 import {
@@ -27,7 +29,7 @@ import {
 } from '@tatva/ai';
 import { type DbHandle } from '@tatva/db';
 import { AI_RUN_JOB, type AiRunData } from '@tatva/storage';
-import { currentRequestId } from '../../common/request-context';
+import { clientHasFeature, currentRequestId } from '../../common/request-context';
 import type { Queue } from 'bullmq';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -360,6 +362,13 @@ export class AiGatewayService {
       active_run_id: active[0]?.id ?? null,
       capabilities,
       data_processing_regions: regions,
+      ...(clientHasFeature(CLIENT_FEATURE.aiResults)
+        ? {
+            retention_days: (
+              await this.settings.get(SETTING.aiRetention.key, SETTING.aiRetention.schema)
+            ).unkept_output_days,
+          }
+        : {}),
     };
   }
 
@@ -473,7 +482,9 @@ export class AiGatewayService {
     const recent = await this.recentRun(actor.userId, input.capability, hash, now);
     if (recent) return { runId: recent.id, replayed: true };
 
-    await this.assertWithinLimits(actor.userId, input.capability, now);
+    // AI-06: a surface edit counts one use for each change; all of them must fit before any row.
+    const uses = runUses(input.capability, input.params);
+    await this.assertWithinLimits(actor.userId, input.capability, now, uses);
     // ARD 03C (debt 5): price the run before it exists; W0.02 (A19): the hold is checked and written
     // inside the insert transaction below, under the global envelope lock.
     const priced = await this.priceRun({ ...input, userText });
@@ -499,7 +510,7 @@ export class AiGatewayService {
         // G-24: with credits on, a priced run is refused when the available balance is short; the
         // price shown now is stored on the run and is what the worker charges when it finishes.
         const creditPrice = this.credits
-          ? await this.credits.checkForRun(tx, actor.userId, input.capability)
+          ? await this.credits.checkForRun(tx, actor.userId, input.capability, uses)
           : null;
         // W0.02 (A19): one lock across all members, then the spend read and the insert on this
         // transaction, so no two runs can both fit the last of the envelope.
@@ -601,7 +612,13 @@ export class AiGatewayService {
    * envelope (503 `AI_DISABLED` paused), in that order. Shared by `createRun` and the inline Studio
    * runs (DS-042, D-DS-205); `createRun` behaves exactly as before.
    */
-  async assertWithinLimits(userId: string, capability: AiCapability, now = new Date()) {
+  async assertWithinLimits(
+    userId: string,
+    capability: AiCapability,
+    now = new Date(),
+    /** How many uses the run counts (`runUses`); all of them must fit. */
+    uses = 1,
+  ) {
     const [limits, envelope] = await Promise.all([
       this.settings.getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema),
       this.settings.getOptional(SETTING.aiEnvelope.key, SETTING.aiEnvelope.schema),
@@ -609,7 +626,7 @@ export class AiGatewayService {
     const limit = limits?.[capability];
     if (limit) {
       const used = await this.usedInPeriod(userId, capability, limit.period_days, now);
-      if (used.count >= limit.count)
+      if (used.count + uses > limit.count)
         throw new ApiError('AI_LIMIT_REACHED', { reset_at: used.resetAt.toISOString() });
     }
     if (await this.envelopeReached(envelope, now))

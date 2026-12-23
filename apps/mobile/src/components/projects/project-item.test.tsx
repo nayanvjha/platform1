@@ -118,7 +118,7 @@ describe('one picture saved in a project (024)', () => {
     fireEvent.press(screen.getByTestId('item-find-pros'));
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/discover/look',
-      params: { concept: VERSION, project: HP },
+      params: { concept: VERSION, project: HP, picture: FILE, asset: ITEM },
     });
     view.unmount();
     role = 'professional';

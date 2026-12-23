@@ -196,7 +196,12 @@ export type CanvasExport = z.infer<typeof CanvasExport>;
 export const CanvasShareRole = z.enum(['viewer', 'commenter']);
 export type CanvasShareRole = z.infer<typeof CanvasShareRole>;
 export const CanvasShareCreate = z
-  .object({ role: CanvasShareRole, expires_in_days: z.number().int().min(1).max(365).optional() })
+  .object({
+    role: CanvasShareRole,
+    expires_in_days: z.number().int().min(1).max(365).optional(),
+    /** MB-09: "Include my room photos". Absent is no while `mvx_moodboard_share` is on. */
+    include_photos: z.boolean().optional(),
+  })
   .strict();
 export type CanvasShareCreate = z.infer<typeof CanvasShareCreate>;
 export const CanvasShare = z
@@ -217,6 +222,35 @@ export const CanvasShareCreated = CanvasShare.extend({
 export type CanvasShareCreated = z.infer<typeof CanvasShareCreated>;
 export const CanvasShareList = z.object({ data: z.array(CanvasShare) }).strict();
 export type CanvasShareList = z.infer<typeof CanvasShareList>;
+
+/**
+ * MB-09 (`mvx_moodboard_share`): `GET /canvas/documents/{id}/share-state`, what the Share sheet needs in
+ * one read. Only the owner is told about links; anyone who may open the moodboard gets their role.
+ */
+export const CanvasShareState = z
+  .object({
+    role: z.enum(['owner', 'editor', 'commenter', 'viewer']),
+    can_link: z.boolean(),
+    can_export: z.boolean(),
+    /** Links that open now; newest first; empty for anyone but the owner. */
+    links: z.array(
+      z
+        .object({
+          id,
+          role: CanvasShareRole,
+          created_at: isoInstant,
+          expires_at: isoInstant,
+          last_used_at: isoInstant.nullable(),
+          include_photos: z.boolean(),
+        })
+        .strict(),
+    ),
+    /** The person's own photos on the moodboard: left out of a link unless they say otherwise. */
+    own_photos: z.number().int().min(0),
+    has_tatva_ai: z.boolean(),
+  })
+  .strict();
+export type CanvasShareState = z.infer<typeof CanvasShareState>;
 
 /** `GET /shared/canvas/{token}`: the canvas read-only; threads only for a comment link. */
 export const SharedCanvas = z

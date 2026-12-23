@@ -65,6 +65,25 @@ export const CLIENT_FEATURE = {
   profileMinimum: 'profile_minimum',
   /** HZ-05: a review in the staff queue may carry its `job` record. As above, for older consoles. */
   reviewJob: 'review_job',
+  /**
+   * AI-04: workspace answers may carry `job`, `keep_furniture`, `room_state_suggestion` and
+   * `confidence_label`. Installed builds parse a project, a run and a reading strictly.
+   */
+  aiJobs: 'ai_jobs',
+  /** MB-03: a canvas's `notices` may say `source_removed`. Older builds parse the reasons closed. */
+  sourceRemoved: 'source_removed',
+  /**
+   * MB-01: a Moodboards card may say `tatva_ai`, and an item that was not carried over may have a
+   * `title`. Older builds parse both strictly.
+   */
+  moodboardCards: 'moodboard_cards',
+  /** AI-06: a workspace edit may carry `surfaces`. Installed builds parse an edit strictly. */
+  aiSurfaces: 'ai_surfaces',
+  /**
+   * AI-08: `GET /ai/status` may carry `retention_days`, and workspace versions the words they were
+   * made from. Installed builds parse both strictly.
+   */
+  aiResults: 'ai_results',
 } as const;
 
 export const API_PREFIX = '/api/v1';

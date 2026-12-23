@@ -49,6 +49,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'ai/designs/[id]': 'AI-10',
   // AI-01 (MVX) Redesign my room: no analytics screen id yet (the ScreenId list is a contract).
   'ai/designer': null,
+  // AI-03 Looks gallery: no analytics screen id yet, same reason.
+  'ai/looks': null,
   // TB2.4: the room photo and the reading of it.
   'ai/room-photo': 'AI-02',
   'ai/room/[id]': 'AI-03',
@@ -92,6 +94,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'canvases/templates': 'B-04',
   'boards/new': 'B-03',
   'boards/shared/[id]': 'B-06',
+  'canvas/[id]': 'B-04',
   'canvas/search': 'C-03',
   // G-17: a canvas document by id draws the same canvas screen as boards/[id]/canvas.
   'canvases/[id]': 'B-04',

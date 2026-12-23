@@ -40,6 +40,7 @@ import {
   fragmentsV14FromSchema,
   fragmentsV15FromSchema,
   fragmentsV16FromSchema,
+  fragmentsV17FromSchema,
   cleanKeepList,
   DEFAULT_FRAGMENTS_V6,
   DEFAULT_FRAGMENTS_V7,
@@ -52,6 +53,7 @@ import {
   DEFAULT_FRAGMENTS_V14,
   DEFAULT_FRAGMENTS_V15,
   DEFAULT_FRAGMENTS_V16,
+  DEFAULT_FRAGMENTS_V17,
   distinctConceptStyles,
   type CompilerFragmentsV6,
   type CompilerFragmentsV7,
@@ -63,6 +65,7 @@ import {
   type CompilerFragmentsV13,
   type CompilerFragmentsV14,
   type CompilerFragmentsV15,
+  type CompilerFragmentsV17,
   type ControlsOptions,
   usableReferences,
   type CompilerFragmentsV4,
@@ -95,6 +98,7 @@ import {
   DEFAULT_OUTPUT_CHECKS,
   DEFAULT_REFERENCE_COPY_HAMMING,
   perceptualHash,
+  pixelBaseOf,
 } from './output-checks';
 import { tryPreservation } from './preservation-checks';
 import { FitRefusal, fitImageRequest } from './fit-request';
@@ -642,36 +646,38 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   const base = draft.data;
   const n = base.concepts;
 
-  const compilerVersion: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 =
-    params.compiler_version === 16
-      ? 16
-      : params.compiler_version === 15
-        ? 15
-        : params.compiler_version === 14
-          ? 14
-          : params.compiler_version === 13
-            ? 13
-            : params.compiler_version === 12
-              ? 12
-              : params.compiler_version === 11
-                ? 11
-                : params.compiler_version === 10
-                  ? 10
-                  : params.compiler_version === 9
-                    ? 9
-                    : params.compiler_version === 8
-                      ? 8
-                      : params.compiler_version === 7
-                        ? 7
-                        : params.compiler_version === 6
-                          ? 6
-                          : params.compiler_version === 5
-                            ? 5
-                            : params.compiler_version === 4
-                              ? 4
-                              : params.compiler_version === 3
-                                ? 3
-                                : 2;
+  const compilerVersion: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 =
+    params.compiler_version === 17
+      ? 17
+      : params.compiler_version === 16
+        ? 16
+        : params.compiler_version === 15
+          ? 15
+          : params.compiler_version === 14
+            ? 14
+            : params.compiler_version === 13
+              ? 13
+              : params.compiler_version === 12
+                ? 12
+                : params.compiler_version === 11
+                  ? 11
+                  : params.compiler_version === 10
+                    ? 10
+                    : params.compiler_version === 9
+                      ? 9
+                      : params.compiler_version === 8
+                        ? 8
+                        : params.compiler_version === 7
+                          ? 7
+                          : params.compiler_version === 6
+                            ? 6
+                            : params.compiler_version === 5
+                              ? 5
+                              : params.compiler_version === 4
+                                ? 4
+                                : params.compiler_version === 3
+                                  ? 3
+                                  : 2;
   // AIA-3: the room-type Auto styles are compiler 7's and carry on in compiler 8. AIA-6: compiler 9
   // uses the warmer room-type picks and the reading's room kind (the `v3` table); compilers 10 and 11 too.
   const autoV2 = compilerVersion >= 7;
@@ -693,35 +699,37 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   const promptMax = settingsRow?.prompt_max_chars ?? 1000;
   const storedSchema = jsonValue(fragRow[0]?.schema ?? null);
   const stored =
-    compilerVersion === 16
-      ? fragmentsV16FromSchema(storedSchema)
-      : compilerVersion === 15
-        ? fragmentsV15FromSchema(storedSchema)
-        : compilerVersion === 14
-          ? fragmentsV14FromSchema(storedSchema)
-          : compilerVersion === 13
-            ? fragmentsV13FromSchema(storedSchema)
-            : compilerVersion === 12
-              ? fragmentsV12FromSchema(storedSchema)
-              : compilerVersion === 11
-                ? fragmentsV11FromSchema(storedSchema)
-                : compilerVersion === 10
-                  ? fragmentsV10FromSchema(storedSchema)
-                  : compilerVersion === 9
-                    ? fragmentsV9FromSchema(storedSchema)
-                    : compilerVersion === 8
-                      ? fragmentsV8FromSchema(storedSchema)
-                      : compilerVersion === 7
-                        ? fragmentsV7FromSchema(storedSchema)
-                        : compilerVersion === 6
-                          ? fragmentsV6FromSchema(storedSchema)
-                          : compilerVersion === 5
-                            ? fragmentsV5FromSchema(storedSchema)
-                            : compilerVersion === 4
-                              ? fragmentsV4FromSchema(storedSchema)
-                              : compilerVersion === 3
-                                ? fragmentsV3FromSchema(storedSchema)
-                                : fragmentsFromSchema(storedSchema);
+    compilerVersion === 17
+      ? fragmentsV17FromSchema(storedSchema)
+      : compilerVersion === 16
+        ? fragmentsV16FromSchema(storedSchema)
+        : compilerVersion === 15
+          ? fragmentsV15FromSchema(storedSchema)
+          : compilerVersion === 14
+            ? fragmentsV14FromSchema(storedSchema)
+            : compilerVersion === 13
+              ? fragmentsV13FromSchema(storedSchema)
+              : compilerVersion === 12
+                ? fragmentsV12FromSchema(storedSchema)
+                : compilerVersion === 11
+                  ? fragmentsV11FromSchema(storedSchema)
+                  : compilerVersion === 10
+                    ? fragmentsV10FromSchema(storedSchema)
+                    : compilerVersion === 9
+                      ? fragmentsV9FromSchema(storedSchema)
+                      : compilerVersion === 8
+                        ? fragmentsV8FromSchema(storedSchema)
+                        : compilerVersion === 7
+                          ? fragmentsV7FromSchema(storedSchema)
+                          : compilerVersion === 6
+                            ? fragmentsV6FromSchema(storedSchema)
+                            : compilerVersion === 5
+                              ? fragmentsV5FromSchema(storedSchema)
+                              : compilerVersion === 4
+                                ? fragmentsV4FromSchema(storedSchema)
+                                : compilerVersion === 3
+                                  ? fragmentsV3FromSchema(storedSchema)
+                                  : fragmentsFromSchema(storedSchema);
   const fragments:
     | CompilerFragments
     | CompilerFragmentsV3
@@ -736,37 +744,40 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
     | CompilerFragmentsV12
     | CompilerFragmentsV13
     | CompilerFragmentsV14
-    | CompilerFragmentsV15 =
+    | CompilerFragmentsV15
+    | CompilerFragmentsV17 =
     stored ??
-    (compilerVersion === 16
-      ? DEFAULT_FRAGMENTS_V16
-      : compilerVersion === 15
-        ? DEFAULT_FRAGMENTS_V15
-        : compilerVersion === 14
-          ? DEFAULT_FRAGMENTS_V14
-          : compilerVersion === 13
-            ? DEFAULT_FRAGMENTS_V13
-            : compilerVersion === 12
-              ? DEFAULT_FRAGMENTS_V12
-              : compilerVersion === 11
-                ? DEFAULT_FRAGMENTS_V11
-                : compilerVersion === 10
-                  ? DEFAULT_FRAGMENTS_V10
-                  : compilerVersion === 9
-                    ? DEFAULT_FRAGMENTS_V9
-                    : compilerVersion === 8
-                      ? DEFAULT_FRAGMENTS_V8
-                      : compilerVersion === 7
-                        ? DEFAULT_FRAGMENTS_V7
-                        : compilerVersion === 6
-                          ? DEFAULT_FRAGMENTS_V6
-                          : compilerVersion === 5
-                            ? DEFAULT_FRAGMENTS_V5
-                            : compilerVersion === 4
-                              ? DEFAULT_FRAGMENTS_V4
-                              : compilerVersion === 3
-                                ? DEFAULT_FRAGMENTS_V3
-                                : DEFAULT_FRAGMENTS);
+    (compilerVersion === 17
+      ? DEFAULT_FRAGMENTS_V17
+      : compilerVersion === 16
+        ? DEFAULT_FRAGMENTS_V16
+        : compilerVersion === 15
+          ? DEFAULT_FRAGMENTS_V15
+          : compilerVersion === 14
+            ? DEFAULT_FRAGMENTS_V14
+            : compilerVersion === 13
+              ? DEFAULT_FRAGMENTS_V13
+              : compilerVersion === 12
+                ? DEFAULT_FRAGMENTS_V12
+                : compilerVersion === 11
+                  ? DEFAULT_FRAGMENTS_V11
+                  : compilerVersion === 10
+                    ? DEFAULT_FRAGMENTS_V10
+                    : compilerVersion === 9
+                      ? DEFAULT_FRAGMENTS_V9
+                      : compilerVersion === 8
+                        ? DEFAULT_FRAGMENTS_V8
+                        : compilerVersion === 7
+                          ? DEFAULT_FRAGMENTS_V7
+                          : compilerVersion === 6
+                            ? DEFAULT_FRAGMENTS_V6
+                            : compilerVersion === 5
+                              ? DEFAULT_FRAGMENTS_V5
+                              : compilerVersion === 4
+                                ? DEFAULT_FRAGMENTS_V4
+                                : compilerVersion === 3
+                                  ? DEFAULT_FRAGMENTS_V3
+                                  : DEFAULT_FRAGMENTS);
 
   // 1. Brief step (amendment 8: inline because the run has no spec yet).
   const brief = await briefStep(ctx, base, reading, styleName, {
@@ -990,7 +1001,7 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
           width: photo.width,
           height: photo.height,
           phash: inputHash,
-          ...(lockedBase ? { lockedBase } : {}),
+          lockedBase: pixelBaseOf(lockedBase, controls.job, inputBytes),
           requestedAspect: aspectRatioOf(req?.output?.aspect),
         },
         spec.preservation,

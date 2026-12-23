@@ -170,7 +170,7 @@ describe('Track C rate-limit coverage (D-TC-109)', () => {
       .filter((r) => {
         const method = r.route.split(' ')[0]!;
         const path = r.route.split(' ')[1]!;
-        const want = /\/workspace\/(styles|room-types|presets)$/.test(path)
+        const want = /\/workspace\/(styles|room-types|presets|samples)$/.test(path)
           ? 'L-WORKSPACE-PUBLIC'
           : WRITE.has(method)
             ? 'L-41'
@@ -216,6 +216,7 @@ describe('Track C rate-limit coverage (D-TC-109)', () => {
       'POST /api/v1/workspace/projects/:id/prompt-assist',
       'POST /api/v1/workspace/projects/:id/references',
       'POST /api/v1/workspace/projects/:id/edits',
+      'POST /api/v1/workspace/projects/:id/surface-edits',
       'POST /api/v1/workspace/projects/:id/segments',
       'POST /api/v1/conversations/:id/pro-tools/:tool/drafts',
     ];

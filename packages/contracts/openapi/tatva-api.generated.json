@@ -4933,6 +4933,230 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_moodboard_brief": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_moodboard_editing": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_moodboard_imports": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_moodboard_palette": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_ai_modes": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_ai_surfaces": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_ai_shop_look": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_moodboard_cutout": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -5119,7 +5343,15 @@
                     "mvx_consultation",
                     "mvx_pro_pipeline",
                     "mvx_trust_badges",
-                    "mvx_onboarding_intent"
+                    "mvx_onboarding_intent",
+                    "mvx_moodboard_brief",
+                    "mvx_moodboard_editing",
+                    "mvx_moodboard_imports",
+                    "mvx_moodboard_palette",
+                    "mvx_ai_modes",
+                    "mvx_ai_surfaces",
+                    "mvx_ai_shop_look",
+                    "mvx_moodboard_cutout"
                   ]
                 },
                 "title": {
@@ -5308,6 +5540,14 @@
                     "mvx_pro_pipeline",
                     "mvx_trust_badges",
                     "mvx_onboarding_intent",
+                    "mvx_moodboard_brief",
+                    "mvx_moodboard_editing",
+                    "mvx_moodboard_imports",
+                    "mvx_moodboard_palette",
+                    "mvx_ai_modes",
+                    "mvx_ai_surfaces",
+                    "mvx_ai_shop_look",
+                    "mvx_moodboard_cutout",
                     null
                   ]
                 },
@@ -5474,7 +5714,15 @@
                       "mvx_consultation",
                       "mvx_pro_pipeline",
                       "mvx_trust_badges",
-                      "mvx_onboarding_intent"
+                      "mvx_onboarding_intent",
+                      "mvx_moodboard_brief",
+                      "mvx_moodboard_editing",
+                      "mvx_moodboard_imports",
+                      "mvx_moodboard_palette",
+                      "mvx_ai_modes",
+                      "mvx_ai_surfaces",
+                      "mvx_ai_shop_look",
+                      "mvx_moodboard_cutout"
                     ]
                   }
                 },
@@ -54055,6 +54303,23 @@
         ],
         "additionalProperties": false
       },
+      "SupplierEnquiryPicture": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      },
       "CatalogueSupplierPage": {
         "type": "object",
         "properties": {
@@ -63627,6 +63892,16 @@
                   "exterior_redesign"
                 ]
               },
+              "job": {
+                "type": "string",
+                "enum": [
+                  "furnish",
+                  "redesign"
+                ]
+              },
+              "keep_furniture": {
+                "type": "boolean"
+              },
               "style_id": {
                 "type": [
                   "string",
@@ -64537,6 +64812,13 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 3
+                },
+                "job": {
+                  "type": "string",
+                  "enum": [
+                    "furnish",
+                    "redesign"
+                  ]
                 },
                 "created_at": {
                   "type": "string",
@@ -66931,6 +67213,22 @@
                   null
                 ]
               },
+              "room_state_suggestion": {
+                "type": "string",
+                "enum": [
+                  "bare_shell",
+                  "finished_empty",
+                  "furnished",
+                  "old"
+                ]
+              },
+              "confidence_label": {
+                "type": "string",
+                "enum": [
+                  "likely",
+                  "unsure"
+                ]
+              },
               "error_code": {
                 "type": [
                   "string",
@@ -67116,6 +67414,69 @@
                     "unchanged",
                     "repainted"
                   ]
+                },
+                "surfaces": {
+                  "type": "object",
+                  "properties": {
+                    "uses": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 3
+                    },
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "maxItems": 3
+                    },
+                    "early_light": {
+                      "type": "boolean"
+                    },
+                    "colours": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "surface": {
+                            "type": "string",
+                            "enum": [
+                              "walls",
+                              "accent_wall",
+                              "floor",
+                              "ceiling",
+                              "cabinet_fronts"
+                            ]
+                          },
+                          "chosen_hex": {
+                            "type": "string"
+                          },
+                          "measured_hex": {
+                            "type": "string"
+                          },
+                          "close": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "surface",
+                          "chosen_hex",
+                          "measured_hex",
+                          "close"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 3
+                    }
+                  },
+                  "required": [
+                    "uses",
+                    "changes",
+                    "early_light",
+                    "colours"
+                  ],
+                  "additionalProperties": false
                 },
                 "created_at": {
                   "type": "string",
@@ -67724,6 +68085,13 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 3
+          },
+          "job": {
+            "type": "string",
+            "enum": [
+              "furnish",
+              "redesign"
+            ]
           },
           "created_at": {
             "type": "string",
@@ -69253,6 +69621,22 @@
               null
             ]
           },
+          "room_state_suggestion": {
+            "type": "string",
+            "enum": [
+              "bare_shell",
+              "finished_empty",
+              "furnished",
+              "old"
+            ]
+          },
+          "confidence_label": {
+            "type": "string",
+            "enum": [
+              "likely",
+              "unsure"
+            ]
+          },
           "error_code": {
             "type": [
               "string",
@@ -69298,6 +69682,30 @@
           "error_code",
           "use_returned",
           "can_retry"
+        ],
+        "additionalProperties": false
+      },
+      "SurfaceEditsResponse": {
+        "type": "object",
+        "properties": {
+          "edit_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uses": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          }
+        },
+        "required": [
+          "edit_id",
+          "run_id",
+          "uses"
         ],
         "additionalProperties": false
       },
@@ -69870,6 +70278,401 @@
           "output_id",
           "products",
           "price_display"
+        ],
+        "additionalProperties": false
+      },
+      "ShopTheLook": {
+        "type": "object",
+        "properties": {
+          "output_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "matching": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "bed",
+                    "wardrobe",
+                    "side_table",
+                    "desk",
+                    "chair",
+                    "dresser",
+                    "bench",
+                    "sofa",
+                    "coffee_table",
+                    "tv_unit",
+                    "rug",
+                    "other",
+                    "cot",
+                    "bookshelf",
+                    "console_table",
+                    "dining_set",
+                    "cabinet",
+                    "kitchen_base",
+                    "appliance",
+                    "pooja_unit",
+                    "shoe_rack",
+                    "dining_table",
+                    "dining_chair",
+                    "kitchen_wall",
+                    "vanity"
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "products": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "enum": [
+                          "similar"
+                        ]
+                      },
+                      "category": {
+                        "type": "string",
+                        "enum": [
+                          "bed",
+                          "wardrobe",
+                          "side_table",
+                          "desk",
+                          "chair",
+                          "dresser",
+                          "bench",
+                          "sofa",
+                          "coffee_table",
+                          "tv_unit",
+                          "rug",
+                          "other",
+                          "cot",
+                          "bookshelf",
+                          "console_table",
+                          "dining_set",
+                          "cabinet",
+                          "kitchen_base",
+                          "appliance",
+                          "pooja_unit",
+                          "shoe_rack",
+                          "dining_table",
+                          "dining_chair",
+                          "kitchen_wall",
+                          "vanity"
+                        ]
+                      },
+                      "category_label": {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      "reasons": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "style",
+                            "material"
+                          ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 2
+                      },
+                      "product": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "brand": {
+                            "type": "string"
+                          },
+                          "brand_slug": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 60,
+                            "pattern": "^[a-z0-9][a-z0-9-]*$"
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "bed",
+                              "wardrobe",
+                              "side_table",
+                              "desk",
+                              "chair",
+                              "dresser",
+                              "bench",
+                              "sofa",
+                              "coffee_table",
+                              "tv_unit",
+                              "rug",
+                              "other",
+                              "cot",
+                              "bookshelf",
+                              "console_table",
+                              "dining_set",
+                              "cabinet",
+                              "kitchen_base",
+                              "appliance",
+                              "pooja_unit",
+                              "shoe_rack",
+                              "dining_table",
+                              "dining_chair",
+                              "kitchen_wall",
+                              "vanity"
+                            ]
+                          },
+                          "styles": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "maxItems": 20
+                          },
+                          "materials": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "solid_wood",
+                                "engineered_wood",
+                                "plywood",
+                                "mdf",
+                                "laminate",
+                                "veneer",
+                                "cane_rattan",
+                                "bamboo",
+                                "metal",
+                                "glass",
+                                "marble",
+                                "stone",
+                                "ceramic",
+                                "fabric",
+                                "leather",
+                                "faux_leather",
+                                "jute",
+                                "cotton",
+                                "wool",
+                                "plastic"
+                              ]
+                            },
+                            "maxItems": 12
+                          },
+                          "colours": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "white",
+                                "off_white",
+                                "cream",
+                                "beige",
+                                "grey",
+                                "black",
+                                "brown",
+                                "natural_wood",
+                                "walnut",
+                                "teak",
+                                "red",
+                                "orange",
+                                "yellow",
+                                "green",
+                                "olive",
+                                "blue",
+                                "navy",
+                                "pink",
+                                "gold",
+                                "silver",
+                                "multicolour"
+                              ]
+                            },
+                            "maxItems": 12
+                          },
+                          "cover": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "image": {
+                                "type": "object",
+                                "properties": {
+                                  "file_id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "url": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "width": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ],
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "height": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ],
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "alt": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "file_id",
+                                  "url",
+                                  "width",
+                                  "height",
+                                  "alt"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "credit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "maxLength": 300
+                              }
+                            },
+                            "required": [
+                              "image",
+                              "credit"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "data_state": {
+                            "type": "string",
+                            "enum": [
+                              "verified",
+                              "indicative",
+                              "unverified",
+                              "unavailable",
+                              "discontinued"
+                            ]
+                          },
+                          "size": {
+                            "type": "object",
+                            "properties": {
+                              "min_width_mm": {
+                                "type": "integer"
+                              },
+                              "max_width_mm": {
+                                "type": "integer"
+                              },
+                              "min_depth_mm": {
+                                "type": "integer"
+                              },
+                              "max_depth_mm": {
+                                "type": "integer"
+                              },
+                              "min_height_mm": {
+                                "type": "integer"
+                              },
+                              "max_height_mm": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "min_width_mm",
+                              "max_width_mm",
+                              "min_depth_mm",
+                              "max_depth_mm",
+                              "min_height_mm",
+                              "max_height_mm"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "size_count": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "brand",
+                          "brand_slug",
+                          "category",
+                          "styles",
+                          "materials",
+                          "colours",
+                          "cover",
+                          "data_state",
+                          "size",
+                          "size_count"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "category",
+                      "category_label",
+                      "reasons",
+                      "product"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 3
+                }
+              },
+              "required": [
+                "category",
+                "label",
+                "products"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 6
+          },
+          "price_display": {
+            "type": "string",
+            "enum": [
+              "not_shown"
+            ]
+          }
+        },
+        "required": [
+          "output_id",
+          "matching",
+          "items",
+          "price_display"
+        ],
+        "additionalProperties": false
+      },
+      "ShopPreferences": {
+        "type": "object",
+        "properties": {
+          "notify_when_listed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "notify_when_listed"
         ],
         "additionalProperties": false
       },
@@ -75108,6 +75911,49 @@
             "type": "string",
             "format": "uuid"
           },
+          "brief": {
+            "type": "object",
+            "properties": {
+              "room": {
+                "type": "string",
+                "enum": [
+                  "living",
+                  "bedroom",
+                  "master_bedroom",
+                  "kids_bedroom",
+                  "kitchen",
+                  "dining",
+                  "bathroom",
+                  "balcony",
+                  "study",
+                  "pooja",
+                  "foyer",
+                  "utility",
+                  "other"
+                ]
+              },
+              "style": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "avoid_colours": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "maxItems": 5
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "room"
+            ],
+            "additionalProperties": false
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -75223,11 +76069,252 @@
         },
         "required": [
           "run_id",
+          "brief",
           "status",
           "message",
           "notice",
           "directions",
           "applied_direction"
+        ],
+        "additionalProperties": false
+      },
+      "MoodboardAssistLatest": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "run_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "brief": {
+                "type": "object",
+                "properties": {
+                  "room": {
+                    "type": "string",
+                    "enum": [
+                      "living",
+                      "bedroom",
+                      "master_bedroom",
+                      "kids_bedroom",
+                      "kitchen",
+                      "dining",
+                      "bathroom",
+                      "balcony",
+                      "study",
+                      "pooja",
+                      "foyer",
+                      "utility",
+                      "other"
+                    ]
+                  },
+                  "style": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "avoid_colours": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^#[0-9a-f]{6}$"
+                    },
+                    "maxItems": 5
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "room"
+                ],
+                "additionalProperties": false
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "working",
+                  "done",
+                  "failed",
+                  "blocked"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "notice": {
+                "type": "string",
+                "enum": [
+                  "Suggestions only. Colours and picks come from your saves and the Tatva catalogue."
+                ]
+              },
+              "directions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "palette": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "hex": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "hex",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 1,
+                      "maxItems": 6
+                    },
+                    "materials": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 5
+                    },
+                    "furniture": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 4
+                    },
+                    "why": {
+                      "type": "string"
+                    },
+                    "picks": {
+                      "type": "object",
+                      "properties": {
+                        "saves": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "maxItems": 6
+                        },
+                        "products": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "maxItems": 4
+                        }
+                      },
+                      "required": [
+                        "saves",
+                        "products"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "palette",
+                    "materials",
+                    "furniture",
+                    "why",
+                    "picks"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 3
+              },
+              "applied_direction": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 2
+              }
+            },
+            "required": [
+              "run_id",
+              "brief",
+              "status",
+              "message",
+              "notice",
+              "directions",
+              "applied_direction"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "run"
+        ],
+        "additionalProperties": false
+      },
+      "MoodboardAssistPreview": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                },
+                "w": {
+                  "type": "number"
+                },
+                "h": {
+                  "type": "number"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "hex": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "picture_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "w",
+                "h",
+                "name",
+                "hex",
+                "picture_url"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
         ],
         "additionalProperties": false
       },
@@ -75704,6 +76791,9 @@
                     "pattern": "^#[0-9a-f]{6}$/i"
                   },
                   "maxItems": 5
+                },
+                "tatva_ai": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -75717,6 +76807,111 @@
         },
         "required": [
           "data"
+        ],
+        "additionalProperties": false
+      },
+      "MoodboardPalettes": {
+        "type": "object",
+        "properties": {
+          "palettes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "tatva",
+                    "style"
+                  ]
+                },
+                "colours": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "hex": {
+                        "type": "string",
+                        "pattern": "^#[0-9a-f]{6}$"
+                      },
+                      "family": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "hex",
+                      "family"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 3,
+                  "maxItems": 7
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "kind",
+                "colours"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "palettes"
+        ],
+        "additionalProperties": false
+      },
+      "MoodboardPalette": {
+        "type": "object",
+        "properties": {
+          "colours": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "hex": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "weight": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "family": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "hex",
+                "weight",
+                "family"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 5
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "stored",
+              "measured"
+            ]
+          }
+        },
+        "required": [
+          "colours",
+          "from"
         ],
         "additionalProperties": false
       },
@@ -75744,6 +76939,10 @@
                     "item_gone",
                     "unavailable"
                   ]
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 200
                 }
               },
               "required": [
@@ -75939,7 +77138,8 @@
                   "type": "string",
                   "enum": [
                     "product_retired",
-                    "picture_withdrawn"
+                    "picture_withdrawn",
+                    "source_removed"
                   ]
                 }
               },
@@ -76782,6 +77982,395 @@
         ],
         "additionalProperties": false
       },
+      "CanvasAccessList": {
+        "type": "object",
+        "properties": {
+          "can_manage": {
+            "type": "boolean"
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "member_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "first_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "owner",
+                    "editor",
+                    "commenter",
+                    "viewer",
+                    "professional"
+                  ]
+                },
+                "you": {
+                  "type": "boolean"
+                },
+                "pending": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "member_id",
+                "first_name",
+                "role",
+                "you",
+                "pending"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "professionals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "professional_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "viewer",
+                    "commenter"
+                  ]
+                },
+                "expires_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "professional_id",
+                "name",
+                "role",
+                "expires_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "viewer",
+                    "commenter"
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "expires_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "role",
+                "created_at",
+                "expires_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "shortlist": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "professional_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "professional_id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "can_manage",
+          "project_id",
+          "members",
+          "professionals",
+          "links",
+          "shortlist"
+        ],
+        "additionalProperties": false
+      },
+      "CanvasInvite": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "professional_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "viewer",
+              "commenter"
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "professional_id",
+          "name",
+          "role",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      },
+      "CanvasCutoutState": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "element_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "placed": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "merged": {
+                "type": "boolean"
+              },
+              "elements": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "image",
+                        "text",
+                        "shape",
+                        "line",
+                        "frame",
+                        "group",
+                        "sticky",
+                        "swatch",
+                        "product",
+                        "plan_snapshot",
+                        "video"
+                      ]
+                    },
+                    "parent_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "z": {
+                      "type": "number"
+                    },
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    },
+                    "w": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "h": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "rotation": {
+                      "type": "number",
+                      "minimum": -360,
+                      "maximum": 360
+                    },
+                    "props": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "locked": {
+                      "type": "boolean"
+                    },
+                    "hidden": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "file_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "parent_id",
+                    "z",
+                    "x",
+                    "y",
+                    "w",
+                    "h",
+                    "rotation",
+                    "props",
+                    "locked",
+                    "version",
+                    "file_id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "version",
+              "merged",
+              "elements"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "status",
+          "element_id",
+          "placed"
+        ],
+        "additionalProperties": false
+      },
+      "CanvasCutoutCheck": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "not_yours",
+              "licence",
+              "too_large",
+              "not_a_picture",
+              "checking",
+              null
+            ]
+          },
+          "job_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "allowed",
+          "reason",
+          "job_id"
+        ],
+        "additionalProperties": false
+      },
+      "CanvasCutoutStarted": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "additionalProperties": false
+      },
       "CanvasThread": {
         "type": "object",
         "properties": {
@@ -77435,6 +79024,88 @@
         "required": [
           "data",
           "unread_count"
+        ],
+        "additionalProperties": false
+      },
+      "CanvasShareState": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "editor",
+              "commenter",
+              "viewer"
+            ]
+          },
+          "can_link": {
+            "type": "boolean"
+          },
+          "can_export": {
+            "type": "boolean"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "viewer",
+                    "commenter"
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "expires_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "last_used_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "include_photos": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "role",
+                "created_at",
+                "expires_at",
+                "last_used_at",
+                "include_photos"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "own_photos": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "has_tatva_ai": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "role",
+          "can_link",
+          "can_export",
+          "links",
+          "own_photos",
+          "has_tatva_ai"
         ],
         "additionalProperties": false
       },
@@ -133683,6 +135354,23 @@
             "schema": {
               "type": "string",
               "enum": [
+                "living",
+                "bedroom",
+                "dining",
+                "kitchen",
+                "study",
+                "entrance",
+                "bath"
+              ]
+            },
+            "required": false,
+            "name": "fits_room",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
                 "true",
                 "false"
               ]
@@ -146105,6 +147793,141 @@
         }
       }
     },
+    "/supplier/enquiries/{id}/picture": {
+      "get": {
+        "operationId": "getSupplierEnquiryPicture",
+        "summary": "The one Tatva AI picture the member shared with this enquiry, as a short link; 404 when none or after 7 days (AI-09)",
+        "tags": [
+          "Supplier"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The one Tatva AI picture the member shared with this enquiry, as a short link; 404 when none or after 7 days (AI-09)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEnquiryPicture"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SUPPLIER_NOT_MEMBER or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (switched off, or not this organisation)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/supplier/enquiries/{id}/replies": {
       "post": {
         "operationId": "replySupplierEnquiry",
@@ -146467,6 +148290,40 @@
                     "enum": [
                       "ec017-1"
                     ]
+                  },
+                  "context": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "concept_match"
+                        ]
+                      },
+                      "output_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "share_picture": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      },
+                      "consent_version": {
+                        "type": "string",
+                        "enum": [
+                          "ai09-picture-1"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "output_id",
+                      "share_picture",
+                      "consent_version"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -158277,6 +160134,75 @@
                   "home_project_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "source": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "idea"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "moodboard"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "sample"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "living-evening-window",
+                              "bedroom-panelled-headboard",
+                              "living-panelled-cove",
+                              "living-arch-serene"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -158616,6 +160542,16 @@
                           "old_home_renewal",
                           "exterior_redesign"
                         ]
+                      },
+                      "job": {
+                        "type": "string",
+                        "enum": [
+                          "furnish",
+                          "redesign"
+                        ]
+                      },
+                      "keep_furniture": {
+                        "type": "boolean"
                       },
                       "style_id": {
                         "type": [
@@ -159410,6 +161346,16 @@
                           "old_home_renewal",
                           "exterior_redesign"
                         ]
+                      },
+                      "job": {
+                        "type": "string",
+                        "enum": [
+                          "furnish",
+                          "redesign"
+                        ]
+                      },
+                      "keep_furniture": {
+                        "type": "boolean"
                       },
                       "style_id": {
                         "type": [
@@ -160935,6 +162881,637 @@
         }
       }
     },
+    "/workspace/projects/{id}/surface-edits": {
+      "post": {
+        "operationId": "startWorkspaceSurfaceEdits",
+        "summary": "Preview up to three surface and light changes on a finished picture: one run, one use for each change (AI-06, switch mvx_ai_surfaces)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "base_version_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "surfaces": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "enum": [
+                            "walls",
+                            "accent_wall",
+                            "floor",
+                            "ceiling",
+                            "cabinet_fronts"
+                          ]
+                        },
+                        "colour_hex": {
+                          "type": "string",
+                          "pattern": "^#[0-9a-f]{6}$/i"
+                        },
+                        "floor": {
+                          "type": "string",
+                          "enum": [
+                            "vitrified_tile",
+                            "marble",
+                            "wood",
+                            "terrazzo",
+                            "stone",
+                            "polished_concrete"
+                          ]
+                        },
+                        "wall_finish": {
+                          "type": "string",
+                          "enum": [
+                            "wallpaper",
+                            "wood_panelling",
+                            "textured_plaster",
+                            "stone_cladding"
+                          ]
+                        },
+                        "finish": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "ceiling": {
+                          "type": "string",
+                          "enum": [
+                            "lighter"
+                          ]
+                        },
+                        "selection": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "brush"
+                                  ]
+                                },
+                                "strokes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "mode": {
+                                        "type": "string",
+                                        "enum": [
+                                          "paint",
+                                          "erase"
+                                        ]
+                                      },
+                                      "width": {
+                                        "type": "number",
+                                        "minimum": 0.002,
+                                        "maximum": 0.2
+                                      },
+                                      "points": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "array",
+                                          "prefixItems": [
+                                            {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            }
+                                          ]
+                                        },
+                                        "minItems": 2,
+                                        "maxItems": 2000
+                                      }
+                                    },
+                                    "required": [
+                                      "mode",
+                                      "width",
+                                      "points"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 200
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "strokes"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "box"
+                                  ]
+                                },
+                                "x": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "y": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "w": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "h": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "mode": {
+                                  "type": "string",
+                                  "enum": [
+                                    "paint",
+                                    "erase"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "x",
+                                "y",
+                                "w",
+                                "h",
+                                "mode"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "lasso"
+                                  ]
+                                },
+                                "points": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "array",
+                                    "prefixItems": [
+                                      {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      },
+                                      {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      }
+                                    ]
+                                  },
+                                  "minItems": 3,
+                                  "maxItems": 500
+                                },
+                                "mode": {
+                                  "type": "string",
+                                  "enum": [
+                                    "paint",
+                                    "erase"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "points",
+                                "mode"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "segment"
+                                  ]
+                                },
+                                "segment_run_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "label": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 60
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "segment_run_id",
+                                "label"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "composite"
+                                  ]
+                                },
+                                "parts": {
+                                  "type": "array",
+                                  "items": {
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "brush"
+                                            ]
+                                          },
+                                          "strokes": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "mode": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "paint",
+                                                    "erase"
+                                                  ]
+                                                },
+                                                "width": {
+                                                  "type": "number",
+                                                  "minimum": 0.002,
+                                                  "maximum": 0.2
+                                                },
+                                                "points": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "array",
+                                                    "prefixItems": [
+                                                      {
+                                                        "type": "number",
+                                                        "minimum": 0,
+                                                        "maximum": 1
+                                                      },
+                                                      {
+                                                        "type": "number",
+                                                        "minimum": 0,
+                                                        "maximum": 1
+                                                      }
+                                                    ]
+                                                  },
+                                                  "minItems": 2,
+                                                  "maxItems": 2000
+                                                }
+                                              },
+                                              "required": [
+                                                "mode",
+                                                "width",
+                                                "points"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "maxItems": 200
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "strokes"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "box"
+                                            ]
+                                          },
+                                          "x": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 1
+                                          },
+                                          "y": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 1
+                                          },
+                                          "w": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 1
+                                          },
+                                          "h": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 1
+                                          },
+                                          "mode": {
+                                            "type": "string",
+                                            "enum": [
+                                              "paint",
+                                              "erase"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "x",
+                                          "y",
+                                          "w",
+                                          "h",
+                                          "mode"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "lasso"
+                                            ]
+                                          },
+                                          "points": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "array",
+                                              "prefixItems": [
+                                                {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 1
+                                                },
+                                                {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 1
+                                                }
+                                              ]
+                                            },
+                                            "minItems": 3,
+                                            "maxItems": 500
+                                          },
+                                          "mode": {
+                                            "type": "string",
+                                            "enum": [
+                                              "paint",
+                                              "erase"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "points",
+                                          "mode"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "segment"
+                                            ]
+                                          },
+                                          "segment_run_id": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                          },
+                                          "label": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ],
+                                            "maxLength": 60
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "segment_run_id",
+                                          "label"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  },
+                                  "minItems": 1,
+                                  "maxItems": 20
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "parts"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 3,
+                    "default": []
+                  },
+                  "light": {
+                    "type": "object",
+                    "properties": {
+                      "time_of_day": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "morning",
+                          "daylight",
+                          "golden_hour",
+                          "evening",
+                          "night"
+                        ]
+                      },
+                      "fixtures": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "off",
+                          "warm",
+                          "mixed"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "time_of_day",
+                      "fixtures"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "nonce": {
+                    "type": "string",
+                    "minLength": 16,
+                    "maxLength": 64
+                  },
+                  "confirmed_uses": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  }
+                },
+                "required": [
+                  "base_version_id",
+                  "nonce",
+                  "confirmed_uses"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The edit and its run",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurfaceEditsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspace/projects/{id}/concepts/{outputId}/report": {
       "get": {
         "operationId": "getWorkspaceConceptReport",
@@ -161108,6 +163685,360 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ConceptSimilarProducts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/projects/{id}/concepts/{outputId}/shop-the-look": {
+      "get": {
+        "operationId": "getWorkspaceShopTheLook",
+        "summary": "Shop the look: the items a concept names, each with up to three similar listed catalogue products; no price, no model call (AI-09, switch mvx_ai_shop_look)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "outputId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "category",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to six items with similar products; matching off is an empty list",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopTheLook"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/shop-preferences": {
+      "get": {
+        "operationId": "getWorkspaceShopPreferences",
+        "summary": "Whether the member asked to be told when makers list more (AI-09); nothing is sent yet",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The choice, off until made",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopPreferences"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putWorkspaceShopPreferences",
+        "summary": "Keep that choice (AI-09)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopPreferences"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The choice as kept",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopPreferences"
                 }
               }
             }
@@ -161847,6 +164778,16 @@
                           "old_home_renewal",
                           "exterior_redesign"
                         ]
+                      },
+                      "job": {
+                        "type": "string",
+                        "enum": [
+                          "furnish",
+                          "redesign"
+                        ]
+                      },
+                      "keep_furniture": {
+                        "type": "boolean"
                       },
                       "style_id": {
                         "type": [
@@ -162674,6 +165615,108 @@
                   "required": [
                     "items",
                     "auto"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/samples": {
+      "get": {
+        "operationId": "listWorkspaceSamples",
+        "summary": "The four sample rooms; public (AI-01)",
+        "tags": [
+          "Workspace"
+        ],
+        "responses": {
+          "200": {
+            "description": "Sample rooms with their room type and picture path",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "living-evening-window",
+                              "bedroom-panelled-headboard",
+                              "living-panelled-cove",
+                              "living-arch-serene"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "room_type": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "living",
+                              "bedroom_master",
+                              "bedroom_kids",
+                              "bedroom_guest",
+                              "kitchen_modular",
+                              "dining",
+                              "pooja",
+                              "study_home_office",
+                              "balcony",
+                              "utility",
+                              "bathroom",
+                              "foyer",
+                              "multi_purpose"
+                            ]
+                          },
+                          "image_path": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "room_type",
+                          "image_path"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
                   ],
                   "additionalProperties": false
                 }
@@ -169079,6 +172122,67 @@
             }
           }
         }
+      },
+      "get": {
+        "operationId": "latestCanvasAssist",
+        "summary": "The caller’s last Suggest with Tatva AI run here, kept a day (MB-08)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The run, or none",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoodboardAssistLatest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/canvas/documents/{id}/assist/{runId}": {
@@ -169128,6 +172232,109 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MoodboardAssistState"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/assist/{runId}/preview/{direction}": {
+      "get": {
+        "operationId": "previewCanvasAssist",
+        "summary": "What a suggested direction would add; nothing is written (MB-08)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "runId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "2"
+              ]
+            },
+            "required": true,
+            "name": "direction",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The items",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoodboardAssistPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -169585,6 +172792,66 @@
                   "home_project_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "brief": {
+                    "type": "object",
+                    "properties": {
+                      "room": {
+                        "type": "string",
+                        "enum": [
+                          "living",
+                          "bedroom",
+                          "master_bedroom",
+                          "kids_bedroom",
+                          "kitchen",
+                          "dining",
+                          "bathroom",
+                          "balcony",
+                          "study",
+                          "pooja",
+                          "foyer",
+                          "utility",
+                          "other"
+                        ]
+                      },
+                      "style": {
+                        "type": "string",
+                        "enum": [
+                          "contemporary-indian",
+                          "modern-indian",
+                          "contemporary-luxury",
+                          "japandi",
+                          "scandinavian",
+                          "minimal",
+                          "mid-century-modern",
+                          "industrial",
+                          "mediterranean",
+                          "traditional-indian",
+                          "transitional",
+                          "art-deco",
+                          "rustic",
+                          "contemporary-classic",
+                          "biophilic"
+                        ]
+                      },
+                      "palette": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^#[0-9a-f]{6}$/i"
+                        },
+                        "maxItems": 6
+                      },
+                      "page_size": {
+                        "type": "string",
+                        "enum": [
+                          "4_3",
+                          "a4",
+                          "9_16"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -169635,6 +172902,193 @@
           },
           "404": {
             "description": "FEATURE_OFF, PROJECT_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/palettes": {
+      "get": {
+        "operationId": "canvasPalettes",
+        "summary": "Ready palettes for a moodboard, from the style library (MB-05)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "contemporary-indian",
+                "modern-indian",
+                "contemporary-luxury",
+                "japandi",
+                "scandinavian",
+                "minimal",
+                "mid-century-modern",
+                "industrial",
+                "mediterranean",
+                "traditional-indian",
+                "transitional",
+                "art-deco",
+                "rustic",
+                "contemporary-classic",
+                "biophilic"
+              ]
+            },
+            "required": false,
+            "name": "style",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The palettes",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoodboardPalettes"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/elements/{elementId}/palette": {
+      "post": {
+        "operationId": "canvasElementPalette",
+        "summary": "Up to five colours of one picture on the moodboard, measured by code (MB-05)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "elementId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The colours",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoodboardPalette"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (the picture could not be read)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND (not a picture, or not readable by the caller)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -171218,6 +174672,15 @@
             "required": true,
             "name": "tab",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
           }
         ],
         "responses": {
@@ -171317,6 +174780,79 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/import-candidates/{source}/{itemId}/thumb": {
+      "get": {
+        "operationId": "canvasImportCandidateThumb",
+        "summary": "The small picture of something that could be added, under the rights an add needs (MB-03)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "collection_item",
+                "redesign_version",
+                "board_item",
+                "catalogue_product",
+                "project_asset",
+                "upload"
+              ]
+            },
+            "required": true,
+            "name": "source",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "itemId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to a short-lived link"
           },
           "404": {
             "description": "FEATURE_OFF, NOT_FOUND",
@@ -172509,6 +176045,28 @@
             "required": false,
             "name": "board_id",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "4_3",
+                "a4",
+                "9_16"
+              ]
+            },
+            "required": false,
+            "name": "page_size",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "required": false,
+            "name": "palette",
+            "in": "query"
           }
         ],
         "responses": {
@@ -173151,6 +176709,58 @@
                   "home_project_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "brief": {
+                    "type": "object",
+                    "properties": {
+                      "room": {
+                        "type": "string",
+                        "enum": [
+                          "living",
+                          "bedroom",
+                          "master_bedroom",
+                          "kids_bedroom",
+                          "kitchen",
+                          "dining",
+                          "bathroom",
+                          "balcony",
+                          "study",
+                          "pooja",
+                          "foyer",
+                          "utility",
+                          "other"
+                        ]
+                      },
+                      "style": {
+                        "type": "string",
+                        "enum": [
+                          "contemporary-indian",
+                          "modern-indian",
+                          "contemporary-luxury",
+                          "japandi",
+                          "scandinavian",
+                          "minimal",
+                          "mid-century-modern",
+                          "industrial",
+                          "mediterranean",
+                          "traditional-indian",
+                          "transitional",
+                          "art-deco",
+                          "rustic",
+                          "contemporary-classic",
+                          "biophilic"
+                        ]
+                      },
+                      "palette": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^#[0-9a-f]{6}$/i"
+                        },
+                        "maxItems": 6
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -175481,6 +179091,551 @@
         }
       }
     },
+    "/canvas/documents/{id}/access": {
+      "get": {
+        "operationId": "canvasAccess",
+        "summary": "Who can open this moodboard (MB-07)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "People",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasAccessList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND, FEATURE_OFF",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/invites": {
+      "post": {
+        "operationId": "inviteToCanvas",
+        "summary": "Ask a shortlisted professional to look at this one moodboard (MB-07)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "professional_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "viewer",
+                      "commenter"
+                    ],
+                    "default": "commenter"
+                  },
+                  "expires_in_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30,
+                    "default": 30
+                  }
+                },
+                "required": [
+                  "professional_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Asked",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasInvite"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND, FEATURE_OFF",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/cutout": {
+      "get": {
+        "operationId": "checkCanvasCutout",
+        "summary": "Whether this picture can be cut out, and one already under way (MB-03)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "element_id",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Check",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasCutoutCheck"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND, FEATURE_OFF",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "startCanvasCutout",
+        "summary": "Cut a picture out of its background; the original stays (MB-03)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "element_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "element_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Started",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasCutoutStarted"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (reason not_yours or licence)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND, FEATURE_OFF",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "FILE_TOO_LARGE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_INPUT_NOT_ALLOWED (not a picture), FILE_NOT_READY",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/cutouts/{jobId}": {
+      "get": {
+        "operationId": "canvasCutout",
+        "summary": "How it is going; the first read after it is done places it (MB-03)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "jobId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "State",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasCutoutState"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND, FEATURE_OFF",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/cutouts/{jobId}/cancel": {
+      "post": {
+        "operationId": "cancelCanvasCutout",
+        "summary": "Stop it (MB-03)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "jobId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "State",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasCutoutState"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND, FEATURE_OFF",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/canvas/documents/{id}/versions": {
       "get": {
         "operationId": "listCanvasVersions",
@@ -176757,6 +180912,69 @@
         }
       }
     },
+    "/canvas/documents/{id}/share-state": {
+      "get": {
+        "operationId": "canvasShareState",
+        "summary": "What the Share sheet needs: role, live links, own photos (MB-09)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Share state",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasShareState"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/canvas/documents/{id}/shares": {
       "get": {
         "operationId": "listCanvasShares",
@@ -176858,6 +181076,9 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 365
+                  },
+                  "include_photos": {
+                    "type": "boolean"
                   }
                 },
                 "required": [

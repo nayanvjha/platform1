@@ -53,6 +53,7 @@ export function WorkspaceShell({
   canvas,
   context,
   banner,
+  settingsFor = null,
   modeKey,
   settingsLabel,
   contextRequest = 0,
@@ -68,6 +69,11 @@ export function WorkspaceShell({
   banner?: ReactNode;
   /** ARD 09: a new mode (region edit opened or closed) closes the drawers below 1280 px. */
   modeKey?: string;
+  /**
+   * AI-06: what the left panel must show now. On a narrow screen, where that panel is a drawer, a
+   * new value opens it and null closes it, so a step is never left behind a closed drawer.
+   */
+  settingsFor?: string | null;
   /** AI3-14: the left column's name (the Studio layout calls it "Project"); default "Settings". */
   settingsLabel?: string;
   /** AI3-14: a new number opens the context panel (a project step that opens Spec or Checks). */
@@ -91,20 +97,23 @@ export function WorkspaceShell({
     narrow: false,
     mode: modeKey,
     req: contextRequest,
+    left: settingsFor,
   });
   if (
     seen.desktop !== desktop ||
     seen.narrow !== narrow ||
     seen.mode !== modeKey ||
-    seen.req !== contextRequest
+    seen.req !== contextRequest ||
+    seen.left !== settingsFor
   ) {
-    setSeen({ desktop, narrow, mode: modeKey, req: contextRequest });
+    setSeen({ desktop, narrow, mode: modeKey, req: contextRequest, left: settingsFor });
     if (seen.desktop !== desktop || seen.mode !== modeKey) setContextOpen(desktop);
     if (!narrow || seen.mode !== modeKey) setSettingsOpen(false);
     if (seen.req !== contextRequest) {
       setSettingsOpen(false);
       setContextOpen(true);
     }
+    if (seen.left !== settingsFor) setSettingsOpen(narrow && settingsFor !== null);
   }
 
   const settingsDrawer = narrow && settingsOpen;
@@ -118,9 +127,10 @@ export function WorkspaceShell({
       setSettingsOpen(false);
       if (!desktop) setContextOpen(false);
     });
-    const back = opener.current;
+    // A drawer a step opened by itself has no opener: focus goes to the button that opens it again.
+    const back = opener.current ?? settingsToggle;
     opener.current = null;
-    back?.current?.focus();
+    back.current?.focus();
   }, [desktop]);
 
   // Focus moves into an opened drawer; Escape closes it.

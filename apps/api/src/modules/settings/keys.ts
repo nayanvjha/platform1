@@ -23,6 +23,7 @@ import {
   AiEnvelopeAlertPctSetting,
   AiRunCeilingSetting,
   AiStylesTestedSetting,
+  SurfaceMaxDeltaESetting,
   AiIntakeSetting,
   AiKillSwitchSetting,
   AiLimitsInForce,
@@ -251,6 +252,8 @@ export const SETTING = {
   aiRunCeiling: { key: 'ai.run_ceiling_paise', schema: AiRunCeilingSetting },
   /** AI-10 (FR-6): staff spend alert threshold; absent means 80. */
   aiEnvelopeAlertPct: { key: 'ai.envelope_alert_pct', schema: AiEnvelopeAlertPctSetting },
+  /** AI-06: how far a painted surface may come out from the chosen colour; absent means 12. */
+  aiSurfaceMaxDeltaE: { key: 'ai.surface.max_delta_e', schema: SurfaceMaxDeltaESetting },
   /** AI-03: styles that passed the quality check (written by AI-11); absent means none yet. */
   aiStylesTested: { key: 'ai.styles_tested', schema: AiStylesTestedSetting },
   aiKillSwitch: { key: 'ai.kill_switch', schema: AiKillSwitchSetting },
@@ -670,4 +673,35 @@ export const SETTING = {
   /** SI-008 (seed 057): architect calibration state and founder sign-off for the index. */
   spatialAiFeatures: { key: 'features.spatial_ai', schema: FeatureSwitchSetting },
   spatialCalibration: { key: 'spatial.calibration', schema: SpatialCalibrationSetting },
+  /** MB-02: moodboard starting brief (seed 272). */
+  mvxMoodboardBriefFeatures: {
+    key: 'features.mvx_moodboard_brief',
+    schema: FeatureSwitchSetting,
+  },
+  /** MB-04: phone editing aids (seed 273). */
+  mvxMoodboardEditingFeatures: {
+    key: 'features.mvx_moodboard_editing',
+    schema: FeatureSwitchSetting,
+  },
+  /** MB-03: phone Add sheet (seed 274). */
+  mvxMoodboardImportsFeatures: {
+    key: 'features.mvx_moodboard_imports',
+    schema: FeatureSwitchSetting,
+  },
+  /** MB-05: palette from a photo (seed 275). */
+  mvxMoodboardPaletteFeatures: {
+    key: 'features.mvx_moodboard_palette',
+    schema: FeatureSwitchSetting,
+  },
+  /** AI-04: the job cards of the room designer (seed 237). */
+  mvxAiModesFeatures: { key: 'features.mvx_ai_modes', schema: FeatureSwitchSetting },
+  /** AI-06: walls, floor and light in the room designer (seed 239). */
+  mvxAiSurfacesFeatures: { key: 'features.mvx_ai_surfaces', schema: FeatureSwitchSetting },
+  /** AI-09: Shop the look, similar products per item (seed 310). */
+  mvxAiShopLookFeatures: { key: 'features.mvx_ai_shop_look', schema: FeatureSwitchSetting },
+  /** MB-03: cut a picture out of its background (seed 450). */
+  mvxMoodboardCutoutFeatures: {
+    key: 'features.mvx_moodboard_cutout',
+    schema: FeatureSwitchSetting,
+  },
 } as const;

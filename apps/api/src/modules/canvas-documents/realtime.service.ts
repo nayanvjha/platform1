@@ -121,7 +121,9 @@ export class RealtimeService {
         let ops = body.ops as unknown as CanvasOp[];
         for (;;)
           try {
-            return await this.docs.applyBatch(actor, id, { base_version, ops });
+            return await this.docs.applyBatch(actor, id, { base_version, ops }, undefined, {
+              locks: false,
+            });
           } catch (e) {
             // An undo asked for a picture its owner has removed, or an edit for an item that is
             // gone: it stays deleted, and the rest of the live session is saved. Each pass drops

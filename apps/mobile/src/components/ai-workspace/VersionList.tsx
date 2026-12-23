@@ -291,7 +291,16 @@ export function VersionHistory({
   branch,
   rename,
   nameOf = historyName,
+  results,
 }: {
+  /**
+   * AI-08 (`mvx_ai_results`): the Kept pin with Keep on each concept, the words each version was
+   * made from, and how long pictures stay. Absent: the list as before.
+   */
+  results?: {
+    runs: readonly Pick<WorkspaceRun, 'concepts'>[];
+    keep: (outputId: string) => Promise<WsResult<unknown>>;
+  };
   /** RR-6: the name of each version (default: "Version N" or the member's name). */
   nameOf?: VersionNamer;
   versions: readonly RedesignVersion[];
@@ -347,6 +356,17 @@ export function VersionHistory({
     }
     if (!r.aborted) setNote(failed(r));
     offerUndo(null);
+  }
+
+  async function doKeep(outputId: string) {
+    if (!results) return;
+    setBusy(true);
+    setNote(null);
+    const r = await results.keep(outputId);
+    setBusy(false);
+    offerUndo(null);
+    if (r.ok) setNote({ tone: 'neutral', text: t('ws.versions.keep_done') });
+    else if (!r.aborted) setNote(failed(r));
   }
 
   async function doUndo() {
@@ -453,7 +473,21 @@ export function VersionHistory({
         </View>
       ) : null}
 
+      {results ? (
+        <WsText variant="caption" tone="secondary" testID="ws-history-stay">
+          {t('ws.versions.stay')}
+        </WsText>
+      ) : null}
+
       {rows.map(({ version: v, depth }) => {
+        const kept = results ? versionKept(v, results.runs) : null;
+        const unkeptOutput =
+          results && kept === false
+            ? (results.runs
+                .flatMap((r) => r.concepts)
+                .find((x) => x.version_id === v.id || x.file_id === v.file_id)?.output_id ?? null)
+            : null;
+        const asked = results && v.instruction_summary ? v.instruction_summary : null;
         const current = v.id === currentId;
         const on = v.id === selectedId;
         const picked = picks.includes(v.id);
@@ -470,6 +504,8 @@ export function VersionHistory({
               accessibilityLabel={[
                 name,
                 kind,
+                kept ? t('ws.canvas.kept') : null,
+                asked ? t('ws.versions.asked', { text: asked }) : null,
                 current ? t('ws.versions.in_use') : null,
                 on ? t('ws.versions.selected') : null,
               ]
@@ -486,6 +522,11 @@ export function VersionHistory({
                   <View style={s.kindChip}>
                     <WsText variant="caption">{kind}</WsText>
                   </View>
+                  {kept ? (
+                    <View style={s.kindChip} testID={`ws-history-kept-${v.id}`}>
+                      <WsText variant="caption">{t('ws.canvas.kept')}</WsText>
+                    </View>
+                  ) : null}
                   {current ? (
                     <View style={[s.kindChip, s.currentChip]}>
                       <WsText variant="caption" tone="onInverse">
@@ -504,6 +545,11 @@ export function VersionHistory({
                 <WsText variant="caption" tone="secondary">
                   {timeOf(v.created_at)}
                 </WsText>
+                {asked ? (
+                  <WsText variant="caption" tone="secondary" numberOfLines={2}>
+                    {t('ws.versions.asked', { text: asked })}
+                  </WsText>
+                ) : null}
               </View>
             </Pressable>
 
@@ -548,6 +594,17 @@ export function VersionHistory({
                     variant={picked ? 'primary' : 'secondary'}
                     small
                     onPress={() => setPicks((ps) => nextComparePick(ps, v.id))}
+                  />
+                ) : null}
+                {unkeptOutput ? (
+                  <WsButton
+                    testID={`ws-history-keep-${v.id}`}
+                    label={t('ws.versions.keep')}
+                    accessibilityLabel={`${t('ws.versions.keep')}: ${name}`}
+                    variant="secondary"
+                    small
+                    disabled={busy || readOnly}
+                    onPress={() => void doKeep(unkeptOutput)}
                   />
                 ) : null}
                 <WsButton

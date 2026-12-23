@@ -175,7 +175,7 @@ export const WALL_HUB_CARD = {
 
 /** ARD 04A: the hand-off from an old result page into the AI Redesign workspace. */
 export const CONTINUE_WORKSPACE = {
-  label: 'Continue in Tatva AI Redesign',
-  opening: 'Opening Tatva AI Redesign',
-  failed: "We couldn't open Tatva AI Redesign. Try again.",
+  label: 'Continue in the room designer',
+  opening: 'Opening the room designer',
+  failed: "We couldn't open the room designer. Try again.",
 } as const;

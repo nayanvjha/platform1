@@ -10,6 +10,7 @@ import {
   RoomReadingV3Edits,
   readingPartlyRead,
 } from './room-photos';
+import { WorkspaceDesignSource } from './designer-flow';
 import { WorkspaceRoomType } from './room-types';
 import { StyleSlug } from './style-specs';
 
@@ -127,6 +128,10 @@ export const TWO_PASS_PHOTO_FLOWS: readonly WorkspacePhotoFlow[] = [
  */
 export const WorkspacePhotoPass = z.enum(['clear']);
 export type WorkspacePhotoPass = z.infer<typeof WorkspacePhotoPass>;
+
+/** AI-04 (`mvx_ai_modes`): which of the two plain jobs the person chose. */
+export const WorkspaceJob = z.enum(['furnish', 'redesign']);
+export type WorkspaceJob = z.infer<typeof WorkspaceJob>;
 
 export const FurnishingLevel = z.enum(['auto', 'empty', 'minimal', 'moderate', 'full']);
 export type FurnishingLevel = z.infer<typeof FurnishingLevel>;
@@ -635,6 +640,10 @@ export const GenerationSpec = z
     photo_flow: WorkspacePhotoFlow.optional(),
     /** AHS-P06.6: the first pass of a two-pass flow (compiler v15); absent: the design pass. */
     photo_pass: WorkspacePhotoPass.optional(),
+    /** AI-04: the job (compiler v17 states its placement rules); absent when none or off. */
+    job: WorkspaceJob.optional(),
+    /** AI-04: keep the furniture in the photo (a Redesign job); false: it may be replaced. */
+    keep_furniture: z.boolean().optional(),
   })
   .strict();
 export type GenerationSpec = z.infer<typeof GenerationSpec>;
@@ -655,6 +664,9 @@ export const WorkspaceSettings = z
     base_kind: WorkspaceBaseKind.optional(),
     /** AHS-P06.6: the guided photo flow (behind the same switch). */
     photo_flow: WorkspacePhotoFlow.optional(),
+    /** AI-04: the job and its furniture choice (behind `mvx_ai_modes` and the photo tools). */
+    job: WorkspaceJob.optional(),
+    keep_furniture: z.boolean().optional(),
     style_id: id.nullable().optional(),
     prompt: PromptText.optional(),
     preservation: PreservationMode.optional(),
@@ -702,6 +714,8 @@ export type ResolvedWorkspaceSettings = Omit<
   | 'base_kind'
   | 'photo_flow'
   | 'photo_pass'
+  | 'job'
+  | 'keep_furniture'
 >;
 
 export const WORKSPACE_DEFAULT_CONCEPTS = 3;
@@ -851,6 +865,8 @@ export const WorkspaceRun = z
      * pictures, or none), so the generate bar can say "1 reference was used as words only".
      */
     references_as_words: z.number().int().min(0).max(WORKSPACE_MAX_REFERENCES),
+    /** AI-04: the job this run was asked for (the result caption); absent when none or off. */
+    job: WorkspaceJob.optional(),
     created_at: isoInstant,
   })
   .strict();
@@ -1095,6 +1111,38 @@ export const EditChecks = z
   .strict();
 export type EditChecks = z.infer<typeof EditChecks>;
 
+/** AI-06: the most changes one "Surfaces and light" press may ask for (surfaces and light). */
+export const SURFACE_STEPS_MAX = 3;
+/** AI-06: the surfaces of a room a member can change on a finished picture. */
+export const SurfaceLabel = z.enum(['walls', 'accent_wall', 'floor', 'ceiling', 'cabinet_fronts']);
+export type SurfaceLabel = z.infer<typeof SurfaceLabel>;
+
+/**
+ * AI-06: what a member reads about a surface edit: the changes in words and, for a painted surface,
+ * the colour chosen beside the colour measured on the picture. No number (the distance is staff
+ * only).
+ */
+export const WorkspaceEditSurfaces = z
+  .object({
+    uses: z.number().int().min(1).max(SURFACE_STEPS_MAX),
+    changes: z.array(z.string().max(200)).max(SURFACE_STEPS_MAX),
+    early_light: z.boolean(),
+    colours: z
+      .array(
+        z
+          .object({
+            surface: SurfaceLabel,
+            chosen_hex: z.string(),
+            measured_hex: z.string(),
+            close: z.boolean(),
+          })
+          .strict(),
+      )
+      .max(SURFACE_STEPS_MAX),
+  })
+  .strict();
+export type WorkspaceEditSurfaces = z.infer<typeof WorkspaceEditSurfaces>;
+
 /** ARD 09: one region edit of the project (`workspace_edits`, last 20 in the payload). */
 export const WorkspaceEdit = z
   .object({
@@ -1118,6 +1166,8 @@ export const WorkspaceEdit = z
      * installed phone apps that parse strictly never see it while the switch is off.
      */
     outside_mark: z.enum(['unchanged', 'repainted']).optional(),
+    /** AI-06: a "Surfaces and light" edit; only for clients that list `ai_surfaces`. */
+    surfaces: WorkspaceEditSurfaces.optional(),
     created_at: isoInstant,
   })
   .strict();
@@ -1167,6 +1217,8 @@ export const StartSegmentsRequest = z
   .object({
     version_id: id,
     labels: z.array(z.string().trim().min(1).max(40)).min(1).max(32).optional(),
+    /** AI-06: also look for an accent wall and cabinet fronts ("Find walls and floor"). */
+    surfaces: z.literal(true).optional(),
   })
   .strict();
 export type StartSegmentsRequest = z.infer<typeof StartSegmentsRequest>;
@@ -1219,6 +1271,9 @@ export const TurnControlsPatch = WorkspaceSettings.omit({
   base_kind: true,
   // AHS-P06.6: the guided flow is the member's own start, never a chat turn's.
   photo_flow: true,
+  // AI-04: the job and keeping the furniture are the member's own choices too.
+  job: true,
+  keep_furniture: true,
   preferences: true,
   references: true,
   seed: true,
@@ -1708,6 +1763,9 @@ export const WorkspaceReading = z
     provenance: RoomProvenance.nullable(),
     /** The photo refusal the reading found (person, document, not a room), else null. */
     refusal: z.enum(['person', 'document', 'not_a_room']).nullable(),
+    /** AI-04: what the room is now, from this reading (only while the job cards are on). */
+    room_state_suggestion: WorkspaceRoomState.optional(),
+    confidence_label: z.enum(['likely', 'unsure']).optional(),
     error_code: AiRunErrorCode.nullable(),
     /** D-ARD-12: the run ended with nothing made and its use was given back. */
     use_returned: z.boolean(),
@@ -1862,6 +1920,12 @@ export const CreateWorkspaceProject = z
      * Not with a hand-off (`from_redesign_run_id`), which reuses an existing project.
      */
     home_project_id: id.optional(),
+    /**
+     * AI-01 (behind `mvx_ai_designer_entry`, else 400 `not_available`): the idea, moodboard or
+     * sample room the design started from. An idea must be visible to the caller and a moodboard
+     * theirs (404 otherwise). Kept as a record; no picture is copied or sent.
+     */
+    source: WorkspaceDesignSource.optional(),
   })
   .strict()
   .refine(

@@ -722,6 +722,10 @@ export const WS = {
   'ws.versions.version_n': 'Version {number}',
   'ws.versions.kind_original': 'Photo',
   'ws.versions.branch': 'Branch',
+  'ws.versions.keep_done': 'Kept. It is marked in this list.',
+  'ws.versions.asked': 'You asked: "{text}"',
+  'ws.versions.stay':
+    'Every picture here stays until you delete the design. Keep marks the ones you like. Nothing replaces a kept picture.',
   'ws.versions.branched': 'Branch made. It is now the current version.',
   'ws.versions.keep': 'Keep',
   'ws.versions.compare_pick': 'Pick two versions to compare',
@@ -1070,6 +1074,16 @@ export const WS = {
   'ws.details.similar_style': 'Same style',
   'ws.details.similar_material': 'Same material',
   'ws.details.similar_open': 'Open {name}',
+  // AI-09: Shop the look. Similar listed products per item; never a price, never "this exact item".
+  // TODO(UX-03): the shared kit owns sheet copy keys.
+  'ws.shop.open': 'Shop the look',
+  'ws.shop.open_hint': 'Similar products for the items in this picture. Free.',
+  'ws.shop.loading': 'Finding similar products',
+  'ws.shop.failed': 'Similar products could not be loaded. Try again.',
+  'ws.shop.off': 'Matching products is switched off for now.',
+  'ws.shop.none_item': 'No similar listed products yet.',
+  'ws.shop.all_items': 'All items',
+  'ws.shop.item_count': 'Choose an item',
   // RR-8: the budget band (words only) and the wall's direction for Vastu.
   'ws.budget.title': 'Budget (optional)',
   'ws.budget.help': 'A rough level for finishes and how much changes. No amounts are used.',

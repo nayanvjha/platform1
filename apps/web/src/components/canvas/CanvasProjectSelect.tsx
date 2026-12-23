@@ -55,7 +55,7 @@ export function CanvasProjectSelect({
   if (projects.length === 0)
     return (
       <p className={styles.muted} data-testid="canvas-no-project">
-        A canvas is filed under a project. <Link href="/projects">Make a project first</Link>.
+        A moodboard is kept with a home project. <Link href="/projects">Make a project first</Link>.
       </p>
     );
   return (

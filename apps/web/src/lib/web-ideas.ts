@@ -21,6 +21,14 @@ export async function ideasOn(): Promise<boolean> {
   return res.kind === 'ok' && (res.data.flags.inspiration_feed?.state ?? 'off') !== 'off';
 }
 
+/** AI-03: whether the looks gallery is open (it needs the Tatva AI workspace too). */
+export async function looksOpen(): Promise<boolean> {
+  const res = await publicRead('/app/features', AppFeatures);
+  if (res.kind !== 'ok') return false;
+  const { flags } = res.data;
+  return flags.ai_workspace?.state === 'on' && flags.mvx_ai_looks?.state === 'on';
+}
+
 /**
  * SMC-07: the cities the filter offers. The server answers none while the filter is switched off;
  * below two there is nothing to choose, so the page is told of none and reads no city at all.

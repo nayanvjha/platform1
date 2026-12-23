@@ -12,6 +12,7 @@
 import type { WorkspaceStyleItem, WorkspaceStyleList } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { LooksPicker, type LooksState } from './Looks';
 import { t } from './workspace-copy';
 import { slugWords } from './workspace-model';
 import styles from './workspace.module.css';
@@ -33,7 +34,15 @@ interface Card {
   item: WorkspaceStyleItem | null;
 }
 
+/** AI-03: with `looks` (its switch on) the looks gallery; without, the cards exactly as before. */
 export function StylePicker({
+  looks = null,
+  ...props
+}: Parameters<typeof StyleCards>[0] & { looks?: LooksState | null }) {
+  return looks ? <LooksPicker looks={looks} {...props} /> : <StyleCards {...props} />;
+}
+
+function StyleCards({
   load,
   value,
   onChange,

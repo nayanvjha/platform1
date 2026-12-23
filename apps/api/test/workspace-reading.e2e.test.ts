@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { FAKE_OUTPUTS, FAKE_ROOM_V3 } from '@tatva/ai';
 import {
+  CLIENT_FEATURE,
+  HEADER,
   ErrorEnvelope,
   ROOM_ANALYSIS_V3_JSON_SCHEMA,
   RoomPhotoSet,
@@ -347,5 +349,79 @@ describe('workspace reading', () => {
     expect(res.status).toBe(503);
     expect(code(res.body)).toBe('AI_DISABLED');
     expect((await project(ho.token, p.id)).reading).toBeNull();
+  });
+});
+
+describe('AI-04: the reading suggests the job, and a photo that is not a room is not run', () => {
+  const switches = async (on: boolean) => {
+    for (const k of ['ahs_photo_tools', 'mvx_ai_designer_entry', 'mvx_ai_modes'])
+      await setting(`features.${k}`, { enabled: on });
+  };
+
+  it('answers the suggestion only while both switches are on, without a new run', async () => {
+    const p = await newProject(ho);
+    const r = WorkspaceReading.parse((await start(ho.token, p.id).expect(202)).body);
+    await finishReading(r.run_id);
+    expect((await project(ho.token, p.id)).reading).not.toHaveProperty('room_state_suggestion');
+    const runs = async () => {
+      const [n] = await h.db.sql<{ n: string }[]>`SELECT count(*) AS n FROM ai_runs`;
+      return n!.n;
+    };
+    const before = await runs();
+    try {
+      await switches(true);
+      // An installed app names no features: the reading stays in the shape it parses.
+      const installed = await project(ho.token, p.id);
+      expect(installed.reading).not.toHaveProperty('room_state_suggestion');
+      expect(installed.reading).not.toHaveProperty('confidence_label');
+      const mine = await api('get', `/workspace/projects/${p.id}`, ho.token)
+        .set(HEADER.clientFeatures, CLIENT_FEATURE.aiJobs)
+        .expect(200);
+      expect(WorkspaceProject.parse(mine.body).reading).toMatchObject({
+        room_state_suggestion: 'furnished',
+      });
+      expect(await runs()).toBe(before);
+    } finally {
+      await switches(false);
+    }
+  });
+
+  it('refuses a run for a not_a_room reading before anything is made', async () => {
+    const p = await newProject(ho);
+    const r = WorkspaceReading.parse((await start(ho.token, p.id).expect(202)).body);
+    await finishReading(r.run_id);
+    await h.db.sql`
+      UPDATE ai_runs SET output = output || '{"refusal":"not_a_room"}'::jsonb WHERE id = ${r.run_id}`;
+    const [routes] = await h.db.sql<{ value: Record<string, unknown> }[]>`
+      SELECT value FROM settings WHERE key = 'ai.routes'`;
+    await setting('ai.routes', {
+      ...routes!.value,
+      room_redesign: { primary: 'fake', model_id: 'fake-image-1', region: 'local' },
+    });
+    await setting('ai.capabilities', { room_analysis: true, room_redesign: true });
+    try {
+      // Switches off: the same photo is answered as before (never the new refusal).
+      const off = await api('post', `/workspace/projects/${p.id}/generations`, ho.token).send({
+        settings: { preservation: 'strict' },
+        concepts: 1,
+      });
+      expect(JSON.stringify(off.body)).not.toContain('not_a_room');
+      await h.db
+        .sql`UPDATE ai_runs SET status = 'cancelled' WHERE status IN ('queued', 'running', 'partial')`;
+      const [kept] = await h.db.sql<{ n: string }[]>`
+        SELECT count(*) AS n FROM room_redesigns WHERE project_id = ${p.id}`;
+      await switches(true);
+      const res = await api('post', `/workspace/projects/${p.id}/generations`, ho.token)
+        .send({ settings: { preservation: 'strict' }, concepts: 1 })
+        .expect(400);
+      expect(JSON.stringify(res.body)).toContain('not_a_room');
+      // An installed app reads the refusal too: the envelope's rule is free text.
+      expect(ErrorEnvelope.parse(res.body).error.code).toBe('VALIDATION_FAILED');
+      const [n] = await h.db.sql<{ n: string }[]>`
+        SELECT count(*) AS n FROM room_redesigns WHERE project_id = ${p.id}`;
+      expect(n!.n).toBe(kept!.n);
+    } finally {
+      await switches(false);
+    }
   });
 });

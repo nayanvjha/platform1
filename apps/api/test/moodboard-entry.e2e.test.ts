@@ -30,6 +30,13 @@ const setFlag = (key: string, enabled: boolean) =>
   h.db.sql`UPDATE settings SET value = ${JSON.stringify({ enabled })}::jsonb WHERE key = ${key}`;
 const as = (t: string) => ({
   get: (p: string) => request(server()).get(`/api/v1${p}`).set(bearer(t)),
+  /** As a phone that can read the card label and the names of items left behind. */
+  newer: (p: string, b?: object) => {
+    const r = b
+      ? request(server()).post(`/api/v1${p}`).send(b)
+      : request(server()).get(`/api/v1${p}`);
+    return r.set(bearer(t)).set('x-tatva-client-features', 'moodboard_cards');
+  },
   post: (p: string, b: object = {}, key?: string) => {
     const r = request(server()).post(`/api/v1${p}`).set(bearer(t));
     return (key ? r.set('Idempotency-Key', key) : r).send(b);
@@ -348,6 +355,40 @@ describe('from-board', () => {
 });
 
 describe('list include=boards', () => {
+  it('names what was left behind and marks Tatva AI, only for an app that can read it', async () => {
+    await h.valkey.flushdb();
+    const one = await arranged(owner.token, 'Study');
+    const two = await arranged(owner.token, 'Study again');
+    // An idea whose picture was erased may not be shown; the name kept on the board still says which.
+    const gone = async (b: typeof one) => {
+      await h.db
+        .sql`UPDATE board_items SET kind = 'idea', note_text = NULL, swatch = NULL, label_text = NULL, snapshot = '{"title":"Blue lamp"}'::jsonb WHERE id = ${b.items[0]!.id}`;
+      return { board_id: b.board.id };
+    };
+    const old = (
+      await as(owner.token)
+        .post('/canvas/documents/from-board', await gone(one))
+        .expect(200)
+    ).body as MoodboardFromBoardResult;
+    expect(Object.keys(old.skipped[0]!)).toEqual(['placement_id', 'reason']);
+    const made = MoodboardFromBoardResult.parse(
+      (
+        await as(owner.token)
+          .newer('/canvas/documents/from-board', await gone(two))
+          .expect(200)
+      ).body,
+    );
+    expect(made.skipped[0]).toMatchObject({ reason: 'unavailable', title: 'Blue lamp' });
+
+    await h.db
+      .sql`UPDATE canvas_elements SET props = props || '{"made_with_ai": true}' WHERE document_id = ${made.document_id} AND type = 'swatch'`;
+    const look = (body: unknown) =>
+      MoodboardList.parse(body).previews!.find((p) => p.document_id === made.document_id)!;
+    const list = '/canvas/documents?include=boards';
+    expect(look((await as(owner.token).newer(list).expect(200)).body).tatva_ai).toBe(true);
+    expect(look((await as(owner.token).get(list).expect(200)).body)).not.toHaveProperty('tatva_ai');
+  });
+
   it('adds stubs for boards that are not moodboards yet; the plain list is unchanged', async () => {
     // Many boards were made above; start this one with fresh write allowances.
     await h.valkey.flushdb();

@@ -647,3 +647,6 @@ export * from './template-words';
 export * from './templates';
 export * from './ydoc';
 export * from './board-check';
+export * from './callout';
+export * from './outside';
+export * from './recolour';

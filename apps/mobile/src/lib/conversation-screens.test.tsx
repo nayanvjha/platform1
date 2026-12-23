@@ -296,7 +296,7 @@ describe('M-02 homeowner', () => {
     expect(screen.getAllByText('Ananya Sethi').length).toBeGreaterThan(0);
     expect(screen.getByText('Interior Designer')).toBeTruthy();
     expect(screen.getByText('Hello Ananya, we have a 3 BHK in Sector 56.')).toBeTruthy();
-    expect(screen.getByText('Enquiry sent. Ananya has been notified.')).toBeTruthy();
+    expect(screen.getByText('Sent. Ananya has been notified.')).toBeTruthy();
     expect(screen.getByText('Message 1')).toBeTruthy();
     // The thread's messages are up to 60 minutes old, so in the first hour after midnight IST
     // the day line reads Yesterday.
@@ -729,7 +729,7 @@ describe('M-02 professional', () => {
     ).toBeTruthy();
     expect(screen.getByLabelText('Reply to Ritu')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Decline' })).toBeTruthy();
-    expect(screen.queryByText('Enquiry sent. Ritu has been notified.')).toBeNull();
+    expect(screen.queryByText('Sent. Ritu has been notified.')).toBeNull();
     expect(mockTrack.mock.calls[0]![1]).toMatchObject({ viewer_role: 'professional' });
   });
 

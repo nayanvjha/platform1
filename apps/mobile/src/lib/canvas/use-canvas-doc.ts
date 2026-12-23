@@ -1,4 +1,11 @@
-import type { CanvasDocument, CanvasOp, DeclaredAi } from '@tatva/contracts';
+import {
+  CanvasElement,
+  type CanvasDocument,
+  type CanvasDocumentFull,
+  type CanvasOp,
+  type CanvasOpResult,
+  type DeclaredAi,
+} from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
@@ -9,6 +16,7 @@ import {
   beginSave,
   change,
   conflicted,
+  dropLocked,
   dropRefused,
   fromServer,
   keepMine,
@@ -17,6 +25,7 @@ import {
   SAVE_DEBOUNCE_MS,
   saved,
   saveFailed,
+  serverAdded,
   serverFilled,
   undo,
   type PhoneDoc,
@@ -35,16 +44,26 @@ import { readKeptDoc, writeKeptDoc } from './store';
  */
 const nameKey = (id: string) => `canvas-name:${id}`;
 
+/** How often each canvas was opened while the app runs, so a visit that has ended writes nothing over a new one. */
+const visits = new Map<string, number>();
+
 export type LoadState = 'loading' | 'ready' | 'missing' | 'failed';
 
-export function useCanvasDoc(id: string, askToRestore = false) {
+const goneIn = (r: Pick<CanvasDocumentFull, 'notices'>): ReadonlySet<string> =>
+  new Set((r.notices ?? []).flatMap((n) => (n.reason === 'source_removed' ? [n.element_id] : [])));
+
+export function useCanvasDoc(id: string, askToRestore = false, saveOnLeave = false) {
   const [doc, setDoc] = useState<PhoneDoc | null>(null);
   const [meta, setMeta] = useState<CanvasDocument | null>(null);
   /** SMC-07 C: what each picture's own file said about AI, by file, from the last server read. */
   const [declared, setDeclared] = useState<ReadonlyMap<string, DeclaredAi>>(new Map());
+  /** MB-03: items whose saved idea or project picture has been deleted since; the items stay. */
+  const [sourceGone, setSourceGone] = useState<ReadonlySet<string>>(new Set());
   const [load, setLoad] = useState<LoadState>('loading');
   /** An undo asked for a picture its owner has removed since; said until the next change. */
   const [pictureGone, setPictureGone] = useState(false);
+  /** MB-04: the item someone locked before a change to it arrived; said until the next change. */
+  const [lockedAway, setLockedAway] = useState<CanvasElement | null>(null);
   const [keptName, setKeptName] = useState<string | null>(null);
   /** The step the last board fill added here, while nothing has changed since. */
   const [filledAt, setFilledAt] = useState<PhoneDoc['history'] | null>(null);
@@ -55,6 +74,12 @@ export function useCanvasDoc(id: string, askToRestore = false) {
    */
   const [held, setHeld] = useState<CanvasOp[]>([]);
   const opened = useRef(false);
+  /** The save on its way, for whoever has to wait for it. */
+  const onWay = useRef<Promise<void>>(Promise.resolve());
+  const heldRef = useRef(held);
+  useEffect(() => {
+    heldRef.current = held;
+  }, [held]);
   const update = useCallback((fn: (s: PhoneDoc) => PhoneDoc) => {
     if (!ref.current) return;
     ref.current = fn(ref.current);
@@ -80,6 +105,7 @@ export function useCanvasDoc(id: string, askToRestore = false) {
       setDoc(next);
       setMeta(r.document);
       setDeclared(new Map((r.declared_ai ?? []).map((d) => [d.file_id, d.value])));
+      setSourceGone(goneIn(r));
       setLoad('ready');
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) {
@@ -111,7 +137,7 @@ export function useCanvasDoc(id: string, askToRestore = false) {
 
   useEffect(() => {
     // fetchDoc changes state only after its first await, never synchronously.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+
     void fetchDoc();
   }, [fetchDoc]);
 
@@ -150,10 +176,15 @@ export function useCanvasDoc(id: string, askToRestore = false) {
         if (!batch) return;
         ref.current = state;
         setDoc(state);
-        void canvasDocsApi
+        onWay.current = canvasDocsApi
           .ops(id, batch.base_version, batch.ops)
           .then((r) => update((s) => saved(s, r.version)))
           .catch((e: unknown) => {
+            const theirs = lockedBy(e);
+            if (theirs) {
+              setLockedAway(theirs);
+              return update((s) => dropLocked(s, theirs));
+            }
             if (e instanceof ApiError && e.status === 409) return update(conflicted);
             const { element_id, reason } = e instanceof ApiError ? e.details : {};
             if (reason === 'picture_removed' && typeof element_id === 'string') {
@@ -168,9 +199,38 @@ export function useCanvasDoc(id: string, askToRestore = false) {
     return () => clearTimeout(t);
   }, [doc, id, update]);
 
+  // MB-04: leaving sends what is still waiting at once, so a change made just before is not found
+  // again as "unsaved from earlier". Whatever does not arrive stays in the phone's copy, as before.
+  useEffect(() => {
+    if (!saveOnLeave) return;
+    const visit = (visits.get(id) ?? 0) + 1;
+    visits.set(id, visit);
+    return () => {
+      void onWay.current.then(async () => {
+        const cur = ref.current;
+        if (!cur || cur.status === 'offline' || cur.status === 'conflict') return;
+        const { batch } = beginSave(cur);
+        try {
+          const r = batch && (await canvasDocsApi.ops(id, batch.base_version, batch.ops));
+          const kept = await readKeptDoc(id);
+          // Opened again meanwhile: that visit has its own copy to keep.
+          if (!kept || visits.get(id) !== visit) return;
+          writeKeptDoc(id, {
+            ...kept,
+            version: r ? r.version : cur.version,
+            pending: heldRef.current,
+          });
+        } catch {
+          // Still in the phone's copy; the next visit asks about it.
+        }
+      });
+    };
+  }, [id, saveOnLeave]);
+
   const apply = useCallback(
     (ops: scene.SceneOp[]) => {
       setPictureGone(false);
+      setLockedAway(null);
       update((s) => change(s, ops));
     },
     [update],
@@ -216,9 +276,43 @@ export function useCanvasDoc(id: string, askToRestore = false) {
     [update],
   );
 
+  /** One undo step for what the server placed; answers that step, or null when nothing was new. */
+  const added = useCallback(
+    (result: Pick<CanvasOpResult, 'version' | 'elements'>) => {
+      const was = ref.current?.history;
+      update((s) => serverAdded(s, result));
+      const now = ref.current?.history;
+      // What the new pictures' own files say about AI comes with a read; the page stays as it is.
+      void canvasDocsApi
+        .read(id)
+        .then((r) => {
+          setDeclared(new Map((r.declared_ai ?? []).map((d) => [d.file_id, d.value])));
+          setSourceGone(goneIn(r));
+        })
+        .catch(() => undefined);
+      return now && now !== was ? (now.past.at(-1) ?? null) : null;
+    },
+    [id, update],
+  );
+  /** Takes back `step` only while it is the last thing done: an Undo pressed late never undoes more. */
+  const undoStep = useCallback(
+    (step: PhoneDoc['history']['past'][number]) => {
+      if (ref.current?.history.past.at(-1) !== step) return false;
+      update(undo);
+      return true;
+    },
+    [update],
+  );
+  /** The change just made, to offer its Undo. */
+  const lastStep = useCallback(() => ref.current?.history.past.at(-1) ?? null, []);
+
   return {
     doc,
     meta,
+    added,
+    undoStep,
+    lastStep,
+    lockedAway,
     /** The name the server gave last, also when this visit could not reach it. */
     title: meta?.title ?? keptName,
     held: held.length,
@@ -228,6 +322,7 @@ export function useCanvasDoc(id: string, askToRestore = false) {
     /** Whether Undo would take back the board fill, and not a later change or an older one. */
     fillUndoable: filledAt !== null && doc?.history === filledAt,
     declared,
+    sourceGone,
     load,
     pictureGone,
     reload,
@@ -242,6 +337,13 @@ export function useCanvasDoc(id: string, askToRestore = false) {
     canEdit: meta?.role === 'owner' || meta?.role === 'editor',
     canComment: meta?.role === 'owner' || meta?.role === 'editor' || meta?.role === 'commenter',
   };
+}
+
+/** The item as the server has it, when a save was refused because the item is locked there. */
+function lockedBy(e: unknown): CanvasElement | null {
+  if (!(e instanceof ApiError) || e.status !== 409 || e.details.reason !== 'locked') return null;
+  const rows = e.details.elements;
+  return CanvasElement.safeParse(Array.isArray(rows) ? rows[0] : null).data ?? null;
 }
 
 export type { CanvasOp };

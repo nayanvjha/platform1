@@ -1,4 +1,10 @@
-import { CanvasArtboard, CanvasElement, CanvasOpResult } from './canvas-documents';
+import {
+  CanvasArtboard,
+  CanvasElement,
+  CanvasOpResult,
+  CanvasFrameBrief,
+  MoodboardPageSize,
+} from './canvas-documents';
 import { RoomType } from './portfolio';
 import { z } from './zod';
 
@@ -60,6 +66,9 @@ export const CanvasTemplateQuery = z
     style: z.string().max(60).optional(),
     room: RoomType.optional(),
     board_id: id.optional(),
+    page_size: MoodboardPageSize.optional(),
+    /** MB-02: the id of a ready palette (`GET /canvas/palettes`): templates in those colours. */
+    palette: z.string().max(60).optional(),
   })
   .strict();
 export type CanvasTemplateQuery = z.infer<typeof CanvasTemplateQuery>;
@@ -75,7 +84,12 @@ export type CanvasTemplateFull = z.infer<typeof CanvasTemplateFull>;
 
 /** `POST /canvas/templates/{id}/apply`: a new canvas in the member's project, theirs to change. */
 export const CanvasTemplateApply = z
-  .object({ title: title.optional(), home_project_id: id })
+  .object({
+    title: title.optional(),
+    home_project_id: id,
+    /** MB-02 (`mvx_moodboard_brief`): kept on the new moodboard's first page. */
+    brief: CanvasFrameBrief.optional(),
+  })
   .strict();
 export type CanvasTemplateApply = z.infer<typeof CanvasTemplateApply>;
 
