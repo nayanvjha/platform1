@@ -30,6 +30,18 @@ describe('testRuns', () => {
     assert.deepEqual(runs[0].env, { CI: 'true', SPINE_E2E: 'on' });
   });
 
+  it('reads a value set in front of a command over the env of the step', () => {
+    const runs = testRuns(
+      workflow({
+        steps: [{ run: `${web} e2e\nMEMBER_E2E=off ${web} e2e`, env: { MEMBER_E2E: 'on' } }],
+      }),
+    );
+    assert.deepEqual(
+      runs.map((r) => r.env.MEMBER_E2E),
+      ['on', 'off'],
+    );
+  });
+
   it('expands a matrix in the command and in the env', () => {
     const runs = testRuns(
       workflow({

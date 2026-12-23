@@ -1840,6 +1840,19 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
         true
       );
   }
+  // PS-02, PS-04, PS-05: with STUB_PLAN_GATES=on, the three plan switches are on (TEST FIXTURES only).
+  if (process.env.STUB_PLAN_GATES === 'on' && url.pathname === '/api/v1/app/features')
+    return (
+      ecSend(res, 200, {
+        flags: {
+          ...EC_FEATURES.flags,
+          mvx_plan_scale_gate: { state: 'on', missing: [] },
+          mvx_plan_approval_gate: { state: 'on', missing: [] },
+          mvx_plan_export_hash: { state: 'on', missing: [] },
+        },
+      }),
+      true
+    );
   // SMC-16: with STUB_NAV_V3=on, navigation V3 and the member shell are on (TEST FIXTURES only).
   if (process.env.STUB_NAV_V3 === 'on' && url.pathname === '/api/v1/app/features')
     return (

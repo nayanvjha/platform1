@@ -34,7 +34,7 @@ const GATE_ENV =
   /(_E2E($|_)|^PLAN_|^WEB_VITALS$|^SMC_|^CANVAS_|^PRO_REG|^AHS_|^REAL_API|^CI$|_SHOTS$)/;
 
 const TEST_COMMAND =
-  /^pnpm --filter @tatva\/web (?:exec playwright test|(?:run )?e2e)(?=\s|$)(.*)$/;
+  /^((?:[A-Z][A-Z0-9_]*=[\w.-]*\s+)*)pnpm --filter @tatva\/web (?:exec playwright test|(?:run )?e2e)(?=\s|$)(.*)$/;
 const MENTIONS_TESTS = /playwright(\s+|.*\s)test(\s|$)|@tatva\/web(\s+run)?\s+e2e(\s|$)/;
 
 /** The matrix combinations of a job: list keys are crossed, `include` rows are added. */
@@ -83,7 +83,12 @@ export function testRuns(workflow) {
               throw new Error(`cannot resolve ${k} in "${where}": ${value}`);
             env[k] = value.replace(/\$\{\{[^}]*\}\}/g, 'ci');
           }
-          const { args, shard } = splitArgs(found[1]);
+          // `NAME=value` in front of a command wins over the step's env, as it does in the shell.
+          for (const pair of found[1].trim().split(/\s+/).filter(Boolean)) {
+            const [name, value] = pair.split(/=(.*)/s);
+            env[name] = value;
+          }
+          const { args, shard } = splitArgs(found[2]);
           const conditions = [job.if, step.if].map((c) => String(c ?? ''));
           const manual = conditions.some(byHandOnly);
           const onlyScheduled =

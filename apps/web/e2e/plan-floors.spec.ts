@@ -81,7 +81,8 @@ test.describe('Floors and stairs walk (DS-015)', () => {
     await page.getByLabel(/^Risers/).press('Enter');
     await expect(page.getByText(/PL-STAIR-01/).first()).toBeVisible();
     await shot(page, '05-riser-check');
-    // 6. Toggle the ghost of the floor below.
+    // 6. Toggle the ghost of the floor below. Page Up in a number field is the field's own key.
+    await svg.focus();
     await page.keyboard.press('PageUp');
     await expect(page.getByTestId('ghost-below')).toBeVisible();
     await page.getByLabel('Show floor below').uncheck();
@@ -107,7 +108,7 @@ test.describe('Floors and stairs walk (DS-015)', () => {
     // 9. Reload from device storage: both floors and the stair come back.
     await page.waitForTimeout(1_000);
     await page.reload({ waitUntil: 'load' });
-    await page.getByRole('button', { name: 'Open' }).first().click();
+    await page.getByRole('button', { name: 'Open', exact: true }).first().click();
     await expect(page.getByRole('button', { name: 'First floor, 3.0 m' })).toBeVisible();
     await shot(page, '09-reloaded');
   });

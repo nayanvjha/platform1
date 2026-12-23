@@ -48,6 +48,9 @@ const directory = process.env.DIRECTORY_E2E === 'on';
 const canvas = process.env.CANVAS_E2E === 'on';
 // SMC-16: the navigation V3 run (`smc_nav_v3` on in the stub).
 const navV3 = process.env.NAV_V3_E2E === 'on';
+// PS-02, PS-04, PS-05: the plan scale, export hash and approval switches on in the stub, for the
+// plan-gates project only.
+const planGates = planStudio && process.env.PLAN_GATES_E2E === 'on';
 const AI_WORKSPACE_SPECS = /ai-workspace.*\.spec\.ts$/;
 // W0.07 (WP-06): REAL_API_E2E=on runs only the `real-api` projects, against the real API, worker and
 // a temporary database (e2e/real-api/stack.ts), with the web test server pointed at that API. The
@@ -143,6 +146,7 @@ export default defineConfig({
                 ...(process.env.JOURNEY_E2E === 'on' ? { STUB_JOURNEY: 'on' } : {}),
                 ...(canvas ? { STUB_CANVAS: 'on' } : {}),
                 ...(navV3 ? { STUB_NAV_V3: 'on' } : {}),
+                ...(planGates ? { STUB_PLAN_GATES: 'on' } : {}),
                 ...(member ? { STUB_MEMBER: 'on' } : {}),
                 ...(process.env.MOODBOARD_E2E === 'on' ? { STUB_MOODBOARD: 'on' } : {}),
                 ...(process.env.CANVAS_POLISH === 'on' ? { STUB_CANVAS_POLISH: 'on' } : {}),
@@ -291,6 +295,15 @@ export default defineConfig({
                   name: 'ai-workspace-phone',
                   testMatch: AI_WORKSPACE_SPECS,
                   use: { ...devices['Pixel 7'] },
+                },
+              ]
+            : []),
+          ...(planGates
+            ? [
+                {
+                  name: 'plan-gates',
+                  testMatch: /plan-(scale-gate|export-line|approval-gate)\.spec\.ts$/,
+                  use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
                 },
               ]
             : []),
