@@ -40,7 +40,7 @@ export const MEMBER_BOARD = {
     older: 'Show older comments',
     loadFailed: "Couldn't load the comments.",
     failed: "Couldn't add your comment. Try again.",
-    blockedText: 'Some of these words are not allowed. Change them and try again.',
+    blockedText: 'Take out the phone number or link, then send it again.',
     tooMany: 'You have added a lot of comments. Wait a little, then try again.',
     notAllowed: 'You can no longer comment on this board.',
     offline: 'Connect to comment.',

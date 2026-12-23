@@ -276,7 +276,7 @@ describe('comments on a shared board (PT-05, "Can comment")', () => {
     fireEvent.changeText(screen.getByTestId('board-comment-box'), 'Some words');
     fireEvent.press(screen.getByTestId('board-comment-send'));
     await flush();
-    expect(screen.getByText(/Some of these words are not allowed/)).toBeTruthy();
+    expect(screen.getByText(/Take out the phone number or link/)).toBeTruthy();
     expect(screen.getByTestId('board-comment-box').props.value).toBe('Some words');
   });
 
