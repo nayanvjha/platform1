@@ -1,8 +1,10 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { RedesignVersion, RedesignVersionList } from '@tatva/contracts';
 import { RedesignVersions } from '@/components/ai/RedesignVersions';
+import { EXPORT, SHARE, VERSIONS } from '@/components/ai/redesign-copy';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
+import { SPINE_COPY } from '@/lib/project-spine';
 import { show } from '@/lib/testing/fixtures';
 
 // EC-011 versions of a redesign (spec EC-R-10). Tests live outside src/app (expo-router routes).
@@ -212,5 +214,31 @@ describe('EC-R-10 versions (EC-011)', () => {
     serve(3);
     await press('Try again');
     expect(screen.getByRole('button', { name: /Version 2/ })).toBeTruthy();
+  });
+
+  it('a picture our safety check held says why, and nothing can use or send it (D-ARD-20)', async () => {
+    serve();
+    const why = 'This image was held by our safety check.';
+    show(
+      <RedesignVersions
+        projectId={PROJECT}
+        keptWord={() => 'Kept'}
+        heldText={(v) => (v.id === id(2) ? why : null)}
+      />,
+    );
+    await flush();
+    await press(/^Version 1, .*held by our safety check/);
+    expect(screen.getByText(why)).toBeTruthy();
+    for (const gone of ['Make this the current version', 'Show after'])
+      expect(screen.queryByRole('button', { name: gone })).toBeNull();
+    expect(screen.queryByRole('button', { name: SPINE_COPY.saveToProject })).toBeNull();
+    expect(screen.queryByRole('button', { name: SHARE.open })).toBeNull();
+    expect(screen.queryByRole('button', { name: EXPORT.image })).toBeNull();
+    expect(screen.queryByRole('button', { name: VERSIONS.duplicate })).toBeNull();
+    expect(screen.getByRole('button', { name: VERSIONS.compare })).toBeTruthy();
+    // Another version keeps every action.
+    await press(/^Version 2/);
+    expect(screen.queryByText(why)).toBeNull();
+    expect(screen.getByRole('button', { name: SHARE.open })).toBeTruthy();
   });
 });

@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { RedesignVersions } from '@/components/ai/RedesignVersions';
+import { ProjectVersions } from '@/components/ai-workspace/ProjectVersions';
 import { VersionsHandOff } from '@/components/ai-workspace/WorkspaceHandOff';
 
 /**
@@ -9,6 +9,6 @@ import { VersionsHandOff } from '@/components/ai-workspace/WorkspaceHandOff';
 export default function RedesignVersionsRoute() {
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
   return (
-    <VersionsHandOff projectId={projectId} fallback={<RedesignVersions projectId={projectId} />} />
+    <VersionsHandOff projectId={projectId} fallback={<ProjectVersions projectId={projectId} />} />
   );
 }
