@@ -259,6 +259,8 @@ describe('migrations', () => {
       '0270',
       // HZ-09: consultation requests.
       '0271',
+      // HZ-10: the leads pipeline.
+      '0272',
       // HZ-05: a review can be reported (`review` on the report and moderation target enums).
       '0275',
       // HZ-02 gate and the staff listing hide in the Ideas view.
@@ -273,6 +275,30 @@ describe('migrations', () => {
       '0284',
       // PT-10 part 2: rights notices from the public, counter-notices and appeals.
       '0285',
+      // HZ-10 part 2: stored response figures, and the worker's grants for erasure.
+      '0302',
+      '0303',
+      // HZ-11: trust badges.
+      '0304',
+      // INT-04: the GSTIN on quote details.
+      '0305',
+      '0306',
+      // HZ-04: portfolio job facts, the source job and its consent guard.
+      '0310',
+      // HZ-03 and HZ-05: account deletion reaches claims and reviews; claim resubmission count.
+      '0311',
+      // HZ-06: directory v2 filter indexes.
+      '0330',
+      // HZ-06: saved directory searches.
+      '0331',
+      // HZ-06: the worker may erase a member's saved searches.
+      '0332',
+      // INT-03: the look sent with an enquiry.
+      '0333',
+      // HZ-08: saved professionals before a project exists.
+      '0334',
+      // HZ-08: who wrote a shortlist note.
+      '0335',
       // UX-05: the homeowner's intent and when onboarding finished.
       '0350',
     ]);

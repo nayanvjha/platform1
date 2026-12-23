@@ -5,6 +5,7 @@
  */
 
 export const PROFILE = {
+  askPhoto: 'Ask about this photo',
   verified: 'Verified',
   /** First-open (D-FO-01): staging sample professionals are always labelled. */
   sample: 'Sample',

@@ -1,5 +1,8 @@
 import {
+  CLAIM_SELF_DECLARED,
+  CLAIM_VERIFIED_PREFIX,
   PRO_BUDGET_BAND_LABEL,
+  type PublicClaims,
   priceBandText,
   PROFILE_PAGE_REVIEWS_SHOWN,
   PROFILE_SELF_DECLARED,
@@ -243,6 +246,48 @@ export function ReportAndHelp({ appHref }: { appHref: string }) {
           </a>
         </li>
       </ul>
+    </section>
+  );
+}
+
+/**
+ * HZ-07 FR-1 "Checked by Tatva" claims (HZ-03 part 2): verified claims with the day staff checked
+ * them, then the self-declared ones in smaller type and labelled so. Nothing when there is none.
+ */
+export function ClaimsSection({ claims }: { claims: PublicClaims | null }) {
+  if (!claims || (claims.verified.length === 0 && claims.self_declared.length === 0)) return null;
+  return (
+    <section className={shared.section} aria-labelledby="claims-title" data-section="claims">
+      {/* Only a verified claim may stand under "Checked by Tatva". */}
+      <h2 id="claims-title" className="t-title-2">
+        {claims.verified.length > 0 ? 'Checked by Tatva' : 'Self-declared details'}
+      </h2>
+      {claims.verified.length > 0 ? (
+        <ul>
+          {claims.verified.map((c) => (
+            <li key={`${c.kind}:${c.label}`}>
+              <p className="t-body">{c.label}</p>
+              <p className={`t-caption ${shared.tertiary}`}>
+                {c.decided_on
+                  ? `${CLAIM_VERIFIED_PREFIX} ${istDay(c.decided_on)}`
+                  : 'Checked by Tatva staff'}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {claims.self_declared.length > 0 ? (
+        <>
+          <ul>
+            {claims.self_declared.map((c) => (
+              <li key={`${c.kind}:${c.label}`} className="t-small t-secondary">
+                {c.label}
+              </li>
+            ))}
+          </ul>
+          <p className={`t-caption ${shared.tertiary}`}>{CLAIM_SELF_DECLARED}</p>
+        </>
+      ) : null}
     </section>
   );
 }

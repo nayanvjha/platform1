@@ -887,6 +887,15 @@ export const portfolioProjects = pgTable('portfolio_projects', {
   homeTypeBand: inspirationHomeType('home_type_band'),
   budgetBand: inspirationBudgetBand('budget_band'),
   roomSizeBand: inspirationRoomSize('room_size_band'),
+  /** HZ-04 (0310): job facts a homeowner reads; the money band uses the HZ-01 codes. */
+  areaSqft: integer('area_sqft'),
+  jobBudgetBand: text('job_budget_band'),
+  scope: text('scope')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  /** HZ-04 (0310): the job this project was imported from; publishing then needs the homeowner's consent. */
+  sourceJobId: uuid('source_job_id'),
   /** MB-4: maintained by the portfolio service on save (PII stripped); trigram-indexed for MB-5 search. */
   searchText: text('search_text').notNull().default(''),
   createdAt: tstz('created_at').notNull().defaultNow(),
@@ -1122,6 +1131,9 @@ export const professionalClaims = pgTable('professional_claims', {
   decidedAt: tstz('decided_at'),
   reasonCode: text('reason_code'),
   note: text('note'),
+  /** 0311: resubmissions of a rejected claim in the current 30 day window. */
+  resubmitCount: integer('resubmit_count').notNull().default(0),
+  resubmitSince: tstz('resubmit_since'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
@@ -1140,6 +1152,7 @@ export const projectShortlist = pgTable(
       .notNull()
       .references(() => users.id),
     note: text('note'),
+    noteAuthorUserId: uuid('note_author_user_id').references(() => users.id),
     createdAt: tstz('created_at').notNull().defaultNow(),
     updatedAt: tstz('updated_at').notNull().defaultNow(),
   },
@@ -1185,6 +1198,47 @@ export const consultationRequests = pgTable('consultation_requests', {
   proposedWindow: jsonb('proposed_window'),
   respondedAt: tstz('responded_at'),
   createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** 0272 (HZ-10): a hand-moved stage of a lead; the stage is otherwise derived from facts. */
+export const leadPipeline = pgTable('lead_pipeline', {
+  conversationId: uuid('conversation_id').primaryKey(),
+  professionalId: uuid('professional_id').notNull(),
+  stage: text('stage').notNull(),
+  changedAt: tstz('changed_at').notNull().defaultNow(),
+});
+
+export const leadStageEvents = pgTable('lead_stage_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  conversationId: uuid('conversation_id').notNull(),
+  professionalId: uuid('professional_id').notNull(),
+  fromStage: text('from_stage').notNull(),
+  toStage: text('to_stage').notNull(),
+  actor: text('actor').notNull().default('professional'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+export const leadNotes = pgTable(
+  'lead_notes',
+  {
+    conversationId: uuid('conversation_id').notNull(),
+    professionalId: uuid('professional_id').notNull(),
+    body: text('body').notNull(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.conversationId, t.professionalId] })],
+);
+
+/** 0302 (HZ-10): the response figures the nightly job last worked out. */
+export const professionalMetrics = pgTable('professional_metrics', {
+  professionalId: uuid('professional_id').primaryKey(),
+  computedAt: tstz('computed_at').notNull().defaultNow(),
+  replySample: integer('reply_sample').notNull(),
+  medianFirstReplyS: integer('median_first_reply_s'),
+  rateSample: integer('rate_sample').notNull(),
+  replyRatePercent: smallint('reply_rate_percent'),
+  requestsReceived30d: integer('requests_received_30d').notNull(),
+  jobsWon90d: integer('jobs_won_90d').notNull(),
 });
 
 export const verificationEvents = pgTable('verification_events', {
@@ -2350,6 +2404,31 @@ export const MB_08_ASSIST_TABLES = ['canvas_assist_runs'] as const;
 /** Tables created by migration 0271 (HZ-09, consultation requests). */
 export const HZ_09_CONSULTATION_TABLES = ['consultation_requests'] as const;
 
+/** Tables created by migrations 0272 and 0302 (HZ-10, leads pipeline). */
+export const HZ_10_PIPELINE_TABLES = [
+  'lead_pipeline',
+  'lead_stage_events',
+  'lead_notes',
+  'professional_metrics',
+] as const;
+
+/** HZ-11 (0304): grants of trust badges, and since when a profile has been complete. */
+export const professionalBadges = pgTable('professional_badges', {
+  professionalId: uuid('professional_id').notNull(),
+  badge: text('badge').notNull(),
+  grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  revokeReason: text('revoke_reason'),
+  revokedByStaffId: uuid('revoked_by_staff_id'),
+  heldUntil: timestamp('held_until', { withTimezone: true }),
+  basis: jsonb('basis').notNull(),
+});
+export const professionalCompleteSince = pgTable('professional_complete_since', {
+  professionalId: uuid('professional_id').primaryKey(),
+  since: timestamp('since', { withTimezone: true }).notNull().defaultNow(),
+});
+export const HZ_11_BADGE_TABLES = ['professional_badges', 'professional_complete_since'] as const;
+
 /** DQ-2 quotation studio (0142): business details, numbering, rate library, fee options, shares. */
 export const DQ_QUOTATION_STUDIO_TABLES = [
   'pro_quote_profiles',
@@ -2364,6 +2443,39 @@ export const DQ_QUOTATION_STUDIO_TABLES = [
 
 /** PT-10 part 2 (0285). */
 export const PT_10_RIGHTS_TABLES = ['rights_notices_public', 'moderation_appeals'] as const;
+
+export const INT_04_EXPORT_TABLES = ['project_estimate_exports'] as const;
+/** Tables created by migration 0331 (HZ-06, saved directory searches). */
+export const HZ_06_SAVED_SEARCH_TABLES = ['saved_directory_searches'] as const;
+
+/** 0331 (HZ-06): a member's own saved directory filters. */
+export const savedDirectorySearches = pgTable('saved_directory_searches', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  name: text('name').notNull(),
+  query: jsonb('query').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** 0333 (INT-03): the one public photo and styles a homeowner sent with an enquiry. */
+export const INT_03_LOOK_TABLES = ['conversation_looks'] as const;
+
+export const conversationLooks = pgTable('conversation_looks', {
+  conversationId: uuid('conversation_id').primaryKey(),
+  portfolioImageId: uuid('portfolio_image_id'),
+  styleIds: uuid('style_ids').array().notNull(),
+  source: text('source').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** 0334 (HZ-08): professionals kept by a member who has no project for them yet. */
+export const HZ_08_SAVED_PRO_TABLES = ['saved_professionals'] as const;
+
+export const savedProfessionals = pgTable('saved_professionals', {
+  userId: uuid('user_id').notNull(),
+  professionalId: uuid('professional_id').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
 
 export const ALL_TABLES = [
   ...PT_10_RIGHTS_TABLES,
@@ -2458,7 +2570,13 @@ export const ALL_TABLES = [
   ...UX_04_NEXT_STEP_TABLES,
   ...MB_08_ASSIST_TABLES,
   ...PT_08_PUBLICATION_TABLES,
+  ...HZ_06_SAVED_SEARCH_TABLES,
+  ...INT_03_LOOK_TABLES,
+  ...HZ_08_SAVED_PRO_TABLES,
   ...HZ_09_CONSULTATION_TABLES,
+  ...HZ_10_PIPELINE_TABLES,
+  ...HZ_11_BADGE_TABLES,
+  ...INT_04_EXPORT_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -5559,6 +5677,25 @@ export const projectExports = pgTable('project_exports', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+/** INT-04 (0306): one estimate PDF request; `document` is emptied once drawn. */
+export const projectEstimateExports = pgTable('project_estimate_exports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull(),
+  version: integer('version').notNull(),
+  requestedByUserId: uuid('requested_by_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  status: text('status').notNull().default('queued'),
+  document: jsonb('document'),
+  pageCount: integer('page_count'),
+  byteSize: integer('byte_size'),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  contentHash: text('content_hash'),
+  errorCode: text('error_code'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 /** W4.04 (0116), W4.01 (0119): a photo on exactly one milestone, issue or estimate line of a job. */
 export const projectEvidence = pgTable('project_evidence', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -5662,6 +5799,7 @@ export const proQuoteProfiles = pgTable('pro_quote_profiles', {
   businessName: text('business_name').notNull(),
   address: text('address').notNull().default(''),
   stateCode: text('state_code'),
+  gstin: text('gstin'),
   phone: text('phone'),
   email: text('email'),
   logoFileId: uuid('logo_file_id').references(() => files.id, { onDelete: 'set null' }),

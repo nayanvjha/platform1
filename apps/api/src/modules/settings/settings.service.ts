@@ -11,7 +11,7 @@ import {
 import type { DbHandle } from '@tatva/db';
 import type { ZodType } from 'zod';
 import { ENV, type Env } from '../../config/env';
-import { DB } from '../../infra/infra.module';
+import { SETTINGS_DB } from '../../infra/infra.module';
 
 interface CacheEntry {
   value: unknown;
@@ -48,7 +48,7 @@ export class SettingsService {
   private readonly logger = new Logger(SettingsService.name);
 
   constructor(
-    @Inject(DB) private readonly db: DbHandle,
+    @Inject(SETTINGS_DB) private readonly db: DbHandle,
     @Inject(ENV) private readonly env: Env,
   ) {}
 

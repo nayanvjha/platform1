@@ -12,6 +12,7 @@ export default async function CanvasListPage() {
     <CanvasList
       templates={flags?.smc_templates?.state === 'on'}
       moodboard={flags?.mvx_moodboard_entry?.state === 'on'}
+      projectContext={flags?.mvx_project_context?.state === 'on'}
     />
   );
 }

@@ -22,6 +22,7 @@ import {
   type ProfessionalUpdateResult,
   type RegistrationState,
   type ServicesResult,
+  type MyBadges,
 } from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -32,6 +33,7 @@ import { ProfessionalExtrasService } from './professional-extras.service';
 import { ProfessionalRegistrationService } from './professional-registration.service';
 import { ProfessionalClaimsService } from './professional-claims.service';
 import { ProfessionalsService } from './professionals.service';
+import { TrustBadgesService } from '../trust-badges/trust-badges.service';
 
 const READ = {
   realm: 'app',
@@ -50,6 +52,7 @@ export class ProfessionalsController {
     private readonly photoChecks: PhotoChecksService,
     private readonly registration: ProfessionalRegistrationService,
     private readonly claims: ProfessionalClaimsService,
+    private readonly badges: TrustBadgesService,
   ) {}
 
   @Get()
@@ -71,6 +74,8 @@ export class ProfessionalsController {
   }
 
   @Patch()
+  // HZ-02: the web checklist saves the headline and the about text.
+  @WebSession()
   @Access(WRITE)
   update(
     @CurrentUser() actor: UserActor,
@@ -115,6 +120,14 @@ export class ProfessionalsController {
   @Access(READ)
   getCompleteness(@CurrentUser() actor: UserActor): Promise<ProfileCompleteness> {
     return this.registration.completeness(actor.userId);
+  }
+
+  /** HZ-11: the badges held and how to earn the rest (404 while off). */
+  @Get('badges')
+  @WebSession()
+  @Access(READ)
+  getBadges(@CurrentUser() actor: UserActor): Promise<MyBadges> {
+    return this.badges.mine(actor);
   }
 
   /** HZ-03: the professional's claims with their evidence state (404 while off). */
@@ -191,12 +204,15 @@ export class ProfessionalsController {
 
   /** Pictures still being checked, and the ones to use as soon as they are approved (0202). */
   @Get('photo-checks')
+  // HZ-02: the web checklist sends a profile picture and says while it is being checked.
+  @WebSession()
   @Access(READ)
   getPhotoChecks(@CurrentUser() actor: UserActor): Promise<ProfessionalPhotoChecks> {
     return this.photoChecks.get(actor.userId);
   }
 
   @Put('photo-checks/:kind')
+  @WebSession()
   @Access(WRITE)
   setWaitingPhoto(
     @CurrentUser() actor: UserActor,

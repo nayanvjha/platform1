@@ -32,6 +32,7 @@ export const REDESIGN = {
   notify: "We'll tell you when it's ready. You can leave this screen.",
   resultsTitle: 'Your designs',
   madeWithAi: 'Made with Tatva AI',
+  findPros: 'Find professionals for this look',
   notAPlan: 'Tatva AI image, not a plan. Sizes and products are not checked.',
   design: (i: number) => `Design ${i}`,
   keepThis: 'Keep this one',

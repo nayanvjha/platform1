@@ -307,13 +307,27 @@ const OPTIONS: ShareOptions = {
   needs: [],
   boards: [{ id: BOARD, title: 'Living room warm neutrals' }],
   plans: [{ id: PLAN, title: 'Ground floor', version: 7 }],
+  concepts: [{ id: id(777), title: 'Warm study' }],
 };
 
 describe('choice rules (lib)', () => {
   it('ticks what exists, never the missing brief, and sends only offered ids', () => {
     const c = defaultChoice(OPTIONS);
-    expect(c).toEqual({ brief: false, needs: false, boardIds: [BOARD], planIds: [PLAN] });
-    const forged = { brief: true, needs: false, boardIds: [BOARD, id(999)], planIds: [] };
+    // A Tatva AI concept is never ticked for the person.
+    expect(c).toEqual({
+      brief: false,
+      needs: false,
+      boardIds: [BOARD],
+      planIds: [PLAN],
+      conceptIds: [],
+    });
+    const forged = {
+      brief: true,
+      needs: false,
+      boardIds: [BOARD, id(999)],
+      planIds: [],
+      conceptIds: [],
+    };
     expect(shareBody(OPTIONS, forged)).toEqual({
       project_id: PROJECT,
       brief: false,

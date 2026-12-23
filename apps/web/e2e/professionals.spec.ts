@@ -78,6 +78,9 @@ async function routes(
     if (c.path.startsWith('/files/') && !c.path.startsWith('/files/review')) return file();
     if (!c.path.startsWith('/professionals')) return null;
     if (c.path === '/professionals/summary') return { status: 200, body: SUMMARY };
+    // The badges panel reads beside the record (HZ-11): switched off here, and never counted as a
+    // read of the record itself.
+    if (c.path.endsWith('/badges')) return { status: 404, body: apiError('NOT_FOUND') };
     return reply(c);
   });
 }
@@ -126,6 +129,28 @@ test.describe('Professionals register', () => {
     await expect
       .poll(() => calls.some((c) => (c.body as { stage?: string })?.stage === 'pending'))
       .toBe(true);
+  });
+
+  test('Filters by what the profile misses, keeps it with a stage, and clears it (HZ-02)', async ({
+    page,
+  }) => {
+    const calls = await routes(page, () => ({
+      status: 200,
+      body: { data: [item(5101, 'Asha Electricals')], next_cursor: null },
+    }));
+    const last = () => calls.filter((c) => c.path === '/professionals/search').at(-1)?.body;
+    await page.goto(`${ADMIN}/professionals`);
+    await page.getByLabel('Missing from the profile').selectOption('cover');
+    await expect(page).toHaveURL(`${ADMIN}/professionals?missing=cover`);
+    await expect.poll(last).toEqual({ missing: 'cover' });
+    await page.getByRole('link', { name: 'Pending, 1' }).click();
+    await expect.poll(last).toEqual({ stage: 'pending', missing: 'cover' });
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page).toHaveURL(`${ADMIN}/professionals?stage=pending`);
+    await expect.poll(last).toEqual({ stage: 'pending' });
+    // An unknown value in the address is ignored, never sent.
+    await page.goto(`${ADMIN}/professionals?missing=score`);
+    await expect.poll(last).toEqual({});
   });
 
   test('A new registration shows without a reload', async ({ page }) => {

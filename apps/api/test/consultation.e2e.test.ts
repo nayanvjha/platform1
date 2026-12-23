@@ -96,6 +96,39 @@ describe('consultation request', () => {
     expect(c.message.body).toContain('We want an L-shaped kitchen.');
   });
 
+  it('leaves one notification for the professional as it is sent, and one back when answered', async () => {
+    const own = await k.homeowner('Notice Client', 'homeowner');
+    const notes = (userId: string, conversationId: string) =>
+      h.db.sql<{ event_code: string }[]>`
+        SELECT event_code FROM notifications
+         WHERE user_id = ${userId} AND entity_id = ${conversationId} ORDER BY created_at, id`;
+    const key = randomUUID();
+    const b = body(pro.proId);
+    const c = ConsultationCreated.parse((await send(own.token, b, key).expect(201)).body);
+    await send(own.token, b, key).expect(201);
+    const id = c.conversation.id;
+    expect((await notes(pro.userId, id)).map((n) => n.event_code)).toEqual(['NTF-16']);
+    await request(k.server())
+      .post(`${CONV}/${id}/consultation/respond`)
+      .set(bearer(pro.token))
+      .send({ action: 'accept', request_id: c.consultation.id, window_index: 0 })
+      .expect(200);
+    expect((await notes(own.userId, id)).map((n) => n.event_code)).toEqual(['NTF-17']);
+  });
+
+  it('names the listed area in the message and keeps it on the request', async () => {
+    const own = await k.homeowner('Area Client', 'homeowner');
+    const [area] = await h.db.sql<{ id: string; name: string }[]>`
+      SELECT id, name FROM localities WHERE active ORDER BY sort_order, id LIMIT 1`;
+    const c = ConsultationCreated.parse(
+      (await send(own.token, body(pro.proId, { locality_id: area!.id })).expect(201)).body,
+    );
+    expect(c.consultation.locality_id).toBe(area!.id);
+    expect(c.message.body).toContain(`Area: ${area!.name} 122011.`);
+    const bad = body(pro2.proId, { locality_id: randomUUID() });
+    expect((await send(own.token, bad)).status).toBe(400);
+  });
+
   it('keeps the homeowner project id away from the professional', async () => {
     const [conv] = await h.db.sql<{ id: string }[]>`
       SELECT id FROM conversations WHERE professional_id = ${pro.proId}`;
@@ -507,6 +540,16 @@ describe('the project behind the request', () => {
     expect(await brief(m.project)).toBeNull();
   });
 
+  it('does not let a project member in the professional role change the project', async () => {
+    const m = await member('Farah Ali');
+    const helper = await k.homeowner('Gopal Das', 'homeowner');
+    await h.db.sql`INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+                   VALUES (${m.project}, ${helper.userId}, 'professional', 'active', ${m.userId})`;
+    const update = { home_project_id: m.project, update_project: true };
+    expect((await send(helper.token, body(pro.proId, update))).status).toBe(404);
+    expect(await brief(m.project)).toBeNull();
+  });
+
   it('lets an editor change the project, but not share a concept from it, even their own', async () => {
     const m = await member('Hari Menon');
     const editor = await k.homeowner('Indu Menon', 'homeowner');
@@ -606,12 +649,16 @@ describe('the web session cookie', () => {
       request_id: created.consultation.id,
       window_index: 0,
     };
+    const other = ConsultationCreated.parse(
+      (await send((await k.homeowner('Web Decline', 'homeowner')).token, body(pro.proId))).body,
+    );
     const reads = [base, `${base}/messages`, `${base}/consultation`];
     const writes: [typeof ask, string, object, number][] = [
       [ask, `${CONV}/consultation`, body(pro2.proId), 201],
       [ask, `${base}/messages`, { body: 'Thank you.', client_msg_id: randomUUID() }, 201],
       [ask, `${base}/read`, { last_read_message_id: created.message.id }, 204],
       [answer, `${base}/consultation/respond`, accept, 200],
+      [answer, `${CONV}/${other.conversation.id}/decline`, { reason_code: 'fully_booked' }, 200],
     ];
     for (const path of reads) {
       for (const who of [ask, answer]) expect((await webGet(h, who, path)).status, path).toBe(200);

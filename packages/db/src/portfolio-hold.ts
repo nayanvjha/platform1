@@ -5,6 +5,7 @@ import { readyImageSql, readyPortfolioImageCountSql } from './visibility';
  * rows. The worker passes postgres.js `tx.unsafe`; the API wraps its Drizzle transaction. This
  * keeps the portfolio hold rule in one place for both (D-P6-07).
  */
+import { consentAllowsPublic } from './portfolio-consent';
 export type SqlRunner = (text: string, params: unknown[]) => Promise<Record<string, unknown>[]>;
 
 /**
@@ -164,8 +165,14 @@ export async function reopenPortfolioProject(
   )) as { status: string; ready: boolean; held_by_reports: boolean; may_publish: boolean }[];
   if (!p) return 'deleted';
   if (!opts.force && p.status !== 'held_for_review') return p.status;
+  const clear = p.ready && !p.held_by_reports && p.may_publish;
+  // A client who declined or withdrew, or agreed to something else, keeps it off the public pages.
   const next =
-    p.ready && !p.held_by_reports && p.may_publish ? 'published' : opts.force ? 'hidden' : p.status;
+    clear && (await consentAllowsPublic(run, projectId))
+      ? 'published'
+      : clear || opts.force
+        ? 'hidden'
+        : p.status;
   if (next === p.status && !opts.force) return next;
   await run(
     `UPDATE portfolio_projects SET moderation_hidden_at = NULL, status = $2::portfolio_status

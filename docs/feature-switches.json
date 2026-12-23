@@ -1063,6 +1063,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_portfolio_import",
+      "title": "Portfolio import from a Tatva job",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_idea_source_labels",
       "title": "Source labels on ideas",
       "area": "Ideas and boards",
@@ -1215,8 +1223,56 @@
       "production": "off"
     },
     {
+      "id": "mvx_directory_v2",
+      "title": "Directory filters and explained results",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_saved_searches",
+      "title": "Saved directory searches",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_look_search",
+      "title": "Find professionals for this look",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_project_context",
+      "title": "Tools know the project",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_consultation",
       "title": "Consultation request that carries the project",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_pro_pipeline",
+      "title": "Professional leads pipeline and response metrics",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_trust_badges",
+      "title": "System-granted trust badges",
       "area": "People and projects",
       "own_switch": true,
       "staging": "off",

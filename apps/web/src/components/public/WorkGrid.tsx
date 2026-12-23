@@ -21,10 +21,35 @@ export function projectSummaryMeta(p: Pick<PublicProjectSummary, 'room_type' | '
 export function WorkGrid({
   projects,
   hrefFor,
+  limit,
 }: {
   projects: readonly PublicProjectSummary[];
   hrefFor: (projectId: string) => string;
+  /** HZ-07 FR-4: how many tiles show before "See all N projects"; all when left out. */
+  limit?: number;
 }) {
+  const first = limit ? projects.slice(0, limit) : projects;
+  const rest = limit ? projects.slice(limit) : [];
+  const tile = (p: PublicProjectSummary, priority: boolean) => (
+    <li key={p.id}>
+      <Link href={hrefFor(p.id)} className={styles.workLink}>
+        {p.cover ? (
+          <SiteImage
+            fileId={p.cover.file_id}
+            alt={p.cover.alt}
+            ratio="landscape"
+            sizes={SIZES.third}
+            priority={priority}
+          />
+        ) : (
+          <span className={styles.frame43} />
+        )}
+        <h3 className={`t-title-3 ${styles.workTitle}`}>{p.title}</h3>
+        <span className={`t-small ${styles.tertiary}`}>{projectSummaryMeta(p)}</span>
+        {p.ai_edited ? <AiTag /> : null}
+      </Link>
+    </li>
+  );
   return (
     <section className={styles.section} aria-labelledby="work-title">
       <h2 id="work-title" className="t-title-2">
@@ -33,28 +58,15 @@ export function WorkGrid({
       {projects.length === 0 ? (
         <p className="t-secondary">{PROFILE.noWork}</p>
       ) : (
-        <ul className={styles.workGrid}>
-          {projects.map((p, i) => (
-            <li key={p.id}>
-              <Link href={hrefFor(p.id)} className={styles.workLink}>
-                {p.cover ? (
-                  <SiteImage
-                    fileId={p.cover.file_id}
-                    alt={p.cover.alt}
-                    ratio="landscape"
-                    sizes={SIZES.third}
-                    priority={i === 0}
-                  />
-                ) : (
-                  <span className={styles.frame43} />
-                )}
-                <h3 className={`t-title-3 ${styles.workTitle}`}>{p.title}</h3>
-                <span className={`t-small ${styles.tertiary}`}>{projectSummaryMeta(p)}</span>
-                {p.ai_edited ? <AiTag /> : null}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className={styles.workGrid}>{first.map((p, i) => tile(p, i === 0))}</ul>
+          {rest.length > 0 ? (
+            <details>
+              <summary className="t-body">See all {projects.length} projects</summary>
+              <ul className={styles.workGrid}>{rest.map((p) => tile(p, false))}</ul>
+            </details>
+          ) : null}
+        </>
       )}
     </section>
   );

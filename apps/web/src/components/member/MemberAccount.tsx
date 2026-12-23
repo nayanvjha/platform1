@@ -113,9 +113,15 @@ const date = (iso: string | null) =>
 export function MemberAccount({
   accessibility = false,
   privacyHref = null,
+  portfolioImport = false,
+  portfolioRequests = false,
 }: {
   accessibility?: boolean;
   privacyHref?: string | null;
+  /** HZ-04: "Import a finished job", while `mvx_portfolio_import` is on. */
+  portfolioImport?: boolean;
+  /** HZ-04: "Portfolio requests", while `portfolio_consent` is on. */
+  portfolioRequests?: boolean;
 }) {
   const [me, setMe] = useState<Me | null>(null);
   const [failed, setFailed] = useState(false);
@@ -184,6 +190,16 @@ export function MemberAccount({
             <p>
               <Link href="/projects">{ACCOUNT_COPY.projects}</Link>
             </p>
+            {portfolioImport ? (
+              <p>
+                <Link href="/account/portfolio-import">Import a finished job</Link>
+              </p>
+            ) : null}
+            {portfolioRequests ? (
+              <p>
+                <Link href="/account/portfolio-requests">Portfolio requests</Link>
+              </p>
+            ) : null}
             <h3 className={`t-title-2 ${styles.subhead}`}>{ACCOUNT_COPY.sessions}</h3>
             {outboxKeys().length > 0 ? <p>{ACCOUNT_COPY.unsent}</p> : null}
             {error ? <p role="alert">{error}</p> : null}

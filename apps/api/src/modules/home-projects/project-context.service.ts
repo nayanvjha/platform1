@@ -9,7 +9,7 @@ import {
   type ProjectContextLine,
   type ProjectContextLinks,
   type ProjectContextRoom,
-  type ProjectRequestBrief,
+  ProjectRequestBrief,
   type ProjectRole,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
@@ -18,7 +18,7 @@ import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
-import { contextFacts } from '../me/onboarding-homeowner.rules';
+import { answersFrom } from '../me/onboarding-homeowner.rules';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { buildBrain, ProjectBrainService, type BrainInput } from './project-brain.service';
 
@@ -48,6 +48,19 @@ const ADDRESS =
   /(?<!\d)[1-9]\d{2}\s?\d{3}(?!\d)|\b(?:flat|house|plot|door|shop|villa|h)\s*\.?\s*(?:(?:no|number)\b|#)|\b(?:street|road|marg|gali|lane|nagar|colony|sector|apartments?|society)\b/i;
 export function carriesContact(text: string): boolean {
   return redactPersonal(text) !== text || ADDRESS.test(text);
+}
+
+/**
+ * The stored answers, key by key: one value this server cannot read (a later release wrote it) is
+ * left out and the rest still prefill. Null when nothing readable is there.
+ */
+export function readRequestBrief(stored: unknown): ProjectRequestBrief | null {
+  const raw: unknown = typeof stored === 'string' ? JSON.parse(stored) : stored;
+  if (typeof raw !== 'object' || raw === null) return null;
+  const kept = Object.entries(raw as Record<string, unknown>).filter(
+    ([k, v]) => k in ProjectRequestBrief.shape && ProjectRequestBrief.safeParse({ [k]: v }).success,
+  );
+  return kept.length > 0 ? ProjectRequestBrief.parse(Object.fromEntries(kept)) : null;
 }
 
 const mayEdit = (role: ProjectRole) => role === 'owner' || role === 'editor';
@@ -166,36 +179,22 @@ export class ProjectContextService {
   ): Promise<ProjectContext> {
     const { input, role } = await this.brain.gather(actor, id);
     if (audience === 'tatva_ai' && !mayEdit(role)) throw new ApiError('NOT_FOUND');
-    const [linked, styles, kept] = await Promise.all([
+    const [linked, kept, styles] = await Promise.all([
       this.linked(id),
+      mayEdit(role) ? this.kept(id) : null,
       role === 'owner' ? this.styles(actor.userId) : null,
-      this.kept(id),
     ]);
     return buildContext(
       {
         brain: input,
         role,
-        requestBrief: kept.requestBrief,
-        statedCity: kept.city,
+        requestBrief: kept?.requestBrief ?? null,
+        statedCity: kept?.city ?? null,
         styles,
         linked,
       },
       audience,
     );
-  }
-
-  /**
-   * `home_projects.request_brief` (HZ-09 and UX-05), read only while `mvx_onboarding_intent` is on;
-   * `buildContext` decides who sees it.
-   */
-  private async kept(id: string) {
-    if (!(await this.features.isOn('mvx_onboarding_intent')))
-      return { requestBrief: null, city: null };
-    const [row] = (await this.handle.db.execute(sql`
-      SELECT request_brief FROM home_projects WHERE id = ${id}`)) as unknown as {
-      request_brief: unknown;
-    }[];
-    return contextFacts(row?.request_brief);
   }
 
   /** The project's live links, newest first, as `GET /home-projects/:id/assets` lists them. */
@@ -228,6 +227,22 @@ export class ProjectContextService {
       plans: of('plans'),
       products: of('products'),
     };
+  }
+
+  /**
+   * The answers kept on the project: "Update my project too" (HZ-09 FR-2) and, while
+   * `mvx_onboarding_intent` is on, the city typed at onboarding (UX-05).
+   */
+  private async kept(
+    id: string,
+  ): Promise<{ requestBrief: ProjectRequestBrief | null; city: string | null }> {
+    const [row] = (await this.handle.db.execute(sql`
+      SELECT request_brief FROM home_projects WHERE id = ${id}`)) as unknown as {
+      request_brief: unknown;
+    }[];
+    const requestBrief = readRequestBrief(row?.request_brief);
+    if (!(await this.features.isOn('mvx_onboarding_intent'))) return { requestBrief, city: null };
+    return { requestBrief, city: answersFrom(row?.request_brief).city };
   }
 
   /** Styles the member picked themselves (`chosen`), never one guessed from behaviour. */

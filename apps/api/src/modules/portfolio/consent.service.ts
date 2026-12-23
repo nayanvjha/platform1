@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   PORTFOLIO_CONSENT_LIST_MAX,
   PORTFOLIO_CONSENT_WORDING_VERSION,
   portfolioConsentAgreement,
@@ -19,13 +20,15 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { FeedOrderRefresh } from '../../common/jobs/feed-order-refresh';
 import { DB, STORAGE } from '../../infra/infra.module';
 import { NTF } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
-import { consentContentSha256, contentFactsOf } from './consent-rules';
+import { consentContentSha256, consentFactsFor, contentFactsOf } from './consent-rules';
+import { ASK_AGAIN_DAYS } from './import-rules';
 import { imageFacts, PortfolioViews, type LoadedProject, type Runner } from './portfolio-views';
 import { imageReady } from './rules';
 
@@ -121,6 +124,10 @@ export class PortfolioConsentService {
         }[];
         // Another professional's job, or no such job: the same 404 as a missing portfolio project.
         if (!job) throw new ApiError('NOT_FOUND');
+        // HZ-04: a project imported from a job is asked about that job only.
+        if (lp.project.sourceJobId !== null && lp.project.sourceJobId !== job.id) {
+          throw invalid('wrong_job');
+        }
         if (!ASKABLE_JOB_STATES.has(job.status)) throw invalid('project_not_started');
         const [blocked] = (await tx.execute(sql`
           SELECT 1 AS b FROM blocks
@@ -156,6 +163,15 @@ export class PortfolioConsentService {
             .where(eq(schema.portfolioConsents.id, open.id))
             .returning();
           await this.proof(tx, superseded!, 'cancelled', actor.userId);
+        }
+        // HZ-04: by job, so importing the job again is not a way to ask again.
+        if (lp.project.sourceJobId !== null) {
+          const [declined] = (await tx.execute(sql`
+            SELECT 1 AS x FROM portfolio_consents
+             WHERE project_id = ${job.id} AND homeowner_user_id = ${job.homeowner_user_id}
+               AND status = 'declined'
+               AND declined_at > now() - make_interval(days => ${ASK_AGAIN_DAYS}) LIMIT 1`)) as unknown as unknown[];
+          if (declined) throw invalid('declined_recently');
         }
         const [count] = (await tx.execute(sql`
           SELECT count(*)::int AS n FROM portfolio_consents
@@ -287,6 +303,14 @@ export class PortfolioConsentService {
     const on = await this.isOn();
     let hidden = false;
     const result = await this.db.db.transaction(async (tx) => {
+      // One lock order everywhere, as asking and taking back do: the project, then the consent. The
+      // first read only finds the project; the answer is checked on the locked row.
+      const { portfolioProjectId } = await this.mine(tx, actor.userId, id);
+      if (portfolioProjectId) {
+        await tx.execute(
+          sql`SELECT 1 FROM portfolio_projects WHERE id = ${portfolioProjectId} FOR UPDATE`,
+        );
+      }
       const row = await this.mine(tx, actor.userId, id, true);
       const now = new Date();
       let updated: ConsentRow;
@@ -300,6 +324,10 @@ export class PortfolioConsentService {
         const lp = await this.loadedFor(tx, row, true);
         if (!lp || consentContentSha256(contentFactsOf(lp)) !== row.contentSha256) {
           throw invalid('content_changed');
+        }
+        // This app cannot show everything the agreement covers: agree on the web or a newer app.
+        if (!consentFactsFor(clientHasFeature(CLIENT_FEATURE.consentFacts), lp.project).complete) {
+          throw invalid('app_update_needed');
         }
         [updated] = (await tx
           .update(schema.portfolioConsents)
@@ -392,6 +420,7 @@ export class PortfolioConsentService {
     const lp = await this.loadedFor(runner, row);
     const current = lp ? consentContentSha256(contentFactsOf(lp)) === row.contentSha256 : false;
     let content: PortfolioConsentDetail['content'] = null;
+    let complete = true;
     if (lp && current) {
       const p = lp.project;
       const locality = p.localityId
@@ -411,14 +440,17 @@ export class PortfolioConsentService {
           caption: li.image.caption,
         });
       }
+      const shown = consentFactsFor(clientHasFeature(CLIENT_FEATURE.consentFacts), p);
+      complete = shown.complete;
       content = {
         title: p.title,
         room_type: p.roomType ?? null,
         year: p.year,
         locality,
-        description: p.description,
+        description: shown.description,
         ai_edited: p.aiEdited,
         images,
+        ...shown.fields,
       };
     }
     const pending = row.status === 'pending';
@@ -432,7 +464,7 @@ export class PortfolioConsentService {
         text: portfolioConsentAgreement(name),
       },
       can: {
-        grant: on && pending && content !== null && actor.status === 'active',
+        grant: on && pending && content !== null && complete && actor.status === 'active',
         decline: pending,
         withdraw: row.status === 'granted',
       },
@@ -477,6 +509,11 @@ export async function hidePortfolioProject(
   audit: AuditService,
 ): Promise<boolean> {
   if (!portfolioProjectId) return false;
+  // Wait for a publish in flight: an UPDATE alone would not see its row as published yet and
+  // would skip it. The next statement reads what that publish committed.
+  await tx.execute(
+    sql`SELECT 1 FROM portfolio_projects WHERE id = ${portfolioProjectId} FOR UPDATE`,
+  );
   const hidden = (await tx.execute(sql`
     UPDATE portfolio_projects SET status = 'hidden'
      WHERE id = ${portfolioProjectId} AND status = 'published'

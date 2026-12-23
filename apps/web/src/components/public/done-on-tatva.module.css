@@ -1,0 +1,15 @@
+/* HZ-04 "Done on Tatva" box. Semantic tokens only. */
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-12) var(--tv-space-16);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-bg-subtle);
+}
+
+.title {
+  margin: 0;
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-font-weight-medium);
+}

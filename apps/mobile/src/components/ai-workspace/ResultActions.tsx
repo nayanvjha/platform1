@@ -40,6 +40,7 @@ export function ResultActionRow({
   moodboard,
   plan3d,
   project,
+  findPros,
   problem,
   photo,
   tools,
@@ -79,6 +80,8 @@ export function ResultActionRow({
   plan3d?: { disabled: boolean; hint?: string; onOpen: () => void };
   /** 024: puts this version into one of the member's home projects; `note` says what happened. */
   project?: { note: string | null; onAdd: () => void };
+  /** INT-03: professionals for a kept Tatva AI concept. */
+  findPros?: () => void;
   /** 052: "What is wrong?" on this picture (a Tatva AI one only); `sent` once it was told. */
   problem?: { sent: boolean; onOpen: () => void };
   /** Make it wider, Adjust light and Enlarge, for a Tatva AI picture whose tools are on. */
@@ -106,6 +109,7 @@ export function ResultActionRow({
     (moodboard ? 1 : 0) +
     (plan3d ? 1 : 0) +
     (project ? 1 : 0) +
+    (findPros ? 1 : 0) +
     (problem ? 1 : 0) +
     (tools ? 1 : 0);
   const anything =
@@ -263,6 +267,16 @@ export function ResultActionRow({
               small
               disabled={readOnly}
               onPress={project.onAdd}
+            />
+          ) : null}
+          {findPros ? (
+            <WsButton
+              testID="ws-find-pros"
+              label={t('ws.result.find_pros')}
+              variant="secondary"
+              small
+              disabled={readOnly}
+              onPress={findPros}
             />
           ) : null}
           {keepParts ? (

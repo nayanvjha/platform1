@@ -10,7 +10,10 @@ export {
 } from './schema';
 export * from './visibility';
 export * from './blocks';
+export * from './leads';
+export * from './lead-stage';
 export * from './portfolio-hold';
+export * from './portfolio-consent';
 export * from './waiting-image';
 export * from './roles';
 export * from './sitemap';
@@ -19,3 +22,4 @@ export * from './notice-channels';
 export * from './handover';
 export * from './spine-integrity';
 export * from './workflow-context';
+export * from './trust-badges';

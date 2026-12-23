@@ -1,27 +1,36 @@
+import { MEMBER_SESSION_COOKIE } from '@tatva/contracts';
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { preload } from 'react-dom';
+import { AddToShortlist } from '@/components/directory/AddToShortlist';
 import { firstName, monogram } from '@/components/public/copy';
 import { ActionBar, ActionCard } from '@/components/public/OpenInApp';
 import { ProfessionalExtras } from '@/components/public/ProfessionalExtras';
+import { TrustBadges } from '@/components/public/TrustBadges';
 import { ProfileHeader } from '@/components/public/ProfileHeader';
 import {
   BandsSection,
+  ClaimsSection,
   HeaderFacts,
   ReportAndHelp,
   ReviewsSection,
 } from '@/components/public/ProfilePageV2';
 import { VerificationSection } from '@/components/public/VerificationSection';
 import { WorkGrid } from '@/components/public/WorkGrid';
+import { buttonClass } from '@/components/ui/button-class';
 import { publicOrigin, storeLinks } from '@/lib/public-api';
 import {
   cspNonce,
   isDesktop,
+  loadClaims,
+  loadBadges,
   loadExtras,
   loadProfile,
   loadProfilePage,
   loadReviews,
 } from '@/lib/public-pages';
+import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 import {
   NOT_AVAILABLE_TITLE,
   profileDescription,
@@ -87,16 +96,26 @@ export default async function ProfilePage({ params }: Params) {
   if (read.kind === 'failed') throw new Error('profile_unavailable');
   const p = read.data;
   // HZ-07: the page v2 reads run side by side; any one failing hides only its own section.
-  const [extras, page, reviews] = await Promise.all([
+  const [extras, page, reviews, claims, badges] = await Promise.all([
     loadExtras(p.slug),
     loadProfilePage(p.slug),
     loadReviews(p.slug),
+    loadClaims(p.slug),
+    loadBadges(p.slug),
   ]);
   // The page v2 is on exactly when its facts route answers (404 while `mvx_profile_v2` is off).
   const v2 = page !== null;
   const origin = publicOrigin();
   const nonce = await cspNonce();
   const desktop = await isDesktop();
+  // HZ-09: only while `mvx_consultation` is on; else the page is exactly as before.
+  const [features, app, jar] = await Promise.all([siteFeatures(), readAppFeatures(), cookies()]);
+  const consultation = features.consultation === true;
+  // HZ-08: signed-in members only, while `mvx_shortlist` is on.
+  const shortlist =
+    features.memberShell &&
+    app?.flags.mvx_shortlist?.state === 'on' &&
+    !!jar.get(MEMBER_SESSION_COOKIE);
   const stores = storeLinks();
   const first = firstName(p.display_name);
   const open = `tatva://professionals/${p.slug}`;
@@ -154,9 +173,20 @@ export default async function ProfilePage({ params }: Params) {
       </div>
       <div className={styles.layout}>
         <div className={styles.side}>
-          <ProfileHeader profile={p} />
+          {/* One verified mark: HZ-11's badge takes it over when it is shown. */}
+          <ProfileHeader profile={p} mark={!badges.some((b) => b.code === 'verified')} />
+          <TrustBadges badges={badges} />
           {v2 ? <HeaderFacts summary={reviews?.summary ?? null} page={page} /> : null}
           <div className={styles.sideCard}>
+            {consultation ? (
+              <a
+                className={buttonClass('primary', 'md', true)}
+                href={`${profilePath(p.slug)}/enquire`}
+              >
+                Request a consultation
+              </a>
+            ) : null}
+            {shortlist ? <AddToShortlist professionalId={p.id} name={p.display_name} /> : null}
             <ActionCard
               href={open}
               firstName={first}
@@ -168,11 +198,16 @@ export default async function ProfilePage({ params }: Params) {
         </div>
         <div className={styles.main}>
           {v2 ? <VerificationSection verification={p.verification} /> : null}
+          {v2 ? <ClaimsSection claims={claims} /> : null}
           {about}
           {services}
           {v2 ? <BandsSection page={page} /> : null}
           <ProfessionalExtras extras={extras} profile={p} />
-          <WorkGrid projects={p.projects} hrefFor={(id) => projectPath(p.slug, id)} />
+          <WorkGrid
+            projects={p.projects}
+            hrefFor={(id) => projectPath(p.slug, id)}
+            limit={v2 ? 6 : undefined}
+          />
           {/* HZ-05: reviews show whenever their own switch is on (the route answers). */}
           <ReviewsSection reviews={reviews} />
           {v2 ? null : <VerificationSection verification={p.verification} />}

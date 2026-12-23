@@ -108,6 +108,16 @@ describe('HZ-03 professional claims', () => {
       SELECT count(*)::int AS n FROM verification_events
        WHERE case_id = ${caseId} AND reason_code LIKE 'claim\\_%'`;
     expect(events!.n).toBe(2);
+    const [audits] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM audit_log
+       WHERE action = 'professional.claim_decision' AND actor_type = 'staff'
+         AND entity_id IN (${coa.id}, ${gst.id})`;
+    expect(audits!.n).toBe(2);
+    const [kept] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM audit_log
+       WHERE entity_id IN (${coa.id}, ${gst.id})
+         AND concat(before::text, after::text) LIKE '%value%'`;
+    expect(kept!.n).toBe(0);
   });
 
   it('a changed verified value goes back to submitted (FR-7); resubmitting a rejected one too', async () => {
@@ -115,6 +125,49 @@ describe('HZ-03 professional claims', () => {
     expect(await claim('coa')).toMatchObject({ state: 'submitted', value: 'CA/2020/54321' });
     await put({ kind: 'gstin', value: '27AAPFU0939F1ZV', submit: true }).expect(200);
     expect((await claim('gstin')).state).toBe('submitted');
+  });
+
+  it('a rejected claim goes back three times in 30 days, then waits (429)', async () => {
+    const reject = async () => {
+      const c = await claim('gstin');
+      await decide(c.id, {
+        decision: 'rejected',
+        reason_code: 'gstin_not_active',
+        value_seen: c.value,
+      }).expect(200);
+    };
+    const again = () => put({ kind: 'gstin', value: '27AAPFU0939F1ZV', submit: true });
+    // The test above already sent it back once.
+    for (let i = 0; i < 2; i++) {
+      await reject();
+      await again().expect(200);
+    }
+    await reject();
+    await again().expect(429);
+    expect((await claim('gstin')).state).toBe('rejected');
+    await h.db.sql`UPDATE professional_claims SET resubmit_since = now() - interval '31 days'
+                    WHERE professional_id = ${pro.proId} AND kind = 'gstin'`;
+    await again().expect(200);
+  });
+
+  it('the required list is the setting, for the member and the staff checklist alike', async () => {
+    await setting('verification.mandatory_claims', {
+      registration_trades: ['coa'],
+      all_trades: ['gstin'],
+    });
+    try {
+      const list = ProfessionalClaimList.parse((await mine().expect(200)).body);
+      expect(list.required).toEqual(['coa', 'gstin']);
+      const staff = await request(server())
+        .get(`/api/v1/admin/verifications/${caseId}/claims`)
+        .set('Cookie', ops)
+        .set('Origin', ADMIN_ORIGIN)
+        .set('X-Access-Reason', encodeURIComponent('Verification review'))
+        .expect(200);
+      expect((staff.body as { required: string[] }).required).toEqual(['coa', 'gstin']);
+    } finally {
+      await h.db.sql`DELETE FROM settings WHERE key = 'verification.mandatory_claims'`;
+    }
   });
 
   it('the database refuses a verified row without staff, and any write by the worker role', async () => {

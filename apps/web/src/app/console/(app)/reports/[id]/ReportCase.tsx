@@ -33,6 +33,7 @@ import {
   waitText,
 } from '@/lib/moderation';
 import { dateTime, personName, rolesText, STATUS_WORD } from '@/lib/operations';
+import { RESTORED_HIDDEN } from '@/lib/restore-copy';
 import { reasonFor, rememberReason } from '@/lib/verification-session';
 import panel from '../reports.module.css';
 import { DecisionPanel } from './DecisionPanel';
@@ -341,8 +342,8 @@ export function ReportCase({
               setConflict(line);
               if (reason) void load(reason);
             }}
-            onRestored={() => {
-              toast('Content restored.');
+            onRestored={(status) => {
+              toast(status === 'hidden' ? RESTORED_HIDDEN : 'Content restored.');
               if (reason) void load(reason);
             }}
           />

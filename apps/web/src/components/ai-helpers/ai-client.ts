@@ -140,8 +140,11 @@ export async function uploadRoomPhoto(
     /** ARD 04A: real upload percentages; the storage post then goes by XMLHttpRequest. */
     onProgress?: (percent: number) => void;
     signal?: AbortSignal;
-    /** ARD 08: `ai_reference` for a member inspiration picture; a room photo is `ai_input`. */
-    purpose?: 'ai_input' | 'ai_reference';
+    /**
+     * ARD 08: `ai_reference` for a member inspiration picture; a room photo is `ai_input`. HZ-02:
+     * `cover` for a professional's profile picture.
+     */
+    purpose?: 'ai_input' | 'ai_reference' | 'cover';
   } = {},
 ): Promise<UploadResult> {
   const created = await memberFetch(

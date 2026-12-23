@@ -18,6 +18,7 @@ export const dynamic = 'force-dynamic';
 export default async function PlanProjectsPage() {
   if (!accountPagesEnabled(process.env)) notFound();
   // UX-07 FR-4: with the member shell on, Projects live at /projects.
-  if ((await siteFeatures()).memberShell) redirect('/projects');
-  return <ProjectsPage />;
+  const features = await siteFeatures();
+  if (features.memberShell) redirect('/projects');
+  return <ProjectsPage consultation={features.consultation === true} />;
 }

@@ -1,0 +1,4 @@
+## 19 December 2026, HZ-06 directory v2, part 1 server (version bump at merge)
+
+- Additive. `DirectoryQuery`, `DirectoryCard`, `DirectoryMeta`, `DirectoryList`, `DirectoryRespondsWithin`, `DirectoryPincode`, `DIRECTORY_BUDGET_LABEL`, `DIRECTORY_LANGUAGE_LABEL` for the new route `POST /professionals/directory` (404 while the new switch `mvx_directory_v2` is off; seed 420). `ListProfessionalsQuery`, `SearchProfessionalsBody`, `ProfessionalCard` and `ProfessionalList` are unchanged, so installed apps and the older web read the same answers. Migration 0330 adds three indexes. No legal gate.
+- Batch 1: `DirectoryQuery` gains `min_rating`, `include_new`, `match_saved`; `DirectoryCard` gains `rating_avg`, `review_count` and drops `badges` (HZ-11 owns badges); `DirectoryMeta` gains `relax`, `rating_filter`, `match_saved`. The route was not released before these.

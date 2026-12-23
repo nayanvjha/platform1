@@ -131,6 +131,10 @@ export async function closeConversations(tx: TransactionSql, userId: string): Pr
        WHERE id IN ${tx(gone)}`;
     // PR-1 (D-PR1-14): a project hangs off its conversation with ON DELETE RESTRICT, so the projects of a
     // conversation erased whole go first; versions, lines and events cascade.
+    // HZ-05 (0311): a review holds its job row (ON DELETE RESTRICT) and nobody is left to read it.
+    await tx`
+      DELETE FROM professional_reviews
+       WHERE project_id IN (SELECT id FROM projects WHERE conversation_id IN ${tx(gone)})`;
     await tx`DELETE FROM projects WHERE conversation_id IN ${tx(gone)}`;
     await tx`DELETE FROM messages WHERE conversation_id IN ${tx(gone)}`;
     await tx`DELETE FROM conversations WHERE id IN ${tx(gone)}`;
@@ -223,6 +227,16 @@ export async function keepProjects(
  * person wrote, only ids, dates, a wording version and a content hash.
  */
 export async function closePortfolioConsents(tx: TransactionSql, userId: string): Promise<void> {
+  // One lock order everywhere, as in the API: the projects first (by id), then their consents. This
+  // also waits for a publish in flight before hiding.
+  await tx`
+    SELECT 1 FROM portfolio_projects
+     WHERE id IN (
+       SELECT portfolio_project_id FROM portfolio_consents
+        WHERE (homeowner_user_id = ${userId} AND status IN ('pending', 'granted'))
+           OR (status = 'pending'
+               AND professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId})))
+     ORDER BY id FOR UPDATE`;
   const revoked = await tx<{ id: string; portfolio_project_id: string | null }[]>`
     UPDATE portfolio_consents SET status = 'revoked', revoked_at = now(), revoke_reason = 'account_closed'
      WHERE homeowner_user_id = ${userId} AND status = 'granted'
@@ -290,11 +304,28 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     DELETE FROM professional_rates WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // HZ-03 (0311): claim values are registration and tax numbers and typed words; the tombstone
+  // professional row never cascades, so they are deleted here.
+  await tx`
+    DELETE FROM professional_claims WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // HZ-05 (0311): the professional's own words on reviews they received go; the homeowner's review
+  // is the homeowner's (FR-8).
+  await tx`
+    UPDATE professional_reviews SET reply_body = NULL, replied_at = NULL
+     WHERE professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  await tx`
+    UPDATE review_disputes SET note = NULL
+     WHERE review_id IN (SELECT r.id FROM professional_reviews r
+                           JOIN professionals pr ON pr.id = r.professional_id
+                          WHERE pr.user_id = ${userId})`;
   await tx`
     UPDATE professionals
     SET display_name = 'Former member', business_name = NULL, headline = NULL, bio = NULL,
         gstin = NULL, coa_registration_no = NULL, cover_file_id = NULL, logo_file_id = NULL,
         waiting_cover_file_id = NULL, waiting_logo_file_id = NULL, previous_slugs = '{}',
+        budget_bands = '{}', languages = '{}', travel_limit_km = NULL, remote_ok = false,
+        years_experience = NULL, team_size = NULL,
         slug = 'former-' || replace(id::text, '-', ''), deleted_at = coalesce(deleted_at, now())
     WHERE user_id = ${userId}`;
   // BF-131 / DS-058 (D-DS-331, [COUNSEL]): a homeowner's linked copy of this professional's
@@ -314,11 +345,35 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     DELETE FROM professional_localities WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // HZ-01 (0213): the pincodes they serve and the styles they work in.
+  await tx`
+    DELETE FROM professional_pincodes WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  await tx`
+    DELETE FROM professional_styles WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
   // DQ-2 (0142): the professional's quotation details (name, address, phone, email, payment words),
   // number counters and rate library. Rooms and items go with their project types (cascade).
   await tx`
     DELETE FROM pro_quote_profiles WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // INT-04: the same details as printed on sent quotes, which stay with the client's project.
+  await tx`
+    UPDATE project_estimates SET business_snapshot = NULL
+     WHERE business_snapshot IS NOT NULL AND project_id IN
+       (SELECT p.id FROM projects p JOIN professionals pr ON pr.id = p.professional_id
+         WHERE pr.user_id = ${userId})`;
+  // And every PDF drawn from their quotes, whoever asked for it: it prints the same details.
+  await tx`
+    UPDATE files SET deleted_at = coalesce(deleted_at, now()) WHERE id IN
+      (SELECT x.file_id FROM project_estimate_exports x
+         JOIN projects p ON p.id = x.project_id
+         JOIN professionals pr ON pr.id = p.professional_id
+        WHERE pr.user_id = ${userId})`;
+  await tx`
+    DELETE FROM project_estimate_exports WHERE requested_by_user_id = ${userId} OR project_id IN
+      (SELECT p.id FROM projects p JOIN professionals pr ON pr.id = p.professional_id
+        WHERE pr.user_id = ${userId})`;
   await tx`
     DELETE FROM pro_quote_counters WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;
@@ -360,9 +415,44 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // HZ-08 (0270): a professional the person put on another member's shortlist, with the private note they
   // wrote. The person's own projects' lists cascade with the projects below.
   await tx`DELETE FROM project_shortlist WHERE added_by_user_id = ${userId}`;
+  // 0335: a note they wrote on an entry someone else added. The entry stays with that project.
+  await tx`UPDATE project_shortlist SET note = NULL, note_author_user_id = NULL
+            WHERE note_author_user_id = ${userId}`;
+  // HZ-06 (0331): the person's saved directory searches (their filters, pincode included). The user
+  // row is kept and anonymised, so the foreign key never cascades.
+  await tx`DELETE FROM saved_directory_searches WHERE user_id = ${userId}`;
+  // HZ-08 (0334): professionals saved outside a project.
+  await tx`DELETE FROM saved_professionals WHERE user_id = ${userId}`;
+  // INT-03 (0333): the photo and styles sent with an enquiry, whichever of the two people is erased.
+  await tx`DELETE FROM conversation_looks WHERE conversation_id IN
+             (SELECT id FROM conversations WHERE homeowner_user_id = ${userId}
+                 OR professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId}))`;
   // HZ-09 (0271): the structured facts of the consultation requests the person sent (area, budget,
   // pincode, note). The first message stays with the conversation as any message does (KEEP).
   await tx`DELETE FROM consultation_requests WHERE requested_by_user_id = ${userId}`;
+  // HZ-11: the erased professional's badge grants, staff reasons and dates.
+  await tx`DELETE FROM professional_badges WHERE professional_id IN
+             (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  await tx`DELETE FROM professional_complete_since WHERE professional_id IN
+             (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // HZ-10 (0272, 0302): a lead's private note, hand moves and stored figures. Both ways: what the
+  // erased professional wrote, and what a professional wrote about the erased homeowner. The
+  // conversation and the professional row stay, so no cascade fires.
+  await tx`
+    DELETE FROM lead_notes WHERE
+      professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId})
+      OR conversation_id IN (SELECT id FROM conversations WHERE homeowner_user_id = ${userId})`;
+  await tx`
+    DELETE FROM lead_stage_events WHERE
+      professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId})
+      OR conversation_id IN (SELECT id FROM conversations WHERE homeowner_user_id = ${userId})`;
+  await tx`
+    DELETE FROM lead_pipeline WHERE
+      professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId})
+      OR conversation_id IN (SELECT id FROM conversations WHERE homeowner_user_id = ${userId})`;
+  await tx`
+    DELETE FROM professional_metrics WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
   // G-13 (0077): elements the person made in other members' canvases are those canvases' content: they
   // pass to the document's owner. The person's own canvases go (with a project they cascade too).
   await tx`
@@ -507,13 +597,15 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     UPDATE site_capture_notes SET updated_by_user_id = NULL WHERE updated_by_user_id = ${userId}`;
   await tx`
-    UPDATE plan_reviews SET reviewer_user_id = NULL, reviewer_name_snapshot = 'Former Tatva professional',
+    UPDATE plan_reviews SET reviewer_user_id = NULL, reviewer_professional_id = NULL,
+                            reviewer_name_snapshot = 'Former Tatva professional',
                             registration_body = NULL, registration_no_snapshot = NULL,
                             registration_checked_at = NULL
      WHERE reviewer_user_id = ${userId}`;
   await tx`UPDATE plan_review_comments SET author_user_id = NULL WHERE author_user_id = ${userId}`;
   await tx`
-    UPDATE site_visits SET visitor_user_id = NULL, visitor_name_snapshot = 'Former Tatva professional'
+    UPDATE site_visits SET visitor_user_id = NULL, visitor_professional_id = NULL,
+                           visitor_name_snapshot = 'Former Tatva professional'
      WHERE visitor_user_id = ${userId}`;
   await tx`
     UPDATE execution_approvals SET reviewer_user_id = NULL, reviewer_name_snapshot = 'Former Tatva professional'

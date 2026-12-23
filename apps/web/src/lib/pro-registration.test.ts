@@ -70,5 +70,9 @@ describe('HZ-01 web registration rules', () => {
   it('never indexes the registration page', () => {
     expect(isNeverIndexed('/professionals/register')).toBe(true);
     expect(isNeverIndexed('/professionals')).toBe(false);
+    // HZ-09: a member's request and conversation.
+    expect(isNeverIndexed('/professionals/asha/enquire')).toBe(true);
+    expect(isNeverIndexed('/messages/1')).toBe(true);
+    expect(isNeverIndexed('/professionals/asha')).toBe(false);
   });
 });

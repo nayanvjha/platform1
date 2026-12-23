@@ -459,6 +459,22 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'C1',
     audit: ['professional.qualification_check', 'professional.qualification_uncheck'],
   },
+  {
+    row: 125,
+    method: 'POST',
+    path: '/admin/professionals/{id}/badges/{badge}/revoke',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'C1',
+    audit: ['professional.badge_revoke'],
+  },
+  {
+    row: 126,
+    method: 'GET',
+    path: '/admin/professionals/{id}/badges',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
 ];
 
 export interface AdminCliCommand {

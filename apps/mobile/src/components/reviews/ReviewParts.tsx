@@ -146,7 +146,14 @@ export function ReviewForm({
 }
 
 /** One review card: stars, date, "Verified job", body, ticks, the reply indented, "Edited". */
-export function ReviewCard({ review }: { review: PublicReview }) {
+export function ReviewCard({
+  review,
+  onReport,
+}: {
+  review: PublicReview;
+  /** HZ-05: "Report this review", offered to a signed-in member who is not the author or the professional. */
+  onReport?: (review: PublicReview) => void;
+}) {
   const ticks = (Object.keys(REVIEW_ANSWER_LABELS) as (keyof ReviewAnswers)[]).filter(
     (k) => review.answers[k],
   );
@@ -179,6 +186,16 @@ export function ReviewCard({ review }: { review: PublicReview }) {
             <Text variant="label">{REVIEW_COPY.replied}</Text>
             <Text variant="small">{review.reply.body}</Text>
           </View>
+        ) : null}
+        {onReport ? (
+          <Button
+            label={REVIEW_COPY.report}
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            onPress={() => onReport(review)}
+            testID={`review-report-${review.id}`}
+          />
         ) : null}
       </Stack>
     </View>

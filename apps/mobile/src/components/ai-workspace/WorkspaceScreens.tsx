@@ -1256,6 +1256,12 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                 }
               : undefined
           }
+          findPros={
+            targetVersion?.made_with_ai && featureOn(features, 'mvx_look_search')
+              ? () =>
+                  router.push({ pathname: '/discover/look', params: { concept: targetVersion.id } })
+              : undefined
+          }
           problem={
             sel.image?.ai && target?.outputId && targetRun
               ? {

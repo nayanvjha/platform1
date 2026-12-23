@@ -51,6 +51,16 @@ export const hashToken = (token: string) => createHash('sha256').update(token).d
 /** Props a viewer never needs: where an import came from (ids of other records). */
 const HIDDEN_PROPS = new Set(['source', 'board_item_id']);
 
+/** A thread in the shape the shared page draws. */
+const linkThread = (t: CanvasThread, signedIn: boolean): CanvasThread => ({
+  ...t,
+  comments: t.comments.map((c) => ({
+    ...c,
+    author_name: signedIn || c.author_name === null ? c.author_name : 'Someone',
+    mentions: [],
+  })),
+});
+
 interface ThreadRow {
   id: string;
   anchor_kind: 'element' | 'point';
@@ -449,7 +459,8 @@ export class CanvasCollabService {
       await this.notify(tx, { doc, threadId: t!.id, commentId: c!.id, me, mentions, reply: false });
       return t!.id;
     });
-    return this.thread(id, threadId, me);
+    const made = await this.thread(id, threadId, me);
+    return viaToken ? linkThread(made, true) : made;
   }
 
   private async threadDoc(
@@ -496,7 +507,8 @@ export class CanvasCollabService {
       await this.notify(tx, { doc, threadId, commentId: c!.id, me, mentions, reply: true });
       return t.document_id;
     });
-    return this.thread(docId, threadId, me);
+    const answered = await this.thread(docId, threadId, me);
+    return viaToken ? linkThread(answered, true) : answered;
   }
 
   private async commentRow(tx: Tx, commentId: string) {
@@ -718,12 +730,13 @@ export class CanvasCollabService {
       };
     });
     const comments = s.role === 'commenter' && (await this.features.isOn('canvas_comments'));
+    const threads = comments ? (await this.threadsOf(this.db, s.document_id, me)).data : null;
     return {
       title: doc!.title,
       role: s.role,
       version: doc!.version,
       elements,
-      threads: comments ? (await this.threadsOf(this.db, s.document_id, me)).data : null,
+      threads: threads && threads.map((t) => linkThread(t, me !== null)),
     };
   }
 

@@ -101,7 +101,7 @@ describe('homeowner onboarding', () => {
     });
   });
 
-  it('reads the answers in the project context only while the switch is on', async () => {
+  it('gives the project context the typed city only while the switch is on', async () => {
     const m = await member();
     const { project_id } = (
       await finish(m.token, {
@@ -124,7 +124,10 @@ describe('homeowner onboarding', () => {
     expect(context.request_brief).toEqual({ room_focus: 'kitchen', pincode: '122011' });
     expect(context.place).toEqual({ city: 'Gurugram', pincode_area: '122' });
     await setFlag('features.mvx_onboarding_intent', false);
-    expect((await read()).request_brief).toBeUndefined();
+    // The answers themselves are HZ-09's too and stay; only the city typed here goes with the switch.
+    const off = await read();
+    expect(off.request_brief).toEqual({ room_focus: 'kitchen', pincode: '122011' });
+    expect(off.place).toEqual({ pincode_area: '122' });
     await setFlag('features.mvx_onboarding_intent', true);
   });
 

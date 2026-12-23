@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { OnboardingHomeownerRequest, ProjectContext, ProjectRequestBrief } from '@tatva/contracts';
-import { answersFrom, briefChange, contextFacts } from './onboarding-homeowner.rules';
+import { readRequestBrief } from '../home-projects/project-context.service';
+import { answersFrom, briefChange } from './onboarding-homeowner.rules';
 
 /** UX-05: the answers kept on the project. TEST FIXTURES only. */
 describe('onboarding answers', () => {
@@ -70,11 +71,9 @@ describe('onboarding answers', () => {
   });
 
   it('gives the project context HZ-09 fields and the city apart', () => {
-    expect(contextFacts({ room_focus: 'living', city: 'Pune', whole_home: true })).toEqual({
-      requestBrief: { room_focus: 'living' },
-      city: 'Pune',
-    });
-    expect(contextFacts(null)).toEqual({ requestBrief: null, city: null });
+    const stored = { room_focus: 'living', city: 'Pune', whole_home: true };
+    expect(readRequestBrief(stored)).toEqual({ room_focus: 'living' });
+    expect(answersFrom(stored).city).toBe('Pune');
   });
 });
 
@@ -89,7 +88,8 @@ describe('the project context an app built from main reads', () => {
       budget_band: '5_to_15l',
     });
     expect(set).toMatchObject({ city: 'Pune', whole_home: true });
-    const { requestBrief, city } = contextFacts(set);
+    const requestBrief = readRequestBrief(set);
+    const { city } = answersFrom(set);
     expect(requestBrief).toEqual({ budget_band: '5_to_15l' });
     const sent = {
       context_version: 1,
