@@ -1585,23 +1585,26 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           <>
             {/* RR-4: the version thumbnails sit below the result row; Change one part and All
                 versions moved into the row's More. */}
-            <VersionList
-              versions={p.versions}
-              runs={p.runs}
-              currentId={p.current_version_id}
-              selectedId={chatVersionId}
-              nameOf={nameOf}
-              photoTools={photoTools}
-              use={{ disabled: readOnly, run: ws.restore }}
-              onView={(v) => {
-                setCompare(false);
-                ws.select(
-                  v.kind === 'original'
-                    ? { kind: 'original' }
-                    : { kind: 'version', versionId: v.id },
-                );
-              }}
-            />
+            {/* While a picture is being edited it stays the picture shown: no other is picked. */}
+            {editPieces.open || surfacePieces.open ? null : (
+              <VersionList
+                versions={p.versions}
+                runs={p.runs}
+                currentId={p.current_version_id}
+                selectedId={chatVersionId}
+                nameOf={nameOf}
+                photoTools={photoTools}
+                use={{ disabled: readOnly, run: ws.restore }}
+                onView={(v) => {
+                  setCompare(false);
+                  ws.select(
+                    v.kind === 'original'
+                      ? { kind: 'original' }
+                      : { kind: 'version', versionId: v.id },
+                  );
+                }}
+              />
+            )}
             {readOnly ? <WsNote title={t('ws.state.offline')} testID="ws-offline" /> : null}
             {ws.refresh === 'stopped' || ws.refresh === 'stalled' ? (
               <WsNote
