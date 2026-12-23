@@ -1,0 +1,479 @@
+'use client';
+
+import {
+  JOB_START_WORDS as J,
+  MilestoneDetail,
+  ProjectActivityPage,
+  ProjectEvidence,
+  QUOTE_WORDS as Q,
+  SITE_VISIT_STEP_PREFIX,
+  StartChecklist,
+  type Milestone,
+  type ProjectIssue,
+  type ProjectActivityItem,
+} from '@tatva/contracts';
+import { CLIENT_FEATURE, HEADER } from '@tatva/contracts';
+import { buttonClass } from '@tatva/ui-web';
+import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
+import { Tabs, tabId, tabPanelId } from '@tatva/ui-web/ui/Tabs';
+import { useOnline } from '@tatva/ui-web/ui/useOnline';
+import Link from 'next/link';
+import { useEffect, useState, type ReactNode } from 'react';
+import { uploadRoomPhoto } from '@/components/ai-helpers/ai-client';
+import { dayText } from '@/lib/job-estimate';
+import {
+  activityLine,
+  HUB as H,
+  ISSUE_WORD,
+  milestoneWord,
+  photosProblem,
+  VISIT_NOTE_MAX,
+} from '@/lib/job-hub';
+import { memberFetch } from '@/lib/member-api';
+import { inr } from '@/lib/project-record-admin';
+import styles from './quote.module.css';
+
+/**
+ * INT-06 FR-3 (switch `mvx_job_start`): what was agreed and the first things to do. A tick is a
+ * record found, never a box typed. Nothing is drawn while the job has not started.
+ */
+export function JobStarted({ jobId, refresh }: { jobId: string; refresh: number }) {
+  const base = `/projects/${encodeURIComponent(jobId)}/start-checklist`;
+  const online = useOnline();
+  const [s, setS] = useState<StartChecklist | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [tick, setTick] = useState(0);
+  const [writing, setWriting] = useState(false);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void memberFetch(base, StartChecklist).then((r) => {
+      if (!live) return;
+      if (r.ok) setS(r.data);
+      // 404 and "not started yet" draw nothing; anything else can be tried again.
+      setFailed(!r.ok && r.status !== 404 && r.status !== 403 && r.code !== 'PROJECT_STATE');
+    });
+    return () => {
+      live = false;
+    };
+  }, [base, refresh, tick]);
+  if (failed && !s) return <ErrorPanel onRetry={() => setTick((n) => n + 1)} />;
+  if (!s) return null;
+  const home = s.home_project_id;
+  const hide = async () => {
+    setBusy(true);
+    setError(null);
+    const r = await memberFetch(`${base}/dismiss`, StartChecklist, { method: 'POST', body: {} });
+    setBusy(false);
+    if (r.ok) setS(r.data);
+    else setError(J.failed);
+  };
+  const save = async () => {
+    if (!home || !note.trim()) return;
+    setBusy(true);
+    setError(null);
+    const r = await memberFetch(`/home-projects/${encodeURIComponent(home)}/steps`, null, {
+      method: 'POST',
+      body: { title: `${SITE_VISIT_STEP_PREFIX}${note.trim()}` },
+    });
+    setBusy(false);
+    if (!r.ok) return setError(J.noteFailed);
+    setWriting(false);
+    setNote('');
+    setTick((n) => n + 1);
+  };
+  return (
+    <section className={styles.summary} aria-labelledby="started-title" data-testid="job-started">
+      <h2 id="started-title" className="t-title-2">
+        {J.title}
+      </h2>
+      <span className={styles.small}>{Q.number(s.quote_number, s.version)}</span>
+      <p>{J.agreed((s.option ?? s).total.display)}</p>
+      {s.option ? <p>{s.option.title}</p> : null}
+      <p className={styles.muted}>
+        {J.people}:{' '}
+        {s.people
+          .map((p) => `${p.name} (${(p.role === 'you' ? J.you : J.professional).toLowerCase()})`)
+          .join(', ')}
+      </p>
+      {s.show ? (
+        <div className={styles.tight} data-testid="start-checklist">
+          <h3 className="t-title-3">
+            {J.checklist}{' '}
+            <span className={styles.small}>
+              {J.progress(s.items.filter((i) => i.done).length, s.items.length)}
+            </span>
+          </h3>
+          <ul className={styles.rows}>
+            {s.items.map((i) => (
+              <li key={i.key} className={styles.row}>
+                <span>
+                  {i.label}. <span className={styles.muted}>{i.done ? J.done : J.open}</span>
+                </span>
+                {i.done ? null : i.key === 'confirm_start_date' ? (
+                  <a href="#job-parts">{H.tabs.milestones}</a>
+                ) : i.key === 'invite_family' && home ? (
+                  <Link href={`/projects/${encodeURIComponent(home)}#people-title`}>People</Link>
+                ) : i.key === 'site_visit_note' && home ? (
+                  <button
+                    type="button"
+                    className={buttonClass('tertiary')}
+                    aria-expanded={writing}
+                    onClick={() => setWriting(!writing)}
+                  >
+                    {J.note}
+                  </button>
+                ) : i.key === 'set_reminders' ? (
+                  <span className={styles.small}>{H.phoneOnly}</span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          {writing ? (
+            <div className={styles.field}>
+              <label htmlFor="visit-note">{J.note}</label>
+              <textarea
+                id="visit-note"
+                rows={2}
+                value={note}
+                maxLength={VISIT_NOTE_MAX}
+                aria-describedby="visit-note-help"
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <span id="visit-note-help" className={styles.small}>
+                {online ? J.noteHelp : J.offline}
+              </span>
+              <button
+                type="button"
+                className={buttonClass('secondary')}
+                disabled={busy || !online || !note.trim()}
+                onClick={() => void save()}
+              >
+                {busy ? J.noteSaving : J.noteSave}
+              </button>
+            </div>
+          ) : null}
+          {error ? <p role="alert">{error}</p> : null}
+          <button
+            type="button"
+            className={buttonClass('tertiary')}
+            aria-describedby="hide-help"
+            disabled={busy || !online}
+            onClick={() => void hide()}
+          >
+            {J.hide}
+          </button>
+          <span id="hide-help" className={styles.small}>
+            {J.hideHelp}
+          </span>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+type Part = 'milestones' | 'issues' | 'documents' | 'activity';
+
+/** INT-06 FR-4 to FR-7: the job's milestones, issues, documents and activity on one page. */
+export function JobHub({
+  jobId,
+  homeowner,
+  milestones,
+  issues,
+  documents,
+  refresh,
+}: {
+  jobId: string;
+  homeowner: boolean;
+  milestones: Milestone[];
+  issues: ProjectIssue[];
+  documents: ReactNode;
+  refresh: number;
+}) {
+  const [part, setPart] = useState<Part>('milestones');
+  return (
+    <section id="job-parts" className={styles.stack} aria-label={H.tabsLabel} data-testid="job-hub">
+      <Tabs
+        label={H.tabsLabel}
+        idPrefix="job"
+        value={part}
+        onChange={setPart}
+        tabs={(['milestones', 'issues', 'documents', 'activity'] as const).map((key) => ({
+          key,
+          label: H.tabs[key],
+        }))}
+      />
+      <div role="tabpanel" id={tabPanelId('job', part)} aria-labelledby={tabId('job', part)}>
+        {part === 'milestones' ? (
+          <Milestones jobId={jobId} homeowner={homeowner} list={milestones} refresh={refresh} />
+        ) : part === 'issues' ? (
+          <Issues list={issues} />
+        ) : part === 'documents' ? (
+          documents
+        ) : (
+          <Activity jobId={jobId} refresh={refresh} />
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Milestones({
+  jobId,
+  homeowner,
+  list,
+  refresh,
+}: {
+  jobId: string;
+  homeowner: boolean;
+  list: Milestone[];
+  refresh: number;
+}) {
+  const shown = list.filter((m) => m.status !== 'withdrawn');
+  const [picked, setPicked] = useState<string | null>(null);
+  const id = picked ?? shown.find((m) => m.status !== 'confirmed')?.id ?? shown[0]?.id ?? null;
+  if (id === null) return <p className={styles.muted}>{H.noMilestones}</p>;
+  return (
+    <div className={styles.hub}>
+      <ol className={styles.rows}>
+        {shown.map((m, i) => (
+          <li key={m.id}>
+            <button
+              type="button"
+              className={styles.pick}
+              aria-pressed={m.id === id}
+              aria-label={J.milestone(
+                i + 1,
+                shown.length,
+                m.title,
+                dayText(m.due_date),
+                milestoneWord(m, homeowner),
+              )}
+              onClick={() => setPicked(m.id)}
+            >
+              <strong>{m.title}</strong>
+              <span className={styles.small}>
+                {dayText(m.due_date)}. {milestoneWord(m, homeowner)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <OneMilestone key={id} jobId={jobId} id={id} homeowner={homeowner} refresh={refresh} />
+    </div>
+  );
+}
+
+function OneMilestone({
+  jobId,
+  id,
+  homeowner,
+  refresh,
+}: {
+  jobId: string;
+  id: string;
+  homeowner: boolean;
+  refresh: number;
+}) {
+  const base = `/projects/${encodeURIComponent(jobId)}`;
+  const online = useOnline();
+  const [m, setM] = useState<MilestoneDetail | null | 'failed'>(null);
+  const [tick, setTick] = useState(0);
+  const [sending, setSending] = useState<string | null>(null);
+  const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void memberFetch(`${base}/milestones/${encodeURIComponent(id)}`, MilestoneDetail).then(
+      (r) => live && setM(r.ok ? r.data : 'failed'),
+    );
+    return () => {
+      live = false;
+    };
+  }, [base, id, refresh, tick]);
+  if (m === null)
+    return (
+      <p role="status" className={styles.muted}>
+        Loading
+      </p>
+    );
+  if (m === 'failed')
+    return (
+      <ErrorPanel
+        onRetry={() => {
+          setM(null);
+          setTick((n) => n + 1);
+        }}
+      />
+    );
+  const add = async (files: File[]) => {
+    if (files.length === 0) return;
+    const problem = photosProblem(files);
+    if (problem) return setSaid({ text: problem, bad: true });
+    setSaid(null);
+    const lost: string[] = [];
+    // One after another, so a failed one is named and the others still arrive.
+    for (const [i, file] of files.entries()) {
+      setSending(H.adding(i + 1, files.length));
+      const up = await uploadRoomPhoto(file, undefined, { purpose: 'project_evidence' });
+      const r = up.ok
+        ? await memberFetch(`${base}/evidence`, ProjectEvidence, {
+            method: 'POST',
+            body: { file_id: up.fileId, milestone_id: id },
+          })
+        : null;
+      if (!r?.ok) lost.push(file.name);
+    }
+    setSending(null);
+    setSaid(
+      lost.length > 0
+        ? { text: H.notAdded(lost.join(', ')), bad: true }
+        : { text: H.added(files.length), bad: false },
+    );
+    setTick((n) => n + 1);
+  };
+  const canAdd = m.status !== 'confirmed' && m.status !== 'withdrawn';
+  return (
+    <div className={styles.tight} data-testid="milestone-detail">
+      <h3 className="t-title-3">{m.title}</h3>
+      <p>
+        {milestoneWord(m, homeowner)}. {dayText(m.due_date)}
+      </p>
+      {m.agreed_amount_paise === null ? null : <p>{J.agreed(inr(m.agreed_amount_paise))}</p>}
+      {m.agreed_condition ? (
+        <p>
+          {H.condition}: {m.agreed_condition}
+        </p>
+      ) : null}
+      {m.note ? <p>{m.note}</p> : null}
+      {m.date_changes.map((c) => (
+        <p key={c.created_at} className={styles.small}>
+          {H.moved(dayText(c.from_date), dayText(c.to_date), c.reason)}
+        </p>
+      ))}
+      <p className={styles.muted}>{H.photos(m.evidence.length)}</p>
+      <ul className={styles.photos}>
+        {m.evidence.map((e, i) => {
+          const src = e.thumb_path ?? e.display_path;
+          return (
+            <li key={e.id}>
+              {src ? (
+                // A short-lived signed picture from the API: next/image must not keep a copy.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={`/api/v1${src}`} alt={H.photoAlt(i + 1, m.title, e.caption)} />
+              ) : (
+                <span className={styles.small}>{H.checking}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {canAdd ? (
+        <div className={styles.field}>
+          <label htmlFor="milestone-photos">{H.add}</label>
+          <input
+            id="milestone-photos"
+            type="file"
+            multiple
+            accept="image/jpeg,image/png,image/webp"
+            aria-describedby="milestone-photos-help"
+            disabled={sending !== null || !online}
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])];
+              e.target.value = '';
+              void add(files);
+            }}
+          />
+          <span id="milestone-photos-help" className={styles.small}>
+            {online ? H.addHelp : J.offline}
+          </span>
+        </div>
+      ) : null}
+      {sending ? <p role="status">{sending}</p> : null}
+      {said ? <p role={said.bad ? 'alert' : 'status'}>{said.text}</p> : null}
+    </div>
+  );
+}
+
+function Issues({ list }: { list: ProjectIssue[] }) {
+  if (list.length === 0) return <p className={styles.muted}>{H.noIssues}</p>;
+  return (
+    <ul className={styles.rows}>
+      {list.map((i) => (
+        <li key={i.id} className={styles.row}>
+          <span>
+            {i.title}
+            {i.room ? <span className={styles.small}> {i.room.name}</span> : null}
+          </span>
+          <span className={styles.muted}>
+            {ISSUE_WORD[i.status]}
+            {i.due_date ? `, due ${dayText(i.due_date)}` : ''}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Activity({ jobId, refresh }: { jobId: string; refresh: number }) {
+  const base = `/projects/${encodeURIComponent(jobId)}/activity`;
+  const [rows, setRows] = useState<ProjectActivityItem[] | null>(null);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [tick, setTick] = useState(0);
+  const read = (after: string | null) =>
+    memberFetch(
+      `${base}${after ? `?cursor=${encodeURIComponent(after)}` : ''}`,
+      ProjectActivityPage,
+      // The weekly line is sent only to a page that says it can draw it.
+      { headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.jobWeekly } },
+    );
+  useEffect(() => {
+    let live = true;
+    void read(null).then((r) => {
+      if (!live) return;
+      setFailed(!r.ok);
+      if (!r.ok) return;
+      setRows(r.data.data);
+      setCursor(r.data.next_cursor);
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `read` depends on `base` only
+  }, [base, refresh, tick]);
+  const more = async () => {
+    const r = await read(cursor);
+    setFailed(!r.ok);
+    if (!r.ok) return;
+    setRows((x) => [...(x ?? []), ...r.data.data]);
+    setCursor(r.data.next_cursor);
+  };
+  if (failed && !rows) return <ErrorPanel onRetry={() => setTick((n) => n + 1)} />;
+  if (!rows)
+    return (
+      <p role="status" className={styles.muted}>
+        Loading
+      </p>
+    );
+  if (rows.length === 0) return <p className={styles.muted}>{H.noActivity}</p>;
+  return (
+    <>
+      <ul className={styles.rows} data-testid="job-activity">
+        {rows.map((i) => (
+          <li key={i.id} className={styles.row}>
+            <span>{activityLine(i)}</span>
+            <span className={styles.small}>{dayText(i.created_at)}</span>
+          </li>
+        ))}
+      </ul>
+      {failed ? <p role="alert">{J.failed}</p> : null}
+      {cursor ? (
+        <button type="button" className={buttonClass('secondary')} onClick={() => void more()}>
+          {H.more}
+        </button>
+      ) : null}
+    </>
+  );
+}

@@ -64,6 +64,14 @@ export interface SiteFeatures {
   proPipeline?: true;
   /** HZ-10: `/pro` links a lead to its thread; the thread page is HZ-09's (`mvx_consultation`). */
   proThread?: true;
+  /** INT-05: the quote document on a job (`quotation_studio`). Present only while on. */
+  quoteDocument?: true;
+  /** INT-05 FR-7: two or three quotes side by side (`mvx_quote_compare` too). Present only while on. */
+  quoteCompare?: true;
+  /** INT-06: the start of a job and its tabs (`mvx_job_start`). Present only while on. */
+  jobStart?: true;
+  /** INT-07: the project's steps and the Project Brain (`mvx_brain_panel`). Present only while on. */
+  brainPanel?: true;
 }
 
 export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
@@ -147,6 +155,21 @@ export function siteFeaturesFrom(
       ? {
           proPipeline: true as const,
           ...(flags?.flags.mvx_consultation?.state === 'on' ? { proThread: true as const } : {}),
+        }
+      : {}),
+    // INT-05 to INT-07 live on the project's own pages, so they need the project spine as well.
+    ...(signIn && flags?.flags.project_spine?.state === 'on'
+      ? {
+          ...(flags.flags.quotation_studio?.state === 'on'
+            ? {
+                quoteDocument: true as const,
+                ...(flags.flags.mvx_quote_compare?.state === 'on'
+                  ? { quoteCompare: true as const }
+                  : {}),
+              }
+            : {}),
+          ...(flags.flags.mvx_job_start?.state === 'on' ? { jobStart: true as const } : {}),
+          ...(flags.flags.mvx_brain_panel?.state === 'on' ? { brainPanel: true as const } : {}),
         }
       : {}),
   };
