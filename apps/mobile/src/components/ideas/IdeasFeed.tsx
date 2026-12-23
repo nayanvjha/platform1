@@ -1141,7 +1141,13 @@ const styles_ = StyleSheet.create({
     paddingTop: space[8],
   },
   // One line for both: the band filters lead, how the ideas are ordered ends it.
-  toolsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // At a large text size the second link goes to its own line instead of off the screen.
+  toolsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   searchRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
   searchField: { flex: 1 },
   summary: { gap: space[8], paddingHorizontal: size.gutter },
