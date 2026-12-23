@@ -117,7 +117,7 @@ describe('where the member left off (INT-08)', () => {
 
   it('"Continue my project" opens the job when that was open last', () => {
     const route = (jobId: string | null) =>
-      createChoices({} as never, true, 'homeowner', {
+      createChoices({}, true, 'homeowner', {
         latestProject: { id: 'p1', name: 'Flat', jobId },
       }).find((c) => c.id === 'continue')?.route;
     expect(route('j1')).toBe('/record/j1');
