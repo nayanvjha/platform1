@@ -7,6 +7,7 @@ import { formatDay } from '@/lib/dates';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { useToast } from '../Overlays';
+import { useBlockReport } from '../safety/useBlockReport';
 import { Banner, Skeleton } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
@@ -64,6 +65,7 @@ export function BoardComments({
   onGone: () => void;
 }) {
   const toast = useToast();
+  const safety = useBlockReport('B-06');
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -248,6 +250,24 @@ export function BoardComments({
                   {formatDay(c.created_at)}
                 </Text>
               </View>
+              {!c.mine && c.author_name ? (
+                <Button
+                  label={COPY.report}
+                  accessibilityLabel={COPY.reportA11y(who)}
+                  variant="tertiary"
+                  fullWidth={false}
+                  disabled={offline}
+                  onPress={() =>
+                    safety.open({
+                      target: { kind: 'board_comment', first: who, quote: c.body },
+                      report: { target_type: 'board_comment', target_id: c.id },
+                      block: { board_comment_id: c.id },
+                      // It may be held now, or the board closed by the block.
+                      onDone: () => setTick((t) => t + 1),
+                    })
+                  }
+                />
+              ) : null}
               {c.can_delete ? (
                 <Button
                   label={COPY.remove}
@@ -262,6 +282,7 @@ export function BoardComments({
           );
         })
       )}
+      {safety.sheet}
       {load.before ? (
         <Button
           label={COPY.older}

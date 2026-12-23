@@ -32,6 +32,8 @@ export const MEMBER_BOARD = {
     noneToRead: 'No comments yet.',
     readOnly: 'You can read the comments on this board.',
     remove: 'Delete comment',
+    report: 'Report comment',
+    reportA11y: (who: string) => `Report the comment by ${who}`,
     removeA11y: (who: string) =>
       who === 'You' ? 'Delete your comment' : `Delete the comment by ${who}`,
     removeTitle: 'Delete this comment?',

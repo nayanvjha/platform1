@@ -28,6 +28,8 @@ export type SafetyTarget =
   | { kind: 'review'; first: string; quote: string }
   /** PT-09: a question on a photo, or the professional's answer to it. */
   | { kind: 'photo_question' | 'photo_answer'; first: string; quote: string }
+  /** PT-05: a comment on a shared board; the person who wrote it may be blocked with it. */
+  | { kind: 'board_comment'; first: string; quote: string }
   | { kind: 'portfolio_project'; first: string; title: string; thumbUri?: string | null }
   | { kind: 'portfolio_image'; first: string; caption?: string | null; thumbUri?: string | null }
   /** A3: a board shared with the reporter (B-06 "Report board", D-MB3-11). */
@@ -296,7 +298,7 @@ export function BlockReportSheet({
             }
             readOnly={busy}
           />
-          {target.kind === 'user' ? (
+          {target.kind === 'user' || target.kind === 'board_comment' ? (
             <Checkbox
               label={SHEET.alsoBlock(first)}
               checked={alsoBlock}

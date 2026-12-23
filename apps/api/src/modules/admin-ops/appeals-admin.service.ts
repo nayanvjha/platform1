@@ -435,7 +435,7 @@ export class AppealsAdminService {
 
   private async liftHide(
     tx: Tx,
-    type: RestoreTarget,
+    type: Exclude<RestoreTarget, 'board_comment'>,
     id: string,
     reportId: string,
   ): Promise<{ state: AppealContentState; change: Record<string, unknown> }> {

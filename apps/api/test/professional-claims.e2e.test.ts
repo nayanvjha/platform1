@@ -218,6 +218,13 @@ describe('HZ-03 professional claims', () => {
     });
     expect(await shown()).not.toContain('TEST Diploma one');
 
+    // Saved without sending it for a check: still not public, and no old decision on it.
+    await refuse(id, 'TEST Diploma one');
+    await put({ kind: 'qualification', value: 'TEST Diploma one' }).expect(200);
+    expect(await row(id)).toMatchObject({ state: 'self_declared', staff: null, reason: null });
+    expect(await shown()).not.toContain('TEST Diploma one');
+    await put({ ...q, value: 'TEST Diploma one' }).expect(200);
+
     // Changed words change the refused claim instead of leaving it behind a new one.
     await refuse(id, 'TEST Diploma one');
     await put({ ...q, id, value: 'TEST Diploma two' }).expect(200);

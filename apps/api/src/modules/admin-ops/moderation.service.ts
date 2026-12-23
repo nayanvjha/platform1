@@ -39,9 +39,15 @@ export type HideTarget =
   | 'ai_output'
   | 'library_design'
   | 'photo_question'
-  | 'photo_answer';
+  | 'photo_answer'
+  | 'board_comment';
 export type RestoreTarget =
-  'message' | 'portfolio_project' | 'portfolio_image' | 'photo_question' | 'photo_answer';
+  | 'message'
+  | 'portfolio_project'
+  | 'portfolio_image'
+  | 'photo_question'
+  | 'photo_answer'
+  | 'board_comment';
 
 /** The hold column of each half of a photo question. */
 const PHOTO_QUESTION_HOLD = {
@@ -368,6 +374,22 @@ export class ModerationService {
           },
         };
       }
+      case 'board_comment': {
+        // PT-05: held by a report already: the decision makes it final. The words are never quoted.
+        const c = await this.lockBoardComment(tx, id);
+        await tx.execute(
+          sql`UPDATE board_comments SET hidden_at = coalesce(hidden_at, now()) WHERE id = ${id}`,
+        );
+        return {
+          subjectUserId: c.subject,
+          before: { hidden_at: iso(c.hidden_at) },
+          after: { hidden_at: 'set' },
+          notice: {
+            copy: NTF.contentHidden('comment', reasonCode, null),
+            entity: { type: 'board_comment', id },
+          },
+        };
+      }
       case 'library_design': {
         // TC-15 (D-EV-01): the library file is removed, so `library_designs_eligible` drops the
         // design everywhere (feeds, detail, boards) at once. Nobody authored it: no notice. The
@@ -517,6 +539,19 @@ export class ModerationService {
         };
         break;
       }
+      case 'board_comment': {
+        const c = await this.lockBoardComment(tx, id);
+        if (!c.hidden_at) throw new ApiError('INVALID_STATE', { hidden: false });
+        await tx.execute(sql`UPDATE board_comments SET hidden_at = NULL WHERE id = ${id}`);
+        await this.clearAutoHide(tx, type, id);
+        change = {
+          subjectUserId: c.subject,
+          before: { hidden_at: iso(c.hidden_at) },
+          after: { hidden_at: null, status: 'visible' },
+          notice: null,
+        };
+        break;
+      }
     }
     if (type === 'message') await this.clearAutoHide(tx, 'message', id);
     // PT-10 FR-8: a hide on a report may have kept fingerprints; a restore releases them.
@@ -554,6 +589,16 @@ export class ModerationService {
     );
     if (!q) throw new ApiError('NOT_FOUND');
     return q;
+  }
+
+  /** A comment on a shared board (PT-05), locked, with its author (null once their account is erased). */
+  private async lockBoardComment(tx: Tx, id: string) {
+    const c = await one<{ subject: string | null; hidden_at: Date | null }>(
+      tx,
+      sql`SELECT author_user_id AS subject, hidden_at FROM board_comments WHERE id = ${id} FOR UPDATE`,
+    );
+    if (!c) throw new ApiError('NOT_FOUND');
+    return c;
   }
 
   /** The three-reporter hold is released: open reports on the target keep their high severity. */

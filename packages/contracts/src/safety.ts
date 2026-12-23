@@ -64,6 +64,8 @@ export const ReportTarget = z.enum([
    */
   'photo_question',
   'photo_answer',
+  /** PT-05 (0406): a comment on a shared board the reporter can read. Its author is the subject. */
+  'board_comment',
 ]);
 export type ReportTarget = z.infer<typeof ReportTarget>;
 
@@ -110,13 +112,26 @@ export const CreateBlock = z
     professional_id: id.optional(),
     conversation_id: id.optional(),
     question_id: id.optional(),
+    /** PT-05: whoever wrote this comment on a board the caller is on; their id is never sent out. */
+    board_comment_id: id.optional(),
     source_screen_id: ScreenId.optional(),
   })
   .strict()
-  .refine((b) => exactlyOne(b.user_id, b.professional_id, b.conversation_id, b.question_id), {
-    message: 'Give exactly one of user_id, professional_id, conversation_id or question_id',
-    path: ['user_id'],
-  });
+  .refine(
+    (b) =>
+      exactlyOne(
+        b.user_id,
+        b.professional_id,
+        b.conversation_id,
+        b.question_id,
+        b.board_comment_id,
+      ),
+    {
+      message:
+        'Give exactly one of user_id, professional_id, conversation_id, question_id or board_comment_id',
+      path: ['user_id'],
+    },
+  );
 export type CreateBlock = z.infer<typeof CreateBlock>;
 
 /** One of the caller's own blocks (08 line 2023). "Former member" once the person is erased. */

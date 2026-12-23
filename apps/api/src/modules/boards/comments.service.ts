@@ -13,7 +13,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { AuditService } from '../../common/audit/audit.service';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
-import { blockedBetween, type Runner } from '../conversations/conversation-views';
+import type { Runner } from '../conversations/conversation-views';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { BoardAccess } from './board-access';
 
@@ -60,12 +60,7 @@ export class BoardCommentsService {
     boardId: string,
     min: BoardViewerRole,
   ): Promise<BoardViewerRole> {
-    // Read first, then the role: a blocked viewer reads the same 404 as any other blocked member.
-    const { board, role } = await this.access.accessible(runner, me, boardId, 'viewer', true);
-    if (board.owner_user_id !== me && (await blockedBetween(runner, me, board.owner_user_id)))
-      throw new ApiError('BOARD_NOT_FOUND');
-    if (!boardRoleAtLeast(role, min)) throw new ApiError('FORBIDDEN');
-    return role;
+    return (await this.access.accessible(runner, me, boardId, min, true)).role;
   }
 
   private async rows(runner: Runner, me: string, where: SQL, limit: number): Promise<Row[]> {
@@ -80,6 +75,8 @@ export class BoardCommentsService {
         -- An item moved to another board is not on this one any more.
         LEFT JOIN board_items i ON i.id = c.item_id AND i.board_id = c.board_id
        WHERE c.deleted_at IS NULL AND ${where}
+         -- Held by reports, or hidden by staff: only the person who wrote it still reads it.
+         AND (c.hidden_at IS NULL OR c.author_user_id = ${me})
          AND NOT EXISTS (SELECT 1 FROM blocks k
               WHERE (k.blocker_user_id = ${me} AND k.blocked_user_id = c.author_user_id)
                  OR (k.blocker_user_id = c.author_user_id AND k.blocked_user_id = ${me}))
@@ -161,7 +158,7 @@ export class BoardCommentsService {
     await this.assertOn();
     const me = actor.userId;
     await this.db.transaction(async (tx) => {
-      const { role } = await this.access.accessible(tx, me, boardId, 'viewer', true);
+      const { role } = await this.access.accessible(tx, me, boardId, 'viewer', true, true);
       const [c] = (await tx.execute(sql`
         SELECT author_user_id FROM board_comments
          WHERE id = ${commentId} AND board_id = ${boardId} AND deleted_at IS NULL

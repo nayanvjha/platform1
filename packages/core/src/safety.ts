@@ -32,7 +32,9 @@ export type ReportTarget =
   | 'review'
   /** PT-09 (0399): a question on a photo, and the answer to it; held at the threshold, as a message. */
   | 'photo_question'
-  | 'photo_answer';
+  | 'photo_answer'
+  /** PT-05 (0406): a comment on a shared board; held at the threshold, as a message. */
+  | 'board_comment';
 export type ReportReason =
   | 'spam'
   | 'abuse'
@@ -90,6 +92,7 @@ export function reportTitle(target: ReportTarget, first: string): string {
     case 'library_design':
       return 'Report this design';
     case 'plan_comment':
+    case 'board_comment':
       return 'Report this comment';
     case 'project':
       return 'Report this job';

@@ -39,6 +39,9 @@ export async function syncProfileClaim(
       // only declared; a declared or waiting claim keeps its state.
       state: sql`CASE ${t.state} WHEN 'verified' THEN 'submitted' WHEN 'rejected' THEN 'self_declared'
                  ELSE ${t.state} END`,
+      // A claim staff refused stays off the public page until they check it again.
+      resubmitCount: sql`CASE ${t.state} WHEN 'rejected' THEN greatest(${t.resubmitCount}, 1)
+                         ELSE ${t.resubmitCount} END`,
       decidedByStaffId: null,
       decidedAt: null,
       reasonCode: null,

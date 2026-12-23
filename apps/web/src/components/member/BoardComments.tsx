@@ -9,6 +9,7 @@ import {
 import { buttonClass } from '@tatva/ui-web';
 import { useEffect, useRef, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
+import { ReportBlock } from '../community/ReportBlock';
 import extra from './board-collab.module.css';
 import styles from './spine.module.css';
 
@@ -210,6 +211,14 @@ export function BoardComments({
                 <time className={`t-small ${styles.muted}`} dateTime={c.created_at}>
                   {day(c.created_at)}
                 </time>
+                {!c.mine && c.author_name ? (
+                  <ReportBlock
+                    target={{ type: 'board_comment', id: c.id }}
+                    block={{ board_comment_id: c.id }}
+                    name={c.author_name}
+                    onBlocked={() => setTick((t) => t + 1)}
+                  />
+                ) : null}
                 {!c.can_delete ? null : asking === c.id ? (
                   <div className={extra.row} role="group" aria-label="Delete this comment?">
                     <span>Delete this comment?</span>

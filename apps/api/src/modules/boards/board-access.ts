@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { boardRoleAtLeast, type BoardsLimitsSetting, type BoardViewerRole } from '@tatva/contracts';
-import type { DbHandle } from '@tatva/db';
+import { blockedBetweenSql, type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { Runner } from '../conversations/conversation-views';
 import { ApiError } from '../../common/errors/api-error';
@@ -8,6 +8,9 @@ import { DB } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { BOARD_COLUMNS, type BoardRow } from './views';
+
+/** No block, either way, between the owner of board `b` and its member `m`. */
+export const NOT_BLOCKED = sql.raw(`NOT ${blockedBetweenSql('b.owner_user_id', 'm.user_id')}`);
 
 /**
  * The two checks every board route makes (prompt 04 sections 7 and 10): the `features.boards`
@@ -46,6 +49,10 @@ export class BoardAccess {
    * always passes; an active collaborator passes at or above `min` (403 FORBIDDEN below it); anyone
    * else, an unanswered invitation included, reads 404 BOARD_NOT_FOUND (never 403). Collaborators
    * count only while `collab` is true (the `mvx_board_collab` switch), so off is owner-only again.
+   *
+   * A block between the owner and a collaborator, either way, closes the board to that collaborator
+   * for as long as it stands (SAFETY-003): the same 404 as for a stranger, and nothing is written, so
+   * nobody is told. `evenBlocked` is only for taking back one's own words and for leaving.
    */
   async accessible(
     runner: Runner,
@@ -53,6 +60,7 @@ export class BoardAccess {
     boardId: string,
     min: BoardViewerRole,
     collab: boolean,
+    evenBlocked = false,
   ): Promise<{ board: BoardRow; role: BoardViewerRole }> {
     const rows = (await runner.execute(sql`
       SELECT ${BOARD_COLUMNS},
@@ -60,6 +68,7 @@ export class BoardAccess {
         FROM boards b
         LEFT JOIN board_members m
           ON m.board_id = b.id AND m.user_id = ${me} AND m.status = 'active' AND ${collab}
+         ${evenBlocked ? sql`` : sql`AND ${NOT_BLOCKED}`}
        WHERE b.id = ${boardId} AND b.deleted_at IS NULL
          AND (b.owner_user_id = ${me} OR m.user_id IS NOT NULL)`)) as unknown as (BoardRow & {
       viewer_role: BoardViewerRole;
