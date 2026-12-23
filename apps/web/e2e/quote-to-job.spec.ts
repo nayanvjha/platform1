@@ -391,6 +391,8 @@ test('a quote is accepted once with its fee option, and the job starts', async (
   await expect(accept).toBeDisabled();
   await expect(page.getByTestId('quote-hold')).toContainText(Q.chooseOption);
   await expect(page.getByTestId('quote-view')).toContainText(Q.record);
+  await expect(page.getByTestId('quote-view')).toContainText(Q.stagesDepend);
+  await expect(page.getByTestId('quote-view')).not.toContainText('₹58,528');
   await expectReadable(page);
   await noSideScroll(page);
   await shot(page, 'quote', info.project.name);
@@ -401,6 +403,9 @@ test('a quote is accepted once with its fee option, and the job starts', async (
   const sheet = page.getByRole('alertdialog').or(page.getByRole('dialog'));
   await expect(sheet).toContainText(Q.acceptBody);
   await expect(sheet).toContainText('Option: Design and site, ₹90,000');
+  await expect(sheet.getByTestId('agreed-amounts')).toContainText(Q.toAgree('₹90,000'));
+  await expect(sheet.getByTestId('agreed-amounts')).toContainText('₹54,000');
+  await shot(page, 'accept', info.project.name);
   await sheet.getByRole('button', { name: Q.accept }).dblclick();
 
   await expect(page.getByTestId('job-started')).toContainText(J.agreed('₹90,000'));

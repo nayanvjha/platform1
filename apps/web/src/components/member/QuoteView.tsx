@@ -3,7 +3,9 @@
 import {
   QUOTE_WORDS as Q,
   shoppingList,
+  agreedPreview,
   stageAmountsFor,
+  stagesOpen,
   type QuoteDocument,
 } from '@tatva/contracts';
 import { Tabs, tabId, tabPanelId } from '@tatva/ui-web/ui/Tabs';
@@ -33,6 +35,7 @@ export function QuoteView({
   const [tab, setTab] = useState<'quote' | 'shopping'>('quote');
   const late = doc.expired && doc.status === 'sent';
   const option = doc.chosen_fee_option_id ?? chosen;
+  const picked = doc.fee_options.find((o) => o.fee_option_id === chosen);
   return (
     <div className={styles.stack} data-testid="quote-view">
       <div className={styles.summary}>
@@ -75,6 +78,11 @@ export function QuoteView({
             <Rooms doc={doc} />
             <Totals doc={doc} />
             <Options doc={doc} chosen={chosen} onChoose={onChoose} />
+            {onChoose && picked ? (
+              <p role="status">
+                <strong>{Q.toAgree(picked.total.display)}</strong>
+              </p>
+            ) : null}
             <Stages doc={doc} optionId={option} />
             {[
               [Q.paymentTerms, doc.payment_terms],
@@ -238,6 +246,29 @@ function Options({
   );
 }
 
+/** What accepting with this option agrees, shown in the confirmation before it is given. */
+export function AgreedAmounts({ doc, optionId }: { doc: QuoteDocument; optionId: string | null }) {
+  const agreed = agreedPreview(doc, optionId);
+  if (!agreed) return null;
+  return (
+    <div className={styles.tight} data-testid="agreed-amounts">
+      <p>
+        <strong>{Q.toAgree(agreed.amount.display)}</strong>
+      </p>
+      {agreed.stages.length > 0 ? (
+        <ol className={styles.rows} aria-label={Q.milestones}>
+          {agreed.stages.map((m, i) => (
+            <li key={`${i}-${m.title}`} className={styles.row}>
+              <span>{m.title}</span>
+              <span>{m.amount.display}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </div>
+  );
+}
+
 function Stages({ doc, optionId }: { doc: QuoteDocument; optionId: string | null }) {
   if (doc.milestones.length === 0) return null;
   const amounts = stageAmountsFor(doc, optionId);
@@ -246,6 +277,7 @@ function Stages({ doc, optionId }: { doc: QuoteDocument; optionId: string | null
     <div className={styles.tight}>
       <h3 className="t-title-3">{Q.milestones}</h3>
       {option ? <p className={styles.muted}>{Q.milestonesFor(option.title)}</p> : null}
+      {stagesOpen(doc, optionId) ? <p className={styles.muted}>{Q.stagesDepend}</p> : null}
       <ol className={styles.rows}>
         {doc.milestones.map((m, i) => (
           <li key={`${i}-${m.title}`} className={styles.row}>

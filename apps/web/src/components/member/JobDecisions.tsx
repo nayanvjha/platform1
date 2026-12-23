@@ -4,6 +4,7 @@ import {
   EstimateStaleness,
   IssueList,
   MilestoneList,
+  needsFeeOption,
   Project,
   QUOTE_BUILDER_WORDS,
   QUOTE_WORDS as Q,
@@ -32,7 +33,7 @@ import { inr } from '@/lib/project-record-admin';
 import { JobEstimate } from './JobEstimate';
 import { JobHub, JobStarted } from './JobHub';
 import { QuotePdfButton } from './ProQuotes';
-import { QuoteView } from './QuoteView';
+import { AgreedAmounts, QuoteView } from './QuoteView';
 import quoteStyles from './quote.module.css';
 import styles from './spine.module.css';
 
@@ -198,6 +199,8 @@ export function JobDecisions({
     }
     if (quotes && r.code === 'PROJECT_STATE' && r.details.reason === 'cancelled')
       return setError(Q.refused.cancelled);
+    if (r.code === 'VALIDATION_FAILED' && needsFeeOption(r.details))
+      return setError(Q.refused.fee_option_required);
     if (quotes && r.code === 'BLOCKED_TEXT') return setError(Q.reasonBlocked);
     if (r.code === 'ESTIMATE_STALE' && state.kind === 'ready') {
       close();
@@ -481,7 +484,9 @@ export function JobDecisions({
             C.estimate.accepted,
           );
         }}
-      />
+      >
+        {quote ? <AgreedAmounts doc={quote} optionId={option} /> : null}
+      </ApprovalSheet>
       <Dialog
         open={sheet?.kind === 'estimate-decline'}
         title={sheet?.kind === 'estimate-decline' ? C.estimate.declineTitle(sheet.version) : ''}

@@ -97,7 +97,7 @@ const quote = {
     total: m(n as number),
     stages: [m(n as number)],
   })),
-  milestones: [{ title: 'Start', amount: m(1180), planned_date: '2027-01-04' }],
+  milestones: [{ title: 'Start', amount: m(1180), planned_date: '2027-01-04', percent: 100 }],
   amount_in_words: '',
   payment_terms: '',
   terms: '',
@@ -172,19 +172,44 @@ const draw = async (props: object = { quotes: true, compare: true, jobStart: tru
 };
 
 describe('a quote on the job page (INT-05)', () => {
+  it('says in plain words that an option is needed when the server refuses without one', async () => {
+    await draw();
+    await press(host.querySelector<HTMLInputElement>(`input[value="${B}"]`));
+    await press(button(QUOTE_WORDS.accept, '[data-testid=decision-estimate]'));
+    memberFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      code: 'VALIDATION_FAILED',
+      details: { issues: [{ path: '$.fee_option_id', rule: 'fee_option_required' }] },
+    });
+    await press(button(QUOTE_WORDS.accept, 'dialog[open]'));
+    expect(host.querySelector('dialog[open]')!.textContent).toContain(
+      QUOTE_WORDS.refused.fee_option_required,
+    );
+  });
+
   it('is accepted only with a fee option chosen, and sends that option', async () => {
     await draw();
     const accept = () => button(QUOTE_WORDS.accept, '[data-testid=decision-estimate]')!;
     expect(accept().disabled).toBe(true);
     expect(host.querySelector('#quote-hold')?.textContent).toContain(QUOTE_WORDS.chooseOption);
     expect(host.textContent).toContain('Living room, total ₹1,000');
+    // No stage amount is shown as settled before an option is chosen.
+    const view = () => host.querySelector('[data-testid=quote-view]')!.textContent;
+    expect(view()).toContain(QUOTE_WORDS.stagesDepend);
+    expect(view()).toContain('100%');
     await press(host.querySelector<HTMLInputElement>(`input[value="${B}"]`));
+    expect(view()).not.toContain(QUOTE_WORDS.stagesDepend);
+    expect(view()).toContain(QUOTE_WORDS.toAgree('₹90'));
     expect(accept().disabled).toBe(false);
     expect(host.textContent).toContain('Amounts for Design and site');
     await press(accept());
     const sheet = host.querySelector('dialog[open]')!;
     expect(sheet.textContent).toContain(QUOTE_WORDS.acceptBody);
     expect(sheet.textContent).toContain('Option: Design and site, ₹90');
+    expect(sheet.querySelector('[data-testid=agreed-amounts]')?.textContent).toBe(
+      `${QUOTE_WORDS.toAgree('₹90')}Start₹90`,
+    );
     await press(button(QUOTE_WORDS.accept, 'dialog[open]'));
     expect(posts()[0]![0]).toBe(`/projects/${JOB}/estimates/1/accept`);
     expect(posts()[0]![2]!.body).toEqual({ version: 1, total_paise: 118000, fee_option_id: B });
