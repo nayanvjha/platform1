@@ -120,9 +120,18 @@ describe('AI images under review stay with their owner (D-ARD-20)', () => {
   });
 
   /** The run as a saved design needs it: a `room_redesigns` row on the project's photo. */
+  const asked = JSON.stringify({
+    description: 'Calmer',
+    style_id: null,
+    style_name: null,
+    budget: null,
+    keep: [],
+    area: null,
+    variations: 1,
+  });
   const asRedesign = (p: Awaited<ReturnType<typeof project>>) => h.db.sql`
     INSERT INTO room_redesigns (run_id, user_id, project_id, base_version, source_file_id, request)
-    SELECT ${p.runId}, ${ho.userId}, ${p.id}, 0, v.original_file_id, '{}'::jsonb
+    SELECT ${p.runId}, ${ho.userId}, ${p.id}, 0, v.original_file_id, ${asked}::jsonb
       FROM redesign_versions v WHERE v.id = ${p.v2}`;
   const inUse = async (projectId: string) =>
     (
