@@ -439,6 +439,20 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
              (SELECT id FROM professionals WHERE user_id = ${userId})`;
   await tx`DELETE FROM professional_complete_since WHERE professional_id IN
              (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // PT-09 (0399): what the person follows, and who follows them; the questions they asked with their
+  // answers, and every question asked of the erased professional, with their answer figures.
+  await tx`
+    DELETE FROM follows WHERE follower_user_id = ${userId}
+      OR (target_kind = 'professional' AND target_id IN
+            (SELECT id FROM professionals WHERE user_id = ${userId}))
+      OR (target_kind = 'board' AND target_id IN
+            (SELECT id FROM publications WHERE owner_user_id = ${userId}))`;
+  await tx`
+    DELETE FROM photo_questions WHERE asker_user_id = ${userId}
+      OR professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  await tx`
+    DELETE FROM professional_question_stats WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
   // HZ-10 (0272, 0302): a lead's private note, hand moves and stored figures. Both ways: what the
   // erased professional wrote, and what a professional wrote about the erased homeowner. The
   // conversation and the professional row stay, so no cascade fires.

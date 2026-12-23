@@ -1,9 +1,10 @@
-import { badgesSwitchOn, pipelineSwitchOn, type SqlRunner } from '@tatva/db';
+import { badgesSwitchOn, communitySwitchOn, pipelineSwitchOn, type SqlRunner } from '@tatva/db';
 import type { Queue } from 'bullmq';
 import type { Sql } from 'postgres';
 import { runnerOf } from '../media/portfolio-hook';
 import { SCHEDULE } from '../queues';
 import { LEAD_NUDGE_JOB } from './lead-nudge';
+import { FOLLOW_NOTICE_JOB, QUESTION_EXPIRY_JOB, QUESTION_EXPIRY_PATTERN } from './question-expiry';
 import { REPLY_METRICS_JOB } from './reply-metrics';
 import { TRUST_BADGES_JOB } from './trust-badges';
 import {
@@ -13,7 +14,7 @@ import {
 } from './weekly-job-update';
 
 /**
- * HZ-10, HZ-11: a scheduler lives in Valkey and outlasts the worker that made it, so these
+ * HZ-10, HZ-11, PT-09: a scheduler lives in Valkey and outlasts the worker that made it, so these
  * schedules exist only while their switch is on. Off removes them and their next job: nothing is
  * queued under those names, and an older worker (which throws `unknown job`) sees none. Not a job
  * of its own, for the same reason.
@@ -33,6 +34,14 @@ const SWITCHED: {
   },
   { isOn: badgesSwitchOn, jobs: [[TRUST_BADGES_JOB, SCHEDULE.daily]] },
   { isOn: jobStartSwitchOn, jobs: [[WEEKLY_JOB_UPDATE_JOB, WEEKLY_JOB_UPDATE_PATTERN]] },
+  {
+    isOn: (run) => communitySwitchOn(run, 'mvx_photo_questions'),
+    jobs: [[QUESTION_EXPIRY_JOB, QUESTION_EXPIRY_PATTERN]],
+  },
+  {
+    isOn: (run) => communitySwitchOn(run, 'mvx_community_follows'),
+    jobs: [[FOLLOW_NOTICE_JOB, SCHEDULE.hourly]],
+  },
 ];
 
 export async function syncPipelineSchedulers(sql: Sql, queue: Queue): Promise<void> {
