@@ -22,6 +22,7 @@ describe('route templates, not raw addresses', () => {
     expect(routeTemplate(`/studio/plan/shared/${token}`)).toBe('/studio/plan/shared/[token]');
     expect(routeTemplate(`/shared/design/${token}`)).toBe('/shared/design/[token]');
     expect(routeTemplate(`/shared/quote/${token}`)).toBe('/shared/quote/[token]');
+    expect(routeTemplate(`/shared/board/${token}`)).toBe('/shared/board/[token]');
     expect(routeTemplate(`/api/v1/quote-links/${token}`)).toBe('/api/v1/quote-links/[token]');
     expect(routeTemplate('/professionals/asha-rao-interiors')).toBe('/professionals/[slug]');
     expect(routeTemplate('/projects/0b2f1c5e-8a1d-4c39-9f0e-2d6c3a1b4e5f?tab=plans#x')).toBe(
