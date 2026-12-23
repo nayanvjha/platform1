@@ -18,7 +18,7 @@ import { SearchField } from '../SearchField';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { ANYWHERE, FILTERS } from './copy';
-import { DirectoryFilters } from './DirectoryFilters';
+import { DirectoryFilters, SavedSearches } from './DirectoryFilters';
 import { NO_FILTERS, type Experience, type Filters, type LiveCount } from '@/lib/discovery';
 import { featureOn, useFeatures } from '@/lib/features';
 
@@ -265,7 +265,7 @@ export function FilterSheet({
           <Group title="Your pincode">
             <TextField
               label="Pincode"
-              placeholder="Six digits, for example 560034"
+              placeholder="Six digits, for example 122001"
               keyboardType="number-pad"
               maxLength={6}
               value={pin}
@@ -302,6 +302,10 @@ export function FilterSheet({
           ))}
         </View>
       </Group>
+
+      {v2 ? (
+        <SavedSearches visible={visible} draft={draft} onChange={onChange} signedIn={signedIn} />
+      ) : null}
     </BottomSheet>
   );
 }

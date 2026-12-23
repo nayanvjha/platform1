@@ -60,7 +60,10 @@ export const SHORTLIST_COPY = {
   title: 'Shortlist',
   add: 'Add to shortlist',
   added: 'On your shortlist',
-  addedToast: 'Added to your shortlist',
+  addedTo: (project: string) => `Added to the shortlist for ${project}`,
+  count: (n: number) => (n === 1 ? '1 professional' : `${n} professionals`),
+  signIn: 'Sign in to keep a shortlist',
+  viewList: 'View shortlist',
   view: 'View',
   undo: 'Undo',
   removed: 'Removed from your shortlist',
@@ -69,7 +72,8 @@ export const SHORTLIST_COPY = {
   savedTitle: 'Saved professionals',
   savedMoves:
     'Saved professionals move into your next project. People you invite to it can see them; only those who can edit it see the notes.',
-  savedEmpty: 'No saved professionals yet.',
+  savedEmpty:
+    'Nobody saved outside a project. People you shortlist for a project are on that project.',
   addSaved: 'Add to this shortlist',
   savedRemoved: 'Removed from saved',
   undoAdd: 'Added. Undo',
