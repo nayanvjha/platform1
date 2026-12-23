@@ -1,7 +1,7 @@
 import type { BoardInvitations, SharedWithMe } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { boardsApi } from '@/lib/boards';
 import { featureOn, useFeatures } from '@/lib/features';
@@ -67,6 +67,14 @@ export function BoardInvitationsScreen() {
       active = false;
     };
   }, [tick]);
+
+  // A notice tapped while this screen was already open brings the app back without opening it again.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') setTick((t) => t + 1);
+    });
+    return () => sub.remove();
+  }, []);
 
   async function answer(boardId: string, name: string, yes: boolean) {
     if (!yes && !me) return;
