@@ -453,6 +453,27 @@ describe('share links', () => {
     );
     const s = SharedCanvas.parse((await anon.get(`/shared/canvas/${c.token}`).expect(200)).body);
     expect(s.threads?.length).toBeGreaterThan(0);
+    await h.db.sql`
+      UPDATE canvas_comments SET mentions = ARRAY[${editor.userId}]::uuid[]
+       WHERE body IS NOT NULL AND thread_id IN (SELECT id FROM canvas_threads WHERE document_id = ${doc})`;
+    const read = async (get: typeof anon) =>
+      SharedCanvas.parse(
+        (await get.get(`/shared/canvas/${c.token}`).expect(200)).body,
+      ).threads!.flatMap((t) => t.comments);
+    const guest = await read(anon);
+    expect(guest.some((m) => m.author_name === 'Someone')).toBe(true);
+    expect(guest.every((m) => m.author_name === 'Someone' || m.author_name === null)).toBe(true);
+    expect(JSON.stringify(guest)).not.toContain(editor.userId);
+    const thread = SharedCanvas.parse(
+      (await anon.get(`/shared/canvas/${c.token}`).expect(200)).body,
+    ).threads!.find((t) => t.comments.some((m) => m.body !== null))!;
+    const answered = await as(stranger.token)
+      .post(`/shared/canvas/${c.token}/threads/${thread.id}/comments`, { body: 'Thank you' })
+      .expect(201);
+    expect(JSON.stringify(answered.body)).not.toContain(editor.userId);
+    const member = await read(as(stranger.token));
+    expect(member.some((m) => m.author_name && m.author_name !== 'Someone')).toBe(true);
+    expect(member.every((m) => m.mentions.length === 0)).toBe(true);
     await as(stranger.token)
       .post(`/shared/canvas/${c.token}/threads`, {
         anchor: { kind: 'point', x: 5, y: 5 },
