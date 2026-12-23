@@ -31,7 +31,7 @@ test.describe('Cannot fit (BF-170)', () => {
     expect(asked.length).toBeLessThanOrEqual(4);
     await makeDesigns(page);
 
-    const plan = page.locator('main[data-plan-area]');
+    const plan = page.locator('[data-plan-area]');
     const heading = plan.getByRole('heading', {
       name: 'Your plot is too small for everything you asked for',
     });

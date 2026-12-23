@@ -252,7 +252,7 @@ export function WorkspaceShell({
         </div>
       ) : null}
 
-      <main
+      <section
         id="ws-canvas"
         className={styles.canvas}
         aria-label={t('ws.canvas.label')}
@@ -261,7 +261,7 @@ export function WorkspaceShell({
       >
         {banner ? <div className={styles.notes}>{banner}</div> : <div />}
         {canvas}
-      </main>
+      </section>
 
       {context !== null ? (
         <>

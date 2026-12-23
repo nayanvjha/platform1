@@ -235,7 +235,7 @@ export async function makeDesigns(page: Page) {
 
 /** The option cards (one to three), after "Make my designs". */
 export async function optionCards(page: Page): Promise<Locator> {
-  const list = page.locator('main[data-plan-area]').getByRole('list', { name: 'Designs' });
+  const list = page.locator('[data-plan-area]').getByRole('list', { name: 'Designs' });
   await expect(list).toBeVisible({ timeout: 120_000 });
   return list.locator(':scope > li article');
 }

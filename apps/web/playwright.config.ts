@@ -74,7 +74,7 @@ if (ahsStaging) {
 const ahsStagingOut = ahsStaging
   ? stagingOut(process.env.AHS_STAGING_OUT, repoRootFrom(process.cwd()))
   : undefined;
-// UX-08: MEMBER_E2E=on turns on the member shell fixtures for member-shell.spec.ts only.
+// UX-08: MEMBER_E2E=on turns on the member shell fixtures for member-shell and returning-member only.
 const member = process.env.MEMBER_E2E === 'on';
 // PT-09: homes, follows and photo questions (community-questions.spec.ts).
 const community = process.env.COMMUNITY_E2E === 'on';

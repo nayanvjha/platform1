@@ -86,7 +86,7 @@ const card = (page: Page) => page.getByTestId('selected-thing-card');
 async function targets(page: Page, kind: 'room' | 'opening') {
   return page.locator(`main [data-kind="${kind}"]`).evaluateAll((els) => {
     const out: { x: number; y: number; id: string }[] = [];
-    const plan = document.querySelector('main main') ?? document.body;
+    const plan = document.querySelector('[data-plan-view]') ?? document.body;
     const box = plan.getBoundingClientRect();
     for (const el of els) {
       const r = el.getBoundingClientRect();

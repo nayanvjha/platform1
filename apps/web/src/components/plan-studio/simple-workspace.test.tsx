@@ -169,7 +169,7 @@ describe('the simple workspace (BF-060)', () => {
     expect(host.querySelector('[role="tablist"]')).toBeNull();
     expect(header().textContent).not.toMatch(/Tatva AI generated|User edited/);
     // Three regions: the top bar, the plan and the conversation.
-    expect(host.querySelector('main')).not.toBeNull();
+    expect(host.querySelector('[data-plan-view]')).not.toBeNull();
     expect(host.querySelector('section[data-layout]')).not.toBeNull();
     // "Read my plan as a list" stays under the plan; every top bar button shows words.
     expect(button('Read my plan as a list')).not.toBeNull();
@@ -329,7 +329,7 @@ describe('the simple workspace (BF-060)', () => {
     await wait(20);
     const panel = host.querySelector('[data-regenerate]')!;
     expect(panel.closest('section[data-layout]')).not.toBeNull();
-    expect(host.querySelector('main')!.contains(panel)).toBe(false);
+    expect(host.querySelector('[data-plan-view]')!.contains(panel)).toBe(false);
   });
 
   it('shows the empty-plan words when the design has no rooms', async () => {
