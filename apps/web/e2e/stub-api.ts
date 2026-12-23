@@ -1913,6 +1913,8 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
                 'mvx_board_collab',
                 'smc_nav_v3',
                 'ai_workspace',
+                // INT-08: Home continues where the member left off (returning-member.spec.ts).
+                'mvx_journey_notices',
               ].map((k) => [k, { state: 'on', missing: [] }]),
             ),
           },
