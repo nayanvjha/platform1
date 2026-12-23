@@ -1,4 +1,6 @@
 import {
+  type ConfirmDatesBody,
+  HomeProjectList,
   BrainPanel,
   EstimateExport,
   JobQuoteCompare,
@@ -38,6 +40,23 @@ export const quoteApi = {
     ),
   checklist: (jobId: string) =>
     api.request(`/projects/${enc(jobId)}/start-checklist`, {
+      schema: StartChecklist,
+      screenId: 'PR-01',
+    }),
+  /** The homeowner's own projects a job can go on, archived ones left out. */
+  projects: () =>
+    api.request('/home-projects?limit=50', { schema: HomeProjectList, screenId: 'PR-01' }),
+  linkProject: (jobId: string, homeProjectId: string) =>
+    api.request(`/projects/${enc(jobId)}/start-checklist/project`, {
+      method: 'POST',
+      body: { home_project_id: homeProjectId },
+      schema: StartChecklist,
+      screenId: 'PR-01',
+    }),
+  confirmDates: (jobId: string, milestones: ConfirmDatesBody['milestones']) =>
+    api.request(`/projects/${enc(jobId)}/start-checklist/dates`, {
+      method: 'POST',
+      body: { milestones },
       schema: StartChecklist,
       screenId: 'PR-01',
     }),

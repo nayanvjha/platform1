@@ -43,6 +43,8 @@ type State =
       kind: 'ready';
       project: Project;
       milestones: Milestone[];
+      /** The milestones could not be read, so "none" is not said. */
+      milestonesFailed: boolean;
       issues: ProjectIssue[];
       /** MVP-T28: has the plan changed since the waiting version was filled from it? */
       planStale: EstimateStaleness | null;
@@ -146,6 +148,7 @@ export function JobDecisions({
       kind: 'ready',
       project: p.data,
       milestones: m.ok ? m.data.data : [],
+      milestonesFailed: !m.ok,
       issues: i.ok ? i.data.data : [],
       planStale: st?.ok ? st.data : null,
       quote: q?.ok ? q.data : null,
@@ -440,7 +443,13 @@ export function JobDecisions({
         ) : null}
       </section>
       {jobStart && project.accepted_estimate_version && project.my_side === 'homeowner' ? (
-        <JobStarted jobId={jobId} refresh={refresh} />
+        <JobStarted
+          jobId={jobId}
+          refresh={refresh}
+          chatId={project.conversation_id}
+          onStale={() => void load()}
+          milestones={state.milestonesFailed ? null : state.milestones}
+        />
       ) : null}
       {jobStart && project.accepted_estimate_version ? (
         <>

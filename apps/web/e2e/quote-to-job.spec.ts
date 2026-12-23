@@ -150,7 +150,14 @@ const fact = (key: string, text: string, evidence = 'project_provided', kind = '
 });
 
 async function route(page: Page) {
-  const s = { accepted: false, sent: false, settled: false, calls: [] as string[] };
+  const s = {
+    accepted: false,
+    sent: false,
+    settled: false,
+    /** The job is on no project yet. */
+    loose: false,
+    calls: [] as string[],
+  };
   await page.route('**/api/v1/**', async (r) => {
     const u = new URL(r.request().url());
     const p = u.pathname.replace('/api/v1', '');
@@ -218,10 +225,25 @@ async function route(page: Page) {
       case `${j}/estimates/1/accept`:
         s.accepted = true;
         return json(project);
+      case '/home-projects': {
+        const home = { id: PID, name: 'Our flat', archived: false, plan_count: 0, cover: null };
+        return r.request().method() === 'POST'
+          ? json({
+              ...home,
+              updated_at: T,
+              brief: null,
+              requirements: null,
+              design: null,
+              plans: [],
+            })
+          : json({ items: [{ ...home, updated_at: T }], next_cursor: null });
+      }
+      case `${j}/start-checklist/project`:
       case `${j}/start-checklist`:
+        if (p.endsWith('/project')) s.loose = false;
         return json({
           job_id: JOB,
-          home_project_id: PID,
+          home_project_id: s.loose ? null : PID,
           quote_number: 'QT/2026-27/0004',
           version: 1,
           total: m(236_320),
@@ -427,6 +449,36 @@ test('a quote is accepted once with its fee option, and the job starts', async (
   await expect(page.getByTestId('quote-view')).toContainText(Q.chosen);
   // QX-5: records only.
   await expect(page.getByRole('button', { name: /\bpay\b/i })).toHaveCount(0);
+});
+
+test('a job on no project asks for one, and the dates can be confirmed', async ({ page }, info) => {
+  const s = await route(page);
+  s.accepted = true;
+  s.loose = true;
+  await page.goto(`${BASE}/projects/${PID}/jobs/${JOB}`);
+  const list = page.getByTestId('start-checklist');
+  await expect(list).toContainText(J.linkFirst);
+  await list
+    .getByRole('button', { name: new RegExp(`^${J.linkChoose}`) })
+    .first()
+    .click();
+  const form = page.getByTestId('link-project');
+  await expect(form).toContainText(J.linkShows);
+  await form.getByLabel(J.linkTitle).selectOption('new');
+  await form.getByLabel(J.linkNewName).fill('Our flat');
+  await expectReadable(page);
+  await noSideScroll(page);
+  await shot(page, 'job-link', info.project.name);
+  await form.getByRole('button', { name: J.linkCreate }).click();
+  await expect(form).toHaveCount(0);
+  await expect(list).not.toContainText(J.linkFirst);
+  expect(s.calls).toContain(
+    `POST /projects/${JOB}/start-checklist/project {"home_project_id":"${PID}"}`,
+  );
+  await list.getByRole('button', { name: J.dates }).click();
+  await expect(page.getByTestId('job-dates')).toContainText('4 Jan');
+  await noSideScroll(page);
+  await shot(page, 'job-dates', info.project.name);
 });
 
 test('two quotes are compared in words, with none called best', async ({ page }, info) => {

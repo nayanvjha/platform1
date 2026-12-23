@@ -14,7 +14,7 @@ import { useIsOffline } from '@/lib/connection';
 import { useLoad } from '@/lib/design';
 import { inr } from '@/lib/project-record';
 import { jobHref, projectHref } from '@/lib/project-routes';
-import { requestPermission } from '@/lib/push';
+import { permission, requestPermission } from '@/lib/push';
 import { quoteApi } from '@/lib/quotes';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { color, size, space } from '@/theme';
@@ -29,6 +29,7 @@ import { PushedScreen } from '../PushedScreen';
 import { DeniedPanel, ErrorState, OfflineLine, Skeleton } from '../states/StateKit';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { DatesSheet, LinkProjectSheet } from './JobStartSheets';
 
 /** A project step's title holds 120 characters; the note is what is left after its first words. */
 const NOTE_MAX = 120 - SITE_VISIT_STEP_PREFIX.length;
@@ -96,6 +97,8 @@ export function JobStartedScreen({ id }: { id: string }) {
         <Checklist
           key={s.items.map((i) => i.done).join()}
           s={s}
+          stages={stages.data ? list : null}
+          onStages={stages.reload}
           offline={offline}
           onChange={start.setData}
           onReload={start.reload}
@@ -144,7 +147,7 @@ export function JobStartedScreen({ id }: { id: string }) {
         </Text>
         {s.people.map((p) => (
           <Text key={p.role} variant="body">
-            {`${p.name}, ${p.role === 'you' ? J.you.toLowerCase() : J.professional.toLowerCase()}`}
+            {p.role === 'you' ? J.you : `${p.name}, ${J.professional.toLowerCase()}`}
           </Text>
         ))}
       </View>
@@ -154,11 +157,16 @@ export function JobStartedScreen({ id }: { id: string }) {
 
 function Checklist({
   s,
+  stages,
+  onStages,
   offline,
   onChange,
   onReload,
 }: {
   s: StartChecklist;
+  /** The job's milestones; null until they are read. */
+  stages: readonly Milestone[] | null;
+  onStages: () => void;
   offline: boolean;
   onChange: (next: StartChecklist) => void;
   onReload: () => void;
@@ -166,6 +174,7 @@ function Checklist({
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<'link' | 'dates' | null>(null);
   const home = s.home_project_id;
   const run = async (work: () => Promise<unknown>, words: (e: unknown) => string) => {
     if (busy) return;
@@ -182,16 +191,18 @@ function Checklist({
   const act = (key: StartChecklistKey) => {
     switch (key) {
       case 'confirm_start_date':
-        return router.push(jobHref(s.job_id, ['milestones']));
+        return setSheet('dates');
       case 'site_visit_note':
-        return setNote('');
+        return home ? setNote('') : setSheet('link');
       case 'invite_family':
-        return home ? router.push(projectHref(home, { view: 'files' })) : undefined;
+        return home ? router.push(projectHref(home, { view: 'files' })) : setSheet('link');
       case 'set_reminders':
         return void run(
           async () => {
-            const p = await requestPermission();
-            if (p === 'denied') await Linking.openSettings();
+            // Only a phone that will not ask again is sent to its settings. Saying "not now" is an
+            // answer, and the row stays to do.
+            if ((await permission()).status === 'denied') await Linking.openSettings();
+            else await requestPermission();
             onReload();
           },
           () => J.failed,
@@ -215,16 +226,19 @@ function Checklist({
         </Text>
       </View>
       {s.items.map((i) => {
-        // A job with no project of its own has nowhere to keep a note or invite family to.
-        const needsHome = i.key === 'site_visit_note' || i.key === 'invite_family';
-        const can = !i.done && !offline && !busy && (!needsHome || home !== null);
+        // A job on no project has nowhere to keep a note or invite family to: the row asks for one.
+        const needsHome =
+          home === null && (i.key === 'site_visit_note' || i.key === 'invite_family');
+        const can =
+          !i.done && !offline && !busy && (i.key !== 'confirm_start_date' || stages !== null);
+        const open = needsHome ? J.linkFirst : J.open;
         return (
           <ListRow
             key={i.key}
             icon={i.done ? 'status-success' : 'status-not-started'}
             title={i.label}
-            supporting={i.done ? J.done : offline ? J.offline : J.open}
-            accessibilityLabel={`${i.label}. ${i.done ? J.done : J.open}`}
+            supporting={i.done ? J.done : offline ? J.offline : open}
+            accessibilityLabel={`${i.label}. ${i.done ? J.done : open}`}
             onPress={can ? () => act(i.key) : undefined}
             testID={`start-${i.key}`}
           />
@@ -250,6 +264,30 @@ function Checklist({
       <Text variant="caption" tone="tertiary">
         {J.hideHelp}
       </Text>
+      {sheet === 'link' ? (
+        <LinkProjectSheet
+          jobId={s.job_id}
+          offline={offline}
+          onClose={() => setSheet(null)}
+          onLinked={(next) => {
+            setSheet(null);
+            onChange(next);
+          }}
+        />
+      ) : null}
+      {sheet === 'dates' && stages ? (
+        <DatesSheet
+          jobId={s.job_id}
+          stages={stages}
+          offline={offline}
+          onClose={() => setSheet(null)}
+          onStale={onStages}
+          onConfirmed={(next) => {
+            setSheet(null);
+            onChange(next);
+          }}
+        />
+      ) : null}
       <BottomSheet
         visible={note !== null}
         onClose={() => {

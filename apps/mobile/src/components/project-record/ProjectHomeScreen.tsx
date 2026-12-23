@@ -337,6 +337,7 @@ export function ProjectHomeScreen({
               first={i === 0}
               label={copy.HOME_SCREEN.estimateVersion(e.version)}
               total={totalOf(e)}
+              plus={feeOpen(e)}
               caption={feeOpen(e) ? `${captionOf(e)}. ${QUOTE_WORDS.plusFee}` : captionOf(e)}
               onPress={() => openVersion(e)}
             />
@@ -355,6 +356,7 @@ export function ProjectHomeScreen({
                 first={i === 0}
                 label={copy.HOME_SCREEN.estimateVersion(e.version)}
                 total={totalOf(e)}
+                plus={feeOpen(e)}
                 caption={feeOpen(e) ? `${captionOf(e)}. ${QUOTE_WORDS.plusFee}` : captionOf(e)}
                 onPress={() => openVersion(e)}
               />
@@ -695,7 +697,9 @@ function needsStrip(
         tone="warning"
         icon="file-edit"
         title={copy.HOME_SCREEN.needsChangeTitle(first)}
-        message={HOME_SCREEN.needsChangeBody(inr(current.total_paise))}
+        message={(current.fee_options
+          ? HOME_SCREEN.needsChangeFeeBody
+          : HOME_SCREEN.needsChangeBody)(inr(current.total_paise))}
         action={
           <Button
             label={HOME_SCREEN.seeChanges}

@@ -139,8 +139,16 @@ const WHAT: Record<ProjectEventKind, (i: ProjectActivityItem) => string> = {
   project_closed: () => 'closed the project',
 };
 
+const QUOTE_KINDS: ReadonlySet<ProjectEventKind> = new Set([
+  'project_proposed',
+  'estimate_sent',
+  'change_sent',
+  'estimate_accepted',
+  'estimate_declined',
+]);
+
 /** The row's sentence: "Ankit sent a new estimate, version 2". */
-export function activityText(item: ProjectActivityItem, jobs = false): string {
+export function activityText(item: ProjectActivityItem, jobs = false, quotes = false): string {
   // INT-06: the weekly line, counted from the job's records. Nobody wrote it.
   if (item.summary) return `${JOB_START_WORDS.weeklySource}: ${item.summary}`;
   // Only the fixed words change: a milestone or snag title a person typed is left as it is.
@@ -148,5 +156,8 @@ export function activityText(item: ProjectActivityItem, jobs = false): string {
   const word = (text: string) =>
     jobs && (own || item.kind === 'project_updated') ? text.replace(/\bproject\b/, 'job') : text;
   if (item.kind === 'project_cancelled' && !item.actor) return word('The project was cancelled');
-  return word(`${actorOf(item)} ${WHAT[item.kind](item)}`);
+  // INT-05: one word for the document everywhere while `quotation_studio` is on.
+  const what = WHAT[item.kind](item);
+  const named = QUOTE_KINDS.has(item.kind) && quotes ? what.replace(/\bestimate\b/, 'quote') : what;
+  return word(`${actorOf(item)} ${named}`);
 }

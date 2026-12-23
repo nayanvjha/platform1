@@ -48,7 +48,7 @@ export function JobBreadcrumb({
           {words.unlinked}
         </Text>
       ) : null}
-      {owner && projectName !== undefined ? (
+      {owner && projectName ? (
         <Icon name="chevron-right" size={size.iconSm} color={color.textSecondary} />
       ) : null}
       <Text variant="small" tone="secondary" style={styles.job}>
