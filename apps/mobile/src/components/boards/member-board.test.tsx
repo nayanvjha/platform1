@@ -158,6 +158,20 @@ describe('MemberBoardScreen (PT-05)', () => {
     expect(screen.getByText('You can view this board')).toBeTruthy();
   });
 
+  it('a commenter is told the truth: they can view; the owner has no Leave button', async () => {
+    route('commenter');
+    await show();
+    expect(screen.getByTestId('member-board-role').props.children).toBe(
+      "Asha Iyer's board. You can view this board.",
+    );
+    expect(screen.getByTestId('member-board-leave')).toBeTruthy();
+    screen.unmount();
+    route('owner');
+    await show();
+    expect(screen.queryByTestId('member-board-leave')).toBeNull();
+    expect(screen.getByText('This is your board.')).toBeTruthy();
+  });
+
   it('a removed member reads a neutral line with no board name', async () => {
     mockRequest.mockRejectedValue(new ApiError('BOARD_NOT_FOUND', 404, 'req-1'));
     await show();

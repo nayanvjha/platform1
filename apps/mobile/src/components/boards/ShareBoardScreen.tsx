@@ -312,9 +312,12 @@ export function ShareBoardScreen({ id }: { id: string }) {
       }
     >
       <View style={styles.body}>
-        <Text variant="small" tone="secondary">
-          {status}
-        </Text>
+        {/* PT-05: with people on the board, "Who can see this board" below says it. */}
+        {collab && shares.length === 0 ? null : (
+          <Text variant="small" tone="secondary">
+            {status}
+          </Text>
+        )}
         {collab ? (
           <BoardPeople
             boardId={id}

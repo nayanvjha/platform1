@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTabTop } from '@/lib/tab-top';
 import { color, size, space } from '@/theme';
 import { AppBar, type AppBarProps } from './AppBar';
 import { Text } from './Text';
@@ -23,6 +24,7 @@ export function Screen({
   refreshing,
   onRefresh,
   refreshDisabled = false,
+  tab,
 }: {
   title: string;
   /** H-10 sets its greeting in display type (70.1); every other root screen keeps title-1. */
@@ -42,12 +44,16 @@ export function Screen({
    * gone. Keep `onRefresh` constant and use this instead.
    */
   refreshDisabled?: boolean;
+  /** A tab's root page: its route name, so pressing that tab again goes back to the top. */
+  tab?: string;
 }) {
+  const top = useTabTop(tab);
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       {appBar ? <AppBar {...appBar} /> : null}
       {banner}
       <ScrollView
+        ref={top}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         refreshControl={

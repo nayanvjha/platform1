@@ -15,6 +15,7 @@ import CanvasTab from '@/app/(tabs)/canvas';
 import TabsLayout from '@/app/(tabs)/_layout';
 import { AiPictureOwner, clearAiPictures } from '@/components/boards/AiPicture';
 import { BoardDetailScreen } from '@/components/boards/BoardDetailScreen';
+import { resetFeatures } from '@/lib/features';
 import { BoardEditor } from '@/components/boards/BoardEditor';
 import { MyBoards } from '@/components/boards/MyBoards';
 import { ShareBoardScreen } from '@/components/boards/ShareBoardScreen';
@@ -973,6 +974,32 @@ describe('B-05 Share a board', () => {
     // Link sharing waits for OD-12: no section and no dead control (A3-D4).
     expect(screen.queryByText('View-only link')).toBeNull();
     expect(screen.queryByLabelText('Create view-only link')).toBeNull();
+  });
+
+  it('PT-05: with people invited, neither the share page nor the edit page says "Only you"', async () => {
+    resetFeatures();
+    routes['GET /app/features'] = () => ({
+      flags: { mvx_board_collab: { state: 'on', missing: [] } },
+    });
+    routes[`GET /boards/${B1}/privacy`] = () => ({
+      board_id: B1,
+      privacy: 'collaborative',
+      link_expires_at: null,
+    });
+    routes[`GET /boards/${B1}/members`] = () => ({
+      board_id: B1,
+      viewer_role: 'owner',
+      members: [],
+    });
+    shareRoutes([conversation(1)]);
+    await show(<ShareBoardScreen id={B1} />);
+    expect(await screen.findByText('Only the people you invite.')).toBeTruthy();
+    expect(screen.queryByText(/Only you/)).toBeNull();
+    screen.unmount();
+    await show(<BoardEditor boardId={B1} />);
+    expect(await screen.findByText('Only the people you invite.')).toBeTruthy();
+    expect(screen.queryByText(/Only you/)).toBeNull();
+    resetFeatures();
   });
 
   it('sends with an optional message and confirms', async () => {
