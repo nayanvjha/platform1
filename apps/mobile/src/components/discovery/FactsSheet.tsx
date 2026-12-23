@@ -55,7 +55,9 @@ export function FactsSheet({
       ) : (
         <View style={styles.body}>
           <Text variant="body" tone="secondary">
-            {FACTS.intro(firstName, verifiedMonth)}
+            {state === 'ready' && rows.length === 0
+              ? FACTS.introNone(firstName, verifiedMonth)
+              : FACTS.intro(firstName, verifiedMonth)}
           </Text>
           {state === 'loading' ? (
             <View
