@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import {
   JobQuoteCompare,
   QUOTE_WORDS,
@@ -121,8 +121,8 @@ const doc = (over: Partial<QuoteDocument> = {}): QuoteDocument =>
       },
     ].map((o) => ({ ...o, scope: '', deliverables: '', exclusions: '', fee: o.total, tax: m(0) })),
     milestones: [
-      { title: 'Start', amount: m(58_528), planned_date: '2027-01-04' },
-      { title: 'Finish', amount: m(87_792), planned_date: '2027-02-04' },
+      { title: 'Start', amount: m(58_528), percent: 40, planned_date: '2027-01-04' },
+      { title: 'Finish', amount: m(87_792), percent: 60, planned_date: '2027-02-04' },
     ],
     amount_in_words: '',
     payment_terms: '',
@@ -172,13 +172,22 @@ describe('the quote (INT-05 FR-6, FR-8)', () => {
     const accept = () => screen.getByRole('button', { name: 'Accept this quote' });
     expect(isDisabled(accept())).toBe(true);
     expect(screen.getByText(QUOTE_WORDS.chooseOption)).toBeTruthy();
-    expect(screen.getByLabelText('Start, ₹58,528')).toBeTruthy();
+    // No stage amount is shown as settled before an option is chosen.
+    expect(screen.getByLabelText('Start, 40%')).toBeTruthy();
+    expect(screen.queryByLabelText('Start, ₹58,528')).toBeNull();
+    expect(screen.getByText(QUOTE_WORDS.stagesDepend)).toBeTruthy();
     fireEvent.press(screen.getByRole('radio', { name: 'Design and site, ₹90,000' }));
     expect(screen.getByLabelText('Start, ₹36,000')).toBeTruthy();
+    expect(screen.queryByText(QUOTE_WORDS.stagesDepend)).toBeNull();
+    expect(screen.getByText(QUOTE_WORDS.toAgree('₹90,000'))).toBeTruthy();
     expect(isDisabled(accept())).toBe(false);
     fireEvent.press(accept());
     expect(screen.getByText(QUOTE_WORDS.acceptBody)).toBeTruthy();
     expect(screen.getByText('Option: Design and site, ₹90,000')).toBeTruthy();
+    const agreed = within(screen.getByTestId('agreed-amounts'));
+    expect(agreed.getByText(QUOTE_WORDS.toAgree('₹90,000'))).toBeTruthy();
+    expect(agreed.getByLabelText('Start, ₹36,000')).toBeTruthy();
+    expect(agreed.getByLabelText('Finish, ₹54,000')).toBeTruthy();
     fireEvent.press(screen.getByTestId('accept-confirm'));
     fireEvent.press(screen.getByTestId('accept-confirm'));
     await flush();
@@ -189,6 +198,25 @@ describe('the quote (INT-05 FR-6, FR-8)', () => {
       fee_option_id: B,
     });
     expect(router.push).toHaveBeenCalledWith(`/record/${PID}/started`);
+  });
+
+  it('says an option is needed when the server refuses without one', async () => {
+    const answer = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, o) =>
+      path.endsWith('/accept')
+        ? Promise.reject(
+            new ApiError('VALIDATION_FAILED', 400, 'r1', {
+              issues: [{ path: '$.fee_option_id', rule: 'fee_option_required' }],
+            }),
+          )
+        : answer(path, o),
+    );
+    await show();
+    fireEvent.press(screen.getByRole('radio', { name: 'Design and site, ₹90,000' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Accept this quote' }));
+    fireEvent.press(screen.getByTestId('accept-confirm'));
+    await flush();
+    expect(screen.getByText(QUOTE_WORDS.refused.fee_option_required)).toBeTruthy();
   });
 
   it('lists the items to buy, and opens Compare with this quote chosen', async () => {

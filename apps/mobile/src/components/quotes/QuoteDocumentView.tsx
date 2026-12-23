@@ -1,7 +1,9 @@
 import {
   QUOTE_WORDS as Q,
   shoppingList,
+  agreedPreview,
   stageAmountsFor,
+  stagesOpen,
   type Money,
   type QuoteDocument,
 } from '@tatva/contracts';
@@ -216,6 +218,20 @@ export function FeeOptions({
   );
 }
 
+/** What accepting with this option agrees, shown in the confirmation before it is given. */
+export function AgreedAmounts({ doc, optionId }: { doc: QuoteDocument; optionId: string | null }) {
+  const agreed = agreedPreview(doc, optionId);
+  if (!agreed) return null;
+  return (
+    <View style={styles.section} testID="agreed-amounts">
+      <Text variant="label">{Q.toAgree(agreed.amount.display)}</Text>
+      {agreed.stages.map((m, i) => (
+        <AmountRow key={`${i}-${m.title}`} label={m.title} value={m.amount.display} />
+      ))}
+    </View>
+  );
+}
+
 function Stages({ doc, optionId }: { doc: QuoteDocument; optionId: string | null }) {
   if (doc.milestones.length === 0) return null;
   const amounts = stageAmountsFor(doc, optionId);
@@ -228,6 +244,11 @@ function Stages({ doc, optionId }: { doc: QuoteDocument; optionId: string | null
       {option ? (
         <Text variant="small" tone="secondary">
           {Q.milestonesFor(option.title)}
+        </Text>
+      ) : null}
+      {stagesOpen(doc, optionId) ? (
+        <Text variant="small" tone="secondary">
+          {Q.stagesDepend}
         </Text>
       ) : null}
       {doc.milestones.map((m, i) => (
@@ -272,12 +293,18 @@ export function QuoteDocumentView({
   onChoose?: (id: string) => void;
 }) {
   const option = doc.chosen_fee_option_id ?? chosen;
+  const picked = doc.fee_options.find((o) => o.fee_option_id === chosen);
   return (
     <View style={styles.doc} testID="quote-document">
       <QuoteSummary doc={doc} name={name} />
       <Rooms doc={doc} />
       <Totals doc={doc} />
       <FeeOptions doc={doc} chosen={chosen} onChoose={onChoose} />
+      {onChoose && picked ? (
+        <Text variant="label" accessibilityLiveRegion="polite">
+          {Q.toAgree(picked.total.display)}
+        </Text>
+      ) : null}
       <Stages doc={doc} optionId={option} />
       <Words title={Q.paymentTerms} body={doc.payment_terms} />
       <Words title={Q.terms} body={doc.terms} />

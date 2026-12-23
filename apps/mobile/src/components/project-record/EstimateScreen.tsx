@@ -18,7 +18,11 @@ import { requestComposerText } from '@/components/messaging/Composer';
 import { Dialog, useToast } from '@/components/Overlays';
 import { OverflowMenu } from '@/components/safety/OverflowMenu';
 import { Banner, ErrorState, Skeleton } from '@/components/States';
-import { QuoteDocumentView, ShoppingList } from '@/components/quotes/QuoteDocumentView';
+import {
+  AgreedAmounts,
+  QuoteDocumentView,
+  ShoppingList,
+} from '@/components/quotes/QuoteDocumentView';
 import { QuoteShareActions } from '@/components/quotes/QuoteShareActions';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
@@ -276,6 +280,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         reload();
       } else if (problem.kind === 'state' && problem.reason === 'cancelled')
         setError(QUOTE_WORDS.refused.cancelled);
+      else if (problem.kind === 'fee_option') setError(QUOTE_WORDS.refused.fee_option_required);
       else if (
         problem.kind === 'stale' &&
         err instanceof ApiError &&
@@ -603,6 +608,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
             {QUOTE_WORDS.acceptOption(chosen.title, chosen.total.display)}
           </Text>
         ) : null}
+        {quote ? <AgreedAmounts doc={quote} optionId={option} /> : null}
       </AcceptSheet>
       <OverflowMenu
         visible={menu}

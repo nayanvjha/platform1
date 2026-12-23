@@ -3,6 +3,7 @@ import {
   Estimate,
   EstimateDiff,
   EstimateList,
+  needsFeeOption,
   Project,
   ProjectList,
   QUOTATION_UNIT_LABEL,
@@ -196,6 +197,8 @@ export type RecordProblem =
   | { kind: 'state'; reason: string }
   | { kind: 'incomplete'; reason: 'empty' | 'unpriced' | 'change_reason'; lineNos: number[] }
   | { kind: 'rate_limited' }
+  /** INT-06: the quote has fee options and none was chosen. */
+  | { kind: 'fee_option' }
   | { kind: 'failed' };
 
 export function recordProblemOf(err: unknown): RecordProblem {
@@ -221,6 +224,8 @@ export function recordProblemOf(err: unknown): RecordProblem {
     }
     case 'RATE_LIMITED':
       return { kind: 'rate_limited' };
+    case 'VALIDATION_FAILED':
+      return needsFeeOption(d) ? { kind: 'fee_option' } : { kind: 'failed' };
     default:
       return { kind: 'failed' };
   }

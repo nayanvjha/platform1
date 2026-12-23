@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
-import { diffEstimates, type Estimate, type Project } from '@tatva/contracts';
+import { diffEstimates, QUOTE_WORDS, type Estimate, type Project } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
@@ -104,6 +104,23 @@ describe('PR-03 changes to accept', () => {
     expect(screen.getByText('3 lines as before')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Accept changes' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ask for changes' })).toBeTruthy();
+  });
+
+  it('a new version with fee options is opened as a quote, to choose one (INT-06)', async () => {
+    accept = () =>
+      Promise.reject(
+        new ApiError('VALIDATION_FAILED', 400, 'r1', {
+          issues: [{ path: '$.fee_option_id', rule: 'fee_option_required' }],
+        }),
+      );
+    await show();
+    fireEvent.press(screen.getByRole('button', { name: 'Accept changes' }));
+    fireEvent.press(screen.getByTestId('accept-confirm'));
+    await flush();
+    expect(screen.getByText(QUOTE_WORDS.refused.fee_option_required)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Accept changes' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: QUOTE_WORDS.open }));
+    expect(router.replace).toHaveBeenCalledWith(`/record/${PID}/estimate/2`);
   });
 
   it('Accept sheet: the same fixed line; accepting carries version 2 and its total', async () => {
