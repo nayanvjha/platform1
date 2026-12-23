@@ -103,6 +103,30 @@ export function ntf12Rejected(reasonText: string): SharedInAppCopy {
   );
 }
 
+/** Where a professional sees every claim, its state and the reason (HZ-03). */
+export const CLAIMS_LINK = '/pro/claims';
+
+/**
+ * NTF-64, in-app only (HZ-03, PROPOSED): staff decided one claim. It never repeats the claim's words
+ * or the reason: both are on the claims screen, and a notice outlives an erased claim.
+ */
+export function ntf64ClaimDecided(decision: 'verified' | 'rejected'): SharedInAppCopy {
+  return {
+    ...professional(
+      'NTF-64',
+      'high',
+      decision === 'verified'
+        ? 'We checked a claim on your profile and verified it.'
+        : 'We could not verify a claim on your profile. Open your claims to see why.',
+    ),
+    deepLink: CLAIMS_LINK,
+  };
+}
+
+/** One notice per decision: a claim sent again and decided again tells the professional again. */
+export const ntf64DedupeKey = (claimId: string, decidedAt: Date) =>
+  `ntf64:${claimId}:${decidedAt.getTime()}`;
+
 /** NTF-13: verification paused by the CLI revoke (11 in-app copy). */
 export function ntf13Revoked(revocationCode: string): SharedInAppCopy {
   const reason = REVOCATION_REASON_TEXT[revocationCode] ?? REVIEW_BY_TEAM;

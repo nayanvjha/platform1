@@ -745,6 +745,8 @@ export const MODERATION_REASON_TEXT: Readonly<Record<string, string>> = {
   copyright: 'a copyright complaint',
   inappropriate: 'content that does not follow our rules',
   unsafe_image: 'an image that does not follow our rules',
+  // PROPOSED
+  privacy: "a report that it shows someone's home or details",
   fake_identity: 'concerns about the identity on the account',
   copyright_repeat: 'repeated copyright complaints',
   fraud_suspected: 'a suspected fraud',

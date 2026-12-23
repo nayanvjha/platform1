@@ -191,6 +191,7 @@ describe('people search helpers (ADM-04 frames)', () => {
 describe('member-facing reason words (12 §5.5)', () => {
   it('never shows a code and falls back to a neutral phrase', () => {
     expect(reasonText('copyright_repeat')).toBe('repeated copyright complaints');
+    expect(reasonText('privacy')).toBe("a report that it shows someone's home or details");
     expect(reasonText('unknown_code')).toBe('a review by our team');
     for (const code of ['spam', 'abuse', 'fake', 'fake_identity', 'other']) {
       expect(reasonText(code)).not.toMatch(/_|banned|violation/);
