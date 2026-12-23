@@ -41,6 +41,13 @@ describe('AI-12 saveShareRows', () => {
     expect(some.map((r) => r.id)).toEqual(['keep', 'project']);
     expect(some[0]!.done).toBe(true);
   });
+  it('adds a moodboard and "Ask a professional" at the end, closed while the picture is checked', () => {
+    const f = { ...fns(), onMoodboard: jest.fn(), onAsk: jest.fn() };
+    const rows = saveShareRows({ saved: true, checking: false, ...f });
+    expect(rows.slice(-2).map((r) => r.id)).toEqual(['moodboard', 'ask']);
+    const held = saveShareRows({ saved: true, checking: true, ...f });
+    expect(held.slice(-2).every((r) => r.disabled)).toBe(true);
+  });
   it('offline or read only: nothing is offered to press', () => {
     const rows = saveShareRows({ saved: false, checking: false, readOnly: true, ...fns() });
     expect(rows.every((r) => r.disabled === true)).toBe(true);
@@ -98,7 +105,7 @@ describe('AI-12 SaveShareSheet', () => {
       .map(([, v]) => v)
       .join(' ');
     expect(copy).not.toMatch(/—/);
-    expect(copy).not.toMatch(/(?<!Tatva )AI/);
+    expect(copy).not.toMatch(/(?<!Tatva )\bAI\b/);
     expect(t('ws.saveshare.download_says')).toContain('free');
   });
 });

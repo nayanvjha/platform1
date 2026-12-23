@@ -208,7 +208,9 @@ export class RedesignSharesService {
   ): Promise<RedesignShareCreated> {
     await this.assertOn();
     const me = actor.userId;
-    const days = REDESIGN_SHARE_EXPIRY_DAYS[body.expiry ?? '30_days'];
+    if (body.expires_in_days && !(await this.features.isOn('mvx_ai_save_share')))
+      throw new ApiError('FEATURE_OFF');
+    const days = body.expires_in_days ?? REDESIGN_SHARE_EXPIRY_DAYS[body.expiry ?? '30_days'];
     return this.db.transaction(async (tx) => {
       const version = await this.ownVersion(tx, me, versionId, true);
       assertAiOutputReleasable(version.file_purpose, version.file_moderation);

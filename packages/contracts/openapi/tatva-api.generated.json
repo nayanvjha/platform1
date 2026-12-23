@@ -117002,6 +117002,28 @@
                       "30_days"
                     ],
                     "default": "30_days"
+                  },
+                  "expires_in_days": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          1
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          7
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          14
+                        ]
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false

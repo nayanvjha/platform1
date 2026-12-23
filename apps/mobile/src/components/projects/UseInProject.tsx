@@ -72,10 +72,13 @@ const takenRoom = (e: unknown): string | null =>
 export function UseInProject({
   versionId,
   disabledReason,
+  asConcept = false,
 }: {
   versionId: string;
   /** Why nothing can be pressed now: offline, or the picture is still being checked. */
   disabledReason: string | null;
+  /** AI-12 "Save to project": kept beside the room's chosen picture, never in its place. */
+  asConcept?: boolean;
 }) {
   const [target, setTarget] = useState<AiSelectionTarget | null>(null);
   const [mine, setMine] = useState<{ projectId: string; name: string; at: AiSelection } | null>(
@@ -116,9 +119,7 @@ export function UseInProject({
     setRooms(w.list.rooms);
   };
   const say = (e: unknown) =>
-    setNote(
-      e instanceof ApiError && e.code === 'AI_OUTPUT_UNDER_REVIEW' ? C.checking : C.failed,
-    );
+    setNote(e instanceof ApiError && e.code === 'AI_OUTPUT_UNDER_REVIEW' ? C.checking : C.failed);
 
   /** One write at a time; `again` runs it once more after the member agrees to replace. */
   const write = async (send: (replace: boolean) => Promise<AiSelectionWrite>, replace = false) => {
@@ -151,7 +152,11 @@ export function UseInProject({
   };
   const chooseIn = (projectId: string) =>
     write((replace) =>
-      aiSelectionsApi.choose(projectId, { redesign_version_id: versionId, replace }),
+      aiSelectionsApi.choose(projectId, {
+        redesign_version_id: versionId,
+        replace,
+        ...(asConcept ? { role: 'concept' as const } : {}),
+      }),
     );
 
   const start = useNewProject(async (p) => {
@@ -214,7 +219,7 @@ export function UseInProject({
         </View>
       ) : (
         <Button
-          label={C.use}
+          label={asConcept ? C.save : C.use}
           variant="secondary"
           loading={busy}
           disabled={disabledReason !== null}

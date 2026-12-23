@@ -1,3 +1,4 @@
+import { AI_CONCEPT_LABEL } from './ai-label';
 import { JOB_COPY, type DesignerJob } from './workspace-jobs';
 import { WORKSPACE_ROOM_TYPE_LABELS, WorkspaceRoomType } from './room-types';
 import type { WorkspaceSettings } from './workspace';
@@ -66,7 +67,7 @@ export const DESIGNER_COPY = {
   close: 'Close',
   needPhoto: 'Add a photo to go on.',
   offline: 'Connect to the internet to design your room. Your choices are kept.',
-  label: 'Tatva AI concept, not measured',
+  label: AI_CONCEPT_LABEL,
   planNote: 'A picture is an idea, not a plan. Sizes are never read from it.',
   assumedTitle: 'We will use',
   startFailed: 'The design did not start. Your choices are kept. Try again.',

@@ -8,17 +8,18 @@
  * TODO(UX-03): the shared sheet kit replaces the row layout.
  */
 
-import { aiConceptLabelLine } from '@tatva/contracts';
+import { SAVE_SHARE_COPY, aiConceptLabelLine } from '@tatva/contracts';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/Overlays';
 import { space } from '@/theme';
-import { t, type WsKey } from './workspace-copy';
+import { t } from './workspace-copy';
 import { WsButton, WsText } from './ws-kit';
 
 export interface SaveShareRow {
-  id: 'keep' | 'project' | 'share' | 'download';
-  title: WsKey;
-  says: WsKey;
+  id: 'keep' | 'project' | 'share' | 'download' | 'moodboard' | 'ask';
+  title: string;
+  says: string;
   /** Absent: the row is not offered. */
   onPress: (() => void) | null;
   /** Shown instead of the button (the design is already kept). */
@@ -33,6 +34,9 @@ export function saveShareRows(i: {
   onProject: (() => void) | null;
   onShare: (() => void) | null;
   onDownload: (() => void) | null;
+  /** FR-8 and FR-9: the existing ways to a moodboard and to a professional. */
+  onMoodboard?: (() => void) | null;
+  onAsk?: (() => void) | null;
   /** Checking: sharing and download wait for the check. */
   checking: boolean;
   /** Offline or a saved copy: nothing that writes. */
@@ -43,8 +47,8 @@ export function saveShareRows(i: {
     i.onKeep || i.saved
       ? {
           id: 'keep',
-          title: 'ws.saveshare.keep',
-          says: 'ws.saveshare.keep_says',
+          title: t('ws.saveshare.keep'),
+          says: t('ws.saveshare.keep_says'),
           onPress: i.saved ? null : i.onKeep,
           done: i.saved,
           ...(off ? { disabled: true } : {}),
@@ -53,8 +57,8 @@ export function saveShareRows(i: {
     i.onProject
       ? {
           id: 'project',
-          title: 'ws.saveshare.project',
-          says: 'ws.saveshare.project_says',
+          title: t('ws.saveshare.project'),
+          says: t('ws.saveshare.project_says'),
           onPress: i.onProject,
           ...(off ? { disabled: true } : {}),
         }
@@ -62,8 +66,8 @@ export function saveShareRows(i: {
     i.onShare
       ? {
           id: 'share',
-          title: 'ws.saveshare.share',
-          says: 'ws.saveshare.share_says',
+          title: t('ws.saveshare.share'),
+          says: t('ws.saveshare.share_says'),
           onPress: i.onShare,
           disabled: i.checking || off,
         }
@@ -71,9 +75,27 @@ export function saveShareRows(i: {
     i.onDownload
       ? {
           id: 'download',
-          title: 'ws.saveshare.download',
-          says: 'ws.saveshare.download_says',
+          title: t('ws.saveshare.download'),
+          says: t('ws.saveshare.download_says'),
           onPress: i.onDownload,
+          disabled: i.checking || off,
+        }
+      : null,
+    i.onMoodboard
+      ? {
+          id: 'moodboard',
+          title: SAVE_SHARE_COPY.moodboard,
+          says: SAVE_SHARE_COPY.moodboardSays,
+          onPress: i.onMoodboard,
+          disabled: i.checking || off,
+        }
+      : null,
+    i.onAsk
+      ? {
+          id: 'ask',
+          title: SAVE_SHARE_COPY.ask,
+          says: SAVE_SHARE_COPY.askSays,
+          onPress: i.onAsk,
           disabled: i.checking || off,
         }
       : null,
@@ -85,12 +107,15 @@ export function SaveShareSheet({
   rows,
   checking,
   pictureDate,
+  project,
   onClose,
 }: {
   rows: readonly SaveShareRow[];
   checking: boolean;
   /** The picture's own date (ISO), for the label line. */
   pictureDate: string | null;
+  /** INT-02: the save button that files the picture for a room, in place of the "project" row's. */
+  project?: ReactNode;
   onClose: () => void;
 }) {
   return (
@@ -108,9 +133,11 @@ export function SaveShareSheet({
           <View key={r.id} style={s.row} testID={`ws-saveshare-${r.id}`}>
             {r.done ? (
               <WsText variant="label">{t('ws.saveshare.kept')}</WsText>
+            ) : r.id === 'project' && project ? (
+              project
             ) : (
               <WsButton
-                label={t(r.title)}
+                label={r.title}
                 variant="secondary"
                 disabled={r.disabled === true || r.onPress === null}
                 onPress={() => r.onPress?.()}
@@ -118,7 +145,7 @@ export function SaveShareSheet({
               />
             )}
             <WsText variant="caption" tone="secondary">
-              {t(r.says)}
+              {r.says}
             </WsText>
           </View>
         ))}

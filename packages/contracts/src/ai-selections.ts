@@ -153,6 +153,7 @@ export const AI_SELECTION_TYPE_ROOMS: readonly AiSelectionRoom[] = WorkspaceRoom
 /** The words for the action, the hub section and its messages, one place for phone and web. */
 export const AI_SELECTION_COPY = {
   use: 'Use in my project',
+  save: 'Save to my project',
   inProject: (project: string) => `In ${project}`,
   changeRoom: 'Change room',
   roomTitle: 'Which room is this for?',

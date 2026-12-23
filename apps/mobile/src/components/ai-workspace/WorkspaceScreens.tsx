@@ -1869,6 +1869,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           projectTitle={p.title}
           version={sharing}
           onClose={() => setSharing(null)}
+          shortLinks={saveShareOn}
         />
       ) : null}
       {toProject.sheet}
@@ -1938,9 +1939,39 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                     setExporting(targetVersion.id);
                   }
                 : null,
+            onMoodboard: () => {
+              setSaveShareOpen(false);
+              makeMoodboard(target.outputId!);
+            },
+            onAsk:
+              targetVersion && featureOn(features, 'mvx_look_search')
+                ? () => {
+                    setSaveShareOpen(false);
+                    router.push({
+                      pathname: '/discover/look',
+                      params: { concept: targetVersion.id },
+                    });
+                  }
+                : null,
             checking: review !== undefined,
             readOnly,
           })}
+          project={
+            recordsOn && targetVersion ? (
+              <UseInProject
+                key={targetVersion.id}
+                versionId={targetVersion.id}
+                asConcept
+                disabledReason={
+                  readOnly
+                    ? AI_SELECTION_COPY.offline
+                    : review !== undefined
+                      ? AI_SELECTION_COPY.checking
+                      : null
+                }
+              />
+            ) : undefined
+          }
           checking={review === 'checking'}
           pictureDate={targetVersion?.created_at ?? null}
           onClose={() => setSaveShareOpen(false)}

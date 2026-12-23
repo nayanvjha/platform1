@@ -135,10 +135,13 @@ export function useSelectionWrite(onDone: (w: AiSelectionWrite) => void) {
 export function UseInProject({
   versionId,
   disabledReason,
+  asConcept = false,
 }: {
   versionId: string;
   /** Why nothing can be pressed now: offline, or the picture is still being checked. */
   disabledReason: string | null;
+  /** AI-12 "Save to project": kept beside the room's chosen picture, never in its place. */
+  asConcept?: boolean;
 }) {
   const [target, setTarget] = useState<AiSelectionTarget | null>(null);
   const [mine, setMine] = useState<{ projectId: string; name: string; at: AiSelection } | null>(
@@ -174,7 +177,11 @@ export function UseInProject({
   const chooseIn = (projectId: string) => {
     setPicking(false);
     void w.write((replace) =>
-      selectionsClient.choose(projectId, { redesign_version_id: versionId, replace }),
+      selectionsClient.choose(projectId, {
+        redesign_version_id: versionId,
+        replace,
+        ...(asConcept ? { role: 'concept' as const } : {}),
+      }),
     );
   };
   const press = async () => {
@@ -222,7 +229,7 @@ export function UseInProject({
           disabled={off}
           onClick={() => void press()}
         >
-          {C.use}
+          {asConcept ? C.save : C.use}
         </button>
       )}
       {picking && target ? (

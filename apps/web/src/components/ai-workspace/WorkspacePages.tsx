@@ -60,6 +60,7 @@ import { FurniturePanel } from './FurniturePanel';
 import { ApproximateRoomPanel } from './ApproximateRoomSheet';
 import { ContextPanel, type ContextTab, type SelectionDetails } from './ContextPanel';
 import { ProjectSteps, SpineSection } from './ProjectSpine';
+import { SaveShareDialog } from './SaveShareDialog';
 import { ShopTheLook, shopPicture } from './ShopTheLook';
 import { SimilarProducts } from './SimilarProducts';
 import { StudioStart } from './StudioStart';
@@ -655,6 +656,7 @@ export function ProjectWorkspace({
   const [versionBusy, setVersionBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [sharing, setSharing] = useState<RedesignVersion | null>(null);
+  const [saveShare, setSaveShare] = useState<RedesignVersion | null>(null);
   const [exporting, setExporting] = useState<RedesignVersion | null>(null);
   const [title, setTitle] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
@@ -829,6 +831,7 @@ export function ProjectWorkspace({
   const photoTools = featureState(features, 'ahs_photo_tools') === 'on';
   const exportsOn = featureState(features, 'design_exports') === 'on';
   // INT-03: professionals for the style this design was made in.
+  const saveShareOn = switchOn(features, 'mvx_ai_save_share');
   const recordsOn = switchOn(features, 'mvx_ai_project_records');
   const lookOn = featureState(features, 'mvx_look_search') === 'on';
   // AI3-14: the Studio layout and the tabs and actions it may show (each behind its own switch).
@@ -1176,6 +1179,8 @@ export function ProjectWorkspace({
 
   // AHS-P06.4: Save, Continue from this, Redo with changes under a Tatva AI picture (photo tools
   // switch). They call the existing Keep, "Change one part" and the description; nothing new.
+  // AI-12: the made picture "Save and share" is about; null while its switch is off.
+  const saveShareVersion = saveShareOn && baseVersion?.made_with_ai ? baseVersion : null;
   const saveOutput = conceptSelected
     ? conceptSelected.outputId
     : shownVersion
@@ -1283,7 +1288,17 @@ export function ProjectWorkspace({
           {t('ws.canvas.compare')}
         </button>
       ) : null}
-      {shownVersion && sharingOn && shownVersion.kind !== 'original' ? (
+      {saveShareVersion && review !== 'held' ? (
+        <button
+          type="button"
+          className={styles.iconButton}
+          data-studio-action="save-share"
+          onClick={() => setSaveShare(saveShareVersion)}
+        >
+          {t('ws.saveshare.title')}
+        </button>
+      ) : null}
+      {!saveShareVersion && shownVersion && sharingOn && shownVersion.kind !== 'original' ? (
         <button
           type="button"
           className={styles.iconButton}
@@ -1293,7 +1308,7 @@ export function ProjectWorkspace({
           {t('ws.canvas.share')}
         </button>
       ) : null}
-      {shownVersion && exportsOn && shownVersion.made_with_ai ? (
+      {!saveShareVersion && shownVersion && exportsOn && shownVersion.made_with_ai ? (
         <button
           type="button"
           className={styles.iconButton}
@@ -1303,7 +1318,7 @@ export function ProjectWorkspace({
           {t('ws.canvas.export')}
         </button>
       ) : null}
-      {lookOn && baseVersion?.made_with_ai ? (
+      {!saveShareVersion && lookOn && baseVersion?.made_with_ai ? (
         <Link
           className={styles.iconButton}
           href={`/professionals/look?concept=${baseVersion.id}`}
@@ -1907,12 +1922,44 @@ export function ProjectWorkspace({
           />
         }
       />
+      {saveShare ? (
+        <SaveShareDialog
+          key={saveShare.id}
+          projectId={p.id}
+          version={saveShare}
+          outputId={saveOutput}
+          kept={conceptSelected ? conceptSelected.kept : (versionKept(p, saveShare) ?? true)}
+          online={online}
+          checking={review !== undefined}
+          records={recordsOn}
+          onKeep={saveOutput ? () => void keep(saveOutput) : null}
+          onShare={
+            sharingOn
+              ? () => {
+                  setSaveShare(null);
+                  setSharing(saveShare);
+                }
+              : null
+          }
+          onDownload={
+            exportsOn
+              ? () => {
+                  setSaveShare(null);
+                  setExporting(saveShare);
+                }
+              : null
+          }
+          askHref={lookOn ? `/professionals/look?concept=${saveShare.id}` : null}
+          onClose={() => setSaveShare(null)}
+        />
+      ) : null}
       {sharingOn ? (
         <ShareDialog
           key={sharing?.id ?? 'closed'}
           projectId={p.id}
           version={sharing}
           onClose={() => setSharing(null)}
+          shortLinks={saveShareOn}
         />
       ) : null}
       {exportsOn ? (

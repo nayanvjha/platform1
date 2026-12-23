@@ -231,6 +231,27 @@ describe('share links for one redesign version (spec 6.11, D-EC-1802)', () => {
     expect(audit!.n).toBe(1);
   });
 
+  it('AI-12: a link of 1, 7 or 14 days, only while Save and share is on', async () => {
+    const p = await project(ho.userId);
+    const make = (expires_in_days: number) =>
+      api('post', `/rooms/versions/${p.v2}/shares`, ho.token).send({ expires_in_days });
+    // Off: refused, and no link is made.
+    expect((await make(14).expect(404)).body.error.code).toBe('FEATURE_OFF');
+    await setting('features.mvx_ai_save_share', { enabled: true });
+    await setting('features.ai_workspace', { enabled: true });
+    for (const days of [1, 7, 14]) {
+      const link = RedesignShareCreated.parse((await make(days).expect(201)).body);
+      const life = (Date.parse(link.expires_at) - Date.now()) / 86_400_000;
+      expect(life).toBeGreaterThan(days - 0.1);
+      expect(life).toBeLessThanOrEqual(days);
+    }
+    await make(30).expect(400);
+    await setting('features.mvx_ai_save_share', { enabled: false });
+    const [n] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM redesign_shares WHERE version_id = ${p.v2}`;
+    expect(n!.n).toBe(3);
+  });
+
   it('a deleted project, a gone image or a switched-off area closes every link', async () => {
     const p = await project(ho.userId);
     const link = await makeLink(ho.token, p.v2);

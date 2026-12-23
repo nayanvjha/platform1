@@ -1,6 +1,11 @@
 'use client';
 
-import { AI_PICTURE_LEVEL, ReceivedRedesign, SharedRedesign } from '@tatva/contracts';
+import {
+  AI_PICTURE_LEVEL,
+  ReceivedRedesign,
+  SharedRedesign,
+  aiConceptLabelLine,
+} from '@tatva/contracts';
 import { OutputLevelBadge } from '@tatva/ui-web';
 import { useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
@@ -155,6 +160,12 @@ export function RoomShareView({ source }: { source: RoomShareSource }) {
           level={d.output_level ?? 1}
           reason={d.output_level_reason ?? AI_PICTURE_LEVEL.output_level_reason}
         />
+      ) : null}
+      {d.made_with_ai ? (
+        // AI-12: the one label as real text, with the picture's own date.
+        <p className={studio.caption} data-testid="room-share-label">
+          {aiConceptLabelLine(d.created_at)}
+        </p>
       ) : null}
       {d.made_with_ai ? <p className={studio.caption}>{C.ai_note}</p> : null}
       <a className={studio.linkBtn} href="/">

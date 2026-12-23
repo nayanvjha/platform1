@@ -5,6 +5,7 @@ import {
   HEADER,
   RedesignExport,
   RedesignShareCreated,
+  RedesignSharesRevoked,
   RedesignSharing,
   RedesignVersion,
   RedesignVersionList,
@@ -49,6 +50,7 @@ import {
   type PromptAssistRequest,
   type StartWorkspaceReading,
   type RedesignShareExpiry,
+  type SaveShareDays,
   type UpdateWorkspaceSettings,
   EngineeringCheckLatest,
   EngineeringCheckRun,
@@ -383,11 +385,28 @@ export const readSharing = (projectId: string, o: Opts = {}) =>
     o.f,
   );
 
-export const createShare = (versionId: string, expiry: RedesignShareExpiry, o: Opts = {}) =>
+export const createShare = (
+  versionId: string,
+  life: RedesignShareExpiry | SaveShareDays,
+  o: Opts = {},
+) =>
   memberFetch(
     `/rooms/versions/${enc(versionId)}/shares`,
     RedesignShareCreated,
-    { method: 'POST', body: { expiry }, signal: o.signal },
+    {
+      method: 'POST',
+      body: typeof life === 'number' ? { expires_in_days: life } : { expiry: life },
+      signal: o.signal,
+    },
+    o.f,
+  );
+
+/** AI-12: every open link and send of one version at once. */
+export const revokeAllShares = (versionId: string, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}/shares/revoke-all`,
+    RedesignSharesRevoked,
+    { method: 'POST', signal: o.signal },
     o.f,
   );
 
