@@ -77,7 +77,7 @@ export async function emitMemberNotice(
     await tx`
       INSERT INTO notification_deliveries (notification_id, channel, template_version, status,
                                            next_attempt_at, device_id, push_title, push_body)
-      VALUES (${row.id}, 'push', ${PUSH_TEMPLATE_VERSION}, 'queued', ${sendAt}, ${d.id}, ${push.title},
+      VALUES (${row.id}, 'push', ${PUSH_TEMPLATE_VERSION}, 'queued', ${sendAt.toISOString()}, ${d.id}, ${push.title},
               ${push.body})`;
   }
   await tx`SELECT pg_notify(${PUSH_CHANNEL}, '')`;

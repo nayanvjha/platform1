@@ -619,10 +619,12 @@ describe('comparing, declining and the professional’s list (INT-05)', () => {
         await h.db.sql<{ user_id: string; title: string }[]>`
           SELECT user_id, title FROM notifications WHERE event_code = 'NTF-26' AND entity_id = ${id}`
       ).map((r) => ({ ...r }));
-    const id = await job(pro, quote(5_000_00, []), null);
+    // Its own professional: a chat holds one open job.
+    const viewed = await k.verifiedPro('Viewed Pro');
+    const id = await job(viewed, quote(5_000_00, []), null);
     const [proUser] = await h.db.sql<{ id: string }[]>`
-      SELECT user_id AS id FROM professionals WHERE id = ${pro.proId}`;
-    await send(pro, id).expect(200);
+      SELECT user_id AS id FROM professionals WHERE id = ${viewed.proId}`;
+    await send(viewed, id).expect(200);
     await setFlag('mvx_journey_notices', false);
     await document(id);
     expect(await told(id)).toEqual([]);
@@ -630,7 +632,7 @@ describe('comparing, declining and the professional’s list (INT-05)', () => {
     await setFlag('mvx_journey_notices', true);
     try {
       // The professional reading their own estimate is not a view.
-      await as(pro.token).get(`/projects/${id}/estimates/1/document`).expect(200);
+      await as(viewed.token).get(`/projects/${id}/estimates/1/document`).expect(200);
       expect(await told(id)).toEqual([]);
       await document(id);
       await as(owner.token).get(`/projects/${id}/estimates/1`).expect(200);
