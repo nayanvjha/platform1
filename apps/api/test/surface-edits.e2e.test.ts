@@ -344,6 +344,15 @@ describe('POST /workspace/projects/:id/surface-edits', () => {
     const over = { ...WALLS, selection: { ...BOX, x: 0, y: 0, w: 1, h: 0.6 } };
     expect(reason((await send({ surfaces: [over] })).body)).toBe('locked_part');
     await refused(p.id, before);
+    // The light alone, or with a surface that is not locked.
+    await lock(['lighting']);
+    for (const surfaces of [[], [WALLS]]) {
+      const b = { surfaces, light: LIGHT, confirmed_uses: surfaces.length + 1 };
+      const res = await send(b);
+      expect(res.status, JSON.stringify(res.body)).toBe(409);
+      expect(reason(res.body)).toBe('locked_light');
+    }
+    await refused(p.id, before);
     // Nothing changes while the switch is off.
     await lock(['walls']);
     await flags(false);

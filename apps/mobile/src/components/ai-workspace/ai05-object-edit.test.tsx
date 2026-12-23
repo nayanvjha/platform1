@@ -9,6 +9,7 @@ import {
 } from '@tatva/contracts';
 import { Pressable, View } from 'react-native';
 import { wsId, wsProject, wsVersion } from '@/lib/testing/workspace-fixtures';
+import { editRefusalOf } from './edit-model';
 import { useObjectEdit } from './ObjectEdit';
 
 // AI-05: one press is one preview, a lost answer is the same press again, and nothing becomes the
@@ -234,6 +235,13 @@ describe('AI-05 edit one object on the phone', () => {
       project({ edits: [edit({ status: 'failed', result_version_id: null, use_returned: true })] }),
     );
     expect(screen.getByText(C.failed)).toBeTruthy();
+  });
+
+  it('says the lighting is locked, where the light is changed', () => {
+    const r = { status: 409, code: 'INVALID_STATE', details: { reason: 'locked_light' } };
+    expect(editRefusalOf(r)).toMatchObject({
+      text: 'The lighting is locked. Unlock it to change the light.',
+    });
   });
 
   it('is blocked offline', async () => {

@@ -22,6 +22,8 @@ export const EDIT_CHAIN_MAX = 20;
 export const EDIT_LOCKED_REASON = 'locked_part';
 /** The whole picture while a part of it is locked. */
 export const EDIT_LOCKED_WHOLE_REASON = 'locked_whole';
+/** The light, while the lighting is locked (surface edits and the chat answer it too). */
+export const EDIT_LOCKED_LIGHT_REASON = 'locked_light';
 export const EDIT_CHAIN_REASON = 'edit_chain_full';
 
 export const OBJECT_EDIT_COPY = {
@@ -76,6 +78,7 @@ export const OBJECT_EDIT_COPY = {
   locked: 'This part is locked. Unlock it to change it.',
   lockedWhole:
     'You locked a part of this picture, so the whole picture cannot be changed. Mark a smaller area, or unlock the part first.',
+  lockedLight: 'The lighting is locked. Unlock it to change the light.',
   chainFull: 'You have made 20 edits in a row. Start a new version from this one to carry on.',
   startNew: 'Start a new version from this one',
   failed: 'The edit did not work. No edit was used. Try again.',
@@ -144,6 +147,10 @@ export function lockFor(
   });
   return hit?.element ?? null;
 }
+
+/** FR-5: whether the light of the room is locked. A lock on one lamp ("wall light") is not. */
+export const locksLight = (locks: readonly Pick<ElementLock, 'element'>[]): boolean =>
+  locks.some((l) => ['lighting', 'light', 'lights'].includes(clean(l.element)));
 
 /** FR-1: the found object a typed name means: the same words, else the only one sharing its noun. */
 export function findObject(
@@ -246,6 +253,8 @@ export function objectEditRefusal(r: {
     return { text: OBJECT_EDIT_COPY.locked, chainFull: false };
   if (r.details.reason === EDIT_LOCKED_WHOLE_REASON)
     return { text: OBJECT_EDIT_COPY.lockedWhole, chainFull: false };
+  if (r.details.reason === EDIT_LOCKED_LIGHT_REASON)
+    return { text: OBJECT_EDIT_COPY.lockedLight, chainFull: false };
   if (r.details.reason === EDIT_CHAIN_REASON)
     return { text: OBJECT_EDIT_COPY.chainFull, chainFull: true };
   return null;

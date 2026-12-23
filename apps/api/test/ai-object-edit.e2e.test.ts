@@ -308,6 +308,34 @@ describe('AI-05 a locked part, after an edit and over the whole picture (FR-5)',
   });
 });
 
+describe('AI-05 the light, while the lighting is locked (FR-5)', () => {
+  it('refuses a change of light of any size, only with that lock and the switch on', async () => {
+    const p = await project(ho);
+    const made = await child(p.id, p.versionId, 'ai_edit');
+    const light = (over: object = {}) =>
+      editBody(made, { kind: 'lighting', instruction: 'warm evening light', ...over });
+    const finish = async (body: Record<string, unknown>) => {
+      const ok = await postEdit(ho.token, p.id, body).expect(202);
+      await h.db.sql`UPDATE ai_runs SET status = 'done' WHERE id = ${ok.body.run_id as string}`;
+    };
+    await lock(p.id, p.versionId, ['lighting']);
+    const sizes = [{}, { selection: undefined }, { selection: { ...BOX, x: 0, y: 0, w: 1, h: 1 } }];
+    for (const over of sizes) {
+      const res = await postEdit(ho.token, p.id, light(over)).expect(409);
+      expect(reason(res.body)).toBe('locked_light');
+    }
+    const rows = await h.db.sql`SELECT id FROM workspace_edits WHERE project_id = ${p.id}`;
+    expect(rows).toHaveLength(0);
+    // The lock is on the light: a marked colour change passes, and so does the light under another lock.
+    await finish(editBody(made));
+    await lock(p.id, p.versionId, ['rug']);
+    await finish(light());
+    await lock(p.id, p.versionId, ['lighting']);
+    await setting('features.mvx_ai_object_edit', { enabled: false });
+    await finish(light());
+  });
+});
+
 describe('AI-05 twenty edits in a row (FR-6)', () => {
   it('refuses the twenty-first and starts again from a new version', async () => {
     const p = await project(ho);

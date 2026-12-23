@@ -9,6 +9,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seriousViolations } from '@/components/plan-studio/a11y/axe-check';
+import { editRefusalOf } from './mask-model';
 import { useObjectEdit } from './ObjectEdit';
 
 /**
@@ -248,6 +249,13 @@ describe('AI-05 edit one object on the web', () => {
     await click(action('preview'));
     await click(action('start-new'));
     expect(ws.duplicate).toHaveBeenCalledWith(base.id, true);
+  });
+
+  it('says the lighting is locked, where the light is changed', () => {
+    const r = { status: 409, code: 'INVALID_STATE', details: { reason: 'locked_light' } };
+    expect(editRefusalOf(r)).toMatchObject({
+      text: 'The lighting is locked. Unlock it to change the light.',
+    });
   });
 
   it('says a failed edit used nothing, and is blocked offline', async () => {

@@ -1,5 +1,6 @@
 import {
   AiProviderError,
+  OBJECT_EDIT_COPY,
   TURN_MAX_IMAGE_ACTIONS,
   TURN_MAX_TOOL_CALLS,
   TurnStep,
@@ -173,7 +174,8 @@ export interface TurnFacts {
   keepList?: string[];
 }
 
-export type ToolFailure = 'busy' | 'not_set_up' | 'limit' | 'consent' | 'invalid' | 'failed';
+export type ToolFailure =
+  'busy' | 'not_set_up' | 'limit' | 'consent' | 'locked_light' | 'invalid' | 'failed';
 /**
  * AI-08: `held` means the tool queued nothing because the member's app asked to confirm first
  * (`hold_spend`): the turn becomes a proposal (status `planned`) that only confirm runs.
@@ -627,7 +629,9 @@ export async function workspaceTurn(input: WorkspaceTurnInput): Promise<Workspac
             ? turnLimitReply(result.reset_at)
             : result.code === 'consent'
               ? TURN_CONSENT_REPLY
-              : TURN_ACTION_FAILED_REPLY;
+              : result.code === 'locked_light'
+                ? OBJECT_EDIT_COPY.lockedLight
+                : TURN_ACTION_FAILED_REPLY;
   }
 
   // AI3-06: the checked words become the member's reply, with the engine's values written in.

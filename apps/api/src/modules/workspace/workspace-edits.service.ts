@@ -6,9 +6,11 @@ import {
   type ElementLock,
   EDIT_CHAIN_MAX,
   EDIT_CHAIN_REASON,
+  EDIT_LOCKED_LIGHT_REASON,
   EDIT_LOCKED_REASON,
   EDIT_LOCKED_WHOLE_REASON,
   lockFor,
+  locksLight,
   AiStage,
   EditChecks,
   withoutQuality,
@@ -284,6 +286,7 @@ export class WorkspaceEditsService {
       throw invalid(SACRED_RULE);
     }
 
+    if (body.kind === 'lighting') await this.assertLightOpen(actor.userId, projectId, base.id);
     // AI-05 (FR-5): never a mask over a part the member locked, nor the whole picture around it;
     // the light alone changes no part.
     if (objectEdit && selection && scope === 'local')
@@ -388,6 +391,13 @@ export class WorkspaceEditsService {
         (await this.coversPart(userId, versionId, c.selection, aspect, locked))
       )
         throw new ApiError('INVALID_STATE', { reason: EDIT_LOCKED_REASON });
+  }
+
+  /** AI-05 (FR-5): 409 for any change of light, from any screen or the chat, while it is locked. */
+  async assertLightOpen(userId: string, projectId: string, versionId: string): Promise<void> {
+    if (!(await this.features.isOn('mvx_ai_object_edit'))) return;
+    if (locksLight(await this.activeLocks(userId, projectId, versionId)))
+      throw new ApiError('INVALID_STATE', { reason: EDIT_LOCKED_LIGHT_REASON });
   }
 
   /** The member's locks that hold for this picture: made on it, or on one it was made from. */

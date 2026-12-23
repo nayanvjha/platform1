@@ -78,6 +78,7 @@ describe('AI-05 the press', () => {
     expect(r('locked_part')?.text).toBe('This part is locked. Unlock it to change it.');
     expect(r('edit_chain_full')?.chainFull).toBe(true);
     expect(r('locked_whole')?.text).toContain('locked');
+    expect(r('locked_light')?.text).toBe('The lighting is locked. Unlock it to change the light.');
     expect(r('other')).toBeNull();
   });
 });

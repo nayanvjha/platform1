@@ -80,6 +80,7 @@ export class WorkspaceSurfaceEditsService {
         })),
         base.width && base.height ? base.width / base.height : 4 / 3,
       );
+    if (body.light) await this.edits.assertLightOpen(actor.userId, projectId, base.id);
     const steps = surfaceSteps(
       body,
       (s) => areas.get(s.label)!,
