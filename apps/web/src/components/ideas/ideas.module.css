@@ -176,6 +176,8 @@
 }
 .related {
   display: grid;
+  /* A picture that fails to load shows its words, which must not widen the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--tv-space-16);
 }
 .related p {
