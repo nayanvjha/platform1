@@ -107,6 +107,7 @@ function childrenIn(sc: scene.Scene, id: string): scene.SceneElement[] {
 function sameNode(a: NodeProps, b: NodeProps): boolean {
   if (a.docId !== b.docId || a.from !== b.from || a.declared !== b.declared) return false;
   if (a.places !== b.places) return false;
+  if (scene.creditInside(a.sc, a.e.id) !== scene.creditInside(b.sc, b.e.id)) return false;
   const parent = (p: NodeProps) => (p.e.parent_id ? p.sc.get(p.e.parent_id)?.props.name : null);
   if (parent(a) !== parent(b)) return false;
   const same = (x: scene.SceneElement, y: scene.SceneElement): boolean => {
@@ -384,9 +385,17 @@ const Node = memo(function Node({ e, ...props }: NodeProps) {
     <View style={box} accessibilityLabel={label} testID={`el-${e.id}`}>
       {body}
       {e.type === 'image' && typeof p.credit === 'string' && p.credit ? (
-        <Text variant="caption" tone="secondary" style={styles.credit} numberOfLines={1}>
-          {p.credit}
-        </Text>
+        scene.creditInside(props.sc, e.id) ? (
+          <View style={styles.creditInside}>
+            <Text variant="caption" style={{ color: BADGE_FG }}>
+              {p.credit}
+            </Text>
+          </View>
+        ) : (
+          <Text variant="caption" tone="secondary" style={styles.credit} numberOfLines={1}>
+            {p.credit}
+          </Text>
+        )
       ) : null}
       {sel ? <View pointerEvents="none" style={[styles.selected, line]} /> : null}
     </View>
@@ -416,6 +425,16 @@ const styles = StyleSheet.create({
     padding: space[8],
   },
   credit: { position: 'absolute', left: 4, top: '100%' },
+  // In a template's place, or at the foot of a page, the line below would be cut off.
+  creditInside: {
+    position: 'absolute',
+    left: 0,
+    bottom: 0,
+    maxWidth: '100%',
+    backgroundColor: BADGE_BG,
+    paddingHorizontal: space[4],
+    paddingVertical: space[2],
+  },
   selected: {
     ...StyleSheet.absoluteFill,
     borderColor: canvasColour('accent', 'accent'),

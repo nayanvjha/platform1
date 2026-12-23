@@ -1,5 +1,6 @@
 import type { CanvasElement, CanvasImportList } from '@tatva/contracts';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CanvasScreen } from '@/components/canvas/CanvasScreen';
@@ -319,8 +320,22 @@ describe("a template's empty places", () => {
     expect(await sentOps()).toEqual([expect.objectContaining({ op: 'delete', id: id(1) })]);
   });
 
-  it('several pictures fill the next places, and what is left over goes beside them', async () => {
-    await open(board());
+  it('shows whose picture it is inside the place, where the line below would be cut off', async () => {
+    const credited = { props: { credit: 'Meera Iyer' } };
+    await open([
+      ...board(),
+      picture(60, { parent_id: id(51), x: 0, y: 0, w: 140, h: 280, ...credited }),
+      picture(61, { x: 900, y: 0, w: 140, h: 280, ...credited }),
+    ]);
+    const top = (n: number) =>
+      StyleSheet.flatten(
+        within(screen.getByTestId(`el-${id(n)}`)).getByText('Meera Iyer').props.style as object,
+      ) as { top?: string };
+    expect(top(60).top).toBeUndefined();
+    expect(top(61).top).toBe('100%');
+  });
+
+  const addThree = async () => {
     await tapMiddle();
     await screen.findByTestId('canvas-add-sheet');
     fireEvent(await screen.findByTestId(`canvas-add-${id(701)}`), 'longPress');
@@ -328,12 +343,40 @@ describe("a template's empty places", () => {
     fireEvent.press(screen.getByTestId(`canvas-add-${id(703)}`));
     fireEvent.press(screen.getByTestId('canvas-add-many'));
     await waitFor(() => expect(mockApi.ops).toHaveBeenCalled());
-    const ops = mockApi.ops.mock.calls[0]![2] as { id: string; fields: { parent_id: string } }[];
+    return mockApi.ops.mock.calls[0]![2] as {
+      id: string;
+      fields: { parent_id: string | null; x: number };
+    }[];
+  };
+
+  it('several pictures fill the next places, and what is left over goes in free space', async () => {
+    await open(board());
+    const ops = await addThree();
     expect(ops.map((o) => [o.id, o.fields.parent_id])).toEqual([
       [id(1), id(51)],
       [id(2), id(52)],
       [id(3), id(50)],
     ]);
+  });
+
+  it('puts what is left over beside a full page, and says so', async () => {
+    const side = (n: number, x: number) =>
+      picture(n, { parent_id: id(50), x, y: 0, w: 130, h: 400 });
+    await open([...board(), side(70, 0), side(71, 270)]);
+    // Saved as asked, as the server does.
+    mockApi.ops.mockImplementation((_id, _version, ops) =>
+      Promise.resolve({
+        version: 9,
+        merged: false,
+        elements: (ops as { id: string; fields: object }[]).map((o) =>
+          picture(Number(o.id.slice(-4)), o.fields),
+        ),
+      }),
+    );
+    const ops = await addThree();
+    expect(ops.map((o) => o.fields.parent_id)).toEqual([id(51), id(52), null]);
+    expect(ops[2]!.fields.x).toBeGreaterThanOrEqual(400);
+    expect(await screen.findByText(W.addedBeside(3, 1))).toBeTruthy();
   });
 
   it('a filled place, or one while imports are off, is only chosen', async () => {

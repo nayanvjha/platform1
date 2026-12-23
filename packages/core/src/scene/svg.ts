@@ -4,6 +4,7 @@ import {
   sceneFrom,
   unionRect,
   type Rect,
+  type Scene,
   type SceneElement,
 } from './index';
 import { cropOf, flipOf, opacityOf, pictureArea, pictureBox, pictureKey } from './crop';
@@ -102,6 +103,33 @@ const badge = (x: number, y: number) =>
   `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 1.35}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">Made with Tatva AI</text>` +
   `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 2.65}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">${AI_PICTURE_LEVEL_LABEL}</text></g>`;
 
+/**
+ * A picture's credit is written just below it. Where a frame would cut that line off (a picture that
+ * fills a template's place, or one at the foot of a page), it goes inside the picture's lower edge.
+ */
+export function creditInside(sc: Scene, id: string): boolean {
+  const e = sc.get(id);
+  if (!e) return false;
+  let foot = e.y + e.h + CAPTION * 1.25 + 4;
+  for (let p = e.parent_id ? sc.get(e.parent_id) : undefined; p;) {
+    if (p.type === 'frame' && p.props.clip !== false && foot > p.h) return true;
+    foot += p.y;
+    p = p.parent_id ? sc.get(p.parent_id) : undefined;
+  }
+  return false;
+}
+
+/** The whole credit on its own ground, on as many lines as it needs. */
+function creditOnPicture(text: string, { x, y, w, h }: Rect): string {
+  const lines = wrap(text, w - 12, CAPTION);
+  const tall = lines.length * CAPTION * 1.25 + 6;
+  const wide = Math.min(w, Math.max(...lines.map((l) => l.length)) * CAPTION * 0.6 + 12);
+  return (
+    `<rect x="${x}" y="${y + h - tall}" width="${wide}" height="${tall}" fill="${P.badgeBg}"/>` +
+    textBlock(lines, x + 6, y + h - tall, CAPTION, P.badgeFg)
+  );
+}
+
 /** MB-08: what a person took from a Tatva AI suggestion says so wherever the moodboard is drawn. */
 export const SUGGESTED_LABEL = 'Tatva AI suggestion';
 export const isSuggested = (e: { props: Record<string, unknown> }): boolean =>
@@ -150,6 +178,7 @@ function elementSvg(
   a: Rect,
   images: ReadonlyMap<string, string | null>,
   noText = false,
+  inside = false,
 ): string {
   const p = e.props;
   const { x, y, w, h } = a;
@@ -306,7 +335,11 @@ function elementSvg(
       }
       if (p.made_with_ai === true) parts.push(badge(x, y));
       if (typeof p.credit === 'string' && p.credit)
-        parts.push(textBlock([p.credit], x + 4, y + h, CAPTION, colour('muted', 'muted')));
+        parts.push(
+          inside
+            ? creditOnPicture(p.credit, a)
+            : textBlock([p.credit], x + 4, y + h, CAPTION, colour('muted', 'muted')),
+        );
       if (e.type === 'plan_snapshot' && typeof p.title === 'string')
         parts.push(
           textBlock([`Plan: ${p.title}`], x, y - CAPTION * 1.6, CAPTION, colour('muted', 'muted')),
@@ -361,7 +394,7 @@ export function canvasSvg(
     if (!e || !a || !within(e.id) || !shown(e.id)) continue;
     if (a.x > rect.x + rect.w || a.y > rect.y + rect.h || a.x + a.w < rect.x || a.y + a.h < rect.y)
       continue;
-    body.push(elementSvg(e, a, opts.images, opts.noText === true));
+    body.push(elementSvg(e, a, opts.images, opts.noText === true, creditInside(sc, e.id)));
   }
   const W = Math.max(1, Math.round(rect.w * opts.scale));
   const H = Math.max(1, Math.round(rect.h * opts.scale));
