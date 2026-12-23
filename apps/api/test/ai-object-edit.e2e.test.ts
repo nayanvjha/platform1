@@ -263,6 +263,51 @@ describe('AI-05 a locked part (FR-5)', () => {
   });
 });
 
+describe('AI-05 a locked part, after an edit and over the whole picture (FR-5)', () => {
+  const WHOLE = { ...BOX, x: 0, y: 0, w: 1, h: 1 };
+  it('stays locked on a picture made from the one whose objects were found', async () => {
+    const p = await project(ho);
+    await objects(p.id, p.versionId, { rug: [0, 48], sofa: [48, 96] });
+    await lock(p.id, p.versionId, ['rug']);
+    const once = await child(p.id, p.versionId, 'ai_edit');
+    const twice = await child(p.id, once, 'ai_edit');
+    const over = editBody(twice, { selection: { ...BOX, x: 0, w: 0.3 }, preview: true });
+    const res = await postEdit(ho.token, p.id, over).expect(409);
+    expect(reason(res.body)).toBe('locked_part');
+    const beside = editBody(twice, { selection: { ...BOX, x: 0.6, w: 0.2 }, preview: true });
+    await postEdit(ho.token, p.id, beside).expect(202);
+  });
+
+  it('protects a religious item found on the picture it was made from', async () => {
+    await setting('features.flags', { overrides: { mvx_ai_looks: true, mvx_ai_surfaces: true } });
+    const p = await project(ho);
+    await objects(p.id, p.versionId, { idol: [0, 48] });
+    const made = await child(p.id, p.versionId, 'ai_edit');
+    const res = await postEdit(
+      ho.token,
+      p.id,
+      editBody(made, { selection: { ...BOX, x: 0, w: 0.3 } }),
+    ).expect(400);
+    expect(JSON.stringify(res.body)).toContain('sacred_object');
+  });
+
+  it('refuses the whole picture unless it is the light, only with locks and the switch on', async () => {
+    const p = await project(ho);
+    const all = (over: object = {}) => editBody(p.versionId, { selection: WHOLE, ...over });
+    const finish = async (body: object) => {
+      const ok = await postEdit(ho.token, p.id, body as never).expect(202);
+      await h.db.sql`UPDATE ai_runs SET status = 'done' WHERE id = ${ok.body.run_id as string}`;
+    };
+    await finish(all());
+    await lock(p.id, p.versionId, ['rug']);
+    const res = await postEdit(ho.token, p.id, all()).expect(409);
+    expect(reason(res.body)).toBe('locked_whole');
+    await finish(all({ kind: 'lighting' }));
+    await setting('features.mvx_ai_object_edit', { enabled: false });
+    await finish(all());
+  });
+});
+
 describe('AI-05 twenty edits in a row (FR-6)', () => {
   it('refuses the twenty-first and starts again from a new version', async () => {
     const p = await project(ho);

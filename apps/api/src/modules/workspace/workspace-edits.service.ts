@@ -3,9 +3,11 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { cleanKeepList, isSacredLabel } from '@tatva/ai';
 import {
   AiRunStatus,
+  type ElementLock,
   EDIT_CHAIN_MAX,
   EDIT_CHAIN_REASON,
   EDIT_LOCKED_REASON,
+  EDIT_LOCKED_WHOLE_REASON,
   lockFor,
   AiStage,
   EditChecks,
@@ -282,9 +284,17 @@ export class WorkspaceEditsService {
       throw invalid(SACRED_RULE);
     }
 
-    // AI-05 (FR-5): never a mask over a part the member locked.
+    // AI-05 (FR-5): never a mask over a part the member locked, nor the whole picture around it;
+    // the light alone changes no part.
     if (objectEdit && selection && scope === 'local')
-      await this.assertUnlocked(actor.userId, projectId, base.id, selection, aspect);
+      await this.assertUnlocked(actor.userId, projectId, base.id, [{ selection }], aspect);
+    if (
+      objectEdit &&
+      scope === 'whole' &&
+      body.kind !== 'lighting' &&
+      (await this.activeLocks(actor.userId, projectId, base.id)).length > 0
+    )
+      throw new ApiError('INVALID_STATE', { reason: EDIT_LOCKED_WHOLE_REASON });
 
     // Quota answers before any write (429 with reset_at).
     await this.gateway.assertWithinLimits(actor.userId, 'room_edit');
@@ -337,7 +347,7 @@ export class WorkspaceEditsService {
   ): Promise<boolean> {
     const parts = selectionParts(selection);
     if (parts.some((p) => p.kind === 'segment' && p.label !== null && is(p.label))) return true;
-    const latest = await this.latestSegments(userId, versionId);
+    const latest = await this.nearestSegments(userId, versionId);
     const guarded = (latest?.segments ?? []).filter((s) => is(s.label));
     if (guarded.length === 0) return false;
     const runs = new Map<string, StoredSegment[]>();
@@ -358,26 +368,40 @@ export class WorkspaceEditsService {
   }
 
   /**
-   * AI-05 (FR-5): 409 when the selection takes in a part the member locked on this picture or on a
-   * picture it was made from. Known from the found parts, as for a religious item.
+   * AI-05 (FR-5): 409 when a change takes in a part the member locked on this picture or on a
+   * picture it was made from: by the name of the surface, or by the found parts under the area, as
+   * for a religious item.
    */
-  private async assertUnlocked(
+  async assertUnlocked(
     userId: string,
     projectId: string,
     versionId: string,
-    selection: MaskSelection,
+    changes: readonly { selection: MaskSelection; surface?: string }[],
     aspect: number,
   ): Promise<void> {
+    const locks = await this.activeLocks(userId, projectId, versionId);
+    if (locks.length === 0) return;
+    const locked = (label: string) => lockFor(label, locks) !== null;
+    for (const c of changes)
+      if (
+        (c.surface && locked(c.surface)) ||
+        (await this.coversPart(userId, versionId, c.selection, aspect, locked))
+      )
+        throw new ApiError('INVALID_STATE', { reason: EDIT_LOCKED_REASON });
+  }
+
+  /** The member's locks that hold for this picture: made on it, or on one it was made from. */
+  private async activeLocks(
+    userId: string,
+    projectId: string,
+    versionId: string,
+  ): Promise<ElementLock[]> {
     const [p] = await this.db.sql<{ workspace_settings: unknown }[]>`
       SELECT workspace_settings FROM design_projects
        WHERE id = ${projectId} AND owner_user_id = ${userId}`;
     const { locks, source_version_id: source } = storedLocks(json(p?.workspace_settings));
-    if (!source || locks.length === 0) return;
-    if (!(await this.ancestors(versionId)).some((v) => v.id === source)) return;
-    if (
-      await this.coversPart(userId, versionId, selection, aspect, (l) => lockFor(l, locks) !== null)
-    )
-      throw new ApiError('INVALID_STATE', { reason: EDIT_LOCKED_REASON });
+    if (!source || locks.length === 0) return [];
+    return (await this.ancestors(versionId)).some((v) => v.id === source) ? locks : [];
   }
 
   /** AI-05 (FR-6): twenty edits in a row, then a new version is started (a branch starts again). */
@@ -532,6 +556,18 @@ export class WorkspaceEditsService {
          AND params->>'version_id' = ${versionId}
        ORDER BY created_at DESC LIMIT 1`;
     return r ? { runId: r.id, segments: this.parseSegments(r.output) } : null;
+  }
+
+  /**
+   * The found parts that guard a picture: its own, else those of the nearest picture it was made
+   * from. An edit leaves the rest of the picture where it was, so a part found before still counts.
+   */
+  private async nearestSegments(userId: string, versionId: string) {
+    for (const v of await this.ancestors(versionId)) {
+      const found = await this.latestSegments(userId, v.id);
+      if (found && found.segments.length > 0) return found;
+    }
+    return null;
   }
 
   /** `POST .../segments`: cached per version and label set; not a use (rate limited by L-41). */

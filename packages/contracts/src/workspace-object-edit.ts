@@ -20,6 +20,8 @@ export const OBJECT_WORDS_MAX = 200;
 export const EDIT_CHAIN_MAX = 20;
 /** `INVALID_STATE` reasons of `POST .../edits` while `mvx_ai_object_edit` is on. */
 export const EDIT_LOCKED_REASON = 'locked_part';
+/** The whole picture while a part of it is locked. */
+export const EDIT_LOCKED_WHOLE_REASON = 'locked_whole';
 export const EDIT_CHAIN_REASON = 'edit_chain_full';
 
 export const OBJECT_EDIT_COPY = {
@@ -72,6 +74,8 @@ export const OBJECT_EDIT_COPY = {
   close: 'Close',
   cancel: 'Cancel',
   locked: 'This part is locked. Unlock it to change it.',
+  lockedWhole:
+    'You locked a part of this picture, so the whole picture cannot be changed. Mark a smaller area, or unlock the part first.',
   chainFull: 'You have made 20 edits in a row. Start a new version from this one to carry on.',
   startNew: 'Start a new version from this one',
   failed: 'The edit did not work. No edit was used. Try again.',
@@ -240,6 +244,8 @@ export function objectEditRefusal(r: {
   if (r.code !== 'INVALID_STATE') return null;
   if (r.details.reason === EDIT_LOCKED_REASON)
     return { text: OBJECT_EDIT_COPY.locked, chainFull: false };
+  if (r.details.reason === EDIT_LOCKED_WHOLE_REASON)
+    return { text: OBJECT_EDIT_COPY.lockedWhole, chainFull: false };
   if (r.details.reason === EDIT_CHAIN_REASON)
     return { text: OBJECT_EDIT_COPY.chainFull, chainFull: true };
   return null;

@@ -289,6 +289,67 @@ describe('POST /workspace/projects/:id/surface-edits', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(202);
   });
 
+  it('AI-05: refuses a surface the member locked, or an area drawn over a locked part', async () => {
+    const reason = (b: unknown) => (err(b).details as { reason?: string }).reason;
+    const p = await project(ho);
+    const [made] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai,
+                                     source_version_id)
+      SELECT project_id, user_id, 2, 'copy', file_id, original_file_id, true, id
+        FROM redesign_versions WHERE id = ${p.versionId} RETURNING id`;
+    const lock = (elements: string[]) =>
+      h.db.sql`
+        UPDATE design_projects SET workspace_settings = ${JSON.stringify({
+          element_locks: {
+            source_version_id: p.versionId,
+            locks: elements.map((element) => ({ element, source_version_id: p.versionId })),
+            updated_at: new Date().toISOString(),
+          },
+        })}::jsonb WHERE id = ${p.id}`;
+    const send = (b: Record<string, unknown>) => press(ho.token, p.id, body(made!.id, b));
+    const flags = (on: boolean) =>
+      setting('features.flags', {
+        overrides: { mvx_ai_designer_entry: true, mvx_ai_surfaces: true, mvx_ai_object_edit: on },
+      });
+    await flags(true);
+    const before = await runs();
+    const cases: [string, Record<string, unknown>][] = [
+      ['walls', WALLS],
+      ['walls', { ...WALLS, label: 'accent_wall' }],
+      ['flooring', FLOOR],
+      ['ceiling', { ...WALLS, label: 'ceiling' }],
+    ];
+    for (const [element, surface] of cases) {
+      await lock([element]);
+      const res = await send({ surfaces: [surface] });
+      expect(res.status, element + JSON.stringify(res.body)).toBe(409);
+      expect(reason(res.body)).toBe('locked_part');
+    }
+    // A wall area drawn over the locked rug, whose place was found on the picture before this one.
+    await lock(['rug']);
+    const seg = await api('post', `/workspace/projects/${p.id}/segments`, ho.token)
+      .send({ version_id: p.versionId, labels: ['rug'] })
+      .expect(202);
+    await h.db.sql`UPDATE ai_runs SET status = 'done', output = ${JSON.stringify({
+      segments: [
+        {
+          label: 'rug',
+          file_id: randomUUID(),
+          score: 0.9,
+          bounds: { x0: 0, y0: 0, x1: 1, y1: 0.5 },
+          hit_grid: { cols: 96, rows: 72, runs: [0, 96 * 36, 96 * 36] },
+        },
+      ],
+    })}::jsonb WHERE id = ${seg.body.run_id}`;
+    const over = { ...WALLS, selection: { ...BOX, x: 0, y: 0, w: 1, h: 0.6 } };
+    expect(reason((await send({ surfaces: [over] })).body)).toBe('locked_part');
+    await refused(p.id, before);
+    // Nothing changes while the switch is off.
+    await lock(['walls']);
+    await flags(false);
+    expect((await send({})).status).toBe(202);
+  });
+
   it('is one run for the same press sent again, one after the other or at once', async () => {
     const p = await project(ho);
     const before = await runs();
