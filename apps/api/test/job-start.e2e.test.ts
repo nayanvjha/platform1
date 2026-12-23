@@ -401,6 +401,20 @@ describe('the start checklist (INT-06 FR-3)', () => {
         fee_option_id: (await document(id)).fee_options[0]!.fee_option_id,
       })
       .expect(200);
+    // Fault 22: an agreed quote is compared at what was agreed, and says so to clients that read it.
+    const compare = `/home-projects/${homeId}/quotes/compare?job_ids=${id}`;
+    const marked = JobQuoteCompare.parse(
+      (await as(owner.token, CLIENT_FEATURE.compareAccepted).get(compare).expect(200)).body,
+    );
+    expect(marked.jobs[0]).toMatchObject({
+      total: { paise: 420_000 },
+      fee_options: [],
+      accepted: { option: 'Option A' },
+    });
+    expect(marked.rooms[0]!.room).toBe('Kitchen');
+    const older = JobQuoteCompare.parse((await as(owner.token).get(compare).expect(200)).body);
+    expect(older.jobs[0]).not.toHaveProperty('accepted');
+
     const first = await read();
     expect(first).toMatchObject({
       home_project_id: homeId,

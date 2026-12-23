@@ -6,6 +6,7 @@ import {
   lineTaxValue,
   paiseAsText,
   paiseFromText,
+  saveRefusal,
   sendProblems,
   storeProblems,
   withMethod,
@@ -46,6 +47,34 @@ describe('quote draft', () => {
       'Milestone 1: enter its share.',
       'Carpentry: choose a date.',
     ]);
+  });
+
+  it('holds back milestones out of order, once, in the save and in the send (fault 17)', () => {
+    const late = body({
+      milestones: [stage('Start', '2027-02-01', 40), stage('Finish', '2027-01-01', 60)],
+    });
+    const said = [{ at: 'stage:1', text: 'Finish: this date is before the one above it.' }];
+    expect(storeProblems(late, [])).toEqual(said);
+    expect(
+      sendProblems({ business_ready: true, needs_reason: false }, late, [], null, '', '2026-12-23'),
+    ).toEqual(said);
+    // A date not chosen yet is only asked for, never called early.
+    expect(
+      storeProblems(
+        body({ milestones: [stage('Start', '', 40), stage('Finish', '2027-01-01', 60)] }),
+        [],
+      ).map((p) => p.text),
+    ).toEqual(['Start: choose a date.']);
+  });
+
+  it('says why Tatva refused a save, from the rules it names', () => {
+    const issues = (rule: string) => ({ issues: [{ path: '$.milestones', rule }] });
+    expect(saveRefusal('VALIDATION_FAILED', issues('amounts_over_total'))).toBe(
+      'The milestones come to more than the total.',
+    );
+    expect(saveRefusal('VALIDATION_FAILED', issues('dates_out_of_order'))).toMatch(/date before/);
+    expect(saveRefusal('BLOCKED_TEXT')).toMatch(/^Remove phone numbers/);
+    expect(saveRefusal('PROJECT_STATE', { issues: [null] })).toMatch(/^Tatva could not save/);
   });
 
   it('reads amounts as whole paise, never through a fraction', () => {
@@ -92,9 +121,9 @@ describe('quote draft', () => {
     );
     expect(all.map((p) => p.at)).toEqual([
       'business',
-      `line:${K}`,
-      `line:${K}`,
       'stage:1',
+      `line:${K}`,
+      `line:${K}`,
       'reason',
     ]);
     expect(

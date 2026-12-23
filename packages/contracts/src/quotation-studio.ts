@@ -389,6 +389,11 @@ export const JobQuoteCompare = z
           fee_options: z.array(z.object({ title: z.string(), total: Money }).strict()),
           /** Against the first quote chosen, in words ("Rs 41,000 lower"); null for the first. */
           difference: z.string().nullable(),
+          /**
+           * The quote is agreed: `total` and `tax` hold what was agreed, the chosen option's fee
+           * included, and `fee_options` is empty. Only for `compare_accepted` clients.
+           */
+          accepted: z.object({ option: z.string().nullable() }).strict().optional(),
         })
         .strict(),
     ),

@@ -1,5 +1,10 @@
+import { QUOTATION_UNIT_LABEL } from './pro-tools';
 import { formatInr } from './quotation-engine';
 import { FEE_OPTION_REQUIRED, type Money, type QuoteDocument } from './quotation-studio';
+
+/** "running ft", never the stored "running_ft". Words already plain are left as they are. */
+const unitWords = (unit: string): string =>
+  (QUOTATION_UNIT_LABEL as Record<string, string | undefined>)[unit] ?? unit;
 
 /**
  * INT-05 to INT-07: the words the phone and the web both show, kept once so the two never drift.
@@ -28,12 +33,22 @@ export const QUOTE_WORDS = Object.freeze({
   tabsLabel: 'Parts of this quote',
   noRoom: 'Whole home',
   roomTotal: (room: string, total: string) => `${room}, total ${total}`,
-  quantity: (q: string, unit: string, rate: string) => `${q} ${unit} at ${rate}`,
+  quantity: (q: string, unit: string, rate: string) => `${q} ${unitWords(unit)} at ${rate}`,
   lineDiscount: (d: string) => `Discount ${d}`,
   options: 'Fee options',
   optionsHelp: 'Choose one before you accept. Its fee is added to the total above.',
   /** Where options are only read, or listed beside a total that leaves them out. */
   optionsAdded: 'The fee you choose is added to the total.',
+  /** Beside the agreed amount of an accepted quote. */
+  acceptedWith: (option: string | null) => (option ? `Accepted, with ${option}` : 'Accepted'),
+  changesTitle: 'Changes to the quote',
+  stagesChanged: 'Milestones changed',
+  optionsChanged: 'Fee options changed',
+  before: 'Before',
+  none: 'None',
+  totalWith: (option: string) => `Total with ${option}`,
+  gstChanged: 'GST changed',
+  chooseToAccept: 'Open the quote to choose and accept',
   /** Beside a total that leaves the fee options out. */
   plusFee: 'Plus the fee option chosen',
   optionsExtra: 'Fee options, added to the total',
@@ -170,7 +185,7 @@ export function shoppingList(doc: Pick<QuoteDocument, 'rooms'>): ShoppingRow[] {
         room: r.room ?? QUOTE_WORDS.noRoom,
         label: l.label,
         detail: l.description,
-        quantity: `${l.quantity} ${l.unit}`,
+        quantity: `${l.quantity} ${unitWords(l.unit)}`,
       })),
   );
 }
@@ -249,6 +264,63 @@ export function quoteUnstagedLine(doc: StagedQuote, optionId: string | null): st
         doc.totals.total.paise,
         doc.milestones.map((m) => m.amount.paise),
       );
+}
+
+/** What two versions of a quote say about its fee options, stages and GST, where they differ. */
+export function quoteChanges(
+  before: QuoteDocument,
+  after: QuoteDocument,
+  dateInWords: (iso: string) => string,
+): { title: string; before: string[]; after: string[] }[] {
+  // Compared by what was written, not by what is shown: once an option is chosen a stage reads as an
+  // amount instead of a share, though nobody changed it.
+  type Said = { key: string; words: string }[];
+  const options = (doc: QuoteDocument): Said =>
+    doc.fee_options.map((o) => {
+      const parts = [
+        `${o.title}, ${o.total.display}`,
+        ...(
+          [
+            [QUOTE_WORDS.scope, o.scope],
+            [QUOTE_WORDS.deliverables, o.deliverables],
+            [QUOTE_WORDS.exclusions, o.exclusions],
+          ] as const
+        ).flatMap(([name, words]) => (words.trim() ? [`${name}: ${words.trim()}`] : [])),
+      ];
+      const settled = o.fee_option_id === doc.chosen_fee_option_id;
+      return {
+        key: parts.join('. '),
+        words: [...parts, ...(settled ? [QUOTE_WORDS.chosen] : [])].join('. '),
+      };
+    });
+  const stages = (doc: QuoteDocument): Said => {
+    const amounts = stageAmountsFor(doc, doc.chosen_fee_option_id ?? null);
+    return doc.milestones.map((m, i) => ({
+      key: JSON.stringify([
+        m.title,
+        m.planned_date ?? null,
+        m.percent ?? null,
+        m.percent === undefined ? m.amount.paise : null,
+      ]),
+      words: [m.title, amounts[i]!, m.planned_date ? dateInWords(m.planned_date) : null]
+        .filter(Boolean)
+        .join(', '),
+    }));
+  };
+  const gst = (doc: QuoteDocument): Said => [
+    { key: String(doc.totals.tax.paise), words: doc.totals.tax.display },
+  ];
+  const same = (a: Said, b: Said) =>
+    a.length === b.length && a.every((x, i) => x.key === b[i]!.key);
+  return (
+    [
+      [QUOTE_WORDS.optionsChanged, options(before), options(after)],
+      [QUOTE_WORDS.stagesChanged, stages(before), stages(after)],
+      [QUOTE_WORDS.gstChanged, gst(before), gst(after)],
+    ] as const
+  ).flatMap(([title, b, a]) =>
+    same(b, a) ? [] : [{ title, before: b.map((x) => x.words), after: a.map((x) => x.words) }],
+  );
 }
 
 /** The fee options a send was refused for (`PROJECT_STATE`, `stages_over_option`). */

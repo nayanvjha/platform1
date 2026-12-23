@@ -55,7 +55,7 @@ import { brainApi, ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
 import { ProjectRooms, ViewOnlyStrip } from '../projects/ProjectRooms';
 import { ProjectNext } from '../projects/ProjectNext';
-import { useProjectJourney } from '../projects/use-journey';
+import { JOURNEY_LINES, useProjectJourney } from '../projects/use-journey';
 import { BrainPanelScreen } from '../projects/BrainPanelScreen';
 import { JourneyStepper } from '../projects/JourneyStepper';
 import { ProjectStages } from '../projects/ProjectStages';
@@ -871,7 +871,10 @@ export function HomeProjectScreen({
                 onMark={(s, needed) => void journey.mark(s.key, needed)}
               />
             ) : journey.loading ? (
-              <Skeleton preset="row" />
+              // As tall as the steps to come, so the page does not read as the shorter layout first.
+              <View testID="journey-loading">
+                <Skeleton preset="lines" lines={JOURNEY_LINES} />
+              </View>
             ) : stages.length ? (
               <ProjectStages steps={stages} testID="hub-stages" />
             ) : null

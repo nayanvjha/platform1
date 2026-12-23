@@ -5,7 +5,12 @@ import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { canvasSvg, wrap } from '../src/exports/canvas-render';
-import { markFailed, runCanvasExport, runCanvasExportSweep } from '../src/jobs/canvas-export';
+import {
+  markFailed,
+  pdfTextY,
+  runCanvasExport,
+  runCanvasExportSweep,
+} from '../src/jobs/canvas-export';
 
 /**
  * G-15 canvas export: PDF pages equal the frames asked for; PNG of a board; the "Made with AI" mark is
@@ -395,6 +400,16 @@ describe('crop, flip and opacity (SMC-04)', () => {
       .map((d) => [String(d.get(PDFName.of('Width'))), String(d.get(PDFName.of('Height')))]);
     expect(new Set(sizes.map((x) => x.join('x')))).toEqual(new Set(['248x348']));
     await temp.sql`DELETE FROM canvas_elements WHERE id IN ${temp.sql([cut, turned, faint])}`;
+  });
+});
+
+describe('words in a PDF (fault 23)', () => {
+  it('stand where the picture draws them, with and without a footer band under it', () => {
+    const rect = { y: 100, h: 200 };
+    // The top of the picture is `oy + h * k`, whatever is under it.
+    expect(pdfTextY(100, rect, 2, 0)).toBe(400);
+    expect(pdfTextY(100, rect, 2, 36)).toBe(436);
+    expect(pdfTextY(300, rect, 2, 36)).toBe(36);
   });
 });
 

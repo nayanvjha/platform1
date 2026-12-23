@@ -64,6 +64,14 @@ const PAPER: Record<string, [number, number]> = {
   A4: [595.28, 841.89],
   A3: [841.89, 1190.55],
 };
+/**
+ * A canvas height as a PDF height, which counts up from the foot of the page. Measured from where
+ * the picture stands (`oy`), since a footer band lifts it: words stay on the thing they name.
+ */
+export function pdfTextY(y: number, rect: { y: number; h: number }, k: number, oy: number): number {
+  return oy + (rect.y + rect.h - y) * k;
+}
+
 export function paperSize(paper: NonNullable<Row['paper']>): [number, number] {
   const [size, orient] = paper.split('-') as ['A4' | 'A3', 'portrait' | 'landscape'];
   const [w, h] = PAPER[size]!;
@@ -515,7 +523,7 @@ export async function runCanvasExport(
               ox +
               (t.x - rect.x) * k -
               (t.align === 'end' ? width : t.align === 'middle' ? width / 2 : 0);
-            const y = ph - (oy + (t.y - rect.y) * k);
+            const y = pdfTextY(t.y, rect, k, oy);
             page.drawText(t.text, {
               x,
               y,

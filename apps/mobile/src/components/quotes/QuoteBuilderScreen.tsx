@@ -7,6 +7,7 @@ import {
   lineTaxValue,
   QUOTE_BUILDER_WORDS as B,
   QUOTE_WORDS as Q,
+  saveRefusal,
   sendProblems,
   storeProblems,
   withMethod,
@@ -139,10 +140,10 @@ export function QuoteBuilderScreen({ id }: { id: string }) {
 }
 
 const saveWords = (e: unknown): string | null => {
-  if (!(e instanceof ApiError)) return null;
-  return e.code === 'BLOCKED_TEXT'
-    ? 'Remove phone numbers and links from the names and descriptions.'
-    : 'Tatva could not save this. Check the last thing you changed.';
+  // Tatva answered and said no. Anything else is the connection, or Tatva itself: it is tried again.
+  return e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429
+    ? saveRefusal(e.code, e.details)
+    : null;
 };
 
 function Builder({
@@ -358,15 +359,17 @@ function Builder({
           <Text variant="small" tone="secondary">
             {missing
               ? B.notSavedMissing(missing.text)
-              : state === 'saving' && !offline
-                ? B.saving
-                : unsaved
-                  ? onPhone
-                    ? `${B.notSaved}. ${B.notSavedHelp}`
-                    : `${B.notSaved}. This phone could not keep a copy, so do not close this page.`
-                  : state === 'saved'
-                    ? B.saved
-                    : Q.number(null, draft.version)}
+              : state === 'failed' && error
+                ? B.notSavedMissing(error)
+                : state === 'saving' && !offline
+                  ? B.saving
+                  : unsaved
+                    ? onPhone
+                      ? `${B.notSaved}. ${B.notSavedHelp}`
+                      : `${B.notSaved}. This phone could not keep a copy, so do not close this page.`
+                    : state === 'saved'
+                      ? B.saved
+                      : Q.number(null, draft.version)}
           </Text>
         </View>
       }

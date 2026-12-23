@@ -1,7 +1,9 @@
 'use client';
 
 import {
+  CLIENT_FEATURE,
   COMPARE_JOBS_MAX,
+  HEADER,
   HomeProjectJobList,
   JobQuoteCompare,
   QUOTE_WORDS as Q,
@@ -44,9 +46,9 @@ export function QuoteCompare({ projectId, first }: { projectId: string; first: s
   useEffect(() => {
     if (!key) return;
     let live = true;
-    void memberFetch(`${base}/quotes/compare?job_ids=${key}`, JobQuoteCompare).then(
-      (r) => live && setData({ key, table: r.ok ? r.data : null }),
-    );
+    void memberFetch(`${base}/quotes/compare?job_ids=${key}`, JobQuoteCompare, {
+      headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.compareAccepted },
+    }).then((r) => live && setData({ key, table: r.ok ? r.data : null }));
     return () => {
       live = false;
     };
@@ -127,7 +129,13 @@ export function CompareTable({ data, projectId }: { data: JobQuoteCompare; proje
     [
       'Valid until',
       data.jobs.map((j) =>
-        j.expired ? Q.expired : j.valid_until ? dayText(j.valid_until) : 'No date given',
+        j.accepted
+          ? Q.acceptedWith(j.accepted.option)
+          : j.expired
+            ? Q.expired
+            : j.valid_until
+              ? dayText(j.valid_until)
+              : 'No date given',
       ),
     ],
     [

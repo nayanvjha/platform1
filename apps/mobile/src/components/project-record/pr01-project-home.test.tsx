@@ -1,8 +1,9 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
-import type { EstimateSummary, Project } from '@tatva/contracts';
+import { QUOTE_WORDS, type EstimateSummary, type Project } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
+import { inr } from '@/lib/project-record';
 import { DESIGN, BOARD, LATER, NINTH, PID, estimate, project, summaryOf } from './fixtures';
 import { forgetJobHeaders, jobHeader } from './job-header-cache';
 import { ProjectHomeScreen } from './ProjectHomeScreen';
@@ -60,6 +61,27 @@ const show = async () => {
   wrap(<ProjectHomeScreen id={PID} />);
   await flush();
 };
+
+describe('the agreed version of a quote with a fee (fault 20)', () => {
+  const sent = { ...summaryOf(estimate()), fee_options: 2 };
+  it('shows what was agreed, the fee included, and never that a fee is still to come', async () => {
+    const accepted: EstimateSummary = { ...sent, status: 'accepted', decided_at: LATER };
+    serve(
+      project({
+        status: 'active',
+        accepted_estimate_version: accepted.version,
+        accepted_at: LATER,
+        accepted_total_paise: accepted.total_paise + 500_000,
+        current_estimate: accepted,
+      }),
+      [accepted],
+    );
+    wrap(<ProjectHomeScreen id={PID} />);
+    await flush();
+    expect(screen.getAllByText(inr(accepted.total_paise + 500_000)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(new RegExp(QUOTE_WORDS.plusFee))).toBeNull();
+  });
+});
 
 describe('PR-01 project home (homeowner)', () => {
   it('P2.17: the Approvals row opens the approvals inbox', async () => {

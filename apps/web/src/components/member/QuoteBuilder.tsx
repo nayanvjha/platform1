@@ -16,6 +16,7 @@ import {
   QUOTE_BUILDER_WORDS as B,
   QUOTE_WORDS as Q,
   type QuoteDocument,
+  saveRefusal,
   sendProblems,
   storeProblems,
   withMethod,
@@ -53,6 +54,7 @@ class Refused extends Error {
   constructor(
     readonly code: string,
     readonly status: number,
+    readonly details: Record<string, unknown>,
   ) {
     super(code);
   }
@@ -195,7 +197,7 @@ function Builder({
       draftSaver({
         save: async (b, f) => {
           const r = await quoteClient.saveDraft(jobId, b, f);
-          if (!r.ok) throw new Refused(r.code, r.status);
+          if (!r.ok) throw new Refused(r.code, r.status, r.details);
           return r.data;
         },
         onState: (s, d, e) => {
@@ -203,11 +205,10 @@ function Builder({
           if (d) setDoc(d);
           if (s === 'failed')
             setError(
-              e instanceof Refused && e.code === 'BLOCKED_TEXT'
-                ? 'Remove phone numbers and links from the names and descriptions.'
-                : e instanceof Refused && e.status > 0
-                  ? 'Tatva could not save this. Check the last thing you changed.'
-                  : null,
+              // Tatva answered and said no. Anything else is the connection, or Tatva itself.
+              e instanceof Refused && e.status >= 400 && e.status < 500 && e.status !== 429
+                ? saveRefusal(e.code, e.details)
+                : null,
             );
           else setError(null);
         },

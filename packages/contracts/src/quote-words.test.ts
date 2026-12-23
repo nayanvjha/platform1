@@ -5,6 +5,7 @@ import {
   needsFeeOption,
   overOptions,
   QUOTE_WORDS,
+  quoteChanges,
   quoteUnstagedLine,
   unstagedLine,
   stageAmountsFor,
@@ -27,6 +28,80 @@ const doc = (over: object = {}) =>
     totals: { total: m(146) },
     ...over,
   }) as unknown as Pick<QuoteDocument, 'status' | 'fee_options' | 'milestones' | 'totals'>;
+
+describe('what two versions of a quote say (fault 19)', () => {
+  const full = (over: object = {}) =>
+    ({
+      ...doc(),
+      chosen_fee_option_id: null,
+      fee_options: [],
+      milestones: [],
+      totals: { total: m(146), tax: m(0) },
+      ...over,
+    }) as unknown as QuoteDocument;
+  const day = (iso: string) => `on ${iso}`;
+  const option = (id: string, title: string) => ({
+    ...doc().fee_options[0]!,
+    fee_option_id: id,
+    title,
+    scope: 'Two visits',
+    deliverables: '',
+    exclusions: '',
+  });
+
+  it('lists added options and stages, and nothing for two versions that say the same', () => {
+    expect(quoteChanges(full(), full(), day)).toEqual([]);
+    const after = full({ fee_options: [option('b', 'B')], milestones: doc().milestones });
+    expect(quoteChanges(full(), after, day)).toEqual([
+      { title: QUOTE_WORDS.optionsChanged, before: [], after: ['B, p90. Scope: Two visits'] },
+      {
+        title: QUOTE_WORDS.stagesChanged,
+        before: [],
+        after: ['Start, 40%, on 2027-01-04', 'Finish, 60%'],
+      },
+    ]);
+  });
+
+  it('says nothing changed when only the choice was made, however the amounts then read', () => {
+    const fees = [option('a', 'A'), option('b', 'B')];
+    const agreed = full({
+      status: 'accepted',
+      chosen_fee_option_id: 'b',
+      fee_options: fees,
+      milestones: doc().milestones,
+    });
+    const again = full({ fee_options: fees, milestones: doc().milestones });
+    expect(quoteChanges(agreed, again, day)).toEqual([]);
+    expect(quoteChanges(agreed, full({ milestones: doc().milestones }), day)).toEqual([
+      {
+        title: QUOTE_WORDS.optionsChanged,
+        before: ['A, p90. Scope: Two visits', `B, p90. Scope: Two visits. ${QUOTE_WORDS.chosen}`],
+        after: [],
+      },
+    ]);
+  });
+
+  it('names a stage whose share, date or fixed amount moved', () => {
+    const [start, finish] = doc().milestones;
+    for (const moved of [
+      { ...start!, percent: 50 },
+      { ...start!, planned_date: '2027-01-09' },
+      { title: 'Start', amount: m(60) },
+    ])
+      expect(
+        quoteChanges(
+          full({ milestones: [start, finish] }),
+          full({ milestones: [moved, finish] }),
+          day,
+        ).map((c) => c.title),
+      ).toEqual([QUOTE_WORDS.stagesChanged]);
+  });
+
+  it('writes a unit as words, and leaves plain words alone', () => {
+    expect(QUOTE_WORDS.quantity('5', 'running_ft', 'Rs 10')).toBe('5 running ft at Rs 10');
+    expect(QUOTE_WORDS.quantity('2', 'nos', 'Rs 10')).toBe('2 nos at Rs 10');
+  });
+});
 
 describe('what accepting a quote agrees', () => {
   it('shows percentages, never amounts, until an option is chosen', () => {
