@@ -639,7 +639,7 @@ describe('comparing, declining and the professional’s list (INT-05)', () => {
       await as(owner.token).get(`/projects/${id}/estimates/1`).expect(200);
       await document(id);
       expect(await told(id)).toEqual([
-        { user_id: proUser!.id, title: 'Asha opened the estimate for Kitchen' },
+        { user_id: proUser!.id, title: 'Asha Rao opened the estimate for Kitchen' },
       ]);
     } finally {
       await setFlag('mvx_journey_notices', false);
