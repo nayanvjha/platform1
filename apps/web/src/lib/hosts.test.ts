@@ -1,4 +1,7 @@
 import { randomBytes } from 'node:crypto';
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { buildCsp } from './csp';
 import {
@@ -97,6 +100,13 @@ describe('G-03: every share prefix keeps its token (plan, room, design)', () => 
     expect(canonicalPath(`${prefix}${token}`)).toBeNull();
     const upperPrefix = prefix.toUpperCase();
     expect(canonicalPath(`${upperPrefix}${token}`)).toBe(`${prefix}${token}`);
+  });
+
+  it('every page under /shared that takes a token keeps its case', () => {
+    const dir = fileURLToPath(new URL('../app/site/shared', import.meta.url));
+    const pages = readdirSync(dir).filter((d) => existsSync(join(dir, d, '[token]', 'page.tsx')));
+    expect(pages).toContain('board');
+    for (const d of pages) expect(TOKEN_PATH_PREFIXES).toContain(`/shared/${d}/`);
   });
 
   it('lists the design share prefix and names each kind', () => {
