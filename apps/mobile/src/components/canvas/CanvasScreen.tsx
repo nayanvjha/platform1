@@ -45,7 +45,7 @@ import {
 } from '@/lib/canvas/viewport';
 import { pinsOf, useComments } from '@/lib/canvas/comments';
 import { useIsOffline } from '@/lib/connection';
-import { freePlace, mergeResults, settleIn, spaceAt } from '@/lib/canvas/imports';
+import { freePlace, leftBeside, mergeResults, settleIn, spaceAt } from '@/lib/canvas/imports';
 import { useCanvasUploads } from '@/lib/canvas/uploads';
 import { featureOn, useFeatures } from '@/lib/features';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
@@ -1743,9 +1743,14 @@ export function CanvasScreen({
               onAdded={(results, asked) => {
                 const n = results.length;
                 if (!n) return setSaid({ text: IMPORT_WORDS.noneAdded });
+                const beside = leftBeside(results);
                 showAdded(
                   results,
-                  n < asked ? IMPORT_WORDS.addedSome(n, asked) : IMPORT_WORDS.added(n),
+                  n < asked
+                    ? IMPORT_WORDS.addedSome(n, asked)
+                    : beside
+                      ? IMPORT_WORDS.addedBeside(n, beside)
+                      : IMPORT_WORDS.added(n),
                 );
               }}
               onCamera={() => addPhoto('camera')}

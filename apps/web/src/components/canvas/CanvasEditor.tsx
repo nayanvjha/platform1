@@ -888,16 +888,32 @@ export function CanvasEditor({
               );
         }
         if (typeof p.credit === 'string' && p.credit) {
-          g.add(
-            new K.Text({
+          const fontSize = typePx(TYPE.caption, TYPE.body);
+          if (scene.creditInside(doc.scene, e.id)) {
+            const tag = new K.Label({ x: 0, y: e.h });
+            tag.add(new K.Tag({ fill: colour('inverse', 'inverse') }));
+            const words = new K.Text({
               text: p.credit,
-              x: 4,
-              y: e.h + 4,
-              width: e.w - 8,
-              fontSize: typePx(TYPE.caption, TYPE.body),
-              fill: colour('muted', 'muted'),
-            }),
-          );
+              fontSize,
+              padding: parseFloat(tok('--tv-space-4')) || 0,
+              fill: colour('onInverse', 'onInverse'),
+            });
+            // A long name goes onto more lines, never past the picture's edge.
+            if (words.width() > e.w) words.width(e.w);
+            tag.add(words);
+            tag.y(e.h - words.height());
+            g.add(tag);
+          } else
+            g.add(
+              new K.Text({
+                text: p.credit,
+                x: 4,
+                y: e.h + 4,
+                width: e.w - 8,
+                fontSize,
+                fill: colour('muted', 'muted'),
+              }),
+            );
         }
         if (e.type === 'plan_snapshot' && typeof p.title === 'string') {
           g.add(

@@ -271,6 +271,40 @@ export function placesFor(
   return out;
 }
 
+/**
+ * What the empty places had no room for, when the page has none either: beside the page, so it never
+ * covers what the template shows. Null while it fits on the page, or when no place was filled.
+ */
+function besidePage(
+  added: Parameters<typeof layOut>[0],
+  laid: readonly Area[],
+  space: Space,
+  sc: Map<string, scene.SceneElement>,
+  ids: ReadonlySet<string>,
+): Space | null {
+  const page = space.parent_id ? sc.get(space.parent_id) : undefined;
+  const over = (a: Area, b: Area) =>
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  if (!page || !laid.some((a) => space.taken.some((t) => over(a, t)))) return null;
+  const roots = scene.childrenOf(sc, null).filter((e) => !ids.has(e.id));
+  const open = { parent_id: null, page: null, z: roots.at(-1)?.z ?? 0 };
+  const size = scene.unionRect(layOut(added, { ...open, centre: { x: 0, y: 0 }, taken: [] }))!;
+  return {
+    ...open,
+    centre: { x: page.x + page.w + GAP + size.w / 2, y: page.y + size.h / 2 },
+    taken: roots.filter((e) => !e.hidden).map(({ x, y, w, h }) => ({ x, y, w, h })),
+  };
+}
+
+/** How many of what was just added went beside the page because its places were full. */
+export function leftBeside(results: readonly CanvasOpResult[]): number {
+  const all = mergeResults(results)?.elements ?? [];
+  const ids = new Set(all.map((e) => e.id));
+  const roots = all.filter((e) => !ids.has(e.parent_id ?? ''));
+  const beside = roots.filter((e) => !e.parent_id).length;
+  return beside < roots.length ? beside : 0;
+}
+
 /** A picture fills its place, its edges cut to fit; anything else sits whole in the middle of it. */
 function fillPlace(e: CanvasOpResult['elements'][number], place: Place) {
   const inside = { parent_id: place.id, z: 1, rotation: 0 };
@@ -303,19 +337,21 @@ export async function settleIn(
   if (!roots.length) return results;
   const space = spaceAt(sc, centre, ids);
   const places = placesFor(roots, sc, centre);
+  const rest = roots.filter((e) => !places.has(e.id));
+  let to = space;
+  let laid = layOut(rest, space);
+  const beside = places.size ? besidePage(rest, laid, space, sc, ids) : null;
+  if (beside) [to, laid] = [beside, layOut(rest, beside)];
   try {
     const r = await canvasDocsApi.ops(docId, all.version, [
       ...roots.flatMap((e) => {
         const place = places.get(e.id);
         return place ? [{ op: 'update' as const, id: e.id, fields: fillPlace(e, place) }] : [];
       }),
-      ...layOut(
-        roots.filter((e) => !places.has(e.id)),
-        space,
-      ).map(({ id, ...box }, i) => ({
+      ...laid.map(({ id, ...box }, i) => ({
         op: 'update' as const,
         id,
-        fields: { ...box, parent_id: space.parent_id, z: space.z + 1 + i },
+        fields: { ...box, parent_id: to.parent_id, z: to.z + 1 + i },
       })),
     ]);
     const now = new Map(r.elements.map((e) => [e.id, e]));
