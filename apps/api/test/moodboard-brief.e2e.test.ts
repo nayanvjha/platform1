@@ -139,6 +139,23 @@ describe('starting brief', () => {
     expect(rows.every((r) => r.over === 0)).toBe(true);
   });
 
+  it('every starter colour has a plain name that fits its swatch, and no title wraps on to a photo', async () => {
+    const rows = await h.db.sql<{ name: string; h: number }[]>`
+      SELECT c.props->>'name' AS name, c.h::float8 AS h
+        FROM canvas_elements c JOIN canvas_documents d ON d.id = c.document_id
+       WHERE d.kind = 'template' AND d.title = ANY(${STARTERS}) AND c.type = 'swatch'`;
+    expect(rows).toHaveLength(49);
+    for (const r of rows) {
+      expect(r.name).toMatch(/^[A-Z][a-z]+( [a-z]+)?$/);
+      expect(r.name.length).toBeLessThanOrEqual(12);
+      expect(r.h).toBeGreaterThan(54);
+    }
+    const titles = await h.db.sql<{ text: string }[]>`
+      SELECT c.props->>'text' AS text FROM canvas_elements c JOIN canvas_documents d ON d.id = c.document_id
+       WHERE d.kind = 'template' AND d.title = ANY(${STARTERS}) AND c.type = 'text'`;
+    expect(titles.map((r) => r.text)).toContain('Traditional Indian pooja');
+  });
+
   it('filters by look, page shape and palette; the brief stays with its owner', async () => {
     await setFlag('features.smc_templates', true);
     await setFlag('features.mvx_moodboard_brief', true);
@@ -173,7 +190,10 @@ describe('starting brief', () => {
             .post(`/api/v1/canvas/templates/${japandi[0]!.id}/apply`)
             .set(bearer(owner.token))
             .set('Idempotency-Key', randomUUID())
-            .send({ home_project_id: projectId, brief: { room: 'living', style: 'japandi' } })
+            .send({
+              home_project_id: projectId,
+              brief: { room: 'living', style: 'japandi' },
+            })
             .expect(201)
         ).body,
       );
