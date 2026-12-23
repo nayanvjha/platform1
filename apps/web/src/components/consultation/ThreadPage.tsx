@@ -125,7 +125,7 @@ export function ThreadPage({
 
   const name = detail ? counterpartName(detail) : null;
   const pro = detail?.counterpart.kind === 'homeowner';
-  // PT-10: report or block the other person, or one message, as on the phone. Read again after either.
+  // PT-10: report or block the other person here, or report one message under it. Read again after.
   const safety =
     detail && !detail.counterpart.is_former_member
       ? {
@@ -201,7 +201,10 @@ export function ThreadPage({
               )}
               <MessageLine message={m} conversationId={conversationId} plans={plans} />
               {safety && m.sender === 'counterpart' && !m.hidden ? (
-                <ReportBlock target={{ type: 'message', id: m.id }} {...safety} />
+                <ReportBlock
+                  target={{ type: 'message', id: m.id }}
+                  onReported={safety.onReported}
+                />
               ) : null}
             </li>
           ))}

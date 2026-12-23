@@ -141,6 +141,7 @@ test('A member reads the decisions and asks once for a second look', async ({ pa
     if (url.pathname === '/api/v1/me') return json(route, 200, ME);
     if (url.pathname === '/api/v1/auth/sessions') return json(route, 200, { items: [] });
     if (url.pathname === '/api/v1/me/removals') return json(route, 200, { data: list });
+    if (url.pathname === '/api/v1/me/rights-cases') return json(route, 200, { data: [] });
     if (url.pathname.endsWith('/appeal')) {
       sent = route.request().postDataJSON();
       const requested_at = '2026-12-21T10:00:00.000Z';

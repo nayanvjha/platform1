@@ -1699,6 +1699,45 @@ const sourceRelated = () => ({
   relaxed: true,
 });
 
+/** PT-02 FR-6: reviewed Tatva AI concepts (STUB_COMMUNITY only), TEST FIXTURES. */
+const CONCEPTS = ['Sample teak kitchen', 'Sample quiet study', 'Sample courtyard room'].map(
+  (title, i) => ({
+    id: pid(9971 + i),
+    title,
+    summary: null,
+    category: { slug: 'kitchen', name: 'Kitchen' },
+    is_seed: i === 0,
+    published_at: '2026-12-01T00:00:00.000Z',
+    label: 'ai_concept',
+    source_name: 'Tatva',
+    attribution: { text: 'Tatva', url: null },
+    room: 'kitchen',
+    image: { ...saidIdea().image, alt: title },
+  }),
+);
+const COMMUNITY_REVIEWS = {
+  summary: {
+    review_count: 2,
+    rating_avg: null,
+    distribution: { '1': 0, '2': 0, '3': 0, '4': 1, '5': 1 },
+    answer_counts: { on_time: 2, on_budget: 1, clean_site: 2 },
+  },
+  data: [5, 4].map((rating, i) => ({
+    id: pid(9981 + i),
+    rating,
+    title: i ? null : 'Sample: tidy work',
+    body: 'Sample words about the finished room.',
+    answers: { on_time: true },
+    author_label: 'R.',
+    city: 'Gurugram',
+    verified_job: true,
+    created_at: '2026-12-01T00:00:00.000Z',
+    edited_at: null,
+    reply: null,
+  })),
+  next_cursor: null,
+};
+
 /** Answers the EC guest reads; false when the path is not one of them. */
 export function ecPublicRoute(path: string, res: ServerResponse): boolean {
   const url = new URL(path, 'http://stub');
@@ -1912,6 +1951,9 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
                 'mvx_moderation_v2',
                 'mvx_community_follows',
                 'mvx_photo_questions',
+                // PT-05 comments and PT-10 rights cases (board-comments-and-reports.spec.ts).
+                'mvx_board_collab',
+                'mvx_rights_notice',
                 ...(communityPublic ? ['mvx_photo_answers_public'] : []),
               ].map((k) => [k, { state: 'on', missing: [] }]),
             ),
@@ -1919,6 +1961,25 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
         }),
         true
       );
+    // PT-02 FR-6: the Ideas filter "Made with Tatva AI" (TEST FIXTURES only).
+    if (url.pathname === '/api/v1/studio/status')
+      return (ecSend(res, 200, { enabled: true }), true);
+    if (url.pathname === '/api/v1/studio/tatva-ai')
+      return (ecSend(res, 200, { data: CONCEPTS, next_cursor: null }), true);
+    if (url.pathname === '/api/v1/ideas')
+      return (
+        ecSend(res, 200, {
+          data: ['Teak dining nook', 'Courtyard kitchen', 'Reading corner'].map((title, i) =>
+            listIdea(pid(9961 + i), title, { code: 'real_project', label: 'Real project' }),
+          ),
+          next_cursor: null,
+          meta: { thin_supply: false, styles_active: false, scope: null, widened: false },
+        }),
+        true
+      );
+    // HZ-05: two reviews, so each can be reported from the page (PT-10).
+    if (url.pathname === `/api/v1/professionals/${PROFILE.slug}/reviews`)
+      return (ecSend(res, 200, COMMUNITY_REVIEWS), true);
     if (url.pathname === '/api/v1/community/homes') {
       if (url.searchParams.get('style') === 'japandi')
         return (

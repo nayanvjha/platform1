@@ -125,7 +125,7 @@ export function appealProblemText(code: string | null): string {
  * `mvx_rights_notice` stays off until the wording is signed. It never says who complained.
  */
 export const RIGHTS_CASES = {
-  heading: 'Waiting for your answer',
+  heading: 'Complaints about ownership',
   intro:
     'We received a complaint about who owns something of yours. You can answer once. Our team reads your answer with the complaint.',
   received: (day: string) => `Received on ${day}`,
@@ -137,7 +137,6 @@ export const RIGHTS_CASES = {
   sheetTitle: 'Your answer',
   note: 'You can answer once, so say everything that matters: who made it, when, and what lets you show it.',
   text: 'Why is this yours to show?',
-  textHelper: 'Only our team reads this here.',
   statement: 'What I have written is true, and I have the right to show this.',
   needWords: 'Write a few words first.',
   needStatement: 'Tick the box to confirm this first.',

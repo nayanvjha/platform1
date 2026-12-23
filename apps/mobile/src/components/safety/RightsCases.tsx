@@ -208,7 +208,6 @@ function AnswerSheet({
           </Text>
           <TextField
             label={RIGHTS_CASES.text}
-            helper={RIGHTS_CASES.textHelper}
             value={text}
             onChangeText={setText}
             maxLength={COUNTER_NOTICE_MAX}

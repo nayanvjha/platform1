@@ -359,14 +359,14 @@ describe('report and block in the thread (PT-10)', () => {
       } as (typeof list)[number],
     ];
     await open();
-    expect(named().filter((n) => n?.startsWith('Report or block'))).toEqual([
+    expect(named().filter((n) => n?.startsWith('Report'))).toEqual([
       'Report or block: Report Asha',
-      'Report or block: Report this message',
+      'Report: Report this message',
     ]);
   });
   it('offers nothing about someone who has left', async () => {
     detail.counterpart = { kind: 'homeowner', name: null, is_former_member: true };
     await open();
-    expect(named().some((n) => n?.startsWith('Report or block'))).toBe(false);
+    expect(named().some((n) => n?.startsWith('Report'))).toBe(false);
   });
 });

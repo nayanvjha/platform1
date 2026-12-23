@@ -166,7 +166,6 @@ function AnswerForm({
       <p className={styles.muted}>{RIGHTS_CASES.note}</p>
       <TextAreaField
         label={RIGHTS_CASES.text}
-        helper={RIGHTS_CASES.textHelper}
         value={text}
         maxLength={COUNTER_NOTICE_MAX}
         rows={5}
