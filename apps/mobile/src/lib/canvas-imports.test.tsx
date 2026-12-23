@@ -154,7 +154,10 @@ describe('laying out what was added', () => {
       beside: false,
     });
     const said = (x: number) =>
-      leftBeside([{ version: 2, merged: false, elements: [box('n', { x, y: 300 })] as never }], full);
+      leftBeside(
+        [{ version: 2, merged: false, elements: [box('n', { x, y: 300 })] as never }],
+        full,
+      );
     expect([said(beside.x), said(1100)]).toEqual([1, 0]);
   });
 
