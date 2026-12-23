@@ -203,6 +203,26 @@ it('sends once and opens the sent quote', async () => {
   expect(router.replace).toHaveBeenCalledWith(`/record/${JOB}/estimate/1`);
 });
 
+it('names the options its milestones do not fit when the quote is not sent', async () => {
+  const answer = mockRequest.getMockImplementation()!;
+  mockRequest.mockImplementation((path, o) =>
+    path.endsWith('/draft/send')
+      ? Promise.reject(
+          new ApiError('PROJECT_STATE', 409, 'r', {
+            reason: 'stages_over_option',
+            options: ['Lite', 'Basic'],
+          }),
+        )
+      : answer(path, o),
+  );
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  fireEvent.press(screen.getByLabelText(B.send));
+  await flush();
+  expect(screen.getByText(/more than "Lite" and "Basic"/)).toBeTruthy();
+  expect(router.replace).not.toHaveBeenCalled();
+});
+
 it('lists quotes with what happened, and an indication is never an acceptance', async () => {
   mockRequest.mockResolvedValue({
     items: [

@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import {
+  formatInr,
   JobQuoteCompare,
   QUOTE_WORDS,
   QuoteDocument,
@@ -15,6 +16,7 @@ import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import { EstimateScreen } from '../project-record/EstimateScreen';
 import { estimate, LATER, PID, project } from '../project-record/fixtures';
+import { MilestonesScreen } from '../project-record/MilestonesScreen';
 import { flush, isDisabled, wrap } from '../project-record/testing';
 import { CompareTable, QuoteCompareScreen } from './QuoteCompareScreen';
 import { JobStartedScreen } from './JobStartedScreen';
@@ -219,6 +221,38 @@ describe('the quote (INT-05 FR-6, FR-8)', () => {
     expect(screen.getByText(QUOTE_WORDS.refused.fee_option_required)).toBeTruthy();
   });
 
+  it('says what is in no stage, and names an option its stages do not fit', async () => {
+    const base = doc();
+    const stages = [m(20_000), m(35_000)];
+    served = doc({
+      fee_options: base.fee_options.map((o) => ({ ...o, stages })),
+      milestones: base.milestones.map(({ percent: _p, ...s }, i) => ({ ...s, amount: stages[i]! })),
+    });
+    const answer = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, o) =>
+      path.endsWith('/accept')
+        ? Promise.reject(
+            new ApiError('PROJECT_STATE', 409, 'r1', {
+              reason: 'stages_over_option',
+              options: ['Design only'],
+            }),
+          )
+        : answer(path, o),
+    );
+    await show();
+    const sheet = () => within(screen.getByTestId('agreed-amounts'));
+    fireEvent.press(screen.getByRole('radio', { name: 'Design and site, ₹90,000' }));
+    const rest = QUOTE_WORDS.unstaged(formatInr(3_500_000));
+    expect(within(screen.getByTestId('quote-milestones')).getByText(rest)).toBeTruthy();
+    fireEvent.press(screen.getByRole('radio', { name: 'Design only, ₹50,000' }));
+    expect(screen.queryByText(rest)).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Accept this quote' }));
+    expect(sheet().getByText(QUOTE_WORDS.stagesOverAccept('Design only'))).toBeTruthy();
+    fireEvent.press(screen.getByTestId('accept-confirm'));
+    await flush();
+    expect(screen.getAllByText(QUOTE_WORDS.stagesOverAccept('Design only'))).toHaveLength(2);
+  });
+
   it('lists the items to buy, and opens Compare with this quote chosen', async () => {
     await show();
     fireEvent.press(screen.getByTestId('quote-tabs-shopping'));
@@ -311,6 +345,7 @@ describe('Job started (INT-06 FR-3)', () => {
       version: 1,
       total: m(146_320),
       option: { title: 'Design and site', total: m(90_000) },
+      unstaged: m(5_000),
       people: [
         { name: 'Priya', role: 'you' },
         { name: 'Ankit', role: 'professional' },
@@ -336,6 +371,7 @@ describe('Job started (INT-06 FR-3)', () => {
   it('shows the agreed amount, who handles it and four things to do', async () => {
     await open(() => Promise.resolve(checklist([0])));
     expect(screen.getByText('₹90,000 agreed. Tatva does not handle this money.')).toBeTruthy();
+    expect(screen.getByText('₹5,000 is not in any stage yet.')).toBeTruthy();
     expect(screen.getByText('1 of 4')).toBeTruthy();
     fireEvent.press(screen.getByTestId('start-invite_family'));
     expect(router.push).toHaveBeenCalledWith(`/home-projects/${HOME}?view=files`);
@@ -350,6 +386,42 @@ describe('Job started (INT-06 FR-3)', () => {
     fireEvent.press(screen.getByTestId('start-hide'));
     await flush();
     expect(screen.queryByTestId('start-checklist')).toBeNull();
+  });
+
+  it('the milestones screen says what is in no stage, only with the studio on', async () => {
+    const active = {
+      ...project(),
+      status: 'active' as const,
+      accepted_estimate_version: 1,
+      accepted_at: LATER,
+      accepted_total_paise: 9_000_000,
+    };
+    const stage = {
+      id: A,
+      milestone_key: B,
+      seq: 1,
+      title: 'Start',
+      agreed_condition: '',
+      agreed_amount_paise: 5_500_000,
+      planned_date: '2027-01-04',
+      due_date: '2027-01-04',
+      status: 'planned',
+      slip: { moves: 0, days: 0 },
+      evidence_count: 0,
+    };
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(path.endsWith('/milestones') ? { data: [stage] } : active),
+    );
+    const rest = QUOTE_WORDS.unstaged(formatInr(3_500_000));
+    const { unmount } = wrap(<MilestonesScreen id={PID} />);
+    await flush();
+    expect(screen.getByText(rest)).toBeTruthy();
+    unmount();
+    mockOn = [];
+    wrap(<MilestonesScreen id={PID} />);
+    await flush();
+    expect(screen.getByTestId('milestones-total')).toBeTruthy();
+    expect(screen.queryByText(rest)).toBeNull();
   });
 
   it('before the acceptance it waits, and a stranger is told nothing', async () => {

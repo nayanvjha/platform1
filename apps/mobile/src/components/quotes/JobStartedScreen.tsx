@@ -131,6 +131,7 @@ export function JobStartedScreen({ id }: { id: string }) {
             </View>
           ))
         )}
+        {s.unstaged ? <Text variant="small">{Q.unstaged(s.unstaged.display)}</Text> : null}
         <Text variant="small" tone="secondary">
           {Q.milestonesNote}
         </Text>

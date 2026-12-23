@@ -280,6 +280,8 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         reload();
       } else if (problem.kind === 'state' && problem.reason === 'cancelled')
         setError(QUOTE_WORDS.refused.cancelled);
+      else if (problem.kind === 'state' && problem.reason === 'stages_over_option')
+        setError(QUOTE_WORDS.stagesOverAccept(chosen?.title ?? ''));
       else if (problem.kind === 'fee_option') setError(QUOTE_WORDS.refused.fee_option_required);
       else if (
         problem.kind === 'stale' &&

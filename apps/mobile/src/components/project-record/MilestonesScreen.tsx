@@ -1,4 +1,4 @@
-import type { Milestone, Project } from '@tatva/contracts';
+import { unstagedLine, type Milestone, type Project } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { Banner, ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useIsOffline } from '@/lib/connection';
+import { featureOn, useFeatures } from '@/lib/features';
 import {
   firstOf,
   inr,
@@ -56,6 +57,7 @@ export function MilestonesScreen({ id }: { id: string }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const offline = useIsOffline();
+  const studio = featureOn(useFeatures(), 'quotation_studio');
 
   useEffect(() => {
     let live = true;
@@ -133,6 +135,13 @@ export function MilestonesScreen({ id }: { id: string }) {
     (p.current_estimate && p.current_estimate.version === p.accepted_estimate_version
       ? p.current_estimate.total_paise
       : null);
+  const rest =
+    studio && agreed !== null
+      ? unstagedLine(
+          agreed,
+          list.flatMap((m) => (m.status === 'withdrawn' ? [] : (m.agreed_amount_paise ?? []))),
+        )
+      : null;
   const count = (s: Milestone['status']) => list.filter((m) => m.status === s).length;
   const chips = [
     count('submitted') > 0
@@ -162,6 +171,7 @@ export function MilestonesScreen({ id }: { id: string }) {
               {JOB.agreedTotal}
             </Text>
             <Text variant="title1">{inr(agreed)}</Text>
+            {rest ? <Text variant="small">{rest}</Text> : null}
           </View>
         ) : null}
         {chips.length > 0 ? (

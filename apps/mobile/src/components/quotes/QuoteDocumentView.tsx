@@ -1,4 +1,5 @@
 import {
+  quoteUnstagedLine,
   QUOTE_WORDS as Q,
   shoppingList,
   agreedPreview,
@@ -221,13 +222,20 @@ export function FeeOptions({
 /** What accepting with this option agrees, shown in the confirmation before it is given. */
 export function AgreedAmounts({ doc, optionId }: { doc: QuoteDocument; optionId: string | null }) {
   const agreed = agreedPreview(doc, optionId);
-  if (!agreed) return null;
+  const rest = quoteUnstagedLine(doc, optionId);
+  if (!agreed && !rest) return null;
   return (
     <View style={styles.section} testID="agreed-amounts">
-      <Text variant="label">{Q.toAgree(agreed.amount.display)}</Text>
-      {agreed.stages.map((m, i) => (
+      {agreed ? <Text variant="label">{Q.toAgree(agreed.amount.display)}</Text> : null}
+      {agreed?.stages.map((m, i) => (
         <AmountRow key={`${i}-${m.title}`} label={m.title} value={m.amount.display} />
       ))}
+      {rest ? <Text variant="small">{rest}</Text> : null}
+      {agreed?.over ? (
+        <Text variant="small" accessibilityRole="alert">
+          {Q.stagesOverAccept(agreed.option)}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -235,6 +243,7 @@ export function AgreedAmounts({ doc, optionId }: { doc: QuoteDocument; optionId:
 function Stages({ doc, optionId }: { doc: QuoteDocument; optionId: string | null }) {
   if (doc.milestones.length === 0) return null;
   const amounts = stageAmountsFor(doc, optionId);
+  const rest = quoteUnstagedLine(doc, optionId);
   const option = doc.fee_options.find((o) => o.fee_option_id === optionId);
   return (
     <View style={styles.section} testID="quote-milestones">
@@ -261,6 +270,7 @@ function Stages({ doc, optionId }: { doc: QuoteDocument; optionId: string | null
           ) : null}
         </View>
       ))}
+      {rest ? <Text variant="small">{rest}</Text> : null}
       <Text variant="small" tone="secondary">
         {Q.milestonesNote}
       </Text>

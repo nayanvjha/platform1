@@ -1,4 +1,5 @@
 import {
+  overOptions,
   blankDraftLine,
   draftSaver,
   GST_STATES,
@@ -282,7 +283,7 @@ function Builder({
         why === 'business_details' || why === 'business_details_changed'
           ? 'Your business details changed. Open them, save, and try again.'
           : why === 'stages_over_option'
-            ? 'The fixed milestones come to more than one of your fee options.'
+            ? Q.stagesOverSend(e instanceof ApiError ? overOptions(e.details) : [])
             : why === 'professional_not_verified'
               ? 'Tatva is still checking your profile. You can send once it is verified.'
               : e instanceof ApiError && e.code === 'BLOCKED_TEXT'
