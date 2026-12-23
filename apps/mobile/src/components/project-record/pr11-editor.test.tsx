@@ -34,6 +34,7 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
 
+let unscaled = false;
 let p: Project;
 let draft: Estimate;
 let quotes: unknown[];
@@ -128,6 +129,8 @@ beforeEach(() => {
           ],
         }),
       );
+    if (path === `/projects/${PID}/estimates/draft/fill-from-plan` && unscaled)
+      return Promise.reject(new ApiError('INVALID_STATE', 409, 'r', { reason: 'plan_not_scaled' }));
     if (path === `/projects/${PID}/estimates/draft/fill-from-plan`)
       return Promise.resolve({
         estimate: echo({
@@ -302,6 +305,17 @@ describe('PR-11 estimate editor', () => {
     fireEvent.press(screen.getByText('Floor finish area'));
     expect(screen.getByTestId('line-from-plan')).toBeTruthy();
     expect(screen.getByText('From plan v7')).toBeTruthy();
+  });
+
+  it('Fill from plan says so when the plan has no scale, and adds nothing (PS-02)', async () => {
+    unscaled = true;
+    await show();
+    fireEvent.press(screen.getByTestId('fill-plan'));
+    fireEvent.press(screen.getByTestId('fill-plan-go'));
+    await flush();
+    unscaled = false;
+    expect(screen.getByText(/This plan has no scale yet/)).toBeTruthy();
+    expect(screen.queryByText('Floor finish area')).toBeNull();
   });
 
   it('Fill from quotation: shown only with a sent quotation; to-be-confirmed lines arrive with no rate', async () => {

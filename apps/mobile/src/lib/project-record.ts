@@ -199,6 +199,8 @@ export type RecordProblem =
   | { kind: 'rate_limited' }
   /** INT-06: the quote has fee options and none was chosen. */
   | { kind: 'fee_option' }
+  /** PS-02: the job's plan has no scale, so no sizes were filled. */
+  | { kind: 'plan_not_scaled' }
   | { kind: 'failed' };
 
 export function recordProblemOf(err: unknown): RecordProblem {
@@ -226,6 +228,8 @@ export function recordProblemOf(err: unknown): RecordProblem {
       return { kind: 'rate_limited' };
     case 'VALIDATION_FAILED':
       return needsFeeOption(d) ? { kind: 'fee_option' } : { kind: 'failed' };
+    case 'INVALID_STATE':
+      return d.reason === 'plan_not_scaled' ? { kind: 'plan_not_scaled' } : { kind: 'failed' };
     default:
       return { kind: 'failed' };
   }

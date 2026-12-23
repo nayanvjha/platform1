@@ -29,7 +29,13 @@ const fileKey = (id: string) => `ai-selections-${id}`;
 export const UNDO_MS = 8_000;
 
 const roleWord = (s: AiSelection, canEdit: boolean) =>
-  s.role === 'selected' ? (canEdit ? C.chosen : C.chosenViewer) : s.role === 'product' ? C.product : C.concept;
+  s.role === 'selected'
+    ? canEdit
+      ? C.chosen
+      : C.chosenViewer
+    : s.role === 'product'
+      ? C.product
+      : C.concept;
 
 /**
  * INT-02 FR-5: "From Tatva AI" on the project page: what the household chose, by room, with the
@@ -64,7 +70,8 @@ export function HubSelections({ projectId }: { projectId: string }) {
         dropCache(fileKey(projectId));
         return setState('hidden');
       }
-      const saved = e instanceof NetworkError ? await readCache(fileKey(projectId), AiSelectionList) : null;
+      const saved =
+        e instanceof NetworkError ? await readCache(fileKey(projectId), AiSelectionList) : null;
       if (saved) setList(saved.value);
       setState((s) => (saved || s === 'ready' ? 'ready' : 'failed'));
     });

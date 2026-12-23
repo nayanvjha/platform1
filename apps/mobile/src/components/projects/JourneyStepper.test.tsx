@@ -47,7 +47,9 @@ describe('journey stepper (INT-07 FR-3)', () => {
     expect(onOpen).toHaveBeenCalledWith({ kind: 'ideas', id: null });
     fireEvent.press(screen.getByLabelText('Mark Brief as not needed'));
     fireEvent.press(screen.getByLabelText('Mark Concept as needed'));
-    expect((onMark.mock.calls as [JourneyStage, boolean][]).map(([s, needed]) => [s.key, needed])).toEqual([
+    expect(
+      (onMark.mock.calls as [JourneyStage, boolean][]).map(([s, needed]) => [s.key, needed]),
+    ).toEqual([
       ['brief', false],
       ['concept', true],
     ]);

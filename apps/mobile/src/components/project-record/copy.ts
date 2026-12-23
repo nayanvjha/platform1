@@ -444,6 +444,9 @@ export const EDITOR = {
   fillPlanGo: 'Add the plan lines',
   fillPlanNone:
     'No plan is shared for this job. Ask the homeowner to share their plan in the chat.',
+  /** PS-02: the server fills nothing from a plan whose real size is not known. */
+  fillPlanUnscaled:
+    'This plan has no scale yet, so its sizes are not known. Ask the homeowner to set the scale, then try again.',
   fromPlan: (v: number) => `From plan v${v}`,
   recalculatePlan: 'Update from plan',
   recalculated: 'Quantities updated from the plan. Check the rates and send.',

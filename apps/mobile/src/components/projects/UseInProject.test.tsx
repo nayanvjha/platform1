@@ -82,7 +82,13 @@ const listOf = (selections: AiSelection[], can_edit = true) => ({
 const wrote = (s: AiSelection) => ({ selection_id: s.id, list: listOf([s]) });
 const taken = () =>
   new ApiError('AI_SELECTION_ROOM_TAKEN', 409, 'r1', { room_name: 'Living room' });
-const target = (over: object = {}) => ({ project: P, selection: null, rooms, projects: [P], ...over });
+const target = (over: object = {}) => ({
+  project: P,
+  selection: null,
+  rooms,
+  projects: [P],
+  ...over,
+});
 /** Answers by method and end of path; a function may throw. */
 const answer = (map: Record<string, (body?: object) => unknown>) =>
   mockRequest.mockImplementation((path, o) => {
@@ -94,7 +100,8 @@ const answer = (map: Record<string, (body?: object) => unknown>) =>
       return Promise.reject(e instanceof Error ? e : new Error('x'));
     }
   });
-const writes = () => mockRequest.mock.calls.filter(([, o]) => o?.method).map(([p, o]) => [o!.method, p, o!.body]);
+const writes = () =>
+  mockRequest.mock.calls.filter(([, o]) => o?.method).map(([p, o]) => [o!.method, p, o!.body]);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -110,7 +117,11 @@ describe('Use in my project', () => {
     fireEvent.press(screen.getByTestId('use-in-project-button'));
     await flush();
     expect(writes()).toEqual([
-      ['POST', `/home-projects/${P.id}/ai-selections`, { redesign_version_id: id(9), replace: false }],
+      [
+        'POST',
+        `/home-projects/${P.id}/ai-selections`,
+        { redesign_version_id: id(9), replace: false },
+      ],
     ]);
     expect(screen.getByTestId('use-in-project-done').props.children).toBe('In My home');
     answer({
@@ -169,7 +180,8 @@ describe('Use in my project', () => {
 
   it('asks which project when there are two, and already chosen shows as done', async () => {
     answer({
-      'GET target': () => target({ project: null, rooms: [], projects: [P, { id: id(2), name: 'Flat two' }] }),
+      'GET target': () =>
+        target({ project: null, rooms: [], projects: [P, { id: id(2), name: 'Flat two' }] }),
       'POST ai-selections': () => wrote(sel()),
     });
     const v = wrap(<UseInProject versionId={id(9)} disabledReason={null} />);
