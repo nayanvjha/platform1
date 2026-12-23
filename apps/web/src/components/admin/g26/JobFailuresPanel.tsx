@@ -93,20 +93,22 @@ export function JobFailuresPanel({ initial }: { initial: AdminJobFailureList }) 
               </td>
               <td>{new Date(f.created_at).toLocaleString('en-IN')}</td>
               <td>
-                <button
-                  type="button"
-                  disabled={!canAct || busy !== null}
-                  onClick={() => void act(f, 'retry')}
-                >
-                  Retry
-                </button>{' '}
-                <button
-                  type="button"
-                  disabled={!canAct || busy !== null}
-                  onClick={() => void act(f, 'discard')}
-                >
-                  Discard
-                </button>
+                <div className={styles.rowActions}>
+                  <button
+                    type="button"
+                    disabled={!canAct || busy !== null}
+                    onClick={() => void act(f, 'retry')}
+                  >
+                    Retry
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canAct || busy !== null}
+                    onClick={() => void act(f, 'discard')}
+                  >
+                    Discard
+                  </button>
+                </div>
               </td>
             </tr>
           ))}

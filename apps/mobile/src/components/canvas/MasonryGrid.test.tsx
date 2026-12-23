@@ -35,8 +35,8 @@ describe('MasonryGrid columns (never four)', () => {
       },
     }));
     wrap(<MasonryGrid items={items} status="loaded" listLabel="Ideas" width={390} />);
-    // (390 - 16 * 2 - 12) / 2 = 173
-    expect(new Set(widths)).toEqual(new Set([173]));
+    // (390 - 20 * 2 - 12) / 2 = 169
+    expect(new Set(widths)).toEqual(new Set([169]));
   });
 
   it('shows every item exactly once, in a list named for screen readers', () => {

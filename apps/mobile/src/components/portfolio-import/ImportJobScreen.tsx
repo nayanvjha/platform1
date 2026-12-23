@@ -22,6 +22,7 @@ import {
   portfolioImportOn,
   shortDay,
 } from '@/lib/portfolio-import';
+import { usePortfolioWords } from '@/lib/portfolio-words';
 import { portfolioErrorCopy } from '@/lib/portfolio';
 import { color, radius, size, space } from '@/theme';
 
@@ -129,6 +130,7 @@ function JobStep({ enabled, onPick }: { enabled: boolean; onPick: (j: Importable
 
 function PhotoStep({ job, onBack }: { job: ImportableJob; onBack: () => void }) {
   const toast = useToast();
+  const w = usePortfolioWords();
   const offline = useOffline();
   const { width } = useWindowDimensions();
   const photos = useLoad(
@@ -159,7 +161,7 @@ function PhotoStep({ job, onBack }: { job: ImportableJob; onBack: () => void }) 
       });
       router.replace(`/pro/portfolio/${res.portfolio_project_id}?step=3`);
     } catch (err) {
-      toast(importRefusal(err) ?? portfolioErrorCopy(err));
+      toast(w(importRefusal(err) ?? portfolioErrorCopy(err)));
     } finally {
       setImporting(false);
     }
@@ -227,7 +229,7 @@ function PhotoStep({ job, onBack }: { job: ImportableJob; onBack: () => void }) 
       ) : null}
       {grid}
       <TextField
-        label={IMPORT_COPY.titleLabel}
+        label={w(IMPORT_COPY.titleLabel)}
         value={title}
         maxLength={80}
         onChangeText={setTitle}

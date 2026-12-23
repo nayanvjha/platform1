@@ -112,7 +112,7 @@ export default async function AiRunsPage({
       <form
         method="get"
         action="/ai/runs"
-        className={styles.actions}
+        className={styles.filters}
         aria-label="Narrow AI runs"
         data-testid="run-filters"
       >

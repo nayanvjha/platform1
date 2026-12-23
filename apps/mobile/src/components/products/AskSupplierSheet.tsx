@@ -9,7 +9,7 @@ import { useLoad } from '@/lib/design';
 import { useFeatureSnapshot } from '@/lib/features';
 import { productsApi, variantSizeText } from '@/lib/products';
 import { spineApi, spineOn } from '@/lib/project-spine';
-import { color, radius, space } from '@/theme';
+import { color, radius, size, space } from '@/theme';
 import { PrivateImage } from '../ai/PrivateImage';
 import { Button } from '../Button';
 import { Checkbox, Radio } from '../Choice';
@@ -411,8 +411,9 @@ const styles = StyleSheet.create({
   picture: { width: space[64], height: space[64], borderRadius: radius.img },
   preview: {
     gap: space[4],
-    padding: space[12],
-    borderRadius: radius.field,
-    backgroundColor: color.bgSubtle,
+    paddingVertical: space[12],
+    borderTopWidth: size.hairline,
+    borderBottomWidth: size.hairline,
+    borderColor: color.borderSubtle,
   },
 });

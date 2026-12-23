@@ -133,13 +133,15 @@ export function MiniTable<Row>({
   );
 }
 
-/** A record panel (x-region with its title as h3). */
+/** A record panel (x-region with its title as h2; level 3 when it sits inside a section). */
 export function Panel({
   title,
+  level = 2,
   children,
   table = false,
 }: {
   title: string;
+  level?: 2 | 3;
   children: ReactNode;
   /** The child is a table that runs edge to edge. */
   table?: boolean;
@@ -147,7 +149,7 @@ export function Panel({
   return (
     <Region
       title={title}
-      level={3}
+      level={level}
       body={table ? undefined : children}
       table={table ? children : undefined}
     />
@@ -190,7 +192,7 @@ export function HistoryPanel({
   return (
     <section className={styles.region} aria-label={title}>
       <div className={styles.regionHead}>
-        <h3>{title}</h3>
+        <h2>{title}</h2>
       </div>
       {caption ? (
         <div className={styles.regionBody}>

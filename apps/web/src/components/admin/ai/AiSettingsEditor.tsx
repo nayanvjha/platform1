@@ -26,7 +26,7 @@ import { ReasonDialog } from '../ReasonDialog';
 
 /** The diff preview inside the reason dialog: one row per changed key, before and after. */
 export function DiffPreview({ rows }: { rows: DiffRow[] }) {
-  if (rows.length === 0) return <p className="t-small">{AI_ADMIN_COPY.noChange}</p>;
+  if (rows.length === 0) return <span>{AI_ADMIN_COPY.noChange}</span>;
   return (
     <table aria-label="Change preview">
       <thead>
@@ -62,7 +62,7 @@ export function saveProblem(err: unknown): string {
 /** The adapters this API can build, as badges; never a key. */
 export function AdapterBadges({ view }: { view: AdminAiSettingsView }) {
   return (
-    <ul aria-label="Adapters" className={styles.region}>
+    <ul aria-label="Adapters" className={styles.plainList}>
       {view.adapters.map((a) => (
         <li key={a.name}>
           <span>{a.name} </span>
@@ -155,7 +155,7 @@ export function AiSettingsEditor({
   });
 
   return (
-    <div data-testid="ai-settings">
+    <div data-testid="ai-settings" className={styles.stack}>
       {!canWrite ? <p className="t-small">{AI_ADMIN_COPY.readOnly}</p> : null}
       <AdapterBadges view={view} />
       <p className="t-small">
@@ -186,6 +186,7 @@ export function AiSettingsEditor({
         </label>
         {canWrite ? (
           <Button
+            variant="secondary"
             size="sm"
             disabled={!envelopeOk}
             onClick={() => ask({ kill_switch: kill, envelope_paise_month: envelopePaise })}
@@ -224,6 +225,7 @@ export function AiSettingsEditor({
         ))}
         {canWrite ? (
           <Button
+            variant="secondary"
             size="sm"
             onClick={() => {
               const changed = Object.fromEntries(
@@ -258,7 +260,7 @@ export function AiSettingsEditor({
           </label>
         ))}
         {canWrite ? (
-          <Button size="sm" onClick={() => ask({ providers })}>
+          <Button variant="secondary" size="sm" onClick={() => ask({ providers })}>
             Save providers
           </Button>
         ) : null}
@@ -337,6 +339,7 @@ export function AiSettingsEditor({
               </p>
             ) : null}
             <Button
+              variant="secondary"
               size="sm"
               disabled={!routeParsed.success}
               onClick={() => routeParsed.success && ask(routeParsed.data)}

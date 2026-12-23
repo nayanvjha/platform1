@@ -74,7 +74,7 @@ export default async function AiKnowledgePage({
         <form
           method="get"
           action="/ai/knowledge"
-          className={styles.region}
+          className={styles.filters}
           aria-label="Knowledge filter"
         >
           <label className={styles.ctl}>

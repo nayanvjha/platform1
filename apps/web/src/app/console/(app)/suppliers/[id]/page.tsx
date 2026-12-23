@@ -8,7 +8,8 @@ import {
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import styles from '../../studio/catalogue/catalogue.module.css';
+import styles from '@/components/admin/console.module.css';
+import operations from '@/components/admin/operations.module.css';
 import { CatalogueWrite } from '../../studio/catalogue/CatalogueWrite';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { DataTable, loadFailed, type Column } from '@/components/ui/DataTable';
@@ -27,7 +28,7 @@ const MEMBER_STATUS: Record<AdminSupplierMember['status'], string> = {
 
 function Facts({ f }: { f: SupplierProfileFields }) {
   return (
-    <dl>
+    <dl className={operations.kv}>
       <dt>About</dt>
       <dd>{f.about ?? 'Not given'}</dd>
       <dt>Cities served</dt>
@@ -103,11 +104,11 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
           </>
         }
       />
-      <section aria-labelledby="members" className={styles.form}>
+      <section aria-labelledby="members" className={styles.region}>
         <h2 id="members" className="t-title-2">
           Members
         </h2>
-        <p className={styles.help}>
+        <p className="t-small t-tertiary">
           People who sign in on the web at /supplier with their mobile number. One supplier per
           number.
         </p>
@@ -119,7 +120,6 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
           method="POST"
           path={`/studio/catalogue/suppliers/${id}/members`}
           response="supplierMember"
-          variant="primary"
           fields={[
             { name: 'phone', label: 'Mobile (+91 and ten digits)', kind: 'text', required: true },
             {
@@ -149,7 +149,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
           error={loadFailed("We couldn't load the members.", here)}
         />
       </section>
-      <section aria-labelledby="profile" className={styles.form}>
+      <section aria-labelledby="profile" className={styles.region}>
         <h2 id="profile" className="t-title-2">
           Profile
         </h2>
@@ -164,47 +164,49 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
                   {profile.data.waiting_by ? `, proposed by ${profile.data.waiting_by}` : ''}
                 </h3>
                 <Facts f={profile.data.waiting} />
-                <CatalogueWrite
-                  canAct={canAct}
-                  label="Publish"
-                  title="Publish the profile change"
-                  body="It shows on the supplier's Tatva page exactly as they wrote it."
-                  method="POST"
-                  path={`/studio/catalogue/suppliers/${id}/profile/publish`}
-                  response="supplierProfile"
-                  variant="primary"
-                />
-                <CatalogueWrite
-                  canAct={canAct}
-                  label="Send back"
-                  title="Send the change back"
-                  body="The supplier reads your note in their area. Nothing is published."
-                  method="POST"
-                  path={`/studio/catalogue/suppliers/${id}/profile/send-back`}
-                  response="supplierProfile"
-                  fields={[
-                    {
-                      name: 'note',
-                      label: 'Note to the supplier',
-                      kind: 'textarea',
-                      required: true,
-                    },
-                  ]}
-                />
+                <div className={styles.rowActions}>
+                  <CatalogueWrite
+                    canAct={canAct}
+                    label="Publish"
+                    title="Publish the profile change"
+                    body="It shows on the supplier's Tatva page exactly as they wrote it."
+                    method="POST"
+                    path={`/studio/catalogue/suppliers/${id}/profile/publish`}
+                    response="supplierProfile"
+                    variant="primary"
+                  />
+                  <CatalogueWrite
+                    canAct={canAct}
+                    label="Send back"
+                    title="Send the change back"
+                    body="The supplier reads your note in their area. Nothing is published."
+                    method="POST"
+                    path={`/studio/catalogue/suppliers/${id}/profile/send-back`}
+                    response="supplierProfile"
+                    fields={[
+                      {
+                        name: 'note',
+                        label: 'Note to the supplier',
+                        kind: 'textarea',
+                        required: true,
+                      },
+                    ]}
+                  />
+                </div>
               </>
             ) : (
-              <p className={styles.help}>No change waiting.</p>
+              <p className="t-small t-tertiary">No change waiting.</p>
             )}
           </>
         ) : (
           <p role="status">We couldn&apos;t load the profile.</p>
         )}
       </section>
-      <section aria-labelledby="website" className={styles.form}>
+      <section aria-labelledby="website" className={styles.region}>
         <h2 id="website" className="t-title-2">
           Supplier&apos;s own website
         </h2>
-        <p className={styles.help}>
+        <p className="t-small t-tertiary">
           Shown on product pages as &quot;Visit supplier&apos;s page&quot; only when their written
           permission allows it. https only; never a social or pin site.
         </p>

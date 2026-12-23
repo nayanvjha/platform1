@@ -33,6 +33,7 @@ import { MasonryGrid, type MasonryItem, type MasonryStatus } from '../canvas/Mas
 import { Tabs } from '../Display';
 import { FieldMessage } from '../FieldMessage';
 import { IDEAS } from '../ideas/copy';
+import { IconButton } from '../IconButton';
 import { SearchField } from '../SearchField';
 import { Banner, useOffline } from '../States';
 import { Text } from '../Text';
@@ -131,6 +132,8 @@ export function StudioSearchScreen() {
   const sentence = useUnderstanding('studio');
   const seq = useRef(0);
   const suggestSeq = useRef(0);
+  /** What "Try again" repeats: the last search or feed asked for, or the sentence being read. */
+  const last = useRef<{ ask: Ask } | { feed: string | null } | null>(null);
 
   useEffect(() => {
     void studioApi.categories().then(
@@ -187,11 +190,8 @@ export function StudioSearchScreen() {
   };
 
   const fail = (err: unknown) => {
-    // Offline is drawn by the field; a rate limit gets its banner; anything else "Try again".
-    if (err instanceof NetworkError) {
-      setPhase('idle');
-      return;
-    }
+    // A rate limit gets its banner; anything else, a dropped connection too, "Try again". Once
+    // the phone knows it is offline the field says why.
     setLimited(err instanceof ApiError && (err.status === 429 || err.code === 'RATE_LIMITED'));
     setPhase('error');
   };
@@ -200,6 +200,7 @@ export function StudioSearchScreen() {
     (ask: Ask) => {
       if (offline) return;
       const mine = ++seq.current;
+      last.current = { ask };
       setAsked(ask);
       setPhase('searching');
       setRelated([]);
@@ -249,6 +250,7 @@ export function StudioSearchScreen() {
     (cat: string | null) => {
       if (offline) return;
       const mine = ++seq.current;
+      last.current = { feed: cat };
       setAsked(null);
       setMeta(null);
       setRelated([]);
@@ -265,8 +267,10 @@ export function StudioSearchScreen() {
         },
         (err: unknown) => {
           if (mine !== seq.current) return;
-          if (err instanceof NetworkError) setPhase('idle');
-          else setMore('error');
+          if (err instanceof NetworkError) {
+            setLimited(false);
+            setPhase('error');
+          } else setMore('error');
         },
       );
     },
@@ -312,10 +316,18 @@ export function StudioSearchScreen() {
     // People search matches business names, so a sentence is read for designs only (SMC-10).
     if (sentence.on && text && scope === 'designs' && !offline) {
       stopSuggesting();
+      last.current = null;
       sentence.read(text, { plain: () => search(want()), failed: fail });
       return;
     }
     search(want());
+  };
+
+  const retry = () => {
+    const again = last.current;
+    if (!again) submit();
+    else if ('ask' in again) run(again.ask);
+    else showFeed(again.feed);
   };
 
   /** "Show results": the kept filters join the chips in use, and the sentence has done its work. */
@@ -568,7 +580,7 @@ export function StudioSearchScreen() {
           />
         </View>
       ) : null}
-      {phase === 'feed' ? null : scope === 'people' ? (
+      {phase === 'feed' || !asked ? null : scope === 'people' ? (
         <Text
           variant="small"
           accessibilityLiveRegion="polite"
@@ -701,7 +713,7 @@ export function StudioSearchScreen() {
         ) : null}
         {phase === 'empty' && scope === 'people' ? (
           <View style={s.state}>
-            <Text variant="title3" accessibilityLiveRegion="polite">
+            <Text variant="title2" accessibilityLiveRegion="polite">
               {usable(asked?.q ?? '') ? STUDIO.peopleNone(words) : STUDIO.peopleEmpty}
             </Text>
             <Text variant="body" tone="secondary">
@@ -711,7 +723,7 @@ export function StudioSearchScreen() {
         ) : null}
         {phase === 'empty' && scope === 'designs' ? (
           <View style={s.state}>
-            <Text variant="title3" accessibilityLiveRegion="polite">
+            <Text variant="title2" accessibilityLiveRegion="polite">
               {STUDIO.noResults(words)}
             </Text>
             <Text variant="body" tone="secondary">
@@ -731,7 +743,7 @@ export function StudioSearchScreen() {
                 message={STUDIO.rateLimitedBody}
               />
             ) : (
-              <Text variant="title3" accessibilityLiveRegion="polite">
+              <Text variant="title2" accessibilityLiveRegion="polite">
                 {IDEAS.searchFailedTitle}
               </Text>
             )}
@@ -740,9 +752,8 @@ export function StudioSearchScreen() {
                 label={STUDIO.tryAgain}
                 variant="secondary"
                 fullWidth={false}
-                onPress={() => {
-                  if (asked) run(asked);
-                }}
+                disabled={offline}
+                onPress={retry}
               />
             </View>
           </View>
@@ -756,6 +767,7 @@ export function StudioSearchScreen() {
       <View style={s.top}>
         <ChipRow chips={chips} onRemove={removeChip} onClearAll={clearAll} disabled={offline} />
         <View style={s.head}>
+          <IconButton icon="back" label="Back" onPress={() => router.back()} />
           <View style={s.field}>
             <SearchField
               value={q}
@@ -778,12 +790,6 @@ export function StudioSearchScreen() {
               </View>
             ) : null}
           </View>
-          <Button
-            label={STUDIO.cancel}
-            variant="tertiary"
-            fullWidth={false}
-            onPress={() => router.back()}
-          />
         </View>
       </View>
       {body}
@@ -807,7 +813,9 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[4],
-    paddingHorizontal: size.gutter,
+    // The arrow's own 44 target supplies the rest of the margin, as in the page bar.
+    paddingLeft: space[8],
+    paddingRight: size.gutter,
   },
   field: { flex: 1 },
   error: { marginTop: space[8] },

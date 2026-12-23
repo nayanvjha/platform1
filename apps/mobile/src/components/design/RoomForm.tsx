@@ -14,6 +14,7 @@ import { Button } from '@/components/Button';
 import { ChoiceCard, Switch } from '@/components/Choice';
 import { FilterChip } from '@/components/Display';
 import { Banner } from '@/components/States';
+import { FieldMessage } from '@/components/FieldMessage';
 import { TextField } from '@/components/TextField';
 import { Text } from '@/components/Text';
 import { space } from '@/theme';
@@ -85,6 +86,21 @@ function initial(scene: DesignSceneV2 | null): Values {
  * got the numbers, and every value carries that state and source; nothing is guessed for them.
  * Saving keeps every placed object (the validator then says what no longer fits).
  */
+/** What the note above Save calls each size, in the order the form asks for them. */
+const SIZE_NAME: Partial<Record<keyof Values, string>> = {
+  width: 'width',
+  depth: 'depth',
+  height: 'ceiling height',
+  cutWidth: 'cut-out width',
+  cutDepth: 'cut-out depth',
+  wall: 'wall thickness',
+  doorOffset: 'door distance',
+  doorWidth: 'door width',
+  windowOffset: 'window distance',
+  windowWidth: 'window width',
+  windowSill: 'sill height',
+};
+
 export function RoomForm({
   scene,
   name,
@@ -104,7 +120,15 @@ export function RoomForm({
   // TB-7 (D-TB-51, AC-18): a photo estimate asks for one wall measured with a tape.
   const [scale, setScale] = useState('');
   const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
-  const set = (k: keyof Values) => (text: string) => setV((p) => ({ ...p, [k]: text }));
+  const set = (k: keyof Values) => (text: string) => {
+    setV((p) => ({ ...p, [k]: text }));
+    setErrors(({ [k]: _fixed, ...rest }) => rest);
+  };
+  // The fields sit a screen or two above Save, so a refused save says there what to fix.
+  const toFix = (Object.keys(SIZE_NAME) as (keyof Values)[])
+    .filter((k) => errors[k] && (v.windowOn || !k.startsWith('window')))
+    .filter((k) => v.lShape || !k.startsWith('cut'))
+    .map((k) => SIZE_NAME[k]);
   // The tape choice reads "I measured the room with a tape or laser": that is the on-site
   // confirmation, so its measurements are site verified (D-TB-03).
   const onSite = source === 'tape';
@@ -429,6 +453,9 @@ export function RoomForm({
         ) : null}
       </View>
 
+      {toFix.length > 0 ? (
+        <FieldMessage message={`Not saved. Check these sizes: ${toFix.join(', ')}.`} />
+      ) : null}
       <Button label="Save room" loading={saving} loadingLabel="Saving" onPress={submit} />
     </View>
   );

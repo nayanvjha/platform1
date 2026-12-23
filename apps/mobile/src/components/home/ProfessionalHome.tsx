@@ -30,6 +30,7 @@ import {
   P10_SLOTS,
   type P10Slot,
 } from '@/lib/dashboard';
+import { usePortfolioWords } from '@/lib/portfolio-words';
 import { formatTime } from '@/lib/dates';
 import { supportMailto, websiteUrl } from '@/lib/links';
 import { usePhotoChecks } from '@/lib/photo-checks';
@@ -68,6 +69,7 @@ function openSupport() {
 export function ProfessionalHome() {
   const bell = useBellAction();
   const avatar = useAccountAvatar();
+  const w = usePortfolioWords();
   const { state } = useAuth();
   const me = state.kind === 'signed_in' ? state.me : null;
   const offline = useOffline();
@@ -246,7 +248,7 @@ export function ProfessionalHome() {
           <FinishList
             title={P10_COPY.checklistTitle}
             card
-            items={rows.map((r) => ({ label: r.label, onPress: () => go(r.route) }))}
+            items={rows.map((r) => ({ label: w(r.label), onPress: () => go(r.route) }))}
           />
         ) : null,
       // Enquiries with tabs and Reply (P9.13, P2.11); with none, verified shows the calm empty
@@ -264,11 +266,11 @@ export function ProfessionalHome() {
               {P10_COPY.noEnquiriesTitle}
             </Text>
             <Text variant="small" tone="secondary">
-              {P10_COPY.noEnquiriesBody}
+              {w(P10_COPY.noEnquiriesBody)}
             </Text>
             <View style={styles.start}>
               <Button
-                label={P10_COPY.addProject}
+                label={w(P10_COPY.addProject)}
                 size="md"
                 fullWidth={false}
                 onPress={() => go('/portfolio')}

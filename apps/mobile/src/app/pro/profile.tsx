@@ -33,6 +33,7 @@ import {
   useRateLimit,
 } from '@/lib/pro-onboarding';
 import { missingLabel, usePhotoChecks } from '@/lib/photo-checks';
+import { usePortfolioWords } from '@/lib/portfolio-words';
 import {
   fieldErrors,
   MISSING_LATER,
@@ -120,6 +121,7 @@ export default function EditProfile() {
   const { pro, error: loadError, errorCode, reload, refresh, loading } = useProfessional();
   const checks = usePhotoChecks();
   const toast = useToast();
+  const w = usePortfolioWords();
   const offline = useOffline();
   const { forget } = useAuth();
   const role = useProfessionalRole();
@@ -392,11 +394,11 @@ export default function EditProfile() {
           {missingItems.length ? (
             <FinishList
               title="Finish your profile"
-              line="Complete profiles with recent projects are listed first in search."
+              line={w('Complete profiles with recent projects are listed first in search.')}
               items={missingItems.map((m) => {
                 const route = MISSING_ROUTE[m];
                 return {
-                  label: missingLabel(m, checks),
+                  label: w(missingLabel(m, checks)),
                   later: MISSING_LATER[m],
                   onPress:
                     m === 'business_name'

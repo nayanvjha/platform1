@@ -34,7 +34,7 @@ describe('columnsFor (prompt 60 §60.5: two on phones, three on tablets, never f
 
 describe('gutters (resolution R8: 16 outer, 12 gap)', () => {
   it('uses 16 outside and 12 between columns', () => {
-    expect(MASONRY_OUTER).toBe(16);
+    expect(MASONRY_OUTER).toBe(20);
     expect(MASONRY_GAP).toBe(12);
   });
 

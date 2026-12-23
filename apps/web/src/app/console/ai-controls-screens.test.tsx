@@ -159,7 +159,7 @@ describe('ARD 13 metrics', () => {
       '4.2 s',
       '9.1 s',
       'PROVIDER_TIMEOUT',
-      '2026-11-24',
+      '24 Nov 2026',
       'Rs 2.50',
       'accepted when it was kept',
       'Rs 324.00 of Rs 15000.00 this month',
@@ -222,6 +222,8 @@ describe('ARD 13 settings', () => {
     const table = html(<DiffPreview rows={rows} />);
     expect(table).toContain('Before');
     expect(html(<DiffPreview rows={[]} />)).toContain(model.AI_ADMIN_COPY.noChange);
+    // The dialog puts this inside its own paragraph: a second one breaks the page's first draw.
+    expect(html(<DiffPreview rows={[]} />)).not.toContain('<p');
   });
 
   it('a refused save says why', () => {
