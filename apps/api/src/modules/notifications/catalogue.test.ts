@@ -1,9 +1,12 @@
 import { AiCapabilityLive } from '@tatva/contracts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   EMAIL_CODES,
   emailCopyProblems,
   emailNoticeCopy,
   ntf40HandoverPackReady,
+  phonePathForLink,
   SMS_CODES,
   smsCopyProblems,
   smsNoticeCopy,
@@ -192,5 +195,25 @@ describe('SMS codes over the catalogue (Scenario 2 W4.06)', () => {
       expect(sms.text, c.code).not.toContain('Kitchen');
       if (c.body) expect(sms.text, c.code).not.toContain(c.body);
     }
+  });
+});
+
+describe('INT-08: every notice link opens a screen on the phone', () => {
+  /** Pages only the website has. A link here opens the notification centre on the phone. */
+  const WEB_ONLY = ['/studio/plan/review/ID'];
+
+  it('covers every link written in the catalogue', () => {
+    const source = readFileSync(join(__dirname, 'catalogue.ts'), 'utf8');
+    const links = [
+      ...new Set(
+        [...source.matchAll(/deepLink: (?:'([^']+)'|`([^`]+)`)/g)].map((m) => (m[1] ?? m[2])!),
+      ),
+    ];
+    expect(links.length).toBeGreaterThan(15);
+    const missing = links
+      .map((l) => l.replace(/\$\{[^}]+\}/g, 'ID'))
+      .filter((l) => !phonePathForLink(l.replace(/ID/g, '7f1c2b8e-6c1a-4c55-9a4b-0d7a1a2b3c4d')))
+      .filter((l) => !WEB_ONLY.includes(l));
+    expect(missing).toEqual([]);
   });
 });

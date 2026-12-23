@@ -1,5 +1,5 @@
 import { readPushData } from '@tatva/contracts';
-import { routeForLink } from '@tatva/core';
+import { phonePathForLink } from '@tatva/core';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
@@ -301,8 +301,7 @@ export function planTap(
   },
 ): TapPlan {
   const p = readPushData(data);
-  const path =
-    communityListFor(p.code) ?? (p.link && routeForLink(p.link) ? p.link : '/notifications');
+  const path = communityListFor(p.code) ?? phonePathForLink(p.link) ?? '/notifications';
   if (p.code === 'NTF-70') return { kind: 'update', notificationId: p.notificationId };
   if (!ctx.signedIn) return { kind: 'sign_in', returnTo: path };
   // Pending consent and deletion pending: the app's own gates decide (DL-8).

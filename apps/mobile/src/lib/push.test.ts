@@ -234,6 +234,20 @@ describe('tapping (P11.8-2, DL-3, DL-6, DL-8)', () => {
     }
   });
 
+  // INT-08: each of these used to land on the notification centre, so a tapped row did nothing.
+  it.each([
+    ['NTF-93', `/record/${thread}/milestones/${thread}`, null],
+    ['NTF-96', `/record/${thread}/issues/${thread}`, null],
+    ['NTF-99', `/record/${thread}/handover`, null],
+    ['NTF-86', '/projects', null],
+    ['NTF-87', `/projects/${thread}`, null],
+    ['NTF-80', `/studio/plan/${thread}`, `/plans/${thread}`],
+    ['NTF-90', `/studio/plan/projects?plan=${thread}`, `/plans/${thread}`],
+    ['NTF-89', `/canvas/${thread}?thread=${thread}`, null],
+  ])('%s opens its own screen from %s', (code, link, opens) => {
+    expect(planTap(data(code, link), member)).toMatchObject({ kind: 'open', path: opens ?? link });
+  });
+
   it('signed out: sign in, then the target', () => {
     expect(planTap(data('NTF-17', `/messages/${thread}`), { ...member, signedIn: false })).toEqual({
       kind: 'sign_in',
