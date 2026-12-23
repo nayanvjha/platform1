@@ -19,6 +19,7 @@ export default async function MemberProject({ params }: { params: Promise<{ id: 
     <SpineProject
       id={id}
       toPlan={f.canvasToPlan}
+      aiRecords={f.aiRecords === true}
       tools={{ ideas: f.ideas, canvas: f.canvas, design: f.redesign }}
       journey={
         f.journey

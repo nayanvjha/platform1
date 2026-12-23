@@ -9,6 +9,7 @@
  */
 
 import {
+  AI_SELECTION_COPY,
   workspaceReadingState,
   type AiCapabilityStatus,
   type AppFeatures,
@@ -37,6 +38,7 @@ import {
 } from 'react';
 import type { AiContext } from '@/components/ai-helpers/AiFrame';
 import { featureState, needsConsent } from '@/components/ai-helpers/ai-model';
+import { UseInProject } from '@/components/member/UseInProject';
 import { signInHref } from '@/components/sharing/return-path';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Status';
@@ -827,6 +829,7 @@ export function ProjectWorkspace({
   const photoTools = featureState(features, 'ahs_photo_tools') === 'on';
   const exportsOn = featureState(features, 'design_exports') === 'on';
   // INT-03: professionals for the style this design was made in.
+  const recordsOn = switchOn(features, 'mvx_ai_project_records');
   const lookOn = featureState(features, 'mvx_look_search') === 'on';
   // AI3-14: the Studio layout and the tabs and actions it may show (each behind its own switch).
   const studioUx = studioUxOn(features);
@@ -1260,6 +1263,15 @@ export function ProjectWorkspace({
             {t('ws.canvas.keep')}
           </Button>
         )
+      ) : null}
+      {recordsOn && baseVersion?.made_with_ai && review !== 'held' ? (
+        <UseInProject
+          key={baseVersion.id}
+          versionId={baseVersion.id}
+          disabledReason={
+            !online ? AI_SELECTION_COPY.offline : review ? AI_SELECTION_COPY.checking : null
+          }
+        />
       ) : null}
       {sel.image?.ai && before ? (
         <button

@@ -36,6 +36,7 @@ import {
   ROLE_LABEL,
 } from '@/lib/project-spine';
 import { AssetGrid, KindChips } from './AssetGrid';
+import { FromTatvaAi } from './FromTatvaAi';
 import { JourneyCard, type JourneyTools } from './JourneyCard';
 import { ProjectCover } from './ProjectCover';
 import { ProjectNext } from './ProjectNext';
@@ -70,11 +71,14 @@ export function SpineProject({
   id,
   journey,
   toPlan = false,
+  aiRecords = false,
   tools = { ideas: false, canvas: false, design: false },
 }: {
   id: string;
   /** SMC-26: offer "Convert to plan" on this project's canvases. */
   toPlan?: boolean;
+  /** INT-02 (`mvx_ai_project_records`): "From Tatva AI", what was chosen for each room. */
+  aiRecords?: boolean;
   /** SMC-26 (`smc_journey`): the tools a first step may open. Absent: no journey card. */
   journey?: JourneyTools;
   /** What this site has on, for the next step's link. */
@@ -340,6 +344,7 @@ export function SpineProject({
             ) : null}
           </section>
 
+          {aiRecords ? <FromTatvaAi projectId={id} toDesigner={tools.design} /> : null}
           <BriefSection detail={detail} owner={owner} />
           {/* W1.10: each requirement with Met, Open or Conflict. */}
           <RequirementsSection projectId={id} canConfirm={owner || p.role === 'professional'} />
