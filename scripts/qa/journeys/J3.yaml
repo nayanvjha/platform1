@@ -1,0 +1,100 @@
+id: J3
+title: New professional from registration to verified and found
+role: professional
+preconditions:
+  switches: [mvx_pro_registration_v2, mvx_pro_completeness, mvx_pro_gate, mvx_directory_v2]
+  account: a new staging test professional and a staging test homeowner
+  network: wifi
+steps:
+  - n: 1
+    do: Sign in with the new test number and its code
+    screen: SCR-02
+    expect: The role choice opens
+    kind: founder
+    evidence: sign in
+    criteria: [MK-1]
+  - n: 2
+    do: Choose the professional side
+    screen: SCR-03
+    expect: Registration opens at its first step
+    kind: tap
+    target: 'Professional'
+    evidence: role choice
+    criteria: [MK-1]
+  - n: 3
+    do: Fill trade, services, areas, budget range and languages
+    screen: SCR-60
+    expect: Each step keeps its answers when going back
+    kind: founder
+    evidence: registration
+    criteria: [MK-1]
+  - n: 4
+    do: Leave one required item empty and open the checklist
+    screen: SCR-61
+    expect: The checklist names the missing item and the profile is not listed
+    kind: observe
+    evidence: checklist gap
+    criteria: [MK-2]
+  - n: 5
+    do: Complete the item and preview the profile as a client
+    screen: SCR-61
+    expect: The preview says how clients will see it
+    kind: observe
+    evidence: client preview
+    criteria: [MK-2]
+  - n: 6
+    do: Enter a wrong COA number, then a wrong GST number
+    screen: SCR-62
+    expect: Each is refused in plain words
+    kind: founder
+    evidence: wrong numbers refused
+    criteria: [AC-9]
+  - n: 7
+    do: Add the documents and send them for checking
+    screen: SCR-62
+    expect: It says the check is with Tatva staff
+    kind: founder
+    evidence: submitted
+    criteria: [MK-1]
+  - n: 8
+    do: Add a portfolio project
+    screen: SCR-63
+    expect: A line about the client agreeing shows before saving
+    kind: founder
+    evidence: portfolio consent
+    criteria: [MK-2]
+  - n: 9
+    do: Look at the public profile before any decision
+    screen: SCR-51
+    expect: No verified badge shows
+    kind: observe
+    evidence: no badge yet
+    criteria: [AC-5]
+  - n: 10
+    do: Staff open the case and decide with a reason
+    screen: SCR-80
+    expect: The decision and its reason are recorded
+    kind: founder
+    evidence: staff decision
+    criteria: [MK-3]
+  - n: 11
+    do: Open the notice about the decision
+    screen: SCR-07
+    expect: The notice opens the result
+    kind: observe
+    evidence: decision notice
+    criteria: [MK-3]
+  - n: 12
+    do: As the homeowner, search the directory for this trade and area
+    screen: SCR-50
+    expect: The profile is in the results
+    kind: observe
+    evidence: found in directory
+    criteria: [MK-4]
+  - n: 13
+    do: Open the profile
+    screen: SCR-51
+    expect: The verified badge shows with what was checked
+    kind: observe
+    evidence: badge with basis
+    criteria: [AC-5]
