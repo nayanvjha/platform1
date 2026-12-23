@@ -89,6 +89,10 @@ export const CLIENT_FEATURE = {
    * and `open_wall`, and `measurement_basis_supported`. Older builds parse those objects strictly.
    */
   siteBasis: 'site_basis',
+  /** INT-06: the answer to an acceptance may carry `job_started`. Older builds parse a job strictly. */
+  jobStarted: 'job_started',
+  /** INT-06: activity may carry the Monday line in `summary`. Older builds parse a row strictly. */
+  jobWeekly: 'job_weekly',
 } as const;
 
 export const API_PREFIX = '/api/v1';

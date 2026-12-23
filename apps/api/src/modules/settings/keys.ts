@@ -709,4 +709,10 @@ export const SETTING = {
     key: 'features.mvx_plan_site_inside_face',
     schema: FeatureSwitchSetting,
   },
+  /** INT-05: compare quotes (seed 475). */
+  mvxQuoteCompareFeatures: { key: 'features.mvx_quote_compare', schema: FeatureSwitchSetting },
+  /** INT-06: the start of a job (seed 476). */
+  mvxJobStartFeatures: { key: 'features.mvx_job_start', schema: FeatureSwitchSetting },
+  /** INT-07: the project journey and Brain panel (seed 477). */
+  mvxBrainPanelFeatures: { key: 'features.mvx_brain_panel', schema: FeatureSwitchSetting },
 } as const;

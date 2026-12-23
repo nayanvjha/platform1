@@ -34,6 +34,8 @@ export * from './consultation';
 export * from './pro-pipeline';
 export * from './trust-badges';
 export * from './quotation-studio';
+export * from './project-journey';
+export * from './quote-words';
 export * from './onboarding-homeowner';
 export * from './safety';
 export * from './boards';

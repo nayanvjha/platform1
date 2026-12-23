@@ -1,0 +1,173 @@
+import type { QuoteDocument } from './quotation-studio';
+
+/**
+ * INT-05 to INT-07: the words the phone and the web both show, kept once so the two never drift.
+ * Tatva records what was agreed and handles no money; no word here offers a payment, and no quote
+ * is ever called the best or recommended.
+ */
+export const QUOTE_WORDS = Object.freeze({
+  record: 'Tatva records this document; it does not handle payments.',
+  total: 'Total',
+  subtotal: 'Before GST',
+  discount: 'Discount',
+  gst: 'GST',
+  roundOff: 'Round off',
+  taxRow: (rate: number, taxable: string) => `GST ${rate}% on ${taxable}`,
+  cgstSgst: (c: string, s: string) => `CGST ${c}, SGST ${s}`,
+  igst: (i: string) => `IGST ${i}`,
+  number: (n: string | null, version: number) =>
+    n ? `${n}, version ${version}` : `Version ${version}`,
+  validUntil: (day: string) => `Valid until ${day}`,
+  expired: 'Expired',
+  expiredAsk: (name: string) => `Expired. Ask ${name} for a new version.`,
+  message: (name: string) => `Message ${name}`,
+  verified: 'Verified professional. Tatva checked their identity.',
+  notVerified: 'Not verified by Tatva yet.',
+  tabs: { quote: 'Quote', shopping: 'Shopping list', compare: 'Compare' },
+  tabsLabel: 'Parts of this quote',
+  noRoom: 'Whole home',
+  roomTotal: (room: string, total: string) => `${room}, total ${total}`,
+  quantity: (q: string, unit: string, rate: string) => `${q} ${unit} at ${rate}`,
+  lineDiscount: (d: string) => `Discount ${d}`,
+  options: 'Fee options',
+  optionsHelp: 'Choose one before you accept.',
+  optionLine: (fee: string, tax: string) => `Fee ${fee}, GST ${tax}`,
+  scope: 'Scope',
+  deliverables: 'What you get',
+  exclusions: 'Not included',
+  chosen: 'Chosen when you accepted',
+  milestones: 'Milestones',
+  milestonesFor: (option: string) => `Amounts for ${option}`,
+  milestonesNote: 'Records only. Tatva does not handle this money.',
+  terms: 'Terms',
+  paymentTerms: 'Payment terms you both agreed',
+  shoppingEmpty: 'This quote has no items to buy.',
+  shoppingHelp: 'Items named in this quote, with their quantity. Tatva does not sell them.',
+  compareOpen: 'Compare with another quote',
+  compareTitle: 'Compare quotes',
+  comparePick: 'Choose two or three quotes for this project.',
+  compareNone: 'A second quote for this project is needed before you can compare.',
+  compareFirst: 'First quote chosen. The others are measured against it.',
+  compareMax: 'You can compare three quotes at a time.',
+  noRoomInQuote: 'Not in this quote',
+  open: 'Open this quote',
+  accept: 'Accept this quote',
+  acceptTitle: 'Accept this quote?',
+  acceptBody: 'This records your approval. No payment is made in Tatva.',
+  acceptOption: (title: string, total: string) => `Option: ${title}, ${total}`,
+  chooseOption: 'Choose a fee option first.',
+  declineReason: 'Why (optional)',
+  declineReasonHelp: 'The professional reads this. Leave out phone numbers.',
+  reasonBlocked: 'Remove phone numbers and links from your note.',
+  refused: {
+    expired: 'This quote has expired. Ask for a new version.',
+    already_accepted: 'You already accepted this quote with another option.',
+    cancelled: 'This job was cancelled, so its quote cannot be accepted.',
+  },
+  loadFailed: 'This quote could not be loaded. Try again.',
+  offline: "You're offline. Connect to accept this quote.",
+});
+
+export const JOB_START_WORDS = Object.freeze({
+  title: 'Your job has started',
+  /** Every amount on the page carries this. */
+  agreed: (amount: string) => `${amount} agreed. Tatva does not handle this money.`,
+  people: 'People on this job',
+  you: 'You',
+  professional: 'Professional',
+  checklist: 'First things to do',
+  progress: (done: number, total: number) => `${done} of ${total}`,
+  done: 'Done',
+  open: 'To do',
+  hide: 'Hide this list',
+  hideHelp: 'It comes back after 7 days if something is still open.',
+  waiting: 'Waiting for acceptance',
+  waitingBody: 'The job starts when the quote is accepted.',
+  note: 'Site address and visit note',
+  noteHelp: 'Everyone on this project can read it. Leave out phone numbers.',
+  noteSave: 'Save the note',
+  noteSaving: 'Saving the note',
+  noteFailed: 'The note could not be saved. Try again.',
+  openJob: 'Open the job',
+  milestone: (n: number, of: number, title: string, due: string, state: string) =>
+    `Milestone ${n} of ${of}, ${title}, due ${due}, ${state}`,
+  weeklySource: 'From your job records',
+  failed: 'This job could not be loaded. Try again.',
+  offline: "You're offline. Connect to change this.",
+});
+
+export const JOURNEY_WORDS = Object.freeze({
+  title: 'Where this project is',
+  step: (n: number, of: number, name: string, state: string) =>
+    `Step ${n} of ${of}, ${name}, ${state.toLowerCase()}`,
+  notNeeded: 'Not needed',
+  notNeededFor: (name: string) => `Mark ${name} as not needed`,
+  needed: 'Needed after all',
+  neededFor: (name: string) => `Mark ${name} as needed`,
+  failed: 'The steps could not be loaded. Try again.',
+  saveFailed: 'That could not be saved. Try again.',
+});
+
+export const PANEL_WORDS = Object.freeze({
+  title: 'Project Brain',
+  brain: 'Brain',
+  asOf: (time: string) => `As of ${time}`,
+  conflict: 'Needs your decision',
+  keepA: 'Keep my budget',
+  keepB: 'Keep the quote',
+  ask: 'Ask my professional',
+  showAll: (n: number) => `Show all ${n}`,
+  showLess: 'Show fewer',
+  source: (label: string) => `Source: ${label}`,
+  openSource: (label: string, fact: string) => `${label}. Open the record for: ${fact}`,
+  none: 'Nothing here yet.',
+  empty: 'Nothing here yet. Add your brief, and what this project knows shows here.',
+  emptyAction: 'Add your brief',
+  remembers: (n: number) =>
+    n === 1 ? 'Tatva remembers 1 thing you approved' : `Tatva remembers ${n} things you approved`,
+  failed: 'The Project Brain could not be loaded. Try again.',
+  offline: "You're offline. Connect to decide this.",
+  professionalNote: 'You see what was shared with you, your quote and your job.',
+});
+
+export interface ShoppingRow {
+  key: string;
+  room: string;
+  label: string;
+  detail: string | null;
+  quantity: string;
+}
+
+/** The quote's `item` lines, room by room. Quantities are the professional's own. */
+export function shoppingList(doc: Pick<QuoteDocument, 'rooms'>): ShoppingRow[] {
+  return doc.rooms.flatMap((r) =>
+    r.lines
+      .filter((l) => l.kind === 'item')
+      .map((l) => ({
+        key: l.line_id,
+        room: r.room ?? QUOTE_WORDS.noRoom,
+        label: l.label,
+        detail: l.description,
+        quantity: `${l.quantity} ${l.unit}`,
+      })),
+  );
+}
+
+/** What each stage comes to: the chosen option's own amounts, or the quote's when there is none. */
+export function stageAmountsFor(
+  doc: Pick<QuoteDocument, 'fee_options' | 'milestones'>,
+  optionId: string | null,
+): string[] {
+  const option = doc.fee_options.find((o) => o.fee_option_id === optionId);
+  return doc.milestones.map((m, i) => (option?.stages?.[i] ?? m.amount).display);
+}
+
+/** The text sent with a quote link. No phone, email or address. */
+export function quoteShareText(
+  quoteNumber: string | null,
+  business: string,
+  validUntil: string | null,
+): string {
+  const name = quoteNumber ? `Quotation ${quoteNumber}` : 'Quotation';
+  return `${name} from ${business}${validUntil ? `, valid until ${validUntil}` : ''}`;
+}

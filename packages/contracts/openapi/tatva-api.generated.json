@@ -5185,6 +5185,90 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_quote_compare": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_job_start": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_brain_panel": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -5380,7 +5464,10 @@
                     "mvx_ai_surfaces",
                     "mvx_ai_shop_look",
                     "mvx_moodboard_cutout",
-                    "mvx_plan_site_inside_face"
+                    "mvx_plan_site_inside_face",
+                    "mvx_quote_compare",
+                    "mvx_job_start",
+                    "mvx_brain_panel"
                   ]
                 },
                 "title": {
@@ -5578,6 +5665,9 @@
                     "mvx_ai_shop_look",
                     "mvx_moodboard_cutout",
                     "mvx_plan_site_inside_face",
+                    "mvx_quote_compare",
+                    "mvx_job_start",
+                    "mvx_brain_panel",
                     null
                   ]
                 },
@@ -5753,7 +5843,10 @@
                       "mvx_ai_surfaces",
                       "mvx_ai_shop_look",
                       "mvx_moodboard_cutout",
-                      "mvx_plan_site_inside_face"
+                      "mvx_plan_site_inside_face",
+                      "mvx_quote_compare",
+                      "mvx_job_start",
+                      "mvx_brain_panel"
                     ]
                   }
                 },
@@ -58331,6 +58424,23 @@
               "null"
             ],
             "maxLength": 80
+          },
+          "job_started": {
+            "type": "object",
+            "properties": {
+              "milestones": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "chosen_option": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "milestones"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -155739,6 +155849,11 @@
                   "total_paise": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
                   }
                 },
                 "required": [
