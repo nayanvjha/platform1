@@ -1078,6 +1078,7 @@ export const WS = {
   // TODO(UX-03): the shared kit owns sheet copy keys.
   'ws.shop.open': 'Shop the look',
   'ws.shop.open_hint': 'Similar products for the items in this picture. Free.',
+  'ws.shop.checking': 'We are checking this picture. You can shop the look when the check is done.',
   'ws.shop.loading': 'Finding similar products',
   'ws.shop.failed': 'Similar products could not be loaded. Try again.',
   'ws.shop.off': 'Matching products is switched off for now.',

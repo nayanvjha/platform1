@@ -272,12 +272,17 @@ export function ResultActionRow({
             <WsButton
               testID="ws-shop-look"
               label={t('ws.shop.open')}
-              hint={t('ws.shop.open_hint')}
+              hint={review === 'checking' ? t('ws.shop.checking') : t('ws.shop.open_hint')}
               variant="secondary"
               small
               disabled={closed}
               onPress={shop.onOpen}
             />
+          ) : null}
+          {shop && review === 'checking' ? (
+            <WsText variant="caption" tone="secondary" testID="ws-shop-checking">
+              {t('ws.shop.checking')}
+            </WsText>
           ) : null}
           {saveShare ? (
             <WsButton
