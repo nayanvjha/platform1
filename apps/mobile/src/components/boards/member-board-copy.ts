@@ -7,6 +7,7 @@ export const MEMBER_BOARD = {
     `${owner}'s board. ${
       role === 'editor' ? 'You can add ideas and notes.' : 'You can view this board.'
     }`,
+  ownerLine: 'This is your board.',
   viewOnly: 'You can view this board',
   tabs: { board: 'Board', recent: 'Recent', people: 'People' },
   addedBy: (name: string) => `Added by ${name}`,

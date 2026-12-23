@@ -63,12 +63,13 @@ export function hindiFit(children: ReactNode): TextProps | null {
 
 /**
  * The same fault for a chip's few words in Latin ("Anyone with the link" lost "link"): the chip is
- * wide enough, but Android breaks the line. The chip carries its own spoken label, so the added
- * spaces are never read out.
+ * wide enough, but Android breaks the line. One fixed space on each side gives the width and keeps
+ * the words centred; the chip carries its own spoken label, so they are never read out. Null when
+ * the label needs nothing.
  */
-export function chipFit(label: string): TextProps | null {
+export function chipFit(label: string): string | null {
   if (Platform.OS !== 'android' || !label.includes(' ') || DEVANAGARI.test(label)) return null;
-  return { textBreakStrategy: 'simple', children: `${label}\u00A0\u00A0` };
+  return `\u00A0${label}\u00A0`;
 }
 
 /** The size and line height this text would have had, enlarged; a style's own size is enlarged too. */

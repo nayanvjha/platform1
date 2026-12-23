@@ -183,7 +183,7 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
       </Text>
       <Text variant="small" tone="secondary" testID="member-board-role">
         {role === 'owner'
-          ? ''
+          ? MEMBER_BOARD.ownerLine
           : MEMBER_BOARD.roleLine(load.kind === 'ready' ? load.owner : '', role)}
       </Text>
       <Text variant="caption" tone="tertiary">

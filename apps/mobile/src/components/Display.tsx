@@ -469,6 +469,7 @@ export function FilterChip({
   disabled?: boolean;
   testID?: string;
 }) {
+  const fit = chipFit(label);
   return (
     <Pressable
       testID={testID}
@@ -496,9 +497,9 @@ export function FilterChip({
               ? color.selectedText
               : color.textSecondary,
         }}
-        {...chipFit(label)}
+        {...(fit ? { textBreakStrategy: 'simple' as const } : {})}
       >
-        {label}
+        {fit ?? label}
       </Text>
     </Pressable>
   );

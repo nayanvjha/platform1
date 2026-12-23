@@ -169,6 +169,7 @@ describe('MemberBoardScreen (PT-05)', () => {
     route('owner');
     await show();
     expect(screen.queryByTestId('member-board-leave')).toBeNull();
+    expect(screen.getByText('This is your board.')).toBeTruthy();
   });
 
   it('a removed member reads a neutral line with no board name', async () => {
