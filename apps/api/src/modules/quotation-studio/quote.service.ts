@@ -36,6 +36,7 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
 import {
+  confirmedAmounts,
   resolveDraftMilestones,
   stageAmounts,
   writePricedMilestones,
@@ -347,6 +348,8 @@ export class QuoteService {
                  WHERE project_id = ${row.id} AND version = ${base.version} ORDER BY seq`,
           )
         : [];
+      // A confirmed stage opens at its agreed amount, never as a share of the new total.
+      const confirmed = await confirmedAmounts(tx, row.id);
       const fees = base
         ? await this.rows<QuoteDraft['fee_options'][number]>(
             tx,
@@ -382,9 +385,12 @@ export class QuoteService {
             planned_date: m.planned_date,
             ...(m.agreed_condition ? { agreed_condition: m.agreed_condition } : {}),
             amount:
-              m.basis === 'percent'
+              m.basis === 'percent' && !confirmed.has(m.milestone_key)
                 ? { basis: 'percent' as const, percent: Number(m.percent) }
-                : { basis: 'fixed' as const, amount_paise: Number(m.amount_paise ?? 0) },
+                : {
+                    basis: 'fixed' as const,
+                    amount_paise: confirmed.get(m.milestone_key) ?? Number(m.amount_paise ?? 0),
+                  },
           })),
         },
         fee_options: fees,

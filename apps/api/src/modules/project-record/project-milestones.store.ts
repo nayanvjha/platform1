@@ -75,14 +75,23 @@ export async function writeDraftMilestones(
 /**
  * INT-04 FR-8: stages given as a share of the total or a fixed amount, in paise by the engine's own
  * rule, so a schedule of 100% sums to the total exactly. Less than the total is allowed, as before.
+ * A stage both people have confirmed keeps its agreed amount whatever is sent, because acceptance
+ * keeps it too: the client is never shown a figure the job will not record.
  */
 export async function writePricedMilestones(
   tx: Tx,
   projectId: string,
   version: number,
-  inputs: readonly PricedMilestone[],
+  sent: readonly PricedMilestone[],
   totalPaise: number,
 ) {
+  const confirmed = await confirmedAmounts(tx, projectId);
+  const inputs = sent.map((m) => {
+    const agreed = m.milestone_key ? confirmed.get(m.milestone_key) : undefined;
+    return agreed === undefined
+      ? m
+      : { ...m, amount: { basis: 'fixed' as const, amount_paise: agreed } };
+  });
   const { amounts_paise, issues } = resolveMilestones(
     inputs.map((m) => m.amount),
     totalPaise,
@@ -96,6 +105,18 @@ export async function writePricedMilestones(
     inputs.map((m, i) => ({ ...m, agreed_amount_paise: amounts_paise[i]! })),
     totalPaise,
   );
+}
+
+/** The agreed amount of each stage both people have confirmed, by its key. */
+export async function confirmedAmounts(
+  tx: AnyRunner,
+  projectId: string,
+): Promise<Map<string, number>> {
+  const rows = (await tx.execute(sql`
+    SELECT milestone_key, agreed_amount_paise AS paise FROM project_milestones
+     WHERE project_id = ${projectId} AND status = 'confirmed'
+       AND agreed_amount_paise IS NOT NULL`)) as { milestone_key: string; paise: string }[];
+  return new Map(rows.map((r) => [r.milestone_key, Number(r.paise)]));
 }
 
 /**
