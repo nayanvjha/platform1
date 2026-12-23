@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { shareSelection } from '@/lib/canvas/moodboard-share';
 import { CANVAS_COLOURS } from '@/lib/canvas/palette';
-import { freePlace, spaceAt } from '@/lib/canvas/imports';
+import { newPlace, spaceAt } from '@/lib/canvas/imports';
 import {
   GAP as SWATCH_GAP,
   paletteApi,
@@ -25,6 +25,7 @@ import { Banner, Skeleton } from '../../States';
 import { Text } from '../../Text';
 import { CanvasImage } from '../CanvasImage';
 import { CanvasSheet } from '../CanvasSheet';
+import { IMPORT_WORDS } from '../editing-copy';
 import { SceneView } from '../SceneView';
 import { PALETTE as W } from './palette-copy';
 import { Chips, TAP } from './parts';
@@ -91,16 +92,22 @@ function Body({
     const gaps = SWATCH_GAP * (n - 1);
     const room = space.page ? space.page.w * 0.8 - gaps : Infinity;
     const side = Math.floor(Math.min(SIDE, room / n));
-    const at = freePlace(space, side * n + gaps, side);
-    return { at: { ...at, side, parent_id: space.parent_id }, z: space.z };
+    const { x, y, parent_id, z, beside } = newPlace(
+      sc ?? new Map<string, scene.SceneElement>(),
+      space,
+      side * n + gaps,
+      side,
+    );
+    return { at: { x, y, side, parent_id }, z, beside };
   };
-  const good = (words: string) => setSaid({ tone: 'success', words });
+  const good = (words: string, beside = false) =>
+    setSaid({ tone: 'success', words: beside ? `${words} ${IMPORT_WORDS.beside}` : words });
 
   const add = (colours: Palette['colours']) => {
     if (!colours.length) return;
-    const { at, z } = spot(colours.length);
+    const { at, z, beside } = spot(colours.length);
     canvas.apply(paletteRowOps(at, colours, randomUUID, z));
-    good(W.added);
+    good(W.added, beside);
   };
   const copy = async (hex: string) => {
     const ok = await Clipboard.setStringAsync(hex.toUpperCase()).catch(() => false);
@@ -132,10 +139,10 @@ function Body({
       ]);
       return good(W.finishSet(f.label));
     }
-    const { at, z } = spot(1);
+    const { at, z, beside } = spot(1);
     const [op] = paletteRowOps(at, [{ hex: props.hex, family: f.label }], randomUUID, z);
     if (op?.op === 'create') canvas.apply([{ ...op, element: { ...op.element, props } }]);
-    good(W.finishAdded(f.label));
+    good(W.finishAdded(f.label), beside);
   };
 
   if (preview && canvas.doc)

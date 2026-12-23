@@ -11,6 +11,8 @@ import {
   importsApi,
   layOut,
   MULTI_MAX,
+  leftBeside,
+  newPlace,
   spaceAt,
 } from './canvas/imports';
 
@@ -132,6 +134,28 @@ describe('laying out what was added', () => {
     const loose = box('loose', { x: 1150, y: 560, w: 240, h: 240 });
     const s = spaceAt(board(page, loose), { x: 1270, y: 680 });
     expect(s.taken).toContainEqual({ x: 150, y: 360, w: 240, h: 240 });
+  });
+
+  it('one more thing goes beside a full page, and over a background it stays on the page', () => {
+    const at = { x: 1270, y: 680 };
+    const cover = (id: string, y: number, h: number) =>
+      box(id, { parent_id: PAGE_ID, y, w: 540, h });
+    const full = board(page, cover('top', 0, 480), cover('foot', 480, 480));
+    const beside = newPlace(full, spaceAt(full, at), 240, 120);
+    expect(beside).toMatchObject({ parent_id: null, beside: true });
+    expect(beside.x).toBeGreaterThanOrEqual(1540);
+    // The next one does not land on the first.
+    full.set('first', box('first', { x: beside.x, y: beside.y, w: 240, h: 120 }));
+    const next = newPlace(full, spaceAt(full, at), 240, 120);
+    expect(apart({ ...next, w: 240, h: 120 }, { ...beside, w: 240, h: 120 })).toBe(true);
+    const ground = board(page, cover('photo', 0, 960));
+    expect(newPlace(ground, spaceAt(ground, at), 240, 120)).toMatchObject({
+      parent_id: PAGE_ID,
+      beside: false,
+    });
+    const said = (x: number) =>
+      leftBeside([{ version: 2, merged: false, elements: [box('n', { x, y: 300 })] as never }], full);
+    expect([said(beside.x), said(1100)]).toEqual([1, 0]);
   });
 
   it('uses the page under the view, else the only page, else the open moodboard', () => {

@@ -45,7 +45,7 @@ import {
 } from '@/lib/canvas/viewport';
 import { pinsOf, useComments } from '@/lib/canvas/comments';
 import { useIsOffline } from '@/lib/connection';
-import { freePlace, leftBeside, mergeResults, settleIn, spaceAt } from '@/lib/canvas/imports';
+import { leftBeside, mergeResults, newPlace, settleIn, spaceAt } from '@/lib/canvas/imports';
 import { useCanvasUploads } from '@/lib/canvas/uploads';
 import { featureOn, useFeatures } from '@/lib/features';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
@@ -492,13 +492,8 @@ export function CanvasScreen({
     if (tool === 'select') return;
     const [w, h] = SIZE[tool];
     const space = tool === 'frame' ? null : spaceAt(sc, at);
-    const spot = space?.page
-      ? placed
-        ? space.centre
-        : freePlace(space, w, h)
-      : space && !placed
-        ? freePlace(space, w, h)
-        : at;
+    const free = space && !placed ? newPlace(sc, space, w, h) : null;
+    const spot = free ?? (space?.page ? space.centre : at);
     const page = space?.page;
     const off =
       !!page && placed && (spot.x < 0 || spot.y < 0 || spot.x > page.w || spot.y > page.h);
@@ -506,8 +501,8 @@ export function CanvasScreen({
     const id2 = Crypto.randomUUID();
     const base = {
       id: id2,
-      parent_id: off ? null : (space?.parent_id ?? null),
-      z: (off || !space ? top() : space.z) + 1,
+      parent_id: off ? null : free ? free.parent_id : (space?.parent_id ?? null),
+      z: (off || !space ? top() : (free ?? space).z) + 1,
       x: Math.round(to.x),
       y: Math.round(to.y),
       w,
@@ -531,6 +526,7 @@ export function CanvasScreen({
     setSelected([id2]);
     setTool('select');
     if (tool !== 'frame') setSheet('words');
+    if (free?.beside) setSaid({ text: IMPORT_WORDS.addedBeside(1, 1) });
     AccessibilityInfo.announceForAccessibility(`${tool} added`);
   };
 
@@ -1743,7 +1739,7 @@ export function CanvasScreen({
               onAdded={(results, asked) => {
                 const n = results.length;
                 if (!n) return setSaid({ text: IMPORT_WORDS.noneAdded });
-                const beside = leftBeside(results);
+                const beside = leftBeside(results, sc);
                 showAdded(
                   results,
                   n < asked

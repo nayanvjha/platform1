@@ -271,38 +271,64 @@ export function placesFor(
   return out;
 }
 
+/** A thing this much of the page is its background: what is added may lie on it. */
+const GROUND = 0.8;
+const over = (a: Area, b: Area) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
 /**
- * What the empty places had no room for, when the page has none either: beside the page, so it never
- * covers what the template shows. Null while it fits on the page, or when no place was filled.
+ * Where something of `size` goes when the page has no room for it: to the right of the page, so it
+ * never covers what is there. Null while `laid` fits on the page, or on an open moodboard.
  */
 function besidePage(
-  added: Parameters<typeof layOut>[0],
-  laid: readonly Area[],
-  space: Space,
   sc: Map<string, scene.SceneElement>,
-  ids: ReadonlySet<string>,
+  space: Space,
+  laid: readonly Area[],
+  size: { w: number; h: number },
+  without: ReadonlySet<string> = new Set(),
 ): Space | null {
   const page = space.parent_id ? sc.get(space.parent_id) : undefined;
-  const over = (a: Area, b: Area) =>
-    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-  if (!page || !laid.some((a) => space.taken.some((t) => over(a, t)))) return null;
-  const roots = scene.childrenOf(sc, null).filter((e) => !ids.has(e.id));
-  const open = { parent_id: null, page: null, z: roots.at(-1)?.z ?? 0 };
-  const size = scene.unionRect(layOut(added, { ...open, centre: { x: 0, y: 0 }, taken: [] }))!;
+  if (!page) return null;
+  const things = space.taken.filter((t) => t.w * t.h < page.w * page.h * GROUND);
+  if (!laid.some((a) => things.some((t) => over(a, t)))) return null;
+  const roots = scene.childrenOf(sc, null).filter((e) => !without.has(e.id));
   return {
-    ...open,
+    parent_id: null,
+    page: null,
+    z: roots.at(-1)?.z ?? 0,
     centre: { x: page.x + page.w + GAP + size.w / 2, y: page.y + size.h / 2 },
     taken: roots.filter((e) => !e.hidden).map(({ x, y, w, h }) => ({ x, y, w, h })),
   };
 }
 
-/** How many of what was just added went beside the page because its places were full. */
-export function leftBeside(results: readonly CanvasOpResult[]): number {
-  const all = mergeResults(results)?.elements ?? [];
-  const ids = new Set(all.map((e) => e.id));
-  const roots = all.filter((e) => !ids.has(e.parent_id ?? ''));
-  const beside = roots.filter((e) => !e.parent_id).length;
-  return beside < roots.length ? beside : 0;
+/** One new box: free space on the page the view is over, else beside that page. */
+export function newPlace(
+  sc: Map<string, scene.SceneElement>,
+  space: Space,
+  w: number,
+  h: number,
+): { x: number; y: number; parent_id: string | null; z: number; beside: boolean } {
+  const at = freePlace(space, w, h);
+  const to = besidePage(sc, space, [{ ...at, w, h }], { w, h });
+  return {
+    ...(to ? freePlace(to, w, h) : at),
+    parent_id: (to ?? space).parent_id,
+    z: (to ?? space).z,
+    beside: !!to,
+  };
+}
+
+/** How many of what was just added went beside the page because it was full. */
+export function leftBeside(
+  results: readonly CanvasOpResult[],
+  sc: Map<string, scene.SceneElement> | undefined,
+): number {
+  const pages = sc ? scene.childrenOf(sc, null).filter((e) => e.props.artboard && !e.hidden) : [];
+  if (!pages.length) return 0;
+  // One that could not be moved is still where it landed, over the page.
+  return (mergeResults(results)?.elements ?? []).filter(
+    (e) => !e.parent_id && !pages.some((p) => over(e, p)),
+  ).length;
 }
 
 /** A picture fills its place, its edges cut to fit; anything else sits whole in the middle of it. */
@@ -340,7 +366,9 @@ export async function settleIn(
   const rest = roots.filter((e) => !places.has(e.id));
   let to = space;
   let laid = layOut(rest, space);
-  const beside = places.size ? besidePage(rest, laid, space, sc, ids) : null;
+  const open = { parent_id: null, page: null, z: 0, centre: { x: 0, y: 0 }, taken: [] };
+  const size = scene.unionRect(layOut(rest, open));
+  const beside = size ? besidePage(sc, space, laid, size, ids) : null;
   if (beside) [to, laid] = [beside, layOut(rest, beside)];
   try {
     const r = await canvasDocsApi.ops(docId, all.version, [

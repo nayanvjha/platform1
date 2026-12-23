@@ -22,7 +22,11 @@ export const IMPORT_WORDS = {
   added: (n: number) => (n === 1 ? 'Added' : `Added ${n}`),
   addedSome: (n: number, of: number) => `Added ${n} of ${of}. The others are no longer available.`,
   addedBeside: (n: number, beside: number) =>
-    `Added ${n}. The page was full, so ${beside === 1 ? '1 is' : `${beside} are`} beside it.`,
+    n === 1
+      ? 'Added beside the page, which is full.'
+      : `Added ${n}. The page was full, so ${beside === 1 ? '1 is' : `${beside} are`} beside it.`,
+  /** After any other "added" sentence. */
+  beside: 'The page is full, so look beside it.',
   noneAdded: 'Nothing could be added. Try again.',
   undone: 'Taken off the moodboard',
   failed: 'This list did not load.',
