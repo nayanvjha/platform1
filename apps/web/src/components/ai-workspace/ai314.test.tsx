@@ -372,6 +372,21 @@ describe('AI3-14 Studio layout on the project page', () => {
     expect(left.querySelector('[data-studio-steps]')).toBeNull();
   });
 
+  it('AI-05: the same button opens "Edit one object" only while its switch is on', async () => {
+    await open(
+      project({ edits_state: 'on' }),
+      features({ ...BASE, studio_ux: 'on', mvx_ai_object_edit: 'on' }),
+    );
+    click(host.querySelector('[data-edit-action="edit-region"]'));
+    expect(host.querySelector('[data-object-panel]')).not.toBeNull();
+    expect(host.querySelector('[data-object-action="preview"]')).not.toBeNull();
+    expect(host.querySelector('[data-edit-bar]')).toBeNull();
+    // "More ways to change this picture" leads to the older editor.
+    click(host.querySelector('[data-object-action="more"]'));
+    expect(host.querySelector('[data-object-panel]')).toBeNull();
+    expect(host.querySelector('[data-edit-bar]')).not.toBeNull();
+  });
+
   it('has no serious accessibility findings', async () => {
     await open(project(), features({ ...BASE, studio_ux: 'on', validation_records: 'on' }));
     expect(await seriousViolations(host)).toEqual([]);

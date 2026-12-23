@@ -361,3 +361,26 @@ describe("AI-07 the member's words", () => {
     await patch(['12345']).expect(400);
   });
 });
+
+describe('AI-07 too close to a reference (FR-6)', () => {
+  it('is said on the run only to a client that knows the field', async () => {
+    const p = await newProject(ho);
+    const [run] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version,
+                           data_left_india, output)
+      VALUES (${ho.userId}, 'room_redesign', 'failed', 'test', ${'b'.repeat(64)}, 'v1', false,
+              ${JSON.stringify({ notes: ['copied_reference'] })}::jsonb) RETURNING id`;
+    await h.db.sql`
+      INSERT INTO room_redesigns (run_id, user_id, project_id, base_version, source_file_id, request)
+      VALUES (${run!.id}, ${ho.userId}, ${p.id}, 0, ${p.source_file_id}, '{}'::jsonb)`;
+    const read = async (knows: boolean) => {
+      const req = api('get', `/workspace/projects/${p.id}`, ho.token);
+      if (knows) void req.set(HEADER.clientFeatures, CLIENT_FEATURE.aiReferences);
+      return ((await req.expect(200)).body as { runs: object[] }).runs[0];
+    };
+    expect(await read(true)).toMatchObject({ copied_reference: true });
+    const old = await read(false);
+    expect(old).toBeDefined();
+    expect(old).not.toHaveProperty('copied_reference');
+  });
+});

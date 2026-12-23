@@ -34,7 +34,7 @@ import {
   type RedesignVersionList,
   type WorkspaceProject,
 } from '@tatva/contracts';
-import { useReducer, useRef, useState, type ReactNode } from 'react';
+import { useReducer, useRef, useState } from 'react';
 import { fileSrc } from '@/components/wall-studio/paths';
 import {
   editActive,
@@ -294,7 +294,7 @@ export function useObjectEdit({
         <h3 className={styles.eyebrow}>{only ? objectName(only) : C.marked}</h3>
         <RadioGroup
           label={C.title}
-          choices={OBJECT_VERBS.map((v) => ({ value: v as ObjectVerb | null, label: C.verbs[v] }))}
+          choices={OBJECT_VERBS.map((v) => ({ value: v, label: C.verbs[v] }))}
           value={verb}
           onChange={(v) => choose(() => setVerb(v))}
         />
