@@ -310,6 +310,8 @@ describe('migrations', () => {
       // AI-09: products shown for a concept, a picture sent to a maker, the notify choice.
       '0370',
       '0371',
+      // INT-05, INT-06, INT-07: job start, decline reason, journey skips, budget answers.
+      '0385',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
