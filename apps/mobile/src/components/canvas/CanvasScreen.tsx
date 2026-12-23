@@ -429,6 +429,12 @@ export function CanvasScreen({
   }
   const one = selected.length === 1 ? sc.get(selected[0]!) : undefined;
   const top = () => scene.childrenOf(sc, null).at(-1)?.z ?? 0;
+  /** Where new things go: into the chosen empty place of a template, else the middle of the view. */
+  const addAt = () => {
+    const place = importsOn && one && scene.emptyPlace(sc, one.id);
+    const r = place ? scene.absoluteRect(sc, one.id) : null;
+    return r ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : toCanvas(v, area.w / 2, area.h / 2);
+  };
   /** MB-07: an item's notes go where it goes. */
   const withNotes = (ids: string[]) => (notesOn ? scene.withCallouts(sc, ids) : ids);
   const noteWords = notesOn && one ? scene.calloutWords(sc, one.id) : null;
@@ -536,7 +542,10 @@ export function CanvasScreen({
         const next = (again ? nextHit(under, one?.id) : under[0]) ?? null;
         tapped.current = p;
         if (edit && next && sc.get(next)?.locked) setSaid({ text: EDITOR_WORDS.locked });
-        return setSelected(next ? [next] : []);
+        setSelected(next ? [next] : []);
+        // A template's empty place asks what goes in it.
+        if (edit && importsOn && next && scene.emptyPlace(sc, next)) setSheet('add');
+        return;
       }
       const hit = hitTest(sc, p);
       setSelected(hit ? [hit] : []);
@@ -766,9 +775,7 @@ export function CanvasScreen({
     if (picked === 'denied') return 'denied';
     if (!picked) return;
     if (phoneBoards)
-      return void uploads
-        .add(picked, toCanvas(v, area.w / 2, area.h / 2))
-        .catch(() => setNotice(CANVAS_WORDS.upload.failed));
+      return void uploads.add(picked, addAt()).catch(() => setNotice(CANVAS_WORDS.upload.failed));
     setNotice('Adding the photo');
     try {
       const up = await uploadFile(picked, 'canvas_asset');
@@ -1255,6 +1262,7 @@ export function CanvasScreen({
             scale={v.scale}
             visible={visible}
             declared={c.declared}
+            places={edit && importsOn}
           />
         </View>
         {spots
@@ -1712,7 +1720,7 @@ export function CanvasScreen({
               docId={id}
               interior={interior}
               inProject={!!c.meta?.project_id}
-              centre={toCanvas(v, area.w / 2, area.h / 2)}
+              centre={addAt()}
               sc={sc}
               offline={offline}
               onAdded={(results, asked) => {

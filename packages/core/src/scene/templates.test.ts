@@ -4,6 +4,7 @@ import {
   artboard,
   artboardBox,
   pageOf,
+  pageName,
   pageWords,
   type ArtboardPreset,
 } from './artboard';
@@ -130,6 +131,10 @@ describe('the page a frame is', () => {
   it('is said in words', () => {
     expect(pageWords(a4)).toBe('A4 (210 x 297 mm)');
     expect(pageWords(artboard('a4', true))).toBe('A4 (297 x 210 mm)');
+    // The lists use the shape's plain name; A3 has A4's shape but is not A4.
+    expect(pageName(a4)).toBe('A4 portrait');
+    expect(pageName(artboard('r9x16'))).toBe('9:16 for WhatsApp status');
+    expect(pageName(artboard('a3'))).toBe('A3 (297 x 420 mm)');
     expect(pageWords({ preset: 'custom', width_mm: 300, height_mm: 120.04 })).toBe(
       'Custom (300 x 120 mm)',
     );

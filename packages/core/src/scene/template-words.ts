@@ -4,7 +4,7 @@ import {
   PAGE_SIZE_LABEL,
   PAGE_SIZES,
   pageSizeOf,
-  pageWords,
+  pageName,
   type PageSize,
 } from './artboard';
 import { childrenOf, type Scene, type SceneElement, type SceneOp } from './index';
@@ -105,7 +105,7 @@ export const roomWords = (t: Pick<TemplateCard, 'room_types' | 'category'>) =>
 
 /** "{name}, {room}, {page size}", the name a screen reader says for a card. */
 export const cardName = (t: TemplateCard) =>
-  [t.title, roomWords(t), t.page ? pageWords(t.page) : null].filter(Boolean).join(', ');
+  [t.title, roomWords(t), t.page ? pageName(t.page) : null].filter(Boolean).join(', ');
 
 /** What it shares with the chosen board, in words, or null. */
 export function matchWords(t: TemplateCard): string | null {
@@ -140,6 +140,14 @@ export function placeWords(
   });
   if (!parts.length) return null;
   return `Places for ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}`;
+}
+
+/** What an empty place waits for: nothing in it, neither locked nor hidden. Text is written, not added. */
+export function emptyPlace(sc: Scene, id: string | undefined): SlotHint | null {
+  const e = id ? sc.get(id) : undefined;
+  if (!e || e.locked || e.hidden || childrenOf(sc, e.id).length) return null;
+  const hint = slotHint(e);
+  return hint === 'text' ? null : hint;
 }
 
 export const hasPlaces = (sc: Scene) => [...sc.values()].some((e) => slotHint(e) !== null);
