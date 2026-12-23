@@ -75,6 +75,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { jobReadsPlan } from './job-plans';
 import {
   homeownerNameOf,
   writableFor,
@@ -1018,8 +1019,8 @@ export class ProjectRecordService {
   }
 
   /**
-   * Scenario 2 W3.06: fill from plan. Appends one line per BOQ line of the job's plan (a plan of the
-   * job's home project, the newest unless `plan_id` names one; its current version unless
+   * Scenario 2 W3.06: fill from plan. Appends one line per BOQ line of the job's plan (one the
+   * professional may read, the newest unless `plan_id` names one; its current version unless
    * `plan_version`), with the BOQ quantity, unit, room and item, and a `plan` source naming the plan,
    * the version and the BOQ line id. `planBoq` is the only quantity source. A zero quantity, a unit
    * the estimate does not take, or a BOQ line already filled for that version is skipped and listed.
@@ -1043,25 +1044,13 @@ export class ProjectRecordService {
       const { row, side } = await this.project(tx, actor, id, { lock: true });
       if (side !== 'professional') throw new ApiError('FORBIDDEN');
       this.assertWritable(row);
-      const [job] = (await tx.execute(sql`
-        SELECT home_project_id FROM projects WHERE id = ${row.id}`)) as unknown as {
-        home_project_id: string | null;
-      }[];
       const noPlan = () =>
         new ApiError('NOT_FOUND', { reason: 'no_plan', message: 'Link a plan to this job first.' });
-      // A job linked to a home project fills from that home's plans. One with no link (the usual case
-      // when the professional starts it from a chat) fills only from a plan the homeowner shared in
-      // this conversation and still shares: never from another plan of theirs.
+      // Only a plan the professional may read: shared in this chat now, or on a project they are on.
       const [plan] = (await tx.execute(sql`
         SELECT p.id, p.current_version FROM home_plans p
          WHERE p.deleted_at IS NULL
-           AND ${
-             job?.home_project_id
-               ? sql`p.project_id = ${job.home_project_id}`
-               : sql`EXISTS (SELECT 1 FROM plan_shares s JOIN projects j ON j.conversation_id = s.conversation_id
-                              WHERE j.id = ${row.id} AND s.plan_id = p.id AND s.kind = 'conversation'
-                                AND s.revoked_at IS NULL)`
-           }
+           AND ${jobReadsPlan(row.id)}
            ${body.plan_id ? sql`AND p.id = ${body.plan_id}` : sql``}
          -- Of a linked home's plans, one the homeowner shared in this chat comes first.
          ORDER BY EXISTS (SELECT 1 FROM plan_shares s JOIN projects j ON j.conversation_id = s.conversation_id
@@ -1246,7 +1235,7 @@ export class ProjectRecordService {
 
   /**
    * W3.07: the plan's current version, BOQ and spec text, or null when the plan or version is gone.
-   * For a job with no linked home it is null too once the homeowner has stopped sharing the plan here.
+   * It is null too once the professional may no longer read the plan (`jobReadsPlan`).
    */
   private async planNow(tx: Tx, jobId: string, planId: string) {
     const [plan] = (await tx.execute(sql`
@@ -1256,11 +1245,8 @@ export class ProjectRecordService {
          AND EXISTS (SELECT 1 FROM projects j
                       JOIN professionals pr ON pr.id = j.professional_id
                       WHERE j.id = ${jobId}
-                        AND NOT ${sql.raw(blockedBetweenSql('j.homeowner_user_id', 'pr.user_id'))}
-                        AND (j.home_project_id IS NOT NULL
-                             OR EXISTS (SELECT 1 FROM plan_shares s
-                                         WHERE s.conversation_id = j.conversation_id AND s.plan_id = p.id
-                                           AND s.kind = 'conversation' AND s.revoked_at IS NULL)))`)) as unknown as {
+                        AND NOT ${sql.raw(blockedBetweenSql('j.homeowner_user_id', 'pr.user_id'))})
+         AND ${jobReadsPlan(jobId)}`)) as unknown as {
       current_version: number;
       scene: unknown;
       created_at: string | Date;

@@ -1374,6 +1374,9 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
       INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'Fill home') RETURNING id`;
     await h.db.sql`UPDATE home_plans SET project_id = ${home!.id} WHERE id = ${plan.id}`;
     await h.db.sql`UPDATE projects SET home_project_id = ${home!.id} WHERE id = ${p.id}`;
+    await h.db.sql`
+      INSERT INTO plan_shares (plan_id, kind, conversation_id, created_by)
+      SELECT ${plan.id}, 'conversation', conversation_id, ${ho.userId} FROM projects WHERE id = ${p.id}`;
     return { id: p.id, planId: plan.id };
   }
 
@@ -1415,6 +1418,9 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
 
     // A job started from the chat has no linked home: it fills only from a plan still shared there.
     // (In this test so the suite makes no more homes: each person may hold 20.)
+    const [on] = await h.db.sql<{ home: string }[]>`
+      SELECT home_project_id AS home FROM projects WHERE id = ${id}`;
+    await h.db.sql`DELETE FROM plan_shares WHERE plan_id = ${planId}`;
     await h.db.sql`UPDATE projects SET home_project_id = NULL WHERE id = ${id}`;
     const recalc = () =>
       call('post', `/projects/${id}/estimates/draft/recalculate-from-plan`, pro.token, {});
@@ -1428,6 +1434,16 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
     await h.db.sql`UPDATE plan_shares SET revoked_at = now() WHERE id = ${share!.id}`;
     expect(JSON.stringify((await fillPlan(id).expect(404)).body)).toMatch(/no_plan/);
     expect(JSON.stringify((await recalc().expect(404)).body)).toMatch(/plan_unavailable/);
+
+    // Being on a project shares none of its plans; a professional who is on that project reads them.
+    await h.db.sql`UPDATE projects SET home_project_id = ${on!.home} WHERE id = ${id}`;
+    expect(JSON.stringify((await fillPlan(id).expect(404)).body)).toMatch(/no_plan/);
+    expect(JSON.stringify((await recalc().expect(404)).body)).toMatch(/plan_unavailable/);
+    await h.db.sql`
+      INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+      VALUES (${on!.home}, ${pro.userId}, 'professional', 'active', ${ho.userId})`;
+    await fillPlan(id).expect(200);
+    await recalc().expect(200);
   });
 
   it('AC-03: a fill that would pass 300 lines is refused and the draft is unchanged', async () => {
@@ -1560,6 +1576,9 @@ describe('estimate staleness after a plan change (Scenario 2 W3.07)', () => {
       INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'Stale home') RETURNING id`;
     await h.db.sql`UPDATE home_plans SET project_id = ${home!.id} WHERE id = ${plan.id}`;
     await h.db.sql`UPDATE projects SET home_project_id = ${home!.id} WHERE id = ${p.id}`;
+    await h.db.sql`
+      INSERT INTO plan_shares (plan_id, kind, conversation_id, created_by)
+      SELECT ${plan.id}, 'conversation', conversation_id, ${ho.userId} FROM projects WHERE id = ${p.id}`;
     const filled = FillFromPlanResult.parse((await fillPlan(p.id).expect(200)).body).estimate;
     const priced = filled.lines.map(({ line_no: _n, amount_paise: _a, ...l }) => ({
       ...l,

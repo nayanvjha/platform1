@@ -275,6 +275,17 @@ describe('raising a snag', () => {
     );
     const kitchen = list.rooms.find((r) => r.name === 'Kitchen');
     expect(kitchen).toBeDefined();
+    // The professional is offered the rooms of a plan only once it is shared with them.
+    const offered = async () =>
+      IssueList.parse(
+        (await call('get', `/projects/${project.id}/issues`, pro.token).expect(200)).body,
+      ).rooms.map((r) => r.name);
+    expect(await offered()).toEqual([]);
+    await h.db.sql`
+      INSERT INTO plan_shares (plan_id, kind, conversation_id, created_by)
+      SELECT ${plan.id}, 'conversation', conversation_id, ${ho.userId}
+        FROM projects WHERE id = ${project.id}`;
+    expect(await offered()).toEqual(['Kitchen']);
     const pinned = await snag(project.id, {
       location_note: undefined,
       plan_id: kitchen!.plan_id,
