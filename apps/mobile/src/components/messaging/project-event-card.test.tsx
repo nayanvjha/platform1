@@ -1,5 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { Message, ProjectEventCardPayload, ProjectEventKind } from '@tatva/contracts';
+import {
+  QUOTE_WORDS,
+  type Message,
+  type ProjectEventCardPayload,
+  type ProjectEventKind,
+} from '@tatva/contracts';
 import { renderMessage, type RenderContext } from './MessageRenderer';
 import { projectCardHref, projectCardView } from './ProjectEventCard';
 
@@ -302,4 +307,15 @@ describe('UX-07: job cards', () => {
     expect(titleOf('project_cancelled')).toBe('Job cancelled');
     expect(titleOf('project_updated')).toBe('Job updated');
   });
+});
+
+it('says beside every sent total that a fee option is added to it', () => {
+  for (const kind of ['project_proposed', 'estimate_sent', 'change_sent'] as const) {
+    expect(
+      projectCardView(card(kind, { fee_options: 2 }), 'homeowner', false, 'Ankit').line,
+    ).toContain(QUOTE_WORDS.plusFee);
+    expect(projectCardView(card(kind), 'homeowner', false, 'Ankit').line).not.toContain(
+      QUOTE_WORDS.plusFee,
+    );
+  }
 });

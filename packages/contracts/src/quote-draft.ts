@@ -64,11 +64,18 @@ export const QUOTE_BUILDER_WORDS = Object.freeze({
   addFee: 'Add a fee option',
   feeMax: 'A quote can hold 3 fee options.',
   addStage: 'Add a milestone',
-  stageShare: 'Share of the total (%)',
+  stageShare: 'Share of the total, with the fee (%)',
   validity: 'Valid until',
   place: 'State where the work is done',
   send: 'Send this quote',
   sendCheck: 'Before you send',
+  sendTitle: (client: string) => `Send this quote to ${client}?`,
+  sendBody: (client: string, version: number, total: string, fees: readonly string[]) =>
+    `${client} will see version ${version} with a total of ${total}.${
+      fees.length ? ` The fee option chosen is added: ${fees.join(', ')}.` : ''
+    } Once sent, this version cannot be changed. You can revise it as a new version.`,
+  keepEditing: 'Keep editing',
+  noGstin: 'Your business details have no GSTIN, so this quote adds no GST.',
   goTo: 'Go to it',
   reason: 'What changed in this version',
   reasonNeeded: 'Say what changed in this version.',
@@ -81,6 +88,8 @@ export const QUOTE_BUILDER_WORDS = Object.freeze({
   saving: 'Saving',
   saved: 'Saved',
   notSaved: 'Not saved to Tatva yet',
+  /** Something is missing, so the connection is not the reason it waits. */
+  notSavedMissing: (what: string) => `Not saved yet. ${what}`,
   notSavedHelp: 'Your changes are kept here and saved when you are connected.',
   viewed: (n: number) =>
     n === 0 ? 'Link not opened yet' : `Link opened ${n} ${n === 1 ? 'time' : 'times'}`,
@@ -173,17 +182,19 @@ export function storeProblems(
       out.push({ at, text: `${name || 'Item'}: ${PRICING_ISSUE_TEXT.line_dimensions_missing}` });
   }
   fees.forEach((f, i) => {
-    if (!f.title.trim()) out.push({ at: `fee:${i}`, text: 'Give this fee option a name.' });
+    if (!f.title.trim()) out.push({ at: `fee:${i}`, text: `Fee option ${i + 1}: give it a name.` });
   });
   const percents = body.milestones.reduce(
     (n, m) => n + (m.amount.basis === 'percent' ? Math.round(m.amount.percent * 100) : 0),
     0,
   );
   body.milestones.forEach((m, i) => {
-    if (!m.title.trim()) out.push({ at: `stage:${i}`, text: 'Give this milestone a name.' });
-    if (!m.planned_date) out.push({ at: `stage:${i}`, text: 'Choose a date for this milestone.' });
+    const at = `stage:${i}`;
+    const name = m.title.trim() || `Milestone ${i + 1}`;
+    if (!m.title.trim()) out.push({ at, text: `${name}: give it a name.` });
+    if (!m.planned_date) out.push({ at, text: `${name}: choose a date.` });
     if (m.amount.basis === 'percent' && !(m.amount.percent > 0))
-      out.push({ at: `stage:${i}`, text: 'Enter this milestone’s share.' });
+      out.push({ at, text: `${name}: enter its share.` });
   });
   if (percents > 10_000)
     out.push({ at: 'stage:0', text: 'The milestones come to more than 100% of the total.' });
@@ -268,6 +279,7 @@ export function draftSaver(o: {
   /** Runs `fn` after a pause; returns how to call it off. */
   later: (fn: () => void) => () => void;
 }) {
+  let answered: QuoteDocument | null = null;
   let latest: { body: QuoteDraftBody; fees: DraftFeeOption[] } | null = null;
   let stop: (() => void) | null = null;
   let running: Promise<boolean> | null = null;
@@ -279,6 +291,7 @@ export function draftSaver(o: {
       o.onState('saving');
       try {
         const document = await o.save(sent.body, sent.fees);
+        answered = document;
         if (latest !== sent) {
           o.onState('unsaved', document);
           continue;
@@ -311,6 +324,8 @@ export function draftSaver(o: {
       if (storable()) stop = o.later(() => void flush());
     },
     flush,
+    /** The figures of the last save, for a check made straight after it. */
+    document: () => answered,
     stop() {
       stop?.();
       stop = null;

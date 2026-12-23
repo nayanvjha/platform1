@@ -48,6 +48,7 @@ function List() {
           {data.items.length === 0 ? <Text variant="body">{B.listEmpty}</Text> : null}
           {data.items.map((q) => {
             const lines = [
+              q.fee_options ? Q.plusFee : null,
               Q.number(q.quote_number, q.version),
               q.status === 'draft' ? null : B.viewed(q.view_count),
               q.valid_until ? Q.validUntil(dateInWords(q.valid_until)) : null,

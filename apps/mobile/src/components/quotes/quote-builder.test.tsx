@@ -2,6 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   blankDraftLine,
   QUOTE_BUILDER_WORDS as B,
+  QUOTE_WORDS as Q,
   type Money,
   type QuoteDocument,
   type QuoteDraft,
@@ -121,6 +122,10 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 const calls = (method: string) => mockRequest.mock.calls.filter(([, o]) => o?.method === method);
 const later = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+const confirmSend = async () => {
+  fireEvent.press(screen.getAllByLabelText(B.send)[0]!);
+  await flush();
+};
 const typeName = (text: string) => {
   fireEvent.press(screen.getByLabelText(/^(Loft|Item with no name)/));
   fireEvent.changeText(screen.getByTestId('line-name'), text);
@@ -186,6 +191,32 @@ it('lists what is open, opens the part to put right, and does not send', async (
   expect(screen.getByTestId('line-name').props.value).toBe('Loft');
 });
 
+it('says what is missing, not the connection, when that is why it is not saved', async () => {
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  typeName('');
+  await later(1_000);
+  expect(screen.getByTestId('save-state')).toHaveTextContent(/Give this item a name/);
+  expect(screen.getByTestId('save-state')).not.toHaveTextContent(/connected/);
+});
+
+it('asks for no GST rate when the business has no GSTIN', async () => {
+  served = draft({ gst_registered: false });
+  served.body.lines = served.body.lines.map((l) => ({ ...l, tax_rate_percent: null }));
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  fireEvent.press(screen.getByLabelText(/^Loft/));
+  expect(screen.getByTestId('line-name')).toBeTruthy();
+  const withNone = screen.getAllByLabelText(new RegExp(`^${Q.gst}`)).length;
+  screen.unmount();
+  // The other GST label is the row in the total.
+  served = draft();
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  fireEvent.press(screen.getByLabelText(/^Loft/));
+  expect(screen.getAllByLabelText(new RegExp(`^${Q.gst}`))).toHaveLength(withNone + 1);
+});
+
 it('stops asking for business details once they are filled in', async () => {
   const before = draft({ business_ready: false });
   mockRequest.mockImplementationOnce(() => Promise.resolve(before));
@@ -199,8 +230,22 @@ it('sends once and opens the sent quote', async () => {
   await flush();
   fireEvent.press(screen.getByLabelText(B.send));
   await flush();
+  // Asked first: nothing has gone to the client yet.
+  expect(calls('POST')).toEqual([]);
+  expect(screen.getByText(B.sendTitle(served.client_name))).toBeTruthy();
+  await confirmSend();
   expect(calls('POST').map(([p]) => p)).toEqual([`/projects/${JOB}/estimates/draft/send`]);
   expect(router.replace).toHaveBeenCalledWith(`/record/${JOB}/estimate/1`);
+});
+
+it('stores a revision nobody has changed before it asks, so the total is there', async () => {
+  served = draft({ document: null, saved: false, version: 2 });
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  fireEvent.press(screen.getByLabelText(B.send));
+  await flush();
+  expect(calls('PUT')).not.toEqual([]);
+  expect(screen.getByText(/version 2 with a total of ₹590/)).toBeTruthy();
 });
 
 it('names the options its milestones do not fit when the quote is not sent', async () => {
@@ -219,6 +264,7 @@ it('names the options its milestones do not fit when the quote is not sent', asy
   await flush();
   fireEvent.press(screen.getByLabelText(B.send));
   await flush();
+  await confirmSend();
   expect(screen.getByText(/more than "Lite" and "Basic"/)).toBeTruthy();
   expect(router.replace).not.toHaveBeenCalled();
 });

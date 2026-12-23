@@ -35,6 +35,19 @@ const stage = (title: string, planned_date: string, percent: number) => ({
 });
 
 describe('quote draft', () => {
+  it('names the milestone and the fee option that is not finished', () => {
+    const texts = storeProblems(
+      body({ milestones: [stage('', '', 0), stage('Carpentry', '', 40)] }),
+      [],
+    ).map((p) => p.text);
+    expect(texts).toEqual([
+      'Milestone 1: give it a name.',
+      'Milestone 1: choose a date.',
+      'Milestone 1: enter its share.',
+      'Carpentry: choose a date.',
+    ]);
+  });
+
   it('reads amounts as whole paise, never through a fraction', () => {
     expect(paiseFromText('1,250.5')).toBe(125050);
     expect(paiseFromText('0.29')).toBe(29);

@@ -4,7 +4,7 @@ import {
   overOptions,
   blankDraftLine,
   draftSaver,
-  GST_STATES,
+  GST_STATE_CHOICES,
   LINE_TAX_CHOICES,
   lineTaxFrom,
   lineTaxValue,
@@ -17,6 +17,7 @@ import {
   QUOTE_WORDS as Q,
   type QuoteDocument,
   sendProblems,
+  storeProblems,
   withMethod,
   type DraftFeeOption,
   type DraftSaveState,
@@ -30,6 +31,7 @@ import {
 import { buttonClass } from '@tatva/ui-web';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
+import { Dialog } from '@tatva/ui-web/ui/Dialog';
 import { useOnline } from '@tatva/ui-web/ui/useOnline';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -184,6 +186,7 @@ function Builder({
   const [reason, setReason] = useState('');
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rates, setRates] = useState<RateLibrary | null>(null);
   const issues = useRef<HTMLHeadingElement>(null);
@@ -257,25 +260,42 @@ function Builder({
     });
 
   const today = todayIst();
-  const problems = sendProblems(draft, body, fees, doc, reason, today);
+  const problemsWith = (d: QuoteDocument | null) =>
+    sendProblems(draft, body, fees, d, reason, today);
+  const problems = problemsWith(doc);
+  // What keeps the draft from being stored. The connection has no part in it.
+  const missing = unsaved ? storeProblems(body, fees)[0] : undefined;
+  // With no GSTIN a rate changes nothing. One already chosen stays in reach, to be taken off.
+  const noGstin = draft.business_ready && !draft.gst_registered;
+  const asksGst = (rate: number | null) => !noGstin || (rate ?? 0) > 0;
   const rooms = [...new Set(body.lines.map((l) => l.room))];
   const priced = new Map(
     (doc?.rooms ?? []).flatMap((r) => r.lines.map((l) => [l.line_id, l.amount.display] as const)),
   );
-  const send = async () => {
+  /** Finishes the save the client's figures come from, checks, then asks before anything is sent. */
+  const ask = async () => {
     setError(null);
     setChecked(true);
+    // A revision nobody has changed yet is not on Tatva: it is stored first, so its figures exist.
+    if (!saver.document() && !doc) saver.change(body, fees);
     setBusy(true);
-    // The figures the client will see come from the last save, so it is finished first.
     const stored = await saver.flush();
-    if (!stored || problems.length > 0) {
+    setBusy(false);
+    if (problems.length > 0 || problemsWith(saver.document() ?? doc).length > 0)
+      issues.current?.focus();
+    else if (stored) setConfirming(true);
+  };
+  const send = async () => {
+    setBusy(true);
+    if (!(await saver.flush())) {
       setBusy(false);
-      if (problems.length > 0) issues.current?.focus();
+      setConfirming(false);
       return;
     }
     const r = await quoteClient.send(jobId, draft.needs_reason ? reason : '');
     if (!r.ok) {
       setBusy(false);
+      setConfirming(false);
       const why = r.details.reason;
       setError(
         why === 'professional_not_verified'
@@ -294,6 +314,7 @@ function Builder({
     }
     const full = await quoteClient.document(jobId, draft.version);
     setBusy(false);
+    setConfirming(false);
     if (full.ok) onSent(full.data);
     else setError('The quote was sent. Open it from your quotes.');
   };
@@ -313,7 +334,9 @@ function Builder({
         <p role="status" className={styles.muted} data-testid="save-state">
           {!online || state === 'failed' || state === 'unsaved'
             ? unsaved
-              ? B.notSaved
+              ? missing
+                ? B.notSavedMissing(missing.text)
+                : B.notSaved
               : ''
             : state === 'saving'
               ? B.saving
@@ -358,6 +381,7 @@ function Builder({
                 <Line
                   key={l.line_key}
                   line={l}
+                  asksGst={asksGst(l.tax_rate_percent)}
                   amount={
                     state === 'saved' || state === 'clean' ? priced.get(l.line_key!) : undefined
                   }
@@ -378,19 +402,23 @@ function Builder({
           GST, discount and dates
         </h2>
         <div className={styles.cells}>
-          <label className={styles.field}>
-            Prices
-            <select
-              value={body.gst_mode ?? ''}
-              onChange={(e) =>
-                change({ gst_mode: (e.target.value || null) as QuoteDraftBody['gst_mode'] })
-              }
-            >
-              <option value="exclusive">Before GST</option>
-              <option value="inclusive">Including GST</option>
-              <option value="">No GST on this quote</option>
-            </select>
-          </label>
+          {noGstin ? (
+            <p className={styles.small}>{B.noGstin}</p>
+          ) : (
+            <label className={styles.field}>
+              Prices
+              <select
+                value={body.gst_mode ?? ''}
+                onChange={(e) =>
+                  change({ gst_mode: (e.target.value || null) as QuoteDraftBody['gst_mode'] })
+                }
+              >
+                <option value="exclusive">Before GST</option>
+                <option value="inclusive">Including GST</option>
+                <option value="">No GST on this quote</option>
+              </select>
+            </label>
+          )}
           <label className={styles.field}>
             {B.place}
             <select
@@ -398,7 +426,7 @@ function Builder({
               onChange={(e) => change({ place_of_supply_state_code: e.target.value || null })}
             >
               <option value="">Choose the state</option>
-              {Object.entries(GST_STATES).map(([code, name]) => (
+              {GST_STATE_CHOICES.map(({ value: code, label: name }) => (
                 <option key={code} value={code}>
                   {name}
                 </option>
@@ -454,28 +482,30 @@ function Builder({
                 />
               </label>
               <FeeAmount option={f} onChange={(basis) => setFee(i, { ...f, basis })} />
-              <label className={styles.field}>
-                {Q.gst}
-                <select
-                  value={lineTaxValue({
-                    tax_treatment: f.tax.treatment,
-                    tax_rate_percent: f.tax.rate_percent,
-                  })}
-                  onChange={(e) => {
-                    const t = lineTaxFrom(e.target.value);
-                    setFee(i, {
-                      ...f,
-                      tax: { treatment: t.tax_treatment, rate_percent: t.tax_rate_percent },
-                    });
-                  }}
-                >
-                  {LINE_TAX_CHOICES.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {asksGst(f.tax.rate_percent) ? (
+                <label className={styles.field}>
+                  {Q.gst}
+                  <select
+                    value={lineTaxValue({
+                      tax_treatment: f.tax.treatment,
+                      tax_rate_percent: f.tax.rate_percent,
+                    })}
+                    onChange={(e) => {
+                      const t = lineTaxFrom(e.target.value);
+                      setFee(i, {
+                        ...f,
+                        tax: { treatment: t.tax_treatment, rate_percent: t.tax_rate_percent },
+                      });
+                    }}
+                  >
+                    {LINE_TAX_CHOICES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
             </div>
             {(
               [
@@ -620,6 +650,7 @@ function Builder({
               </p>
             ))
           : null}
+        {doc && !unsaved && fees.length > 0 ? <p className={styles.small}>{Q.plusFee}</p> : null}
         {unsaved ? (
           <p className={styles.muted}>The total shows once your changes are saved.</p>
         ) : null}
@@ -656,12 +687,32 @@ function Builder({
           type="button"
           className={buttonClass('primary')}
           disabled={busy || !online}
-          onClick={() => void send()}
+          onClick={() => void ask()}
         >
-          {busy ? 'Sending' : B.send}
+          {busy && confirming ? 'Sending' : B.send}
         </button>
         <p className={styles.small}>{Q.record}</p>
       </section>
+      {/* Kept in the page so that closing it hands the focus back to the button. */}
+      <Dialog
+        open={confirming}
+        title={B.sendTitle(draft.client_name)}
+        body={
+          confirming
+            ? B.sendBody(
+                draft.client_name,
+                draft.version,
+                doc?.totals.total.display ?? '',
+                (doc?.fee_options ?? []).map((f) => `${f.title} ${f.total.display}`),
+              )
+            : null
+        }
+        confirmLabel={B.send}
+        confirmLoadingLabel="Sending"
+        submitting={busy}
+        onClose={() => setConfirming(false)}
+        onConfirm={() => void send()}
+      />
     </article>
   );
 }
@@ -839,10 +890,12 @@ function FeeAmount({
 function Line({
   line: l,
   amount,
+  asksGst,
   onChange,
 }: {
   line: PricedDraftLine;
   amount: string | undefined;
+  asksGst: boolean;
   onChange: (next: PricedDraftLine | null) => void;
 }) {
   const units: QuotationUnit[] =
@@ -918,19 +971,21 @@ function Line({
           }}
           onChange={onChange}
         />
-        <label className={styles.field}>
-          {Q.gst}
-          <select
-            value={lineTaxValue(l)}
-            onChange={(e) => onChange({ ...l, ...lineTaxFrom(e.target.value) })}
-          >
-            {LINE_TAX_CHOICES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        {asksGst ? (
+          <label className={styles.field}>
+            {Q.gst}
+            <select
+              value={lineTaxValue(l)}
+              onChange={(e) => onChange({ ...l, ...lineTaxFrom(e.target.value) })}
+            >
+              {LINE_TAX_CHOICES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <Discounts
           label={Q.discount}
           value={l.discount}

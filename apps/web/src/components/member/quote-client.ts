@@ -22,7 +22,10 @@ const job = (id: string) => `/projects/${enc(id)}/estimates`;
 
 /** INT-05: the professional's side of a quote, on the routes the phone calls. */
 export const quoteClient = {
-  list: () => memberFetch('/pro/quotes', ProQuoteList),
+  list: () =>
+    memberFetch('/pro/quotes', ProQuoteList, {
+      headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.quoteFees },
+    }),
   profile: () => memberFetch('/pro/quote-profile', QuoteProfile),
   saveProfile: (body: QuoteProfilePut) =>
     memberFetch('/pro/quote-profile', QuoteProfile, { method: 'PUT', body }),

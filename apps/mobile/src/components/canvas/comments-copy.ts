@@ -110,6 +110,7 @@ export const PEOPLE_WORDS = localised({
       'From the professionals saved in this project. They see this moodboard only, not your project.',
     proNone: 'Save a professional to this project first. Then you can ask them here.',
     proAsk: (name: string) => `Let ${name} open this moodboard?`,
+    proPhotos: 'Photos you added yourself are shown too. Anything you have hidden is not.',
     proCan: 'They can',
     proYes: 'Invite',
     proSent: (name: string) => `${name} was invited`,

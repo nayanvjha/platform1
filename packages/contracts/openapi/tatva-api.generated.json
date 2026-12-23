@@ -15312,6 +15312,10 @@
                   },
                   "fee_option_title": {
                     "type": "string"
+                  },
+                  "fee_options": {
+                    "type": "integer",
+                    "minimum": 1
                   }
                 },
                 "required": [
@@ -16393,6 +16397,10 @@
               },
               "fee_option_title": {
                 "type": "string"
+              },
+              "fee_options": {
+                "type": "integer",
+                "minimum": 1
               }
             },
             "required": [
@@ -17472,6 +17480,10 @@
                     },
                     "fee_option_title": {
                       "type": "string"
+                    },
+                    "fee_options": {
+                      "type": "integer",
+                      "minimum": 1
                     }
                   },
                   "required": [
@@ -58196,6 +58208,10 @@
               },
               "fee_option_title": {
                 "type": "string"
+              },
+              "fee_options": {
+                "type": "integer",
+                "minimum": 1
               }
             },
             "required": [
@@ -58573,6 +58589,10 @@
                   "null"
                 ],
                 "format": "date-time"
+              },
+              "fee_options": {
+                "type": "integer",
+                "minimum": 1
               }
             },
             "required": [
@@ -59266,6 +59286,10 @@
                     "null"
                   ],
                   "format": "date-time"
+                },
+                "fee_options": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               },
               "required": [

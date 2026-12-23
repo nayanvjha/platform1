@@ -1,15 +1,24 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { type Text } from 'react-native';
+import { ApiError, NetworkError } from '@/lib/api';
 import ProjectLinkRoute from '@/app/projects/[id]';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 let mockOn = true;
+let mockLoaded = true;
 let mockAuth: { kind: string } = { kind: 'signed_in' };
 let mockParams: Record<string, string> = {};
 const mockRequest = jest.fn<Promise<unknown>, [string]>();
-jest.mock('@/lib/api', () => ({ api: { request: (path: string) => mockRequest(path) } }));
+jest.mock('@/lib/api', () => ({
+  ...jest.requireActual<object>('@/lib/api'),
+  api: { request: (path: string) => mockRequest(path) },
+}));
 jest.mock('@/lib/auth', () => ({ useAuth: () => ({ state: mockAuth }) }));
-jest.mock('@/lib/features', () => ({ useFeatures: () => ({}), featureOn: () => mockOn }));
+jest.mock('@/lib/features', () => ({
+  useFeatures: () => ({}),
+  useFeaturesLoaded: () => mockLoaded,
+  featureOn: () => mockOn,
+}));
 jest.mock('expo-router', () => {
   const { Text: T } = jest.requireActual<{ Text: typeof Text }>('react-native');
   return {
@@ -30,6 +39,7 @@ const open = async () => {
 
 beforeEach(() => {
   mockOn = true;
+  mockLoaded = true;
   mockAuth = { kind: 'signed_in' };
   mockParams = { id: ID };
   mockRequest.mockReset();
@@ -48,9 +58,30 @@ describe('an old /projects/<id> link (UX-07 FR-3)', () => {
     expect(screen.getByText(text)).toBeTruthy();
   });
 
-  it('opens the public page when the answer is refused or the phone is offline', async () => {
-    mockRequest.mockRejectedValue(new Error('404'));
+  it('opens the public page at once when the answer is refused', async () => {
+    mockRequest.mockRejectedValue(new ApiError('NOT_FOUND', 404, 'r'));
     await open();
+    expect(screen.getByText(`portfolio ${ID}`)).toBeTruthy();
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks once more when the first try got no answer', async () => {
+    jest.useFakeTimers();
+    mockRequest.mockRejectedValueOnce(new NetworkError('r', false));
+    mockRequest.mockResolvedValue(found('project'));
+    await open();
+    expect(screen.getByTestId('project-link-wait')).toBeTruthy();
+    await act(() => jest.advanceTimersByTimeAsync(1500));
+    expect(screen.getByText(`to /home-projects/${ID}`)).toBeTruthy();
+  });
+
+  it('waits a moment for the switches when the app has just opened', () => {
+    jest.useFakeTimers();
+    mockLoaded = false;
+    mockOn = false;
+    render(<ProjectLinkRoute />);
+    expect(screen.getByTestId('project-link-wait')).toBeTruthy();
+    act(() => jest.advanceTimersByTime(2500));
     expect(screen.getByText(`portfolio ${ID}`)).toBeTruthy();
   });
 
@@ -67,7 +98,7 @@ describe('an old /projects/<id> link (UX-07 FR-3)', () => {
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
-  it('does not wait for ever: a late answer leaves the public page open', async () => {
+  it('does not wait for ever, and a late answer still opens the member’s own project', async () => {
     jest.useFakeTimers();
     let answer: (v: unknown) => void = () => undefined;
     mockRequest.mockReturnValue(new Promise((r) => (answer = r)));
@@ -79,6 +110,6 @@ describe('an old /projects/<id> link (UX-07 FR-3)', () => {
       answer(found('project'));
       await Promise.resolve();
     });
-    expect(screen.getByText(`portfolio ${ID}`)).toBeTruthy();
+    expect(screen.getByText(`to /home-projects/${ID}`)).toBeTruthy();
   });
 });

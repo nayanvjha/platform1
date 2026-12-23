@@ -1,9 +1,11 @@
-import type { ProjectEventCardPayload } from '@tatva/contracts';
+import { QUOTE_WORDS, type ProjectEventCardPayload } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { RecordPill, type PillKind } from '@/components/project-record/parts';
 import { CARD, CARD_JOB } from '@/components/project-record/copy';
+import { QUOTE_CARD } from '@/components/project-record/job-words-copy';
 import { Text } from '@/components/Text';
+import { featureOn, useFeatures } from '@/lib/features';
 import { inr } from '@/lib/project-record';
 import { color, radius, size, space } from '@/theme';
 import { jobHref } from '@/lib/project-routes';
@@ -40,18 +42,22 @@ export function projectCardView(
   counterpartFirst: string,
   /** UX-07: `mvx_project_words` is on, so the engagement is called a job. */
   jobs = false,
+  /** INT-05: `quotation_studio` is on, so the document is called a quote. */
+  quotes = false,
 ): ProjectCardView {
-  const words = jobs ? CARD_JOB : CARD;
+  const words = { ...(jobs ? CARD_JOB : CARD), ...(quotes ? QUOTE_CARD : {}) };
   const project: ProjectCardTarget = { kind: 'project', projectId: card.project_id };
   const v = card.version ?? 1;
   const total = card.total_paise ?? null;
   const home = viewer === 'homeowner';
+  // The total of a sent quote leaves its fee options out, so the card says so.
+  const plusFee = card.fee_options ? [QUOTE_WORDS.plusFee] : [];
   const who = counterpartFirst;
   switch (card.kind) {
     case 'project_proposed':
       return {
         title: mine ? words.proposedMine : words.proposed(who),
-        line: card.title,
+        line: [card.title, ...plusFee].join('. '),
         amount: total,
         amountLabel: total === null ? null : words.totalLabel,
         pill: null,
@@ -61,7 +67,7 @@ export function projectCardView(
     case 'estimate_sent':
       return {
         title: mine ? words.sentMine : words.sent(who),
-        line: `${words.version(v)}. ${card.title}`,
+        line: [`${words.version(v)}. ${card.title}`, ...plusFee].join('. '),
         amount: total,
         amountLabel: total === null ? null : words.totalLabel,
         pill: null,
@@ -83,7 +89,10 @@ export function projectCardView(
     case 'change_sent':
       return {
         title: mine ? words.changeMine : words.change(who),
-        line: card.reason ? words.versionReason(v, card.reason.slice(0, 60)) : words.version(v),
+        line: [
+          card.reason ? words.versionReason(v, card.reason.slice(0, 60)) : words.version(v),
+          ...plusFee,
+        ].join('. '),
         amount: total,
         amountLabel: total === null ? null : words.newTotalLabel,
         pill: null,
@@ -297,6 +306,7 @@ export function ProjectEventCard({
   onLongPress?: () => void;
 }) {
   const jobs = useProjectWords();
+  const quotes = featureOn(useFeatures(), 'quotation_studio');
   if (hidden) {
     return (
       <View style={[styles.card, mine && styles.mine]}>
@@ -306,7 +316,7 @@ export function ProjectEventCard({
       </View>
     );
   }
-  const view = projectCardView(card, viewer, mine, counterpartFirst, jobs);
+  const view = projectCardView(card, viewer, mine, counterpartFirst, jobs, quotes);
   const words = jobs ? CARD_JOB : CARD;
   return (
     <Pressable

@@ -171,7 +171,8 @@ export function PeopleSheet({
     ) : (
       <View key={key} testID={`person-${key}`}>
         <View style={styles.person}>
-          <Avatar name={name} size="md" />
+          {/* The initials are the person's, not of the words "(you)". */}
+          <Avatar name={name.replace(/ \([^)]*\)$/, '')} size="md" />
           <View style={styles.words} accessible>
             <Text variant="label" numberOfLines={1}>
               {name}
@@ -182,7 +183,9 @@ export function PeopleSheet({
               </Text>
             ) : null}
           </View>
-          <Tag label={roleWords} />
+          <View>
+            <Tag label={roleWords} />
+          </View>
           {remove && can ? (
             <Button
               size="sm"
@@ -313,6 +316,7 @@ export function PeopleSheet({
             {W.proAsk(part.name)}
           </Text>
           <Text tone="secondary">{W.proBody}</Text>
+          <Text>{W.proPhotos}</Text>
           {roleChips}
         </>
       ) : (

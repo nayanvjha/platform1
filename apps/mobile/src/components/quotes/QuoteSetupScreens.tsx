@@ -1,5 +1,5 @@
 import {
-  GST_STATES,
+  GST_STATE_CHOICES,
   lineTaxFrom,
   lineTaxValue,
   QUOTATION_UNIT_LABEL,
@@ -173,7 +173,7 @@ function Details({ first }: { first: QuoteProfilePut }) {
           value={gstState ?? p.state_code}
           disabled={gstState !== null}
           helper={gstState ? 'Taken from your GSTIN.' : undefined}
-          options={Object.entries(GST_STATES).map(([value, label]) => ({ value, label }))}
+          options={[...GST_STATE_CHOICES]}
           onChange={set('state_code')}
         />
         <TextField

@@ -332,7 +332,10 @@ export async function renderEstimatePdf(
       total(
         m.title,
         amounts[i]!,
-        m.percent === undefined || open ? [] : [`${m.percent}% of the total`],
+        [
+          m.planned_date ? `Planned for ${day(m.planned_date)}` : '',
+          m.percent === undefined || open ? '' : `${m.percent}% of the total`,
+        ].filter(Boolean),
       );
     const rest = quoteUnstagedLine(doc, chosen);
     if (rest) text(rest);

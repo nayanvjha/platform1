@@ -42,6 +42,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.jobStarted,
   CLIENT_FEATURE.jobWeekly,
   CLIENT_FEATURE.cardOption,
+  CLIENT_FEATURE.quoteFees,
   CLIENT_FEATURE.aiReferences,
 ].join(',');
 

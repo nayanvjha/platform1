@@ -413,6 +413,7 @@ describe('people', () => {
     fireEvent.press(await screen.findByText(P.pro));
     fireEvent.press(await screen.findByText('Studio Oak'));
     expect(await screen.findByText(P.proAsk('Studio Oak'))).toBeTruthy();
+    expect(screen.getByText(P.proPhotos)).toBeTruthy();
     expect(spies.invite).not.toHaveBeenCalled();
     fireEvent.press(screen.getByText(P.proYes));
     await waitFor(() => expect(spies.invite).toHaveBeenCalledWith(id(99), id(71), 'commenter'));

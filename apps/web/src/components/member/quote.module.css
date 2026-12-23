@@ -111,8 +111,17 @@
 
 @media (min-width: 768px) {
   .options {
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-    grid-auto-flow: column;
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  /* The words above the options take a row of their own; the options share the next. */
+  .options > p {
+    flex: 1 0 100%;
+  }
+
+  .options > .option {
+    flex: 1 1 15rem;
   }
 }
 

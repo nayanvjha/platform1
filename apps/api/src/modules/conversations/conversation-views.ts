@@ -408,6 +408,8 @@ export interface MessageRow {
   card?: schema.BoardCardSnapshot | null;
   /** INT-06: the fee option named by the acceptance a `project_event` card is about. */
   card_option?: string | null;
+  /** INT-05: fee options of the version a sent card names. */
+  card_fees?: number | null;
   /** TB-3: on a `brief` message, whether the sender's brief run is gone (deleted or erased). */
   brief_run_gone?: boolean | null;
   card_active?: boolean | null;
@@ -453,6 +455,10 @@ export const MESSAGE_COLUMNS = sql`
   CASE WHEN m.kind::text = 'project_event' THEN (
     SELECT pe.payload->>'fee_option_title' FROM project_events pe
      WHERE pe.id = (m.card->>'event_id')::uuid) END AS card_option,
+  CASE WHEN m.card->>'kind' IN ('project_proposed', 'estimate_sent', 'change_sent') THEN (
+    SELECT count(*)::int FROM project_estimate_fee_options fo
+     WHERE fo.project_id = (m.card->>'project_id')::uuid
+       AND fo.version = (m.card->>'version')::int) END AS card_fees,
   ${BOARD_CARD_ACTIVE} AS card_active,
   CASE WHEN m.kind = 'board' THEN (
     SELECT json_build_object('id', cf.id, 'variants', cf.variants, 'variants_meta', cf.variants_meta)
@@ -515,6 +521,9 @@ function toProjectEventMessage(row: MessageRow, base: Message): Message {
             // Kept in the history, not in the card, so no older reader is ever sent the new key.
             ...(row.card_option && clientHasFeature(CLIENT_FEATURE.cardOption)
               ? { fee_option_title: row.card_option }
+              : {}),
+            ...(row.card_fees && clientHasFeature(CLIENT_FEATURE.quoteFees)
+              ? { fee_options: row.card_fees }
               : {}),
           },
         }),

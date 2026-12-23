@@ -1,6 +1,7 @@
 import { JobReviewCard } from '@/components/reviews/JobReviewCard';
 import {
   FORMER_PROFESSIONAL_NAME,
+  QUOTE_WORDS,
   REASON_MAX,
   REASON_MIN,
   type DesignProjectSummary,
@@ -305,7 +306,7 @@ export function ProjectHomeScreen({
   if (agreed && !lead.includes(agreed)) lead.push(agreed);
   const earlier = ests.filter((e) => !lead.includes(e));
 
-  const needs = needsStrip(p, first, current, go);
+  const needs = needsStrip(copy, p, first, current, go);
   const menuItems = writable
     ? [{ label: copy.HOME_SCREEN.cancelMenu, destructive: true, onPress: () => setSheet('cancel') }]
     : [];
@@ -318,8 +319,8 @@ export function ProjectHomeScreen({
       {lead.length === 0 ? (
         <EmptyState
           icon="file-edit"
-          title={HOME_SCREEN.noEstimate}
-          body={HOME_SCREEN.noEstimateBody(first)}
+          title={copy.HOME_SCREEN.noEstimate}
+          body={copy.HOME_SCREEN.noEstimateBody(first)}
         />
       ) : (
         <LinesCard>
@@ -327,9 +328,9 @@ export function ProjectHomeScreen({
             <VersionRow
               key={e.version}
               first={i === 0}
-              label={HOME_SCREEN.estimateVersion(e.version)}
+              label={copy.HOME_SCREEN.estimateVersion(e.version)}
               total={e.total_paise}
-              caption={captionOf(e)}
+              caption={e.fee_options ? `${captionOf(e)}. ${QUOTE_WORDS.plusFee}` : captionOf(e)}
               onPress={() => openVersion(e)}
             />
           ))}
@@ -345,9 +346,9 @@ export function ProjectHomeScreen({
               <VersionRow
                 key={e.version}
                 first={i === 0}
-                label={HOME_SCREEN.estimateVersion(e.version)}
+                label={copy.HOME_SCREEN.estimateVersion(e.version)}
                 total={e.total_paise}
-                caption={captionOf(e)}
+                caption={e.fee_options ? `${captionOf(e)}. ${QUOTE_WORDS.plusFee}` : captionOf(e)}
                 onPress={() => openVersion(e)}
               />
             ))}
@@ -611,7 +612,7 @@ export function ProjectHomeScreen({
         <View style={styles.block}>
           <Tabs
             tabs={[
-              { key: 'estimate', label: HOME_SCREEN.tabs.estimate },
+              { key: 'estimate', label: copy.HOME_SCREEN.tabs.estimate },
               { key: 'files', label: HOME_SCREEN.tabs.files },
             ]}
             value={tab}
@@ -633,7 +634,7 @@ export function ProjectHomeScreen({
       {pro && writable ? (
         <View style={styles.footer}>
           <Button
-            label={current ? HOME_SCREEN.editEstimate : HOME_SCREEN.writeEstimate}
+            label={current ? copy.HOME_SCREEN.editEstimate : copy.HOME_SCREEN.writeEstimate}
             onPress={() => go(jobHref(p.id, ['edit']))}
           />
         </View>
@@ -675,6 +676,7 @@ export function ProjectHomeScreen({
 
 /** The "Needs you" strip: only what waits on the viewer. */
 function needsStrip(
+  copy: ReturnType<typeof useRecordCopy>,
   p: Project,
   first: string,
   current: EstimateSummary | null,
@@ -685,7 +687,7 @@ function needsStrip(
       <Banner
         tone="warning"
         icon="file-edit"
-        title={HOME_SCREEN.needsChangeTitle(first)}
+        title={copy.HOME_SCREEN.needsChangeTitle(first)}
         message={HOME_SCREEN.needsChangeBody(inr(current.total_paise))}
         action={
           <Button
@@ -704,11 +706,11 @@ function needsStrip(
       <Banner
         tone="info"
         icon="file-edit"
-        title={HOME_SCREEN.needsEstimateTitle}
+        title={copy.HOME_SCREEN.needsEstimateTitle}
         message={HOME_SCREEN.needsEstimateBody(current.version, first, dayOf(current.sent_at))}
         action={
           <Button
-            label={HOME_SCREEN.reviewEstimate}
+            label={copy.HOME_SCREEN.reviewEstimate}
             variant="secondary"
             size="sm"
             fullWidth={false}
@@ -724,11 +726,15 @@ function needsStrip(
       <Banner
         tone="info"
         icon="file-edit"
-        title={declined ? HOME_SCREEN.needsSendDeclinedTitle(first) : HOME_SCREEN.needsSendTitle}
-        message={declined ? HOME_SCREEN.needsSendDeclinedBody : HOME_SCREEN.needsSendBody(first)}
+        title={
+          declined ? HOME_SCREEN.needsSendDeclinedTitle(first) : copy.HOME_SCREEN.needsSendTitle
+        }
+        message={
+          declined ? copy.HOME_SCREEN.needsSendDeclinedBody : HOME_SCREEN.needsSendBody(first)
+        }
         action={
           <Button
-            label={declined ? HOME_SCREEN.editEstimate : HOME_SCREEN.writeEstimate}
+            label={declined ? copy.HOME_SCREEN.editEstimate : copy.HOME_SCREEN.writeEstimate}
             variant="secondary"
             size="sm"
             fullWidth={false}

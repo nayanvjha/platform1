@@ -1,4 +1,5 @@
 import {
+  QUOTE_BUILDER_WORDS,
   QUOTE_WORDS,
   type Estimate,
   type EstimateStaleness,
@@ -171,14 +172,14 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
   if (load.kind !== 'ready') {
     return (
       <SafeAreaView style={styles.safe}>
-        <AppBar variant="back" title={ESTIMATE.title} onBack={back} />
+        <AppBar variant="back" title={copy.ESTIMATE.title} onBack={back} />
         <View style={load.kind === 'loading' ? styles.pad : styles.center}>
           {load.kind === 'loading' ? (
             <Skeleton preset="lines" lines={8} />
           ) : load.problem.kind === 'not_found' ? (
             <ErrorState
               variant="not-available"
-              title={ESTIMATE.notFoundTitle}
+              title={copy.ESTIMATE.notFoundTitle}
               message={HOME_SCREEN.notFoundBody}
               action={
                 <Button
@@ -210,6 +211,13 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
     e.status === 'sent' &&
     !p.frozen &&
     (p.needs_me.includes('review_estimate') || p.needs_me.includes('review_change'));
+  // The professional changes a quote by sending a new version, so its page leads to the builder.
+  const revisable =
+    !homeowner &&
+    !p.frozen &&
+    (p.status === 'proposed' || p.status === 'active') &&
+    e.status !== 'draft' &&
+    e.status !== 'superseded';
   const canAct = waiting && !stale && !accepted && !planStale?.stale;
   const quote = studio ? doc : null;
   const expired = quote?.expired === true && e.status === 'sent';
@@ -261,7 +269,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
       );
       setSheet(null);
       setAccepted(true);
-      toast(ESTIMATE.acceptedToast);
+      toast(copy.ESTIMATE.acceptedToast);
       setLoad({
         kind: 'ready',
         project: next,
@@ -351,7 +359,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
     top = (
       <Banner
         tone="warning"
-        title={ESTIMATE.staleTitle}
+        title={copy.ESTIMATE.staleTitle}
         message={
           stale.newest ? ESTIMATE.staleBody(first, stale.newest) : ESTIMATE.staleBodyUnknown(first)
         }
@@ -370,7 +378,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
     top = (
       <Banner
         tone="success"
-        title={ESTIMATE.acceptedTitle}
+        title={copy.ESTIMATE.acceptedTitle}
         message={ESTIMATE.acceptedBody(first)}
         onDismiss={() => setAccepted(false)}
       />
@@ -390,7 +398,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         title={ESTIMATE.withdrawnTitle}
         action={
           <Button
-            label={ESTIMATE.seeNewest}
+            label={copy.ESTIMATE.seeNewest}
             variant="secondary"
             size="sm"
             fullWidth={false}
@@ -441,7 +449,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
               adjustsFontSizeToFit
               minimumFontScale={0.8}
             >
-              {ESTIMATE.barTitle(e.version, scopeLabel)}
+              {copy.ESTIMATE.barTitle(e.version, scopeLabel)}
             </Text>
             <Text variant="caption" tone="secondary" numberOfLines={1}>
               {/* 075 V1: the subtitle is the home project ("Rao residence"), not the job title.
@@ -467,7 +475,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         {top ? <View style={styles.block}>{top}</View> : null}
         {planStale?.stale ? (
           <View style={styles.block} testID="plan-stale">
-            <Text variant="label">{ESTIMATE.planChangedTitle}</Text>
+            <Text variant="label">{copy.ESTIMATE.planChangedTitle}</Text>
             <Text variant="body">
               {homeowner ? ESTIMATE.planChangedBody(first) : ESTIMATE.planChangedPro}
             </Text>
@@ -517,6 +525,15 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
                 />
               </View>
             )}
+            {revisable ? (
+              <View style={styles.block}>
+                <Button
+                  label={QUOTE_BUILDER_WORDS.revise}
+                  variant="secondary"
+                  onPress={() => router.push(jobHref(id, ['edit']))}
+                />
+              </View>
+            ) : null}
             {homeowner && homeId ? (
               <View style={styles.block}>
                 <Button
@@ -552,7 +569,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
               }
             />
             <ApprovalRecord
-              subject={ESTIMATE.recordSubject(e.version, scopeLabel)}
+              subject={copy.ESTIMATE.recordSubject(e.version, scopeLabel)}
               by={ESTIMATE.recordBy(recordWho, recordDay(e.decided_at))}
               state={ESTIMATE.recordAccepted}
             />
@@ -599,7 +616,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         onConfirm={() => void accept()}
         onClose={() => setSheet(null)}
         approval={{
-          subject: ESTIMATE.approvalSubject(p.title),
+          subject: copy.ESTIMATE.approvalSubject(p.title),
           version: e.version,
           pins: p.design ? [ESTIMATE.approvalDesignPin(p.design.version)] : [],
         }}

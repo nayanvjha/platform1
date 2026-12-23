@@ -444,6 +444,8 @@ export const ProQuote = z
     /** The option last indicated through a link. It is not an acceptance. */
     indicated_option: z.string().nullable(),
     decline_reason: z.string().nullable(),
+    /** INT-05: fee options beside this total, which leaves them out. Only for `quote_fees` clients. */
+    fee_options: z.number().int().min(1).optional(),
   })
   .strict();
 export type ProQuote = z.infer<typeof ProQuote>;
