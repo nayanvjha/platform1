@@ -15,7 +15,13 @@ import {
 } from '@tatva/storage';
 import type { Sql, TransactionSql } from 'postgres';
 import sharp from 'sharp';
-import { SAMPLE_PHOTOS, SAMPLE_PROFESSIONALS, type SampleProfessional } from './data';
+import {
+  SAMPLE_BUDGET_BANDS,
+  SAMPLE_LANGUAGES,
+  SAMPLE_PHOTOS,
+  SAMPLE_PROFESSIONALS,
+  type SampleProfessional,
+} from './data';
 
 export { SAMPLE_PHOTOS, SAMPLE_PROFESSIONALS } from './data';
 
@@ -298,6 +304,15 @@ export async function seedSampleContent(
           VALUES (${proId}, 'verified', 'sample_content')`;
       }
 
+      // `mvx_pro_gate` lists only complete profiles. Filled when empty, so a value set by hand stays.
+      await tx`
+        UPDATE professionals
+           SET budget_bands = CASE WHEN cardinality(budget_bands) = 0
+                                   THEN ${tx.array([...SAMPLE_BUDGET_BANDS])}::text[] ELSE budget_bands END,
+               languages = CASE WHEN cardinality(languages) = 0
+                                THEN ${tx.array([...SAMPLE_LANGUAGES])}::text[] ELSE languages END
+         WHERE id = ${proId} AND is_sample`;
+
       await tx`DELETE FROM professional_localities WHERE professional_id = ${proId}`;
       for (const l of localities) {
         await tx`INSERT INTO professional_localities (professional_id, locality_id) VALUES (${proId}, ${l.id})`;
@@ -419,6 +434,11 @@ export async function removeSampleContent(
     await tx`DELETE FROM conversations WHERE professional_id = ANY(${proIds}::uuid[])`;
     await tx`DELETE FROM moderation_actions WHERE subject_user_id = ANY(${userIds}::uuid[])
                 OR report_id IN (SELECT id FROM reports WHERE subject_user_id = ANY(${userIds}::uuid[]))`;
+    // PT-10: an appeal and the kept fingerprints point at the report they came from.
+    for (const table of ['moderation_appeals', 'removed_fingerprints'] as const) {
+      await tx`DELETE FROM ${tx(table)} WHERE report_id IN
+                 (SELECT id FROM reports WHERE subject_user_id = ANY(${userIds}::uuid[]))`;
+    }
     await tx`DELETE FROM reports WHERE subject_user_id = ANY(${userIds}::uuid[])`;
     await tx`UPDATE professionals SET cover_file_id = NULL WHERE id = ANY(${proIds}::uuid[])`;
     await tx`DELETE FROM portfolio_projects WHERE professional_id = ANY(${proIds}::uuid[])`;

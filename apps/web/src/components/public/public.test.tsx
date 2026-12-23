@@ -199,6 +199,17 @@ describe('WorkGrid', () => {
     expect(out).toContain('Edited or created with AI, as declared by the professional');
     expect(projectSummaryMeta({ room_type: null, image_count: 3 })).toBe('3 photos');
   });
+  it('shows six, then the rest under "See all N projects"', () => {
+    const projects = Array.from({ length: 8 }, (_, i) => ({
+      ...SAMPLE_PROFILE.projects[0]!,
+      id: `00000000-0000-4000-8000-0000000001${10 + i}`,
+    }));
+    const out = html(<WorkGrid projects={projects} hrefFor={String} limit={6} />);
+    const [shown, folded] = out.split('<details') as [string, string];
+    expect(shown.match(/<li/g)).toHaveLength(6);
+    expect(text(folded)).toContain('See all 8 projects');
+    expect(folded.match(/<li/g)).toHaveLength(2);
+  });
   it('keeps the section when nothing is public', () => {
     expect(text(html(<WorkGrid projects={[]} hrefFor={String} />))).toContain(
       'No work to show right now.',
@@ -286,5 +297,16 @@ describe('ProfileNotAvailable and ProfileLoadFailed', () => {
 describe('room labels (@tatva/core)', () => {
   it('names every contracts room type', () => {
     expect(Object.keys(ROOM_LABEL).sort()).toEqual([...RoomType.options].sort());
+  });
+});
+
+describe('one verified mark', () => {
+  it('leaves the header mark out when a badge already carries it, and keeps the check line', () => {
+    const own = text(html(<ProfileHeader profile={SAMPLE_PROFILE} />));
+    const withBadge = text(html(<ProfileHeader profile={SAMPLE_PROFILE} mark={false} />));
+    expect(own.match(/Verified/g)!.length - withBadge.match(/Verified/g)!.length).toBe(1);
+    expect(html(<ProfileHeader profile={SAMPLE_PROFILE} mark={false} />)).toContain(
+      'href="#verified"',
+    );
   });
 });

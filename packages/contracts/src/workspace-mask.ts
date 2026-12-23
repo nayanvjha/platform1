@@ -352,3 +352,24 @@ export function hitTest(grid: HitGrid, x: number, y: number, decoded?: Uint8Arra
 export function hitGridRows(aspect: number, cols = HIT_GRID_COLS): number {
   return Math.max(1, Math.round(cols / aspect));
 }
+
+/** The share of a found part (its hit grid) that a selection covers, 0 to 1. */
+export function gridCovered(
+  selection: MaskSelection,
+  grid: HitGrid,
+  aspect: number,
+  lookup?: SegmentLookup,
+): number {
+  const bits = decodeHitGrid(grid);
+  const minHalfWidth = 0.75 / Math.max(grid.cols, grid.rows);
+  let all = 0;
+  let covered = 0;
+  for (let i = 0; i < bits.length; i++) {
+    if (!bits[i]) continue;
+    all += 1;
+    const x = ((i % grid.cols) + 0.5) / grid.cols;
+    const y = (Math.floor(i / grid.cols) + 0.5) / grid.rows;
+    if (selectionCovers(selection, x, y, { aspect, lookup, minHalfWidth })) covered += 1;
+  }
+  return all ? covered / all : 0;
+}

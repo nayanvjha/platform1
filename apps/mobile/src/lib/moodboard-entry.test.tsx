@@ -84,7 +84,9 @@ describe('editedAgo', () => {
 describe('words', () => {
   it('never say canvas (AC-4)', () => {
     const strings = Object.values(MOODBOARD).flatMap((v) =>
-      typeof v === 'function' ? [String((v as (...a: unknown[]) => string)('x', 'y', 'z'))] : [v],
+      typeof v === 'function'
+        ? [String((v as (...a: unknown[]) => string)('x', 'y', 'z'))]
+        : [JSON.stringify(v)],
     );
     for (const s of strings) expect(s.toLowerCase()).not.toContain('canvas');
     const choice = createChoices(

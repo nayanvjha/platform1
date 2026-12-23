@@ -1,4 +1,5 @@
 import {
+  IdeaReferenceRights,
   AiImageRun,
   ApproximateSceneCheck,
   ApproximateSceneResult,
@@ -11,9 +12,14 @@ import {
   TurnDecisionResponse,
   TurnPlanPreview,
   type TurnPlanPreviewRequest,
+  ShopPreferences,
+  ShopTheLook,
   RedesignVersion,
   StartEditResponse,
   StartSegmentsResponse,
+  SurfaceEditsResponse,
+  CatalogueFinishList,
+  type SurfaceEditsRequest,
   RedesignVersionList,
   WorkspaceProject,
   WorkspaceProjectList,
@@ -424,6 +430,30 @@ export const workspaceApi = {
       screenId: WS_SCREEN.project,
       signal: o.signal,
     }),
+  /**
+   * AI-09: the items of a concept with similar listed products (`GET .../shop-the-look`). 404 while
+   * `mvx_ai_shop_look` is off or on an older server: the sheet then does not open.
+   */
+  shopTheLook: (id: string, outputId: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/concepts/${enc(outputId)}/shop-the-look`, {
+      schema: ShopTheLook,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** AI-09: "Tell me when makers list more": the choice kept for this member. */
+  shopPreferences: (o: Opts = {}) =>
+    call('/workspace/shop-preferences', {
+      schema: ShopPreferences,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  saveShopPreferences: (body: ShopPreferences) =>
+    call('/workspace/shop-preferences', {
+      method: 'PUT',
+      body,
+      schema: ShopPreferences,
+      screenId: WS_SCREEN.project,
+    }),
   /** RR-8: the budget band, the wall's direction and the Vastu guidance for that wall. */
   roomOptions: (id: string, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}/room-options`, {
@@ -487,6 +517,22 @@ export const workspaceApi = {
       screenId: WS_SCREEN.settings,
       signal: o.signal,
     }),
+  /** AI-07: up to three of a moodboard's largest pictures as references. */
+  addMoodboardReferences: (id: string, documentId: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/references/from-moodboard`, {
+      method: 'POST',
+      body: { document_id: documentId },
+      schema: ProjectPayload,
+      screenId: WS_SCREEN.settings,
+      signal: o.signal,
+    }),
+  /** AI-07: whether an idea's picture may be used as a reference. */
+  ideaReferenceRights: (ideaId: string, o: Opts = {}) =>
+    call(`/ideas/${enc(ideaId)}/reference-rights`, {
+      schema: IdeaReferenceRights,
+      screenId: WS_SCREEN.settings,
+      signal: o.signal,
+    }),
   /** ARD 08: change a reference's role (no new reading), or `{ retry: true }` to read it again. */
   patchReference: (id: string, refId: string, body: PatchWorkspaceReference, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}/references/${enc(refId)}`, {
@@ -528,6 +574,22 @@ export const workspaceApi = {
       method: 'POST',
       body,
       schema: StartEditResponse,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** AI-06: up to three surface and light changes, one run. The nonce works as for `startEdit`. */
+  startSurfaceEdits: (id: string, body: SurfaceEditsRequest, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/surface-edits`, {
+      method: 'POST',
+      body,
+      schema: SurfaceEditsResponse,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** AI-06: the named finishes that can go with a wall or floor choice. */
+  finishes: (o: Opts = {}) =>
+    call('/catalogue/finishes', {
+      schema: CatalogueFinishList,
       screenId: WS_SCREEN.project,
       signal: o.signal,
     }),
@@ -900,6 +962,8 @@ export interface WorkspaceProjectHook {
   startReading: (body: StartWorkspaceReading) => Promise<WsResult<WorkspaceReading>>;
   /** ARD 05: the person's correction to the reading. */
   editReading: (body: PatchWorkspaceReading) => Promise<WsResult<WorkspaceReading>>;
+  /** AI-10: stop a design on its way; the server gives its use back. */
+  cancelGeneration: (runId: string) => Promise<WsResult<undefined>>;
   /** ARD 05: Cancel while the room is being read. */
   cancelReading: () => Promise<WsResult<undefined>>;
   /**
@@ -909,6 +973,8 @@ export interface WorkspaceProjectHook {
   setPreferences: (prefs: WorkspacePreferences) => Promise<WsResult<WorkspaceProject>>;
   /** ARD 08: attach an uploaded inspiration picture; the poller then follows its reading. */
   addReference: (body: AddWorkspaceReference) => Promise<WsResult<WorkspaceProject>>;
+  /** AI-07: a moodboard's pictures as references. */
+  addMoodboardReferences: (documentId: string) => Promise<WsResult<WorkspaceProject>>;
   /** ARD 08: change a reference's role, or read it again (`{ retry: true }`). */
   patchReference: (
     refId: string,
@@ -919,6 +985,7 @@ export interface WorkspaceProjectHook {
   /** ARD 09: start a region edit; the poller then follows its stages. */
   startEdit: (body: EditRegionRequest) => Promise<WsResult<StartEditResponse>>;
   /** ARD 09: find the objects of a version for tap-to-select; the poller follows it. */
+  startSurfaceEdits: (body: SurfaceEditsRequest) => Promise<WsResult<SurfaceEditsResponse>>;
   startSegments: (body: StartSegmentsRequest) => Promise<WsResult<StartSegmentsResponse>>;
 }
 
@@ -1385,6 +1452,15 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [projectId, write, withReading],
   );
 
+  const cancelGeneration = useCallback(
+    async (runId: string): Promise<WsResult<undefined>> => {
+      const r = await write((signal) => workspaceApi.cancelRun(runId, { signal }));
+      if (alive.current) reload();
+      return r;
+    },
+    [write, reload],
+  );
+
   const cancelReading = useCallback(async (): Promise<WsResult<undefined>> => {
     const runId = projectRef.current?.reading?.run_id;
     if (!runId) return { ok: false, status: 0, code: 'NOT_FOUND', details: {} };
@@ -1455,6 +1531,17 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [projectId, write, takeReferences],
   );
 
+  const addMoodboardReferences = useCallback(
+    async (documentId: string) => {
+      const r = await write((signal) =>
+        workspaceApi.addMoodboardReferences(projectId, documentId, { signal }),
+      );
+      if (r.ok && alive.current) takeReferences(r.data);
+      return r;
+    },
+    [projectId, write, takeReferences],
+  );
+
   const patchReference = useCallback(
     async (refId: string, body: PatchWorkspaceReference) => {
       const r = await write((signal) =>
@@ -1490,6 +1577,17 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
   const startEdit = useCallback(
     async (body: EditRegionRequest) => {
       const r = await write((signal) => workspaceApi.startEdit(projectId, body, { signal }));
+      if (r.ok && alive.current) followNew();
+      return r;
+    },
+    [projectId, write, followNew],
+  );
+
+  const startSurfaceEdits = useCallback(
+    async (body: SurfaceEditsRequest) => {
+      const r = await write((signal) =>
+        workspaceApi.startSurfaceEdits(projectId, body, { signal }),
+      );
       if (r.ok && alive.current) followNew();
       return r;
     },
@@ -1565,8 +1663,10 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     olderTurns,
     createScene,
     startEdit,
+    startSurfaceEdits,
     startSegments,
     addReference,
+    addMoodboardReferences,
     patchReference,
     removeReference,
     setPreferences,
@@ -1589,6 +1689,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     rename,
     startReading,
     editReading,
+    cancelGeneration,
     cancelReading,
   };
 }

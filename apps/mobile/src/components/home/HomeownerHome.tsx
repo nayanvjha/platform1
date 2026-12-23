@@ -40,7 +40,7 @@ import { useLastSync } from '@/lib/last-sync';
 import { useMeHome, waitingLine } from '@/lib/me-home';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
-import { discoverTarget } from '@/lib/nav-v3';
+import { createChoices, discoverTarget, type CreateChoiceId } from '@/lib/nav-v3';
 import { useProfessionalRole } from '@/lib/pro-onboarding';
 import { useSignInFlow } from '@/lib/sign-in-flow';
 import { color, radius, size, space } from '@/theme';
@@ -49,6 +49,7 @@ import { DesignerHomeCard } from '@/components/ai-workspace/DesignerHomeCard';
 import { designerOn } from '@/components/ai-workspace/designer-model';
 import { ContinueList } from './ContinueList';
 import { DescribeRoomField } from './DescribeRoomField';
+import { HomeLead } from './HomeLead';
 import { IntentTiles } from './IntentTiles';
 import { NextStepCard } from './NextStepCard';
 import { FeatureTile } from './FeatureTile';
@@ -58,6 +59,7 @@ import aiBeforePhoto from '../../../assets/home/ai-before.jpg';
 import canvasPhoto from '../../../assets/home/canvas.jpg';
 import professionalsPhoto from '../../../assets/home/professionals.jpg';
 import { useLocale } from '@/lib/i18n';
+import { SHELL } from '@/components/nav/shell-copy';
 
 const SCREEN = 'H-10';
 /** With one or two professionals "See all" is absent (H-10 "Two professionals only"). */
@@ -73,6 +75,7 @@ export interface HomeSlot {
     | 'conversations'
     | 'area'
     | 'designer'
+    | 'intents'
     | 'tiles'
     | 'near_you'
     | 'how_it_works';
@@ -149,6 +152,10 @@ export function HomeownerHome() {
   const choices = startChoices(features);
   const bell = useBellAction();
   const navV3 = useContext(RootBarContext) !== null;
+  // UX w2-home: with navigation V3 the redesign choice of the Create sheet's list leads Home.
+  const intents = navV3 ? createChoices(features, flags.boards, 'homeowner') : [];
+  const lead = intents.find((c) => c.id === 'redesign') ?? null;
+  const hasIntent = (id: CreateChoiceId) => intents.some((c) => c.id === id);
   const [focusCount, setFocusCount] = useState(0);
   const aiStatus = useAiBandStatus(aiDoor && !aiNotSetUp, focusCount);
   // R-05-home (015, 017): the signed-in Home's own blocks, one read with an offline copy.
@@ -212,7 +219,7 @@ export function HomeownerHome() {
     blocks && !offline && blocks.waiting.status === 'ok' ? blocks.waiting.total : 0;
   const heroLine = welcome
     ? HOME.welcomeLine
-    : blocks
+    : blocks || lead
       ? waitingLine(waitingTotal)
       : flags.canvas || flags.boards
         ? HOME.lineIdeas
@@ -367,6 +374,22 @@ export function HomeownerHome() {
         </View>
       ),
     });
+  // UX-04 and UX w2-home: the other intents follow what the person already has under way.
+  if (navV3)
+    slots.push({
+      key: 'intents',
+      node: (
+        <View style={[styles.intentStack, styles.intentsBelow]}>
+          {lead ? (
+            <Text variant="title2" accessibilityRole="header">
+              {SHELL.home.startFrom}
+            </Text>
+          ) : null}
+          <IntentTiles boards={flags.boards} role="homeowner" lead={lead !== null} />
+          <DescribeRoomField />
+        </View>
+      ),
+    });
   if (!me.onboarding.homeowner_done && !areaPromptHidden)
     slots.push({
       key: 'area',
@@ -390,20 +413,30 @@ export function HomeownerHome() {
       ),
     });
   // AI-01 (`mvx_ai_designer_entry`): "Redesign my room" and "Resume your redesign" above the tiles.
-  if (designerOn(features)) slots.push({ key: 'designer', node: <DesignerHomeCard /> });
-  slots.push({
-    key: 'tiles',
-    node: (
-      <HomeTiles
-        canvas={flags.canvas || flags.boards}
-        ai={aiDoor ? aiBandLine(aiStatus, offline, aiNotSetUp) : null}
-        small={active}
-        onProfessionals={() => openDiscover()}
-        onCanvas={() => router.navigate('/canvas')}
-        onAi={() => router.push('/ai')}
-      />
-    ),
-  });
+  // With the photo lead on, the lead is that entry and only "Resume your redesign" stays, beside it.
+  if (designerOn(features) && !lead) slots.push({ key: 'designer', node: <DesignerHomeCard /> });
+  const aiLine = aiDoor ? aiBandLine(aiStatus, offline, aiNotSetUp) : null;
+  // A door shows only while no intent above already opens the same place.
+  const doors = {
+    professionals: !hasIntent('professional'),
+    canvas: (flags.canvas || flags.boards) && !hasIntent('inspiration'),
+    ai: lead ? null : aiLine,
+  };
+  if (doors.professionals || doors.canvas || doors.ai)
+    slots.push({
+      key: 'tiles',
+      node: (
+        <HomeTiles
+          professionals={doors.professionals}
+          canvas={doors.canvas}
+          ai={doors.ai}
+          small={active}
+          onProfessionals={() => openDiscover()}
+          onCanvas={() => router.navigate('/canvas')}
+          onAi={() => router.push('/ai')}
+        />
+      ),
+    });
   slots.push({
     key: 'near_you',
     node: (
@@ -470,8 +503,8 @@ export function HomeownerHome() {
 
   return (
     <Screen
-      title={welcome ? HOME.welcome(first) : HOME.hello(first)}
-      titleVariant={active ? 'title1' : 'display'}
+      title={welcome ? HOME.welcome(first) : lead ? SHELL.home.leadTitle : HOME.hello(first)}
+      titleVariant={active && !lead ? 'title1' : 'display'}
       appBar={{
         variant: 'root',
         // SMC-16: with navigation V3 the bar already carries Search before the bell.
@@ -493,20 +526,26 @@ export function HomeownerHome() {
         ) : undefined
       }
       refreshing={read.status === 'loading' && !!feed}
-      onRefresh={offline ? undefined : retry}
+      onRefresh={retry}
+      refreshDisabled={offline}
     >
       {heroLine ? (
         <Text variant="bodyLg" tone="secondary" style={styles.line}>
           {heroLine}
         </Text>
       ) : null}
-      {/* UX-04: with navigation V3 the intents are on Home itself, from the Create sheet's list, and
-          one next step leads while `mvx_home_next_step` is on. The "Start" button stays without V3. */}
+      {/* UX-04 and UX w2-home: with navigation V3 the photo lead holds Home's one filled button, then a
+          kept draft and the one next step (`mvx_home_next_step`). "Start" stays without V3. */}
       {navV3 ? (
         <View style={styles.intentStack}>
-          <NextStepCard enabled={featureOn(features, 'mvx_home_next_step') && spineOn(features)} />
-          <DescribeRoomField />
-          <IntentTiles boards={flags.boards} role="homeowner" />
+          {lead ? (
+            <HomeLead choice={lead} status={aiLine === HOME.tiles.ai.body ? null : aiLine} />
+          ) : null}
+          {lead && designerOn(features) ? <DesignerHomeCard resumeOnly /> : null}
+          <NextStepCard
+            enabled={featureOn(features, 'mvx_home_next_step') && spineOn(features)}
+            quiet={lead !== null}
+          />
         </View>
       ) : null}
       {/* 015 V3: "Start" at full width; EC-S-06's sheet holds the choices. */}
@@ -551,6 +590,7 @@ export function HomeownerHome() {
  * without Canvas the Professionals Lead tile stands alone. Tiles are a list named "Explore Tatva".
  */
 function HomeTiles({
+  professionals,
   canvas,
   ai,
   small,
@@ -558,6 +598,7 @@ function HomeTiles({
   onCanvas,
   onAi,
 }: {
+  professionals: boolean;
   canvas: boolean;
   /** The Design with AI band's line while `features.ai` is on; null leaves the band out. */
   ai: string | null;
@@ -572,15 +613,17 @@ function HomeTiles({
       accessibilityRole="list"
       accessibilityLabel={HOME.tilesLabel}
     >
-      <FeatureTile
-        variant="lead"
-        small={small}
-        title={HOME.tiles.professionals.title}
-        description={HOME.tiles.professionals.body}
-        icon="people"
-        image={professionalsPhoto}
-        onPress={onProfessionals}
-      />
+      {professionals ? (
+        <FeatureTile
+          variant="lead"
+          small={small}
+          title={HOME.tiles.professionals.title}
+          description={HOME.tiles.professionals.body}
+          icon="people"
+          image={professionalsPhoto}
+          onPress={onProfessionals}
+        />
+      ) : null}
       {canvas ? (
         <FeatureTile
           variant="band"
@@ -632,7 +675,8 @@ const styles = StyleSheet.create({
   areaCard: { gap: space[8], backgroundColor: color.surfaceSelected, borderWidth: 0 },
   start: { alignSelf: 'flex-start', marginTop: space[4] },
   startFull: { marginTop: space[8] },
-  intentStack: { gap: space[16], marginTop: space[8] },
+  intentStack: { gap: space[24] },
+  intentsBelow: { paddingTop: space[16] },
   section: { gap: space[16], paddingTop: space[16] },
   conversations: {
     marginHorizontal: -size.gutter,

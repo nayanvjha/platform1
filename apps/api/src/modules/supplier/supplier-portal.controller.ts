@@ -11,6 +11,7 @@ import {
   type AdminCatalogueIngestReport,
   type CatalogueSheetPreview,
   type SupplierEnquiryList,
+  type SupplierEnquiryPicture,
   type SupplierEnquiryThread,
   type SupplierHome,
   type SupplierMe,
@@ -255,6 +256,17 @@ export class SupplierPortalController {
     @Param('id', uuid) id: string,
   ): Promise<SupplierEnquiryThread> {
     return this.enquiries.supplierThread(await this.access.resolve(actor), id);
+  }
+
+  /** AI-09: the one picture the member shared, as a short link (404 after 7 days). */
+  @Get('enquiries/:id/picture')
+  @Access(MEMBER)
+  @RateLimit(L_SUPPLIER_READ)
+  async enquiryPicture(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<SupplierEnquiryPicture> {
+    return this.enquiries.supplierPicture(await this.access.resolve(actor), id);
   }
 
   @Post('enquiries/:id/replies')

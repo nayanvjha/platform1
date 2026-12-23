@@ -1,0 +1,97 @@
+/*
+ * AI-05: the way in, on the real design screen. "Edit" opens "Edit one object" only while
+ * `mvx_ai_object_edit` is on; with it off the screen opens the editor it always had. The server
+ * and the phone's own state are TEST FIXTURES.
+ */
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ToastProvider } from '@/components/Overlays';
+import { wsProject, wsVersion } from '@/lib/testing/workspace-fixtures';
+import { WorkspaceProjectScreen } from './WorkspaceScreens';
+
+let mockFlags: Record<string, { state: 'on' | 'off' }> = {};
+let mockProject: unknown = null;
+const mockWs: Record<string, unknown> = {};
+
+jest.mock('@/lib/session/store', () => ({ sessionStore: { get: () => Promise.resolve('token') } }));
+jest.mock('@/components/ai/PrivateImage', () => ({ PrivateImage: () => null }));
+jest.mock('@/lib/auth', () => ({
+  ...jest.requireActual<object>('@/lib/auth'),
+  useAuth: () => ({ state: { kind: 'signed_in', me: { id: 'me' } } }),
+}));
+jest.mock('@/lib/connection', () => ({
+  ...jest.requireActual<object>('@/lib/connection'),
+  useIsOffline: () => false,
+}));
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<object>('@/lib/features'),
+  useFeatures: () => mockFlags,
+}));
+jest.mock('@/lib/workspace', () => ({
+  ...jest.requireActual<object>('@/lib/workspace'),
+  useWorkspaceProject: () =>
+    new Proxy(mockWs, {
+      get: (own, key: string) =>
+        key === 'project'
+          ? mockProject
+          : key in own
+            ? own[key]
+            : () => Promise.resolve({ ok: false, status: 404, code: 'NOT_FOUND', details: {} }),
+    }),
+}));
+
+const made = wsVersion(2, { kind: 'ai_edit', is_current: true });
+
+async function open(objectEdit: 'on' | 'off') {
+  mockFlags = { ai_workspace: { state: 'on' }, mvx_ai_object_edit: { state: objectEdit } };
+  mockProject = wsProject({
+    versions: [wsVersion(1), made],
+    current_version_id: made.id,
+    edits_state: 'on',
+  });
+  Object.assign(mockWs, {
+    status: 'ready',
+    cachedAt: null,
+    draft: {},
+    refresh: 'ok',
+    save: 'idle',
+    selected: { kind: 'version', versionId: made.id },
+  });
+  render(
+    <GestureHandlerRootView>
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, width: 390, height: 844 },
+          insets: { top: 0, left: 0, right: 0, bottom: 0 },
+        }}
+      >
+        <ToastProvider>
+          <WorkspaceProjectScreen projectId={made.project_id} />
+        </ToastProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>,
+  );
+  await act(async () => {
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+  });
+  // The way a person gets there: the picture's menu, then "Change one part".
+  fireEvent.press(screen.getByTestId('ws-more'));
+  fireEvent.press(screen.getByTestId('ws-edit-region'));
+}
+const there = (id: string) => screen.queryByTestId(id, { includeHiddenElements: true }) !== null;
+
+describe('AI-05 on the design screen', () => {
+  it('Edit opens "Edit one object" while its switch is on', async () => {
+    await open('on');
+    expect(there('object-panel')).toBe(true);
+    expect(there('object-preview')).toBe(true);
+    expect(there('ws-edit-apply')).toBe(false);
+  });
+
+  it('Edit opens the editor it always had while the switch is off', async () => {
+    await open('off');
+    expect(there('object-panel')).toBe(false);
+    expect(there('ws-edit-apply')).toBe(true);
+  });
+});

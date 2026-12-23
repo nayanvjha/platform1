@@ -8,6 +8,8 @@ import type {
   WorkspaceTurnList,
   EditRegionRequest,
   StartEditResponse,
+  SurfaceEditsRequest,
+  SurfaceEditsResponse,
   StartSegmentsRequest,
   StartSegmentsResponse,
   GenerateConceptsRequest,
@@ -23,6 +25,7 @@ import type {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MemberResult } from '@/lib/member-api';
 import {
+  addMoodboardReferences,
   addReference as postReference,
   cancelRun,
   deleteReference,
@@ -41,6 +44,7 @@ import {
   startReading as postReading,
   startEdit as postEdit,
   startSegments as postSegments,
+  startSurfaceEdits as postSurfaceEdits,
   updateProject,
 } from './workspace-client';
 import {
@@ -137,6 +141,10 @@ export interface WorkspaceProjectHook {
   editPreferences: (next: WorkspacePreferences) => Promise<MemberResult<WorkspaceProject>>;
   /** ARD 08: attach an uploaded inspiration picture (its reading starts on the server). */
   addReference: (body: AddWorkspaceReference) => Promise<MemberResult<WorkspaceProject>>;
+  /** AI-07: a moodboard's pictures as references. */
+  addBoardReferences: (documentId: string) => Promise<MemberResult<WorkspaceProject>>;
+  /** AI-10: stop a design on its way. */
+  cancelGeneration: (runId: string) => Promise<MemberResult<unknown>>;
   /** ARD 08: change a picture's role, or read a failed picture again (`{ retry: true }`). */
   patchReference: (
     refId: string,
@@ -146,6 +154,8 @@ export interface WorkspaceProjectHook {
   removeReference: (refId: string) => Promise<MemberResult<unknown>>;
   /** ARD 09: start a region edit (the nonce is in the body). */
   startEdit: (body: EditRegionRequest) => Promise<MemberResult<StartEditResponse>>;
+  /** AI-06: up to three surface and light changes as one run (the nonce is in the body). */
+  startSurfaceEdits: (body: SurfaceEditsRequest) => Promise<MemberResult<SurfaceEditsResponse>>;
   /** ARD 09: find the tap-to-select objects of a version. */
   startSegments: (body: StartSegmentsRequest) => Promise<MemberResult<StartSegmentsResponse>>;
 }
@@ -567,6 +577,16 @@ export function useWorkspaceProject(
     [projectId, f, write, withReading],
   );
 
+  /** AI-10: stop a design on its way; the server gives its use back. */
+  const cancelGeneration = useCallback(
+    async (runId: string) => {
+      const r = await write((signal) => cancelRun(runId, { signal, f }));
+      if (alive.current) reload();
+      return r;
+    },
+    [f, write, reload],
+  );
+
   const cancelReading = useCallback(async () => {
     const runId = projectRef.current?.reading?.run_id;
     if (!runId) return { ok: false as const, status: 0, code: 'NOT_FOUND', details: {} };
@@ -630,6 +650,17 @@ export function useWorkspaceProject(
     [projectId, f, write, withReferences],
   );
 
+  const addBoardReferences = useCallback(
+    async (documentId: string) => {
+      const r = await write((signal) =>
+        addMoodboardReferences(projectId, documentId, { signal, f }),
+      );
+      if (r.ok && alive.current) withReferences(r.data);
+      return r;
+    },
+    [projectId, f, write, withReferences],
+  );
+
   const patchReference = useCallback(
     async (refId: string, body: PatchWorkspaceReference) => {
       const r = await write((signal) => sendReferencePatch(projectId, refId, body, { signal, f }));
@@ -659,6 +690,15 @@ export function useWorkspaceProject(
     [projectId, f, write, reload],
   );
 
+  const startSurfaceEdits = useCallback(
+    async (body: SurfaceEditsRequest) => {
+      const r = await write((signal) => postSurfaceEdits(projectId, body, { signal, f }));
+      if (r.ok && alive.current) reload();
+      return r;
+    },
+    [projectId, f, write, reload],
+  );
+
   const startSegments = useCallback(
     async (body: StartSegmentsRequest) => {
       const r = await write((signal) => postSegments(projectId, body, { signal, f }));
@@ -673,8 +713,10 @@ export function useWorkspaceProject(
     decideTurn,
     earlierTurns,
     startEdit,
+    startSurfaceEdits,
     startSegments,
     addReference,
+    addBoardReferences,
     patchReference,
     removeReference,
     editPreferences,
@@ -695,6 +737,7 @@ export function useWorkspaceProject(
     rename,
     startReading,
     editReading,
+    cancelGeneration,
     cancelReading,
   };
 }

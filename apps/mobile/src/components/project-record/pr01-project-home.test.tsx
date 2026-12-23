@@ -1,8 +1,9 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
-import type { EstimateSummary, Project } from '@tatva/contracts';
+import { QUOTE_WORDS, type EstimateSummary, type Project } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
+import { inr } from '@/lib/project-record';
 import { DESIGN, BOARD, LATER, NINTH, PID, estimate, project, summaryOf } from './fixtures';
 import { forgetJobHeaders, jobHeader } from './job-header-cache';
 import { ProjectHomeScreen } from './ProjectHomeScreen';
@@ -20,6 +21,12 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
 
+let mockWords = false;
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<Record<string, unknown>>('@/lib/features'),
+  useFeatures: () => (mockWords ? { mvx_project_words: { state: 'on', missing: [] } } : {}),
+}));
+const HOME_ID = '00000000-0000-4000-8000-0000000000aa';
 let current: Project;
 let versions: EstimateSummary[];
 function serve(p: Project, list: EstimateSummary[] = [summaryOf(estimate())]) {
@@ -29,10 +36,13 @@ function serve(p: Project, list: EstimateSummary[] = [summaryOf(estimate())]) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockWords = false;
   serve(project());
   mockRequest.mockImplementation((path, opts) => {
     if (path === `/projects/${PID}` && !opts?.method) return Promise.resolve(current);
     if (path === `/projects/${PID}/estimates`) return Promise.resolve({ data: versions });
+    if (path === `/resolve/project/${PID}`)
+      return Promise.resolve({ kind: 'job', id: PID, project_id: HOME_ID, href_hint: null });
     if (path === '/design/projects')
       return Promise.resolve({
         items: [{ id: DESIGN, title: 'Living room', version: 3 }],
@@ -51,6 +61,27 @@ const show = async () => {
   wrap(<ProjectHomeScreen id={PID} />);
   await flush();
 };
+
+describe('the agreed version of a quote with a fee (fault 20)', () => {
+  const sent = { ...summaryOf(estimate()), fee_options: 2 };
+  it('shows what was agreed, the fee included, and never that a fee is still to come', async () => {
+    const accepted: EstimateSummary = { ...sent, status: 'accepted', decided_at: LATER };
+    serve(
+      project({
+        status: 'active',
+        accepted_estimate_version: accepted.version,
+        accepted_at: LATER,
+        accepted_total_paise: accepted.total_paise + 500_000,
+        current_estimate: accepted,
+      }),
+      [accepted],
+    );
+    wrap(<ProjectHomeScreen id={PID} />);
+    await flush();
+    expect(screen.getAllByText(inr(accepted.total_paise + 500_000)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(new RegExp(QUOTE_WORDS.plusFee))).toBeNull();
+  });
+});
 
 describe('PR-01 project home (homeowner)', () => {
   it('P2.17: the Approvals row opens the approvals inbox', async () => {
@@ -132,6 +163,31 @@ describe('PR-01 project home (homeowner)', () => {
     expect(screen.getByText('A milestone to confirm')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'See the milestone' }));
     expect(router.push).toHaveBeenCalledWith(`/record/${PID}/milestones/m2`);
+  });
+
+  it('a change with a fee to choose never calls the work alone the new total (fault 33)', async () => {
+    const v1 = estimate({ status: 'accepted', decided_at: LATER });
+    const v2 = estimate({ version: 2, sent_at: NINTH, total_paise: 925_000 });
+    serve(
+      project({
+        status: 'active',
+        needs_me: ['review_change'],
+        accepted_estimate_version: 1,
+        accepted_total_paise: 1_425_000,
+        accepted_at: LATER,
+        current_estimate: summaryOf(v2),
+      }),
+      [summaryOf(v1), { ...summaryOf(v2), fee_options: 2 }],
+    );
+    await show();
+    expect(
+      screen.getByText(
+        'The work is Rs 9,250, plus the fee option you choose. Nothing changes until you accept.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Rs 9,250 + fee')).toBeTruthy();
+    expect(screen.getByText('Rs 14,250')).toBeTruthy();
+    expect(screen.queryByText(/New total/)).toBeNull();
   });
 
   it('Change waiting: the warning strip, version 2 waiting and version 1 still the agreed amount', async () => {
@@ -327,5 +383,53 @@ describe('PR-01 project home (professional)', () => {
     await flush();
 
     expect(jobHeader(PID)).toMatchObject({ title: 'Kitchen only', waiting: 0 });
+  });
+});
+
+describe('UX-07: a Job is never taken for its Project', () => {
+  it('says job in the activity row and in the cancel sheet', async () => {
+    mockWords = true;
+    await show();
+    expect(screen.getByText('Everything that has happened on this job')).toBeTruthy();
+    expect(screen.queryByText('Everything that has happened on this project')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'More options' }));
+    fireEvent.press(screen.getByText('Cancel job'));
+    expect(screen.getByText('Cancel this job?')).toBeTruthy();
+    expect(screen.queryByText('Cancel this project?')).toBeNull();
+  });
+
+  it('names the Project and the Job, and the Project opens', async () => {
+    mockWords = true;
+    serve({ ...project(), home_project_name: 'Rao residence' });
+    await show();
+    expect(screen.getByText('Job')).toBeTruthy();
+    expect(screen.getByText('Job with Ankit Mehra')).toBeTruthy();
+    expect(screen.queryByText('With Ankit Mehra')).toBeNull();
+    fireEvent.press(screen.getByTestId('job-breadcrumb-project'));
+    expect(router.push).toHaveBeenCalledWith(`/home-projects/${HOME_ID}`);
+  });
+
+  it('says when the Job is on no Project', async () => {
+    mockWords = true;
+    serve({ ...project(), home_project_name: null });
+    await show();
+    expect(screen.getByTestId('job-unlinked')).toBeTruthy();
+    expect(screen.queryByTestId('job-breadcrumb-project')).toBeNull();
+  });
+
+  it('tells the professional nothing about the Project', async () => {
+    mockWords = true;
+    serve({ ...project(), my_side: 'professional', home_project_name: null });
+    await show();
+    expect(screen.getByTestId('job-breadcrumb')).toBeTruthy();
+    expect(screen.queryByTestId('job-unlinked')).toBeNull();
+  });
+
+  it('changes nothing while the switch is off', async () => {
+    serve({ ...project(), home_project_name: 'Rao residence' });
+    await show();
+    expect(screen.queryByTestId('job-breadcrumb')).toBeNull();
+    expect(screen.getByText('With Ankit Mehra')).toBeTruthy();
+    expect(mockRequest).not.toHaveBeenCalledWith(`/resolve/project/${PID}`, undefined);
   });
 });

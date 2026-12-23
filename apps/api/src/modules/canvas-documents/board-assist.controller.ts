@@ -1,8 +1,19 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseIntPipe,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import {
   MoodboardAssistApplyBody,
   MoodboardAssistBody,
   type CanvasOpResult,
+  type MoodboardAssistLatest,
+  type MoodboardAssistPreview,
   type MoodboardAssistStarted,
   type MoodboardAssistState,
 } from '@tatva/contracts';
@@ -35,6 +46,30 @@ export class BoardAssistController {
     @Body(new ZodPipe(MoodboardAssistBody)) body: MoodboardAssistBody,
   ): Promise<MoodboardAssistStarted> {
     return this.assist.start(actor, id, body);
+  }
+
+  /** The last run, so opening the sheet again shows it without using anything. */
+  @Get(':id/assist')
+  @Access(MEMBER_READ)
+  @RateLimit(L_READ)
+  latest(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<MoodboardAssistLatest> {
+    return this.assist.latest(actor, id);
+  }
+
+  @Get(':id/assist/:runId/preview/:direction')
+  @Access(MEMBER_READ)
+  @RateLimit(L_READ)
+  preview(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('runId', uuid) runId: string,
+    @Param('direction', new ParseIntPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') }))
+    direction: number,
+  ): Promise<MoodboardAssistPreview> {
+    return this.assist.preview(actor, id, runId, direction);
   }
 
   @Get(':id/assist/:runId')

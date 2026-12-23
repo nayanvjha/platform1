@@ -2,6 +2,7 @@ import { normalisePhone, rightsCompleteness } from '@tatva/core';
 import { Storage } from '@tatva/storage';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTempDatabase } from '../testing/temp-database';
+import { professionalCompleteSql } from '../visibility';
 import { SAMPLE_PHOTOS, SAMPLE_PROFESSIONALS } from './data';
 import {
   assertSampleEnvironment,
@@ -166,6 +167,14 @@ describe('seed, idempotency and remove', { timeout: SEED_TIMEOUT }, () => {
     const [search] = await temp.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM portfolio_projects WHERE search_text LIKE '%sector 56%'`;
     expect(search!.n).toBeGreaterThan(0);
+  });
+
+  it('meets the published profile minimum, so the complete-profiles rule still lists every sample', async () => {
+    const [n] = await temp.sql<{ all: number; complete: number }[]>`
+      SELECT count(*)::int AS all,
+             count(*) FILTER (WHERE ${temp.sql.unsafe(professionalCompleteSql('pr'))})::int AS complete
+        FROM professionals pr WHERE pr.is_sample`;
+    expect(n).toEqual({ all: 15, complete: 15 });
   });
 
   it('is idempotent: a second run adds nothing', async () => {

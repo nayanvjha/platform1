@@ -320,10 +320,12 @@ export function StatusPill({
   label: string;
   iconOnly?: boolean;
 }) {
-  const c = toneColor[tone];
+  // The Verified mark is bronze wherever it is drawn, as on the public profile; never the success green.
+  const mark = icon === 'verified';
+  const c = mark ? { bg: color.verifiedBg, text: color.verifiedText } : toneColor[tone];
   return (
     <View style={[styles.pill, iconOnly && styles.pillIcon, { backgroundColor: c.bg }]}>
-      <Icon name={icon} size={size.iconSm} color={c.text} />
+      <Icon name={icon} size={size.iconSm} color={mark ? color.verifiedIcon : c.text} />
       {iconOnly ? null : (
         <Text variant="caption" style={[styles.pillText, { color: c.text }]}>
           {label}

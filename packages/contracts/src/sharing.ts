@@ -54,11 +54,26 @@ export const redesignReceivedPath = (conversationId: string, shareId: string) =>
 /** A link token: 32 random bytes as base64url (43 characters). */
 export const RedesignShareToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
-/** `POST /rooms/versions/{versionId}/shares`: a new view-only link. 30 days unless chosen. */
+/** AI-12 (`mvx_ai_save_share`): how long a link from "Save and share" may work, 14 days unless chosen. */
+export const SAVE_SHARE_DAYS = [1, 7, 14] as const;
+export type SaveShareDays = (typeof SAVE_SHARE_DAYS)[number];
+export const SAVE_SHARE_DEFAULT_DAYS: SaveShareDays = 14;
+
+/**
+ * `POST /rooms/versions/{versionId}/shares`: a new view-only link. 30 days unless chosen.
+ * `expires_in_days` (AI-12) wins over `expiry`, and is refused while `mvx_ai_save_share` is off.
+ */
 export const CreateRedesignShare = z
-  .object({ expiry: RedesignShareExpiry.default('30_days') })
+  .object({
+    expiry: RedesignShareExpiry.default('30_days'),
+    expires_in_days: z.union([z.literal(1), z.literal(7), z.literal(14)]).optional(),
+  })
   .strict();
 export type CreateRedesignShare = z.input<typeof CreateRedesignShare>;
+
+/** `POST /rooms/versions/{versionId}/shares/revoke-all` (AI-12): how many it stopped. */
+export const RedesignSharesRevoked = z.object({ revoked: z.number().int().min(0) }).strict();
+export type RedesignSharesRevoked = z.infer<typeof RedesignSharesRevoked>;
 
 /** The token is in this answer once; only its hash is kept. */
 export const RedesignShareCreated = z

@@ -3,12 +3,14 @@ import {
   CHECK_STATUS_WORDS,
   CHECKS_SCREENING_LINE,
   checksView,
+  findingsShown,
   VERIFIED_WORDS,
 } from '@tatva/design';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
+import { featureOn, useFeatures } from '@/lib/features';
 import { color, radius, space } from '@/theme';
 import { PLAN_APP } from './copy';
 
@@ -24,7 +26,11 @@ export function PlanChecks({
   plan: PlanScene;
   findings: readonly PlanFinding[];
 }) {
-  const view = useMemo(() => checksView(plan, findings), [plan, findings]);
+  const scaleGate = featureOn(useFeatures(), 'mvx_plan_scale_gate');
+  const view = useMemo(
+    () => checksView(plan, findingsShown(plan, findings, scaleGate)),
+    [plan, findings, scaleGate],
+  );
   return (
     <View style={styles.list} testID="plan-checks">
       <Banner tone="info" title={CHECKS_SCREENING_LINE} />

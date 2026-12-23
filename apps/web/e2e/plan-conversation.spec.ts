@@ -55,7 +55,7 @@ async function noAiWord(page: Page) {
   const text = await page.evaluate(() => document.body.innerText);
   let rest = text;
   for (const l of [...LABELS].sort((a, b) => b.length - a.length)) rest = rest.split(l).join(' ');
-  expect(rest.match(/\bAI\b/g) ?? []).toEqual([]);
+  expect(rest.match(/(?<!Tatva )\bAI\b/g) ?? []).toEqual([]);
 }
 
 const noSidewaysScroll = (page: Page) =>

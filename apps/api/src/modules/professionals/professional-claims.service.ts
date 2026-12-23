@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type ClaimKind,
+  MANDATORY_CLAIMS_PROPOSED,
+  type MandatoryClaimsSetting,
   type ProfessionalClaim,
   type ProfessionalClaimList,
   type PutClaim,
@@ -16,6 +18,40 @@ import { SettingsService } from '../settings/settings.service';
 import { ProfessionalsService } from './professionals.service';
 
 type ClaimRow = typeof schema.professionalClaims.$inferSelect;
+
+/** HZ-03 section 11: a rejected claim can be sent back at most this often in the window. */
+export const RESUBMITS_MAX = 3;
+export const RESUBMIT_WINDOW_DAYS = 30;
+
+/**
+ * The counter after one more resubmission of a rejected claim, or null when the limit is reached.
+ * The window starts with its first resubmission and a new one opens once it has passed.
+ */
+export function nextResubmit(
+  count: number,
+  since: Date | null,
+  now: Date,
+): { resubmitCount: number; resubmitSince: Date } | null {
+  if (!since || now.getTime() - since.getTime() >= RESUBMIT_WINDOW_DAYS * 86_400_000)
+    return { resubmitCount: 1, resubmitSince: now };
+  if (count >= RESUBMITS_MAX) return null;
+  return { resubmitCount: count + 1, resubmitSince: since };
+}
+
+/** The claims a trade must give, in the setting's order, each once. */
+export function requiredClaims(s: MandatoryClaimsSetting, needsRegistration: boolean): ClaimKind[] {
+  return [...new Set([...(needsRegistration ? s.registration_trades : []), ...s.all_trades])];
+}
+
+/** The state after a professional saves a claim: never `verified` (FR-2); a changed verified value waits again (FR-7). */
+export function claimStateAfterSave(
+  cur: { state: ProfessionalClaim['state']; value: string } | null,
+  value: string,
+  submit: boolean,
+): 'self_declared' | 'submitted' {
+  if (cur?.state === 'verified' && cur.value !== value) return 'submitted';
+  return submit ? 'submitted' : 'self_declared';
+}
 
 /** The member's view of a claim (no staff identity, the decision day only). */
 export function claimView(r: ClaimRow): ProfessionalClaim {
@@ -66,15 +102,19 @@ export class ProfessionalClaimsService {
     return { claims: claims.map(claimView), required: await this.required(row) };
   }
 
-  /** D-MVX-04 as proposed (not decided): a COA number for trades that require registration. */
+  /** Which claims are required: the setting `verification.mandatory_claims` (D-MVX-04 not decided). */
   async required(row: NonNullable<Awaited<ReturnType<ProfessionalsService['row']>>>) {
     const held = await this.professionals.heldCategories(row, this.db.db);
-    const required: ClaimKind[] = held.some(
-      (c) => c.id === row.primaryCategoryId && c.requiresRegistration === 'coa',
-    )
-      ? ['coa']
-      : [];
-    return required;
+    return this.requiredFor(
+      held.some((c) => c.id === row.primaryCategoryId && c.requiresRegistration === 'coa'),
+    );
+  }
+
+  /** The same answer for the member's list and the staff checklist. */
+  async requiredFor(needsRegistration: boolean): Promise<ClaimKind[]> {
+    const s = SETTING.mandatoryClaims;
+    const set = (await this.settings.getOptional(s.key, s.schema)) ?? MANDATORY_CLAIMS_PROPOSED;
+    return requiredClaims(set, needsRegistration);
   }
 
   async put(userId: string, body: PutClaim): Promise<ProfessionalClaimList> {
@@ -92,12 +132,14 @@ export class ProfessionalClaimsService {
           and(
             eq(schema.files.id, body.evidence_file_id),
             eq(schema.files.ownerUserId, userId),
+            // Only a private verification upload: never a public cover or portfolio photo, and the
+            // one purpose staff may open.
+            eq(schema.files.purpose, 'verification'),
             isNull(schema.files.deletedAt),
           ),
         );
       if (!owned) throw new ApiError('NOT_FOUND');
     }
-    const state = body.submit ? ('submitted' as const) : ('self_declared' as const);
     const t = schema.professionalClaims;
     await this.db.db.transaction(async (tx) => {
       const existing = SINGLE_VALUE_CLAIMS.includes(body.kind)
@@ -117,7 +159,7 @@ export class ProfessionalClaimsService {
           professionalId: row.id,
           kind: body.kind,
           value,
-          state,
+          state: claimStateAfterSave(null, value, body.submit === true),
           evidenceFileId: body.evidence_file_id ?? null,
         });
         return;
@@ -125,15 +167,21 @@ export class ProfessionalClaimsService {
       // The same value already verified stays verified: nothing to resubmit.
       if (cur.value === value && cur.state === 'verified') return;
       const changed = cur.value !== value;
+      let resubmit: ReturnType<typeof nextResubmit> = null;
+      if (cur.state === 'rejected') {
+        resubmit = nextResubmit(cur.resubmitCount, cur.resubmitSince, new Date());
+        if (!resubmit) throw new ApiError('RATE_LIMITED', { rule: 'claim_resubmits' });
+      }
       await tx
         .update(t)
         .set({
           value,
           // FR-7: a changed value waits for a staff check again, and the old decision is cleared,
           // so no stale staff decision can stand behind a later `verified`.
-          state: changed && cur.state === 'verified' ? 'submitted' : state,
+          state: claimStateAfterSave(cur, value, body.submit === true),
           ...(changed ? { decidedByStaffId: null, decidedAt: null, reasonCode: null } : {}),
           evidenceFileId: body.evidence_file_id ?? cur.evidenceFileId,
+          ...resubmit,
           updatedAt: new Date(),
         })
         .where(eq(t.id, cur.id));

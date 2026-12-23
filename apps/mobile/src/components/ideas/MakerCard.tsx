@@ -1,14 +1,14 @@
 import { verifiedLine, type PublicCheck } from '@tatva/core';
 import { StyleSheet, View } from 'react-native';
-import { space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { Button } from '../Button';
-import { Avatar, Card, ListRow, SampleTag } from '../Display';
+import { Avatar, ListRow, SampleTag } from '../Display';
 import { Text } from '../Text';
 import { DETAIL } from './detail-copy';
 import { IDEAS } from './copy';
 
 /**
- * The C-02 maker card (tatva-canvas `makerCard()`): Avatar 56, the name in title 3, "{business},
+ * The C-02 maker card (tatva-canvas `makerCard()`): Avatar 56, the name in serif title 2, "{business},
  * {trade}", the verified line as a dense list row that opens H-33, and View profile. The business
  * name and the checks come from the public profile; until it arrives the line reads "Verified by
  * Tatva" (the idea read itself said the maker is verified now) and does not open anything. Once
@@ -42,7 +42,7 @@ export function MakerCard({
 }) {
   const line = (checks && verifiedLine(checks, verifiedAt)) ?? DETAIL.verified;
   return (
-    <Card testID="idea-maker">
+    <View style={styles.card} testID="idea-maker">
       <View
         style={styles.who}
         accessible
@@ -50,7 +50,7 @@ export function MakerCard({
       >
         <Avatar name={name} size="lg" />
         <View style={styles.texts}>
-          <Text variant="title3" numberOfLines={2}>
+          <Text variant="title2" numberOfLines={2}>
             {name}
           </Text>
           <Text variant="small" tone="secondary">
@@ -60,13 +60,15 @@ export function MakerCard({
       </View>
       {sample ? <SampleTag /> : null}
       {verified ? (
-        <ListRow
-          icon="verified"
-          title={line}
-          dense
-          onPress={onFacts}
-          accessibilityLabel={onFacts ? DETAIL.verifiedLabel : line}
-        />
+        <View style={styles.verified}>
+          <ListRow
+            icon="verified"
+            title={line}
+            dense
+            onPress={onFacts}
+            accessibilityLabel={onFacts ? DETAIL.verifiedLabel : line}
+          />
+        </View>
       ) : null}
       <View style={styles.link}>
         <Button
@@ -77,12 +79,22 @@ export function MakerCard({
           onPress={onProfile}
         />
       </View>
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // On the page ground between two hairlines, as Account's groups are; no box.
+  card: {
+    gap: space[12],
+    paddingVertical: space[16],
+    borderTopWidth: size.hairline,
+    borderBottomWidth: size.hairline,
+    borderColor: color.borderSubtle,
+  },
   who: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
   texts: { flex: 1, minWidth: 0, gap: space[4] },
-  link: { alignItems: 'flex-start' },
+  // The row's icon box and the button's padding hang out, so both start on the page's left edge.
+  verified: { marginLeft: -space[8] },
+  link: { alignItems: 'flex-start', marginLeft: -size.button.sm.padX },
 });

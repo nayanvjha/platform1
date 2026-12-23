@@ -9,7 +9,7 @@ import {
   siteScreening,
 } from '@tatva/design';
 import { useId, useMemo } from 'react';
-import { area, type Units } from '../format';
+import { area, type ShownUnits } from '../format';
 import styles from '../studio.module.css';
 
 /**
@@ -22,7 +22,7 @@ import styles from '../studio.module.css';
 export const OPEN_SPACE_LABEL = 'Open space (garden or parking)';
 
 /** The words for the open space: the label, its area in the person's units, screen-reader text. */
-export function openSpaceWords(o: Pick<OpenSpace, 'area_mm2'>, units: Units) {
+export function openSpaceWords(o: Pick<OpenSpace, 'area_mm2'>, units: ShownUnits) {
   const a = area(o.area_mm2, units);
   return { label: OPEN_SPACE_LABEL, area: a, sr: `Open space, about ${a}` };
 }
@@ -59,7 +59,7 @@ export function OpenSpaceShape({
   showLabel = true,
 }: {
   plan: PlanScene;
-  units: Units;
+  units: ShownUnits;
   fontMm: number;
   showLabel?: boolean;
 }) {

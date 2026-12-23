@@ -1,8 +1,10 @@
 import type { SiteVisitDetail } from '@tatva/contracts';
+import { SITE_MEASURE_GUIDANCE, SITE_OPEN_WALL_WORDS } from '@tatva/design';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Button } from '@/components/Button';
+import { FilterChip } from '@/components/Display';
 import { PushedScreen } from '@/components/PushedScreen';
 import { Banner, ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -11,8 +13,10 @@ import { ApiError } from '@/lib/api';
 import { pickRoomPhoto } from '@/lib/room-photo';
 import {
   differenceOf,
+  differenceWords,
   progressWords,
   readLength,
+  roomFor,
   sendBlocker,
   siteVisitApi,
   type VisitDraft,
@@ -57,6 +61,7 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
             note: m.note ?? '',
             photo_file_ids: m.photo_file_ids,
             pending: [],
+            ...(m.room_id ? { room_id: m.room_id } : {}),
           };
         if (!live) return;
         setError(null);
@@ -102,9 +107,14 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
     photo_file_ids: [],
     pending: [],
   };
+  // PS-03 (FR-1, FR-3, FR-8, FR-9): with a server that reads the basis, a wall on a closed room is
+  // read inside face from the room chip picked; an open wall is centre to centre or skipped.
+  const supported = detail.measurement_basis_supported === true;
+  const room = supported ? roomFor(wall, entry.room_id) : null;
+  const drawnMm = room ? room.inside_mm : wall.drawn_mm;
   const measured = readLength(text, feet) ?? entry.measured_mm;
   const diff =
-    measured !== null ? differenceOf(wall.drawn_mm, measured, detail.limits.tolerance_mm) : null;
+    measured !== null ? differenceOf(drawnMm, measured, detail.limits.tolerance_mm) : null;
   const blocker = sendBlocker(draft, detail.limits.photos_min_per_wall);
 
   const addPhoto = async () => {
@@ -132,7 +142,11 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
 
   const next = () => {
     const value = readLength(text, feet);
-    if (value !== null) update({ ...draft, [wall.wall_id]: { ...entry, measured_mm: value } });
+    if (value !== null)
+      update({
+        ...draft,
+        [wall.wall_id]: { ...entry, measured_mm: value, room_id: room?.room_id ?? null },
+      });
     setText('');
     setIndex((i) => Math.min(i + 1, walls.length - 1));
   };
@@ -140,7 +154,7 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
   const send = async () => {
     setBusy(true);
     try {
-      await siteVisitApi.save(visitId, draft);
+      await siteVisitApi.save(visitId, draft, supported);
       const done = await siteVisitApi.submit(visitId);
       visitDrafts.clear(visitId);
       setSaid(
@@ -173,7 +187,33 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
         Wall {index + 1} of {walls.length}
         {wall.rooms.length ? `: ${wall.rooms.join(' and ')}` : ''}
       </Text>
-      <Text tone="secondary">Drawn: {wall.drawn_mm.toLocaleString('en-IN')} mm</Text>
+      {supported ? (
+        <Text testID="site-visit-guidance">
+          {wall.open_wall ? SITE_OPEN_WALL_WORDS : SITE_MEASURE_GUIDANCE}
+        </Text>
+      ) : null}
+      {supported && (wall.room_options?.length ?? 0) > 1 ? (
+        <View
+          style={styles.chips}
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Measured from"
+        >
+          {wall.room_options!.map((o) => (
+            <FilterChip
+              key={o.room_id}
+              label={o.name}
+              single
+              selected={room?.room_id === o.room_id}
+              onPress={() => update({ ...draft, [wall.wall_id]: { ...entry, room_id: o.room_id } })}
+              testID={`site-visit-room-${o.room_id}`}
+            />
+          ))}
+        </View>
+      ) : null}
+      <Text tone="secondary">
+        Drawn: {drawnMm.toLocaleString('en-IN')} mm
+        {room ? `, inside to inside from ${room.name}` : supported ? ', centre to centre' : ''}
+      </Text>
       <View style={styles.row}>
         <Text>Use feet and inches</Text>
         <Switch value={feet} onValueChange={setFeet} accessibilityLabel="Use feet and inches" />
@@ -190,8 +230,9 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
           style={diff.outside ? { color: color.warningText } : undefined}
           accessibilityLiveRegion="polite"
         >
-          Difference: {diff.diff > 0 ? '+' : ''}
-          {diff.diff} mm{diff.outside ? ', outside the tolerance' : ''}
+          {supported && measured !== null
+            ? differenceWords(drawnMm, measured, detail.limits.tolerance_mm, room !== null)
+            : `Difference: ${diff.diff > 0 ? '+' : ''}${diff.diff} mm${diff.outside ? ', outside the tolerance' : ''}`}
         </Text>
       ) : null}
       <View style={styles.photos}>
@@ -245,6 +286,7 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   photo: { alignItems: 'center', gap: space[4] },
   thumb: { width: 64, height: 64, borderRadius: radius.tile },
   target: { minHeight: 44, justifyContent: 'center' },

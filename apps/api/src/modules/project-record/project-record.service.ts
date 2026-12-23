@@ -1,6 +1,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  QUOTE_WORDS,
+  formatInr,
+  CLIENT_FEATURE,
+  type DeclineEstimateBody,
   computeTotals,
   diffEstimates,
   estimateLineAmount,
@@ -32,6 +36,7 @@ import {
   type ProjectListQuery,
   type ProjectSide,
   type SendEstimateBody,
+  type AcceptEstimateBody,
 } from '@tatva/contracts';
 import {
   ESTIMATE_APPROVAL_WORDING_VERSION,
@@ -39,8 +44,14 @@ import {
   isVerifiedNow,
   screenText,
 } from '@tatva/core';
-import { estimateStaleness, libraryMaterial, planBoq, upgradePlan } from '@tatva/design';
-import { type DbHandle } from '@tatva/db';
+import {
+  estimateStaleness,
+  libraryMaterial,
+  planBoq,
+  upgradePlan,
+  scaleKnown,
+} from '@tatva/design';
+import { blockedBetweenSql, type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -49,6 +60,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { ApprovalsService } from '../projects/approvals.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
 import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
@@ -60,8 +72,10 @@ import {
 } from '../conversations/conversation-views';
 import { NTF, type InAppCopy } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { jobReadsPlan } from './job-plans';
 import {
   homeownerNameOf,
   writableFor,
@@ -78,15 +92,26 @@ import {
   summaryColumns,
   toEstimate,
   toProject,
+  toSummary,
   toProjectSummary,
   type EstimateRow,
   type ProjectRow,
   type SummaryRow,
 } from './project-record.views';
 import {
+  assertNotExpired,
+  copyPricing,
+  assertFeeOptionChosen,
+  recordAcceptedFee,
+  stampPricedSend,
+} from '../quotation-studio/priced';
+import {
+  stagesAgainst,
   applyAcceptedMilestones,
+  applyOptionAmounts,
   assertSendable,
   copyMilestones,
+  resolveDraftMilestones,
   writeDraftMilestones,
 } from './project-milestones.store';
 
@@ -156,6 +181,16 @@ async function assertProfessionalVerified(tx: Tx, professionalId: string): Promi
   if (!isVerifiedNow(pro?.verification_status)) throw state('professional_not_verified');
 }
 
+/** What an acceptance agreed, kept with the approval and in the job's history (INT-06). */
+type AgreedRecord = {
+  total_paise: number;
+  quote_total_paise?: number;
+  fee_option_id?: string;
+  fee_option_title?: string;
+  unstaged_paise?: number;
+  note?: string;
+};
+
 /**
  * Project record, Part 1 (PR1.2; TATVA-DOCS/33-PROJECT-RECORD/03 sections 2 to 4, corrected by
  * PROJECT-RECORD-PART-1/02). A project is one home job between the homeowner and the professional of one
@@ -177,6 +212,7 @@ export class ProjectRecordService {
     private readonly notifications: NotificationService,
     private readonly audit: AuditService,
     private readonly approvals: ApprovalsService,
+    private readonly flags: FeatureFlagsService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
@@ -341,6 +377,7 @@ export class ProjectRecordService {
     version: number,
     totalPaise: number,
     decision: 'approved' | 'rejected',
+    agreed?: AgreedRecord,
   ) {
     const [j] = (await tx.execute(sql`
       SELECT home_project_id FROM projects WHERE id = ${row.id}`)) as unknown as {
@@ -360,7 +397,10 @@ export class ProjectRecordService {
       snapshot: estimateSnapshot({
         job_id: row.id,
         version,
-        total_paise: totalPaise,
+        total_paise: agreed?.total_paise ?? totalPaise,
+        fee_option: agreed?.fee_option_id
+          ? { id: agreed.fee_option_id, quote_total_paise: totalPaise }
+          : null,
         design_project_id: row.design_project_id,
         design_version: row.design_version,
         board_id: row.board_id,
@@ -368,7 +408,7 @@ export class ProjectRecordService {
       approverUserId: me,
       approverRole: 'homeowner',
       wordingVersion: ESTIMATE_APPROVAL_WORDING_VERSION,
-      pins: { design, plan: null },
+      pins: { design, plan: null, ...(agreed ? { agreed } : {}) },
       same: 'skip',
     });
   }
@@ -413,6 +453,7 @@ export class ProjectRecordService {
       | 'issue_title'
     >,
     payload: Record<string, unknown>,
+    option?: string,
   ): Promise<string> {
     const eventId = randomUUID();
     const proName = proNameOf(row);
@@ -426,7 +467,13 @@ export class ProjectRecordService {
       ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined)),
     };
     const actor = side === 'professional' ? proName : homeownerNameOf(row).name;
-    const body = projectEventFallbackText(kind, { actor, title: row.title });
+    const jobWords = await this.flags.isOn('mvx_project_words');
+    const body = projectEventFallbackText(kind, {
+      actor,
+      title: row.title,
+      jobWords,
+      ...(option ? { option } : {}),
+    });
     const [message] = (await tx.execute(sql`
       INSERT INTO messages (conversation_id, sender_user_id, kind, body, card, client_msg_id, created_at)
       VALUES (${row.conversation_id}, ${actorUserId}, 'project_event', ${body}, ${JSON.stringify(card)}::jsonb,
@@ -451,12 +498,16 @@ export class ProjectRecordService {
     row: ProjectRow,
     to: ProjectSide,
     actorUserId: string,
-    copy: InAppCopy,
+    copy: InAppCopy | ((jobs: boolean) => InAppCopy),
     dedupeKey: string,
   ) {
+    // UX-07: one read decides both the stored notice and the push line.
+    const jobs = await this.flags.isOn('mvx_project_words');
+    const built = typeof copy === 'function' ? copy(jobs) : copy;
     await this.notifications.emit(tx, {
       userId: to === 'homeowner' ? row.homeowner_user_id : row.pro_user_id,
-      copy,
+      copy: built,
+      ...(jobs ? { push: { code: built.code, jobWords: true } } : {}),
       entity: { type: 'project', id: row.id },
       dedupeKey,
       actorUserId,
@@ -668,7 +719,7 @@ export class ProjectRecordService {
         row,
         other,
         me,
-        NTF.projectCancelled(row.title, row.id),
+        (jobs) => NTF.projectCancelled(row.title, row.id, jobs),
         `ntf75:${eventId}`,
       );
       await this.events.write(tx, { userId: me, role: side }, 'project_cancelled', {
@@ -687,16 +738,7 @@ export class ProjectRecordService {
     await this.assertOn();
     const { row, side } = await this.project(this.db.db, actor, id);
     const rows = await loadEstimates(this.db.db, row.id, side);
-    return {
-      data: rows.map((e) => ({
-        version: e.version,
-        status: e.status,
-        total_paise: Number(e.total_paise),
-        line_count: Number(e.line_count),
-        sent_at: e.sent_at,
-        decided_at: e.decided_at,
-      })),
-    };
+    return { data: rows.map(toSummary) };
   }
 
   /** A version the viewer may see: the draft only to the professional. */
@@ -770,7 +812,7 @@ export class ProjectRecordService {
    * The draft, made when there is none: the next version, copying the lines (with their `line_key`s),
    * terms and GST of the newest sent, accepted or declined version so the diff matches (D-PR1-33).
    */
-  private async ensureDraft(tx: Tx, projectId: string): Promise<number> {
+  async ensureDraft(tx: Tx, projectId: string): Promise<number> {
     const draft = await this.draftOf(tx, projectId);
     if (draft) return draft.version;
     const [base] = (await tx.execute(sql`
@@ -796,6 +838,7 @@ export class ProjectRecordService {
                amount_paise, spec, source
           FROM project_estimate_lines WHERE project_id = ${projectId} AND version = ${base.version}`);
       await copyMilestones(tx, projectId, base.version, version);
+      await copyPricing(tx, projectId, base.version, version);
     } else {
       await tx.execute(sql`
         INSERT INTO project_estimates (project_id, version) VALUES (${projectId}, ${version})`);
@@ -804,7 +847,7 @@ export class ProjectRecordService {
   }
 
   /** Replaces the draft's lines and recomputes its totals with `computeTotals` (never a float round). */
-  private async writeLines(
+  async writeLines(
     tx: Tx,
     projectId: string,
     version: number,
@@ -856,8 +899,14 @@ export class ProjectRecordService {
       UPDATE project_estimates
          SET payment_terms = ${terms.payment_terms}, gst_mode = ${terms.gst_mode},
              gst_rate_percent = ${terms.gst_rate_percent}, subtotal_paise = ${totals.subtotal_paise},
-             gst_paise = ${totals.gst_paise}, total_paise = ${totals.total_paise}
+             gst_paise = ${totals.gst_paise}, total_paise = ${totals.total_paise},
+             -- A plain save replaces the lines, so any studio pricing on the draft is gone.
+             pricing_version = NULL, supplier_state_code = NULL, place_of_supply_state_code = NULL,
+             document_discount = NULL, discount_paise = 0, round_to_rupee = false,
+             round_off_paise = 0, cgst_paise = NULL, sgst_paise = NULL, igst_paise = NULL,
+             valid_until = NULL
        WHERE project_id = ${projectId} AND version = ${version} AND status = 'draft'`);
+    await resolveDraftMilestones(tx, projectId, version);
     await this.touch(tx, projectId);
   }
 
@@ -970,8 +1019,8 @@ export class ProjectRecordService {
   }
 
   /**
-   * Scenario 2 W3.06: fill from plan. Appends one line per BOQ line of the job's plan (a plan of the
-   * job's home project, the newest unless `plan_id` names one; its current version unless
+   * Scenario 2 W3.06: fill from plan. Appends one line per BOQ line of the job's plan (one the
+   * professional may read, the newest unless `plan_id` names one; its current version unless
    * `plan_version`), with the BOQ quantity, unit, room and item, and a `plan` source naming the plan,
    * the version and the BOQ line id. `planBoq` is the only quantity source. A zero quantity, a unit
    * the estimate does not take, or a BOQ line already filled for that version is skipped and listed.
@@ -995,25 +1044,13 @@ export class ProjectRecordService {
       const { row, side } = await this.project(tx, actor, id, { lock: true });
       if (side !== 'professional') throw new ApiError('FORBIDDEN');
       this.assertWritable(row);
-      const [job] = (await tx.execute(sql`
-        SELECT home_project_id FROM projects WHERE id = ${row.id}`)) as unknown as {
-        home_project_id: string | null;
-      }[];
       const noPlan = () =>
         new ApiError('NOT_FOUND', { reason: 'no_plan', message: 'Link a plan to this job first.' });
-      // A job linked to a home project fills from that home's plans. One with no link (the usual case
-      // when the professional starts it from a chat) fills only from a plan the homeowner shared in
-      // this conversation and still shares: never from another plan of theirs.
+      // Only a plan the professional may read: shared in this chat now, or on a project they are on.
       const [plan] = (await tx.execute(sql`
         SELECT p.id, p.current_version FROM home_plans p
          WHERE p.deleted_at IS NULL
-           AND ${
-             job?.home_project_id
-               ? sql`p.project_id = ${job.home_project_id}`
-               : sql`EXISTS (SELECT 1 FROM plan_shares s JOIN projects j ON j.conversation_id = s.conversation_id
-                              WHERE j.id = ${row.id} AND s.plan_id = p.id AND s.kind = 'conversation'
-                                AND s.revoked_at IS NULL)`
-           }
+           AND ${jobReadsPlan(row.id)}
            ${body.plan_id ? sql`AND p.id = ${body.plan_id}` : sql``}
          -- Of a linked home's plans, one the homeowner shared in this chat comes first.
          ORDER BY EXISTS (SELECT 1 FROM plan_shares s JOIN projects j ON j.conversation_id = s.conversation_id
@@ -1034,7 +1071,11 @@ export class ProjectRecordService {
       if (!stored) throw new ApiError('NOT_FOUND', { reason: 'no_plan_version' });
       const parsed = PlanSceneAny.safeParse(stored.scene);
       if (!parsed.success) throw new ApiError('NOT_FOUND', { reason: 'no_plan_version' });
-      const boq = planBoq(upgradePlan(parsed.data), {
+      const scene = upgradePlan(parsed.data);
+      // PS-02 (FR-5): a plan never scaled gives no size, so it cannot be the basis of a quotation.
+      if ((await this.flags.isOn('mvx_plan_scale_gate')) && !scaleKnown(scene))
+        throw new ApiError('INVALID_STATE', { reason: 'plan_not_scaled' });
+      const boq = planBoq(scene, {
         generated_at: new Date(stored.created_at).toISOString(),
         plan_id: plan.id,
         version: planVersion,
@@ -1194,7 +1235,7 @@ export class ProjectRecordService {
 
   /**
    * W3.07: the plan's current version, BOQ and spec text, or null when the plan or version is gone.
-   * For a job with no linked home it is null too once the homeowner has stopped sharing the plan here.
+   * It is null too once the professional may no longer read the plan (`jobReadsPlan`).
    */
   private async planNow(tx: Tx, jobId: string, planId: string) {
     const [plan] = (await tx.execute(sql`
@@ -1202,11 +1243,10 @@ export class ProjectRecordService {
         JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
        WHERE p.id = ${planId} AND p.deleted_at IS NULL
          AND EXISTS (SELECT 1 FROM projects j
+                      JOIN professionals pr ON pr.id = j.professional_id
                       WHERE j.id = ${jobId}
-                        AND (j.home_project_id IS NOT NULL
-                             OR EXISTS (SELECT 1 FROM plan_shares s
-                                         WHERE s.conversation_id = j.conversation_id AND s.plan_id = p.id
-                                           AND s.kind = 'conversation' AND s.revoked_at IS NULL)))`)) as unknown as {
+                        AND NOT ${sql.raw(blockedBetweenSql('j.homeowner_user_id', 'pr.user_id'))})
+         AND ${jobReadsPlan(jobId)}`)) as unknown as {
       current_version: number;
       scene: unknown;
       created_at: string | Date;
@@ -1215,7 +1255,9 @@ export class ProjectRecordService {
     const parsed = PlanSceneAny.safeParse(plan.scene);
     if (!parsed.success) return null;
     const version = Number(plan.current_version);
-    const boq = planBoq(upgradePlan(parsed.data), {
+    const scene = upgradePlan(parsed.data);
+    const unscaled = (await this.flags.isOn('mvx_plan_scale_gate')) && !scaleKnown(scene);
+    const boq = planBoq(scene, {
       generated_at: new Date(plan.created_at).toISOString(),
       plan_id: planId,
       version,
@@ -1225,6 +1267,8 @@ export class ProjectRecordService {
     return {
       version,
       boq,
+      /** PS-02: the plan has no scale now, so nothing may be compared with or taken from it. */
+      unscaled,
       specOf: (l: BoqLine) => (l.surface_ref ? (spec.get(l.surface_ref) ?? null) : null),
     };
   }
@@ -1250,7 +1294,7 @@ export class ProjectRecordService {
     if (!first || first.source?.kind !== 'plan') return empty;
     const planId = first.source.plan_id;
     const now = await this.planNow(tx, jobId, planId);
-    if (!now) return { ...empty, reason: 'plan_unavailable', plan_id: planId };
+    if (!now || now.unscaled) return { ...empty, reason: 'plan_unavailable', plan_id: planId };
     return estimateStaleness(lines, { plan_id: planId, ...now });
   }
 
@@ -1292,6 +1336,7 @@ export class ProjectRecordService {
       const planId = first.source.plan_id;
       const now = await this.planNow(tx, row.id, planId);
       if (!now) throw new ApiError('NOT_FOUND', { reason: 'plan_unavailable' });
+      if (now.unscaled) throw new ApiError('INVALID_STATE', { reason: 'plan_not_scaled' });
       const byId = new Map<string, BoqLine>();
       for (const r of now.boq.rooms) for (const l of r.lines) byId.set(l.id, l);
       for (const l of now.boq.home_lines) byId.set(l.id, l);
@@ -1396,6 +1441,10 @@ export class ProjectRecordService {
   async send(actor: UserActor, id: string, body: SendEstimateBody): Promise<Estimate> {
     await this.assertOn();
     const me = actor.userId;
+    // Read before the transaction: a settings read takes a second pool connection, and sends that
+    // each hold one while waiting for another can stall the whole pool.
+    const limit = await this.limit('estimate_send_per_hour');
+    const studio = await this.flags.isOn('quotation_studio');
     return this.db.db.transaction(async (tx) => {
       const { row } = await this.project(tx, actor, id, { seat: 'professional', lock: true });
       this.assertWritable(row);
@@ -1416,7 +1465,6 @@ export class ProjectRecordService {
       screen(reason);
       // W4.04: the milestones keep their rules against the final total and the send date.
       await assertSendable(tx, row.id, draft.version, Number(draft.total_paise));
-      const limit = await this.limit('estimate_send_per_hour');
       const [sent] = (await tx.execute(sql`
         SELECT count(*)::int AS n, ${sql.raw('to_char(min(sent_at) AT TIME ZONE \'UTC\', \'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"\')')} AS oldest
           FROM project_estimates WHERE project_id = ${row.id} AND sent_at > now() - interval '1 hour'`)) as unknown as {
@@ -1424,6 +1472,9 @@ export class ProjectRecordService {
         oldest: string | null;
       }[];
       if (Number(sent?.n ?? 0) >= limit) throw this.rateLimited(sent?.oldest ?? null, HOUR_S);
+
+      // INT-04: a priced quote gets its number, validity and business details as it is sent.
+      if (studio) await stampPricedSend(tx, row.professional_id, row.id, draft.version);
 
       // An older version still waiting on the homeowner is withdrawn: only the newest can be answered.
       await tx.execute(sql`
@@ -1457,9 +1508,10 @@ export class ProjectRecordService {
         fresh,
         'homeowner',
         me,
-        draft.version === 1
-          ? NTF.projectProposed(proName, fresh.title, fresh.id)
-          : NTF.estimateToReview(proName, fresh.title, fresh.id, agreed),
+        (jobs) =>
+          draft.version === 1
+            ? NTF.projectProposed(proName, fresh.title, fresh.id, jobs)
+            : NTF.estimateToReview(proName, fresh.title, fresh.id, agreed),
         `ntf${draft.version === 1 ? 71 : 72}:${eventId}`,
       );
       const role = { userId: me, role: 'professional' as const };
@@ -1535,6 +1587,64 @@ export class ProjectRecordService {
   }
 
   /**
+   * INT-06 FR-1 (QX-4): the same person accepting the same version again (a double tap, a retry
+   * after a lost answer) reads the job as it is and nothing is written twice. Choosing another fee
+   * option after accepting is a different answer, and is refused.
+   */
+  private async acceptedAlready(
+    tx: Tx,
+    actor: UserActor,
+    id: string,
+    version: number,
+    body: AcceptEstimateBody,
+  ): Promise<Project | null> {
+    const { row } = await this.project(tx, actor, id, { seat: 'homeowner', lock: true });
+    if (row.accepted_estimate_version === null || Number(row.accepted_estimate_version) !== version)
+      return null;
+    const [e] = (await tx.execute(sql`
+      SELECT total_paise, decided_by_user_id,
+             (SELECT c.option_key FROM project_estimate_fee_choices c
+               WHERE c.project_id = ${row.id} AND c.version = ${version} AND c.kind = 'accepted'
+               ORDER BY c.at DESC LIMIT 1) AS option_key
+        FROM project_estimates
+       WHERE project_id = ${row.id} AND version = ${version} AND status = 'accepted'`)) as unknown as {
+      total_paise: string;
+      decided_by_user_id: string;
+      option_key: string | null;
+    }[];
+    if (
+      !e ||
+      body.version !== version ||
+      Number(e.total_paise) !== body.total_paise ||
+      e.decided_by_user_id !== actor.userId
+    )
+      return null;
+    if ((body.fee_option_id ?? null) !== e.option_key) throw state('already_accepted');
+    return this.started(tx, await this.view(tx, row, actor.userId), version);
+  }
+
+  /** `job_started` goes only to a client that says it reads it: a job is parsed strictly. */
+  private async started(tx: Tx, project: Project, version: number): Promise<Project> {
+    if (!clientHasFeature(CLIENT_FEATURE.jobStarted)) return project;
+    const [r] = (await tx.execute(sql`
+      SELECT (SELECT count(*) FROM project_milestones
+               WHERE project_id = ${project.id} AND status <> 'withdrawn')::int AS milestones,
+             (SELECT c.option_key FROM project_estimate_fee_choices c
+               WHERE c.project_id = ${project.id} AND c.version = ${version} AND c.kind = 'accepted'
+               ORDER BY c.at DESC LIMIT 1) AS option_key`)) as unknown as {
+      milestones: number;
+      option_key: string | null;
+    }[];
+    return {
+      ...project,
+      job_started: {
+        milestones: r!.milestones,
+        ...(r!.option_key ? { chosen_option: r!.option_key } : {}),
+      },
+    };
+  }
+
+  /**
    * A job started from a chat has no home project, so it never shows on the homeowner's project
    * page. When they accept it, it joins the one home of theirs whose plan or board they shared in
    * that chat (`project_job_home_candidates`, 0091: the rule the worker's backfill and the console
@@ -1561,12 +1671,20 @@ export class ProjectRecordService {
     actor: UserActor,
     id: string,
     version: number,
-    body: { version: number; total_paise: number },
+    body: AcceptEstimateBody,
   ): Promise<Project> {
     await this.assertOn();
     const me = actor.userId;
+    const studio = await this.flags.isOn('quotation_studio');
     return this.db.db.transaction(async (tx) => {
+      if (studio) {
+        const again = await this.acceptedAlready(tx, actor, id, version, body);
+        if (again) return again;
+      }
       const { row, e } = await this.answerable(tx, actor, id, version, body, true);
+      await assertNotExpired(tx, row.id, version);
+      if (studio && body.fee_option_id === undefined)
+        await assertFeeOptionChosen(tx, row.id, version);
       const change = row.accepted_estimate_version !== null;
       if (!change) await assertProfessionalVerified(tx, row.professional_id);
       await tx.execute(sql`
@@ -1579,7 +1697,41 @@ export class ProjectRecordService {
         UPDATE projects SET status = 'active', accepted_estimate_version = ${version}, accepted_at = now()
          WHERE id = ${row.id}`);
       if (!change) await this.linkSharedHome(tx, row.id, me);
-      await this.recordEstimate(tx, row, me, version, Number(e.total_paise), 'approved');
+      let option: Awaited<ReturnType<typeof recordAcceptedFee>> | null = null;
+      if (body.fee_option_id !== undefined) {
+        if (!studio) throw new ApiError('NOT_FOUND');
+        option = await recordAcceptedFee(tx, row.id, version, body.fee_option_id, me);
+      }
+      const quoteTotal = Number(e.total_paise);
+      // FD-2026-12-23-C: the priced work plus the chosen fee.
+      const total = quoteTotal + (option?.total_paise ?? 0);
+      let agreed: AgreedRecord | undefined;
+      if (studio) {
+        const stages = await stagesAgainst(tx, row.id, version, total);
+        // A quote sent before this was refused at sending: said, never scaled or capped.
+        if (option && stages.over)
+          throw new ApiError('PROJECT_STATE', {
+            reason: 'stages_over_option',
+            options: [option.title],
+          });
+        agreed = {
+          total_paise: total,
+          ...(option
+            ? {
+                quote_total_paise: quoteTotal,
+                fee_option_id: option.id,
+                fee_option_title: option.title,
+              }
+            : {}),
+          ...(stages.unstaged_paise > 0
+            ? {
+                unstaged_paise: stages.unstaged_paise,
+                note: QUOTE_WORDS.unstaged(formatInr(stages.unstaged_paise)),
+              }
+            : {}),
+        };
+      }
+      await this.recordEstimate(tx, row, me, version, quoteTotal, 'approved', agreed);
       // W4.04: the accepted version's milestones become the agreed timeline, in this transaction.
       await applyAcceptedMilestones(
         tx,
@@ -1589,14 +1741,17 @@ export class ProjectRecordService {
         e.change_reason,
         row.accepted_estimate_version === null ? null : Number(row.accepted_estimate_version),
       );
+      // INT-06 FR-1: percentage stages follow the amount agreed.
+      if (option) await applyOptionAmounts(tx, row.id, version, total);
       const eventId = await this.card(
         tx,
         row,
         'homeowner',
         me,
         change ? 'change_accepted' : 'estimate_accepted',
-        { version, total_paise: Number(e.total_paise) },
-        { version },
+        { version, total_paise: total },
+        { version, ...agreed },
+        option?.title,
       );
       await this.notify(
         tx,
@@ -1610,7 +1765,7 @@ export class ProjectRecordService {
         project_id: row.id,
         version,
       });
-      return this.view(tx, row, me);
+      return this.started(tx, await this.view(tx, row, me), version);
     });
   }
 
@@ -1618,14 +1773,20 @@ export class ProjectRecordService {
     actor: UserActor,
     id: string,
     version: number,
-    body: { version: number; total_paise: number },
+    body: DeclineEstimateBody,
   ): Promise<Project> {
     await this.assertOn();
     const me = actor.userId;
+    const studio = await this.flags.isOn('quotation_studio');
     return this.db.db.transaction(async (tx) => {
       const { row, e } = await this.answerable(tx, actor, id, version, body);
+      if (body.reason !== undefined) {
+        if (!studio) throw new ApiError('NOT_FOUND');
+        if (screenText(body.reason) !== null) throw new ApiError('BLOCKED_TEXT');
+      }
       await tx.execute(sql`
-        UPDATE project_estimates SET status = 'declined', decided_at = now(), decided_by_user_id = ${me}
+        UPDATE project_estimates SET status = 'declined', decided_at = now(),
+               decided_by_user_id = ${me}, decline_reason = ${body.reason ?? null}
          WHERE project_id = ${row.id} AND version = ${version}`);
       await this.recordEstimate(tx, row, me, version, Number(e.total_paise), 'rejected');
       await this.touch(tx, row.id);

@@ -2,7 +2,7 @@ import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { PrivateImage } from '@/components/ai/PrivateImage';
-import { Avatar, SampleTag, Tag, VerifiedBadge } from '@/components/Display';
+import { Avatar, VerifiedBadge } from '@/components/Display';
 import { Text } from '@/components/Text';
 import type { SearchEntityKind, SearchHit } from '@/lib/universal-search';
 import { color, radius, size, space } from '@/theme';
@@ -21,8 +21,10 @@ const KIND_ICON: Record<
 
 /**
  * One search result or recent item (design parity 038, 039): its picture, title and a line saying
- * what it is. With no picture, or one that fails, a person shows initials and the rest their
- * group's icon. The row is one control, so the picture is never read out twice.
+ * what it is. People are round, everything else is a square photo at one size, so a face and a
+ * room never look alike. With no picture, or one that fails, a person shows initials and the rest
+ * their group's icon. Sample and the output level are plain words under the title, so a long title
+ * keeps the full width. The row is one control, so the picture is never read out twice.
  */
 export function SearchResultRow({
   kind,
@@ -46,6 +48,7 @@ export function SearchResultRow({
     hit.verified ? 'Verified' : null,
     hit.sample ? 'Sample' : null,
   ];
+  const under = [hit.sample ? 'Sample' : null, line].filter(Boolean).join(' · ');
   return (
     <Pressable
       accessibilityRole="button"
@@ -55,7 +58,7 @@ export function SearchResultRow({
       testID={testID}
     >
       {kind === 'people' ? (
-        <Avatar name={hit.title} uri={hit.image} />
+        <Avatar name={hit.title} uri={hit.image} size="lg" />
       ) : hit.image && !failed ? (
         <Image
           source={{ uri: hit.image }}
@@ -81,9 +84,9 @@ export function SearchResultRow({
       )}
       <View style={styles.text}>
         <Text variant="body">{hit.title}</Text>
-        {line ? (
+        {under ? (
           <Text variant="small" tone="tertiary">
-            {line}
+            {under}
           </Text>
         ) : null}
         {hit.note ? (
@@ -92,12 +95,11 @@ export function SearchResultRow({
           </Text>
         ) : null}
         {hit.level ? (
-          <View style={styles.level}>
-            <Tag label={hit.level} />
-          </View>
+          <Text variant="small" tone="tertiary">
+            {hit.level}
+          </Text>
         ) : null}
       </View>
-      {hit.sample ? <SampleTag /> : null}
       {hit.verified ? <VerifiedBadge compact /> : null}
     </Pressable>
   );
@@ -109,16 +111,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space[12],
     minHeight: size.target,
-    paddingVertical: space[8],
+    paddingVertical: space[12],
   },
   pressed: { backgroundColor: color.bgSubtle },
-  thumb: { width: size.avatar.md, height: size.avatar.md, borderRadius: radius.round },
+  thumb: { width: size.avatar.lg, height: size.avatar.lg, borderRadius: radius.img },
   tile: {
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
     backgroundColor: color.bgSunken,
   },
-  level: { flexDirection: 'row' },
-  text: { flex: 1, minWidth: 0 },
+  text: { flex: 1, minWidth: 0, gap: space[2] },
 });

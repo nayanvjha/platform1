@@ -1,5 +1,6 @@
 import type { Interests, PutInterests, RoomType, Style } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -10,6 +11,7 @@ import { ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { ideasApi } from '@/lib/ideas';
 import { interestsApi, NO_INTERESTS, saveInterests } from '@/lib/member-controls';
+import { useTasteOn } from '@/lib/taste';
 import { color, radius, size, space } from '@/theme';
 import { MEMBER } from './copy';
 
@@ -22,13 +24,15 @@ type Axis = keyof PutInterests;
 /**
  * ST-05 Interests (Track C Part 6a; D-TC-94 to D-TC-96). Four chip groups: rooms and styles (MB-7's
  * own storage, 3 each) and materials and colours (the active tags, up to `limits.interests`). Save
- * replaces every axis; "Clear all" empties the choice for Save. The explainer says interests only
+ * replaces every axis. While Your taste is on (PT-01) rooms and styles are picked there, so this
+ * screen shows only materials and colours and saves the stored rooms and styles unchanged; "Clear all" empties the choice for Save. The explainer says interests only
  * narrow the member's own first page. Offline turns Save off; a failed save keeps the choice.
  * `screen_viewed` comes from the route map (`account/interests`, ST-05), not from here.
  */
 export function InterestsScreen() {
   const toast = useToast();
   const offline = useOffline();
+  const tasteOn = useTasteOn(true);
   const [data, setData] = useState<Interests | null>(null);
   const [styles, setStyles] = useState<Style[]>([]);
   const [failed, setFailed] = useState(false);
@@ -109,7 +113,7 @@ export function InterestsScreen() {
       </View>
     ) : null;
   } else {
-    const groups: {
+    const all: {
       axis: Axis;
       title: string;
       max: number;
@@ -145,13 +149,26 @@ export function InterestsScreen() {
         variant: 'style',
       },
     ];
+    const groups = all.filter(
+      (g) => !tasteOn || (g.axis !== 'room_types' && g.axis !== 'style_ids'),
+    );
     body = (
       <View style={sheet.body}>
+        {tasteOn ? (
+          <View style={sheet.group}>
+            <Text variant="body">{MEMBER.inYourTaste}</Text>
+            <Button
+              label={MEMBER.openYourTaste}
+              variant="secondary"
+              onPress={() => router.push('/account/taste')}
+            />
+          </View>
+        ) : null}
         {groups.map((g) =>
           g.chips.length === 0 ? null : (
             <View key={g.axis} style={sheet.group}>
               <View style={sheet.groupHead}>
-                <Text variant="label" accessibilityRole="header">
+                <Text variant="title2" accessibilityRole="header" style={sheet.groupName}>
                   {g.title}
                 </Text>
                 <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">
@@ -195,16 +212,20 @@ export function InterestsScreen() {
               label={MEMBER.clearAll}
               variant="tertiary"
               disabled={saving}
-              onPress={() => setChoice(NO_INTERESTS)}
+              onPress={() =>
+                setChoice((cur) =>
+                  // Rooms and styles are not on screen while Your taste is on, so they stay.
+                  tasteOn
+                    ? { ...NO_INTERESTS, room_types: cur.room_types, style_ids: cur.style_ids }
+                    : NO_INTERESTS,
+                )
+              }
             />
           </View>
         ) : undefined
       }
     >
       <View style={sheet.page}>
-        <Text variant="title1" accessibilityRole="header">
-          {MEMBER.interestsTitle}
-        </Text>
         <Text variant="body" tone="secondary">
           {MEMBER.interestsExplainer}
         </Text>
@@ -215,10 +236,11 @@ export function InterestsScreen() {
 }
 
 const sheet = StyleSheet.create({
-  page: { gap: space[16], padding: space[16] },
-  body: { gap: space[24] },
-  group: { gap: space[8] },
-  groupHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  page: { gap: space[24] },
+  body: { gap: space[32] },
+  group: { gap: space[12] },
+  groupHead: { flexDirection: 'row', gap: space[12], alignItems: 'center' },
+  groupName: { flex: 1 },
   footer: { gap: space[8] },
   bones: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   bone: {

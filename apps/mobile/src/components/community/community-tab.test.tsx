@@ -78,6 +78,12 @@ jest.mock('@/components/boards/MyBoards', () => ({
     return <T>My boards list</T>;
   },
 }));
+jest.mock('@/components/projects/SavedProfessionals', () => ({
+  SavedProfessionals: ({ showEmpty }: { showEmpty?: boolean }) => {
+    const T = mockText;
+    return <T>{`Saved list, ${showEmpty ? 'empty shown' : 'empty hidden'}`}</T>;
+  },
+}));
 jest.mock('@/components/studio/StudioEntry', () => ({ StudioEntry: () => null }));
 jest.mock('@/components/projects/SpineScreens', () => ({
   SpineProjectsScreen: ({
@@ -104,6 +110,9 @@ const show = async (ui: ReactNode) => {
   render(<>{ui}</>);
   await act(async () => {});
 };
+
+const bones = () =>
+  screen.queryAllByTestId('community-project-bone', { includeHiddenElements: true });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -156,6 +165,21 @@ describe('Community', () => {
     expect(mockPush).toHaveBeenCalledWith('/professionals/studio-aangan/work/p2');
   });
 
+  it('Projects: while loading, photo shapes with their words, held back so they never flash', () => {
+    jest.useFakeTimers();
+    try {
+      mock.segment = 'projects';
+      mockList.mockReturnValue(new Promise(() => undefined));
+      render(<CommunityScreen />);
+      expect(bones()).toHaveLength(0);
+      act(() => jest.advanceTimersByTime(300));
+      expect(bones()).toHaveLength(2);
+      expect(screen.getByLabelText('Loading projects')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('Projects: says when nothing is published, and offers a retry when it fails', async () => {
     mock.segment = 'projects';
     mockList.mockResolvedValue({ data: [] });
@@ -174,6 +198,15 @@ describe('Projects tab', () => {
     mock.segment = 'boards';
     await show(<ProjectsTabScreen />);
     expect(screen.getByText('My boards list')).toBeTruthy();
+  });
+  it('HZ-08: Professionals only while the shortlist is on', async () => {
+    mock.segment = 'professionals';
+    await show(<ProjectsTabScreen />);
+    expect(screen.queryByLabelText(/^Professionals/)).toBeNull();
+    mock.features = { smc_nav_v3: on, project_spine: on, mvx_shortlist: on };
+    await show(<ProjectsTabScreen />);
+    expect(screen.getByLabelText('Professionals, 3 of 3')).toBeTruthy();
+    expect(screen.getByText('Saved list, empty shown')).toBeTruthy();
   });
   it('one switch on: its list alone, with no segments', async () => {
     mock.features = { smc_nav_v3: on };

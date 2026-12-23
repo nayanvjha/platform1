@@ -5,6 +5,7 @@ import { generatePlans } from './generate';
 import { DEFAULT_BRIEF } from './language';
 import { createBlankPlan } from './model';
 import { buildValidationReport, deviceReport, REPORT_BANNED_WORDS, reportFindings } from './report';
+import { planSummaryForModel } from './summary';
 import { findingKey, PLAN_RULES_VERSION, statusLadder } from './validate';
 
 const AT = '2026-11-16T10:00:00.000Z';
@@ -45,6 +46,34 @@ describe('DS-053 validation report', () => {
     expect(r.light_air.map((x) => x.room)).toEqual(['Passage']);
     expect(r.measurements.reduce((s, m) => s + m.count, 0)).toBeGreaterThan(0);
     expect(r.stored_status).toBe('user_edited');
+  });
+
+  it('PS-02: a plan never scaled reports no area and no size, only with the gate on', () => {
+    const p = applyPlanCommands(passagePlan(), [
+      {
+        type: 'set_underlay',
+        underlay: {
+          file_name: 'TEST.png',
+          width_px: 1_000,
+          height_px: 800,
+          mm_per_px: 10,
+          calibrated: false,
+          opacity: 0.5,
+        },
+      },
+    ]);
+    const words = (r: ReturnType<typeof deviceReport>) =>
+      r.sections.flatMap((s) => s.findings.map((f) => f.message)).join('\n');
+    const size = /\d[\d,.]*\s?(?:mm|m²|sq ?ft)/;
+    expect(deviceReport(p, AT).light_air).toHaveLength(1);
+    expect(words(deviceReport(p, AT))).toMatch(size);
+    const gated = deviceReport(p, AT, true);
+    expect(gated.light_air).toEqual([]);
+    expect(words(gated)).not.toMatch(size);
+    expect(gated.summary).toEqual(deviceReport(p, AT).summary);
+    const told = planSummaryForModel(p, [], undefined, undefined, true);
+    expect(told.rooms[0]!.area_m2).toBeNull();
+    expect(planSummaryForModel(p).rooms[0]!.area_m2).toBe(4);
   });
 
   it('sorts each section error, warning, info', () => {

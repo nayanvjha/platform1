@@ -1,7 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { milestoneIssues, type EstimateMilestoneInput } from '@tatva/contracts';
+import {
+  milestoneIssues,
+  resolveMilestones,
+  unstagedPaise,
+  type EstimateMilestoneInput,
+  type MilestoneBasis,
+  type PricedMilestone,
+} from '@tatva/contracts';
 import { screenText } from '@tatva/core';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import type { Runner } from '../conversations/conversation-views';
@@ -36,7 +43,7 @@ export async function writeDraftMilestones(
   tx: Tx,
   projectId: string,
   version: number,
-  inputs: readonly EstimateMilestoneInput[],
+  inputs: readonly (EstimateMilestoneInput & { amount?: MilestoneBasis })[],
   totalPaise: number,
 ) {
   for (const m of inputs) screenMilestone(m);
@@ -52,27 +59,218 @@ export async function writeDraftMilestones(
     planned_date: m.planned_date,
     agreed_condition: m.agreed_condition ?? '',
     agreed_amount_paise: m.agreed_amount_paise ?? null,
+    basis: m.amount?.basis ?? null,
+    percent: m.amount?.basis === 'percent' ? m.amount.percent : null,
   }));
   await tx.execute(sql`
     INSERT INTO project_estimate_milestones (project_id, version, seq, milestone_key, title, planned_date,
-                                             agreed_condition, agreed_amount_paise)
+                                             agreed_condition, agreed_amount_paise, basis, percent)
     SELECT ${projectId}, ${version}, x.seq, x.milestone_key, x.title, x.planned_date, x.agreed_condition,
-           x.agreed_amount_paise
+           x.agreed_amount_paise, x.basis, x.percent
       FROM jsonb_to_recordset(${JSON.stringify(records)}::jsonb) AS x(
              seq int, milestone_key uuid, title text, planned_date date, agreed_condition text,
-             agreed_amount_paise bigint)`);
+             agreed_amount_paise bigint, basis text, percent numeric)`);
+}
+
+/**
+ * INT-04 FR-8: stages given as a share of the total or a fixed amount, in paise by the engine's own
+ * rule, so a schedule of 100% sums to the total exactly. Less than the total is allowed, as before.
+ * A stage both people have confirmed keeps its agreed amount whatever is sent, because acceptance
+ * keeps it too: the client is never shown a figure the job will not record.
+ */
+export async function writePricedMilestones(
+  tx: Tx,
+  projectId: string,
+  version: number,
+  sent: readonly PricedMilestone[],
+  totalPaise: number,
+) {
+  const confirmed = await confirmedAmounts(tx, projectId);
+  const inputs = sent.map((m) => {
+    const agreed = m.milestone_key ? confirmed.get(m.milestone_key) : undefined;
+    return agreed === undefined
+      ? m
+      : { ...m, amount: { basis: 'fixed' as const, amount_paise: agreed } };
+  });
+  const { amounts_paise, issues } = resolveMilestones(
+    inputs.map((m) => m.amount),
+    totalPaise,
+  );
+  const wrong = issues.filter((i) => i !== 'sum_under_payable');
+  if (wrong.length > 0) throw invalid(wrong.map((rule) => ({ path: '$.milestones', rule })));
+  await writeDraftMilestones(
+    tx,
+    projectId,
+    version,
+    inputs.map((m, i) => ({ ...m, agreed_amount_paise: amounts_paise[i]! })),
+    totalPaise,
+  );
+}
+
+/** The agreed amount of each stage both people have confirmed, by its key. */
+export async function confirmedAmounts(
+  tx: AnyRunner,
+  projectId: string,
+): Promise<Map<string, number>> {
+  const rows = (await tx.execute(sql`
+    SELECT milestone_key, agreed_amount_paise AS paise FROM project_milestones
+     WHERE project_id = ${projectId} AND status = 'confirmed'
+       AND agreed_amount_paise IS NOT NULL`)) as { milestone_key: string; paise: string }[];
+  return new Map(rows.map((r) => [r.milestone_key, Number(r.paise)]));
+}
+
+/**
+ * INT-06 AC-2: what each stage comes to when the job is agreed at `totalPaise` (the chosen fee
+ * option's own total). A percentage follows the total; an amount typed as a figure stays.
+ */
+export function stageAmounts(
+  stages: readonly { basis: string | null; percent: string | null; amount_paise: string | null }[],
+  totalPaise: number,
+) {
+  return resolveMilestones(
+    stages.map((m) =>
+      m.basis === 'percent'
+        ? { basis: 'percent' as const, percent: Number(m.percent) }
+        : { basis: 'fixed' as const, amount_paise: Number(m.amount_paise) },
+    ),
+    totalPaise,
+  );
+}
+
+/** Any open transaction, whichever module opened it. */
+type AnyRunner = { execute(query: SQL): PromiseLike<unknown> };
+
+const storedStages = async (tx: AnyRunner, projectId: string, version: number) =>
+  (await tx.execute(sql`
+    SELECT milestone_key, basis, percent, agreed_amount_paise AS amount_paise
+      FROM project_estimate_milestones
+     WHERE project_id = ${projectId} AND version = ${version} AND agreed_amount_paise IS NOT NULL
+     ORDER BY seq`)) as {
+    milestone_key: string;
+    basis: string | null;
+    percent: string | null;
+    amount_paise: string;
+  }[];
+
+/**
+ * The stages of a version against the amount agreed: whether they come to more, and what is in none
+ * of them. Neither is ever scaled or capped.
+ */
+export async function stagesAgainst(
+  tx: AnyRunner,
+  projectId: string,
+  version: number,
+  agreedPaise: number,
+): Promise<{ over: boolean; unstaged_paise: number }> {
+  const { amounts_paise, issues } = stageAmounts(
+    await storedStages(tx, projectId, version),
+    agreedPaise,
+  );
+  return {
+    over: issues.includes('sum_over_payable'),
+    unstaged_paise: unstagedPaise(agreedPaise, amounts_paise),
+  };
+}
+
+/** At send: the fee options that cannot carry the stages, so the client could not accept them. */
+export async function optionsTooSmall(
+  tx: AnyRunner,
+  projectId: string,
+  version: number,
+): Promise<string[]> {
+  const stages = await storedStages(tx, projectId, version);
+  if (stages.length === 0) return [];
+  // FD-2026-12-23-C: the client agrees to the priced work plus the chosen fee.
+  const options = (await tx.execute(sql`
+    SELECT o.title, e.total_paise + o.total_paise AS total_paise
+      FROM project_estimate_fee_options o
+      JOIN project_estimates e ON e.project_id = o.project_id AND e.version = o.version
+     WHERE o.project_id = ${projectId} AND o.version = ${version} ORDER BY o.seq`)) as {
+    title: string;
+    total_paise: string;
+  }[];
+  return options
+    .filter((o) => stageAmounts(stages, Number(o.total_paise)).issues.includes('sum_over_payable'))
+    .map((o) => o.title);
+}
+
+/**
+ * INT-06 FR-1: the agreed stages take their share of the amount agreed with the chosen option (the
+ * work plus its fee), in the acceptance transaction.
+ * The sent version keeps its own rows (they are frozen); a confirmed stage keeps its amount.
+ */
+export async function applyOptionAmounts(
+  tx: AnyRunner,
+  projectId: string,
+  version: number,
+  agreedPaise: number,
+): Promise<void> {
+  const stages = await storedStages(tx, projectId, version);
+  if (stages.length === 0) return;
+  const { amounts_paise } = stageAmounts(stages, agreedPaise);
+  const records = stages.map((m, i) => ({ key: m.milestone_key, paise: amounts_paise[i]! }));
+  await tx.execute(sql`
+    UPDATE project_milestones m SET agreed_amount_paise = x.paise
+      FROM jsonb_to_recordset(${JSON.stringify(records)}::jsonb) AS x(key uuid, paise bigint)
+     WHERE m.project_id = ${projectId} AND m.milestone_key = x.key
+       AND m.estimate_version = ${version} AND m.status NOT IN ('confirmed', 'withdrawn')`);
+}
+
+/**
+ * Percentage stages of a draft follow its total whenever that changes. Amounts typed as a figure
+ * stay as they are, and a sent version is never touched. A schedule that no longer fits is reported
+ * at send (`assertSendable`).
+ */
+export async function resolveDraftMilestones(
+  tx: Runner,
+  projectId: string,
+  version: number,
+): Promise<void> {
+  const rows = (await tx.execute(sql`
+    SELECT m.milestone_key, m.basis, m.percent, m.agreed_amount_paise, e.total_paise
+      FROM project_estimate_milestones m
+      JOIN project_estimates e ON e.project_id = m.project_id AND e.version = m.version
+     WHERE m.project_id = ${projectId} AND m.version = ${version} AND e.status = 'draft'
+       AND m.agreed_amount_paise IS NOT NULL
+     ORDER BY m.seq`)) as unknown as {
+    milestone_key: string;
+    basis: string | null;
+    percent: string | null;
+    agreed_amount_paise: string;
+    total_paise: string;
+  }[];
+  const first = rows[0];
+  if (!first || !rows.some((m) => m.basis === 'percent')) return;
+  const { amounts_paise } = resolveMilestones(
+    rows.map((m) =>
+      m.basis === 'percent'
+        ? { basis: 'percent', percent: Number(m.percent) }
+        : { basis: 'fixed', amount_paise: Number(m.agreed_amount_paise) },
+    ),
+    Number(first.total_paise),
+  );
+  const records = rows.map((m, i) => ({ key: m.milestone_key, paise: amounts_paise[i]! }));
+  await tx.execute(sql`
+    UPDATE project_estimate_milestones m SET agreed_amount_paise = x.paise
+      FROM jsonb_to_recordset(${JSON.stringify(records)}::jsonb) AS x(key uuid, paise bigint)
+     WHERE m.project_id = ${projectId} AND m.version = ${version} AND m.milestone_key = x.key
+       AND m.basis = 'percent'`);
 }
 
 /**
  * A new draft starts from the base version's milestones, as it does from its lines, but an agreed
- * milestone carries its current date (a moved date stays moved when the change is accepted).
+ * milestone carries its current date (a moved date stays moved when the change is accepted). A stage
+ * already confirmed keeps its amount: a new total never changes it.
  */
 export async function copyMilestones(tx: Tx, projectId: string, from: number, to: number) {
   await tx.execute(sql`
     INSERT INTO project_estimate_milestones (project_id, version, seq, milestone_key, title, planned_date,
-                                             agreed_condition, agreed_amount_paise)
+                                             agreed_condition, agreed_amount_paise, basis, percent)
     SELECT e.project_id, ${to}, e.seq, e.milestone_key, e.title, coalesce(m.due_date, e.planned_date),
-           e.agreed_condition, e.agreed_amount_paise
+           e.agreed_condition,
+           CASE WHEN m.status = 'confirmed' THEN m.agreed_amount_paise ELSE e.agreed_amount_paise END,
+           CASE WHEN m.status = 'confirmed' AND e.basis = 'percent' THEN 'fixed' ELSE e.basis END,
+           CASE WHEN m.status = 'confirmed' THEN NULL ELSE e.percent END
       FROM project_estimate_milestones e
       LEFT JOIN project_milestones m
         ON m.project_id = e.project_id AND m.milestone_key = e.milestone_key AND m.status <> 'withdrawn'

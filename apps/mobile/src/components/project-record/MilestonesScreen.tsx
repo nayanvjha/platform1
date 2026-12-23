@@ -1,6 +1,6 @@
-import type { Milestone, Project } from '@tatva/contracts';
+import { unstagedLine, type Milestone, type Project } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { Banner, ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useIsOffline } from '@/lib/connection';
+import { featureOn, useFeatures } from '@/lib/features';
 import {
   firstOf,
   inr,
@@ -27,6 +28,8 @@ import { jobHeader, rememberJobHeader } from './job-header-cache';
 import { JOB } from './job-copy';
 import { MilestonePill } from './MilestoneParts';
 import { counterpartOf } from './ProjectHomeScreen';
+import { jobHref } from '@/lib/project-routes';
+import { useProjectWords } from '@/lib/project-words';
 
 type Load =
   | { kind: 'loading' }
@@ -54,6 +57,7 @@ export function MilestonesScreen({ id }: { id: string }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const offline = useIsOffline();
+  const studio = featureOn(useFeatures(), 'quotation_studio');
 
   useEffect(() => {
     let live = true;
@@ -78,14 +82,15 @@ export function MilestonesScreen({ id }: { id: string }) {
   // 104 D1: the header this session already saw, so the bar and tabs are not empty while loading.
   const cached = jobHeader(id);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
+  const words = useProjectWords();
+  const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id)));
 
   if (load.kind !== 'ready') {
     return (
       <SafeAreaView style={styles.safe}>
         <JobAppBar
           title={cached?.title ?? MILESTONE.title}
-          subtitle={cached ? jobSubtitle(cached.counterpart, cached.homeProject) : null}
+          subtitle={cached ? jobSubtitle(cached.counterpart, cached.homeProject, words) : null}
           projectId={cached ? id : null}
           onBack={back}
         />
@@ -130,6 +135,13 @@ export function MilestonesScreen({ id }: { id: string }) {
     (p.current_estimate && p.current_estimate.version === p.accepted_estimate_version
       ? p.current_estimate.total_paise
       : null);
+  const rest =
+    studio && agreed !== null
+      ? unstagedLine(
+          agreed,
+          list.flatMap((m) => (m.status === 'withdrawn' ? [] : (m.agreed_amount_paise ?? []))),
+        )
+      : null;
   const count = (s: Milestone['status']) => list.filter((m) => m.status === s).length;
   const chips = [
     count('submitted') > 0
@@ -146,7 +158,7 @@ export function MilestonesScreen({ id }: { id: string }) {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <JobAppBar
         title={p.title}
-        subtitle={jobSubtitle(name, p.home_project_name)}
+        subtitle={jobSubtitle(name, p.home_project_name, words)}
         projectId={p.id}
         onBack={back}
       />
@@ -159,6 +171,7 @@ export function MilestonesScreen({ id }: { id: string }) {
               {JOB.agreedTotal}
             </Text>
             <Text variant="title1">{inr(agreed)}</Text>
+            {rest ? <Text variant="small">{rest}</Text> : null}
           </View>
         ) : null}
         {chips.length > 0 ? (
@@ -195,11 +208,10 @@ export function MilestonesScreen({ id }: { id: string }) {
                 last={i === list.length - 1}
                 status={statusText(m, p.my_side, first)}
                 act={home && !readOnly && m.status === 'submitted'}
+                lead={i === list.findIndex((x) => x.status === 'submitted')}
                 offline={offline}
                 open={(act) =>
-                  router.push(
-                    `/record/${p.id}/milestones/${m.id}${act ? `?act=${act}` : ''}` as Href,
-                  )
+                  router.push(jobHref(p.id, ['milestones', m.id], { act: act || undefined }))
                 }
               />
             ))}
@@ -211,7 +223,7 @@ export function MilestonesScreen({ id }: { id: string }) {
               label={MILESTONE.add}
               variant="secondary"
               fullWidth={false}
-              onPress={() => router.push(`/record/${p.id}/edit` as Href)}
+              onPress={() => router.push(jobHref(p.id, ['edit']))}
             />
           </View>
         ) : null}
@@ -225,13 +237,14 @@ export function MilestonesScreen({ id }: { id: string }) {
   );
 }
 
-/** One stage of the timeline: a dot on the rail, then a card with the facts and, when it waits on
+/** One stage of the timeline: a dot on the rail, then the facts on the page and, when it waits on
  * the homeowner, Raise an issue and Confirm. */
 function MilestoneRow({
   m,
   status,
   last,
   act,
+  lead,
   offline,
   open,
 }: {
@@ -239,6 +252,8 @@ function MilestoneRow({
   status: string;
   last: boolean;
   act: boolean;
+  /** Only the first milestone that waits has the filled Confirm. */
+  lead: boolean;
   offline: boolean;
   open: (act?: 'confirm' | 'issue') => void;
 }) {
@@ -272,7 +287,7 @@ function MilestoneRow({
         </View>
         {last ? null : <View style={styles.line} />}
       </View>
-      <View style={styles.cardWrap}>
+      <View style={[styles.cardWrap, last && styles.cardLast]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${m.title}. ${facts.join('. ')}`}
@@ -324,6 +339,7 @@ function MilestoneRow({
               <View style={styles.flex}>
                 <Button
                   label={JOB.confirm}
+                  variant={lead ? 'primary' : 'secondary'}
                   size="md"
                   disabled={offline}
                   onPress={() => open('confirm')}
@@ -343,7 +359,7 @@ function MilestoneRow({
   );
 }
 
-/** Loading (104): blocks shaped like the total, the counts and three milestone cards. */
+/** Loading (104): blocks shaped like the total, the counts and three milestones. */
 function MilestonesSkeleton() {
   const bone = (w: `${number}%`, h: number) => (
     <View style={[styles.bone, { width: w, height: h }]} />
@@ -370,7 +386,7 @@ function MilestonesSkeleton() {
               <View style={styles.dot} />
               {i < 2 ? <View style={styles.line} /> : null}
             </View>
-            <View style={styles.cardWrap}>
+            <View style={[styles.cardWrap, i === 2 && styles.cardLast]}>
               <View style={styles.card}>
                 <View style={styles.rowTop}>
                   {bone('55%', space[16])}
@@ -440,14 +456,17 @@ const styles = StyleSheet.create({
     backgroundColor: color.borderSubtle,
     marginVertical: space[4],
   },
-  cardWrap: { flex: 1, minWidth: 0, marginBottom: space[16] },
+  cardWrap: {
+    flex: 1,
+    minWidth: 0,
+    paddingBottom: space[16],
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.borderSubtle,
+  },
+  cardLast: { borderBottomWidth: 0 },
   card: {
     gap: space[4],
-    padding: space[16],
-    borderRadius: radius.card,
-    borderWidth: size.hairline,
-    borderColor: color.borderSubtle,
-    backgroundColor: color.surfaceCard,
+    paddingTop: space[16],
   },
   pressed: { backgroundColor: color.bgSunken },
   rowTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },

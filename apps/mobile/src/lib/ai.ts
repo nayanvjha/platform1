@@ -1,6 +1,7 @@
 import {
   AI_TERMINAL_STATUSES,
   AiAllowance,
+  AiMemberUsage,
   AiRun,
   AiRunList,
   AiRunOutput,
@@ -67,6 +68,8 @@ export const aiApi = {
   /** Always answers, with `enabled: false` while the flag is off (21/08 C.3). */
   status: () => api.request('/ai/status', { schema: AiStatus, screenId: 'AI-01' }),
   /** AI-10: the member's own allowance per capability (`GET /ai/allowance`). */
+  /** AI-10: recent runs with what each used, and the typical time (404 while switched off). */
+  usage: () => api.request('/ai/usage', { schema: AiMemberUsage }),
   allowance: () => api.request('/ai/allowance', { schema: AiAllowance }),
   runs: (q: AiRunsQuery = {}) => api.request(runsPath(q), { schema: AiRunList, screenId: 'AI-10' }),
   run: (id: string) => api.request(`/ai/runs/${enc(id)}`, { schema: AiRun }),
@@ -347,6 +350,28 @@ export async function loadAiAllowance(now = Date.now()): Promise<AllowanceLoad> 
       ? { kind: 'ready', allowance: copy.value, savedAt: copy.savedAt }
       : { kind: 'failed' };
   }
+}
+
+/**
+ * AI-10 (FR-8): how long a picture usually takes, read once while `enabled`; null until the server
+ * has enough runs to say. Never a countdown.
+ */
+export function useTypicalSeconds(enabled: boolean): number | null {
+  const [seconds, setSeconds] = useState<number | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    aiApi.usage().then(
+      (u) =>
+        active &&
+        setSeconds(u.typical.find((x) => x.capability === 'room_redesign')?.seconds ?? null),
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [enabled]);
+  return enabled ? seconds : null;
 }
 
 /** AI-10: the allowance while `enabled` (the `mvx_ai_allowance` switch); null until read or off. */

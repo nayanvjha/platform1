@@ -1,3 +1,4 @@
+import { PLAN_NOT_CHECKED } from '@tatva/contracts';
 import type { PlanFurniture, PlanScene } from '@tatva/contracts';
 import { PlanScene as PlanSceneSchema } from '@tatva/contracts';
 import { createTempDatabase } from '@tatva/db/testing';
@@ -138,6 +139,17 @@ const spec = (scene: PlanScene, over: Partial<PlanSheetsSpec> = {}): PlanSheetsS
 // Pure renderer
 
 describe('renderPlanSheets (pure)', () => {
+  it('PS-05: every sheet notes the level hint, the version and what was not checked', async () => {
+    const r = await renderPlanSheets(
+      spec(ground(), { outputLevelHint: 'A hint line.', version: 7 }),
+      loadFonts(),
+    );
+    for (const d of r.drawn) {
+      expect(d.texts).toContain('A hint line.');
+      expect(d.texts).toContain(`Plan version 7. ${PLAN_NOT_CHECKED}`);
+    }
+  });
+
   it('gives one plan sheet per level and a schedules sheet, in A4 and A3', async () => {
     for (const paper of ['A4', 'A3'] as const) {
       const one = await renderPlanSheets(spec(ground(), { paper }), loadFonts());
@@ -432,6 +444,28 @@ const rowOf = async (id: string) =>
   )[0];
 
 describe('runPlanSheets (J-39)', () => {
+  it('PS-05: a plan over an uncalibrated image prints "not measured" on its sheets', async () => {
+    const scene = applyPlanCommand(ground(), {
+      type: 'set_underlay',
+      underlay: {
+        file_name: 'plan.png',
+        width_px: 1_000,
+        height_px: 800,
+        mm_per_px: 10,
+        calibrated: false,
+        opacity: 0.6,
+      },
+    });
+    const id = await exportFor(await savedPlan(scene));
+    let drawn: PlanSheetsResult | undefined;
+    await runPlanSheets({ sql: temp.sql, storage, onRendered: (r) => (drawn = r) }, id);
+    expect(drawn!.drawn[0]!.texts).toContain(
+      'Status ladder step: Rule checked. Output level: Level 2: Sizes not measured.',
+    );
+    expect(drawn!.drawn[0]!.texts).toContain(`Plan version 1. ${PLAN_NOT_CHECKED}`);
+    await temp.sql`DELETE FROM plan_exports WHERE id = ${id}`;
+  });
+
   it('walks the real stages, stores a private plan_export file and marks the row ready', async () => {
     const planId = await savedPlan(twoLevels());
     const id = await exportFor(planId);
@@ -481,7 +515,9 @@ describe('runPlanSheets (J-39)', () => {
       SELECT output_level FROM plan_exports WHERE id = ${id}`;
     expect(lv!.output_level).toBe(2);
     // AC-03: a reviewed status with no professional approval recorded is capped at level 3.
-    expect(await planVersionLevel(temp.sql, planId, 1, 'professionally_reviewed')).toEqual({
+    expect(
+      await planVersionLevel(temp.sql, planId, 1, 'professionally_reviewed', ground()),
+    ).toEqual({
       output_level: 3,
       output_level_reason: 'No professional approval recorded',
     });

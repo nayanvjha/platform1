@@ -26,7 +26,7 @@ export function ProductRail({
   if (cards.length === 0) return null;
   return (
     <View style={styles.section} testID={testID}>
-      <Text variant="title3" accessibilityRole="header">
+      <Text variant="title2" accessibilityRole="header">
         {title}
       </Text>
       <Text variant="small" tone="secondary">

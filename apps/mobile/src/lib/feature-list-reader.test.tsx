@@ -40,7 +40,7 @@ it('names every newer shape it reads: without the word the server leaves the fie
     expect.arrayContaining([CLIENT_FEATURE.jobPhoto, CLIENT_FEATURE.personTrade]),
   );
   expect(APP_JOB_FIELDS).toContain('agreed_total_paise');
-  // The server reads at most 300 characters and 20 words of the list.
-  expect(CLIENT_FEATURES.length).toBeLessThan(300);
-  expect(CLIENT_FEATURES.split(',').length).toBeLessThanOrEqual(20);
+  // The server reads at most 800 characters and 40 words of the list.
+  expect(CLIENT_FEATURES.length).toBeLessThan(800);
+  expect(CLIENT_FEATURES.split(',').length).toBeLessThanOrEqual(40);
 });

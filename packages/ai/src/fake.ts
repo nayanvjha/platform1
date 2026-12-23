@@ -856,7 +856,11 @@ export class FakeAdapter implements AiProvider {
       for (let p = 0; p < width * height; p++) alpha[p] = decoded.rgba[p * 4 + 3]!;
     }
     return Array.from({ length: req.concepts }, (_, i) => {
-      const colour = conceptColour(digest, i);
+      // AI-06: a surface instruction names its colour ("colour #1e5a46."), and the fake paints it.
+      const asked = /, colour #([0-9a-f]{6})\./.exec(req.instruction)?.[1];
+      const colour: [number, number, number] = asked
+        ? ([0, 2, 4].map((k) => parseInt(asked.slice(k, k + 2), 16)) as [number, number, number])
+        : conceptColour(digest, i);
       if (!alpha) {
         return {
           bytes: solidPng(width, height, colour),

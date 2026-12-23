@@ -15,6 +15,7 @@ import { Text } from '@/components/Text';
 import { usePublicRead } from '@/lib/discovery';
 import { formatDay } from '@/lib/dates';
 import { useFeatures } from '@/lib/features';
+import { usePortfolioWords } from '@/lib/portfolio-words';
 import { cardOf, completenessOn, fetchPreview } from '@/lib/pro-completeness';
 import { color, space } from '@/theme';
 
@@ -29,6 +30,7 @@ export default function PreviewAsClient() {
   const on = completenessOn(useFeatures());
   const offline = useOffline();
   const toast = useToast();
+  const w = usePortfolioWords();
   const read = usePublicRead(on ? 'pro-preview:me' : null, fetchPreview, ProfessionalPreview);
   const [bioOpen, setBioOpen] = useState(false);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/pro/completeness'));
@@ -165,7 +167,7 @@ export default function PreviewAsClient() {
                       pathname: '/professionals/[slug]/work/[projectId]',
                       params: { slug: p.slug, projectId: project.id, from: 'H-32' },
                     })
-                  : toast('Clients can open your projects once your profile is listed.')
+                  : toast(w('Clients can open your projects once your profile is listed.'))
               }
             />
           ) : (

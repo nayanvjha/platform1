@@ -1,4 +1,9 @@
-import { PortfolioProjectPublic, type PublicProjectImage } from '@tatva/contracts';
+import {
+  HomeStoryState,
+  PortfolioProjectPublic,
+  type AskControl,
+  type PublicProjectImage,
+} from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
 import { Icon } from '@tatva/icons/native';
@@ -16,8 +21,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
+import { answersPublic, communityFollowsApi, followsOn } from '@/lib/community-follows';
+import { consultationOn } from '@/lib/consultation';
 import { formatDay, formatTime } from '@/lib/dates';
+import { featureOn, useFeatures } from '@/lib/features';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
+import { DoneOnTatva } from './DoneOnTatva';
 import { discoverHref } from '@/lib/nav-v3';
 import { onSafetyChange } from '@/lib/safety';
 import { signInFlow } from '@/lib/sign-in-flow';
@@ -28,6 +37,10 @@ import { Button } from '../Button';
 import { Avatar, SampleTag, VerifiedBadge } from '../Display';
 import { ImageViewer, type ViewerImage } from '../ImageViewer';
 import { useSaveToBoard } from '../canvas/SaveToBoard';
+import { AskSheet, openConsultation, type AskPhoto } from '../community/AskSheet';
+import { FollowButton } from '../community/Follow';
+import { HOMES } from '../community/homes-copy';
+import { StoryPhotos } from '../community/StoryPhotos';
 import { Bone, Bones } from '../pro/parts';
 import { AFTER, MENU } from '../safety/copy';
 import { OverflowMenu } from '../safety/OverflowMenu';
@@ -38,6 +51,7 @@ import { ContactBar, type ContactState } from './ContactBar';
 import { firstName as firstOf, PROFILE, PROJECT } from './copy';
 import { useMessageAction } from './MessageAction';
 import { PairToggle, type PairSide } from './PairToggle';
+import { portfolioWorkHref } from '@/lib/project-routes';
 
 const SCREEN = 'H-34';
 
@@ -128,6 +142,10 @@ function Photo({
  * toggle, the AI declaration in words, and the professional strip. A tap opens the viewer at that
  * photo; `image` opens it at a given photo (A2 C-02). The owner sees no Message action. Every
  * cause of "not available" reads the same; the reason is never shown.
+ *
+ * PT-09: while `mvx_community_follows` is on this is also the home story page. The photos sit in a
+ * fixed grid with Follow, Save and, per photo, the one control the server picked. A switch that is
+ * off, or a story the server does not have, leaves the page exactly as it was.
  */
 export function ProjectScreen({
   id,
@@ -159,15 +177,17 @@ export function ProjectScreen({
   const name = p?.professional.display_name ?? '';
   const first = firstOf(name);
   const profilePath = `/professionals/${p?.professional.slug ?? slug ?? ''}`;
-  const { onMessage, dialogs } = useMessageAction(
+  const { onMessage, askAbout, dialogs } = useMessageAction(
     first,
-    slug ? `${profilePath}/work/${id}` : `/projects/${id}`,
+    slug ? `${profilePath}/work/${id}` : portfolioWorkHref(id),
     { slug: p?.professional.slug ?? slug ?? null },
   );
 
   // C-04 from the viewer while `features.boards` is on (MB-3, OD-18); a guest signs in first.
+  const features = useFeatures();
+  const lookOn = featureOn(features, 'mvx_look_search');
   const flags = useAppFlags();
-  const saver = useSaveToBoard(slug ? `${profilePath}/work/${id}` : `/projects/${id}`);
+  const saver = useSaveToBoard(slug ? `${profilePath}/work/${id}` : portfolioWorkHref(id));
 
   // A-22 from the bar's overflow and the viewer (SAFETY-001): never on one's own project.
   const safety = useBlockReport('H-34');
@@ -177,7 +197,10 @@ export function ProjectScreen({
   const report = (request: BlockReportRequest) => {
     if (!me) {
       // A guest signs in first and comes back here (AUTH-014, trust-safety 176).
-      signInFlow.startGated(AFTER.signIn, slug ? `${profilePath}/work/${id}` : `/projects/${id}`);
+      signInFlow.startGated(
+        AFTER.signIn,
+        slug ? `${profilePath}/work/${id}` : portfolioWorkHref(id),
+      );
       router.push('/sign-in');
       return;
     }
@@ -195,6 +218,31 @@ export function ProjectScreen({
       report: { target_type: 'portfolio_project', target_id: p.id },
       block: { professional_id: p.professional.id },
     });
+  };
+
+  // PT-09: the caller's own state on this home. Kept per account: a guest's answer is not a member's.
+  const storyRead = usePublicRead(
+    followsOn(features) ? `home-story:${me?.id ?? 'guest'}:${id}` : null,
+    () => communityFollowsApi.homeState(id),
+    HomeStoryState,
+  );
+  const story = storyRead.data;
+  // The photos wait for the answer, so the page never swaps one layout for the other.
+  const storyPending = followsOn(features) && !story && storyRead.status === 'loading';
+  const [asking, setAsking] = useState<AskPhoto | null>(null);
+  /** The server refused a question since the page was read (`QUESTIONS_CLOSED`). */
+  const [askClosed, setAskClosed] = useState(false);
+  const consult = consultationOn(features);
+  const picked: AskControl = !story || own ? 'none' : askClosed ? 'consultation' : story.ask;
+  // The consultation request is a screen of its own switch; without it there is nothing to open.
+  const ask: AskControl = picked === 'consultation' && !consult ? 'none' : picked;
+  const askPhoto = (img: PublicProjectImage, alt: string) => {
+    if (!me) {
+      signInFlow.startGated(HOMES.signInAsk, `${profilePath}/work/${id}`);
+      router.push('/sign-in');
+      return;
+    }
+    setAsking({ id: img.id, url: img.url, alt });
   };
 
   const cover = p ? (p.images.find((i) => i.id === p.cover_image_id) ?? p.images[0] ?? null) : null;
@@ -366,7 +414,7 @@ export function ProjectScreen({
           </Bones>
         ) : (
           <>
-            {cover ? (
+            {cover && !(story && total === 1) ? (
               <Pressable
                 accessibilityRole="imagebutton"
                 accessibilityLabel={altOf(cover, 1)}
@@ -401,6 +449,7 @@ export function ProjectScreen({
                   </View>
                 ))}
               </View>
+              <DoneOnTatva projectId={p.id} />
               {p.ai_edited ? (
                 <View style={styles.ai}>
                   <Icon name="status-info" size={size.iconSm} color={color.infoText} />
@@ -415,7 +464,55 @@ export function ProjectScreen({
                   {`Last updated ${formatTime(read.loadedAt)}`}
                 </Text>
               ) : null}
-              {positions.map((pos, i) => {
+              {story ? (
+                <View style={styles.storyActions}>
+                  {story.can_follow && !own ? (
+                    <FollowButton
+                      professional={story.professional}
+                      following={story.following}
+                      returnTo={`${profilePath}/work/${id}`}
+                      onChange={storyRead.retry}
+                    />
+                  ) : null}
+                  {flags.boards && cover ? (
+                    <Button
+                      label={HOMES.save}
+                      icon={saver.saved.has(cover.id) ? 'saved' : 'save'}
+                      variant="secondary"
+                      size="md"
+                      fullWidth={false}
+                      onPress={() =>
+                        saver.open({ portfolioImageId: cover.id, roomType: p.room_type })
+                      }
+                    />
+                  ) : null}
+                </View>
+              ) : null}
+              {story ? (
+                <StoryPhotos
+                  images={p.images}
+                  title={p.title}
+                  ask={ask}
+                  answers={answersPublic(features)}
+                  offline={offline}
+                  onOpen={(img) =>
+                    setViewer(
+                      Math.max(
+                        0,
+                        positions.findIndex((pos) =>
+                          [pos.single?.id, pos.pair?.before.id, pos.pair?.after.id].includes(
+                            img.id,
+                          ),
+                        ),
+                      ),
+                    )
+                  }
+                  onAsk={askPhoto}
+                  onConsult={() => openConsultation(p.professional.slug)}
+                  onReport={own ? undefined : report}
+                />
+              ) : null}
+              {(story || storyPending ? [] : positions).map((pos, i) => {
                 if (pos.single && pos.single.id === cover?.id) return null;
                 if (pos.single)
                   return (
@@ -513,6 +610,22 @@ export function ProjectScreen({
               }
             : undefined
         }
+        onAsk={
+          // One ask for one photo: the server's choice for the home first, the older one otherwise.
+          p && ask === 'ask' && !offline
+            ? (i) => {
+                const img = imageAt(i);
+                setViewer(null);
+                if (img) askPhoto(img, altOf(img, i + 1));
+              }
+            : p && ask === 'none' && lookOn && !own && !offline && contact !== 'blocked'
+              ? (i) => {
+                  const img = imageAt(i);
+                  setViewer(null);
+                  if (img) askAbout(`source=idea&image=${img.id}`);
+                }
+              : undefined
+        }
         isSaved={(i) => saver.saved.has(imageAt(i)?.id ?? '')}
         onReport={
           p && !own
@@ -543,6 +656,14 @@ export function ProjectScreen({
       />
       {safety.sheet}
       {saver.sheet}
+      {story ? (
+        <AskSheet
+          photo={asking}
+          professional={story.professional}
+          onClose={() => setAsking(null)}
+          onClosed={() => setAskClosed(true)}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -582,6 +703,8 @@ const styles = StyleSheet.create({
   },
   aiText: { color: color.infoText, flexShrink: 1 },
   block: { gap: space[8], paddingBottom: space[12] },
+  // Wraps, so large text puts Save under Follow instead of cutting either.
+  storyActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   photo: {
     width: '100%',
     borderRadius: radius.img,

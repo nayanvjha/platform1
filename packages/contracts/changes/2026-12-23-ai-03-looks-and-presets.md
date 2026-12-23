@@ -1,0 +1,2 @@
+- `looks.ts` (AI-03): the looks gallery (`allLooks`, `lookOf`, `firstLooks`), the room presets as both apps apply them (`applyRoomPreset`, moved from the phone) and their copy. `gridCovered` in `workspace-mask.ts`. No route or answer changed.
+- `POST /workspace/projects/{id}/edits` refuses a selection over a religious item with `VALIDATION_FAILED`, rule `sacred_object`, while `mvx_ai_looks` is on.

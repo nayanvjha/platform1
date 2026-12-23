@@ -19,6 +19,7 @@ import {
   type SelectionItem,
   TRUSTED_SOURCES,
   wallGeoms,
+  isUnscaled,
 } from '@tatva/design';
 import type { Units } from './format';
 
@@ -449,12 +450,16 @@ export function thingHeading(
   plan: PlanScene,
   item: SelectedThing,
   units: Units,
+  /** PS-02: a level never scaled shows no size. */
+  scaleGate = false,
 ): { name: string; detail: string | null } | null {
   if (item.kind === 'room') {
     const room = plan.rooms.find((r) => r.id === item.id);
     if (!room) return null;
     const g = analysePlan(plan, room.level_id).rooms.find((r) => r.room.id === room.id);
     if (!g?.polygon) return { name: room.name, detail: null };
+    if (scaleGate && isUnscaled(plan, room.level_id))
+      return { name: room.name, detail: 'Not scaled yet' };
     const xs = g.polygon.map((p) => p.x);
     const ys = g.polygon.map((p) => p.y);
     return {

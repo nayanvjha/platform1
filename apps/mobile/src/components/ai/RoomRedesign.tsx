@@ -106,6 +106,7 @@ function RedesignSetup({
       : null;
   const [styles_, setStyles] = useState<Style[] | null>(null);
   const [styleId, setStyleId] = useState<string | null>(null);
+  const lookOn = featureOn(useFeatures(), 'mvx_look_search');
   const [budget, setBudget] = useState<RedesignBudget>('refresh');
   const [keep, setKeep] = useState<RedesignKeep[]>([]);
   const [note, setNote] = useState('');
@@ -226,6 +227,13 @@ function RedesignSetup({
             ))}
           </View>
         )}
+        {lookOn && styleId ? (
+          <Button
+            label="Find professionals for this style"
+            variant="tertiary"
+            onPress={() => router.push({ pathname: '/discover/look', params: { style: styleId } })}
+          />
+        ) : null}
       </View>
 
       <View style={s.section}>
@@ -294,7 +302,9 @@ function RedesignSetup({
 }
 
 function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string) => void }) {
-  const matching = featureState(useFeatures(), 'product_matching') !== 'off';
+  const features = useFeatures();
+  const matching = featureState(features, 'product_matching') !== 'off';
+  const lookOn = featureOn(features, 'mvx_look_search');
   const [r, setR] = useState<Redesign | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState(0);
@@ -522,6 +532,20 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
               size="sm"
               fullWidth={false}
               onPress={() => router.push(`/ai/redesign/products/${r.run.id}`)}
+            />
+          ) : null}
+          {lookOn && r.request.style_id ? (
+            <Button
+              label={REDESIGN.findPros}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={() =>
+                router.push({
+                  pathname: '/discover/look',
+                  params: { style: r.request.style_id! },
+                })
+              }
             />
           ) : null}
           {r.saved_file_id ? (

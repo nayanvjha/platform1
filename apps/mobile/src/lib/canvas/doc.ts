@@ -81,6 +81,43 @@ export function serverFilled(
   };
 }
 
+/**
+ * MB-03, MB-04: what the server just placed (saved ideas, products, a photo) joins the page as one
+ * undo step, with everything done before it still undoable. Reading the page again would lose that.
+ */
+export function serverAdded(
+  s: PhoneDoc,
+  result: { version: number; elements: readonly CanvasElement[] },
+): PhoneDoc {
+  const fresh = result.elements.filter((e) => !s.scene.has(e.id));
+  if (!fresh.length) return s;
+  const ids = new Set(fresh.map((e) => e.id));
+  const inner = (e: CanvasElement) => !!e.parent_id && ids.has(e.parent_id);
+  // Each page or group before what is on it.
+  const byId = new Map(fresh.map((e) => [e.id, e]));
+  const depth = (e: CanvasElement): number => (inner(e) ? depth(byId.get(e.parent_id!)!) + 1 : 0);
+  const ordered = [...fresh].sort((a, b) => depth(a) - depth(b));
+  const redo = scene.playable(
+    s.scene,
+    ordered.map((e): scene.SceneOp => {
+      const { version: _v, ...element } = strip(e);
+      return { op: 'create', element };
+    }),
+  );
+  if (!redo.length) return s;
+  const unsent = s.pending.length > 0 || s.sending.length > 0;
+  return {
+    ...s,
+    scene: scene.applyOps(s.scene, redo),
+    files: new Map([...s.files, ...fresh.map((e) => [e.id, e.file_id] as const)]),
+    version: unsent ? s.version : Math.max(s.version, result.version),
+    history: scene.record(s.history, {
+      undo: ordered.filter((e) => !inner(e)).map((e) => ({ op: 'delete', id: e.id })),
+      redo,
+    }),
+  };
+}
+
 /** W2.01: a step whose targets are gone applies what still can and never throws (AC-02). */
 export function undo(s: PhoneDoc): PhoneDoc {
   const u = scene.undo(s.history);
@@ -130,6 +167,23 @@ export function dropRefused(s: PhoneDoc, id: string): PhoneDoc {
   return {
     ...s,
     scene: s.scene.has(id) ? scene.applyOps(s.scene, [{ op: 'delete', id }]) : s.scene,
+    pending,
+    sending: [],
+    retries: 0,
+    status: pending.length ? 'unsaved' : 'saved',
+  };
+}
+
+/**
+ * MB-04: someone locked this item before my change to it arrived. It goes back to where the server
+ * has it, my unsent changes to it are let go, and everything else is saved as usual.
+ */
+export function dropLocked(s: PhoneDoc, theirs: CanvasElement): PhoneDoc {
+  const other = (o: CanvasOp) => o.op === 'create' || o.id !== theirs.id;
+  const pending = [...s.sending, ...s.pending].filter(other);
+  return {
+    ...s,
+    scene: s.scene.has(theirs.id) ? new Map(s.scene).set(theirs.id, strip(theirs)) : s.scene,
     pending,
     sending: [],
     retries: 0,

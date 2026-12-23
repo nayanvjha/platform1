@@ -35,6 +35,7 @@ export function SamplePill() {
 export function ProfileHeader({
   profile,
   verificationId = 'verified',
+  mark = true,
 }: {
   profile: Pick<
     ProfessionalProfile,
@@ -51,6 +52,8 @@ export function ProfileHeader({
     | 'projects'
   >;
   verificationId?: string;
+  /** Off when the verified mark already shows among the badges; the check line stays. */
+  mark?: boolean;
 }) {
   const v = profile.verification;
   const line = verifiedLine(v.checks, v.verified_at);
@@ -76,7 +79,7 @@ export function ProfileHeader({
         ) : null}
       </div>
       <div className={styles.pills}>
-        <VerifiedPill />
+        {mark ? <VerifiedPill /> : null}
         {profile.is_sample ? <SamplePill /> : null}
       </div>
       {line ? (

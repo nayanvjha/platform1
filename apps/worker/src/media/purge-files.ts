@@ -1,12 +1,14 @@
 import { keys, type Storage, type Variant } from '@tatva/storage';
 import type { Sql } from 'postgres';
+import { lockPublicCopies } from '../content/removal-restore';
 
 export const FILE_PURGE_JOB = 'j15-file-purge';
 
 /**
  * J-15 (07 §3.6.1 retention, 08 §2.7): uploads never completed are removed after 24 hours, and
- * soft-deleted files lose their objects and rows. Objects go first, so a crash leaves a row that
- * the next run retries, never an orphaned object without a row.
+ * soft-deleted files lose their objects and rows. The row delete commits only after the objects
+ * are gone, so a crash leaves a row that the next run retries, never an object without a row, and
+ * an object is never removed while its row is still pointed at.
  *
  * P6 (D-P6-10): completed portfolio uploads never attached to a project are marked deleted after
  * 24 hours (the app was closed between upload and attach), and a file's crop derivatives
@@ -38,27 +40,61 @@ export async function runFilePurge(
     WHERE (deleted_at IS NOT NULL
        OR (upload_completed_at IS NULL AND created_at < now() - interval '24 hours'))
       AND NOT EXISTS (SELECT 1 FROM portfolio_images pi WHERE pi.file_id = files.id)
+      AND NOT EXISTS (SELECT 1 FROM professional_claims pc WHERE pc.evidence_file_id = files.id)
     ORDER BY created_at
     LIMIT ${batch}`;
   let abandoned = 0;
   let deleted = 0;
   let kept = 0;
   for (const row of rows) {
-    const [still] = await sql<{ owned: boolean }[]>`
-      SELECT ai_file_is_owned_by_project(${row.id}) AS owned`;
-    if (still?.owned) {
-      await sql`UPDATE files SET deleted_at = NULL WHERE id = ${row.id}`;
-      log?.warn({ fileId: row.id, reason: 'still_referenced' }, 'file purge skipped');
-      kept += 1;
-      continue;
+    try {
+      const [still] = await sql<{ owned: boolean }[]>`
+        SELECT ai_file_is_owned_by_project(${row.id}) AS owned`;
+      if (still?.owned) {
+        await sql`UPDATE files SET deleted_at = NULL WHERE id = ${row.id}`;
+        log?.warn({ fileId: row.id, reason: 'still_referenced' }, 'file purge skipped');
+        kept += 1;
+        continue;
+      }
+      await purgeOne(sql, storage, row);
+      if (row.deleted) deleted += 1;
+      else abandoned += 1;
+    } catch (err) {
+      // One row that cannot go must not hold back the rest. Ids and the error code only.
+      const code = (err as { code?: string }).code ?? 'unknown';
+      log?.warn({ fileId: row.id, code }, 'file purge failed');
     }
-    // MB-2: the WebP tile rungs go with the file too.
-    const variantKeys = (['original', 'display', 'thumb', 'w400', 'w800'] as Variant[]).map((v) =>
-      keys.variant(row.id, v),
-    );
-    const cropKeys = [row.variants?.crop_display, row.variants?.crop_thumb].filter(
-      (k): k is string => typeof k === 'string',
-    );
+  }
+  return { abandoned, deleted, unattached, kept };
+}
+
+/**
+ * Removes one file's rows and objects. The rows are deleted first inside a transaction that stays
+ * open while the objects go: a row something still points at fails before any object is touched,
+ * and a storage failure or a crash rolls the rows back for the next run.
+ */
+async function purgeOne(
+  sql: Sql,
+  storage: Storage,
+  row: { id: string; storage_key: string; variants: Record<string, string> },
+): Promise<void> {
+  // MB-2: the WebP tile rungs go with the file too.
+  const variantKeys = (['original', 'display', 'thumb', 'w400', 'w800'] as Variant[]).map((v) =>
+    keys.variant(row.id, v),
+  );
+  const cropKeys = [row.variants?.crop_display, row.variants?.crop_thumb].filter(
+    (k): k is string => typeof k === 'string',
+  );
+  await sql.begin(async (tx) => {
+    // PT-10: a restore writing this file's copies finishes first, so none outlives the file.
+    await lockPublicCopies(tx, row.id);
+    // G-10: a removed project asset (live ones keep the file through the ownership check) still
+    // points at the file with RESTRICT, so its row goes first.
+    await tx`DELETE FROM project_assets WHERE file_id = ${row.id} AND deleted_at IS NOT NULL`;
+    // G-13: removed canvas elements still point at their picture with RESTRICT too.
+    await tx`DELETE FROM canvas_elements WHERE file_id = ${row.id} AND deleted_at IS NOT NULL`;
+    // A file still referenced (cover) loses the reference first (FK ON DELETE SET NULL).
+    await tx`DELETE FROM files WHERE id = ${row.id}`;
     for (const key of new Set([
       keys.incoming(row.id),
       row.storage_key,
@@ -68,17 +104,7 @@ export async function runFilePurge(
       await storage.remove(key);
       await storage.remove(key, 'media');
     }
-    // G-10: a removed project asset (live ones keep the file through the guard above) still points
-    // at the file with RESTRICT, so its row goes first.
-    await sql`DELETE FROM project_assets WHERE file_id = ${row.id} AND deleted_at IS NOT NULL`;
-    // G-13: removed canvas elements still point at their picture with RESTRICT too.
-    await sql`DELETE FROM canvas_elements WHERE file_id = ${row.id} AND deleted_at IS NOT NULL`;
-    // A file still referenced (cover) loses the reference first (FK ON DELETE SET NULL).
-    await sql`DELETE FROM files WHERE id = ${row.id}`;
-    if (row.deleted) deleted += 1;
-    else abandoned += 1;
-  }
-  return { abandoned, deleted, unattached, kept };
+  });
 }
 
 /**
@@ -105,7 +131,7 @@ async function markUnattachedPortfolio(sql: Sql, batch: number): Promise<number>
   });
 }
 
-/** Completed verification uploads older than 24 hours that no document (front or back) uses. */
+/** Completed verification uploads older than 24 hours that no document or claim uses. */
 async function markUnusedVerification(sql: Sql, batch: number): Promise<number> {
   return sql.begin(async (tx) => {
     const candidates = await tx<{ id: string }[]>`
@@ -114,6 +140,7 @@ async function markUnusedVerification(sql: Sql, batch: number): Promise<number> 
         AND created_at < now() - interval '24 hours'
         AND NOT EXISTS (SELECT 1 FROM verification_documents d
                          WHERE d.file_id = files.id OR d.back_file_id = files.id)
+        AND NOT EXISTS (SELECT 1 FROM professional_claims pc WHERE pc.evidence_file_id = files.id)
       ORDER BY created_at
       LIMIT ${batch}
       FOR UPDATE SKIP LOCKED`;
@@ -122,7 +149,9 @@ async function markUnusedVerification(sql: Sql, batch: number): Promise<number> 
       UPDATE files SET deleted_at = now()
       WHERE id IN ${tx(candidates.map((c) => c.id))}
         AND NOT EXISTS (SELECT 1 FROM verification_documents d
-                         WHERE d.file_id = files.id OR d.back_file_id = files.id)`;
+                         WHERE d.file_id = files.id OR d.back_file_id = files.id)
+        AND NOT EXISTS (SELECT 1 FROM professional_claims pc
+                         WHERE pc.evidence_file_id = files.id)`;
     return marked.count;
   });
 }

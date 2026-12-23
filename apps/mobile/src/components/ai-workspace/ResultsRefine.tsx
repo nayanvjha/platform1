@@ -34,7 +34,8 @@ export function ResultsRefine({
     onPress: () => void;
     busy: boolean;
     disabled: boolean;
-    failed: boolean;
+    /** Why the last press made no picture, in words; null while there is nothing to say. */
+    failed: string | null;
     /** The cost line with the designs left ("This uses 1 design. 19 of 20 designs left."). */
     cost: string;
   };
@@ -50,7 +51,7 @@ export function ResultsRefine({
         <View style={s.ask} testID="ws-another-look-confirm" accessibilityLiveRegion="polite">
           <WsText variant="label">{PROPOSAL_COPY.anotherLookTitle}</WsText>
           <WsText variant="body">{PROPOSAL_COPY.anotherLookBody}</WsText>
-          <WsText variant="small" testID="ws-another-look-cost">
+          <WsText variant="small" tone="secondary" testID="ws-another-look-cost">
             {anotherLook.cost}
           </WsText>
           <WsButton
@@ -71,6 +72,7 @@ export function ResultsRefine({
           label={RESULTS_COPY.anotherLook}
           hint={RESULTS_COPY.anotherLookHint}
           variant="secondary"
+          small
           busy={anotherLook.busy}
           disabled={anotherLook.disabled}
           testID="ws-another-look"
@@ -78,9 +80,11 @@ export function ResultsRefine({
         />
       )}
       {anotherLook.failed ? (
-        <WsText variant="small" tone="danger" testID="ws-another-look-failed">
-          {RESULTS_COPY.anotherLookFailed}
-        </WsText>
+        <View accessibilityRole="alert" accessibilityLiveRegion="polite">
+          <WsText variant="small" tone="danger" testID="ws-another-look-failed">
+            {anotherLook.failed}
+          </WsText>
+        </View>
       ) : null}
     </View>
   );
@@ -91,7 +95,7 @@ const s = StyleSheet.create({
   // The confirm card: semantic surface, border and radius only (blueprint 09).
   ask: {
     gap: space[8],
-    padding: space[12],
+    padding: space[16],
     borderRadius: radius.card,
     borderWidth: size.hairline,
     borderColor: c.borderSubtle,

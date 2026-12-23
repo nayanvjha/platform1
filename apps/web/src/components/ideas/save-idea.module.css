@@ -6,6 +6,9 @@
 }
 
 .open {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
   color: var(--tv-text-primary);
 }
 
@@ -42,7 +45,7 @@
 }
 
 .chip {
-  min-height: 2.75rem;
+  min-height: var(--tv-target-min);
   padding: 0 var(--tv-space-12);
   border: var(--tv-border-width-hairline) solid var(--tv-border-default);
   border-radius: var(--tv-radius-ctl);
@@ -52,6 +55,12 @@
 }
 
 .chip[aria-pressed='true'] {
-  border-color: var(--tv-border-strong);
-  background: var(--tv-bg-subtle);
+  border-color: var(--tv-action-selected-bg);
+  background: var(--tv-action-selected-bg);
+  color: var(--tv-action-selected-text);
+}
+
+/* The live line for save results takes no room until it says something. */
+.said:empty {
+  position: absolute;
 }

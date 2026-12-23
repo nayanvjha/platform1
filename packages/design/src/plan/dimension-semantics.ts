@@ -2,7 +2,7 @@ import type { PlanScene } from '@tatva/contracts';
 import { formatMm } from '../units';
 import { analysePlan } from './analyse';
 import { wallFaces } from './faces';
-import { isUnscaled } from './model';
+import { isUnscaled, NOT_SCALED_WORDS } from './model';
 
 /**
  * PS-02 (FR-5 to FR-8): one named meaning for every length a member reads. Walls are stored on
@@ -129,7 +129,7 @@ export function lengthWords(
   basis: DimensionBasis = 'centre_line',
   imperial = false,
 ): string {
-  if (isUnscaled(plan, levelId)) return 'not scaled';
+  if (isUnscaled(plan, levelId)) return NOT_SCALED_WORDS;
   const n = formatMm(mm, imperial);
   return basis === 'centre_line' ? n : `${n} ${BASIS_WORDS[basis]}`;
 }

@@ -1,0 +1,41 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary {
+  cursor: pointer;
+  padding: var(--tv-space-12) 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-8) 0 var(--tv-space-4);
+  color: var(--tv-text-secondary);
+}
+
+.body p,
+.body dl,
+.body dd {
+  margin: 0;
+}
+
+.body dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--tv-space-16);
+}
+
+.body dd {
+  color: var(--tv-text-primary);
+}
+
+.card {
+  color: var(--tv-text-secondary);
+}

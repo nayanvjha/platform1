@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { enquiryShareApi } from '@/lib/enquiry-share';
+import { featureOn, useFeatures } from '@/lib/features';
 import { planUnits, roomRows } from '@/lib/plan-view-model';
 import { space } from '@/theme';
 import { FilterChip, Tabs } from '../Display';
@@ -81,9 +82,10 @@ function ReceivedPlan({ plan: shared }: { plan: ConversationPlan }) {
   const [levelId, setLevelId] = useState(levels[0]!.id);
   const [tab, setTab] = useState<Tab>('plan');
   const [selected, setSelected] = useState<string | null>(null);
+  const scaleGate = featureOn(useFeatures(), 'mvx_plan_scale_gate');
   const rows = useMemo(
-    () => roomRows(plan, planUnits(plan), []).filter((r) => r.level_id === levelId),
-    [plan, levelId],
+    () => roomRows(plan, planUnits(plan), [], { scaleGate }).filter((r) => r.level_id === levelId),
+    [plan, levelId, scaleGate],
   );
   return (
     <PushedScreen title={shared.title}>

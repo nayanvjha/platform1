@@ -16,7 +16,7 @@ import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { paiseFrom } from '@/lib/pro-tools';
 import { inr } from '@/lib/project-record';
-import { color, radius, size, space, type Tone } from '@/theme';
+import { color, size, space, type Tone } from '@/theme';
 import { isoFromParts, todayIst } from './milestone-api';
 import { dateInWords, MILESTONE, MONTH_NAMES } from './milestone-copy';
 
@@ -122,7 +122,7 @@ export function DateField({
   );
 }
 
-/** One agreed milestone in a card row: stage, title, date in words, condition, agreed amount. */
+/** One agreed milestone as a row: stage, title, date in words, condition, agreed amount. */
 export function MilestoneTermRow({
   m,
   index,
@@ -166,7 +166,7 @@ export function MilestoneTerms({ milestones }: { milestones: readonly EstimateMi
   if (milestones.length === 0) return null;
   return (
     <View style={styles.section} testID="milestone-terms">
-      <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
+      <Text variant="title3" accessibilityRole="header">
         {MILESTONE.section}
       </Text>
       <View style={styles.card}>
@@ -299,13 +299,11 @@ const styles = StyleSheet.create({
   dateYear: { flexGrow: 0, flexBasis: space[80] + space[8], minWidth: space[80] + space[8] },
   section: { gap: space[8], marginTop: space[16] },
   card: {
-    backgroundColor: color.surfaceCard,
-    borderWidth: size.hairline,
+    borderTopWidth: size.hairline,
+    borderBottomWidth: size.hairline,
     borderColor: color.borderSubtle,
-    borderRadius: radius.card,
-    overflow: 'hidden',
   },
-  row: { gap: space[2], paddingVertical: space[12], paddingHorizontal: space[16] },
+  row: { gap: space[2], paddingVertical: space[12] },
   rowEdge: { borderTopWidth: size.hairline, borderTopColor: color.borderSubtle },
   amountRow: { flexDirection: 'row', gap: space[12], marginTop: space[4] },
   body: { gap: space[16] },

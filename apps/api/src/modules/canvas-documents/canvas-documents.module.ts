@@ -14,9 +14,15 @@ import { BoardToPlanService } from './board-to-plan.service';
 import { PlansModule } from '../plans/plans.module';
 import { CanvasCollabController } from './canvas-collab.controller';
 import { CanvasCollabService } from './canvas-collab.service';
+import { CanvasCutoutController } from './canvas-cutout.controller';
+import { CanvasCutoutService } from './canvas-cutout.service';
 import { CanvasDocumentsController } from './canvas-documents.controller';
 import { CanvasDocumentsService } from './canvas-documents.service';
 import { CanvasExportsService } from './canvas-exports.service';
+import { CanvasNotesService } from './canvas-notes.service';
+import { CanvasPaletteService } from './canvas-palette.service';
+import { CanvasPeopleController } from './canvas-people.controller';
+import { CanvasPeopleService } from './canvas-people.service';
 import { CanvasProductsService } from './canvas-products.service';
 import { CanvasPasteService } from './canvas-paste.service';
 import { CanvasTemplatesAdminController } from './canvas-templates-admin.controller';
@@ -37,6 +43,8 @@ import { RealtimeService } from './realtime.service';
   controllers: [
     CanvasDocumentsController,
     CanvasCollabController,
+    CanvasCutoutController,
+    CanvasPeopleController,
     RealtimeController,
     BoardBriefController,
     BoardAssistController,
@@ -52,8 +60,12 @@ import { RealtimeService } from './realtime.service';
     BoardToPlanService,
     CanvasDocumentsService,
     CanvasCollabService,
+    CanvasCutoutService,
     CanvasExportsService,
+    CanvasPaletteService,
     CanvasPasteService,
+    CanvasNotesService,
+    CanvasPeopleService,
     BoardAssistService,
     CanvasProductsService,
     CanvasTemplatesService,

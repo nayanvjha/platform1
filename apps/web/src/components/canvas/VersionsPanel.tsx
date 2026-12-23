@@ -25,7 +25,7 @@ const fire =
  * back to that version as a new version, and nothing in the history is lost.
  */
 export const RESTORE_WORDS =
-  'The canvas will look as it did then. This is saved as a new version, so nothing is lost.';
+  'The moodboard will look as it did then. This is saved as a new version, so nothing is lost.';
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', {

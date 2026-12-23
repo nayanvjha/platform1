@@ -1,5 +1,12 @@
-import { render, screen } from '@testing-library/react-native';
-import type { WorkspaceSettings, WorkspaceStyleItem } from '@tatva/contracts';
+import { fireEvent, screen, within } from '@testing-library/react-native';
+import {
+  workspaceRoomTypeList,
+  type StyleSlug,
+  type WorkspaceSettings,
+  type WorkspaceStyleItem,
+} from '@tatva/contracts';
+import { SettingsPanel } from '@/components/ai-workspace/SettingsPanel';
+import { show } from '@/lib/testing/fixtures';
 import {
   LOOKS_COPY,
   applyRoomPreset,
@@ -7,6 +14,7 @@ import {
   presetFor,
   roomPhrase,
 } from '@/components/ai-workspace/room-presets';
+import { editRefusalOf } from '@/components/ai-workspace/edit-model';
 import { StylePicker } from '@/components/ai-workspace/StylePicker';
 
 // AI-03 (FR-1, FR-3 to FR-5, FR-10): presets from the bundled list (so they work offline), the
@@ -85,35 +93,134 @@ describe('AI-03 looks order', () => {
   });
 });
 
-describe('AI-03 StylePicker with looks', () => {
-  const load = { state: 'ready' as const, items: STYLES, auto: null };
-
-  it('marks early looks in words and in the accessible name', () => {
-    render(
+describe('AI-03 looks in a design (FR-1, FR-2)', () => {
+  const onChange = jest.fn();
+  const picker = (over: object = {}, tested: StyleSlug[] | undefined = ['japandi']) =>
+    show(
       <StylePicker
-        styleLoad={load}
+        styleLoad={{ state: 'ready', items: STYLES, auto: null }}
         value={null}
-        onChange={() => undefined}
+        onChange={onChange}
         disabled={false}
         readingDone
-        tested={['japandi']}
+        {...(tested ? { tested } : {})}
+        {...over}
       />,
     );
-    expect(screen.queryByTestId('ws-style-early-japandi')).toBeNull();
-    expect(screen.getByTestId('ws-style-early-modern-indian')).toBeTruthy();
-    expect(screen.getByLabelText('modern-indian, Early')).toBeTruthy();
+  beforeEach(() => onChange.mockReset());
+
+  it('puts the tested look first, says what each is for, and marks the rest early', () => {
+    picker();
+    const cards = within(screen.getByTestId('ws-style')).getAllByTestId(
+      /^ws-style-(?!auto|early|tested)/,
+    );
+    expect(cards).toHaveLength(6);
+    expect(cards[0]!.props.testID).toBe('ws-style-japandi');
+    expect(cards[0]!.props.accessibilityLabel).toMatch(/^Japandi, tested, best for .+, palette /);
+    expect(screen.getByTestId('ws-style-early-contemporary-indian')).toBeTruthy();
+    expect(screen.getAllByText(/^Best for: /).length).toBe(6);
+    expect(screen.getAllByText(/^Usually not with: /).length).toBe(6);
   });
 
-  it('without the tested list (switch off) nothing is marked', () => {
-    render(
+  it('a card opens the look; only Use this look chooses it', () => {
+    picker();
+    fireEvent.press(screen.getByTestId('ws-style-japandi'));
+    expect(onChange).not.toHaveBeenCalled();
+    const detail = within(screen.getByTestId('ws-look-detail'));
+    for (const h of [
+      LOOKS_COPY.materials,
+      LOOKS_COPY.furniture,
+      LOOKS_COPY.lighting,
+      LOOKS_COPY.india,
+    ])
+      expect(detail.getByText(h)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('ws-look-action'));
+    expect(onChange).toHaveBeenCalledWith(STYLES[0]!.id);
+  });
+
+  it('See all lists all fifteen, tested and early apart, and a look goes back to the list', () => {
+    picker();
+    fireEvent.press(screen.getByText('See all 15'));
+    const all = within(screen.getByTestId('ws-looks-all'));
+    expect(all.getByText(LOOKS_COPY.testedTitle)).toBeTruthy();
+    expect(all.getByText(LOOKS_COPY.earlyTitle)).toBeTruthy();
+    expect(all.getAllByText(/^Best for: /)).toHaveLength(15);
+    fireEvent.press(all.getByTestId('ws-style-minimal'));
+    fireEvent.press(screen.getByTestId('ws-look-back'));
+    expect(screen.getByTestId('ws-looks-all')).toBeTruthy();
+  });
+
+  it('with no connection the looks still open; choosing one waits for the library', () => {
+    const retry = jest.fn();
+    picker({ styleLoad: { state: 'failed', items: [], auto: null, retry } }, []);
+    expect(screen.getByText(LOOKS_COPY.offline)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('ws-style-contemporary-indian'));
+    expect(screen.getByTestId('ws-look-detail')).toBeTruthy();
+    expect(screen.getByTestId('ws-look-action')).toBeDisabled();
+    fireEvent.press(screen.getByTestId('ws-style-retry'));
+    expect(retry).toHaveBeenCalled();
+  });
+
+  it('without the tested list (switch off) nothing changes: a tap chooses', () => {
+    show(
       <StylePicker
-        styleLoad={load}
+        styleLoad={{ state: 'ready', items: STYLES, auto: null }}
         value={null}
-        onChange={() => undefined}
+        onChange={onChange}
         disabled={false}
         readingDone
       />,
     );
     expect(screen.queryByText(LOOKS_COPY.early)).toBeNull();
+    fireEvent.press(screen.getByTestId('ws-style-japandi'));
+    expect(onChange).toHaveBeenCalledWith(STYLES[0]!.id);
+  });
+});
+
+describe('AI-03 presets in the settings (FR-4 to FR-6, AC-6)', () => {
+  it('a room fills its preset and says so; the values are all there to change; a pooja room says what stays', () => {
+    const onChange = jest.fn();
+    const band = jest.fn();
+    const panel = (draft: WorkspaceSettings, value: 'mid' | null = null) => (
+      <SettingsPanel
+        draft={draft}
+        onChange={onChange}
+        roomTypes={workspaceRoomTypeList().items}
+        styleLoad={{ state: 'ready', items: STYLES, auto: null }}
+        looks={{ tested: [] }}
+        cap={4}
+        promptMax={1000}
+        seedShown={false}
+        disabled={false}
+        photo={null}
+        budget={{ value, onChange: band }}
+      />
+    );
+    const view = show(panel(base));
+    fireEvent.press(screen.getByTestId('ws-assume'));
+    fireEvent.press(screen.getByLabelText('Pooja room or corner'));
+    const [next] = onChange.mock.calls[0] as [WorkspaceSettings];
+    expect(next).toMatchObject({ room_type: 'pooja', preservation: 'strict', vastu: 'on' });
+    expect(band).toHaveBeenCalledWith(presetFor('pooja')!.budget_band);
+    view.unmount();
+    show(panel(next, 'mid'));
+    fireEvent.press(screen.getByTestId('ws-assume'));
+    expect(screen.getByTestId('ws-preset-protected')).toHaveTextContent(LOOKS_COPY.poojaProtected);
+    fireEvent.press(screen.getByTestId('ws-preset-settings'));
+    expect(screen.getAllByText(LOOKS_COPY.budgetTitle).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('Mid').props.accessibilityState).toMatchObject({ checked: true });
+  });
+});
+
+describe('AI-03 a look over a religious item (FR-4)', () => {
+  it('is refused in plain words', () => {
+    expect(
+      editRefusalOf({
+        ok: false,
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        details: { issues: [{ path: '$.selection', rule: 'sacred_object' }] },
+      } as never),
+    ).toMatchObject({ text: 'Tatva AI does not change religious items.' });
   });
 });

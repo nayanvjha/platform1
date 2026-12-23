@@ -97,7 +97,7 @@ describe('RR-6 version names', () => {
       screen.getByRole('button', { name: 'Version 1: Modern luxury, Kept, In use' }),
     ).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Version 2: Japandi, Not kept, Selected' }),
+      screen.getByRole('button', { name: 'Version 2: Japandi, Not kept', selected: true }),
     ).toBeTruthy();
     expect(screen.getByTestId(`ws-version-selected-${B.id}`)).toBeTruthy();
     expect(screen.getByText('Selected: Version 2: Japandi')).toBeTruthy();

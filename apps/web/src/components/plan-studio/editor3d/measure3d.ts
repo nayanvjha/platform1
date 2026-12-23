@@ -1,4 +1,4 @@
-import { len, type Units } from '../format';
+import { len, type ShownUnits } from '../format';
 
 /**
  * AHS-P05.5 (doc 23 section 4.3, Measure row): point to point on surfaces in the 3D view. The two
@@ -30,6 +30,6 @@ export const MEASURE3D_COPY = {
 } as const;
 
 /** "1,000 mm, measured in 3D" (or feet and inches), in the person's units. */
-export function measureWords(mm: number, units: Units): string {
+export function measureWords(mm: number, units: ShownUnits): string {
   return `${len(mm, units)}, measured in 3D`;
 }

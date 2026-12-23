@@ -16,6 +16,8 @@ import {
   CAPTION_RESERVE,
   MASONRY_GAP,
   MASONRY_OUTER,
+  THIN_GUTTER,
+  THIN_OUTER,
   clampAspect,
   columnWidth,
   columnsFor,
@@ -67,6 +69,7 @@ export function MasonryGrid({
   onEmptyAction,
   onEmptySecondary,
   nested = false,
+  thin = false,
   onScroll,
   onRefresh,
   refreshing = false,
@@ -101,6 +104,8 @@ export function MasonryGrid({
    * gallery). A feed screen never sets it, so windowing stays on.
    */
   nested?: boolean;
+  /** PT-03: the Ideas photo grid, on the page gutter with a thin line between its columns. */
+  thin?: boolean;
   /** The list's scroll events (C-01 sticky segments and search); throttled to one per frame. */
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** G-08 gap: pull to refresh reloads the first page; absent, the list has no refresh control. */
@@ -110,7 +115,7 @@ export function MasonryGrid({
   const win = useWindowDimensions();
   const width = widthProp ?? win.width;
   const columns = columnsFor(width);
-  const colWidth = columnWidth(width, columns);
+  const colWidth = columnWidth(width, columns, thin);
 
   const batches = useMemo(() => {
     const { placed } = distribute(
@@ -137,7 +142,7 @@ export function MasonryGrid({
   if (items.length === 0) {
     if (status === 'loading') {
       emptyState = skeleton ? (
-        <SkeletonBlocks count={placeholderCount} columns={columns} width={colWidth} />
+        <SkeletonBlocks count={placeholderCount} columns={columns} width={colWidth} thin={thin} />
       ) : (
         <View accessibilityState={{ busy: true }} />
       );
@@ -202,7 +207,7 @@ export function MasonryGrid({
     ) : null;
 
   const renderBatch = (cols: (typeof batches)[number], key: string) => (
-    <View key={key} style={styles.batch} testID="masonry-batch">
+    <View key={key} style={[styles.batch, thin && styles.thin]} testID="masonry-batch">
       {cols.map((col, c) => (
         <View key={c} style={{ width: colWidth, gap: MASONRY_GAP }} testID="masonry-column">
           {col.map(({ item, index }) => (
@@ -246,10 +251,12 @@ function SkeletonBlocks({
   count,
   columns,
   width,
+  thin,
 }: {
   count: number;
   columns: number;
   width: number;
+  thin: boolean;
 }) {
   const blocks = Array.from({ length: count }, (_, i) => ({
     aspect: SKELETON_ASPECTS[i % SKELETON_ASPECTS.length]!,
@@ -258,7 +265,7 @@ function SkeletonBlocks({
   const cols = toColumns(placed, columns);
   return (
     <View
-      style={styles.batch}
+      style={[styles.batch, thin && styles.thin]}
       accessible
       accessibilityLabel={COPY['C01.skeleton']}
       accessibilityState={{ busy: true }}
@@ -283,6 +290,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: MASONRY_OUTER,
     marginBottom: MASONRY_GAP,
   },
+  thin: { gap: THIN_GUTTER, paddingHorizontal: THIN_OUTER },
   block: { backgroundColor: color.bgSunken, borderRadius: radius.img },
   inline: {
     flexDirection: 'row',

@@ -15,6 +15,8 @@ import { proToolsApi } from '@/lib/pro-tools';
 import { firstOf, projectRecordApi, recordProblemOf } from '@/lib/project-record';
 import { space } from '@/theme';
 import { HOME_SCREEN, START } from './copy';
+import { useRecordCopy } from './job-words-copy';
+import { jobHref } from '@/lib/project-routes';
 
 const NO_BOARD = '';
 
@@ -31,6 +33,7 @@ type Load =
  * (BLOCKED_TEXT) and the reason sits under the field; the text is never logged.
  */
 export function StartProjectScreen({ conversationId }: { conversationId: string }) {
+  const copy = useRecordCopy();
   const offline = useIsOffline();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -63,12 +66,12 @@ export function StartProjectScreen({ conversationId }: { conversationId: string 
 
   if (load.kind !== 'ready') {
     return (
-      <PushedScreen title={START.title} onBack={back}>
+      <PushedScreen title={copy.START.title} onBack={back}>
         {load.kind === 'loading' ? (
           <Skeleton preset="lines" lines={4} />
         ) : (
           <ErrorState
-            title={HOME_SCREEN.failedTitle}
+            title={copy.HOME_SCREEN.failedTitle}
             message={HOME_SCREEN.failedBody}
             onRetry={() => setAttempt((a) => a + 1)}
           />
@@ -85,7 +88,7 @@ export function StartProjectScreen({ conversationId }: { conversationId: string 
 
   const create = async () => {
     if (!trimmed) {
-      setNameError(START.nameNeeded);
+      setNameError(copy.START.nameNeeded);
       return;
     }
     setBusy(true);
@@ -96,21 +99,21 @@ export function StartProjectScreen({ conversationId }: { conversationId: string 
         title: trimmed,
         ...(board ? { board_id: board } : {}),
       });
-      router.replace(`/record/${project.id}/edit` as Href);
+      router.replace(jobHref(project.id, ['edit']));
     } catch (err) {
       const p = recordProblemOf(err);
       if (p.kind === 'blocked_text') setNameError(START.blocked);
       else if (p.kind === 'state')
         setBanner(
           p.reason === 'open_project'
-            ? START.open()
+            ? copy.START.open()
             : p.reason === 'frozen'
-              ? START.frozen
+              ? copy.START.frozen
               : p.reason === 'professional_not_verified'
-                ? START.notVerified
-                : START.notActive,
+                ? copy.START.notVerified
+                : copy.START.notActive,
         );
-      else setBanner(p.kind === 'offline' ? START.offline : START.failed);
+      else setBanner(p.kind === 'offline' ? copy.START.offline : copy.START.failed);
     } finally {
       setBusy(false);
     }
@@ -118,11 +121,11 @@ export function StartProjectScreen({ conversationId }: { conversationId: string 
 
   return (
     <PushedScreen
-      title={START.title}
+      title={copy.START.title}
       onBack={back}
       footer={
         <Button
-          label={START.create}
+          label={copy.START.create}
           loading={busy}
           loadingLabel={START.creating}
           disabled={!active || offline || !trimmed || !!nameError}
@@ -131,14 +134,14 @@ export function StartProjectScreen({ conversationId }: { conversationId: string 
         />
       }
     >
-      {!active ? <Banner tone="neutral" title={START.notActive} /> : null}
+      {!active ? <Banner tone="neutral" title={copy.START.notActive} /> : null}
       {banner ? <Banner tone="warning" title={banner} /> : null}
       <Text variant="small" tone="secondary">
-        {START.intro(client)}
+        {copy.START.intro(client)}
       </Text>
       <View style={styles.form}>
         <TextField
-          label={START.name}
+          label={copy.START.name}
           value={title}
           onChangeText={(t) => {
             setTitle(t);

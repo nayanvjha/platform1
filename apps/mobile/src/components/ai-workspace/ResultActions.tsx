@@ -14,12 +14,13 @@
  * moved into More. Nothing is removed, only grouped.
  */
 
+import { SURFACE_COPY } from '@tatva/contracts';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { space } from '@/theme';
 import { t } from './workspace-copy';
 import type { ResultActions } from './workspace-model';
-import { WsButton, WsText } from './ws-kit';
+import { WsButton, WsMenu, WsText } from './ws-kit';
 
 export function ResultActionRow({
   actions,
@@ -28,6 +29,7 @@ export function ResultActionRow({
   saving,
   moreLike,
   edit,
+  surfaces,
   keepParts,
   onSave,
   onShare,
@@ -40,9 +42,13 @@ export function ResultActionRow({
   moodboard,
   plan3d,
   project,
+  findPros,
   problem,
   photo,
   tools,
+  shop,
+  saveShare,
+  useInProject,
 }: {
   /** AHS-P08.5: the photo tools row; `onContinue` null when there is no picture to edit. */
   photo?: { onContinue: (() => void) | null; notSetUp: boolean };
@@ -57,6 +63,8 @@ export function ResultActionRow({
   moreLike: { disabled: boolean; line: string | null };
   /** "Change one part" (only while `edits_state` is not `off`). */
   edit?: { notSetUp: boolean; onEdit: () => void };
+  /** AI-06: "Surfaces and light" (only while `mvx_ai_surfaces` is on). */
+  surfaces?: { disabled: boolean; onOpen: () => void };
   /**
    * T2 lock elements: "Keep parts and redesign the rest" (a generated version only), and `kept`,
    * the "Kept: bed, walls" line when this design holds the saved locks.
@@ -79,8 +87,16 @@ export function ResultActionRow({
   plan3d?: { disabled: boolean; hint?: string; onOpen: () => void };
   /** 024: puts this version into one of the member's home projects; `note` says what happened. */
   project?: { note: string | null; onAdd: () => void };
+  /** INT-03: professionals for a kept Tatva AI concept. */
+  findPros?: () => void;
   /** 052: "What is wrong?" on this picture (a Tatva AI one only); `sent` once it was told. */
   problem?: { sent: boolean; onOpen: () => void };
+  /** AI-09: "Shop the look" (a Tatva AI picture, while `mvx_ai_shop_look` is on). */
+  shop?: { onOpen: () => void };
+  /** AI-12: "Save and share" (a Tatva AI picture, while `mvx_ai_save_share` is on). */
+  saveShare?: { onOpen: () => void };
+  /** INT-02: "Use in my project" on a kept Tatva AI picture (while `mvx_ai_project_records` is on). */
+  useInProject?: ReactNode;
   /** Make it wider, Adjust light and Enlarge, for a Tatva AI picture whose tools are on. */
   tools?: ReactNode;
 }) {
@@ -100,20 +116,25 @@ export function ResultActionRow({
     (actions.share ? 1 : 0) +
     (actions.download ? 1 : 0) +
     (editInMenu ? 1 : 0) +
+    (surfaces ? 1 : 0) +
     (onAll ? 1 : 0) +
     (onDetails ? 1 : 0) +
     (board ? 1 : 0) +
     (moodboard ? 1 : 0) +
     (plan3d ? 1 : 0) +
     (project ? 1 : 0) +
+    (findPros ? 1 : 0) +
     (problem ? 1 : 0) +
+    (shop ? 1 : 0) +
+    (saveShare ? 1 : 0) +
     (tools ? 1 : 0);
   const anything =
     actions.save !== null ||
     actions.refine ||
     actions.moreLike ||
     onContinue !== null ||
-    menuCount > 0;
+    menuCount > 0 ||
+    !!useInProject;
   if (!anything) return null;
 
   // Once saved, the save place offers sharing: one of the two at once, or both in the More row.
@@ -143,6 +164,7 @@ export function ResultActionRow({
             // AI-08 (blueprint 09): Make it on a proposal is the only filled button on the screen.
             variant="secondary"
             small
+            grow
             disabled={readOnly}
             busy={saving}
             onPress={onSave}
@@ -153,7 +175,10 @@ export function ResultActionRow({
             <WsButton
               testID="ws-save-share"
               label={shareLabel}
+              // UX w3: outlined like Save, so Make it stays the only filled button.
+              variant="secondary"
               small
+              grow
               disabled={closed}
               accessibilityLabel={`${t('ws.result.saved')}. ${shareLabel}`}
               onPress={pressShare}
@@ -170,6 +195,7 @@ export function ResultActionRow({
             label={t('ws.result.continue')}
             variant="secondary"
             small
+            grow
             disabled={readOnly || photo?.notSetUp === true}
             hint={photo?.notSetUp ? t('ws.edit.not_set_up') : undefined}
             onPress={onContinue}
@@ -195,7 +221,10 @@ export function ResultActionRow({
             onPress={onMoreLike}
           />
         ) : null}
-        {menuCount > 0 ? (
+      </View>
+      {useInProject}
+      {menuCount > 0 ? (
+        <WsMenu>
           <WsButton
             testID="ws-more"
             label={open ? t('ws.result.less') : t('ws.result.more')}
@@ -205,8 +234,8 @@ export function ResultActionRow({
             expanded={open}
             onPress={() => setOpen((v) => !v)}
           />
-        ) : null}
-      </View>
+        </WsMenu>
+      ) : null}
       {actions.moreLike && !moreLikeInMenu && moreLike.line ? (
         <WsText variant="caption" tone="secondary" testID="ws-more-like-line">
           {moreLike.line}
@@ -218,7 +247,7 @@ export function ResultActionRow({
         </WsText>
       ) : null}
       {open && menuCount > 0 ? (
-        <View style={s.row} accessibilityLabel={t('ws.result.menu_label')} testID="ws-more-menu">
+        <WsMenu label={t('ws.result.menu_label')} testID="ws-more-menu">
           {refineInMenu ? (
             <WsButton
               testID="ws-refine"
@@ -239,6 +268,54 @@ export function ResultActionRow({
               onPress={onMoreLike}
             />
           ) : null}
+          {/* Changing the picture comes first: below the rest of this list it was not found. */}
+          {surfaces ? (
+            <WsButton
+              testID="ws-surfaces"
+              label={SURFACE_COPY.open}
+              variant="secondary"
+              small
+              disabled={surfaces.disabled}
+              onPress={surfaces.onOpen}
+            />
+          ) : null}
+          {editInMenu ? (
+            <WsButton
+              testID="ws-edit-region"
+              label={t('ws.canvas.edit_region')}
+              variant="secondary"
+              small
+              disabled={editInMenu.notSetUp}
+              hint={editInMenu.notSetUp ? t('ws.edit.not_set_up') : undefined}
+              onPress={editInMenu.onEdit}
+            />
+          ) : null}
+          {shop ? (
+            <WsButton
+              testID="ws-shop-look"
+              label={t('ws.shop.open')}
+              hint={review === 'checking' ? t('ws.shop.checking') : t('ws.shop.open_hint')}
+              variant="secondary"
+              small
+              disabled={closed}
+              onPress={shop.onOpen}
+            />
+          ) : null}
+          {shop && review === 'checking' ? (
+            <WsText variant="caption" tone="secondary" testID="ws-shop-checking">
+              {t('ws.shop.checking')}
+            </WsText>
+          ) : null}
+          {saveShare ? (
+            <WsButton
+              testID="ws-save-share-open"
+              label={t('ws.saveshare.open')}
+              hint={t('ws.saveshare.open_hint')}
+              variant="secondary"
+              small
+              onPress={saveShare.onOpen}
+            />
+          ) : null}
           {onDetails ? (
             <WsButton
               testID="ws-design-details"
@@ -256,6 +333,16 @@ export function ResultActionRow({
               small
               disabled={readOnly}
               onPress={project.onAdd}
+            />
+          ) : null}
+          {findPros ? (
+            <WsButton
+              testID="ws-find-pros"
+              label={t('ws.result.find_pros')}
+              variant="secondary"
+              small
+              disabled={readOnly}
+              onPress={findPros}
             />
           ) : null}
           {keepParts ? (
@@ -319,17 +406,6 @@ export function ResultActionRow({
               onPress={onDownload}
             />
           ) : null}
-          {editInMenu ? (
-            <WsButton
-              testID="ws-edit-region"
-              label={t('ws.canvas.edit_region')}
-              variant="secondary"
-              small
-              disabled={editInMenu.notSetUp}
-              hint={editInMenu.notSetUp ? t('ws.edit.not_set_up') : undefined}
-              onPress={editInMenu.onEdit}
-            />
-          ) : null}
           {problem ? (
             <WsButton
               testID="ws-problem"
@@ -349,7 +425,7 @@ export function ResultActionRow({
               onPress={onAll}
             />
           ) : null}
-        </View>
+        </WsMenu>
       ) : null}
       {open ? tools : null}
       {open && moreLikeInMenu && moreLike.line ? (

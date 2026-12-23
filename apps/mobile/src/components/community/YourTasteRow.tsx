@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { ValueChevron } from '@/components/AccountParts';
 import { ListRow } from '@/components/Display';
 import { useTaste } from '@/lib/taste';
 import { TASTE } from './taste-copy';
@@ -12,7 +13,7 @@ export function YourTasteRow() {
   return (
     <ListRow
       title={TASTE.yourTaste}
-      supporting={caption}
+      trailing={<ValueChevron value={caption} />}
       accessibilityLabel={`${TASTE.yourTaste}, ${caption}`}
       onPress={() => router.push('/account/taste')}
     />

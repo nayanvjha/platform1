@@ -35,6 +35,7 @@ export const REVIEW_COPY = {
   withdraw: 'Withdraw the request',
   withdrawSays: 'The architect will no longer see this version. You can ask again later.',
   reviewerSays: (name: string, body: string) => `${name} says: ${body}`,
+  lightAirUnscaled: 'A plan with no scale has no floor or window areas yet. Set the scale first.',
   downloadReport: 'Download the check report',
   tryPhotoAgain: 'Try the photo again',
   siteVisitsOff: 'Site visits are not switched on yet.',

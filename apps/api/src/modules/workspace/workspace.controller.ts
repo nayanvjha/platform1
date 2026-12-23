@@ -14,6 +14,7 @@ import {
   Query,
   Res,
 } from '@nestjs/common';
+import { workspaceSampleList } from '@tatva/contracts';
 import type {
   ApproximateSceneResult,
   ConceptDesignReport,
@@ -25,14 +26,18 @@ import type {
   WorkspaceProjectList,
   WorkspaceRoomTypeList,
   WorkspacePresets,
+  WorkspaceSampleList,
   WorkspaceRun,
   PromptAssistResponse,
   StartEditResponse,
+  SurfaceEditsResponse,
   StartSegmentsResponse,
   WorkspaceStyleList,
   CreateTurnResponse,
   TurnDecisionResponse,
   TurnPlanPreview,
+  ShopPreferences,
+  ShopTheLook,
   ProjectMemoryItem,
   ProjectMemoryList,
   WorkspaceTurnList,
@@ -147,9 +152,10 @@ export class WorkspaceController {
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
     @Body() body: unknown,
+    @Headers('idempotency-key') key: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<WorkspaceRun> {
-    const { run, replayed } = await this.workspace.generate(actor, id, body);
+    const { run, replayed } = await this.workspace.generate(actor, id, body, { key });
     res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
     if (replayed) res.setHeader('Idempotent-Replayed', 'true');
     return run;
@@ -203,6 +209,23 @@ export class WorkspaceController {
     return this.workspace.addReference(actor, id, body);
   }
 
+  /**
+   * AI-07 (`mvx_ai_references`): up to three pictures of an own moodboard as references. 201 with
+   * the project; one press starts one reading and adds nothing that is already there.
+   */
+  @Post('projects/:id/references/from-moodboard')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_SPEND)
+  @HttpCode(201)
+  addMoodboardReferences(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+  ): Promise<WorkspaceProject> {
+    return this.workspace.addMoodboardReferences(actor, id, body);
+  }
+
   /** ARD 08: change a reference's role, or read a failed one again (`retry`). 200 with the project. */
   @Patch('projects/:id/references/:refId')
   @Access(HOMEOWNER)
@@ -253,6 +276,33 @@ export class WorkspaceController {
     res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
     if (replayed) res.setHeader('Idempotent-Replayed', 'true');
     return { edit_id, run_id };
+  }
+
+  /**
+   * AI-06: "Surfaces and light": up to three changes as one run and one new picture. 202
+   * `{ edit_id, run_id, uses }`. 404 while `mvx_ai_surfaces` is off; 400 `uses_not_confirmed` when
+   * the count shown to the member is not the count of the changes, `surface_not_found` when a
+   * surface was neither found nor marked; 429 when the allowance does not cover every change.
+   */
+  @Post('projects/:id/surface-edits')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_SPEND)
+  @HttpCode(202)
+  async startSurfaceEdits(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<SurfaceEditsResponse> {
+    const { edit_id, run_id, uses, replayed } = await this.workspace.startSurfaceEdits(
+      actor,
+      id,
+      body,
+    );
+    res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return { edit_id, run_id, uses };
   }
 
   /**
@@ -331,6 +381,44 @@ export class WorkspaceController {
     return this.workspace.conceptSimilarProducts(actor, id, outputId);
   }
 
+  /**
+   * AI-09: "Shop the look". The items the concept names, each with similar listed products (no
+   * price). 200 `ShopTheLook`; `?category=` narrows to one item. 404 while `mvx_ai_shop_look` is
+   * off or for a concept that is not the caller's; 400 for an unknown category.
+   */
+  @Get('projects/:id/concepts/:outputId/shop-the-look')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_READ)
+  shopTheLook(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('outputId', uuid) outputId: string,
+    @Query('category') category?: string,
+  ): Promise<ShopTheLook> {
+    return this.workspace.shopTheLook(actor, id, outputId, category);
+  }
+
+  /** AI-09: "Tell me when makers list more" (kept only; nothing is sent today). */
+  @Get('shop-preferences')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_READ)
+  shopPreferences(@CurrentUser() actor: UserActor): Promise<ShopPreferences> {
+    return this.workspace.shopPreferences(actor);
+  }
+
+  @Put('shop-preferences')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  saveShopPreferences(
+    @CurrentUser() actor: UserActor,
+    @Body() body: unknown,
+  ): Promise<ShopPreferences> {
+    return this.workspace.shopPreferences(actor, body ?? null);
+  }
+
   /** RR-8: the budget band, the wall direction the member gave, and Vastu guidance for that wall. */
   @Get('projects/:id/room-options')
   @Access(HOMEOWNER)
@@ -390,9 +478,10 @@ export class WorkspaceController {
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
     @Body() body: unknown,
+    @Headers('idempotency-key') key: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<WorkspaceRun> {
-    const { run, replayed } = await this.workspace.generateWithLocks(actor, id, body);
+    const { run, replayed } = await this.workspace.generateWithLocks(actor, id, body, key);
     res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
     if (replayed) res.setHeader('Idempotent-Replayed', 'true');
     return run;
@@ -583,6 +672,16 @@ export class WorkspaceController {
   async presets(): Promise<WorkspacePresets> {
     await this.workspace.assertWorkspaceOn();
     return this.workspace.presets();
+  }
+
+  /** AI-01, public: the four sample rooms a signed-out person can try (pure data). */
+  @Get('samples')
+  @Public()
+  @RateLimit(L_WORKSPACE_PUBLIC)
+  @Header('Cache-Control', 'public, max-age=300')
+  async samples(): Promise<WorkspaceSampleList> {
+    await this.workspace.assertSamplesOn();
+    return workspaceSampleList();
   }
 
   /** Public: the fixed room type list, Indian rooms first (D-ARD-19). */

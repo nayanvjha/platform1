@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { PlanDetail, PlanExport, type PlanScene } from '@tatva/contracts';
-import { applyPlanCommand, createBlankPlan } from '@tatva/design';
+import { CLIENT_FEATURE, HEADER, PlanDetail, PlanExport, type PlanScene } from '@tatva/contracts';
+import { applyPlanCommand, createBlankPlan, sceneGeometryHash } from '@tatva/design';
 import { A3_SET_JOB, PLAN_SHEETS_JOB, type Storage } from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import request from 'supertest';
@@ -149,6 +149,22 @@ describe('plan drawing sheets API (DS-063)', () => {
       'ready',
     ]);
     expect(ready).toMatchObject({ status: 'ready', page_count: 3, byte_size: 13 });
+    // PS-04: the geometry hash, only with the switch on and only for a page that reads it.
+    const hashFor = async (word?: string) => {
+      const r = request(server()).get(`${BASE}/${p.id}/exports/${exp.id}`).set(bearer(ho.token));
+      if (word) void r.set(HEADER.clientFeatures, word);
+      return PlanExport.parse((await r.expect(200)).body).geometry_hash;
+    };
+    expect(await hashFor(CLIENT_FEATURE.exportHash)).toBeUndefined();
+    await setSwitch('features.mvx_plan_export_hash', { enabled: true });
+    try {
+      expect(await hashFor()).toBeUndefined();
+      const [v] = await h.db.sql<{ scene: PlanScene }[]>`
+        SELECT scene FROM home_plan_versions WHERE plan_id = ${p.id} AND version = 1`;
+      expect(await hashFor(CLIENT_FEATURE.exportHash)).toBe(await sceneGeometryHash(v!.scene));
+    } finally {
+      await setSwitch('features.mvx_plan_export_hash', { enabled: false });
+    }
     expect(ready.url).toMatch(/^https?:\/\//);
     const life = Date.parse(ready.url_expires_at!) - Date.now();
     expect(life).toBeGreaterThan(200_000);

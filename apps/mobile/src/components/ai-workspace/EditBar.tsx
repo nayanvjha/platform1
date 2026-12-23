@@ -280,7 +280,17 @@ export function EditBar({
 }
 
 /** The sheet footer in edit mode: "Make this change" and the one line under it. */
-export function EditApplyBar({ state, onPress }: { state: EditBarState; onPress: () => void }) {
+export function EditApplyBar({
+  state,
+  onPress,
+  onWrite,
+}: {
+  state: EditBarState;
+  onPress: () => void;
+  /** Opens the panel with the text box: while a part is marked the panel is lowered. */
+  onWrite?: () => void;
+}) {
+  const write = state.line === t('ws.edit.instruction') ? onWrite : undefined;
   return (
     <View style={s.apply} testID="ws-edit-apply-bar">
       <WsButton
@@ -290,7 +300,15 @@ export function EditApplyBar({ state, onPress }: { state: EditBarState; onPress:
         hint={state.line ?? undefined}
         onPress={onPress}
       />
-      {state.line ? (
+      {write ? (
+        <WsButton
+          testID="ws-edit-write"
+          label={t('ws.edit.instruction')}
+          variant="secondary"
+          small
+          onPress={write}
+        />
+      ) : state.line ? (
         <WsText variant="caption" tone="secondary" testID="ws-edit-line">
           {state.line}
         </WsText>

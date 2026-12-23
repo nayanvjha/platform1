@@ -11,7 +11,7 @@ import {
   type Project,
 } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -52,6 +52,8 @@ import { milestoneApi, photoSource } from './milestone-api';
 import { jobHeader, rememberJobHeader } from './job-header-cache';
 import { counterpartOf } from './ProjectHomeScreen';
 import { AcceptScreen } from './AcceptScreen';
+import { jobHref } from '@/lib/project-routes';
+import { useProjectWords } from '@/lib/project-words';
 
 type Load =
   | { kind: 'loading' }
@@ -120,7 +122,8 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
   // never changes.
   const cachedHeader = jobHeader(id);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
+  const words = useProjectWords();
+  const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id)));
   const go = (href: string) => router.push(href);
 
   if (load.kind !== 'ready') {
@@ -130,7 +133,9 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
         <JobAppBar
           title={cachedHeader?.title ?? HANDOVER.title}
           subtitle={
-            cachedHeader ? jobSubtitle(cachedHeader.counterpart, cachedHeader.homeProject) : null
+            cachedHeader
+              ? jobSubtitle(cachedHeader.counterpart, cachedHeader.homeProject, words)
+              : null
           }
           projectId={cachedHeader ? id : null}
           onBack={back}
@@ -325,7 +330,7 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <JobAppBar
         title={p.title}
-        subtitle={jobSubtitle(name, p.home_project_name)}
+        subtitle={jobSubtitle(name, p.home_project_name, words)}
         projectId={p.id}
         onBack={back}
       />
@@ -557,7 +562,7 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
                     key={l.line_key}
                     line={l}
                     disabled={offline}
-                    onChanges={(v) => go(`/record/${p.id}/changes/${v}`)}
+                    onChanges={(v) => go(jobHref(p.id, ['changes', v]))}
                     onCheck={
                       pro && inHandover && writable
                         ? () => {
@@ -638,7 +643,7 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
                 key={i.id}
                 accessibilityRole="link"
                 accessibilityLabel={`${ISSUE.kind[i.kind]}: ${i.title}. ${ISSUE.status[i.status]}`}
-                onPress={() => go(`/record/${p.id}/issues/${i.id}`)}
+                onPress={() => go(jobHref(p.id, ['issues', i.id]))}
                 style={({ pressed }) => [styles.item, pressed && styles.pressed]}
               >
                 <Text variant="small" style={styles.flex}>
@@ -661,7 +666,7 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
                 key={m.id}
                 accessibilityRole="link"
                 accessibilityLabel={`${m.title}. ${MILESTONE.status[m.status]}. ${HANDOVER.moved(m.moves)}`}
-                onPress={() => go(`/record/${p.id}/milestones/${m.id}`)}
+                onPress={() => go(jobHref(p.id, ['milestones', m.id]))}
                 style={({ pressed }) => [styles.item, pressed && styles.pressed]}
               >
                 <View style={styles.flex}>
@@ -857,8 +862,7 @@ function Section({
   return (
     <View style={styles.section} testID={testID}>
       <Text
-        variant="eyebrow"
-        tone="tertiary"
+        variant="title3"
         accessibilityRole="header"
         accessibilityLabel={sub ? `${title}. ${sub}` : title}
       >
@@ -938,11 +942,8 @@ const styles = StyleSheet.create({
     gap: space[8],
     minHeight: size.target,
     paddingVertical: space[8],
-    paddingHorizontal: space[12],
-    borderRadius: radius.card,
-    borderWidth: size.hairline,
-    borderColor: color.borderSubtle,
-    backgroundColor: color.surfaceCard,
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.borderSubtle,
   },
   pressed: { backgroundColor: color.bgSunken },
   sheet: { gap: space[16] },

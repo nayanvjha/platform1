@@ -690,7 +690,7 @@ export const WS = {
   'ws.chat.picture_design': 'Design {number}',
   'ws.chat.picture_hint': 'Shows it on the picture above',
   'ws.chat.working': 'Starting your change',
-  'ws.chat.refine_placeholder': 'Say what to change next, for example: make the sofa beige',
+  'ws.chat.refine_placeholder': 'Ask or describe a change',
   'ws.chat.refine_empty':
     'Keep improving this design by chatting. Each message makes a new version from the one on screen.',
   'ws.refpanel.title': 'References',
@@ -716,11 +716,16 @@ export const WS = {
   'ws.versions.strip_label': 'Versions, newest first',
   'ws.versions.all': 'All versions',
   'ws.result.add_to_project': 'Add to a home project',
+  'ws.result.find_pros': 'Find professionals for this look',
   'ws.result.problem': 'What is wrong?',
   'ws.result.problem_sent': 'Feedback sent. Change it',
   'ws.versions.version_n': 'Version {number}',
   'ws.versions.kind_original': 'Photo',
   'ws.versions.branch': 'Branch',
+  'ws.versions.keep_done': 'Kept. It is marked in this list.',
+  'ws.versions.asked': 'You asked: "{text}"',
+  'ws.versions.stay':
+    'Every picture here stays until you delete the design. Keep marks the ones you like. Nothing replaces a kept picture.',
   'ws.versions.branched': 'Branch made. It is now the current version.',
   'ws.versions.keep': 'Keep',
   'ws.versions.compare_pick': 'Pick two versions to compare',
@@ -1069,6 +1074,36 @@ export const WS = {
   'ws.details.similar_style': 'Same style',
   'ws.details.similar_material': 'Same material',
   'ws.details.similar_open': 'Open {name}',
+  // AI-09: Shop the look. Similar listed products per item; never a price, never "this exact item".
+  // TODO(UX-03): the shared kit owns sheet copy keys.
+  'ws.shop.open': 'Shop the look',
+  'ws.shop.open_hint': 'Similar products for the items in this picture. Free.',
+  'ws.shop.checking': 'We are checking this picture. You can shop the look when the check is done.',
+  'ws.shop.loading': 'Finding similar products',
+  'ws.shop.failed': 'Similar products could not be loaded. Try again.',
+  'ws.shop.off': 'Matching products is switched off for now.',
+  'ws.shop.none_item': 'No similar listed products yet.',
+  'ws.shop.all_items': 'All items',
+  'ws.shop.item_count': 'Choose an item',
+  // AI-12: one Save and share step. Every picture carries the label from `ai-label.ts`.
+  // TODO(UX-03): the shared kit owns sheet copy keys.
+  'ws.saveshare.open': 'Save and share',
+  'ws.saveshare.open_hint': 'Keep it, add it to a project, share it or download it.',
+  'ws.saveshare.title': 'Save and share',
+  'ws.saveshare.checking': 'We are checking this picture. Sharing opens when the check is done.',
+  'ws.saveshare.keep': 'Keep this design',
+  'ws.saveshare.kept': 'Kept. This design stays until you delete it.',
+  'ws.saveshare.keep_says':
+    'Designs you do not keep are removed after a while. A kept design stays until you delete it.',
+  'ws.saveshare.project': 'Add to a project',
+  'ws.saveshare.project_says':
+    'Puts this picture on your home project as a concept picture, not a plan, not a quote.',
+  'ws.saveshare.share': 'Share a link or send it',
+  'ws.saveshare.share_says':
+    'A private link to this picture only, or a message to a professional. They see this picture, not your settings or other versions. You can stop a link any time.',
+  'ws.saveshare.download': 'Download',
+  'ws.saveshare.download_says':
+    'A picture file with the Tatva AI mark drawn in the corner. It is free.',
   // RR-8: the budget band (words only) and the wall's direction for Vastu.
   'ws.budget.title': 'Budget (optional)',
   'ws.budget.help': 'A rough level for finishes and how much changes. No amounts are used.',

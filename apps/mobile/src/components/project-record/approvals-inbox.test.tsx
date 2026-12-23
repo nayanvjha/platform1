@@ -1,12 +1,14 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { ApprovalInbox, ApprovalInboxHistoryItem, ApprovalInboxItem } from '@tatva/contracts';
 import type * as React from 'react';
+import { StyleSheet } from 'react-native';
 import type * as Zod from 'zod';
 import type * as ApiModule from '@/lib/api';
 import type * as ClientModule from '@/lib/api/client';
 import { approvalsInboxCacheKey } from '@/lib/approvals-inbox';
 import { cacheFileName } from '@/lib/offline-cache';
 import { baseMe, emitConnection } from '@/lib/testing/fixtures';
+import { color } from '@/theme';
 import { historyTitle } from './approvals-copy';
 import { ApprovalsInboxScreen, historyHref } from './ApprovalsInboxScreen';
 import { flush, wrap } from './testing';
@@ -208,6 +210,21 @@ describe('P2.17 approvals inbox (screen 073)', () => {
     expect(mockPush).toHaveBeenCalledWith(`/record/${JOB}/estimate/3`);
     fireEvent.press(screen.getByLabelText('Open: Carcass installed, Kitchen and living room'));
     expect(mockPush).toHaveBeenCalledWith(`/record/${JOB}/milestones/${MID}`);
+  });
+
+  it('only the first thing to review is filled, so the page has one lead action', async () => {
+    const second: ApprovalInboxItem = { ...ESTIMATE, job_id: uid(9), version: 4 };
+    inbox = { side: 'homeowner', waiting: [MILESTONE, ESTIMATE, second], open: [], history: [] };
+    await show();
+    const bg = (label: string | RegExp) =>
+      (
+        StyleSheet.flatten(screen.getByLabelText(label).props.style as object) as {
+          backgroundColor?: string;
+        }
+      ).backgroundColor;
+    expect(bg(/^Review: .*version 3$/)).toBe(color.actionPrimary);
+    expect(bg(/^Review: .*version 4$/)).not.toBe(color.actionPrimary);
+    expect(bg(/^Open: /)).not.toBe(color.actionPrimary);
   });
 
   it('a handover ready to accept is listed and opens the job handover', async () => {

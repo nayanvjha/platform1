@@ -1,6 +1,6 @@
 import type { IssueRoom, MilestoneDetail, MilestoneEvidence, Project } from '@tatva/contracts';
 import { milestoneConfirmWording } from '@tatva/core';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -29,6 +29,7 @@ import { MilestonePill } from './MilestoneParts';
 import { readOnlyOf } from './MilestonesScreen';
 import { MilestoneUpdatePanel, openForUpdates, PhotoAdder } from './MilestoneUpdateScreen';
 import { counterpartOf } from './ProjectHomeScreen';
+import { jobHref } from '@/lib/project-routes';
 
 type Load =
   | { kind: 'loading' }
@@ -111,7 +112,7 @@ export function MilestoneDetailScreen({
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
 
   const back = () =>
-    router.canGoBack() ? router.back() : router.replace(`/record/${id}/milestones` as Href);
+    router.canGoBack() ? router.back() : router.replace(jobHref(id, ['milestones']));
 
   if (load.kind !== 'ready') {
     return (
@@ -237,7 +238,7 @@ export function MilestoneDetailScreen({
                   variant="secondary"
                   size="sm"
                   fullWidth={false}
-                  onPress={() => router.push(`/record/${id}/issues` as Href)}
+                  onPress={() => router.push(jobHref(id, ['issues']))}
                 />
               }
             />
@@ -432,7 +433,7 @@ export function MilestoneDetailScreen({
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={styles.section}>
-      <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
+      <Text variant="title3" accessibilityRole="header">
         {title}
       </Text>
       {children}

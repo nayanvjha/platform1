@@ -12,8 +12,11 @@ import {
   AdminSupplierProfile,
   CatalogueItemPage,
   CatalogueSupplierPage,
+  SHOP_PICTURE_CONSENT_VERSION,
+  SHOP_PICTURE_DAYS,
   SUPPLIER_ENQUIRY_CONSENT_VERSION,
   SupplierEnquiryList,
+  SupplierEnquiryPicture,
   SupplierEnquiryThread,
   SupplierHome,
   SupplierMe,
@@ -478,6 +481,91 @@ describe('Ask the supplier (EC-P-06, D-EC-1707)', () => {
     expect(errorOf(closed.body).code).toBe('SUPPLIER_ENQUIRY_CLOSED');
   });
 
+  it("AI-09 shares a Tatva AI picture only when ticked, only the asker's own, only for 7 days", async () => {
+    const pictureOf = (id: string) => `/api/v1/supplier/enquiries/${id}/picture`;
+    /** One finished concept of this member, with its picture in this moderation state. */
+    const concept = async (owner: WebMember, moderation: string) => {
+      const file = randomUUID();
+      const key = `files/${file}`;
+      await h.db.sql`
+        INSERT INTO files (id, owner_user_id, purpose, visibility, source_kind, storage_key, mime,
+                           size_bytes, variants, scan_status, moderation_status, exif_stripped)
+        VALUES (${file}, ${owner.userId}, 'ai_output', 'private', 'ai_output', ${key}, 'image/jpeg', 1000,
+                ${JSON.stringify({ display: `${key}/display.jpg`, thumb: `${key}/thumb.jpg` })}::jsonb,
+                'clean', ${moderation}::moderation_status, true)`;
+      const [p] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO design_projects (owner_user_id, title, room_type)
+        VALUES (${owner.userId}, 'TEST FIXTURE room', 'study')
+        RETURNING id`;
+      const [run] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version,
+                             data_left_india)
+        VALUES (${owner.userId}, 'room_redesign', 'done', 'p1',
+                ${randomUUID().replace(/-/g, '').repeat(2)}, 'v1', true) RETURNING id`;
+      await h.db.sql`
+        INSERT INTO room_redesigns (run_id, user_id, project_id, base_version, source_file_id, request)
+        VALUES (${run!.id}, ${owner.userId}, ${p!.id}, 0, ${file}, '{}'::jsonb)`;
+      const [o] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO ai_run_outputs (run_id, variant_index, file_id)
+        VALUES (${run!.id}, 0, ${file}) RETURNING id`;
+      return o!.id;
+    };
+    const share = (output_id: string, over: object = {}) => ({
+      ...question('TEST FIXTURE Something like this?'),
+      context: {
+        kind: 'concept_match',
+        output_id,
+        share_picture: true,
+        consent_version: SHOP_PICTURE_CONSENT_VERSION,
+        ...over,
+      },
+    });
+    const shared = async () =>
+      (
+        await h.db.sql<{ output_id: string }[]>`
+          SELECT output_id FROM supplier_enquiry_pictures`
+      ).map((r) => r.output_id);
+    const mine = await concept(homeowner, 'approved');
+    const checking = await concept(homeowner, 'pending');
+    const theirs = await concept(stranger, 'approved');
+
+    await ask(homeowner, share(mine)).expect(404); // Shop the look is off.
+    await setting('features.flags', {
+      overrides: { ai: true, ai_workspace: true, mvx_ai_shop_look: true },
+    });
+    // The questions asked so far carried no picture.
+    await webGet(h, ownerA, pictureOf(enquiryId)).expect(404);
+    await ask(homeowner, share(mine, { share_picture: false })).expect(400);
+    await ask(homeowner, share(mine, { consent_version: 'something-else' })).expect(400);
+    await ask(homeowner, share(theirs)).expect(404);
+    const held = await ask(homeowner, share(checking));
+    expect(errorOf(held.body).code).toBe('AI_OUTPUT_UNDER_REVIEW');
+    expect(await shared()).toEqual([]);
+
+    const asked = await ask(homeowner, share(mine)).expect(201);
+    const PIC = pictureOf(SupplierEnquiryThread.parse(asked.body).enquiry.id);
+    expect(await shared()).toEqual([mine]);
+    const pic = SupplierEnquiryPicture.parse((await webGet(h, ownerA, PIC).expect(200)).body);
+    const days = (Date.parse(pic.expires_at) - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(SHOP_PICTURE_DAYS - 0.1);
+    expect(days).toBeLessThanOrEqual(SHOP_PICTURE_DAYS);
+    // Another supplier, the member themselves and a stranger cannot open the maker's link.
+    await webGet(h, memberB, PIC).expect(404);
+    await webGet(h, stranger, PIC).expect(403);
+
+    // The picture is held later, or its time is up: the maker's link stops.
+    await h.db.sql`UPDATE files SET moderation_status = 'flagged'
+                    WHERE id = (SELECT file_id FROM ai_run_outputs WHERE id = ${mine})`;
+    await webGet(h, ownerA, PIC).expect(404);
+    await h.db.sql`UPDATE files SET moderation_status = 'approved'
+                    WHERE id = (SELECT file_id FROM ai_run_outputs WHERE id = ${mine})`;
+    await h.db.sql`UPDATE supplier_enquiry_pictures
+                      SET shared_at = now() - interval '8 days', expires_at = now() - interval '1 day'`;
+    await webGet(h, ownerA, PIC).expect(404);
+    await setting('features.flags', { overrides: {} });
+    await h.valkey.flushdb(); // the 10 questions an hour of this member, for the tests that follow
+  });
+
   it('refuses a product whose supplier has nobody to answer', async () => {
     await send('post', `/supplier-members/${memberAId}/remove`, {
       reason: 'TEST FIXTURE left the company',
@@ -505,7 +593,8 @@ describe('Ask the supplier (EC-P-06, D-EC-1707)', () => {
     expect(tables).toEqual([]);
     const [n] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM catalogue_supplier_enquiries`;
-    expect(n!.n).toBe(1);
+    // The two questions this file's member asked, the second with a shared picture (AI-09).
+    expect(n!.n).toBe(2);
   });
 });
 

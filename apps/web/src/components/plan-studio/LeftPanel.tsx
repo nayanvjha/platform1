@@ -1,5 +1,6 @@
 'use client';
 
+import { useScaleGateOn } from './furniture-flag';
 import type { PlanFinding, PlanScene, PlanStatusStep } from '@tatva/contracts';
 import {
   type LadderStep,
@@ -88,6 +89,7 @@ export function LeftPanel({
   assistant,
   vastu,
   vastuZones,
+  scaleGate = false,
   checksExtra,
   statusExtra,
 }: {
@@ -95,6 +97,7 @@ export function LeftPanel({
   onTab: (t: LeftTab) => void;
   plan: PlanScene;
   analysis: PlanAnalysis;
+  scaleGate?: boolean;
   findings: PlanFinding[];
   ladder: LadderStep[];
   selection: SelectionSet;
@@ -136,7 +139,7 @@ export function LeftPanel({
   const whole = doc ?? plan;
   // BF-110: the editor passes the assistant's reader built from the chosen interpreter (the
   // fixed reader itself while every switch is off).
-  const ask = askFrom(usePlanInterpretersContext().edit);
+  const ask = askFrom(usePlanInterpretersContext().edit, useScaleGateOn());
   const errors = findings.filter((f) => f.severity === 'error').length;
   const warnings = findings.filter((f) => f.severity === 'warning').length;
   // DS-030: the tabs pattern (WAI-ARIA): one tab stop, arrow keys, Home and End move between tabs.
@@ -244,6 +247,7 @@ export function LeftPanel({
             headingId={outlineHeadingId}
             onSelect={onSelect}
             vastuZones={vastuZones}
+            scaleGate={scaleGate}
           />
         ) : null}
       </div>
@@ -519,16 +523,17 @@ function Quantities({
   // DS-015: this floor's lines (stair lines included) or the whole home's, added up by line.
   const multi = doc.levels.length > 1;
   const [scope, setScope] = useState<'floor' | 'home'>('floor');
+  const scaleGate = useScaleGateOn();
   // DS-056: the whole-plan list (PS-1) or the bill of quantities by room.
   const [view, setView] = useState<'list' | 'rooms'>('list');
   const lines = useMemo(
     () =>
       !multi
-        ? planQuantities(plan, analysis)
+        ? planQuantities(plan, analysis, null, { scaleGate })
         : scope === 'home'
-          ? planQuantitiesWholeHome(doc)
-          : planQuantities(doc, analysis, activeLevel),
-    [plan, analysis, doc, multi, scope, activeLevel],
+          ? planQuantitiesWholeHome(doc, { scaleGate })
+          : planQuantities(doc, analysis, activeLevel, { scaleGate }),
+    [plan, analysis, doc, multi, scope, activeLevel, scaleGate],
   );
   void units;
   const band = plan.brief?.budget ?? 'unknown';

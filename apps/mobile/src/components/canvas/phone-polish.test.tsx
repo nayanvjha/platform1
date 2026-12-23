@@ -128,7 +128,7 @@ describe('with the switch off', () => {
       expect(screen.getByLabelText(l)).toBeTruthy();
     expect(
       screen.getByText(
-        'Nothing here yet. Choose Note or Text below, then tap the canvas, or add a photo.',
+        'Nothing here yet. Choose Note or Text below, then tap the page, or add a photo.',
       ),
     ).toBeTruthy();
     for (const t of ['canvas-tools', 'canvas-first', 'canvas-mini', 'canvas-area'])
@@ -178,11 +178,11 @@ describe('with the switch on', () => {
 
   it('an empty canvas offers its first step, and Add text puts one in the middle', async () => {
     await open([]);
-    expect(screen.getByText('Start this canvas')).toBeTruthy();
+    expect(screen.getByText('Start this moodboard')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Add text'));
     expect(screen.queryByTestId('canvas-first')).toBeNull();
     // It opens for its words at once, and keeps them however the sheet closes.
-    fireEvent.changeText(screen.getByLabelText('Words on the canvas'), 'Reading corner');
+    fireEvent.changeText(screen.getByLabelText('Words on the moodboard'), 'Reading corner');
     fireEvent.press(screen.getAllByLabelText('Close').at(-1)!);
     expect(await sent()).toEqual([
       expect.objectContaining({
@@ -206,17 +206,17 @@ describe('with the switch on', () => {
   it('a chosen tool says what to do next, and a second press puts it back', async () => {
     await open([el(11)]);
     fireEvent.press(screen.getByLabelText('Text'));
-    expect(screen.getByText('Tap the canvas to place it.')).toBeTruthy();
+    expect(screen.getByText('Tap the page to place it.')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Text'));
-    expect(screen.queryByText('Tap the canvas to place it.')).toBeNull();
+    expect(screen.queryByText('Tap the page to place it.')).toBeNull();
     fireEvent.press(screen.getByLabelText('Elements'));
     fireEvent.press(screen.getByText('Note'));
-    expect(screen.getByText('Tap the canvas to place it.')).toBeTruthy();
+    expect(screen.getByText('Tap the page to place it.')).toBeTruthy();
     expect(screen.getByLabelText('Elements').props.accessibilityState).toMatchObject({
       selected: true,
     });
     fireEvent.press(screen.getByLabelText('Elements'));
-    expect(screen.queryByText('Tap the canvas to place it.')).toBeNull();
+    expect(screen.queryByText('Tap the page to place it.')).toBeNull();
   });
 
   it('More holds Comments, Versions and Present, which says when there is no frame', async () => {
@@ -267,7 +267,7 @@ describe('with the switch on', () => {
     select('Text, Hello');
     fireEvent.press(screen.getAllByLabelText('More options').at(-1)!);
     fireEvent.press(screen.getByText('Edit words'));
-    const field = screen.getByLabelText('Words on the canvas');
+    const field = screen.getByLabelText('Words on the moodboard');
     expect(field.props.value).toBe('Hello');
     expect(field.props.maxLength).toBe(5000);
     fireEvent.changeText(field, 'Teak');

@@ -279,3 +279,35 @@ export const PLAN_3D = localised({
     resetView: 'Reset view',
   },
 });
+
+/** PS-02: setting the scale of a plan traced over a picture, on the phone. */
+export const PLAN_SCALE = localised({
+  en: {
+    title: 'Not scaled yet',
+    a11yNotSet: 'Scale: not set. Sizes are hidden until you set it.',
+    why: 'Sizes stay hidden until the plan is scaled. You need one wall you have measured.',
+    noPicture:
+      'The plan picture was taken off before its scale was set. Add it again in Plan Studio on a laptop, then set the scale.',
+    noWalls: 'No walls are drawn on this floor yet. Trace them in Plan Studio on a laptop first.',
+    open: 'Set the scale',
+    pickWall: 'Tap the wall you measured on the plan above.',
+    picked: (px: string) => `Wall picked: ${px} px long on the picture.`,
+    how: 'How did you measure it?',
+    basis: { inside_face: 'Inside the room', centre_line: 'Centre to centre' },
+    basisHelp: {
+      inside_face: 'A tape from one wall face to the other, inside the room.',
+      centre_line: 'From the middle of one wall to the middle of the other, as plans often print.',
+    },
+    length: 'Real length',
+    example: { mm: 'For example 3000', m: 'For example 3.6', ft: 'For example 11 ft 10 in' },
+    unit: 'Unit',
+    units: { mm: 'mm', m: 'metres', ft: 'feet' },
+    typeLength: 'Type the length you measured, for example 3000.',
+    tooShort: 'Pick a longer wall.',
+    outOfRange: 'Use a length between 100 mm and 200 m.',
+    readout: (px: string, mm: string) => `You picked ${px} px, you typed ${mm} mm.`,
+    set: 'Set the scale',
+    step: 'Set the scale',
+    done: 'Scale set. Check one more wall against your tape, then Save.',
+  },
+});

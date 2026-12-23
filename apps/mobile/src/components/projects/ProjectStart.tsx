@@ -1,11 +1,12 @@
+import { designerOn } from '@/components/ai-workspace/designer-model';
 import type { IconName } from '@tatva/icons';
 import { Icon } from '@tatva/icons/native';
 import { router, type Href } from 'expo-router';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { featureState, useFeatures } from '@/lib/features';
 import { localised } from '@/lib/i18n';
 import { spineOn } from '@/lib/project-spine';
-import { color, radius, size, space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { useOffline } from '../States';
 import { Text } from '../Text';
 
@@ -33,7 +34,7 @@ export const START_COPY = localised({
 });
 
 /**
- * 023: the project page opens on what you can do next, two to a row. Each tile opens a screen that
+ * 023: the project page opens on what you can do next, one to a row. Each opens a screen that
  * exists; "Upload photos" from the reference is left out, since the phone has no project upload.
  */
 export function ProjectStart({
@@ -45,8 +46,6 @@ export function ProjectStart({
 }) {
   const features = useFeatures();
   const offline = useOffline();
-  // At larger text a half-width tile would break a word in two, so each tile takes the full width.
-  const stacked = useWindowDimensions().fontScale > 1.2;
   const workspace = featureState(features, 'ai_workspace') === 'on';
   const n = planIds?.length ?? 0;
   const tiles: {
@@ -61,7 +60,8 @@ export function ProjectStart({
       key: 'picture',
       label: START_COPY.picture,
       icon: 'ai',
-      href: workspace ? '/ai/workspace' : '/ai/room-photo',
+      // AI-01: the guided room designer when it is on.
+      href: designerOn(features) ? '/ai/designer' : workspace ? '/ai/workspace' : '/ai/room-photo',
     },
     {
       key: 'plan',
@@ -91,40 +91,32 @@ export function ProjectStart({
       <Text variant="title2" accessibilityRole="header">
         {START_COPY.title}
       </Text>
-      <View style={styles.grid}>
-        {[tiles.slice(0, 2), tiles.slice(2)].map((row, i) => (
-          <View key={i} style={stacked ? styles.grid : styles.row}>
-            {row.map((t) => {
-              const off = offline && !t.opens;
-              return (
-                <Pressable
-                  key={t.key}
-                  accessibilityRole="button"
-                  accessibilityLabel={t.label}
-                  accessibilityState={{ disabled: off }}
-                  disabled={off}
-                  onPress={() => router.push(t.href)}
-                  style={({ pressed }) => [
-                    styles.tile,
-                    stacked && styles.tileStacked,
-                    pressed && styles.pressed,
-                    off && styles.off,
-                  ]}
-                  testID={`project-start-${t.key}`}
-                >
-                  <Icon
-                    name={t.icon}
-                    size={size.iconMd}
-                    color={off ? color.textDisabled : color.textPrimary}
-                  />
-                  <Text variant="label" style={[styles.label, off && styles.labelOff]}>
-                    {t.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
+      <View>
+        {tiles.map((t) => {
+          const off = offline && !t.opens;
+          return (
+            <Pressable
+              key={t.key}
+              accessibilityRole="button"
+              accessibilityLabel={t.label}
+              accessibilityState={{ disabled: off }}
+              disabled={off}
+              onPress={() => router.push(t.href)}
+              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              testID={`project-start-${t.key}`}
+            >
+              <Icon
+                name={t.icon}
+                size={size.iconMd}
+                color={off ? color.textDisabled : color.textPrimary}
+              />
+              <Text variant="body" style={[styles.label, off && styles.labelOff]}>
+                {t.label}
+              </Text>
+              <Icon name="chevron-right" size={size.iconSm} color={color.textTertiary} />
+            </Pressable>
+          );
+        })}
       </View>
       {offline ? (
         <Text variant="caption" tone="secondary">
@@ -137,25 +129,16 @@ export function ProjectStart({
 
 const styles = StyleSheet.create({
   block: { gap: space[12] },
-  grid: { gap: space[8] },
-  row: { flexDirection: 'row', gap: space[8] },
-  tile: {
-    flex: 1,
-    minHeight: space[64],
+  row: {
+    minHeight: size.target,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[12],
-    paddingHorizontal: space[12],
     paddingVertical: space[12],
-    borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.borderDefault,
-    backgroundColor: color.surfaceCard,
+    borderTopWidth: size.hairline,
+    borderTopColor: color.borderSubtle,
   },
-  // A tile across the page takes its height from its words, not a share of the column.
-  tileStacked: { flex: 0 },
   pressed: { backgroundColor: color.bgSubtle },
-  off: { backgroundColor: color.bgSubtle },
   labelOff: { color: color.textDisabled },
   label: { flex: 1 },
 });

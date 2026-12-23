@@ -1,9 +1,9 @@
 import type { AdaptCandidateV2, DesignSceneV2 } from '@tatva/contracts';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
-import { Card, Disclosure } from '@/components/Display';
+import { Disclosure } from '@/components/Display';
 import { Text } from '@/components/Text';
-import { space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { DS } from './copy';
 import { PlanView } from './PlanView';
 import { REAL } from './real-copy';
@@ -47,8 +47,10 @@ export function LayoutCandidates({
       {candidates.map((c) => {
         const reason = why?.(c) ?? null;
         return (
-          <Card key={c.strategy} testID={`candidate-${c.strategy}`}>
-            <Text variant="title3">{c.title}</Text>
+          <View key={c.strategy} style={styles.layout} testID={`candidate-${c.strategy}`}>
+            <Text variant="title2" accessibilityRole="header">
+              {c.title}
+            </Text>
             <Text variant="small" tone="secondary">
               {c.intent}
             </Text>
@@ -79,6 +81,7 @@ export function LayoutCandidates({
                 <Button
                   label={REAL.visualise}
                   size="md"
+                  variant="secondary"
                   onPress={() => onReal(c, 'picture')}
                   testID={`real-${c.strategy}`}
                 />
@@ -93,12 +96,12 @@ export function LayoutCandidates({
             ) : null}
             <Button
               label={DS.useLayout}
-              variant={onReal ? 'tertiary' : 'primary'}
+              variant={onReal ? 'tertiary' : 'secondary'}
               size="md"
               loading={saving}
               onPress={() => onUse(c.scene)}
             />
-          </Card>
+          </View>
         );
       })}
     </View>
@@ -108,4 +111,10 @@ export function LayoutCandidates({
 const styles = StyleSheet.create({
   group: { gap: space[12] },
   why: { gap: space[2] },
+  layout: {
+    gap: space[8],
+    paddingTop: space[16],
+    borderTopWidth: size.hairline,
+    borderColor: color.borderSubtle,
+  },
 });

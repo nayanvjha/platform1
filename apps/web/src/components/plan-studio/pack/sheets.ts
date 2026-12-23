@@ -1,4 +1,4 @@
-import { DrawingIssueList, PlanExport } from '@tatva/contracts';
+import { CLIENT_FEATURE, DrawingIssueList, HEADER, PlanExport } from '@tatva/contracts';
 import { memberFetch } from '@/lib/member-api';
 import {
   SHEETS_POLL_MS,
@@ -20,13 +20,16 @@ import {
 /** The most polls before the pack gives up on the sheets (3 minutes at 2 s; an estimate). */
 export const PACK_SHEETS_MAX_POLLS = 90;
 
+/** PS-04: this page can say whether a file still matches the plan (`PlanExport.geometry_hash`). */
+const READS_HASH = { [HEADER.clientFeatures]: CLIENT_FEATURE.exportHash };
+
 export function memberSheetsClient(fetcher?: typeof fetch): SheetsClient {
   return {
     async create(planId, body) {
       const r = await memberFetch(
         `/plans/${planId}/exports/sheets`,
         PlanExport,
-        { method: 'POST', body },
+        { method: 'POST', body, headers: READS_HASH },
         fetcher,
       );
       if (r.ok) return r.data;
@@ -34,7 +37,12 @@ export function memberSheetsClient(fetcher?: typeof fetch): SheetsClient {
       throw new Error(r.code);
     },
     async get(planId, exportId) {
-      const r = await memberFetch(`/plans/${planId}/exports/${exportId}`, PlanExport, {}, fetcher);
+      const r = await memberFetch(
+        `/plans/${planId}/exports/${exportId}`,
+        PlanExport,
+        { headers: READS_HASH },
+        fetcher,
+      );
       if (r.ok) return r.data;
       if (r.status === 404) return 'gone';
       throw new Error(r.code);
@@ -51,7 +59,7 @@ export function memberSheetsClient(fetcher?: typeof fetch): SheetsClient {
       const r = await memberFetch(
         `/plans/${planId}/exports/a3-set`,
         PlanExport,
-        { method: 'POST', body },
+        { method: 'POST', body, headers: READS_HASH },
         fetcher,
       );
       if (r.ok) return r.data;

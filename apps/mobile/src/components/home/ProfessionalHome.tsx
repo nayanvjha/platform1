@@ -30,6 +30,7 @@ import {
   P10_SLOTS,
   type P10Slot,
 } from '@/lib/dashboard';
+import { usePortfolioWords } from '@/lib/portfolio-words';
 import { formatTime } from '@/lib/dates';
 import { supportMailto, websiteUrl } from '@/lib/links';
 import { usePhotoChecks } from '@/lib/photo-checks';
@@ -42,10 +43,14 @@ import { proBoardShown, ProBoardsBlock, useProBoard } from './ProBoardsBlock';
 import { ProProjectsSection, proProjectsShown } from '../project-record/ProjectsList';
 import { useProjects } from '@/lib/project-record';
 import { useFeatures } from '@/lib/features';
+import { pipelineOn } from '@/lib/pro-pipeline';
 import { useLastSync } from '@/lib/last-sync';
 import { useMeHome, useMeHomeMore } from '@/lib/me-home';
 import { startChoices } from '@/lib/start-choices';
 import { HomeBlocks, homeBlockDrawn } from './HomeBlocks';
+import { MyTrustBadges } from '../discovery/TrustBadges';
+import { ProQuestionsEntry } from '../community/ProQuestionsEntry';
+import { PipelineToday } from '../pro/PipelineToday';
 import { ProfessionalWaits, VerifiedLine, WorkWithProfessionals } from './ProfessionalMore';
 import { START_COPY, StartChooser } from './StartChooser';
 
@@ -65,6 +70,7 @@ function openSupport() {
 export function ProfessionalHome() {
   const bell = useBellAction();
   const avatar = useAccountAvatar();
+  const w = usePortfolioWords();
   const { state } = useAuth();
   const me = state.kind === 'signed_in' ? state.me : null;
   const offline = useOffline();
@@ -88,7 +94,8 @@ export function ProfessionalHome() {
   const synced = lastSync ?? saved ?? null;
   const blocks = home.data?.face === 'professional' ? home.data : null;
   const later = useMeHomeMore(!!me);
-  const choices = startChoices(useFeatures());
+  const features = useFeatures();
+  const choices = startChoices(features);
   const [chooser, setChooser] = useState(false);
 
   // The "Finish later" draft lives on this phone only; there is no draft state on the server.
@@ -242,7 +249,7 @@ export function ProfessionalHome() {
           <FinishList
             title={P10_COPY.checklistTitle}
             card
-            items={rows.map((r) => ({ label: r.label, onPress: () => go(r.route) }))}
+            items={rows.map((r) => ({ label: w(r.label), onPress: () => go(r.route) }))}
           />
         ) : null,
       // Enquiries with tabs and Reply (P9.13, P2.11); with none, verified shows the calm empty
@@ -260,11 +267,11 @@ export function ProfessionalHome() {
               {P10_COPY.noEnquiriesTitle}
             </Text>
             <Text variant="small" tone="secondary">
-              {P10_COPY.noEnquiriesBody}
+              {w(P10_COPY.noEnquiriesBody)}
             </Text>
             <View style={styles.start}>
               <Button
-                label={P10_COPY.addProject}
+                label={w(P10_COPY.addProject)}
                 size="md"
                 fullWidth={false}
                 onPress={() => go('/portfolio')}
@@ -321,6 +328,9 @@ export function ProfessionalHome() {
             key === 'blocks'
               ? blocks && (
                   <>
+                    {pipelineOn(features) ? <PipelineToday /> : null}
+                    <ProQuestionsEntry />
+                    <MyTrustBadges />
                     <HomeBlocks
                       home={blocks}
                       offline={offline}

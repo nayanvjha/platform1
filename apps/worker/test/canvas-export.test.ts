@@ -5,7 +5,12 @@ import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { canvasSvg, wrap } from '../src/exports/canvas-render';
-import { markFailed, runCanvasExport, runCanvasExportSweep } from '../src/jobs/canvas-export';
+import {
+  markFailed,
+  pdfTextY,
+  runCanvasExport,
+  runCanvasExportSweep,
+} from '../src/jobs/canvas-export';
 
 /**
  * G-15 canvas export: PDF pages equal the frames asked for; PNG of a board; the "Made with AI" mark is
@@ -398,6 +403,16 @@ describe('crop, flip and opacity (SMC-04)', () => {
   });
 });
 
+describe('words in a PDF (fault 23)', () => {
+  it('stand where the picture draws them, with and without a footer band under it', () => {
+    const rect = { y: 100, h: 200 };
+    // The top of the picture is `oy + h * k`, whatever is under it.
+    expect(pdfTextY(100, rect, 2, 0)).toBe(400);
+    expect(pdfTextY(100, rect, 2, 36)).toBe(436);
+    expect(pdfTextY(300, rect, 2, 36)).toBe(36);
+  });
+});
+
 describe('footer and item list (MB-09)', () => {
   it('a footer adds a band under the content and the item list adds a last page; off by default', async () => {
     const frame = await insert(
@@ -455,6 +470,6 @@ describe('footer and item list (MB-09)', () => {
     expect(await make(true, null)).toEqual([800, 628]);
     const [w, h] = await make(false, '9_16');
     expect(w! / h!).toBeCloseTo(9 / 16, 1);
-    expect(h!).toBeGreaterThanOrEqual(600);
+    expect(h!).toBe(2400);
   });
 });

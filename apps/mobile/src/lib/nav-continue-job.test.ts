@@ -46,7 +46,7 @@ describe('Continue a job (UX-02)', () => {
       title: 'Continue a job',
       body: 'Bedroom, Villa 7',
     });
-    expect(last.route).toEqual({ pathname: '/record/[id]', params: { id: 'j2' } });
+    expect(last.route).toBe('/record/j2');
     const without = createChoices(FEATURES, true, 'professional', {});
     expect(without.map((c) => c.id)).not.toContain('continue_job');
   });

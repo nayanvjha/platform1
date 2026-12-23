@@ -96,6 +96,13 @@ export const GST_STATES: Readonly<Record<string, string>> = Object.freeze({
   '97': 'Other Territory',
 });
 
+/** The states as a person looks for them, by name. (An object lists the keys '10' and up first.) */
+export const GST_STATE_CHOICES: readonly { value: string; label: string }[] = Object.freeze(
+  Object.entries(GST_STATES)
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'en')),
+);
+
 export const GstStateCode = z
   .string()
   .regex(/^[0-9]{2}$/)

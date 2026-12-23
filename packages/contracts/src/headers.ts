@@ -56,6 +56,61 @@ export const CLIENT_FEATURE = {
   openFlags: 'open_flags',
   /** PT-03: ideas may carry `source` and `place`, related ideas `relaxed`. Same reason. */
   ideaSource: 'idea_source',
+  /**
+   * HZ-04: a portfolio consent request may carry `area_sqft`, `budget_band` and `scope`. Older
+   * builds parse the request strictly, so they read the same facts as a line of the description.
+   */
+  consentFacts: 'consent_facts',
+  /** HZ-02: the staff record may carry `minimum_missing`. A console from before it parses strictly. */
+  profileMinimum: 'profile_minimum',
+  /** HZ-05: a review in the staff queue may carry its `job` record. As above, for older consoles. */
+  reviewJob: 'review_job',
+  /**
+   * AI-04: workspace answers may carry `job`, `keep_furniture`, `room_state_suggestion` and
+   * `confidence_label`. Installed builds parse a project, a run and a reading strictly.
+   */
+  aiJobs: 'ai_jobs',
+  /** MB-03: a canvas's `notices` may say `source_removed`. Older builds parse the reasons closed. */
+  sourceRemoved: 'source_removed',
+  /**
+   * MB-01: a Moodboards card may say `tatva_ai`, and an item that was not carried over may have a
+   * `title`. Older builds parse both strictly.
+   */
+  moodboardCards: 'moodboard_cards',
+  /** AI-06: a workspace edit may carry `surfaces`. Installed builds parse an edit strictly. */
+  aiSurfaces: 'ai_surfaces',
+  /**
+   * AI-08: `GET /ai/status` may carry `retention_days`, and workspace versions the words they were
+   * made from. Installed builds parse both strictly.
+   */
+  aiResults: 'ai_results',
+  /** PS-05: a listed plan may carry `scale_known`. Installed builds parse a listed plan strictly. */
+  planLabel: 'plan_label',
+  /** PS-04: a plan export may carry `geometry_hash`. Pages from before it parse one strictly. */
+  exportHash: 'export_hash',
+  /**
+   * PS-03: site visit reads may carry a reading's `basis` and `room_id`, a wall's `room_options`
+   * and `open_wall`, and `measurement_basis_supported`. Older builds parse those objects strictly.
+   */
+  siteBasis: 'site_basis',
+  /** INT-06: the answer to an acceptance may carry `job_started`. Older builds parse a job strictly. */
+  jobStarted: 'job_started',
+  /** INT-06: activity may carry the Monday line in `summary`. Older builds parse a row strictly. */
+  jobWeekly: 'job_weekly',
+  /** INT-06: the card of an acceptance may carry `fee_option_title`. Older builds parse a card strictly. */
+  cardOption: 'card_option',
+  /**
+   * INT-05: a sent card, an estimate in a job's list and a row of the professional's quotes may carry
+   * `fee_options`, how many options wait beside the total. Older builds parse all three strictly.
+   */
+  quoteFees: 'quote_fees',
+  /** INT-05: a compared quote may carry `accepted`. Older builds parse the comparison strictly. */
+  compareAccepted: 'compare_accepted',
+  /**
+   * AI-07: a workspace reference may carry `source` (the idea or moodboard item it came from).
+   * Installed builds parse a reference strictly, and do not know the one-per-part rule.
+   */
+  aiReferences: 'ai_references',
 } as const;
 
 export const API_PREFIX = '/api/v1';

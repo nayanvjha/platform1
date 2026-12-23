@@ -8,11 +8,13 @@ import { TAPE_EXTRAS_HINT, tapeExtras } from './tape-words';
 export function TapeExtrasLines({
   analysis,
   points,
+  hidden = false,
 }: {
   analysis: Pick<PlanAnalysis, 'walls'>;
   points: readonly { x: number; y: number }[];
+  hidden?: boolean;
 }) {
-  const t = tapeExtras(analysis, points);
+  const t = tapeExtras(analysis, points, hidden);
   return (
     <>
       {t.clear ? <span data-testid="tape-clear">{t.clear}</span> : null}

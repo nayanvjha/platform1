@@ -1,12 +1,14 @@
+import { REFERENCE_COPY } from '@tatva/contracts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { designerIdeaPath } from '@/components/ai-workspace/paths';
 import { SaveIdea } from '@/components/ideas/SaveIdea';
 import { DeclaredAiLabel } from '@/components/site/DeclaredAiLabel';
 import { IdeasGrid, WEB_IDEAS_COPY as C } from '@/components/ideas/IdeasGrid';
 import styles from '@/components/ideas/ideas.module.css';
 import { NotAvailable } from '@/components/states/NotAvailable';
-import { siteFeatures } from '@/lib/site-features';
+import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 import { NOT_AVAILABLE_COPY } from '@/lib/web-features';
 import { ideasOn, readIdea, readRelated } from '@/lib/web-ideas';
 
@@ -38,9 +40,18 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
   ]);
   if (res.kind !== 'ok') notFound();
   const idea = res.data;
+  const flags = (await readAppFeatures())?.flags;
+  const lookOn = flags?.mvx_look_search?.state === 'on';
+  // AI-07: the look as a reference for the member's own room (the server checks the rights there).
+  const useLook =
+    flags?.mvx_ai_references?.state === 'on' &&
+    flags.mvx_ai_designer_entry?.state === 'on' &&
+    flags.ai_workspace?.state === 'on';
   return (
     <article className={styles.page}>
-      <Link href="/ideas">{C.back}</Link>
+      <Link href="/ideas" className={styles.link}>
+        {C.back}
+      </Link>
       <section className={styles.detail}>
         {/* eslint-disable-next-line @next/next/no-img-element -- immutable public image route */}
         <img
@@ -50,33 +61,53 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
           height={idea.image.height ?? undefined}
           className={styles.detailImage}
         />
-        <h1 className="t-title-1">{idea.project_title}</h1>
-        {features.saveV2 ? (
-          <SaveIdea
-            ideaId={idea.id}
-            title={idea.project_title}
-            roomType={idea.room_type}
-            sections={features.saveSections === true}
-            boardsPage={features.boardCollab === true}
-          />
-        ) : null}
-        {/* PT-03: the source label says it once; the SMC-07 line only when it is absent. */}
-        {idea.source ? (
-          <p className={styles.sample} data-testid="idea-source">
-            {idea.source.label}
+        <div className={styles.facts}>
+          <div className={styles.heading}>
+            <h1 className="t-title-1">{idea.project_title}</h1>
+            {features.saveV2 ? (
+              <SaveIdea
+                ideaId={idea.id}
+                title={idea.project_title}
+                roomType={idea.room_type}
+                sections={features.saveSections === true}
+                boardsPage={features.boardCollab === true}
+              />
+            ) : null}
+          </div>
+          {useLook ? (
+            <p>
+              <Link className={styles.link} href={designerIdeaPath(id)}>
+                {REFERENCE_COPY.useLook}
+              </Link>
+            </p>
+          ) : null}
+          {/* PT-03: the source label says it once; the SMC-07 line only when it is absent. */}
+          {idea.source ? (
+            <p className={`t-small ${styles.sample}`} data-testid="idea-source">
+              {idea.source.label}
+            </p>
+          ) : (
+            <DeclaredAiLabel value={idea.declared_ai} />
+          )}
+          {idea.caption ? <p>{idea.caption}</p> : null}
+          <p className={styles.maker}>
+            {C.byAt(idea.professional.display_name, idea.place)}.{' '}
+            <Link href={`/professionals/${idea.professional.slug}`} className={styles.link}>
+              {C.professional}
+            </Link>
           </p>
-        ) : (
-          <DeclaredAiLabel value={idea.declared_ai} />
-        )}
-        {idea.caption ? <p>{idea.caption}</p> : null}
-        <p>
-          {C.byAt(idea.professional.display_name, idea.place)}.{' '}
-          <Link href={`/professionals/${idea.professional.slug}`}>{C.professional}</Link>
-        </p>
-        {idea.is_sample ? <p className="t-small">{C.sample}</p> : null}
+          {idea.is_sample ? <p className={`t-small ${styles.sample}`}>{C.sample}</p> : null}
+          {lookOn ? (
+            <p>
+              <Link href={`/professionals/look?image=${idea.id}`} className={styles.link}>
+                Find professionals for this look
+              </Link>
+            </p>
+          ) : null}
+        </div>
       </section>
       {related.kind === 'ok' && related.data.data.length > 0 ? (
-        <section aria-labelledby="related">
+        <section aria-labelledby="related" className={styles.related}>
           <h2 id="related" className="t-title-2">
             {C.related}
           </h2>

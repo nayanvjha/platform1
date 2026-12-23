@@ -37,10 +37,12 @@ export function TypedEntry({
   units,
   chain,
   onPlace,
+  nameBasis = false,
 }: {
   units: Units;
   chain: ChainInfo | null;
   onPlace: (lengthMm: number, angleDeg: number) => void;
+  nameBasis?: boolean;
 }) {
   const id = useId();
   const [lengthText, setLengthText] = useState('');
@@ -67,7 +69,8 @@ export function TypedEntry({
   return (
     <span className={styles.typedEntry} role="group" aria-label="Next corner">
       <label className={styles.typedField}>
-        <span>Length</span>
+        {/* PS-02 (FR-7): the typed length of a wall is between wall centres. */}
+        <span>{nameBasis ? 'Length, centre to centre' : 'Length'}</span>
         <input
           className={`${styles.input} ${error?.field === 'length' ? styles.inputError : ''}`}
           value={lengthText}

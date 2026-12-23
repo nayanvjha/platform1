@@ -42,6 +42,12 @@ describe('admin permission matrix (08 §5, P14-PLAN §5)', () => {
     ]);
   });
 
+  it('keeps the whole register of professionals from Support, badge history included', () => {
+    const register = ADMIN_OPS_ROUTES.filter((r) => r.path.startsWith('/admin/professionals'));
+    expect(register.map((r) => r.path)).toContain('/admin/professionals/{id}/badges');
+    for (const r of register) expect(rolesFor(r.method, r.path), r.path).not.toContain('support');
+  });
+
   it('lets only Super admin read and switch maintenance (08 §5 row 42)', () => {
     expect(rolesFor('GET', '/admin/settings/maintenance')).toEqual(['super_admin']);
     expect(rolesFor('PUT', '/admin/settings/maintenance')).toEqual(['super_admin']);

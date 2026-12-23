@@ -91,3 +91,26 @@ describe('scaleKnown and the scale_set requirement (FR-2, FR-9)', () => {
     expect(scaleRow(plan, true)).toBe(true);
   });
 });
+
+describe('deleting the picture measures nothing', () => {
+  const traced = applyPlanCommand(
+    applyPlanCommand(createBlankPlan('Traced'), { type: 'set_underlay', underlay }),
+    {
+      type: 'add_wall',
+      a: { x: 0, y: 0 },
+      b: { x: 3_000, y: 0 },
+      source: 'ai_estimate',
+    },
+  );
+
+  it('stays unscaled when the picture is removed before a scale was set', () => {
+    expect(scaleKnown(applyPlanCommand(traced, { type: 'set_underlay', underlay: null }))).toBe(
+      false,
+    );
+  });
+
+  it('stays scaled when the picture is removed after the scale was set', () => {
+    const set = applyPlanCommand(traced, { type: 'calibrate_underlay', factor: 0.75 });
+    expect(scaleKnown(applyPlanCommand(set, { type: 'set_underlay', underlay: null }))).toBe(true);
+  });
+});

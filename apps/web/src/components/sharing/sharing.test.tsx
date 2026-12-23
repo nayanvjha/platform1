@@ -125,6 +125,10 @@ describe('screens', () => {
     expect(host.textContent).toContain('TEST FIXTURE bedroom');
     expect(host.textContent).toContain('Version 2');
     expect(host.textContent).toContain(ROOM_SHARE_COPY.made_with_ai);
+    // AI-12: the one label as real text.
+    expect(host.querySelector('[data-testid="room-share-label"]')!.textContent).toBe(
+      'Tatva AI concept, not measured. Not to scale. 21 Nov 2026',
+    );
     expect(host.textContent).toContain(ROOM_SHARE_COPY.chosen);
     expect(host.textContent).toContain(ROOM_SHARE_COPY.banner);
     const imgs = [...host.querySelectorAll('img')].map((i) => i.getAttribute('src'));

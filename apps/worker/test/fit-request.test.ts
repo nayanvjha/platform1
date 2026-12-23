@@ -2,7 +2,7 @@ import { ADAPTER_FEATURES, FAKE_FEATURES } from '@tatva/ai';
 import { AiProviderError, type ImageEditRequest, type ProviderFeatures } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { FitRefusal, fitImageRequest, nearestAspect } from '../src/ai/fit-request';
-import { mapError, RunFailure, SETUP_REFUSALS } from '../src/ai/run';
+import { mapError, refusalCode, RunFailure, SETUP_REFUSALS } from '../src/ai/run';
 
 /** ARD 03B (E2, E3): every row of the refuse-or-degrade table, and the error mapping. No database. */
 
@@ -154,5 +154,14 @@ describe('mapError (E3, debt 6)', () => {
     expect(code('policy')).toBe('POLICY_BLOCKED');
     expect(code('unavailable', 'provider_402')).toBe('PROVIDER_UNAVAILABLE');
     expect(mapError(new RunFailure('TIMED_OUT')).code).toBe('TIMED_OUT');
+  });
+});
+
+describe('why a call was refused, for the log', () => {
+  it('keeps our own codes and a status number, never other words', () => {
+    expect(refusalCode(new AiProviderError('refused', 'provider_403'))).toBe('provider_403');
+    expect(refusalCode(new AiProviderError('refused', 'no_route'))).toBe('no_route');
+    expect(refusalCode(new AiProviderError('refused', 'key abc is not valid'))).toBeNull();
+    expect(refusalCode(new Error('provider_403'))).toBeNull();
   });
 });

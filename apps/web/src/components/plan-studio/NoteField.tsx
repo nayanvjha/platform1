@@ -42,6 +42,10 @@ export function NoteField({
   const id = useId();
   useEffect(() => {
     input.current?.focus();
+    // The press that opened this field ends by focusing the canvas, which would send what is typed
+    // to the tool shortcuts ("m" is Measure): take the focus back once that press is over.
+    const later = requestAnimationFrame(() => input.current?.focus());
+    return () => cancelAnimationFrame(later);
   }, []);
   const full = d.text.length >= NOTE_TEXT_MAX;
   return (

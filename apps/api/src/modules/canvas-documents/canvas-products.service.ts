@@ -1,10 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  SIZE_LABEL_CONFIRMED,
-  SIZE_LABEL_SAMPLE,
+  SIZE_LABELS,
   type CanvasOpResult,
   type MoodboardProductList,
   type MoodboardVariantBody,
+  type SizeProvenance,
 } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
@@ -33,7 +33,7 @@ interface Variant {
   id: string;
   code: string;
   label: string;
-  size_provenance: 'demo_template' | 'manufacturer_confirmed';
+  size_provenance: SizeProvenance;
   width_mm: number;
   depth_mm: number;
   height_mm: number;
@@ -97,12 +97,7 @@ export class CanvasProductsService {
         maker: r.maker ?? (typeof props.maker === 'string' ? props.maker : null),
         status,
         size_provenance: prov,
-        size_label:
-          prov === 'manufacturer_confirmed'
-            ? SIZE_LABEL_CONFIRMED
-            : prov === 'demo_template'
-              ? SIZE_LABEL_SAMPLE
-              : null,
+        size_label: prov ? SIZE_LABELS[prov] : null,
         size_line: shown ? scene.sizeLine(shown) : null,
         variants: variants.map((v) => ({
           id: v.id,

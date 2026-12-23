@@ -1,0 +1,344 @@
+import { fireEvent, screen, within } from '@testing-library/react-native';
+import {
+  stagesOf,
+  type HomeNextStep,
+  type SpineProject,
+  type StageRecords,
+} from '@tatva/contracts';
+import { router } from 'expo-router';
+import type * as ReactModule from 'react';
+import { StyleSheet } from 'react-native';
+import { ApiError } from '@/lib/api';
+import type * as ApiModule from '@/lib/api';
+import { nextStepHref } from '@/lib/home-next-step';
+import { color } from '@/theme';
+import { HomeProjectScreen } from '../plans/HomeProjectScreen';
+import { flush, wrap } from '../project-record/testing';
+import { SpineProjectScreen, SpineProjectsScreen } from './SpineScreens';
+
+/** The Projects list and project page as one journey (prototype 10). Every name is a TEST FIXTURE. */
+type Opts = { method?: string; body?: unknown };
+const mockRequest = jest.fn<Promise<unknown>, [string, Opts?]>();
+jest.mock('@/lib/api', () => {
+  const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
+  return { ...actual, api: { request: (path: string, o?: Opts) => mockRequest(path, o) } };
+});
+jest.mock('@/lib/analytics', () => ({ track: jest.fn(), useScreenView: () => undefined }));
+jest.mock('@/lib/session/store', () => ({
+  sessionStore: { get: () => Promise.resolve('TEST-TOKEN') },
+}));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useFocusEffect: (fn: () => void) =>
+    jest.requireActual<typeof ReactModule>('react').useEffect(fn, [fn]),
+  useLocalSearchParams: () => ({}),
+}));
+let mockOn: string[] = [];
+let mockLoaded = true;
+jest.mock('@/lib/features', () => {
+  const on = () => Object.fromEntries(mockOn.map((k) => [k, { state: 'on', missing: [] }]));
+  return {
+    ...jest.requireActual<object>('@/lib/features'),
+    useFeatureSnapshot: on,
+    useFeatures: on,
+    useFeaturesLoaded: () => mockLoaded,
+  };
+});
+
+const A = '00000000-0000-4000-8000-0000000000a1';
+const B = '00000000-0000-4000-8000-0000000000a2';
+const FILE = '00000000-0000-4000-8000-0000000000f1';
+const JOB = '00000000-0000-4000-8000-0000000000c1';
+const project = (o: Partial<SpineProject> = {}): SpineProject => ({
+  id: A,
+  name: 'TEST Sector 56 flat',
+  role: 'owner',
+  invite_id: null,
+  cover_file_id: null,
+  asset_count: 0,
+  last_activity_at: '2026-12-20T06:00:00.000Z',
+  owner_first_name: 'Asha',
+  ...o,
+});
+const step = (o: Partial<HomeNextStep> = {}): HomeNextStep => ({
+  id: 'find_ideas',
+  title: 'Find ideas for this room',
+  line: 'Save the photos you like.',
+  action: { label: 'Find ideas', route: `/canvas?project=${A}` },
+  reason: 'Suggested by your project',
+  ...o,
+});
+let projects: SpineProject[] = [];
+let next: HomeNextStep | null = null;
+let role = 'owner';
+let assets: unknown[] = [];
+const T = '2026-12-14T06:00:00.000Z';
+
+const asked = (part: string) => mockRequest.mock.calls.filter(([p]) => p.includes(part)).length;
+const filled = (id: string) =>
+  JSON.stringify(StyleSheet.flatten(screen.getByTestId(id).props.style as object)).includes(
+    color.actionPrimary,
+  );
+
+beforeEach(() => {
+  mockLoaded = true;
+  mockOn = ['project_spine', 'mvx_home_next_step'];
+  projects = [project()];
+  next = step();
+  role = 'owner';
+  assets = [];
+  jest.mocked(router.push).mockClear();
+  mockRequest.mockReset();
+  mockRequest.mockImplementation((path) => {
+    if (path === '/me/projects') return Promise.resolve({ data: projects });
+    if (path.includes('/next-step')) return Promise.resolve({ step: next });
+    if (path.endsWith('/people'))
+      return Promise.resolve({
+        project_id: A,
+        people: [
+          {
+            role,
+            status: role === 'owner' ? 'owner' : 'active',
+            first_name: 'Priya',
+            phone_last4: null,
+            is_me: true,
+            plans: [],
+          },
+        ],
+      });
+    if (path.endsWith('/steps')) return Promise.resolve({ project_id: A, items: [], max: 100 });
+    if (path.endsWith('/jobs') || path.endsWith('/approvals')) return Promise.resolve({ data: [] });
+    if (path.endsWith('/members'))
+      return Promise.resolve({
+        owner_first_name: 'Asha',
+        data: [],
+        viewer_role: role,
+        viewer_member_id: null,
+        max_members: 8,
+      });
+    if (path.includes('/assets'))
+      return Promise.resolve({
+        data: path.includes('kind=board') ? [] : assets,
+        next_cursor: null,
+        counts: { studio_design: assets.length },
+        viewer_role: role,
+      });
+    if (path === `/home-projects/${A}`)
+      return Promise.resolve({
+        id: A,
+        name: 'TEST Sector 56 flat',
+        archived: false,
+        plan_count: 0,
+        updated_at: T,
+        cover: null,
+        brief: null,
+        requirements: null,
+        design: null,
+        plans: [],
+      });
+    return Promise.reject(new ApiError('NOT_FOUND', 404, 'TEST'));
+  });
+});
+
+describe('the stages (records only)', () => {
+  const records = (o: Partial<StageRecords> = {}): StageRecords => ({
+    counts: {},
+    plans: 0,
+    jobs: [],
+    approvals: 0,
+    ...o,
+  });
+  const held = (r: StageRecords) =>
+    stagesOf(r)
+      .filter((s) => s.counts.length)
+      .map((s) => s.key);
+
+  it('marks what the project holds, and nothing for an empty one', () => {
+    expect(stagesOf(records()).map((s) => s.key)).toEqual([
+      'discover',
+      'create',
+      'design',
+      'specify',
+      'execute',
+    ]);
+    expect(held(records())).toEqual([]);
+    expect(held(records({ counts: { library_asset: 1, canvas_document: 1 }, plans: 2 }))).toEqual([
+      'discover',
+      'create',
+      'design',
+    ]);
+  });
+
+  it('leaves out the estimate stage when a job may hold an estimate nobody accepted yet', () => {
+    const jobs = (v: number | null, status: 'active' | 'cancelled' = 'active') => [
+      { accepted_estimate_version: v, status },
+    ];
+    expect(stagesOf(records({ jobs: jobs(null) })).map((s) => s.key)).not.toContain('specify');
+    expect(held(records({ jobs: jobs(2) }))).toEqual(['specify']);
+    expect(stagesOf(records({ jobs: jobs(null, 'cancelled') })).map((s) => s.key)).toContain(
+      'specify',
+    );
+  });
+
+  it('draws none when too little could be read', () => {
+    expect(stagesOf(records({ counts: null, jobs: null }))).toEqual([]);
+  });
+});
+
+describe('a step opens the right screen', () => {
+  it('a job opens the job page, and anything else keeps the address the server gave', () => {
+    const at = (id: HomeNextStep['id'], route: string) =>
+      nextStepHref(step({ id, action: { label: 'x', route } }));
+    expect(at('see_progress', `/projects/${JOB}`)).toBe(`/record/${JOB}`);
+    expect(at('compare_quotes', `/projects/${JOB}`)).toBe(`/record/${JOB}`);
+    expect(at('check_messages', '/messages')).toBe('/messages');
+  });
+});
+
+describe('Projects list', () => {
+  const list = async () => {
+    wrap(<SpineProjectsScreen />);
+    await flush();
+  };
+
+  it('leads with the home last worked on, its cover and its own next step', async () => {
+    projects = [
+      project({ id: B, name: 'TEST Old house', last_activity_at: '2026-10-01T06:00:00.000Z' }),
+      project({ cover_file_id: FILE, asset_count: 3 }),
+    ];
+    await list();
+    const lead = within(screen.getByTestId('project-lead'));
+    expect(lead.getByText('TEST Sector 56 flat')).toBeTruthy();
+    expect(lead.getByText(/3 items/)).toBeTruthy();
+    expect(lead.getByTestId('project-cover-wide', { includeHiddenElements: true })).toBeTruthy();
+    expect(asked('/next-step')).toBe(1);
+    expect(filled('project-next-action')).toBe(true);
+    fireEvent.press(screen.getByTestId('project-next-action'));
+    expect(router.push).toHaveBeenCalledWith(`/canvas?project=${A}`);
+    expect(within(screen.getByTestId('more-projects')).getByText('TEST Old house')).toBeTruthy();
+  });
+
+  it('with no photo shows a letter in a row, and never says "0 items"', async () => {
+    projects = [project(), project({ id: B, name: 'villa', last_activity_at: T })];
+    await list();
+    expect(screen.queryByTestId('project-cover-wide', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId('project-letter', { includeHiddenElements: true })).toHaveTextContent(
+      'V',
+    );
+    expect(screen.queryByText(/0 items/)).toBeNull();
+  });
+
+  it('asks for no step while the switch is off, or for someone who only looks', async () => {
+    mockOn = ['project_spine'];
+    await list();
+    expect(screen.getByTestId('project-lead')).toBeTruthy();
+    expect(screen.queryByTestId('project-next')).toBeNull();
+    screen.unmount();
+    mockOn = ['project_spine', 'mvx_home_next_step'];
+    projects = [project({ role: 'viewer' })];
+    await list();
+    expect(screen.getByText(/Shared by Asha/)).toBeTruthy();
+    expect(asked('/next-step')).toBe(0);
+  });
+
+  it('an invitation holds the one filled button', async () => {
+    projects = [project(), project({ id: B, name: 'Secret', role: 'viewer', invite_id: JOB })];
+    await list();
+    expect(filled('project-next-action')).toBe(false);
+    expect(screen.queryByText('Secret')).toBeNull();
+  });
+});
+
+describe('Project page', () => {
+  jest.setTimeout(180_000);
+  const page = async () => {
+    wrap(<HomeProjectScreen id={A} />);
+    await flush();
+    await flush();
+  };
+
+  it('says its name once, the stages and the next step, before the facts', async () => {
+    await page();
+    expect(screen.getAllByText('TEST Sector 56 flat')).toHaveLength(1);
+    expect(screen.getByLabelText('Discover: Nothing yet')).toBeTruthy();
+    expect(filled('project-next-action')).toBe(true);
+    const tree = JSON.stringify(screen.toJSON());
+    const at = (id: string) => tree.indexOf(`"testID":"${id}"`);
+    expect(at('hub-name')).toBeLessThan(at('hub-stages'));
+    expect(at('hub-stages')).toBeLessThan(at('project-next'));
+    expect(at('project-next')).toBeLessThan(at('hub-budget'));
+    expect(at('hub-budget')).toBeLessThan(at('project-start'));
+  });
+
+  it('never draws the shorter row before the switches say which layout is on (fault 6)', async () => {
+    mockLoaded = false;
+    await page();
+    expect(screen.getByTestId('journey-loading')).toBeTruthy();
+    expect(screen.queryByTestId('hub-stages')).toBeNull();
+  });
+
+  it('"Add details" opens the brief here instead of this same page again', async () => {
+    next = step({
+      id: 'add_brief',
+      action: { label: 'Add details', route: `/home-projects/${A}` },
+    });
+    await page();
+    fireEvent.press(screen.getByTestId('project-next-action'));
+    await flush();
+    expect(screen.getByTestId('mode-body-brief')).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('with the switch off still offers the ways to start, and asks for nothing', async () => {
+    mockOn = ['project_spine'];
+    await page();
+    expect(screen.queryByTestId('project-next')).toBeNull();
+    expect(asked('/next-step')).toBe(0);
+    expect(screen.getByTestId('project-start-picture')).toBeEnabled();
+  });
+
+  it('"Not now" puts the step off and shows the one below it', async () => {
+    await page();
+    next = step({ id: 'check_messages', title: 'Check your messages' });
+    fireEvent.press(screen.getByTestId('project-next-not-now'));
+    await flush();
+    expect(asked('/next-step/dismiss')).toBe(1);
+    expect(screen.queryByText('Find ideas for this room')).toBeNull();
+  });
+
+  it('the add-a-step form opens on a press', async () => {
+    await page();
+    expect(screen.queryByTestId('step-title')).toBeNull();
+    fireEvent.press(screen.getByTestId('step-open'));
+    expect(screen.getByTestId('step-title')).toBeTruthy();
+  });
+});
+
+describe('Saved things', () => {
+  it('shows a picture as a picture with its credit, and opens it', async () => {
+    assets = [
+      {
+        id: B,
+        project_id: A,
+        kind: 'studio_design',
+        ref_id: JOB,
+        plan_version: null,
+        title: 'TEST Sage kitchen',
+        file_id: FILE,
+        source_kind: 'collection',
+        made_with_ai: false,
+        credit: 'Photo: TEST Studio',
+        available: true,
+        provenance: { origin: 'collection' },
+        added_by_first_name: 'Asha',
+        created_at: T,
+      },
+    ];
+    wrap(<SpineProjectScreen id={A} />);
+    await flush();
+    const tile = screen.getByTestId(`asset-${B}`);
+    expect(within(tile).getByText(/Photo: TEST Studio/)).toBeTruthy();
+    fireEvent.press(tile);
+    expect(router.push).toHaveBeenCalledWith(`/home-projects/item/${B}?project=${A}`);
+  });
+});

@@ -1,6 +1,13 @@
 'use client';
 
-import { PLAN_PRECISION_SENTENCE, type PlanScene, type PlanStatusStep } from '@tatva/contracts';
+import { useScaleGateOn } from './furniture-flag';
+import {
+  PLAN_PRECISION_SENTENCE,
+  planLabel,
+  planLabelLines,
+  type PlanScene,
+  type PlanStatusStep,
+} from '@tatva/contracts';
 import {
   boqCsv,
   boqXlsx,
@@ -13,11 +20,13 @@ import {
   planDxfByLevel,
   planLevel,
   planSvg,
+  scaleKnown,
 } from '@tatva/design';
 import { useState } from 'react';
 import { printBoq } from './boq-print';
 import { DrawingSetCard } from './DrawingSetCard';
 import { DrawingSheetsCard, type SheetsAccount } from './DrawingSheetsCard';
+import { EXPORT_LINE_COPY, exportHashFor, lineDate, serverFileLine } from './export-hash-line';
 import { download, safeFileName, STEP_LABEL } from './format';
 import { Modal } from './Modal';
 import { type ExportPiece, PartExportCard } from './PartExportCard';
@@ -82,7 +91,7 @@ export function dxfStatus(files: number, skipped: number): string {
   if (!skipped) return head;
   return `${head} ${skipped} ${skipped === 1 ? 'wall' : 'walls'} could not be drawn.`;
 }
-const NO_PRO = { ifc: false, xlsx: false, confirmed: true };
+const NO_PRO = { ifc: false, xlsx: false, confirmed: true, exportHash: false };
 
 export function ExportDialog({
   open,
@@ -114,7 +123,14 @@ export function ExportDialog({
   onOpenProject?: (p: OpenedProject) => void;
   /** G-23: IFC4 and the BOQ spreadsheet, each behind its switch; `confirmed` marks the IFC header.
    * `runningDims`: the DXF also carries the running dimensions (the "Wall lengths" switch is on). */
-  pro?: { ifc: boolean; xlsx: boolean; confirmed: boolean; runningDims?: boolean };
+  pro?: {
+    ifc: boolean;
+    xlsx: boolean;
+    confirmed: boolean;
+    runningDims?: boolean;
+    /** PS-04: files carry the geometry hash and the dialog says whether they match the plan. */
+    exportHash?: boolean;
+  };
   /** AHS-P03.5: the selected piece with a part spec, while `part_model` is on (null otherwise). */
   piece?: ExportPiece | null;
   /**
@@ -124,6 +140,7 @@ export function ExportDialog({
   fileVersion?: number | null;
 }) {
   const [msg, setMsg] = useState<string | null>(null);
+  const scaleGate = useScaleGateOn();
   const [dxfVersion, setDxfVersion] = useState<DxfVersion>(savedDxfVersion);
   const chooseDxfVersion = (v: DxfVersion) => {
     setDxfVersion(v);
@@ -139,7 +156,14 @@ export function ExportDialog({
   const base = safeFileName(multi ? `${plan.name} ${level.name}` : plan.name);
   const fileBase = safeFileName(plan.name);
   const v = fileVersion ? `-v${fileVersion}` : '';
-  const svg = () => planSvg(plan, { title: true, status: STEP_LABEL[status], levelId: level.id });
+  const svg = () =>
+    planSvg(plan, {
+      title: true,
+      status: STEP_LABEL[status],
+      planStatus: status,
+      levelId: level.id,
+      scaleGate,
+    });
   const levelHasWalls = (id: string) =>
     plan.walls.some((w) => plan.nodes.find((n) => n.id === w.a)?.level_id === id);
 
@@ -153,30 +177,62 @@ export function ExportDialog({
         return;
       }
       download(`${fileBase}${v}.glb`, 'model/gltf-binary', await res.arrayBuffer());
-      setMsg(GLB_COPY.done);
+      const ver = Number(res.headers.get('X-Tatva-Plan-Version')) || null;
+      const line = pro.exportHash
+        ? await serverFileLine(plan, res.headers.get('X-Tatva-Geometry-Hash'), ver)
+        : null;
+      setMsg(line ? `${GLB_COPY.done} ${line}` : GLB_COPY.done);
     } catch {
       setMsg(GLB_COPY.error);
     }
   };
 
-  /** DS-062: every floor's DXF (`only`: one floor), downloaded in turn. */
-  const dxf = (only?: string) => {
+  /** G-23: the IFC4 file; PS-04 names the plan's geometry hash in its header when the switch is on. */
+  const ifc = async () => {
     try {
+      const geometry_hash = pro.exportHash ? await exportHashFor(plan) : undefined;
+      download(
+        `${fileBase}.ifc`,
+        'application/x-step',
+        planIfc(plan, {
+          generated_at: new Date().toISOString(),
+          confirmed: pro.confirmed,
+          scaleGate,
+          ...(geometry_hash ? { geometry_hash } : {}),
+        }),
+      );
+      setMsg(
+        geometry_hash
+          ? `IFC4 file downloaded. ${EXPORT_LINE_COPY.match(lineDate())}`
+          : 'IFC4 file downloaded.',
+      );
+    } catch {
+      setMsg('This plan could not be turned into IFC. Save it and try again.');
+    }
+  };
+
+  /** DS-062: every floor's DXF (`only`: one floor), downloaded in turn. */
+  const dxf = async (only?: string) => {
+    try {
+      const geometry_hash = pro.exportHash ? await exportHashFor(plan) : undefined;
       const files = planDxfByLevel(plan, {
         status: STEP_LABEL[status],
+        // No version number: the drawing is the plan on screen, which may hold unsaved edits.
+        label: planLabelLines(planLabel({ planStatus: status, scaleKnown: scaleKnown(plan) })),
         version: dxfVersion,
+        scaleGate,
         ...(pro.runningDims ? { runningDims: true } : {}),
+        ...(geometry_hash ? { geometry_hash } : {}),
       }).filter((f) => !only || f.level_id === only);
       for (const f of files) {
         const name = multi ? `${fileBase}-${safeFileName(f.level_name)}` : fileBase;
         download(`${name}.dxf`, 'application/dxf', f.dxf);
       }
-      setMsg(
-        dxfStatus(
-          files.length,
-          files.reduce((n, f) => n + f.skipped, 0),
-        ),
+      const statusLine = dxfStatus(
+        files.length,
+        files.reduce((n, f) => n + f.skipped, 0),
       );
+      setMsg(geometry_hash ? `${statusLine} ${EXPORT_LINE_COPY.match(lineDate())}` : statusLine);
     } catch {
       setMsg(DXF_ERROR);
     }
@@ -228,6 +284,7 @@ export function ExportDialog({
     planBoq(plan, {
       generated_at: new Date().toISOString(),
       units: plan.display_units === 'imperial' ? 'imperial' : 'metric',
+      scaleGate,
     });
   const boqSheet = () => {
     if (!printBoq(boq())) {
@@ -277,8 +334,8 @@ export function ExportDialog({
         </p>
       ) : null}
       <div className={styles.grid2}>
-        <DrawingSheetsCard account={sheets} />
-        <DrawingSetCard account={sheets} />
+        <DrawingSheetsCard account={sheets} plan={plan} />
+        <DrawingSetCard account={sheets} plan={plan} />
         {piece ? <PartExportCard account={sheets} piece={piece} /> : null}
         <button type="button" className={`${styles.card}`} onClick={pdf}>
           <span className={styles.cardTitle}>Quick print (this browser)</span>
@@ -287,7 +344,7 @@ export function ExportDialog({
             scale. Opens the print window: choose Save as PDF.
           </span>
         </button>
-        <button type="button" className={styles.card} onClick={() => dxf()}>
+        <button type="button" className={styles.card} onClick={() => void dxf()}>
           <span className={styles.cardTitle}>
             {multi ? `DXF for CAD, ${plan.levels.length} files` : 'DXF for CAD'}
           </span>
@@ -370,25 +427,7 @@ export function ExportDialog({
           </button>
         ) : null}
         {pro.ifc ? (
-          <button
-            type="button"
-            className={styles.card}
-            onClick={() => {
-              try {
-                download(
-                  `${fileBase}.ifc`,
-                  'application/x-step',
-                  planIfc(plan, {
-                    generated_at: new Date().toISOString(),
-                    confirmed: pro.confirmed,
-                  }),
-                );
-                setMsg('IFC4 file downloaded.');
-              } catch {
-                setMsg('This plan could not be turned into IFC. Save it and try again.');
-              }
-            }}
-          >
+          <button type="button" className={styles.card} onClick={() => void ifc()}>
             <span className={styles.cardTitle}>IFC4 model</span>
             <span className={styles.caption}>
               For BIM software: floors, walls, doors, windows, rooms and furniture as boxes.
@@ -446,7 +485,7 @@ export function ExportDialog({
             .sort((a, b) => a.order - b.order)
             .map((l) => (
               <div key={l.id} className={styles.row}>
-                <button type="button" className={styles.btn} onClick={() => dxf(l.id)}>
+                <button type="button" className={styles.btn} onClick={() => void dxf(l.id)}>
                   {`DXF: ${l.name}`}
                 </button>
                 {levelHasWalls(l.id) ? null : (

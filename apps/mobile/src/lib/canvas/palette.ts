@@ -1,3 +1,4 @@
+import { scene } from '@tatva/core';
 import { tokens } from '@tatva/tokens';
 
 /**
@@ -22,6 +23,8 @@ export const BADGE_FG = C.white;
 
 export function canvasColour(name: unknown, fallback: keyof typeof CANVAS_COLOURS): string {
   if (name === 'none') return 'transparent';
+  // MB-05: a recoloured item holds the palette's own hex.
+  if (typeof name === 'string' && scene.HEX_COLOUR.test(name)) return name;
   return typeof name === 'string' && name in CANVAS_COLOURS
     ? CANVAS_COLOURS[name]!
     : CANVAS_COLOURS[fallback]!;

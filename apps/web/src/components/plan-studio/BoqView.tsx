@@ -1,5 +1,6 @@
 'use client';
 
+import { useScaleGateOn } from './furniture-flag';
 import {
   BOQ_CAUTION_TEXT,
   BOQ_CATEGORY_LABEL,
@@ -147,31 +148,36 @@ export function BoqView({
   onSelectThing?: (item: { kind: 'room' | 'wall'; id: string }) => void;
 }) {
   const [unit, setUnit] = useState<BoqUnitPreference>(units);
+  const scaleGate = useScaleGateOn();
   const [group, setGroup] = useState<Group>('room');
   const grouped = useMemo(() => {
     if (group === 'room') return null;
     const generated_at = new Date().toISOString();
     return group === 'material'
-      ? ({ kind: 'material', boq: materialBoq(doc, { generated_at, units: unit }) } as const)
+      ? ({
+          kind: 'material',
+          boq: materialBoq(doc, { generated_at, units: unit, scaleGate }),
+        } as const)
       : ({
           kind: 'finishes',
-          schedule: finishSchedule(doc, { generated_at, units: unit }),
+          schedule: finishSchedule(doc, { generated_at, units: unit, scaleGate }),
           // AHS-P05.7: the parts of modelled pieces and their finishes, from the same plan.
           furniture: furnitureFinishRows(doc),
         } as const);
-  }, [doc, unit, group]);
+  }, [doc, unit, group, scaleGate]);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const name = useId();
   const { boq, alt } = useMemo(() => {
     const generated_at = new Date().toISOString();
-    const main = planBoq(doc, { generated_at, units: unit });
+    const main = planBoq(doc, { generated_at, units: unit, scaleGate });
     const other = planBoq(doc, {
       generated_at,
       units: unit === 'metric' ? 'imperial' : 'metric',
+      scaleGate,
     });
     const all = [...other.rooms.flatMap((r) => r.lines), ...other.home_lines];
     return { boq: main, alt: new Map(all.map((l) => [l.id, l])) };
-  }, [doc, unit]);
+  }, [doc, unit, scaleGate]);
   const toggle = (id: string) =>
     setOpen((s) => {
       const n = new Set(s);

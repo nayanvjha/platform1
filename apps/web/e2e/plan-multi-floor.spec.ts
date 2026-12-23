@@ -29,6 +29,8 @@ async function openWizard(page: Page, width: string, depth: string) {
     .getByRole('button', { name: /Generate/ })
     .first()
     .click();
+  // DS-044: the wizard opens on "Describe your home".
+  await next(page);
   await page.getByRole('button', { name: 'Independent house' }).click();
   await page.getByLabel(/width/).fill(width);
   await page.getByLabel(/depth/).fill(depth);
@@ -56,7 +58,7 @@ test.describe('Multi-floor generation walk (DS-021)', () => {
     await expect(page.getByText(ENGINE).first()).toBeVisible();
     await expect(page.getByRole('img', { name: /Ground floor/ }).first()).toBeVisible();
     await expect(page.getByRole('img', { name: /First floor/ }).first()).toBeVisible();
-    await expect(page.getByText(/wet room/).first()).toBeVisible();
+    await expect(page.getByText(/wet rooms? sits? over/).first()).toBeVisible();
     await shot(page, '1-g1-two-kitchens');
     await page.getByRole('button', { name: 'Open this layout' }).click();
     // 4. The editor opens on the ground floor with the floor switcher.
@@ -69,10 +71,15 @@ test.describe('Multi-floor generation walk (DS-021)', () => {
     await page.keyboard.press('Control+z');
     await floors.getByRole('button', { name: /Ground floor/ }).click();
     // One edit: rename a room in the inspector (any edit moves the ladder to "user edited").
-    await page
-      .getByRole('button', { name: /Living room/ })
-      .first()
-      .click();
+    await page.locator('polygon[data-kind="room"]').first().click();
+    const name = page
+      .getByRole('complementary', { name: 'Inspector' })
+      .getByRole('textbox', { name: 'Name' });
+    await name.fill('Family room');
+    await name.press('Tab');
+    await expect(page.locator('svg[role="application"]')).toContainText('Family room');
+    await page.getByRole('tab', { name: 'Status' }).click();
+    await expect(page.getByText('A person has shaped this plan.')).toBeVisible();
     await shot(page, '4c-after-edit');
   });
 
@@ -81,7 +88,9 @@ test.describe('Multi-floor generation walk (DS-021)', () => {
     await openWizard(page, '30', '50');
     await page.getByRole('button', { name: 'Duplex' }).click();
     await next(page);
+    // No bedroom on the ground floor and two upstairs, so one can move down.
     await page.getByRole('button', { name: 'Fewer ground floor bedrooms' }).click();
+    await page.getByRole('button', { name: 'More first floor bedrooms' }).click();
     await next(page);
     await page.getByRole('button', { name: 'Elders at home' }).click();
     await next(page, 2);

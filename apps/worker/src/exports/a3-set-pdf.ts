@@ -1,4 +1,5 @@
 import type { PlanLevel, PlanScene } from '@tatva/contracts';
+import { PLAN_NOT_CHECKED } from '@tatva/contracts';
 import {
   analysePlan,
   elevationOf,
@@ -18,6 +19,8 @@ import {
   type Point,
   type RcpDrawing,
   type SectionDrawing,
+  isUnscaled,
+  NOT_SCALED_WORDS,
 } from '@tatva/design';
 import { PDFDocument } from 'pdf-lib';
 import {
@@ -26,6 +29,7 @@ import {
   drawingAreaOf,
   drawLevel,
   drawScaleBar,
+  NOT_TO_SCALE,
   drawSchedules,
   embedSheetFonts,
   FRAME_MARGIN_MM,
@@ -90,6 +94,8 @@ export interface A3SetSpec {
   statusLabel: string;
   /** "Level 2: Measured layout". */
   outputLevelLabel: string;
+  /** PS-05 (FR-8): the level's one line, in the notes of every sheet. */
+  outputLevelHint?: string;
   /** The W1.09 revision letter, or null when the set is not tied to an issue. */
   revision: string | null;
   /** "For client approval", or null without an issue. */
@@ -103,6 +109,8 @@ export interface A3SetSpec {
   include: A3SetInclude;
   /** The ceiling plans were asked for but are switched off (the API dropped them). */
   rcpOff?: boolean;
+  /** PS-02 (`mvx_plan_scale_gate`): a level never scaled prints no size, no area and no scale. */
+  scaleGate?: boolean;
 }
 
 export type A3SheetKind = 'cover' | 'plan' | 'elevation' | 'section' | 'rcp' | 'schedules';
@@ -170,6 +178,8 @@ interface PlannedSheet {
   rcp?: RcpDrawing;
   blocks?: ScheduleBlock[];
   notes?: string[];
+  /** PS-02: drawn from a level whose scale was never set. */
+  unscaled?: boolean;
 }
 
 export interface ElevationGrid {
@@ -224,7 +234,7 @@ function planFrame(
 }
 
 /** The sheets of a set, in order, with the notes for the parts left out. Pure; unit-tested. */
-export function planA3Set(spec: Pick<A3SetSpec, 'scene' | 'include' | 'rcpOff'>): {
+export function planA3Set(spec: Pick<A3SetSpec, 'scene' | 'include' | 'rcpOff' | 'scaleGate'>): {
   sheets: PlannedSheet[];
   omitted: string[];
   tables: ScheduleTable[];
@@ -242,6 +252,7 @@ export function planA3Set(spec: Pick<A3SetSpec, 'scene' | 'include' | 'rcpOff'>)
     drawingAreaOf(g),
   );
   const sheets: PlannedSheet[] = [];
+  const hidden = (levelId: string) => spec.scaleGate === true && isUnscaled(scene, levelId);
   const omitted: string[] = [];
   const add = (s: Omit<PlannedSheet, 'number'>) => {
     const i = sheets.filter((x) => x.kind === s.kind).length;
@@ -253,7 +264,13 @@ export function planA3Set(spec: Pick<A3SetSpec, 'scene' | 'include' | 'rcpOff'>)
   else if (!levels.length) omitted.push(A3_NO_PLANS);
   else
     for (const level of levels)
-      add({ kind: 'plan', title: `${level.name} plan`, scale: planScale, level });
+      add({
+        kind: 'plan',
+        title: `${level.name} plan`,
+        scale: planScale,
+        level,
+        unscaled: hidden(level.id),
+      });
 
   // Elevations: one sheet per room, its walls at one scale.
   if (!include.elevations) omitted.push(A3_NOT_INCLUDED('Elevations'));
@@ -282,6 +299,7 @@ export function planA3Set(spec: Pick<A3SetSpec, 'scene' | 'include' | 'rcpOff'>)
         scale: grid.scale,
         elevations: drawings,
         grid,
+        unscaled: hidden(room.level_id),
       });
     }
     if (!any) omitted.push(A3_NO_ELEVATIONS);
@@ -305,6 +323,8 @@ export function planA3Set(spec: Pick<A3SetSpec, 'scene' | 'include' | 'rcpOff'>)
         title: d.name,
         scale: chooseScaleIn(d.width_mm, z.max - z.min, sectionArea(g)),
         section: d,
+        // A section can cut every floor: one never scaled leaves the whole drawing without a scale.
+        unscaled: levels.some((l) => hidden(l.id)),
       });
     }
   }
@@ -324,6 +344,7 @@ export function planA3Set(spec: Pick<A3SetSpec, 'scene' | 'include' | 'rcpOff'>)
         scale: planScale,
         level,
         rcp: d,
+        unscaled: hidden(level.id),
         notes: [RCP_NO_LIGHTING, ...d.notes],
       });
     }
@@ -332,13 +353,19 @@ export function planA3Set(spec: Pick<A3SetSpec, 'scene' | 'include' | 'rcpOff'>)
 
   // Schedules, with the finish schedule (W2.08). The revision table is on the cover only.
   const tables = include.schedules
-    ? scheduleTables(scene, levels, analyses, {
-        doors: true,
-        windows: true,
-        furniture: true,
-        materials: true,
-        finishes: true,
-      })
+    ? scheduleTables(
+        scene,
+        levels,
+        analyses,
+        {
+          doors: true,
+          windows: true,
+          furniture: true,
+          materials: true,
+          finishes: true,
+        },
+        spec.scaleGate === true,
+      )
     : [];
   if (!include.schedules) omitted.push(A3_NOT_INCLUDED('Schedules'));
   else
@@ -376,6 +403,8 @@ interface SetHead {
   title: string;
   scale: StandardScale | null;
   notes?: string[];
+  /** PS-02: no scale is claimed for this sheet. */
+  unscaled?: boolean;
 }
 
 /** The set frame: border, a title block with the set lines, and the notes strip. */
@@ -422,6 +451,8 @@ function setFrame(
   ny += lh + 2;
   const notes = [
     SHEET_DISCLAIMER,
+    ...(spec.outputLevelHint ? [spec.outputLevelHint] : []),
+    PLAN_NOT_CHECKED,
     SHEET_PROVENANCE_KEY,
     SHEET_NOT_PRICES,
     ...(head.notes ?? []),
@@ -451,13 +482,17 @@ export function titleBlockLines(
     | 'approvalLine'
     | 'statusLabel'
   >,
-  head: Pick<SetHead, 'number' | 'n' | 'total' | 'title' | 'scale'>,
+  head: Pick<SetHead, 'number' | 'n' | 'total' | 'title' | 'scale' | 'unscaled'>,
   northLine: string,
 ): string[] {
   return [
     `Project: ${spec.projectName ?? 'not in a project'}`,
     `Sheet ${head.number}, ${head.n} of ${head.total}: ${head.title}`,
-    head.scale ? `Scale ${scaleLabel(head.scale, PAPER_SIZE)}` : 'Scale: not applicable',
+    head.unscaled
+      ? NOT_TO_SCALE
+      : head.scale
+        ? `Scale ${scaleLabel(head.scale, PAPER_SIZE)}`
+        : 'Scale: not applicable',
     `Revision ${spec.revision ?? 'not issued'}, plan version ${spec.version}`,
     `Date: ${spec.date}`,
     `Output level: ${spec.outputLevelLabel}`,
@@ -617,7 +652,12 @@ function drawCover(
   stamp('Approval state', spec.approvalLine, sy);
 }
 
-function drawElevations(sheet: Sheet, ds: ElevationDrawing[], grid: ElevationGrid) {
+function drawElevations(
+  sheet: Sheet,
+  ds: ElevationDrawing[],
+  grid: ElevationGrid,
+  unscaled = false,
+) {
   const { g, fonts } = sheet;
   const area = elevationArea(g);
   const top = g.area.y + g.title * 2;
@@ -681,9 +721,17 @@ function drawElevations(sheet: Sheet, ds: ElevationDrawing[], grid: ElevationGri
     // Overall width below, clear height beside.
     const dy = yb + g.small * 2.2;
     sheet.line({ x: x0, y: dy - g.small * 0.9 }, { x: x0 + w, y: dy - g.small * 0.9 }, 0.4, SOFT);
-    sheet.text(mm(d.width_mm), x0 + w / 2, dy + g.small * 0.4, g.small, fonts.plex, INK, {
-      align: 'centre',
-    });
+    sheet.text(
+      unscaled ? NOT_SCALED_WORDS : mm(d.width_mm),
+      x0 + w / 2,
+      dy + g.small * 0.4,
+      g.small,
+      fonts.plex,
+      INK,
+      {
+        align: 'centre',
+      },
+    );
     const dx = x0 + w + g.small * 1.2;
     sheet.line({ x: dx, y: yb - h }, { x: dx, y: yb }, 0.4, SOFT);
     sheet.text(mm(d.height_mm), dx + g.small * 1.1, yb - h / 2, g.small, fonts.plex, INK, {
@@ -694,7 +742,7 @@ function drawElevations(sheet: Sheet, ds: ElevationDrawing[], grid: ElevationGri
   return k;
 }
 
-function drawSection(sheet: Sheet, d: SectionDrawing, s: StandardScale) {
+function drawSection(sheet: Sheet, d: SectionDrawing, s: StandardScale, unscaled = false) {
   const { g, fonts } = sheet;
   const area = sectionArea(g);
   const k = PT_PER_MM / s;
@@ -764,9 +812,17 @@ function drawSection(sheet: Sheet, d: SectionDrawing, s: StandardScale) {
   }
   const dy = yb + g.small * 2.4;
   sheet.line({ x: x0, y: dy - g.small }, { x: x0 + w, y: dy - g.small }, 0.4, SOFT);
-  sheet.text(mm(d.width_mm), x0 + w / 2, dy + g.small * 0.3, g.small, fonts.plex, INK, {
-    align: 'centre',
-  });
+  sheet.text(
+    unscaled ? NOT_SCALED_WORDS : mm(d.width_mm),
+    x0 + w / 2,
+    dy + g.small * 0.3,
+    g.small,
+    fonts.plex,
+    INK,
+    {
+      align: 'centre',
+    },
+  );
   return k;
 }
 
@@ -830,6 +886,11 @@ function drawRcp(sheet: Sheet, d: RcpDrawing, frame: Bounds, s: StandardScale) {
   return k;
 }
 
+/** The scale bar, left off a sheet that has no scale. */
+function bar(sheet: Sheet, s: PlannedSheet, k: number) {
+  if (!s.unscaled) drawScaleBar(sheet, s.scale!, k);
+}
+
 /** Renders the set. Calls `onSheet` after each page; returning false stops (nothing returned). */
 export async function renderA3Set(
   spec: A3SetSpec,
@@ -858,7 +919,7 @@ export async function renderA3Set(
     ...planned.sheets.map((s) => ({
       number: s.number,
       title: s.title,
-      scale: s.scale ? scaleLabel(s.scale, PAPER_SIZE) : '-',
+      scale: s.unscaled ? NOT_TO_SCALE : s.scale ? scaleLabel(s.scale, PAPER_SIZE) : '-',
     })),
   ];
   const planTexts = [
@@ -888,7 +949,7 @@ export async function renderA3Set(
       number: head.number,
       kind,
       title: head.title,
-      scale: head.scale ? scaleLabel(head.scale, PAPER_SIZE) : null,
+      scale: head.unscaled ? NOT_TO_SCALE : head.scale ? scaleLabel(head.scale, PAPER_SIZE) : null,
       title_block: block.map((l) => printable(l, fonts.chars)),
       texts: sheet.texts,
     });
@@ -903,7 +964,7 @@ export async function renderA3Set(
   );
   for (const s of planned.sheets) {
     await page(
-      { number: s.number, title: s.title, scale: s.scale, notes: s.notes },
+      { number: s.number, title: s.title, scale: s.scale, notes: s.notes, unscaled: s.unscaled },
       s.kind,
       (sheet) => {
         // The schedules print their own "Schedules" heading.
@@ -916,16 +977,17 @@ export async function renderA3Set(
             planned.analyses.get(s.level.id)!,
             planned.frame,
             s.scale!,
+            s.unscaled,
           );
-          drawScaleBar(sheet, s.scale!, k);
+          bar(sheet, s, k);
           if (north.bearing !== null) northArrow(sheet, north.bearing);
         } else if (s.kind === 'elevation' && s.elevations && s.grid) {
-          drawScaleBar(sheet, s.scale!, drawElevations(sheet, s.elevations, s.grid));
+          bar(sheet, s, drawElevations(sheet, s.elevations, s.grid, s.unscaled));
         } else if (s.kind === 'section' && s.section) {
-          drawScaleBar(sheet, s.scale!, drawSection(sheet, s.section, s.scale!));
+          bar(sheet, s, drawSection(sheet, s.section, s.scale!, s.unscaled));
         } else if (s.kind === 'rcp' && s.rcp) {
           const k = drawRcp(sheet, s.rcp, planned.frame, s.scale!);
-          drawScaleBar(sheet, s.scale!, k);
+          bar(sheet, s, k);
           sheet.text(
             RCP_TITLE,
             g.area.x,

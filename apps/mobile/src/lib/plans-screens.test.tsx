@@ -1,5 +1,13 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import type { AppFeatures, FeatureFlagId, Me, PlanDetail, PlanRoomLink } from '@tatva/contracts';
+import {
+  OUTPUT_LEVEL_NOT_SCALED_LABEL,
+  PLAN_NOT_CHECKED,
+  type AppFeatures,
+  type FeatureFlagId,
+  type Me,
+  type PlanDetail,
+  type PlanRoomLink,
+} from '@tatva/contracts';
 import {
   analysePlan,
   CHECKS_SCREENING_LINE,
@@ -194,6 +202,29 @@ describe('the list (DS-041 item 3)', () => {
     expect(screen.getAllByText(/^Changed by you, updated/).length).toBe(3);
     fireEvent.press(screen.getByText('Our home'));
     expect(mockPush).toHaveBeenCalledWith(`/plans/${PLAN_ID}?from=list`);
+  });
+
+  it('PS-05: a row says how far to trust its sizes, never "Measured layout" for an unscaled plan', async () => {
+    serve({
+      '/home-projects?archived=false&limit=50': () =>
+        Promise.resolve({ items: [], next_cursor: null }),
+      '/plans': () =>
+        Promise.resolve({
+          items: [
+            { ...summary(PLAN_ID, 'Traced', null), scale_known: false },
+            { ...summary(ANOTHER, 'Drawn', null), scale_known: true },
+          ],
+        }),
+    });
+    show(<PlanListScreen />);
+    await flush();
+    const row = (id: string) => within(screen.getByTestId(`plan-row-${id}`));
+    expect(
+      row(PLAN_ID).getByText(new RegExp(`^${OUTPUT_LEVEL_NOT_SCALED_LABEL}\\. Version`)),
+    ).toBeTruthy();
+    expect(row(PLAN_ID).queryByText(/Measured layout/)).toBeNull();
+    expect(row(ANOTHER).getByText(/Measured layout\. Version/)).toBeTruthy();
+    expect(screen.getByText(PLAN_NOT_CHECKED)).toBeTruthy();
   });
 
   it('says where to make a plan when there is none', async () => {

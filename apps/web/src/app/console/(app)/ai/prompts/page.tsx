@@ -46,7 +46,7 @@ export default async function AiPromptsPage({
     <>
       <PageHeader eyebrow="Waiting on us" title={AI_ADMIN_COPY.promptsTitle} />
       <p className="t-small">{AI_ADMIN_COPY.promptsLine}</p>
-      <form method="get" action="/ai/prompts" className={styles.region} aria-label="Prompt filter">
+      <form method="get" action="/ai/prompts" className={styles.filters} aria-label="Prompt filter">
         <label className={styles.ctl}>
           <span>Feature</span>
           <select name="capability" defaultValue={capability ?? ''}>

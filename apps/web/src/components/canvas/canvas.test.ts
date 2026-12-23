@@ -149,6 +149,24 @@ describe('document state', () => {
     expect(theirs.scene.get('a')!.x).toBe(77);
     expect(theirs).toMatchObject({ version: 5, pending: [], status: 'saved' });
   });
+
+  it('MB-04: an item locked meanwhile goes back, locked, and other changes are still sent', () => {
+    let s = fromServer(4, [el('a'), el('b')]);
+    s = change(s, [
+      { op: 'update', id: 'a', fields: { x: 9 } },
+      { op: 'update', id: 'b', fields: { x: 8 } },
+    ]);
+    s = keepTheirs(
+      conflicted(beginSave(s).state, {
+        version: 6,
+        conflicts: [{ id: 'a', field: 'x' }],
+        elements: [el('a', { locked: true, version: 6 })],
+      }),
+    );
+    expect(s.scene.get('a')).toMatchObject({ x: 0, locked: true });
+    expect(s.pending).toEqual([{ op: 'update', id: 'b', fields: { x: 8 } }]);
+    expect(s).toMatchObject({ status: 'unsaved', conflict: null });
+  });
 });
 
 describe('context menu items', async () => {

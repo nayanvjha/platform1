@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { z } from 'zod';
 import styles from '../console.module.css';
 import { AdminApiError, adminRead, adminSend } from '@/lib/admin-client';
+import { CAPABILITY_LABEL } from '@/lib/ai-model';
 
 const PersonCredits = z.object({ balance: CreditBalance, ledger: z.custom<CreditLedgerPage>() });
 
@@ -104,7 +105,7 @@ export function CreditsConsole({
         <tbody>
           {rows.map((p) => (
             <tr key={p.capability}>
-              <th scope="row">{p.capability}</th>
+              <th scope="row">{CAPABILITY_LABEL[p.capability] ?? p.capability}</th>
               <td>
                 {superAdmin ? (
                   <input
@@ -112,7 +113,7 @@ export function CreditsConsole({
                     min={0}
                     max={10000}
                     defaultValue={p.credits}
-                    aria-label={`Credits for ${p.capability}`}
+                    aria-label={`Credits for ${CAPABILITY_LABEL[p.capability] ?? p.capability}`}
                     onBlur={(e) => {
                       const v = Number(e.target.value);
                       if (Number.isInteger(v) && v !== p.credits) void savePrice(p, v);

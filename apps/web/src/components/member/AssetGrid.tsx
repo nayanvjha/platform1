@@ -97,12 +97,22 @@ export function AssetCard({
       ) : null}
       {isCover ? <span className={styles.muted}>Project cover</span> : null}
       {onMakeCover && !isCover && canBeCover(asset) ? (
-        <button type="button" className={styles.chip} onClick={() => onMakeCover(asset)}>
+        <button
+          type="button"
+          className={styles.quiet}
+          aria-label={`Make cover: ${asset.title}`}
+          onClick={() => onMakeCover(asset)}
+        >
           Make cover
         </button>
       ) : null}
       {onRemove ? (
-        <button type="button" className={styles.chip} onClick={() => onRemove(asset)}>
+        <button
+          type="button"
+          className={styles.quiet}
+          aria-label={`Remove from project: ${asset.title}`}
+          onClick={() => onRemove(asset)}
+        >
           Remove from project
         </button>
       ) : null}
@@ -117,6 +127,7 @@ export function AssetGrid({
   onMakeCover,
   coverFileId = null,
   toPlan = false,
+  beside = false,
 }: {
   assets: ProjectAsset[];
   label: string;
@@ -124,9 +135,15 @@ export function AssetGrid({
   onMakeCover?: (a: ProjectAsset) => void;
   coverFileId?: string | null;
   toPlan?: boolean;
+  /** Drawn beside another column: fewer, larger pictures. */
+  beside?: boolean;
 }) {
   return (
-    <ul className={styles.grid} aria-label={label} data-testid="asset-grid">
+    <ul
+      className={beside ? `${styles.grid} ${styles.beside}` : styles.grid}
+      aria-label={label}
+      data-testid="asset-grid"
+    >
       {assets.map((a) => (
         <li key={a.id}>
           <AssetCard

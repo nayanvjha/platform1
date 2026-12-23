@@ -379,6 +379,7 @@ const styles = StyleSheet.create({
   wrap: { gap: space[8] },
   block: { flexDirection: 'row', alignItems: 'center', gap: space[16] },
   dim: { opacity: 0.45 },
-  actions: { flex: 1, alignItems: 'flex-start' },
+  // 8 dp so the small buttons' 48 dp touch areas do not overlap.
+  actions: { flex: 1, alignItems: 'flex-start', gap: space[8] },
   noticeActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], marginTop: space[4] },
 });

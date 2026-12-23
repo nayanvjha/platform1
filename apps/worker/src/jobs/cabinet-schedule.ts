@@ -1,4 +1,4 @@
-import { PlanSceneAny, type PlanStatusStep } from '@tatva/contracts';
+import { outputLevelLabel, PlanSceneAny, type PlanStatusStep } from '@tatva/contracts';
 import { cabinetsView, upgradePlan } from '@tatva/design';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
@@ -6,7 +6,7 @@ import {
   renderCabinetSchedulePdf,
   type CabinetSchedulePdfResult,
 } from '../exports/cabinet-schedule-pdf';
-import { planVersionLevel } from '../exports/output-level';
+import { planHint, planVersionLevel } from '../exports/output-level';
 import { loadFonts, pdfDate } from './board-export';
 import { planReachableBy } from './plan-reach';
 
@@ -65,13 +65,15 @@ export async function runCabinetSchedule(
     const scene = upgradePlan(parsed.data);
     await sql`UPDATE plan_exports SET stage = 'drawing_sheets', progress_total = 1, progress_done = 0,
                      updated_at = now() WHERE id = ${row.id}`;
-    const level = await planVersionLevel(sql, row.plan_id, Number(row.version), plan.status);
+    const level = await planVersionLevel(sql, row.plan_id, Number(row.version), plan.status, scene);
     const result = await renderCabinetSchedulePdf(
       {
         title: plan.title,
         version: Number(row.version),
         date: pdfDate((deps.now ?? (() => new Date()))()),
         view: cabinetsView(row.plan_id, Number(row.version), scene),
+        levelLabel: outputLevelLabel(level),
+        levelHint: planHint(level, scene),
         level: level.output_level,
       },
       loadFonts(),

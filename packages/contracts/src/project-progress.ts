@@ -72,7 +72,7 @@ export interface JourneyStep {
 }
 
 /** The steps to draw. A step whose every list is unavailable to the caller is left out. */
-export function journeySteps(p: ProjectProgress): JourneyStep[] {
+export function journeySteps(p: Record<JourneyCountKey, number | null>): JourneyStep[] {
   return JOURNEY_STEPS.filter((s) => s.counts.some((k) => p[k] !== null)).map((s) => ({
     key: s.key,
     title: s.title,
@@ -81,4 +81,40 @@ export function journeySteps(p: ProjectProgress): JourneyStep[] {
       return n ? [{ key: k, label: journeyCount(k, n) }] : [];
     }),
   }));
+}
+
+type StageCounts = Partial<Record<string, number>>;
+
+/** What the project page has read. `null`: not read, or not this person's to read. */
+export interface StageRecords {
+  /** The assets the project holds, by kind (`ProjectAssetList.counts`). */
+  counts: StageCounts | null;
+  plans: number | null;
+  jobs: { accepted_estimate_version: number | null; status: string }[] | null;
+  approvals: number | null;
+}
+
+/** Fewer known stages than this says more about what was not read than about the home. */
+const ENOUGH = 3;
+
+/**
+ * The project's stages from the records the page already shows, by the same rule as the server's
+ * `GET /home-projects/{id}/progress` (`journeySteps`). A stage nobody could read is left out, never
+ * drawn as empty. A job's list says only whether an estimate was accepted, so with jobs and none
+ * accepted the estimate stage is unknown (one may have been sent) and is left out too.
+ */
+export function stagesOf(r: StageRecords): JourneyStep[] {
+  const jobs = r.jobs?.filter((j) => j.status !== 'cancelled') ?? null;
+  const accepted = jobs?.filter((j) => j.accepted_estimate_version !== null).length ?? 0;
+  const held = (kind: string) => (r.counts ? (r.counts[kind] ?? 0) : null);
+  const steps = journeySteps({
+    designs: r.counts ? (r.counts.studio_design ?? 0) + (r.counts.library_asset ?? 0) : null,
+    boards: held('board'),
+    canvases: held('canvas_document'),
+    plans: r.plans,
+    estimates: jobs === null || (jobs.length > 0 && accepted === 0) ? null : accepted,
+    quotations: null,
+    approvals: r.approvals,
+  });
+  return steps.length >= ENOUGH ? steps : [];
 }

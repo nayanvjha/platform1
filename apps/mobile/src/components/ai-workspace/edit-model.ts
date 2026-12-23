@@ -10,6 +10,8 @@ import {
   type WorkspaceSegment,
   type WorkspaceSegments,
   type WorkspaceUses,
+  LOOKS_COPY,
+  objectEditRefusal,
 } from '@tatva/contracts';
 import { t, type WsKey } from './workspace-copy';
 import { promptProblem, shortDate } from './workspace-model';
@@ -315,6 +317,8 @@ export function editRefusalOf(r: {
   code: string;
   details: Record<string, unknown>;
 }): EditRefusal {
+  const object = objectEditRefusal(r);
+  if (object) return { kind: 'message', text: object.text };
   if (r.status === 0) return { kind: 'network', text: t('ws.err.network') };
   switch (r.code) {
     case 'AI_DISABLED':
@@ -332,6 +336,7 @@ export function editRefusalOf(r: {
       return { kind: 'message', text: INSUFFICIENT_CREDITS_WORDS };
     case 'VALIDATION_FAILED': {
       const rule = ruleOf(r.details);
+      if (rule === 'sacred_object') return { kind: 'message', text: LOOKS_COPY.sacredRefused };
       if (rule === 'selection_required' || rule === 'mask_empty')
         return { kind: 'message', text: t('ws.edit.select_first') };
       if (rule === 'mask_size_mismatch')

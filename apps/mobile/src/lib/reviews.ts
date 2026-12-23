@@ -97,8 +97,8 @@ export const REVIEW_COPY = {
   askTitle: 'Ask for a review',
   askBody: 'Send your client a one-time link. Only the homeowner of this job can use it.',
   ask: 'Ask for a review',
-  shareMessage: (pro: string, job: string, token: string) =>
-    `${pro} asked you to review the job "${job}" on Tatva. Open the Tatva app, then Projects, open the job and tap "Review this job". Link for the app: tatva://review/${token}`,
+  shareMessage: (pro: string, job: string, token: string, webUrl: string | null) =>
+    `${pro} asked you to review the job "${job}" on Tatva. ${webUrl ? `Write it here: ${webUrl} . Or open` : 'Open'} the Tatva app, then Projects, open the job and tap "Review this job". Link for the app: tatva://review/${token}`,
   replyLabel: 'Your public reply',
   reply: 'Post reply',
   replied: 'Your reply',
@@ -109,6 +109,8 @@ export const REVIEW_COPY = {
   removed: 'Removed by Tatva.',
   edited: (day: string) => `Edited ${day}`,
   verifiedJob: 'Verified job',
+  report: 'Report this review',
+  reportThanks: 'Thanks. Our team will review this review.',
   newOnTatva: 'New on Tatva',
   count: (n: number) => (n === 1 ? '1 review' : `${n} reviews`),
   ratingLine: (avg: number, n: number) =>

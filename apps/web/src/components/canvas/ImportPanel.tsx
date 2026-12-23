@@ -7,6 +7,7 @@ import { fileSrc } from '@/components/wall-studio/paths';
 import { importCandidates, readPlan, uploadCanvasAsset } from './canvas-client';
 import { planSnapshotPng } from './plan-snapshot';
 import styles from './canvas.module.css';
+import { ProductPicker } from './ProductPicker';
 
 /**
  * G-14 (09_CANVAS section 5): the import panel. Uploads and project assets come with the canvas; the
@@ -108,6 +109,8 @@ export function ImportPanel({
   where,
   place,
   first,
+  products = false,
+  scaleGate = false,
   onClose,
 }: {
   docId: string;
@@ -117,6 +120,10 @@ export function ImportPanel({
   place: (body: CanvasImport) => Promise<PlaceFailure>;
   /** The list to open on, when it is one of this canvas's (SMC-15: "Add swatch"). */
   first?: CanvasImportTab;
+  /** MB-06: the catalogue with its filters in place of the short product list. */
+  products?: boolean;
+  /** PS-02: a plan never scaled is drawn without sizes. */
+  scaleGate?: boolean;
   onClose: () => void;
 }) {
   const tabs = importTabs(interior, inProject);
@@ -124,7 +131,9 @@ export function ImportPanel({
   const [items, setItems] = useState<CanvasImportCandidate[] | null>(null);
   const [note, setNote] = useState('');
 
+  const picker = products && tab === 'catalogue';
   useEffect(() => {
+    if (picker) return;
     let live = true;
     void importCandidates(docId, tab).then((r) => {
       if (!live) return;
@@ -136,7 +145,13 @@ export function ImportPanel({
       setItems(null);
       setNote('');
     };
-  }, [docId, tab]);
+  }, [docId, tab, picker]);
+
+  const send = async (body: CanvasImport, name: string) => {
+    const failure = await place(body);
+    setNote(failure ? importFailureWords(failure) : `${name} added.`);
+    if (!failure) webEvent('canvas_import_used', { tab });
+  };
 
   const pick = async (c: CanvasImportCandidate) => {
     let planFile: string | undefined;
@@ -148,15 +163,13 @@ export function ImportPanel({
         return setNote(
           'This plan has nothing drawn yet. Draw its walls in Plan Studio, then add it.',
         );
-      const png = await planSnapshotPng(plan.data.scene);
+      const png = await planSnapshotPng(plan.data.scene, scaleGate);
       planFile = png ? ((await uploadCanvasAsset(png)) ?? undefined) : undefined;
       if (!planFile) return setNote('The plan could not be added. Try again.');
     }
     const body = importBody(c, where(), planFile);
     if (!body) return;
-    const failure = await place(body);
-    setNote(failure ? importFailureWords(failure) : `${c.title || TAB_WORDS[tab]} added.`);
-    if (!failure) webEvent('canvas_import_used', { tab });
+    await send(body, c.title || TAB_WORDS[tab]);
   };
 
   return (
@@ -182,12 +195,13 @@ export function ImportPanel({
         ))}
       </div>
       <div role="tabpanel" aria-label={TAB_WORDS[tab]}>
-        {items === null ? <p className={styles.muted}>Loading</p> : null}
-        {items?.length === 0 ? (
+        {picker ? <ProductPicker where={where} onPick={(b, n) => void send(b, n)} /> : null}
+        {!picker && items === null ? <p className={styles.muted}>Loading</p> : null}
+        {!picker && items?.length === 0 ? (
           <p className={styles.muted}>Nothing to add from {TAB_WORDS[tab]} yet.</p>
         ) : null}
         <ul className={styles.importGrid}>
-          {(items ?? []).map((c) => (
+          {(picker ? [] : (items ?? [])).map((c) => (
             <li key={`${c.source}:${c.id}`}>
               <button
                 type="button"

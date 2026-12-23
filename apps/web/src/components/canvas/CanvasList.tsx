@@ -1,6 +1,10 @@
 'use client';
 
-import type { CanvasDocument, MoodboardBoardStub } from '@tatva/contracts';
+import type {
+  CanvasDocument,
+  MoodboardBoardStub,
+  MoodboardFromBoardResult,
+} from '@tatva/contracts';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -8,6 +12,8 @@ import { useEffect, useState } from 'react';
 import { signInFor } from '@/lib/member-shell';
 import { createDocument, listDocuments, listMoodboards, moodboardFromBoard } from './canvas-client';
 import { CanvasProjectSelect, useCanvasProjects } from './CanvasProjectSelect';
+import { LeftBehind, MoodboardStart } from './MoodboardStart';
+import { ProjectContextChip } from '../member/ProjectContextChip';
 import styles from './canvas.module.css';
 
 /** MB-01 (`mvx_moodboard_entry`): member-visible words say "moodboard", never "canvas". */
@@ -22,11 +28,11 @@ const WORDS = {
   },
   moodboard: {
     title: 'Moodboards',
-    create: 'New blank moodboard',
+    create: 'New moodboard',
     untitled: 'Untitled moodboard',
     kind: 'Moodboard',
     emptyTitle: 'No moodboards yet',
-    emptyBody: 'Start with a blank page or a template, or open a board you saved.',
+    emptyBody: 'Start with a blank page or a template.',
   },
 } as const;
 
@@ -39,9 +45,12 @@ const WORDS = {
 export function CanvasList({
   templates = false,
   moodboard = false,
+  projectContext = false,
 }: {
   templates?: boolean;
   moodboard?: boolean;
+  /** INT-01: `mvx_project_context` is on. */
+  projectContext?: boolean;
 }) {
   const w = moodboard ? WORDS.moodboard : WORDS.canvas;
   const router = useRouter();
@@ -56,6 +65,12 @@ export function CanvasList({
   const [boards, setBoards] = useState<MoodboardBoardStub[]>([]);
   const [opening, setOpening] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [left, setLeft] = useState<{
+    id: string;
+    skipped: MoodboardFromBoardResult['skipped'];
+  } | null>(null);
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     const load = moodboard
       ? listMoodboards().then((r) => {
@@ -64,11 +79,14 @@ export function CanvasList({
         })
       : listDocuments();
     void load.then((r) => {
-      if (r.ok) return setDocs(r.data.data);
+      if (r.ok) {
+        setFailed(false);
+        return setDocs(r.data.data);
+      }
       if (r.status === 401) return window.location.assign(signInFor('/canvas'));
       setFailed(true);
     });
-  }, [moodboard]);
+  }, [moodboard, tick]);
   const create = async () => {
     if (!chosen) return;
     const r = await createDocument(w.untitled, chosen);
@@ -79,33 +97,77 @@ export function CanvasList({
     setOpening(boardId);
     const r = await moodboardFromBoard(boardId);
     setOpening(null);
-    if (r.ok) router.push(`/canvas/${r.data.document_id}`);
-    else setFailed(true);
+    if (!r.ok) setFailed(true);
+    else if (r.data.skipped.length) setLeft({ id: r.data.document_id, skipped: r.data.skipped });
+    else router.push(`/canvas/${r.data.document_id}`);
   };
   return (
     <main className={styles.state}>
       <h1 className="t-title-1">{w.title}</h1>
-      <div>
-        <CanvasProjectSelect projects={projects} chosen={chosen} onChange={setChosen} />
-        <button
-          type="button"
-          className={styles.primary}
-          disabled={!chosen}
-          onClick={() => void create()}
-        >
-          {w.create}
-        </button>
-        {templates ? (
-          <Link
-            href={`/canvas/templates${chosen ? `?project=${chosen}` : ''}`}
-            className={styles.back}
-            data-testid="canvas-from-template"
+      {moodboard ? (
+        <div>
+          <button
+            type="button"
+            className={styles.primary}
+            aria-haspopup="dialog"
+            onClick={() => setStarting(true)}
           >
-            Start from a template
-          </Link>
-        ) : null}
-      </div>
-      {failed ? <p role="alert">Something went wrong on our side.</p> : null}
+            {w.create}
+          </button>
+        </div>
+      ) : (
+        <div>
+          <CanvasProjectSelect projects={projects} chosen={chosen} onChange={setChosen} />
+          <button
+            type="button"
+            className={styles.primary}
+            disabled={!chosen}
+            onClick={() => void create()}
+          >
+            {w.create}
+          </button>
+          {templates ? (
+            <Link
+              href={`/canvas/templates${chosen ? `?project=${chosen}` : ''}`}
+              className={styles.back}
+              data-testid="canvas-from-template"
+            >
+              Start from a template
+            </Link>
+          ) : null}
+        </div>
+      )}
+      {starting ? (
+        <MoodboardStart
+          projects={projects}
+          chosen={chosen}
+          setChosen={setChosen}
+          boards={boards}
+          templates={templates}
+          onClose={() => setStarting(false)}
+        />
+      ) : null}
+      {left ? (
+        <LeftBehind skipped={left.skipped} onOpen={() => router.push(`/canvas/${left.id}`)} />
+      ) : null}
+      {projectContext ? <ProjectContextChip projectId={chosen} /> : null}
+      {failed && moodboard ? (
+        <p role="alert">
+          {docs ? 'That did not work.' : 'We could not load your moodboards.'}{' '}
+          <button
+            type="button"
+            className={styles.textButton}
+            onClick={() => {
+              setFailed(false);
+              setTick((n) => n + 1);
+            }}
+          >
+            Try again
+          </button>
+        </p>
+      ) : failed ? (
+        <p role="alert">Something went wrong on our side.</p>
+      ) : null}
       {docs === null && !failed ? (
         <p role="status" className={styles.muted}>
           Loading

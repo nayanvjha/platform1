@@ -37,28 +37,30 @@ export function CollectionCard({
         />
         <span className={styles.title}>{item.title}</span>
       </Link>
-      {item.chips.length ? (
-        <ul className={styles.chips} aria-label="Details">
-          {item.chips.map((c) => (
-            <li key={c} className={styles.chip}>
-              {c}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {item.made_with_ai ? (
-        <span className={styles.ai}>
-          {/* W1.01: plain words here; the whole card is one link, so no disclosure inside it. */}
-          <Icon name="ai" size={16} /> Made with Tatva AI. {OUTPUT_LEVEL_LABELS[1]}
-        </span>
-      ) : item.credit ? (
-        <span className={styles.credit}>{item.credit}</span>
-      ) : null}
-      {saveOn ? (
-        <span className={styles.save}>
-          <SaveButton itemId={item.id} title={item.title} source={item.source} />
-        </span>
-      ) : null}
+      <div className={styles.foot}>
+        <div className={styles.words}>
+          {item.chips.length ? (
+            <ul className={styles.chips} aria-label="Details">
+              {item.chips.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          ) : null}
+          {item.made_with_ai ? (
+            <span className={styles.ai}>
+              {/* W1.01: plain words here; the whole card is one link, so no disclosure inside it. */}
+              <Icon name="ai" size={16} /> Made with Tatva AI. {OUTPUT_LEVEL_LABELS[1]}
+            </span>
+          ) : item.credit ? (
+            <span className={styles.credit}>{item.credit}</span>
+          ) : null}
+        </div>
+        {saveOn ? (
+          <span className={styles.save}>
+            <SaveButton itemId={item.id} title={item.title} source={item.source} />
+          </span>
+        ) : null}
+      </div>
     </article>
   );
 }

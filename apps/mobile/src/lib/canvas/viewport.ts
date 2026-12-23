@@ -32,6 +32,27 @@ export function fitRect(r: scene.Rect | null, w: number, h: number, margin = 24)
   return { scale, x: (w - r.w * scale) / 2 - r.x * scale, y: (h - r.h * scale) / 2 - r.y * scale };
 }
 
+/**
+ * MB-04 FR-2: the view moved just enough that `r` stands whole inside `w` by `h`, for the room left
+ * above a panel. It is moved, not zoomed, unless it is larger than that room.
+ */
+export function keepInView(v: View, r: scene.Rect, w: number, h: number, margin = 24): View {
+  if (r.w * v.scale > w - margin * 2 || r.h * v.scale > h - margin * 2)
+    return fitRect(r, w, h, margin);
+  const shift = (at: number, long: number, room: number) =>
+    at < margin ? margin - at : at + long > room - margin ? room - margin - at - long : 0;
+  const dx = shift(v.x + r.x * v.scale, r.w * v.scale, w);
+  const dy = shift(v.y + r.y * v.scale, r.h * v.scale, h);
+  return dx || dy ? { ...v, x: v.x + dx, y: v.y + dy } : v;
+}
+
+/** The view with `r` in the middle, at the same zoom. */
+export const centreOn = (v: View, r: scene.Rect, w: number, h: number): View => ({
+  ...v,
+  x: w / 2 - (r.x + r.w / 2) * v.scale,
+  y: h / 2 - (r.y + r.h / 2) * v.scale,
+});
+
 export function visibleRect(v: View, w: number, h: number): scene.Rect {
   return { x: -v.x / v.scale, y: -v.y / v.scale, w: w / v.scale, h: h / v.scale };
 }

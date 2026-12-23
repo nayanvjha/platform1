@@ -1,5 +1,10 @@
 import fontkit from '@pdf-lib/fontkit';
-import { OUTPUT_LEVEL_LABELS, type CabinetsView, type OutputLevel } from '@tatva/contracts';
+import {
+  OUTPUT_LEVEL_LABELS,
+  PLAN_NOT_CHECKED,
+  type CabinetsView,
+  type OutputLevel,
+} from '@tatva/contracts';
 import { tokens } from '@tatva/tokens';
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { wrap, type PdfFonts } from './board-pdf';
@@ -18,6 +23,9 @@ export interface CabinetSchedulePdfInput {
   date: string;
   view: CabinetsView;
   level: OutputLevel;
+  /** PS-05: the result-aware words; the level's own when absent. */
+  levelLabel?: string;
+  levelHint?: string;
 }
 
 export interface CabinetSchedulePdfResult {
@@ -88,7 +96,10 @@ export async function renderCabinetSchedulePdf(
   y -= 4;
   text('Cabinet schedule', spectral, 26);
   y -= 4;
-  text(`Plan version ${input.version}. ${OUTPUT_LEVEL_LABELS[input.level]}.`, plex, 10, ink3);
+  const levelLabel = input.levelLabel ?? OUTPUT_LEVEL_LABELS[input.level];
+  text(`Plan version ${input.version}. ${levelLabel}.`, plex, 10, ink3);
+  if (input.levelHint) text(input.levelHint, plex, 9, ink3);
+  text(PLAN_NOT_CHECKED, plex, 9, ink3);
   text(
     'Sizes in millimetres, width by height by depth. Module sizes come from the Tatva module library; those marked as Tatva assumptions need a professional to confirm them.',
     plex,

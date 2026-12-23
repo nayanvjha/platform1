@@ -162,6 +162,39 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'C1',
     audit: ['moderation.restore'],
   },
+  // PT-10 part 3: appeals and the one queue; all four answer 404 while the switch is off.
+  {
+    row: 125,
+    method: 'GET',
+    path: '/admin/moderation-queue',
+    grants: { ops: 'A', support: 'A', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
+  {
+    row: 126,
+    method: 'GET',
+    path: '/admin/appeals',
+    grants: { ops: 'A', support: 'A', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
+  {
+    row: 128,
+    method: 'GET',
+    path: '/admin/appeals/{id}',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'AR',
+    audit: ['appeal.read_private'],
+  },
+  {
+    row: 127,
+    method: 'POST',
+    path: '/admin/appeals/{id}/decision',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'C1',
+    audit: ['appeal.decide'],
+  },
   {
     row: 26,
     method: 'POST',
@@ -459,6 +492,22 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'C1',
     audit: ['professional.qualification_check', 'professional.qualification_uncheck'],
   },
+  {
+    row: 125,
+    method: 'POST',
+    path: '/admin/professionals/{id}/badges/{badge}/revoke',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'C1',
+    audit: ['professional.badge_revoke'],
+  },
+  {
+    row: 126,
+    method: 'GET',
+    path: '/admin/professionals/{id}/badges',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
 ];
 
 export interface AdminCliCommand {
@@ -531,7 +580,10 @@ export type ReportTargetType =
   /** Scenario 2 W4.01: a job; never hidden (D-PR-18), the other person may be warned or suspended. */
   | 'project'
   /** HZ-05: a review; never hidden from here, staff decide it in Reviews (SCR-82). */
-  | 'review';
+  | 'review'
+  /** PT-09: a question on a photo and its answer; each is hidden on its own. */
+  | 'photo_question'
+  | 'photo_answer';
 export type DecisionAction = 'dismiss' | 'hide' | 'warn' | 'suspend';
 
 /** The reason level each decision needs (08 §4.6.4). */
@@ -550,6 +602,8 @@ const HIDEABLE: ReadonlySet<ReportTargetType> = new Set([
   'board',
   'ai_output',
   'library_design',
+  'photo_question',
+  'photo_answer',
 ]);
 
 /**

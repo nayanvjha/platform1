@@ -204,8 +204,9 @@ function allocator(plan: PlanScene) {
 }
 
 /**
- * The parts of `fromId` copied onto `toId` with fresh ids (sub-task 3). `outline`: the exterior
- * walls and their corners. `all`: every wall, corner, door and window, room and column. Lengths
+ * The parts of `fromId` copied onto `toId` with fresh ids (sub-task 3). `outline`: the outer
+ * walls and their corners: walls marked exterior and walls on the outer outline, the rule the DXF
+ * dimensions use (a home drawn with the Room box has no wall marked exterior). `all`: every wall, corner, door and window, room and column. Lengths
  * keep their provenance. The id map is deterministic: parts are taken in array order and each
  * gets the lowest free id with its prefix.
  */
@@ -220,7 +221,12 @@ export function copyLevelParts(
   const alloc = allocator(plan);
   const ids = new Map<string, string>();
   const src = levelView(plan, fromId);
-  const walls0 = src.walls.filter((w) => copy === 'all' || w.kind === 'exterior');
+  const onOutline = new Set(
+    copy === 'all' ? [] : analysePlan(plan, fromId).outlines.flatMap((o) => o.ring_walls),
+  );
+  const walls0 = src.walls.filter(
+    (w) => copy === 'all' || w.kind === 'exterior' || onOutline.has(w.id),
+  );
   const nodeIds = new Set(walls0.flatMap((w) => [w.a, w.b]));
   const nodes: PlanNode[] = src.nodes
     .filter((n) => nodeIds.has(n.id))

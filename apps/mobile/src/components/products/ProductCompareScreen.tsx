@@ -351,7 +351,7 @@ const styles = StyleSheet.create({
     borderColor: color.borderSubtle,
     paddingLeft: space[12],
   },
-  headActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4] },
+  headActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   cover: {
     width: '100%',
     aspectRatio: 4 / 3,

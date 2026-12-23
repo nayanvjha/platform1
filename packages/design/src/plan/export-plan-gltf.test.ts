@@ -5,6 +5,7 @@ import { planToGlb, type PlanGlbModel } from './export-plan-gltf';
 import { furnitureFootprint } from './furniture/clearance';
 import { parseGlb } from './glb-merge';
 import { analysePlan } from './analyse';
+import { wholeOutline } from './canonical-geometry';
 import { furnitureBoxes } from './furniture/boxes';
 import { wallSolids } from './outputs';
 import { checkSolid, DEGENERATE_M2, worldMeshNodes } from './parts/winding';
@@ -224,9 +225,19 @@ describe('plan GLB winding: closed solids face outward, floors face up', () => {
     z1: number,
     base: number,
   ) => {
-    const plan = (Math.abs(shoelace(poly)) * (z1 - z0)) / 1e9;
+    // PS-04 (FR-3): the outline is written on whole millimetres.
+    const whole = wholeOutline(poly);
+    const plan = (Math.abs(shoelace(whole)) * (z1 - z0)) / 1e9;
     if (plan === 0) return;
-    const flat = poly.map((p) => ({ x: written(p.x), y: written(p.y) }));
+    // Rounding moves a face by at most half a millimetre: never more area than that along the edge.
+    const edge = poly.reduce((n, p, i) => {
+      const q = poly[(i + 1) % poly.length]!;
+      return n + Math.hypot(q.x - p.x, q.y - p.y);
+    }, 0);
+    expect(Math.abs(Math.abs(shoelace(whole)) - Math.abs(shoelace(poly)))).toBeLessThanOrEqual(
+      edge * Math.SQRT1_2 + 4,
+    );
+    const flat = whole.map((p) => ({ x: written(p.x), y: written(p.y) }));
     const exact = Math.abs(shoelace(flat)) * (written(z1 + base) - written(z0 + base));
     expected.set(key, [...(expected.get(key) ?? []), { exact, plan }]);
   };

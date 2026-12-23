@@ -6,3 +6,4 @@
  */
 export * from './scale';
 export * from './confirm';
+export * from './calibrate-wall';

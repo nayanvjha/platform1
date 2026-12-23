@@ -387,9 +387,11 @@ export function emailNoticeCopy(input: {
   code: string;
   title: string;
   deepLink: string | null;
+  /** UX-07: `mvx_project_words` is on, so the fixed line says job. */
+  jobWords?: boolean;
 }): EmailCopy | null {
   const entry = EMAIL_CODES[input.code];
-  const fixed = pushCopy({ code: input.code });
+  const fixed = pushCopy({ code: input.code, jobWords: input.jobWords });
   if (!entry || !fixed) return null;
   let subject = fit(oneLine(input.title).replace(/\.$/, ''), EMAIL_SUBJECT_MAX);
   if (subject.length === 0 || emailCopyProblems(subject).length > 0) subject = fixed.title;

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   InspectionReport,
   PART_EXPORT_FILES,
   PART_EXPORT_LABELS,
@@ -20,6 +21,7 @@ import {
   COMPILER_VERSION,
   compilePart,
   layer2Findings,
+  sceneGeometryHash,
   MANIFOLD_CAPABILITIES,
   MANIFOLD_EXECUTOR_VERSION,
   specHash,
@@ -45,6 +47,7 @@ import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
@@ -268,8 +271,25 @@ export class PlanExportsService {
       failure_reason: row.failure_reason,
       ...(row.kind === 'a3_set' ? { issue_id: row.issue_id } : {}),
       ...(part ? { object_id: row.object_id!, label: PART_EXPORT_LABELS[part] } : {}),
+      ...(await this.geometryHash(row)),
       created_at: row.created_at,
     };
+  }
+
+  /** PS-04: which geometry a finished drawing shows, so the screen can say if the plan has moved on. */
+  private async geometryHash(row: ExportRow): Promise<{ geometry_hash?: string }> {
+    if (row.status !== 'ready' || isPartKind(row.kind)) return {};
+    if (!clientHasFeature(CLIENT_FEATURE.exportHash)) return {};
+    if (!(await this.flags.isOn('mvx_plan_export_hash'))) return {};
+    const [stored] = (await this.db.execute(sql`
+      SELECT scene FROM home_plan_versions
+       WHERE plan_id = ${row.plan_id} AND version = ${row.version}`)) as unknown as {
+      scene: unknown;
+    }[];
+    const parsed = PlanSceneAny.safeParse(stored?.scene);
+    return parsed.success
+      ? { geometry_hash: await sceneGeometryHash(upgradePlan(parsed.data)) }
+      : {};
   }
 
   async create(

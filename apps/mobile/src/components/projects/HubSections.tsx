@@ -11,13 +11,15 @@ import { StyleSheet, View } from 'react-native';
 import { formatDay } from '@/lib/dates';
 import { localised, useLocale } from '@/lib/i18n';
 import { assetMeta, assetRoute, KIND_ICON } from '@/lib/project-spine';
-import { space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { ListRow, StatusPill } from '../Display';
 import { Text } from '../Text';
 import { ActivityRow } from './HomeActivityScreen';
 import { ACTIVITY_COPY, activityActor } from './home-activity-copy';
+import { isPicture, ProjectPictures } from './ProjectPictures';
 import { BRAIN_COPY, DecisionFact, RoomFact } from './ProjectBrainSheet';
+import { projectActivityHref, projectHref } from '@/lib/project-routes';
 
 /** 023: the overview's own words for the parts it shows a little of. */
 export const SECTIONS = localised({
@@ -55,6 +57,8 @@ const EVIDENCE_ICON: Record<BrainEvidence, IconName> = {
   generated: 'ai',
 };
 const SHOWN = 3;
+/** Two rows of pictures. The page asks for as many (`HUB_ITEMS`). */
+export const HUB_ITEMS = 4;
 
 function Section({
   title,
@@ -73,7 +77,7 @@ function Section({
     <View style={styles.section} testID={testID}>
       <View style={styles.head}>
         <Text
-          variant="title3"
+          variant="title2"
           accessibilityRole="header"
           accessibilityLabel={SECTIONS.count(title, count)}
         >
@@ -188,7 +192,7 @@ export function HubActivity({
   if (feed.data.length === 0) return null;
   return (
     <View style={styles.section} testID="project-activity">
-      <Text variant="title3" accessibilityRole="header">
+      <Text variant="title2" accessibilityRole="header">
         {ACTIVITY_COPY.title}
       </Text>
       {feed.data.slice(0, SHOWN).map((item, i) => (
@@ -198,12 +202,7 @@ export function HubActivity({
         label={ACTIVITY_COPY.seeAll}
         accessibilityLabel={ACTIVITY_COPY.seeAllLabel}
         variant="tertiary"
-        onPress={() =>
-          router.push({
-            pathname: '/home-projects/activity/[id]',
-            params: { id: projectId, ...(name ? { name } : {}) },
-          })
-        }
+        onPress={() => router.push(projectActivityHref(projectId, { name: name || undefined }))}
         testID="project-activity-more"
       />
     </View>
@@ -224,7 +223,7 @@ export function HubDrawings({
   if (rows.length === 0) return null;
   return (
     <View style={styles.section} testID="project-drawings">
-      <Text variant="title3" accessibilityRole="header">
+      <Text variant="title2" accessibilityRole="header">
         {SECTIONS.issued}
       </Text>
       {rows.map((d) => {
@@ -254,43 +253,49 @@ export function HubItems({ items, projectId }: { items: ProjectAssetList; projec
   useLocale();
   const total = Object.values(items.counts).reduce((a, n) => a + (n ?? 0), 0);
   if (items.data.length === 0) return null;
+  const shown = items.data.slice(0, HUB_ITEMS);
+  const pictures = shown.filter(isPicture);
   return (
     <Section
       title={SECTIONS.items}
       count={total}
       testID="project-items"
       more={
-        total > SHOWN
+        total > HUB_ITEMS
           ? {
               label: SECTIONS.allItems(total),
-              onPress: () =>
-                router.push({
-                  pathname: '/home-projects/[id]',
-                  params: { id: projectId, view: 'files' },
-                }),
+              onPress: () => router.push(projectHref(projectId, { view: 'files' })),
             }
           : undefined
       }
     >
-      {items.data.slice(0, SHOWN).map((a) => {
-        const to = assetRoute(a);
-        return (
-          <ListRow
-            key={a.id}
-            icon={KIND_ICON[a.kind]}
-            title={a.title}
-            supporting={assetMeta(a)}
-            onPress={to ? () => router.push(to) : undefined}
-            testID={`project-item-${a.id}`}
-          />
-        );
-      })}
+      {pictures.length ? <ProjectPictures assets={pictures} idPrefix="project-item-" /> : null}
+      {shown
+        .filter((a) => !isPicture(a))
+        .map((a) => {
+          const to = assetRoute(a);
+          return (
+            <ListRow
+              key={a.id}
+              icon={KIND_ICON[a.kind]}
+              title={a.title}
+              supporting={assetMeta(a)}
+              onPress={to ? () => router.push(to) : undefined}
+              testID={`project-item-${a.id}`}
+            />
+          );
+        })}
     </Section>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { gap: space[8] },
+  section: {
+    gap: space[8],
+    paddingTop: space[16],
+    borderTopWidth: size.hairline,
+    borderTopColor: color.borderSubtle,
+  },
   head: { flexDirection: 'row', alignItems: 'baseline', gap: space[8] },
   fact: { gap: space[4], paddingVertical: space[4] },
   factWords: { gap: space[2] },

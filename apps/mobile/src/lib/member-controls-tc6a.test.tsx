@@ -10,6 +10,7 @@ import type * as ApiModule from '@/lib/api';
 import { resetAppFlags } from './boards';
 import { ASKED_KEY, resetCanvasPrefs } from './canvas-prefs';
 import { resetCommunityStatus } from './community';
+import { resetFeatures } from './features';
 import { resetInterests } from './member-controls';
 import { ideasSearchSession } from './ideas';
 
@@ -117,6 +118,7 @@ const page = (meta: Partial<IdeaList['meta']> = {}): IdeaList => ({
 });
 
 let flags = { canvas: true, boards: false, canvas_prefs: false };
+let taste = false;
 let community = true;
 let interests: Interests;
 let hideFails = false;
@@ -156,10 +158,14 @@ beforeEach(async () => {
   await SecureStore.deleteItemAsync(ASKED_KEY);
   flags = { canvas: true, boards: false, canvas_prefs: false };
   community = true;
+  taste = false;
+  resetFeatures();
   interests = baseInterests();
   hideFails = false;
   mockAuth.state = { kind: 'signed_in', me: ME('homeowner') };
   mockRequest.mockImplementation((path, opts) => {
+    if (path === '/app/features' && taste)
+      return Promise.resolve({ flags: { mvx_taste_onboarding: { state: 'on', missing: [] } } });
     if (path === '/app/flags') return Promise.resolve(flags);
     if (path === '/community/status')
       return Promise.resolve({ enabled: community, foryou: false, web: false });
@@ -255,6 +261,25 @@ describe('ST-05 Interests (TC-6a, D-TC-94 to D-TC-96)', () => {
       'ST-05',
     );
     expect(screen.getByText('Interests saved.')).toBeTruthy();
+  });
+
+  it('with Your taste on, rooms and styles move there and are saved unchanged', async () => {
+    taste = true;
+    interests = { ...baseInterests(), room_types: ['kitchen'], material_ids: [OAK] };
+    await show(<InterestsScreen />);
+    expect(screen.queryByText('Rooms')).toBeNull();
+    expect(screen.queryByText('Styles')).toBeNull();
+    expect(screen.getByText('Rooms and styles are in Your taste.')).toBeTruthy();
+    expect(screen.getByLabelText('Open Your taste')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Clear all'));
+    fireEvent.press(screen.getByLabelText('Save'));
+    await flush();
+    expect(calls('/me/interests', 'PUT')[0]![1]!.body).toEqual({
+      room_types: ['kitchen'],
+      style_ids: [],
+      material_ids: [],
+      colour_family_ids: [],
+    });
   });
 
   it('Clear all empties the choice for Save', async () => {

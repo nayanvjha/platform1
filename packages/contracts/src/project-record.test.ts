@@ -648,3 +648,13 @@ describe('HomeProjectJob.waiting_count (104 V1, option 1)', () => {
     expect(HomeProjectJob.safeParse({ ...row, waiting: 3 }).success).toBe(false);
   });
 });
+
+describe('UX-07 job words in the plain line', () => {
+  const names = { actor: 'Ankit', title: 'Kitchen' };
+  it('says a job only when the switch is on', () => {
+    expect(projectEventFallbackText('project_proposed', names)).toContain('started a project:');
+    expect(projectEventFallbackText('project_proposed', { ...names, jobWords: true })).toContain(
+      'started a job:',
+    );
+  });
+});

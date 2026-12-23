@@ -78,7 +78,7 @@ describe('finding a template', () => {
   });
 
   it('names a card by title, room and page, and says what it shares with a board', () => {
-    expect(cardName(list[0]!)).toBe('Calm living room, Living room, A4 (210 x 297 mm)');
+    expect(cardName(list[0]!)).toBe('Calm living room, Living room, A4 portrait');
     expect(cardName(t({ title: 'Pitch', room_types: [], page: null }))).toBe('Pitch, Living room');
     expect(matchWords(list[0]!)).toBeNull();
     expect(matchWords(t({ matches: { styles: ['japandi'], rooms: ['living'] } }))).toBe(

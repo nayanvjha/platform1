@@ -16,7 +16,7 @@ import {
   type WallGeom,
 } from '@tatva/design';
 import { memo } from 'react';
-import { len, lenBoth, type Units } from '../format';
+import { len, lenBoth, type ShownUnits } from '../format';
 import styles from '../studio.module.css';
 import type { Pt } from './hit';
 
@@ -79,7 +79,7 @@ export interface ActiveLayerProps {
   plan: PlanScene;
   analysis: PlanAnalysis;
   tool: string;
-  units: Units;
+  units: ShownUnits;
   selectedWall: string | null;
   draft: PlanCommand | null;
   marquee?: { a: Pt; b: Pt } | null;
@@ -101,8 +101,8 @@ export interface ActiveLayerProps {
 }
 
 /** "3,600 mm (11 ft 10 in) at 0°" for one measured segment. */
-export function measureText(a: Pt, b: Pt): string {
-  return `${lenBoth(dist(a, b))} at ${angleFromHorizontal(a, b)}°`;
+export function measureText(a: Pt, b: Pt, hidden = false): string {
+  return `${lenBoth(dist(a, b), hidden)} at ${angleFromHorizontal(a, b)}°`;
 }
 
 /** The running total of a measured path. */
@@ -351,7 +351,7 @@ export function ActiveLayer({
                   fontSize={fontMm}
                   textAnchor="middle"
                 >
-                  {measureText(a, b)}
+                  {measureText(a, b, units === 'unscaled')}
                 </text>
                 {measure.length > 2 ? (
                   <text
@@ -361,7 +361,7 @@ export function ActiveLayer({
                     fontSize={fontMm}
                     textAnchor="middle"
                   >
-                    {`Total ${lenBoth(measureTotal(measure))}`}
+                    {`Total ${lenBoth(measureTotal(measure), units === 'unscaled')}`}
                   </text>
                 ) : null}
               </g>

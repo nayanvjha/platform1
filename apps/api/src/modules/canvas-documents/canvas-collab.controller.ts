@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Param,
   ParseIntPipe,
@@ -26,12 +27,15 @@ import {
   type CanvasPeople,
   type CanvasShareCreated,
   type CanvasShareList,
+  type CanvasShareState,
   type CanvasThread,
   type CanvasThreadList,
   type CanvasVersion,
   type CanvasVersionList,
   type CanvasVersionRestored,
   type SharedCanvas,
+  MoodboardPalettesQuery,
+  type MoodboardPalettes,
 } from '@tatva/contracts';
 import type { Response } from 'express';
 import { Access, WebSession } from '../../common/access/access.decorator';
@@ -43,6 +47,7 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { CanvasCollabService } from './canvas-collab.service';
 import { CanvasExportsService } from './canvas-exports.service';
+import { CanvasPaletteService } from './canvas-palette.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 const versionNo = new ParseIntPipe({
@@ -67,7 +72,18 @@ export class CanvasCollabController {
   constructor(
     private readonly collab: CanvasCollabService,
     private readonly exportsSvc: CanvasExportsService,
+    private readonly palettes: CanvasPaletteService,
   ) {}
+
+  /** MB-05: ready palettes for the palette sheet; the same for every member, so no board is named. */
+  @Get('canvas/palettes')
+  @Access(MEMBER_READ)
+  @RateLimit(L_READ)
+  readyPalettes(
+    @Query(new ZodPipe(MoodboardPalettesQuery)) query: MoodboardPalettesQuery,
+  ): Promise<MoodboardPalettes> {
+    return this.palettes.ready(query.style);
+  }
 
   // Versions
   @Get('canvas/documents/:id/versions')
@@ -224,6 +240,17 @@ export class CanvasCollabController {
     return this.collab.listShares(actor, id);
   }
 
+  /** MB-09: role, live links and what the Share sheet warns about, in one read. */
+  @Get('canvas/documents/:id/share-state')
+  @Access(MEMBER_READ)
+  @RateLimit(L_READ)
+  shareState(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<CanvasShareState> {
+    return this.collab.shareState(actor, id);
+  }
+
   @Post('canvas/documents/:id/shares')
   @Access(MEMBER_WRITE)
   @RateLimit(L_SHARE)
@@ -245,6 +272,7 @@ export class CanvasCollabController {
 
   /** No sign-in. A bad, expired or revoked token gets the same 404 CANVAS_SHARE_REVOKED. */
   @Get('shared/canvas/:token')
+  @Header('Cache-Control', 'private, no-store')
   @Access({ realm: 'app', auth: 'optional' })
   @RateLimit(L_SHARED)
   shared(@Req() req: ActorRequest, @Param('token') token: string): Promise<SharedCanvas> {

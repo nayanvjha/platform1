@@ -24,11 +24,17 @@ jest.mock('expo-image-manipulator', () => ({
     }),
   },
 }));
+let mockUnreadable = '';
 const mockUploadAsync = jest.fn<Promise<{ status: number }>, [Record<string, unknown>]>();
 jest.mock('expo-file-system', () => ({
   UploadType: { MULTIPART: 1 },
   File: class {
+    constructor(uri: string) {
+      Object.assign(this, { uri });
+    }
     arrayBuffer() {
+      if ((this as unknown as { uri: string }).uri === mockUnreadable)
+        return Promise.reject(new Error('unreadable'));
       return Promise.resolve(new Uint8Array(1234).buffer);
     }
     createUploadTask(url: string, options: Record<string, unknown>) {
@@ -481,5 +487,36 @@ describe('uploadFile, pickImages and the phone checks (P6 split)', () => {
     mockLibrary.mockClear();
     expect(await pickImages(0)).toBeNull();
     expect(mockLibrary).not.toHaveBeenCalled();
+  });
+});
+
+describe('a built-in sample room', () => {
+  const sample = {
+    uri: 'file:///sample.jpg',
+    width: 1400,
+    height: 1400,
+    mimeType: 'image/jpeg',
+    asIs: true,
+  };
+  it('is sent as it is, so the server knows it; one that cannot be read is prepared as before', async () => {
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(
+        path === '/files'
+          ? {
+              file_id: FILE_ID,
+              upload: { url: 'https://s/', fields: {}, expires_at: '2027-01-01T00:00:00.000Z' },
+            }
+          : status(),
+      ),
+    );
+    mockUploadAsync.mockResolvedValue({ status: 204 });
+    mockResize.mockClear();
+    const sent = await uploadFile(sample, 'ai_input', { maxEdge: 1200 });
+    expect(sent.prepared.uri).toBe('file:///sample.jpg');
+    expect(mockResize).not.toHaveBeenCalled();
+    mockUnreadable = 'file:///sample.jpg';
+    const made = await uploadFile(sample, 'ai_input', { maxEdge: 1200 });
+    expect(made.prepared.uri).toBe('file:///out.jpg');
+    mockUnreadable = '';
   });
 });

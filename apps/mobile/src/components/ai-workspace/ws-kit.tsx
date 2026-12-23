@@ -6,7 +6,7 @@
  */
 
 import { Icon, type IconName } from '@tatva/icons/native';
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Text } from '@/components/Text';
 import { radius, size, space, type typography } from '@/theme';
@@ -53,6 +53,30 @@ export function WsText({
   );
 }
 
+const InMenu = createContext(false);
+
+/**
+ * UX w3: a quiet list of actions. Every `WsButton` inside is drawn as a full-width row with a
+ * hairline above it instead of its own outlined box; what the buttons do and say is unchanged.
+ */
+export function WsMenu({
+  children,
+  label,
+  testID,
+}: {
+  children: ReactNode;
+  label?: string;
+  testID?: string;
+}) {
+  return (
+    <InMenu.Provider value>
+      <View accessibilityLabel={label} testID={testID}>
+        {children}
+      </View>
+    </InMenu.Provider>
+  );
+}
+
 /** Workspace button: primary (ink, 05c), secondary (outline on ivory) or tertiary. */
 export function WsButton({
   label,
@@ -66,6 +90,7 @@ export function WsButton({
   testID,
   accessibilityLabel,
   expanded,
+  grow = false,
 }: {
   label: string;
   onPress: () => void;
@@ -80,8 +105,11 @@ export function WsButton({
   accessibilityLabel?: string;
   /** RR-4: a button that opens or closes a row (the result row's More). */
   expanded?: boolean;
+  /** Shares the free width of its row with the buttons beside it. */
+  grow?: boolean;
 }) {
-  const primary = variant === 'primary';
+  const inMenu = useContext(InMenu);
+  const primary = variant === 'primary' && !inMenu;
   const fg = disabled ? c.textDisabled : primary ? c.textOnAction : c.textPrimary;
   return (
     <Pressable
@@ -100,11 +128,14 @@ export function WsButton({
       style={({ pressed }) => [
         k.button,
         small ? k.buttonSmall : k.buttonLarge,
+        grow && k.grow,
         primary && { backgroundColor: disabled ? c.bgSunken : c.actionPrimary },
-        variant === 'secondary' && {
-          borderWidth: size.hairline,
-          borderColor: c.actionSecondaryBorder,
-        },
+        variant === 'secondary' &&
+          !inMenu && {
+            borderWidth: size.hairline,
+            borderColor: c.actionSecondaryBorder,
+          },
+        inMenu && k.menuRow,
         pressed && !disabled && { opacity: 0.85 },
       ]}
     >
@@ -113,6 +144,9 @@ export function WsButton({
       <Text variant="label" style={{ color: fg }}>
         {label}
       </Text>
+      {inMenu && expanded !== undefined ? (
+        <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={size.iconSm} color={fg} />
+      ) : null}
     </Pressable>
   );
 }
@@ -323,6 +357,14 @@ const k = StyleSheet.create({
   },
   buttonLarge: { minHeight: size.buttonLg, paddingHorizontal: space[20] },
   buttonSmall: { minHeight: size.target, paddingHorizontal: space[16] },
+  grow: { flexGrow: 1 },
+  menuRow: {
+    justifyContent: 'flex-start',
+    paddingHorizontal: 0,
+    borderRadius: 0,
+    borderTopWidth: size.hairline,
+    borderColor: c.borderSubtle,
+  },
   section: { gap: space[12], paddingVertical: space[12] },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },

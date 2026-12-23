@@ -5,7 +5,7 @@ import { CanvasEditor } from '@/components/canvas/CanvasEditor';
 import { readAppFeatures } from '@/lib/site-features';
 import { webFlagOn } from '@/lib/web-features';
 
-export const metadata: Metadata = { title: { absolute: 'Canvas | Tatva' } };
+export const metadata: Metadata = { title: { absolute: 'Moodboard | Tatva' } };
 
 /** G-13: one Creative Canvas, full screen. */
 export default async function CanvasPage({
@@ -47,7 +47,12 @@ export default async function CanvasPage({
         templates: on('smc_templates'),
         polish: on('smc_canvas_polish'),
         share: on('mvx_moodboard_share'),
+        redesign: on('mvx_ai_references') && on('mvx_ai_designer_entry') && on('ai_workspace'),
         products: on('mvx_moodboard_products'),
+        palette: on('mvx_moodboard_palette'),
+        assist: on('mvx_moodboard_assist') && on('canvas_interior_tools'),
+        notes: on('mvx_moodboard_notes'),
+        scaleGate: on('mvx_plan_scale_gate'),
       }}
     />
   );

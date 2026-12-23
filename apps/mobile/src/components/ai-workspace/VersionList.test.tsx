@@ -1,8 +1,14 @@
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react-native';
 import type { RedesignVersion, RedesignVersionList } from '@tatva/contracts';
 import { useState } from 'react';
 import type * as ApiModule from '@/lib/api';
-import { WS_PROJECT, wsId, wsProject, wsVersion } from '@/lib/testing/workspace-fixtures';
+import {
+  WS_PROJECT,
+  wsConcept,
+  wsId,
+  wsProject,
+  wsVersion,
+} from '@/lib/testing/workspace-fixtures';
 import { nextComparePick, versionDisplayName, versionTree } from '@/lib/version-history';
 import { useWorkspaceProject, type WsResult } from '@/lib/workspace';
 import { UNDO_MS, VersionHistory } from './VersionList';
@@ -59,7 +65,9 @@ function Harness({
   branch = jest.fn(),
   rename = jest.fn(),
   readOnly = false,
+  results,
 }: {
+  results?: Parameters<typeof VersionHistory>[0]['results'];
   restore?: jest.Mock;
   branch?: jest.Mock;
   rename?: jest.Mock;
@@ -81,6 +89,7 @@ function Harness({
       selectedId={null}
       readOnly={readOnly}
       onView={jest.fn()}
+      results={results}
       restore={async (id) => take((await restore(id, current)) as WsResult<RedesignVersionList>)}
       branch={async (id) => take((await branch(id)) as WsResult<RedesignVersionList>)}
       rename={async (id, label) => {
@@ -141,6 +150,15 @@ describe('VersionHistory', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Compare: Version 5' }));
     expect(screen.getByText('Compare Version 2 with Version 5')).toBeTruthy();
     expect(screen.getByRole('adjustable', { name: 'Before and after divider' })).toBeTruthy();
+    // UX-03: the names stand under the picture, the left one on the left.
+    const photo = within(screen.getByTestId('before-after-frame'));
+    expect(photo.queryByText('Version 2')).toBeNull();
+    expect(photo.queryByText('Version 5')).toBeNull();
+    const divider = () => screen.getByTestId('before-after-divider').props.style as object[];
+    fireEvent.press(screen.getByRole('button', { name: 'Left: Version 2' }));
+    expect(divider()).toContainEqual({ left: '100%' });
+    fireEvent.press(screen.getByRole('button', { name: 'Right: Version 5' }));
+    expect(divider()).toContainEqual({ left: '0%' });
     fireEvent.press(screen.getByRole('button', { name: t('ws.versions.compare_close') }));
     expect(screen.queryByTestId('ws-history-pair')).toBeNull();
   });
@@ -220,6 +238,45 @@ describe('VersionHistory', () => {
 });
 
 describe('useWorkspaceProject versions (ARD 10)', () => {
+  it('AI-08: pins kept looks, keeps another, and says what each was made from', async () => {
+    const keep = jest.fn(() => Promise.resolve(ok({})));
+    const concepts = [
+      wsConcept(1, true, { version_id: V2.id }),
+      wsConcept(2, false, { version_id: V5.id }),
+    ];
+    const asked = ALL.map((v) =>
+      v.id === V3.id ? { ...v, instruction_summary: 'Teak floor' } : v,
+    );
+    render(
+      <VersionHistory
+        versions={asked}
+        currentId={V5.id}
+        selectedId={null}
+        readOnly={false}
+        onView={jest.fn()}
+        restore={jest.fn()}
+        branch={jest.fn()}
+        rename={jest.fn()}
+        results={{ runs: [{ concepts }], keep }}
+      />,
+    );
+    expect(screen.getByTestId(`ws-history-kept-${V2.id}`)).toBeTruthy();
+    expect(screen.queryByTestId(`ws-history-keep-${V2.id}`)).toBeNull();
+    // An edit and a copy are saved versions: no pin and nothing to keep.
+    expect(screen.queryByTestId(`ws-history-keep-${V3.id}`)).toBeNull();
+    expect(screen.getByText('You asked: "Teak floor"')).toBeTruthy();
+    expect(screen.getByTestId('ws-history-stay')).toHaveTextContent(/stays until you delete/);
+    fireEvent.press(screen.getByTestId(`ws-history-keep-${V5.id}`));
+    await flush();
+    expect(keep).toHaveBeenCalledWith(concepts[1]!.output_id);
+  });
+
+  it('AI-08: with the switch off the list has no pins and no line on how long pictures stay', () => {
+    render(<Harness />);
+    expect(screen.queryByTestId('ws-history-stay')).toBeNull();
+    expect(screen.queryByTestId(`ws-history-keep-${V5.id}`)).toBeNull();
+  });
+
   it('rename sends label; branch sends same_project and selects the new current version', async () => {
     const copy = wsVersion(6, { kind: 'copy', source_version_id: V2.id });
     mockRequest.mockImplementation((path, opts) => {

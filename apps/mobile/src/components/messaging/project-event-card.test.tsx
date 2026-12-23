@@ -1,9 +1,23 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { Message, ProjectEventCardPayload, ProjectEventKind } from '@tatva/contracts';
+import {
+  QUOTE_WORDS,
+  type Message,
+  type ProjectEventCardPayload,
+  type ProjectEventKind,
+} from '@tatva/contracts';
 import { renderMessage, type RenderContext } from './MessageRenderer';
 import { projectCardHref, projectCardView } from './ProjectEventCard';
 
 /** PR1.3 chat cards (sheet "Chat cards"): one layout per event kind, from both seats. */
+
+let mockWords = false;
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<Record<string, unknown>>('@/lib/features'),
+  useFeatures: () => (mockWords ? { mvx_project_words: { state: 'on', missing: [] } } : {}),
+}));
+beforeEach(() => {
+  mockWords = false;
+});
 
 const PID = '00000000-0000-4000-8000-0000000000a1';
 const card = (kind: ProjectEventKind, over: Partial<ProjectEventCardPayload> = {}) =>
@@ -58,6 +72,11 @@ describe('project cards', () => {
       amountLabel: 'Agreed amount',
       pill: 'accepted',
     });
+    for (const kind of ['estimate_accepted', 'change_accepted'] as const)
+      expect(
+        projectCardView(card(kind, { fee_option_title: 'Design and site' }), 'homeowner', true, 'A')
+          .line,
+      ).toBe('Version 1. Design and site');
     const change = projectCardView(
       card('change_sent', { version: 2, reason: 'Client asked for a tall unit.' }),
       'homeowner',
@@ -256,4 +275,47 @@ describe('project cards', () => {
       unmount();
     }
   });
+});
+
+describe('UX-07: job cards', () => {
+  const show = () =>
+    render(<>{renderMessage(message(card('project_proposed')), ctx('homeowner'))}</>);
+
+  it('says job on the card with the words on', () => {
+    mockWords = true;
+    show();
+    expect(screen.getByText('Ankit proposed a job')).toBeTruthy();
+    expect(screen.getByText('Job')).toBeTruthy();
+    expect(screen.queryByText('Project')).toBeNull();
+  });
+
+  it('reads as before with the words off', () => {
+    show();
+    expect(screen.getByText('Ankit proposed a project')).toBeTruthy();
+    expect(screen.getByText('Project')).toBeTruthy();
+  });
+
+  it('cancelled and updated cards', () => {
+    const titleOf = (kind: ProjectEventKind) =>
+      projectCardView(
+        card(kind, { cancel_code: 'by_homeowner' }),
+        'homeowner',
+        false,
+        'Ankit',
+        true,
+      ).title;
+    expect(titleOf('project_cancelled')).toBe('Job cancelled');
+    expect(titleOf('project_updated')).toBe('Job updated');
+  });
+});
+
+it('says beside every sent total that a fee option is added to it', () => {
+  for (const kind of ['project_proposed', 'estimate_sent', 'change_sent'] as const) {
+    expect(
+      projectCardView(card(kind, { fee_options: 2 }), 'homeowner', false, 'Ankit').line,
+    ).toContain(QUOTE_WORDS.plusFee);
+    expect(projectCardView(card(kind), 'homeowner', false, 'Ankit').line).not.toContain(
+      QUOTE_WORDS.plusFee,
+    );
+  }
 });

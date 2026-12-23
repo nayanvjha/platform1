@@ -19,6 +19,7 @@ import { screenText } from '@tatva/core';
 import {
   buildValidationReport,
   findingKey,
+  findingsShown,
   geometryFingerprint,
   planIds,
   statusLadder,
@@ -36,6 +37,7 @@ import type { Runner } from '../conversations/conversation-views';
 import { NTF } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
 import { planAccess } from '../plans/plan-access';
+import { PlanGateService } from '../plans/plan-gate.service';
 import { PlansService } from '../plans/plans.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -97,6 +99,7 @@ export class PlanReviewsService {
     private readonly audit: AuditService,
     private readonly events: ServerEventsService,
     private readonly idempotency: IdempotencyService,
+    private readonly gate: PlanGateService,
   ) {}
 
   private get db() {
@@ -284,6 +287,8 @@ export class PlanReviewsService {
             scene: unknown;
           }[];
           if (!version) throw new ApiError('NOT_FOUND');
+          // PS-05 (sections 7 and 14): a version with an error cannot be sent for review.
+          await this.gate.assertPlanMayAdvance(tx, me, planId, body.version, 'review_request');
           const pro = await reviewerRecord(tx, { professionalId: body.professional_id });
           if (!pro || pro.user_id === me || !reviewerEligible(pro, policy))
             throw new ApiError('PLAN_REVIEW_NOT_ELIGIBLE');
@@ -550,9 +555,10 @@ export class PlanReviewsService {
       reviews: await reviewEntriesFor(this.db, row.plan_id, row.version, stored),
     };
     const findings = validatePlan(scene, undefined, { extended: true });
+    const scaleGate = await this.plans.scaleGateOn();
     const report = buildValidationReport(
       scene,
-      findings,
+      findingsShown(scene, findings, scaleGate),
       statusLadder(scene, findings, row.version),
       {
         plan_id: row.plan_id,
@@ -560,6 +566,7 @@ export class PlanReviewsService {
         title: row.plan_title,
         generated_at: iso(new Date()),
         stored_status: null,
+        scaleGate,
       },
     );
     return {
@@ -712,6 +719,17 @@ export class PlanReviewsService {
       this.open(row);
       const pro = await reviewerRecord(tx, { userId: actor.userId });
       if (!pro || !reviewerEligible(pro, policy)) throw new ApiError('PLAN_REVIEW_NOT_ELIGIBLE');
+      // PS-05: an outcome that counts on the ladder (the plan is professionally reviewed) only for a
+      // version with no error, recomputed (switch on). "Concerns" outcomes are never gated.
+      if (LADDER_OUTCOMES.includes(body.outcome)) {
+        await this.gate.assertPlanMayAdvance(
+          tx,
+          actor.userId,
+          row.plan_id,
+          row.version,
+          'review_submit_ready',
+        );
+      }
       await tx.execute(sql`
         UPDATE plan_reviews
            SET status = 'submitted', submitted_at = now(), responded_at = COALESCE(responded_at, now()),

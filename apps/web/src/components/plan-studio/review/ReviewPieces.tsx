@@ -1,12 +1,19 @@
 'use client';
 
-import type { PlanReviewSummary, ReviewCandidate, ReviewScope } from '@tatva/contracts';
+import {
+  planGateRefusalOf,
+  type PlanGateRefusal,
+  type PlanReviewSummary,
+  type ReviewCandidate,
+  type ReviewScope,
+} from '@tatva/contracts';
 import { REVIEW_COPY, reviewDate, simpleReviewLine, simpleReviewState } from '@tatva/design';
 import { type ReactNode, useCallback, useEffect, useId, useState } from 'react';
 import { z } from 'zod';
 import { memberFetch } from '@/lib/member-api';
 import { Modal } from '../Modal';
 import styles from '../studio.module.css';
+import { GateRefusal } from './GateRefusal';
 import {
   askForReview,
   DEFAULT_SCOPE,
@@ -117,7 +124,7 @@ type AskStatus =
   | { kind: 'idle' }
   | { kind: 'sending' }
   | { kind: 'sent'; first: string }
-  | { kind: 'error'; text: string };
+  | { kind: 'error'; text: string; refusal?: PlanGateRefusal | null };
 
 /**
  * Item 4: "Ask an architect to review". Needs an account plan and a verified architect already in
@@ -180,6 +187,7 @@ export function AskReviewDialog({
     } else
       setStatus({
         kind: 'error',
+        refusal: planGateRefusalOf(res.details),
         text:
           res.code === 'PLAN_REVIEW_NOT_ELIGIBLE'
             ? REVIEW_COPY.notEligible
@@ -287,13 +295,16 @@ export function AskReviewDialog({
       <div className={styles.reviewDialog} data-testid="review-dialog">
         <p className={styles.muted}>{REVIEW_COPY.whatItIs}</p>
         {body}
+        {status.kind === 'error' && status.refusal ? (
+          <GateRefusal refusal={status.refusal} />
+        ) : null}
         <p
           role={status.kind === 'error' ? 'alert' : 'status'}
           className={status.kind === 'error' ? styles.notice : styles.muted}
         >
           {status.kind === 'sent'
             ? REVIEW_COPY.sent(status.first)
-            : status.kind === 'error'
+            : status.kind === 'error' && !status.refusal
               ? status.text
               : ''}
         </p>

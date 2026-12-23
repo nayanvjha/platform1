@@ -1,4 +1,6 @@
 import { RoomType } from './portfolio';
+import { PORTFOLIO_SCOPE_MAX, PortfolioScope } from './portfolio-import';
+import { ProBudgetBand } from './professionals';
 import { z } from './zod';
 
 const isoInstant = z.iso.datetime({ offset: false });
@@ -116,6 +118,10 @@ export const PortfolioConsentContent = z
     /** The professional marked the photos as edited with Tatva AI. */
     ai_edited: z.boolean(),
     images: z.array(PortfolioConsentImage).max(20),
+    /** Job facts, sent only when the project has them. */
+    area_sqft: z.number().int().optional(),
+    budget_band: ProBudgetBand.optional(),
+    scope: z.array(PortfolioScope).min(1).max(PORTFOLIO_SCOPE_MAX).optional(),
   })
   .strict();
 export type PortfolioConsentContent = z.infer<typeof PortfolioConsentContent>;

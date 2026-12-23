@@ -32,6 +32,8 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   'NTF-16': { group: 'messages', channel: 'messages' },
   'NTF-17': { group: 'messages', channel: 'messages' },
   'NTF-18': { group: 'messages', channel: 'messages' },
+  // HZ-10: the one reminder that a client has waited 48 hours (messages group, so it can be off).
+  'NTF-28': { group: 'messages', channel: 'messages' },
   'NTF-33': { group: 'safety', channel: 'account' },
   'NTF-34': { group: 'safety', channel: 'account' },
   'NTF-35': { group: 'safety', channel: 'account' },
@@ -92,6 +94,10 @@ export function fit(text: string, max: number): string {
 
 /** The fixed sentences (main sheet push table, SRS 10202 to 10216, D-P11-05). */
 const FIXED: Readonly<Record<string, PushCopy>> = {
+  'NTF-28': {
+    title: 'A client is still waiting for your reply',
+    body: 'Open the conversation to answer.',
+  },
   'NTF-10': {
     title: 'You are verified',
     body: 'Your profile is now visible to homeowners in Gurugram.',
@@ -154,10 +160,18 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   'NTF-41': { title: 'Handover was accepted', body: 'Open Tatva to see the closed job.' },
   // HZ-05: fixed lines; never the reviewer's name, the rating or any of the words.
   'NTF-60': { title: 'You have a new review', body: 'Open Tatva to read it and reply.' },
-  'NTF-61': { title: 'A review of yours was removed', body: 'See why in Tatva.' },
+  'NTF-61': { title: 'An update on your review', body: 'See what changed in Tatva.' },
   'NTF-62': { title: 'A review dispute was decided', body: 'Open Tatva to see the result.' },
   // PT-05: fixed line; never a name or a board title.
   'NTF-65': { title: 'You were invited to a board', body: 'Open Tatva to accept or decline.' },
+};
+
+/** UX-07: the fixed lines that say job while `mvx_project_words` is on. */
+const JOB_FIXED: Record<string, PushCopy> = {
+  'NTF-71': { title: 'A job estimate for you', body: 'Open Tatva to review it.' },
+  'NTF-73': { title: 'Your estimate was accepted', body: 'Open Tatva to see the job.' },
+  'NTF-74': { title: 'Changes asked on your estimate', body: 'Open Tatva to see the job.' },
+  'NTF-75': { title: 'A job was cancelled', body: 'Open Tatva to see the job.' },
 };
 
 /** The values a push may name (D-P11-03): display labels and fixed-list labels only. */
@@ -166,7 +180,7 @@ export type PushInput =
   | { code: 'NTF-17'; senderLabel: string; unread: number }
   | { code: 'NTF-18'; professionalLabel: string; reason: DeclineReasonCode }
   | { code: 'NTF-15'; projectTitle: string }
-  | { code: string };
+  | { code: string; jobWords?: boolean };
 
 /** The push for one notice, or null when its code never pushes. */
 export function pushCopy(input: PushInput): PushCopy | null {
@@ -204,7 +218,11 @@ export function pushCopy(input: PushInput): PushCopy | null {
       };
     }
     default:
-      return FIXED[input.code] ?? null;
+      return (
+        ((input as { jobWords?: boolean }).jobWords ? JOB_FIXED[input.code] : undefined) ??
+        FIXED[input.code] ??
+        null
+      );
   }
 }
 
@@ -310,6 +328,8 @@ export const PUSH_LINK_ROUTES = [
   '/pro/profile',
   // PT-05: NTF-65 opens the invitations and shared boards screen.
   '/boards/invitations',
+  // MB-07: NTF-42 opens the moodboard; NTF-89 opens it at the comment (`?thread=`).
+  '/canvas/[id]',
 ] as const;
 
 const routeRegex = (route: string) =>
@@ -318,5 +338,7 @@ const routeRegex = (route: string) =>
 /** The route pattern a stored deep link opens, or null when no route takes it. */
 export function routeForLink(link: string | null): (typeof PUSH_LINK_ROUTES)[number] | null {
   if (!link) return null;
-  return PUSH_LINK_ROUTES.find((r) => routeRegex(r).test(link)) ?? null;
+  // Only a moodboard's link may carry more: the comment to open it at.
+  const path = link.replace(/^(\/canvas\/[A-Za-z0-9-]+)\?thread=[A-Za-z0-9-]+$/, '$1');
+  return PUSH_LINK_ROUTES.find((r) => routeRegex(r).test(path)) ?? null;
 }

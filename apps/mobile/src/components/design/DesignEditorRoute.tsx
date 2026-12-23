@@ -1,6 +1,7 @@
 import { Redirect } from 'expo-router';
 import { PushedScreen } from '@/components/PushedScreen';
 import { ErrorState, Skeleton } from '@/components/States';
+import { NetworkError } from '@/lib/api';
 import { designApi, useLoad } from '@/lib/design';
 import { DS } from './copy';
 import { DesignEditor } from './DesignEditor';
@@ -13,7 +14,7 @@ export function DesignEditorRoute({ id }: { id: string }) {
       <PushedScreen title={DS.listTitle}>
         <ErrorState
           title="Couldn't open this design"
-          message="It may have been deleted."
+          message={error instanceof NetworkError ? DS.offlineOne : 'It may have been deleted.'}
           onRetry={reload}
         />
       </PushedScreen>

@@ -268,10 +268,9 @@ describe('project page (023, 115, 014)', () => {
       ),
     ).toBeTruthy();
     await press(screen.getByTestId('project-activity-more'));
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/home-projects/activity/[id]',
-      params: { id: HP, name: 'TEST Rao residence' },
-    });
+    expect(mockPush).toHaveBeenCalledWith(
+      `/home-projects/activity/${HP}?name=TEST%20Rao%20residence`,
+    );
   });
 
   it('lists the issued drawings, and each opens its plan', async () => {
@@ -292,10 +291,7 @@ describe('project page (023, 115, 014)', () => {
     expect(block.getByText('TEST Picture 3')).toBeTruthy();
     expect(block.getByText('See all 5')).toBeTruthy();
     await press(screen.getByTestId('project-items-more'));
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/home-projects/[id]',
-      params: { id: HP, view: 'files' },
-    });
+    expect(mockPush).toHaveBeenCalledWith(`/home-projects/${HP}?view=files`);
   });
 
   it('leaves a part out when a server without the read answers not found', async () => {
@@ -373,8 +369,8 @@ describe('activity page (026)', () => {
     });
     show(<HomeActivityScreen id={HP} name="TEST Rao residence" />);
     await flush();
-    expect(screen.getByText('TODAY')).toBeTruthy();
-    expect(screen.getByText('MON 14 DEC 2026')).toBeTruthy();
+    expect(screen.getByText('Today')).toBeTruthy();
+    expect(screen.getByText('Mon 14 Dec 2026')).toBeTruthy();
     expect(screen.queryByTestId('activity-more')).toBeNull();
     // The tabs start at the page margin, not at the edge of the screen.
     expect(screen.getByTestId('activity-tabs')).toHaveStyle({ paddingHorizontal: size.gutter });

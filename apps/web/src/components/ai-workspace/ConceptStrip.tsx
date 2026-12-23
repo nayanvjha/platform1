@@ -1,5 +1,7 @@
 'use client';
 
+import { jobCaption } from '@tatva/contracts';
+
 /*
  * Concept strip (02-SCREEN-SPECS 4.3): the newest run's concepts first, earlier runs grouped under
  * their time. A concept still being made is a sunken placeholder with "Concept 2 is on its way" (no
@@ -13,7 +15,13 @@ import { Icon } from '@tatva/icons/web';
 import { useRef, type KeyboardEvent } from 'react';
 import { fileSrc } from '@/components/wall-studio/paths';
 import { t } from './workspace-copy';
-import { askedConcepts, conceptName, isActiveRun, runsNewestFirst } from './workspace-model';
+import {
+  askedConcepts,
+  conceptName,
+  isActiveRun,
+  lookLabel,
+  runsNewestFirst,
+} from './workspace-model';
 import styles from './workspace.module.css';
 
 export interface StripItem {
@@ -32,48 +40,67 @@ export interface StripItem {
 /** Every concept slot of the runs worth showing, newest run first. */
 export function stripGroups(
   p: Pick<WorkspaceProject, 'runs'>,
+  /** AI-08: name the pictures Look A, B, C, counted across the strip from the oldest run. */
+  looks = false,
 ): { run: WorkspaceRun; items: StripItem[] }[] {
-  return runsNewestFirst(p)
-    .filter((r) => r.concepts.length > 0 || isActiveRun(r))
-    .map((run) => {
-      const asked = askedConcepts(run);
-      const items: StripItem[] = Array.from({ length: asked }, (_, i) => {
-        const c = run.concepts[i];
-        const n = i + 1;
-        const state: StripItem['state'] =
-          c?.review === 'held'
-            ? 'held'
-            : c?.file_id
-              ? 'ready'
-              : isActiveRun(run)
-                ? 'waiting'
-                : 'failed';
-        return {
-          key: `${run.run_id}-${i}`,
-          run,
-          index: i,
-          outputId: c?.output_id ?? null,
-          fileId: c?.file_id ?? null,
-          kept: c?.kept ?? false,
-          state,
-          label: conceptName(c?.concept_label ?? null, n),
-          ...(c?.review ? { review: c.review } : {}),
-        };
-      });
-      return { run, items };
+  const shown = runsNewestFirst(p).filter((r) => r.concepts.length > 0 || isActiveRun(r));
+  // A look keeps its letter when newer ones arrive.
+  const first = new Map<string, number>();
+  let count = 0;
+  for (const run of [...shown].reverse()) {
+    first.set(run.run_id, count);
+    count += askedConcepts(run);
+  }
+  return shown.map((run) => {
+    const asked = askedConcepts(run);
+    const items: StripItem[] = Array.from({ length: asked }, (_, i) => {
+      const c = run.concepts[i];
+      const n = i + 1;
+      const state: StripItem['state'] =
+        c?.review === 'held'
+          ? 'held'
+          : c?.file_id
+            ? 'ready'
+            : isActiveRun(run)
+              ? 'waiting'
+              : 'failed';
+      return {
+        key: `${run.run_id}-${i}`,
+        run,
+        index: i,
+        outputId: c?.output_id ?? null,
+        fileId: c?.file_id ?? null,
+        kept: c?.kept ?? false,
+        state,
+        // AI-04: a result says which job made it.
+        label: [
+          looks
+            ? lookLabel((first.get(run.run_id) ?? 0) + i, c?.concept_label ?? null)
+            : conceptName(c?.concept_label ?? null, n),
+          jobCaption(run.job),
+        ]
+          .filter(Boolean)
+          .join(', '),
+        ...(c?.review ? { review: c.review } : {}),
+      };
     });
+    return { run, items };
+  });
 }
 
 export function ConceptStrip({
   project,
   selectedOutputId,
   onSelect,
+  looks = false,
 }: {
+  /** AI-08: Look A, B, C (switch `mvx_ai_results`). */
+  looks?: boolean;
   project: Pick<WorkspaceProject, 'runs'>;
   selectedOutputId: string | null;
   onSelect: (item: StripItem) => void;
 }) {
-  const groups = stripGroups(project);
+  const groups = stripGroups(project, looks);
   const flat = groups.flatMap((g) => g.items);
   const refs = useRef(new Map<string, HTMLLIElement>());
   if (flat.length === 0) return null;

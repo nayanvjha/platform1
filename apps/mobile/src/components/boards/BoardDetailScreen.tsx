@@ -71,6 +71,7 @@ import { useCanvasSummary } from '@/lib/editor/canvas-summary';
 import { BoardCanvas } from '../editor/BoardCanvas';
 import { IconButton } from '../IconButton';
 import { FromThisDesignLinks } from '../ai-workspace/Plan3d';
+import { portfolioWorkHref } from '@/lib/project-routes';
 
 type Filter = 'all' | 'ideas' | 'notes' | 'swatches';
 const KIND_OF: Record<Exclude<Filter, 'all'>, BoardItem['kind']> = {
@@ -149,6 +150,7 @@ export function BoardDetailScreen({
   const spine = spineOn(features);
   // SMC-26: the links from this board to a project, a comparison and its suppliers.
   const journey = featureOn(features, 'smc_journey');
+  const lookOn = featureOn(features, 'mvx_look_search');
   // PT-04 (SCR-15): room sections with their counts, and what was liked on save, while save v2 is
   // on; sections need `smc_board_sections` too. Off restores the single grid.
   const saveV2 = featureOn(features, 'mvx_save_v2');
@@ -474,10 +476,7 @@ export function BoardDetailScreen({
       router.push(`/studio/library/${idea.portfolio_image_id}`);
       return;
     }
-    router.push({
-      pathname: '/projects/[id]',
-      params: { id: idea.project_id, image: idea.portfolio_image_id },
-    });
+    router.push(portfolioWorkHref(idea.project_id, { image: idea.portfolio_image_id }));
   };
 
   const saveItemNote = () => {
@@ -883,7 +882,13 @@ export function BoardDetailScreen({
                     title={BOARDS.findPros}
                     disabled={offline}
                     disabledReason={BOARDS.offlineAction}
-                    onPress={() => router.push('/discover/results')}
+                    onPress={() =>
+                      router.push(
+                        lookOn
+                          ? { pathname: '/discover/look', params: { board: id } }
+                          : '/discover/results',
+                      )
+                    }
                   />
                 ) : null}
                 {hasCanvas && canvasSummary.view ? (

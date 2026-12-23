@@ -1,3 +1,4 @@
+import type { MoodboardFromBoardResult } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -15,11 +16,13 @@ import { messageFor } from '@/lib/errors';
 import { space } from '@/theme';
 import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
+import { ProjectChip } from '../projects/ProjectChip';
 import { PushedScreen } from '../PushedScreen';
 import { SegmentTabs } from '../SegmentTabs';
 import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { MoodboardCard } from './MoodboardCard';
 import { MoodboardStartSheet } from './MoodboardStartSheet';
+import { LeftBehind } from './StartParts';
 import { MOODBOARD } from './copy';
 
 /** Six skeleton cards while the list loads (MB-01 section 6). */
@@ -35,19 +38,23 @@ const SKELETONS = 6;
 export function MoodboardListScreen({
   projectId,
   start = false,
+  filter: first = 'all',
 }: {
   projectId: string | null;
   start?: boolean;
+  /** The filter it opens on: a project's own page opens on "This project". */
+  filter?: MoodboardFilter;
 }) {
   const features = useFeatures();
   const offline = useOffline();
   const { width } = useWindowDimensions();
   const list = useLoad(() => loadMoodboards(offline), `moodboards-${offline ? 'off' : 'on'}`);
   useReloadOnReturn(list.reload);
-  const [filter, setFilter] = useState<MoodboardFilter>('all');
+  const [filter, setFilter] = useState<MoodboardFilter>(first);
   const [sheet, setSheet] = useState(start);
   const [opening, setOpening] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [left, setLeft] = useState<MoodboardFromBoardResult['skipped']>([]);
 
   const openCard = useCallback(
     async (card: Card) => {
@@ -58,10 +65,11 @@ export function MoodboardListScreen({
       if (opening) return;
       setOpening(card.boardId);
       setProblem(null);
+      setLeft([]);
       try {
         const r = await moodboardsApi.fromBoard(card.boardId);
         router.push({ pathname: '/canvases/[id]', params: { id: r.document_id } });
-        if (r.skipped.length) setProblem(MOODBOARD.skipped(r.skipped.length));
+        setLeft(r.skipped);
       } catch (e) {
         setProblem(messageFor(e));
       } finally {
@@ -100,8 +108,10 @@ export function MoodboardListScreen({
         />
       }
     >
+      <ProjectChip projectId={projectId} />
       <SegmentTabs items={filters} value={filter} onChange={setFilter} />
       {problem ? <Banner tone="neutral" title={problem} /> : null}
+      <LeftBehind skipped={left} />
       {opening ? <Banner tone="neutral" title={MOODBOARD.preparing} /> : null}
       {list.error && !list.data ? (
         <View style={styles.block}>

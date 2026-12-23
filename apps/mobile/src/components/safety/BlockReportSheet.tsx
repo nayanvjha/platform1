@@ -24,6 +24,10 @@ import { SHEET } from './copy';
 export type SafetyTarget =
   | { kind: 'user'; first: string; alreadyBlocked?: boolean }
   | { kind: 'message'; first: string; quote: string }
+  /** HZ-05: a published review of a professional; `quote` is its words. */
+  | { kind: 'review'; first: string; quote: string }
+  /** PT-09: a question on a photo, or the professional's answer to it. */
+  | { kind: 'photo_question' | 'photo_answer'; first: string; quote: string }
   | { kind: 'portfolio_project'; first: string; title: string; thumbUri?: string | null }
   | { kind: 'portfolio_image'; first: string; caption?: string | null; thumbUri?: string | null }
   /** A3: a board shared with the reporter (B-06 "Report board", D-MB3-11). */
@@ -318,7 +322,7 @@ export function BlockReportSheet({
 
 /** A quiet confirmation of the target: a two-line quote, or a 56 thumbnail with its title. */
 function TargetPreview({ target }: { target: SafetyTarget }) {
-  if (target.kind === 'message') {
+  if ('quote' in target) {
     return (
       <View style={styles.quote}>
         <Text variant="small" tone="secondary" numberOfLines={2}>

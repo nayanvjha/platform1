@@ -1,6 +1,6 @@
 import type { IssueDetail, IssueFilter, IssueRoom, Project, ProjectIssue } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -28,6 +28,8 @@ import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
 import { JOB } from './job-copy';
 import { photoSource } from './milestone-api';
 import { counterpartOf } from './ProjectHomeScreen';
+import { jobHref } from '@/lib/project-routes';
+import { useProjectWords } from '@/lib/project-words';
 
 type Load =
   | { kind: 'loading' }
@@ -108,7 +110,8 @@ export function IssuesScreen({ id }: { id: string }) {
   // 104 D1: the header this session already saw, so the bar and strip are not bare while loading.
   const cachedHeader = jobHeader(id);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
+  const words = useProjectWords();
+  const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id)));
 
   if (load.kind !== 'ready') {
     return (
@@ -116,7 +119,9 @@ export function IssuesScreen({ id }: { id: string }) {
         <JobAppBar
           title={cachedHeader?.title ?? ISSUE.title}
           subtitle={
-            cachedHeader ? jobSubtitle(cachedHeader.counterpart, cachedHeader.homeProject) : null
+            cachedHeader
+              ? jobSubtitle(cachedHeader.counterpart, cachedHeader.homeProject, words)
+              : null
           }
           projectId={cachedHeader ? id : null}
           onBack={back}
@@ -185,7 +190,7 @@ export function IssuesScreen({ id }: { id: string }) {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <JobAppBar
         title={p.title}
-        subtitle={jobSubtitle(name, p.home_project_name)}
+        subtitle={jobSubtitle(name, p.home_project_name, words)}
         projectId={p.id}
         onBack={back}
       />
@@ -257,7 +262,7 @@ export function IssuesScreen({ id }: { id: string }) {
                 key={i.id}
                 i={i}
                 owner={sideName(i.owner, p.my_side, name, myName)}
-                onPress={() => router.push(`/record/${p.id}/issues/${i.id}` as Href)}
+                onPress={() => router.push(jobHref(p.id, ['issues', i.id]))}
               />
             ))}
           </View>
@@ -398,20 +403,23 @@ const styles = StyleSheet.create({
   note: { marginTop: space[4] },
   flex: { flex: 1, minWidth: 0 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], marginTop: space[16] },
-  list: { marginTop: space[16], gap: space[12] },
+  list: {
+    marginTop: space[16],
+    borderTopWidth: size.hairline,
+    borderTopColor: color.borderSubtle,
+  },
   head: { flexDirection: 'row', alignItems: 'center', gap: space[8], marginTop: space[8] },
   row: {
     flexDirection: 'row',
     gap: space[12],
-    padding: space[16],
-    borderRadius: radius.card,
-    borderWidth: size.hairline,
-    borderColor: color.borderSubtle,
-    backgroundColor: color.surfaceCard,
+    paddingVertical: space[16],
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.borderSubtle,
   },
   rowOverdue: {
     borderLeftWidth: size.indicator,
     borderLeftColor: color.dangerText,
+    paddingLeft: space[12],
   },
   pressed: { backgroundColor: color.bgSunken },
   rowBody: { flex: 1, minWidth: 0, gap: space[4] },

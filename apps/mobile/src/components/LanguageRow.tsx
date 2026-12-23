@@ -1,14 +1,14 @@
 import type { Locale } from '@tatva/core';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { RowGroup } from '@/components/AccountParts';
+import { ValueChevron } from '@/components/AccountParts';
 import { Radio } from '@/components/Choice';
 import { ListRow } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
 import { hindiPreview, localeOverride, localised, setLocaleOverride, useLocale } from '@/lib/i18n';
 
 /**
- * P3.1 (design parity 114 to 119): the Language row on Account. The choice is kept on this phone
+ * P3.1 (design parity 114 to 119): the Language row in Account's Preferences. The choice is kept on this phone
  * only (`setLocaleOverride`); `PATCH /me` accepts `locale: 'en-IN'` alone until SC-32 is settled,
  * so nothing is sent to the server. Hindi covers six screens (Home, the project hub's modes, Rooms
  * and Project Brain, Messages, a professional's profile); every other screen stays English.
@@ -18,7 +18,6 @@ import { hindiPreview, localeOverride, localised, setLocaleOverride, useLocale }
  */
 export const LANGUAGE_COPY = localised({
   en: {
-    group: 'Language',
     title: 'Language',
     phone: 'Same as this phone',
     english: 'English',
@@ -28,7 +27,6 @@ export const LANGUAGE_COPY = localised({
     kept: 'Kept on this phone only.',
   } as const,
   hi: {
-    group: 'भाषा',
     title: 'भाषा',
     phone: 'फ़ोन जैसी',
     hindiNote: 'झलक। कुछ स्क्रीन अंग्रेज़ी में ही रहेंगी।',
@@ -55,10 +53,11 @@ export function LanguageRow({ dense }: { dense?: boolean }) {
     void setLocaleOverride(next === 'phone' ? null : next);
   };
   return (
-    <RowGroup title={LANGUAGE_COPY.group}>
+    <>
       <ListRow
         title={LANGUAGE_COPY.title}
-        value={labelOf(current)}
+        trailing={<ValueChevron value={labelOf(current)} />}
+        accessibilityLabel={`${LANGUAGE_COPY.title}, ${LANGUAGE_COPY.kept}, ${labelOf(current)}`}
         supporting={LANGUAGE_COPY.kept}
         dense={dense}
         onPress={() => setOpen(true)}
@@ -77,6 +76,6 @@ export function LanguageRow({ dense }: { dense?: boolean }) {
           ))}
         </View>
       </BottomSheet>
-    </RowGroup>
+    </>
   );
 }

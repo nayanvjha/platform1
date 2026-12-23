@@ -7,7 +7,7 @@ import {
 import { istMonth, ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
 import { Icon } from '@tatva/icons/native';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
   Linking,
@@ -24,6 +24,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ApiError, NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { boardsApi, useAppFlags } from '@/lib/boards';
+import { featureOn, useFeatures } from '@/lib/features';
 import { formatDay } from '@/lib/dates';
 import { discoveryApi, lastOrderingText, usePublicRead } from '@/lib/discovery';
 import { ideasApi, makerVerifiedNow, tileUri } from '@/lib/ideas';
@@ -31,7 +32,7 @@ import { siteUrl } from '@/lib/links';
 import { dropCache, readCache, writeCache } from '@/lib/offline-cache';
 import { onSafetyChange } from '@/lib/safety';
 import { signInFlow } from '@/lib/sign-in-flow';
-import { color, radius, size, space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { DeclaredAiChip } from '../ai/DeclaredAiChip';
 import { AppBar } from '../AppBar';
 import { Button } from '../Button';
@@ -46,7 +47,7 @@ import { useMessageAction } from '../discovery/MessageAction';
 import { OrderingSheet } from '../discovery/OrderingSheet';
 import { PairToggle, type PairSide } from '../discovery/PairToggle';
 import { positionsOf } from '../discovery/ProjectScreen';
-import { ListRow, StatusPill, Tag } from '../Display';
+import { ListRow, StatusPill } from '../Display';
 import { IconButton } from '../IconButton';
 import { ImageViewer, type ViewerImage } from '../ImageViewer';
 import { CONTACT_P9 } from '../messaging/copy';
@@ -62,6 +63,7 @@ import { IdeaStrip, type StripItem } from './IdeaStrips';
 import { MakerCard } from './MakerCard';
 import { RelatedRail } from './RelatedRail';
 import { useIdeaToProject } from './useIdeaToProject';
+import { DESIGNER_COPY, designerOn } from '@/components/ai-workspace/designer-model';
 import { AdaptToRoom } from '@/components/design/AdaptToRoom';
 import { track } from '@/lib/analytics';
 import { publicUrl, shareLink } from '@/lib/share';
@@ -92,11 +94,11 @@ export function similarHref(idea: Pick<IdeaDetail, 'category' | 'locality'>) {
 }
 
 /**
- * C-02 Idea detail (MB-4, prompt 60 C-02; canvas polish against tatva-canvas C-02): the photo
- * full bleed under an on-image AppBar (back, overflow) with its "3 of 9" counter on a scrim and the
- * Before and After toggle for a pair; the bar turns solid with the project title once the photo
- * scrolls away. Tapping the photo opens the viewer on the project's photos. Then the title, the
- * fact tags (room, style, trade, area, year), the caption, the professional's description, the
+ * C-02 Idea detail (MB-4, prompt 60 C-02; Atelier Refined, PT-03): a bar with back and overflow,
+ * then the photo full width with nothing over it. The line under the photo says where the picture
+ * came from (or holds a pair's Before and After) and "3 of 9"; the bar takes the project title once
+ * the photo scrolls away. Tapping the photo opens the viewer on the project's photos. Then the
+ * title, one line of facts (room, style, trade, area, year), the caption, the professional's description, the
  * maker card with the verified line to H-33, "Find {trade} professionals in {area}", "More from
  * this project", "More from {first}" and related ideas in the masonry (no colours, D-A2-16). Save and
  * "Message {first}" sit in a sticky bar. The project (description, year, photos, the viewer's
@@ -108,6 +110,8 @@ export function similarHref(idea: Pick<IdeaDetail, 'category' | 'locality'>) {
 export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
   const offline = useOffline();
   const flags = useAppFlags();
+  const features = useFeatures();
+  const lookOn = featureOn(features, 'mvx_look_search');
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { state } = useAuth();
@@ -370,7 +374,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
   const aspect = clampAspect(idea.image.width ?? 4, idea.image.height ?? 3);
   const heroH = width / aspect;
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
-    setSolid(e.nativeEvent.contentOffset.y > heroH - size.appBar - insets.top);
+    setSolid(e.nativeEvent.contentOffset.y > heroH);
 
   // A before and after pair is one position: the other side comes from the project's photos.
   const ownSide: PairSide | null = idea.pair ? idea.pair.role : null;
@@ -433,6 +437,37 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
 
   return (
     <View style={styles.safe}>
+      {/* Above the photo, not on it: the picture stays clean and the controls stay readable. */}
+      <View style={[styles.top, { paddingTop: insets.top }, solid && styles.topRuled]}>
+        <View style={styles.bar}>
+          <IconButton icon="back" label={DETAIL.back} iconSize={size.iconMd} onPress={back} />
+          {depth >= CANVAS_DEPTH ? (
+            <Button
+              label={DETAIL.canvas}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={toCanvas}
+            />
+          ) : null}
+          <View style={styles.flex}>
+            {solid ? (
+              <Text variant="title3" numberOfLines={1}>
+                {idea.project_title}
+              </Text>
+            ) : null}
+          </View>
+          {/* No report items on one's own idea (C-02 P3), so no overflow at all. */}
+          {own ? null : (
+            <IconButton
+              icon="more-vertical"
+              label={MENU.more}
+              iconSize={size.iconMd}
+              onPress={() => setMenu(true)}
+            />
+          )}
+        </View>
+      </View>
       <ScrollView
         testID="idea-scroll"
         style={styles.scroll}
@@ -447,33 +482,34 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
           side={pairWith && ownSide ? (shownSide ?? ownSide) : null}
           offline={offline}
           onOpen={() => setViewerAt(here >= 0 ? here : 0)}
-          pair={
-            pairWith && ownSide ? (
-              <PairToggle value={shownSide ?? ownSide} onChange={setSide} tone="viewer" />
-            ) : null
-          }
         />
         <View style={styles.column}>
+          <View style={styles.under} testID="idea-photo-line">
+            {pairWith && ownSide ? (
+              <PairToggle value={shownSide ?? ownSide} onChange={setSide} />
+            ) : (
+              <SourceLine idea={idea} />
+            )}
+            <Text
+              variant="caption"
+              tone="tertiary"
+              style={styles.counter}
+              accessibilityLabel={DETAIL.counterLabel(idea.position.index, idea.position.count)}
+            >
+              {DETAIL.counter(idea.position.index, idea.position.count)}
+            </Text>
+          </View>
+          {pairWith && ownSide ? <SourceLine idea={idea} /> : null}
           {proj?.viewer?.reported_at ? (
             <Banner tone="info" title={AFTER.reportedProject(formatDay(proj.viewer.reported_at))} />
           ) : null}
           <Text variant="title1" accessibilityRole="header">
             {idea.project_title}
           </Text>
-          {/* PT-03: where the picture came from, said before the facts (from the server). */}
-          {idea.source ? (
-            <View style={styles.start} testID="idea-source">
-              <Tag label={idea.source.label} />
-            </View>
-          ) : null}
           {idea.source && load.kind === 'ready' && load.cached ? (
             <Banner tone="info" title={IDEAS.savedCopy} />
           ) : null}
-          <View style={styles.tags} testID="idea-tags" accessibilityLabel={DETAIL.aboutProject}>
-            {tags.map((t) => (
-              <Tag key={t} label={t} />
-            ))}
-          </View>
+          <Facts items={tags} />
           {proj?.ai_edited ? (
             <View style={styles.start}>
               <StatusPill tone="info" icon="status-info" label={DETAIL.aiDeclared} />
@@ -521,6 +557,33 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
             </Text>
             <Icon name="arrow-right" size={size.iconMd} color={color.textLink} />
           </Pressable>
+          {designerOn(features) ? (
+            <Pressable
+              testID="idea-redesign"
+              accessibilityRole="link"
+              onPress={() => router.push({ pathname: '/ai/designer', params: { idea: idea.id } })}
+              style={({ pressed }) => [styles.find, pressed && styles.pressed]}
+            >
+              <Text variant="body" tone="link" style={styles.flexShrink}>
+                {DESIGNER_COPY.ideaDoor}
+              </Text>
+              <Icon name="arrow-right" size={size.iconMd} color={color.textLink} />
+            </Pressable>
+          ) : null}
+          {lookOn ? (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() =>
+                router.push({ pathname: '/discover/look', params: { image: idea.id } })
+              }
+              style={({ pressed }) => [styles.find, pressed && styles.pressed]}
+            >
+              <Text variant="body" tone="link" style={styles.flexShrink}>
+                Find professionals for this look
+              </Text>
+              <Icon name="arrow-right" size={size.iconMd} color={color.textLink} />
+            </Pressable>
+          ) : null}
 
           <IdeaStrip
             title={DETAIL.fromProject}
@@ -548,47 +611,6 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
           room={idea.room_type ? ROOM_LABEL[idea.room_type] : undefined}
         />
       </ScrollView>
-
-      <View
-        style={[styles.top, { paddingTop: insets.top }, solid && styles.topSolid]}
-        pointerEvents="box-none"
-      >
-        <View style={styles.bar} pointerEvents="box-none">
-          <IconButton
-            icon="back"
-            label={DETAIL.back}
-            variant="on-image"
-            iconSize={size.iconMd}
-            onPress={back}
-          />
-          {depth >= CANVAS_DEPTH ? (
-            <Button
-              label={DETAIL.canvas}
-              variant="tertiary"
-              size="sm"
-              fullWidth={false}
-              onPress={toCanvas}
-            />
-          ) : null}
-          <View style={styles.flex}>
-            {solid ? (
-              <Text variant="title3" numberOfLines={1}>
-                {idea.project_title}
-              </Text>
-            ) : null}
-          </View>
-          {/* No report items on one's own idea (C-02 P3), so no overflow at all. */}
-          {own ? null : (
-            <IconButton
-              icon="more-vertical"
-              label={MENU.more}
-              variant="on-image"
-              iconSize={size.iconMd}
-              onPress={() => setMenu(true)}
-            />
-          )}
-        </View>
-      </View>
 
       <IdeaActionBar
         first={first}
@@ -703,9 +725,46 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
   );
 }
 
+/** PT-03: where the picture came from (from the server), in the line under the photo. */
+function SourceLine({ idea }: { idea: IdeaDetail }) {
+  if (!idea.source) return <View style={styles.flex} />;
+  return (
+    <View style={styles.flex} testID="idea-source">
+      <Text variant="caption" tone="tertiary">
+        {idea.source.label}
+      </Text>
+    </View>
+  );
+}
+
+/** Room, style, trade, area and year as one quiet line, spoken as one: they are facts, not buttons. */
+function Facts({ items }: { items: readonly string[] }) {
+  return (
+    <View
+      style={styles.facts}
+      testID="idea-tags"
+      accessible
+      accessibilityLabel={`${DETAIL.aboutProject}: ${items.join(', ')}`}
+    >
+      {items.map((t, i) => (
+        <View key={t} style={styles.fact}>
+          <Text variant="small" tone="secondary" style={styles.flexShrink}>
+            {t}
+          </Text>
+          {i < items.length - 1 ? (
+            <Text variant="small" tone="tertiary">
+              ·
+            </Text>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /**
  * The photo full bleed at its aspect clamped to 3:4 to 4:3 (thumbhash first, no layout shift),
- * the counter bottom right on a scrim and, for a before and after pair, the toggle bottom left.
+ * with nothing drawn over it: the counter and a pair's toggle are in the line underneath.
  * A failed photo reads "Tap to try again" on sunken ground while the facts and actions keep
  * working.
  */
@@ -713,7 +772,6 @@ function Hero({
   idea,
   height,
   other,
-  pair,
   side,
   onOpen,
   offline,
@@ -724,7 +782,6 @@ function Hero({
   other: PublicProjectImage | null;
   /** The pair side on the photo, spoken first ("After: ..."); null when it is not a pair. */
   side: PairSide | null;
-  pair: ReactNode;
   onOpen: () => void;
   offline: boolean;
 }) {
@@ -778,16 +835,6 @@ function Hero({
           />
         </>
       )}
-      {pair ? <View style={styles.pair}>{pair}</View> : null}
-      <View
-        style={styles.counter}
-        accessible
-        accessibilityLabel={DETAIL.counterLabel(idea.position.index, idea.position.count)}
-      >
-        <Text variant="caption" style={styles.counterText} numberOfLines={1}>
-          {DETAIL.counter(idea.position.index, idea.position.count)}
-        </Text>
-      </View>
     </Pressable>
   );
 }
@@ -833,27 +880,23 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: size.gutter, paddingTop: space[16], gap: space[12] },
   hero: { width: '100%', backgroundColor: color.bgSunken, overflow: 'hidden' },
   failed: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space[8] },
-  counter: {
-    position: 'absolute',
-    right: space[12],
-    bottom: space[12],
-    backgroundColor: color.scrim,
-    borderRadius: radius.ctl,
-    paddingHorizontal: space[12],
-    paddingVertical: space[4],
+  under: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[12],
   },
-  counterText: { color: color.viewerText, fontVariant: ['tabular-nums'] },
-  // The toggle sits bottom left on the photo (C-02 Pair).
-  pair: { position: 'absolute', left: space[12], bottom: space[12] },
+  counter: { fontVariant: ['tabular-nums'] },
   column: {
     width: '100%',
     maxWidth: size.readingMax,
     alignSelf: 'center',
     paddingHorizontal: size.gutter,
-    paddingTop: space[20],
+    paddingTop: space[12],
     gap: space[12],
   },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], marginBottom: space[4] },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[4] },
+  fact: { flexDirection: 'row', maxWidth: '100%', gap: space[4] },
   start: { alignItems: 'flex-start' },
   desc: { gap: space[4], alignItems: 'flex-start' },
   maker: { paddingTop: space[12] },
@@ -875,12 +918,12 @@ const styles = StyleSheet.create({
   },
   center: { textAlign: 'center' },
   menuHead: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space[8] },
-  top: { position: 'absolute', top: 0, left: 0, right: 0 },
-  topSolid: {
+  top: {
     backgroundColor: color.bgPage,
     borderBottomWidth: size.hairline,
-    borderBottomColor: color.borderSubtle,
+    borderBottomColor: color.bgPage,
   },
+  topRuled: { borderBottomColor: color.borderSubtle },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',

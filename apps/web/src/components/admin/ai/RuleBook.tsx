@@ -71,16 +71,18 @@ export function RuleCard({
           <a href={`/ai/rules?id=${encodeURIComponent(row.id)}`}>All versions of {row.id}</a>
         </p>
       ) : null}
-      {canDraftWork && row.tests.length > 0 ? (
-        <Button size="sm" variant="secondary" onClick={onRunTests}>
-          {AI_RULES_COPY.runTests}
-        </Button>
-      ) : null}{' '}
-      {next ? (
-        <Button size="sm" variant="secondary" onClick={() => onStep?.(next.to)}>
-          {next.label}
-        </Button>
-      ) : null}
+      <div className={consoleStyles.rowActions}>
+        {canDraftWork && row.tests.length > 0 ? (
+          <Button size="sm" variant="secondary" onClick={onRunTests}>
+            {AI_RULES_COPY.runTests}
+          </Button>
+        ) : null}
+        {next ? (
+          <Button size="sm" variant="secondary" onClick={() => onStep?.(next.to)}>
+            {next.label}
+          </Button>
+        ) : null}
+      </div>
     </article>
   );
 }
@@ -198,7 +200,7 @@ export function RuleBook({
   };
 
   return (
-    <div data-testid="ai-rules">
+    <div className={styles.stack} data-testid="ai-rules">
       {latest && latest.kind === 'constraint' && role !== 'support' ? (
         <form
           className={styles.region}

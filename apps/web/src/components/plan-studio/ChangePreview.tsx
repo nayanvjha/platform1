@@ -64,17 +64,24 @@ const plainTitle = (ruleId: string) =>
 export const keptThing = (label: string) => /^Keep (.+)$/.exec(label)?.[1] ?? label;
 
 /** The lines a preview shows, worked out from a proposal (exported for tests). */
-export function previewSections(proposal: PlanAssistantProposal | null, units: Units) {
+export function previewSections(
+  proposal: PlanAssistantProposal | null,
+  units: Units,
+  /** PS-02: the plan was never scaled, so no before and after size is shown. */
+  sizesHidden = false,
+) {
   if (!proposal) return { sizes: [], also: [], added: [], fixed: [], keeps: [] };
   const area = (m2: number) => areaText(m2 * 1_000_000, units);
   const own = proposal.area_changes.filter((a) => proposal.summary.includes(a.name));
-  const sizes = (own.length ? own : proposal.area_changes.slice(0, 1)).map((a) =>
-    fillCopy(P['preview.summary'], {
-      room: a.name,
-      before: area(a.before_m2),
-      after: area(a.after_m2),
-    }),
-  );
+  const sizes = sizesHidden
+    ? []
+    : (own.length ? own : proposal.area_changes.slice(0, 1)).map((a) =>
+        fillCopy(P['preview.summary'], {
+          room: a.name,
+          before: area(a.before_m2),
+          after: area(a.after_m2),
+        }),
+      );
   const titles = (fs: typeof proposal.findings_added) => [
     ...new Set(fs.filter((f) => f.severity !== 'info').map((f) => plainTitle(f.rule_id))),
   ];
@@ -135,6 +142,7 @@ export function ChangePreview({
   proposal,
   summary,
   units,
+  sizesHidden = false,
   canApply,
   onApply,
   onCancel,
@@ -154,6 +162,8 @@ export function ChangePreview({
   /** The one line: what changes. */
   summary: string;
   units: Units;
+  /** PS-02: the plan was never scaled, so no before and after size is shown. */
+  sizesHidden?: boolean;
   canApply: boolean;
   onApply: () => void;
   onCancel: () => void;
@@ -179,7 +189,7 @@ export function ChangePreview({
   pieces?: readonly string[] | null;
 }) {
   const id = useId();
-  const s = previewSections(proposal, units);
+  const s = previewSections(proposal, units, sizesHidden);
   const reason = blocked ?? proposal?.apply_blocked ?? null;
   const why = blockedReason ?? proposal?.blocked_reason ?? null;
   const showReason = Boolean(reason);
@@ -196,14 +206,14 @@ export function ChangePreview({
           <p className={styles.selExplain} data-testid="preview-vastu-line">
             {vastu.line}
           </p>
-          {vastu.rules.length || vastu.areas.length ? (
+          {vastu.rules.length || (vastu.areas.length && !sizesHidden) ? (
             <ul className={styles.list}>
               {vastu.rules.map((t) => (
                 <li key={t} className={styles.muted}>
                   {t}
                 </li>
               ))}
-              {vastu.areas.map((a) => (
+              {(sizesHidden ? [] : vastu.areas).map((a) => (
                 <li key={a.name} className={styles.muted}>
                   {fillCopy(P['preview.summary'], {
                     room: a.name,

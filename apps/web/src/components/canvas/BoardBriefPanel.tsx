@@ -40,7 +40,7 @@ export const BRIEF_WORDS = {
   off: 'Not set up yet',
   failed: 'The brief could not be made. Try again.',
   stale: 'Someone changed this brief. It has been reloaded.',
-  notInProject: 'Move this canvas into a project to make a brief.',
+  notInProject: 'Move this moodboard into a project to make a brief.',
   wordsOnly: (n: number) =>
     `${n} picture${n === 1 ? '' : 's'} went as words only, because ${n === 1 ? 'its' : 'their'} rights do not allow Tatva AI use.`,
   none: 'No brief yet.',
@@ -55,7 +55,7 @@ export const ROOM_WORDS = {
   inputs: 'What Tatva AI will use',
   waiting: 'Waiting to start',
   making: 'Making your picture',
-  done: `Your picture is on the canvas in a frame marked ${GENERATED_LABEL}.`,
+  done: `Your picture is on the moodboard in a frame marked ${GENERATED_LABEL}.`,
   failed: 'The picture could not be made. Try again.',
   off: 'Not set up yet',
   cancel: 'Cancel',

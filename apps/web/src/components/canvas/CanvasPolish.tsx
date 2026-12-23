@@ -51,7 +51,7 @@ export function SidePanel({
         <>
           <div className={styles.sideTabs}>
             <Tabs
-              label="Canvas panels"
+              label="Moodboard panels"
               tabs={tabs}
               value={value}
               onChange={onChange}
@@ -97,7 +97,7 @@ export function FirstSteps({
   );
   return (
     <section className={styles.first} aria-labelledby="first-title" data-testid="canvas-first">
-      <h2 id="first-title">Start this canvas</h2>
+      <h2 id="first-title">Start this moodboard</h2>
       <p>Choose a tool on the left, drop a picture here, or begin with one of these.</p>
       <div className={styles.firstSteps}>
         {step('Import', 'image-add', onImport)}
@@ -112,7 +112,7 @@ export function FirstSteps({
 export function CanvasSkeleton() {
   return (
     <div className={styles.skeleton} data-testid="canvas-skeleton">
-      <Skeleton variant="card" label="Loading the canvas" />
+      <Skeleton variant="card" label="Loading the moodboard" />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EnvError, loadEnv, parsePreviousKeys, productionTestSignInProblem } from './env';
+import { mainPoolSize } from '../infra/infra.module';
 
 const base = {
   APP_ENV: 'local',
@@ -384,6 +385,11 @@ describe('DATABASE_POOL_MAX', () => {
   it('leaves room for the old and the new api together during a release', () => {
     const poolerConnectionsPerLogin = 15;
     expect(loadEnv(base).DATABASE_POOL_MAX * 2).toBeLessThanOrEqual(poolerConnectionsPerLogin);
+  });
+
+  it('counts the settings connection inside the same number', () => {
+    expect(mainPoolSize({ DATABASE_POOL_MAX: 7 }) + 1).toBe(7);
+    expect(mainPoolSize({ DATABASE_POOL_MAX: 1 })).toBe(1);
   });
 
   it('can still be set by hand', () => {

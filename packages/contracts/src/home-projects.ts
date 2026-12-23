@@ -43,6 +43,12 @@ export const HomeProjectPlan = z
   .object({
     ...PlanSummary.shape,
     based_on_plan_id: z.uuid().nullable(),
+    /**
+     * PS-06 with PS-05: the plan's output level in words, saying when its sizes are not measured.
+     * Sent only when asked (`?include=plan_label`) and `mvx_plan_upload_in_project` is on: this
+     * object is strict, so an installed app that does not know the key must never receive it.
+     */
+    plan_label: z.string().optional(),
   })
   .strict();
 export type HomeProjectPlan = z.infer<typeof HomeProjectPlan>;
@@ -74,6 +80,10 @@ export const HomeProjectListQuery = z
   })
   .strict();
 export type HomeProjectListQuery = z.infer<typeof HomeProjectListQuery>;
+
+/** `GET /home-projects/{id}`: what a newer client asks for on top of the project. */
+export const HomeProjectDetailQuery = z.object({ include: z.literal('plan_label').optional() });
+export type HomeProjectDetailQuery = z.infer<typeof HomeProjectDetailQuery>;
 
 export const CreateHomeProject = z
   .object({

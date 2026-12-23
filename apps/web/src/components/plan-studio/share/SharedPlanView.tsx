@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInHref } from '../../sharing/return-path';
 import { ChecksList } from '../ChecksList';
+import { PlanLabel } from '../PlanLabel';
 import { PlanThumb } from '../PlanThumb';
 import { View3D } from '../View3D';
 import styles from '../studio.module.css';
@@ -130,6 +131,7 @@ export function SharedPlanView({ source }: { source: SharedSource }) {
           <span className={styles.muted}>{V.updated_since(state.sentVersion, plan.version)}</span>
         ) : null}
       </header>
+      <PlanLabel scene={plan.scene} status={plan.status} version={plan.version} />
       <div className={styles.shareRow}>
         <button
           type="button"

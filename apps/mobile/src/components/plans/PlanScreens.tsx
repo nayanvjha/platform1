@@ -1,4 +1,10 @@
-import type { PlanDetail, PlanRoomLink } from '@tatva/contracts';
+import {
+  PLAN_NOT_CHECKED,
+  planLabel,
+  type PlanDetail,
+  type PlanRoomLink,
+  type PlanSummary,
+} from '@tatva/contracts';
 import { SAMPLE_COPY } from '@/lib/spec-samples';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -38,9 +44,12 @@ import { PlanChecks } from './PlanChecks';
 import { SpatialPanel } from './SpatialPanel';
 import { PlanEstimate, type EstimateGroup } from './PlanEstimate';
 import { PlanIso } from './PlanIso';
+import { PlanLabel } from './PlanLabel';
 import { Plan3DViewer } from './Plan3DViewer';
 import { PlanView2D } from './PlanView2D';
+import { isUploadedPlan, PROJECT_PLAN_COPY, ProjectPlanPanel } from './ProjectPlanChip';
 import { RoomList } from './RoomList';
+import { SiteCorrectionsBanner } from './SiteCorrectionsBanner';
 import { usePlanProject } from './use-plan-project';
 
 /** The web address of the Plan Studio, from the app's own site setting; null when it is not set. */
@@ -89,6 +98,11 @@ export function PlanListScreen() {
               : PLAN_APP.emptyNoSite}
         </Text>
       ) : null}
+      {groups.length > 0 ? (
+        <Text variant="small" tone="secondary" testID="plans-not-checked">
+          {PLAN_NOT_CHECKED}
+        </Text>
+      ) : null}
       {groups.map((g) => (
         <View key={g.id ?? 'other'} style={styles.block}>
           <Text variant="label" accessibilityRole="header">
@@ -107,7 +121,7 @@ export function PlanListScreen() {
             <ListRow
               key={p.id}
               title={p.title}
-              supporting={`${STEP_WORDS[p.status]}, updated ${formatDay(p.updated_at)}`}
+              supporting={planRowLine(p)}
               onPress={() => router.push(`/plans/${p.id}?from=list`)}
               testID={`plan-row-${p.id}`}
             />
@@ -118,6 +132,21 @@ export function PlanListScreen() {
   );
 }
 
+/**
+ * PS-05 (FR-8): a listed plan in the same honest words as the plan itself, with its version. A
+ * server from before the label sends no scale, and then the row says only how far the plan got.
+ */
+export function planRowLine(p: PlanSummary): string {
+  const updated = `updated ${formatDay(p.updated_at)}`;
+  if (p.scale_known === undefined) return `${STEP_WORDS[p.status]}, ${updated}`;
+  const l = planLabel({
+    planStatus: p.status,
+    scaleKnown: p.scale_known,
+    version: p.current_version,
+  });
+  return `${[l.label, l.sizes].filter(Boolean).join('. ')}. Version ${p.current_version}, ${updated}`;
+}
+
 /** The viewer draws the saved furniture; changing it is Edit plan's. */
 const SHOW_PIECES = { selectedId: null };
 
@@ -126,11 +155,9 @@ const PLAN_PAGE_MODES = PROJECT_MODES.filter((m) => m.key !== 'rooms');
 
 type Tab = 'plan' | 'rooms' | 'iso' | 'checks' | 'estimate' | 'spatial';
 
-/** What a link may open the plan on: the estimate, listed by trade, room or material (007). */
-export interface PlanStart {
-  tab: 'estimate';
-  by: EstimateGroup;
-}
+/** What a link may open the plan on: the estimate by trade, room or material (007), or the checks
+ * (PS-05, from "Fix these first"). */
+export type PlanStart = { tab: 'estimate'; by: EstimateGroup } | { tab: 'checks' };
 
 /** DS-041 items 5 to 13 and BF-151 section 7: the read-only viewer and the conversation sheet. */
 export function PlanViewerScreen({
@@ -275,6 +302,9 @@ function PlanViewer({
   const paused = useIsOffline() || stale;
   // The editor opens from the plan itself too, not only from a project's Rooms (P4.1, AHS-P08.2).
   const mayEdit = usePhonePlanEdit() && (detail.my_role === 'owner' || detail.my_role === 'editor');
+  // PS-06 (`mvx_plan_upload_in_project`): an uploaded plan carries its project chip, scale line,
+  // versions, Share and "Open on a computer"; upload and scale are done on a computer.
+  const uploadPanel = featureOn(features, 'mvx_plan_upload_in_project') && isUploadedPlan(plan);
   return (
     <PushedScreen
       title={detail.title}
@@ -338,8 +368,19 @@ function PlanViewer({
         tone="secondary"
         accessibilityLabel={`${detail.title}. ${STEP_WORDS[detail.status]}`}
       >
-        {STEP_WORDS[detail.status]}.{mayEdit || paused ? '' : ` ${PLAN_APP.viewOnly}.`}
+        {STEP_WORDS[detail.status]}.
+        {mayEdit || paused
+          ? ''
+          : ` ${uploadPanel ? PROJECT_PLAN_COPY.uploadedViewOnly : PLAN_APP.viewOnly}.`}
       </Text>
+      <PlanLabel detail={detail} />
+      {uploadPanel ? (
+        <ProjectPlanPanel
+          detail={detail}
+          project={project ? { id: project.modes.projectId, name: project.name } : null}
+          offline={paused}
+        />
+      ) : null}
       {paused ? (
         <>
           <OwnsOfflineNotice />
@@ -350,6 +391,14 @@ function PlanViewer({
             message={PLAN_APP.offlineBody}
           />
         </>
+      ) : null}
+      {/* PS-03: the owner applies site visit corrections (hidden while switched off). */}
+      {detail.my_role === 'owner' && featureOn(features, 'mvx_plan_site_inside_face') ? (
+        <SiteCorrectionsBanner
+          planId={detail.id}
+          paused={paused}
+          onApplied={() => void plansApi.get(detail.id).then(onSaved, () => undefined)}
+        />
       ) : null}
       <View style={styles.actions}>
         {mayEdit ? (
@@ -446,7 +495,11 @@ function PlanViewer({
       ) : null}
       {tab === 'checks' ? <PlanChecks plan={plan} findings={detail.findings} /> : null}
       {tab === 'estimate' ? (
-        <PlanEstimate plan={plan} version={detail.current_version} by={start?.by} />
+        <PlanEstimate
+          plan={plan}
+          version={detail.current_version}
+          by={start?.tab === 'estimate' ? start.by : undefined}
+        />
       ) : null}
       {tab === 'spatial' ? <SpatialPanel planId={detail.id} /> : null}
       {/* W3.02: the specification lines and their physical samples (hidden screen answers 404). */}

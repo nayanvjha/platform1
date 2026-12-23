@@ -1,5 +1,5 @@
 /* ImageFrame (G-01, 04_DESIGN_SYSTEM.md section 10): ratio tokens reserve the space before the
-   image loads (no layout shift), square corners, never a spinner. */
+   image loads (no layout shift), photograph corners from the token, never a spinner. */
 .figure {
   margin: 0;
 }
@@ -7,7 +7,7 @@
   position: relative;
   overflow: hidden;
   width: 100%;
-  border-radius: var(--tv-radius-none);
+  border-radius: var(--tv-radius-img);
   background-color: var(--tv-bg-sunken);
   background-size: cover;
   background-position: center;

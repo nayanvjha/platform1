@@ -1,6 +1,6 @@
 'use client';
 
-import { AdminProfessionalRecord } from '@tatva/contracts';
+import { AdminProfessionalRecord, CLIENT_FEATURE } from '@tatva/contracts';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -28,6 +28,7 @@ import {
   BLOCKER_LINE,
   CASE_STATUS_WORD,
   historyRow,
+  MINIMUM_WORD,
   missingWord,
   PROJECT_WORD,
   reasonLabel,
@@ -35,6 +36,7 @@ import {
 } from '@/lib/professionals-register';
 import { reasonFor, rememberReason } from '@/lib/verification-session';
 import { StagePill } from '../ProfessionalsView';
+import { BadgesPanel } from './BadgesPanel';
 import { ExtrasPanels, type Qualification } from './ExtrasPanels';
 import { ProfessionalDialogs, type ProfessionalAction } from './ProfessionalDialogs';
 import { QualificationCheck } from './QualificationCheck';
@@ -51,6 +53,7 @@ async function read(id: string, why: string): Promise<Phase | null> {
   try {
     const record = await adminRead(`/professionals/${id}`, AdminProfessionalRecord, {
       accessReason: why,
+      features: CLIENT_FEATURE.profileMinimum,
     });
     return { at: 'ready', record };
   } catch (err) {
@@ -311,12 +314,24 @@ export function ProfessionalRecord({ id }: { id: string }) {
                       string,
                     ][])
                   : []),
+                ...(r.minimum_missing
+                  ? ([
+                      [
+                        'Published minimum',
+                        r.minimum_missing.length > 0
+                          ? `Missing: ${r.minimum_missing.map((m) => MINIMUM_WORD[m]).join(', ')}`
+                          : 'Met',
+                      ],
+                    ] as [string, string][])
+                  : []),
               ]}
             />
           </Panel>
         </div>
 
         <ExtrasPanels record={r} reason={reason} disabled={off} onCheck={setChecking} />
+
+        <BadgesPanel professionalId={id} disabled={off} />
 
         <Panel title="Verification cases" table={r.cases.length > 0}>
           {r.cases.length > 0 ? (

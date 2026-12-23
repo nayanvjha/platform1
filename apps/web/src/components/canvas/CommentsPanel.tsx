@@ -12,6 +12,7 @@ import {
   replyThread,
   resolveThread,
 } from './canvas-client';
+import { COMMENT_MAX, LettersLeft } from './LettersLeft';
 import styles from './canvas.module.css';
 
 /** Runs an async handler from a JSX event attribute without returning its promise. */
@@ -63,8 +64,14 @@ export function CommentsPanel({
     void markThreadsRead(docId);
   }, [docId, threads.length]);
 
-  const after = (ok: boolean, words: string) => {
-    setNote(ok ? words : 'That did not go through. Try again.');
+  const after = (ok: boolean, words: string, status?: number) => {
+    setNote(
+      ok
+        ? words
+        : status === 429
+          ? 'You have written a lot in the last hour. Try again later.'
+          : 'That did not go through. Your words are still here. Try again.',
+    );
     if (ok) onChanged();
   };
   const start = async () => {
@@ -79,7 +86,7 @@ export function CommentsPanel({
       setDraft('');
       setMentions([]);
     }
-    after(r.ok, 'Comment added.');
+    after(r.ok, 'Comment added.', r.ok ? undefined : r.status);
   };
   const shown = threads.filter((t) => (show === 'open' ? !t.resolved_at : !!t.resolved_at));
 
@@ -106,10 +113,11 @@ export function CommentsPanel({
             id="new-comment"
             className={styles.commentInput}
             value={draft}
-            maxLength={2000}
+            maxLength={COMMENT_MAX}
             onChange={(e) => setDraft(e.target.value)}
             autoFocus
           />
+          <LettersLeft text={draft} />
           {people.length ? (
             <fieldset className={styles.mentions}>
               <legend className={styles.muted}>Mention</legend>
@@ -134,9 +142,7 @@ export function CommentsPanel({
           </button>
         </form>
       ) : canComment ? (
-        <p className={styles.muted}>
-          Press C, then click the canvas or an item, to start a comment.
-        </p>
+        <p className={styles.muted}>Press C, then click the page or an item, to start a comment.</p>
       ) : null}
       <div role="tablist" aria-label="Threads" className={styles.tabs}>
         <button
@@ -196,7 +202,7 @@ function ThreadItem({
   canComment: boolean;
   isOwner: boolean;
   focused: boolean;
-  after: (ok: boolean, words: string) => void;
+  after: (ok: boolean, words: string, status?: number) => void;
 }) {
   const [reply, setReply] = useState('');
   const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
@@ -276,17 +282,18 @@ function ThreadItem({
                 webEvent('canvas_comment_added', { kind: 'reply' });
                 setReply('');
               }
-              after(r.ok, 'Reply added.');
+              after(r.ok, 'Reply added.', r.ok ? undefined : r.status);
             })}
           >
             <input
               className={styles.commentInput}
               aria-label={`Reply to pin ${n}`}
               value={reply}
-              maxLength={2000}
+              maxLength={COMMENT_MAX}
               onChange={(e) => setReply(e.target.value)}
               placeholder="Reply"
             />
+            {reply ? <LettersLeft text={reply} /> : null}
           </form>
           <button
             type="button"

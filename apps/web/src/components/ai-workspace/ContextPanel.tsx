@@ -51,6 +51,7 @@ export function ContextPanel({
   spec = null,
   layout = 'classic',
   checks = null,
+  stay = false,
   inspector = null,
   tab: controlledTab,
   onTab,
@@ -81,6 +82,8 @@ export function ContextPanel({
   scene?: ReactNode;
   /** G-12 gap: the Versions tab shows each version's instruction summary and model. */
   history?: boolean;
+  /** AI-08 (`mvx_ai_results`): the line on how long pictures stay. */
+  stay?: boolean;
   /** AI3-08: the Spec tab's body (null: no Spec tab, as while the switch is off). */
   spec?: ReactNode;
   /**
@@ -91,7 +94,7 @@ export function ContextPanel({
   layout?: 'classic' | 'studio';
   /** AI3-14: the Checks tab's body (null: no Checks tab, as while its switch is off). */
   checks?: ReactNode;
-  /** AI3-14: more of the Inspector for the selection (similar products). */
+  /** AI3-14, AI-09: more about the selection (similar products), under its details. */
   inspector?: ReactNode;
   /** AI3-14: the page can open a tab (a project step or a result action); otherwise internal. */
   tab?: ContextTab;
@@ -217,19 +220,25 @@ export function ContextPanel({
             actions={actions}
             keptOf={keptOf}
             history={history}
+            stay={stay}
           />
-        ) : details ? (
-          <div className={styles.dialogFields}>
-            <p className={styles.label}>{details.name}</p>
-            <p className={styles.meta}>{details.kind}</p>
-            {details.ai ? (
-              <p className={styles.help}>
-                {details.edit ? t('ws.level.ai_edit_help') : t('ws.level.ai_image_help')}
-              </p>
-            ) : null}
-          </div>
         ) : (
-          <p className={styles.help}>{t('ws.versions.empty')}</p>
+          <>
+            {details ? (
+              <div className={styles.dialogFields}>
+                <p className={styles.label}>{details.name}</p>
+                <p className={styles.meta}>{details.kind}</p>
+                {details.ai ? (
+                  <p className={styles.help}>
+                    {details.edit ? t('ws.level.ai_edit_help') : t('ws.level.ai_image_help')}
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <p className={styles.help}>{t('ws.versions.empty')}</p>
+            )}
+            {inspector}
+          </>
         )}
       </div>
     </div>

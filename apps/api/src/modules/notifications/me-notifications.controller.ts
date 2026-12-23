@@ -17,6 +17,7 @@ import {
   type Device,
   type DeviceList,
   HEADER,
+  type InboxSummary,
   type NoticeEmail,
   type NotificationPreferences,
   PreferencesQuery,
@@ -26,11 +27,12 @@ import {
   VerifyNoticeEmail,
 } from '@tatva/contracts';
 import type { Request, Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { DevicesService } from './devices.service';
 import { NoticeEmailService } from './notice-email.service';
 import { PreferencesService } from './preferences.service';
@@ -48,6 +50,7 @@ export class MeNotificationsController {
     private readonly devices: DevicesService,
     private readonly preferences: PreferencesService,
     private readonly email: NoticeEmailService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   @Get('devices')
@@ -87,6 +90,7 @@ export class MeNotificationsController {
 
   @Get('notification-preferences')
   @Access({ realm: 'app', auth: 'session', states: ['active', 'suspended'], role: 'any' })
+  @WebSession()
   getPreferences(
     @CurrentUser() actor: UserActor,
     @Query(new ZodPipe(PreferencesQuery)) query: PreferencesQuery,
@@ -96,6 +100,7 @@ export class MeNotificationsController {
 
   @Put('notification-preferences')
   @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'any' })
+  @WebSession()
   updatePreferences(
     @CurrentUser() actor: UserActor,
     @Body(new ZodPipe(UpdatePreferences)) body: UpdatePreferences,
@@ -148,5 +153,19 @@ export class MeNotificationsController {
   @Access({ realm: 'app', auth: 'session', states: DEVICE_STATES, role: 'any' })
   badges(@CurrentUser() actor: UserActor): Promise<Badges> {
     return this.preferences.badges(actor);
+  }
+
+  /** UX-08: the web header bell in one call, the badge counts under web names. */
+  @Get('inbox-summary')
+  @Access({ realm: 'app', auth: 'session', states: DEVICE_STATES, role: 'any' })
+  @WebSession()
+  async inboxSummary(
+    @CurrentUser() actor: UserActor,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<InboxSummary> {
+    if (!(await this.features.isOn('web_member_shell'))) throw new ApiError('FEATURE_OFF');
+    const badges = await this.preferences.badges(actor);
+    res.setHeader('Cache-Control', 'private, max-age=15');
+    return { unread_messages: badges.messages, unread_updates: badges.notifications };
   }
 }

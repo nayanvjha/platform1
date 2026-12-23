@@ -1,5 +1,6 @@
 import {
   BRIEF_FALLBACK_TEXT,
+  CLIENT_FEATURE,
   DOCUMENT_FALLBACK_TEXT,
   type DocumentCardPayload,
   type BriefCardPayload,
@@ -28,7 +29,7 @@ import { blockedBetweenSql, professionalPublicSql, type schema } from '@tatva/db
 import type { Storage } from '@tatva/storage';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../../common/database/transaction';
-import { clientDrawsKind } from '../../common/request-context';
+import { clientDrawsKind, clientHasFeature } from '../../common/request-context';
 import { isoSql } from '../discovery/cards';
 import { publicImage, type PublicFile } from '../discovery/images';
 
@@ -215,7 +216,11 @@ async function counterpartOf(
   };
 }
 
-function lastMessageOf(row: ConversationRow, me: string): ConversationSummary['last_message'] {
+function lastMessageOf(
+  row: ConversationRow,
+  me: string,
+  jobWords: boolean,
+): ConversationSummary['last_message'] {
   const m = row.last_message;
   if (!m) return null;
   const visibleText = m.kind === 'text' && !m.hidden;
@@ -258,7 +263,10 @@ function lastMessageOf(row: ConversationRow, me: string): ConversationSummary['l
       snippet: m.hidden
         ? null
         : draws
-          ? `Project: ${m.card_title ?? 'Project'}`.slice(0, 100)
+          ? `${jobWords ? 'Job' : 'Project'}: ${m.card_title ?? (jobWords ? 'Job' : 'Project')}`.slice(
+              0,
+              100,
+            )
           : (m.body?.slice(0, 100) ?? null),
       kind: draws ? 'project_event' : 'text',
       sender_is_me: m.sender_user_id === me,
@@ -326,6 +334,8 @@ export async function toSummary(
   row: ConversationRow,
   viewer: Viewer,
   storage: Storage,
+  /** UX-07: `mvx_project_words` is on. */
+  jobWords = false,
 ): Promise<ConversationSummary> {
   return {
     id: row.id,
@@ -334,7 +344,7 @@ export async function toSummary(
     counterpart: await counterpartOf(row, viewer, storage),
     category: row.category,
     locality: row.locality,
-    last_message: lastMessageOf(row, viewer.userId),
+    last_message: lastMessageOf(row, viewer.userId, jobWords),
     last_message_at: row.last_message_at,
     unread_count: Number(row.unread_count),
     can_send: readOnlyOf(row, viewer) === null,
@@ -350,6 +360,7 @@ export async function toDetail(
   viewer: Viewer,
   storage: Storage,
   reenquiryAfterDays: number,
+  jobWords = false,
 ): Promise<ConversationDetail> {
   const declined =
     row.declined_at && row.declined_reason_code
@@ -364,7 +375,7 @@ export async function toDetail(
       ? reenquiryAfter(new Date(row.declined_at), reenquiryAfterDays).toISOString()
       : null;
   return {
-    ...(await toSummary(row, viewer, storage)),
+    ...(await toSummary(row, viewer, storage, jobWords)),
     declined,
     reenquiry_after: after,
     // 079 D1: the thread's subtitle names the job these two have open together.
@@ -395,6 +406,10 @@ export interface MessageRow {
   created_at: string;
   /** MB-3: the stored card of a `board` message, whether its share still resolves, its cover file. */
   card?: schema.BoardCardSnapshot | null;
+  /** INT-06: the fee option named by the acceptance a `project_event` card is about. */
+  card_option?: string | null;
+  /** INT-05: fee options of the version a sent card names. */
+  card_fees?: number | null;
   /** TB-3: on a `brief` message, whether the sender's brief run is gone (deleted or erased). */
   brief_run_gone?: boolean | null;
   card_active?: boolean | null;
@@ -403,12 +418,18 @@ export interface MessageRow {
   plan_live_version?: number | null;
 }
 
+/** The share read rule for a card: the same pair check as the read the card opens. */
+const PAIR_OPEN = sql`NOT EXISTS (
+    SELECT 1 FROM conversations pc JOIN professionals pp ON pp.id = pc.professional_id
+     WHERE pc.id = m.conversation_id
+       AND ${sql.raw(blockedBetweenSql('pc.homeowner_user_id', 'pp.user_id'))})`;
+
 /**
  * MB-3: a board card still opens while its share is not revoked, the board is not deleted and the
  * owner's account is active (a suspended owner's shares stop resolving, prompt 04 section 10).
  */
 const BOARD_CARD_ACTIVE = sql`CASE WHEN m.kind = 'board' THEN coalesce((
-    SELECT bs.revoked_at IS NULL AND b.deleted_at IS NULL AND ou.status = 'active'
+    SELECT bs.revoked_at IS NULL AND b.deleted_at IS NULL AND ou.status = 'active' AND ${PAIR_OPEN}
       FROM board_shares bs JOIN boards b ON b.id = bs.board_id JOIN users ou ON ou.id = b.owner_user_id
      WHERE bs.id = (m.card->>'share_id')::uuid), false) END`;
 
@@ -431,6 +452,13 @@ export const MESSAGE_COLUMNS = sql`
         AND (nm.created_at, nm.id) > (m.created_at, m.id))) AS replaced,
   ${iso('m.created_at')} AS created_at,
   m.card,
+  CASE WHEN m.kind::text = 'project_event' THEN (
+    SELECT pe.payload->>'fee_option_title' FROM project_events pe
+     WHERE pe.id = (m.card->>'event_id')::uuid) END AS card_option,
+  CASE WHEN m.card->>'kind' IN ('project_proposed', 'estimate_sent', 'change_sent') THEN (
+    SELECT count(*)::int FROM project_estimate_fee_options fo
+     WHERE fo.project_id = (m.card->>'project_id')::uuid
+       AND fo.version = (m.card->>'version')::int) END AS card_fees,
   ${BOARD_CARD_ACTIVE} AS card_active,
   CASE WHEN m.kind = 'board' THEN (
     SELECT json_build_object('id', cf.id, 'variants', cf.variants, 'variants_meta', cf.variants_meta)
@@ -443,7 +471,8 @@ export const MESSAGE_COLUMNS = sql`
     AS brief_run_gone,
   CASE WHEN m.kind = 'plan' THEN (
     SELECT hp.current_version FROM plan_shares ps JOIN home_plans hp ON hp.id = ps.plan_id
-     WHERE ps.id = (m.card->>'share_id')::uuid AND ps.revoked_at IS NULL AND hp.deleted_at IS NULL) END
+     WHERE ps.id = (m.card->>'share_id')::uuid AND ps.revoked_at IS NULL AND hp.deleted_at IS NULL
+       AND ${PAIR_OPEN}) END
     AS plan_live_version`;
 
 /** The viewer's open report on each message, for the "You reported this message." line. */
@@ -484,7 +513,20 @@ function toProjectEventMessage(row: MessageRow, base: Message): Message {
     ...base,
     kind: 'project_event',
     body: null,
-    ...(row.hidden ? {} : { project_event: row.card as unknown as ProjectEventCardPayload }),
+    ...(row.hidden
+      ? {}
+      : {
+          project_event: {
+            ...(row.card as unknown as ProjectEventCardPayload),
+            // Kept in the history, not in the card, so no older reader is ever sent the new key.
+            ...(row.card_option && clientHasFeature(CLIENT_FEATURE.cardOption)
+              ? { fee_option_title: row.card_option }
+              : {}),
+            ...(row.card_fees && clientHasFeature(CLIENT_FEATURE.quoteFees)
+              ? { fee_options: row.card_fees }
+              : {}),
+          },
+        }),
   };
 }
 

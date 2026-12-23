@@ -1,7 +1,14 @@
+import {
+  hasDevanagari,
+  installFontkitShim,
+  printableText,
+  scriptRuns,
+  SHAPING_PROBE,
+  wrapText,
+} from '@tatva/pdf/text';
 import { tokens } from '@tatva/tokens';
 import type { PDFFont } from 'pdf-lib';
 import { SUMMARY_COPY, fillCopy } from './copy';
-import { installFontkitShim } from './fontkit-shim';
 import { summaryText, type PackSummary } from './summary';
 
 /**
@@ -21,6 +28,8 @@ import { summaryText, type PackSummary } from './summary';
  * are drawn in Noto (shaped by fontkit, so joined letters and vowel signs are right), the rest in
  * Plex.
  */
+
+export { printableText, scriptRuns, wrapText };
 
 export interface SummaryFonts {
   regular: Uint8Array;
@@ -46,81 +55,6 @@ const WIDTH = PAGE_W - MARGIN * 2;
 function hex(value: string): [number, number, number] {
   const h = value.replace('#', '');
   return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
-}
-
-/** Replaces characters `chars` does not hold with "?" (tabs and new lines become spaces). */
-export function printableText(text: string, chars: ReadonlySet<number>): string {
-  let out = '';
-  for (const ch of text) {
-    const cp = ch.codePointAt(0)!;
-    if (ch === '\n' || ch === '\t') out += ' ';
-    else out += chars.has(cp) ? ch : '?';
-  }
-  return out;
-}
-
-/** A word with a joined letter and a vowel sign, laid out once to prove shaping works here. */
-const SHAPING_PROBE = '\u0915\u094d\u0937\u093f';
-
-/** BF-196: Devanagari, Devanagari Extended and Vedic Extensions, with the two joiners. */
-export function isDevanagari(cp: number): boolean {
-  return (
-    (cp >= 0x0900 && cp <= 0x097f) ||
-    (cp >= 0xa8e0 && cp <= 0xa8ff) ||
-    (cp >= 0x1cd0 && cp <= 0x1cff) ||
-    cp === 0x200c ||
-    cp === 0x200d
-  );
-}
-
-/** BF-196: true when `text` holds a Devanagari letter (the joiners alone do not count). */
-export function hasDevanagari(text: string): boolean {
-  for (const ch of text) {
-    const cp = ch.codePointAt(0)!;
-    if (isDevanagari(cp) && cp !== 0x200c && cp !== 0x200d) return true;
-  }
-  return false;
-}
-
-/**
- * BF-196: `text` as runs of one script. Spaces stay with the run before them, so a Hindi name of two
- * words is one run (shaped together) and a space never starts a run of its own.
- */
-export function scriptRuns(text: string): { deva: boolean; text: string }[] {
-  const runs: { deva: boolean; text: string }[] = [];
-  for (const ch of text) {
-    const cp = ch.codePointAt(0)!;
-    const last = runs[runs.length - 1];
-    const deva = ch === ' ' && last ? last.deva : isDevanagari(cp);
-    if (last && last.deva === deva) last.text += ch;
-    else runs.push({ deva, text: ch });
-  }
-  return runs;
-}
-
-/** Splits `text` into lines no wider than `max` (a word longer than a line is cut). */
-export function wrapText(text: string, max: number, width: (s: string) => number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let line = '';
-  for (const word of words) {
-    const next = line ? `${line} ${word}` : word;
-    if (width(next) <= max) {
-      line = next;
-      continue;
-    }
-    if (line) lines.push(line);
-    let rest = word;
-    while (width(rest) > max && rest.length > 1) {
-      let cut = rest.length - 1;
-      while (cut > 1 && width(rest.slice(0, cut)) > max) cut--;
-      lines.push(rest.slice(0, cut));
-      rest = rest.slice(cut);
-    }
-    line = rest;
-  }
-  if (line) lines.push(line);
-  return lines.length ? lines : [''];
 }
 
 export async function summaryPdf(

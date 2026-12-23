@@ -162,4 +162,5 @@ export * from './parts/backends/manifold';
 export * from './parts/backends/ts-box';
 export * from './canonical-geometry';
 export * from './dimension-semantics';
+export * from './site-corrections';
 export * from './approval-gate';

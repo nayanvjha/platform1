@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import {
   Image,
+  Pressable,
   StyleSheet,
   View,
   type ImageSourcePropType,
@@ -8,14 +9,16 @@ import {
   type ImageStyle,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Icon } from '@tatva/icons/native';
 import { Button } from '@/components/Button';
 import { Tag } from '@/components/Display';
 import { Text } from '@/components/Text';
-import { color, radius, space } from '@/theme';
+import { color, elevation, radius, size, space } from '@/theme';
 import { PrivateImage } from './PrivateImage';
 import { VERSIONS } from './redesign-copy';
 
 const STEP = 10;
+const HANDLE = space[40];
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 
 /**
@@ -82,6 +85,10 @@ export interface BeforeAfterLabels {
  * animation frame while a finger drags it (the drag only records the newest position, the
  * `MaskEditor` pattern; no Reanimated), and `ideaLabel` is a line under the picture that stays
  * whatever the divider shows ("Tatva AI visual idea").
+ *
+ * UX w2-home (05c, approved prototype 1, opt in): `captioned` keeps the photograph clean. Nothing
+ * is written over it, before is on the left, a round handle marks the divider, and the two words
+ * under the picture are the "Show before" and "Show after" buttons.
  */
 export function BeforeAfter({
   beforeId,
@@ -92,7 +99,10 @@ export function BeforeAfter({
   labels,
   perFrame = false,
   ideaLabel,
+  captioned = false,
 }: {
+  /** 05c: words under the photo instead of tags over it, before on the left. */
+  captioned?: boolean;
   /** AHS-P08.5: draw the dragged divider once per animation frame (not once per touch event). */
   perFrame?: boolean;
   /** AHS-P08.5: the always visible line under the picture. */
@@ -135,6 +145,16 @@ export function BeforeAfter({
     .runOnJS(true)
     .onEnd((e) => follow(e.x));
 
+  // The clipped picture grows from the left: the design by default, the before photo when captioned.
+  const under = captioned
+    ? { id: afterId, source: sample?.after, label: afterLabel }
+    : { id: beforeId, source: sample?.before, label: words.before };
+  const over = captioned
+    ? { id: beforeId, source: sample?.before, label: words.before }
+    : { id: afterId, source: sample?.after, label: afterLabel };
+  const designShown = captioned ? 100 - pos : pos;
+  const showDesign = (shown: number) => setPos(captioned ? 100 - shown : shown);
+
   return (
     <View style={s.wrap}>
       <GestureDetector gesture={Gesture.Exclusive(drag, tap)}>
@@ -144,14 +164,18 @@ export function BeforeAfter({
             input.resize(e.nativeEvent.layout.width);
             setWidth(e.nativeEvent.layout.width);
           }}
+          // One sentence for the photo; without it a screen reader runs the two picture names together.
+          accessibilityLabel={
+            captioned ? `${words.before}, ${words.after}. ${afterLabel}` : undefined
+          }
           testID="before-after-frame"
         >
           <Picture
-            id={beforeId}
-            source={sample?.before}
+            id={under.id}
+            source={under.source}
             // A bundled picture is sized like the after one, so the two line up under the divider.
             style={sample ? [s.at0, s.full, { width }] : StyleSheet.absoluteFill}
-            label={words.before}
+            label={under.label}
           />
           <View
             style={[s.clip, { width: `${pos}%` }]}
@@ -159,59 +183,127 @@ export function BeforeAfter({
             importantForAccessibility={pos === 0 ? 'no-hide-descendants' : 'auto'}
           >
             <Picture
-              id={afterId}
-              source={sample?.after}
+              id={over.id}
+              source={over.source}
               style={[s.full, { width }]}
-              label={afterLabel}
+              label={over.label}
             />
           </View>
           <View
-            style={[s.divider, { left: `${pos}%` }]}
+            // As wide as a touch target, so a screen reader's focus ring shows round it; the line is inside.
+            style={[s.dividerTarget, { left: `${pos}%` }]}
+            testID="before-after-divider"
             accessible
             accessibilityRole="adjustable"
             accessibilityLabel={words.divider}
-            accessibilityValue={{ min: 0, max: 100, now: pos, text: VERSIONS.dividerValue(pos) }}
+            accessibilityValue={{
+              min: 0,
+              max: 100,
+              now: designShown,
+              text: VERSIONS.dividerValue(designShown),
+            }}
             accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
             onAccessibilityAction={(e) =>
-              setPos((p) => clamp(p + (e.nativeEvent.actionName === 'increment' ? STEP : -STEP)))
+              showDesign(
+                clamp(designShown + (e.nativeEvent.actionName === 'increment' ? STEP : -STEP)),
+              )
             }
-          />
+          >
+            <View style={[s.divider, captioned && s.dividerQuiet]} />
+          </View>
+          {captioned ? (
+            <View
+              style={[s.handle, elevation.soft, { left: `${pos}%` }]}
+              pointerEvents="none"
+              testID="before-after-handle"
+            >
+              <Icon name="swap" size={size.iconMd} color={color.textPrimary} />
+            </View>
+          ) : null}
           {/* AI-08 (found on the phone, 20 Dec): each tag shows only while its picture shows, so
               "Show original" never leaves "After" over the original. */}
-          {pos > 0 ? (
+          {!captioned && pos > 0 ? (
             <View style={[s.corner, s.left]} pointerEvents="none" testID="before-after-tag-after">
               <Tag label={words.after} />
             </View>
           ) : null}
-          {pos < 100 ? (
+          {!captioned && pos < 100 ? (
             <View style={[s.corner, s.right]} pointerEvents="none" testID="before-after-tag-before">
               <Tag label={labels ? words.before : VERSIONS.beforeTag} />
             </View>
           ) : null}
         </View>
       </GestureDetector>
+      {captioned ? (
+        <View style={s.captions}>
+          <CaptionButton
+            label={words.before}
+            name={words.showBefore}
+            onPress={() => showDesign(0)}
+          />
+          <CaptionButton
+            end
+            label={words.after}
+            name={words.showAfter}
+            onPress={() => showDesign(100)}
+          />
+        </View>
+      ) : null}
       {ideaLabel ? (
-        <Text variant="caption" testID="before-after-idea-label">
+        <Text
+          variant="caption"
+          tone={captioned ? 'tertiary' : undefined}
+          testID="before-after-idea-label"
+        >
           {ideaLabel}
         </Text>
       ) : null}
-      <View style={s.buttons}>
-        <Button
-          label={words.showBefore}
-          variant="tertiary"
-          size="sm"
-          fullWidth={false}
-          onPress={() => setPos(0)}
-        />
-        <Button
-          label={words.showAfter}
-          variant="tertiary"
-          size="sm"
-          fullWidth={false}
-          onPress={() => setPos(100)}
-        />
-      </View>
+      {captioned ? null : (
+        <View style={s.buttons}>
+          <Button
+            label={words.showBefore}
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            onPress={() => setPos(0)}
+          />
+          <Button
+            label={words.showAfter}
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            onPress={() => setPos(100)}
+          />
+        </View>
+      )}
     </View>
+  );
+}
+
+/** The word under one side of a captioned photo; pressing it shows that side whole. */
+function CaptionButton({
+  end = false,
+  label,
+  name,
+  onPress,
+}: {
+  /** Flush with the right edge of the photo. */
+  end?: boolean;
+  label: string;
+  name: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      onPress={onPress}
+      style={({ pressed }) => [s.caption, end && s.captionEnd, pressed && s.pressed]}
+    >
+      <Text variant="small" tone="secondary" style={end && s.captionEndText}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -251,14 +343,44 @@ const s = StyleSheet.create({
   clip: { position: 'absolute', top: 0, bottom: 0, left: 0, overflow: 'hidden' },
   full: { height: '100%' },
   at0: { position: 'absolute', top: 0, left: 0 },
-  divider: {
+  dividerTarget: {
     position: 'absolute',
     top: 0,
     bottom: 0,
-    width: space[4],
-    marginLeft: -space[2],
-    backgroundColor: color.actionPrimary,
+    width: size.target,
+    marginLeft: -size.target / 2,
+    alignItems: 'center',
   },
+  divider: { flex: 1, width: space[4], backgroundColor: color.actionPrimary },
+  dividerQuiet: { width: space[2], backgroundColor: color.surfaceCard },
+  handle: {
+    position: 'absolute',
+    top: '50%',
+    width: HANDLE,
+    height: HANDLE,
+    marginTop: -HANDLE / 2,
+    marginLeft: -HANDLE / 2,
+    borderRadius: radius.round,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.surfaceCard,
+  },
+  captions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: space[16],
+    marginTop: -space[8],
+  },
+  // Version names run to 60 characters: each side wraps in its own half instead of colliding.
+  caption: {
+    flexShrink: 1,
+    minHeight: size.target,
+    minWidth: size.target,
+    justifyContent: 'center',
+  },
+  captionEnd: { alignItems: 'flex-end' },
+  captionEndText: { textAlign: 'right' },
+  pressed: { opacity: 0.6 },
   corner: { position: 'absolute', top: space[8] },
   left: { left: space[8] },
   right: { right: space[8] },

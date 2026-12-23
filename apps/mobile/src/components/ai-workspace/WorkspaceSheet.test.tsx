@@ -106,7 +106,11 @@ describe('WorkspaceSheet (04B)', () => {
 
   it('the content scrolls only at full', () => {
     render(<Host />);
-    expect(screen.getByTestId('ws-sheet-scroll').props.scrollEnabled).toBe(false);
+    // At rest the content is there but kept from a screen reader.
+    expect(screen.queryByTestId('ws-sheet-scroll')).toBeNull();
+    expect(
+      screen.getByTestId('ws-sheet-scroll', { includeHiddenElements: true }).props.scrollEnabled,
+    ).toBe(false);
     action('increment');
     action('increment');
     expect(screen.getByTestId('ws-sheet-scroll').props.scrollEnabled).toBe(true);
@@ -184,6 +188,16 @@ describe('AI-08 follow-up: the conversation sheet shows its newest message', () 
     scrollTo(1600);
     size(2600);
     expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it('a panel that takes the place of the conversation opens at its title (fault 24)', () => {
+    scrolled();
+    const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    const view = render(<Chat follow initial="full" />);
+    to.mockClear();
+    view.rerender(<Chat follow={false} initial="full" />);
+    expect(to).toHaveBeenCalledWith({ y: 0, animated: false });
+    to.mockRestore();
   });
 
   it('a sheet of settings (not a conversation) never jumps', () => {

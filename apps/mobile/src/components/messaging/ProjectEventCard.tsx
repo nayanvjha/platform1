@@ -1,11 +1,15 @@
-import type { ProjectEventCardPayload } from '@tatva/contracts';
+import { QUOTE_WORDS, type ProjectEventCardPayload } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { RecordPill, type PillKind } from '@/components/project-record/parts';
-import { CARD } from '@/components/project-record/copy';
+import { CARD, CARD_JOB } from '@/components/project-record/copy';
+import { QUOTE_CARD } from '@/components/project-record/job-words-copy';
 import { Text } from '@/components/Text';
+import { featureOn, useFeatures } from '@/lib/features';
 import { inr } from '@/lib/project-record';
 import { color, radius, size, space } from '@/theme';
+import { jobHref } from '@/lib/project-routes';
+import { useProjectWords } from '@/lib/project-words';
 
 /** Where a card opens, from the viewer's seat. */
 export type ProjectCardTarget =
@@ -36,82 +40,96 @@ export function projectCardView(
   viewer: 'homeowner' | 'professional',
   mine: boolean,
   counterpartFirst: string,
+  /** UX-07: `mvx_project_words` is on, so the engagement is called a job. */
+  jobs = false,
+  /** INT-05: `quotation_studio` is on, so the document is called a quote. */
+  quotes = false,
 ): ProjectCardView {
+  const words = { ...(jobs ? CARD_JOB : CARD), ...(quotes ? QUOTE_CARD : {}) };
   const project: ProjectCardTarget = { kind: 'project', projectId: card.project_id };
   const v = card.version ?? 1;
   const total = card.total_paise ?? null;
   const home = viewer === 'homeowner';
+  // The total of a sent quote leaves its fee options out, so the card says so.
+  const plusFee = card.fee_options ? [QUOTE_WORDS.plusFee] : [];
   const who = counterpartFirst;
   switch (card.kind) {
     case 'project_proposed':
       return {
-        title: mine ? CARD.proposedMine : CARD.proposed(who),
-        line: card.title,
+        title: mine ? words.proposedMine : words.proposed(who),
+        line: [card.title, ...plusFee].join('. '),
         amount: total,
-        amountLabel: total === null ? null : CARD.totalLabel,
+        amountLabel: total === null ? null : words.totalLabel,
         pill: null,
-        action: home ? CARD.review : CARD.open,
+        action: home ? words.review : words.open,
         target: project,
       };
     case 'estimate_sent':
       return {
-        title: mine ? CARD.sentMine : CARD.sent(who),
-        line: `${CARD.version(v)}. ${card.title}`,
+        title: mine ? words.sentMine : words.sent(who),
+        line: [`${words.version(v)}. ${card.title}`, ...plusFee].join('. '),
         amount: total,
-        amountLabel: total === null ? null : CARD.totalLabel,
+        amountLabel: total === null ? null : words.totalLabel,
         pill: null,
-        action: home ? CARD.review : CARD.open,
+        action: home ? words.review : words.open,
         target: project,
       };
     case 'estimate_accepted':
       return {
-        title: mine ? CARD.acceptedMine : CARD.accepted(who),
-        line: CARD.version(v),
+        title: mine ? words.acceptedMine : words.accepted(who),
+        line: card.fee_option_title
+          ? `${words.version(v)}. ${card.fee_option_title}`
+          : words.version(v),
         amount: total,
-        amountLabel: total === null ? null : CARD.agreedLabel,
+        amountLabel: total === null ? null : words.agreedLabel,
         pill: 'accepted',
         action: null,
         target: project,
       };
     case 'change_sent':
       return {
-        title: mine ? CARD.changeMine : CARD.change(who),
-        line: card.reason ? CARD.versionReason(v, card.reason.slice(0, 60)) : CARD.version(v),
+        title: mine ? words.changeMine : words.change(who),
+        line: [
+          card.reason ? words.versionReason(v, card.reason.slice(0, 60)) : words.version(v),
+          ...plusFee,
+        ].join('. '),
         amount: total,
-        amountLabel: total === null ? null : CARD.newTotalLabel,
+        amountLabel: total === null ? null : words.newTotalLabel,
         pill: null,
-        action: home ? CARD.seeChanges : CARD.open,
+        action: home ? words.seeChanges : words.open,
         target: home ? { kind: 'changes', projectId: card.project_id, version: v } : project,
       };
     case 'change_accepted':
       return {
-        title: mine ? CARD.changeAcceptedMine : CARD.changeAccepted(who),
-        line: CARD.version(v),
+        title: mine ? words.changeAcceptedMine : words.changeAccepted(who),
+        line: card.fee_option_title
+          ? `${words.version(v)}. ${card.fee_option_title}`
+          : words.version(v),
         amount: total,
-        amountLabel: total === null ? null : CARD.agreedLabel,
+        amountLabel: total === null ? null : words.agreedLabel,
         pill: 'accepted',
         action: null,
         target: project,
       };
     case 'estimate_declined':
       return {
-        title: mine ? CARD.declinedMine : CARD.declined(who),
-        line: CARD.versionDeclined(v),
+        title: mine ? words.declinedMine : words.declined(who),
+        line: words.versionDeclined(v),
         amount: null,
         amountLabel: null,
         pill: 'changesAsked',
-        action: home ? CARD.open : CARD.edit,
+        action: home ? words.open : words.edit,
         target: home ? project : { kind: 'editor', projectId: card.project_id },
       };
     case 'project_cancelled': {
       const closed = card.cancel_code === undefined || card.cancel_code === 'account_closed';
       return {
-        title: closed ? CARD.cancelledClosed : CARD.cancelled,
-        line: CARD.cancelledLine(card.title, closed ? null : (card.reason ?? null)),
+        title: closed ? words.cancelledClosed : words.cancelled,
+        line: words.cancelledLine(card.title, closed ? null : (card.reason ?? null)),
         amount: null,
         amountLabel: null,
         pill: 'cancelled',
-        action: CARD.open,
+        action: words.open,
         target: project,
       };
     }
@@ -126,15 +144,15 @@ export function projectCardView(
       const title =
         card.kind === 'milestone_submitted'
           ? mine
-            ? CARD.milestoneSubmittedMine
-            : CARD.milestoneSubmitted(who)
+            ? words.milestoneSubmittedMine
+            : words.milestoneSubmitted(who)
           : card.kind === 'milestone_confirmed'
             ? mine
-              ? CARD.milestoneConfirmedMine
-              : CARD.milestoneConfirmed(who)
+              ? words.milestoneConfirmedMine
+              : words.milestoneConfirmed(who)
             : mine
-              ? CARD.milestoneMovedMine
-              : CARD.milestoneMoved(who);
+              ? words.milestoneMovedMine
+              : words.milestoneMoved(who);
       return {
         title,
         line:
@@ -146,8 +164,8 @@ export function projectCardView(
         pill: null,
         action:
           card.kind === 'milestone_submitted' && home
-            ? CARD.milestoneConfirmAction
-            : CARD.milestoneOpen,
+            ? words.milestoneConfirmAction
+            : words.milestoneOpen,
         target,
       };
     }
@@ -163,80 +181,80 @@ export function projectCardView(
       return {
         title: raised
           ? mine
-            ? CARD.issueRaisedMine(name)
-            : CARD.issueRaised(who, name)
+            ? words.issueRaisedMine(name)
+            : words.issueRaised(who, name)
           : mine
-            ? CARD.issueAcceptedMine(name)
-            : CARD.issueAccepted(who, name),
+            ? words.issueAcceptedMine(name)
+            : words.issueAccepted(who, name),
         line: card.title,
         amount: null,
         amountLabel: null,
         pill: null,
-        action: CARD.issueOpen,
+        action: words.issueOpen,
         target,
       };
     }
     // Scenario 2 W4.02: handover cards open PR-06; a snag added during handover opens the snag.
     case 'handover_requested':
       return {
-        title: mine ? CARD.handoverRequestedMine : CARD.handoverRequested(who),
+        title: mine ? words.handoverRequestedMine : words.handoverRequested(who),
         line: card.title,
         amount: null,
         amountLabel: null,
         pill: null,
-        action: home ? CARD.handoverReview : CARD.handoverOpen,
+        action: home ? words.handoverReview : words.handoverOpen,
         target: { kind: 'handover', projectId: card.project_id },
       };
     case 'handover_withdrawn':
       return {
-        title: mine ? CARD.handoverWithdrawnMine : CARD.handoverWithdrawn(who),
+        title: mine ? words.handoverWithdrawnMine : words.handoverWithdrawn(who),
         line: card.title,
         amount: null,
         amountLabel: null,
         pill: null,
-        action: CARD.open,
+        action: words.open,
         target: project,
       };
     case 'handover_returned':
       return {
-        title: mine ? CARD.handoverReturnedMine : CARD.handoverReturned(who),
+        title: mine ? words.handoverReturnedMine : words.handoverReturned(who),
         line: card.issue_title ? `${card.title}. ${card.issue_title}` : card.title,
         amount: null,
         amountLabel: null,
         pill: null,
-        action: card.issue_id ? CARD.issueOpen : CARD.open,
+        action: card.issue_id ? words.issueOpen : words.open,
         target: card.issue_id
           ? { kind: 'issue', projectId: card.project_id, issueId: card.issue_id }
           : project,
       };
     case 'handover_line_checked':
       return {
-        title: mine ? CARD.handoverLineCheckedMine : CARD.handoverLineChecked(who),
+        title: mine ? words.handoverLineCheckedMine : words.handoverLineChecked(who),
         line: card.title,
         amount: null,
         amountLabel: null,
         pill: null,
-        action: CARD.handoverOpen,
+        action: words.handoverOpen,
         target: { kind: 'handover', projectId: card.project_id },
       };
     case 'project_closed':
       return {
-        title: mine ? CARD.projectClosedMine : CARD.projectClosed(who),
-        line: CARD.projectClosedLine(card.title),
+        title: mine ? words.projectClosedMine : words.projectClosed(who),
+        line: words.projectClosedLine(card.title),
         amount: null,
         amountLabel: null,
         pill: null,
-        action: CARD.handoverOpen,
+        action: words.handoverOpen,
         target: { kind: 'handover', projectId: card.project_id },
       };
     default:
       return {
-        title: CARD.updated,
+        title: words.updated,
         line: card.title,
         amount: null,
         amountLabel: null,
         pill: null,
-        action: CARD.open,
+        action: words.open,
         target: project,
       };
   }
@@ -246,17 +264,17 @@ export function projectCardView(
 export function projectCardHref(target: ProjectCardTarget): string {
   switch (target.kind) {
     case 'changes':
-      return `/record/${target.projectId}/changes/${target.version}`;
+      return jobHref(target.projectId, ['changes', target.version]);
     case 'editor':
-      return `/record/${target.projectId}/edit`;
+      return jobHref(target.projectId, ['edit']);
     case 'milestone':
-      return `/record/${target.projectId}/milestones/${target.milestoneId}`;
+      return jobHref(target.projectId, ['milestones', target.milestoneId]);
     case 'issue':
-      return `/record/${target.projectId}/issues/${target.issueId}`;
+      return jobHref(target.projectId, ['issues', target.issueId]);
     case 'handover':
-      return `/record/${target.projectId}/handover`;
+      return jobHref(target.projectId, ['handover']);
     default:
-      return `/record/${target.projectId}`;
+      return jobHref(target.projectId);
   }
 }
 
@@ -287,6 +305,8 @@ export function ProjectEventCard({
   onOpen: (href: string) => void;
   onLongPress?: () => void;
 }) {
+  const jobs = useProjectWords();
+  const quotes = featureOn(useFeatures(), 'quotation_studio');
   if (hidden) {
     return (
       <View style={[styles.card, mine && styles.mine]}>
@@ -296,12 +316,13 @@ export function ProjectEventCard({
       </View>
     );
   }
-  const view = projectCardView(card, viewer, mine, counterpartFirst);
+  const view = projectCardView(card, viewer, mine, counterpartFirst, jobs, quotes);
+  const words = jobs ? CARD_JOB : CARD;
   return (
     <Pressable
       testID={`project-card-${card.kind}`}
       accessibilityRole="button"
-      accessibilityLabel={`${CARD.label}. ${view.title}. ${view.action ?? CARD.open}`}
+      accessibilityLabel={`${words.label}. ${view.title}. ${view.action ?? words.open}`}
       onPress={() => onOpen(projectCardHref(view.target))}
       onLongPress={onLongPress}
       style={({ pressed }) => [styles.card, mine && styles.mine, pressed && styles.pressed]}
@@ -309,7 +330,7 @@ export function ProjectEventCard({
       <View style={styles.type}>
         <Icon name="checklist" size={size.iconSm} color={color.textSecondary} />
         <Text variant="caption" tone="secondary">
-          {CARD.label}
+          {words.label}
         </Text>
       </View>
       <Text variant="label">{view.title}</Text>

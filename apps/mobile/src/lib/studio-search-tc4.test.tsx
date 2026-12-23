@@ -666,14 +666,50 @@ describe('ST-03 results: kinds and the People tab (D-TC-63, D-TC-64)', () => {
     expect(screen.getByLabelText(/^Design number 1, by Kavya R\./)).toBeTruthy();
   });
 
-  it('a network failure goes quietly back, without an error', async () => {
+  it('a network failure says so with Try again, and why once the phone is offline', async () => {
+    let down = true;
     findWith(() => {
-      throw new NetworkError('r', false);
+      if (down) throw new NetworkError('r', false);
+      return designs([ideaItem(design(1))], { interpreted: [], residual: 'teak' });
     });
     await show(<StudioSearchScreen />);
     type('teak');
     await submit();
-    expect(screen.queryByText("We couldn't search right now.")).toBeNull();
+    expect(screen.getByText("We couldn't search right now.")).toBeTruthy();
+    goOffline();
+    await flush();
+    expect(screen.getByText('Connect to search.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+    goOnline();
+    await flush();
+    down = false;
+    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await flush();
+    expect(finds).toHaveLength(2);
+    expect(screen.getByLabelText(/^Design number 1, by Kavya R\./)).toBeTruthy();
+  });
+
+  it('a feed that cannot be reached says so, and Try again asks for the feed', async () => {
+    firstSearch();
+    let down = true;
+    routes['GET /studio/feed'] = () => {
+      if (down) throw new NetworkError('r', false);
+      return { data: [ideaItem(design(5))], next_cursor: null };
+    };
+    await show(<StudioSearchScreen />);
+    type('modern living room arch');
+    await submit();
+    type('a');
+    fireEvent.press(screen.getByRole('button', { name: 'Style, Modern, remove' }));
+    await flush();
+    fireEvent.press(screen.getByRole('button', { name: 'Room, Living room, remove' }));
+    await flush();
+    expect(screen.getByText("We couldn't search right now.")).toBeTruthy();
+    expect(screen.queryByTestId('studio-count-line')).toBeNull();
+    down = false;
+    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await flush();
+    expect(screen.getByLabelText(/^Design number 5, by Kavya R\./)).toBeTruthy();
   });
 });
 

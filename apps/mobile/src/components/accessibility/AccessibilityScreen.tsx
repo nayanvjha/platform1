@@ -9,7 +9,7 @@ import { StyleSheet, View } from 'react-native';
 import { chooseAccessibility, syncAccessibility } from '@/lib/accessibility';
 import { useKeptAccessibility } from '@/lib/accessibility-store';
 import { useAuth } from '@/lib/auth';
-import { size, space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { Radio, Switch } from '../Choice';
 import { PushedScreen } from '../PushedScreen';
@@ -64,61 +64,63 @@ export function AccessibilityScreen() {
 
   return (
     <PushedScreen title={C.title}>
-      <Text tone="secondary">{C.intro}</Text>
-      <Group label={C.text.label}>
-        {C.text.options.map((label, step) => (
-          <Radio
-            key={label}
-            label={label}
-            selected={prefs.text_step === step}
-            onSelect={() => choose({ text_step: step })}
-          />
-        ))}
-      </Group>
-      <Group label={C.motion.label}>
-        {(Object.entries(C.motion.options) as [MotionChoice, string][]).map(([value, label]) => (
-          <Radio
-            key={value}
-            label={label}
-            selected={prefs.motion === value}
-            onSelect={() => choose({ motion: value })}
-          />
-        ))}
-      </Group>
-      <Group label={C.contrast.label} help={C.contrast.help}>
-        {(Object.entries(C.contrast.options) as [ContrastChoice, string][]).map(
-          ([value, label]) => (
+      <View style={styles.page}>
+        <Text tone="secondary">{C.intro}</Text>
+        <Group label={C.text.label}>
+          {C.text.options.map((label, step) => (
+            <Radio
+              key={label}
+              label={label}
+              selected={prefs.text_step === step}
+              onSelect={() => choose({ text_step: step })}
+            />
+          ))}
+        </Group>
+        <Group label={C.motion.label}>
+          {(Object.entries(C.motion.options) as [MotionChoice, string][]).map(([value, label]) => (
             <Radio
               key={value}
               label={label}
-              selected={prefs.contrast === value}
-              onSelect={() => choose({ contrast: value })}
+              selected={prefs.motion === value}
+              onSelect={() => choose({ motion: value })}
             />
-          ),
-        )}
-      </Group>
-      <View>
-        <Switch
-          label={C.haptics.label}
-          value={prefs.haptics}
-          onChange={(haptics) => choose({ haptics })}
-        />
-        <Text variant="small" tone="secondary">
-          {C.haptics.help}
-        </Text>
-      </View>
-      <View style={styles.fact} accessible accessibilityLabel={`${C.reader}, ${C.always_on}`}>
-        <Text style={styles.grow}>{C.reader}</Text>
-        <Text tone="secondary">{C.always_on}</Text>
-      </View>
-      <View accessibilityLiveRegion="polite" style={styles.status}>
-        {status === 'saved' ? <Text tone="secondary">{C.saved}</Text> : null}
-        {notSent ? (
-          <>
-            <Text>{C.save_failed}</Text>
-            <Button variant="secondary" label={C.retry} onPress={() => choose({})} />
-          </>
-        ) : null}
+          ))}
+        </Group>
+        <Group label={C.contrast.label} help={C.contrast.help}>
+          {(Object.entries(C.contrast.options) as [ContrastChoice, string][]).map(
+            ([value, label]) => (
+              <Radio
+                key={value}
+                label={label}
+                selected={prefs.contrast === value}
+                onSelect={() => choose({ contrast: value })}
+              />
+            ),
+          )}
+        </Group>
+        <View>
+          <Switch
+            label={C.haptics.label}
+            value={prefs.haptics}
+            onChange={(haptics) => choose({ haptics })}
+          />
+          <Text variant="small" tone="secondary">
+            {C.haptics.help}
+          </Text>
+        </View>
+        <View style={styles.fact} accessible accessibilityLabel={`${C.reader}, ${C.always_on}`}>
+          <Text style={styles.grow}>{C.reader}</Text>
+          <Text tone="secondary">{C.always_on}</Text>
+        </View>
+        <View accessibilityLiveRegion="polite" style={styles.status}>
+          {status === 'saved' ? <Text tone="secondary">{C.saved}</Text> : null}
+          {notSent ? (
+            <>
+              <Text>{C.save_failed}</Text>
+              <Button variant="secondary" label={C.retry} onPress={() => choose({})} />
+            </>
+          ) : null}
+        </View>
       </View>
     </PushedScreen>
   );
@@ -127,21 +129,29 @@ export function AccessibilityScreen() {
 function Group({ label, help, children }: { label: string; help?: string; children: ReactNode }) {
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label}>
-      <Text variant="label" accessibilityRole="header">
-        {label}
-      </Text>
-      {help ? (
-        <Text variant="small" tone="secondary">
-          {help}
+      <View style={styles.head}>
+        <Text variant="title2" accessibilityRole="header">
+          {label}
         </Text>
-      ) : null}
+        {help ? (
+          <Text variant="small" tone="secondary">
+            {help}
+          </Text>
+        ) : null}
+      </View>
       {children}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  page: { gap: space[32] },
+  head: { gap: space[4], paddingBottom: space[8] },
   fact: {
+    borderTopWidth: size.hairline,
+    borderTopColor: color.borderSubtle,
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.borderSubtle,
     minHeight: size.row,
     flexDirection: 'row',
     flexWrap: 'wrap',

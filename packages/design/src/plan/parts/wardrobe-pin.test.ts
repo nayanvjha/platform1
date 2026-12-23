@@ -120,18 +120,19 @@ describe('AHS-P04.3 existing wardrobe output is unchanged (part model off)', () 
   });
 });
 
+// `glb` recorded again 23 Dec 2026 for PS-04 FR-3 (corners on whole millimetres); the rest is unchanged.
 const PINNED_WARDROBE: Record<string, Record<string, string>> = {
   hinged: {
     cutlist: 'a7ac93b8b624a187a24b6a51acac9355086c52582603e6f2c1680ee9d997deca',
     footprints: '02255d32db8e5fa00f25b55748044ac1ef6a1be72a982ff3dcc16c70061ab835',
-    glb: '19c719f7ffa3f2d6d97bebcf3b4fe545714a20e4b7a6bc80020007e1db87d479',
+    glb: '7b04743848008e624353ce112fd8c4358d847842a02aedc60132546bc6fcabb5',
     hardware: '96d60a1a985d41a01a1d34a00c1ce00b2c0799fd70b6b57454f6b646d3d94460',
     schedule: '0df186dc191561208715a358b4f8eb5de81151d820124f2b509ca9a47d82496d',
   },
   sliding: {
     cutlist: 'f8513fe989abf4547887978f4a4125c4158feefb2d8bd45b920658a689d9751b',
     footprints: '02255d32db8e5fa00f25b55748044ac1ef6a1be72a982ff3dcc16c70061ab835',
-    glb: '19c719f7ffa3f2d6d97bebcf3b4fe545714a20e4b7a6bc80020007e1db87d479',
+    glb: '7b04743848008e624353ce112fd8c4358d847842a02aedc60132546bc6fcabb5',
     hardware: 'dbb8992b6cd08f4eb6e0b3a775ed4231b7d059e45ec2cd6df2d9308d389d7699',
     schedule: '0df186dc191561208715a358b4f8eb5de81151d820124f2b509ca9a47d82496d',
   },

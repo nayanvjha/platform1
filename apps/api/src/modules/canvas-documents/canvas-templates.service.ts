@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { scene } from '@tatva/core';
+import { deltaE, hexToLab, scene } from '@tatva/core';
 import {
   CanvasSlot,
   type CanvasDocument,
@@ -12,6 +12,8 @@ import {
   type CanvasTemplateFull,
   type CanvasTemplateList,
   type CanvasTemplateQuery,
+  STYLE_SPECS,
+  TATVA_PALETTES,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
@@ -40,6 +42,9 @@ export const templateCard = (r: TemplateRow): Omit<CanvasTemplate, 'matches'> =>
   page: json<CanvasTemplate['page']>(r.page),
   slot_count: Number(r.slot_count),
 });
+
+/** A template colour this close (CIELAB delta E 1976) to a palette colour reads as the same story. */
+const PALETTE_NEAR_DE = 15;
 
 /**
  * SMC-02: what a member does with board templates. Order and fill are decided by code from the board's
@@ -81,6 +86,7 @@ export class CanvasTemplatesService {
 
   async list(actor: UserActor, q: CanvasTemplateQuery): Promise<CanvasTemplateList> {
     await this.assertOn();
+    const inPalette = q.palette ? await this.inPalette(q.palette) : null;
     const cards = (
       await this.visible(
         this.db,
@@ -88,7 +94,10 @@ export class CanvasTemplatesService {
             AND ${q.style ? sql`${q.style} = ANY (t.style_slugs)` : sql`true`}
             AND ${q.room ? sql`${q.room}::room_type = ANY (t.room_types)` : sql`true`}`,
       )
-    ).map(templateCard);
+    )
+      .map(templateCard)
+      .filter((c) => !q.page_size || scene.pageSizeOf(c.page) === q.page_size)
+      .filter((c) => !inPalette || inPalette.has(c.id));
     if (!q.board_id) return { data: cards };
     const board = await this.boards.stylesAndRooms(actor.userId, q.board_id);
     const byId = new Map(cards.map((c) => [c.id, c]));
@@ -112,6 +121,35 @@ export class CanvasTemplatesService {
     };
   }
 
+  /** MB-02: the templates at least half of whose colours are close to one of a ready palette's. */
+  private async inPalette(id: string): Promise<Set<string>> {
+    const wanted = (
+      TATVA_PALETTES.find((p) => p.id === id)?.hexes ??
+      STYLE_SPECS.find((s) => s.slug === id)?.palette ??
+      []
+    ).map(hexToLab);
+    if (!wanted.length) return new Set();
+    const rows = (await this.db.execute(sql`
+      SELECT e.document_id AS id, e.props->>'hex' AS hex
+        FROM canvas_elements e
+        JOIN canvas_documents d ON d.id = e.document_id
+        JOIN canvas_templates t ON t.document_id = d.id
+       WHERE e.type = 'swatch' AND e.deleted_at IS NULL AND ${VISIBLE_TEMPLATE}`)) as unknown as {
+      id: string;
+      hex: string | null;
+    }[];
+    const share = new Map<string, { near: number; all: number }>();
+    for (const { id: template, hex } of rows) {
+      if (!hex || !scene.HEX_COLOUR.test(hex)) continue;
+      const lab = hexToLab(hex.toLowerCase());
+      const s = share.get(template) ?? { near: 0, all: 0 };
+      s.all += 1;
+      if (wanted.some((w) => deltaE(w, lab) <= PALETTE_NEAR_DE)) s.near += 1;
+      share.set(template, s);
+    }
+    return new Set([...share].filter(([, s]) => s.near * 2 >= s.all).map(([k]) => k));
+  }
+
   async get(id: string): Promise<CanvasTemplateFull> {
     await this.assertOn();
     const row = await this.one(this.db, id);
@@ -133,6 +171,7 @@ export class CanvasTemplatesService {
   ): Promise<{ status: number; body: CanvasDocument; replayed: boolean }> {
     await this.assertOn();
     const template = await this.one(this.db, id);
+    const briefOn = await this.features.isOn('mvx_moodboard_brief');
     return this.docs.create(
       actor,
       { title: body.title ?? template.title, home_project_id: body.home_project_id },
@@ -144,6 +183,14 @@ export class CanvasTemplatesService {
           // Again inside the write: it may have been taken down since it was read.
           await this.one(tx, id);
           await this.docs.copyElements(tx, id, documentId, actor.userId);
+          // MB-02: the brief that led here stays on the first page, for its owner only.
+          if (body.brief && Object.keys(body.brief).length && briefOn)
+            await tx.execute(sql`
+              UPDATE canvas_elements SET props = props || ${JSON.stringify({ brief: body.brief })}::jsonb
+               WHERE id = (SELECT id FROM canvas_elements
+                            WHERE document_id = ${documentId} AND type = 'frame' AND parent_id IS NULL
+                              AND deleted_at IS NULL
+                            ORDER BY z, id LIMIT 1)`);
         },
       },
     );

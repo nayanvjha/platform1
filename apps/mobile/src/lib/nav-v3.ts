@@ -1,9 +1,11 @@
 import type { MeHome, UserRole } from '@tatva/contracts';
 import type { IconName } from '@tatva/icons/native';
 import type { Href } from 'expo-router';
+import { portfolioWords } from './portfolio-words';
 import { currentFeatures, featureOn, useFeatureSnapshot, type Features } from './features';
 import { startChoices, type StartChoiceId } from './start-choices';
 import { SHELL } from '@/components/nav/shell-copy';
+import { jobHref, projectHref } from '@/lib/project-routes';
 
 /**
  * SMC-16 (TATVA-DOCS/50 doc 19 section 3a): navigation V3 on the phone, behind `smc_nav_v3`. With
@@ -45,6 +47,7 @@ export type CreateChoiceId =
   | 'moodboard'
   | 'professional'
   | 'plan'
+  | 'upload_plan'
   | 'continue'
   | 'start_project'
   | 'board'
@@ -108,11 +111,22 @@ export function createChoices(
   };
   // MB-01: with the one Moodboard entry on, the start sheet opens over the Moodboards list.
   const moodboardEntry = featureOn(f, 'mvx_moodboard_entry') && featureOn(f, 'canvas_phone');
+  // PS-06 (FR-1): the upload itself is done on a computer; the choice opens that hand-over.
+  const upload: CreateChoice | null =
+    featureOn(f, 'mvx_plan_upload_in_project') && featureOn(f, 'plan_app_viewer')
+      ? {
+          id: 'upload_plan',
+          icon: 'file-upload',
+          title: SHELL.choices.uploadPlan.title,
+          body: SHELL.choices.uploadPlan.body,
+          route: '/plans/upload',
+        }
+      : null;
   if (role === 'professional') {
     add({
       id: 'portfolio',
       icon: 'gallery',
-      title: SHELL.choices.portfolio.title,
+      title: portfolioWords(SHELL.choices.portfolio.title, featureOn(f, 'mvx_project_words')),
       body: SHELL.choices.portfolio.body,
       route: '/portfolio?add=1',
     });
@@ -140,13 +154,14 @@ export function createChoices(
         body: SHELL.choices.planPro.body,
       }),
     );
+    add(upload);
     if (ctx.latestJob)
       add({
         id: 'continue_job',
         icon: 'project',
         title: SHELL.choices.continueJob.title,
         body: ctx.latestJob.title,
-        route: { pathname: '/record/[id]', params: { id: ctx.latestJob.id } },
+        route: jobHref(ctx.latestJob.id),
       });
     return out;
   }
@@ -190,13 +205,14 @@ export function createChoices(
       body: SHELL.choices.plan.body,
     }),
   );
+  add(upload);
   if (ctx.latestProject)
     add({
       id: 'continue',
       icon: 'project',
       title: SHELL.choices.continue.title,
       body: ctx.latestProject.name,
-      route: { pathname: '/home-projects/[id]', params: { id: ctx.latestProject.id } },
+      route: projectHref(ctx.latestProject.id),
     });
   else if (ctx.projectsOn)
     add({

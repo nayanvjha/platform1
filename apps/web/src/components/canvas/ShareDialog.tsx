@@ -1,8 +1,9 @@
 'use client';
 
-import type { CanvasShare, CanvasShareRole } from '@tatva/contracts';
+import { REFERENCE_COPY, type CanvasShare, type CanvasShareRole } from '@tatva/contracts';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { designerMoodboardPath } from '@/components/ai-workspace/paths';
 import { webEvent } from '@/lib/web-events';
 import { createShare, listShares, revokeShare } from './canvas-client';
 import styles from './canvas.module.css';
@@ -28,22 +29,34 @@ export const ROLE_WORDS: Record<CanvasShareRole, string> = {
 export const SHARE_WORDS =
   'People you invite can view or comment. Changes appear when they reopen the canvas.';
 
+const DAYS = [7, 30, 90] as const;
+
 export function ShareDialog({
   docId,
   projectId,
   polish = false,
+  share = false,
+  redesign = false,
+  ownPhotos = 0,
   onClose,
 }: {
   docId: string;
   projectId: string | null;
   /** SMC-15: say when other people see a change. */
   polish?: boolean;
+  /** MB-09 (`mvx_moodboard_share`): how long a link works, and own photos left out unless asked. */
+  share?: boolean;
+  /** AI-07: the way from this moodboard to a new design (its pictures are offered there). */
+  redesign?: boolean;
+  ownPhotos?: number;
   onClose: () => void;
 }) {
   const [links, setLinks] = useState<CanvasShare[] | null>(null);
   const [made, setMade] = useState<string | null>(null);
   const [role, setRole] = useState<CanvasShareRole>('viewer');
   const [note, setNote] = useState('');
+  const [days, setDays] = useState<(typeof DAYS)[number]>(30);
+  const [photos, setPhotos] = useState(false);
 
   // Reload by bumping `tick`; the read lands in a .then (no state set during the effect itself).
   const [tick, setTick] = useState(0);
@@ -67,7 +80,7 @@ export function ShareDialog({
       data-testid="share-dialog"
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
     >
-      <h2 id="share-title">Share this canvas</h2>
+      <h2 id="share-title">{share ? 'Share moodboard' : 'Share this canvas'}</h2>
       {projectId ? (
         <p>
           People who edit join through the project.{' '}
@@ -88,11 +101,49 @@ export function ShareDialog({
             {ROLE_WORDS[r]}
           </label>
         ))}
+        {share ? (
+          <div data-testid="share-options" className={styles.fields}>
+            <span id="share-days">Link works for</span>
+            <div role="radiogroup" aria-labelledby="share-days">
+              {DAYS.map((d) => (
+                <label key={d}>
+                  <input
+                    type="radio"
+                    name="days"
+                    checked={days === d}
+                    onChange={() => setDays(d)}
+                  />{' '}
+                  {d} days
+                </label>
+              ))}
+            </div>
+            {ownPhotos ? (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={photos}
+                  onChange={(e) => setPhotos(e.target.checked)}
+                />{' '}
+                Include my room photos
+              </label>
+            ) : null}
+            <p className={styles.muted}>
+              Your notes are never shown.{' '}
+              {ownPhotos && !photos
+                ? `${ownPhotos === 1 ? 'Your 1 photo is' : `Your ${ownPhotos} photos are`} left out of the link.`
+                : null}
+            </p>
+          </div>
+        ) : null}
         <button
           type="button"
           className={styles.primary}
           onClick={fire(async () => {
-            const r = await createShare(docId, role);
+            const r = await createShare(
+              docId,
+              role,
+              share ? { expires_in_days: days, include_photos: photos } : {},
+            );
             if (!r.ok) return setNote('The link could not be made. Try again.');
             webEvent('canvas_shared', { role });
             setMade(`${window.location.origin}/shared/canvas/${r.data.token}`);
@@ -149,7 +200,7 @@ export function ShareDialog({
                   load();
                 })}
               >
-                Revoke
+                {share ? 'Stop sharing' : 'Revoke'}
               </button>
             ) : null}
           </li>
@@ -158,6 +209,11 @@ export function ShareDialog({
       <p className={styles.muted} role="status">
         {note}
       </p>
+      {redesign ? (
+        <p>
+          <Link href={designerMoodboardPath(docId)}>{REFERENCE_COPY.useMoodboard}</Link>
+        </p>
+      ) : null}
       <div className={styles.dialogActions}>
         <button type="button" className={styles.primary} onClick={onClose} autoFocus>
           Done

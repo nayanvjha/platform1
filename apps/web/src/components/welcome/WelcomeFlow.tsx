@@ -6,6 +6,7 @@ import {
   LegalNoticeList,
   LocalityList,
   Me,
+  OnboardingHomeownerState,
   PersonName,
   WebRoleAddResult,
   type LegalNotice,
@@ -14,11 +15,21 @@ import {
 import { buttonClass } from '@tatva/ui-web';
 import { useCallback, useEffect, useState } from 'react';
 import styles from '@/components/site/site.module.css';
+import { EMPTY_DRAFT, IntentStep } from '@/components/welcome/IntentStep';
 import { WELCOME_COPY as C } from '@/content/site/welcome';
 import { memberFetch } from '@/lib/member-api';
 
 export type WelcomeStep =
-  'loading' | 'signed_out' | 'consent' | 'name' | 'role' | 'area' | 'pro' | 'done' | 'failed';
+  | 'loading'
+  | 'signed_out'
+  | 'consent'
+  | 'name'
+  | 'role'
+  | 'area'
+  | 'intent'
+  | 'pro'
+  | 'done'
+  | 'failed';
 
 /** Which step a member is on, from `GET /me` alone (the same order as the phone). */
 export function stepFor(me: Me): WelcomeStep {
@@ -36,6 +47,7 @@ const NUMBER: Partial<Record<WelcomeStep, number>> = {
   name: 2,
   role: 3,
   area: 4,
+  intent: 4,
   pro: 4,
 };
 
@@ -46,7 +58,14 @@ const NUMBER: Partial<Record<WelcomeStep, number>> = {
  * (`PATCH /me/homeowner-profile`). A professional's profile, work and documents are set up in the
  * app (P-01 to P-07), so the web says so. Ends on `doneHref` (the member Home when it is on).
  */
-export function WelcomeFlow({ doneHref }: { doneHref: string }) {
+export function WelcomeFlow({
+  doneHref,
+  interests = false,
+}: {
+  doneHref: string;
+  /** UX-05: both onboarding switches are on, so a homeowner has a fifth screen. */
+  interests?: boolean;
+}) {
   const [step, setStep] = useState<WelcomeStep>('loading');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,8 +75,22 @@ export function WelcomeFlow({ doneHref }: { doneHref: string }) {
   const [role, setRole] = useState<'homeowner' | 'professional' | null>(null);
   const [places, setPlaces] = useState<Locality[]>([]);
   const [place, setPlace] = useState('');
+  const [onInterests, setOnInterests] = useState(false);
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
 
-  const advance = useCallback((me: Me) => setStep(stepFor(me)), []);
+  /**
+   * UX-05: while `mvx_onboarding_intent` is on and the server says this member has not been asked
+   * and has no project, the intent step takes the area step's place. Off answers 404.
+   */
+  const advance = useCallback((me: Me) => {
+    const next = stepFor(me);
+    if (next !== 'area') return setStep(next);
+    setStep('loading');
+    void memberFetch('/me/onboarding/homeowner', OnboardingHomeownerState).then((r) =>
+      // One who already finished these steps is not asked for an area in their place.
+      setStep(r.ok && r.data.needed ? 'intent' : r.ok && r.data.completed ? 'done' : 'area'),
+    );
+  }, []);
 
   useEffect(() => {
     void memberFetch('/me', Me).then((r) => {
@@ -143,7 +176,8 @@ export function WelcomeFlow({ doneHref }: { doneHref: string }) {
       return me.ok;
     }, C.area.failed);
 
-  const n = NUMBER[step];
+  const n = step === 'intent' && onInterests ? 5 : NUMBER[step];
+  const total = (interests || onInterests) && step !== 'pro' ? 5 : TOTAL;
   const err = error ? (
     <p role="alert" className={styles.notice}>
       {error}
@@ -153,7 +187,7 @@ export function WelcomeFlow({ doneHref }: { doneHref: string }) {
 
   return (
     <div className={styles.hero} data-testid="welcome" data-step={step}>
-      {n ? <p className="t-eyebrow">{C.step(n, TOTAL)}</p> : null}
+      {n ? <p className="t-eyebrow">{C.step(n, total)}</p> : null}
       {step === 'loading' || step === 'done' ? <p role="status">{C.saving}</p> : null}
       {step === 'failed' ? <p role="alert">{C.consent.failed}</p> : null}
       {step === 'signed_out' ? (
@@ -280,6 +314,15 @@ export function WelcomeFlow({ doneHref }: { doneHref: string }) {
             </button>
           </div>
         </>
+      ) : null}
+      {step === 'intent' ? (
+        <IntentStep
+          doneHref={doneHref}
+          initial={draft}
+          onDraft={setDraft}
+          onScreen={(x) => setOnInterests(x === 'interests')}
+          onBack={() => setStep('role')}
+        />
       ) : null}
       {step === 'pro' ? (
         <>

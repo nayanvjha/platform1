@@ -38,6 +38,7 @@ import type { WsResult } from '@/lib/workspace';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { staleFrom } from './photo-tools';
+import { StripTile } from './StripTile';
 import { t, type WsKey } from './workspace-copy';
 import {
   errorLine,
@@ -96,6 +97,9 @@ export function VersionList({
   const selected = list.find((v) => v.id === selectedId) ?? null;
   return (
     <View style={s.outer}>
+      <WsText variant="eyebrow" tone="secondary" header>
+        {t('ws.versions.title')}
+      </WsText>
       <View style={s.wrap} testID="ws-versions">
         {list.length === 0 ? (
           <WsText variant="caption" tone="secondary">
@@ -106,6 +110,7 @@ export function VersionList({
             horizontal
             showsHorizontalScrollIndicator={false}
             accessibilityLabel={t('ws.versions.strip_label')}
+            style={s.bleed}
             contentContainerStyle={s.row}
           >
             {list.map((v) => {
@@ -120,49 +125,25 @@ export function VersionList({
                 staleAt !== null ? t('ws.versions.stale', { n: staleAt }) : null,
                 keptWord,
                 current ? t('ws.versions.in_use') : null,
-                on ? t('ws.versions.selected') : null,
               ]
                 .filter(Boolean)
                 .join(', ');
               return (
-                <Pressable
+                <StripTile
                   key={v.id}
                   testID={`ws-version-${v.id}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={name}
-                  accessibilityState={{ selected: on }}
+                  selectedTestID={`ws-version-selected-${v.id}`}
+                  name={name}
+                  // The short part of "Version 4: Japandi"; the whole name is in the line below. A
+                  // member's own name keeps its colon.
+                  title={nameOf(v).replace(/^(Version \d+):.*$/, '$1')}
+                  sub={current ? t('ws.versions.in_use') : null}
+                  fileId={v.file_id}
+                  selected={on}
+                  dimmed={staleAt !== null}
+                  checked={kept === true}
                   onPress={() => onView(v)}
-                  style={[s.item, on && s.itemOn]}
-                >
-                  <PrivateImage
-                    fileId={v.file_id}
-                    variant="thumb"
-                    style={[s.thumb, staleAt !== null && s.thumbStale]}
-                    label={name}
-                  />
-                  {current ? (
-                    <View style={s.badge}>
-                      <WsText variant="caption" tone="onInverse">
-                        {t('ws.versions.in_use')}
-                      </WsText>
-                    </View>
-                  ) : null}
-
-                  {keptWord ? (
-                    <View style={[s.keptTag, kept && s.keptTagOn]}>
-                      <WsText variant="caption" tone={kept ? 'onInverse' : 'secondary'}>
-                        {keptWord}
-                      </WsText>
-                    </View>
-                  ) : null}
-                  {on ? (
-                    <View style={s.selectedTag} testID={`ws-version-selected-${v.id}`}>
-                      <WsText variant="caption" tone="onInverse">
-                        {t('ws.versions.selected')}
-                      </WsText>
-                    </View>
-                  ) : null}
-                </Pressable>
+                />
               );
             })}
           </ScrollView>
@@ -310,7 +291,16 @@ export function VersionHistory({
   branch,
   rename,
   nameOf = historyName,
+  results,
 }: {
+  /**
+   * AI-08 (`mvx_ai_results`): the Kept pin with Keep on each concept, the words each version was
+   * made from, and how long pictures stay. Absent: the list as before.
+   */
+  results?: {
+    runs: readonly Pick<WorkspaceRun, 'concepts'>[];
+    keep: (outputId: string) => Promise<WsResult<unknown>>;
+  };
   /** RR-6: the name of each version (default: "Version N" or the member's name). */
   nameOf?: VersionNamer;
   versions: readonly RedesignVersion[];
@@ -366,6 +356,17 @@ export function VersionHistory({
     }
     if (!r.aborted) setNote(failed(r));
     offerUndo(null);
+  }
+
+  async function doKeep(outputId: string) {
+    if (!results) return;
+    setBusy(true);
+    setNote(null);
+    const r = await results.keep(outputId);
+    setBusy(false);
+    offerUndo(null);
+    if (r.ok) setNote({ tone: 'neutral', text: t('ws.versions.keep_done') });
+    else if (!r.aborted) setNote(failed(r));
   }
 
   async function doUndo() {
@@ -457,6 +458,7 @@ export function VersionHistory({
             {t('ws.versions.compare_with', { a: nameOf(a), b: nameOf(b) })}
           </WsText>
           <BeforeAfter
+            captioned
             beforeId={a.file_id}
             afterId={b.file_id}
             afterLabel={nameOf(b)}
@@ -471,7 +473,21 @@ export function VersionHistory({
         </View>
       ) : null}
 
+      {results ? (
+        <WsText variant="caption" tone="secondary" testID="ws-history-stay">
+          {t('ws.versions.stay')}
+        </WsText>
+      ) : null}
+
       {rows.map(({ version: v, depth }) => {
+        const kept = results ? versionKept(v, results.runs) : null;
+        const unkeptOutput =
+          results && kept === false
+            ? (results.runs
+                .flatMap((r) => r.concepts)
+                .find((x) => x.version_id === v.id || x.file_id === v.file_id)?.output_id ?? null)
+            : null;
+        const asked = results && v.instruction_summary ? v.instruction_summary : null;
         const current = v.id === currentId;
         const on = v.id === selectedId;
         const picked = picks.includes(v.id);
@@ -488,6 +504,8 @@ export function VersionHistory({
               accessibilityLabel={[
                 name,
                 kind,
+                kept ? t('ws.canvas.kept') : null,
+                asked ? t('ws.versions.asked', { text: asked }) : null,
                 current ? t('ws.versions.in_use') : null,
                 on ? t('ws.versions.selected') : null,
               ]
@@ -504,6 +522,11 @@ export function VersionHistory({
                   <View style={s.kindChip}>
                     <WsText variant="caption">{kind}</WsText>
                   </View>
+                  {kept ? (
+                    <View style={s.kindChip} testID={`ws-history-kept-${v.id}`}>
+                      <WsText variant="caption">{t('ws.canvas.kept')}</WsText>
+                    </View>
+                  ) : null}
                   {current ? (
                     <View style={[s.kindChip, s.currentChip]}>
                       <WsText variant="caption" tone="onInverse">
@@ -522,6 +545,11 @@ export function VersionHistory({
                 <WsText variant="caption" tone="secondary">
                   {timeOf(v.created_at)}
                 </WsText>
+                {asked ? (
+                  <WsText variant="caption" tone="secondary" numberOfLines={2}>
+                    {t('ws.versions.asked', { text: asked })}
+                  </WsText>
+                ) : null}
               </View>
             </Pressable>
 
@@ -566,6 +594,17 @@ export function VersionHistory({
                     variant={picked ? 'primary' : 'secondary'}
                     small
                     onPress={() => setPicks((ps) => nextComparePick(ps, v.id))}
+                  />
+                ) : null}
+                {unkeptOutput ? (
+                  <WsButton
+                    testID={`ws-history-keep-${v.id}`}
+                    label={t('ws.versions.keep')}
+                    accessibilityLabel={`${t('ws.versions.keep')}: ${name}`}
+                    variant="secondary"
+                    small
+                    disabled={busy || readOnly}
+                    onPress={() => void doKeep(unkeptOutput)}
                   />
                 ) : null}
                 <WsButton
@@ -640,25 +679,8 @@ const s = StyleSheet.create({
     borderWidth: size.hairline,
     borderColor: c.borderControl,
   },
-  keptTag: {
-    position: 'absolute',
-    top: space[2],
-    right: space[2],
-    paddingHorizontal: space[4],
-    borderRadius: radius.xs,
-    backgroundColor: c.bgSunken,
-  },
-  keptTagOn: { backgroundColor: c.surfaceInverse },
   outer: { gap: space[4] },
   selectedLine: { gap: space[4] },
-  // Under the picture (not on it), so it never covers the Kept or In use marks.
-  selectedTag: {
-    alignItems: 'center',
-    paddingHorizontal: space[4],
-    borderBottomLeftRadius: radius.xs,
-    borderBottomRightRadius: radius.xs,
-    backgroundColor: c.surfaceInverse,
-  },
   wrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -667,23 +689,13 @@ const s = StyleSheet.create({
     minHeight: size.target,
   },
   edit: { gap: space[2], maxWidth: '100%' },
-  row: { gap: space[8] },
-  item: { borderRadius: radius.img, borderWidth: 2, borderColor: c.bgPage },
-  itemOn: { borderColor: c.borderSelected },
+  // The strip runs to the edges of the screen, its first tile on the gutter.
+  bleed: { marginHorizontal: -size.gutter },
+  row: { gap: space[8], paddingHorizontal: size.gutter },
   thumb: {
     width: space[64],
     height: space[48],
     borderRadius: radius.img,
     backgroundColor: c.bgSunken,
-  },
-  // AHS-P08.5: an out of date picture is greyed (its words say why; never colour alone).
-  thumbStale: { opacity: 0.5 },
-  badge: {
-    position: 'absolute',
-    bottom: space[2],
-    left: space[2],
-    paddingHorizontal: space[4],
-    borderRadius: radius.xs,
-    backgroundColor: c.selectedBg,
   },
 });

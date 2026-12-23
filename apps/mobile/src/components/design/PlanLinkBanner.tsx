@@ -187,7 +187,12 @@ export function PlanLinkBanner({ projectId, version }: { projectId: string; vers
             </>
           ) : null}
           {preview.applied.length > 0 ? (
-            <Button label={PLAN_LINK.confirm} loading={sending} onPress={() => void send(false)} />
+            <Button
+              label={PLAN_LINK.confirm}
+              variant="secondary"
+              loading={sending}
+              onPress={() => void send(false)}
+            />
           ) : null}
           <Button label={PLAN_LINK.cancel} variant="tertiary" onPress={() => setPreview(null)} />
         </View>

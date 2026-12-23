@@ -5,9 +5,9 @@ const isoInstant = z.iso.datetime({ offset: false });
 
 /**
  * HZ-08: a project's shortlist of professionals and a facts-only compare. Behind `mvx_shortlist`
- * (every route answers 404 while it is off). The list belongs to the project: any member reads it,
- * a member with edit rights writes it. A professional is never told who shortlisted them, and
- * nothing here is returned to a professional. There is no score, no rank and no winner: the
+ * (every route answers 404 while it is off). The list belongs to the household: owner, editor,
+ * commenter and viewer read it (the professional role does not), members with edit rights write it
+ * and see the notes. A professional is never told who shortlisted them. There is no score, no rank and no winner: the
  * compare shows stored facts side by side (P3, P8).
  */
 export const SHORTLIST_LIMIT = 10;
@@ -89,12 +89,24 @@ export const ShortlistCompareColumn = z
     first_reply_median_s: z.number().int().min(0).nullable(),
     verified_claims: z.array(ShortlistClaimLabel),
     published_projects: z.number().int().min(0),
+    /** Jobs on Tatva with this professional that reached handover. */
+    completed_jobs: z.number().int().min(0),
+    /** Both null while reviews are off; `rating_avg` is null with no published review. */
+    rating_avg: z.number().min(1).max(5).nullable(),
+    review_count: z.number().int().min(0).nullable(),
+    /** The lowest published typical price and what it is per. */
+    price_from_paise: z.number().int().min(0).nullable(),
+    price_basis: z.string().nullable(),
     note: z.string().max(SHORTLIST_NOTE_MAX).nullable(),
   })
   .strict();
 export type ShortlistCompareColumn = z.infer<typeof ShortlistCompareColumn>;
 
 export const ShortlistCompare = z
-  .object({ columns: z.array(ShortlistCompareColumn).min(SHORTLIST_COMPARE_MIN) })
+  .object({
+    columns: z.array(ShortlistCompareColumn).min(SHORTLIST_COMPARE_MIN),
+    /** Whether the caller may remove from the shortlist. */
+    can_edit: z.boolean(),
+  })
   .strict();
 export type ShortlistCompare = z.infer<typeof ShortlistCompare>;

@@ -37,6 +37,7 @@ import { RowThumb } from './ProjectThumb';
 import { RoomFacts } from './RoomFacts';
 import { ROOMS } from './rooms-copy';
 import { useLocale } from '@/lib/i18n';
+import { roomDesignHref } from '@/lib/project-routes';
 
 const enc = encodeURIComponent;
 const ROOM_TYPES = Object.keys(ROOM_LABEL) as RoomType[];
@@ -118,6 +119,8 @@ export function ProjectRooms({
   // P2.10: site capture, behind `plan_site_visit` (off until counsel reads the wording).
   const captureOn = useSiteCaptureOn();
   const planId = plans ? currentPlanId(plans) : null;
+  // PS-06: sent by the server only while the upload switch is on.
+  const planLabel = plans?.find((p) => p.id === planId)?.plan_label;
   const plan = useLoad(
     () =>
       planId
@@ -208,7 +211,7 @@ export function ProjectRooms({
     return (
       <View style={styles.root} testID="mode-body-rooms">
         {banner}
-        <Text variant="title3" accessibilityRole="header">
+        <Text variant="title2" accessibilityRole="header">
           {ROOMS.mode}
         </Text>
         <Text variant="body" tone="secondary" testID="rooms-no-plan">
@@ -259,6 +262,11 @@ export function ProjectRooms({
           <Text variant="caption" tone="tertiary">
             {ROOMS.planLine(shown.title, shown.current_version)}
           </Text>
+          {planLabel ? (
+            <Text variant="caption" tone="tertiary" testID="rooms-plan-label">
+              {planLabel}
+            </Text>
+          ) : null}
         </View>
         {canAdd ? (
           <Button
@@ -305,50 +313,45 @@ export function ProjectRooms({
           ))}
         </View>
       )}
-      {captureOn ? (
-        <Button
-          label={ROOMS.capture}
-          icon="camera"
-          variant="secondary"
-          onPress={() => router.push(`/plans/capture/${enc(shown.id)}` as never)}
-          testID="rooms-capture"
-        />
-      ) : null}
-      {/* Design parity P4.1 (066, 067): edit the plan (owner or editor) and its drawing issues.
-          AHS-P08.2 (D-AHS-17): both entries show only while `phone_plan_edit` is on. */}
-      {phoneEdit ? (
-        <View style={styles.planActions}>
-          {canAdd ? (
-            <Button
-              label={PLAN_EDIT.editPlan}
-              icon="edit"
-              variant="secondary"
-              fullWidth={false}
-              onPress={() => router.push(`/plans/edit/${enc(shown.id)}`)}
-              testID="rooms-edit-plan"
-            />
-          ) : null}
-          <Button
-            label={PLAN_EDIT.drawings}
+      {/* What else this plan opens, one to a line. Design parity P4.1 (066, 067): editing the plan
+          (owner or editor) and its drawings. AHS-P08.2 (D-AHS-17): both only while
+          `phone_plan_edit` is on. */}
+      <View>
+        {captureOn ? (
+          <ListRow
+            title={ROOMS.capture}
+            icon="camera"
+            onPress={() => router.push(`/plans/capture/${enc(shown.id)}` as never)}
+            testID="rooms-capture"
+          />
+        ) : null}
+        {phoneEdit && canAdd ? (
+          <ListRow
+            title={PLAN_EDIT.editPlan}
+            icon="edit"
+            onPress={() => router.push(`/plans/edit/${enc(shown.id)}`)}
+            testID="rooms-edit-plan"
+          />
+        ) : null}
+        {phoneEdit ? (
+          <ListRow
+            title={PLAN_EDIT.drawings}
             icon="drawing-set"
-            variant="secondary"
-            fullWidth={false}
             onPress={() => router.push(`/plans/drawings/${enc(shown.id)}`)}
             testID="rooms-drawings"
           />
-        </View>
-      ) : null}
-      {canShare ? (
-        <Button
-          label={ROOMS.share}
-          icon="share"
-          variant="secondary"
-          disabled={offline}
-          reason={offline ? ROOMS.offline : undefined}
-          onPress={() => setSharing(true)}
-          testID="rooms-share"
-        />
-      ) : null}
+        ) : null}
+        {canShare ? (
+          <ListRow
+            title={ROOMS.share}
+            icon="share"
+            disabled={offline}
+            disabledReason={offline ? ROOMS.offline : undefined}
+            onPress={() => setSharing(true)}
+            testID="rooms-share"
+          />
+        ) : null}
+      </View>
 
       {adding ? (
         <AddRoomSheet
@@ -592,7 +595,7 @@ function RoomSheet({
             label={ROOMS.openDesign}
             icon="edit"
             variant="secondary"
-            onPress={() => go(`/design/${enc(room.design_project_id!)}`)}
+            onPress={() => go(roomDesignHref(room.design_project_id!))}
             testID="room-sheet-design"
           />
         ) : (
@@ -725,7 +728,6 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.bgPage },
   pageNote: { gap: space[8], paddingHorizontal: size.gutter, paddingTop: space[12] },
   pageBody: { padding: size.gutter, gap: space[16], paddingBottom: space[32] },
-  planActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   heading: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   headingText: { flex: 1, gap: space[2] },
   viewOnly: {

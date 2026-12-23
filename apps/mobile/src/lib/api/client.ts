@@ -31,6 +31,20 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.jobPhoto,
   CLIENT_FEATURE.personTrade,
   CLIENT_FEATURE.ideaSource,
+  CLIENT_FEATURE.consentFacts,
+  CLIENT_FEATURE.aiJobs,
+  CLIENT_FEATURE.sourceRemoved,
+  CLIENT_FEATURE.moodboardCards,
+  CLIENT_FEATURE.aiSurfaces,
+  CLIENT_FEATURE.aiResults,
+  CLIENT_FEATURE.planLabel,
+  CLIENT_FEATURE.siteBasis,
+  CLIENT_FEATURE.jobStarted,
+  CLIENT_FEATURE.jobWeekly,
+  CLIENT_FEATURE.cardOption,
+  CLIENT_FEATURE.quoteFees,
+  CLIENT_FEATURE.compareAccepted,
+  CLIENT_FEATURE.aiReferences,
 ].join(',');
 
 /**

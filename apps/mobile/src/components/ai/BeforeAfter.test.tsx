@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { BeforeAfter } from './BeforeAfter';
@@ -122,5 +123,56 @@ describe('BeforeAfter (photo tools)', () => {
       nativeEvent: { actionName: 'increment' },
     });
     expect(dividerAt()).toBe(60);
+  });
+});
+
+describe('BeforeAfter captioned (05c, Home lead)', () => {
+  const one = 1 as unknown as number;
+  const captioned = () => {
+    render(
+      <BeforeAfter
+        captioned
+        sample={{ before: one, after: one }}
+        afterLabel="Sample room, redesigned with Tatva AI"
+        labels={LABELS}
+        ideaLabel="A sample room."
+      />,
+    );
+    fireEvent(screen.getByTestId('before-after-frame'), 'layout', {
+      nativeEvent: { layout: { width: 390, height: 312 } },
+    });
+  };
+
+  it('writes nothing over the photo, and the words below keep the button names', () => {
+    captioned();
+    expect(screen.queryByTestId('before-after-tag-after')).toBeNull();
+    expect(screen.queryByTestId('before-after-tag-before')).toBeNull();
+    expect(screen.getByText('Before')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Show idea' }));
+    expect(dividerAt()).toBe(100);
+    fireEvent.press(screen.getByRole('button', { name: 'Show original' }));
+    expect(dividerAt()).toBe(0);
+  });
+
+  it('screen reader: the photo is one sentence, and the divider is wide enough for a focus ring', () => {
+    captioned();
+    expect(screen.getByTestId('before-after-frame').props.accessibilityLabel).toMatch(
+      /^Before, .+\. Sample room, redesigned with Tatva AI$/,
+    );
+    const target = StyleSheet.flatten(
+      screen.getByTestId('before-after-divider').props.style as StyleProp<ViewStyle>,
+    );
+    expect(target.width).toBeGreaterThanOrEqual(44);
+  });
+
+  it('before is the picture that grows from the left, and a swipe up shows more of the design', () => {
+    captioned();
+    expect(ideaShown()).toBe('50%');
+    fireEvent(screen.getByLabelText('Before and after divider'), 'accessibilityAction', {
+      nativeEvent: { actionName: 'increment' },
+    });
+    expect(dividerAt()).toBe(60);
+    // The clip on the left holds the before photo, so it shrinks as the design grows.
+    expect(ideaShown()).toBe('40%');
   });
 });

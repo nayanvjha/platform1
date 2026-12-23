@@ -102,7 +102,7 @@ export function Region({
 }) {
   return (
     <section className={styles.region} aria-label={label} aria-busy={busy || undefined}>
-      {title ? <h3 className="t-title-3">{title}</h3> : null}
+      {title ? <h2 className="t-title-3">{title}</h2> : null}
       {children}
     </section>
   );

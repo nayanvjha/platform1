@@ -210,8 +210,9 @@ export function roomScheduleOf(
   roomId: string,
   units: Units,
   list: readonly FinishInfo[],
+  scaleGate = false,
 ): FinishSchedule {
-  const all = finishSchedule(plan, { generated_at: SCHEDULE_AT, units, finishes: list });
+  const all = finishSchedule(plan, { generated_at: SCHEDULE_AT, units, finishes: list, scaleGate });
   return { ...all, rooms: all.rooms.filter((r) => r.room_id === roomId) };
 }
 

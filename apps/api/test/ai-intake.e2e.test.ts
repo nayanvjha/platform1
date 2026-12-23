@@ -130,6 +130,40 @@ beforeEach(async () => {
   intake.scanWaitMs = 10_000;
 });
 
+describe('a built-in sample room is checked once for everyone', () => {
+  const checks = async (sha256: string) => {
+    const [r] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM ai_runs r JOIN files f ON f.id = ANY (r.input_file_ids)
+       WHERE f.sha256 = ${sha256} AND r.params @> '{"stage":"intake"}'::jsonb`;
+    return r!.n;
+  };
+
+  it('keeps the first answer for the sample itself, and asks again for another model', async () => {
+    const bytes = readFileSync(
+      join(__dirname, '../../web/public/wall-samples/living-arch-serene.jpg'),
+    );
+    for (const who of [ho, other]) {
+      const res = await check(who.token, await photo(who.token, bytes)).expect(200);
+      expect(RoomPhotoCheck.parse(res.body).result).toBe('ok');
+    }
+    expect(await checks(sha(bytes))).toBe(1);
+    await h.db.sql`UPDATE sample_room_readings SET model_id = 'an-older-model'`;
+    await check(ho.token, await photo(ho.token, bytes)).expect(200);
+    expect(await checks(sha(bytes))).toBe(2);
+  });
+
+  it("never keeps the answer of a member's own photo", async () => {
+    const bytes = bytesOf(INTAKE_FIXTURES.find((f) => f.name === 'ok')!.file);
+    const before = await checks(sha(bytes));
+    for (const who of [ho, other])
+      await check(who.token, await photo(who.token, bytes)).expect(200);
+    expect(await checks(sha(bytes))).toBe(before + 2);
+    expect(
+      await h.db.sql`SELECT 1 FROM sample_room_readings WHERE sha256 = ${sha(bytes)}`,
+    ).toHaveLength(0);
+  });
+});
+
 describe('ai_input uploads (D-TB-11)', () => {
   const ok = () => bytesOf(INTAKE_FIXTURES[0]!.file);
 

@@ -4,6 +4,7 @@ import {
   sceneFrom,
   unionRect,
   type Rect,
+  type Scene,
   type SceneElement,
 } from './index';
 import { cropOf, flipOf, opacityOf, pictureArea, pictureBox, pictureKey } from './crop';
@@ -41,6 +42,8 @@ const NAMED = ['ink', 'muted', 'accent', 'sage', 'clay', 'sand', 'sky', 'rose', 
 let P: CanvasPalette;
 const colour = (name: unknown, fallback: (typeof NAMED)[number]): string => {
   if (name === 'none') return 'none';
+  // MB-05: a recoloured item holds the palette's own hex.
+  if (typeof name === 'string' && /^#[0-9a-f]{6}$/i.test(name)) return name;
   return typeof name === 'string' && (NAMED as readonly string[]).includes(name)
     ? P[name as (typeof NAMED)[number]]
     : P[fallback];
@@ -100,6 +103,44 @@ const badge = (x: number, y: number) =>
   `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 1.35}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">Made with Tatva AI</text>` +
   `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 2.65}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">${AI_PICTURE_LEVEL_LABEL}</text></g>`;
 
+/**
+ * A picture's credit is written just below it. Where a frame would cut that line off (a picture that
+ * fills a template's place, or one at the foot of a page), it goes inside the picture's lower edge.
+ */
+export function creditInside(sc: Scene, id: string): boolean {
+  const e = sc.get(id);
+  if (!e) return false;
+  let foot = e.y + e.h + CAPTION * 1.25 + 4;
+  for (let p = e.parent_id ? sc.get(e.parent_id) : undefined; p;) {
+    if (p.type === 'frame' && p.props.clip !== false && foot > p.h) return true;
+    foot += p.y;
+    p = p.parent_id ? sc.get(p.parent_id) : undefined;
+  }
+  return false;
+}
+
+/** The whole credit on its own ground, on as many lines as it needs. */
+function creditOnPicture(text: string, { x, y, w, h }: Rect): string {
+  const lines = wrap(text, w - 12, CAPTION);
+  const tall = lines.length * CAPTION * 1.25 + 6;
+  const wide = Math.min(w, Math.max(...lines.map((l) => l.length)) * CAPTION * 0.6 + 12);
+  return (
+    `<rect x="${x}" y="${y + h - tall}" width="${wide}" height="${tall}" fill="${P.badgeBg}"/>` +
+    textBlock(lines, x + 6, y + h - tall, CAPTION, P.badgeFg)
+  );
+}
+
+/** MB-08: what a person took from a Tatva AI suggestion says so wherever the moodboard is drawn. */
+export const SUGGESTED_LABEL = 'Tatva AI suggestion';
+export const isSuggested = (e: { props: Record<string, unknown> }): boolean =>
+  e.props.suggested === 'tatva_ai';
+/** Under the "Made with Tatva AI" mark when an item has both. */
+export const suggestedTop = (e: { props: Record<string, unknown> }): number =>
+  e.props.made_with_ai === true ? CAPTION * 3.2 + 12 : 8;
+const suggestedMark = (x: number, y: number) =>
+  `<g><rect x="${x + 8}" y="${y}" width="${CAPTION * 10.2}" height="${CAPTION * 1.8}" rx="4" fill="${P.badgeBg}"/>` +
+  `<text x="${x + 8 + CAPTION * 0.6}" y="${y + CAPTION * 1.25}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">${SUGGESTED_LABEL}</text></g>`;
+
 /** SMC-04: what may fade (a picture, a shape, words), wrapped; marks and credits are drawn outside. */
 const faded = (p: Record<string, unknown>, svg: string): string => {
   const o = opacityOf(p);
@@ -137,6 +178,7 @@ function elementSvg(
   a: Rect,
   images: ReadonlyMap<string, string | null>,
   noText = false,
+  inside = false,
 ): string {
   const p = e.props;
   const { x, y, w, h } = a;
@@ -239,7 +281,7 @@ function elementSvg(
           colour('ink', 'ink'),
         ),
       );
-      if (typeof p.family === 'string')
+      if (typeof p.family === 'string' && p.family !== p.name)
         parts.push(
           textBlock(
             [p.family],
@@ -293,7 +335,11 @@ function elementSvg(
       }
       if (p.made_with_ai === true) parts.push(badge(x, y));
       if (typeof p.credit === 'string' && p.credit)
-        parts.push(textBlock([p.credit], x + 4, y + h, CAPTION, colour('muted', 'muted')));
+        parts.push(
+          inside
+            ? creditOnPicture(p.credit, a)
+            : textBlock([p.credit], x + 4, y + h, CAPTION, colour('muted', 'muted')),
+        );
       if (e.type === 'plan_snapshot' && typeof p.title === 'string')
         parts.push(
           textBlock([`Plan: ${p.title}`], x, y - CAPTION * 1.6, CAPTION, colour('muted', 'muted')),
@@ -303,6 +349,7 @@ function elementSvg(
     default:
       break;
   }
+  if (parts.length && isSuggested(e)) parts.push(suggestedMark(x, y + suggestedTop(e)));
   return parts.length ? `<g${rot}>${parts.join('')}</g>` : '';
 }
 
@@ -347,7 +394,7 @@ export function canvasSvg(
     if (!e || !a || !within(e.id) || !shown(e.id)) continue;
     if (a.x > rect.x + rect.w || a.y > rect.y + rect.h || a.x + a.w < rect.x || a.y + a.h < rect.y)
       continue;
-    body.push(elementSvg(e, a, opts.images, opts.noText === true));
+    body.push(elementSvg(e, a, opts.images, opts.noText === true, creditInside(sc, e.id)));
   }
   const W = Math.max(1, Math.round(rect.w * opts.scale));
   const H = Math.max(1, Math.round(rect.h * opts.scale));

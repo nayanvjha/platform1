@@ -114,6 +114,30 @@ describe('ResultActionRow', () => {
     onMoreLike: jest.fn(),
   });
 
+  it('"Shop the look" says why it waits while the picture is checked, in words and when read aloud', () => {
+    const row = (review: 'checking' | undefined) => (
+      <ResultActionRow
+        actions={actions()}
+        readOnly={false}
+        review={review}
+        saving={false}
+        moreLike={{ disabled: false, line: null }}
+        shop={{ onOpen: jest.fn() }}
+        {...handlers()}
+      />
+    );
+    const why = 'We are checking this picture. You can shop the look when the check is done.';
+    const view = render(row('checking'));
+    fireEvent.press(screen.getByTestId('ws-more'));
+    const shop = () => screen.getByTestId('ws-shop-look').props;
+    expect(screen.getByText(why)).toBeTruthy();
+    expect(shop().accessibilityHint).toBe(why);
+    expect(shop().accessibilityState).toMatchObject({ disabled: true });
+    view.rerender(row(undefined));
+    expect(screen.queryByText(why)).toBeNull();
+    expect(shop().accessibilityState).toMatchObject({ disabled: false });
+  });
+
   it('at most three main actions plus More; the rest only after More', () => {
     const h = handlers();
     render(

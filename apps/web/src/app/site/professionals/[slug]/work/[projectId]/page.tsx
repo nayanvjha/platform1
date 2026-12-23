@@ -4,13 +4,18 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { preload } from 'react-dom';
+import { HomeStoryFollow, HomeStoryProvider, PhotoAsk } from '@/components/community/HomeStory';
 import { firstName, PROFILE } from '@/components/public/copy';
 import { ActionBar, ActionCard } from '@/components/public/OpenInApp';
 import { SamplePill, VerifiedPill } from '@/components/public/ProfileHeader';
 import { ProjectGallery } from '@/components/public/ProjectGallery';
 import { Avatar } from '@/components/ui/Avatar';
+import { enquireHref } from '@/lib/enquiry-look';
+import { imagePath } from '@/lib/public-paths';
+import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 import { publicOrigin, storeLinks } from '@/lib/public-api';
-import { cspNonce, isDesktop, loadProject } from '@/lib/public-pages';
+import { DoneOnTatva } from '@/components/public/DoneOnTatva';
+import { cspNonce, isDesktop, loadProject, loadProof } from '@/lib/public-pages';
 import {
   NOT_AVAILABLE_TITLE,
   profilePath,
@@ -76,6 +81,12 @@ export default async function ProjectPage({ params }: Params) {
   if (read.kind === 'failed') throw new Error('project_unavailable');
   const p = read.data;
   if (p.professional.slug !== slug) permanentRedirect(projectPath(p.professional.slug, p.id));
+  const [proof, features, app] = await Promise.all([
+    loadProof(p.id),
+    siteFeatures(),
+    readAppFeatures(),
+  ]);
+  const ask = features.consultation && app?.flags.mvx_look_search?.state === 'on';
   const origin = publicOrigin();
   const nonce = await cspNonce();
   const desktop = await isDesktop();
@@ -95,7 +106,13 @@ export default async function ProjectPage({ params }: Params) {
     PROFILE.photos(p.images.length),
   ].filter((f): f is string => !!f);
 
-  return (
+  const lookHref = ask
+    ? (id: string) => enquireHref(p.professional.slug, { source: 'idea', portfolio_image_id: id })
+    : undefined;
+  // PT-09: Follow and the ask under each photo; with the switch off this page is as it was.
+  const story = features.communityFollows === true;
+
+  const page = (
     <article className={styles.page}>
       <script
         type="application/ld+json"
@@ -112,6 +129,7 @@ export default async function ProjectPage({ params }: Params) {
                 <li key={f}>{f}</li>
               ))}
             </ul>
+            <DoneOnTatva proof={proof} />
             {p.ai_edited ? (
               <p className={styles.ai}>
                 <Icon name="status-info" size={16} />
@@ -119,6 +137,7 @@ export default async function ProjectPage({ params }: Params) {
               </p>
             ) : null}
             {p.description ? <p className={`${styles.prose} t-body-lg`}>{p.description}</p> : null}
+            {story ? <HomeStoryFollow /> : null}
           </header>
           <div className={styles.sideCard}>
             <ActionCard
@@ -131,7 +150,22 @@ export default async function ProjectPage({ params }: Params) {
           </div>
         </div>
         <div className={styles.main}>
-          <ProjectGallery images={images} title={p.title} signedFirst />
+          <ProjectGallery
+            images={images}
+            title={p.title}
+            signedFirst
+            askHref={lookHref}
+            under={
+              story
+                ? (img, alt) => (
+                    <PhotoAsk
+                      image={{ id: img.id, alt, src: imagePath(img.file_id, 'thumb') }}
+                      lookHref={lookHref?.(img.id)}
+                    />
+                  )
+                : undefined
+            }
+          />
           <Link href={profilePath(p.professional.slug)} className={styles.strip}>
             <Avatar name={name} size={40} decorative />
             <span className={styles.stripText}>
@@ -145,5 +179,16 @@ export default async function ProjectPage({ params }: Params) {
       </div>
       {desktop ? null : <ActionBar href={open} firstName={first} />}
     </article>
+  );
+  return story ? (
+    <HomeStoryProvider
+      projectId={p.id}
+      consult={features.consultation === true}
+      answersPublic={features.photoAnswersPublic === true}
+    >
+      {page}
+    </HomeStoryProvider>
+  ) : (
+    page
   );
 }

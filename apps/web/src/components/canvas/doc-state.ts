@@ -186,6 +186,9 @@ export const liveSaveWords = (unsynced: number): string => (unsynced > 0 ? 'Savi
 export const PICTURE_GONE =
   'That picture is no longer available. Its owner removed it, so it was not brought back.';
 
+/** MB-04: a change to an item somebody locked in the meantime. */
+export const ITEM_LOCKED = 'Someone locked that item, so your change to it was not kept.';
+
 /** The words for the save state (002 spec 7.4). */
 export const SAVE_WORDS: Record<DocState['status'], string> = {
   saved: 'Saved',

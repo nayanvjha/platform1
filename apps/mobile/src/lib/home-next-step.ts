@@ -2,6 +2,7 @@ import { HomeNextStepResponse, type HomeNextStep } from '@tatva/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, NetworkError } from './api';
 import { dropCache, readCache, writeCache } from './offline-cache';
+import { jobHref } from './project-routes';
 
 const enc = encodeURIComponent;
 
@@ -20,6 +21,18 @@ export const nextStepApi = {
     }),
 };
 
+/**
+ * Where a step opens. The server still writes a job as `/projects/<id>`, an address that opens
+ * portfolio work while `mvx_project_words` is off, so the job's own page is opened directly.
+ */
+export function nextStepHref(step: HomeNextStep): string {
+  if (step.id === 'see_progress' || step.id === 'compare_quotes') {
+    const job = /^\/projects\/([^/?]+)$/.exec(step.action.route)?.[1];
+    if (job) return jobHref(decodeURIComponent(job));
+  }
+  return step.action.route;
+}
+
 export type NextStepLoad =
   | { kind: 'loading' }
   /** The switch is off, or the project is gone: the card draws nothing. */
@@ -33,8 +46,9 @@ const cacheKey = (projectId: string) => `home-next-step-${projectId}`;
  * UX-04 FR-7: the member's next step for one project. A good read is kept on the phone; with no
  * connection the last one is shown with when it was saved. A 404 means the switch is off (or the
  * project is not the member's), so the card is simply absent.
+ * A new `stamp` reads it again, keeping the step shown until the answer comes.
  */
-export function useHomeNextStep(projectId: string | null, enabled: boolean) {
+export function useHomeNextStep(projectId: string | null, enabled: boolean, stamp = '') {
   const [load, setLoad] = useState<NextStepLoad>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -71,7 +85,7 @@ export function useHomeNextStep(projectId: string | null, enabled: boolean) {
     return () => {
       live = false;
     };
-  }, [projectId, enabled, attempt]);
+  }, [projectId, enabled, attempt, stamp]);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   /** "Not now": hides the step for 24 hours and shows the next lower one. */
   const dismiss = useCallback(

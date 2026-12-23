@@ -194,6 +194,25 @@ describe('push deep links (D-P11-14)', () => {
     // BF-151: a home plan opens the read-only viewer; the sheet flag is not a push link.
     expect(m.routeForLink(`/plans/${id}`)).toBe('/plans/[id]');
     expect(m.routeForLink(`/plans/${id}/edit`)).toBeNull();
+    // MB-07: a moodboard, and a comment on it.
+    expect(m.routeForLink(`/canvas/${id}`)).toBe('/canvas/[id]');
+    expect(m.routeForLink(`/canvas/${id}?thread=${id}`)).toBe('/canvas/[id]');
+    expect(m.routeForLink(`/canvas/${id}?next=https://example.com`)).toBeNull();
+    expect(m.routeForLink(`/plans/${id}?sheet=1`)).toBeNull();
     expect(m.routeForLink(null)).toBeNull();
+  });
+});
+
+describe('UX-07 job words', () => {
+  it('says job on the record pushes only while the switch is on', () => {
+    for (const code of ['NTF-71', 'NTF-73', 'NTF-74', 'NTF-75']) {
+      const off = pushCopy({ code })!;
+      const on = pushCopy({ code, jobWords: true })!;
+      expect(`${off.title} ${off.body}`).toMatch(/project/);
+      expect(`${on.title} ${on.body}`).toMatch(/job/);
+      expect(`${on.title} ${on.body}`).not.toMatch(/project/);
+      expect(pushCopyProblems(on)).toEqual([]);
+    }
+    expect(pushCopy({ code: 'NTF-41', jobWords: true })).toEqual(pushCopy({ code: 'NTF-41' }));
   });
 });

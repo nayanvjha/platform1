@@ -8,6 +8,7 @@ import {
   editWords,
   explainFinding,
   explainRoom,
+  findingsShown,
   findingForWhyQuestion,
   isVastuOutcomeQuestion,
   isWhyQuestion,
@@ -18,6 +19,7 @@ import {
   VASTU_NO_DIRECTION_TEXT,
   VASTU_VIEW_COPY,
   vastuSectionView,
+  isUnscaled,
 } from '@tatva/design';
 import { fill, HONESTY_LABELS, PLAN_APP, type PhoneHonestyLabel } from '@/components/plans/copy';
 import { roomProvenance } from './plan-view-model';
@@ -63,6 +65,8 @@ export interface PhoneQuestionContext {
   units: SimpleUnits;
   /** The room tapped on the plan or in the room list ("this room"). */
   selectedRoomId?: string | null;
+  /** PS-02: with the switch on, an unscaled plan's sizes are not answered. */
+  scaleGate?: boolean;
 }
 
 const READER = HONESTY_LABELS.ruleReader;
@@ -157,6 +161,8 @@ function sizeAnswer(ctx: PhoneQuestionContext, roomId: string): PhoneAnswer {
   const g = analysePlan(ctx.plan, room.level_id).rooms.find((r) => r.room.id === roomId);
   if (!g?.polygon)
     return answer('room_size', `${room.name}: ${PLAN_APP.roomOpen}.`, READER, [roomId]);
+  if (ctx.scaleGate && isUnscaled(ctx.plan, room.level_id))
+    return answer('room_size', `${room.name}: ${PLAN_APP.roomUnscaled}`, READER, [roomId]);
   const xs = g.polygon.map((p) => p.x);
   const ys = g.polygon.map((p) => p.y);
   const size = roomSize(
@@ -199,7 +205,11 @@ function vastuAnswer(ctx: PhoneQuestionContext, pick: RoomPick): PhoneAnswer {
 }
 
 /** One question in, one answer out. Never throws; never changes `ctx.plan`. */
-export function answerPlanQuestion(input: string, ctx: PhoneQuestionContext): PhoneAnswer {
+export function answerPlanQuestion(input: string, asked: PhoneQuestionContext): PhoneAnswer {
+  const ctx: PhoneQuestionContext = {
+    ...asked,
+    findings: findingsShown(asked.plan, asked.findings, asked.scaleGate === true),
+  };
   const text = input.slice(0, EDIT_TEXT_MAX).trim();
   if (!text) return notUnderstood(ctx);
   try {
@@ -253,7 +263,9 @@ function read(text: string, ctx: PhoneQuestionContext): PhoneAnswer {
     if (pick) {
       const r = pickOrSay(pick, 'explain_room');
       if (typeof r !== 'string') return r;
-      const ex = explainRoom(ctx.plan, r, ctx.units, ctx.findings);
+      const ex = explainRoom(ctx.plan, r, ctx.units, ctx.findings, {
+        scaleGate: ctx.scaleGate === true,
+      });
       if (ex) return answer('explain_room', ex.text, ex.label, [r]);
     }
   }

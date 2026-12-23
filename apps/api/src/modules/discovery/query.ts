@@ -1,4 +1,10 @@
-import { professionalCompleteSql, professionalPublicSql } from '@tatva/db';
+import { DIRECTORY_RATING_MIN_REVIEWS } from '@tatva/contracts';
+import {
+  cardMedianReplySql,
+  professionalCompleteSql,
+  professionalPublicSql,
+  projectPublicSql,
+} from '@tatva/db';
 import type { PendingQuery, Row, Sql } from 'postgres';
 import type { CursorPosition } from '../../common/pagination/cursor';
 
@@ -41,10 +47,52 @@ export interface DiscoveryFilter {
    * (`professionalCompleteSql`). Absent or false keeps the old scope.
    */
   completeOnly?: boolean;
+  /** INT-03: only professionals who work in an area of this city. */
+  citySlug?: string | null;
+  /**
+   * HZ-06 directory v2 hard filters (`POST /professionals/directory` only). They exclude and never
+   * rank; absent keeps the old scope, so the older routes are unchanged.
+   */
+  v2?: DirectoryFilterV2;
+}
+
+export interface DirectoryFilterV2 {
+  budgetBand: string | null;
+  languages: readonly string[];
+  styleIds: readonly string[];
+  /** Seconds; only profiles whose card shows a median (10 or more measured replies). */
+  respondsWithinS: number | null;
+  pincode: string | null;
+  /** Null while reviews are off or not asked. */
+  minRating: number | null;
+  includeNew: boolean;
+  /**
+   * "Match my saved ideas": the member whose own saves order profiles inside the same trade tier
+   * and text score. It never adds or removes anyone. Null keeps the published four keys.
+   */
+  matchUserId: string | null;
 }
 
 export interface Position extends CursorPosition {
-  k: [number, number, number, number];
+  k: number[];
+}
+
+/**
+ * The member's saved ideas (board items on their own boards) whose project shares a style with one
+ * of this professional's public projects. `pr` and `u` are the outer professional and user.
+ */
+export function savedMatchSql(sql: Sql, userId: string): Fragment {
+  return sql`
+    (SELECT count(DISTINCT bi.id)::int
+       FROM boards b
+       JOIN board_items bi ON bi.board_id = b.id AND bi.kind = 'idea'
+       JOIN portfolio_images si ON si.id = bi.portfolio_image_id
+       JOIN portfolio_project_styles saved ON saved.project_id = si.project_id
+      WHERE b.owner_user_id = ${userId}::uuid AND b.deleted_at IS NULL
+        AND saved.style_id IN (
+          SELECT own.style_id FROM portfolio_project_styles own
+            JOIN portfolio_projects mpp ON mpp.id = own.project_id
+           WHERE mpp.professional_id = pr.id AND ${sql.unsafe(projectPublicSql('mpp', 'pr', 'u'))}))`;
 }
 
 type Fragment = PendingQuery<Row[]>;
@@ -87,8 +135,11 @@ export async function setTextThresholds(sql: Sql, text: TextMatch): Promise<void
                    set_config('pg_trgm.similarity_threshold', ${String(text.similarity)}, true)`;
 }
 
-/** The rows the filter selects, with their sort keys (k0 to k3). */
-function scoped(sql: Sql, f: DiscoveryFilter): Fragment {
+/**
+ * The rows the filter selects, with their sort keys (k0 to k3). INT-03 orders the same scope its
+ * own way, so "who may appear" has one definition.
+ */
+export function scoped(sql: Sql, f: DiscoveryFilter): Fragment {
   const holds = (category: Fragment) => sql`(
     pr.primary_category_id = ${category}
     OR EXISTS (SELECT 1 FROM professional_categories hc
@@ -111,8 +162,10 @@ function scoped(sql: Sql, f: DiscoveryFilter): Fragment {
                     ON pl.locality_id = m.id AND pl.professional_id = pr.id), 0))`
     : sql`0`;
   const textFilter = t ? sql`AND pr.id IN (SELECT id FROM cand)` : sql``;
+  const matchUser = f.v2?.matchUserId;
   return sql`
     SELECT pr.id,
+           ${matchUser ? sql`(-${savedMatchSql(sql, matchUser)})` : sql`0`}::int AS km,
            ${tier}::int AS k0,
            (-(${score}))::float8 AS k1,
            cardinality(pr.profile_missing_items)::int AS k2,
@@ -132,6 +185,15 @@ function scoped(sql: Sql, f: DiscoveryFilter): Fragment {
       }
       ${f.yearsMin === null ? sql`` : sql`AND pr.years_experience >= ${f.yearsMin}`}
       ${
+        f.citySlug
+          ? sql`AND EXISTS (SELECT 1 FROM professional_localities cl
+                              JOIN localities loc ON loc.id = cl.locality_id
+                             WHERE cl.professional_id = pr.id AND loc.active
+                               AND loc.city_slug = ${f.citySlug})`
+          : sql``
+      }
+      ${f.v2 ? v2Filters(sql, f.v2) : sql``}
+      ${
         f.viewerId
           ? sql`AND NOT EXISTS (SELECT 1 FROM blocks bk_a WHERE bk_a.blocker_user_id = ${f.viewerId}::uuid
                                                          AND bk_a.blocked_user_id = pr.user_id)
@@ -140,6 +202,47 @@ function scoped(sql: Sql, f: DiscoveryFilter): Fragment {
           : sql``
       }
       ${textFilter}`;
+}
+
+/** HZ-06 hard filters: each one present narrows the scope; none of them changes the order. */
+function v2Filters(sql: Sql, v: DirectoryFilterV2): Fragment {
+  return sql`
+      ${v.budgetBand === null ? sql`` : sql`AND ${v.budgetBand}::text = ANY(pr.budget_bands)`}
+      ${v.languages.length === 0 ? sql`` : sql`AND pr.languages && ${v.languages as string[]}::text[]`}
+      ${
+        v.styleIds.length === 0
+          ? sql``
+          : sql`AND EXISTS (SELECT 1 FROM professional_styles fs
+                            WHERE fs.professional_id = pr.id
+                              AND fs.style_id = ANY(${v.styleIds as string[]}::uuid[]))`
+      }
+      ${
+        v.respondsWithinS === null
+          ? sql``
+          : // HZ-10: the same figure the card shows; no figure, no match.
+            sql`AND (${sql.unsafe(cardMedianReplySql('pr'))}) <= ${v.respondsWithinS}`
+      }
+      ${
+        v.pincode === null
+          ? sql``
+          : sql`AND EXISTS (SELECT 1 FROM professional_pincodes fp
+                            WHERE fp.professional_id = pr.id AND fp.pincode = ${v.pincode})`
+      }
+      ${
+        v.minRating === null
+          ? sql``
+          : sql`AND (EXISTS (SELECT 1 FROM professional_review_stats fr
+                              WHERE fr.professional_id = pr.id
+                                AND fr.review_count >= ${DIRECTORY_RATING_MIN_REVIEWS}
+                                AND fr.rating_avg >= ${v.minRating}::numeric)
+                ${
+                  v.includeNew
+                    ? sql`OR NOT EXISTS (SELECT 1 FROM professional_review_stats fn
+                                          WHERE fn.professional_id = pr.id
+                                            AND fn.review_count >= ${DIRECTORY_RATING_MIN_REVIEWS})`
+                    : sql``
+                })`
+      }`;
 }
 
 function withText(sql: Sql, f: DiscoveryFilter, body: Fragment): Fragment {
@@ -157,24 +260,39 @@ export async function pagePositions(
   after: CursorPosition | null,
   limit: number,
 ): Promise<{ positions: Position[]; total: number | null }> {
-  const continueAfter = after
-    ? sql`WHERE (t.k0, t.k1, t.k2, t.k3, t.id) >
-            (${after.k[0] as number}::int, ${after.k[1] as number}::float8,
-             ${after.k[2] as number}::int, ${after.k[3] as number}::float8, ${after.id}::uuid)`
-    : sql``;
+  // With saved matching the cursor carries the fifth key, placed after trade tier and text score.
+  const matching = !!f.v2?.matchUserId;
+  const order = matching
+    ? sql`t.k0, t.k1, t.km, t.k2, t.k3, t.id`
+    : sql`t.k0, t.k1, t.k2, t.k3, t.id`;
+  const k = (i: number) => after!.k[i] as number;
+  const continueAfter = !after
+    ? sql``
+    : matching
+      ? sql`WHERE (${order}) >
+              (${k(0)}::int, ${k(1)}::float8, ${k(4)}::int, ${k(2)}::int, ${k(3)}::float8,
+               ${after.id}::uuid)`
+      : sql`WHERE (${order}) >
+              (${k(0)}::int, ${k(1)}::float8, ${k(2)}::int, ${k(3)}::float8, ${after.id}::uuid)`;
   const total = after ? sql`NULL::int` : sql`(count(*) OVER ())::int`;
   const rows = await withText(
     sql,
     f,
-    sql`SELECT t.id, t.k0, t.k1, t.k2, t.k3, ${total} AS total FROM (${scoped(sql, f)}) t
+    sql`SELECT t.id, t.k0, t.k1, t.km, t.k2, t.k3, ${total} AS total FROM (${scoped(sql, f)}) t
         ${continueAfter}
-        ORDER BY t.k0, t.k1, t.k2, t.k3, t.id
+        ORDER BY ${order}
         LIMIT ${limit + 1}`,
   );
   return {
     positions: rows.map((r) => ({
       id: r.id as string,
-      k: [Number(r.k0), Number(r.k1), Number(r.k2), Number(r.k3)],
+      k: [
+        Number(r.k0),
+        Number(r.k1),
+        Number(r.k2),
+        Number(r.k3),
+        ...(matching ? [Number(r.km)] : []),
+      ],
     })),
     total: after ? null : rows.length > 0 ? Number(rows[0]!.total) : 0,
   };

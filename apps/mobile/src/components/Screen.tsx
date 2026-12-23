@@ -22,6 +22,7 @@ export function Screen({
   banner,
   refreshing,
   onRefresh,
+  refreshDisabled = false,
 }: {
   title: string;
   /** H-10 sets its greeting in display type (70.1); every other root screen keeps title-1. */
@@ -34,6 +35,13 @@ export function Screen({
   /** Pull to refresh (H-30). */
   refreshing?: boolean;
   onRefresh?: () => void;
+  /**
+   * UX-03: turns pull to refresh off for a while (offline) without taking the control away. On
+   * Android React Native wraps the scroll view in the refresh control, so passing `onRefresh` only
+   * while online rebuilt the whole page when the connection dropped: back to the top, typed text
+   * gone. Keep `onRefresh` constant and use this instead.
+   */
+  refreshDisabled?: boolean;
 }) {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
@@ -45,8 +53,10 @@ export function Screen({
         refreshControl={
           onRefresh ? (
             <RefreshControl
-              refreshing={refreshing ?? false}
-              onRefresh={onRefresh}
+              // `enabled` stops the pull on Android; iOS ignores it, so the pull does nothing there.
+              enabled={!refreshDisabled}
+              refreshing={!refreshDisabled && (refreshing ?? false)}
+              onRefresh={refreshDisabled ? undefined : onRefresh}
               tintColor={color.textSecondary}
             />
           ) : undefined

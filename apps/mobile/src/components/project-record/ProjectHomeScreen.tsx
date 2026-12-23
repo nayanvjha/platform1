@@ -1,6 +1,7 @@
 import { JobReviewCard } from '@/components/reviews/JobReviewCard';
 import {
   FORMER_PROFESSIONAL_NAME,
+  QUOTE_WORDS,
   REASON_MAX,
   REASON_MIN,
   type DesignProjectSummary,
@@ -34,6 +35,7 @@ import { color, size, space } from '@/theme';
 import { ACTIVITY } from './activity-copy';
 import { APPROVALS } from './approvals-copy';
 import { EDITOR, HEAD, HOME_SCREEN, START } from './copy';
+import { useRecordCopy } from './job-words-copy';
 import { HANDOVER } from './handover-copy';
 import { issueApi } from './issue-api';
 import { rememberJobHeader } from './job-header-cache';
@@ -41,6 +43,9 @@ import { ISSUE } from './issue-copy';
 import { milestoneApi } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
 import { dayOf, LinesCard, ProjectHead, projectPill, VersionRow } from './parts';
+import { jobHref, projectHref } from '@/lib/project-routes';
+import { jobWords, useJobProject, useProjectWords } from '@/lib/project-words';
+import { JobBreadcrumb } from './JobBreadcrumb';
 
 type Load =
   | { kind: 'loading' }
@@ -85,6 +90,7 @@ export function ProjectHomeScreen({
   /** The job tab strip's Files tab opens the overview on Files (R-01). */
   initialTab?: 'estimate' | 'files';
 }) {
+  const copy = useRecordCopy();
   const offline = useIsOffline();
   const toast = useToast();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -192,12 +198,17 @@ export function ProjectHomeScreen({
     };
   }, [id, confirms, attempt]);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/messages'));
+  const words = useProjectWords();
+  const homeId = useJobProject(id, words && load.kind === 'ready');
+  const barTitle = words ? jobWords().title : HOME_SCREEN.title;
+  // UX-07: a Job opened from a push goes back to its Project, then to the Projects tab.
+  const back = () =>
+    router.canGoBack() ? router.back() : router.replace(homeId ? projectHref(homeId) : '/messages');
 
   if (load.kind === 'loading') {
     return (
       <SafeAreaView style={styles.safe}>
-        <AppBar variant="back" title={HOME_SCREEN.title} onBack={back} />
+        <AppBar variant="back" title={barTitle} onBack={back} />
         <View style={styles.pad}>
           <Skeleton preset="lines" lines={6} />
         </View>
@@ -208,12 +219,12 @@ export function ProjectHomeScreen({
     const notFound = load.problem.kind === 'not_found';
     return (
       <SafeAreaView style={styles.safe}>
-        <AppBar variant="back" title={HOME_SCREEN.title} onBack={back} />
+        <AppBar variant="back" title={barTitle} onBack={back} />
         <View style={styles.center}>
           {notFound ? (
             <ErrorState
               variant="not-available"
-              title={HOME_SCREEN.notFoundTitle}
+              title={copy.HOME_SCREEN.notFoundTitle}
               message={HOME_SCREEN.notFoundBody}
               action={
                 <Button
@@ -226,7 +237,7 @@ export function ProjectHomeScreen({
             />
           ) : (
             <ErrorState
-              title={HOME_SCREEN.failedTitle}
+              title={copy.HOME_SCREEN.failedTitle}
               message={HOME_SCREEN.failedBody}
               onRetry={reload}
             />
@@ -256,12 +267,19 @@ export function ProjectHomeScreen({
   const draft = ests.find((e) => e.status === 'draft') ?? null;
   const go = (href: string) => router.push(href);
   const openVersion = (e: EstimateSummary) => {
-    if (e.status === 'draft') return go(`/record/${p.id}/edit`);
+    if (e.status === 'draft') return go(jobHref(p.id, ['edit']));
     if (!pro && e.status === 'sent' && p.needs_me.includes('review_change'))
-      return go(`/record/${p.id}/changes/${e.version}`);
-    return go(`/record/${p.id}/estimate/${e.version}`);
+      return go(jobHref(p.id, ['changes', e.version]));
+    return go(jobHref(p.id, ['estimate', e.version]));
   };
 
+  /** The agreed version stands at what was agreed, the fee chosen included. */
+  const agreedFee = (e: EstimateSummary) =>
+    e.status === 'accepted' && e.version === p.accepted_estimate_version
+      ? (p.accepted_total_paise ?? null)
+      : null;
+  const totalOf = (e: EstimateSummary) => agreedFee(e) ?? e.total_paise;
+  const feeOpen = (e: EstimateSummary) => !!e.fee_options && agreedFee(e) === null;
   const captionOf = (e: EstimateSummary): string => {
     const day = dayOf(e.sent_at);
     switch (e.status) {
@@ -295,9 +313,9 @@ export function ProjectHomeScreen({
   if (agreed && !lead.includes(agreed)) lead.push(agreed);
   const earlier = ests.filter((e) => !lead.includes(e));
 
-  const needs = needsStrip(p, first, current, go);
+  const needs = needsStrip(copy, p, first, current, go);
   const menuItems = writable
-    ? [{ label: HOME_SCREEN.cancelMenu, destructive: true, onPress: () => setSheet('cancel') }]
+    ? [{ label: copy.HOME_SCREEN.cancelMenu, destructive: true, onPress: () => setSheet('cancel') }]
     : [];
   const linkedDesign = p.design
     ? (designs?.find((d) => d.id === p.design!.design_project_id) ?? null)
@@ -308,24 +326,27 @@ export function ProjectHomeScreen({
       {lead.length === 0 ? (
         <EmptyState
           icon="file-edit"
-          title={HOME_SCREEN.noEstimate}
-          body={HOME_SCREEN.noEstimateBody(first)}
+          title={copy.HOME_SCREEN.noEstimate}
+          body={copy.HOME_SCREEN.noEstimateBody(first)}
         />
       ) : (
-        lead.map((e) => (
-          <LinesCard key={e.version}>
+        <LinesCard>
+          {lead.map((e, i) => (
             <VersionRow
-              label={HOME_SCREEN.estimateVersion(e.version)}
-              total={e.total_paise}
-              caption={captionOf(e)}
+              key={e.version}
+              first={i === 0}
+              label={copy.HOME_SCREEN.estimateVersion(e.version)}
+              total={totalOf(e)}
+              plus={feeOpen(e)}
+              caption={feeOpen(e) ? `${captionOf(e)}. ${QUOTE_WORDS.plusFee}` : captionOf(e)}
               onPress={() => openVersion(e)}
             />
-          </LinesCard>
-        ))
+          ))}
+        </LinesCard>
       )}
       {earlier.length > 0 ? (
         <View style={styles.earlier}>
-          <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
+          <Text variant="title3" accessibilityRole="header">
             {HOME_SCREEN.earlier}
           </Text>
           <LinesCard>
@@ -333,9 +354,10 @@ export function ProjectHomeScreen({
               <VersionRow
                 key={e.version}
                 first={i === 0}
-                label={HOME_SCREEN.estimateVersion(e.version)}
-                total={e.total_paise}
-                caption={captionOf(e)}
+                label={copy.HOME_SCREEN.estimateVersion(e.version)}
+                total={totalOf(e)}
+                plus={feeOpen(e)}
+                caption={feeOpen(e) ? `${captionOf(e)}. ${QUOTE_WORDS.plusFee}` : captionOf(e)}
                 onPress={() => openVersion(e)}
               />
             ))}
@@ -348,7 +370,7 @@ export function ProjectHomeScreen({
             icon="checklist"
             title={MILESTONE.title}
             supporting={MILESTONE.openSub}
-            onPress={() => go(`/record/${p.id}/milestones`)}
+            onPress={() => go(jobHref(p.id, ['milestones']))}
             testID="milestones-row"
           />
         ) : null}
@@ -357,7 +379,7 @@ export function ProjectHomeScreen({
             icon="repair"
             title={ISSUE.open}
             supporting={ISSUE.openSub}
-            onPress={() => go(`/record/${p.id}/issues`)}
+            onPress={() => go(jobHref(p.id, ['issues']))}
             testID="issues-row"
           />
         ) : null}
@@ -373,15 +395,15 @@ export function ProjectHomeScreen({
                   : HANDOVER.rowSub.activeHome
                 : HANDOVER.rowSub[p.status]
             }
-            onPress={() => go(`/record/${p.id}/handover`)}
+            onPress={() => go(jobHref(p.id, ['handover']))}
             testID="handover-row"
           />
         ) : null}
         <ListRow
           icon="history"
           title={ACTIVITY.open}
-          supporting={ACTIVITY.openSub}
-          onPress={() => go(`/record/${p.id}/activity`)}
+          supporting={copy.ACTIVITY.openSub}
+          onPress={() => go(jobHref(p.id, ['activity']))}
           testID="activity-row"
         />
         {/* Design parity P2.17 (073): what waits for a decision across every project. */}
@@ -435,7 +457,7 @@ export function ProjectHomeScreen({
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <AppBar
         variant="back"
-        title={HOME_SCREEN.title}
+        title={barTitle}
         onBack={back}
         actions={
           menuItems.length > 0
@@ -444,17 +466,30 @@ export function ProjectHomeScreen({
         }
       />
       <ScrollView contentContainerStyle={styles.scroll}>
+        {words ? (
+          <JobBreadcrumb
+            owner={!pro}
+            projectName={p.home_project_name}
+            projectId={homeId}
+            counterpart={name}
+          />
+        ) : null}
         <ProjectHead
           title={p.title}
           seat={seat}
           name={name}
+          showName={!words}
           first={first}
           pill={projectPill(p)}
           meta={headMeta(p)}
         />
         {p.frozen ? (
           <View style={styles.block}>
-            <Banner tone="neutral" title={HOME_SCREEN.frozen} message={HOME_SCREEN.frozenBody} />
+            <Banner
+              tone="neutral"
+              title={HOME_SCREEN.frozen}
+              message={copy.HOME_SCREEN.frozenBody}
+            />
           </View>
         ) : null}
         {p.status === 'closed' ? (
@@ -471,7 +506,7 @@ export function ProjectHomeScreen({
                   variant="secondary"
                   size="sm"
                   fullWidth={false}
-                  onPress={() => go(`/record/${p.id}/handover`)}
+                  onPress={() => go(jobHref(p.id, ['handover']))}
                   testID="closed-download"
                 />
               }
@@ -482,7 +517,7 @@ export function ProjectHomeScreen({
           <View style={styles.block}>
             <Banner
               tone="neutral"
-              title={HOME_SCREEN.cancelledTitle}
+              title={copy.HOME_SCREEN.cancelledTitle}
               message={
                 p.cancel_code === 'account_closed' || p.cancel_code === null
                   ? HOME_SCREEN.cancelledReason(HOME_SCREEN.cancelledAccountClosed)
@@ -511,7 +546,7 @@ export function ProjectHomeScreen({
                   variant="secondary"
                   size="sm"
                   fullWidth={false}
-                  onPress={() => go(`/record/${p.id}/milestones/${toConfirm.id}`)}
+                  onPress={() => go(jobHref(p.id, ['milestones', toConfirm.id]))}
                 />
               }
             />
@@ -530,7 +565,7 @@ export function ProjectHomeScreen({
                   variant="secondary"
                   size="sm"
                   fullWidth={false}
-                  onPress={() => go(`/record/${p.id}/issues`)}
+                  onPress={() => go(jobHref(p.id, ['issues']))}
                 />
               }
             />
@@ -559,7 +594,7 @@ export function ProjectHomeScreen({
                   variant="secondary"
                   size="sm"
                   fullWidth={false}
-                  onPress={() => go(`/record/${p.id}/handover`)}
+                  onPress={() => go(jobHref(p.id, ['handover']))}
                   testID="needs-handover-open"
                 />
               }
@@ -586,7 +621,7 @@ export function ProjectHomeScreen({
         <View style={styles.block}>
           <Tabs
             tabs={[
-              { key: 'estimate', label: HOME_SCREEN.tabs.estimate },
+              { key: 'estimate', label: copy.HOME_SCREEN.tabs.estimate },
               { key: 'files', label: HOME_SCREEN.tabs.files },
             ]}
             value={tab}
@@ -608,8 +643,8 @@ export function ProjectHomeScreen({
       {pro && writable ? (
         <View style={styles.footer}>
           <Button
-            label={current ? HOME_SCREEN.editEstimate : HOME_SCREEN.writeEstimate}
-            onPress={() => go(`/record/${p.id}/edit`)}
+            label={current ? copy.HOME_SCREEN.editEstimate : copy.HOME_SCREEN.writeEstimate}
+            onPress={() => go(jobHref(p.id, ['edit']))}
           />
         </View>
       ) : null}
@@ -650,6 +685,7 @@ export function ProjectHomeScreen({
 
 /** The "Needs you" strip: only what waits on the viewer. */
 function needsStrip(
+  copy: ReturnType<typeof useRecordCopy>,
   p: Project,
   first: string,
   current: EstimateSummary | null,
@@ -660,15 +696,17 @@ function needsStrip(
       <Banner
         tone="warning"
         icon="file-edit"
-        title={HOME_SCREEN.needsChangeTitle(first)}
-        message={HOME_SCREEN.needsChangeBody(inr(current.total_paise))}
+        title={copy.HOME_SCREEN.needsChangeTitle(first)}
+        message={(current.fee_options
+          ? HOME_SCREEN.needsChangeFeeBody
+          : HOME_SCREEN.needsChangeBody)(inr(current.total_paise))}
         action={
           <Button
             label={HOME_SCREEN.seeChanges}
             variant="secondary"
             size="sm"
             fullWidth={false}
-            onPress={() => go(`/record/${p.id}/changes/${current.version}`)}
+            onPress={() => go(jobHref(p.id, ['changes', current.version]))}
           />
         }
       />
@@ -679,15 +717,15 @@ function needsStrip(
       <Banner
         tone="info"
         icon="file-edit"
-        title={HOME_SCREEN.needsEstimateTitle}
+        title={copy.HOME_SCREEN.needsEstimateTitle}
         message={HOME_SCREEN.needsEstimateBody(current.version, first, dayOf(current.sent_at))}
         action={
           <Button
-            label={HOME_SCREEN.reviewEstimate}
+            label={copy.HOME_SCREEN.reviewEstimate}
             variant="secondary"
             size="sm"
             fullWidth={false}
-            onPress={() => go(`/record/${p.id}/estimate/${current.version}`)}
+            onPress={() => go(jobHref(p.id, ['estimate', current.version]))}
           />
         }
       />
@@ -699,15 +737,19 @@ function needsStrip(
       <Banner
         tone="info"
         icon="file-edit"
-        title={declined ? HOME_SCREEN.needsSendDeclinedTitle(first) : HOME_SCREEN.needsSendTitle}
-        message={declined ? HOME_SCREEN.needsSendDeclinedBody : HOME_SCREEN.needsSendBody(first)}
+        title={
+          declined ? HOME_SCREEN.needsSendDeclinedTitle(first) : copy.HOME_SCREEN.needsSendTitle
+        }
+        message={
+          declined ? copy.HOME_SCREEN.needsSendDeclinedBody : HOME_SCREEN.needsSendBody(first)
+        }
         action={
           <Button
-            label={declined ? HOME_SCREEN.editEstimate : HOME_SCREEN.writeEstimate}
+            label={declined ? copy.HOME_SCREEN.editEstimate : copy.HOME_SCREEN.writeEstimate}
             variant="secondary"
             size="sm"
             fullWidth={false}
-            onPress={() => go(`/record/${p.id}/edit`)}
+            onPress={() => go(jobHref(p.id, ['edit']))}
           />
         }
       />
@@ -732,6 +774,7 @@ function CancelSheet({
   onClose: () => void;
   onDone: (p: Project) => void;
 }) {
+  const copy = useRecordCopy();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -760,12 +803,12 @@ function CancelSheet({
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title={HOME_SCREEN.cancelTitle}
+      title={copy.HOME_SCREEN.cancelTitle}
       dismissible={!busy}
       footer={
         <View style={styles.sheetFoot}>
           <Button
-            label={HOME_SCREEN.cancelConfirm}
+            label={copy.HOME_SCREEN.cancelConfirm}
             variant="destructive-confirm"
             loading={busy}
             disabled={offline}
@@ -773,7 +816,7 @@ function CancelSheet({
             testID="cancel-confirm"
           />
           <Button
-            label={HOME_SCREEN.cancelKeep}
+            label={copy.HOME_SCREEN.cancelKeep}
             variant="secondary"
             disabled={busy}
             onPress={onClose}
@@ -782,7 +825,7 @@ function CancelSheet({
       }
     >
       <View style={styles.sheetBody}>
-        <Text variant="body">{HOME_SCREEN.cancelBodyHome(first)}</Text>
+        <Text variant="body">{copy.HOME_SCREEN.cancelBodyHome(first)}</Text>
         <TextField
           label={HOME_SCREEN.cancelReason}
           value={reason}
@@ -791,7 +834,9 @@ function CancelSheet({
             setError(null);
           }}
           placeholder={HOME_SCREEN.cancelReasonHint}
-          helper={needReason ? HOME_SCREEN.cancelReasonHelp : HOME_SCREEN.cancelReasonOptional}
+          helper={
+            needReason ? copy.HOME_SCREEN.cancelReasonHelp : copy.HOME_SCREEN.cancelReasonOptional
+          }
           optional={!needReason}
           error={error}
           multiline

@@ -1,5 +1,5 @@
 import { ProjectList, type ProjectSummary } from '@tatva/contracts';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,7 +20,9 @@ import {
 import { color, size, space } from '@/theme';
 import { APPROVALS } from './approvals-copy';
 import { LIST } from './copy';
+import { useRecordCopy } from './job-words-copy';
 import { ProjectRow, ProjectRowSkeleton, RoomHeading, summaryPill } from './parts';
+import { jobHref } from '@/lib/project-routes';
 
 type Group = 'needs' | 'waiting' | 'active' | 'closed' | 'cancelled';
 const ORDER: Group[] = ['needs', 'waiting', 'active', 'closed', 'cancelled'];
@@ -52,7 +54,7 @@ export function visibleSummaries(rows: readonly ProjectSummary[]): ProjectSummar
   return rows.filter((s) => s.my_side === 'professional' || s.current_version !== null);
 }
 
-const open = (s: ProjectSummary) => router.push(`/record/${s.id}` as Href);
+const open = (s: ProjectSummary) => router.push(jobHref(s.id));
 
 function Rows({ rows }: { rows: ProjectSummary[] }) {
   return (
@@ -95,6 +97,7 @@ function Grouped({ rows }: { rows: ProjectSummary[] }) {
  * while loading; "No projects yet" when there are none.
  */
 export function ProjectsListScreen({ seat }: { seat: 'homeowner' | 'professional' }) {
+  const copy = useRecordCopy();
   const screenId = seat === 'professional' ? 'PR-13' : 'PR-14';
   const [rows, setRows] = useState<ProjectSummary[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -140,18 +143,18 @@ export function ProjectsListScreen({ seat }: { seat: 'homeowner' | 'professional
   let body;
   if (state === 'loading') {
     body = (
-      <View accessibilityLabel={LIST.loading}>
+      <View accessibilityLabel={copy.LIST.loading}>
         <ProjectRowSkeleton />
         <ProjectRowSkeleton />
         <ProjectRowSkeleton />
       </View>
     );
   } else if (state === 'off') {
-    body = <EmptyState icon="checklist" title={LIST.offTitle} body={LIST.offBody} />;
+    body = <EmptyState icon="checklist" title={copy.LIST.offTitle} body={LIST.offBody} />;
   } else if (state === 'failed') {
     body = (
       <ErrorState
-        title={LIST.failedTitle}
+        title={copy.LIST.failedTitle}
         message={LIST.failedBody}
         onRetry={() => {
           setState('loading');
@@ -163,8 +166,8 @@ export function ProjectsListScreen({ seat }: { seat: 'homeowner' | 'professional
     body = (
       <EmptyState
         icon="checklist"
-        title={LIST.emptyTitle}
-        body={seat === 'professional' ? LIST.emptyBody : LIST.emptyHomeBody}
+        title={copy.LIST.emptyTitle}
+        body={seat === 'professional' ? copy.LIST.emptyBody : copy.LIST.emptyHomeBody}
       />
     );
   } else {
@@ -189,11 +192,11 @@ export function ProjectsListScreen({ seat }: { seat: 'homeowner' | 'professional
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
-      <AppBar variant="back" title={LIST.title} onBack={back} />
+      <AppBar variant="back" title={copy.LIST.title} onBack={back} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.head}>
           <Text variant="title2" accessibilityRole="header" style={styles.flex}>
-            {seat === 'professional' ? LIST.title : LIST.homeTitle}
+            {seat === 'professional' ? copy.LIST.title : copy.LIST.homeTitle}
           </Text>
           {/* Design parity P2.17: the approvals inbox across every project. */}
           <Button
@@ -231,6 +234,7 @@ export function resetProjectsSection(): void {
  * row shows only once this session has seen projects, so Home never flashes an empty box (D-PR1-46).
  */
 export function HomeProjectsSection({ refreshKey = 0 }: { refreshKey?: number }) {
+  const copy = useRecordCopy();
   const load = useProjects(3, 'PR-14', refreshKey);
   useEffect(() => {
     if (load.kind === 'ready' && load.data.length > 0) knownToHaveProjects = true;
@@ -240,7 +244,7 @@ export function HomeProjectsSection({ refreshKey = 0 }: { refreshKey?: number })
     return (
       <View style={styles.section} testID="home-projects">
         <Text variant="title2" accessibilityRole="header">
-          {LIST.homeTitle}
+          {copy.LIST.homeTitle}
         </Text>
         <ProjectRowSkeleton />
       </View>
@@ -253,13 +257,13 @@ export function HomeProjectsSection({ refreshKey = 0 }: { refreshKey?: number })
   return (
     <View style={styles.section} testID="home-projects">
       <Text variant="title2" accessibilityRole="header">
-        {LIST.homeTitle}
+        {copy.LIST.homeTitle}
       </Text>
       <Rows rows={rows} />
       <View style={[styles.more, styles.links]}>
         {load.more ? (
           <Button
-            label={LIST.seeAll}
+            label={copy.LIST.seeAll}
             variant="tertiary"
             size="sm"
             fullWidth={false}
@@ -289,16 +293,17 @@ export function proProjectsShown(load: ProjectsLoad): boolean {
 }
 
 export function ProProjectsSection({ load }: { load: ProjectsLoad }) {
+  const copy = useRecordCopy();
   if (load.kind !== 'ready' || load.data.length === 0) return null;
   const rows = load.data.slice(0, 5);
   return (
     <View style={styles.section} testID="pro-projects">
       <View style={styles.head}>
         <Text variant="title3" accessibilityRole="header" style={styles.flex}>
-          {LIST.title}
+          {copy.LIST.title}
         </Text>
         <Button
-          label={LIST.seeAll}
+          label={copy.LIST.seeAll}
           variant="tertiary"
           size="sm"
           fullWidth={false}

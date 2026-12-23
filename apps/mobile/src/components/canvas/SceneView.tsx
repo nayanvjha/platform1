@@ -6,6 +6,7 @@ import {
   GENERATED_PICTURE_LABEL as GENERATED_LABEL,
   OUTPUT_LEVEL_LABELS,
 } from '@tatva/contracts';
+import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Polygon } from 'react-native-svg';
 import { BADGE_BG, BADGE_FG, canvasColour, MATCH_WORDS } from '@/lib/canvas/palette';
@@ -30,6 +31,8 @@ export interface SceneViewProps {
   scale?: number;
   /** SMC-07 C: what each picture's own file said about AI, by file. */
   declared: ReadonlyMap<string, DeclaredAi>;
+  /** Empty template places say what to add; only while the moodboard is being edited. */
+  places?: boolean;
   /** Where `docId` lives: a canvas (the default) or a template. */
   from?: 'documents' | 'templates';
 }
@@ -64,6 +67,7 @@ export function describe(e: scene.SceneElement, parentName?: string, said = ''):
       : p.made_with_ai
         ? `Made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}`
         : said,
+    scene.isSuggested(e) ? scene.SUGGESTED_LABEL : '',
     typeof p.match === 'string' && p.from === 'design' ? (MATCH_WORDS[p.match] ?? '') : '',
     parentName ? `in frame ${parentName}` : '',
   ];
@@ -80,7 +84,45 @@ export function SceneView(props: SceneViewProps) {
   );
 }
 
-function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
+type NodeProps = SceneViewProps & { e: scene.SceneElement };
+
+/** Each parent's children, found once per scene rather than once per item. */
+const INDEX = new WeakMap<scene.Scene, Map<string, scene.SceneElement[]>>();
+function childrenIn(sc: scene.Scene, id: string): scene.SceneElement[] {
+  let index = INDEX.get(sc);
+  if (!index) {
+    index = new Map();
+    for (const e of sc.values())
+      if (e.parent_id) index.set(e.parent_id, [...(index.get(e.parent_id) ?? []), e]);
+    INDEX.set(sc, index);
+  }
+  return index.get(id) ?? [];
+}
+
+/**
+ * MB-04 AC-1: while one item is dragged only that item (and the page it is on) is drawn again. An
+ * item is the same when nothing it draws changed: itself, what is on it, its file, whether it is
+ * chosen, whether it is on screen.
+ */
+function sameNode(a: NodeProps, b: NodeProps): boolean {
+  if (a.docId !== b.docId || a.from !== b.from || a.declared !== b.declared) return false;
+  if (a.places !== b.places) return false;
+  if (scene.creditInside(a.sc, a.e.id) !== scene.creditInside(b.sc, b.e.id)) return false;
+  const parent = (p: NodeProps) => (p.e.parent_id ? p.sc.get(p.e.parent_id)?.props.name : null);
+  if (parent(a) !== parent(b)) return false;
+  const same = (x: scene.SceneElement, y: scene.SceneElement): boolean => {
+    if (x !== y || a.files.get(x.id) !== b.files.get(x.id)) return false;
+    if (a.visible.has(x.id) !== b.visible.has(x.id)) return false;
+    const chosen = b.selected.includes(x.id);
+    if (a.selected.includes(x.id) !== chosen || (chosen && a.scale !== b.scale)) return false;
+    const was = childrenIn(a.sc, x.id);
+    const now = childrenIn(b.sc, x.id);
+    return was.length === now.length && was.every((c, i) => same(c, now[i]!));
+  };
+  return same(a.e, b.e);
+}
+
+const Node = memo(function Node({ e, ...props }: NodeProps) {
   // G-17 gap: a hidden layer (hidden on the web, saved for everyone) is not drawn, nor what it holds.
   if (e.hidden) return null;
   const p = e.props;
@@ -132,6 +174,31 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
           {children.map((c) => (
             <Node key={c.id} e={c} {...props} />
           ))}
+          {props.places && scene.emptyPlace(props.sc, e.id) && typeof p.name === 'string' ? (
+            <View style={styles.place}>
+              <Text
+                variant="label"
+                maxFontSizeMultiplier={1}
+                numberOfLines={2}
+                // In canvas units, like everything on the page: it grows and shrinks with the place.
+                style={{
+                  color: canvasColour('ink', 'ink'),
+                  textAlign: 'center',
+                  fontSize: Math.min(28, e.w / 8),
+                  lineHeight: Math.min(28, e.w / 8) * 1.3,
+                }}
+              >
+                {`+ ${p.name}`}
+              </Text>
+            </View>
+          ) : null}
+          {scene.isSuggested(e) ? (
+            <View style={[styles.badge, { top: scene.suggestedTop(e) }]}>
+              <Text variant="caption" style={{ color: BADGE_FG }}>
+                {scene.SUGGESTED_LABEL}
+              </Text>
+            </View>
+          ) : null}
           {sel ? <View pointerEvents="none" style={[styles.selected, line]} /> : null}
         </View>
       );
@@ -228,7 +295,7 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
           <View style={{ flex: 2, backgroundColor: hex, opacity: scene.opacityOf(p) }} />
           <View style={styles.pad}>
             <Text variant="caption">{typeof p.name === 'string' ? p.name : hex}</Text>
-            {typeof p.family === 'string' ? (
+            {typeof p.family === 'string' && p.family !== p.name ? (
               <Text variant="caption" tone="secondary">
                 {p.family}
               </Text>
@@ -318,14 +385,22 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
     <View style={box} accessibilityLabel={label} testID={`el-${e.id}`}>
       {body}
       {e.type === 'image' && typeof p.credit === 'string' && p.credit ? (
-        <Text variant="caption" tone="secondary" style={styles.credit} numberOfLines={1}>
-          {p.credit}
-        </Text>
+        scene.creditInside(props.sc, e.id) ? (
+          <View style={styles.creditInside}>
+            <Text variant="caption" style={{ color: BADGE_FG }}>
+              {p.credit}
+            </Text>
+          </View>
+        ) : (
+          <Text variant="caption" tone="secondary" style={styles.credit} numberOfLines={1}>
+            {p.credit}
+          </Text>
+        )
       ) : null}
       {sel ? <View pointerEvents="none" style={[styles.selected, line]} /> : null}
     </View>
   );
-}
+}, sameNode);
 
 const styles = StyleSheet.create({
   pad: { padding: space[8] },
@@ -343,7 +418,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6, // token-lint-ignore: badge inset between space[4] and space[8], kept as shipped
     paddingVertical: space[2],
   },
+  place: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: space[8],
+  },
   credit: { position: 'absolute', left: 4, top: '100%' },
+  // In a template's place, or at the foot of a page, the line below would be cut off.
+  creditInside: {
+    position: 'absolute',
+    left: 0,
+    bottom: 0,
+    maxWidth: '100%',
+    backgroundColor: BADGE_BG,
+    paddingHorizontal: space[4],
+    paddingVertical: space[2],
+  },
   selected: {
     ...StyleSheet.absoluteFill,
     borderColor: canvasColour('accent', 'accent'),

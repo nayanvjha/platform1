@@ -10,6 +10,8 @@ import type { NativeGesture } from 'react-native-gesture-handler';
 export const PageScroll = createContext<{
   gesture: NativeGesture;
   lock: (locked: boolean) => void;
+  /** A part of the picture is being marked: the sheet rests and the page shows the picture's top. */
+  mark: (marking: boolean) => void;
 } | null>(null);
 
 export function usePageScrollLock(locked: boolean): NativeGesture | null {
@@ -23,8 +25,17 @@ export function usePageScrollLock(locked: boolean): NativeGesture | null {
   return page?.gesture ?? null;
 }
 
-/** Holds the page still for as long as it is on screen. */
+/**
+ * Holds the page still for as long as it is on screen, with the picture and its marking tools in
+ * view: a page left scrolled would lock with the tools behind the title bar.
+ */
 export function HoldPageStill() {
   usePageScrollLock(true);
+  const mark = useContext(PageScroll)?.mark;
+  useEffect(() => {
+    if (!mark) return;
+    mark(true);
+    return () => mark(false);
+  }, [mark]);
   return null;
 }
