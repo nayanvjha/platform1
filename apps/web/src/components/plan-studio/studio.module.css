@@ -2578,8 +2578,8 @@
   min-height: 0;
 }
 
-/* int-7: on a phone "Show me other designs" and its designs sit in the conversation sheet, under
-   the input, and scroll there (the plan's lower edge is under the sheet). */
+/* int-7: "Show me other designs" and its designs sit in the conversation, under the input, and
+   scroll there. */
 .wsSheetRegen {
   flex: 0 1 auto;
   min-height: 0;

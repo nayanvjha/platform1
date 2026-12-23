@@ -299,8 +299,7 @@ test.describe('Regenerate with locks and preferences (BF-051)', () => {
       await cardsIn(page);
     }
     await plan(page).getByRole('button', { name: 'Choose design A' }).click();
-    // BF-060: on a phone the plan's lower edge is under the conversation sheet, so "Show me other
-    // designs" is in the sheet, as on the option cards screen: raise it first.
+    // "Show me other designs" is in the conversation; on a phone its sheet is raised first.
     if (onPhone) {
       await expect(page.getByTestId('simple-workspace')).toBeVisible({ timeout: 30_000 });
       await page.getByRole('button', { name: 'Show more', exact: true }).click();

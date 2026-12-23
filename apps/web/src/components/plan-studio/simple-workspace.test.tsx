@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { PlanDisplayUnits } from '@tatva/contracts';
-import { applyPlanCommand, createBlankPlan, emptyRequirements } from '@tatva/design';
+import { applyPlanCommand, createBlankPlan, DEFAULT_BRIEF, emptyRequirements } from '@tatva/design';
 import { readFileSync } from 'node:fs';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -313,6 +313,23 @@ describe('the simple workspace (BF-060)', () => {
     expect(document.querySelector('dialog[open]')).toBeNull();
     expect(floorButton('Ground').getAttribute('aria-pressed')).toBe('true');
     expect(host.querySelector('[data-testid="plan-highlight"]')).not.toBeNull();
+  });
+
+  it('"Show me other designs" is in the conversation, not over or below the plan', async () => {
+    mount(
+      <Editor
+        planId="w8"
+        initial={{ ...createBlankPlan('Home'), brief: DEFAULT_BRIEF }}
+        underlayUrl={null}
+        onExit={() => undefined}
+        simpleAvailable
+        mode="simple"
+      />,
+    );
+    await wait(20);
+    const panel = host.querySelector('[data-regenerate]')!;
+    expect(panel.closest('section[data-layout]')).not.toBeNull();
+    expect(host.querySelector('main')!.contains(panel)).toBe(false);
   });
 
   it('shows the empty-plan words when the design has no rooms', async () => {

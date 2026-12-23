@@ -451,6 +451,17 @@
   display: grid;
   gap: var(--tv-space-16);
   padding: var(--tv-space-16);
+  container: regen / inline-size;
+}
+
+/* Beside the plan the panel is narrow on a wide screen: one design under the other. A phone keeps
+   its swiped row. */
+@media (min-width: 48rem) {
+  @container regen (max-width: 48rem) {
+    .track {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
 }
 
 /* BF-102: compare two options in 3D. Side by side from 48rem (768 px); one view and a toggle below. */
