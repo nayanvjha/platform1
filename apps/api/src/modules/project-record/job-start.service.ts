@@ -14,6 +14,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { money } from '../quotation-studio/library.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { stagesAgainst } from './project-milestones.store';
 import { ProjectRecordService } from './project-record.service';
 
 interface StartRow {
@@ -98,6 +99,12 @@ export class JobStartService {
           ON o.project_id = p.id AND o.version = e.version AND o.option_key = ch.option_key
        WHERE p.id = ${row.id}`)) as unknown as StartRow[];
     if (!r) throw new ApiError('NOT_FOUND');
+    const { unstaged_paise } = await stagesAgainst(
+      this.db.db,
+      row.id,
+      r.version,
+      Number(r.option_total ?? r.total_paise),
+    );
     const done: Record<StartChecklistKey, boolean> = {
       confirm_start_date: r.started,
       site_visit_note: r.visit_note,
@@ -111,6 +118,7 @@ export class JobStartService {
       version: r.version,
       total: money(r.total_paise),
       option: r.option_title ? { title: r.option_title, total: money(r.option_total ?? 0) } : null,
+      ...(unstaged_paise > 0 ? { unstaged: money(unstaged_paise) } : {}),
       people: [
         { name: 'You', role: 'you' },
         { name: r.professional_name || 'Your professional', role: 'professional' },

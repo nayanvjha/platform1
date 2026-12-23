@@ -1,6 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  QUOTE_WORDS,
+  formatInr,
   CLIENT_FEATURE,
   type DeclineEstimateBody,
   computeTotals,
@@ -96,6 +98,7 @@ import {
   stampPricedSend,
 } from '../quotation-studio/priced';
 import {
+  stagesAgainst,
   applyAcceptedMilestones,
   applyOptionAmounts,
   assertSendable,
@@ -169,6 +172,16 @@ async function assertProfessionalVerified(tx: Tx, professionalId: string): Promi
   }[];
   if (!isVerifiedNow(pro?.verification_status)) throw state('professional_not_verified');
 }
+
+/** What an acceptance agreed, kept with the approval and in the job's history (INT-06). */
+type AgreedRecord = {
+  total_paise: number;
+  quote_total_paise?: number;
+  fee_option_id?: string;
+  fee_option_title?: string;
+  unstaged_paise?: number;
+  note?: string;
+};
 
 /**
  * Project record, Part 1 (PR1.2; TATVA-DOCS/33-PROJECT-RECORD/03 sections 2 to 4, corrected by
@@ -356,6 +369,7 @@ export class ProjectRecordService {
     version: number,
     totalPaise: number,
     decision: 'approved' | 'rejected',
+    agreed?: AgreedRecord,
   ) {
     const [j] = (await tx.execute(sql`
       SELECT home_project_id FROM projects WHERE id = ${row.id}`)) as unknown as {
@@ -375,7 +389,10 @@ export class ProjectRecordService {
       snapshot: estimateSnapshot({
         job_id: row.id,
         version,
-        total_paise: totalPaise,
+        total_paise: agreed?.total_paise ?? totalPaise,
+        fee_option: agreed?.fee_option_id
+          ? { id: agreed.fee_option_id, quote_total_paise: totalPaise }
+          : null,
         design_project_id: row.design_project_id,
         design_version: row.design_version,
         board_id: row.board_id,
@@ -383,7 +400,7 @@ export class ProjectRecordService {
       approverUserId: me,
       approverRole: 'homeowner',
       wordingVersion: ESTIMATE_APPROVAL_WORDING_VERSION,
-      pins: { design, plan: null },
+      pins: { design, plan: null, ...(agreed ? { agreed } : {}) },
       same: 'skip',
     });
   }
@@ -428,6 +445,7 @@ export class ProjectRecordService {
       | 'issue_title'
     >,
     payload: Record<string, unknown>,
+    option?: string,
   ): Promise<string> {
     const eventId = randomUUID();
     const proName = proNameOf(row);
@@ -442,7 +460,12 @@ export class ProjectRecordService {
     };
     const actor = side === 'professional' ? proName : homeownerNameOf(row).name;
     const jobWords = await this.flags.isOn('mvx_project_words');
-    const body = projectEventFallbackText(kind, { actor, title: row.title, jobWords });
+    const body = projectEventFallbackText(kind, {
+      actor,
+      title: row.title,
+      jobWords,
+      ...(option ? { option } : {}),
+    });
     const [message] = (await tx.execute(sql`
       INSERT INTO messages (conversation_id, sender_user_id, kind, body, card, client_msg_id, created_at)
       VALUES (${row.conversation_id}, ${actorUserId}, 'project_event', ${body}, ${JSON.stringify(card)}::jsonb,
@@ -1681,12 +1704,40 @@ export class ProjectRecordService {
         UPDATE projects SET status = 'active', accepted_estimate_version = ${version}, accepted_at = now()
          WHERE id = ${row.id}`);
       if (!change) await this.linkSharedHome(tx, row.id, me);
-      let optionTotal: number | null = null;
+      let option: Awaited<ReturnType<typeof recordAcceptedFee>> | null = null;
       if (body.fee_option_id !== undefined) {
         if (!studio) throw new ApiError('NOT_FOUND');
-        optionTotal = await recordAcceptedFee(tx, row.id, version, body.fee_option_id, me);
+        option = await recordAcceptedFee(tx, row.id, version, body.fee_option_id, me);
       }
-      await this.recordEstimate(tx, row, me, version, Number(e.total_paise), 'approved');
+      const quoteTotal = Number(e.total_paise);
+      const total = option?.total_paise ?? quoteTotal;
+      let agreed: AgreedRecord | undefined;
+      if (studio) {
+        const stages = await stagesAgainst(tx, row.id, version, total);
+        // A quote sent before this was refused at sending: said, never scaled or capped.
+        if (option && stages.over)
+          throw new ApiError('PROJECT_STATE', {
+            reason: 'stages_over_option',
+            options: [option.title],
+          });
+        agreed = {
+          total_paise: total,
+          ...(option
+            ? {
+                quote_total_paise: quoteTotal,
+                fee_option_id: option.id,
+                fee_option_title: option.title,
+              }
+            : {}),
+          ...(stages.unstaged_paise > 0
+            ? {
+                unstaged_paise: stages.unstaged_paise,
+                note: QUOTE_WORDS.unstaged(formatInr(stages.unstaged_paise)),
+              }
+            : {}),
+        };
+      }
+      await this.recordEstimate(tx, row, me, version, quoteTotal, 'approved', agreed);
       // W4.04: the accepted version's milestones become the agreed timeline, in this transaction.
       await applyAcceptedMilestones(
         tx,
@@ -1697,15 +1748,16 @@ export class ProjectRecordService {
         row.accepted_estimate_version === null ? null : Number(row.accepted_estimate_version),
       );
       // INT-06 FR-1: percentage stages follow the chosen option's total.
-      if (optionTotal !== null) await applyOptionAmounts(tx, row.id, version, optionTotal);
+      if (option) await applyOptionAmounts(tx, row.id, version, option.total_paise);
       const eventId = await this.card(
         tx,
         row,
         'homeowner',
         me,
         change ? 'change_accepted' : 'estimate_accepted',
-        { version, total_paise: Number(e.total_paise) },
-        { version },
+        { version, total_paise: total },
+        { version, ...agreed },
+        option?.title,
       );
       await this.notify(
         tx,

@@ -15,7 +15,7 @@ import {
 } from '@tatva/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
-import { optionTooSmall } from '../project-record/project-milestones.store';
+import { optionsTooSmall } from '../project-record/project-milestones.store';
 
 /**
  * INT-04: the pricing side of the job estimate. Plain functions over one transaction, so the
@@ -205,7 +205,11 @@ export async function stampPricedSend(
   version: number,
 ): Promise<void> {
   const header = await storedHeader(run, projectId, version);
-  if (!header || header.pricing_version === null) return;
+  if (!header) return;
+  const tooSmall = await optionsTooSmall(run, projectId, version);
+  if (tooSmall.length > 0)
+    throw new ApiError('PROJECT_STATE', { reason: 'stages_over_option', options: tooSmall });
+  if (header.pricing_version === null) return;
   const profile = await loadProfileRow(run, professionalId);
   if (!profile) throw new ApiError('PROJECT_STATE', { reason: 'business_details' });
   // Registration may have changed since the draft was priced: the draft must be priced again.
@@ -214,9 +218,6 @@ export async function stampPricedSend(
   const { issues } = priceStored(header, await storedLines(run, projectId, version));
   // PROJECT_STATE: installed apps read an unknown incomplete reason as "empty".
   if (issues.length > 0) throw new ApiError('PROJECT_STATE', { reason: 'pricing', issues });
-  const tooSmall = await optionTooSmall(run, projectId, version);
-  if (tooSmall !== null)
-    throw new ApiError('PROJECT_STATE', { reason: 'stages_over_option', option: tooSmall });
   const today = todayIst();
   const fy = financialYear(today);
   const [counter] = await rowsOf<{ last_seq: number }>(
@@ -286,23 +287,26 @@ export async function recordAcceptedFee(
   version: number,
   optionKey: string,
   userId: string,
-): Promise<number> {
-  const written = await rowsOf<{ total_paise: string }>(
+): Promise<{ id: string; title: string; total_paise: number }> {
+  const written = await rowsOf(
     run,
     sql`INSERT INTO project_estimate_fee_choices (project_id, version, option_key, by_user_id, kind)
         SELECT project_id, version, option_key, ${userId}, 'accepted'
           FROM project_estimate_fee_options
          WHERE project_id = ${projectId} AND version = ${version} AND option_key = ${optionKey}
-        RETURNING id, (SELECT o.total_paise FROM project_estimate_fee_options o
-                        WHERE o.project_id = ${projectId} AND o.version = ${version}
-                          AND o.option_key = ${optionKey}) AS total_paise`,
+        RETURNING id`,
   );
   if (written.length === 0) {
     throw new ApiError('VALIDATION_FAILED', {
       issues: [{ path: '$.fee_option_id', rule: 'unknown_fee_option' }],
     });
   }
-  return Number(written[0]!.total_paise);
+  const [option] = await rowsOf<{ title: string; total_paise: string }>(
+    run,
+    sql`SELECT title, total_paise FROM project_estimate_fee_options
+         WHERE project_id = ${projectId} AND version = ${version} AND option_key = ${optionKey}`,
+  );
+  return { id: optionKey, title: option!.title, total_paise: Number(option!.total_paise) };
 }
 
 /** A new draft made from a priced version keeps its pricing, never its number or validity. */

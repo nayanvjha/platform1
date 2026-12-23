@@ -1,5 +1,6 @@
 import {
   BRIEF_FALLBACK_TEXT,
+  CLIENT_FEATURE,
   DOCUMENT_FALLBACK_TEXT,
   type DocumentCardPayload,
   type BriefCardPayload,
@@ -28,7 +29,7 @@ import { blockedBetweenSql, professionalPublicSql, type schema } from '@tatva/db
 import type { Storage } from '@tatva/storage';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../../common/database/transaction';
-import { clientDrawsKind } from '../../common/request-context';
+import { clientDrawsKind, clientHasFeature } from '../../common/request-context';
 import { isoSql } from '../discovery/cards';
 import { publicImage, type PublicFile } from '../discovery/images';
 
@@ -405,6 +406,8 @@ export interface MessageRow {
   created_at: string;
   /** MB-3: the stored card of a `board` message, whether its share still resolves, its cover file. */
   card?: schema.BoardCardSnapshot | null;
+  /** INT-06: the fee option named by the acceptance a `project_event` card is about. */
+  card_option?: string | null;
   /** TB-3: on a `brief` message, whether the sender's brief run is gone (deleted or erased). */
   brief_run_gone?: boolean | null;
   card_active?: boolean | null;
@@ -447,6 +450,9 @@ export const MESSAGE_COLUMNS = sql`
         AND (nm.created_at, nm.id) > (m.created_at, m.id))) AS replaced,
   ${iso('m.created_at')} AS created_at,
   m.card,
+  CASE WHEN m.kind::text = 'project_event' THEN (
+    SELECT pe.payload->>'fee_option_title' FROM project_events pe
+     WHERE pe.id = (m.card->>'event_id')::uuid) END AS card_option,
   ${BOARD_CARD_ACTIVE} AS card_active,
   CASE WHEN m.kind = 'board' THEN (
     SELECT json_build_object('id', cf.id, 'variants', cf.variants, 'variants_meta', cf.variants_meta)
@@ -501,7 +507,17 @@ function toProjectEventMessage(row: MessageRow, base: Message): Message {
     ...base,
     kind: 'project_event',
     body: null,
-    ...(row.hidden ? {} : { project_event: row.card as unknown as ProjectEventCardPayload }),
+    ...(row.hidden
+      ? {}
+      : {
+          project_event: {
+            ...(row.card as unknown as ProjectEventCardPayload),
+            // Kept in the history, not in the card, so no older reader is ever sent the new key.
+            ...(row.card_option && clientHasFeature(CLIENT_FEATURE.cardOption)
+              ? { fee_option_title: row.card_option }
+              : {}),
+          },
+        }),
   };
 }
 

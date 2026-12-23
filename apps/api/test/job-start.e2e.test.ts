@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   agreedPreview,
   CLIENT_FEATURE,
@@ -7,10 +7,13 @@ import {
   JobQuoteCompare,
   Project,
   ProjectActivityPage,
+  ProjectEventCardPayload,
   ProQuoteList,
   QuoteDocument,
+  quoteUnstagedLine,
   StartChecklist,
 } from '@tatva/contracts';
+import { canonicalJson, estimateSnapshot } from '@tatva/core';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
@@ -31,11 +34,14 @@ let owner: Member;
 let homeId: string;
 let third: typeof pro;
 let fourth: typeof pro;
+let fifth: typeof pro;
 
 const API = '/api/v1';
 const as = (token: string, features = '') => {
   const start = (r: request.Test) =>
-    (features ? r.set(HEADER.clientFeatures, features) : r).set(bearer(token));
+    (features ? r.set(HEADER.clientFeatures, features) : r)
+      .set(HEADER.messageKinds, 'project_event')
+      .set(bearer(token));
   const s = () => request(h.app.getHttpServer());
   return {
     get: (p: string) => start(s().get(`${API}${p}`)),
@@ -134,6 +140,27 @@ const stagesOf = async (id: string) =>
        WHERE project_id = ${id} AND status <> 'withdrawn' ORDER BY seq`
   ).map((m) => Number(m.paise));
 
+/** What the acceptance left: its approval, its history row and its card as `features` reads it. */
+async function recorded(id: string, features = '') {
+  const [r] = await h.db.sql<
+    { chat: string; agreed: object; payload: object; card: object; body: string; hash: string }[]
+  >`
+    SELECT p.conversation_id AS chat, a.pins->'agreed' AS agreed, a.content_hash AS hash, e.payload,
+           m.card, m.body
+      FROM projects p
+      JOIN approvals a ON a.subject_id = p.id AND a.decision = 'approved'
+      JOIN project_events e ON e.project_id = p.id AND e.kind = 'estimate_accepted'
+      JOIN messages m ON m.id = e.message_id
+     WHERE p.id = ${id}`;
+  const page = await as(owner.token, features)
+    .get(`/conversations/${r!.chat}/messages`)
+    .expect(200);
+  const card = (page.body as { data: { project_event?: { kind: string } }[] }).data
+    .map((m) => m.project_event)
+    .find((c) => c?.kind === 'estimate_accepted');
+  return { ...r!, read: ProjectEventCardPayload.parse(card) };
+}
+
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 9 });
   k = conversationKit(h, '9885');
@@ -145,6 +172,7 @@ beforeAll(async () => {
   // One open job per professional and client, so each scenario has its own professional.
   third = await k.verifiedPro('Third Pro');
   fourth = await k.verifiedPro('Fourth Pro');
+  fifth = await k.verifiedPro('Fifth Pro');
   owner = await k.homeowner('Asha Rao', 'homeowner');
   const [home] = await h.db.sql<{ id: string }[]>`
     INSERT INTO home_projects (owner_user_id, name) VALUES (${owner.userId}, 'Flat') RETURNING id`;
@@ -154,6 +182,7 @@ beforeAll(async () => {
     [rival, 'Rival Studio'],
     [third, 'Third Studio'],
     [fourth, 'Fourth Studio'],
+    [fifth, 'Fifth Studio'],
   ] as const)
     await as(who.token).put('/pro/quote-profile', profileOf(name)).expect(200);
 });
@@ -209,6 +238,44 @@ describe('accepting a quote starts the job once (INT-06)', () => {
     expect(JSON.stringify(other.body)).toContain('already_accepted');
     expect(await stagesOf(id)).toEqual(b!.stages!.map((s) => s.paise));
     expect((await document(id)).chosen_fee_option_id).toBe(b!.fee_option_id);
+
+    // The records hold the amount agreed and name the option; the quote's total is labelled as such.
+    const agreed = {
+      total_paise: 77_777,
+      quote_total_paise: 500_000,
+      fee_option_id: b!.fee_option_id,
+      fee_option_title: 'Option B',
+    };
+    const kept = await recorded(id);
+    expect(kept.agreed).toEqual(agreed);
+    expect(kept.payload).toEqual({ version: 1, ...agreed });
+    expect(kept.hash).toBe(
+      createHash('sha256')
+        .update(
+          canonicalJson(
+            estimateSnapshot({
+              job_id: id,
+              version: 1,
+              total_paise: 77_777,
+              design_project_id: null,
+              design_version: null,
+              board_id: null,
+              fee_option: { id: b!.fee_option_id, quote_total_paise: 500_000 },
+            }),
+          ),
+        )
+        .digest('hex'),
+    );
+    expect(kept.body).toContain('Option B');
+    // The stored card has no new key, and only a client that reads the option's name is sent it.
+    expect(kept.card).not.toHaveProperty('fee_option_title');
+    expect(kept.read.total_paise).toBe(77_777);
+    expect(kept.read).not.toHaveProperty('fee_option_title');
+    expect((await recorded(id, CLIENT_FEATURE.cardOption)).read).toEqual({
+      ...kept.read,
+      fee_option_title: 'Option B',
+    });
+    expect(Project.parse(old.body).accepted_total_paise).toBe(77_777);
   });
 
   it('20 answers at once start one job with one set of stages', async () => {
@@ -238,13 +305,62 @@ describe('accepting a quote starts the job once (INT-06)', () => {
   it('refuses to send stages an option cannot carry', async () => {
     const body = quote(500_000, [50]);
     const fixed = { ...body.milestones[0]!, amount: { basis: 'fixed', amount_paise: 400_000 } };
-    const id = await job(fourth, { ...body, milestones: [fixed] }, options(100_000));
+    const id = await job(
+      fourth,
+      { ...body, milestones: [fixed] },
+      options(100_000, 450_000, 90_000),
+    );
     const res = await send(fourth, id).expect(409);
-    expect(JSON.stringify(res.body)).toContain('stages_over_option');
+    expect(res.body.error.details).toEqual({
+      reason: 'stages_over_option',
+      options: ['Option A', 'Option C'],
+    });
     await as(fourth.token)
       .put(`/projects/${id}/estimates/draft/fee-options`, options())
       .expect(200);
     await send(fourth, id).expect(200);
+  });
+});
+
+describe('fixed stages against the amount agreed', () => {
+  it('refuses an old quote whose stages an option cannot carry, and says what is in no stage', async () => {
+    const body = quote(500_000, [50]);
+    const fixed = { ...body.milestones[0]!, amount: { basis: 'fixed', amount_paise: 80_000 } };
+    const id = await job(fifth, { ...body, milestones: [fixed] }, options(100_000, 90_000));
+    await send(fifth, id).expect(200);
+    // As a quote sent before the check at sending: its one stage is more than Option B.
+    await h.db.sql`ALTER TABLE project_estimate_milestones DISABLE TRIGGER USER`;
+    await h.db.sql`UPDATE project_estimate_milestones SET agreed_amount_paise = 95_000
+                    WHERE project_id = ${id}`;
+    await h.db.sql`ALTER TABLE project_estimate_milestones ENABLE TRIGGER USER`;
+    const doc = await document(id);
+    const [a, b] = doc.fee_options;
+    expect(agreedPreview(doc, b!.fee_option_id)!.over).toBe(true);
+    const accept = (fee_option_id: string) =>
+      as(owner.token).post(`/projects/${id}/estimates/1/accept`, {
+        version: 1,
+        total_paise: 500_000,
+        fee_option_id,
+      });
+    const refused = await accept(b!.fee_option_id).expect(409);
+    expect(refused.body.error).toMatchObject({
+      code: 'PROJECT_STATE',
+      details: { reason: 'stages_over_option', options: ['Option B'] },
+    });
+    expect(await stagesOf(id)).toEqual([]);
+    expect(await document(id)).toMatchObject({ status: 'sent', chosen_fee_option_id: null });
+
+    // Option A carries it, with the rest said and recorded, and the stage left as typed.
+    const words = quoteUnstagedLine(doc, a!.fee_option_id);
+    expect(words).toContain('50.00 is not in any stage yet.');
+    const job1 = Project.parse((await accept(a!.fee_option_id).expect(200)).body);
+    expect(job1.accepted_total_paise).toBe(100_000);
+    expect(await stagesOf(id)).toEqual([95_000]);
+    const kept = await recorded(id);
+    expect(kept.agreed).toMatchObject({ total_paise: 100_000, unstaged_paise: 5_000, note: words });
+    expect(kept.payload).toMatchObject({ unstaged_paise: 5_000, note: words });
+    const started = await as(owner.token).get(`/projects/${id}/start-checklist`).expect(200);
+    expect(StartChecklist.parse(started.body).unstaged!.paise).toBe(5_000);
   });
 });
 

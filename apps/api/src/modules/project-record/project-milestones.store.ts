@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   milestoneIssues,
   resolveMilestones,
+  unstagedPaise,
   type EstimateMilestoneInput,
   type MilestoneBasis,
   type PricedMilestone,
@@ -130,25 +131,43 @@ const storedStages = async (tx: AnyRunner, projectId: string, version: number) =
     amount_paise: string;
   }[];
 
-/** At send: every fee option must be able to carry the stages, or the client could not accept it. */
-export async function optionTooSmall(
+/**
+ * The stages of a version against the amount agreed: whether they come to more, and what is in none
+ * of them. Neither is ever scaled or capped.
+ */
+export async function stagesAgainst(
   tx: AnyRunner,
   projectId: string,
   version: number,
-): Promise<string | null> {
+  agreedPaise: number,
+): Promise<{ over: boolean; unstaged_paise: number }> {
+  const { amounts_paise, issues } = stageAmounts(
+    await storedStages(tx, projectId, version),
+    agreedPaise,
+  );
+  return {
+    over: issues.includes('sum_over_payable'),
+    unstaged_paise: unstagedPaise(agreedPaise, amounts_paise),
+  };
+}
+
+/** At send: the fee options that cannot carry the stages, so the client could not accept them. */
+export async function optionsTooSmall(
+  tx: AnyRunner,
+  projectId: string,
+  version: number,
+): Promise<string[]> {
   const stages = await storedStages(tx, projectId, version);
-  if (stages.length === 0) return null;
+  if (stages.length === 0) return [];
   const options = (await tx.execute(sql`
     SELECT title, total_paise FROM project_estimate_fee_options
      WHERE project_id = ${projectId} AND version = ${version} ORDER BY seq`)) as {
     title: string;
     total_paise: string;
   }[];
-  return (
-    options.find((o) =>
-      stageAmounts(stages, Number(o.total_paise)).issues.includes('sum_over_payable'),
-    )?.title ?? null
-  );
+  return options
+    .filter((o) => stageAmounts(stages, Number(o.total_paise)).issues.includes('sum_over_payable'))
+    .map((o) => o.title);
 }
 
 /**
