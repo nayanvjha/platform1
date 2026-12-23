@@ -996,6 +996,9 @@ describe('B-05 Share a board', () => {
     expect(await screen.findByText('Only the people you invite.')).toBeTruthy();
     expect(screen.queryByText(/Only you/)).toBeNull();
     screen.unmount();
+    await show(<BoardDetailScreen id={B1} />);
+    expect(await screen.findByText('Living room · 3 items · Invite only')).toBeTruthy();
+    screen.unmount();
     await show(<BoardEditor boardId={B1} />);
     expect(await screen.findByText('Only the people you invite.')).toBeTruthy();
     expect(screen.queryByText(/Only you/)).toBeNull();
