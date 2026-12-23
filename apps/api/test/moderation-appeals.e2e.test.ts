@@ -676,6 +676,66 @@ describe('a hide decided on a report', () => {
     }
   });
 
+  it('an answer hidden twice stays hidden when only the first decision is overturned', async () => {
+    await flags(true, { mvx_photo_questions: true });
+    const p = await published(pro, [await picture()], 'Oak shelves');
+    const kavi = await k.homeowner('Kavi Canary', 'homeowner');
+    const [q] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO photo_questions (asker_user_id, professional_id, portfolio_image_id, body, status,
+                                   answer_body, answered_at, closed_at, expires_at)
+      VALUES (${kavi.userId}, ${pro.proId}, ${p.images[0]!.id}, 'Which oak is this?', 'answered',
+              'White oak.', now(), now(), now() + interval '72 hours')
+      RETURNING id`;
+    const target = { target_type: 'photo_answer', target_id: q!.id };
+    const first = await fileReport(kavi, { ...target, reason: 'fake' });
+    await hide('ops', first, 'fake');
+    await appeal(pro, first).expect(statusWithBody(200));
+    const second = await fileReport(kavi, { ...target, reason: 'abuse' });
+    await hide('ops', second, 'abuse');
+    const refused = await decideAppeal('ops2', (await appealOf('ops2', first)).id, 'overturned');
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.details).toMatchObject({ reason: 'other_decision_stands' });
+    const [row] = await h.db.sql<{ held: boolean }[]>`
+      SELECT answer_hidden_at IS NOT NULL AS held FROM photo_questions WHERE id = ${q!.id}`;
+    expect(row!.held).toBe(true);
+  });
+
+  it('a project hidden on a report and then removed: overturning the removal leaves the hide', async () => {
+    const p = await published(pro, [await picture()], 'Removed and hidden');
+    const [r] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO reports (reporter_user_id, target_type, target_id, subject_user_id, reason)
+      VALUES (${asha.userId}, 'portfolio_project', ${p.id}, ${pro.userId}, 'fake') RETURNING id`;
+    await hide('ops', r!.id, 'fake');
+    const caseId = await removal('ops', {
+      target_kind: 'portfolio_project',
+      target_id: p.id,
+      kind: 'other',
+    });
+    await purge(caseId, [p.images[0]!.fileId]);
+    await appeal(pro, caseId).expect(statusWithBody(200));
+    const res = await decideAppeal('ops2', (await appealOf('ops2', caseId)).id, 'overturned');
+    expect(res.status).toBe(200);
+    await restore(caseId);
+    expect(await fileState(p.images[0]!.fileId)).toBe('approved');
+    expect(await isPublic(p.images[0]!)).toBe(false);
+  });
+
+  it('a photo put back never comes back while its project was removed meanwhile', async () => {
+    const p = await published(pro, [await picture(), await picture()], 'Project removed later');
+    const photo = p.images[0]!;
+    const caseId = await removal('ops', {
+      target_kind: 'file',
+      target_id: photo.fileId,
+      kind: 'other',
+    });
+    await purge(caseId, [photo.fileId]);
+    await appeal(pro, caseId).expect(statusWithBody(200));
+    await decideAppeal('ops2', (await appealOf('ops2', caseId)).id, 'overturned').expect(200);
+    await removal('ops', { target_kind: 'portfolio_project', target_id: p.id, kind: 'other' });
+    await restore(caseId);
+    expect(await fileState(photo.fileId)).toBe('removed');
+  });
+
   it('a hidden project upheld stays hidden; restored by staff first, it cannot be appealed', async () => {
     const p = await published(pro, [await picture()], 'Marble bath');
     const r1 = await fileReport(asha, {
@@ -803,6 +863,45 @@ describe('a removed board', () => {
       SELECT id, revoked_at IS NULL AS live FROM board_shares WHERE board_id = ${b!.id}`;
     expect(shares.find((s) => s.id === live!.id)!.live).toBe(true);
     expect(shares.find((s) => s.id === ended!.id)!.live).toBe(false);
+  });
+
+  it('never revives a share its owner ended too, or one under a second removal', async () => {
+    const conv = await k.enquire(asha.token, pro.proId);
+    const [b] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${asha.userId}, 'Asha second') RETURNING id`;
+    const share = async () =>
+      (
+        await h.db.sql<{ id: string }[]>`
+          INSERT INTO board_shares (board_id, kind, conversation_id, created_by)
+          VALUES (${b!.id}, 'conversation', ${conv.conversation.id}, ${asha.userId}) RETURNING id`
+      )[0]!.id;
+    const live = async () =>
+      (
+        await h.db.sql<{ n: number }[]>`
+          SELECT count(*)::int AS n FROM board_shares WHERE board_id = ${b!.id} AND revoked_at IS NULL`
+      )[0]!.n;
+    const target = { target_kind: 'board', target_id: b!.id, kind: 'other' };
+    await h.db.sql`
+      INSERT INTO settings (key, value) VALUES ('features.boards', '{"enabled":true}')
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+    await h.valkey.flushdb();
+    const mineToo = await share();
+    const first = await removal('ops', target);
+    await request(k.server())
+      .delete(`/api/v1/boards/${b!.id}/shares/${mineToo}`)
+      .set(bearer(asha.token))
+      .expect(statusWithBody(204));
+    await appeal(asha, first).expect(statusWithBody(200));
+    await decideAppeal('ops2', (await appealOf('ops2', first)).id, 'overturned').expect(200);
+    expect(await live()).toBe(0);
+
+    await share();
+    const second = await removal('ops', target);
+    await removal('ops', target);
+    await appeal(asha, second).expect(statusWithBody(200));
+    const res = await decideAppeal('ops2', (await appealOf('ops2', second)).id, 'overturned');
+    expect(res.status).toBe(409);
+    expect(await live()).toBe(0);
   });
 });
 

@@ -262,15 +262,56 @@ export class AppealsAdminService {
   }
 
   /**
-   * Gives back the shares one decision ended: they carry its own timestamp. A conversation that got
-   * a newer live share of the board keeps that one.
+   * True when a hide other than the appealed one still holds the target: another staff hide nobody
+   * lifted since, or an open report that held it by itself. Content already hidden can be reported
+   * and hidden again. Ask only once the target's own row is locked, so a hide that just committed is
+   * seen. Two standing hides are released by staff with the ordinary restore.
    */
-  private async reviveShares(tx: Tx, boardId: string, endedAt: SQL) {
+  private async otherHideStands(
+    tx: Tx,
+    type: RestoreTarget | 'board',
+    targetId: string,
+    exceptReportId: string | null,
+  ): Promise<boolean> {
+    return !!(await one(
+      tx,
+      sql`SELECT 1 WHERE EXISTS (
+            SELECT 1 FROM moderation_actions h
+             WHERE h.target_type::text = ${type} AND h.target_id = ${targetId}
+               AND h.action = 'hide' AND h.source = 'staff'
+               AND h.report_id IS DISTINCT FROM ${exceptReportId}::uuid
+               AND NOT EXISTS (SELECT 1 FROM moderation_actions r
+                                WHERE r.target_type = h.target_type AND r.target_id = h.target_id
+                                  AND r.action = 'restore' AND r.created_at > h.created_at))
+         OR EXISTS (
+            SELECT 1 FROM reports p
+             WHERE p.target_type::text = ${type} AND p.target_id = ${targetId}
+               AND p.auto_hidden_at IS NOT NULL AND p.status IN ('open', 'in_review'))`,
+    ));
+  }
+
+  /**
+   * Gives back the shares one decision ended: they carry its own timestamp. A conversation that got
+   * a newer live share of the board keeps that one. Other decisions are looked for only after the
+   * board is locked, which every removal and hide of a board does first.
+   */
+  private async reviveShares(
+    tx: Tx,
+    boardId: string,
+    endedAt: SQL,
+    appealed: { removalId: string | null; reportId: string | null },
+  ) {
     const board = await one(
       tx,
       sql`SELECT 1 FROM boards WHERE id = ${boardId} AND deleted_at IS NULL FOR UPDATE`,
     );
     if (!board) throw refuse('content_gone');
+    if (
+      (await this.otherRemovalStands(tx, appealed.removalId, { boards: [boardId] })) ||
+      (await this.otherHideStands(tx, 'board', boardId, appealed.reportId))
+    ) {
+      throw refuse('other_decision_stands');
+    }
     const shares = await all(
       tx,
       sql`UPDATE board_shares s SET revoked_at = NULL
@@ -289,13 +330,11 @@ export class AppealsAdminService {
   ): Promise<{ state: AppealContentState; change: Record<string, unknown> }> {
     const id = a.removal_request_id!;
     if (a.target_type === 'board') {
-      if (await this.otherRemovalStands(tx, id, { boards: [a.target_id] })) {
-        throw refuse('other_decision_stands');
-      }
       return this.reviveShares(
         tx,
         a.target_id,
         sql`(SELECT resolved_at FROM removal_requests WHERE id = ${id})`,
+        { removalId: id, reportId: null },
       );
     }
     const isProject = a.target_type === 'portfolio_project';
@@ -363,14 +402,12 @@ export class AppealsAdminService {
     const type = a.target_type;
     let done: { state: AppealContentState; change: Record<string, unknown> };
     if (type === 'board') {
-      if (await this.otherRemovalStands(tx, null, { boards: [a.target_id] })) {
-        throw refuse('other_decision_stands');
-      }
       done = await this.reviveShares(
         tx,
         a.target_id,
         sql`(SELECT created_at FROM moderation_actions
               WHERE report_id = ${a.report_id} AND action = 'hide')`,
+        { removalId: null, reportId: a.report_id },
       );
     } else if (
       type === 'message' ||
@@ -379,7 +416,7 @@ export class AppealsAdminService {
       type === 'photo_question' ||
       type === 'photo_answer'
     ) {
-      done = await this.liftHide(tx, type, a.target_id);
+      done = await this.liftHide(tx, type, a.target_id, a.report_id!);
     } else {
       // A Tatva AI design: its credits went back and its marked copies are not made by J-12.
       throw refuse('kind_not_restorable');
@@ -400,6 +437,7 @@ export class AppealsAdminService {
     tx: Tx,
     type: RestoreTarget,
     id: string,
+    reportId: string,
   ): Promise<{ state: AppealContentState; change: Record<string, unknown> }> {
     if (type === 'message') {
       const m = await one<{ hidden: boolean }>(
@@ -407,10 +445,11 @@ export class AppealsAdminService {
         sql`SELECT moderation_hidden_at IS NOT NULL AS hidden FROM messages WHERE id = ${id} FOR UPDATE`,
       );
       if (!m) throw refuse('content_gone');
+      if (await this.otherHideStands(tx, type, id, reportId)) throw refuse('other_decision_stands');
       if (m.hidden) await this.moderation.restoreTarget(tx, type, id);
       return { state: 'restored', change: {} };
     }
-    // PT-09: a question, or its answer, by the question's id. Nothing else can hold it.
+    // PT-09: a question, or its answer, by the question's id.
     if (type === 'photo_question' || type === 'photo_answer') {
       const column = type === 'photo_question' ? sql`question_hidden_at` : sql`answer_hidden_at`;
       const q = await one<{ hidden: boolean }>(
@@ -418,6 +457,7 @@ export class AppealsAdminService {
         sql`SELECT ${column} IS NOT NULL AS hidden FROM photo_questions WHERE id = ${id} FOR UPDATE`,
       );
       if (!q) throw refuse('content_gone');
+      if (await this.otherHideStands(tx, type, id, reportId)) throw refuse('other_decision_stands');
       if (q.hidden) await this.moderation.restoreTarget(tx, type, id);
       return { state: 'restored', change: {} };
     }
@@ -436,7 +476,9 @@ export class AppealsAdminService {
       files: target.file_id ? [target.file_id] : [],
       projects: [target.project_id],
     });
-    if (standing) throw refuse('other_decision_stands');
+    if (standing || (await this.otherHideStands(tx, type, id, reportId))) {
+      throw refuse('other_decision_stands');
+    }
     if (target.hidden) await this.moderation.restoreTarget(tx, type, id);
     const now = await one<{ status: string; ready: boolean }>(
       tx,

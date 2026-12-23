@@ -157,8 +157,10 @@ export class SharesService {
     await this.db.transaction(async (tx) => {
       await this.access.owned(tx, actor.userId, boardId, true);
       // `was_live` from the row before the update: a repeat revoke is a 204 with no second event.
+      // The time always becomes the owner's: a share staff ended is given back by its time when an
+      // appeal is won (PT-10), and one the owner ended too must stay ended.
       const [row] = (await tx.execute(sql`
-        UPDATE board_shares s SET revoked_at = coalesce(s.revoked_at, now())
+        UPDATE board_shares s SET revoked_at = now()
           FROM board_shares before
          WHERE s.id = ${shareId} AND s.board_id = ${boardId} AND before.id = s.id
         RETURNING s.conversation_id, before.revoked_at IS NULL AS was_live`)) as unknown as {

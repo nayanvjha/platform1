@@ -475,6 +475,8 @@ export class ContentOpsService {
   ): Promise<Record<string, unknown>> {
     const notify = req.kind !== 'owner_withdrawal';
     if (req.target_kind === 'board') {
+      // The board first, as a hide and an overturned appeal lock it: neither misses the other.
+      await tx.execute(sql`SELECT 1 FROM boards WHERE id = ${req.target_id} FOR UPDATE`);
       const revoked = (await tx.execute(sql`
         UPDATE board_shares SET revoked_at = now()
          WHERE board_id = ${req.target_id} AND revoked_at IS NULL

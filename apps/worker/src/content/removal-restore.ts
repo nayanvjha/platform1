@@ -24,6 +24,18 @@ import { readDigitalSourceType, sourceTypeXmp } from '../media/provenance';
 /** As the crop render: the `original` derivative is at most 50 megapixels of JPEG. */
 const MAX_READ_BYTES = 80_000_000;
 
+/**
+ * A removal still keeps this photo down: of the file itself, or of a project it is in. Used under
+ * the file's lock, in a statement of its own, so a removal that just committed is seen.
+ */
+const removalStands = (sql: Sql | TransactionSql, fileId: string) => sql`
+  EXISTS (SELECT 1 FROM removal_requests o
+           WHERE o.status = 'resolved' AND o.resolution = 'removed'
+             AND o.appeal_state IS DISTINCT FROM 'overturned'
+             AND ((o.target_kind = 'file' AND o.target_id = ${fileId})
+               OR (o.target_kind = 'portfolio_project' AND o.target_id IN
+                     (SELECT project_id FROM portfolio_images WHERE file_id = ${fileId}))))`;
+
 export interface RemovalRestoreDeps {
   sql: Sql;
   storage: Storage;
@@ -85,15 +97,16 @@ export async function runRemovalRestore(
     >`
       SELECT id, professional_id, cover_image_id FROM portfolio_projects
        WHERE id = ANY(${projectIds}::uuid[]) AND deleted_at IS NULL ORDER BY id FOR UPDATE`;
+    // Every file is locked before the update looks for other removals: an update that waited on a
+    // lock would keep the answer it had before the wait.
+    await tx`
+      SELECT 1 FROM files WHERE id = ANY(${[...files.keys()]}::uuid[]) ORDER BY id FOR UPDATE`;
     let count = 0;
     for (const [fileId, status] of [...files].sort(([a], [b]) => (a < b ? -1 : 1))) {
       const done = await tx`
         UPDATE files f SET moderation_status = ${status}::moderation_status
          WHERE f.id = ${fileId} AND f.moderation_status = 'removed' AND f.deleted_at IS NULL
-           AND NOT EXISTS (SELECT 1 FROM removal_requests o
-                            WHERE o.target_kind = 'file' AND o.target_id = f.id
-                              AND o.status = 'resolved' AND o.resolution = 'removed'
-                              AND o.appeal_state IS DISTINCT FROM 'overturned')
+           AND NOT ${removalStands(tx, fileId)}
         RETURNING f.id`;
       count += done.length;
     }
@@ -142,6 +155,15 @@ async function reopen(
   const [target] = await tx`
     SELECT 1 FROM removal_requests
      WHERE id = ${requestId} AND target_kind = 'portfolio_project' AND target_id = ${projectId}`;
+  // Staff also hid the project on a report: that decision has its own appeal, and still stands.
+  const [hidden] = await tx`
+    SELECT 1 FROM moderation_actions h
+     WHERE h.target_type = 'portfolio_project' AND h.target_id = ${projectId}
+       AND h.action = 'hide' AND h.source = 'staff'
+       AND NOT EXISTS (SELECT 1 FROM moderation_actions r
+                        WHERE r.target_type = h.target_type AND r.target_id = h.target_id
+                          AND r.action = 'restore' AND r.created_at > h.created_at)`;
+  if (hidden) return;
   if (!target) {
     // Only the hold rule moved it, and only if it is not hidden by another decision since.
     const [free] = await tx`
@@ -157,7 +179,7 @@ async function reopen(
   await reopenPortfolioProject(run, projectId, { force: false });
 }
 
-/** Makes every public copy of one photo again; false when the photo no longer exists. */
+/** Makes every public copy of one photo again; false when it is gone or another removal stands. */
 async function makePublicCopies(deps: RemovalRestoreDeps, fileId: string): Promise<boolean> {
   const { sql, storage } = deps;
   const media = await readMediaFeatures(sql);
@@ -165,7 +187,8 @@ async function makePublicCopies(deps: RemovalRestoreDeps, fileId: string): Promi
     await lockPublicCopies(tx, fileId);
     const [file] = await tx<{ original: string | null }[]>`
       SELECT variants->>'original' AS original FROM files
-       WHERE id = ${fileId} AND deleted_at IS NULL AND moderation_status = 'removed'`;
+       WHERE id = ${fileId} AND deleted_at IS NULL AND moderation_status = 'removed'
+         AND NOT ${removalStands(tx, fileId)}`;
     if (!file) return false;
     if (!file.original) throw new Error('removal restore: no original');
     const original = await storage.read(file.original, MAX_READ_BYTES);
