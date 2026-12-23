@@ -188,7 +188,9 @@ export function ProjectScreen({
   const features = useFeatures();
   const lookOn = featureOn(features, 'mvx_look_search');
   const flags = useAppFlags();
-  const saver = useSaveToBoard(slug ? `${profilePath}/work/${id}` : portfolioWorkHref(id));
+  const saver = useSaveToBoard(slug ? `${profilePath}/work/${id}` : portfolioWorkHref(id), {
+    knowsSaved: flags.boards,
+  });
 
   // A-22 from the bar's overflow and the viewer (SAFETY-001): never on one's own project.
   const safety = useBlockReport('H-34');

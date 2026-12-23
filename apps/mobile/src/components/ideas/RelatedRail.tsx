@@ -44,7 +44,7 @@ export function RelatedRail({
   room?: string;
 }) {
   const flags = useAppFlags();
-  const saver = useSaveToBoard(`/ideas/${id}`);
+  const saver = useSaveToBoard(`/ideas/${id}`, { knowsSaved: flags.boards });
   const { width: windowWidth } = useWindowDimensions();
   const [state, setState] = useState<'loading' | 'loaded' | 'error' | 'offline'>('loading');
   const [items, setItems] = useState<Idea[]>([]);

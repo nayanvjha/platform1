@@ -11,6 +11,7 @@ import {
   BoardsQuery,
   CreateBoard,
   CreateShare,
+  SavedIdeas,
   SavedIn,
   SavedInQuery,
   SaveSuggestion,
@@ -87,6 +88,7 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
   const shares = registry.register('ShareList', ShareList);
   const suggestion = registry.register('SaveSuggestion', SaveSuggestion);
   const savedIn = registry.register('SavedIn', SavedIn);
+  const savedIdeas = registry.register('SavedIdeas', SavedIdeas);
   const limits = registry.register('BoardLimits', BoardLimits);
 
   const tags = ['Boards'];
@@ -154,6 +156,16 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { query: SavedInQuery },
     responses: { 200: ok('Board ids', savedIn), ...common },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/saved-ideas',
+    operationId: 'boardsSavedIdeas',
+    summary: "The idea photos on the caller's own boards, for the saved mark in a feed (C-01)",
+    tags,
+    security: session,
+    responses: { 200: ok('Portfolio image ids', savedIdeas), ...common },
   });
 
   registry.registerPath({

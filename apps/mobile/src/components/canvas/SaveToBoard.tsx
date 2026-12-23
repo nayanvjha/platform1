@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { conceptHintDue, conceptHintShown } from '@/lib/concept-hint';
 import { featureOn, useFeatureSnapshot } from '@/lib/features';
 import { spineApi, spineOn } from '@/lib/project-spine';
+import { useSavedIdeas } from '@/lib/saved-ideas';
 import {
   boardProblemOf,
   boardsApi,
@@ -49,13 +50,15 @@ export interface SaveTarget {
   title?: string | null;
 }
 
-/** Options for the hook; both optional so every caller of `useSaveToBoard(returnTo)` still fits. */
+/** Options for the hook; all optional so every caller of `useSaveToBoard(returnTo)` still fits. */
 export interface SaveToBoardOptions {
   /**
    * The action on the toast after the sheet closes: "Change" reopens the sheet (from a tile
    * bookmark, the default), "See board" opens the board (from C-02 Save). PROPOSED on the sheet.
    */
   toastAction?: 'change' | 'see_board';
+  /** The screen shows many ideas: read which ones are already on the member's boards. */
+  knowsSaved?: boolean;
 }
 
 export const ROOM_OPTIONS = RoomType.options.map((value) => ({ value, label: ROOM_LABEL[value] }));
@@ -140,7 +143,7 @@ export function useSaveToBoard(
   const [creating, setCreating] = useState(false);
   const [limit, setLimit] = useState<number | undefined>(undefined);
   const [lastAction, setLastAction] = useState<(() => void) | null>(null);
-  const [saved, setSaved] = useState<Set<string>>(new Set());
+  const { saved, mark } = useSavedIdeas(!!options.knowsSaved && !guest);
   // Boards that refused this photo with BOARD_ITEM_LIMIT_REACHED, with the limit they stated.
   const [fullAt, setFullAt] = useState<ReadonlyMap<string, number>>(new Map());
   // Design parity P1.3: the projects the member can edit, the chosen one and its board ids.
@@ -231,7 +234,7 @@ export function useSaveToBoard(
       setLastBoard(boardId);
       setChanged(true);
       setSavedIn(new Set(savedInRef.current).add(boardId));
-      setSaved((s) => new Set(s).add(keyOf(t)));
+      mark(keyOf(t), true);
       forgetBoard(boardId);
       setSaveKey((k) => k + 1);
     } catch (err) {
@@ -362,7 +365,7 @@ export function useSaveToBoard(
       const next = without(savedInRef.current, boardId);
       setSavedIn(next);
       setResult(next.size === 0 ? 'removed' : 'saved');
-      if (next.size === 0) setSaved((p) => without(p, keyOf(t)));
+      if (next.size === 0) mark(keyOf(t), false);
     } catch (err) {
       fail(err, () => void unsaveFrom(t, boardId));
     } finally {
@@ -439,7 +442,7 @@ export function useSaveToBoard(
         }
         setSavedIn(new Set(where.board_ids));
         if (where.board_ids.length > 0) {
-          setSaved((p) => new Set(p).add(keyOf(t)));
+          mark(keyOf(t), true);
           void prefillLikes(t, where.board_ids[0]!);
         }
         setSuggested(suggestion.board_id);
