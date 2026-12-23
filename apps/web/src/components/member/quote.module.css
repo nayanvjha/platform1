@@ -88,6 +88,17 @@
   border-radius: var(--tv-radius-ctl);
 }
 
+.option input,
+.check input {
+  accent-color: var(--tv-action-primary-bg);
+}
+
+.options > legend,
+.group > legend {
+  padding: 0;
+  margin-bottom: var(--tv-space-8);
+}
+
 .option:has(input:checked) {
   border-color: var(--tv-border-strong);
   background: var(--tv-bg-subtle);
