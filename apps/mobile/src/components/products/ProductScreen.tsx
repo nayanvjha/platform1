@@ -297,7 +297,7 @@ function ProductPage({ page }: { page: CatalogueItemPage }) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View style={styles.block}>
-      <Text variant="title3" accessibilityRole="header">
+      <Text variant="title2" accessibilityRole="header">
         {title}
       </Text>
       {children}

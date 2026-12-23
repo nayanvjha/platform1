@@ -4,6 +4,7 @@ import { Stack } from '@/components/Layout';
 import { Text } from '@/components/Text';
 import { formatDay } from '@/lib/dates';
 import { provenanceOf } from '@/lib/portfolio-consent';
+import { usePortfolioWords } from '@/lib/portfolio-words';
 import { PROVENANCE } from './copy';
 
 /**
@@ -23,6 +24,7 @@ export function ProvenanceBadges({
   requests: PortfolioConsentOwn[] | null | undefined;
   unsaved: boolean;
 }) {
+  const w = usePortfolioWords();
   const provenance = !unsaved && requests ? provenanceOf(requests) : null;
   if (!provenance) return null;
   return (
@@ -38,7 +40,7 @@ export function ProvenanceBadges({
         label={PROVENANCE.allowed(formatDay(provenance.grantedAt))}
       />
       <Text variant="caption" tone="tertiary">
-        {PROVENANCE.onlyYou}
+        {w(PROVENANCE.onlyYou)}
       </Text>
     </Stack>
   );

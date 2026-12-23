@@ -4,6 +4,7 @@ import { Button } from '@/components/Button';
 import { BottomSheet } from '@/components/Overlays';
 import { Text } from '@/components/Text';
 import { PORTFOLIO_HELP } from '@/lib/portfolio';
+import { usePortfolioWordsAsRead } from '@/lib/portfolio-words';
 import { space } from '@/theme';
 
 /**
@@ -12,6 +13,7 @@ import { space } from '@/theme';
  */
 export function PortfolioPhotoTips() {
   const [open, setOpen] = useState(false);
+  const w = usePortfolioWordsAsRead();
   return (
     <>
       <View style={styles.start}>
@@ -39,7 +41,7 @@ export function PortfolioPhotoTips() {
         <View style={styles.list} testID="portfolio-photo-tips-list">
           {PORTFOLIO_HELP.tips.map((tip) => (
             <Text key={tip} variant="body">
-              {`• ${tip}`}
+              {`• ${w(tip)}`}
             </Text>
           ))}
         </View>

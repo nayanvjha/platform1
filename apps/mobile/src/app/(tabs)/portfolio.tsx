@@ -29,6 +29,7 @@ import {
 } from '@/lib/portfolio';
 import { useFeatures } from '@/lib/features';
 import { IMPORT_COPY, portfolioImportOn } from '@/lib/portfolio-import';
+import { usePortfolioWords } from '@/lib/portfolio-words';
 import { useProfessionalRole } from '@/lib/pro-onboarding';
 import { useProfessional } from '@/lib/professional';
 import { chipState, useVerificationDashboard } from '@/lib/verification';
@@ -134,9 +135,10 @@ function PortfolioV3() {
   const flags = useAppFlags();
   const rootBar = useRootBar();
   const boards = flags.boards && segment === 'boards';
+  const w = usePortfolioWords();
   const tabs = flags.boards ? (
     <SegmentTabs
-      items={V3_SEGMENTS}
+      items={V3_SEGMENTS.map((s) => ({ ...s, label: w(s.label) }))}
       value={boards ? 'boards' : 'projects'}
       onChange={(s) => router.setParams({ segment: s })}
     />
@@ -169,6 +171,7 @@ function PortfolioManager({
   const bell = useBellAction();
   const avatar = useAccountAvatar();
   const toast = useToast();
+  const w = usePortfolioWords();
   const offline = useOffline();
   const role = useProfessionalRole();
   const { projects, setProjects, error, reload, refresh } = useProjects();
@@ -238,7 +241,7 @@ function PortfolioManager({
       err instanceof ApiError &&
       ['PUBLISHING_SUSPENDED', 'PROJECT_HELD', 'INVALID_STATE'].includes(err.code)
     ) {
-      toast(portfolioErrorCopy(err));
+      toast(w(portfolioErrorCopy(err)));
       refresh();
       return;
     }
@@ -253,7 +256,7 @@ function PortfolioManager({
       await portfolioApi.remove(p.id);
       setDeleting(null);
       setProjects((list) => list?.filter((x) => x.id !== p.id));
-      toast(P13_COPY.deleted);
+      toast(w(P13_COPY.deleted));
     } catch {
       setDeleting({ project: p, submitting: false, failed: true });
     }
@@ -294,7 +297,7 @@ function PortfolioManager({
   // The sheet's one primary action: filled, with the plus icon (pro-portfolio P-13).
   const addButton = (
     <Button
-      label="Add project"
+      label={w('Add project')}
       icon="add"
       size="sm"
       fullWidth={false}
@@ -327,7 +330,7 @@ function PortfolioManager({
       <>
         {header(false)}
         <ErrorState
-          title={PORTFOLIO_COPY.loadFailedTitle}
+          title={w(PORTFOLIO_COPY.loadFailedTitle)}
           message={PORTFOLIO_COPY.loadFailedBody}
           onRetry={reload}
         />
@@ -337,7 +340,7 @@ function PortfolioManager({
     body = (
       <>
         {header(true)}
-        <View accessibilityLabel="Loading your projects" style={styles.list}>
+        <View accessibilityLabel={w('Loading your projects')} style={styles.list}>
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} preset="card" />
           ))}
@@ -354,11 +357,11 @@ function PortfolioManager({
             {P13_COPY.emptyTitle}
           </Text>
           <Text variant="body" tone="secondary">
-            {importOn ? 'Import a finished job or add one.' : P13_COPY.emptyBody}
+            {w(importOn ? 'Import a finished job or add one.' : P13_COPY.emptyBody)}
           </Text>
           <View style={styles.start}>
             <Button
-              label="Add project"
+              label={w('Add project')}
               fullWidth={false}
               disabled={offline}
               reason={offline ? P13_COPY.offline : undefined}
@@ -402,7 +405,7 @@ function PortfolioManager({
         ) : null}
         {notVerified ? (
           <Text variant="small" tone="secondary">
-            {P13_COPY.notVerified}
+            {w(P13_COPY.notVerified)}
           </Text>
         ) : null}
         {projects.length >= FILTER_FROM ? (
@@ -425,7 +428,7 @@ function PortfolioManager({
         {shown.length === 0 ? (
           <Stack gap={8}>
             <Text variant="body" tone="secondary">
-              {P13_COPY.noMatch}
+              {w(P13_COPY.noMatch)}
             </Text>
             <View style={styles.start}>
               <Button
@@ -501,12 +504,12 @@ function PortfolioManager({
       <BottomSheet
         visible={addSheet}
         onClose={() => setAddSheet(false)}
-        title={IMPORT_COPY.addTitle}
+        title={w(IMPORT_COPY.addTitle)}
       >
         <ListRow
           icon="add"
           title={IMPORT_COPY.addNew}
-          supporting={IMPORT_COPY.addNewBody}
+          supporting={w(IMPORT_COPY.addNewBody)}
           onPress={() => {
             setAddSheet(false);
             setNaming(true);
@@ -540,7 +543,7 @@ function PortfolioManager({
 
       <Dialog
         visible={hideOnly !== null}
-        title={P13_COPY.hideOnlyTitle}
+        title={w(P13_COPY.hideOnlyTitle)}
         body={P13_COPY.hideOnlyBody}
         confirmLabel="Hide anyway"
         onConfirm={() => hideOnly && void hide(hideOnly)}
@@ -549,9 +552,9 @@ function PortfolioManager({
 
       <Dialog
         visible={blocked !== null}
-        title={P13_COPY.showBlockedTitle}
-        body={blocked?.lines.join('\n') ?? ''}
-        confirmLabel="Edit project"
+        title={w(P13_COPY.showBlockedTitle)}
+        body={blocked?.lines.map((l) => w(l)).join('\n') ?? ''}
+        confirmLabel={w('Edit project')}
         cancelLabel="Close"
         onConfirm={() => {
           const p = blocked?.project;
@@ -565,7 +568,7 @@ function PortfolioManager({
         visible={deleting !== null}
         title={deleting ? `Delete '${deleting.project.title}'?` : ''}
         body={P13_COPY.deleteBody}
-        confirmLabel="Delete project"
+        confirmLabel={w('Delete project')}
         submittingLabel="Deleting"
         cancelLabel="Keep"
         destructive
@@ -575,7 +578,7 @@ function PortfolioManager({
             <Banner
               tone="danger"
               urgent
-              title={PORTFOLIO_COPY.deleteFailedTitle}
+              title={w(PORTFOLIO_COPY.deleteFailedTitle)}
               message={PORTFOLIO_COPY.deleteFailedBody}
             />
           ) : null
@@ -617,6 +620,7 @@ function NameSheet({
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
+  const w = usePortfolioWords();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -652,7 +656,7 @@ function NameSheet({
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title={P13_COPY.nameTitle}
+      title={w(P13_COPY.nameTitle)}
       dismissible={!saving}
       footer={
         <Stack gap={8}>
@@ -669,9 +673,9 @@ function NameSheet({
         </Stack>
       }
     >
-      {failure ? <Banner tone="danger" urgent title={failure} /> : null}
+      {failure ? <Banner tone="danger" urgent title={w(failure)} /> : null}
       <TextField
-        label="Project name"
+        label={w('Project name')}
         helper="3 to 80 characters"
         value={name}
         onChangeText={(t) => {
@@ -683,7 +687,7 @@ function NameSheet({
         }
         maxLength={TITLE_MAX}
         showCounter
-        error={error}
+        error={w(error)}
         autoFocus
       />
     </BottomSheet>

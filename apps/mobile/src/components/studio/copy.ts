@@ -38,6 +38,10 @@ export const STUDIO = {
   save: 'Save',
   saved: 'Saved',
   seeProject: 'See the project',
+  // UX-07: a professional's past work, while the project words are on.
+  portfolioWork: 'Portfolio work',
+  seePortfolioWork: 'See the portfolio work',
+  workPhotos: 'Photos from this work',
   gone: 'This design is no longer available.',
   goneBody: 'It may have been removed by its professional. Browse the Studio for more.',
   backToStudio: 'Back to Design Studio',
@@ -129,6 +133,7 @@ export const STUDIO = {
   categoryGone: 'This category is not available.',
   categoryGoneBody: 'It may have been renamed or retired. Browse the Studio for more.',
   categoryLoadError: 'Could not load this category.',
+  categoryOffline: "You're offline. Connect to see these designs.",
   /** ST-02 report and block (TC-15, D-EV-01). PROPOSED: no frame draws them yet. */
   moreOptions: 'More options',
   reportDesign: 'Report this design',

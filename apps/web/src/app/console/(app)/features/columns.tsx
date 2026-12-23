@@ -89,6 +89,7 @@ export function flagColumns(byId: Map<string, string>): Column<AdminFeatureFlag>
     {
       key: 'here',
       label: 'Here now',
+      wrap: true,
       render: (f) => (
         <>
           <FeatureStatePill state={f.here.state} />

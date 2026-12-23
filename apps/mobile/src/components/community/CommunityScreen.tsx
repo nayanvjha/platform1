@@ -7,6 +7,7 @@ import { Screen } from '@/components/Screen';
 import { SegmentTabs } from '@/components/SegmentTabs';
 import { Text } from '@/components/Text';
 import { space } from '@/theme';
+import { usePortfolioWords } from '@/lib/portfolio-words';
 import { COMMUNITY } from './community-tab-copy';
 import { CommunityProjects } from './CommunityProjects';
 
@@ -23,6 +24,7 @@ const SEGMENTS: readonly { id: CommunitySegment; label: string }[] = [
  */
 export function CommunityScreen() {
   const rootBar = useRootBar();
+  const w = usePortfolioWords();
   const segment = communitySegment(useLocalSearchParams<{ segment?: string }>().segment);
   const tabs = (
     <>
@@ -30,7 +32,7 @@ export function CommunityScreen() {
         {COMMUNITY.line}
       </Text>
       <SegmentTabs
-        items={SEGMENTS}
+        items={SEGMENTS.map((s) => ({ ...s, label: w(s.label) }))}
         value={segment}
         onChange={(s) => router.setParams({ segment: s })}
       />

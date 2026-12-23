@@ -7,9 +7,9 @@ import { ApiError } from '@/lib/api';
 import { formatDay, formatTime } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { productsApi } from '@/lib/products';
-import { color, radius, space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { Button } from '../Button';
-import { ListRow } from '../Display';
+import { Divider, ListRow } from '../Display';
 import { EmptyState } from '../EmptyState';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, Skeleton, useOffline } from '../States';
@@ -41,17 +41,23 @@ export function EnquiryListScreen() {
       {data && data.data.length === 0 ? (
         <EmptyState icon="comment" title={A.mineEmpty} body={A.mineEmptyLine} />
       ) : null}
-      {data?.data.map((e) => (
-        <ListRow
-          key={e.id}
-          title={e.product_name}
-          supporting={`${e.other_party}. ${A.status[e.status]}${
-            e.unread ? `. ${A.unread}` : ''
-          }. ${formatDay(e.last_message_at)}`}
-          onPress={() => router.push(`/products/enquiries/${e.id}`)}
-          testID={`enquiry-${e.id}`}
-        />
-      ))}
+      {data && data.data.length > 0 ? (
+        <View>
+          {data.data.map((e) => (
+            <View key={e.id}>
+              <ListRow
+                title={e.product_name}
+                supporting={`${e.other_party}. ${A.status[e.status]}${
+                  e.unread ? `. ${A.unread}` : ''
+                }. ${formatDay(e.last_message_at)}`}
+                onPress={() => router.push(`/products/enquiries/${e.id}`)}
+                testID={`enquiry-${e.id}`}
+              />
+              <Divider />
+            </View>
+          ))}
+        </View>
+      ) : null}
       <Text variant="caption" tone="tertiary">
         {A.noPhone}
       </Text>
@@ -147,7 +153,7 @@ export function EnquiryThreadScreen({ id }: { id: string }) {
         {data.messages.map((m) => (
           <View
             key={m.id}
-            style={[styles.bubble, m.from === 'member' ? styles.mine : styles.theirs]}
+            style={styles.message}
             accessibilityLabel={`${m.from === 'member' ? A.you : e.other_party}: ${m.body}`}
           >
             <Text variant="caption" tone="secondary">
@@ -181,8 +187,11 @@ export function EnquiryThreadScreen({ id }: { id: string }) {
 
 const styles = StyleSheet.create({
   block: { gap: space[8] },
-  messages: { gap: space[12] },
-  bubble: { gap: space[4], padding: space[12], borderRadius: radius.card },
-  mine: { backgroundColor: color.surfaceSelected, marginLeft: space[32] },
-  theirs: { backgroundColor: color.bgSubtle, marginRight: space[32] },
+  messages: {},
+  message: {
+    gap: space[4],
+    paddingVertical: space[12],
+    borderTopWidth: size.hairline,
+    borderColor: color.borderSubtle,
+  },
 });

@@ -254,7 +254,7 @@ export default async function CatalogueReviewPage({
           })),
         ]}
       />
-      <form method="get" action={CATALOGUE_REVIEW_PATH} className={styles.actions}>
+      <form method="get" action={CATALOGUE_REVIEW_PATH} className={styles.filters}>
         <input type="hidden" name="review" value={review} />
         {filters.missing ? <input type="hidden" name="missing" value={filters.missing} /> : null}
         <SelectField label="Supplier" name="supplier_id" defaultValue={filters.supplier_id ?? ''}>

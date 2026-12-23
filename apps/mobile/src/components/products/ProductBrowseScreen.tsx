@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   FlatList,
   Platform,
+  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -140,7 +141,13 @@ export function ProductBrowseScreen({
       />
       {bare ? null : (
         <>
-          <View style={styles.chips} accessibilityLabel={C.sortLabel}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            accessibilityLabel={C.sortLabel}
+            style={styles.bleed}
+            contentContainerStyle={styles.chips}
+          >
             {SORTS.filter((s) => s !== 'relevance' || query.q).map((s) => (
               <FilterChip
                 key={s}
@@ -150,8 +157,13 @@ export function ProductBrowseScreen({
                 onPress={() => set({ sort: s })}
               />
             ))}
-          </View>
-          <View style={styles.chips}>
+          </ScrollView>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.bleed}
+            contentContainerStyle={styles.chips}
+          >
             <FilterChip
               label={C.verifiedOnly}
               selected={!!query.verified_only}
@@ -181,7 +193,7 @@ export function ProductBrowseScreen({
                     />
                   ))
               : null}
-          </View>
+          </ScrollView>
         </>
       )}
       {load.kind === 'ready' && !bare ? (
@@ -271,7 +283,9 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: size.gutter, paddingBottom: space[48], gap: space[16] },
   columns: { gap: space[12] },
   header: { gap: space[12], paddingTop: space[8] },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  /** One scrolling row each, so the first products stay on the first screen. */
+  bleed: { marginHorizontal: -size.gutter },
+  chips: { gap: space[8], paddingHorizontal: size.gutter },
   block: { gap: space[12] },
   footer: { paddingVertical: space[16] },
 });

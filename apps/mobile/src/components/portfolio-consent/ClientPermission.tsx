@@ -16,6 +16,7 @@ import {
   portfolioConsentOn,
   refusalRule,
 } from '@/lib/portfolio-consent';
+import { usePortfolioWords } from '@/lib/portfolio-words';
 import { projectRecordApi } from '@/lib/project-record';
 import { ASK } from './copy';
 
@@ -122,6 +123,7 @@ export function ClientPermissionView({
   state: ClientPermissionState;
 }) {
   const { data, error, reload } = state;
+  const w = usePortfolioWords();
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -170,9 +172,9 @@ export function ClientPermissionView({
         {ASK.title}
       </Text>
       <Text variant="body" tone="secondary" testID="client-permission-line">
-        {line}
+        {w(line)}
       </Text>
-      {failure ? <Banner tone="danger" title={failure} /> : null}
+      {failure ? <Banner tone="danger" title={w(failure)} /> : null}
       {latest?.status === 'pending' ? (
         <Button
           label={ASK.cancel}
@@ -195,7 +197,7 @@ export function ClientPermissionView({
       ) : null}
       {canAsk && choosing ? (
         <Stack gap={4}>
-          <Text variant="label">{ASK.choose}</Text>
+          <Text variant="label">{w(ASK.choose)}</Text>
           {data.jobs.length === 0 ? (
             <Text variant="small" tone="secondary">
               {ASK.noJobs}

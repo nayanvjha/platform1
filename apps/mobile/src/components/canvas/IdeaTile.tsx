@@ -167,8 +167,9 @@ export function IdeaTile({
               </Text>
             </View>
           ) : tag ? (
+            // Two lines, so "Made with Tatva AI" is whole at large text.
             <View style={styles.sample} pointerEvents="none">
-              <Text variant="caption" tone="tertiary" numberOfLines={1}>
+              <Text variant="caption" tone="tertiary" numberOfLines={2}>
                 {tag}
               </Text>
             </View>

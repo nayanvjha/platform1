@@ -28,6 +28,7 @@ import {
   portfolioImportOn,
   STAGE_COPY,
 } from '@/lib/portfolio-import';
+import { usePortfolioWords } from '@/lib/portfolio-words';
 import { portfolioErrorCopy } from '@/lib/portfolio';
 import type { Tone } from '@/theme';
 
@@ -89,6 +90,7 @@ export function JobFactsEditor({
   offline: boolean;
 }) {
   const toast = useToast();
+  const w = usePortfolioWords();
   const facts = state.facts;
   const [area, setArea] = useState<string | null>(null);
   const [band, setBand] = useState<ProBudgetBand | null | undefined>(undefined);
@@ -123,7 +125,7 @@ export function JobFactsEditor({
       toast(IMPORT_COPY.saved);
       state.reload();
     } catch (err) {
-      toast(portfolioErrorCopy(err));
+      toast(w(portfolioErrorCopy(err)));
     } finally {
       setSaving(false);
     }
@@ -138,7 +140,7 @@ export function JobFactsEditor({
   return (
     <Stack gap={16}>
       <Text variant="title3" accessibilityRole="header">
-        {IMPORT_COPY.factsTitle}
+        {w(IMPORT_COPY.factsTitle)}
       </Text>
       {facts.source_job ? (
         <Row gap={8} wrap>
@@ -217,6 +219,7 @@ export function ImportPermission({
   onAsked?: () => void;
 }) {
   const toast = useToast();
+  const w = usePortfolioWords();
   const consentOn = portfolioConsentOn(useFeatures());
   const [asking, setAsking] = useState(false);
   const facts = state.facts;
@@ -232,7 +235,7 @@ export function ImportPermission({
       state.reload();
       onAsked?.();
     } catch (err) {
-      toast(askRefusal(err) ?? importRefusal(err) ?? portfolioErrorCopy(err));
+      toast(w(askRefusal(err) ?? importRefusal(err) ?? portfolioErrorCopy(err)));
     } finally {
       setAsking(false);
     }
@@ -242,7 +245,7 @@ export function ImportPermission({
     <Stack gap={12}>
       <Banner
         tone={STAGE_TONE[stage]}
-        title={STAGE_COPY[stage].line}
+        title={w(STAGE_COPY[stage].line)}
         message={IMPORT_COPY.fromJob(facts.source_job.title)}
       />
       {canAsk ? (

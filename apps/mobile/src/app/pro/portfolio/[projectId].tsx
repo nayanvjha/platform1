@@ -73,6 +73,7 @@ import {
   ROOM_LABEL,
   useProject,
 } from '@/lib/portfolio';
+import { usePortfolioWords } from '@/lib/portfolio-words';
 import { photoFromImage, usePortfolioUploads } from '@/lib/portfolio-uploads';
 import { useProfessional } from '@/lib/professional';
 import { useUnsavedChanges } from '@/lib/unsaved';
@@ -280,6 +281,7 @@ export default function ProjectEditor() {
   const params = useLocalSearchParams<{ projectId?: string; step?: string }>();
   const id = typeof params.projectId === 'string' && params.projectId ? params.projectId : null;
   const toast = useToast();
+  const w = usePortfolioWords();
   const offline = useOffline();
   const { forget } = useAuth();
   const navigation = useNavigation();
@@ -421,7 +423,7 @@ export default function ProjectEditor() {
       setStep(3);
       return;
     }
-    toast(portfolioErrorCopy(err));
+    toast(w(portfolioErrorCopy(err)));
   }
 
   /** Saves the changed, valid Details fields. Throws what the server answered. */
@@ -501,13 +503,15 @@ export default function ProjectEditor() {
       const held =
         d.status === 'held_for_review' || d.images.some((i) => i.file_state.stage === 'held');
       toast(
-        held
-          ? P14_COPY.heldToast
-          : showing
-            ? shownToast(d.title)
-            : d.public
-              ? liveToast(d.title)
-              : P14_COPY.notVerifiedToast,
+        w(
+          held
+            ? P14_COPY.heldToast
+            : showing
+              ? shownToast(d.title)
+              : d.public
+                ? liveToast(d.title)
+                : P14_COPY.notVerifiedToast,
+        ),
       );
       leaveNow(backToPortfolio);
     } catch (err) {
@@ -551,7 +555,7 @@ export default function ProjectEditor() {
     try {
       await portfolioApi.remove(id);
       setDeleting(null);
-      toast(P14_COPY.deleted);
+      toast(w(P14_COPY.deleted));
       leaveNow(backToPortfolio);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'UNAUTHENTICATED') {
@@ -687,7 +691,7 @@ export default function ProjectEditor() {
       <ProScreen appBarTitle="">
         <ErrorState
           variant="not-available"
-          title={PORTFOLIO_COPY.notAvailableTitle}
+          title={w(PORTFOLIO_COPY.notAvailableTitle)}
           message={PORTFOLIO_COPY.notAvailableBody}
           action={
             <Button
@@ -706,7 +710,7 @@ export default function ProjectEditor() {
   if (error && !project) {
     return (
       <ProScreen appBarTitle="">
-        <ErrorState title={P14_COPY.loadFailed} message="Try again." onRetry={reload} />
+        <ErrorState title={w(P14_COPY.loadFailed)} message="Try again." onRetry={reload} />
       </ProScreen>
     );
   }
@@ -733,7 +737,7 @@ export default function ProjectEditor() {
           </StepAction>
         }
       >
-        <Bones label="Loading the project">
+        <Bones label={w('Loading the project')}>
           <Bone width={90} height={space[16] + space[2]} />
         </Bones>
         <ImageGrid title="" photos={[]} loading />
@@ -765,7 +769,7 @@ export default function ProjectEditor() {
         trailing={pill}
         footer={
           <Button
-            label="Delete project"
+            label={w('Delete project')}
             variant="destructive"
             size="md"
             disabled={offline}
@@ -776,12 +780,12 @@ export default function ProjectEditor() {
         <Banner
           tone="danger"
           title={P14_COPY.removedTitle}
-          message={P14_COPY.removedBody}
+          message={w(P14_COPY.removedBody)}
           action={<LinkAction label="Contact support" onPress={openSupport} />}
         />
         <Head title="Photos" right={photoCount(images.length)} />
         <ImageGrid title={title} photos={photos} />
-        <TextField label="Project name" value={project.title} readOnly />
+        <TextField label={w('Project name')} value={project.title} readOnly />
         {project.locality ? (
           <TextField label="Locality" optional value={project.locality.name} readOnly />
         ) : null}
@@ -848,7 +852,7 @@ export default function ProjectEditor() {
           label="Next"
           loading={saving}
           disabled={!!why}
-          reason={why}
+          reason={w(why)}
           onPress={() => void next()}
         >
           {second}
@@ -875,7 +879,7 @@ export default function ProjectEditor() {
           loading={publishing}
           loadingLabel={hidden ? 'Saving' : 'Publishing'}
           disabled={offline || importReason !== null}
-          reason={importReason ?? P14_COPY.offlinePublish}
+          reason={w(importReason ?? P14_COPY.offlinePublish)}
           onPress={() => void publish()}
         >
           {links}
@@ -912,7 +916,7 @@ export default function ProjectEditor() {
     <ListRow
       key="delete"
       icon="delete"
-      title="Delete project"
+      title={w('Delete project')}
       destructive
       onPress={() => {
         setMenu(false);
@@ -967,14 +971,14 @@ export default function ProjectEditor() {
         <Head title="Photos" right={`${images.length} of ${MAX}`} />
         {up.photos.length === 0 ? (
           <Text variant="small" tone="secondary">
-            {P14_COPY.photosIntro}
+            {w(P14_COPY.photosIntro)}
           </Text>
         ) : null}
         <Stack gap={8}>
           <ImageGrid
             title={title}
             photos={up.photos}
-            add={{ onPress: () => setSource(true), disabled: addOff, reason: addReason }}
+            add={{ onPress: () => setSource(true), disabled: addOff, reason: w(addReason) }}
             onCancel={up.cancel}
             onRetry={up.retry}
             onRemove={(key) => {
@@ -1096,8 +1100,8 @@ export default function ProjectEditor() {
           <Banner
             tone="danger"
             urgent
-            title={PORTFOLIO_COPY.publishFailedTitle}
-            message={PORTFOLIO_COPY.publishFailedBody}
+            title={w(PORTFOLIO_COPY.publishFailedTitle)}
+            message={w(PORTFOLIO_COPY.publishFailedBody)}
           />
         ) : null}
         <Banner
@@ -1193,7 +1197,7 @@ export default function ProjectEditor() {
       footer={footer}
     >
       {held ? (
-        <Banner tone="warning" title={P14_COPY.heldTitle} message={P14_COPY.heldBody} />
+        <Banner tone="warning" title={P14_COPY.heldTitle} message={w(P14_COPY.heldBody)} />
       ) : null}
       {body}
 
@@ -1309,7 +1313,7 @@ export default function ProjectEditor() {
       <Dialog
         visible={removing !== null}
         title={P14_COPY.removeTitle}
-        body={P14_COPY.removeBody}
+        body={w(P14_COPY.removeBody)}
         confirmLabel="Remove"
         submittingLabel="Removing"
         cancelLabel="Keep"
@@ -1322,8 +1326,8 @@ export default function ProjectEditor() {
       <Dialog
         visible={lastPhoto !== null}
         title={P14_COPY.lastTitle}
-        body={P14_COPY.lastBody}
-        confirmLabel="Hide project"
+        body={w(P14_COPY.lastBody)}
+        confirmLabel={w('Hide project')}
         secondary={{
           label: 'Save as draft',
           onPress: () => lastPhoto && void removePhoto(lastPhoto, 'draft'),
@@ -1334,7 +1338,7 @@ export default function ProjectEditor() {
 
       <Dialog
         visible={hideOnly}
-        title={P14_COPY.hideOnlyTitle}
+        title={w(P14_COPY.hideOnlyTitle)}
         body={P14_COPY.hideOnlyBody}
         confirmLabel="Hide anyway"
         onConfirm={() => void hide()}
@@ -1343,7 +1347,7 @@ export default function ProjectEditor() {
 
       <Dialog
         visible={blocked !== null}
-        title={PORTFOLIO_COPY.publishBlockedTitle}
+        title={w(PORTFOLIO_COPY.publishBlockedTitle)}
         body={PORTFOLIO_COPY.publishBlockedBody}
         confirmLabel="Close"
         hideCancel
@@ -1357,12 +1361,12 @@ export default function ProjectEditor() {
               <View key={r} style={styles.reason}>
                 <Icon name="status-attention" size={size.iconMd} color={color.dangerText} />
                 <Text variant="body" style={styles.flex}>
-                  {CANNOT_PUBLISH_COPY[r]}
+                  {w(CANNOT_PUBLISH_COPY[r])}
                 </Text>
                 {fix ? (
                   <LinkAction
                     label="Fix"
-                    accessibilityLabel={`Fix: ${CANNOT_PUBLISH_COPY[r]}`}
+                    accessibilityLabel={`Fix: ${w(CANNOT_PUBLISH_COPY[r])}`}
                     onPress={() => {
                       setBlocked(null);
                       setStep(fix);
@@ -1452,12 +1456,13 @@ function DeleteDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const w = usePortfolioWords();
   return (
     <Dialog
       visible={state !== null}
       title={`Delete '${title}'?`}
       body={P14_COPY.deleteBody}
-      confirmLabel="Delete project"
+      confirmLabel={w('Delete project')}
       submittingLabel="Deleting"
       cancelLabel="Keep"
       destructive
@@ -1467,7 +1472,7 @@ function DeleteDialog({
           <Banner
             tone="danger"
             urgent
-            title={PORTFOLIO_COPY.deleteFailedTitle}
+            title={w(PORTFOLIO_COPY.deleteFailedTitle)}
             message={PORTFOLIO_COPY.deleteFailedBody}
           />
         ) : null
@@ -1510,6 +1515,7 @@ function DetailsStep({
   onTitleBlur: () => void;
   after?: ReactNode;
 }) {
+  const w = usePortfolioWords();
   const inCategory = services.filter(
     (s) => s.category_id === form.category_id || form.service_ids.includes(s.id),
   );
@@ -1522,13 +1528,13 @@ function DetailsStep({
     <>
       <Head title="Details" />
       <TextField
-        label="Project name"
+        label={w('Project name')}
         value={form.title}
         onChangeText={(title) => onChange({ title })}
         onBlur={onTitleBlur}
         maxLength={TITLE_MAX}
         showCounter
-        error={errors.title}
+        error={w(errors.title)}
       />
       <Select
         label="Category"

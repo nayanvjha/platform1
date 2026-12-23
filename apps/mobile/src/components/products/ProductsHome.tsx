@@ -89,7 +89,7 @@ export function ProductsHome({ segments }: { segments?: React.ReactNode }) {
       {data && data.total > 0 ? (
         <>
           <View style={styles.block}>
-            <Text variant="title3" accessibilityRole="header">
+            <Text variant="title2" accessibilityRole="header">
               {C.rooms}
             </Text>
             <View style={styles.chips}>
@@ -111,7 +111,7 @@ export function ProductsHome({ segments }: { segments?: React.ReactNode }) {
             </View>
           </View>
           <View style={styles.block}>
-            <Text variant="title3" accessibilityRole="header">
+            <Text variant="title2" accessibilityRole="header">
               {C.categories}
             </Text>
             {rows.length === 0 ? (

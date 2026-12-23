@@ -45,8 +45,9 @@ const noop = () => undefined;
 /** Every target is at least 44 high: from its own height or a Button's slop. */
 function expectTarget(el: { props: Record<string, unknown> }) {
   const s = flat(el.props.style);
-  const slop = typeof el.props.hitSlop === 'number' ? el.props.hitSlop : 0;
-  const h = Number(s.minHeight ?? s.height ?? 0) + slop * 2;
+  const slop = el.props.hitSlop as number | { top?: number; bottom?: number } | undefined;
+  const extra = typeof slop === 'number' ? slop * 2 : (slop?.top ?? 0) + (slop?.bottom ?? 0);
+  const h = Number(s.minHeight ?? s.height ?? 0) + extra;
   expect(h).toBeGreaterThanOrEqual(size.target);
 }
 

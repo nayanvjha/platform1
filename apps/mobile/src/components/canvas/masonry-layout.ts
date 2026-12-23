@@ -5,7 +5,8 @@ import { breakpoint, size, space, typography } from '@/theme';
  * 768 wide, three from 768, never four; 16 outer gutter, 12 gap. No React here, so the list
  * component (FlatList today, FlashList in MB-2) can change without touching the placement.
  */
-export const MASONRY_OUTER = space[16];
+/** On the page gutter, so photos line up with the words above them. */
+export const MASONRY_OUTER = size.gutter;
 export const MASONRY_GAP = space[12];
 
 /**

@@ -20,6 +20,13 @@
 
 .position {
   width: var(--tv-space-64);
+  min-height: var(--tv-field-height);
+  padding: 0 var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-surface-raised);
+  color: var(--tv-text-primary);
+  font-family: inherit;
 }
 
 .rowStart {
