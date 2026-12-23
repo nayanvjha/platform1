@@ -15,7 +15,7 @@ import {
   type RedesignVersion,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { UseInProject } from '@/components/member/UseInProject';
 import { Dialog } from '@/components/ui/Dialog';
 import { memberFetch } from '@/lib/member-api';
@@ -55,18 +55,18 @@ export function SaveShareDialog({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const boardKey = useRef<string | null>(null);
+  // One key while the dialog is open, so a second try never makes a second moodboard.
+  const [boardKey] = useState(() => crypto.randomUUID());
   const closed = !online || checking;
 
   const moodboard = async () => {
     if (!outputId || busy) return;
-    boardKey.current ??= crypto.randomUUID();
     setBusy(true);
     setFailed(false);
     const r = await memberFetch(
       `/workspace/projects/${projectId}/concepts/${outputId}/moodboard`,
       SavedMoodboardBoard,
-      { method: 'POST', headers: { 'idempotency-key': boardKey.current } },
+      { method: 'POST', headers: { 'idempotency-key': boardKey } },
     );
     setBusy(false);
     if (r.ok) router.push(`/boards/${r.data.board_id}`);

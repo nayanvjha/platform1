@@ -150,7 +150,8 @@ describe('Use in my project', () => {
     fireEvent.press(screen.getByTestId('use-in-project-button'));
     await flush();
     expect(writes()).toHaveLength(1);
-    await act(async () => done(wrote(sel())));
+    act(() => done(wrote(sel())));
+    await flush();
   });
 
   it('asks before replacing the chosen one, and Cancel changes nothing', async () => {
@@ -242,7 +243,8 @@ describe('From Tatva AI on the project page', () => {
     const [text, action, ms] = mockToast.mock.calls[0] as [string, { onPress: () => void }, number];
     expect([text, ms]).toEqual([C.removed, UNDO_MS]);
     expect(UNDO_MS).toBe(8000);
-    await act(async () => action.onPress());
+    act(() => action.onPress());
+    await flush();
     expect(screen.getByTestId(`selection-${id(20)}`)).toBeTruthy();
   });
 

@@ -92,9 +92,13 @@ export function HubSelections({ projectId }: { projectId: string }) {
       setAsk(null);
     } catch (e) {
       const taken = e instanceof ApiError && e.code === 'AI_SELECTION_ROOM_TAKEN' && !replace;
-      if (taken)
-        setAsk({ room: String(e.details.room_name ?? ''), yes: () => void write(send, true) });
-      else {
+      if (taken) {
+        const room = e.details.room_name;
+        setAsk({
+          room: typeof room === 'string' ? room : '',
+          yes: () => void write(send, true),
+        });
+      } else {
         setAsk(null);
         toast(C.failed);
       }
