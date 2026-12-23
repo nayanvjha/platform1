@@ -12,6 +12,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { ListRow } from '@/components/Display';
 import { BottomSheet, useToast } from '@/components/Overlays';
+import { ProQuestionsEntry } from '@/components/community/ProQuestionsEntry';
 import { PushedScreen } from '@/components/PushedScreen';
 import { Radio } from '@/components/Choice';
 import { Banner, ErrorState, useOffline } from '@/components/States';
@@ -147,6 +148,7 @@ export function PipelineScreen() {
               <Banner tone="info" title="You are offline. This list may be out of date." />
             </>
           ) : null}
+          <ProQuestionsEntry />
           {data.reply_due > 0 ? (
             <Banner
               tone="warning"

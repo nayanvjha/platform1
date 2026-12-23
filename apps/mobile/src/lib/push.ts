@@ -9,6 +9,8 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { z } from 'zod';
 import { api } from './api';
+import { followsOn, questionsOn } from './community-follows';
+import { currentFeatures, featureOn } from './features';
 import { notificationsApi, refreshBell } from './notifications';
 
 /**
@@ -262,6 +264,8 @@ export function sideOfCode(code: string | null, link: string | null): Side | nul
       'NTF-13',
       'NTF-15',
       'NTF-16',
+      // PT-09: a question about one of the professional's photos.
+      'NTF-25',
       'NTF-49',
       'NTF-50',
       'NTF-51',
@@ -274,6 +278,19 @@ export function sideOfCode(code: string | null, link: string | null): Side | nul
   return null;
 }
 
+/**
+ * PT-09: these notices are stored with `/notifications`, which every installed app can open. This
+ * app knows the list each one is about and opens it while the list exists.
+ */
+function communityListFor(code: string | null): string | null {
+  const f = currentFeatures();
+  if (code === 'NTF-25') return questionsOn(f) ? '/pro/questions' : null;
+  // Both are parts of the Community tab, which navigation V3 brings.
+  if (!followsOn(f) || !featureOn(f, 'smc_nav_v3')) return null;
+  if (code === 'NTF-29') return questionsOn(f) ? '/community?segment=questions' : null;
+  return code === 'NTF-44' ? '/community?segment=following' : null;
+}
+
 export function planTap(
   data: unknown,
   ctx: {
@@ -284,7 +301,8 @@ export function planTap(
   },
 ): TapPlan {
   const p = readPushData(data);
-  const path = p.link && routeForLink(p.link) ? p.link : '/notifications';
+  const path =
+    communityListFor(p.code) ?? (p.link && routeForLink(p.link) ? p.link : '/notifications');
   if (p.code === 'NTF-70') return { kind: 'update', notificationId: p.notificationId };
   if (!ctx.signedIn) return { kind: 'sign_in', returnTo: path };
   // Pending consent and deletion pending: the app's own gates decide (DL-8).
