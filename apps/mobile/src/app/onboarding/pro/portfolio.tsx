@@ -34,6 +34,7 @@ import {
   RIGHTS_CONFIRMATION,
   useProject,
 } from '@/lib/portfolio';
+import { usePortfolioWords } from '@/lib/portfolio-words';
 import { usePortfolioUploads } from '@/lib/portfolio-uploads';
 import { OFFLINE_CONTINUE, useProfessionalRole } from '@/lib/pro-onboarding';
 import { saveStep } from '@/lib/professional';
@@ -109,6 +110,7 @@ const oldest = (list: PortfolioProjectOwn[]) =>
  */
 export default function PortfolioStep() {
   const toast = useToast();
+  const w = usePortfolioWords();
   const offline = useOffline();
   const { forget } = useAuth();
   const role = useProfessionalRole();
@@ -284,7 +286,7 @@ export default function PortfolioStep() {
     setTitleError(t.length > 0 && t.length < TITLE_MIN ? P05_COPY.nameShort : null);
     if (!validTitle(title) || offline) return;
     if (!projectIdRef.current) {
-      createDraft().catch((err: unknown) => toast(portfolioErrorCopy(err)));
+      createDraft().catch((err: unknown) => toast(w(portfolioErrorCopy(err))));
     } else if (project && t !== project.title) {
       portfolioApi
         .update(projectIdRef.current, { title: t })
@@ -357,7 +359,7 @@ export default function PortfolioStep() {
       setRemoving(null);
     } catch (err) {
       setRemoving(null);
-      toast(portfolioErrorCopy(err));
+      toast(w(portfolioErrorCopy(err)));
     }
   }
 
@@ -368,7 +370,7 @@ export default function PortfolioStep() {
     try {
       setProject(await portfolioApi.update(id, { cover_image_id: imageId }));
     } catch (err) {
-      toast(portfolioErrorCopy(err));
+      toast(w(portfolioErrorCopy(err)));
     }
   }
 
@@ -379,7 +381,7 @@ export default function PortfolioStep() {
         {P05_COPY.title}
       </Text>
       <Text variant="small" tone="secondary">
-        {P05_COPY.intro}
+        {w(P05_COPY.intro)}
       </Text>
     </Stack>
   );
@@ -417,7 +419,7 @@ export default function PortfolioStep() {
       <ProScreen {...frame}>
         {head}
         <ErrorState
-          title={P05_COPY.loadFailedTitle}
+          title={w(P05_COPY.loadFailedTitle)}
           message="Try again."
           onRetry={() => {
             setResume('loading');
@@ -436,13 +438,13 @@ export default function PortfolioStep() {
           <StepAction
             label="Continue"
             disabled
-            reason={P05_COPY.loading}
+            reason={w(P05_COPY.loading)}
             onPress={() => undefined}
           />
         }
       >
         {head}
-        <Bones label={P05_COPY.loading}>
+        <Bones label={w(P05_COPY.loading)}>
           <Bone width={120} height={space[12] + space[2]} />
           <Bone width="100%" height={space[48] + space[4]} />
         </Bones>
@@ -475,7 +477,7 @@ export default function PortfolioStep() {
         : up.addBlock === 'limit'
           ? PORTFOLIO_COPY.limitOnboarding
           : null;
-  const gridTitle = title.trim() || P05_COPY.nameLabel;
+  const gridTitle = title.trim() || w(P05_COPY.nameLabel);
   const position = actionsFor ? up.photos.findIndex((p) => p.key === actionsFor) + 1 : 0;
   const actionImage = images.find((i) => i.id === actionsFor);
 
@@ -487,7 +489,7 @@ export default function PortfolioStep() {
           label="Continue"
           loading={saving}
           disabled={!!reason}
-          reason={reason}
+          reason={w(reason)}
           onPress={() => void next()}
         />
       }
@@ -496,13 +498,13 @@ export default function PortfolioStep() {
         <Banner
           tone="danger"
           urgent
-          title={problem.title}
-          message={problem.lines.length ? problem.lines.join('\n') : undefined}
+          title={w(problem.title)}
+          message={problem.lines.length ? problem.lines.map((l) => w(l)).join('\n') : undefined}
         />
       ) : null}
       {head}
       <TextField
-        label={P05_COPY.nameLabel}
+        label={w(P05_COPY.nameLabel)}
         placeholder={P05_COPY.namePlaceholder}
         helper={P05_COPY.nameHelper}
         value={title}
@@ -513,7 +515,7 @@ export default function PortfolioStep() {
         onBlur={blurName}
         maxLength={TITLE_MAX}
         showCounter
-        error={titleError}
+        error={w(titleError)}
         returnKeyType="done"
       />
       {cameraDenied ? (
@@ -581,7 +583,7 @@ export default function PortfolioStep() {
         <ImageGrid
           title={gridTitle}
           photos={up.photos}
-          add={{ onPress: () => setSource(true), disabled: !!up.addBlock, reason: addReason }}
+          add={{ onPress: () => setSource(true), disabled: !!up.addBlock, reason: w(addReason) }}
           placeholders={ONBOARDING_PHOTOS}
           onCancel={up.cancel}
           onRetry={up.retry}
@@ -645,7 +647,7 @@ export default function PortfolioStep() {
       <Dialog
         visible={removing !== null}
         title={P05_COPY.removeTitle}
-        body={P05_COPY.removeBody}
+        body={w(P05_COPY.removeBody)}
         confirmLabel="Remove"
         submittingLabel="Removing"
         cancelLabel="Keep"

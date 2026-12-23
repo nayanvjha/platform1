@@ -9,6 +9,7 @@ import { ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { formatTime } from '@/lib/dates';
 import { discoveryApi, NO_FILTERS, usePublicRead } from '@/lib/discovery';
+import { usePortfolioWords } from '@/lib/portfolio-words';
 import { color, radius, space } from '@/theme';
 import { COMMUNITY } from './community-tab-copy';
 
@@ -30,18 +31,19 @@ async function loadProfiles(): Promise<ProfessionalProfile[]> {
 /** SMC-16 S-18m Projects: published work of verified professionals, as on the web's /community. */
 export function CommunityProjects() {
   const read = usePublicRead('community-projects', loadProfiles, PROFILES);
+  const w = usePortfolioWords();
   if (!read.data) {
     if (read.status === 'failed')
       return (
         <ErrorState
           variant="region"
-          title={COMMUNITY.failedTitle}
+          title={w(COMMUNITY.failedTitle)}
           message={COMMUNITY.failedBody}
           onRetry={read.retry}
         />
       );
     return (
-      <Bones label={COMMUNITY.loading}>
+      <Bones label={w(COMMUNITY.loading)}>
         <Bone width="70%" height={space[24]} />
         {/* The shape of a project: its photo, then its title and one line. */}
         {[0, 1].map((i) => (
@@ -56,7 +58,9 @@ export function CommunityProjects() {
   }
   const projects = communityProjects(read.data);
   if (projects.length === 0)
-    return <EmptyState icon="gallery" title={COMMUNITY.emptyTitle} body={COMMUNITY.emptyBody} />;
+    return (
+      <EmptyState icon="gallery" title={w(COMMUNITY.emptyTitle)} body={w(COMMUNITY.emptyBody)} />
+    );
   return (
     <View style={styles.list} testID="community-projects">
       <View style={styles.heading}>

@@ -14,6 +14,7 @@ import {
   rateLimitCopy,
   rateLimitMinutes,
 } from './portfolio';
+import { usePortfolioWords } from './portfolio-words';
 import {
   pickImage,
   pickImages,
@@ -590,7 +591,9 @@ const deleteFile = (fileId: string) =>
  * stop when the screen goes (the leave dialog says so); finished photos are already attached.
  */
 export function usePortfolioUploads(options: UsePortfolioUploadsOptions) {
-  const toast = useToast();
+  const showToast = useToast();
+  const w = usePortfolioWords();
+  const toast = useCallback((text: string) => showToast(w(text)), [showToast, w]);
   const offline = useIsOffline();
   const { projectId, ensureProject, images, onAttached, onBlockedRemoved } = options;
   const [queue] = useState(
