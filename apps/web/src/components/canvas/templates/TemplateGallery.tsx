@@ -308,7 +308,7 @@ function PreviewBody({
         {[
           roomWords(template),
           ...template.styles.map((s) => s.name),
-          template.page ? scene.pageWords(template.page) : null,
+          template.page ? scene.pageName(template.page) : null,
         ]
           .filter(Boolean)
           .join(' · ')}

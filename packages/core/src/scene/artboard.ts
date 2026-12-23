@@ -78,6 +78,11 @@ export const pageFor = (size: PageSize): Artboard =>
     : size === '9_16'
       ? artboard('r9x16')
       : { preset: 'custom', width_mm: 266.67, height_mm: 200 };
+/** A page as the template lists say it: the shape's plain name, else its size in millimetres. */
+export function pageName(page: Artboard): string {
+  const size = ['a4', 'r9x16', 'custom'].includes(page.preset) ? pageSizeOf(page) : null;
+  return size ? PAGE_SIZE_LABEL[size] : pageWords(page);
+}
 /** Which of the three shapes a page is, or null for any other. */
 export function pageSizeOf(page: Pick<Artboard, 'width_mm' | 'height_mm'> | null): PageSize | null {
   if (!page) return null;

@@ -31,6 +31,8 @@ export interface SceneViewProps {
   scale?: number;
   /** SMC-07 C: what each picture's own file said about AI, by file. */
   declared: ReadonlyMap<string, DeclaredAi>;
+  /** Empty template places say what to add; only while the moodboard is being edited. */
+  places?: boolean;
   /** Where `docId` lives: a canvas (the default) or a template. */
   from?: 'documents' | 'templates';
 }
@@ -104,6 +106,7 @@ function childrenIn(sc: scene.Scene, id: string): scene.SceneElement[] {
  */
 function sameNode(a: NodeProps, b: NodeProps): boolean {
   if (a.docId !== b.docId || a.from !== b.from || a.declared !== b.declared) return false;
+  if (a.places !== b.places) return false;
   const parent = (p: NodeProps) => (p.e.parent_id ? p.sc.get(p.e.parent_id)?.props.name : null);
   if (parent(a) !== parent(b)) return false;
   const same = (x: scene.SceneElement, y: scene.SceneElement): boolean => {
@@ -170,6 +173,24 @@ const Node = memo(function Node({ e, ...props }: NodeProps) {
           {children.map((c) => (
             <Node key={c.id} e={c} {...props} />
           ))}
+          {props.places && scene.emptyPlace(props.sc, e.id) && typeof p.name === 'string' ? (
+            <View style={styles.place}>
+              <Text
+                variant="label"
+                maxFontSizeMultiplier={1}
+                numberOfLines={2}
+                // In canvas units, like everything on the page: it grows and shrinks with the place.
+                style={{
+                  color: canvasColour('ink', 'ink'),
+                  textAlign: 'center',
+                  fontSize: Math.min(28, e.w / 8),
+                  lineHeight: Math.min(28, e.w / 8) * 1.3,
+                }}
+              >
+                {`+ ${p.name}`}
+              </Text>
+            </View>
+          ) : null}
           {scene.isSuggested(e) ? (
             <View style={[styles.badge, { top: scene.suggestedTop(e) }]}>
               <Text variant="caption" style={{ color: BADGE_FG }}>
@@ -387,6 +408,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.xs,
     paddingHorizontal: 6, // token-lint-ignore: badge inset between space[4] and space[8], kept as shipped
     paddingVertical: space[2],
+  },
+  place: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: space[8],
   },
   credit: { position: 'absolute', left: 4, top: '100%' },
   selected: {

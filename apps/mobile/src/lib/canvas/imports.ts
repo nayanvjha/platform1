@@ -5,7 +5,7 @@ import {
   type CanvasImportCandidate,
   type CanvasImportTab,
 } from '@tatva/contracts';
-import { scene } from '@tatva/core';
+import { cropToAspect, scene } from '@tatva/core';
 import { api } from '../api';
 import { canvasDocsApi } from './api';
 
@@ -234,8 +234,60 @@ export function layOut(
   return out;
 }
 
+/** The kinds of place a thing of each type goes into, when several are added at once. */
+const GOES_IN: Readonly<Record<string, readonly string[]>> = {
+  image: ['image'],
+  product: ['product'],
+  swatch: ['colour_swatch', 'material_swatch'],
+};
+type Place = Area & { id: string };
+
 /**
- * Puts what the server just placed where it belongs (`spaceAt`, `layOut`), in one change. Still one
+ * A template's empty places for what was just added: the first thing goes into the place under `at`
+ * (the one tapped), the others into the empty places of their own kind on the same page, in order.
+ */
+export function placesFor(
+  added: readonly { id: string; type: string }[],
+  sc: Map<string, scene.SceneElement>,
+  at: { x: number; y: number },
+): Map<string, Place> {
+  const out = new Map<string, Place>();
+  const over = (e: Area) => at.x >= e.x && at.x <= e.x + e.w && at.y >= e.y && at.y <= e.y + e.h;
+  const empty = [...sc.values()].filter((e) => scene.emptyPlace(sc, e.id));
+  const first = empty.find((e) => {
+    const r = scene.absoluteRect(sc, e.id);
+    return !!r && over(r);
+  });
+  if (!first || !added.length) return out;
+  out.set(added[0]!.id, first);
+  const order = (e: scene.SceneElement) => (e.props.slot as { order?: number }).order ?? 0;
+  const left = empty
+    .filter((e) => e.id !== first.id && e.parent_id === first.parent_id)
+    .sort((a, b) => order(a) - order(b));
+  for (const x of added.slice(1)) {
+    const i = left.findIndex((p) => GOES_IN[x.type]?.includes(scene.emptyPlace(sc, p.id) ?? ''));
+    if (i >= 0) out.set(x.id, left.splice(i, 1)[0]!);
+  }
+  return out;
+}
+
+/** A picture fills its place, its edges cut to fit; anything else sits whole in the middle of it. */
+function fillPlace(e: CanvasOpResult['elements'][number], place: Place) {
+  const inside = { parent_id: place.id, z: 1, rotation: 0 };
+  return e.type === 'image'
+    ? {
+        ...inside,
+        x: 0,
+        y: 0,
+        w: place.w,
+        h: place.h,
+        props: { ...e.props, crop: cropToAspect(e.w / e.h, place.w / place.h) },
+      }
+    : { ...inside, ...scene.fitInside(place, e) };
+}
+
+/**
+ * Puts what the server just placed where it belongs (`placesFor`, `spaceAt`, `layOut`), in one change. Still one
  * result for each thing placed. If the change fails they stay where they landed, still on the board.
  */
 export async function settleIn(
@@ -250,16 +302,22 @@ export async function settleIn(
   const roots = all.elements.filter((e) => !ids.has(e.parent_id ?? ''));
   if (!roots.length) return results;
   const space = spaceAt(sc, centre, ids);
+  const places = placesFor(roots, sc, centre);
   try {
-    const r = await canvasDocsApi.ops(
-      docId,
-      all.version,
-      layOut(roots, space).map(({ id, ...box }, i) => ({
+    const r = await canvasDocsApi.ops(docId, all.version, [
+      ...roots.flatMap((e) => {
+        const place = places.get(e.id);
+        return place ? [{ op: 'update' as const, id: e.id, fields: fillPlace(e, place) }] : [];
+      }),
+      ...layOut(
+        roots.filter((e) => !places.has(e.id)),
+        space,
+      ).map(({ id, ...box }, i) => ({
         op: 'update' as const,
         id,
         fields: { ...box, parent_id: space.parent_id, z: space.z + 1 + i },
       })),
-    );
+    ]);
     const now = new Map(r.elements.map((e) => [e.id, e]));
     return results.map((x) => ({
       ...x,

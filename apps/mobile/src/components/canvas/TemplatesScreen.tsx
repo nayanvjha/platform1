@@ -102,9 +102,8 @@ function Drawing({
 
 /** "A4 portrait, 6 places to fill". */
 function cardFacts(t: CanvasTemplate): string {
-  const size = scene.pageSizeOf(t.page);
   return [
-    size ? scene.PAGE_SIZE_LABEL[size] : t.page ? scene.pageWords(t.page) : null,
+    t.page ? scene.pageName(t.page) : null,
     t.slot_count ? CANVAS_WORDS.gallery.items(t.slot_count) : null,
   ]
     .filter(Boolean)
@@ -500,7 +499,7 @@ function Preview({
           {[
             scene.roomWords(t),
             ...t.styles.map((s) => s.name),
-            t.page ? scene.pageWords(t.page) : null,
+            t.page ? scene.pageName(t.page) : null,
           ]
             .filter(Boolean)
             .join(' · ')}
