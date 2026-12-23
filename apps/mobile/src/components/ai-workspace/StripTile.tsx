@@ -78,7 +78,7 @@ export function StripTile({
         </View>
       </View>
       {sub ? (
-        <WsText variant="caption" tone="secondary" numberOfLines={fileId ? 1 : 3}>
+        <WsText variant="caption" tone="secondary" numberOfLines={fileId ? 1 : undefined}>
           {sub}
         </WsText>
       ) : null}
