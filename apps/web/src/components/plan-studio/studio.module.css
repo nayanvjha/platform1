@@ -130,6 +130,7 @@
 .btnGhost,
 .iconBtn {
   display: inline-flex;
+  text-decoration: none; /* also worn by links */
   align-items: center;
   justify-content: center;
   gap: var(--tv-button-gap);
