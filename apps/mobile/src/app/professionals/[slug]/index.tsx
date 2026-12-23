@@ -531,7 +531,11 @@ export default function ProfileScreen() {
                 />
               ) : null}
               <ProfessionalExtras pro={p} />
-              <AddToShortlist professionalId={p.id} own={own} />
+              <AddToShortlist
+                professionalId={p.id}
+                own={own}
+                returnTo={`/professionals/${p.slug}`}
+              />
               {v2 ? work : null}
               <ProfileReviews
                 slug={p.slug}

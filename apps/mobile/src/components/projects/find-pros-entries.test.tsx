@@ -167,8 +167,10 @@ describe('Add to shortlist', () => {
   const home = { id: id(5), name: 'Our flat', role: 'owner', invite_id: null };
   const calls = (method: string) =>
     mockRequest.mock.calls.filter(([, o]) => o?.method === method).map(([path]) => path);
+  const BACK = '/professionals/test-pro';
   beforeEach(() => {
     mockFlags = { mvx_shortlist: { state: 'on' } };
+    mockMe = {};
   });
 
   it.each([
@@ -178,7 +180,7 @@ describe('Add to shortlist', () => {
     mockRequest.mockImplementation((p) =>
       Promise.resolve(p === '/me/projects' ? { data } : { entries: [], limit: 10, can_edit: true }),
     );
-    render(<AddToShortlist professionalId={id(9)} own={false} />);
+    render(<AddToShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
     fireEvent.press(screen.getByTestId('add-to-shortlist'));
     await flush();
     expect(calls('PUT')).toEqual([path]);
@@ -205,7 +207,7 @@ describe('Add to shortlist', () => {
         p === '/me/projects' ? { data: [home] } : { entries: [], limit: 10, can_edit: true },
       ),
     );
-    render(<AddToShortlist professionalId={id(9)} own={false} />);
+    render(<AddToShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
     fireEvent.press(screen.getByTestId('add-to-shortlist'));
     await flush();
     act(() => (mockToast.mock.calls.at(-1) as [string, { onPress: () => void }])[1].onPress());
@@ -214,11 +216,40 @@ describe('Add to shortlist', () => {
     expect(screen.queryByText('View shortlist')).toBeNull();
   });
 
+  it('says so when they are already on it, and opens the list instead of adding again', async () => {
+    mockRequest.mockImplementation((p) =>
+      Promise.resolve(
+        p === '/me/projects'
+          ? { data: [home] }
+          : { entries: [{ professional_id: id(9) }], limit: 10, can_edit: true },
+      ),
+    );
+    render(<AddToShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
+    await flush();
+    expect(screen.queryByTestId('add-to-shortlist')).toBeNull();
+    fireEvent.press(screen.getByText('On your shortlist'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/home-projects/shortlist',
+      params: { project: id(5) },
+    });
+    expect(calls('PUT')).toEqual([]);
+  });
+
+  it('a guest signs in and comes back to the profile, and nothing is read before that', async () => {
+    mockMe = null;
+    render(<AddToShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
+    await flush();
+    fireEvent.press(screen.getByTestId('add-to-shortlist'));
+    expect(mockStartGated).toHaveBeenCalledWith(expect.any(String), BACK);
+    expect(router.push).toHaveBeenCalledWith('/sign-in');
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
   it('is not on their own profile, or while the switch is off', () => {
-    const view = render(<AddToShortlist professionalId={id(9)} own />);
+    const view = render(<AddToShortlist professionalId={id(9)} own returnTo={BACK} />);
     expect(screen.queryByTestId('add-to-shortlist')).toBeNull();
     mockFlags = {};
-    view.rerender(<AddToShortlist professionalId={id(9)} own={false} />);
+    view.rerender(<AddToShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
     expect(screen.queryByTestId('add-to-shortlist')).toBeNull();
   });
 });
