@@ -3982,34 +3982,6 @@
                   "missing"
                 ]
               },
-              "mvx_plan_export_hash": {
-                "type": "object",
-                "properties": {
-                  "state": {
-                    "type": "string",
-                    "enum": [
-                      "on",
-                      "off",
-                      "not_set_up"
-                    ]
-                  },
-                  "missing": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "ai_key",
-                        "rate_source",
-                        "vastu_source"
-                      ]
-                    }
-                  }
-                },
-                "required": [
-                  "state",
-                  "missing"
-                ]
-              },
               "mvx_plan_approval_gate": {
                 "type": "object",
                 "properties": {
@@ -5213,6 +5185,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "mvx_plan_export_hash": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -5366,7 +5366,6 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
-                    "mvx_plan_export_hash",
                     "mvx_plan_approval_gate",
                     "mvx_profile_v2",
                     "mvx_search_v2",
@@ -5409,7 +5408,8 @@
                     "mvx_ai_modes",
                     "mvx_ai_surfaces",
                     "mvx_ai_shop_look",
-                    "mvx_moodboard_cutout"
+                    "mvx_moodboard_cutout",
+                    "mvx_plan_export_hash"
                   ]
                 },
                 "title": {
@@ -5564,7 +5564,6 @@
                     "mvx_plan_scale_gate",
                     "mvx_pro_completeness",
                     "mvx_pro_claims",
-                    "mvx_plan_export_hash",
                     "mvx_plan_approval_gate",
                     "mvx_profile_v2",
                     "mvx_search_v2",
@@ -5608,6 +5607,7 @@
                     "mvx_ai_surfaces",
                     "mvx_ai_shop_look",
                     "mvx_moodboard_cutout",
+                    "mvx_plan_export_hash",
                     null
                   ]
                 },
@@ -5741,7 +5741,6 @@
                       "mvx_plan_scale_gate",
                       "mvx_pro_completeness",
                       "mvx_pro_claims",
-                      "mvx_plan_export_hash",
                       "mvx_plan_approval_gate",
                       "mvx_profile_v2",
                       "mvx_search_v2",
@@ -5784,7 +5783,8 @@
                       "mvx_ai_modes",
                       "mvx_ai_surfaces",
                       "mvx_ai_shop_look",
-                      "mvx_moodboard_cutout"
+                      "mvx_moodboard_cutout",
+                      "mvx_plan_export_hash"
                     ]
                   }
                 },
