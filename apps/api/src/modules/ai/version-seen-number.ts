@@ -8,3 +8,13 @@ export const versionSeenNumberSql = (alias: string) => `(
   SELECT GREATEST(count(*), 1)::int FROM redesign_versions seen
    WHERE seen.project_id = ${alias}.project_id AND seen.kind <> 'original'
      AND seen.number <= ${alias}.number)`;
+
+/**
+ * The version an approval shows. The record itself keeps the stored number, which tells the photo
+ * from the first design; for a room design the reader gets the number they see everywhere else.
+ * `alias` is the `approvals` alias of the query.
+ */
+export const approvalSeenVersionSql = (alias: string) => `(
+  CASE WHEN ${alias}.subject_kind = 'redesign' THEN coalesce(
+    (SELECT ${versionSeenNumberSql('rv')} FROM redesign_versions rv WHERE rv.id = ${alias}.subject_ref_id),
+    ${alias}.subject_version) ELSE ${alias}.subject_version END)`;

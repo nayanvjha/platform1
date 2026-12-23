@@ -359,6 +359,28 @@ describe('approval by name (spec 12.11 rule 3, D-EC-1806)', () => {
     const report = await runSpineIntegrityReport(h.db.sql);
     expect(report.approvals_without_project).toBeGreaterThanOrEqual(3);
   });
+
+  it('the record keeps the stored number; the project history shows the number seen elsewhere', async () => {
+    const p = await project(ho.userId);
+    const [home] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'Iyer flat') RETURNING id`;
+    await h.db.sql`UPDATE design_projects SET home_project_id = ${home!.id} WHERE id = ${p.id}`;
+    await api('post', `/rooms/versions/${p.v2}/approve`, ho.token)
+      .send({ confirm: true })
+      .expect(200);
+    const [row] = await h.db.sql<{ version: number }[]>`
+      SELECT subject_version AS version FROM approvals WHERE subject_id = ${p.id}`;
+    expect(row!.version).toBe(2);
+    await setting('features.project_spine', { enabled: true });
+    try {
+      const list = await api('get', `/home-projects/${home!.id}/approvals`, ho.token).expect(200);
+      expect(list.body.data).toMatchObject([
+        { subject_kind: 'redesign', subject_id: p.id, subject_version: 1 },
+      ]);
+    } finally {
+      await setting('features.project_spine', { enabled: false });
+    }
+  });
 });
 
 describe('send a version to a professional (spec 12.10 rule 4, D-EC-1804)', () => {
