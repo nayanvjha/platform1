@@ -78,6 +78,13 @@ const real = (n: number) => {
   return Number.isInteger(r) ? `${r}.` : String(r);
 };
 
+/** A direction ratio needs more places than a length: at 3, the far end of a 10 m angled wall was
+ * up to 5 mm out of place (found by the export check, PS-04). */
+const ratio = (n: number) => {
+  const r = Math.round(n * 1e9) / 1e9;
+  return Number.isInteger(r) ? `${r}.` : r.toFixed(9).replace(/0+$/, '');
+};
+
 export interface PlanIfcOptions {
   /** ISO time for the header (the engine has no clock). */
   generated_at: string;
@@ -178,7 +185,7 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
     add(`IFCCARTESIANPOINT((${real(x)},${real(y)},${real(z)}))`);
   const pt2 = (x: number, y: number) => add(`IFCCARTESIANPOINT((${real(x)},${real(y)}))`);
   const dir3 = (x: number, y: number, z: number) =>
-    add(`IFCDIRECTION((${real(x)},${real(y)},${real(z)}))`);
+    add(`IFCDIRECTION((${ratio(x)},${ratio(y)},${ratio(z)}))`);
   const zAxis = dir3(0, 0, 1);
   const xAxis = dir3(1, 0, 0);
   const origin = pt3(0, 0, 0);

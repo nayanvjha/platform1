@@ -293,13 +293,19 @@ jobs:
           path: ${{ runner.temp }}/smc-bench
           if-no-files-found: ignore
 
-      # PS-04: the export consistency report (GLB, IFC and DXF read back against the plan; ids and the
-      # geometry hash). It also runs inside the worker tests; this run saves the JSON.
+      # PS-04: the export consistency report (GLB, IFC, DXF and SVG read back against the plan: ids,
+      # corners and the geometry hash), then 200 random homes through the same check. Both also run
+      # inside the worker tests (5 homes); this run saves the JSON.
       - name: Export consistency report (PS-04)
         if: matrix.group == 'worker-1'
         env:
           PS_CONSISTENCY_REPORT: ${{ runner.temp }}/export-consistency/consistency-report.json
         run: pnpm --filter @tatva/worker exec vitest run test/export-consistency.test.ts
+      - name: 200 random homes through the export check (PS-04)
+        if: matrix.group == 'worker-1'
+        env:
+          PLAN_FUZZ_RUNS: '200'
+        run: pnpm --filter @tatva/worker exec vitest run test/export-consistency-random.test.ts
       - name: Export consistency on 200 random plans (PS-04)
         if: matrix.group == 'design'
         env:
