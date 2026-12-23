@@ -32,6 +32,7 @@ import { IMPORT_COPY, portfolioImportOn } from '@/lib/portfolio-import';
 import { usePortfolioWords } from '@/lib/portfolio-words';
 import { useProfessionalRole } from '@/lib/pro-onboarding';
 import { useProfessional } from '@/lib/professional';
+import { useTabTop } from '@/lib/tab-top';
 import { chipState, useVerificationDashboard } from '@/lib/verification';
 import { VerificationChip } from '@/components/verification/VerificationChip';
 import { color, size, space } from '@/theme';
@@ -173,6 +174,7 @@ function PortfolioManager({
   const toast = useToast();
   const w = usePortfolioWords();
   const offline = useOffline();
+  const top = useTabTop('portfolio');
   const role = useProfessionalRole();
   const { projects, setProjects, error, reload, refresh } = useProjects();
   const { pro, refresh: refreshPro } = useProfessional();
@@ -486,6 +488,7 @@ function PortfolioManager({
         }
       />
       <ScrollView
+        ref={top}
         contentContainerStyle={styles.scroll}
         refreshControl={
           <RefreshControl

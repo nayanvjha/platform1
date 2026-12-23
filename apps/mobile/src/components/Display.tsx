@@ -12,7 +12,7 @@ import {
   typography,
   type Tone,
 } from '@/theme';
-import { Text } from './Text';
+import { chipFit, Text } from './Text';
 
 /** Card: surface with a hairline and soft shadow; never cards inside cards. */
 export function Card({ children, style, ...rest }: ViewProps & { children: ReactNode }) {
@@ -496,6 +496,7 @@ export function FilterChip({
               ? color.selectedText
               : color.textSecondary,
         }}
+        {...chipFit(label)}
       >
         {label}
       </Text>

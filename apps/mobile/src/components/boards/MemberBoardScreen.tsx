@@ -270,17 +270,19 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
     },
   }));
 
-  const footer = board ? (
-    <View style={styles.bar}>
-      <Button
-        label={MEMBER_BOARD.leave}
-        variant="tertiary"
-        disabled={offline || role === 'owner'}
-        onPress={leave}
-        testID="member-board-leave"
-      />
-    </View>
-  ) : null;
+  // The owner has nothing to leave.
+  const footer =
+    board && role !== 'owner' ? (
+      <View style={styles.bar}>
+        <Button
+          label={MEMBER_BOARD.leave}
+          variant="tertiary"
+          disabled={offline}
+          onPress={leave}
+          testID="member-board-leave"
+        />
+      </View>
+    ) : null;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>

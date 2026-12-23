@@ -38,7 +38,9 @@ type Load =
     };
 
 const SIZES = '(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw';
-const ROLES: readonly BoardMemberRole[] = ['viewer', 'commenter', 'editor'];
+/** Family views or edits; a professional's view-only role is `commenter` (the server's rule). */
+const FAMILY_ROLES: readonly BoardMemberRole[] = ['viewer', 'editor'];
+const PRO_ROLES: readonly BoardMemberRole[] = ['commenter', 'editor'];
 const key = () => crypto.randomUUID();
 
 /**
@@ -409,10 +411,10 @@ function People({
               <span className={extra.row}>
                 <select
                   aria-label={`Role for ${m.name}`}
-                  value={m.role}
+                  value={!m.is_professional && m.role === 'commenter' ? 'viewer' : m.role}
                   onChange={(e) => void change(m.user_id, e.target.value as BoardMemberRole)}
                 >
-                  {ROLES.filter((r) => !(m.is_professional && r === 'viewer')).map((r) => (
+                  {(m.is_professional ? PRO_ROLES : FAMILY_ROLES).map((r) => (
                     <option key={r} value={r}>
                       {ROLE_WORDS[r]}
                     </option>
@@ -452,7 +454,7 @@ function People({
             <label className={extra.field}>
               What they can do
               <select value={role} onChange={(e) => setRole(e.target.value as BoardMemberRole)}>
-                {ROLES.map((r) => (
+                {FAMILY_ROLES.map((r) => (
                   <option key={r} value={r}>
                     {ROLE_WORDS[r]}
                   </option>
@@ -468,7 +470,8 @@ function People({
               Send invitation
             </button>
           </form>
-          <Privacy boardId={boardId} onChange={onChange} />
+          {/* Read again when someone is invited, declines or is removed. */}
+          <Privacy key={members.members.length} boardId={boardId} onChange={onChange} />
         </>
       ) : null}
     </div>
@@ -494,7 +497,11 @@ function Privacy({ boardId, onChange }: { boardId: string; onChange: (said: stri
     });
     if (r.ok) {
       setState(r.data);
-      return onChange(`This board is now: ${PRIVACY_WORDS[r.data.privacy].label}.`);
+      return onChange(
+        next === 'private' && r.data.privacy !== 'private'
+          ? 'Remove the people on it first. Then only you can see it.'
+          : `This board is now: ${PRIVACY_WORDS[r.data.privacy].label}.`,
+      );
     }
     onChange(r.status === 422 ? 'Publishing opens soon.' : "Couldn't change who can see it.");
   }

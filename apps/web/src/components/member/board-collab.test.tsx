@@ -146,6 +146,8 @@ describe('BoardPage (PT-05 web)', () => {
     expect(text()).toContain('Ravi Iyer, Can edit');
     expect(text()).toContain('Who can see this board');
     expect(text()).toContain('Only you.');
+    // Boards have no comments, so no role offers them.
+    expect(text()).not.toMatch(/comment/i);
     expect(text()).not.toMatch(/Anyone with the link\b(?!.*app)/);
   });
 });
@@ -210,6 +212,20 @@ describe('BoardsHome (PT-05 web)', () => {
       `/boards/invitations/${BOARD}/accept`,
       expect.anything(),
       expect.objectContaining({ method: 'POST' }),
+    );
+    const base = memberFetch.getMockImplementation()!;
+    memberFetch.mockImplementation((path, ...rest) =>
+      path === '/me' ? Promise.resolve(ok({ id: ID(3) })) : base(path, ...rest),
+    );
+    const decline = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Decline')!;
+    await act(async () => {
+      decline.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(memberFetch).toHaveBeenCalledWith(
+      `/boards/${BOARD}/members/${ID(3)}`,
+      null,
+      expect.objectContaining({ method: 'DELETE' }),
     );
   });
 });

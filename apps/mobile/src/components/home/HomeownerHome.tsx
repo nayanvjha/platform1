@@ -503,6 +503,7 @@ export function HomeownerHome() {
 
   return (
     <Screen
+      tab="home"
       title={welcome ? HOME.welcome(first) : lead ? SHELL.home.leadTitle : HOME.hello(first)}
       titleVariant={active && !lead ? 'title1' : 'display'}
       appBar={{
