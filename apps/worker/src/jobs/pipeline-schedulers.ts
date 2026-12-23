@@ -6,6 +6,11 @@ import { SCHEDULE } from '../queues';
 import { LEAD_NUDGE_JOB } from './lead-nudge';
 import { REPLY_METRICS_JOB } from './reply-metrics';
 import { TRUST_BADGES_JOB } from './trust-badges';
+import {
+  jobStartSwitchOn,
+  WEEKLY_JOB_UPDATE_JOB,
+  WEEKLY_JOB_UPDATE_PATTERN,
+} from './weekly-job-update';
 
 /**
  * HZ-10, HZ-11: a scheduler lives in Valkey and outlasts the worker that made it, so these
@@ -27,6 +32,7 @@ const SWITCHED: {
     ],
   },
   { isOn: badgesSwitchOn, jobs: [[TRUST_BADGES_JOB, SCHEDULE.daily]] },
+  { isOn: jobStartSwitchOn, jobs: [[WEEKLY_JOB_UPDATE_JOB, WEEKLY_JOB_UPDATE_PATTERN]] },
 ];
 
 export async function syncPipelineSchedulers(sql: Sql, queue: Queue): Promise<void> {
