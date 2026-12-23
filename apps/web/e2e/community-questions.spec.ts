@@ -64,6 +64,9 @@ async function sound(page: Page) {
         .map((e) => e.outerHTML.slice(0, 80)),
     ),
   ).toEqual([]);
+  // Measured at the end of the page: the phone's fixed bottom bar covers whatever passes under it
+  // while scrolling, but must leave the last control free.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.addScriptTag({ path: AXE });
   const bad = await page.evaluate(async () => {
     const w = window as unknown as {
@@ -84,6 +87,7 @@ async function sound(page: Page) {
       .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join('; ')}`);
   });
   expect(bad).toEqual([]);
+  await page.evaluate(() => window.scrollTo(0, 0));
 }
 
 const signIn = (page: Page, value = 'e2e-member') =>
@@ -398,6 +402,53 @@ test("the professional's Questions: answer in private, or decline with a reason"
     url: `/api/v1/questions/${id(1)}/answer`,
     body: { answer: 'Merino, matt finish.', publish: false },
   });
+  // FR-9: report the question and block the person, without ever holding their user id.
+  const safety: { url: string; body: unknown }[] = [];
+  await page.route(/\/api\/v1\/(reports|blocks)$/, (r) => {
+    const path = new URL(r.request().url()).pathname;
+    safety.push({ url: path, body: r.request().postDataJSON() });
+    return path.endsWith('/reports')
+      ? json(r, 201, { report_id: id(70), status: 'open' })
+      : json(r, 201, {
+          blocked_user_id: id(71),
+          created_at: common.asked_at,
+          blocked_user: {
+            user_id: id(71),
+            display_name: 'Asha',
+            is_professional: false,
+            avatar: null,
+            blocked_at: common.asked_at,
+          },
+        });
+  });
+  for (const size of WIDTHS) {
+    await page.setViewportSize(size);
+    await page.getByRole('button', { name: /^Report or block/ }).click();
+    const report = page.getByRole('dialog', { name: 'Report this question' });
+    await report.getByLabel('Spam').check();
+    await sound(page);
+    await shot(page, '14-report', false);
+    await report.getByRole('button', { name: 'Block Asha' }).click();
+    await expect(report.getByRole('heading', { name: 'Block Asha?' })).toBeVisible();
+    await sound(page);
+    await shot(page, '15-block', false);
+    await page.keyboard.press('Escape');
+  }
+  expect(safety).toEqual([]);
+  await page.getByRole('button', { name: /^Report or block/ }).click();
+  const report = page.getByRole('dialog', { name: 'Report this question' });
+  await report.getByLabel('Spam').check();
+  await report.getByLabel('Also block Asha').check();
+  await report.getByRole('button', { name: 'Send report' }).click();
+  await expect(page.getByText('Asha is blocked.').first()).toBeVisible();
+  expect(safety).toEqual([
+    {
+      url: '/api/v1/reports',
+      body: { target_type: 'photo_question', target_id: id(1), reason: 'spam' },
+    },
+    { url: '/api/v1/blocks', body: { question_id: id(1) } },
+  ]);
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Decline' }).first().click();
   const decline = page.getByRole('dialog', { name: 'Decline the question' });
   await decline.getByLabel('I cannot answer right now').check();

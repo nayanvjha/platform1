@@ -23,6 +23,7 @@ import { communityApi, goSignIn, hasSession } from './community-client';
 import styles from './community.module.css';
 import { FollowButton } from './Follow';
 import { HOMES, refusalWords, type Refusal } from './homes-copy';
+import { ReportBlock } from './ReportBlock';
 
 /** The proposed working lengths; the server's own refusal wins when they were changed there. */
 const LIMITS = CommunityLimitsSetting.parse({});
@@ -99,6 +100,13 @@ export function HomeStoryFollow() {
         <FollowButton professional={story.state.professional} following={story.state.following} />
       </div>
       <p className={styles.muted}>{HOMES.followPrivate}</p>
+      <ReportBlock
+        target={{ type: 'portfolio_project', id: story.state.project_id }}
+        block={{ professional_id: story.state.professional.id }}
+        name={story.state.professional.display_name}
+        // A blocked professional's home answers 404 from now on.
+        onBlocked={() => window.location.assign('/community')}
+      />
     </div>
   );
 }
@@ -298,6 +306,14 @@ function PublishedAnswers({ imageId }: { imageId: string }) {
             <dt>{r.question}</dt>
             <dd>{r.answer}</dd>
             <dd className={styles.muted}>{HOMES.answerFrom(r.professional.display_name)}</dd>
+            <dd>
+              <ReportBlock
+                target={{ type: 'photo_answer', id: r.id }}
+                block={{ professional_id: r.professional.id }}
+                name={r.professional.display_name}
+                onBlocked={() => window.location.assign('/community')}
+              />
+            </dd>
           </div>
         ))}
       </dl>

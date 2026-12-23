@@ -192,3 +192,36 @@ export const momentWords = (iso: string) =>
     minute: '2-digit',
     timeZone: 'Asia/Kolkata',
   });
+
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Report and block (FR-9): the phone's own words (`components/safety/copy.ts`). */
+export const REPORT = {
+  member: 'this member',
+  open: 'Report or block',
+  legend: "What's the problem?",
+  chooseReason: 'Choose a reason.',
+  note: 'Anything else we should know?',
+  noteOptional: 'Optional',
+  noteRequired: 'Add a few words about what happened.',
+  promise: "The person won't know who reported them.",
+  also: (name: string) => `Also block ${name}`,
+  send: 'Send report',
+  sending: 'Sending',
+  thanks: 'Thanks. Our team will review this.',
+  failed: "We couldn't send your report. Nothing was submitted. Try again.",
+  reportLimit: "You've sent several reports today. Try again tomorrow.",
+  block: (name: string) => `Block ${name}`,
+  blockTitle: (name: string) => `Block ${name}?`,
+  blockLines: (name: string) => [
+    "You won't be able to message each other.",
+    "You won't see each other in search or Community.",
+    `${capital(name)} won't be told.`,
+    'You can undo this in the Tatva app: Account, Blocked people.',
+  ],
+  blocking: 'Blocking',
+  blocked: (name: string) => `${capital(name)} is blocked.`,
+  blockFailed: (name: string) => `We couldn't block ${name}. Nothing has changed. Try again.`,
+  blockLimit: "You've blocked several people today. Try again tomorrow.",
+  back: 'Back',
+} as const;

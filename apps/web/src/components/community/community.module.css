@@ -78,7 +78,7 @@
 .filters {
   margin-bottom: var(--tv-space-16);
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--tv-space-12);
   align-items: end;
 }
@@ -196,6 +196,13 @@ a.ask {
   font-size: var(--tv-type-small-size);
   line-height: var(--tv-type-small-line);
   text-align: right;
+}
+
+.lines {
+  margin: 0;
+  padding-left: var(--tv-space-24);
+  display: grid;
+  gap: var(--tv-space-8);
 }
 
 .radio {

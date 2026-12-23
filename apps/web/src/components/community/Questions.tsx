@@ -22,12 +22,14 @@ import { projectPath } from '@/lib/seo';
 import { communityApi, goSignIn, hasSession } from './community-client';
 import styles from './community.module.css';
 import { ReadFailed, SignInFirst } from './FollowingFeed';
+import { ReportBlock } from './ReportBlock';
 import {
   HOMES,
   momentWords,
   PRO_DECLINE_LABEL,
   refusalWords,
   STATUS_LABEL,
+  REPORT,
   type Refusal,
 } from './homes-copy';
 
@@ -202,6 +204,12 @@ export function MyQuestions({ consult }: { consult: boolean }) {
                 <Muted>{HOMES.answerFrom(q.professional.display_name)}</Muted>
                 <p>{q.answer}</p>
                 {q.answer_public ? <Muted>{HOMES.answerPublic}</Muted> : null}
+                <ReportBlock
+                  target={{ type: 'photo_answer', id: q.id }}
+                  block={{ professional_id: q.professional.id }}
+                  name={q.professional.display_name}
+                  onBlocked={() => void reload()}
+                />
               </div>
             ) : null}
             {(q.offer_consultation && consult) || q.photo.image ? (
@@ -279,7 +287,12 @@ export function ProQuestions({ canPublish }: { canPublish: boolean }) {
             <>
               <ul className={styles.list}>
                 {state.page.data.map((q) => (
-                  <ProCard key={q.id} q={q} onAct={(kind) => setAct({ kind, q })} />
+                  <ProCard
+                    key={q.id}
+                    q={q}
+                    onAct={(kind) => setAct({ kind, q })}
+                    onBlocked={() => done(REPORT.blocked(q.asker_first_name ?? REPORT.member))}
+                  />
                 ))}
               </ul>
               {state.page.next_cursor ? (
@@ -312,9 +325,11 @@ export function ProQuestions({ canPublish }: { canPublish: boolean }) {
 function ProCard({
   q,
   onAct,
+  onBlocked,
 }: {
   q: ProPhotoQuestion;
   onAct: (kind: 'answer' | 'decline') => void;
+  onBlocked: () => void;
 }) {
   return (
     <QuestionCard photo={q.photo} who={HOMES.asked(q.asker_first_name)} status={q.status}>
@@ -361,6 +376,14 @@ function ProCard({
           </button>
         </div>
       ) : null}
+      {q.question === null ? null : (
+        <ReportBlock
+          target={{ type: 'photo_question', id: q.id }}
+          block={{ question_id: q.id }}
+          name={q.asker_first_name ?? REPORT.member}
+          onBlocked={onBlocked}
+        />
+      )}
     </QuestionCard>
   );
 }
