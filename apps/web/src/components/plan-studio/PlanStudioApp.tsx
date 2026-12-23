@@ -653,7 +653,7 @@ function PlanStudioHome({
                 <div key={p.id} className={styles.card}>
                   <button
                     type="button"
-                    className={styles.btnGhost}
+                    className={`${styles.btnGhost} ${styles.cardThumb}`}
                     onClick={() => scene && onOpen(p.id, scene)}
                     disabled={!scene}
                   >

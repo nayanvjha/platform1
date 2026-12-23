@@ -2015,6 +2015,7 @@ export function Editor({
           run={run}
           showGhost={showGhost}
           onShowGhost={setShowGhost}
+          atBottom={!simple}
         />
       ) : null}
     </>

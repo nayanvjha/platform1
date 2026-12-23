@@ -393,6 +393,16 @@ interface Move {
   altKey: boolean;
 }
 
+/** Keeps a finger's moves coming to the canvas. A finger already lifted (or a synthetic one) cannot
+ * be captured and throws; the gesture still works without it. */
+function captureFinger(e: RPointerEvent<SVGSVGElement>) {
+  try {
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+  } catch {
+    // Not an active pointer.
+  }
+}
+
 /**
  * The 2D plan canvas. One SVG in three parts (DS-027, D-DS-031): the backdrop (paper and grid),
  * the static layer (plan shapes and labels, memoised) and the active layer (handles, previews,
@@ -618,12 +628,18 @@ export function Canvas2D(props: CanvasProps) {
 
   const endLive = useRef<() => void>(() => {});
 
-  // Escape ends a wall chain or a drag. A drag or a box selection in progress is cancelled
-  // without also clearing the selection (the editor's Escape), so this listens first.
+  // Escape finishes what is in progress (a wall chain, a drag, a measurement, a dimension) and stops
+  // there: this listens first, so the editor's Escape (clear the selection, then back to Select)
+  // is the next press, as the shortcut sheet says. The tool stays, ready for the next wall.
+  const inProgress = useRef(false);
+  useLayoutEffect(() => {
+    inProgress.current =
+      !!(chain ?? dragStart ?? kbCursor ?? marquee) || measure.length > 0 || dimPts.length > 0;
+  }, [chain, dragStart, kbCursor, marquee, measure, dimPts]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (drag.current) {
+        if (drag.current || inProgress.current) {
           drag.current = null;
           e.stopImmediatePropagation();
         }
@@ -1599,11 +1615,7 @@ export function Canvas2D(props: CanvasProps) {
   const simpleDown = (e: RPointerEvent<SVGSVGElement>) => {
     lastTouchAt.current = e.timeStamp;
     fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
-    try {
-      (e.target as Element).setPointerCapture?.(e.pointerId);
-    } catch {
-      // Not an active pointer (a synthetic event): the gesture still works without capture.
-    }
+    captureFinger(e);
     if (simpleGestureFor(fingers.current.size, undefined) === 'pinch') {
       // A second finger: pinch to zoom and pan; the first finger's tap or pan is dropped.
       dropSimplePress();
@@ -1721,7 +1733,7 @@ export function Canvas2D(props: CanvasProps) {
       return;
     }
     fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
-    (e.target as Element).setPointerCapture?.(e.pointerId);
+    captureFinger(e);
     if (fingers.current.size >= 2) {
       // A second finger: a pinch and pan. Whatever the first finger started is dropped.
       cancelPress();
