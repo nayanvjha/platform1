@@ -4,6 +4,7 @@ import {
   type CanvasImportTab,
   type CanvasOpResult,
 } from '@tatva/contracts';
+import type { scene } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
@@ -11,6 +12,7 @@ import { AccessibilityInfo, Image, Linking, Pressable, StyleSheet, View } from '
 import {
   addTabs,
   clusterPositions,
+  settleIn,
   importBody,
   importsApi,
   MULTI_MAX,
@@ -54,6 +56,7 @@ export function AddSheet({
   interior,
   inProject,
   centre,
+  sc,
   offline,
   onAdded,
   onCamera,
@@ -65,6 +68,8 @@ export function AddSheet({
   inProject: boolean;
   /** The middle of what the member sees, in canvas units. */
   centre: { x: number; y: number };
+  /** What is on the moodboard: what is added joins its page, clear of the rest. */
+  sc: Map<string, scene.SceneElement>;
   offline: boolean;
   /** What the server placed, in the order picked, and how many were asked for. */
   onAdded: (results: CanvasOpResult[], asked: number) => void;
@@ -159,9 +164,10 @@ export function AddSheet({
         // One refused picture (a licence that changed) does not stop the others.
       }
     }
+    const tidy = await settleIn(docId, placed, sc, centre);
     adding.current = false;
     setBusy(false);
-    onAdded(placed, chosen.length);
+    onAdded(tidy, chosen.length);
     if (placed.length) close();
   };
   const toggle = (c: CanvasImportCandidate) => {
@@ -347,10 +353,14 @@ function Cell({
       <View style={styles.thumb}>
         {thumb && token && !broken ? (
           <Image
-            source={{
-              uri: `${API_BASE_URL}${thumb}`,
-              headers: { Authorization: `Bearer ${token}` },
-            }}
+            // A list, even of one: Android's Image sends the headers of a list only (RN 0.86).
+            source={[
+              {
+                uri: `${API_BASE_URL}${thumb}`,
+                headers: { Authorization: `Bearer ${token}` },
+              },
+            ]}
+            testID={`canvas-thumb-${c.id}`}
             onError={() => setBroken(true)}
             style={StyleSheet.absoluteFill}
             resizeMode="cover"

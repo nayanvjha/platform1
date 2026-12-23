@@ -234,6 +234,18 @@ it('present pages hold no note and no empty place; a board without frames is one
   expect(presentPages([el(3, { type: 'sticky' })])).toHaveLength(0);
 });
 
+it('a picture lying loose over a page is on it, and only on that one', () => {
+  const pages = presentPages([
+    el(1, { type: 'frame', w: 500, h: 500 }),
+    el(2, { type: 'frame', x: 1000, w: 500, h: 500 }),
+    el(3, { x: 400, y: 100, w: 300, h: 300 }),
+    el(4, { x: 3000 }),
+  ]);
+  expect(pages.map((p) => [...p.sc.keys()])).toEqual([[uuid(1), uuid(3)], [uuid(2)]]);
+  // The page keeps its own shape; what hangs over the edge does not stretch it.
+  expect(pages[0]!.rect.w).toBe(500);
+});
+
 it('only a PDF asks for the page of what is on the moodboard', () => {
   expect(fileBody('pdf', 'a4').item_list).toBe(true);
   expect(fileBody('png', '9_16')).not.toHaveProperty('item_list');

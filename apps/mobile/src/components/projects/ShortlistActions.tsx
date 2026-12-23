@@ -148,7 +148,7 @@ export function AddToShortlist({
       </View>
     );
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, done !== null && styles.after]}>
       <Button
         label={done !== null ? C.undoAdd : C.add}
         variant="secondary"
@@ -160,6 +160,7 @@ export function AddToShortlist({
         testID="add-to-shortlist"
       />
       {done !== null ? (
+        // Beside the button just pressed, so the page's bottom bar never covers it.
         <Button label={C.viewList} variant="tertiary" onPress={() => openList(done)} />
       ) : null}
     </View>
@@ -250,5 +251,6 @@ export function HubFindPros({
 
 const styles = StyleSheet.create({
   root: { paddingVertical: space[8] },
+  after: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   hub: { gap: space[8] },
 });

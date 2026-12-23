@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  SIZE_LABEL_CONFIRMED,
-  SIZE_LABEL_SAMPLE,
-  type MoodboardProductList,
-} from '@tatva/contracts';
+import { SIZE_LABELS, type MoodboardProductList } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -76,14 +72,8 @@ export function MoodboardListDialog({
                 ? {
                     ...x,
                     variant_id: v.id,
-                    size_provenance:
-                      v.size_provenance === 'manufacturer_confirmed'
-                        ? 'manufacturer_confirmed'
-                        : 'demo_template',
-                    size_label:
-                      v.size_provenance === 'manufacturer_confirmed'
-                        ? SIZE_LABEL_CONFIRMED
-                        : SIZE_LABEL_SAMPLE,
+                    size_provenance: v.size_provenance,
+                    size_label: SIZE_LABELS[v.size_provenance],
                   }
                 : x,
             ),

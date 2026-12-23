@@ -76385,6 +76385,7 @@
                   "enum": [
                     "demo_template",
                     "manufacturer_confirmed",
+                    "supplier_stated",
                     null
                   ]
                 },
@@ -76419,7 +76420,8 @@
                         "type": "string",
                         "enum": [
                           "demo_template",
-                          "manufacturer_confirmed"
+                          "manufacturer_confirmed",
+                          "supplier_stated"
                         ]
                       }
                     },

@@ -8,7 +8,13 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { shareSelection } from '@/lib/canvas/moodboard-share';
 import { CANVAS_COLOURS } from '@/lib/canvas/palette';
-import { paletteApi, paletteRowOps, swatchesToShare } from '@/lib/canvas/palette-extract';
+import { freePlace, spaceAt } from '@/lib/canvas/imports';
+import {
+  GAP as SWATCH_GAP,
+  paletteApi,
+  paletteRowOps,
+  swatchesToShare,
+} from '@/lib/canvas/palette-extract';
 import type { useCanvasDoc } from '@/lib/canvas/use-canvas-doc';
 import { readFinishes } from '@/lib/plan-edit';
 import { color, radius, size, space } from '@/theme';
@@ -45,12 +51,8 @@ const MATERIAL: Partial<Record<FinishInfo['family'], CatalogueMaterial>> = {
  * and real finishes. Colours are measured by code or come from the library, never from Tatva AI.
  */
 export function PaletteBoard(props: Props & { visible: boolean; onClose: () => void }) {
-  const { visible, onClose, ...rest } = props;
-  return (
-    <CanvasSheet visible={visible} onClose={onClose} title={W.title}>
-      {visible ? <Body {...rest} /> : null}
-    </CanvasSheet>
-  );
+  const { visible, ...rest } = props;
+  return visible ? <Body {...rest} /> : null;
 }
 
 interface Props {
@@ -63,7 +65,15 @@ interface Props {
   onProducts?: (material: CatalogueMaterial) => void;
 }
 
-function Body({ docId, canvas, offline, selected, centre, onProducts }: Props) {
+function Body({
+  docId,
+  canvas,
+  offline,
+  selected,
+  centre,
+  onProducts,
+  onClose,
+}: Props & { onClose: () => void }) {
   const sc = canvas.doc?.scene;
   const one = selected.length === 1 ? sc?.get(selected[0]!) : undefined;
   const photo = one && scene.hasPicture(one) && one.type !== 'plan_snapshot' ? one : undefined;
@@ -75,14 +85,21 @@ function Body({ docId, canvas, offline, selected, centre, onProducts }: Props) {
   const [said, setSaid] = useState<{ tone: 'success' | 'danger'; words: string } | null>(null);
   const [sharing, setSharing] = useState(false);
   const palette = tab === 'photo' ? found : tab === 'style' ? style : null;
-  const top = () => (sc ? (scene.childrenOf(sc, null).at(-1)?.z ?? 0) : 0);
+  /** A free place on the page for a row of `n` swatches, small enough to stay inside it. */
+  const spot = (n: number) => {
+    const space = spaceAt(sc ?? new Map(), centre);
+    const gaps = SWATCH_GAP * (n - 1);
+    const room = space.page ? space.page.w * 0.8 - gaps : Infinity;
+    const side = Math.floor(Math.min(SIDE, room / n));
+    const at = freePlace(space, side * n + gaps, side);
+    return { at: { ...at, side, parent_id: space.parent_id }, z: space.z };
+  };
   const good = (words: string) => setSaid({ tone: 'success', words });
 
   const add = (colours: Palette['colours']) => {
-    const x = Math.round(centre.x - (colours.length * SIDE) / 2);
-    canvas.apply(
-      paletteRowOps({ x, y: centre.y, side: SIDE, parent_id: null }, colours, randomUUID, top()),
-    );
+    if (!colours.length) return;
+    const { at, z } = spot(colours.length);
+    canvas.apply(paletteRowOps(at, colours, randomUUID, z));
     good(W.added);
   };
   const copy = async (hex: string) => {
@@ -115,103 +132,109 @@ function Body({ docId, canvas, offline, selected, centre, onProducts }: Props) {
       ]);
       return good(W.finishSet(f.label));
     }
-    const [op] = paletteRowOps(
-      { x: centre.x - SIDE / 2, y: centre.y, side: SIDE, parent_id: null },
-      [{ hex: props.hex, family: f.label }],
-      randomUUID,
-      top(),
-    );
+    const { at, z } = spot(1);
+    const [op] = paletteRowOps(at, [{ hex: props.hex, family: f.label }], randomUUID, z);
     if (op?.op === 'create') canvas.apply([{ ...op, element: { ...op.element, props } }]);
     good(W.finishAdded(f.label));
   };
 
   if (preview && canvas.doc)
     return (
-      <Preview
-        palette={preview}
-        docId={docId}
-        canvas={canvas}
-        onCancel={() => setPreview(null)}
-        onApply={(ops) => {
-          canvas.apply(ops);
-          setPreview(null);
-          good(W.applied);
-        }}
-      />
-    );
-  return (
-    <View style={styles.body} testID="palette-board">
-      {said ? <Banner tone={said.tone} title={said.words} /> : null}
-      {swatch ? (
-        <View style={styles.row}>
-          <View style={styles.grow}>
-            <Text variant="label">{W.setOn(words(swatch.props.name))}</Text>
-          </View>
-          <Button
-            size="md"
-            variant="secondary"
-            fullWidth={false}
-            label={W.copy}
-            onPress={() => void copy(words(swatch.props.hex))}
-          />
-          <MaterialLink finish={swatch.props.finish} onProducts={onProducts} />
-        </View>
-      ) : null}
-      <SegmentTabs
-        items={[
-          { id: 'photo', label: W.photo },
-          { id: 'style', label: W.style },
-          { id: 'finishes', label: W.finishes },
-        ]}
-        value={tab}
-        onChange={(t) => {
-          setSaid(null);
-          setTab(t);
-        }}
-      />
-      {tab === 'photo' ? (
-        <FromPhoto
+      <CanvasSheet visible onClose={onClose} title={W.title}>
+        <Preview
+          palette={preview}
           docId={docId}
-          photo={photo}
-          offline={offline}
-          found={found}
-          onFound={setFound}
-          onCopy={(hex) => void copy(hex)}
+          canvas={canvas}
+          onCancel={() => setPreview(null)}
+          onApply={(ops) => {
+            canvas.apply(ops);
+            setPreview(null);
+            good(W.applied);
+          }}
         />
-      ) : tab === 'style' ? (
-        <FromStyle offline={offline} value={style} onChange={setStyle} />
-      ) : (
-        <Finishes hint={swatch ? null : W.addFinish} onChoose={choose} />
-      )}
-      {palette ? (
-        <>
-          <Button label={W.add} onPress={() => add(palette.colours)} testID="palette-add" />
-          <Button
-            label={W.recolour}
-            variant="secondary"
-            onPress={() => setPreview(palette)}
-            testID="palette-recolour"
+      </CanvasSheet>
+    );
+  // Below what scrolls, so the button and what it did are in sight however long the list is.
+  const footer =
+    said || palette ? (
+      <View style={styles.group}>
+        {said ? <Banner tone={said.tone} title={said.words} /> : null}
+        {palette ? (
+          <>
+            <Button label={W.add} onPress={() => add(palette.colours)} testID="palette-add" />
+            <Button
+              label={W.recolour}
+              variant="secondary"
+              onPress={() => setPreview(palette)}
+              testID="palette-recolour"
+            />
+          </>
+        ) : null}
+      </View>
+    ) : null;
+  return (
+    <CanvasSheet visible onClose={onClose} title={W.title} footer={footer}>
+      <View style={styles.body} testID="palette-board">
+        {swatch ? (
+          <View style={styles.row}>
+            <View style={styles.grow}>
+              <Text variant="label">{W.setOn(words(swatch.props.name))}</Text>
+            </View>
+            <Button
+              size="md"
+              variant="secondary"
+              fullWidth={false}
+              label={W.copy}
+              onPress={() => void copy(words(swatch.props.hex))}
+            />
+            <MaterialLink finish={swatch.props.finish} onProducts={onProducts} />
+          </View>
+        ) : null}
+        <SegmentTabs
+          items={[
+            { id: 'photo', label: W.photo },
+            { id: 'style', label: W.style },
+            { id: 'finishes', label: W.finishes },
+          ]}
+          value={tab}
+          onChange={(t) => {
+            setSaid(null);
+            setTab(t);
+          }}
+        />
+        {tab === 'photo' ? (
+          <FromPhoto
+            docId={docId}
+            photo={photo}
+            offline={offline}
+            found={found}
+            onFound={setFound}
+            onCopy={(hex) => void copy(hex)}
           />
-        </>
-      ) : null}
-      {onBoard.length ? (
-        <>
-          <Button
-            label={W.share}
-            icon="share"
-            variant="tertiary"
-            loading={sharing}
-            loadingLabel={W.sharing}
-            disabled={offline}
-            onPress={() => void share()}
-            testID="palette-share"
-          />
-          <Text variant="caption" tone="secondary">
-            {W.shareHint}
-          </Text>
-        </>
-      ) : null}
-    </View>
+        ) : tab === 'style' ? (
+          <FromStyle offline={offline} value={style} onChange={setStyle} />
+        ) : (
+          <Finishes hint={swatch ? null : W.addFinish} onChoose={choose} />
+        )}
+        {onBoard.length ? (
+          <>
+            <Button
+              label={W.share}
+              icon="share"
+              variant="tertiary"
+              loading={sharing}
+              loadingLabel={W.sharing}
+              disabled={offline}
+              onPress={() => void share()}
+              testID="palette-share"
+            />
+            <Text variant="caption" tone="secondary">
+              {W.shareHint}
+            </Text>
+          </>
+        ) : null}
+      </View>
+    </CanvasSheet>
   );
 }
 

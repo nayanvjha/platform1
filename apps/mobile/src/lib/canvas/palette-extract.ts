@@ -8,7 +8,7 @@ import { api } from '../api';
  * frame, as one change (one undo step).
  */
 const enc = encodeURIComponent;
-const GAP = 8;
+export const GAP = 8;
 
 export const paletteApi = {
   /** The ready palettes; the last answer stays readable offline (`keptReads`). */

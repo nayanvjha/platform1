@@ -54,8 +54,12 @@ export function requestText(b: ConsultationCreate, localityName: string | null):
     `Consultation request: ${ROOM_WORDS(b.room_type)}${b.area_sqft ? `, about ${b.area_sqft} sq ft` : ''}.`,
     `Budget ${BAND_WORDS[b.budget_band]}. Timeline: ${CONSULTATION_TIMELINE_LABELS[b.timeline].toLowerCase()}.`,
   ];
-  const where = [localityName, b.pincode].filter(Boolean).join(' ');
-  if (where) lines.push(`Area: ${where}.`);
+  // A pincode is never called an area: it is named as what it is.
+  const where = [
+    localityName ? `Area: ${localityName}` : null,
+    b.pincode ? `Pincode: ${b.pincode}` : null,
+  ].filter(Boolean);
+  if (where.length > 0) lines.push(`${where.join('. ')}.`);
   lines.push(`Preferred: ${CONSULTATION_MODE_LABELS[b.mode].toLowerCase()}.`);
   if (b.windows.length > 0)
     lines.push(`Times that suit: ${b.windows.map(windowWords).join('; ')}.`);

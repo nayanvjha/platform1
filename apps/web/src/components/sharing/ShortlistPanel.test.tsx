@@ -161,7 +161,7 @@ describe('ShortlistPanel', () => {
       'Typical price from',
       'Typical first reply',
       'Checked by Tatva',
-      'Projects shown',
+      'Portfolio work',
       'Jobs done on Tatva',
       'Your note',
     ]);

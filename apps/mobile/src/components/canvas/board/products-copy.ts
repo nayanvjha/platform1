@@ -40,6 +40,8 @@ export const PRODUCT_WORDS = {
   sizeInfo: 'What this means',
   sample:
     'The maker has not confirmed this size to Tatva. Use it to get a feel for the room, and ask the maker before you measure or buy.',
+  supplierStated:
+    'The supplier gave this size. The maker has not confirmed it to Tatva, so ask before you measure or buy.',
   confirmed: 'The maker gave Tatva this size. Still measure your room before you buy.',
   ask: 'Ask the maker',
   askNote: 'The maker gets your question and this product. Your moodboard is not shared.',

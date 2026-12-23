@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CompareScreen, ShortlistScreen } from '@/components/projects/ShortlistScreens';
@@ -269,6 +269,35 @@ describe('CompareScreen', () => {
     expect(screen.queryByText(/best match|score|recommended/i)).toBeNull();
     expect(screen.getAllByText(/winner/i)).toHaveLength(1);
     expect(screen.getByLabelText('Remove Ravi from the shortlist')).toBeTruthy();
+  });
+});
+
+describe('CompareScreen layout', () => {
+  const show = async (n: number) => {
+    const ids = [P1, P2, P3].slice(0, n);
+    mockRequest.mockResolvedValue({
+      columns: ids.map((p, i) => column(p, `Pro ${i}`, { languages: i ? ['en'] : ['hi'] })),
+      can_edit: true,
+    });
+    await mount(<CompareScreen projectId="p-1" ids={ids} />);
+  };
+  const scrolls = () => screen.UNSAFE_queryAllByProps({ horizontal: true }).length;
+
+  it('fits two people in the width, with each label written once over its values', async () => {
+    await show(2);
+    expect(scrolls()).toBe(0);
+    expect(within(screen.getByTestId('compare-languages')).getAllByText('Languages')).toHaveLength(
+      1,
+    );
+    expect(screen.getAllByLabelText('Your note: No note yet')).toHaveLength(2);
+  });
+
+  it('scrolls for three, and every value then carries its own label', async () => {
+    await show(3);
+    expect(scrolls()).toBeGreaterThan(0);
+    expect(within(screen.getByTestId('compare-languages')).getAllByText('Languages')).toHaveLength(
+      3,
+    );
   });
 });
 
