@@ -92,8 +92,8 @@ export function JobStarted({ jobId, refresh }: { jobId: string; refresh: number 
         {J.title}
       </h2>
       <span className={styles.small}>{Q.number(s.quote_number, s.version)}</span>
-      <p>{J.agreed((s.option ?? s).total.display)}</p>
-      {s.option ? <p>{s.option.title}</p> : null}
+      <p>{J.agreed(s.total.display)}</p>
+      {s.option ? <p>{Q.acceptOption(s.option.title, s.option.total.display)}</p> : null}
       {s.unstaged ? <p>{Q.unstaged(s.unstaged.display)}</p> : null}
       <p className={styles.muted}>
         {J.people}:{' '}

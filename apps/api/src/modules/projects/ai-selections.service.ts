@@ -409,13 +409,7 @@ export class AiSelectionsService {
           );
         if (body.note !== undefined) await this.setNote(tx, actor, id, body.note);
       } else {
-        const [n] = (await tx.execute(sql`
-          SELECT count(*)::int AS n FROM project_ai_selections
-           WHERE home_project_id = ${projectId} AND removed_at IS NULL`)) as unknown as {
-          n: number;
-        }[];
-        if (Number(n?.n ?? 0) >= AI_SELECTION_LIMIT)
-          throw new ApiError('AI_SELECTION_LIMIT_REACHED');
+        await this.assertRoom(tx, projectId);
         const text = body.note ?? null;
         const [row] = (await tx.execute(sql`
           INSERT INTO project_ai_selections
@@ -538,6 +532,14 @@ export class AiSelectionsService {
     });
   }
 
+  /** Under the project's lock: one more picture still fits. */
+  private async assertRoom(tx: Tx, projectId: string): Promise<void> {
+    const [n] = (await tx.execute(sql`
+      SELECT count(*)::int AS n FROM project_ai_selections
+       WHERE home_project_id = ${projectId} AND removed_at IS NULL`)) as unknown as { n: number }[];
+    if (Number(n?.n ?? 0) >= AI_SELECTION_LIMIT) throw new ApiError('AI_SELECTION_LIMIT_REACHED');
+  }
+
   /** Back as it was, or as a concept when the room has another chosen picture by now. */
   async undo(actor: UserActor, projectId: string, id: string): Promise<AiSelectionWrite> {
     await this.assertOn();
@@ -552,12 +554,14 @@ export class AiSelectionsService {
         taken: boolean | null;
         twin: boolean | null;
       }[];
-      if (!clash?.twin)
+      if (!clash?.twin) {
+        await this.assertRoom(tx, projectId);
         await tx.execute(sql`
           UPDATE project_ai_selections
              SET removed_at = NULL,
                  role = ${row.role === 'selected' && clash?.taken ? 'concept' : row.role}
            WHERE id = ${row.id}`);
+      }
       await this.note(tx, actor, projectId, 'undo', { selection_id: row.id });
       return { selection_id: row.id, list: await this.read(tx, projectId, head) };
     });

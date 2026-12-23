@@ -175,11 +175,9 @@ export function FeeOptions({
       <Text variant="title3" accessibilityRole="header">
         {Q.options}
       </Text>
-      {onChoose ? (
-        <Text variant="small" tone="secondary">
-          {Q.optionsHelp}
-        </Text>
-      ) : null}
+      <Text variant="small" tone="secondary">
+        {onChoose ? Q.optionsHelp : Q.optionsAdded}
+      </Text>
       {doc.fee_options.map((o) => (
         <View key={o.fee_option_id} style={styles.option} testID={`fee-${o.fee_option_id}`}>
           {onChoose ? (
@@ -227,6 +225,7 @@ export function AgreedAmounts({ doc, optionId }: { doc: QuoteDocument; optionId:
   return (
     <View style={styles.section} testID="agreed-amounts">
       {agreed ? <Text variant="label">{Q.toAgree(agreed.amount.display)}</Text> : null}
+      {agreed ? <Text variant="small">{agreed.parts}</Text> : null}
       {agreed?.stages.map((m, i) => (
         <AmountRow key={`${i}-${m.title}`} label={m.title} value={m.amount.display} />
       ))}
@@ -303,17 +302,20 @@ export function QuoteDocumentView({
   onChoose?: (id: string) => void;
 }) {
   const option = doc.chosen_fee_option_id ?? chosen;
-  const picked = doc.fee_options.find((o) => o.fee_option_id === chosen);
+  const agreed = agreedPreview(doc, chosen);
   return (
     <View style={styles.doc} testID="quote-document">
       <QuoteSummary doc={doc} name={name} />
       <Rooms doc={doc} />
       <Totals doc={doc} />
       <FeeOptions doc={doc} chosen={chosen} onChoose={onChoose} />
-      {onChoose && picked ? (
-        <Text variant="label" accessibilityLiveRegion="polite">
-          {Q.toAgree(picked.total.display)}
-        </Text>
+      {onChoose && agreed ? (
+        <View style={styles.section} accessibilityLiveRegion="polite">
+          <Text variant="label">{Q.toAgree(agreed.amount.display)}</Text>
+          <Text variant="small" tone="secondary">
+            {agreed.parts}
+          </Text>
+        </View>
       ) : null}
       <Stages doc={doc} optionId={option} />
       <Words title={Q.paymentTerms} body={doc.payment_terms} />

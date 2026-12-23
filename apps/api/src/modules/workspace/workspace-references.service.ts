@@ -187,10 +187,11 @@ export class WorkspaceReferencesService {
     const max = await this.maxReferences();
     // Quota and envelope answer before any write (429, 503).
     await this.gateway.assertWithinLimits(actor.userId, 'reference_analysis');
+    const oneEach = await this.answersSources();
     let inserted = '';
     await this.withLock(actor.userId, projectId, async (tx) => {
-      const live = await tx<{ file_id: string }[]>`
-        SELECT file_id FROM workspace_references WHERE project_id = ${projectId} AND deleted_at IS NULL`;
+      const live = await tx<{ file_id: string; role: string }[]>`
+        SELECT file_id, role FROM workspace_references WHERE project_id = ${projectId} AND deleted_at IS NULL`;
       if (live.some((r) => r.file_id === body.file_id)) {
         throw new ApiError('VALIDATION_FAILED', {
           issues: [{ path: '$.file_id', rule: 'duplicate' }],
@@ -201,6 +202,8 @@ export class WorkspaceReferencesService {
           issues: [{ path: '$.file_id', rule: 'reference_limit', max }],
         });
       }
+      // Asked again under the lock: two adds at once never take the same part.
+      if (oneEach) this.roleFree(live, body.role);
       const [row] = await tx<{ id: string }[]>`
         INSERT INTO workspace_references (project_id, user_id, file_id, role)
         VALUES (${projectId}, ${actor.userId}, ${body.file_id!}, ${body.role})
@@ -234,8 +237,16 @@ export class WorkspaceReferencesService {
       }
       await this.gateway.preflight(actor, 'reference_analysis');
     }
+    const oneEach = await this.answersSources();
     await this.withLock(actor.userId, projectId, async (tx) => {
       if (body.role) {
+        if (oneEach && body.role !== row.role)
+          this.roleFree(
+            await tx<{ role: string }[]>`
+              SELECT role FROM workspace_references
+               WHERE project_id = ${projectId} AND id <> ${refId} AND deleted_at IS NULL`,
+            body.role,
+          );
         await tx`UPDATE workspace_references SET role = ${body.role} WHERE id = ${refId}`;
       }
       if (body.retry) {
@@ -270,6 +281,10 @@ export class WorkspaceReferencesService {
   private async assertRoleFree(projectId: string, role: ReferenceRole): Promise<void> {
     if (!(await this.answersSources())) return;
     const live = await this.list(projectId);
+    this.roleFree(live, role);
+  }
+
+  private roleFree(live: readonly { role: string }[], role: ReferenceRole): void {
     if (live.filter((r) => r.role === role).length < referenceRoleLimit(role)) return;
     throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.role', rule: 'role_taken' }] });
   }
@@ -459,6 +474,7 @@ export class WorkspaceReferencesService {
     const drop = () =>
       Promise.all(copies.map((c) => this.storage.remove(c.key).catch(() => undefined)));
     const inserted: string[] = [];
+    const oneEach = picks.length === 1 && (await this.answersSources());
     try {
       for (const p of picks) {
         const f = sources.find((x) => x.id === p.file_id);
@@ -483,11 +499,11 @@ export class WorkspaceReferencesService {
         });
       }
       await this.withLock(actor.userId, projectId, async (tx) => {
-        room(
-          await tx<{ source: unknown }[]>`
-            SELECT source FROM workspace_references
-             WHERE project_id = ${projectId} AND deleted_at IS NULL`,
-        );
+        const live = await tx<{ source: unknown; role: string }[]>`
+          SELECT source, role FROM workspace_references
+           WHERE project_id = ${projectId} AND deleted_at IS NULL`;
+        room(live);
+        if (oneEach) this.roleFree(live, picks[0]!.role);
         for (const [i, p] of picks.entries()) {
           const c = copies[i]!;
           const f = sources.find((x) => x.id === p.file_id)!;

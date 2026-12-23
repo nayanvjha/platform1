@@ -305,6 +305,8 @@ export const QuoteDocument = z
           fee: Money,
           tax: Money,
           total: Money,
+          /** What is agreed if this option is chosen: the quote's total plus this one's. */
+          agreed: Money.optional(),
           /** INT-06: each stage's amount if this option is chosen, in the order of `milestones`. */
           stages: z.array(Money).optional(),
         })

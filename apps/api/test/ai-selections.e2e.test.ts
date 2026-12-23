@@ -1,4 +1,5 @@
 import {
+  AI_SELECTION_LIMIT,
   AiSelectionList,
   AiSelectionTarget,
   AiSelectionWrite,
@@ -326,6 +327,23 @@ describe('changing and removing', () => {
     await h.db.sql`UPDATE project_ai_selections SET removed_at = now() - interval '31 days'
                     WHERE id = ${a.selection_id}`;
     await api('post', `${base()}/${a.selection_id}/undo`, owner).expect(404);
+  });
+
+  it('refuses an undo that would pass the limit', async () => {
+    const a = await choose({ redesign_version_id: await design(owner) });
+    await api('delete', `${base()}/${a.selection_id}`, owner).expect(204);
+    await h.db.sql`
+      INSERT INTO project_ai_selections
+        (home_project_id, asset_id, room_key, room_name, role, source_run_id, label_key, created_by)
+      SELECT home_project_id, asset_id, 'r:fill-' || n, 'Fill', 'concept', source_run_id, label_key,
+             created_by
+        FROM project_ai_selections, generate_series(1, ${AI_SELECTION_LIMIT}::int) n
+       WHERE id = ${a.selection_id}`;
+    const res = await api('post', `${base()}/${a.selection_id}/undo`, owner);
+    expect(res.body.error.code).toBe('AI_SELECTION_LIMIT_REACHED');
+    await h.db.sql`DELETE FROM project_ai_selections WHERE room_key LIKE 'r:fill-%'`;
+    await api('post', `${base()}/${a.selection_id}/undo`, owner).expect(200);
+    await api('delete', `${base()}/${a.selection_id}`, owner).expect(204);
   });
 });
 

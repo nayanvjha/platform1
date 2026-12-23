@@ -224,8 +224,9 @@ export const StartChecklist = z
     home_project_id: z.uuid().nullable(),
     quote_number: z.string().nullable(),
     version: z.number().int().min(1),
+    /** The amount agreed: the quote's total, plus the chosen fee option's. */
     total: Money,
-    /** The fee option chosen with the acceptance. */
+    /** The fee option chosen with the acceptance, and its own fee with GST. */
     option: z.object({ title: z.string(), total: Money }).strict().nullable(),
     /** What of the agreed amount is in no stage yet; left out when the stages carry it all. */
     unstaged: Money.optional(),

@@ -386,14 +386,9 @@ describe('AHS-P03.4 round trips (doc 19 section 4)', () => {
     expect(merged).toHaveLength(1);
     const a = bboxOf(asBox);
     const b = bboxOf(merged);
-    // PS-04 FR-3: the plain box is written on whole millimetres (half away from zero); a part keeps
-    // its exact place. The 679 mm depth centred on 340 puts two faces on half a millimetre.
-    const whole = (m: number) =>
-      (Math.sign(m) * Math.round(Number(Math.abs(m * 1000).toFixed(3)))) / 1000;
     for (let i = 0; i < 3; i++) {
-      expect(Math.abs(a.lo[i]! - whole(b.lo[i]!))).toBeLessThan(1e-7);
-      expect(Math.abs(a.hi[i]! - whole(b.hi[i]!))).toBeLessThan(1e-7);
-      expect(Math.abs(a.lo[i]! - b.lo[i]!)).toBeLessThan(0.000501);
+      expect(Math.abs(a.lo[i]! - b.lo[i]!)).toBeLessThan(1e-7);
+      expect(Math.abs(a.hi[i]! - b.hi[i]!)).toBeLessThan(1e-7);
     }
   });
 

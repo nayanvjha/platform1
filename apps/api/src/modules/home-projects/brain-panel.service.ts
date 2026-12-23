@@ -146,7 +146,14 @@ export class BrainPanelService {
     const rows = (await run.execute(sql`
       SELECT p.id AS job_id, coalesce(p.professional_name, pr.display_name, 'Professional')
                AS professional_name,
-             e.version, e.status::text AS status, e.quote_number, e.total_paise,
+             e.version, e.status::text AS status, e.quote_number,
+             -- An answered quote counts the fee agreed with it.
+             e.total_paise + coalesce((SELECT o.total_paise
+                FROM project_estimate_fee_choices c
+                JOIN project_estimate_fee_options o ON o.project_id = c.project_id
+                 AND o.version = c.version AND o.option_key = c.option_key
+               WHERE c.project_id = p.id AND c.version = e.version AND c.kind = 'accepted'
+               ORDER BY c.at DESC LIMIT 1), 0) AS total_paise,
              (SELECT count(*) FROM project_milestones m
                WHERE m.project_id = p.id AND m.status <> 'withdrawn')::int AS milestones,
              (SELECT count(*) FROM project_milestones m

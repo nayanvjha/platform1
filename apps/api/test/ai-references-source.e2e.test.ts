@@ -290,6 +290,21 @@ describe('AI-07 a reference from an idea', () => {
 });
 
 describe('AI-07 one picture for each part, two for style', () => {
+  it('gives a part to one of several pictures added at once', async () => {
+    const p = await newProject(ho);
+    const files = await Promise.all(Array.from({ length: 4 }, () => file(ho.userId)));
+    const res = await Promise.all(
+      files.map((f) =>
+        add(ho.token, p.id, f, 'colour').set(HEADER.clientFeatures, CLIENT_FEATURE.aiReferences),
+      ),
+    );
+    const [n] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM workspace_references
+       WHERE project_id = ${p.id} AND role = 'colour' AND deleted_at IS NULL`;
+    expect(n!.n).toBe(1);
+    expect(res.filter((r) => r.status === 201)).toHaveLength(1);
+  });
+
   it('holds for a client that knows the rule, and not for an installed app', async () => {
     const p = await newProject(ho);
     await add(ho.token, p.id, await file(ho.userId), 'colour').expect(201);

@@ -36,7 +36,7 @@ export function QuoteView({
   const [tab, setTab] = useState<'quote' | 'shopping'>('quote');
   const late = doc.expired && doc.status === 'sent';
   const option = doc.chosen_fee_option_id ?? chosen;
-  const picked = doc.fee_options.find((o) => o.fee_option_id === chosen);
+  const agreed = agreedPreview(doc, chosen);
   return (
     <div className={styles.stack} data-testid="quote-view">
       <div className={styles.summary}>
@@ -79,9 +79,9 @@ export function QuoteView({
             <Rooms doc={doc} />
             <Totals doc={doc} />
             <Options doc={doc} chosen={chosen} onChoose={onChoose} />
-            {onChoose && picked ? (
+            {onChoose && agreed ? (
               <p role="status">
-                <strong>{Q.toAgree(picked.total.display)}</strong>
+                <strong>{Q.toAgree(agreed.amount.display)}</strong> {agreed.parts}
               </p>
             ) : null}
             <Stages doc={doc} optionId={option} />
@@ -205,6 +205,7 @@ function Options({
   return (
     <fieldset className={styles.options}>
       <legend className="t-title-3">{Q.options}</legend>
+      <p className={styles.muted}>{onChoose ? Q.optionsHelp : Q.optionsAdded}</p>
       {doc.fee_options.map((o) => {
         const words = (
           <span className={styles.tight}>
@@ -256,7 +257,7 @@ export function AgreedAmounts({ doc, optionId }: { doc: QuoteDocument; optionId:
     <div className={styles.tight} data-testid="agreed-amounts">
       {agreed ? (
         <p>
-          <strong>{Q.toAgree(agreed.amount.display)}</strong>
+          <strong>{Q.toAgree(agreed.amount.display)}</strong> {agreed.parts}
         </p>
       ) : null}
       {agreed && agreed.stages.length > 0 ? (

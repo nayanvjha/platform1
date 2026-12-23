@@ -180,9 +180,12 @@ export async function optionsTooSmall(
 ): Promise<string[]> {
   const stages = await storedStages(tx, projectId, version);
   if (stages.length === 0) return [];
+  // FD-2026-12-23-C: the client agrees to the priced work plus the chosen fee.
   const options = (await tx.execute(sql`
-    SELECT title, total_paise FROM project_estimate_fee_options
-     WHERE project_id = ${projectId} AND version = ${version} ORDER BY seq`)) as {
+    SELECT o.title, e.total_paise + o.total_paise AS total_paise
+      FROM project_estimate_fee_options o
+      JOIN project_estimates e ON e.project_id = o.project_id AND e.version = o.version
+     WHERE o.project_id = ${projectId} AND o.version = ${version} ORDER BY o.seq`)) as {
     title: string;
     total_paise: string;
   }[];
@@ -192,18 +195,19 @@ export async function optionsTooSmall(
 }
 
 /**
- * INT-06 FR-1: the agreed stages take the chosen option's amounts, in the acceptance transaction.
+ * INT-06 FR-1: the agreed stages take their share of the amount agreed with the chosen option (the
+ * work plus its fee), in the acceptance transaction.
  * The sent version keeps its own rows (they are frozen); a confirmed stage keeps its amount.
  */
 export async function applyOptionAmounts(
   tx: AnyRunner,
   projectId: string,
   version: number,
-  optionTotalPaise: number,
+  agreedPaise: number,
 ): Promise<void> {
   const stages = await storedStages(tx, projectId, version);
   if (stages.length === 0) return;
-  const { amounts_paise } = stageAmounts(stages, optionTotalPaise);
+  const { amounts_paise } = stageAmounts(stages, agreedPaise);
   const records = stages.map((m, i) => ({ key: m.milestone_key, paise: amounts_paise[i]! }));
   await tx.execute(sql`
     UPDATE project_milestones m SET agreed_amount_paise = x.paise

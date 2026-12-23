@@ -203,6 +203,7 @@ describe('estimate-export', () => {
       fee: money(sum, `F${sum}`),
       tax: nil,
       total: money(sum, `T${sum}`),
+      agreed: money(236_000 + sum, `A${sum}`),
       stages: stages.map((n) => money(n, `S${n}`)),
     });
     const quote = {
@@ -219,6 +220,7 @@ describe('estimate-export', () => {
 
     const open = await lines({});
     expect(open).toContain('Amounts depend on the option you choose');
+    expect(open.some((t) => t.startsWith('Agreed total'))).toBe(false);
     expect(open).toEqual(expect.arrayContaining(['Start 40%', 'Finish 60%']));
     expect(open.filter((t) => settled.test(t))).toEqual([]);
     // A document kept before options carried their own stages is still never printed as settled.
@@ -228,10 +230,11 @@ describe('estimate-export', () => {
     const chosen = await lines({ status: 'accepted', chosen_fee_option_id: b });
     expect(chosen).toEqual(
       expect.arrayContaining([
+        'Agreed total A100200',
         'Amounts for Full',
         'Start S80',
         'Finish S120',
-        `${formatInr(100_000)} is not in any stage yet.`,
+        `${formatInr(336_000)} is not in any stage yet.`,
       ]),
     );
     expect(chosen).not.toContain('Amounts depend on the option you choose');

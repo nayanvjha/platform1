@@ -650,7 +650,10 @@ export class QuoteService {
         fee: money(f.fee_paise),
         tax: money(f.tax_paise),
         total: money(f.total_paise),
-        stages: stageAmounts(paid, Number(f.total_paise)).amounts_paise.map(money),
+        agreed: money(Number(v.total_paise) + Number(f.total_paise)),
+        stages: stageAmounts(paid, Number(v.total_paise) + Number(f.total_paise)).amounts_paise.map(
+          money,
+        ),
       })),
       chosen_fee_option_id: chosen?.option_key ?? null,
       milestones: paid.map((m) => ({

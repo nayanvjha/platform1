@@ -1,5 +1,6 @@
 import fontkit from '@pdf-lib/fontkit';
 import {
+  agreedPreview,
   QUOTE_WORDS,
   quoteUnstagedLine,
   stageAmountsFor,
@@ -302,6 +303,7 @@ export async function renderEstimatePdf(
 
   if (doc.fee_options.length) {
     heading('Design fee options');
+    text(QUOTE_WORDS.optionsAdded);
     for (const f of doc.fee_options)
       total(
         f.title,
@@ -316,6 +318,8 @@ export async function renderEstimatePdf(
         ].filter((n): n is string => !!n),
       );
   }
+  const settled = agreedPreview(doc, doc.chosen_fee_option_id ?? null);
+  if (settled) total(QUOTE_WORDS.agreedTotal, settled.amount.display, [settled.parts], true);
   if (doc.milestones.length) {
     heading('Stages');
     const chosen = doc.chosen_fee_option_id ?? null;

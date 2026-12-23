@@ -87,8 +87,10 @@ export function JobStartedScreen({ id }: { id: string }) {
         <Text variant="small" tone="secondary">
           {Q.number(s.quote_number, s.version)}
         </Text>
-        <Text variant="title2">{J.agreed((s.option ?? s).total.display)}</Text>
-        {s.option ? <Text variant="body">{s.option.title}</Text> : null}
+        <Text variant="title2">{J.agreed(s.total.display)}</Text>
+        {s.option ? (
+          <Text variant="body">{Q.acceptOption(s.option.title, s.option.total.display)}</Text>
+        ) : null}
       </View>
       {s.show ? (
         <Checklist

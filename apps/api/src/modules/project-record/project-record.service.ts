@@ -1725,7 +1725,8 @@ export class ProjectRecordService {
         option = await recordAcceptedFee(tx, row.id, version, body.fee_option_id, me);
       }
       const quoteTotal = Number(e.total_paise);
-      const total = option?.total_paise ?? quoteTotal;
+      // FD-2026-12-23-C: the priced work plus the chosen fee.
+      const total = quoteTotal + (option?.total_paise ?? 0);
       let agreed: AgreedRecord | undefined;
       if (studio) {
         const stages = await stagesAgainst(tx, row.id, version, total);
@@ -1762,8 +1763,8 @@ export class ProjectRecordService {
         e.change_reason,
         row.accepted_estimate_version === null ? null : Number(row.accepted_estimate_version),
       );
-      // INT-06 FR-1: percentage stages follow the chosen option's total.
-      if (option) await applyOptionAmounts(tx, row.id, version, option.total_paise);
+      // INT-06 FR-1: percentage stages follow the amount agreed.
+      if (option) await applyOptionAmounts(tx, row.id, version, total);
       const eventId = await this.card(
         tx,
         row,

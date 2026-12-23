@@ -122,6 +122,11 @@ export function CompareTable({ data }: { data: JobQuoteCompare }) {
           ) : j.valid_until ? (
             <Text variant="small">{Q.validUntil(dateInWords(j.valid_until))}</Text>
           ) : null}
+          {j.fee_options.length ? (
+            <Text variant="small" tone="secondary">
+              {Q.optionsExtra}
+            </Text>
+          ) : null}
           {j.fee_options.map((o, n) => (
             <AmountRow key={`${n}-${o.title}`} label={o.title} value={o.total.display} />
           ))}

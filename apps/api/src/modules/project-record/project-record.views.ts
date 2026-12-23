@@ -81,17 +81,17 @@ export const WAITING_COUNT_COLUMNS = sql`
       WHERE hl.project_id = p.id AND hl.result IS NULL)) AS handover_ready`;
 
 /**
- * The amount agreed on job `p`: the chosen fee option's own total, or the accepted version's total
- * when no option was chosen (INT-06). Null before anything is accepted.
+ * The amount agreed on job `p`: the accepted version's total, plus the chosen fee option's total when
+ * one was chosen (INT-06, FD-2026-12-23-C). Null before anything is accepted.
  */
-export const AGREED_TOTAL = sql`coalesce(
-    (SELECT fo.total_paise FROM project_estimate_fee_choices fc
+export const AGREED_TOTAL = sql`(
+    (SELECT ae.total_paise FROM project_estimates ae
+      WHERE ae.project_id = p.id AND ae.version = p.accepted_estimate_version)
+    + coalesce((SELECT fo.total_paise FROM project_estimate_fee_choices fc
        JOIN project_estimate_fee_options fo
          ON fo.project_id = fc.project_id AND fo.version = fc.version AND fo.option_key = fc.option_key
       WHERE fc.project_id = p.id AND fc.version = p.accepted_estimate_version AND fc.kind = 'accepted'
-      ORDER BY fc.at DESC LIMIT 1),
-    (SELECT ae.total_paise FROM project_estimates ae
-      WHERE ae.project_id = p.id AND ae.version = p.accepted_estimate_version))`;
+      ORDER BY fc.at DESC LIMIT 1), 0))`;
 
 export const PROJECT_COLUMNS = sql`
   p.id, p.conversation_id, c.status::text AS conversation_status, p.homeowner_user_id, p.professional_id,

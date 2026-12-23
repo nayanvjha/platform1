@@ -87,12 +87,19 @@ const doc = (status: string) => ({
     },
   ],
   fee_options: [
-    { fee_option_id: A, title: 'Design only', total: m(50_000), stages: [m(20_000), m(30_000)] },
+    {
+      fee_option_id: A,
+      title: 'Design only',
+      total: m(50_000),
+      agreed: m(196_320),
+      stages: [m(78_528), m(117_792)],
+    },
     {
       fee_option_id: B2,
       title: 'Design and site',
       total: m(90_000),
-      stages: [m(36_000), m(54_000)],
+      agreed: m(236_320),
+      stages: [m(94_528), m(141_792)],
     },
   ].map((o) => ({
     ...o,
@@ -217,7 +224,7 @@ async function route(page: Page) {
           home_project_id: PID,
           quote_number: 'QT/2026-27/0004',
           version: 1,
-          total: m(146_320),
+          total: m(236_320),
           option: { title: 'Design and site', total: m(90_000) },
           people: [
             { name: 'Priya', role: 'you' },
@@ -398,17 +405,17 @@ test('a quote is accepted once with its fee option, and the job starts', async (
   await shot(page, 'quote', info.project.name);
 
   await page.getByRole('radio', { name: /Design and site/ }).check();
-  await expect(page.getByTestId('quote-view')).toContainText('₹36,000');
+  await expect(page.getByTestId('quote-view')).toContainText('₹94,528');
   await accept.click();
   const sheet = page.getByRole('alertdialog').or(page.getByRole('dialog'));
   await expect(sheet).toContainText(Q.acceptBody);
   await expect(sheet).toContainText('Option: Design and site, ₹90,000');
-  await expect(sheet.getByTestId('agreed-amounts')).toContainText(Q.toAgree('₹90,000'));
-  await expect(sheet.getByTestId('agreed-amounts')).toContainText('₹54,000');
+  await expect(sheet.getByTestId('agreed-amounts')).toContainText(Q.toAgree('₹2,36,320'));
+  await expect(sheet.getByTestId('agreed-amounts')).toContainText('₹1,41,792');
   await shot(page, 'accept', info.project.name);
   await sheet.getByRole('button', { name: Q.accept }).dblclick();
 
-  await expect(page.getByTestId('job-started')).toContainText(J.agreed('₹90,000'));
+  await expect(page.getByTestId('job-started')).toContainText(J.agreed('₹2,36,320'));
   expect(s.calls.filter((c) => c.includes('/accept'))).toEqual([
     `POST /projects/${JOB}/estimates/1/accept {"version":1,"total_paise":14632000,"fee_option_id":"${B2}"}`,
   ]);

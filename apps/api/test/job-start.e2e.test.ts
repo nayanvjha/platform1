@@ -197,7 +197,7 @@ describe('accepting a quote starts the job once (INT-06)', () => {
     const doc = await document(id);
     const [a, b] = doc.fee_options;
     for (const o of [a!, b!])
-      expect(o.stages!.reduce((t, s) => t + s.paise, 0)).toBe(o.total.paise);
+      expect(o.stages!.reduce((t, s) => t + s.paise, 0)).toBe(500_000 + o.total.paise);
     expect(doc.professional_verified).toBe(true);
     expect(doc.milestones[0]!.planned_date).toBe(later(10));
 
@@ -223,8 +223,8 @@ describe('accepting a quote starts the job once (INT-06)', () => {
       chosen_option: b!.fee_option_id,
     });
     expect(await stagesOf(id)).toEqual(preview.stages.map((s) => s.amount.paise));
-    expect(preview.amount.paise).toBe(77_777);
-    expect((await stagesOf(id)).reduce((t, p) => t + p, 0)).toBe(77_777);
+    expect(preview.amount.paise).toBe(577_777);
+    expect((await stagesOf(id)).reduce((t, p) => t + p, 0)).toBe(577_777);
 
     // A client that does not name the feature reads the older shape.
     const old = await as(owner.token)
@@ -241,7 +241,7 @@ describe('accepting a quote starts the job once (INT-06)', () => {
 
     // The records hold the amount agreed and name the option; the quote's total is labelled as such.
     const agreed = {
-      total_paise: 77_777,
+      total_paise: 577_777,
       quote_total_paise: 500_000,
       fee_option_id: b!.fee_option_id,
       fee_option_title: 'Option B',
@@ -256,7 +256,7 @@ describe('accepting a quote starts the job once (INT-06)', () => {
             estimateSnapshot({
               job_id: id,
               version: 1,
-              total_paise: 77_777,
+              total_paise: 577_777,
               design_project_id: null,
               design_version: null,
               board_id: null,
@@ -269,13 +269,13 @@ describe('accepting a quote starts the job once (INT-06)', () => {
     expect(kept.body).toContain('Option B');
     // The stored card has no new key, and only a client that reads the option's name is sent it.
     expect(kept.card).not.toHaveProperty('fee_option_title');
-    expect(kept.read.total_paise).toBe(77_777);
+    expect(kept.read.total_paise).toBe(577_777);
     expect(kept.read).not.toHaveProperty('fee_option_title');
     expect((await recorded(id, CLIENT_FEATURE.cardOption)).read).toEqual({
       ...kept.read,
       fee_option_title: 'Option B',
     });
-    expect(Project.parse(old.body).accepted_total_paise).toBe(77_777);
+    expect(Project.parse(old.body).accepted_total_paise).toBe(577_777);
   });
 
   it('20 answers at once start one job with one set of stages', async () => {
@@ -302,23 +302,14 @@ describe('accepting a quote starts the job once (INT-06)', () => {
     expect(n).toEqual({ stages: 2, choices: 1, approvals: 1, events: 1 });
   });
 
-  it('refuses to send stages an option cannot carry', async () => {
+  it('sends stages larger than a fee, since the work is agreed with it', async () => {
     const body = quote(500_000, [50]);
     const fixed = { ...body.milestones[0]!, amount: { basis: 'fixed', amount_paise: 400_000 } };
-    const id = await job(
-      fourth,
-      { ...body, milestones: [fixed] },
-      options(100_000, 450_000, 90_000),
-    );
-    const res = await send(fourth, id).expect(409);
-    expect(res.body.error.details).toEqual({
-      reason: 'stages_over_option',
-      options: ['Option A', 'Option C'],
-    });
-    await as(fourth.token)
-      .put(`/projects/${id}/estimates/draft/fee-options`, options())
-      .expect(200);
+    const id = await job(fourth, { ...body, milestones: [fixed] }, options(100_000, 90_000));
     await send(fourth, id).expect(200);
+    expect((await document(id)).fee_options.map((o) => o.agreed!.paise)).toEqual([
+      600_000, 590_000,
+    ]);
   });
 });
 
@@ -330,7 +321,7 @@ describe('fixed stages against the amount agreed', () => {
     await send(fifth, id).expect(200);
     // As a quote sent before the check at sending: its one stage is more than Option B.
     await h.db.sql`ALTER TABLE project_estimate_milestones DISABLE TRIGGER USER`;
-    await h.db.sql`UPDATE project_estimate_milestones SET agreed_amount_paise = 95_000
+    await h.db.sql`UPDATE project_estimate_milestones SET agreed_amount_paise = 595_000
                     WHERE project_id = ${id}`;
     await h.db.sql`ALTER TABLE project_estimate_milestones ENABLE TRIGGER USER`;
     const doc = await document(id);
@@ -354,10 +345,10 @@ describe('fixed stages against the amount agreed', () => {
     const words = quoteUnstagedLine(doc, a!.fee_option_id);
     expect(words).toContain('50.00 is not in any stage yet.');
     const job1 = Project.parse((await accept(a!.fee_option_id).expect(200)).body);
-    expect(job1.accepted_total_paise).toBe(100_000);
-    expect(await stagesOf(id)).toEqual([95_000]);
+    expect(job1.accepted_total_paise).toBe(600_000);
+    expect(await stagesOf(id)).toEqual([595_000]);
     const kept = await recorded(id);
-    expect(kept.agreed).toMatchObject({ total_paise: 100_000, unstaged_paise: 5_000, note: words });
+    expect(kept.agreed).toMatchObject({ total_paise: 600_000, unstaged_paise: 5_000, note: words });
     expect(kept.payload).toMatchObject({ unstaged_paise: 5_000, note: words });
     const started = await as(owner.token).get(`/projects/${id}/start-checklist`).expect(200);
     expect(StartChecklist.parse(started.body).unstaged!.paise).toBe(5_000);
@@ -389,7 +380,7 @@ describe('the start checklist (INT-06 FR-3)', () => {
     const first = await read();
     expect(first).toMatchObject({
       home_project_id: homeId,
-      total: { paise: 300_000 },
+      total: { paise: 420_000 },
       option: { title: 'Option A', total: { paise: 120_000 } },
       show: true,
     });

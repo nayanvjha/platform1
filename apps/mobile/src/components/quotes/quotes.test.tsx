@@ -114,12 +114,19 @@ const doc = (over: Partial<QuoteDocument> = {}): QuoteDocument =>
       },
     ],
     fee_options: [
-      { fee_option_id: A, title: 'Design only', total: m(50_000), stages: [m(20_000), m(30_000)] },
+      {
+        fee_option_id: A,
+        title: 'Design only',
+        total: m(50_000),
+        agreed: m(196_320),
+        stages: [m(78_528), m(117_792)],
+      },
       {
         fee_option_id: B,
         title: 'Design and site',
         total: m(90_000),
-        stages: [m(36_000), m(54_000)],
+        agreed: m(236_320),
+        stages: [m(94_528), m(141_792)],
       },
     ].map((o) => ({ ...o, scope: '', deliverables: '', exclusions: '', fee: o.total, tax: m(0) })),
     milestones: [
@@ -179,17 +186,17 @@ describe('the quote (INT-05 FR-6, FR-8)', () => {
     expect(screen.queryByLabelText('Start, ₹58,528')).toBeNull();
     expect(screen.getByText(QUOTE_WORDS.stagesDepend)).toBeTruthy();
     fireEvent.press(screen.getByRole('radio', { name: 'Design and site, ₹90,000' }));
-    expect(screen.getByLabelText('Start, ₹36,000')).toBeTruthy();
+    expect(screen.getByLabelText('Start, ₹94,528')).toBeTruthy();
     expect(screen.queryByText(QUOTE_WORDS.stagesDepend)).toBeNull();
-    expect(screen.getByText(QUOTE_WORDS.toAgree('₹90,000'))).toBeTruthy();
+    expect(screen.getByText(QUOTE_WORDS.toAgree('₹2,36,320'))).toBeTruthy();
     expect(isDisabled(accept())).toBe(false);
     fireEvent.press(accept());
     expect(screen.getByText(QUOTE_WORDS.acceptBody)).toBeTruthy();
     expect(screen.getByText('Option: Design and site, ₹90,000')).toBeTruthy();
     const agreed = within(screen.getByTestId('agreed-amounts'));
-    expect(agreed.getByText(QUOTE_WORDS.toAgree('₹90,000'))).toBeTruthy();
-    expect(agreed.getByLabelText('Start, ₹36,000')).toBeTruthy();
-    expect(agreed.getByLabelText('Finish, ₹54,000')).toBeTruthy();
+    expect(agreed.getByText(QUOTE_WORDS.toAgree('₹2,36,320'))).toBeTruthy();
+    expect(agreed.getByLabelText('Start, ₹94,528')).toBeTruthy();
+    expect(agreed.getByLabelText('Finish, ₹1,41,792')).toBeTruthy();
     fireEvent.press(screen.getByTestId('accept-confirm'));
     fireEvent.press(screen.getByTestId('accept-confirm'));
     await flush();
@@ -223,7 +230,7 @@ describe('the quote (INT-05 FR-6, FR-8)', () => {
 
   it('says what is in no stage, and names an option its stages do not fit', async () => {
     const base = doc();
-    const stages = [m(20_000), m(35_000)];
+    const stages = [m(96_320), m(105_000)];
     served = doc({
       fee_options: base.fee_options.map((o) => ({ ...o, stages })),
       milestones: base.milestones.map(({ percent: _p, ...s }, i) => ({ ...s, amount: stages[i]! })),
@@ -344,7 +351,7 @@ describe('Job started (INT-06 FR-3)', () => {
       home_project_id: HOME,
       quote_number: 'QT/2026-27/0004',
       version: 1,
-      total: m(146_320),
+      total: m(236_320),
       option: { title: 'Design and site', total: m(90_000) },
       unstaged: m(5_000),
       people: [
@@ -371,7 +378,7 @@ describe('Job started (INT-06 FR-3)', () => {
 
   it('shows the agreed amount, who handles it and four things to do', async () => {
     await open(() => Promise.resolve(checklist([0])));
-    expect(screen.getByText('₹90,000 agreed. Tatva does not handle this money.')).toBeTruthy();
+    expect(screen.getByText('₹2,36,320 agreed. Tatva does not handle this money.')).toBeTruthy();
     expect(screen.getByText('₹5,000 is not in any stage yet.')).toBeTruthy();
     expect(screen.getByText('1 of 4')).toBeTruthy();
     fireEvent.press(screen.getByTestId('start-invite_family'));

@@ -96,7 +96,8 @@ const quote = {
     fee: m(n as number),
     tax: m(0),
     total: m(n as number),
-    stages: [m(n as number)],
+    agreed: m(1180 + (n as number)),
+    stages: [m(1180 + (n as number))],
   })),
   milestones: [{ title: 'Start', amount: m(1180), planned_date: '2027-01-04', percent: 100 }],
   amount_in_words: '',
@@ -108,7 +109,7 @@ const checklist = {
   home_project_id: HOME,
   quote_number: 'QT/2026-27/0004',
   version: 1,
-  total: m(1180),
+  total: m(1270),
   option: { title: 'Design and site', total: m(90) },
   unstaged: m(5),
   people: [{ name: 'Priya', role: 'you' }],
@@ -191,11 +192,11 @@ describe('a quote on the job page (INT-05)', () => {
   });
 
   it('says what is in no stage, and names an option its stages do not fit', async () => {
-    const stages = [m(70)];
+    const stages = [m(1250)];
     doc = ok({
       ...quote,
       fee_options: quote.fee_options.map((o) => ({ ...o, stages })),
-      milestones: [{ title: 'Start', amount: m(70), planned_date: '2027-01-04' }],
+      milestones: [{ title: 'Start', amount: m(1250), planned_date: '2027-01-04' }],
     });
     await draw();
     await press(host.querySelector<HTMLInputElement>(`input[value="${B}"]`));
@@ -223,7 +224,7 @@ describe('a quote on the job page (INT-05)', () => {
     expect(view()).toContain('100%');
     await press(host.querySelector<HTMLInputElement>(`input[value="${B}"]`));
     expect(view()).not.toContain(QUOTE_WORDS.stagesDepend);
-    expect(view()).toContain(QUOTE_WORDS.toAgree('₹90'));
+    expect(view()).toContain(QUOTE_WORDS.toAgree('₹1,270'));
     expect(accept().disabled).toBe(false);
     expect(host.textContent).toContain('Amounts for Design and site');
     await press(accept());
@@ -231,14 +232,14 @@ describe('a quote on the job page (INT-05)', () => {
     expect(sheet.textContent).toContain(QUOTE_WORDS.acceptBody);
     expect(sheet.textContent).toContain('Option: Design and site, ₹90');
     expect(sheet.querySelector('[data-testid=agreed-amounts]')?.textContent).toBe(
-      `${QUOTE_WORDS.toAgree('₹90')}Start₹90`,
+      `${QUOTE_WORDS.toAgree('₹1,270')} ${QUOTE_WORDS.agreedParts('₹1,180', 'Design and site', '₹90')}Start₹1,270`,
     );
     await press(button(QUOTE_WORDS.accept, 'dialog[open]'));
     expect(posts()[0]![0]).toBe(`/projects/${JOB}/estimates/1/accept`);
     expect(posts()[0]![2]!.body).toEqual({ version: 1, total_paise: 118000, fee_option_id: B });
     // The accepted quote starts the job.
     expect(host.querySelector('[data-testid=job-started]')?.textContent).toContain(
-      JOB_START_WORDS.agreed('₹90'),
+      JOB_START_WORDS.agreed('₹1,270'),
     );
     expect(host.querySelectorAll('[role=tab]').length).toBeGreaterThanOrEqual(4);
   });

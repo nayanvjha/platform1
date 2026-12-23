@@ -31,7 +31,10 @@ export const QUOTE_WORDS = Object.freeze({
   quantity: (q: string, unit: string, rate: string) => `${q} ${unit} at ${rate}`,
   lineDiscount: (d: string) => `Discount ${d}`,
   options: 'Fee options',
-  optionsHelp: 'Choose one before you accept.',
+  optionsHelp: 'Choose one before you accept. Its fee is added to the total above.',
+  /** Where options are only read, or listed beside a total that leaves them out. */
+  optionsAdded: 'The fee you choose is added to the total.',
+  optionsExtra: 'Fee options, added to the total',
   optionLine: (fee: string, tax: string) => `Fee ${fee}, GST ${tax}`,
   scope: 'Scope',
   deliverables: 'What you get',
@@ -51,6 +54,9 @@ export const QUOTE_WORDS = Object.freeze({
   stagesOverAccept: (option: string) =>
     `The milestones come to more than "${option}", so it cannot be accepted. Ask for a new version.`,
   toAgree: (amount: string) => `Amount you will agree: ${amount}`,
+  agreedTotal: 'Agreed total',
+  agreedParts: (work: string, option: string, fee: string) =>
+    `${work} for the quote and ${fee} for ${option}`,
   milestonesNote: 'Records only. Tatva does not handle this money.',
   terms: 'Terms',
   paymentTerms: 'Payment terms you both agreed',
@@ -180,7 +186,8 @@ export function unstagedLine(agreedPaise: number, stagePaise: readonly number[])
 }
 
 /**
- * What accepting with this option agrees: its total and its stages. The figures are the server's
+ * What accepting with this option agrees: the quote's total plus the option's, and the stages of that
+ * (FD-2026-12-23-C). The figures are the server's
  * own, from the calculation that writes the milestones on acceptance, and are never worked out here.
  * Null when no option is chosen, or when its stages did not come with the quote.
  */
@@ -190,22 +197,25 @@ export function agreedPreview(
 ): {
   option: string;
   amount: Money;
+  /** The amount in words, part by part. */
+  parts: string;
   stages: { title: string; amount: Money; planned_date?: string }[];
-  /** The stages come to more than the option: the server refuses to accept or send it. */
+  /** The stages come to more than the amount: the server refuses to accept or send it. */
   over: boolean;
 } | null {
   const option = doc.fee_options.find((o) => o.fee_option_id === optionId);
-  if (!option || option.stages?.length !== doc.milestones.length) return null;
+  if (!option?.agreed || option.stages?.length !== doc.milestones.length) return null;
   const amounts = option.stages;
   return {
     option: option.title,
-    amount: option.total,
+    amount: option.agreed,
+    parts: QUOTE_WORDS.agreedParts(doc.totals.total.display, option.title, option.total.display),
     stages: doc.milestones.map((m, i) => ({
       title: m.title,
       amount: amounts[i]!,
       ...(m.planned_date ? { planned_date: m.planned_date } : {}),
     })),
-    over: amounts.reduce((a, s) => a + s.paise, 0) > option.total.paise,
+    over: amounts.reduce((a, s) => a + s.paise, 0) > option.agreed.paise,
   };
 }
 

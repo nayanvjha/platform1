@@ -131,7 +131,7 @@ export function CompareTable({ data, projectId }: { data: JobQuoteCompare; proje
       ),
     ],
     [
-      Q.options,
+      Q.optionsExtra,
       data.jobs.map(
         (j) => j.fee_options.map((o) => `${o.title}, ${o.total.display}`).join('; ') || 'None',
       ),

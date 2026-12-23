@@ -17,7 +17,9 @@ const m = (paise: number) => ({ paise, display: `p${paise}` });
 const doc = (over: object = {}) =>
   ({
     status: 'sent',
-    fee_options: [{ fee_option_id: 'b', title: 'B', total: m(90), stages: [m(36), m(54)] }],
+    fee_options: [
+      { fee_option_id: 'b', title: 'B', total: m(90), agreed: m(236), stages: [m(94), m(142)] },
+    ],
     milestones: [
       { title: 'Start', amount: m(58), percent: 40, planned_date: '2027-01-04' },
       { title: 'Finish', amount: m(88), percent: 60 },
@@ -33,15 +35,16 @@ describe('what accepting a quote agrees', () => {
     expect(agreedPreview(doc(), null)).toBeNull();
   });
 
-  it("shows the chosen option's total and the server's own stages", () => {
+  it("adds the chosen option to the quote's total, with the server's own stages", () => {
     expect(stagesOpen(doc(), 'b')).toBe(false);
-    expect(stageAmountsFor(doc(), 'b')).toEqual(['p36', 'p54']);
+    expect(stageAmountsFor(doc(), 'b')).toEqual(['p94', 'p142']);
     expect(agreedPreview(doc(), 'b')).toEqual({
       option: 'B',
-      amount: m(90),
+      amount: m(236),
+      parts: 'p146 for the quote and p90 for B',
       stages: [
-        { title: 'Start', amount: m(36), planned_date: '2027-01-04' },
-        { title: 'Finish', amount: m(54) },
+        { title: 'Start', amount: m(94), planned_date: '2027-01-04' },
+        { title: 'Finish', amount: m(142) },
       ],
       over: false,
     });
@@ -65,7 +68,15 @@ describe('what accepting a quote agrees', () => {
   it('says what is in no stage, and never scales or caps', () => {
     const opt = (paise: number) =>
       doc({
-        fee_options: [{ fee_option_id: 'b', title: 'B', total: m(paise), stages: [m(36), m(54)] }],
+        fee_options: [
+          {
+            fee_option_id: 'b',
+            title: 'B',
+            total: m(1),
+            agreed: m(paise),
+            stages: [m(36), m(54)],
+          },
+        ],
       });
     expect(quoteUnstagedLine(opt(90), 'b')).toBeNull();
     expect(quoteUnstagedLine(opt(150_090), 'b')).toBe(
