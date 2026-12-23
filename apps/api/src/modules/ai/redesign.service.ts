@@ -23,6 +23,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { AiGatewayService } from './gateway.service';
+import { assertAiOutputNotHeld } from './output-review';
 import { RedesignProductsService, type PreparedProducts } from './redesign-products.service';
 import { RedesignVersionsService } from './redesign-versions.service';
 import { AiRunsService } from './runs.service';
@@ -236,6 +237,10 @@ export class RoomRedesignService {
       });
     }
     await this.db.sql.begin(async (tx) => {
+      const [picture] = await tx<{ purpose: string; moderation: string }[]>`
+        SELECT purpose::text AS purpose, moderation_status::text AS moderation
+          FROM files WHERE id = ${fileId}`;
+      assertAiOutputNotHeld(picture?.purpose, picture?.moderation);
       await tx`
         UPDATE room_redesigns SET saved_file_id = ${fileId}, saved_at = now()
          WHERE run_id = ${runId} AND user_id = ${actor.userId}`;

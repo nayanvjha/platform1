@@ -119,6 +119,47 @@ describe('AI images under review stay with their owner (D-ARD-20)', () => {
     }
   });
 
+  /** The run as a saved design needs it: a `room_redesigns` row on the project's photo. */
+  const asRedesign = (p: Awaited<ReturnType<typeof project>>) => h.db.sql`
+    INSERT INTO room_redesigns (run_id, user_id, project_id, base_version, source_file_id, request)
+    SELECT ${p.runId}, ${ho.userId}, ${p.id}, 0, v.original_file_id, '{}'::jsonb
+      FROM redesign_versions v WHERE v.id = ${p.v2}`;
+  const inUse = async (projectId: string) =>
+    (
+      await h.db.sql<{ v: string | null }[]>`
+        SELECT current_redesign_version_id AS v FROM design_projects WHERE id = ${projectId}`
+    )[0]!.v;
+
+  it.each(['flagged', 'removed'])(
+    'a %s image cannot be saved or put in use (found on the phone, 23 Dec 2026)',
+    async (status) => {
+      const p = await project(status);
+      await asRedesign(p);
+      for (const res of [
+        await api('post', `/rooms/redesigns/${p.runId}/save`, ho.token).send({ file_id: p.made }),
+        await api('post', `/rooms/versions/${p.v2}/restore`, ho.token).send({
+          expected_current_version_id: null,
+        }),
+      ]) {
+        expect(res.status, JSON.stringify(res.body)).toBe(409);
+        expect(error(res.body)).toMatchObject({
+          code: 'AI_OUTPUT_UNDER_REVIEW',
+          details: { state: 'held' },
+        });
+      }
+      expect(await inUse(p.id)).toBeNull();
+    },
+  );
+
+  it('an image still being checked can be saved by its owner', async () => {
+    const p = await project('pending');
+    await asRedesign(p);
+    await api('post', `/rooms/redesigns/${p.runId}/save`, ho.token)
+      .send({ file_id: p.made })
+      .expect(200);
+    expect(await inUse(p.id)).toBe(p.v2);
+  });
+
   it('an approved image shares and exports as before', async () => {
     const p = await project('approved');
     await api('post', `/rooms/versions/${p.v2}/shares`, ho.token).send({}).expect(201);

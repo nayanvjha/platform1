@@ -537,6 +537,7 @@ export class WorkspaceTurnsService {
     const baseVersionId = body.version_id ?? project.currentVersionId;
     const base = baseVersionId ? project.versions.find((v) => v.id === baseVersionId) : null;
     if (body.version_id && !base) throw new ApiError('NOT_FOUND');
+    if (base) await this.edits.assertNotHeld(base.id);
 
     // ---- context, read with plain queries outside any transaction (H.1) ------------------------
     const [reading, segments, refs, active, history, workspace, routes, providers, prompt, kept] =

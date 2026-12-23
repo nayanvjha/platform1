@@ -1259,7 +1259,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       : undefined;
   // AI-08 (`mvx_ai_results`): the Refine line under the picture, where the chat is on.
   const variationsOn = resultsOn && featureState(features, 'redesign_variations') === 'on';
-  const lookVersion = variationsOn && sel.image?.ai ? targetVersion : null;
+  const lookVersion = variationsOn && sel.image?.ai && review !== 'held' ? targetVersion : null;
   // AI-08: one chat box on the result screen (the sheet's composer); "Another look" asks first.
   const lookEnded =
     newest && lastFailed && newest.run_id === lookRun
@@ -1534,17 +1534,18 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             </>
           ) : (
             <DesignCanvas
-              image={sel.image}
+              // A held picture is never fetched: the reason stands where it would be.
+              image={review === 'held' ? null : sel.image}
               beforeFileId={parentVersion?.file_id ?? p.source_file_id}
-              compare={compare}
-              corner={compareButton}
+              compare={review === 'held' ? false : compare}
+              corner={review === 'held' ? undefined : compareButton}
               photo={
                 photoTools ? { beforeIsOriginal: !parentVersion, onSwipe: swipeIdea } : undefined
               }
               overlay={surfacePieces.overlay ?? editPieces.overlay ?? overlay}
               empty={
                 <WsText variant="small" tone="secondary">
-                  {t('ws.canvas.empty_body')}
+                  {t(review === 'held' ? 'ws.review.held' : 'ws.canvas.empty_body')}
                 </WsText>
               }
               below={

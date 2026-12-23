@@ -136,6 +136,15 @@ export function ResultActionRow({
     menuCount > 0 ||
     !!useInProject;
   if (!anything) return null;
+  // Held by the check: say why, and offer nothing that would use the picture.
+  if (review === 'held')
+    return (
+      <View style={s.wrap} accessibilityLabel={t('ws.result.label')} testID="ws-result-actions">
+        <WsText variant="small" tone="secondary" live testID="ws-review-held">
+          {t('ws.review.held')}
+        </WsText>
+      </View>
+    );
 
   // Once saved, the save place offers sharing: one of the two at once, or both in the More row.
   const shareLabel = both
@@ -144,7 +153,9 @@ export function ResultActionRow({
       ? t('ws.canvas.share')
       : t('ws.canvas.export');
   const pressShare = () => {
-    if (both) setOpen(true);
+    // AI-12: the one sheet with every way to share; without it, both actions are in the More row.
+    if (saveShare) saveShare.onOpen();
+    else if (both) setOpen(true);
     else if (actions.share) onShare();
     else onDownload();
   };

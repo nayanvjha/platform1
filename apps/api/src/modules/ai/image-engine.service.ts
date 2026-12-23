@@ -32,6 +32,7 @@ import { DB } from '../../infra/infra.module';
 import { projectAccess } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { AiGatewayService } from './gateway.service';
+import { assertAiOutputNotHeld } from './output-review';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const json = <T>(v: unknown): T | null =>
@@ -114,14 +115,23 @@ export class ImageEngineService {
     await this.gateway.preflight(actor, 'room_edit');
     if (!key || !/^[0-9a-f-]{36}$/i.test(key)) throw new ApiError('IDEMPOTENCY_KEY_REQUIRED');
     const [version] = await this.db.sql<
-      { id: string; file_id: string; width: number; height: number }[]
+      {
+        id: string;
+        file_id: string;
+        width: number;
+        height: number;
+        purpose: string;
+        moderation: string;
+      }[]
     >`
-      SELECT v.id, v.file_id, f.width, f.height
+      SELECT v.id, v.file_id, f.width, f.height, f.purpose::text AS purpose,
+             f.moderation_status::text AS moderation
         FROM redesign_versions v
         JOIN design_projects p ON p.id = v.project_id AND p.owner_user_id = ${actor.userId} AND p.deleted_at IS NULL
         JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
        WHERE v.id = ${body.base_version_id} AND v.project_id = ${projectId}`;
     if (!version) throw new ApiError('NOT_FOUND');
+    assertAiOutputNotHeld(version.purpose, version.moderation);
     if (body.mask_file_id) {
       const [mask] = await this.db.sql<
         {
@@ -392,14 +402,19 @@ export class ImageEngineService {
         run_id: string | null;
         instruction: string | null;
         current_version: number;
+        purpose: string | null;
+        moderation: string | null;
       }[]
     >`
-      SELECT v.file_id, v.run_id, r.params ->> 'instruction' AS instruction, p.current_version
+      SELECT v.file_id, v.run_id, r.params ->> 'instruction' AS instruction, p.current_version,
+             f.purpose::text AS purpose, f.moderation_status::text AS moderation
         FROM redesign_versions v
         JOIN design_projects p ON p.id = v.project_id AND p.owner_user_id = ${actor.userId} AND p.deleted_at IS NULL
         LEFT JOIN ai_runs r ON r.id = v.run_id
+        LEFT JOIN files f ON f.id = v.file_id
        WHERE v.id = ${body.version_id} AND v.project_id = ${projectId}`;
     if (!v) throw new ApiError('NOT_FOUND');
+    assertAiOutputNotHeld(v.purpose, v.moderation);
     const started = await this.start(actor, 'room_redesign', {
       inputFileIds: [v.file_id],
       params: {
