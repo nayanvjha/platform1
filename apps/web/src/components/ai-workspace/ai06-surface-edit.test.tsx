@@ -200,16 +200,21 @@ describe('AI-06 surfaces and light on the web', () => {
     press('make');
     await settle();
     expect(q('[data-surface-note]')?.textContent).toBe(C.lost);
+    // A server fault is no clear answer either: the edit may have been taken, so the key stays.
     ws.startSurfaceEdits.mockResolvedValue({ ok: false, status: 500, code: 'X', details: {} });
+    press('preview');
+    await settle();
+    ws.startSurfaceEdits.mockResolvedValue({ ok: false, status: 409, code: 'X', details: {} });
     press('preview');
     await settle();
     const calls = ws.startSurfaceEdits.mock.calls.map((c) => c[0]);
     expect(calls[1]).toEqual(calls[0]);
+    expect(calls[2]).toEqual(calls[0]);
     press('preview');
-    expect(ws.startSurfaceEdits).toHaveBeenCalledTimes(2);
+    expect(ws.startSurfaceEdits).toHaveBeenCalledTimes(3);
     press('make');
     await settle();
-    expect(ws.startSurfaceEdits.mock.calls[2]![0].nonce).not.toBe(calls[0]!.nonce);
+    expect(ws.startSurfaceEdits.mock.calls[3]![0].nonce).not.toBe(calls[0]!.nonce);
   });
 
   it('says why it cannot run: offline, no edits left, an area not known', async () => {

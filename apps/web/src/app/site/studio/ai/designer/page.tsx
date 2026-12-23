@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { DesignerPage } from '@/components/ai-workspace/DesignerPages';
 import { memberSignInOn } from '@/lib/web-features';
+import { z } from 'zod';
 
 /**
  * AI-01 "Redesign my room" on the web: five steps (`?sample=<file>` starts from a sample room,
@@ -26,6 +27,8 @@ export default async function Page({
     <DesignerPage
       sample={one(q.sample)}
       resume={one(q.resume) === '1'}
+      ideaId={z.uuid().safeParse(one(q.idea)).data ?? null}
+      moodboardId={z.uuid().safeParse(one(q.moodboard)).data ?? null}
       look={StyleSlug.safeParse(one(q.look)).data ?? null}
     />
   );

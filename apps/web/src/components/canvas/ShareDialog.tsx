@@ -1,8 +1,9 @@
 'use client';
 
-import type { CanvasShare, CanvasShareRole } from '@tatva/contracts';
+import { REFERENCE_COPY, type CanvasShare, type CanvasShareRole } from '@tatva/contracts';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { designerMoodboardPath } from '@/components/ai-workspace/paths';
 import { webEvent } from '@/lib/web-events';
 import { createShare, listShares, revokeShare } from './canvas-client';
 import styles from './canvas.module.css';
@@ -35,6 +36,7 @@ export function ShareDialog({
   projectId,
   polish = false,
   share = false,
+  redesign = false,
   ownPhotos = 0,
   onClose,
 }: {
@@ -44,6 +46,8 @@ export function ShareDialog({
   polish?: boolean;
   /** MB-09 (`mvx_moodboard_share`): how long a link works, and own photos left out unless asked. */
   share?: boolean;
+  /** AI-07: the way from this moodboard to a new design (its pictures are offered there). */
+  redesign?: boolean;
   ownPhotos?: number;
   onClose: () => void;
 }) {
@@ -205,6 +209,11 @@ export function ShareDialog({
       <p className={styles.muted} role="status">
         {note}
       </p>
+      {redesign ? (
+        <p>
+          <Link href={designerMoodboardPath(docId)}>{REFERENCE_COPY.useMoodboard}</Link>
+        </p>
+      ) : null}
       <div className={styles.dialogActions}>
         <button type="button" className={styles.primary} onClick={onClose} autoFocus>
           Done
