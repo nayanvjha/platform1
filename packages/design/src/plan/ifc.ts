@@ -4,7 +4,8 @@ import { analysePlan, type PlanAnalysis, pointAt, type WallGeom } from './analys
 import { type WallFace, wallFaces } from './faces';
 import { furnitureBoxes } from './furniture/boxes';
 import { focusLevel, levelsByElevation } from './levels';
-import { levelWallHeight } from './model';
+import { scaleKnown } from '../capture/confirm';
+import { isUnscaled, levelWallHeight } from './model';
 import { stairSolids, stairsStartingOn } from './stairs';
 import { PLAN_RULES_VERSION } from './validate';
 
@@ -85,6 +86,8 @@ export interface PlanIfcOptions {
   /** PS-04 (`mvx_plan_export_hash`): the scene's `sceneGeometryHash`, named in the header
    * description. Absent: the header is what it was. */
   geometry_hash?: string;
+  /** PS-02 (`mvx_plan_scale_gate`): a level never scaled gives no floor area quantity. */
+  scaleGate?: boolean;
 }
 
 /** IFC4 stair types for the plan's stair kinds (spiral stairs are not exported). */
@@ -367,12 +370,14 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
         `IFCSPACE('${ifcGuid(`space:${key}`)}',$,${stepString(r.room.name)},$,$,${place(sPlace)},${prism(poly, H)},${stepString(r.room.type)},.ELEMENT.,.SPACE.,$)`,
       );
       spaces.push(space);
-      const area = (r.net_area_mm2 ?? r.area_mm2) / 1_000_000;
-      const q = add(`IFCQUANTITYAREA('NetFloorArea',$,$,${real(area)},$)`);
-      const qset = add(
-        `IFCELEMENTQUANTITY('${ifcGuid(`qset:${key}`)}',$,'Qto_SpaceBaseQuantities',$,$,(${q}))`,
-      );
-      add(`IFCRELDEFINESBYPROPERTIES('${ifcGuid(`relq:${key}`)}',$,$,$,(${space}),${qset})`);
+      if (!(o.scaleGate && isUnscaled(scene, level.id))) {
+        const area = (r.net_area_mm2 ?? r.area_mm2) / 1_000_000;
+        const q = add(`IFCQUANTITYAREA('NetFloorArea',$,$,${real(area)},$)`);
+        const qset = add(
+          `IFCELEMENTQUANTITY('${ifcGuid(`qset:${key}`)}',$,'Qto_SpaceBaseQuantities',$,$,(${q}))`,
+        );
+        add(`IFCRELDEFINESBYPROPERTIES('${ifcGuid(`relq:${key}`)}',$,$,$,(${space}),${qset})`);
+      }
       const slab = add(
         `IFCSLAB('${ifcGuid(`slab:${key}`)}',$,${stepString(`Floor of ${r.room.name}`)},$,$,${place(sPlace)},${prism(poly, IFC_SLAB_MM, -IFC_SLAB_MM)},${stepString(r.room.id)},.FLOOR.)`,
       );
@@ -399,7 +404,8 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
     add(`IFCRELAGGREGATES('${ifcGuid('agg:building')}',$,$,$,${building},(${storeys.join(',')}))`);
 
   const status =
-    o.confirmed === false ? ' Not confirmed: the plan has not passed the confirm step.' : '';
+    (o.confirmed === false ? ' Not confirmed: the plan has not passed the confirm step.' : '') +
+    (o.scaleGate && !scaleKnown(scene) ? ' Sizes not measured: scale not set.' : '');
   const hashed = o.geometry_hash
     ? ` Tatva geometry_hash ${o.geometry_hash} rules ${PLAN_RULES_VERSION}.`
     : '';

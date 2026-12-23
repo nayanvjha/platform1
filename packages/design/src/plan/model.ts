@@ -203,6 +203,9 @@ export function isUnscaled(
   return plan.walls?.some((w) => on.has(w.a) && isUnscaledEstimate(w.length)) ?? false;
 }
 
+/** PS-02 (FR-5): the words in place of any size on a level whose scale was never set. */
+export const NOT_SCALED_WORDS = 'not scaled';
+
 /** The source for a length a person draws now (DS-002-A): `user` with no image, `calibrated` over a
  * scaled image, and `ai_estimate` over an image with no scale. */
 export function tracedSource(plan: Pick<PlanScene, 'levels'>, levelId?: string | null): PlanSource {

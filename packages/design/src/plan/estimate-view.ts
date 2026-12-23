@@ -253,6 +253,8 @@ export interface EstimateViewOptions {
   /** Passed to `planBoq` (the engine has no clock); only the downloaded sheet shows it. */
   generated_at?: string;
   analyses?: ReadonlyMap<string, PlanAnalysis>;
+  /** PS-02 (`mvx_plan_scale_gate`): a level never scaled gives no size, so no range either. */
+  scaleGate?: boolean;
 }
 
 const NO_CLOCK = '1970-01-01T00:00:00.000Z';
@@ -290,6 +292,7 @@ export function estimateView(
     generated_at: opts.generated_at ?? NO_CLOCK,
     ...(opts.units ? { units: opts.units } : {}),
     ...(opts.analyses ? { analyses: opts.analyses } : {}),
+    ...(opts.scaleGate ? { scaleGate: true } : {}),
   });
   const budget = budgetAssumption(requirements?.budget ?? scene.brief?.budget ?? 'unknown');
   const byTrade = new Map<BoqCategory, EstimateLine[]>();

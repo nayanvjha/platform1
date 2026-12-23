@@ -12,8 +12,15 @@ import {
   type PlanSource,
   QUOTATION_UNIT_LABEL,
 } from '@tatva/contracts';
-import { boqQuantity, BOQ_FAILED_REASON, BOQ_NOT_CLOSED_REASON, csvCell } from './boq';
+import {
+  boqQuantity,
+  BOQ_FAILED_REASON,
+  BOQ_NOT_CLOSED_REASON,
+  BOQ_NOT_SCALED_REASON,
+  csvCell,
+} from './boq';
 import { CODE_FINISHES, finishById, type FinishInfo, type FinishSurfaceKey } from './finishes';
+import { isUnscaled } from './model';
 import { partDisplayName } from './parts/name-map';
 import {
   finishLabel,
@@ -37,6 +44,21 @@ export interface FinishScheduleOptions extends SurfaceOptions {
   units?: BoqUnitPreference;
   /** The finish source (the W0.06 catalogue list); the code list when absent. */
   finishes?: readonly FinishInfo[];
+  /** PS-02 (FR-5, `mvx_plan_scale_gate`): rooms on a level never scaled give no size. */
+  scaleGate?: boolean;
+}
+
+/** The surfaces to print, with the reason a room gives none. */
+function schedulable(scene: PlanScene, opts: FinishScheduleOptions) {
+  return surfaceAreas(scene, opts).map((rs) =>
+    rs.status === 'not_closed'
+      ? { rs, reason: BOQ_NOT_CLOSED_REASON }
+      : rs.status === 'failed'
+        ? { rs, reason: BOQ_FAILED_REASON }
+        : opts.scaleGate && isUnscaled(scene, rs.level_id)
+          ? { rs: { ...rs, status: 'failed' as const }, reason: BOQ_NOT_SCALED_REASON }
+          : { rs, reason: null },
+  );
 }
 
 const unitsOf = (scene: PlanScene, o: FinishScheduleOptions): BoqUnitPreference =>
@@ -64,7 +86,7 @@ function surfaceFormula(s: RoomSurface): string {
 export function finishSchedule(scene: PlanScene, opts: FinishScheduleOptions): FinishSchedule {
   const units = unitsOf(scene, opts);
   const list = opts.finishes ?? CODE_FINISHES;
-  const rooms: FinishScheduleRoom[] = surfaceAreas(scene, opts).map((rs) => {
+  const rooms: FinishScheduleRoom[] = schedulable(scene, opts).map(({ rs, reason }) => {
     const head = {
       room_id: rs.room.id,
       room_name: rs.room.name,
@@ -79,7 +101,7 @@ export function finishSchedule(scene: PlanScene, opts: FinishScheduleOptions): F
       return {
         ...head,
         status: rs.status,
-        reason: rs.status === 'not_closed' ? BOQ_NOT_CLOSED_REASON : BOQ_FAILED_REASON,
+        reason,
         surfaces: [],
         notes: [],
       };
@@ -191,7 +213,8 @@ const CATEGORY_ORDER: readonly FinishCategory[] = [
 export function materialBoq(scene: PlanScene, opts: FinishScheduleOptions): PlanMaterialBoq {
   const units = unitsOf(scene, opts);
   const list = opts.finishes ?? CODE_FINISHES;
-  const all = surfaceAreas(scene, opts);
+  const rooms = schedulable(scene, opts);
+  const all = rooms.map(({ rs }) => rs);
   type Acc = {
     category: FinishCategory;
     finish: string | null;
@@ -269,13 +292,9 @@ export function materialBoq(scene: PlanScene, opts: FinishScheduleOptions): Plan
     generated_at: opts.generated_at,
     unit_preference: units,
     lines,
-    not_measured: all
-      .filter((rs) => rs.status !== 'measured')
-      .map((rs) => ({
-        room_id: rs.room.id,
-        room_name: rs.room.name,
-        reason: rs.status === 'not_closed' ? BOQ_NOT_CLOSED_REASON : BOQ_FAILED_REASON,
-      })),
+    not_measured: rooms.flatMap(({ rs, reason }) =>
+      reason === null ? [] : [{ room_id: rs.room.id, room_name: rs.room.name, reason }],
+    ),
     notes: [],
     disclaimer: BOQ_DISCLAIMER,
   };
