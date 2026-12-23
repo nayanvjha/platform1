@@ -22,11 +22,11 @@ import { REQUESTS_COPY, shortDay } from './portfolio-import-copy';
 export function RequestsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   return (
-    <main className={styles.accountPage} data-testid="portfolio-requests">
+    <div className={styles.accountPage} data-testid="portfolio-requests">
       <h1 className={styles.display}>{REQUESTS_COPY.title}</h1>
       <p className={styles.muted}>{REQUESTS_COPY.intro}</p>
       {openId ? <Detail id={openId} onBack={() => setOpenId(null)} /> : <List onOpen={setOpenId} />}
-    </main>
+    </div>
   );
 }
 

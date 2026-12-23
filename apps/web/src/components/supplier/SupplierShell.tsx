@@ -60,23 +60,23 @@ export function SupplierShell({
 
   if (state.kind === 'loading')
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <p role="status">{C.loading}</p>
-      </main>
+      </div>
     );
   if (state.kind === 'off')
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <h1 className="t-title-1">{C.off}</h1>
         <p className={styles.lede}>{C.offBody}</p>
         <p>
           <Link href="/">Go home</Link>
         </p>
-      </main>
+      </div>
     );
   if (state.kind === 'signed_out')
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <h1 className="t-title-1">{C.area}</h1>
         <p className={styles.lede}>{C.signedOut}</p>
         <p>
@@ -87,26 +87,26 @@ export function SupplierShell({
             {C.signIn}
           </Link>
         </p>
-      </main>
+      </div>
     );
   if (state.kind === 'failed')
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <p role="alert">{state.message}</p>
         <p>
           <a href={next}>{C.retry}</a>
         </p>
-      </main>
+      </div>
     );
   if (state.kind === 'not_member')
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <h1 className="t-title-1">{C.notMember}</h1>
         <p className={styles.lede}>{C.notMemberBody}</p>
-      </main>
+      </div>
     );
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <p className={styles.meta}>
         {C.area} · {state.me.organisation.name}
       </p>
@@ -118,6 +118,6 @@ export function SupplierShell({
         ))}
       </nav>
       {children(state.me)}
-    </main>
+    </div>
   );
 }

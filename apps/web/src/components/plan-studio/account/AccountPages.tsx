@@ -59,7 +59,7 @@ export function SignInPage({
 }) {
   const router = useRouter();
   return (
-    <main className={styles.accountPage}>
+    <div className={styles.accountPage}>
       <h1 className={styles.display}>{title}</h1>
       <SignInForm
         onSignedIn={(me) =>
@@ -69,7 +69,7 @@ export function SignInPage({
         }
       />
       <a href={back.href}>{back.label}</a>
-    </main>
+    </div>
   );
 }
 
@@ -116,21 +116,21 @@ export function AccountPage({
 
   if (member.kind === 'loading')
     return (
-      <main className={styles.accountPage}>
+      <div className={styles.accountPage}>
         <p className={styles.muted}>{ACCOUNT_COPY.loading}</p>
-      </main>
+      </div>
     );
   if (member.kind !== 'signed_in')
     return (
-      <main className={styles.accountPage}>
+      <div className={styles.accountPage}>
         <h1 className={styles.display}>{ACCOUNT_COPY.title}</h1>
         <p>{ACCOUNT_COPY.signed_out}</p>
         <a href="/sign-in?next=/studio/plan/account">{ACCOUNT_COPY.sign_in}</a>
-      </main>
+      </div>
     );
 
   return (
-    <main className={styles.accountPage} data-testid="account-page">
+    <div className={styles.accountPage} data-testid="account-page">
       <h1 className={styles.display}>{ACCOUNT_COPY.title}</h1>
       <p>{ACCOUNT_COPY.phone(member.me.phone_last2)}</p>
       <p>
@@ -211,6 +211,6 @@ export function AccountPage({
           {ACCOUNT_COPY.everywhere}
         </button>
       )}
-    </main>
+    </div>
   );
 }

@@ -68,7 +68,7 @@ export default function ExampleHomes({
       <header className={styles.topbar}>
         <span className={styles.brand}>{HOME_COPY['brand.name']}</span>
       </header>
-      <main className={styles.home}>
+      <div className={styles.home}>
         <div className={styles.homeInner}>
           <p className={styles.askOther}>
             <a className={`${styles.btnGhost} ${styles.askAction}`} href={studioHref}>
@@ -120,7 +120,7 @@ export default function ExampleHomes({
             </ul>
           ) : null}
         </div>
-      </main>
+      </div>
     </div>
   );
 }

@@ -50,7 +50,7 @@ export function ReviewWritePage({ token, signInOn }: { token: string; signInOn: 
   }, [load]);
 
   return (
-    <main className={styles.accountPage} data-testid="review-write">
+    <div className={styles.accountPage} data-testid="review-write">
       <h1 className={styles.display}>{COPY.title}</h1>
       {state.kind === 'loading' ? (
         <p className={styles.muted} role="status">
@@ -84,7 +84,7 @@ export function ReviewWritePage({ token, signInOn }: { token: string; signInOn: 
           <a href={`tatva://review/${token}`}>{COPY.openInApp}</a>
         </p>
       ) : null}
-    </main>
+    </div>
   );
 }
 

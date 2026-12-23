@@ -75,7 +75,7 @@ export function TemplatesPage({
   };
 
   return (
-    <main className={`${canvas.state} ${styles.page}`}>
+    <div className={`${canvas.state} ${styles.page}`}>
       <Link href="/canvas" className={canvas.back}>
         Canvas
       </Link>
@@ -102,6 +102,6 @@ export function TemplatesPage({
         <PageSizeTiles current={null} disabled={busy} onPick={(p) => void blank(p)} />
         <p role="alert">{note}</p>
       </section>
-    </main>
+    </div>
   );
 }

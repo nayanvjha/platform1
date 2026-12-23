@@ -106,13 +106,13 @@ export function ProjectsPage({ consultation = false }: { consultation?: boolean 
 
   if (member.kind === 'loading')
     return (
-      <main className={styles.accountPage}>
+      <div className={styles.accountPage}>
         <p className={styles.muted}>{PROJECTS_COPY.loading}</p>
-      </main>
+      </div>
     );
   if (member.kind !== 'signed_in')
     return (
-      <main className={styles.accountPage}>
+      <div className={styles.accountPage}>
         <h1 className={styles.display}>{PROJECTS_COPY.title}</h1>
         <p>{PROJECTS_COPY.signed_out}</p>
         <div className={styles.row}>
@@ -126,11 +126,11 @@ export function ProjectsPage({ consultation = false }: { consultation?: boolean 
             {PROJECTS_COPY.continue}
           </a>
         </div>
-      </main>
+      </div>
     );
 
   return (
-    <main className={styles.accountPage} data-testid="projects-page">
+    <div className={styles.accountPage} data-testid="projects-page">
       <h1 className={styles.display}>{PROJECTS_COPY.title}</h1>
       <p>
         <a href="/studio/plan">{PROJECTS_COPY.studio}</a>
@@ -333,6 +333,6 @@ export function ProjectsPage({ consultation = false }: { consultation?: boolean 
       </ul>
       {/* BF-140 (DS-059 item 10): plans other people shared with this member. */}
       <SharedWithMe />
-    </main>
+    </div>
   );
 }

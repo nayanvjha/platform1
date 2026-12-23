@@ -1966,6 +1966,20 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
       return (ecSend(res, 200, { enabled: true }), true);
     if (url.pathname === '/api/v1/studio/tatva-ai')
       return (ecSend(res, 200, { data: CONCEPTS, next_cursor: null }), true);
+    const concept = CONCEPTS.find((c) => url.pathname === `/api/v1/studio/library-designs/${c.id}`);
+    if (concept)
+      return (
+        ecSend(res, 200, {
+          ...concept,
+          summary: 'Sample words: a quiet room in pale wood.',
+          colours: [],
+          related: CONCEPTS.filter((c) => c !== concept).map((design) => ({
+            kind: 'library_design',
+            design,
+          })),
+        }),
+        true
+      );
     if (url.pathname === '/api/v1/ideas')
       return (
         ecSend(res, 200, {

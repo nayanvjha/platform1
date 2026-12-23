@@ -28,8 +28,8 @@ export default async function OwnerApproveRoute({
   const { planId } = await params;
   if (!z.uuid().safeParse(planId).success) notFound();
   return (
-    <main className={styles.sharedPage}>
+    <div className={styles.sharedPage}>
       <ApprovalScreen party={{ kind: 'owner', planId }} />
-    </main>
+    </div>
   );
 }

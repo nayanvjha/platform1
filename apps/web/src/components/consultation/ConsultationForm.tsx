@@ -228,14 +228,14 @@ export function ConsultationForm({
 
   if (off)
     return (
-      <main className={styles.accountPage}>
+      <div className={styles.accountPage}>
         <h1 className={styles.display}>{CONSULT_COPY.title}</h1>
         <p data-testid="consult-unavailable">{CONSULT_COPY.notAvailable}</p>
-      </main>
+      </div>
     );
   if (signedOut)
     return (
-      <main className={styles.accountPage}>
+      <div className={styles.accountPage}>
         <h1 className={styles.display}>{CONSULT_COPY.title}</h1>
         <p>
           {CONSULT_COPY.signIn}{' '}
@@ -243,10 +243,10 @@ export function ConsultationForm({
             {CONSULT_COPY.signInLink}
           </a>
         </p>
-      </main>
+      </div>
     );
   return (
-    <main className={styles.accountPage} data-testid="consult-form">
+    <div className={styles.accountPage} data-testid="consult-form">
       <h1 className={styles.display}>{CONSULT_COPY.title}</h1>
       <p className={styles.muted}>{CONSULT_COPY.intro(professionalName)}</p>
       <p className={styles.muted} data-testid="consult-reply">
@@ -423,7 +423,7 @@ export function ConsultationForm({
           </button>
         </div>
       </form>
-    </main>
+    </div>
   );
 }
 

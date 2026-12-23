@@ -302,11 +302,11 @@ export default function PlanStudioApp({
   if (screen.kind === 'home' && boot !== 'ready') {
     return (
       <div className={`${styles.app} ${styles.homeApp}`}>
-        <main className={styles.home}>
+        <div className={styles.home}>
           <p className={styles.muted} role="status">
             {boot === 'moving' ? SAVE_COPY['save.moving'] : SAVE_COPY['save.opening']}
           </p>
-        </main>
+        </div>
       </div>
     );
   }
@@ -635,7 +635,7 @@ function PlanStudioHome({
           New plan
         </button>
       </header>
-      <main className={styles.home}>
+      <div className={styles.home}>
         <div className={styles.homeInner}>
           {notice}
           <h1 className={styles.display}>Plan your home, then make it real.</h1>
@@ -745,7 +745,7 @@ function PlanStudioHome({
             </button>
           </p>
         </div>
-      </main>
+      </div>
     </>
   );
 }

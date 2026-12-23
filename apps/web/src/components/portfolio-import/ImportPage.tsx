@@ -36,7 +36,7 @@ type Imported = { project: PortfolioProjectOwn; facts: PortfolioJobFacts };
 export function ImportPage() {
   const [phase, setPhase] = useState<Phase>({ at: 'jobs' });
   return (
-    <main className={styles.accountPage} data-testid="portfolio-import">
+    <div className={styles.accountPage} data-testid="portfolio-import">
       <h1 className={styles.display}>{IMPORT_COPY.title}</h1>
       <p className={styles.muted}>{IMPORT_COPY.intro}</p>
       {phase.at === 'jobs' ? (
@@ -62,7 +62,7 @@ export function ImportPage() {
           <FactsStep projectId={phase.projectId} jobId={phase.jobId} />
         </>
       )}
-    </main>
+    </div>
   );
 }
 

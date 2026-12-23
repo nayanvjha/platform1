@@ -75,21 +75,21 @@ export const SupplierEnquiryPage = ({ id }: { id: string }) => (
 export function SupplierSignInPage({ next }: { next: string }) {
   const router = useRouter();
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <h1 className="t-title-1">{C.signInTitle}</h1>
       <SignInForm consentBody={C.signInConsent} onSignedIn={() => router.push(next)} />
-    </main>
+    </div>
   );
 }
 
 /** The member's own enquiries (EC-P-06), on the products part of the site. */
 export const MyEnquiriesPage = () => (
-  <main className={styles.page}>
+  <div className={styles.page}>
     <EnquiryListView side="member" />
-  </main>
+  </div>
 );
 export const MyEnquiryPage = ({ id }: { id: string }) => (
-  <main className={styles.page}>
+  <div className={styles.page}>
     <EnquiryThreadView side="member" id={id} />
-  </main>
+  </div>
 );

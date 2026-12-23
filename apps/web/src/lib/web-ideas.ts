@@ -9,6 +9,7 @@ import {
   InspirationRoomSize,
   RelatedIdeas,
   StudioStatus,
+  LibraryDesignDetail,
   TatvaAiConceptList,
 } from '@tatva/contracts';
 import type { WebBands } from '@/components/ideas/IdeasGrid';
@@ -79,6 +80,9 @@ export async function conceptsOpen(): Promise<boolean> {
   const res = await publicRead('/studio/status', StudioStatus);
   return res.kind === 'ok' && res.data.enabled;
 }
+/** One of them; the caller shows only what is labelled as a Tatva AI concept. */
+export const readConcept = (id: string) =>
+  publicRead(`/studio/library-designs/${encodeURIComponent(id)}`, LibraryDesignDetail);
 /** Its own read: the Ideas feed is never asked for these pictures, nor mixed with them. */
 export const readConcepts = (cursor?: string) =>
   publicRead(
