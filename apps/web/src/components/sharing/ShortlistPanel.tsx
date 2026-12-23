@@ -50,9 +50,11 @@ export function compareFacts(c: ShortlistCompareColumn): [string, string][] {
   if (c.review_count !== null)
     facts.splice(6, 0, [
       'Rating',
-      c.rating_avg === null || c.review_count === 0
+      c.review_count === 0
         ? 'No reviews yet'
-        : `${c.rating_avg.toFixed(1)} from ${c.review_count} ${c.review_count === 1 ? 'review' : 'reviews'}`,
+        : c.rating_avg === null
+          ? `${c.review_count} ${c.review_count === 1 ? 'review' : 'reviews'}, no rating yet`
+          : `${c.rating_avg.toFixed(1)} from ${c.review_count} ${c.review_count === 1 ? 'review' : 'reviews'}`,
     ]);
   return facts.map(([label, value]) => [
     label,

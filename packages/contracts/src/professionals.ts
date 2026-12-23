@@ -7,8 +7,15 @@ const isoInstant = z.iso.datetime({ offset: false });
 /** Profile text: trimmed by the API's normalisation; no control characters reach here. */
 const DisplayName = z.string().min(2).max(80);
 const BusinessName = z.string().min(2).max(120);
-const Gstin = z.string().regex(/^[0-9]{2}[A-Z0-9]{13}$/, 'gstin_format');
-const CoaNumber = z.string().min(1).max(40);
+/**
+ * Council of Architecture registration, as printed: CA/<year>/<number>. Older certificates print the
+ * year in two digits (CA/92/14865), so both are accepted.
+ */
+export const COA_NUMBER_RE = /^CA\/(?:(?:19|20)\d{2}|\d{2})\/\d{3,6}$/;
+/** GSTIN: state code, PAN, entity number, Z, check character. */
+export const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+const Gstin = z.string().regex(GSTIN_RE, 'gstin_format');
+const CoaNumber = z.string().regex(COA_NUMBER_RE, 'coa_format');
 const Years = z.number().int().min(0).max(70);
 const TeamSize = z.number().int().min(1).max(10_000);
 
@@ -402,11 +409,6 @@ export const ClaimState = z.enum(['self_declared', 'submitted', 'verified', 'rej
 export type ClaimState = z.infer<typeof ClaimState>;
 /** One value per professional for these kinds; qualifications and awards can be several. */
 export const SINGLE_VALUE_CLAIMS: readonly ClaimKind[] = ['coa', 'gstin', 'experience_years'];
-
-/** Council of Architecture registration, as printed: CA/<year>/<number>. */
-export const COA_NUMBER_RE = /^CA\/(19|20)\d{2}\/\d{3,6}$/;
-/** GSTIN: state code, PAN, entity number, Z, check character. */
-export const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 /** The value is well formed for its kind (400 VALIDATION_FAILED otherwise). */
 export function claimValueIssue(kind: ClaimKind, value: string): string | null {

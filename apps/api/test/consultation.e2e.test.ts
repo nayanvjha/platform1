@@ -605,6 +605,40 @@ describe('the project behind the request', () => {
     expect(b.made).not.toBe(a.made);
   });
 
+  it('neither offers nor sends a concept whose choice was taken back, in 5 of 5 tries', async () => {
+    const m = await member('Jaya Nair');
+    const kept = await concept(m.userId, m.project, 'Kept');
+    const offered = async () =>
+      (
+        (
+          await request(k.server())
+            .get(
+              `/api/v1/home-projects/${m.project}/assets?kind=redesign_version&made_with_ai=true`,
+            )
+            .set(bearer(m.token))
+            .expect(200)
+        ).body as { data: { ref_id: string }[] }
+      ).data.map((x) => x.ref_id);
+    for (let i = 0; i < 5; i++) {
+      const c = await concept(m.userId, m.project, `Chosen ${i}`);
+      const [asset] = await h.db.sql<{ id: string }[]>`
+        SELECT id FROM project_assets WHERE redesign_version_id = ${c.made}`;
+      const [sel] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO project_ai_selections (home_project_id, asset_id, role, room_name, label_key, created_by)
+        VALUES (${m.project}, ${asset!.id}, 'concept', 'Living room', 'ai_concept', ${m.userId}) RETURNING id`;
+      expect(await offered()).toContain(c.made);
+      await h.db.sql`UPDATE project_ai_selections SET removed_at = now() WHERE id = ${sel!.id}`;
+      expect(await offered()).not.toContain(c.made);
+      const res = await send(
+        m.token,
+        body(pro.proId, { home_project_id: m.project, concept_version_ids: [c.made] }),
+      );
+      expect(res.status).toBe(400);
+    }
+    // One saved on its own, never chosen, is still offered.
+    expect(await offered()).toContain(kept.made);
+  });
+
   it('refuses a photo, another member concept, one under review, and all of it with sharing off', async () => {
     const m = await member('Farah Khan');
     const other = await member('Gita Das');

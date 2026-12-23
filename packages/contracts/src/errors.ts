@@ -92,6 +92,8 @@ export const ERROR_STATUS = {
   // Design studio slice (26-AI-DESIGN-PLATFORM doc 03)
   DESIGN_PROJECT_NOT_FOUND: 404,
   DESIGN_SHARE_NOT_FOUND: 404,
+  // AI-12: a room design link that was real and has ended or been stopped. A wrong link stays 404.
+  LINK_EXPIRED: 410,
   DESIGN_LIMIT_REACHED: 422,
   // ARD 11: the approximate room could not be made; `details.reason` is an ApproximateSceneFailure.
   WORKSPACE_SCENE_INVALID: 422,

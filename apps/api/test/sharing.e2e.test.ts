@@ -164,7 +164,7 @@ describe('share links for one redesign version (spec 6.11, D-EC-1802)', () => {
       expect(text).not.toContain(secret);
   });
 
-  it('a 7-day link ends after 7 days, and an ended link answers like a missing one', async () => {
+  it('a 7-day link ends after 7 days and says only that it ended; a wrong link is a 404', async () => {
     const p = await project(ho.userId);
     const link = await makeLink(ho.token, p.v2, '7_days');
     const days = (Date.parse(link.expires_at) - Date.now()) / 86_400_000;
@@ -174,12 +174,16 @@ describe('share links for one redesign version (spec 6.11, D-EC-1802)', () => {
       UPDATE redesign_shares SET expires_at = now() - interval '1 minute',
                                  created_at = now() - interval '8 days'
        WHERE id = ${link.id}`;
-    const ended = await api('get', `/rooms/shared/${link.token}`).expect(404);
+    // AI-12 AC-3: 410 in 10 of 10 tries, with nothing about the design or its owner.
+    for (let i = 0; i < 10; i++) {
+      const ended = await api('get', `/rooms/shared/${link.token}`).expect(410);
+      expect(ended.body.error.code).toBe('LINK_EXPIRED');
+      expect(JSON.stringify(ended.body)).not.toMatch(/Main bedroom|Meera/);
+    }
     const missing = await api('get', `/rooms/shared/${'A'.repeat(43)}`).expect(404);
     const malformed = await api('get', '/rooms/shared/not-a-token').expect(404);
-    expect(ended.body.error.code).toBe('NOT_FOUND');
-    expect(ended.body.error.message).toBe(missing.body.error.message);
-    expect(ended.body.error.message).toBe(malformed.body.error.message);
+    expect(missing.body.error.code).toBe('NOT_FOUND');
+    expect(malformed.body.error.message).toBe(missing.body.error.message);
     // An ended link is not counted as shared.
     const sharing = RedesignSharing.parse(
       (await api('get', `/rooms/projects/${p.id}/sharing`, ho.token).expect(200)).body,
@@ -194,7 +198,7 @@ describe('share links for one redesign version (spec 6.11, D-EC-1802)', () => {
     await api('delete', `/rooms/versions/${p.v2}/shares/${link.id}`, other.token).expect(404);
     await api('delete', `/rooms/versions/${p.v2}/shares/${link.id}`, ho.token).expect(204);
     await api('delete', `/rooms/versions/${p.v2}/shares/${link.id}`, ho.token).expect(204);
-    await api('get', `/rooms/shared/${link.token}`).expect(404);
+    await api('get', `/rooms/shared/${link.token}`).expect(410);
     const [audit] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM audit_log
        WHERE action = 'redesign_share.revoke' AND entity_id = ${p.id}`;
@@ -216,8 +220,8 @@ describe('share links for one redesign version (spec 6.11, D-EC-1802)', () => {
       200,
     );
     expect(res.body).toEqual({ revoked: 2 });
-    await api('get', `/rooms/shared/${a.token}`).expect(404);
-    await api('get', `/rooms/shared/${b.token}`).expect(404);
+    await api('get', `/rooms/shared/${a.token}`).expect(410);
+    await api('get', `/rooms/shared/${b.token}`).expect(410);
     // A link to another design is not touched.
     await api('get', `/rooms/shared/${kept.token}`).expect(200);
     // Idempotent: nothing left to stop, and no second audit row.

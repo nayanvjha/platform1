@@ -33,6 +33,7 @@ import type { Runner } from '../conversations/conversation-views';
 import { FilesService } from '../files/files.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { planReachable } from '../plans/plan-access';
+import { choiceRemoved } from './choice-removed';
 import { projectAccess, viewableProjects } from './project-access';
 import { snapshotRights } from './project-rights';
 
@@ -213,7 +214,13 @@ export class ProjectAssetsService {
     const after = q.cursor ? decode(q.cursor) : null;
     const filters = sql`
       ${q.source ? sql`AND a.source_kind = ${q.source}` : sql``}
-      ${q.made_with_ai ? sql`AND a.made_with_ai = ${q.made_with_ai === 'true'}` : sql``}`;
+      ${q.made_with_ai ? sql`AND a.made_with_ai = ${q.made_with_ai === 'true'}` : sql``}
+      ${
+        // The choices offered for sharing with a professional: never one the member took back.
+        q.made_with_ai === 'true' && q.kind === 'redesign_version'
+          ? sql`AND NOT ${choiceRemoved('a')}`
+          : sql``
+      }`;
     const rows = (await runner.execute(sql`
       ${SELECT_ASSETS}
        WHERE a.deleted_at IS NULL AND ${scope} ${filters}

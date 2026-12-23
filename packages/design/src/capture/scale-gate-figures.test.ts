@@ -109,6 +109,18 @@ describe('an unscaled plan gives no figure (PS-02 FR-5)', () => {
     expect(planBoq(set, { generated_at: AT, scaleGate: true }).rooms[0]!.status).toBe('measured');
   });
 
+  it('a size not taken on the centre line says which face, on the SVG and the DXF (AC-8)', () => {
+    const set = applyPlanCommand(plan, { type: 'calibrate_underlay', factor: 0.75 });
+    const overall = texts(planSvg(set, { scaleGate: true })).filter((t) => / mm\b/.test(t));
+    expect(overall.length).toBeGreaterThanOrEqual(2);
+    expect(overall.filter((t) => !/ mm (outside|inside)( est\.)?$/.test(t))).toEqual([]);
+    const dxf = dxfTexts(planDxf(set, null, { scaleGate: true, runningDims: true }));
+    expect(dxf.filter((t) => /^\d+ outside( est\.)?$/.test(t)).length).toBeGreaterThanOrEqual(2);
+    expect(dxf.some((t) => /^\d+ inside( est\.)?$/.test(t))).toBe(true);
+    const off = dxfTexts(planDxf(set, null, { runningDims: true })).join(' ');
+    expect(off).not.toMatch(/\d (inside|outside)\b/);
+  });
+
   it('without the switch every output is what it was', () => {
     expect(planSvg(plan, { scaleGate: false })).toBe(planSvg(plan));
     expect(texts(planSvg(plan)).some((t) => FIGURE.test(t))).toBe(true);

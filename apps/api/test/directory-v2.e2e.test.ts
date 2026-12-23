@@ -190,6 +190,14 @@ describe('HZ-06 directory v2', () => {
     expect(DirectoryList.parse(on).meta!.rating_filter).toBe(true);
     const withNew = (await dir({ ...base, min_rating: 4, include_new: true }).expect(200)).body;
     expect(slugs(withNew)).toEqual([pros.a.slug, pros.b.slug].sort());
+    // HZ-05 AC-3: under 3 reviews the card states the count and no number, at 1 and at 2.
+    expect(card(withNew, 'b')).toMatchObject({ rating_avg: null, review_count: 2 });
+    await h.db
+      .sql`UPDATE professional_review_stats SET review_count = 1 WHERE professional_id = ${pros.b.id}`;
+    const all = (await dir(base).expect(200)).body;
+    expect(card(all, 'b')).toMatchObject({ rating_avg: null, review_count: 1 });
+    await h.db
+      .sql`UPDATE professional_review_stats SET review_count = 2 WHERE professional_id = ${pros.b.id}`;
     expect(card(withNew, 'b')!.why).toContain('Fewer than 3 reviews so far');
   });
 

@@ -1,0 +1,25 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { STYLE_SPECS, TasteBudgetBand, TasteRoom } from '@tatva/contracts';
+import { TASTE_BUDGET, TASTE_ROOM, TASTE_STYLE } from './taste-copy';
+
+/** PT-01 AC-6: every room, budget and active style a person can pick has its own words. */
+const SEEDS = path.join(__dirname, '../../../../../packages/db/seeds');
+const seeded = ['010_mb4_ideas.sql', '064_ard_design_intelligence.sql'].flatMap((f) => {
+  const sql = fs.readFileSync(path.join(SEEDS, f), 'utf8');
+  const block = /INSERT INTO styles \(slug[\s\S]*?ON CONFLICT/.exec(sql)?.[0] ?? '';
+  return [...block.matchAll(/^\s*\('([a-z0-9-]+)',/gm)].map((m) => m[1]!);
+});
+
+it('has a key for every room and budget tile', () => {
+  expect(Object.keys(TASTE_ROOM).sort()).toEqual([...TasteRoom.options].sort());
+  expect(Object.keys(TASTE_BUDGET).sort()).toEqual([...TasteBudgetBand.options].sort());
+});
+
+it('has a key for every seeded style and every style with a spec', () => {
+  expect(seeded.length).toBeGreaterThan(10);
+  const missing = [...new Set([...seeded, ...STYLE_SPECS.map((s) => s.slug as string)])].filter(
+    (s) => !TASTE_STYLE[s],
+  );
+  expect(missing).toEqual([]);
+});

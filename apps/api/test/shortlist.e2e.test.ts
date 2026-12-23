@@ -362,6 +362,11 @@ describe('shortlist', () => {
     c = ShortlistCompare.parse((await compare(owner.token, [1, 2]).expect(200)).body);
     expect(c.columns[0]).toMatchObject({ rating_avg: 4.25, review_count: 4 });
     expect(c.columns[1]).toMatchObject({ rating_avg: null, review_count: 0 });
+    // HZ-05 AC-3: no number from 2 reviews.
+    await h.db.sql`UPDATE professional_review_stats SET review_count = 2
+                    WHERE professional_id = ${pros[1]!.proId}`;
+    c = ShortlistCompare.parse((await compare(owner.token, [1, 2]).expect(200)).body);
+    expect(c.columns[0]).toMatchObject({ rating_avg: null, review_count: 2 });
   });
 
   // HZ-10: with `mvx_pro_pipeline` on, the public card's median is the 90 day figure; off, it is the

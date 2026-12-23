@@ -205,6 +205,27 @@ describe('HZ-01 registration v2', () => {
     expect((await state(m.token)).registration_number_requested).toBe(true);
   });
 
+  it('refuses a malformed COA or GST number in 4 of 4 cases, and takes an older two-digit year', async () => {
+    const m = await member('Archi Older');
+    const primary_category_id = await categoryId('architects');
+    const send = (extra: object) =>
+      request(server())
+        .post('/api/v1/professionals/me')
+        .set(bearer(m.token))
+        .send({ primary_category_id, coa_registration_no: 'CA/92/14865', ...extra });
+    for (const extra of [
+      { coa_registration_no: '12345' },
+      { coa_registration_no: 'CA-2016-54321' },
+      { gstin: '06ABCDE1234F1X5' },
+      { gstin: '061234567890123' },
+    ]) {
+      const res = await send(extra);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_FAILED');
+    }
+    await send({ gstin: '06ABCDE1234F1Z5' }).expect(201);
+  });
+
   it('needs the professional role and a signed-in member', async () => {
     const home = await member('Home Owner', 'homeowner');
     await request(server())

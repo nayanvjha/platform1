@@ -20,6 +20,7 @@ import {
   reraCarpetArea,
 } from './areas';
 import { columnPolygon } from './columns';
+import { basisSuffix } from './dimension-semantics';
 import { outerExtentsOf, storedDimensionLines, storedDimensionPoints } from './dimensions';
 import { type WallFace, wallFaces } from './faces';
 import { BUILT_UP_DEFINITION, RERA_CARPET_CITATION, WALL_TYPES } from './india';
@@ -561,6 +562,7 @@ export function planSvg(
   const ext = outerExtentsOf(an, scene);
   if (ext) {
     const [x0, x1, y0, y1] = [ext.minX, ext.maxX, ext.minY, ext.maxY];
+    const outside = basisSuffix(options.scaleGate === true, 'outside_face');
     const est = plan.walls.some((x) => stateOfSource(x.length.source) === 'estimated')
       ? ' est.'
       : '';
@@ -568,13 +570,13 @@ export function planSvg(
       `<line class="dim-overall" x1="${x0}" y1="${y0 - 700}" x2="${x1}" y2="${y0 - 700}" stroke="#5C5A54" stroke-width="15"/>`,
     );
     parts.push(
-      `<text class="dim-overall" x="${(x0 + x1) / 2}" y="${y0 - 800}" font-size="220" text-anchor="middle" fill="#5C5A54">${sized(`${ext.width_mm.toLocaleString('en-IN')} mm${est}`)}</text>`,
+      `<text class="dim-overall" x="${(x0 + x1) / 2}" y="${y0 - 800}" font-size="220" text-anchor="middle" fill="#5C5A54">${sized(`${ext.width_mm.toLocaleString('en-IN')} mm${outside}${est}`)}</text>`,
     );
     parts.push(
       `<line class="dim-overall" x1="${x0 - 700}" y1="${y0}" x2="${x0 - 700}" y2="${y1}" stroke="#5C5A54" stroke-width="15"/>`,
     );
     parts.push(
-      `<text class="dim-overall" x="${x0 - 800}" y="${(y0 + y1) / 2}" font-size="220" text-anchor="middle" fill="#5C5A54" transform="rotate(-90 ${x0 - 800} ${(y0 + y1) / 2})">${sized(`${ext.depth_mm.toLocaleString('en-IN')} mm${est}`)}</text>`,
+      `<text class="dim-overall" x="${x0 - 800}" y="${(y0 + y1) / 2}" font-size="220" text-anchor="middle" fill="#5C5A54" transform="rotate(-90 ${x0 - 800} ${(y0 + y1) / 2})">${sized(`${ext.depth_mm.toLocaleString('en-IN')} mm${outside}${est}`)}</text>`,
     );
   }
   // W1.04: stored dimension lines with extension lines from the measured points (DS-029); an end

@@ -25,6 +25,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { projectAccess, projectRoleCan } from './project-access';
+import { cardAverage } from '../reviews/aggregate';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -380,7 +381,7 @@ export class ShortlistService {
         published_projects: r.published_projects,
         completed_jobs: r.completed_jobs,
         // Ratings are public only while reviews are on; 0 reviews is stated, never a zero score.
-        rating_avg: reviewsOn ? r.rating_avg : null,
+        rating_avg: reviewsOn ? cardAverage(r.review_count, r.rating_avg) : null,
         review_count: reviewsOn ? (r.review_count ?? 0) : null,
         price_from_paise: r.price_from_paise,
         price_basis: r.price_basis,

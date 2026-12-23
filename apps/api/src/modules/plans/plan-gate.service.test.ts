@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { applyPlanCommand, createBlankPlan } from '@tatva/design';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../common/errors/api-error';
@@ -60,6 +61,26 @@ describe('PlanGateService (PS-05)', () => {
     const entry = (audit.write.mock.calls[0] as unknown[])[1] as { action: string; after: object };
     expect(entry.action).toBe('plan.transition_refused');
     expect(JSON.stringify(entry.after)).not.toContain('walls');
+  });
+
+  it('logs a stored count that no longer matches, ids and counts only (AC-3)', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    try {
+      await make(true, room, 2).run();
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(log.mock.calls[0]![0] as string)).toEqual({
+        event: 'plan_gate_stale_findings',
+        plan_id: 'p1',
+        version: 3,
+        stored_errors: 2,
+        recomputed_errors: 0,
+      });
+      log.mockClear();
+      await make(true, room, 0).run();
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('a clean version passes and writes nothing', async () => {

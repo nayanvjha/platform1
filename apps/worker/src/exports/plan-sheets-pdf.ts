@@ -9,6 +9,7 @@ import {
   levelsByElevation,
   levelView,
   levelVoids,
+  basisSuffix,
   outerExtentsOf,
   planBounds,
   planMaterial,
@@ -785,6 +786,8 @@ export function drawLevel(
   s: number,
   /** PS-02: the level was never scaled, so no size or area is printed. */
   hidden = false,
+  /** PS-02 AC-8: a size not taken on the centre line says so. */
+  named = false,
 ): number {
   const { g, fonts } = sheet;
   const k = PT_PER_MM / s;
@@ -925,39 +928,27 @@ export function drawLevel(
   if (ext) {
     const [x0, x1, y0, y1] = [ext.minX, ext.maxX, ext.minY, ext.maxY];
     const est = view.walls.some((w) => estimatedSource(w.length.source));
+    const overallText = (v: number) =>
+      hidden
+        ? NOT_SCALED_WORDS
+        : `${mmText(v, false)}${basisSuffix(named, 'outside_face')}${est ? ' est.' : ''}`;
     const ya = T({ x: x0, y: y0 - 700 });
     const yb = T({ x: x1, y: y0 - 700 });
     sheet.line(ya, yb, 0.4, SOFT);
     for (const p of [ya, yb])
       sheet.line({ x: p.x, y: p.y - tick }, { x: p.x, y: p.y + tick }, 0.4, SOFT);
-    sheet.text(
-      mmText(ext.width_mm, est, hidden),
-      (ya.x + yb.x) / 2,
-      ya.y - 2.5,
-      g.small,
-      fonts.plex,
-      INK,
-      {
-        align: 'centre',
-      },
-    );
+    sheet.text(overallText(ext.width_mm), (ya.x + yb.x) / 2, ya.y - 2.5, g.small, fonts.plex, INK, {
+      align: 'centre',
+    });
     const xa = T({ x: x0 - 700, y: y0 });
     const xb = T({ x: x0 - 700, y: y1 });
     sheet.line(xa, xb, 0.4, SOFT);
     for (const p of [xa, xb])
       sheet.line({ x: p.x - tick, y: p.y }, { x: p.x + tick, y: p.y }, 0.4, SOFT);
-    sheet.text(
-      mmText(ext.depth_mm, est, hidden),
-      xa.x - 2.5,
-      (xa.y + xb.y) / 2,
-      g.small,
-      fonts.plex,
-      INK,
-      {
-        align: 'centre',
-        rotate: 90,
-      },
-    );
+    sheet.text(overallText(ext.depth_mm), xa.x - 2.5, (xa.y + xb.y) / 2, g.small, fonts.plex, INK, {
+      align: 'centre',
+      rotate: 90,
+    });
   } else {
     sheet.text(
       'This floor has no walls yet.',
@@ -1206,7 +1197,16 @@ export async function renderPlanSheets(
       replaced,
     );
     sheet.text(`${level.name} plan`, g.area.x, g.area.y + g.title * 1.2, g.title, fonts.spectral);
-    const k = drawLevel(sheet, scene, level, analyses.get(level.id)!, frameBounds, s, hidden);
+    const k = drawLevel(
+      sheet,
+      scene,
+      level,
+      analyses.get(level.id)!,
+      frameBounds,
+      s,
+      hidden,
+      spec.scaleGate === true,
+    );
     if (!hidden) drawScaleBar(sheet, s, k);
     if (north.bearing !== null) northArrow(sheet, north.bearing);
     await finish(sheet, {

@@ -114,6 +114,7 @@
                   "STUDIO_CATEGORY_IN_USE",
                   "DESIGN_PROJECT_NOT_FOUND",
                   "DESIGN_SHARE_NOT_FOUND",
+                  "LINK_EXPIRED",
                   "DESIGN_LIMIT_REACHED",
                   "WORKSPACE_SCENE_INVALID",
                   "DESIGN_ROOM_REQUIRED",
@@ -122302,7 +122303,25 @@
             }
           },
           "404": {
-            "description": "NOT_FOUND (the same for a missing, ended or stopped link)",
+            "description": "NOT_FOUND (no such link, or its design is gone)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "LINK_EXPIRED (the link ended or was stopped)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

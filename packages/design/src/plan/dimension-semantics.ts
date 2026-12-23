@@ -21,6 +21,13 @@ export const BASIS_WORDS: Record<DimensionBasis, string> = {
   finished_face: 'inside',
 };
 
+/**
+ * AC-8 of PS-02: what an exported sheet adds after a size not taken on the centre line (" outside",
+ * " inside"). Empty while `mvx_plan_scale_gate` is off, so older sheets print as they did.
+ */
+export const basisSuffix = (named: boolean, basis: Exclude<DimensionBasis, 'centre_line'>) =>
+  named ? ` ${BASIS_WORDS[basis]}` : '';
+
 export interface WallLengths {
   centre_line: number;
   inside_face: number;

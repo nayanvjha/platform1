@@ -41,6 +41,7 @@ import {
   savedMatchSql,
   setTextThresholds,
 } from './query';
+import { cardAverage } from '../reviews/aggregate';
 
 /** PostgreSQL `query_canceled` (statement timeout). */
 const QUERY_CANCELED = '57014';
@@ -266,8 +267,9 @@ export class DirectoryService {
       price_from_paise: facts?.price_from_paise != null ? Number(facts.price_from_paise) : null,
       price_basis: facts?.price_basis ?? null,
       reply_hours: median === null ? null : Math.max(1, Math.ceil(median / 3600)),
-      // Stated only while reviews are on; no published review is a count of 0, never a zero score.
-      rating_avg: reviewsOn ? (facts?.rating_avg ?? null) : null,
+      // Stated only while reviews are on, and the average only from 3 reviews (HZ-05); no published
+      // review is a count of 0, never a zero score.
+      rating_avg: reviewsOn ? cardAverage(facts?.review_count, facts?.rating_avg) : null,
       review_count: reviewsOn ? (facts?.review_count ?? 0) : null,
     };
   }
