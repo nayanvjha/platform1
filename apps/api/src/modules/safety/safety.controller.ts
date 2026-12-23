@@ -71,9 +71,11 @@ export class SafetyController {
     return result.body;
   }
 
+  /** PT-09 (FR-9): the community pages block with the web session cookie too. */
   @Post('blocks')
   @HttpCode(201)
   @Access(BLOCKS)
+  @WebSession()
   create(
     @CurrentUser() actor: UserActor,
     @Body(new ZodPipe(CreateBlock)) body: CreateBlock,

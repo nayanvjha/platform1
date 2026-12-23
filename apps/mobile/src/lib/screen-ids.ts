@@ -179,6 +179,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'pro/portfolio': null,
   // HZ-10: the leads pipeline is a screen of its own.
   'pro/pipeline': null,
+  // PT-09: questions about the professional's photos. No analytics screen id yet.
+  'pro/questions': null,
   'pro/profile': 'P-12',
   // HZ-02: the profile checklist belongs to Edit profile; the client preview to the P-07 preview.
   'pro/completeness': 'P-12',

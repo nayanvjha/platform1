@@ -238,6 +238,15 @@
   height: auto;
 }
 
+/* PT-09: on a home story every photo is 4:3, so the grid and the asks under it line up. */
+.photoFixed {
+  aspect-ratio: 4 / 3;
+}
+
+.photoFixed img {
+  height: 100%;
+}
+
 .workTitle {
   margin: 0;
 }

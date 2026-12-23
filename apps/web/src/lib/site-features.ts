@@ -74,6 +74,18 @@ export interface SiteFeatures {
   jobStart?: true;
   /** INT-07: the project's steps and the Project Brain (`mvx_brain_panel`). Present only while on. */
   brainPanel?: true;
+  /**
+   * PT-09: Homes and Following on the Community page, and Follow on a home (`mvx_community_follows`,
+   * in the member shell). Present only while on.
+   */
+  communityFollows?: true;
+  /** PT-09: private questions on a photo and both question lists (`mvx_photo_questions`). Present only while on. */
+  photoQuestions?: true;
+  /**
+   * PT-09 legal gate (CQ-05, CQ-07): published answers under a photo, and every word about
+   * publishing (`mvx_photo_answers_public`). Present only while plainly on.
+   */
+  photoAnswersPublic?: true;
 }
 
 export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
@@ -160,6 +172,17 @@ export function siteFeaturesFrom(
       ? {
           proPipeline: true as const,
           ...(flags?.flags.mvx_consultation?.state === 'on' ? { proThread: true as const } : {}),
+        }
+      : {}),
+    ...(memberShell && flags?.flags.mvx_community_follows?.state === 'on'
+      ? { communityFollows: true as const }
+      : {}),
+    ...(memberShell && flags?.flags.mvx_photo_questions?.state === 'on'
+      ? {
+          photoQuestions: true as const,
+          ...(flags.flags.mvx_photo_answers_public?.state === 'on'
+            ? { photoAnswersPublic: true as const }
+            : {}),
         }
       : {}),
     // INT-05 to INT-07 live on the project's own pages, so they need the project spine as well.

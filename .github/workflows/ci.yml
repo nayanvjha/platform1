@@ -493,6 +493,13 @@ jobs:
         env:
           CI: 'true'
           QUOTES_E2E: 'on'
+      # PT-09: homes, following, a private question and its answer, report and block. No secrets.
+      - name: Community homes and questions on the web
+        if: matrix.shard == 1
+        run: pnpm --filter @tatva/web exec playwright test e2e/community-questions.spec.ts --project=desktop --workers=1
+        env:
+          CI: 'true'
+          COMMUNITY_E2E: 'on'
       # HZ-02 and HZ-04: the profile checklist and preview, a finished job turned into a portfolio
       # project, and the client's answer to the request. No secrets.
       - name: Profile checklist and portfolio import on the web

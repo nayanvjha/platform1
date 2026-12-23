@@ -35,7 +35,11 @@ export function MemberShell({
         </Link>
         <div className={styles.headerActions}>
           {/* HZ-10: in the header so every width reaches it; drawn for professionals only. */}
-          {features.proPipeline ? <ProLink /> : null}
+          {features.proPipeline ? (
+            <ProLink />
+          ) : features.photoQuestions ? (
+            <ProLink href="/pro/questions" label="Questions" />
+          ) : null}
           {features.editorial ? (
             <Link href="/search" className={styles.headerIcon} aria-label="Search" prefetch={false}>
               <Icon name="search" size={20} />
