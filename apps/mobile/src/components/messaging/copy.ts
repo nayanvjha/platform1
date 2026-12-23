@@ -83,7 +83,7 @@ export const BUBBLE = {
   unknown: "This message can't be shown in this version of Tatva.", // PROPOSED
   copyText: 'Copy text', // PROPOSED
   copied: 'Copied', // PROPOSED
-  enquirySent: (first: string) => `Enquiry sent. ${first} has been notified.`,
+  enquirySent: (first: string) => `Sent. ${first} has been notified.`,
   /** 079 V5: a plan sent into the thread, shown as the version that was sent. */
   planTitle: (title: string, version: number) => `Plan ${title}, version ${version}`,
   planOpen: 'Open',

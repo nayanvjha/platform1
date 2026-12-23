@@ -1323,7 +1323,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           findPros={
             targetVersion?.made_with_ai && featureOn(features, 'mvx_look_search')
               ? () =>
-                  router.push({ pathname: '/discover/look', params: { concept: targetVersion.id } })
+                  router.push({
+                    pathname: '/discover/look',
+                    params: { concept: targetVersion.id, picture: targetVersion.file_id },
+                  })
               : undefined
           }
           problem={
