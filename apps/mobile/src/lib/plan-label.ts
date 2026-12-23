@@ -67,7 +67,9 @@ export function roomLabel(
 /** "13 ft x 11 ft" as a drawing writes it: on one line, or broken after "by". */
 export function sizeLines(size: string | null, estimated: boolean): string[][] {
   if (!size) return [];
-  const [w, d] = size.split(' x ') as [string, string];
+  const [w, d] = size.split(' x ') as [string, string | undefined];
+  // PS-02: words in place of a size ("Not scaled yet") are shown as they are.
+  if (d === undefined) return [[size]];
   const end = estimated ? `${d} est.` : d;
   return [[`${w} by ${end}`], [`${w} by`, end]];
 }

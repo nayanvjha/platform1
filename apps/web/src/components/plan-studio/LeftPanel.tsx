@@ -88,6 +88,7 @@ export function LeftPanel({
   assistant,
   vastu,
   vastuZones,
+  scaleGate = false,
   checksExtra,
   statusExtra,
 }: {
@@ -95,6 +96,7 @@ export function LeftPanel({
   onTab: (t: LeftTab) => void;
   plan: PlanScene;
   analysis: PlanAnalysis;
+  scaleGate?: boolean;
   findings: PlanFinding[];
   ladder: LadderStep[];
   selection: SelectionSet;
@@ -244,6 +246,7 @@ export function LeftPanel({
             headingId={outlineHeadingId}
             onSelect={onSelect}
             vastuZones={vastuZones}
+            scaleGate={scaleGate}
           />
         ) : null}
       </div>

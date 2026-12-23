@@ -84,6 +84,7 @@ import {
   withoutCamera,
   calibrationFromReference,
   scaleKnown,
+  isUnscaled,
 } from '@tatva/design';
 import { Icon, type IconName } from '@tatva/icons/web';
 import {
@@ -133,7 +134,7 @@ import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
 import { ExportDialog } from './ExportDialog';
 import { GetDrawingsDialog } from './GetDrawingsDialog';
-import { len, lenBoth, STEP_LABEL, type Units } from './format';
+import { len, lenBoth, STEP_LABEL, type Units, shownUnits } from './format';
 import { TapeExtrasLines } from './TapeExtrasLines';
 import { Inspector } from './Inspector';
 import { LevelBar } from './LevelBar';
@@ -953,7 +954,13 @@ export function Editor({
     if (prev.plan === plan) return;
     const act = lastAction.current;
     lastAction.current = null;
-    const msg = describeChange(prev.plan, plan, prev.analysis, analysis, units);
+    const msg = describeChange(
+      prev.plan,
+      plan,
+      prev.analysis,
+      analysis,
+      shownUnits(plan, spatial.scaleGate === true, units),
+    );
     if (msg)
       announcer.say(act === 'undo' ? `Undone: ${msg}` : act === 'redo' ? `Redone: ${msg}` : msg);
   }, [plan, analysis, units, announcer]);
@@ -963,10 +970,24 @@ export function Editor({
     (it: { kind: string; id: string }) => {
       if (it.kind === 'room') {
         const g = analysis.rooms.find((r) => r.room.id === it.id);
-        return g ? roomLabel(analysis, g, units) : 'Room';
+        return g
+          ? roomLabel(analysis, g, shownUnits(plan, spatial.scaleGate === true, units))
+          : 'Room';
       }
-      if (it.kind === 'wall') return wallLabel(plan, analysis, it.id, units);
-      if (it.kind === 'opening') return openingLabel(plan, analysis, it.id, units);
+      if (it.kind === 'wall')
+        return wallLabel(
+          plan,
+          analysis,
+          it.id,
+          shownUnits(plan, spatial.scaleGate === true, units),
+        );
+      if (it.kind === 'opening')
+        return openingLabel(
+          plan,
+          analysis,
+          it.id,
+          shownUnits(plan, spatial.scaleGate === true, units),
+        );
       return it.kind;
     },
     [plan, analysis, units],
@@ -1863,6 +1884,7 @@ export function Editor({
           menuKey={menuKey}
           roomSizes={roomSizes}
           runningDims={spatial.runningDims === true && wallDims}
+          scaleGate={spatial.scaleGate === true}
           // BF-060 (D-BF-0604): Simple labels every room with its size in the person's units,
           // without writing the per-plan room size choice (Advanced keeps the person's own).
           roomLabelSizes={simple ? personUnits : undefined}
@@ -1996,12 +2018,22 @@ export function Editor({
       {view2d && shownTool === 'measure' && measurePts.length >= 2 ? (
         <div className={styles.measurePanel} role="status" aria-label="Measurement">
           <span>
-            {measureText(measurePts[measurePts.length - 2]!, measurePts[measurePts.length - 1]!)}
+            {measureText(
+              measurePts[measurePts.length - 2]!,
+              measurePts[measurePts.length - 1]!,
+              spatial.scaleGate === true && isUnscaled(plan),
+            )}
           </span>
           {measurePts.length > 2 ? (
-            <strong>{`Total ${lenBoth(measureTotal(measurePts))}`}</strong>
+            <strong>{`Total ${lenBoth(measureTotal(measurePts), spatial.scaleGate === true && isUnscaled(plan))}`}</strong>
           ) : null}
-          {spatial.runningDims ? <TapeExtrasLines analysis={analysis} points={measurePts} /> : null}
+          {spatial.runningDims ? (
+            <TapeExtrasLines
+              analysis={analysis}
+              points={measurePts}
+              hidden={spatial.scaleGate === true && isUnscaled(plan)}
+            />
+          ) : null}
           <div className={styles.row}>
             <button type="button" className={styles.btn} onClick={keepMeasure}>
               Keep as dimension
@@ -2204,6 +2236,7 @@ export function Editor({
       {simple ? (
         <Modal open={listOpen} onClose={() => setListOpen(false)} title="Read my plan as a list">
           <PlanOutline
+            scaleGate={spatial.scaleGate === true}
             plan={plan}
             analysis={analysis}
             findings={findings}
@@ -2997,6 +3030,7 @@ export function Editor({
           onKeyDown={(e) => drawerKey(e, 'left')}
         >
           <LeftPanel
+            scaleGate={spatial.scaleGate === true}
             tab={leftTab}
             onTab={setLeftTab}
             plan={plan}
@@ -3254,7 +3288,12 @@ export function Editor({
           </select>
         </label>
         {view2d && tool === 'wall' ? (
-          <TypedEntry units={units} chain={chainInfo} onPlace={placeTypedCorner} />
+          <TypedEntry
+            units={units}
+            chain={chainInfo}
+            onPlace={placeTypedCorner}
+            nameBasis={spatial.scaleGate === true}
+          />
         ) : null}
         {view2d && tool === 'column' ? (
           <ColumnSizeEntry value={columnText} units={units} onChange={setColumnText} />

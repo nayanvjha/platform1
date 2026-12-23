@@ -99,7 +99,8 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
   const features = useFeatures();
   const levels = useMemo(() => [...scene.levels].sort((a, b) => a.order - b.order), [scene]);
   const [levelId, setLevelId] = useState(levels[0]!.id);
-  const rows = useMemo(() => roomRows(scene, units), [scene, units]);
+  const scaleGate = featureOn(features, 'mvx_plan_scale_gate');
+  const rows = useMemo(() => roomRows(scene, units, [], { scaleGate }), [scene, units, scaleGate]);
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
 
   const canComment = detail.my_role !== undefined && detail.my_role !== 'viewer';

@@ -83,7 +83,7 @@ import {
   readingOrder,
   sameItem,
 } from './a11y/order';
-import { len, type Units } from './format';
+import { len, type Units, shownUnits } from './format';
 import {
   type Finger,
   isDoubleTap,
@@ -140,6 +140,8 @@ export interface CanvasProps {
   detected: DetectedWall[] | null;
   /** G-22: running dimensions along every wall (the "Wall lengths" switch). */
   runningDims?: boolean;
+  /** PS-02: canvas lengths name their basis; an unscaled plan shows no figure. */
+  scaleGate?: boolean;
   fitKey: number;
   /** "Undo moves that cut off a room" (on this device). */
   snapBack: boolean;
@@ -942,7 +944,7 @@ export function Canvas2D(props: CanvasProps) {
           ? Math.round(directionDeg({ x: p.x - chain.x, y: p.y - chain.y }) * 10) / 10
           : null;
       props.onHint(
-        `${len(length, units)}${angle !== null ? ` at ${angle} degrees` : ''}${label ? `, ${label}` : ''}. Click to place or type a length, Esc to finish.`,
+        `${len(length, shownUnits(plan, props.scaleGate === true, units))}${angle !== null ? ` at ${angle} degrees` : ''}${label ? `, ${label}` : ''}. Click to place or type a length, Esc to finish.`,
       );
       props.onChain?.({ from: chain, length_mm: length, angle_deg: angle, label });
     }
@@ -2044,10 +2046,13 @@ export function Canvas2D(props: CanvasProps) {
         setKbCursor(next);
         setCursor(next);
         const from = tool === 'wall' ? chain : dragStart;
+        const shown = shownUnits(plan, props.scaleGate === true, units);
         props.announce?.(
-          from
-            ? `${len(dist(from, next), units)} from the last point.`
-            : `Cursor at ${len(next.x, units)} across, ${len(next.y, units)} down.`,
+          shown === 'unscaled'
+            ? 'Cursor moved. This plan is not scaled.'
+            : from
+              ? `${len(dist(from, next), shown)} from the last point.`
+              : `Cursor at ${len(next.x, shown)} across, ${len(next.y, shown)} down.`,
         );
         return;
       }
@@ -2169,7 +2174,11 @@ export function Canvas2D(props: CanvasProps) {
           <>
             <SiteShapes site={plan.site} units={units} fontMm={fontMm} />
             {/* BF-042: the open space the house leaves, on the Site layer only. */}
-            <OpenSpaceShape plan={plan} units={units} fontMm={fontMm} />
+            <OpenSpaceShape
+              plan={plan}
+              units={shownUnits(plan, props.scaleGate === true, units)}
+              fontMm={fontMm}
+            />
           </>
         ) : null}
         <StaticLayer
@@ -2186,6 +2195,7 @@ export function Canvas2D(props: CanvasProps) {
           idPrefix={idPrefix}
           ghost={ghostEl}
           roomLabelSizes={props.roomLabelSizes}
+          scaleGate={props.scaleGate === true}
           crowdedSizes={props.crowdedSizes}
         />
         {props.vastuZones ? (
@@ -2404,13 +2414,15 @@ export function Canvas2D(props: CanvasProps) {
           selectedNotes={selectedNotes}
           roomSizes={props.roomSizes ?? NO_ROOM_SIZES}
           runningDims={props.runningDims === true}
+          scaleGate={props.scaleGate === true}
+          roomLabels={props.roomLabelSizes !== undefined}
         />
         <g aria-hidden="true">
           <ActiveLayer
             plan={plan}
             analysis={analysis}
             tool={tool}
-            units={units}
+            units={shownUnits(plan, props.scaleGate === true, units)}
             selectedWall={single?.kind === 'wall' ? single.id : null}
             draft={draft}
             marquee={marquee}

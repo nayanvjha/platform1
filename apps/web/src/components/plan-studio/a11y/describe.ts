@@ -1,6 +1,6 @@
 import type { PlanScene } from '@tatva/contracts';
 import type { PlanAnalysis } from '@tatva/design';
-import { len, type Units } from '../format';
+import { len, type ShownUnits } from '../format';
 import { roomSize, sizePhrase } from './names';
 
 /**
@@ -14,7 +14,7 @@ export function describeChange(
   next: PlanScene,
   prevAn: PlanAnalysis,
   nextAn: PlanAnalysis,
-  units: Units,
+  units: ShownUnits,
 ): string | null {
   if (prev === next) return null;
   const count = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
@@ -68,6 +68,7 @@ export function describeChange(
     const p = prevNodes.get(n.id);
     if (p && (p.x_mm !== n.x_mm || p.y_mm !== n.y_mm)) {
       const d = Math.round(Math.hypot(n.x_mm - p.x_mm, n.y_mm - p.y_mm));
+      if (units === 'unscaled') return 'Moved';
       return units === 'metric' ? `Moved ${d} millimetres` : `Moved ${len(d, units)}`;
     }
   }

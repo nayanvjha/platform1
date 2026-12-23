@@ -408,6 +408,12 @@ describe('076 and 077: review a plan version on the phone', () => {
     });
   });
 
+  it('PS-02: with the scale gate on, the drawing says what its sizes are measured between', async () => {
+    serve({ extra: { [`GET /app/features`]: flags({ mvx_plan_scale_gate: true }) } });
+    await open();
+    expect(screen.getByTestId('plan-size-basis')).toBeTruthy();
+  });
+
   it('076: the plan with numbered pins, the note, what changed and the comments', async () => {
     serve();
     await open();
