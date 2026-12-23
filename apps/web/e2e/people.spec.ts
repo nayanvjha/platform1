@@ -41,18 +41,18 @@ test.describe('ADM-04 People', () => {
     await page.goto(`${ADMIN}/people`);
     await expect(page.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
     await expect(page.getByText('Search by phone number, name or account ID.')).toBeVisible();
-    await expect(page.getByLabel('Name or account ID')).toBeVisible();
-    await expect(page.getByLabel('Phone number')).toBeVisible();
+    await expect(page.getByLabel('Name or account ID', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Phone number', { exact: true })).toBeVisible();
     await expect(page.getByText('Phone searches are recorded with your reason.')).toBeVisible();
     await expect(page.getByRole('table')).toHaveCount(0);
     await page.keyboard.press('/');
-    await expect(page.getByLabel('Name or account ID')).toBeFocused();
+    await expect(page.getByLabel('Name or account ID', { exact: true })).toBeFocused();
   });
 
   test('Name results: the name travels in the body and never reaches the URL', async ({ page }) => {
     const calls = await routeSearch(page, () => ({ status: 200, body: { data: VERMA } }));
     await page.goto(`${ADMIN}/people`);
-    await page.getByLabel('Name or account ID').fill('verma');
+    await page.getByLabel('Name or account ID', { exact: true }).fill('verma');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(page.getByText('3 people')).toBeVisible();
     const table = page.getByRole('table', { name: 'People' });
@@ -89,7 +89,7 @@ test.describe('ADM-04 People', () => {
       },
     }));
     await page.goto(`${ADMIN}/people`);
-    await page.getByLabel('Name or account ID').fill(uid(9469));
+    await page.getByLabel('Name or account ID', { exact: true }).fill(uid(9469));
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(page.getByText('1 person')).toBeVisible();
     await expect(page.getByRole('row', { name: /Former member.*Deleted/ })).toBeVisible();
@@ -99,12 +99,12 @@ test.describe('ADM-04 People', () => {
   test('Field messages are checked before any request', async ({ page }) => {
     const calls = await routeSearch(page, () => ({ status: 200, body: { data: [] } }));
     await page.goto(`${ADMIN}/people`);
-    await page.getByLabel('Name or account ID').fill('98765 43210');
+    await page.getByLabel('Name or account ID', { exact: true }).fill('98765 43210');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(
       page.getByText('That looks like a phone number. Use the phone field.'),
     ).toBeVisible();
-    await page.getByLabel('Phone number').fill('98765');
+    await page.getByLabel('Phone number', { exact: true }).fill('98765');
     await page.getByRole('button', { name: 'Search by phone' }).click();
     await expect(page.getByText('Enter a 10-digit mobile number.')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -126,7 +126,7 @@ test.describe('ADM-04 People', () => {
       },
     }));
     await page.goto(`${ADMIN}/people`);
-    await page.getByLabel('Phone number').fill('98765 43210');
+    await page.getByLabel('Phone number', { exact: true }).fill('98765 43210');
     await page.getByRole('button', { name: 'Search by phone' }).click();
     const dialog = page.getByRole('dialog', { name: 'Why are you searching by phone?' });
     await expect(dialog).toBeVisible();
@@ -142,7 +142,7 @@ test.describe('ADM-04 People', () => {
     await expect(
       page.getByRole('row', { name: /Rohit Bansal.*ending 3210.*Suspended/ }),
     ).toBeVisible();
-    await expect(page.getByLabel('Phone number')).toHaveValue('');
+    await expect(page.getByLabel('Phone number', { exact: true })).toHaveValue('');
     const search = calls.find((c) => c.path === '/users/search')!;
     expect(search.body).toEqual({ phone: '98765 43210' });
     expect(decodeURIComponent(search.headers['x-access-reason']!)).toBe('Support ticket: T-2291');
@@ -153,12 +153,14 @@ test.describe('ADM-04 People', () => {
   test('No match by name keeps the query; no match by phone does not echo it', async ({ page }) => {
     await routeSearch(page, () => ({ status: 200, body: { data: [] } }));
     await page.goto(`${ADMIN}/people`);
-    await page.getByLabel('Name or account ID').fill('rohit bansel');
+    await page.getByLabel('Name or account ID', { exact: true }).fill('rohit bansel');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(page.getByText("No one matches 'rohit bansel'.")).toBeVisible();
     await expect(page.getByText('Check the spelling or try the phone number.')).toBeVisible();
-    await expect(page.getByLabel('Name or account ID')).toHaveValue('rohit bansel');
-    await page.getByLabel('Phone number').fill('9876543210');
+    await expect(page.getByLabel('Name or account ID', { exact: true })).toHaveValue(
+      'rohit bansel',
+    );
+    await page.getByLabel('Phone number', { exact: true }).fill('9876543210');
     await page.getByRole('button', { name: 'Search by phone' }).click();
     const dialog = page.getByRole('dialog', { name: 'Why are you searching by phone?' });
     await dialog.getByLabel('Reason').selectOption('Report review');
@@ -173,11 +175,11 @@ test.describe('ADM-04 People', () => {
     let answer: OpsAnswer = { status: 500, body: apiError('INTERNAL_ERROR') };
     await routeSearch(page, () => answer);
     await page.goto(`${ADMIN}/people`);
-    await page.getByLabel('Name or account ID').fill('verma');
+    await page.getByLabel('Name or account ID', { exact: true }).fill('verma');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(page.getByText("We couldn't search right now.")).toBeVisible();
     await expect(page.getByText('Try again. Your search text is kept.')).toBeVisible();
-    await expect(page.getByLabel('Name or account ID')).toHaveValue('verma');
+    await expect(page.getByLabel('Name or account ID', { exact: true })).toHaveValue('verma');
     answer = { status: 429, body: apiError('RATE_LIMITED', { retry_after_s: 300 }) };
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(
@@ -202,7 +204,7 @@ test.describe('ADM-04 People', () => {
   test('Filtered empty differs from no match', async ({ page }) => {
     await routeSearch(page, () => ({ status: 200, body: { data: VERMA } }));
     await page.goto(`${ADMIN}/people?status=deletion_pending`);
-    await page.getByLabel('Name or account ID').fill('verma');
+    await page.getByLabel('Name or account ID', { exact: true }).fill('verma');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(page.getByText('No results for these filters')).toBeVisible();
   });
@@ -226,11 +228,11 @@ test.describe('ADM-04 People', () => {
     await routeSearch(page, () => ({ status: 200, body: { data: VERMA } }));
     await page.setViewportSize({ width: 900, height: 900 });
     await page.goto(`${ADMIN}/people`);
-    await page.getByLabel('Name or account ID').fill('verma');
+    await page.getByLabel('Name or account ID', { exact: true }).fill('verma');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(page.getByText('3 people')).toBeVisible();
-    const name = await page.getByLabel('Name or account ID').boundingBox();
-    const phone = await page.getByLabel('Phone number').boundingBox();
+    const name = await page.getByLabel('Name or account ID', { exact: true }).boundingBox();
+    const phone = await page.getByLabel('Phone number', { exact: true }).boundingBox();
     expect(phone!.y).toBeGreaterThan(name!.y);
     const widths = await page.evaluate(() => ({
       doc: document.documentElement.scrollWidth,
