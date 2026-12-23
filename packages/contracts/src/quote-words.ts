@@ -134,6 +134,9 @@ export const JOB_START_WORDS = Object.freeze({
   linkPeople: "Everyone on the project will see this job and its professional's name.",
   linkChoose: 'Choose a project',
   linkSave: 'Put the job on this project',
+  /** Tells two projects of one name apart: "1 plan, changed 12 Dec 2026". */
+  linkOption: (plans: number, changed: string) =>
+    `${plans === 0 ? 'No plans yet' : plans === 1 ? '1 plan' : `${plans} plans`}, changed ${changed}`,
   linkOnce: 'The job cannot be moved to another project later.',
   linkNew: 'Start a project for this job',
   linkNewName: 'Project name',

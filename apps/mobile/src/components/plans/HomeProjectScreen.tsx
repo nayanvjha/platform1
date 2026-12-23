@@ -774,7 +774,7 @@ export function HomeProjectScreen({
         <Button
           label={TEAM_APP.invitePeople}
           variant="secondary"
-          onPress={() => router.push(projectHref(id, { view: 'files' }))}
+          onPress={() => router.push(projectHref(id, { view: 'people' }))}
         />
       ) : null}
     </View>

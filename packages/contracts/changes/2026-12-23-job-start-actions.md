@@ -7,3 +7,4 @@
 - Both answer `StartChecklist`, whose shape and keys are unchanged. The words of `confirm_start_date`
   are now "Confirm the milestone dates": a job has no start date of its own.
 - A job reads a plan only while it is shared in its chat, or when its professional is on the project.
+- `JOB_START_WORDS.linkOption` words a project's plan count and last change where one is chosen.

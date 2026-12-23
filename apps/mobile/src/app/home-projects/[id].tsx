@@ -14,7 +14,7 @@ export default function HomeProjectSpineRoute() {
   const features = useFeatures();
   const hub = usePlanViewerEnabled();
   if (!spineOn(features)) return <Redirect href="/" />;
-  if (hub && view !== 'files')
+  if (hub && view !== 'files' && view !== 'people')
     return <Redirect href={{ pathname: '/plans/project/[id]', params: { id } }} />;
-  return <SpineProjectScreen id={id} />;
+  return <SpineProjectScreen id={id} peopleFirst={view === 'people'} />;
 }

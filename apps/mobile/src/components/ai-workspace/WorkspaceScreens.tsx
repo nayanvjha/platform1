@@ -1907,7 +1907,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           surfacePieces.open ? (
             surfacePieces.footer
           ) : editPieces.open ? (
-            editPieces.footer
+            editPieces.footer(openFull)
           ) : chatFooter ? (
             <ChatComposer
               chat={chat}
