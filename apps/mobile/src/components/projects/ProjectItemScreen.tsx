@@ -197,7 +197,11 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
           onPress={() =>
             router.push({
               pathname: '/discover/look',
-              params: { concept: a.ref_id!, project: projectId },
+              params: {
+                concept: a.ref_id!,
+                project: projectId,
+                ...(a.file_id ? { picture: a.file_id, asset: a.id } : {}),
+              },
             })
           }
           testID="item-find-pros"

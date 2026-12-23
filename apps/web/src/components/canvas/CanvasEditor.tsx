@@ -40,7 +40,10 @@ import { BoardBriefPanel, COPIED_WARNING, GENERATED_LABEL } from './BoardBriefPa
 import { CanvasSkeleton, FirstSteps, keyWords, SidePanel, type RightTab } from './CanvasPolish';
 import { CropOverlay, type CropPlace } from './CropOverlay';
 import { ExportDialog } from './ExportDialog';
+import { AssistDialog } from './AssistDialog';
+import { colourRowOps, PaletteDialog, RecolourBar, recoloured } from './PaletteDialog';
 import { MoodboardListDialog } from './MoodboardListDialog';
+import { NoteOnItemDialog } from './NoteOnItemDialog';
 import { NotesDialog } from './NotesDialog';
 import { ImportPanel, importFailureWords, type PlaceFailure } from './ImportPanel';
 import { avatarRow, STATUS_WORDS, useRealtimeCanvas } from './realtime';
@@ -82,6 +85,7 @@ import {
   redoStep,
   retryDelay,
   SAVE_DEBOUNCE_MS,
+  ITEM_LOCKED,
   PICTURE_GONE,
   SAVE_WORDS,
   saveFailed,
@@ -148,11 +152,18 @@ const tok = (name: string) =>
 /** A canvas colour name (props) resolved through the token map; `fallback` is another colour name. */
 const colour = (name: unknown, fallback: keyof typeof COLOUR_VAR) => {
   if (name === 'none') return 'transparent';
+  // MB-05: a recoloured item holds the palette's own hex.
+  if (typeof name === 'string' && scene.HEX_COLOUR.test(name)) return name;
   const key = (
     typeof name === 'string' && name in COLOUR_VAR ? name : fallback
   ) as keyof typeof COLOUR_VAR;
   return tok(COLOUR_VAR[key]) || 'transparent';
 };
+/** Every named canvas colour as it looks now, for a recolour to measure from. */
+const namedHexes = () =>
+  Object.fromEntries(
+    (Object.keys(COLOUR_VAR) as (keyof typeof COLOUR_VAR)[]).map((n) => [n, colour(n, n)]),
+  );
 /** Type sizes from the tokens, in pixels. */
 const typePx = (name: string, fallback: string) =>
   parseFloat(tok(name) || tok(fallback)) || parseFloat(tok('--tv-type-body-size')) || 0;
@@ -230,6 +241,10 @@ export interface CanvasFeatures {
   share?: boolean;
   /** MB-06 (`features.mvx_moodboard_products`): the list of real products on the moodboard. */
   products?: boolean;
+  /** MB-05 (`features.mvx_moodboard_palette`): palettes, finishes and recolour. */
+  palette?: boolean;
+  /** MB-08 (`features.mvx_moodboard_assist`): "Suggest with Tatva AI". */
+  assist?: boolean;
   /** MB-07 (`features.mvx_moodboard_notes`): notes for the professional. */
   notes?: boolean;
 }
@@ -256,7 +271,9 @@ export function CanvasEditor({
   const konva = useRef<typeof Konva | null>(null);
   const images = useRef(new Map<string, HTMLImageElement>());
   // G-14 gap: product cards whose product left the catalogue or whose picture was withdrawn.
-  const notices = useRef(new Map<string, 'product_retired' | 'picture_withdrawn'>());
+  const notices = useRef(
+    new Map<string, 'product_retired' | 'picture_withdrawn' | 'source_removed'>(),
+  );
   /** SMC-07 C: what each picture's own file said about AI, by file, as of the last read. */
   const declared = useRef<ReadonlyMap<string, DeclaredAi>>(new Map());
   const [declaredByFile, setDeclaredByFile] = useState<ReadonlyMap<string, DeclaredAi>>(new Map());
@@ -291,7 +308,13 @@ export function CanvasEditor({
   const [byLink, setByLink] = useState(openBrief);
   /** SMC-02: the history as the last fill left it; the panel's Undo is offered only while it is. */
   const [filledAt, setFilledAt] = useState<scene.History | null>(null);
-  const [dialog, setDialog] = useState<'export' | 'share' | 'list' | 'notes' | null>(null);
+  /** MB-07: the item a note is being written for. */
+  const [noting, setNoting] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<
+    'export' | 'share' | 'list' | 'notes' | 'palette' | 'assist' | null
+  >(null);
+  /** MB-05: a recolour being looked at; drawn over the document, never saved until Apply. */
+  const [tint, setTint] = useState<{ name: string; colours: scene.PaletteColour[] } | null>(null);
   const [threads, setThreads] = useState<CanvasThread[]>([]);
   const [unread, setUnread] = useState(0);
   const [pending, setPending] = useState<Anchor | null>(null);
@@ -491,6 +514,11 @@ export function CanvasEditor({
             conflicts: { id: string; field: string }[];
             elements: never[];
           };
+          // MB-04: someone locked the item first. There is nothing to choose: it stays where it is.
+          if (r.details?.reason === 'locked') {
+            setPasteNote(ITEM_LOCKED);
+            return update((s) => keepTheirs(conflicted(s, d)));
+          }
           return update((s) => conflicted(s, d));
         }
         const { element_id, reason } = r.details ?? {};
@@ -593,6 +621,13 @@ export function CanvasEditor({
     return { x: -st.x() / s, y: -st.y() / s, w: st.width() / s, h: st.height() / s };
   }, []);
 
+  // Worked out again when the document changes, so Apply never puts back something old.
+  const tintPlan = useMemo(
+    () =>
+      tint && doc ? scene.recolour([...doc.scene.values()], tint.colours, namedHexes()) : null,
+    [tint, doc],
+  );
+
   // Draw the scene (rebuilds the nodes on every model change; pan and zoom only move the stage).
   useEffect(() => {
     const K = konva.current;
@@ -603,7 +638,7 @@ export function CanvasEditor({
     const visible = scene.visibleIds(doc.scene, viewport());
     const nodes = new Map<string, Konva.Group>();
     // Hidden layers are not drawn, so they are not hit either; they stay in the document.
-    const drawn = withoutHidden(doc.scene);
+    const drawn = withoutHidden(tintPlan ? recoloured(doc.scene, tintPlan) : doc.scene);
     dragFrom.current = { lead: null, at: new Map() };
     for (const e of scene.drawOrder(drawn)) {
       const parent = e.parent_id ? nodes.get(e.parent_id) : undefined;
@@ -918,6 +953,20 @@ export function CanvasEditor({
           g.add(warn);
         }
       }
+      // MB-08: an item taken from a suggestion keeps saying so.
+      if (scene.isSuggested(e)) {
+        const tag = new K.Label({ x: 8, y: scene.suggestedTop(e) });
+        tag.add(new K.Tag({ fill: colour('inverse', 'inverse'), cornerRadius: 4 }));
+        tag.add(
+          new K.Text({
+            text: scene.SUGGESTED_LABEL,
+            fontSize: typePx(TYPE.caption, TYPE.body),
+            padding: parseFloat(tok('--tv-space-4')) || 0,
+            fill: colour('onInverse', 'onInverse'),
+          }),
+        );
+        g.add(tag);
+      }
       g.setAttr('width', e.w);
       g.setAttr('height', e.h);
       (parent ?? layer).add(g);
@@ -981,7 +1030,23 @@ export function CanvasEditor({
           }
           return;
         }
-        apply([{ op: 'update', id: e.id, fields: { x: Math.round(g.x()), y: Math.round(g.y()) } }]);
+        const x = Math.round(g.x());
+        const y = Math.round(g.y());
+        // MB-07: a note that is not dragged itself keeps its place beside the item.
+        const notes = scene
+          .withCallouts(doc.scene, [e.id])
+          .filter((n) => n !== e.id && !selected.includes(n));
+        apply([
+          { op: 'update', id: e.id, fields: { x, y } },
+          ...notes.map((n): scene.SceneOp => {
+            const note = doc.scene.get(n)!;
+            return {
+              op: 'update',
+              id: n,
+              fields: { x: note.x + x - e.x, y: note.y + y - e.y },
+            };
+          }),
+        ]);
       });
       g.on('transformend', () => {
         const sx = g.scaleX();
@@ -1016,7 +1081,7 @@ export function CanvasEditor({
     );
     tr.moveToTop();
     layer.batchDraw();
-  }, [doc, selected, canEdit, tool, snapOn, grid, apply, viewport, id, stageReady]);
+  }, [doc, selected, canEdit, tool, snapOn, grid, apply, viewport, id, stageReady, tintPlan]);
 
   // G-13 gap close: show or hide the grid.
   useEffect(() => {
@@ -1241,7 +1306,7 @@ export function CanvasEditor({
           const el = docRef.current!.scene.get(hit)!;
           const said = declaredLabel(el, declared.current);
           setAnnounce(
-            `${el.type}${el.props.generated ? `, ${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}` : el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : ''}${said ? `, ${said}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
+            `${el.type}${el.props.generated ? `, ${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}` : el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : ''}${said ? `, ${said}` : ''}${scene.isSuggested(el) ? `, ${scene.SUGGESTED_LABEL}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
           );
         }
         return;
@@ -1407,12 +1472,12 @@ export function CanvasEditor({
 
   /** SMC-02: a template becomes a new canvas in this canvas's project; this one stays as it is. */
   const newFromTemplate = async (t: CanvasTemplate): Promise<string | null> => {
-    if (!meta?.project_id) return 'This canvas is not in a project. Use Browse all templates.';
+    if (!meta?.project_id) return 'This moodboard is not in a project. Use Browse all templates.';
     const r = await applyTemplate(t.id, { home_project_id: meta.project_id }, crypto.randomUUID());
     if (!r.ok)
       return r.status === 404
         ? 'This template is no longer available. Pick another.'
-        : 'The canvas could not be made. Try again.';
+        : 'The moodboard could not be made. Try again.';
     router.push(`/canvas/${r.data.id}`);
     return null;
   };
@@ -1609,8 +1674,18 @@ export function CanvasEditor({
         }
         case 'delete':
           if (!write || !sel.length) return;
-          apply(sel.filter((s) => !d.scene.get(s)?.locked).map((s) => ({ op: 'delete', id: s })));
+          // MB-07: a note goes with the item its line points at.
+          apply(
+            scene
+              .withCallouts(
+                d.scene,
+                sel.filter((s) => !d.scene.get(s)?.locked),
+              )
+              .map((s) => ({ op: 'delete', id: s })),
+          );
           return setSelected([]);
+        case 'note':
+          return write && sel.length === 1 ? setNoting(sel[0]!) : undefined;
         case 'group': {
           if (!write || sel.length < 2) return;
           const rects = sel.map((s) => scene.absoluteRect(d.scene, s)!);
@@ -1707,7 +1782,7 @@ export function CanvasEditor({
             month: 'long',
             year: 'numeric',
           });
-          return apply(titleBlockOps(f, top, { project: meta?.title ?? 'Canvas', date }));
+          return apply(titleBlockOps(f, top, { project: meta?.title ?? 'Moodboard', date }));
         }
         case 'edit_in_studio': {
           const el = sel.length === 1 ? d.scene.get(sel[0]!) : undefined;
@@ -1844,10 +1919,8 @@ export function CanvasEditor({
   if (failed)
     return (
       <div className={styles.state} role="alert">
-        <p>
-          This canvas is not available. It may have been deleted, or you may no longer have access.
-        </p>
-        <Link href="/canvas">All canvases</Link>
+        <p>This moodboard is no longer shared with you, or it was deleted.</p>
+        <Link href="/canvas">All moodboards</Link>
       </div>
     );
 
@@ -2137,6 +2210,28 @@ export function CanvasEditor({
           Export
         </button>
       ) : null}
+      {features.assist && canEdit ? (
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-haspopup="dialog"
+          onClick={() => setDialog('assist')}
+          data-testid="canvas-assist"
+        >
+          Suggest with Tatva AI
+        </button>
+      ) : null}
+      {features.palette && canEdit ? (
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-haspopup="dialog"
+          onClick={() => setDialog('palette')}
+          data-testid="canvas-colours"
+        >
+          Colours
+        </button>
+      ) : null}
       {features.products ? (
         <button
           type="button"
@@ -2306,6 +2401,7 @@ export function CanvasEditor({
         place={place}
         key={firstTab}
         first={firstTab}
+        products={!!features.products}
         onClose={closeSide}
       />
     ) : (
@@ -2328,7 +2424,7 @@ export function CanvasEditor({
     >
       <header className={styles.topBar}>
         <Link href="/canvas" className={styles.back}>
-          <Icon name="chevron-left" size={16} /> All canvases
+          <Icon name="chevron-left" size={16} /> All moodboards
         </Link>
         <h1 className={styles.title}>{meta?.title ?? 'Canvas'}</h1>
         {polish ? saveState : null}
@@ -2389,7 +2485,7 @@ export function CanvasEditor({
           className={styles.stage}
           tabIndex={0}
           role="application"
-          aria-label="Canvas. Press question mark for keyboard shortcuts."
+          aria-label="Moodboard. Press question mark for keyboard shortcuts."
           aria-roledescription="canvas"
           onKeyDown={onKey}
           onKeyUp={onKeyUp}
@@ -2448,6 +2544,7 @@ export function CanvasEditor({
               canEdit={!!canEdit}
               interior={interior}
               edit={!!features.edit}
+              notes={!!features.notes}
               target={menu.ids.length === 1 ? doc?.scene.get(menu.ids[0]!) : undefined}
               onPick={(c) => {
                 setMenu(null);
@@ -2564,13 +2661,102 @@ export function CanvasEditor({
           onClose={closeDialog}
         />
       ) : null}
-      {dialog === 'list' ? <MoodboardListDialog docId={id} onClose={closeDialog} /> : null}
+      {noting && doc?.scene.has(noting) ? (
+        <NoteOnItemDialog
+          item={briefNames(doc.scene).get(noting) ?? 'this item'}
+          onClose={() => setNoting(null)}
+          onDone={(words) => {
+            const top = scene.childrenOf(doc.scene, doc.scene.get(noting)!.parent_id).at(-1)?.z;
+            const ops = scene.calloutOps(
+              doc.scene,
+              noting,
+              words,
+              () => crypto.randomUUID(),
+              top ?? 0,
+              briefNames(doc.scene).get(noting) ?? 'item',
+            );
+            apply(ops);
+            if (ops[0]?.op === 'create') setSelected([ops[0].element.id]);
+            setNoting(null);
+          }}
+        />
+      ) : null}
+      {dialog === 'assist' && doc ? (
+        <AssistDialog
+          docId={id}
+          version={doc.version}
+          saved={doc.status === 'saved'}
+          onApplied={(elements, version) => {
+            join(elements, version);
+            closeDialog();
+            setAnnounce('Added, each item marked as a Tatva AI suggestion. Undo takes them off.');
+          }}
+          onClose={closeDialog}
+        />
+      ) : null}
+      {dialog === 'palette' && doc ? (
+        <PaletteDialog
+          docId={id}
+          one={only}
+          onAdd={(colours) => {
+            const top = scene.childrenOf(doc.scene, null).at(-1)?.z ?? 0;
+            const at = middle();
+            apply(colourRowOps(at, colours, top, () => crypto.randomUUID()));
+            closeDialog();
+            setAnnounce('Colours added.');
+          }}
+          onFinish={(props) => {
+            if (!only) return;
+            apply([{ op: 'update', id: only.id, fields: { props: { ...only.props, ...props } } }]);
+            setAnnounce(`${props.name} chosen.`);
+          }}
+          onRecolour={(name, colours) => {
+            setTint({ name, colours });
+            closeDialog();
+          }}
+          onClose={closeDialog}
+        />
+      ) : null}
+      {tint && tintPlan ? (
+        <RecolourBar
+          name={tint.name}
+          plan={tintPlan}
+          onApply={() => {
+            apply(tintPlan.ops);
+            setTint(null);
+            setAnnounce('New colours applied.');
+          }}
+          onCancel={() => setTint(null)}
+        />
+      ) : null}
+      {dialog === 'list' ? (
+        <MoodboardListDialog
+          docId={id}
+          onClose={closeDialog}
+          onSize={
+            canEdit
+              ? (el, variant_id, size_line) => {
+                  const props = { ...doc?.scene.get(el)?.props, variant_id };
+                  apply([
+                    {
+                      op: 'update',
+                      id: el,
+                      fields: { props: size_line ? { ...props, size_line } : props },
+                    },
+                  ]);
+                }
+              : undefined
+          }
+        />
+      ) : null}
       {dialog === 'notes' ? <NotesDialog docId={id} onClose={closeDialog} /> : null}
       {dialog === 'share' ? (
         <ShareDialog
           docId={id}
           projectId={meta?.project_id ?? null}
           polish={polish}
+          share={!!features.share}
+          ownPhotos={doc ? scene.ownPhotoCount([...doc.scene.values()]) : 0}
           onClose={closeDialog}
         />
       ) : null}
@@ -2610,7 +2796,9 @@ export function CanvasEditor({
                   docRef.current = next;
                   setDoc(next);
                 } else
-                  setAnnounce('Those changes no longer fit this canvas, so they were discarded.');
+                  setAnnounce(
+                    'Those changes no longer fit this moodboard, so they were discarded.',
+                  );
                 setOffer(null);
                 setKeepReady(true);
               }}
@@ -2707,12 +2895,22 @@ export function presentFrames(sc: Map<string, scene.SceneElement>): string[] {
 export function menuItems(
   ids: string[],
   canEdit: boolean,
-  ctx: { interior?: boolean; edit?: boolean; target?: scene.SceneElement } = {},
+  ctx: {
+    interior?: boolean;
+    edit?: boolean;
+    notes?: boolean;
+    target?: scene.SceneElement;
+  } = {},
 ): { label: string; command: CanvasCommand }[] {
   const t = ctx.interior ? ctx.target : undefined;
   const src = t?.props.source as { kind?: string; project_id?: string } | undefined;
+  // MB-07: a note with a line, on one item that is not a page or a note already.
+  const noted = ctx.notes && canEdit && ids.length === 1 && ctx.target;
   // G-14: interior items for one target; absent while the interior tools are off.
   const extra: { label: string; command: CanvasCommand }[] = [
+    ...(noted && noted.type !== 'frame' && !noted.props.callout_for
+      ? [{ label: 'Add a note', command: { kind: 'note' } as CanvasCommand }]
+      : []),
     ...(t?.type === 'frame' && canEdit
       ? [
           {
@@ -2786,6 +2984,7 @@ function ContextMenu({
   canEdit,
   interior,
   edit,
+  notes,
   target,
   onPick,
 }: {
@@ -2793,6 +2992,7 @@ function ContextMenu({
   canEdit: boolean;
   interior: boolean;
   edit: boolean;
+  notes: boolean;
   target?: scene.SceneElement;
   onPick: (c: CanvasCommand) => void;
 }) {
@@ -2801,9 +3001,9 @@ function ContextMenu({
       role="menu"
       className={styles.menu}
       style={{ left: menu.x, top: menu.y }}
-      aria-label="Canvas menu"
+      aria-label="Moodboard menu"
     >
-      {menuItems(menu.ids, canEdit, { interior, edit, target }).map((m) => (
+      {menuItems(menu.ids, canEdit, { interior, edit, notes, target }).map((m) => (
         <li key={m.label} role="none">
           <button
             type="button"
@@ -2824,7 +3024,10 @@ export const conflictOf = (body: unknown) => ErrorEnvelope.safeParse(body);
 export type { CanvasOp };
 
 /** G-14 gap: the line a product card shows when its source changed after it was placed. */
-export function productNotice(reason: 'product_retired' | 'picture_withdrawn'): string {
+export function productNotice(
+  reason: 'product_retired' | 'picture_withdrawn' | 'source_removed',
+): string {
+  if (reason === 'source_removed') return 'Source removed';
   return reason === 'product_retired' ? 'No longer listed' : 'Picture no longer available';
 }
 

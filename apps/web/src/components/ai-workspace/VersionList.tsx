@@ -78,7 +78,10 @@ export function VersionList({
   actions,
   keptOf,
   history = false,
+  stay = false,
 }: {
+  /** AI-08: say how long pictures stay and what Keep does. */
+  stay?: boolean;
   versions: readonly RedesignVersion[];
   currentId: string | null;
   picked: readonly string[];
@@ -106,6 +109,7 @@ export function VersionList({
       actions={actions}
       kept={keptOf?.(item.node.version) ?? null}
       history={history}
+      stay={stay}
     >
       {item.children.length > 0 ? (
         <ul className={styles.versions} data-branch="">
@@ -116,6 +120,11 @@ export function VersionList({
   );
   return (
     <>
+      {stay ? (
+        <p className={styles.help} data-versions-stay="">
+          {t('ws.versions.stay')}
+        </p>
+      ) : null}
       <p className={styles.help} role="status" data-compare-line="">
         {a && b
           ? t('ws.versions.compare_with', { a: versionName(a), b: versionName(b) })
@@ -136,6 +145,7 @@ function VersionRow({
   actions,
   kept,
   history,
+  stay,
   children,
 }: {
   v: RedesignVersion;
@@ -147,6 +157,8 @@ function VersionRow({
   actions: VersionActions;
   kept: boolean | null;
   history: boolean;
+  /** AI-08: the member's list never names the model. */
+  stay: boolean;
   children?: ReactNode;
 }) {
   const id = useId();
@@ -222,7 +234,7 @@ function VersionRow({
               {t('ws.versions.asked', { text: v.instruction_summary })}
             </p>
           ) : null}
-          {history && v.model ? (
+          {history && !stay && v.model ? (
             <p className={styles.meta} data-version-model="">
               {t('ws.versions.model', { model: v.model.model_id })}
             </p>

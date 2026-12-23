@@ -21,6 +21,8 @@ import {
   type PromptAssistResponse,
   GENERATION_SPEC_VERSION,
   GenerateConceptsRequest,
+  CatalogueCategory,
+  type ConceptDirection,
   GenerationSpec,
   PatchWorkspaceReading,
   applyReadingEdits,
@@ -54,6 +56,7 @@ import {
   workspaceRoomTypeList,
   workspaceRunStage,
   type WorkspaceLimits,
+  type SurfaceEditsResponse,
   type WorkspaceProject,
   type WorkspaceProjectList,
   type WorkspaceProjectSummary,
@@ -61,20 +64,28 @@ import {
   type WorkspaceRoomType,
   type WorkspaceRoomTypeList,
   type WorkspacePresets,
+  type WorkspaceDesignSource,
+  DESIGNS_PER_DAY,
   NEVER_GENERATED,
   ROOM_PRESETS,
+  protectedKeepItems,
   type WorkspaceRun,
   type WorkspaceStyleList,
   type WorkspaceVastu,
   type CreateTurnResponse,
   type TurnDecisionResponse,
   type TurnPlanPreview,
+  ShopPreferences,
+  type ShopTheLook,
   type WorkspaceTurnList,
   type WorkspaceUses,
   CreateProjectMemoryRequest,
   type ProjectMemoryItem,
   type ProjectMemoryList,
+  roomStateSuggestion,
+  CLIENT_FEATURE,
 } from '@tatva/contracts';
+import { clientHasFeature } from '../../common/request-context';
 import { type DbHandle } from '@tatva/db';
 import { sql as dsql } from 'drizzle-orm';
 import type { TransactionSql } from 'postgres';
@@ -85,6 +96,7 @@ import {
   checkPhotoFlow,
   checkRedesignTools,
   flowBaseOf,
+  withoutJob,
   withoutPhotoTools,
 } from './redesign-tools';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
@@ -106,9 +118,12 @@ import { SettingsService } from '../settings/settings.service';
 import { TaxonomyService } from '../taxonomy/taxonomy.service';
 import { bridgeInstruction } from './bridge-instruction';
 import { PromptAssistService } from './prompt-assist';
+import { WorkspaceSurfaceEditsService } from './workspace-surface-edits.service';
 import { WorkspaceTurnsService, type TurnHooks } from './workspace-turns.service';
 import { addMemory, cleanMemoryText, listMemory, removeMemory } from './project-memory';
 import { rememberKeep, storedPreferences, vastuPanel } from './preferences';
+import { ShopLookService } from './shop-look.service';
+import { IdeasService } from '../ideas/ideas.service';
 import { ConceptProductsService } from './concept-products';
 import { ROOM_OPTION_KEYS, storedRoomOptions, wallGuidance, withBudgetWords } from './room-options';
 import { LOCKS_KEY, dedupeLocks, storedLocks } from './element-locks';
@@ -211,12 +226,33 @@ export const WORKSPACE_COMPILER_VERSION_V15 = 15;
  */
 export const WORKSPACE_PROMPT_VERSION_V16 = 'c16';
 export const WORKSPACE_COMPILER_VERSION_V16 = 16;
+/**
+ * AI-04: compiler 17 (c16 plus the job block: where furniture may stand, and keeping what is
+ * there), used only while `room_redesign c17` is the active prompt row (seed 390 leaves it
+ * inactive; switching the earlier row back on is the undo). With no job it sends exactly what c16
+ * sends. It counts as c15 for the guided photo flows and the redesign tools.
+ */
+export const WORKSPACE_PROMPT_VERSION_V17 = 'c17';
+export const WORKSPACE_COMPILER_VERSION_V17 = 17;
+
+/** AI-04: the furniture a finished reading saw, in words, with the person's corrections applied. */
+export function keptFurniture(reading: WorkspaceReading | null): string[] {
+  if (!reading || reading.status !== 'done' || !reading.v3 || reading.refusal) return [];
+  return applyReadingEdits(reading.v3, reading.edits).furniture.map((f) =>
+    f.category.replace(/-/g, ' '),
+  );
+}
 
 /** The prompt and compiler a new workspace generation records, from the active prompt row. */
 export function workspaceCompiler(activePrompt: string | null): {
   promptVersion: string;
-  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
+  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
 } {
+  if (activePrompt === WORKSPACE_PROMPT_VERSION_V17)
+    return {
+      promptVersion: WORKSPACE_PROMPT_VERSION_V17,
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V17,
+    };
   if (activePrompt === WORKSPACE_PROMPT_VERSION_V16)
     return {
       promptVersion: WORKSPACE_PROMPT_VERSION_V16,
@@ -384,11 +420,20 @@ export class WorkspaceService {
     private readonly scenes: WorkspaceSceneService,
     private readonly conceptProducts: ConceptProductsService,
     private readonly signals: DatasetSignalsService,
+    private readonly surfaceEdits: WorkspaceSurfaceEditsService,
+    private readonly shop: ShopLookService,
+    private readonly ideas: IdeasService,
   ) {}
 
   /** 404 unless `ai_workspace` is on; every route calls it first. */
   assertWorkspaceOn(): Promise<void> {
     return this.features.assertOn('ai_workspace');
+  }
+
+  /** AI-01: the public sample rooms are part of the guided entry. */
+  async assertSamplesOn(): Promise<void> {
+    await this.assertWorkspaceOn();
+    await this.features.assertOn('mvx_ai_designer_entry');
   }
 
   private async own(actor: UserActor, projectId: string): Promise<ProjectRow> {
@@ -476,6 +521,13 @@ export class WorkspaceService {
       }
       await this.homeProjectFor(this.db.db, actor, homeProjectId, false);
     }
+    // AI-01: the guided flow's rules, before any saved room is made.
+    const guided = await this.features.isOn('mvx_ai_designer_entry');
+    if (body.source && !guided)
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.source', rule: 'not_available' }],
+      });
+    const from = body.source ? await this.designSource(actor, body.source) : null;
 
     let setId: string;
     if (body.source_photo_set_id) {
@@ -505,11 +557,15 @@ export class WorkspaceService {
         tx,
         { userId: actor.userId, scope: 'POST /workspace/projects', key, body },
         async () => {
+          if (guided) await this.assertDesignsToday(tx, actor.userId);
           const rows = (await tx.execute(dsql`
             INSERT INTO design_projects (owner_user_id, title, room_type, kind, workspace_settings,
-                                         source_photo_set_id, source_file_id, last_opened_at)
+                                         source_photo_set_id, source_file_id, last_opened_at,
+                                         source_idea_id, attribution, workspace_source)
             VALUES (${actor.userId}, ${title}, ${roomType}::room_type, 'workspace', '{}'::jsonb,
-                    ${setId}, ${sourceFileId}, now())
+                    ${setId}, ${sourceFileId}, now(), ${from?.ideaId ?? null},
+                    ${from?.attribution ? JSON.stringify(from.attribution) : null}::jsonb,
+                    ${body.source ? JSON.stringify(body.source) : null}::jsonb)
             RETURNING id`)) as unknown as { id: string }[];
           const id = rows[0]!.id;
           if (homeProjectId) {
@@ -538,6 +594,60 @@ export class WorkspaceService {
       status: result.status,
       project: await this.payload(actor, await this.own(actor, result.body)),
     };
+  }
+
+  /**
+   * AI-01: checks that the caller may start from this idea or moodboard (404 otherwise), and gives
+   * the idea's maker for the design's existing attribution. Reads only; no picture is copied.
+   */
+  private async designSource(
+    actor: UserActor,
+    source: WorkspaceDesignSource,
+  ): Promise<{ ideaId: string | null; attribution: Record<string, string> | null }> {
+    if (source.kind === 'idea') {
+      const idea = await this.ideas.detail(actor, source.id);
+      return {
+        ideaId: idea.id,
+        attribution: {
+          professional_name: idea.professional.display_name,
+          professional_slug: idea.professional.slug,
+        },
+      };
+    }
+    if (source.kind === 'moodboard') {
+      const [mine] = await this.db.sql<{ id: string }[]>`
+        SELECT id FROM boards
+         WHERE id = ${source.id} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL
+        UNION ALL
+        SELECT id FROM canvas_documents
+         WHERE id = ${source.id} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL`;
+      if (!mine) throw new ApiError('NOT_FOUND');
+    }
+    return { ideaId: null, attribution: null };
+  }
+
+  /** AI-01 (section 8): at most `DESIGNS_PER_DAY` new designs in 24 hours, deleted ones included. */
+  private async assertDesignsToday(
+    tx: Parameters<Parameters<DbHandle['db']['transaction']>[0]>[0],
+    userId: string,
+  ): Promise<void> {
+    // The owner's row lock makes two starts at once count each other.
+    await tx.execute(dsql`SELECT 1 FROM users WHERE id = ${userId} FOR UPDATE`);
+    const [row] = (await tx.execute(dsql`
+      SELECT count(*)::int AS n,
+             ceil(extract(epoch FROM min(created_at) + interval '24 hours' - now()))::int AS wait_s
+        FROM design_projects
+       WHERE owner_user_id = ${userId} AND kind = 'workspace'
+         AND created_at > now() - interval '24 hours'`)) as unknown as {
+      n: number;
+      wait_s: number | null;
+    }[];
+    if (Number(row?.n ?? 0) >= DESIGNS_PER_DAY) {
+      const wait = Math.max(1, Number(row?.wait_s ?? 3600));
+      throw new ApiError('RATE_LIMITED', { retry_after_s: wait }, undefined, {
+        'Retry-After': String(wait),
+      });
+    }
   }
 
   /**
@@ -653,7 +763,7 @@ export class WorkspaceService {
     projectId: string,
     rawBody: unknown,
     /** RR-5 (chat only, server side): what the member asked to keep unchanged in the chat. */
-    opts: { keepList?: string[]; locked?: boolean } = {},
+    opts: { keepList?: string[]; locked?: boolean; key?: string } = {},
   ): Promise<{ run: WorkspaceRun; replayed: boolean }> {
     await this.assertWorkspaceOn();
     const project = await this.own(actor, projectId);
@@ -686,6 +796,16 @@ export class WorkspaceService {
         )
       : null;
     await this.checkDraft(body.settings, body.concepts);
+    // AI-04 FR-9: no run for a photo the reading says is not a room (before anything is spent). The
+    // house front flow photographs a house on purpose, so it is left alone.
+    if (
+      body.settings.photo_flow !== 'exterior_redesign' &&
+      (await this.features.isOn('mvx_ai_modes')) &&
+      (await this.readingOf(actor, project))?.refusal === 'not_a_room'
+    )
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.source_photo_set_id', rule: 'not_a_room' }],
+      });
     if (!project.source_photo_set_id) {
       throw new ApiError('VALIDATION_FAILED', {
         issues: [{ path: '$.source_photo_set_id', rule: 'no_photo' }],
@@ -750,9 +870,23 @@ export class WorkspaceService {
       // AHS-P06.6: the guided flow and its first pass, by the same rule.
       ...(body.settings.photo_flow ? { photo_flow: body.settings.photo_flow } : {}),
       ...(photoPass ? { photo_pass: photoPass } : {}),
+      // AI-04: the job, and the furniture choice of a Redesign job (stripped above while off).
+      ...(body.settings.job ? { job: body.settings.job } : {}),
+      ...(body.settings.job === 'redesign'
+        ? { keep_furniture: body.settings.keep_furniture !== false }
+        : {}),
     };
     // RR-5: the chat keep list rides in the run params (not the spec); an empty list changes nothing.
-    const keepList = cleanKeepList(opts.keepList);
+    // AI-04 "Keep my furniture": the pieces the reading saw (with the person's corrections) join
+    // the keep list, from the server's own reading and never from the request.
+    const furniture =
+      content.keep_furniture === true ? keptFurniture(await this.readingOf(actor, project)) : [];
+    // AI-03 (FR-4): a pooja room's mandir, idols and sacred symbols always join the keep list.
+    const sacred =
+      protectedKeepItems(content.room_type).length && (await this.features.isOn('mvx_ai_looks'))
+        ? protectedKeepItems(content.room_type)
+        : [];
+    const keepList = cleanKeepList([...sacred, ...(opts.keepList ?? []), ...furniture]);
     // A double press with the same settings dedupes; Try again (`regenerate`) is always new. A
     // different keep list is a different request.
     // T2: a locked regenerate is a different request from a plain one (locks and base version).
@@ -763,8 +897,11 @@ export class WorkspaceService {
       : flowBase
         ? { base_version_id: flowBase.versionId }
         : {};
+    // One press is one run: a press sent again with its own key is answered with the run it started.
     const nonce = body.regenerate
-      ? randomUUID()
+      ? opts.key
+        ? createHash('sha256').update(`${projectId}:${opts.key}`).digest('hex')
+        : randomUUID()
       : createHash('sha256')
           .update(
             JSON.stringify(
@@ -912,7 +1049,18 @@ export class WorkspaceService {
   ): Promise<{ edit_id: string; run_id: string; replayed: boolean }> {
     await this.assertWorkspaceOn();
     await this.own(actor, projectId);
-    return this.edits.start(actor, projectId, body);
+    return this.edits.start(actor, projectId, body, { editor: true });
+  }
+
+  /** AI-06: `POST /workspace/projects/:id/surface-edits`: one run, one use for each change. */
+  async startSurfaceEdits(
+    actor: UserActor,
+    projectId: string,
+    body: unknown,
+  ): Promise<SurfaceEditsResponse & { replayed: boolean }> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    return this.surfaceEdits.start(actor, projectId, body);
   }
 
   /** ARD 09: `POST /workspace/projects/:id/segments`. Labels default to the room reading's. */
@@ -1193,11 +1341,27 @@ export class WorkspaceService {
       settings.room_state === undefined &&
       settings.photo_tool === undefined &&
       settings.base_kind === undefined &&
-      settings.photo_flow === undefined
+      settings.photo_flow === undefined &&
+      settings.job === undefined &&
+      settings.keep_furniture === undefined
     )
       return settings;
-    if (await this.features.isOn('ahs_photo_tools')) return settings;
-    return withoutPhotoTools(settings);
+    if (!(await this.features.isOn('ahs_photo_tools'))) return withoutPhotoTools(settings);
+    if (await this.features.isOn('mvx_ai_modes')) return settings;
+    return withoutJob(settings);
+  }
+
+  /**
+   * AI-04: whether the job fields are answered: both switches on, and a client that says it reads
+   * them (`ai_jobs`). Installed builds parse a project, a run and a reading strictly. What may be
+   * stored and sent to the model depends on the switches alone (`photoToolSettings`).
+   */
+  private async answersJobs(): Promise<boolean> {
+    return (
+      clientHasFeature(CLIENT_FEATURE.aiJobs) &&
+      (await this.features.isOn('mvx_ai_modes')) &&
+      (await this.features.isOn('ahs_photo_tools'))
+    );
   }
 
   /** Replaces the draft whole; the project's room type follows the draft's (nearest stored value). */
@@ -1281,6 +1445,8 @@ export class WorkspaceService {
       rows.map((r) => r.id),
     );
     const seedSupported = rows.some((r) => r.seed !== null) ? await this.seedSupported() : false;
+    // AI-04: each run states its own job, from its stored spec (never from today's settings).
+    const jobsOn = await this.answersJobs();
     return rows.map((r) => {
       const progress = json<Record<string, unknown>>(r.progress) ?? {};
       const output = json<Record<string, unknown>>(r.output) ?? {};
@@ -1302,6 +1468,9 @@ export class WorkspaceService {
           : null;
       return {
         run_id: r.id,
+        ...(jobsOn && spec.success && spec.data.job && !spec.data.photo_pass
+          ? { job: spec.data.job }
+          : {}),
         status,
         stage: workspaceRunStage(status, stage.success ? stage.data : undefined, mine.length),
         concept: whole(progress.concept),
@@ -1386,11 +1555,19 @@ export class WorkspaceService {
       segments,
       chatState,
       sceneState,
+      jobsOn,
     ] = await Promise.all([
       this.versions.listFor(actor.userId, row.id),
       // G-12 gap: the history line rides only with the Studio switch (the phone's strict schema).
+      // AI-08: also with the results switch, for a client that says it reads it (`ai_results`).
       this.features
         .isOn('studio_workspace_v2')
+        .then(
+          async (on) =>
+            on ||
+            (clientHasFeature(CLIENT_FEATURE.aiResults) &&
+              (await this.features.isOn('mvx_ai_results'))),
+        )
         .then((on) => (on ? versionMeta(this.db.sql, row.id) : null)),
       // AHS-P06.4: where each picture came from and whether it is out of date, only with the photo
       // tools switch (installed phone apps read the project strictly).
@@ -1416,12 +1593,14 @@ export class WorkspaceService {
       this.edits.segments(actor, row.current_version_id),
       this.turns.state(actor),
       this.scenes.state(),
+      this.answersJobs(),
     ]);
     const sceneProjects = sceneState === 'on' ? await this.scenes.list(actor.userId, row.id) : [];
     const versions = meta ? withMeta(timeline.items, meta) : timeline.items;
     return {
       ...this.summary(row),
-      settings: this.draft(row),
+      // AI-04: stored job fields are not answered while off (older apps read this strictly).
+      settings: jobsOn ? this.draft(row) : withoutJob(this.draft(row)),
       source_photo_set_id: row.source_photo_set_id,
       source_file_id: row.source_file_id,
       versions: sources ? withSource(versions, sources) : versions,
@@ -1592,8 +1771,9 @@ export class WorkspaceService {
     actor: UserActor,
     projectId: string,
     rawBody: unknown,
+    key?: string,
   ): Promise<{ run: WorkspaceRun; replayed: boolean }> {
-    return this.generate(actor, projectId, rawBody, { locked: true });
+    return this.generate(actor, projectId, rawBody, { locked: true, key });
   }
 
   private async locksOf(row: ProjectRow): Promise<WorkspaceLocks> {
@@ -1665,6 +1845,57 @@ export class WorkspaceService {
     outputId: string,
   ): Promise<ConceptSimilarProducts> {
     await this.assertWorkspaceOn();
+    const input = await this.conceptMatchInput(actor, projectId, outputId);
+    const products = await this.conceptProducts.similar(input);
+    return { output_id: outputId, products, price_display: 'not_shown' };
+  }
+
+  /**
+   * AI-09: `GET /workspace/projects/:id/concepts/:outputId/shop-the-look`. 404 while `mvx_ai_shop_look`
+   * or `ai_workspace` is off or for a concept that is not this member's. No model call, no price.
+   */
+  async shopTheLook(
+    actor: UserActor,
+    projectId: string,
+    outputId: string,
+    rawCategory: unknown,
+  ): Promise<ShopTheLook> {
+    await this.assertWorkspaceOn();
+    await this.features.assertOn('mvx_ai_shop_look');
+    const category =
+      rawCategory === undefined || rawCategory === ''
+        ? null
+        : CatalogueCategory.safeParse(rawCategory);
+    if (category && !category.success) throw new ApiError('VALIDATION_FAILED');
+    const input = await this.conceptMatchInput(actor, projectId, outputId);
+    const { matching, items } = await this.conceptProducts.shopItems(
+      input,
+      category ? category.data : null,
+    );
+    await this.shop.logShown(projectId, outputId, items);
+    return { output_id: outputId, matching, items, price_display: 'not_shown' };
+  }
+
+  /** AI-09: the "tell me when makers list more" choice; 404 while the switch is off. */
+  async shopPreferences(actor: UserActor, rawBody?: unknown): Promise<ShopPreferences> {
+    await this.assertWorkspaceOn();
+    await this.features.assertOn('mvx_ai_shop_look');
+    if (rawBody === undefined) return this.shop.preferences(actor.userId);
+    const body = ShopPreferences.safeParse(rawBody);
+    if (!body.success) throw new ApiError('VALIDATION_FAILED');
+    return this.shop.savePreferences(actor.userId, body.data);
+  }
+
+  /** The concept's room, direction and style, read from what the run stored (404 for another's). */
+  private async conceptMatchInput(
+    actor: UserActor,
+    projectId: string,
+    outputId: string,
+  ): Promise<{
+    room: RoomType | null;
+    direction: ConceptDirection | null;
+    styleSlug: string | null;
+  }> {
     const row = await this.own(actor, projectId);
     const [o] = await this.db.sql<{ variant_index: number; spec: unknown }[]>`
       SELECT o.variant_index, s.spec
@@ -1684,12 +1915,7 @@ export class WorkspaceService {
       roomType === 'auto'
         ? await this.roomGuess(row, await this.readingOf(actor, row).catch(() => null))
         : toRoomType(roomType);
-    const products = await this.conceptProducts.similar({
-      room,
-      direction,
-      styleSlug: spec?.style_slug ?? null,
-    });
-    return { output_id: outputId, products, price_display: 'not_shown' };
+    return { room, direction, styleSlug: spec?.style_slug ?? null };
   }
 
   /**
@@ -1752,7 +1978,12 @@ export class WorkspaceService {
     return activePrompt !== null && r.prompt_version !== activePrompt;
   }
 
-  private toReading(r: ReadingRow, activePrompt: string | null): WorkspaceReading {
+  private toReading(
+    r: ReadingRow,
+    activePrompt: string | null,
+    /** AI-04: also answer what the room is now (both job switches on). */
+    suggest = false,
+  ): WorkspaceReading {
     const output = json<Record<string, unknown>>(r.output) ?? {};
     const progress = json<Record<string, unknown>>(r.progress) ?? {};
     const analysis = RoomReadingV3.safeParse(json(r.analysis));
@@ -1779,6 +2010,10 @@ export class WorkspaceService {
       v3,
       findings: details.success ? details.data : null,
       edits: savedEdits,
+      // AI-04: from the stored reading alone; it never starts or repeats one.
+      ...(suggest && status === 'done' && !refusal
+        ? (roomStateSuggestion(v3, savedEdits) ?? {})
+        : {}),
       summary: status === 'done' && v3 && !refusal ? summariseRoomReading(v3, savedEdits) : [],
       provenance: provenance.success ? provenance.data : null,
       refusal,
@@ -1795,7 +2030,7 @@ export class WorkspaceService {
       this.readingRow(actor, runId),
       this.activeReadingPrompt(),
     ]);
-    return r ? this.toReading(r, active) : null;
+    return r ? this.toReading(r, active, await this.answersJobs()) : null;
   }
 
   /**

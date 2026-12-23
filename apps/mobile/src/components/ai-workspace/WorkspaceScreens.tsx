@@ -19,6 +19,7 @@ import {
   type WorkspaceSettings,
   type WorkspaceUses,
   type AiRunOutput,
+  jobCaption,
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import * as Haptics from 'expo-haptics';
@@ -75,10 +76,12 @@ import { WORKSPACE_SAMPLES } from './samples';
 import { ReadingPanel } from './ReadingPanel';
 import { ReferenceSection } from './ReferenceSlots';
 import { useRegionEdit } from './RegionEdit';
+import { useSurfaceEdit } from './SurfaceEdit';
 import { ResultActionRow } from './ResultActions';
 import { ResultsRefine } from './ResultsRefine';
 import { proposalCost } from './proposal';
 import { SendToBoardSheet } from './SendToBoardSheet';
+import { ShopTheLookSheet } from './ShopTheLook';
 import { DesignDetailsSheet } from './DesignDetails';
 import { DesignStatusChip, useDesignStatuses } from './DesignStatusChip';
 import { SettingsPanel, type ImproveFn } from './SettingsPanel';
@@ -598,6 +601,15 @@ export function WorkspaceProjectRoute({ projectId }: { projectId: string | undef
   return <WorkspaceProjectScreen key={projectId} projectId={projectId} />;
 }
 
+/** AI-09: the concept's picture for the shop sheet, with the objects found in it when there are any. */
+function shopPicture(p: WorkspaceProject, outputId: string) {
+  const c = p.runs.flatMap((r) => r.concepts).find((x) => x.output_id === outputId);
+  if (!c?.file_id) return null;
+  const s = p.segments;
+  const found = s?.state === 'ready' && c.version_id && s.version_id === c.version_id;
+  return { outputId, fileId: c.file_id, segments: found ? s.items : [] };
+}
+
 export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const offline = useIsOffline();
   const features = useFeatures();
@@ -608,6 +620,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [looking, setLooking] = useState(false);
   const [lookFailed, setLookFailed] = useState(false);
   const lookPress = useRef<string | null>(null);
+  // AI-08: the press whose answer was lost, with its picture: trying again sends the same key, so
+  // the server answers the run it already started and nothing is counted twice.
+  const lookLost = useRef<{ versionId: string; press: string } | null>(null);
   // AI-10: the room design allowance for the footer line while `mvx_ai_allowance` is on.
   const allowanceState = useAiAllowance(featureOn(features, 'mvx_ai_allowance'));
   const allowanceLoad = allowanceState.load;
@@ -648,6 +663,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [title, setTitle] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
   const [watched, setWatched] = useState<string[]>([]);
+  /** The key of a press whose answer was lost, and the newest run on the screen when it was made. */
+  const lostPress = useRef<{ key: string; seen: string | null } | null>(null);
+  /** The same for "Keep parts", which is a different request. */
+  const lostKeep = useRef<{ key: string; seen: string | null } | null>(null);
   const [openedRunning, setOpenedRunning] = useState<string | null | undefined>(undefined);
   // ARD 10: the sheet's tab (Settings or Chat) and the full version history sheet. RR-5: until the
   // member picks a tab, the sheet opens on Chat once there is a result and chat is on.
@@ -655,6 +674,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   // AIA-5: the concept whose "Design details" sheet is open (its output id), else null.
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
+  // AI-09: the concept whose "Shop the look" sheet is open.
+  const [shopFor, setShopFor] = useState<string | null>(null);
   // 052: what is wrong with one Tatva AI picture, and what was already said about each.
   const [problemFor, setProblemFor] = useState<{ runId: string; outputId: string } | null>(null);
   const [problems, setProblems] = useState<Record<string, AiRunOutput>>({});
@@ -715,6 +736,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     (signal: AbortSignal) => workspaceApi.conceptReport(projectId, detailsFor ?? '', { signal }),
     [projectId, detailsFor],
   );
+  const loadShop = useCallback(
+    (signal: AbortSignal) => workspaceApi.shopTheLook(projectId, shopFor ?? '', { signal }),
+    [projectId, shopFor],
+  );
   // RR-7: the concept's similar real products (the section shows only when there are some).
   const loadSimilar = useCallback(
     (signal: AbortSignal) => workspaceApi.conceptProducts(projectId, detailsFor ?? '', { signal }),
@@ -739,6 +764,17 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     reloadAi: ai.reload,
     onCompare: () => setCompare(true),
     photoTools: photoToolsOn(features),
+  });
+  // AI-06: "Surfaces and light" on the picture shown.
+  const surfaceEdit = useSurfaceEdit({
+    ws,
+    online: !offline && ws.cachedAt === null,
+    withConsent: ai.withConsent,
+    askConsent: ai.askConsent,
+    reloadAi: ai.reload,
+    onCompare: setCompare,
+    styleSlug: styleLoad.items.find((x) => x.id === ws.project?.settings.style_id)?.slug ?? null,
+    editsLeft: allowanceOf('room_edit'),
   });
   // RR-5: the chat's state lives here, so the thread sits in the sheet and the composer in its
   // pinned footer (visible at peek height).
@@ -869,7 +905,12 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       photoFlow,
       flowStep,
     );
-    const r = await ws.generate(body, uuidV4());
+    // A press whose answer was lost keeps its key, so pressing again gets the same run and never pays
+    // for a second one; once a newer run is on the screen, a press is a new press.
+    const seen = newest?.run_id ?? null;
+    const key = lostPress.current?.seen === seen ? lostPress.current.key : uuidV4();
+    const r = await ws.generate(body, key);
+    lostPress.current = !r.ok && (r.status === 0 || r.status >= 500) ? { key, seen } : null;
     setSending(false);
     if (r.ok) {
       if (body.photo_pass) setFirstPassRun(r.data.run_id);
@@ -894,6 +935,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const sel = resolveSelection(p, ws.selected);
   const sharingOn = featureState(features, 'sharing') === 'on';
   const exportsOn = featureState(features, 'design_exports') === 'on';
+  const shopOn = featureState(features, 'mvx_ai_shop_look') === 'on';
   const conceptSelected = sel.kind === 'concept' ? sel : null;
   const shownVersion = sel.kind === 'version' ? sel.version : null;
   // AHS-P08.5: the photo tools on the phone (only while `ahs_photo_tools` is on): Continue from
@@ -928,6 +970,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   // The chat's own question to mark a part works on the picture on screen, a concept included.
   const markTarget = continueBase ?? editTarget;
   const editPieces = edit.pieces(p);
+  const surfacesOn = featureOn(features, 'mvx_ai_surfaces') && p.edits_state !== 'off';
+  const surfacePieces = surfaceEdit.pieces(p);
   // ARD 10: the Chat tab, only while `chat_state` is on or not set up (absent or off: no tab).
   const chatShown = p.chat_state === 'on' || p.chat_state === 'not_set_up';
   // RR-5: chat first once there is a result (only while chat is on; otherwise Settings first).
@@ -1074,7 +1118,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       regenerate: true,
       budgetBand: room.bandForRequest,
     });
-    const r = await ws.generateKeeping(body, uuidV4());
+    const seen = newest?.run_id ?? null;
+    const key = lostKeep.current?.seen === seen ? lostKeep.current.key : uuidV4();
+    const r = await ws.generateKeeping(body, key);
+    lostKeep.current = !r.ok && (r.status === 0 || r.status >= 500) ? { key, seen } : null;
     setSending(false);
     if (r.ok) {
       setCompare(false);
@@ -1172,12 +1219,17 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             ai.withConsent(() => {
               // One press at a time, whatever the taps: the ref is set before any await.
               if (lookPress.current !== null) return;
-              const press = uuidV4();
+              const press =
+                lookLost.current?.versionId === lookVersion.id ? lookLost.current.press : uuidV4();
               lookPress.current = press;
               setLooking(true);
               setLookFailed(false);
               void workspaceApi.variations(p.id, lookVersion.id, press).then((r) => {
                 lookPress.current = null;
+                lookLost.current =
+                  !r.ok && (r.status === 0 || r.status >= 500)
+                    ? { versionId: lookVersion.id, press }
+                    : null;
                 setLooking(false);
                 if (r.ok) ws.reload();
                 else setLookFailed(true);
@@ -1192,7 +1244,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       ? proposalCost('edit', allowanceOf('room_edit'), p.edit_uses.remaining ?? null)
       : proposalCost('generate', roomAllowance, p.uses.remaining ?? null);
   const resultRow = (controls: { openFull: () => void }) =>
-    editPieces.open ? null : (
+    editPieces.open || surfacePieces.open ? null : (
       <>
         <ResultActionRow
           actions={actions}
@@ -1201,6 +1253,18 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           saving={keeping}
           moreLike={{ disabled: gen.disabled, line: gen.line }}
           edit={editEntry}
+          surfaces={
+            surfacesOn && continueBase && sel.image?.ai
+              ? {
+                  disabled: readOnly || review === 'held',
+                  onOpen: () => {
+                    setCompare(false);
+                    surfaceEdit.start(continueBase);
+                    controls.openFull();
+                  },
+                }
+              : undefined
+          }
           onSave={() => {
             if (target?.outputId) void keep(target.outputId);
           }}
@@ -1259,7 +1323,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           findPros={
             targetVersion?.made_with_ai && featureOn(features, 'mvx_look_search')
               ? () =>
-                  router.push({ pathname: '/discover/look', params: { concept: targetVersion.id } })
+                  router.push({
+                    pathname: '/discover/look',
+                    params: { concept: targetVersion.id, picture: targetVersion.file_id },
+                  })
               : undefined
           }
           problem={
@@ -1268,6 +1335,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   sent: target.outputId in problems,
                   onOpen: () => setProblemFor({ runId: targetRun, outputId: target.outputId! }),
                 }
+              : undefined
+          }
+          shop={
+            shopOn && sel.image?.ai && target?.outputId
+              ? { onOpen: () => setShopFor(target.outputId) }
               : undefined
           }
           board={
@@ -1373,10 +1445,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           />
         }
         canvas={
-          editPieces.open ? (
+          editPieces.open || surfacePieces.canvas ? (
             <>
               <HoldPageStill />
-              {editPieces.canvas}
+              {surfacePieces.canvas ?? editPieces.canvas}
             </>
           ) : (
             <DesignCanvas
@@ -1387,7 +1459,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               photo={
                 photoTools ? { beforeIsOriginal: !parentVersion, onSwipe: swipeIdea } : undefined
               }
-              overlay={editPieces.overlay ?? overlay}
+              overlay={surfacePieces.overlay ?? editPieces.overlay ?? overlay}
               empty={
                 <WsText variant="small" tone="secondary">
                   {t('ws.canvas.empty_body')}
@@ -1496,7 +1568,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           </>
         }
         settings={({ openFull, rest }) =>
-          editPieces.open ? (
+          surfacePieces.open ? (
+            surfacePieces.settings()
+          ) : editPieces.open ? (
             editPieces.settings(openFull)
           ) : (
             <>
@@ -1623,6 +1697,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   ) : null}
                   {conceptSelected ? (
                     <>
+                      {jobCaption(conceptSelected.run.job) ? (
+                        <WsText variant="small" tone="secondary" testID="ws-job-caption">
+                          {jobCaption(conceptSelected.run.job)}
+                        </WsText>
+                      ) : null}
                       <DesignStatusChip status={statuses.get(conceptSelected.concept.output_id)} />
                       <DesignChanges
                         outputId={conceptSelected.outputId}
@@ -1724,7 +1803,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           )
         }
         generate={({ openFull, rest }) =>
-          editPieces.open ? (
+          surfacePieces.open ? (
+            surfacePieces.footer
+          ) : editPieces.open ? (
             editPieces.footer
           ) : chatFooter ? (
             <ChatComposer
@@ -1758,8 +1839,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             />
           )
         }
-        footerAvoidsKeyboard={chatFooter && !editPieces.open}
-        sheetFollowsEnd={chatFooter}
+        footerAvoidsKeyboard={chatFooter && !editPieces.open && !surfacePieces.open}
+        sheetFollowsEnd={chatFooter && !surfacePieces.open}
       />
       {sharingOn ? (
         <RedesignShareSheet
@@ -1790,6 +1871,20 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               label: t('ws.board.see'),
               onPress: () => router.push({ pathname: '/boards/[id]', params: { id: b.id } }),
             });
+          }}
+        />
+      ) : null}
+      {shopFor ? (
+        <ShopTheLookSheet
+          key={shopFor}
+          load={loadShop}
+          cacheKey={`shop:${projectId}:${shopFor}`}
+          picture={shopPicture(p, shopFor)}
+          onClose={() => setShopFor(null)}
+          onOpenProduct={(id) => {
+            // Close the sheet first so the product page never opens under a modal.
+            setShopFor(null);
+            router.push({ pathname: '/products/[id]', params: { id } });
           }}
         />
       ) : null}
@@ -1871,6 +1966,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           restore={ws.restore}
           branch={ws.branch}
           rename={ws.rename}
+          {...(resultsOn ? { results: { runs: p.runs, keep: ws.keep } } : {})}
         />
       </BottomSheet>
       {keepFor ? (
@@ -1922,9 +2018,12 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
       const cpt = outputId ? made.find((x) => x.output_id === outputId) : made[0];
       if (cpt?.file_id) {
         const n = run.concepts.indexOf(cpt) + 1;
-        const label = cpt.concept_label
+        const named = cpt.concept_label
           ? t('ws.concepts.item_named', { n, name: cpt.concept_label })
           : t('ws.concepts.item', { n });
+        // AI-04: the result says which job made it.
+        const caption = jobCaption(run.job);
+        const label = caption ? `${named}, ${caption}` : named;
         return {
           kind: 'concept',
           image: { fileId: cpt.file_id, label: `${label}. ${t('ws.canvas.ai_mark')}`, ai: true },

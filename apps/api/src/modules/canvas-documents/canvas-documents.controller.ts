@@ -13,10 +13,12 @@ import {
   Res,
 } from '@nestjs/common';
 import {
+  CanvasCandidateSource,
   CanvasDocumentCreate,
   CanvasDocumentPatch,
   CanvasImport,
   CanvasFileVariant,
+  CanvasImportSearch,
   CanvasImportTab,
   CanvasOpBatch,
   CanvasPasteBody,
@@ -28,6 +30,7 @@ import {
   type MoodboardProductList,
   type MoodboardFromBoardResult,
   type MoodboardList,
+  type MoodboardPalette,
   type CanvasImportList,
   type CanvasDocument,
   type CanvasDocumentFull,
@@ -45,6 +48,7 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { BoardConvertService } from './board-convert.service';
 import { CanvasDocumentsService } from './canvas-documents.service';
 import { CanvasNotesService } from './canvas-notes.service';
+import { CanvasPaletteService } from './canvas-palette.service';
 import { CanvasProductsService } from './canvas-products.service';
 import { CanvasPasteService } from './canvas-paste.service';
 
@@ -57,6 +61,8 @@ const L_OPS = { id: 'canvas.ops', limit: 120, windowS: 60, key: 'user' } as cons
 const L_IMPORT = { id: 'canvas.import', limit: 60, windowS: 60, key: 'user' } as const;
 /** G-14: a board can show a few hundred pictures; 1200 reads a minute (a target). */
 const L_FILE = { id: 'canvas.file', limit: 1200, windowS: 60, key: 'user' } as const;
+/** MB-05: palette reads, 60 an hour (the prompt's target). */
+const L_PALETTE = { id: 'canvas.palette', limit: 60, windowS: 3600, key: 'user' } as const;
 
 /**
  * G-13 (API_PLAN section 5): Creative Canvas documents, beside the unrelated `GET /canvas/feed`
@@ -72,6 +78,7 @@ export class CanvasDocumentsController {
     private readonly notes: CanvasNotesService,
     private readonly products: CanvasProductsService,
     private readonly boards: BoardConvertService,
+    private readonly palettes: CanvasPaletteService,
   ) {}
 
   /** MB-01: `include=boards` adds `board_stubs` (with `mvx_moodboard_entry` on); without it, unchanged. */
@@ -186,6 +193,19 @@ export class CanvasDocumentsController {
     return this.notes.summary(actor, id);
   }
 
+  /** MB-05: up to five colours of one picture on the moodboard, measured by code. */
+  @Post(':id/elements/:elementId/palette')
+  @Access(MEMBER_WRITE)
+  @RateLimit(L_PALETTE)
+  @HttpCode(200)
+  palette(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('elementId', uuid) elementId: string,
+  ): Promise<MoodboardPalette> {
+    return this.palettes.extract(actor, id, elementId);
+  }
+
   /** MB-06: the real products on a moodboard, with honest size and status labels; no price. */
   @Get(':id/products')
   @Access(MEMBER_READ)
@@ -230,8 +250,25 @@ export class CanvasDocumentsController {
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
     @Query('tab', new ZodPipe(CanvasImportTab)) tab: CanvasImportTab,
+    @Query('q', new ZodPipe(CanvasImportSearch)) q: string | undefined,
   ): Promise<CanvasImportList> {
-    return this.docs.importCandidates(actor, id, tab);
+    return this.docs.importCandidates(actor, id, tab, q);
+  }
+
+  /** MB-03: the small picture of one candidate, under the rights an import of it would need. */
+  @Get(':id/import-candidates/:source/:itemId/thumb')
+  @Access(MEMBER_READ)
+  @RateLimit(L_FILE)
+  async candidateThumb(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('source', new ZodPipe(CanvasCandidateSource)) source: CanvasCandidateSource,
+    @Param('itemId', uuid) itemId: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const url = await this.docs.candidateThumb(actor, id, source, itemId);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.redirect(302, url);
   }
 
   /** G-14: a picture on the document, for any viewer; rights re-checked on every read (302 to a short link). */

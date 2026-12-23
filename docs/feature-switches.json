@@ -1285,6 +1285,70 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_brief",
+      "title": "Moodboard starting brief and starter templates",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_editing",
+      "title": "Moodboard editing aids on the phone",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_imports",
+      "title": "Moodboard Add sheet on the phone",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_palette",
+      "title": "Moodboard palette from a photo",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_modes",
+      "title": "Furnish an empty room or redesign what is there",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_surfaces",
+      "title": "Walls, floor and light in Redesign my room",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_shop_look",
+      "title": "Tatva AI: Shop the look",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_cutout",
+      "title": "Cut a picture out of its background",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

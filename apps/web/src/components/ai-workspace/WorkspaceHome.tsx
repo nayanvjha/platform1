@@ -64,10 +64,11 @@ function Samples() {
   );
 }
 
-export function GuestHome() {
+export function GuestHome({ designer = null }: { designer?: ReactNode }) {
   return (
     <div className={styles.home} data-tatva-theme="workspace">
       <Header guest />
+      {designer}
       <section className={styles.panel} aria-labelledby="ws-guest">
         <h2 id="ws-guest" className="t-title-3">
           {t('ws.home.guest_title')}
@@ -90,10 +91,13 @@ type Load =
   | { k: 'ready'; items: WorkspaceProjectSummary[]; next: string | null };
 
 export function WorkspaceHome({
+  designer = null,
   idea = null,
   start = null,
   dashboard = false,
 }: {
+  /** AI-01: "Redesign my room" and "Resume your redesign", first on the page while it is on. */
+  designer?: ReactNode;
   idea?: ReactNode;
   /** AI3-14: "Start a design" (the Studio layout), above the idea starts. */
   start?: ReactNode;
@@ -159,6 +163,7 @@ export function WorkspaceHome({
           pictures={load.k === 'ready' ? load.items : load.k === 'failed' ? [] : null}
         />
       ) : null}
+      {designer}
       {start}
       {idea}
       <section className={styles.dialogFields} aria-labelledby="ws-recent">

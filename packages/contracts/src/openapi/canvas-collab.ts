@@ -8,6 +8,7 @@ import {
   CanvasShareCreate,
   CanvasShareCreated,
   CanvasShareList,
+  CanvasShareState,
   CanvasThread,
   CanvasThreadCreate,
   CanvasThreadList,
@@ -217,6 +218,19 @@ export function registerCanvasCollab(
     security,
     request: { params: one },
     responses: { 200: ok('Export', exp), 404: missing },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/share-state',
+    operationId: 'canvasShareState',
+    summary: 'What the Share sheet needs: role, live links, own photos (MB-09)',
+    tags,
+    security,
+    request: { params: one },
+    responses: {
+      200: ok('Share state', registry.register('CanvasShareState', CanvasShareState)),
+      404: error('FEATURE_OFF, NOT_FOUND'),
+    },
   });
   registry.registerPath({
     method: 'get',

@@ -48,6 +48,8 @@ import { registerProjects } from './projects';
 import { registerImageEngine } from './image-engine';
 import { registerCanvasCollab } from './canvas-collab';
 import { registerCanvasDocuments } from './canvas-documents';
+import { registerCanvasAccess } from './canvas-access';
+import { registerCanvasCutout } from './canvas-cutout';
 import { registerCanvasTemplates } from './canvas-templates';
 import { registerVisualSearch } from './visual-search';
 
@@ -244,6 +246,8 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerImageEngine(registry, { error, requestIdHeader });
   registerCanvasDocuments(registry, { error, requestIdHeader });
   registerCanvasTemplates(registry, { error, requestIdHeader });
+  registerCanvasAccess(registry, { error, requestIdHeader });
+  registerCanvasCutout(registry, { error, requestIdHeader });
   registerCanvasCollab(registry, { error, requestIdHeader });
   registerWorkspaceSpatial(registry, { error, requestIdHeader });
   registerDesignAssets(registry, { error, requestIdHeader });

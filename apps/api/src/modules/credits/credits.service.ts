@@ -90,10 +90,16 @@ export class CreditsService {
    * balance is below the price, and return the price to store on the run (null when credits are off
    * or the capability is free). A starter grant, when the setting has one, is given once here.
    */
-  async checkForRun(t: PgTx, userId: string, capability: AiCapability): Promise<number | null> {
+  async checkForRun(
+    t: PgTx,
+    userId: string,
+    capability: AiCapability,
+    /** AI-06: a run that counts several uses costs that many times the price. */
+    uses = 1,
+  ): Promise<number | null> {
     const tx = q(t);
     if (!(await this.enabled())) return null;
-    const price = await this.priceOf(capability, tx);
+    const price = (await this.priceOf(capability, tx)) * uses;
     if (price === 0) return null;
     await tx`INSERT INTO credit_accounts (user_id) VALUES (${userId}) ON CONFLICT (user_id) DO NOTHING`;
     const [acct] = await tx<{ balance: number }[]>`

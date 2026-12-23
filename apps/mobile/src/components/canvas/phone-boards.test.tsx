@@ -386,7 +386,7 @@ describe('Fill from board', () => {
   it('a canvas with no places leads to the templates, in the same project', async () => {
     await open([el(11)]);
     fireEvent.press(screen.getByLabelText('Templates'));
-    expect(screen.getByText(/This canvas has no places to fill/)).toBeTruthy();
+    expect(screen.getByText(/This moodboard has no places to fill/)).toBeTruthy();
     await act(async () => Promise.resolve());
     fireEvent.press(screen.getByLabelText('Browse all templates'));
     expect(router.push).toHaveBeenCalledWith({
@@ -570,7 +570,7 @@ describe('the template gallery', () => {
   it('offers no way to use one outside a home project, and says so when none exist', async () => {
     render(<TemplatesScreen projectId={null} />);
     fireEvent.press(await screen.findByLabelText(/^Quiet living room/));
-    await screen.findByText(/from a canvas in a home project/);
+    await screen.findByText(/from a moodboard in a home project/);
     expect(screen.queryByLabelText('Use this template')).toBeNull();
     screen.unmount();
     mockApi.templates.mockResolvedValue({ data: [] });
@@ -613,10 +613,14 @@ describe('sheets beside the canvas on a tablet', () => {
     mockWidth = 1024;
     await open([el(11, { w: 1000, h: 100 })]);
     const scale = () => {
-      const parent = screen.getByTestId(`el-${id(11)}`).parent!.parent!.parent!.parent!;
-      const t = (StyleSheet.flatten(parent.props.style as object) as { transform?: object[] })
-        .transform;
-      return (t?.find((x) => 'scale' in x) as { scale: number } | undefined)?.scale;
+      // The page's own view: the nearest one round the item that is zoomed.
+      for (let n = screen.getByTestId(`el-${id(11)}`).parent; n; n = n.parent) {
+        const style = StyleSheet.flatten(n.props.style as object) as
+          { transform?: object[] } | undefined;
+        const t = style?.transform?.find((x) => 'scale' in x) as { scale: number } | undefined;
+        if (t) return t.scale;
+      }
+      return undefined;
     };
     const wide = scale();
     openPanel('Layers');

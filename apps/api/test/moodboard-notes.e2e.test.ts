@@ -27,14 +27,15 @@ async function place(
   y: number,
   props: Record<string, unknown>,
   extra = '',
+  parent: string | null = null,
 ) {
   const id = randomUUID();
   await h.db.sql`
     INSERT INTO canvas_elements (id, document_id, type, z, x, y, w, h, rotation, props, locked,
-      field_versions, created_by, hidden, deleted_at)
+      field_versions, created_by, hidden, deleted_at, parent_id)
     VALUES (${id}, ${doc}, ${type}, 1, ${x}, ${y}, 100, 100, 0, ${JSON.stringify(props)}::jsonb,
       false, '{}'::jsonb, ${owner.userId}, ${extra === 'hidden'},
-      ${extra === 'deleted' ? new Date().toISOString() : null})`;
+      ${extra === 'deleted' ? new Date().toISOString() : null}, ${parent})`;
   return id;
 }
 async function thread(
@@ -110,6 +111,44 @@ describe('notes for the professional', () => {
     expect(
       await h.db.sql`SELECT count(*)::int AS n FROM canvas_elements WHERE document_id = ${doc}`,
     ).toEqual(before);
+  });
+
+  it('ten open threads read top to bottom by where they are on the moodboard, not inside their page', async () => {
+    await h.db.sql`DELETE FROM canvas_threads WHERE document_id = ${doc}`;
+    await h.db.sql`UPDATE canvas_elements SET deleted_at = now() WHERE document_id = ${doc}`;
+    // The lower page comes first in the table, and its items have the smaller numbers of their own.
+    const low = await place('frame', 0, 2000, { name: 'Bedroom' });
+    const high = await place('frame', 0, 0, { name: 'Living' });
+    for (let i = 4; i >= 0; i -= 1) {
+      const b = await place('product', 0, i * 10, { name: `Low ${i}` }, '', low);
+      const a = await place('product', 0, 500 + i * 10, { name: `High ${i}` }, '', high);
+      await thread(b, 0, 0, `b${i}`);
+      await thread(a, 0, 0, `a${i}`);
+    }
+    const body = MoodboardNotesSummary.parse((await ask(owner.token).expect(200)).body);
+    expect(body.lines.map((l) => l.text)).toEqual([
+      ...[0, 1, 2, 3, 4].map((i) => `a${i}`),
+      ...[0, 1, 2, 3, 4].map((i) => `b${i}`),
+    ]);
+    expect(body.lines[0]!.line).toBe('High 0: a0');
+  });
+
+  it('a note with a line to an item is named after the item, and a picture by where it came from', async () => {
+    await h.db.sql`DELETE FROM canvas_threads WHERE document_id = ${doc}`;
+    await h.db.sql`UPDATE canvas_elements SET deleted_at = now() WHERE document_id = ${doc}`;
+    const pic = await place('image', 40, 90, {
+      source: { kind: 'board_item', id: 'x', title: 'Oak shelf' },
+    });
+    const group = await place('group', 300, 0, { callout_for: pic });
+    await place('text', 0, 0, { text: 'Match this grain' }, '', group);
+    await place('text', 0, 900, { text: 'Plain words are not a note' });
+    const body = MoodboardNotesSummary.parse((await ask(owner.token).expect(200)).body);
+    expect(body.lines).toHaveLength(1);
+    expect(body.lines[0]).toMatchObject({
+      kind: 'note',
+      line: 'Oak shelf: Match this grain',
+      element_id: pic,
+    });
   });
 
   it('a stranger gets 404 and off is 404 FEATURE_OFF', async () => {

@@ -1,3 +1,4 @@
+import { designerOn } from '@/components/ai-workspace/designer-model';
 import type { IconName } from '@tatva/icons';
 import { Icon } from '@tatva/icons/native';
 import { router, type Href } from 'expo-router';
@@ -59,7 +60,8 @@ export function ProjectStart({
       key: 'picture',
       label: START_COPY.picture,
       icon: 'ai',
-      href: workspace ? '/ai/workspace' : '/ai/room-photo',
+      // AI-01: the guided room designer when it is on.
+      href: designerOn(features) ? '/ai/designer' : workspace ? '/ai/workspace' : '/ai/room-photo',
     },
     {
       key: 'plan',

@@ -37,7 +37,11 @@ export const IDEA_COPY = {
   madeWith: 'Made with Tatva AI',
   keep: 'Keep',
   kept: 'Kept in My Tatva AI designs',
-  keepNote: 'Pictures you do not keep are deleted after 30 days.',
+  /** AI-08: the days come from the server's setting; without them no number is said. */
+  keepNote: (days: number | undefined) =>
+    days
+      ? `Pictures you do not keep are deleted after ${days} ${days === 1 ? 'day' : 'days'}.`
+      : 'Pictures you do not keep are deleted after a while.',
   save: 'Save to a moodboard',
   saved: (board: string) => `Saved to ${board}.`,
   openBoard: 'Open the moodboard',

@@ -2031,3 +2031,213 @@ span.readingChip {
   opacity: 0.4;
   filter: grayscale(1);
 }
+
+/* ---------- AI-06: Surfaces and light ---------- */
+.surfaceSwatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-12);
+}
+
+.surfaceSwatch {
+  display: grid;
+  place-items: center;
+  width: var(--tv-space-48);
+  height: var(--tv-space-48);
+  padding: 0;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-tile);
+  cursor: pointer;
+}
+
+.surfaceSwatch[aria-pressed='true'] {
+  outline: var(--tv-border-width-focus) solid var(--tv-text-primary);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.surfaceSwatch:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.surfaceCheck {
+  padding: 0 var(--tv-space-4);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+}
+
+.surfacePair {
+  display: grid;
+  justify-items: center;
+  gap: var(--tv-space-4);
+  margin: 0;
+}
+
+.surfacePair .surfaceSwatch {
+  cursor: default;
+}
+
+/* ---------- AI-09: Shop the look ---------- */
+.shopPicture {
+  display: block;
+  width: 100%;
+  border-radius: var(--tv-radius-img);
+  cursor: pointer;
+}
+
+.shopProduct {
+  display: grid;
+  gap: var(--tv-space-8);
+}
+
+.shopActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+
+/* ---------- AI-01: the five guided steps ---------- */
+.designerTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-12);
+}
+
+.designerSteps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+
+.designerSteps li {
+  padding-top: var(--tv-space-8);
+  border-top: var(--tv-border-width-focus) solid var(--tv-border-subtle);
+}
+
+.designerSteps li[data-on] {
+  border-top-color: var(--tv-text-primary);
+  color: var(--tv-text-primary);
+}
+
+.designerBody {
+  display: grid;
+  gap: var(--tv-space-32);
+  align-items: start;
+}
+
+.designerBody h1:focus {
+  outline: none;
+}
+
+.designerPicture {
+  width: 100%;
+  max-height: 70vh;
+  border-radius: var(--tv-radius-card);
+  object-fit: contain;
+}
+
+.designerFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-12);
+  padding-top: var(--tv-space-16);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.designerSummary {
+  display: grid;
+  margin: 0;
+}
+
+.designerSummary > div {
+  display: grid;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-12) 0;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.designerSummary dt {
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+
+.designerSummary dd {
+  margin: 0;
+}
+
+@media (min-width: 1024px) {
+  .designerBody[data-picture] {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .designerPicture {
+    position: sticky;
+    top: var(--tv-space-32);
+  }
+}
+
+/* AI-03: the looks. The strip shows a look's own palette. */
+.lookGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--tv-space-12);
+}
+
+.lookCard {
+  display: grid;
+  align-content: start;
+  gap: var(--tv-space-8);
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lookCard:hover {
+  background: var(--tv-action-tertiary-bg-hover);
+}
+
+.lookCard:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.lookCard[data-on] {
+  border-color: var(--tv-color-ws-gold-deep);
+  box-shadow: inset 0 0 0 var(--tv-border-width-focus) var(--tv-color-ws-gold-deep);
+}
+
+.lookStrip {
+  display: flex;
+  height: var(--tv-space-32);
+  overflow: hidden;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-ctl);
+}
+
+.lookStrip > span {
+  flex: 1;
+}
+
+.lookName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+  font-weight: 600;
+}

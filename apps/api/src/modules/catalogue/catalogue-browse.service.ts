@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   CATALOGUE_BROWSE_PAGE_SIZE,
   CATALOGUE_CATEGORY_LABEL,
+  CATALOGUE_ROOM_SHORTCUTS,
   CATALOGUE_COLOUR_LABEL,
   CATALOGUE_MATERIAL_LABEL,
   CATALOGUE_PAIRS,
@@ -220,6 +221,10 @@ export class CatalogueBrowseService {
   private filters(q: CatalogueBrowseQuery): SQL[] {
     const where: SQL[] = [this.visible()];
     if (q.category) where.push(sql`p.category = ${q.category}`);
+    if (q.fits_room) {
+      const room = CATALOGUE_ROOM_SHORTCUTS.find((r) => r.id === q.fits_room);
+      where.push(sql`p.category = ANY(${pgArray([...(room?.categories ?? [])], 'text')})`);
+    }
     if (q.brand) where.push(sql`m.slug = ${q.brand}`);
     if (q.material) where.push(sql`${q.material} = ANY(p.materials)`);
     if (q.colour) where.push(sql`${q.colour} = ANY(p.colours)`);

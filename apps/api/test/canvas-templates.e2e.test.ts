@@ -336,7 +336,8 @@ describe('staff prepare a template', () => {
       AdminCanvasTemplateList.parse((await admin(support).get().expect(200)).body).data.map(
         (t) => t.id,
       ),
-    ).toEqual([template]);
+      // MB-02 seed 272 adds starter drafts beside the one made here.
+    ).toContain(template);
     for (const path of ['/import', `/${template}/publish`, `/${template}/unpublish`])
       expect(codeOf((await admin(support).post(path).expect(403)).body)).toBe(
         'STAFF_ROLE_REQUIRED',

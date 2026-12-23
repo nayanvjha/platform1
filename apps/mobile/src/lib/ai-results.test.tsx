@@ -13,6 +13,7 @@ import type * as Zod from 'zod';
 import WorkspaceProjectRoute from '@/app/ai/workspace/[projectId]';
 import { lookLabel } from '@/components/ai-workspace/ConceptStrip';
 import type * as ApiModule from '@/lib/api';
+import { NetworkError } from '@/lib/api';
 import { resetFeatures } from '@/lib/features';
 import { emitConnection, show } from '@/lib/testing/fixtures';
 import {
@@ -317,6 +318,40 @@ describe('AI-08 Another look', () => {
     expect(calls('POST', `/workspace/projects/${WS_PROJECT}/variations`)).toHaveLength(1);
     answer({ run_id: wsId(30), capability: 'room_redesign', status: 'queued', outputs: [] });
     await flush();
+  });
+
+  it('a retry after a lost answer is the same request, so it is never counted twice', async () => {
+    let n = 0;
+    serve(
+      { flags: VARIATIONS, project },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/variations`]: () => {
+          n += 1;
+          return n === 1
+            ? Promise.reject(new NetworkError('r1', true, false))
+            : Promise.resolve({
+                run_id: wsId(30),
+                capability: 'room_redesign',
+                status: 'queued',
+                outputs: [],
+              });
+        },
+      },
+    );
+    await open();
+    for (let i = 0; i < 3; i += 1) {
+      await press(screen.getByTestId('ws-another-look'));
+      await press(screen.getByTestId('ws-another-look-make'));
+      await flush();
+    }
+    const keys = calls('POST', `/workspace/projects/${WS_PROJECT}/variations`).map(
+      (c) => (c[1] as { idempotencyKey?: string }).idempotencyKey,
+    );
+    expect(keys).toHaveLength(3);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    // The next press is a new pair of looks, asked for and paid for on its own.
+    expect(keys[2]).not.toBe(keys[1]);
   });
 
   it('the designs left are read again once a run changes (no stuck "20 of 20")', async () => {

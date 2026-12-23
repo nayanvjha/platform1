@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
 import { BoardsModule } from '../boards/boards.module';
+import { IdeasModule } from '../ideas/ideas.module';
 import { DesignModule } from '../design/design.module';
 import { PlansModule } from '../plans/plans.module';
 import { CatalogueModule } from '../catalogue/catalogue.module';
@@ -8,10 +9,12 @@ import { TaxonomyModule } from '../taxonomy/taxonomy.module';
 import { ConceptProductsService } from './concept-products';
 import { WorkspaceController } from './workspace.controller';
 import { PromptAssistService } from './prompt-assist';
+import { ShopLookService } from './shop-look.service';
 import { WorkspaceService } from './workspace.service';
 import { WorkspaceStylesService } from './workspace-styles.service';
 import { WorkspaceReferencesService } from './workspace-references.service';
 import { WorkspaceEditsService } from './workspace-edits.service';
+import { WorkspaceSurfaceEditsService } from './workspace-surface-edits.service';
 import { WorkspaceTurnsService } from './workspace-turns.service';
 import { WorkspaceSceneService } from './workspace-scene.service';
 import { WorkspaceMoodboardController } from './workspace-moodboard.controller';
@@ -34,7 +37,15 @@ import { DatasetSignalsService } from './dataset-signals.service';
  */
 @Module({
   // AI3-11: PlansModule for `PlanAiService` (the spatial_explain rewording).
-  imports: [AiModule, TaxonomyModule, DesignModule, BoardsModule, CatalogueModule, PlansModule],
+  imports: [
+    AiModule,
+    TaxonomyModule,
+    DesignModule,
+    BoardsModule,
+    CatalogueModule,
+    PlansModule,
+    IdeasModule,
+  ],
   controllers: [
     WorkspaceController,
     WorkspaceMoodboardController,
@@ -53,10 +64,12 @@ import { DatasetSignalsService } from './dataset-signals.service';
     WorkspaceStylesService,
     WorkspaceReferencesService,
     WorkspaceEditsService,
+    WorkspaceSurfaceEditsService,
     WorkspaceTurnsService,
     WorkspaceSceneService,
     WorkspaceMoodboardService,
     ConceptProductsService,
+    ShopLookService,
     WorkspaceSpecService,
     FurnitureSpecService,
     EngineeringChecksService,

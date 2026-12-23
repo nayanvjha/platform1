@@ -52,9 +52,9 @@ export type EditRunContext = Omit<ReferenceRunContext, 'prompt' | 'schema'> & {
   allowTestHooks: boolean;
 };
 
-const MAX_READ = 40 * 1024 * 1024;
+export const MAX_READ = 40 * 1024 * 1024;
 
-interface BaseImage {
+export interface BaseImage {
   versionId: string;
   projectId: string;
   fileId: string;
@@ -152,7 +152,7 @@ export async function loadBase(
 }
 
 /** Writes one private canonical `ai_mask` file owned by the member. */
-async function storeMask(
+export async function storeMask(
   ctx: { deps: EditRunContext['deps']; userId: string },
   mask: Buffer,
   width: number,
@@ -241,6 +241,35 @@ async function copyHamming(ctx: EditRunContext): Promise<number> {
     : DEFAULT_REFERENCE_COPY_HAMMING;
 }
 
+/** The canonical mask of a selection at the base's display size (vectors and found segments). */
+export async function maskOfSelection(
+  ctx: Pick<EditRunContext, 'deps' | 'userId'>,
+  selection: MaskSelection,
+  base: Pick<BaseImage, 'displayWidth' | 'displayHeight'>,
+): Promise<CanonicalMask> {
+  const segParts = (selection.kind === 'composite' ? selection.parts : [selection]).filter(
+    (p) => p.kind === 'segment',
+  );
+  const hrefs = new Map<string, string>();
+  for (const p of segParts) {
+    const segs = await segmentsOf(ctx.deps.sql, ctx.userId, p.segment_run_id);
+    const s = segs.find((x) => x.label === p.label) ?? (p.label === null ? segs[0] : undefined);
+    const bytes = s ? await readOwnFile(ctx, s.file_id, 'ai_mask') : null;
+    if (!bytes) throw new MaskError('mask_empty');
+    const sized = await sharp(bytes)
+      .resize(base.displayWidth, base.displayHeight, { fit: 'fill', kernel: 'nearest' })
+      .png()
+      .toBuffer();
+    hrefs.set(
+      `${p.segment_run_id}:${p.label}`,
+      `data:image/png;base64,${sized.toString('base64')}`,
+    );
+  }
+  return rasterSelection(selection, base.displayWidth, base.displayHeight, {
+    href: (p) => hrefs.get(`${p.segment_run_id}:${p.label}`) ?? null,
+  });
+}
+
 export async function runRoomEdit(ctx: EditRunContext) {
   const { deps, runId, userId, params } = ctx;
   const { sql } = deps;
@@ -316,29 +345,7 @@ export async function runRoomEdit(ctx: EditRunContext) {
           if (!bytes) throw new MaskError('mask_size_mismatch');
           mask = await canonicalFromPng(bytes, base.displayWidth, base.displayHeight);
         } else {
-          const selection = MaskSelection.parse(params.selection);
-          const segParts = (selection.kind === 'composite' ? selection.parts : [selection]).filter(
-            (p) => p.kind === 'segment',
-          );
-          const hrefs = new Map<string, string>();
-          for (const p of segParts) {
-            const segs = await segmentsOf(sql, userId, p.segment_run_id);
-            const s =
-              segs.find((x) => x.label === p.label) ?? (p.label === null ? segs[0] : undefined);
-            const bytes = s ? await readOwnFile(ctx, s.file_id, 'ai_mask') : null;
-            if (!bytes) throw new MaskError('mask_empty');
-            const sized = await sharp(bytes)
-              .resize(base.displayWidth, base.displayHeight, { fit: 'fill', kernel: 'nearest' })
-              .png()
-              .toBuffer();
-            hrefs.set(
-              `${p.segment_run_id}:${p.label}`,
-              `data:image/png;base64,${sized.toString('base64')}`,
-            );
-          }
-          mask = await rasterSelection(selection, base.displayWidth, base.displayHeight, {
-            href: (p) => hrefs.get(`${p.segment_run_id}:${p.label}`) ?? null,
-          });
+          mask = await maskOfSelection(ctx, MaskSelection.parse(params.selection), base);
           maskFileId = await storeMask(ctx, mask.png, mask.width, mask.height, base.fileId);
           await sql`UPDATE workspace_edits SET mask_file_id = ${maskFileId} WHERE id = ${editId}`;
         }

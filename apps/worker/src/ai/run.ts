@@ -16,6 +16,7 @@ import {
   RoomFindingDetails,
   RoomReadingV3,
   deriveRoomFindings,
+  runUses,
   type PlanPictureChecks,
 } from '@tatva/contracts';
 import {
@@ -49,6 +50,7 @@ import {
 import { FitRefusal, fitImageRequest } from './fit-request';
 import { JSON_ONLY, malformedReason, runWorkspaceGeneration } from './workspace-generate';
 import { resolveMemberReferences, runReferenceAnalysis } from './reference-analysis';
+import { runSurfaceEdit } from './surface-edit';
 import { runRoomEdit, runRoomSegment } from './workspace-edit';
 import { isPlanPicture, pictureChecks, pictureInstructionFor, pictureSource } from './plan-picture';
 import { tryPictureDrift } from './picture-drift';
@@ -333,6 +335,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
   >`SELECT value FROM settings WHERE key = 'ai.fx.inr_per_usd'`;
   setInrPerUsd(jsonValue<{ inr_per_usd?: number }>(fx?.value)?.inr_per_usd);
   const params = jsonValue<Record<string, unknown>>(run.params) ?? {};
+  // AI-06: a surface edit counts one use for each change, and gives back as many.
+  const uses = runUses(cap, params);
   const inputIds = parseUuidArray(run.input_file_ids);
   const refIds = run.reference_file_ids ? parseUuidArray(run.reference_file_ids) : [];
   const firstStart = run.started_at === null || run.started_at === undefined;
@@ -382,7 +386,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       const giveBack = wasActive && nothingMade && !alreadyReturned && !!prev?.started_at;
       if (giveBack) {
         await tx`
-          UPDATE ai_usage SET count = greatest(count - 1, 0)
+          UPDATE ai_usage SET count = greatest(count - ${uses}::int, 0)
            WHERE user_id = ${run.user_id} AND capability = ${cap}::ai_capability
              AND period_start = ${usagePeriodStart(new Date(prev.started_at!), returnPeriodDays)}::date`;
       }
@@ -544,8 +548,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     if (firstStart) {
       await tx`
         INSERT INTO ai_usage (user_id, capability, period_start, count)
-        VALUES (${run.user_id}, ${cap}::ai_capability, ${usagePeriodStart(new Date(), periodDays)}::date, 1)
-        ON CONFLICT (user_id, capability, period_start) DO UPDATE SET count = ai_usage.count + 1`;
+        VALUES (${run.user_id}, ${cap}::ai_capability, ${usagePeriodStart(new Date(), periodDays)}::date, ${uses}::int)
+        ON CONFLICT (user_id, capability, period_start) DO UPDATE SET count = ai_usage.count + ${uses}::int`;
     }
     return 'started' as const;
   });
@@ -600,7 +604,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     } catch {
       return await (engineCtx?.finish ?? finish)({ status: 'failed', error_code: 'NO_ADAPTER' });
     }
-    const deadline = started + (timeouts[cap] ?? DEFAULT_TIMEOUT_MS[cap]);
+    const deadline = started + (timeouts[cap] ?? DEFAULT_TIMEOUT_MS[cap]) * uses;
     const callTimeout = () => Math.max(1, Math.min(PER_CALL_TIMEOUT_MS, deadline - Date.now()));
 
     const [prompt] = await sql<{ system: string; template: string; schema: unknown }[]>`
@@ -827,7 +831,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         mapError: mapAndLog,
         allowTestHooks: deps.allowTestHooks === true,
       };
-      return await (cap === 'room_edit' ? runRoomEdit(ctx) : runRoomSegment(ctx));
+      if (cap === 'room_segment') return await runRoomSegment(ctx);
+      return await (Array.isArray(params.surface_steps) ? runSurfaceEdit(ctx) : runRoomEdit(ctx));
     }
 
     // G-11: room_edit, outpaint, enhance (ai) and text to image (image-engine.ts).

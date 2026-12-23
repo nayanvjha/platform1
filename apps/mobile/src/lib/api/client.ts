@@ -32,6 +32,11 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.personTrade,
   CLIENT_FEATURE.ideaSource,
   CLIENT_FEATURE.consentFacts,
+  CLIENT_FEATURE.aiJobs,
+  CLIENT_FEATURE.sourceRemoved,
+  CLIENT_FEATURE.moodboardCards,
+  CLIENT_FEATURE.aiSurfaces,
+  CLIENT_FEATURE.aiResults,
 ].join(',');
 
 /**

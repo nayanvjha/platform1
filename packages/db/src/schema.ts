@@ -2143,6 +2143,8 @@ export const designProjects = pgTable('design_projects', {
   }),
   sourceFileId: uuid('source_file_id').references(() => files.id, { onDelete: 'restrict' }),
   lastOpenedAt: tstz('last_opened_at'),
+  /** 0371 (AI-01): the idea, moodboard or sample room a guided design started from. */
+  workspaceSource: jsonb('workspace_source').$type<{ kind: string; id: string }>(),
   sourceWorkspaceProjectId: uuid('source_workspace_project_id').references(
     (): AnyPgColumn => designProjects.id,
     { onDelete: 'set null' },
@@ -2401,6 +2403,9 @@ export const UX_04_NEXT_STEP_TABLES = ['home_project_step_dismissals'] as const;
 /** Tables created by migration 0251 (MB-08, Suggest with Tatva AI on a moodboard). */
 export const MB_08_ASSIST_TABLES = ['canvas_assist_runs'] as const;
 
+/** Tables created by migration 0360 (MB-03, cut out a picture on a moodboard). */
+export const MB_03_CUTOUT_TABLES = ['canvas_cutout_jobs'] as const;
+
 /** Tables created by migration 0271 (HZ-09, consultation requests). */
 export const HZ_09_CONSULTATION_TABLES = ['consultation_requests'] as const;
 
@@ -2477,7 +2482,41 @@ export const savedProfessionals = pgTable('saved_professionals', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
+/** 0370 (AI-09): products shown for a concept, a picture sent to a maker, and the notify choice. */
+export const AI_09_SHOP_TABLES = [
+  'concept_shop_views',
+  'supplier_enquiry_pictures',
+  'shop_preferences',
+] as const;
+
+export const conceptShopViews = pgTable('concept_shop_views', {
+  outputId: uuid('output_id').notNull(),
+  productId: uuid('product_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  category: text('category').notNull(),
+  reasons: text('reasons').array().notNull(),
+  firstShownAt: tstz('first_shown_at').notNull().defaultNow(),
+  lastShownAt: tstz('last_shown_at').notNull().defaultNow(),
+});
+
+export const supplierEnquiryPictures = pgTable('supplier_enquiry_pictures', {
+  enquiryId: uuid('enquiry_id').primaryKey(),
+  outputId: uuid('output_id').notNull(),
+  fileId: uuid('file_id').notNull(),
+  sharedBy: uuid('shared_by').notNull(),
+  consentVersion: text('consent_version').notNull(),
+  sharedAt: tstz('shared_at').notNull().defaultNow(),
+  expiresAt: tstz('expires_at').notNull(),
+});
+
+export const shopPreferences = pgTable('shop_preferences', {
+  userId: uuid('user_id').primaryKey(),
+  notifyWhenListed: boolean('notify_when_listed').notNull().default(false),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 export const ALL_TABLES = [
+  ...AI_09_SHOP_TABLES,
   ...PT_10_RIGHTS_TABLES,
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -2569,6 +2608,7 @@ export const ALL_TABLES = [
   ...HZ_08_SHORTLIST_TABLES,
   ...UX_04_NEXT_STEP_TABLES,
   ...MB_08_ASSIST_TABLES,
+  ...MB_03_CUTOUT_TABLES,
   ...PT_08_PUBLICATION_TABLES,
   ...HZ_06_SAVED_SEARCH_TABLES,
   ...INT_03_LOOK_TABLES,
@@ -4941,6 +4981,27 @@ export const canvasAssistRuns = pgTable('canvas_assist_runs', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
+/** MB-03 (0360): one ask to cut a picture out of its background. */
+export const canvasCutoutJobs = pgTable('canvas_cutout_jobs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  documentId: uuid('document_id')
+    .notNull()
+    .references(() => canvasDocuments.id, { onDelete: 'cascade' }),
+  elementId: uuid('element_id').notNull(),
+  memberId: uuid('member_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  sourceFileId: uuid('source_file_id')
+    .notNull()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  status: text('status').notNull().default('queued'),
+  error: text('error'),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  placedElementId: uuid('placed_element_id'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  finishedAt: tstz('finished_at'),
+});
+
 /** G-15 (0080): a view-only or comment-only link to a canvas (token stored as a hash). */
 export const canvasShares = pgTable('canvas_shares', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -4955,7 +5016,10 @@ export const canvasShares = pgTable('canvas_shares', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   expiresAt: tstz('expires_at').notNull(),
   revokedAt: tstz('revoked_at'),
+  includePhotos: boolean('include_photos').notNull().default(true),
   lastUsedAt: tstz('last_used_at'),
+  /** 0361 (MB-07): a professional asked to this one moodboard; null for a link. */
+  inviteeUserId: uuid('invitee_user_id').references(() => users.id, { onDelete: 'cascade' }),
 });
 
 /** G-24 (0082): one credit balance per member, never below zero. */

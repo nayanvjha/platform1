@@ -64,9 +64,9 @@ const notReady = (r: MemberResult<unknown>) =>
 export async function startEdit(
   projectId: string,
   body: WorkspaceEditCreate,
-  o: { tries?: number; wait?: (ms: number) => Promise<void> } = {},
+  o: { tries?: number; wait?: (ms: number) => Promise<void>; key?: string } = {},
 ): Promise<MemberResult<WorkspaceEditView>> {
-  const k = key();
+  const k = o.key ?? key();
   const wait = o.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   let r: MemberResult<WorkspaceEditView>;
   for (let i = 0; ; i++) {
@@ -89,8 +89,23 @@ export const readEdit = (projectId: string, editId: string) =>
 export const readImageRun = (runId: string) =>
   memberFetch(`/ai/images/runs/${enc(runId)}`, AiImageRun);
 
-const spend = (path: string, body: unknown) =>
-  memberFetch(path, AiImageRun, { method: 'POST', body, headers: { 'Idempotency-Key': key() } });
+/**
+ * AI-08: a press whose answer was lost keeps its key, so trying the same thing again answers the run
+ * the server already started and nothing is counted twice. Any real answer ends it.
+ */
+const lost = new Map<string, string>();
+const spend = async (path: string, body: unknown): Promise<MemberResult<AiImageRun>> => {
+  const id = `${path} ${JSON.stringify(body)}`;
+  const k = lost.get(id) ?? key();
+  const r = await memberFetch(path, AiImageRun, {
+    method: 'POST',
+    body,
+    headers: { 'Idempotency-Key': k },
+  });
+  if (!r.ok && (r.status === 0 || r.status >= 500)) lost.set(id, k);
+  else lost.delete(id);
+  return r;
+};
 
 export const startVariations = (projectId: string, versionId: string, count: number) =>
   spend(`/workspace/projects/${enc(projectId)}/variations`, { version_id: versionId, count });

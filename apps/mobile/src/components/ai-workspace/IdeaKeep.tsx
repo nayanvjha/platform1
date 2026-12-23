@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { underReviewLine } from '@/components/ai/redesign-copy';
-import { aiApi, keepRun } from '@/lib/ai';
+import { aiApi, keepRun, useAiStatus } from '@/lib/ai';
 import { ApiError } from '@/lib/api';
 import { boardsApi } from '@/lib/boards';
 import { space } from '@/theme';
@@ -17,6 +17,7 @@ import { WsButton, WsText } from './ws-kit';
  * (D-RW-04, D-ARD-20); until then the pictures are kept and the screen says so.
  */
 export function IdeaKeep({ run, offline }: { run: AiImageRun; offline: boolean }) {
+  const { status } = useAiStatus();
   const [busy, setBusy] = useState<'keep' | 'save' | null>(null);
   const [kept, setKept] = useState(false);
   const [boardId, setBoardId] = useState<string | null>(null);
@@ -75,7 +76,7 @@ export function IdeaKeep({ run, offline }: { run: AiImageRun; offline: boolean }
         {[
           problem,
           boardId ? IDEA_COPY.saved(IDEA_COPY.board) : kept ? `${IDEA_COPY.kept}.` : null,
-          !kept && !problem ? IDEA_COPY.keepNote : null,
+          !kept && !problem ? IDEA_COPY.keepNote(status?.retention_days) : null,
         ]
           .filter(Boolean)
           .join(' ')}

@@ -101,8 +101,8 @@ export function ExportDialog({
   const [scale, setScale] = useState<1 | 2>(1);
   const [save, setSave] = useState(false);
   const [size, setSize] = useState<'' | '4_3' | 'a4' | '9_16'>('');
-  const [footer, setFooter] = useState(false);
-  const [itemList, setItemList] = useState(false);
+  const [footer, setFooter] = useState(share);
+  const [itemList, setItemList] = useState(share);
   const [job, setJob] = useState<CanvasExport | null>(null);
   const [note, setNote] = useState('');
 
@@ -139,7 +139,9 @@ export function ExportDialog({
       return setNote(
         r.code === 'CANVAS_EXPORT_ACTIVE'
           ? 'Another export of this canvas is still running. Try again when it finishes.'
-          : 'The export could not start. Try again.',
+          : r.code === 'RATE_LIMITED'
+            ? 'You have made 10 files this hour. Try again later.'
+            : 'The export could not start. Try again.',
       );
     webEvent('canvas_exported', { format, scope: body.scope.kind });
     setNote('');
@@ -272,6 +274,7 @@ export function ExportDialog({
       ) : null}
       <p className={styles.muted}>
         Made with Tatva AI marks, match labels and credits stay on every page.
+        {share ? ' Your notes and empty places are left out.' : null}
       </p>
       {job ? (
         <div role="status" className={styles.exportState}>

@@ -24,6 +24,13 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void) => jest.requireActual<typeof React>('react').useEffect(cb, []),
   useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
 }));
+let mockOffline = false;
+const mockClaimBanner = jest.fn(() => () => undefined);
+jest.mock('@/components/States', () => ({
+  ...jest.requireActual<object>('@/components/States'),
+  useOffline: () => mockOffline,
+  claimOfflineBanner: () => mockClaimBanner(),
+}));
 const mockPick = jest.fn<Promise<unknown>, unknown[]>();
 const mockUpload = jest.fn<Promise<unknown>, unknown[]>();
 jest.mock('@/lib/upload', () => ({
@@ -218,5 +225,14 @@ describe('Your claims screen', () => {
     await show();
     expect(screen.getByText('Not available yet')).toBeTruthy();
     expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('offline with nothing loaded, only the page speaks: the strip about saved work stays away', async () => {
+    mockOffline = true;
+    mockRequest.mockRejectedValue(new Error('offline'));
+    await show();
+    expect(screen.getByText('You are offline. Connect and try again.')).toBeTruthy();
+    expect(mockClaimBanner).toHaveBeenCalled();
+    mockOffline = false;
   });
 });

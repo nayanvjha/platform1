@@ -385,6 +385,74 @@ describe('POST /workspace/projects/:id/edits', () => {
   });
 });
 
+describe('AI-03 a mask over a religious item (FR-4)', () => {
+  // The mandir fills rows 10 to 39 of 72, columns 0 to 47 of 96.
+  const MANDIR = {
+    cols: 96,
+    rows: 72,
+    runs: [96 * 10, ...Array.from({ length: 30 }, () => [48, 48]).flat(), 96 * 32],
+  };
+  async function withMandir() {
+    const p = await project(ho);
+    const seg = await api('post', `/workspace/projects/${p.id}/segments`, ho.token)
+      .send({ version_id: p.versionId, labels: ['mandir'] })
+      .expect(202);
+    await h.db.sql`UPDATE ai_runs SET status = 'done', output = ${JSON.stringify({
+      segments: [
+        {
+          label: 'mandir',
+          file_id: randomUUID(),
+          score: 0.9,
+          bounds: { x0: 0, y0: 0.14, x1: 0.5, y1: 0.55 },
+          hit_grid: MANDIR,
+        },
+      ],
+    })}::jsonb WHERE id = ${seg.body.run_id}`;
+    return { ...p, run: seg.body.run_id as string };
+  }
+  const box = (x: number, y: number, w: number, hh: number) => ({
+    kind: 'box',
+    x,
+    y,
+    w,
+    h: hh,
+    mode: 'paint',
+  });
+  const edits = async (id: string) =>
+    Number(
+      (await h.db.sql`SELECT count(*)::int AS n FROM workspace_edits WHERE project_id = ${id}`)[0]!
+        .n,
+    );
+
+  it('is refused by part, by words and by a drawn area, and nothing is queued', async () => {
+    const p = await withMandir();
+    await setting('features.flags', { overrides: { mvx_ai_looks: true } });
+    for (const over of [
+      { selection: { kind: 'segment', segment_run_id: p.run, label: 'mandir' } },
+      { selection: undefined, instruction: 'make the mandir white' },
+      { selection: box(0, 0.1, 0.6, 0.5) },
+    ]) {
+      const no = await postEdit(ho.token, p.id, editBody(p.versionId, over)).expect(400);
+      expect(rule(no.body)).toBe('sacred_object');
+    }
+    expect(await edits(p.id)).toBe(0);
+    await postEdit(
+      ho.token,
+      p.id,
+      editBody(p.versionId, { selection: box(0.6, 0.1, 0.3, 0.3) }),
+    ).expect(202);
+  });
+
+  it('with the switch off the editor is exactly as before', async () => {
+    const p = await withMandir();
+    await postEdit(
+      ho.token,
+      p.id,
+      editBody(p.versionId, { selection: box(0, 0.1, 0.6, 0.5) }),
+    ).expect(202);
+  });
+});
+
 describe('POST /workspace/projects/:id/segments', () => {
   it('starts once per version and labels, and is 404 while tap-to-select is off', async () => {
     const p = await project(ho);
