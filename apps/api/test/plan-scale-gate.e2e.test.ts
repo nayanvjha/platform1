@@ -1,4 +1,4 @@
-import { SpatialCaptureRecord } from '@tatva/contracts';
+import { CLIENT_FEATURE, HEADER, PlanList, SpatialCaptureRecord } from '@tatva/contracts';
 import {
   applyPlanCommand,
   BOQ_NOT_SCALED_REASON,
@@ -175,6 +175,20 @@ describe('PS-02 (FR-5): the server lists of a plan never scaled', () => {
     expect(csv).not.toMatch(/,12(\.0+)?,/);
     const schedule = JSON.stringify((await read(id, 'versions/1/finish-schedule')).body);
     expect(schedule).toContain(BOQ_NOT_SCALED_REASON);
+  });
+
+  it('PS-05: the list says whether a plan is to scale, only to a client that reads it', async () => {
+    token = (await member('TEST Cards', 'homeowner')).token;
+    const traced = await plan(room(uploaded()));
+    const drawn = await plan(room(createBlankPlan('TEST drawn')));
+    const list = async (features?: string) => {
+      const req = request(server()).get('/api/v1/plans').set(bearer(token));
+      if (features) void req.set(HEADER.clientFeatures, features);
+      return PlanList.parse((await req.expect(200)).body).items;
+    };
+    const told = new Map((await list(CLIENT_FEATURE.planLabel)).map((p) => [p.id, p.scale_known]));
+    expect([told.get(traced), told.get(drawn)]).toEqual([false, true]);
+    for (const p of await list()) expect(p).not.toHaveProperty('scale_known');
   });
 
   it('gate off, or once scaled: the quantities are there', async () => {

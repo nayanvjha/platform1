@@ -1972,6 +1972,8 @@ export const PlanSummary = z
     updated_at: isoInstant,
     /** BF-081 / DS-009 (0.95.0): the home project the plan belongs to (always sent by the server). */
     project_id: z.uuid().nullable().optional(),
+    /** PS-05 (FR-8): the sizes rest on a known scale. Lists only, for a client that says it reads it. */
+    scale_known: z.boolean().optional(),
   })
   .strict();
 export type PlanSummary = z.infer<typeof PlanSummary>;

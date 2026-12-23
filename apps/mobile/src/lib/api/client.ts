@@ -37,6 +37,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.moodboardCards,
   CLIENT_FEATURE.aiSurfaces,
   CLIENT_FEATURE.aiResults,
+  CLIENT_FEATURE.planLabel,
 ].join(',');
 
 /**

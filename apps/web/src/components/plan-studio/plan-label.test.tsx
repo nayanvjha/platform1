@@ -139,4 +139,15 @@ describe('PS-05 plan labels on the web', () => {
   it('the reviewer approval screen', async () => {
     expectHonest(await label(<ApprovalScreen party={reviewer} />), 5);
   });
+
+  it('AC-7: a card in "Your plans" never calls an unscaled plan measured', async () => {
+    const { PlanCardLabel } = await import('./PlanLabel');
+    host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root!.render(<PlanCardLabel scene={scene} />));
+    expect(host.textContent).toBe(OUTPUT_LEVEL_NOT_SCALED_LABEL);
+    act(() => root!.render(<PlanCardLabel scene={createBlankPlan('Drawn')} />));
+    expect(host.textContent).not.toBe(OUTPUT_LEVEL_NOT_SCALED_LABEL);
+  });
 });

@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   type CreatePlan,
   type GeneratePlanResult,
   type PlanBrief,
@@ -54,6 +55,7 @@ import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
@@ -150,6 +152,15 @@ export class PlansService {
   /** A stored scene of either version, upgraded to `plan-2` (`plan-store.ts`). */
   static readStored = readStoredPlan;
 
+  /** A scene that cannot be read is never said to be to scale, and never fails the list. */
+  private static scaleKnownOf(r: { id: string; scene: unknown }): boolean {
+    try {
+      return scaleKnown(PlansService.readStored(r.id, r.scene));
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * BF-141: with `live` (the review entries from `reviewEntriesFor`), the ladder and the status are
    * worked out again from the stored review, site visit and approval records, so a review submitted
@@ -178,8 +189,11 @@ export class PlansService {
 
   async list(actor: UserActor, projectId?: string): Promise<PlanList> {
     await this.assertOn();
+    // PS-05 (FR-8): the scene is read only for a client that shows the honest label on its list.
+    const labelled = clientHasFeature(CLIENT_FEATURE.planLabel);
     const rows = (await this.db.execute(sql`
       SELECT p.id, p.title, p.current_version, p.updated_at, p.project_id, v.errors, v.warnings, v.status
+             ${labelled ? sql`, v.scene` : sql``}
         FROM home_plans p
         JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
        WHERE p.owner_user_id = ${actor.userId} AND p.deleted_at IS NULL
@@ -196,6 +210,7 @@ export class PlansService {
         warnings: r.warnings ?? 0,
         updated_at: iso(r.updated_at),
         project_id: r.project_id ?? null,
+        ...(labelled ? { scale_known: PlansService.scaleKnownOf(r) } : {}),
       })),
     };
   }

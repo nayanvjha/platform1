@@ -1,6 +1,7 @@
 'use client';
 
-import type { PlanBrief, PlanScene } from '@tatva/contracts';
+import { PLAN_NOT_CHECKED, type PlanBrief, type PlanScene } from '@tatva/contracts';
+import { PlanCardLabel } from './PlanLabel';
 import {
   applyPlanCommand,
   applyPlanReading,
@@ -643,6 +644,7 @@ function PlanStudioHome({
             </button>
           </div>
           <h2 className={styles.h2}>Your plans</h2>
+          {plans.length > 0 ? <p className={styles.muted}>{PLAN_NOT_CHECKED}</p> : null}
           {plans.length === 0 ? <p className={styles.muted}>No plans yet.</p> : null}
           <div className={styles.cards}>
             {plans.map((p) => {
@@ -661,6 +663,7 @@ function PlanStudioHome({
                   <span
                     className={styles.caption}
                   >{`${p.rooms} rooms · ${new Date(p.updated_at).toLocaleString('en-IN')}`}</span>
+                  {scene ? <PlanCardLabel scene={scene} /> : null}
                   {!scene ? (
                     <span className={styles.error} role="status">
                       This plan could not be read. Download the saved file to keep it.{' '}

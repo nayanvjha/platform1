@@ -7,8 +7,8 @@ import {
   professionalApprovalOf,
   type PlanScene,
 } from '@tatva/contracts';
-import { scaleKnown } from '@tatva/design';
-import { useEffect, useState } from 'react';
+import { currentStatus, scaleKnown, statusLadder, validatePlan } from '@tatva/design';
+import { useEffect, useMemo, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import styles from './studio.module.css';
 
@@ -58,5 +58,24 @@ export function PlanLabel({
       {l.sizes ? <p className={styles.caption}>{l.sizes}</p> : null}
       <p className={styles.caption}>{[l.version, l.notChecked].filter(Boolean).join(' ')}</p>
     </div>
+  );
+}
+
+/** PS-05 (FR-8): the same words on a card in "Your plans", worked out from the plan itself. */
+export function PlanCardLabel({ scene }: { scene: PlanScene }) {
+  const l = useMemo(
+    () =>
+      planLabel({
+        planStatus: currentStatus(
+          statusLadder(scene, validatePlan(scene, undefined, { extended: true }), null),
+        ),
+        scaleKnown: scaleKnown(scene),
+      }),
+    [scene],
+  );
+  return (
+    <span className={styles.caption} data-testid="plan-card-label" title={l.hint}>
+      {[l.label, l.sizes].filter(Boolean).join('. ')}
+    </span>
   );
 }

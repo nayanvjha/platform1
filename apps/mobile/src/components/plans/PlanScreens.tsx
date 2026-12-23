@@ -1,4 +1,10 @@
-import type { PlanDetail, PlanRoomLink } from '@tatva/contracts';
+import {
+  PLAN_NOT_CHECKED,
+  planLabel,
+  type PlanDetail,
+  type PlanRoomLink,
+  type PlanSummary,
+} from '@tatva/contracts';
 import { SAMPLE_COPY } from '@/lib/spec-samples';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -90,6 +96,11 @@ export function PlanListScreen() {
               : PLAN_APP.emptyNoSite}
         </Text>
       ) : null}
+      {groups.length > 0 ? (
+        <Text variant="small" tone="secondary" testID="plans-not-checked">
+          {PLAN_NOT_CHECKED}
+        </Text>
+      ) : null}
       {groups.map((g) => (
         <View key={g.id ?? 'other'} style={styles.block}>
           <Text variant="label" accessibilityRole="header">
@@ -108,7 +119,7 @@ export function PlanListScreen() {
             <ListRow
               key={p.id}
               title={p.title}
-              supporting={`${STEP_WORDS[p.status]}, updated ${formatDay(p.updated_at)}`}
+              supporting={planRowLine(p)}
               onPress={() => router.push(`/plans/${p.id}?from=list`)}
               testID={`plan-row-${p.id}`}
             />
@@ -117,6 +128,21 @@ export function PlanListScreen() {
       ))}
     </PushedScreen>
   );
+}
+
+/**
+ * PS-05 (FR-8): a listed plan in the same honest words as the plan itself, with its version. A
+ * server from before the label sends no scale, and then the row says only how far the plan got.
+ */
+export function planRowLine(p: PlanSummary): string {
+  const updated = `updated ${formatDay(p.updated_at)}`;
+  if (p.scale_known === undefined) return `${STEP_WORDS[p.status]}, ${updated}`;
+  const l = planLabel({
+    planStatus: p.status,
+    scaleKnown: p.scale_known,
+    version: p.current_version,
+  });
+  return `${[l.label, l.sizes].filter(Boolean).join('. ')}. Version ${p.current_version}, ${updated}`;
 }
 
 /** The viewer draws the saved furniture; changing it is Edit plan's. */
