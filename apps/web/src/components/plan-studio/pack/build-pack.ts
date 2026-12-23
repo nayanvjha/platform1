@@ -118,6 +118,7 @@ export async function buildArchitectPack(input: ArchitectPackInput): Promise<Arc
       status: label,
       planStatus: status,
       levelId: level.id,
+      scaleGate: input.scaleGate === true,
     });
     const base = `drawings/${name}-${parts[i]}`;
     drawings.push({ path: `${base}.svg`, data: svg });
@@ -139,6 +140,7 @@ export async function buildArchitectPack(input: ArchitectPackInput): Promise<Arc
         data: planDxf(plan, level.id, {
           status: label,
           label: honest,
+          scaleGate: input.scaleGate === true,
         }),
       });
     } catch {

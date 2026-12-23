@@ -1,3 +1,4 @@
+import { switchOn } from '../switch-on';
 import {
   DRAWING_ISSUE_PURPOSE_LABELS,
   PlanSceneAny,
@@ -126,6 +127,7 @@ export async function runDrawingIssue(
         scene,
         outputLevelLabel: outputLevelLabel(level),
         outputLevelHint: planHint(level, scene),
+        scaleGate: await switchOn(sql, 'mvx_plan_scale_gate'),
         planName: issue.title,
         statusLabel:
           PLAN_STATUS_LABEL[issue.status_at_issue as PlanStatusStep] ?? issue.status_at_issue,

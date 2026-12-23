@@ -1,5 +1,6 @@
 'use client';
 
+import { useScaleGateOn } from './furniture-flag';
 import type { HomeRequirements, PlanScene, PlanStatusStep } from '@tatva/contracts';
 import { planLevel, planSvg, type SimpleUnits, type VastuEngineVersion } from '@tatva/design';
 import { Icon } from '@tatva/icons/web';
@@ -65,6 +66,7 @@ export function GetDrawingsDialog({
   onMore: () => void;
 }) {
   const [state, setState] = useState<State>({ kind: 'idle' });
+  const scaleGate = useScaleGateOn();
   const [withSheets, setWithSheets] = useState(true);
   const [printMsg, setPrintMsg] = useState<string | null>(null);
   const helpId = useId();
@@ -92,6 +94,7 @@ export function GetDrawingsDialog({
         requirements,
         units,
         vastuEngine,
+        scaleGate,
         when: new Date(),
         chosen: browser.chosenDesign(planId, units === 'metric' ? 'metric' : 'imperial'),
         fonts: await browser.loadPackFonts(),
@@ -127,6 +130,7 @@ export function GetDrawingsDialog({
       status: STEP_LABEL[status],
       planStatus: status,
       levelId: level.id,
+      scaleGate,
     });
     w.document.title = plan.levels.length > 1 ? `${plan.name}, ${level.name}` : plan.name;
     w.document.body.innerHTML = svg.replace('<svg ', '<svg preserveAspectRatio="xMidYMin meet" ');

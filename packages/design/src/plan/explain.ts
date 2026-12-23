@@ -15,8 +15,9 @@ import { analysePlan } from './analyse';
 import { roomSize, type SimpleUnits } from './display-units';
 import { LOCK_ZONE_WORDS, roomZone } from './refs';
 import { roomNeighbours } from './room-ops';
+import { isUnscaled } from './model';
 import { planRuleEntry } from './rule-catalogue';
-import { validatePlan } from './validate';
+import { findingsShown, validatePlan } from './validate';
 
 /**
  * DS-046 template explainer (sub-tasks 3, 5, 6 and 10; D-DS-271). Pure: an explanation is built
@@ -360,6 +361,8 @@ export function explainRoom(
   roomId: string,
   units: SimpleUnits,
   findings: readonly PlanFinding[] = validatePlan(plan),
+  /** PS-02 (`mvx_plan_scale_gate`): a level never scaled gives no size. */
+  opts: { scaleGate?: boolean } = {},
 ): RoomExplanation | null {
   const room = plan.rooms.find((r) => r.id === roomId);
   if (!room) return null;
@@ -368,7 +371,9 @@ export function explainRoom(
   const name = clean(room.name);
   const facts: string[] = [name];
   const lines: string[] = [];
-  if (g?.polygon) {
+  if (g?.polygon && opts.scaleGate && isUnscaled(plan, room.level_id)) {
+    lines.push(`${name} has no size yet: the plan is not scaled. Set the scale first.`);
+  } else if (g?.polygon) {
     const xs = g.polygon.map((p) => p.x);
     const ys = g.polygon.map((p) => p.y);
     const size = roomSize(
@@ -397,7 +402,7 @@ export function explainRoom(
       ? `It shares a wall with ${listWords(next.slice(0, 6))}.`
       : 'It shares no wall with another room.',
   );
-  const own = findings
+  const own = findingsShown(plan, findings, opts.scaleGate === true)
     .filter((f) => f.element_ids.includes(roomId))
     .slice(0, ROOM_EXPLAIN_MAX_FINDINGS);
   const citations: { rule_id: string }[] = [];

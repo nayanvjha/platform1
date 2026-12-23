@@ -1,7 +1,15 @@
 'use client';
 
+import { useScaleGateOn } from './furniture-flag';
 import { CEILING_FEATURES_MAX, type PlanCeilingFeature, type PlanScene } from '@tatva/contracts';
-import { ceilingFeatureProblem, parseLength, rcpOf, rcpSvg, type PlanCommand } from '@tatva/design';
+import {
+  ceilingFeatureProblem,
+  parseLength,
+  rcpOf,
+  rcpSvg,
+  type PlanCommand,
+  isUnscaled,
+} from '@tatva/design';
 import { useId, useMemo, useState } from 'react';
 import styles from './studio.module.css';
 
@@ -34,6 +42,7 @@ export function CeilingPanel({
   activeLevel?: string;
 }) {
   const levelId = activeLevel ?? plan.levels[0]?.id ?? '';
+  const hidden = useScaleGateOn() && isUnscaled(plan, levelId);
   const drawing = useMemo(() => rcpOf(plan, levelId), [plan, levelId]);
   const rooms = plan.rooms.filter((r) => r.level_id === levelId);
   const [chosen, setChosen] = useState('');
@@ -177,9 +186,11 @@ export function CeilingPanel({
                   <li key={r.id}>
                     {r.name}: ceiling {mm(r.height_mm)}
                     {r.features.map((f) =>
-                      f.cove_length_mm !== null
-                        ? `, cove ${mm(f.cove_length_mm)} long`
-                        : `, drop ${(f.area_mm2 / 1e6).toFixed(2)} m²`,
+                      hidden
+                        ? ', not scaled'
+                        : f.cove_length_mm !== null
+                          ? `, cove ${mm(f.cove_length_mm)} long`
+                          : `, drop ${(f.area_mm2 / 1e6).toFixed(2)} m²`,
                     )}
                   </li>
                 ))}

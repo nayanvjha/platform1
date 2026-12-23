@@ -1,5 +1,6 @@
 'use client';
 
+import { useScaleGateOn } from './furniture-flag';
 import type { PlanFinding, PlanScene, PlanStatusStep } from '@tatva/contracts';
 import {
   type LadderStep,
@@ -522,16 +523,17 @@ function Quantities({
   // DS-015: this floor's lines (stair lines included) or the whole home's, added up by line.
   const multi = doc.levels.length > 1;
   const [scope, setScope] = useState<'floor' | 'home'>('floor');
+  const scaleGate = useScaleGateOn();
   // DS-056: the whole-plan list (PS-1) or the bill of quantities by room.
   const [view, setView] = useState<'list' | 'rooms'>('list');
   const lines = useMemo(
     () =>
       !multi
-        ? planQuantities(plan, analysis)
+        ? planQuantities(plan, analysis, null, { scaleGate })
         : scope === 'home'
-          ? planQuantitiesWholeHome(doc)
-          : planQuantities(doc, analysis, activeLevel),
-    [plan, analysis, doc, multi, scope, activeLevel],
+          ? planQuantitiesWholeHome(doc, { scaleGate })
+          : planQuantities(doc, analysis, activeLevel, { scaleGate }),
+    [plan, analysis, doc, multi, scope, activeLevel, scaleGate],
   );
   void units;
   const band = plan.brief?.budget ?? 'unknown';

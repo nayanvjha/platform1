@@ -1,5 +1,6 @@
 'use client';
 
+import { useScaleGateOn } from './furniture-flag';
 import {
   PLAN_PRECISION_SENTENCE,
   planLabel,
@@ -139,6 +140,7 @@ export function ExportDialog({
   fileVersion?: number | null;
 }) {
   const [msg, setMsg] = useState<string | null>(null);
+  const scaleGate = useScaleGateOn();
   const [dxfVersion, setDxfVersion] = useState<DxfVersion>(savedDxfVersion);
   const chooseDxfVersion = (v: DxfVersion) => {
     setDxfVersion(v);
@@ -160,6 +162,7 @@ export function ExportDialog({
       status: STEP_LABEL[status],
       planStatus: status,
       levelId: level.id,
+      scaleGate,
     });
   const levelHasWalls = (id: string) =>
     plan.walls.some((w) => plan.nodes.find((n) => n.id === w.a)?.level_id === id);
@@ -194,6 +197,7 @@ export function ExportDialog({
         planIfc(plan, {
           generated_at: new Date().toISOString(),
           confirmed: pro.confirmed,
+          scaleGate,
           ...(geometry_hash ? { geometry_hash } : {}),
         }),
       );
@@ -216,6 +220,7 @@ export function ExportDialog({
         // No version number: the drawing is the plan on screen, which may hold unsaved edits.
         label: planLabelLines(planLabel({ planStatus: status, scaleKnown: scaleKnown(plan) })),
         version: dxfVersion,
+        scaleGate,
         ...(pro.runningDims ? { runningDims: true } : {}),
         ...(geometry_hash ? { geometry_hash } : {}),
       }).filter((f) => !only || f.level_id === only);
@@ -279,6 +284,7 @@ export function ExportDialog({
     planBoq(plan, {
       generated_at: new Date().toISOString(),
       units: plan.display_units === 'imperial' ? 'imperial' : 'metric',
+      scaleGate,
     });
   const boqSheet = () => {
     if (!printBoq(boq())) {

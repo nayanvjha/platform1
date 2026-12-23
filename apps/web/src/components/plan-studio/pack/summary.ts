@@ -17,6 +17,10 @@ import {
   vastuSectionView,
   vastuTraditionName,
   type VastuEngineVersion,
+  findingsShown,
+  isUnscaled,
+  NOT_SCALED_WORDS,
+  scaleKnown,
 } from '@tatva/design';
 import { roomSize as roomSizeLines } from '../a11y/names';
 import { understandingLines } from '../conversation/understanding';
@@ -59,6 +63,8 @@ export interface ChosenDesign {
 }
 
 export interface SummaryInput {
+  /** PS-02 (`mvx_plan_scale_gate`): a level never scaled gives no size anywhere in the pack. */
+  scaleGate?: boolean;
   plan: PlanScene;
   requirements: HomeRequirements | null;
   /** The person's units (SD-29 DECIDED as A: their words, feet and inches by default). */
@@ -112,7 +118,12 @@ export function sentences(...parts: (string | null | undefined)[]): string {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function designSection(plan: PlanScene, units: SimpleUnits, chosen: ChosenDesign | null) {
+function designSection(
+  plan: PlanScene,
+  units: SimpleUnits,
+  chosen: ChosenDesign | null,
+  scaleGate: boolean,
+) {
   const facts = optionFacts(
     { key: '', title: plan.name, scene: plan, soft_findings: [], vastu: null },
     units === 'metric' ? 'metric' : 'imperial',
@@ -124,7 +135,9 @@ function designSection(plan: PlanScene, units: SimpleUnits, chosen: ChosenDesign
     { text: `Floors: ${plural(Math.max(1, plan.levels.length), 'floor', 'floors')}` },
     { text: `Bedrooms: ${facts.bedrooms_text}` },
     { text: `Bathrooms: ${facts.bathrooms_text}` },
-    { text: `Built-up area: ${facts.built_up ?? S.not_known}` },
+    {
+      text: `Built-up area: ${scaleGate && !scaleKnown(plan) ? NOT_SCALED_WORDS : (facts.built_up ?? S.not_known)}`,
+    },
   );
   if (facts.kitchen) lines.push({ text: `Kitchen: ${facts.kitchen}` });
   return { heading: S.design, lines };
@@ -136,7 +149,7 @@ function areaText(mm2: number, units: SimpleUnits): string {
     : `${Math.round(mm2 / 92_903.04).toLocaleString('en-IN')} sq ft`;
 }
 
-function roomsSection(plan: PlanScene, units: SimpleUnits): SummarySection {
+function roomsSection(plan: PlanScene, units: SimpleUnits, scaleGate: boolean): SummarySection {
   const lines: SummaryLine[] = [];
   for (const level of levelsByElevation(plan)) {
     const an = analysePlan(plan, level.id);
@@ -145,6 +158,10 @@ function roomsSection(plan: PlanScene, units: SimpleUnits): SummarySection {
       const size = roomSizeLines(an, g.room.id);
       if (!g.polygon || !size) {
         lines.push({ text: `${g.room.name}${where}`, note: S.room_open });
+        continue;
+      }
+      if (scaleGate && isUnscaled(plan, level.id)) {
+        lines.push({ text: `${g.room.name}${where}: ${NOT_SCALED_WORDS}` });
         continue;
       }
       const face = g.face === null ? null : an.faces[g.face];
@@ -164,7 +181,11 @@ function roomsSection(plan: PlanScene, units: SimpleUnits): SummarySection {
 
 function checksSection(input: SummaryInput): SummarySection {
   const { plan, requirements } = input;
-  const findings = validatePlan(plan, undefined, { vastuEngine: input.vastuEngine });
+  const findings = findingsShown(
+    plan,
+    validatePlan(plan, undefined, { vastuEngine: input.vastuEngine }),
+    input.scaleGate === true,
+  );
   const view = checksView(plan, findings, {
     requirements,
     today: input.today,
@@ -231,8 +252,8 @@ export function packSummary(input: SummaryInput): PackSummary {
     made_with: S.made_with,
     sections: [
       askedSection(requirements),
-      designSection(plan, units, input.chosen ?? null),
-      roomsSection(plan, units),
+      designSection(plan, units, input.chosen ?? null, input.scaleGate === true),
+      roomsSection(plan, units, input.scaleGate === true),
       checksSection(input),
       vastuSection(plan, requirements),
       { heading: S.architect, lines: [{ text: S.architect_line }, { text: S.concept }] },

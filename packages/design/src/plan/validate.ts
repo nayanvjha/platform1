@@ -4,7 +4,7 @@ import { columnOpeningClashes } from './columns';
 import { compareIds } from './robust';
 import { wallFaces } from './faces';
 import { levelsByElevation, levelStackFindings } from './levels';
-import { defaultLevel, isUnscaledEstimate, levelView, planNorth } from './model';
+import { defaultLevel, isUnscaled, isUnscaledEstimate, levelView, planNorth } from './model';
 import { siteFindings } from './site-checks';
 import { stairFindings, stairLinks } from './stairs';
 import { ventilationFindings } from './ventilation';
@@ -589,6 +589,46 @@ export interface LadderStep {
   step: PlanStatusStep;
   reached: boolean;
   reason: string;
+}
+
+/** A size in a finding's words: "9.5 m²", "2,400 mm", "11 ft 10 in", "105 sq ft". */
+const SIZE_IN_WORDS = /\d[\d,.]*\s?(?:mm|cm|m|m²|m2|sq ?m|sq ?ft|ft|in)(?![A-Za-z])/;
+
+/**
+ * PS-02 (FR-5, `mvx_plan_scale_gate`): the findings as they may be shown. On a level whose scale
+ * was never set a size check compares nothing real, so its words lose their figures and say what to
+ * do. Rule, severity and elements stay, so counts, the ladder and the approval gate do not move.
+ */
+export function findingsShown(
+  plan: PlanScene,
+  findings: readonly PlanFinding[],
+  scaleGate: boolean,
+): PlanFinding[] {
+  const unscaled = scaleGate
+    ? new Set(plan.levels.filter((l) => isUnscaled(plan, l.id)).map((l) => l.id))
+    : new Set<string>();
+  if (!unscaled.size) return [...findings];
+  const nodes = new Map(plan.nodes.map((n) => [n.id, n.level_id]));
+  const walls = new Map(plan.walls.map((w) => [w.id, nodes.get(w.a)]));
+  const levelOf = (id: string) =>
+    plan.rooms.find((r) => r.id === id)?.level_id ??
+    walls.get(id) ??
+    walls.get(plan.openings.find((o) => o.id === id)?.wall_id ?? '') ??
+    plan.furniture.find((f) => f.id === id)?.level_id;
+  return findings.map((f) => {
+    if (!SIZE_IN_WORDS.test(f.message)) return f;
+    const on = f.level_id ? [f.level_id] : f.element_ids.flatMap((id) => levelOf(id) ?? []);
+    if (on.length && !on.some((l) => unscaled.has(l))) return f;
+    const subject = /^([^:.]{1,80}): /.exec(f.message)?.[1];
+    const said = 'size not checked, the plan is not scaled yet. Set the scale first.';
+    return {
+      ...f,
+      message:
+        subject && !SIZE_IN_WORDS.test(subject)
+          ? `${subject}: ${said}`
+          : said.charAt(0).toUpperCase() + said.slice(1),
+    };
+  });
 }
 
 /**

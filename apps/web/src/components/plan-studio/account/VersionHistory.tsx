@@ -1,8 +1,11 @@
 'use client';
 
+import { NOT_SCALED_WORDS, scaleKnown } from '@tatva/design';
+import { useScaleGateOn } from '../furniture-flag';
 import {
   PlanComparison,
   PlanDetail,
+  PlanVersionDetail,
   PlanVersionList,
   type PlanScene,
   PlanVersionSummary,
@@ -88,7 +91,12 @@ export function VersionHistory({
   const [autosaves, setAutosaves] = useState(false);
   const [confirm, setConfirm] = useState<PlanVersionSummary | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [comparison, setComparison] = useState<{ version: number; c: PlanComparison } | null>(null);
+  const [comparison, setComparison] = useState<{
+    version: number;
+    c: PlanComparison;
+    unscaled: { before: boolean; after: boolean };
+  } | null>(null);
+  const scaleGate = useScaleGateOn();
   // The plan's current version (autosaves may be hidden from the list, so it is read on open).
   const [current, setCurrent] = useState(0);
   const [label, setLabel] = useState('');
@@ -153,8 +161,19 @@ export function VersionHistory({
       `/plans/${accountPlanId}/compare?a=${v.version}&b=${current}`,
       PlanComparison,
     );
-    if (r.ok) setComparison({ version: v.version, c: r.data });
-    else setMessage(VERSION_COPY.failed);
+    if (!r.ok) {
+      setMessage(VERSION_COPY.failed);
+      return;
+    }
+    // PS-02: the comparison carries areas but not whether each version was scaled, so both are
+    // read; one that cannot be read shows no size.
+    const unscaled = async (version: number) => {
+      if (!scaleGate) return false;
+      const d = await memberFetch(`/plans/${accountPlanId}/versions/${version}`, PlanVersionDetail);
+      return !d.ok || !scaleKnown(d.data.scene);
+    };
+    const [before, after] = await Promise.all([unscaled(v.version), unscaled(current)]);
+    setComparison({ version: v.version, c: r.data, unscaled: { before, after } });
   };
 
   const alternative = async (v: PlanVersionSummary) => {
@@ -300,7 +319,13 @@ export function VersionHistory({
             {VERSION_COPY.more}
           </button>
         ) : null}
-        {comparison ? <ComparisonTable version={comparison.version} c={comparison.c} /> : null}
+        {comparison ? (
+          <ComparisonTable
+            version={comparison.version}
+            c={comparison.c}
+            unscaled={comparison.unscaled}
+          />
+        ) : null}
         {comparison?.c.parts?.length ? (
           <PartChangesTable version={comparison.version} c={comparison.c} />
         ) : null}
@@ -335,7 +360,17 @@ const m2 = (mm2: number) => (mm2 / 1_000_000).toFixed(1);
 const ft2 = (mm2: number) => Math.round(mm2 / 92_903.04);
 
 /** DS-011: the comparison as a table with proper headers (Advanced only). */
-function ComparisonTable({ version, c }: { version: number; c: PlanComparison }) {
+function ComparisonTable({
+  version,
+  c,
+  unscaled,
+}: {
+  version: number;
+  c: PlanComparison;
+  unscaled: { before: boolean; after: boolean };
+}) {
+  const size = (mm2: number, hidden: boolean) =>
+    hidden ? NOT_SCALED_WORDS : `${m2(mm2)} m² (${ft2(mm2)} sq ft)`;
   return (
     <table className={styles.boq}>
       <caption>Version {version} compared with the current version</caption>
@@ -351,29 +386,21 @@ function ComparisonTable({ version, c }: { version: number; c: PlanComparison })
           <tr key={`a-${r.id}`}>
             <th scope="row">{r.name} (added)</th>
             <td>None</td>
-            <td>
-              {m2(r.area_mm2)} m² ({ft2(r.area_mm2)} sq ft)
-            </td>
+            <td>{size(r.area_mm2, unscaled.after)}</td>
           </tr>
         ))}
         {c.rooms.removed.map((r) => (
           <tr key={`r-${r.id}`}>
             <th scope="row">{r.name} (removed)</th>
-            <td>
-              {m2(r.area_mm2)} m² ({ft2(r.area_mm2)} sq ft)
-            </td>
+            <td>{size(r.area_mm2, unscaled.before)}</td>
             <td>None</td>
           </tr>
         ))}
         {c.rooms.resized.map((r) => (
           <tr key={`s-${r.id}`}>
             <th scope="row">{r.name} (resized)</th>
-            <td>
-              {m2(r.area_before_mm2)} m² ({ft2(r.area_before_mm2)} sq ft)
-            </td>
-            <td>
-              {m2(r.area_after_mm2)} m² ({ft2(r.area_after_mm2)} sq ft)
-            </td>
+            <td>{size(r.area_before_mm2, unscaled.before)}</td>
+            <td>{size(r.area_after_mm2, unscaled.after)}</td>
           </tr>
         ))}
         <tr>

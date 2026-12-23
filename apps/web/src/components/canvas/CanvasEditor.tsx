@@ -247,6 +247,8 @@ export interface CanvasFeatures {
   assist?: boolean;
   /** MB-07 (`features.mvx_moodboard_notes`): notes for the professional. */
   notes?: boolean;
+  /** PS-02 (`features.mvx_plan_scale_gate`): a plan never scaled is placed without sizes. */
+  scaleGate?: boolean;
 }
 
 export function CanvasEditor({
@@ -2402,6 +2404,7 @@ export function CanvasEditor({
         key={firstTab}
         first={firstTab}
         products={!!features.products}
+        scaleGate={!!features.scaleGate}
         onClose={closeSide}
       />
     ) : (

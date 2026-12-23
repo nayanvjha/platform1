@@ -40,7 +40,13 @@ import {
   isVerifiedNow,
   screenText,
 } from '@tatva/core';
-import { estimateStaleness, libraryMaterial, planBoq, upgradePlan } from '@tatva/design';
+import {
+  estimateStaleness,
+  libraryMaterial,
+  planBoq,
+  upgradePlan,
+  scaleKnown,
+} from '@tatva/design';
 import { blockedBetweenSql, type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -1056,7 +1062,11 @@ export class ProjectRecordService {
       if (!stored) throw new ApiError('NOT_FOUND', { reason: 'no_plan_version' });
       const parsed = PlanSceneAny.safeParse(stored.scene);
       if (!parsed.success) throw new ApiError('NOT_FOUND', { reason: 'no_plan_version' });
-      const boq = planBoq(upgradePlan(parsed.data), {
+      const scene = upgradePlan(parsed.data);
+      // PS-02 (FR-5): a plan never scaled gives no size, so it cannot be the basis of a quotation.
+      if ((await this.flags.isOn('mvx_plan_scale_gate')) && !scaleKnown(scene))
+        throw new ApiError('INVALID_STATE', { reason: 'plan_not_scaled' });
+      const boq = planBoq(scene, {
         generated_at: new Date(stored.created_at).toISOString(),
         plan_id: plan.id,
         version: planVersion,
@@ -1239,7 +1249,9 @@ export class ProjectRecordService {
     const parsed = PlanSceneAny.safeParse(plan.scene);
     if (!parsed.success) return null;
     const version = Number(plan.current_version);
-    const boq = planBoq(upgradePlan(parsed.data), {
+    const scene = upgradePlan(parsed.data);
+    const unscaled = (await this.flags.isOn('mvx_plan_scale_gate')) && !scaleKnown(scene);
+    const boq = planBoq(scene, {
       generated_at: new Date(plan.created_at).toISOString(),
       plan_id: planId,
       version,
@@ -1249,6 +1261,8 @@ export class ProjectRecordService {
     return {
       version,
       boq,
+      /** PS-02: the plan has no scale now, so nothing may be compared with or taken from it. */
+      unscaled,
       specOf: (l: BoqLine) => (l.surface_ref ? (spec.get(l.surface_ref) ?? null) : null),
     };
   }
@@ -1274,7 +1288,7 @@ export class ProjectRecordService {
     if (!first || first.source?.kind !== 'plan') return empty;
     const planId = first.source.plan_id;
     const now = await this.planNow(tx, jobId, planId);
-    if (!now) return { ...empty, reason: 'plan_unavailable', plan_id: planId };
+    if (!now || now.unscaled) return { ...empty, reason: 'plan_unavailable', plan_id: planId };
     return estimateStaleness(lines, { plan_id: planId, ...now });
   }
 
@@ -1316,6 +1330,7 @@ export class ProjectRecordService {
       const planId = first.source.plan_id;
       const now = await this.planNow(tx, row.id, planId);
       if (!now) throw new ApiError('NOT_FOUND', { reason: 'plan_unavailable' });
+      if (now.unscaled) throw new ApiError('INVALID_STATE', { reason: 'plan_not_scaled' });
       const byId = new Map<string, BoqLine>();
       for (const r of now.boq.rooms) for (const l of r.lines) byId.set(l.id, l);
       for (const l of now.boq.home_lines) byId.set(l.id, l);

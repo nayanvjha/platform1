@@ -50,6 +50,7 @@ import {
   singleItem,
   pieceOf,
   statusLadder,
+  findingsShown,
   validatePlan,
   defaultLevel,
   focusLevel,
@@ -689,7 +690,7 @@ export function Editor({
     () =>
       editor3d
         ? {
-            units,
+            units: shownUnits(plan, spatial.scaleGate === true, units),
             clearance: clearance3d,
             zonesToggle: !simple,
             // A tag selects its piece and brings its checks (the finding's words) into view.
@@ -699,7 +700,7 @@ export function Editor({
             },
           }
         : null,
-    [editor3d, units, clearance3d, simple, pick3dSelect],
+    [editor3d, plan, units, clearance3d, simple, pick3dSelect, spatial.scaleGate],
   );
   // BF-100 (section 7 item 12): "See my home in 3D" and the top bar's 3D open "From above".
   const open3d = useCallback(() => {
@@ -709,10 +710,14 @@ export function Editor({
   // DS-015: checks and the ladder are for the whole home; the canvas gets the active floor's.
   const findings = useMemo(
     () =>
-      validatePlan(doc, activeLevel === defaultLevel(doc).id ? analysis : undefined, {
-        vastuEngine,
-      }),
-    [doc, activeLevel, analysis, vastuEngine],
+      findingsShown(
+        doc,
+        validatePlan(doc, activeLevel === defaultLevel(doc).id ? analysis : undefined, {
+          vastuEngine,
+        }),
+        spatial.scaleGate === true,
+      ),
+    [doc, activeLevel, analysis, vastuEngine, spatial.scaleGate],
   );
   const canvasFindings = useMemo(
     () =>

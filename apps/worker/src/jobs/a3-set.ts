@@ -1,3 +1,4 @@
+import { switchOn } from '../switch-on';
 import {
   DRAWING_ISSUE_PURPOSE_LABELS,
   outputLevelLabel,
@@ -171,6 +172,7 @@ export async function runA3Set(
         statusLabel: PLAN_STATUS_LABEL[plan.status] ?? plan.status,
         outputLevelLabel: outputLevelLabel(level),
         outputLevelHint: planHint(level, scene),
+        scaleGate: await switchOn(sql, 'mvx_plan_scale_gate'),
         revision: issue?.revision ?? null,
         purposeLabel: issue ? DRAWING_ISSUE_PURPOSE_LABELS[issue.purpose] : null,
         approvalLine,

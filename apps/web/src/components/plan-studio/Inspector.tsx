@@ -47,6 +47,7 @@ import {
   len,
   lenBoth,
   scaledFigure,
+  shownUnits,
   wallLengthCaption,
   parseAngle,
   parseTypedLength,
@@ -333,7 +334,7 @@ export function Inspector({
             plan={plan}
             analysis={analysis}
             roomId={room.id}
-            units={units}
+            units={shownUnits(plan, scaleGate, units, room.level_id)}
             pick={kitchenPick?.roomId === room.id ? kitchenPick.kind : null}
             onPick={(kind) => onKitchenPick(kind ? { roomId: room.id, kind } : null)}
           />

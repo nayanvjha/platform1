@@ -48,6 +48,7 @@ import {
   statusLadder,
   validatePlan,
   scaleKnown,
+  findingsShown,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
@@ -242,7 +243,8 @@ export class PlansService {
     const stored = PlansService.readStored(id, row.scene);
     const scene = { ...stored, reviews: await reviewEntriesFor(this.db, id, row.version, stored) };
     const findings = validatePlan(scene, undefined, { extended: true });
-    return buildValidationReport(scene, findings, statusLadder(scene, findings, row.version), {
+    const shown = findingsShown(scene, findings, await this.flags.isOn('mvx_plan_scale_gate'));
+    return buildValidationReport(scene, shown, statusLadder(scene, findings, row.version), {
       plan_id: id,
       version: row.version,
       title: plan.title,
@@ -286,6 +288,8 @@ export class PlansService {
       plan_id: row.id,
       version: row.version,
       ...(query.units ? { units: query.units } : {}),
+      // PS-02 (FR-5): a level never scaled gives its reason, never a size.
+      scaleGate: await this.flags.isOn('mvx_plan_scale_gate'),
     };
     // Scenario 2 W2.08: by material, the same surfaces grouped by finish (labels from the W0.06
     // catalogue finishes, the code list as fallback).
@@ -347,6 +351,7 @@ export class PlansService {
       version: row.version,
       finishes,
       ...(query.units ? { units: query.units } : {}),
+      scaleGate: await this.flags.isOn('mvx_plan_scale_gate'),
     });
     // AHS-P09.1: the furniture section, only while `features.part_model` is on and the plan has a
     // modelled piece (absent otherwise, so the schedule is unchanged for everyone else).

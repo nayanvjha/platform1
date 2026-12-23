@@ -110,6 +110,7 @@ export function ImportPanel({
   place,
   first,
   products = false,
+  scaleGate = false,
   onClose,
 }: {
   docId: string;
@@ -121,6 +122,8 @@ export function ImportPanel({
   first?: CanvasImportTab;
   /** MB-06: the catalogue with its filters in place of the short product list. */
   products?: boolean;
+  /** PS-02: a plan never scaled is drawn without sizes. */
+  scaleGate?: boolean;
   onClose: () => void;
 }) {
   const tabs = importTabs(interior, inProject);
@@ -160,7 +163,7 @@ export function ImportPanel({
         return setNote(
           'This plan has nothing drawn yet. Draw its walls in Plan Studio, then add it.',
         );
-      const png = await planSnapshotPng(plan.data.scene);
+      const png = await planSnapshotPng(plan.data.scene, scaleGate);
       planFile = png ? ((await uploadCanvasAsset(png)) ?? undefined) : undefined;
       if (!planFile) return setNote('The plan could not be added. Try again.');
     }

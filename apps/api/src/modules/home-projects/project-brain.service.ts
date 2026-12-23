@@ -57,6 +57,8 @@ export interface BrainInput {
    */
   remembered: { id: string; text: string; at: string }[] | null;
   generatedAt: string;
+  /** PS-02 (`mvx_plan_scale_gate`): a room on a level never scaled has no size. */
+  scaleGate?: boolean;
 }
 
 const cap = (s: string, n = 300) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
@@ -200,6 +202,7 @@ export function buildBrain(input: BrainInput): ProjectBrain {
       generated_at: input.generatedAt,
       plan_id: input.plan.id,
       version: input.plan.version,
+      scaleGate: input.scaleGate === true,
     });
     const byFinish = new Map<
       string,
@@ -378,6 +381,7 @@ export class ProjectBrainService {
       jobs: jobs?.data ?? null,
       remembered: base.remembered,
       generatedAt: iso(),
+      scaleGate: await this.features.isOn('mvx_plan_scale_gate'),
     };
     return { input, role: base.head.role };
   }

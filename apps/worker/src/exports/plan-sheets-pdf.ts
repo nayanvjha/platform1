@@ -25,6 +25,8 @@ import {
   type Bounds,
   type PlanAnalysis,
   type Point,
+  isUnscaled,
+  NOT_SCALED_WORDS,
 } from '@tatva/design';
 import { tokens } from '@tatva/tokens';
 import { degrees, PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from 'pdf-lib';
@@ -93,6 +95,8 @@ export interface PlanSheetsSpec {
   };
   /** Optional precomputed analyses per level (computed here when absent). */
   analyses?: ReadonlyMap<string, PlanAnalysis>;
+  /** PS-02 (`mvx_plan_scale_gate`): a level never scaled prints no size, no area and no scale. */
+  scaleGate?: boolean;
 }
 
 export interface PlanSheetFonts {
@@ -242,6 +246,9 @@ export function chooseScale(widthMm: number, depthMm: number, paper: SheetPaper)
 /** "1:100 at A3". */
 export const scaleLabel = (s: number, paper: SheetPaper) => `1:${s} at ${paper}`;
 
+/** PS-02 (FR-5): what a sheet of a level never scaled says where its scale would be. */
+export const NOT_TO_SCALE = 'Not to scale';
+
 /** The scale bar's length in metres and its labelled tick step (D-DS-250). */
 export function scaleBar(s: number): { metres: number; step: number } {
   return s >= 200 ? { metres: 10, step: 2 } : { metres: 5, step: 1 };
@@ -260,8 +267,8 @@ export interface ScheduleTable {
 }
 
 const estimatedSource = (s: PlanSource) => stateOfSource(s) === 'estimated';
-const mmText = (v: number, est: boolean) =>
-  `${Math.round(v).toLocaleString('en-IN')}${est ? ' est.' : ''}`;
+const mmText = (v: number, est: boolean, hidden = false) =>
+  hidden ? NOT_SCALED_WORDS : `${Math.round(v).toLocaleString('en-IN')}${est ? ' est.' : ''}`;
 /** Ids in natural order ("door9" before "door10"), for stable schedules and drawing order. */
 const byId = (a: { id: string }, b: { id: string }) =>
   a.id.localeCompare(b.id, 'en', { numeric: true });
@@ -279,6 +286,7 @@ export function scheduleTables(
   levels: readonly PlanLevel[],
   analyses: ReadonlyMap<string, PlanAnalysis>,
   chosen: PlanSheetsSpec['schedules'],
+  scaleGate = false,
 ): ScheduleTable[] {
   const doors: string[][] = [];
   const windows: string[][] = [];
@@ -286,6 +294,7 @@ export function scheduleTables(
   const roomName = new Map(scene.rooms.map((r) => [r.id, r.name]));
   for (const level of levels) {
     const an = analyses.get(level.id)!;
+    const hidden = scaleGate && isUnscaled(scene, level.id);
     const sideNames = (sides: [string | null, string | null]) => {
       const names = sides.map((s) => (s ? (roomName.get(s) ?? 'Room') : 'Outside'));
       return names[0] === names[1] ? names[0]! : names.join(' and ');
@@ -296,7 +305,7 @@ export function scheduleTables(
         windows.push([
           o.opening.id,
           sideNames(o.sides).replace(' and Outside', '').replace('Outside and ', ''),
-          mmText(o.opening.width_mm, est),
+          mmText(o.opening.width_mm, est, hidden),
           mmText(o.opening.sill_mm, est),
           mmText(o.opening.sill_mm + o.opening.height_mm, est),
           level.name,
@@ -305,7 +314,7 @@ export function scheduleTables(
         doors.push([
           o.opening.kind === 'opening' ? `${o.opening.id} (open passage)` : o.opening.id,
           sideNames(o.sides),
-          mmText(o.opening.width_mm, est),
+          mmText(o.opening.width_mm, est, hidden),
           o.opening.kind === 'opening' ? 'No leaf' : (SWING_LABEL[o.opening.swing] ?? ''),
           level.name,
         ]);
@@ -413,6 +422,7 @@ export function scheduleTables(
       generated_at: '1970-01-01T00:00:00.000Z',
       units: 'metric',
       analyses,
+      scaleGate,
     });
     const finishRows: string[][] = [];
     for (const r of sched.rooms.filter((x) => levelIds.has(x.level_id ?? ''))) {
@@ -773,6 +783,8 @@ export function drawLevel(
   an: PlanAnalysis,
   frameBounds: Bounds,
   s: number,
+  /** PS-02: the level was never scaled, so no size or area is printed. */
+  hidden = false,
 ): number {
   const { g, fonts } = sheet;
   const k = PT_PER_MM / s;
@@ -895,7 +907,7 @@ export function drawLevel(
       align: 'centre',
     });
     sheet.text(
-      `${(r.net_area_mm2 / 1_000_000).toFixed(1)} m²`,
+      hidden ? NOT_SCALED_WORDS : `${(r.net_area_mm2 / 1_000_000).toFixed(1)} m²`,
       p.x,
       p.y + g.body * 1.1,
       g.small,
@@ -918,18 +930,34 @@ export function drawLevel(
     sheet.line(ya, yb, 0.4, SOFT);
     for (const p of [ya, yb])
       sheet.line({ x: p.x, y: p.y - tick }, { x: p.x, y: p.y + tick }, 0.4, SOFT);
-    sheet.text(mmText(ext.width_mm, est), (ya.x + yb.x) / 2, ya.y - 2.5, g.small, fonts.plex, INK, {
-      align: 'centre',
-    });
+    sheet.text(
+      mmText(ext.width_mm, est, hidden),
+      (ya.x + yb.x) / 2,
+      ya.y - 2.5,
+      g.small,
+      fonts.plex,
+      INK,
+      {
+        align: 'centre',
+      },
+    );
     const xa = T({ x: x0 - 700, y: y0 });
     const xb = T({ x: x0 - 700, y: y1 });
     sheet.line(xa, xb, 0.4, SOFT);
     for (const p of [xa, xb])
       sheet.line({ x: p.x - tick, y: p.y }, { x: p.x + tick, y: p.y }, 0.4, SOFT);
-    sheet.text(mmText(ext.depth_mm, est), xa.x - 2.5, (xa.y + xb.y) / 2, g.small, fonts.plex, INK, {
-      align: 'centre',
-      rotate: 90,
-    });
+    sheet.text(
+      mmText(ext.depth_mm, est, hidden),
+      xa.x - 2.5,
+      (xa.y + xb.y) / 2,
+      g.small,
+      fonts.plex,
+      INK,
+      {
+        align: 'centre',
+        rotate: 90,
+      },
+    );
   } else {
     sheet.text(
       'This floor has no walls yet.',
@@ -971,7 +999,7 @@ export function drawLevel(
     const rad = (deg * Math.PI) / 180;
     const mid = { x: (la.x + lb.x) / 2, y: (la.y + lb.y) / 2 };
     sheet.text(
-      mmText(d.shown_mm, d.estimated),
+      mmText(d.shown_mm, d.estimated, hidden),
       mid.x + Math.sin(rad) * 2.5,
       mid.y - Math.cos(rad) * 2.5,
       g.small,
@@ -1120,7 +1148,7 @@ export async function renderPlanSheets(
     frameBounds.maxY - frameBounds.minY,
     spec.paper,
   );
-  const tables = scheduleTables(scene, levels, analyses, spec.schedules);
+  const tables = scheduleTables(scene, levels, analyses, spec.schedules, spec.scaleGate === true);
   // W1.09: the revision table of a drawing issue, laid out like the schedules.
   if (spec.issue)
     tables.push({
@@ -1163,6 +1191,7 @@ export async function renderPlanSheets(
 
   for (const level of levels) {
     const sheet = new Sheet(pdf.addPage([g.w, g.h]), g, fonts);
+    const hidden = spec.scaleGate === true && isUnscaled(scene, level.id);
     frame(
       sheet,
       spec,
@@ -1170,20 +1199,20 @@ export async function renderPlanSheets(
         sheetNo: n + 1,
         sheetCount: total,
         levelLine: `Level: ${level.name}`,
-        scaleLine: `Scale ${scaleLabel(s, spec.paper)}`,
+        scaleLine: hidden ? NOT_TO_SCALE : `Scale ${scaleLabel(s, spec.paper)}`,
         northLine: north.line,
         facingLine,
       },
       replaced,
     );
     sheet.text(`${level.name} plan`, g.area.x, g.area.y + g.title * 1.2, g.title, fonts.spectral);
-    const k = drawLevel(sheet, scene, level, analyses.get(level.id)!, frameBounds, s);
-    drawScaleBar(sheet, s, k);
+    const k = drawLevel(sheet, scene, level, analyses.get(level.id)!, frameBounds, s, hidden);
+    if (!hidden) drawScaleBar(sheet, s, k);
     if (north.bearing !== null) northArrow(sheet, north.bearing);
     await finish(sheet, {
       kind: 'plan',
       level_id: level.id,
-      scale: scaleLabel(s, spec.paper),
+      scale: hidden ? NOT_TO_SCALE : scaleLabel(s, spec.paper),
       north_arrow: north.bearing !== null,
     });
   }

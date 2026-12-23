@@ -1,5 +1,6 @@
 'use client';
 
+import { useScaleGateOn } from './furniture-flag';
 import {
   type BudgetBand,
   type HomeRequirements,
@@ -276,6 +277,7 @@ export function SimpleWorkspace({
   const [spatialOpen, setSpatialOpen] = useState(false);
   // BF-130: "What it takes to build your home" (from the menu, the chip or the cost question).
   const [estimateOpen, setEstimateOpen] = useState(false);
+  const scaleGate = useScaleGateOn();
   // BF-131: the rate card read, once per page load, when the estimate view first opens. The
   // server answers 404 (off) until the member display is switched on.
   const [rates, setRates] = useState<RatesInput>({ state: 'off' });
@@ -393,9 +395,12 @@ export function SimpleWorkspace({
   const estimate = useMemo(
     () =>
       estimateOpen
-        ? estimateView(doc, budgetHere ? { budget: budgetHere } : requirements, { units })
+        ? estimateView(doc, budgetHere ? { budget: budgetHere } : requirements, {
+            units,
+            scaleGate,
+          })
         : null,
-    [estimateOpen, doc, requirements, budgetHere, units],
+    [estimateOpen, doc, requirements, budgetHere, units, scaleGate],
   );
   const bands = useMemo(
     () => (estimate ? viewBands(estimate, rates) : ({ state: 'off' } as const)),

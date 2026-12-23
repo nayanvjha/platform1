@@ -45,6 +45,7 @@ import {
   singleItem,
   toggleSelection,
   tracedSource,
+  findingsShown,
   validatePlan,
   type WallGeom,
   type VastuGridZone,
@@ -754,7 +755,13 @@ export function Canvas2D(props: CanvasProps) {
         // Show where the room will really go.
         setPreview({ x: d.x, y: d.y, walls: d.walls, dx: r.cmd.dx_mm, dy: r.cmd.dy_mm });
       }
-      warnings = liveWarnings(r.next, newFindings(props.findings, validatePlan(r.next)));
+      warnings = liveWarnings(
+        r.next,
+        newFindings(
+          props.findings,
+          findingsShown(r.next, validatePlan(r.next), props.scaleGate === true),
+        ),
+      );
     } catch (err) {
       refused = err instanceof PlanCommandError ? err.message : 'That move cannot be made.';
     }
@@ -1430,9 +1437,10 @@ export function Canvas2D(props: CanvasProps) {
       if (props.snapBack) {
         const cut = liveWarnings(
           r.next,
-          newFindings(props.findings, validatePlan(r.next)).filter(
-            (f) => f.rule_id === 'PL-GEO-04',
-          ),
+          newFindings(
+            props.findings,
+            findingsShown(r.next, validatePlan(r.next), props.scaleGate === true),
+          ).filter((f) => f.rule_id === 'PL-GEO-04'),
         );
         if (cut.length) {
           props.onToast(

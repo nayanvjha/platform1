@@ -8,6 +8,9 @@ import { finishSchedule, materialBoq } from '../plan/finish-schedule';
 import { planIfc } from '../plan/ifc';
 import { createBlankPlan, isUnscaled } from '../plan/model';
 import { planQuantities, planQuantitiesWholeHome, planSvg } from '../plan/outputs';
+import { checksView } from '../plan/checks-view';
+import { explainRoom } from '../plan/explain';
+import { findingsShown, statusLadder, validatePlan } from '../plan/validate';
 import { scaleKnown } from './confirm';
 
 /**
@@ -24,13 +27,13 @@ const underlay = {
 };
 const AT = '2026-12-23T00:00:00.000Z';
 
-function traced(source: 'ai_estimate' | 'extracted' = 'ai_estimate'): PlanScene {
+function traced(source: 'ai_estimate' | 'extracted' = 'ai_estimate', k = 1): PlanScene {
   let p = applyPlanCommand(createBlankPlan('Traced'), { type: 'set_underlay', underlay });
   const at: [number, number][] = [
     [0, 0],
-    [4_000, 0],
-    [4_000, 3_000],
-    [0, 3_000],
+    [4_000 * k, 0],
+    [4_000 * k, 3_000 * k],
+    [0, 3_000 * k],
   ];
   at.forEach(([x, y], i) => {
     const [bx, by] = at[(i + 1) % 4]!;
@@ -110,6 +113,30 @@ describe('an unscaled plan gives no figure (PS-02 FR-5)', () => {
     expect(planSvg(plan, { scaleGate: false })).toBe(planSvg(plan));
     expect(texts(planSvg(plan)).some((t) => FIGURE.test(t))).toBe(true);
     expect(planDxf(plan, null, { scaleGate: false })).toBe(planDxf(plan));
+  });
+
+  it('checks and room answers say what to do, never a size; severity and rule stay', () => {
+    const small = traced('ai_estimate', 0.4);
+    const unscaled = applyPlanCommand(small, {
+      type: 'update_room',
+      id: small.rooms[0]!.id,
+      room_type: 'bedroom',
+    } as never);
+    const raw = validatePlan(unscaled, undefined, { extended: true });
+    expect(raw.some((f) => FIGURE.test(f.message))).toBe(true);
+    const shown = findingsShown(unscaled, raw, true);
+    expect(shown.filter((f) => FIGURE.test(f.message))).toEqual([]);
+    expect(shown.map((f) => [f.rule_id, f.severity, f.element_ids])).toEqual(
+      raw.map((f) => [f.rule_id, f.severity, f.element_ids]),
+    );
+    expect(statusLadder(unscaled, shown, 1)).toEqual(statusLadder(unscaled, raw, 1));
+    expect(findingsShown(unscaled, raw, false)).toEqual(raw);
+    const cards = checksView(unscaled, shown).cards;
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.filter((c) => /1\.\d m²|1,\d{3} mm/.test(JSON.stringify(c.finding)))).toEqual([]);
+    const room = explainRoom(unscaled, unscaled.rooms[0]!.id, 'metric', raw, { scaleGate: true })!;
+    expect(room.text).toContain('has no size yet');
+    expect(room.lines.filter((l) => /measures|about 1/.test(l))).toEqual([]);
   });
 
   it('taking the picture away measures nothing, for walls the finder read too', () => {

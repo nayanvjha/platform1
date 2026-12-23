@@ -1,3 +1,4 @@
+import { switchOn } from '../switch-on';
 import { outputLevelLabel, PlanSceneAny, type PlanStatusStep } from '@tatva/contracts';
 import { upgradePlan } from '@tatva/design';
 import type { Storage } from '@tatva/storage';
@@ -114,6 +115,7 @@ export async function runPlanSheets(
         statusLabel: PLAN_STATUS_LABEL[plan.status] ?? plan.status,
         outputLevelLabel: outputLevelLabel(level),
         outputLevelHint: planHint(level, scene),
+        scaleGate: await switchOn(sql, 'mvx_plan_scale_gate'),
         date: pdfDate((deps.now ?? (() => new Date()))()),
         paper: o.paper === 'A3' ? 'A3' : 'A4',
         levelIds: o.levels ?? null,
