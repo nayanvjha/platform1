@@ -207,6 +207,8 @@ export default function ClaimsScreen() {
           message={offline ? 'You are offline. Connect and try again.' : 'Try again in a moment.'}
           error={failed}
           onRetry={load}
+          // The app's strip would say saved work is showing, and here nothing was saved.
+          action={offline ? <OwnsOfflineNotice /> : undefined}
         />
       ) : !data ? (
         <Bones label="Loading your claims">

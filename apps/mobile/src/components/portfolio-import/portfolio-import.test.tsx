@@ -168,6 +168,21 @@ describe('HZ-04 import a finished job', () => {
     expect(router.replace).toHaveBeenCalledWith(`/pro/portfolio/${PORTFOLIO}?step=3`);
   });
 
+  it('tells someone without a professional profile who the page is for', async () => {
+    routes();
+    const answer = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, o) =>
+      path === '/professionals/me/importable-jobs'
+        ? Promise.reject(httpError(404, 'NOT_FOUND', { reason: 'not_started' }))
+        : answer(path, o),
+    );
+    await features();
+    wrap(<ImportJobScreen />);
+    await flush();
+    expect(screen.getByText(IMPORT_COPY.prosOnlyTitle)).toBeTruthy();
+    expect(screen.queryByText(/connection/)).toBeNull();
+  });
+
   it('says it is not available while the switch is off and reads nothing', async () => {
     routes({ importOn: false });
     await features();

@@ -12,6 +12,7 @@ import { Screen } from '@/components/Screen';
 import { Banner, ErrorState, Skeleton, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
+import { ApiError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
 import { useFeatures, useFeaturesLoaded } from '@/lib/features';
 import {
@@ -53,13 +54,28 @@ export function ImportJobScreen() {
   );
 }
 
+/** The server's own words for "you have not started a professional profile". */
+const noProfessionalProfile = (e: unknown): boolean =>
+  e instanceof ApiError &&
+  e.code === 'NOT_FOUND' &&
+  (e.details as { reason?: string } | undefined)?.reason === 'not_started';
+
 function JobStep({ enabled, onPick }: { enabled: boolean; onPick: (j: ImportableJob) => void }) {
   const jobs = useLoad(
     async () => (enabled ? (await portfolioImportApi.jobs()).data : null),
     `importable-jobs:${enabled}`,
   );
   let body;
-  if (!jobs.data && jobs.error) {
+  // Someone without a professional profile is refused, however good the connection is.
+  if (noProfessionalProfile(jobs.error)) {
+    body = (
+      <ErrorState
+        variant="not-available"
+        title={IMPORT_COPY.prosOnlyTitle}
+        message={IMPORT_COPY.prosOnlyBody}
+      />
+    );
+  } else if (!jobs.data && jobs.error) {
     body = (
       <ErrorState
         title={IMPORT_COPY.loadFailed}

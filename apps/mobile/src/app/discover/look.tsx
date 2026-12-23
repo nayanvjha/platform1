@@ -23,6 +23,7 @@ import { ApiError } from '@/lib/api';
 import { forLook } from '@/lib/for-look';
 import { useListedTrades, useProjectFit } from '@/lib/project-city';
 import { useCardBadges } from '@/lib/trust-badges';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { color, radius, size, space } from '@/theme';
 
 const SCREEN = 'SCR-50';
@@ -176,6 +177,7 @@ export default function LookScreen() {
             title={current.gone ? COPY.gone : COPY.failed}
             message={offline ? COPY.offline : ''}
             onRetry={current.gone ? undefined : () => setAttempt((n) => n + 1)}
+            action={offline ? <OwnsOfflineNotice /> : undefined}
           />
         ) : (
           <>
