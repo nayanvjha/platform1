@@ -674,6 +674,22 @@ export const WS = {
   // ARD 13 (D-ARD-20): the image check of an AI output.
   'ws.review.checking': 'This image is being checked. You can share it once the check is done.',
   'ws.review.held': 'This image was held by our safety check. Nothing was used up.',
+  // AI-12: the same words as the phone, except the link row (the web has no "send" of its own).
+  'ws.saveshare.title': 'Save and share',
+  'ws.saveshare.done': 'Done',
+  'ws.saveshare.checking': 'We are checking this picture. Sharing opens when the check is done.',
+  'ws.saveshare.keep': 'Keep this design',
+  'ws.saveshare.kept': 'Kept. This design stays until you delete it.',
+  'ws.saveshare.keep_says':
+    'Designs you do not keep are removed after a while. A kept design stays until you delete it.',
+  'ws.saveshare.project_says':
+    'Puts this picture on your home project as a concept picture, not a plan, not a quote.',
+  'ws.saveshare.share': 'Share a link',
+  'ws.saveshare.share_says':
+    'A private link to this picture only. They see this picture, not your settings or other versions. You can stop a link any time.',
+  'ws.saveshare.download': 'Download',
+  'ws.saveshare.download_says': 'A picture file with the Tatva AI mark drawn on it. It is free.',
+  'ws.saveshare.moodboard_failed': 'The moodboard could not be made. Try again.',
   'ws.share.title': 'Share this design',
   'ws.share.link': 'Create a view link',
   'ws.share.expires': 'The link stops working on {date}.',

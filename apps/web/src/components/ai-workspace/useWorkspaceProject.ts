@@ -25,6 +25,7 @@ import type {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MemberResult } from '@/lib/member-api';
 import {
+  addMoodboardReferences,
   addReference as postReference,
   cancelRun,
   deleteReference,
@@ -140,6 +141,10 @@ export interface WorkspaceProjectHook {
   editPreferences: (next: WorkspacePreferences) => Promise<MemberResult<WorkspaceProject>>;
   /** ARD 08: attach an uploaded inspiration picture (its reading starts on the server). */
   addReference: (body: AddWorkspaceReference) => Promise<MemberResult<WorkspaceProject>>;
+  /** AI-07: a moodboard's pictures as references. */
+  addBoardReferences: (documentId: string) => Promise<MemberResult<WorkspaceProject>>;
+  /** AI-10: stop a design on its way. */
+  cancelGeneration: (runId: string) => Promise<MemberResult<unknown>>;
   /** ARD 08: change a picture's role, or read a failed picture again (`{ retry: true }`). */
   patchReference: (
     refId: string,
@@ -572,6 +577,16 @@ export function useWorkspaceProject(
     [projectId, f, write, withReading],
   );
 
+  /** AI-10: stop a design on its way; the server gives its use back. */
+  const cancelGeneration = useCallback(
+    async (runId: string) => {
+      const r = await write((signal) => cancelRun(runId, { signal, f }));
+      if (alive.current) reload();
+      return r;
+    },
+    [f, write, reload],
+  );
+
   const cancelReading = useCallback(async () => {
     const runId = projectRef.current?.reading?.run_id;
     if (!runId) return { ok: false as const, status: 0, code: 'NOT_FOUND', details: {} };
@@ -635,6 +650,17 @@ export function useWorkspaceProject(
     [projectId, f, write, withReferences],
   );
 
+  const addBoardReferences = useCallback(
+    async (documentId: string) => {
+      const r = await write((signal) =>
+        addMoodboardReferences(projectId, documentId, { signal, f }),
+      );
+      if (r.ok && alive.current) withReferences(r.data);
+      return r;
+    },
+    [projectId, f, write, withReferences],
+  );
+
   const patchReference = useCallback(
     async (refId: string, body: PatchWorkspaceReference) => {
       const r = await write((signal) => sendReferencePatch(projectId, refId, body, { signal, f }));
@@ -690,6 +716,7 @@ export function useWorkspaceProject(
     startSurfaceEdits,
     startSegments,
     addReference,
+    addBoardReferences,
     patchReference,
     removeReference,
     editPreferences,
@@ -710,6 +737,7 @@ export function useWorkspaceProject(
     rename,
     startReading,
     editReading,
+    cancelGeneration,
     cancelReading,
   };
 }

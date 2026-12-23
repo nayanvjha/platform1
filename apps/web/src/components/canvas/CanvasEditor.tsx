@@ -239,6 +239,8 @@ export interface CanvasFeatures {
   polish?: boolean;
   /** MB-09: page shapes, a footer and the product list in the export (`features.mvx_moodboard_share`). */
   share?: boolean;
+  /** AI-07 (`mvx_ai_references`): "Redesign my room with this moodboard" in the share dialog. */
+  redesign?: boolean;
   /** MB-06 (`features.mvx_moodboard_products`): the list of real products on the moodboard. */
   products?: boolean;
   /** MB-05 (`features.mvx_moodboard_palette`): palettes, finishes and recolour. */
@@ -2759,6 +2761,7 @@ export function CanvasEditor({
           projectId={meta?.project_id ?? null}
           polish={polish}
           share={!!features.share}
+          redesign={!!features.redesign}
           ownPhotos={doc ? scene.ownPhotoCount([...doc.scene.values()]) : 0}
           onClose={closeDialog}
         />

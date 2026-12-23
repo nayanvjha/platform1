@@ -102,6 +102,9 @@ export const ERROR_STATUS = {
   // ARD 13 (D-ARD-20): an AI image not yet approved by moderation (or held) cannot be shared, sent
   // or exported; `details.state` is `checking` or `held`.
   AI_OUTPUT_UNDER_REVIEW: 409,
+  // INT-02: the room already has a chosen Tatva AI picture; send `replace: true` to change it.
+  AI_SELECTION_ROOM_TAKEN: 409,
+  AI_SELECTION_LIMIT_REACHED: 409,
   // Home projects (BF-081 / DS-009): writes inside an archived project
   PROJECT_ARCHIVED: 409,
   // Scene v2 (TB-8): a v1 save over a scene that uses v2-only parts (D-TB-57), and an override of
@@ -471,6 +474,9 @@ export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
     'This line has sample records and cannot be removed. Change its product instead.',
   PLAN_LOCK_NOT_ALLOWED: 'Only the plan owner or the person who added this can stop keeping it.',
   WORKSPACE_SCENE_INVALID: 'The approximate room could not be made from this input.',
+  AI_SELECTION_ROOM_TAKEN: 'This room already has a chosen picture.',
+  AI_SELECTION_LIMIT_REACHED:
+    'This project holds as many Tatva AI choices as it can. Remove one first.',
   AI_OUTPUT_UNDER_REVIEW: 'This image is being checked. You can share it once the check is done.',
   MALFORMED_JSON: 'The request body is not valid JSON.',
   UNAUTHENTICATED: 'Sign in to continue.',

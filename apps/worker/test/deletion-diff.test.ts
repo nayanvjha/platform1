@@ -850,6 +850,20 @@ async function seedEverything(): Promise<void> {
                     now() + interval '7 days')`;
   await sql`INSERT INTO shop_preferences (user_id, notify_when_listed) VALUES (${erased}, true)`;
 
+  // INT-02 (0395): on another member's project, a Tatva AI choice the person made, and a note they
+  // wrote on a choice that member made, beside one with the member's own note.
+  const [choiceFile] = await sql<{ id: string }[]>`
+    INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+    VALUES (${other}, 'cover', ${`incoming/${randomUUID()}`}, 'image/jpeg', 10) RETURNING id`;
+  const [choiceAsset] = await sql<{ id: string }[]>`
+    INSERT INTO project_assets (project_id, kind, file_id, source_kind, made_with_ai, added_by)
+    VALUES (${spineProject!.id}, 'file', ${choiceFile!.id}, 'studio', true, ${other}) RETURNING id`;
+  await sql`INSERT INTO project_ai_selections
+              (home_project_id, asset_id, room_key, room_name, role, label_key, note, note_by, created_by)
+            VALUES (${spineProject!.id}, ${choiceAsset!.id}, 't:living', 'Living room', 'selected', 'ai_concept', 'My pick', ${erased}, ${erased}),
+                   (${spineProject!.id}, ${choiceAsset!.id}, 't:dining', 'Dining', 'selected', 'ai_concept', 'Asha likes this', ${erased}, ${other}),
+                   (${spineProject!.id}, ${choiceAsset!.id}, NULL, 'Whole home', 'concept', 'ai_concept', 'Keep the lamp', ${other}, ${other})`;
+
   await sql`INSERT INTO leads (kind, name, phone, email, message, consent_notice_id, converted_user_id)
             VALUES ('homeowner_interest', 'Asha Rao', '+919800000031', 'asha@example.test',
                     'Kitchen in Sector 56', ${notice!.id}, ${erased})`;
@@ -1030,6 +1044,15 @@ describe('the deletion diff (D-TC-111)', () => {
       years_experience: null,
       team_size: null,
     });
+  });
+
+  it('clears their Tatva AI choices and notes on another project, and only those (0395)', async () => {
+    const rows = await temp.sql`
+      SELECT room_name, note, note_by, created_by FROM project_ai_selections ORDER BY room_name`;
+    expect(rows).toEqual([
+      { room_name: 'Dining', note: null, note_by: null, created_by: other },
+      { room_name: 'Whole home', note: 'Keep the lamp', note_by: other, created_by: other },
+    ]);
   });
 
   it("clears a shortlist note they wrote on another person's entry, and only that (0335)", async () => {

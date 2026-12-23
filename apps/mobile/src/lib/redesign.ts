@@ -1,6 +1,7 @@
 import {
   Message,
   RedesignShareCreated,
+  RedesignSharesRevoked,
   RedesignSharing,
   RedesignExport,
   RedesignProducts,
@@ -12,6 +13,7 @@ import {
   type CreateRoomRedesign,
   type RedesignExportKind,
   type RedesignShareExpiry,
+  type SaveShareDays,
   type ReviseRoomRedesign,
 } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
@@ -168,10 +170,10 @@ export const redesignShareApi = {
       schema: RedesignSharing,
       screenId: 'EC-J-04',
     }),
-  createLink: (versionId: string, expiry: RedesignShareExpiry) =>
+  createLink: (versionId: string, life: RedesignShareExpiry | SaveShareDays) =>
     api.request(`/rooms/versions/${enc(versionId)}/shares`, {
       method: 'POST',
-      body: { expiry },
+      body: typeof life === 'number' ? { expires_in_days: life } : { expiry: life },
       schema: RedesignShareCreated,
       screenId: 'EC-J-04',
     }),
@@ -179,6 +181,13 @@ export const redesignShareApi = {
     api.request(`/rooms/versions/${enc(versionId)}/shares/${enc(shareId)}`, {
       method: 'DELETE',
       schema: NoContent,
+      screenId: 'EC-J-04',
+    }),
+  /** AI-12: every open link and send of this version at once. */
+  revokeAll: (versionId: string) =>
+    api.request(`/rooms/versions/${enc(versionId)}/shares/revoke-all`, {
+      method: 'POST',
+      schema: RedesignSharesRevoked,
       screenId: 'EC-J-04',
     }),
   approve: (versionId: string) =>

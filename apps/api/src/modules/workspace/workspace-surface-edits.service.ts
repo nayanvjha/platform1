@@ -9,6 +9,7 @@ import {
   type MaskSelection,
   type SurfaceChange,
   type SurfaceEditsResponse,
+  type SurfaceLabel,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -21,6 +22,15 @@ import { CatalogueService } from '../catalogue/catalogue.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { WorkspaceEditsService, invalid, type StoredSegment } from './workspace-edits.service';
 
+/** Each surface in the words locks are read by. */
+const SURFACE_PART: Record<SurfaceLabel, string> = {
+  walls: 'wall',
+  accent_wall: 'wall',
+  floor: 'floor',
+  ceiling: 'ceiling',
+  cabinet_fronts: 'cabinet',
+};
+
 /**
  * AI-06 (`mvx_ai_surfaces`): `POST /workspace/projects/:id/surface-edits`. The choices of the
  * "Surfaces and light" panel become fixed steps (`surfaceSteps`, code only) of ONE `room_edit` run
@@ -29,7 +39,7 @@ import { WorkspaceEditsService, invalid, type StoredSegment } from './workspace-
  *
  * Order of refusals: switches (404), body (400: nothing chosen, too many, `uses_not_confirmed`), the
  * same press again (its edit, no second run), the gateway's own refusals (503, 403), the base (404),
- * the finish (404), the areas (400 `surface_not_found`), then the allowance for all the changes at
+ * the finish (404), the areas (400 `surface_not_found`), a locked part (409), then the allowance for all the changes at
  * once (429) before any row or provider call.
  */
 @Injectable()
@@ -58,6 +68,19 @@ export class WorkspaceSurfaceEditsService {
     const base = await this.edits.version(projectId, body.base_version_id);
     const finishes = await this.finishNames(body.surfaces);
     const areas = await this.areas(actor.userId, base, body.surfaces);
+    // AI-05 (FR-5): a surface the member locked stays, and no area may take in a locked part.
+    if (await this.features.isOn('mvx_ai_object_edit'))
+      await this.edits.assertUnlocked(
+        actor.userId,
+        projectId,
+        base.id,
+        body.surfaces.map((s) => ({
+          surface: SURFACE_PART[s.label],
+          selection: areas.get(s.label)!.selection,
+        })),
+        base.width && base.height ? base.width / base.height : 4 / 3,
+      );
+    if (body.light) await this.edits.assertLightOpen(actor.userId, projectId, base.id);
     const steps = surfaceSteps(
       body,
       (s) => areas.get(s.label)!,

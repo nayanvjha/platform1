@@ -667,11 +667,15 @@ export async function runRoomEdit(ctx: EditRunContext) {
           FROM redesign_versions WHERE project_id = ${base.projectId}
         RETURNING id`;
       const versionId = row!.id;
-      const moved = await tx<{ id: string }[]>`
+      // AI-05: a preview is a version that is not current until the member applies it.
+      const preview = params.preview === true;
+      const moved = preview
+        ? []
+        : await tx<{ id: string }[]>`
         UPDATE design_projects SET current_redesign_version_id = ${versionId}, updated_at = now()
          WHERE id = ${base.projectId} AND current_redesign_version_id IS NOT DISTINCT FROM ${base.versionId}
         RETURNING id`;
-      const currentMoved = moved.length === 0;
+      const currentMoved = !preview && moved.length === 0;
       const checks: EditChecks = { scope, outside_mask: outsideMask, current_moved: currentMoved };
       // `preservation` (AHS-P06.7) is staff only: stored beside the member checks, never in the output.
       const withStaff = preservation ? { ...checks, preservation } : checks;

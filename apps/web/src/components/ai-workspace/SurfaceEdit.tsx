@@ -16,6 +16,7 @@ import {
   SURFACE_WALL_FINISHES,
   SurfaceLabel,
   addRecentColour,
+  answerLost,
   colourName,
   draftUses,
   draftWords,
@@ -292,7 +293,7 @@ export function useSurfaceEdit({
         setWatched(r.data.edit_id);
         return;
       }
-      if (r.status === 0) {
+      if (answerLost(r)) {
         lostBody.current = body;
         setLost(true);
         setNote(C.lost);

@@ -120,6 +120,8 @@
                   "DESIGN_VERSION_CONFLICT",
                   "REDESIGN_EXPORT_NOT_AI",
                   "AI_OUTPUT_UNDER_REVIEW",
+                  "AI_SELECTION_ROOM_TAKEN",
+                  "AI_SELECTION_LIMIT_REACHED",
                   "PROJECT_ARCHIVED",
                   "DESIGN_SCENE_NEWER",
                   "DESIGN_OVERRIDE_NOT_ALLOWED",
@@ -5186,6 +5188,118 @@
                   "missing"
                 ]
               },
+              "mvx_ai_save_share": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_ai_project_records": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_ai_object_edit": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "mvx_ai_references": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_plan_site_inside_face": {
                 "type": "object",
                 "properties": {
@@ -5521,6 +5635,10 @@
                     "mvx_ai_surfaces",
                     "mvx_ai_shop_look",
                     "mvx_moodboard_cutout",
+                    "mvx_ai_save_share",
+                    "mvx_ai_project_records",
+                    "mvx_ai_object_edit",
+                    "mvx_ai_references",
                     "mvx_plan_site_inside_face",
                     "mvx_quote_compare",
                     "mvx_job_start",
@@ -5723,6 +5841,10 @@
                     "mvx_ai_surfaces",
                     "mvx_ai_shop_look",
                     "mvx_moodboard_cutout",
+                    "mvx_ai_save_share",
+                    "mvx_ai_project_records",
+                    "mvx_ai_object_edit",
+                    "mvx_ai_references",
                     "mvx_plan_site_inside_face",
                     "mvx_quote_compare",
                     "mvx_job_start",
@@ -5904,6 +6026,10 @@
                       "mvx_ai_surfaces",
                       "mvx_ai_shop_look",
                       "mvx_moodboard_cutout",
+                      "mvx_ai_save_share",
+                      "mvx_ai_project_records",
+                      "mvx_ai_object_edit",
+                      "mvx_ai_references",
                       "mvx_plan_site_inside_face",
                       "mvx_quote_compare",
                       "mvx_job_start",
@@ -65035,6 +65161,12 @@
                     "redesign"
                   ]
                 },
+                "copied_reference": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                },
                 "created_at": {
                   "type": "string",
                   "format": "date-time"
@@ -65275,6 +65407,31 @@
                 "created_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "idea",
+                        "moodboard_item"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "document_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -68306,6 +68463,12 @@
             "enum": [
               "furnish",
               "redesign"
+            ]
+          },
+          "copied_reference": {
+            "type": "boolean",
+            "enum": [
+              true
             ]
           },
           "created_at": {
@@ -78196,6 +78359,522 @@
         },
         "required": [
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "AiSelectionWrite": {
+        "type": "object",
+        "properties": {
+          "selection_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "list": {
+            "type": "object",
+            "properties": {
+              "project_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "project_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "selections": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "asset_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "concept",
+                        "selected",
+                        "product"
+                      ]
+                    },
+                    "room_key": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "room_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "label_key": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "ai_concept"
+                      ]
+                    },
+                    "version_number": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    },
+                    "run_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "redesign_version_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 140
+                    },
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "file_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "asset_id",
+                    "role",
+                    "room_key",
+                    "room_name",
+                    "title",
+                    "label_key",
+                    "version_number",
+                    "run_id",
+                    "redesign_version_id",
+                    "note",
+                    "available",
+                    "file_id",
+                    "created_at"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 100
+              },
+              "rooms": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^(r:[A-Za-z0-9_-]{1,64}|t:[a-z_]{1,40})$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 300
+              },
+              "can_edit": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "project_id",
+              "project_name",
+              "selections",
+              "rooms",
+              "can_edit"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "selection_id",
+          "list"
+        ],
+        "additionalProperties": false
+      },
+      "AiSelectionList": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "selections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "asset_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "concept",
+                    "selected",
+                    "product"
+                  ]
+                },
+                "room_key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "room_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "label_key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "ai_concept"
+                  ]
+                },
+                "version_number": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "run_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "redesign_version_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 140
+                },
+                "available": {
+                  "type": "boolean"
+                },
+                "file_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "asset_id",
+                "role",
+                "room_key",
+                "room_name",
+                "title",
+                "label_key",
+                "version_number",
+                "run_id",
+                "redesign_version_id",
+                "note",
+                "available",
+                "file_id",
+                "created_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^(r:[A-Za-z0-9_-]{1,64}|t:[a-z_]{1,40})$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                }
+              },
+              "required": [
+                "key",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 300
+          },
+          "can_edit": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project_id",
+          "project_name",
+          "selections",
+          "rooms",
+          "can_edit"
+        ],
+        "additionalProperties": false
+      },
+      "AiSelectionTarget": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "selection": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "asset_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "concept",
+                  "selected",
+                  "product"
+                ]
+              },
+              "room_key": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "room_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "label_key": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "ai_concept"
+                ]
+              },
+              "version_number": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "run_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "redesign_version_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 140
+              },
+              "available": {
+                "type": "boolean"
+              },
+              "file_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "asset_id",
+              "role",
+              "room_key",
+              "room_name",
+              "title",
+              "label_key",
+              "version_number",
+              "run_id",
+              "redesign_version_id",
+              "note",
+              "available",
+              "file_id",
+              "created_at"
+            ],
+            "additionalProperties": false
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^(r:[A-Za-z0-9_-]{1,64}|t:[a-z_]{1,40})$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                }
+              },
+              "required": [
+                "key",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 300
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "project",
+          "selection",
+          "rooms",
+          "projects"
         ],
         "additionalProperties": false
       },
@@ -116581,6 +117260,28 @@
                       "30_days"
                     ],
                     "default": "30_days"
+                  },
+                  "expires_in_days": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          1
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          7
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          14
+                        ]
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -179298,6 +179999,618 @@
           },
           "404": {
             "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-projects/{id}/ai-selections": {
+      "get": {
+        "operationId": "listAiSelections",
+        "summary": "What the household chose from Tatva AI for this project (INT-02)",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Choices by room",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSelectionList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PROJECT_NOT_FOUND, NOT_FOUND, FEATURE_OFF",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAiSelection",
+        "summary": "Use a Tatva AI picture or a product in this project (owner or editor)",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "asset_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "redesign_version_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "ai_run_output_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "catalogue_product_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "room_key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^(r:[A-Za-z0-9_-]{1,64}|t:[a-z_]{1,40})$"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "concept",
+                      "selected",
+                      "product"
+                    ],
+                    "default": "selected"
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 140
+                  },
+                  "replace": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Already there",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSelectionWrite"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Chosen",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSelectionWrite"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PROJECT_NOT_FOUND, NOT_FOUND, FEATURE_OFF",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AI_SELECTION_ROOM_TAKEN, AI_OUTPUT_UNDER_REVIEW, AI_SELECTION_LIMIT_REACHED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ASSET_KIND_MISMATCH",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/ai-selections/target": {
+      "get": {
+        "operationId": "aiSelectionTarget",
+        "summary": "Which project and room one press would put this picture in (INT-02)",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "redesign_version_id",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where it goes",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSelectionTarget"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND, FEATURE_OFF",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-projects/{id}/ai-selections/{selectionId}": {
+      "patch": {
+        "operationId": "updateAiSelection",
+        "summary": "Change the room or the note, or choose a concept (owner or editor)",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "selectionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "room_key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^(r:[A-Za-z0-9_-]{1,64}|t:[a-z_]{1,40})$"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "concept",
+                      "selected"
+                    ]
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 140
+                  },
+                  "replace": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSelectionWrite"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PROJECT_NOT_FOUND, NOT_FOUND, FEATURE_OFF",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AI_SELECTION_ROOM_TAKEN",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeAiSelection",
+        "summary": "Take a choice off the project; it can come back for 30 days (owner or editor)",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "selectionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            }
+          },
+          "404": {
+            "description": "PROJECT_NOT_FOUND, NOT_FOUND, FEATURE_OFF",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-projects/{id}/ai-selections/{selectionId}/undo": {
+      "post": {
+        "operationId": "undoRemoveAiSelection",
+        "summary": "Bring back a choice removed in the last 30 days (owner or editor)",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "selectionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Back",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSelectionWrite"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PROJECT_NOT_FOUND, NOT_FOUND, FEATURE_OFF",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "headers": {
               "X-Request-Id": {
                 "schema": {

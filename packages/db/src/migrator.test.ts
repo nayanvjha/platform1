@@ -312,6 +312,12 @@ describe('migrations', () => {
       '0371',
       // INT-05, INT-06, INT-07: job start, decline reason, journey skips, budget answers.
       '0385',
+      // INT-02: Tatva AI pictures and products chosen for a home project.
+      '0395',
+      // AI-07: workspace_references.source (nullable).
+      '0396',
+      // Tatva AI's own reading of the built-in sample rooms.
+      '0397',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

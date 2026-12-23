@@ -1,11 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { REDESIGN_EXPORT_MAX_EDGE, REDESIGN_EXPORT_PAIR_MAX_WIDTH } from '@tatva/contracts';
+import {
+  REDESIGN_EXPORT_MAX_EDGE,
+  REDESIGN_EXPORT_PAIR_MAX_WIDTH,
+  aiConceptLabelLine,
+} from '@tatva/contracts';
 import { createTempDatabase } from '@tatva/db/testing';
 import type { Storage } from '@tatva/storage';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   LEVEL_TEXT,
+  labelTop,
   PAIR_FOOTER_TEXT,
   pairLayout,
   renderBeforeAfterPng,
@@ -74,6 +79,10 @@ describe('PNG drawing (D-EC-11A03)', () => {
     expect(manifest).toContain('trainedAlgorithmicMedia');
     const g = tagGeometry(1200, 900);
     expect(await spread(out.bytes, g.left, g.top, g.width, g.height)).toBeGreaterThan(120);
+    // AI-12: the one label is on every file, under the level words at the top-start corner.
+    expect(await spread(out.bytes, g.left, labelTop(g, 900), g.width, g.height)).toBeGreaterThan(
+      120,
+    );
     // The opposite corner is untouched.
     expect(await spread(out.bytes, 1200 - g.width - 2, 2, g.width, g.height)).toBeLessThan(12);
   });
@@ -256,6 +265,8 @@ describe('J-41 redesign export', () => {
     expect(lv!.output_level).toBe(1);
     expect(LEVEL_TEXT).toBe('Level 1: Visual idea only');
     expect(PAIR_FOOTER_TEXT).toContain('Made with Tatva AI. Level 1: Visual idea only.');
+    // AI-12: the one label, in the same words as the app and the web.
+    expect(PAIR_FOOTER_TEXT).toContain(aiConceptLabelLine(null));
     // A second run of the same job does nothing.
     expect(await runRedesignExport({ sql: temp.sql, storage }, id)).toBe('skipped');
   });

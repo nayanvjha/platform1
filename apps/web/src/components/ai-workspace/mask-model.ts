@@ -18,6 +18,7 @@ import {
   type WorkspaceEdit,
   type WorkspaceSegment,
   LOOKS_COPY,
+  objectEditRefusal,
 } from '@tatva/contracts';
 import { t, type WsKey } from './workspace-copy';
 import { shortDate } from './workspace-model';
@@ -432,6 +433,8 @@ export function editRefusalOf(r: {
   code: string;
   details: Record<string, unknown>;
 }): EditRefusal {
+  const object = objectEditRefusal(r);
+  if (object) return { kind: 'selection', text: object.text };
   switch (r.code) {
     case 'NOT_FOUND':
       return { kind: 'not_found', text: t('ws.err.not_found') };

@@ -1397,6 +1397,38 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "mvx_ai_save_share",
+      "title": "Tatva AI: Save and share step",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_project_records",
+      "title": "Tatva AI results as project records",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_object_edit",
+      "title": "Tatva AI: Edit one object",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_references",
+      "title": "Tatva AI: References and moodboards",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

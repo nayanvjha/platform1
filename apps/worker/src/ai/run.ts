@@ -16,6 +16,7 @@ import {
   RoomFindingDetails,
   RoomReadingV3,
   deriveRoomFindings,
+  isSampleRoomPhoto,
   runUses,
   type PlanPictureChecks,
 } from '@tatva/contracts';
@@ -308,6 +309,16 @@ export function toResolved(r: FileRow): ResolvedImage {
  * ARD 03C (D-ARD-12): statuses that give the use back when nothing was stored. A time-out ends
  * `failed` with `TIMED_OUT`, so it is covered.
  */
+/** The runs that make a picture, and so have a per-picture ceiling (as the API's own list). */
+const IMAGE_RUNS: ReadonlySet<AiCapability> = new Set([
+  'room_redesign',
+  'moodboard',
+  'image_generate',
+  'image_outpaint',
+  'image_enhance',
+  'room_edit',
+]);
+
 export const USE_RETURN_STATUSES: ReadonlySet<string> = new Set([
   'failed',
   'blocked_policy',
@@ -732,6 +743,30 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     const modelFor = (p: AiProvider) =>
       p === route.fallback ? (route.fallbackModelId ?? route.modelId) : route.modelId;
 
+    const tooDear = async (p: AiProvider): Promise<boolean> => {
+      if (!IMAGE_RUNS.has(cap)) return false;
+      const ceiling = await aiSettings.runCeiling(sql);
+      if (ceiling === undefined) return false;
+      const one = {
+        capability: cap,
+        model_id: modelFor(p),
+        prompt_version: 'estimate',
+        instruction: typeof params.instruction === 'string' ? params.instruction : '',
+        images: [...inputIds, ...refIds].map((file_id, i) => ({
+          file_id,
+          role: i === 0 ? 'room' : 'reference_layout',
+        })),
+        concepts: 1,
+      } as unknown as ImageEditRequest;
+      const paise = p.estimate('editImage', one).paise;
+      if (paise <= ceiling) return false;
+      deps.log.warn(
+        redactForLog({ run_id: runId, provider: p.name, estimate_paise: paise, ceiling }),
+        'ai fallback over the run ceiling',
+      );
+      return true;
+    };
+
     /**
      * One adapter call through the retry ladder; the fallback only after the ladder, on 429 and 5xx.
      * `detail` (ARD 03B) is read after each call for the event row: provider, model, notes, seed and
@@ -750,6 +785,9 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       ];
       let last: unknown;
       for (const p of providersInOrder) {
+        // AI-10 (FR-5): the API judged the first provider's price; a dearer stand-in is judged here,
+        // before it is called. Left out, the run ends as the first provider's own failure.
+        if (last !== undefined && (await tooDear(p))) break;
         for (let i = 0; i <= BACKOFF_MS.length; i++) {
           await sql`UPDATE ai_runs SET attempt = least(attempt + 1, 10) WHERE id = ${runId}`;
           const at = Date.now();
@@ -1112,6 +1150,64 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         return op === 'analyseImage' ? p.analyseImage(signed) : p.generateText(signed);
       });
 
+    /** Ends a run with a checked answer, a room reading with its findings. */
+    const done = async (
+      value: unknown,
+      by: Pick<
+        Parameters<typeof finish>[0],
+        'provider' | 'model' | 'region' | 'tokensIn' | 'tokensOut' | 'cost'
+      >,
+    ) => {
+      // EC-008 (D-EC-0803): a room reading's `details` go to room_findings; the output keeps the
+      // RoomAnalysis shape installed app builds read. ARD 05: a v3 reading also stores `analysis`
+      // (the whole v3) and `analysis_version` 3, and its `details` are derived from v3.
+      const { output, findings, analysis, version } =
+        cap === 'room_analysis'
+          ? splitRoomReading(value)
+          : { output: value, findings: null, analysis: null, version: 2 as const };
+      if (findings) {
+        const storeAt = Date.now();
+        const provenance = {
+          source: 'photos',
+          photo_count: Math.min(Math.max(resolved.length, 1), ROOM_PHOTOS_MAX),
+          calibrated: false,
+          measurements: 'none',
+        };
+        await sql`
+        INSERT INTO room_findings (run_id, details, provenance, analysis, analysis_version)
+        VALUES (${runId}, ${JSON.stringify(findings)}::jsonb, ${JSON.stringify(provenance)}::jsonb,
+                ${analysis ? JSON.stringify(analysis) : null}::jsonb, ${version})
+        ON CONFLICT (run_id) DO UPDATE SET details = EXCLUDED.details,
+               provenance = EXCLUDED.provenance, analysis = EXCLUDED.analysis,
+               analysis_version = EXCLUDED.analysis_version, updated_at = now()`;
+        await event('store', storeAt, 'ok', { detail: { table: 'room_findings', version } });
+      }
+      return await finish({ status: 'done', output, ...by });
+    };
+    // A built-in sample room is read once for each prompt and model, then answered from that reading.
+    const only = cap === 'room_analysis' && resolved.length === 1 && !test ? resolved[0]! : null;
+    const sample = only && isSampleRoomPhoto(only.sha256) ? only.sha256 : null;
+    if (sample) {
+      const [row] = await sql<{ answer: unknown }[]>`
+        SELECT answer FROM sample_room_readings
+         WHERE sha256 = ${sample} AND stage = 'reading' AND prompt_version = ${run.prompt_version}
+           AND provider = ${route.primary.name} AND model_id = ${route.modelId}`;
+      const answer: unknown =
+        typeof row?.answer === 'string' ? JSON.parse(row.answer) : row?.answer;
+      const kept = answer ? validateOutput(answer, schema) : null;
+      if (kept?.ok) {
+        await event('sample_reading', Date.now(), 'ok');
+        return await done(kept.output, {
+          provider: route.primary.name,
+          model: route.modelId,
+          region: route.region,
+          tokensIn: 0,
+          tokensOut: 0,
+          cost: 0,
+        });
+      }
+    }
+
     await progress({ stage: 'generating' });
     // ARD 06 (carried from 05): one retry on a malformed answer with a stricter "JSON only"
     // reminder; the sub-reason is in the provider_text event. The use and the envelope hold are
@@ -1221,33 +1317,16 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         cost,
       });
     }
-    // EC-008 (D-EC-0803): a room reading's `details` go to room_findings; the output keeps the
-    // RoomAnalysis shape installed app builds read. ARD 05: a v3 reading also stores `analysis`
-    // (the whole v3) and `analysis_version` 3, and its `details` are derived from v3.
-    const { output, findings, analysis, version } =
-      cap === 'room_analysis'
-        ? splitRoomReading(verdict.output)
-        : { output: verdict.output, findings: null, analysis: null, version: 2 as const };
-    if (findings) {
-      const storeAt = Date.now();
-      const provenance = {
-        source: 'photos',
-        photo_count: Math.min(Math.max(resolved.length, 1), ROOM_PHOTOS_MAX),
-        calibrated: false,
-        measurements: 'none',
-      };
-      await sql`
-        INSERT INTO room_findings (run_id, details, provenance, analysis, analysis_version)
-        VALUES (${runId}, ${JSON.stringify(findings)}::jsonb, ${JSON.stringify(provenance)}::jsonb,
-                ${analysis ? JSON.stringify(analysis) : null}::jsonb, ${version})
-        ON CONFLICT (run_id) DO UPDATE SET details = EXCLUDED.details,
-               provenance = EXCLUDED.provenance, analysis = EXCLUDED.analysis,
-               analysis_version = EXCLUDED.analysis_version, updated_at = now()`;
-      await event('store', storeAt, 'ok', { detail: { table: 'room_findings', version } });
+    if (sample && provider === route.primary) {
+      const refused = !!(verdict.output as { refusal?: unknown } | null)?.refusal;
+      if (!refused)
+        await sql`
+          INSERT INTO sample_room_readings (sha256, stage, prompt_version, provider, model_id, answer)
+          VALUES (${sample}, 'reading', ${run.prompt_version}, ${route.primary.name}, ${route.modelId},
+                  ${JSON.stringify(verdict.output)}::jsonb)
+          ON CONFLICT DO NOTHING`;
     }
-    return await finish({
-      status: 'done',
-      output,
+    return await done(verdict.output, {
       provider: provider.name,
       model: result.model_id,
       region: result.region,

@@ -51,6 +51,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'ai/designer': null,
   // AI-03 Looks gallery: no analytics screen id yet, same reason.
   'ai/looks': null,
+  // AI-10 (SCR-37): the allowance and recent runs; no analytics screen id yet.
+  'ai/usage': null,
   // TB2.4: the room photo and the reading of it.
   'ai/room-photo': 'AI-02',
   'ai/room/[id]': 'AI-03',

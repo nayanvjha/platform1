@@ -1,3 +1,4 @@
+import { AI_CONCEPT_LABEL } from './ai-label';
 import { z } from './zod';
 import { colourName } from './colour-names';
 import { STYLE_SPECS } from './style-specs';
@@ -239,7 +240,7 @@ export const SURFACE_COPY = {
   close: 'Close',
   clear: 'Clear',
   notEnough: 'You do not have enough edits left for this. Choose fewer changes.',
-  label: 'Tatva AI concept, not measured',
+  label: AI_CONCEPT_LABEL,
 } as const;
 
 /** The cost line before a press. */

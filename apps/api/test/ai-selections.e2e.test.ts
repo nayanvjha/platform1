@@ -1,0 +1,379 @@
+import {
+  AiSelectionList,
+  AiSelectionTarget,
+  AiSelectionWrite,
+  Approval,
+  ErrorEnvelope,
+  HomeProjectDetail,
+  ProjectAssetList,
+  ProjectBrain,
+  SpineProjectList,
+} from '@tatva/contracts';
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createHarness, type Harness } from './harness';
+import { bearer, memberFactory } from './member';
+
+/**
+ * INT-02 (`mvx_ai_project_records`): Tatva AI pictures and products chosen for a home project. One
+ * chosen per room, the one before kept as a concept, removal with undo, the Brain's line, and who may
+ * read and write. TEST FIXTURES only; no model is called.
+ */
+let h: Harness;
+const PREFIX = '97540';
+type Who = { token: string; userId: string };
+let owner: Who;
+let editor: Who;
+let viewer: Who;
+let outsider: Who;
+let pro: Who;
+let projectId: string;
+const server = () => h.app.getHttpServer();
+const setFlag = (key: string, enabled: boolean) => h.db.sql`
+  INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify({ enabled })}::jsonb, 'test')
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+const api = (m: 'get' | 'post' | 'patch' | 'delete', path: string, who: Who, body?: object) => {
+  const r = request(server())[m](`/api/v1${path}`).set(bearer(who.token));
+  return body ? r.send(body) : r;
+};
+const base = () => `/home-projects/${projectId}/ai-selections`;
+const codeOf = (body: unknown) => ErrorEnvelope.parse(body).error.code;
+const list = async (who: Who = owner) =>
+  AiSelectionList.parse((await api('get', base(), who).expect(200)).body);
+const choose = async (body: object, status = 201, who: Who = owner) => {
+  const r = await api('post', base(), who, body);
+  expect(r.status).toBe(status);
+  return AiSelectionWrite.parse(r.body);
+};
+
+/** A room design of `who` with one Tatva AI picture; the picture's moderation state is the caller's. */
+async function design(
+  who: Who,
+  opts: { room?: string; moderation?: string; homeProject?: string | null; ai?: boolean } = {},
+): Promise<string> {
+  const file = async () => {
+    const id = randomUUID();
+    await h.db.sql`
+      INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, width, height, scan_status,
+                         moderation_status, exif_stripped, upload_completed_at, source_kind, variants)
+      VALUES (${id}, ${who.userId}, 'ai_output', ${`files/${id}/d.jpg`}, 'image/jpeg', 10, 100, 75, 'clean',
+              ${opts.moderation ?? 'approved'}, true, now(), 'ai_output',
+              ${JSON.stringify({ display: `files/${id}/d.jpg`, thumb: `files/${id}/d.jpg` })}::jsonb)`;
+    return id;
+  };
+  const [d] = await h.db.sql<{ id: string }[]>`
+    INSERT INTO design_projects (owner_user_id, title, room_type, kind, home_project_id)
+    VALUES (${who.userId}, 'Modern warm', ${opts.room ?? 'living'}, 'workspace', ${opts.homeProject ?? null})
+    RETURNING id`;
+  const f = await file();
+  const [v] = await h.db.sql<{ id: string }[]>`
+    INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
+    VALUES (${d!.id}, ${who.userId}, 3, ${opts.ai === false ? 'original' : 'ai_redesign'}, ${f}, ${f},
+            ${opts.ai !== false}) RETURNING id`;
+  return v!.id;
+}
+
+async function join(who: Who, seq: string, role: string) {
+  await api('post', `/home-projects/${projectId}/members`, owner, {
+    phone: `${PREFIX}${seq}`,
+    role,
+  }).expect(201);
+  const mine = SpineProjectList.parse((await api('get', '/me/projects', who).expect(200)).body);
+  const row = mine.data.find((p) => p.id === projectId)!;
+  await api('post', `/me/project-invites/${row.invite_id}/accept`, who).expect(200);
+}
+
+beforeAll(async () => {
+  h = await createHarness({ valkeyDb: 11 });
+  const make = memberFactory(h, PREFIX);
+  owner = await make('Asha Rao', 'homeowner'); // 00000
+  editor = await make('Ravi Rao', 'homeowner'); // 00001
+  viewer = await make('Kabir Das', 'homeowner'); // 00002
+  outsider = await make('Stranger Person', 'homeowner'); // 00003
+  pro = await make('Meera Pro', 'homeowner'); // 00004
+  await h.valkey.flushdb();
+  for (const f of ['plan_studio', 'project_spine', 'mvx_ai_project_records'])
+    await setFlag(`features.${f}`, true);
+  projectId = HomeProjectDetail.parse(
+    (await api('post', '/home-projects', owner, { name: 'My home' }).expect(201)).body,
+  ).id;
+  await join(editor, '00001', 'editor');
+  await join(viewer, '00002', 'viewer');
+  await join(pro, '00004', 'professional');
+});
+afterAll(async () => {
+  await h?.close();
+});
+beforeEach(async () => {
+  await h.valkey.flushdb();
+  await h.db.sql`DELETE FROM project_ai_selections`;
+});
+
+describe('choosing', () => {
+  it('is 404 on every route while the switch is off, and the project reads the same', async () => {
+    const version = await design(owner);
+    const made = await choose({ redesign_version_id: version });
+    await setFlag('features.mvx_ai_project_records', false);
+    const id = made.selection_id;
+    for (const res of [
+      await api('get', base(), owner),
+      await api('post', base(), owner, { redesign_version_id: version }),
+      await api('patch', `${base()}/${id}`, owner, { note: 'x' }),
+      await api('delete', `${base()}/${id}`, owner),
+      await api('post', `${base()}/${id}/undo`, owner),
+    ]) {
+      expect(res.status).toBe(404);
+      expect(codeOf(res.body)).toBe('FEATURE_OFF');
+    }
+    const brain = ProjectBrain.parse(
+      (await api('get', `/home-projects/${projectId}/brain`, owner).expect(200)).body,
+    );
+    expect(brain.finishes).toEqual([]);
+    await setFlag('features.mvx_ai_project_records', true);
+  });
+
+  it('files the picture under the project with its label, room and version in one call', async () => {
+    const version = await design(owner);
+    const w = await choose({ redesign_version_id: version, note: ' Warm wood ' });
+    expect(w.list.selections).toHaveLength(1);
+    expect(w.list.selections[0]).toMatchObject({
+      id: w.selection_id,
+      role: 'selected',
+      room_key: 't:living',
+      room_name: 'Living room',
+      label_key: 'ai_concept',
+      version_number: 3,
+      redesign_version_id: version,
+      note: 'Warm wood',
+      available: true,
+    });
+    const assets = ProjectAssetList.parse(
+      (await api('get', `/home-projects/${projectId}/assets`, owner).expect(200)).body,
+    );
+    expect(assets.data.some((a) => a.ref_id === version && a.made_with_ai)).toBe(true);
+    // The same press again (an answer that was lost) makes nothing new.
+    const again = await choose({ redesign_version_id: version }, 200);
+    expect(again.selection_id).toBe(w.selection_id);
+    expect(again.list.selections).toHaveLength(1);
+    expect(again.list.selections[0]!.note).toBe('Warm wood');
+  });
+
+  it("says where one press goes: the design's own project, the only one, or asks", async () => {
+    const target = (v: string, who: Who = owner) =>
+      api('get', `/me/ai-selections/target?redesign_version_id=${v}`, who);
+    const version = await design(editor);
+    const before = AiSelectionTarget.parse((await target(version, editor).expect(200)).body);
+    expect(before).toMatchObject({ project: { id: projectId, name: 'My home' }, selection: null });
+    expect(before.rooms.length).toBeGreaterThan(0);
+    const w = await choose({ redesign_version_id: version }, 201, editor);
+    const after = AiSelectionTarget.parse((await target(version, editor).expect(200)).body);
+    expect(after.selection?.id).toBe(w.selection_id);
+    // A second project they can change: nothing is guessed for a picture in neither.
+    const second = HomeProjectDetail.parse(
+      (await api('post', '/home-projects', editor, { name: 'Flat two' }).expect(201)).body,
+    ).id;
+    const open = AiSelectionTarget.parse((await target(await design(editor), editor)).body);
+    expect([open.project, open.projects.length]).toEqual([null, 2]);
+    const filed = await design(editor, { homeProject: second });
+    expect(AiSelectionTarget.parse((await target(filed, editor)).body).project?.id).toBe(second);
+    // A viewer's own picture has nowhere to go, and nobody can ask about another person's.
+    const none = AiSelectionTarget.parse((await target(await design(viewer), viewer)).body);
+    expect([none.project, none.projects]).toEqual([null, []]);
+    await target(version, owner).expect(404);
+  });
+
+  it('asks before replacing, then keeps the old one as a concept', async () => {
+    const a = await choose({ redesign_version_id: await design(owner) });
+    const second = await design(owner);
+    const no = await api('post', base(), owner, { redesign_version_id: second });
+    expect(no.status).toBe(409);
+    expect(codeOf(no.body)).toBe('AI_SELECTION_ROOM_TAKEN');
+    expect(ErrorEnvelope.parse(no.body).error.details).toEqual({ room_name: 'Living room' });
+    // Nothing was written by the refusal, the asset included.
+    expect((await list()).selections.map((s) => s.id)).toEqual([a.selection_id]);
+    const b = await choose({ redesign_version_id: second, replace: true });
+    const roles = Object.fromEntries(b.list.selections.map((s) => [s.id, s.role]));
+    expect(roles).toEqual({ [a.selection_id]: 'concept', [b.selection_id]: 'selected' });
+  });
+
+  it('never has two chosen for a room, whole home included, over 20 replacements (AC-2)', async () => {
+    const versions = [await design(owner), await design(owner), await design(owner)];
+    const rooms = [null, 't:living'];
+    for (let i = 0; i < 20; i += 1) {
+      const res = await api('post', base(), i % 3 ? owner : editor, {
+        redesign_version_id: versions[(i * 7) % 3],
+        room_key: rooms[i % 2],
+        replace: true,
+      });
+      // The editor cannot read the owner's own version, so only the owner's writes land.
+      expect(res.status).toBe(i % 3 ? res.status : 404);
+      const bad = await h.db.sql`
+        SELECT 1 FROM project_ai_selections WHERE role = 'selected' AND removed_at IS NULL
+         GROUP BY home_project_id, coalesce(room_key, '') HAVING count(*) > 1`;
+      expect(bad).toHaveLength(0);
+    }
+    const two = await Promise.all(
+      versions.slice(0, 2).map((v) =>
+        api('post', base(), owner, {
+          redesign_version_id: v,
+          room_key: 't:dining',
+          replace: true,
+        }),
+      ),
+    );
+    expect(two.every((r) => r.status < 300)).toBe(true);
+    const chosen = (await list()).selections.filter(
+      (s) => s.room_key === 't:dining' && s.role === 'selected',
+    );
+    expect(chosen).toHaveLength(1);
+  });
+
+  it('refuses a picture being checked, held, not Tatva AI, of another project or another person', async () => {
+    const other = HomeProjectDetail.parse(
+      (await api('post', '/home-projects', owner, { name: 'Second home' }).expect(201)).body,
+    ).id;
+    const cases: [string, number, string][] = [
+      [await design(owner, { moderation: 'pending' }), 409, 'AI_OUTPUT_UNDER_REVIEW'],
+      [await design(owner, { moderation: 'flagged' }), 409, 'AI_OUTPUT_UNDER_REVIEW'],
+      [await design(owner, { ai: false }), 422, 'ASSET_KIND_MISMATCH'],
+      [await design(owner, { homeProject: other }), 422, 'ASSET_KIND_MISMATCH'],
+      [await design(outsider), 404, 'PROJECT_NOT_FOUND'],
+    ];
+    const before = await h.db.sql`SELECT count(*)::int AS n FROM project_assets`;
+    for (const [v, status, code] of cases) {
+      const res = await api('post', base(), owner, { redesign_version_id: v });
+      expect([res.status, codeOf(res.body)]).toEqual([status, code]);
+    }
+    expect(await h.db.sql`SELECT count(*)::int AS n FROM project_assets`).toEqual(before);
+    const room = await api('post', base(), owner, {
+      redesign_version_id: await design(owner),
+      room_key: 'r:nowhere',
+    });
+    expect(room.status).toBe(400);
+  });
+
+  it('stops showing a picture taken down later, and the record says so', async () => {
+    const version = await design(owner);
+    await choose({ redesign_version_id: version });
+    await h.db.sql`UPDATE files SET moderation_status = 'flagged'
+                    WHERE id = (SELECT file_id FROM redesign_versions WHERE id = ${version})`;
+    expect((await list()).selections[0]).toMatchObject({ available: false, file_id: null });
+    const brain = ProjectBrain.parse(
+      (await api('get', `/home-projects/${projectId}/brain`, owner).expect(200)).body,
+    );
+    expect(brain.finishes).toEqual([]);
+  });
+});
+
+describe('changing and removing', () => {
+  it('moves to another room, keeps a note to its writer, and promotes a concept', async () => {
+    const a = await choose({ redesign_version_id: await design(owner), role: 'concept' });
+    const moved = AiSelectionWrite.parse(
+      (
+        await api('patch', `${base()}/${a.selection_id}`, editor, {
+          room_key: 't:dining',
+          role: 'selected',
+          note: 'For the table',
+        }).expect(200)
+      ).body,
+    );
+    expect(moved.list.selections[0]).toMatchObject({
+      room_name: 'Dining',
+      role: 'selected',
+      note: 'For the table',
+    });
+    const [row] = await h.db.sql<{ note_by: string }[]>`SELECT note_by FROM project_ai_selections`;
+    expect(row!.note_by).toBe(editor.userId);
+  });
+
+  it('stays chosen when the same picture moves onto the room where it is already chosen', async () => {
+    const version = await design(owner);
+    const dining = await choose({ redesign_version_id: version, room_key: 't:dining' });
+    for (const patch of [{}, { role: 'selected' }]) {
+      const living = await choose({
+        redesign_version_id: version,
+        room_key: 't:living',
+        role: 'concept',
+      });
+      const res = await api('patch', `${base()}/${living.selection_id}`, owner, {
+        room_key: 't:dining',
+        ...patch,
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      const w = AiSelectionWrite.parse(res.body);
+      expect(w.selection_id).toBe(dining.selection_id);
+      expect(w.list.selections).toHaveLength(1);
+      expect(w.list.selections[0]).toMatchObject({ room_key: 't:dining', role: 'selected' });
+    }
+  });
+
+  it('removes at once, and undo brings it back unless the room is taken by then', async () => {
+    const a = await choose({ redesign_version_id: await design(owner) });
+    await api('delete', `${base()}/${a.selection_id}`, owner).expect(204);
+    expect((await list()).selections).toEqual([]);
+    const back = AiSelectionWrite.parse(
+      (await api('post', `${base()}/${a.selection_id}/undo`, owner).expect(200)).body,
+    );
+    expect(back.list.selections[0]).toMatchObject({ id: a.selection_id, role: 'selected' });
+    await api('delete', `${base()}/${a.selection_id}`, owner).expect(204);
+    await choose({ redesign_version_id: await design(owner) });
+    const late = AiSelectionWrite.parse(
+      (await api('post', `${base()}/${a.selection_id}/undo`, owner).expect(200)).body,
+    );
+    expect(late.list.selections.find((s) => s.id === a.selection_id)!.role).toBe('concept');
+    await api('delete', `${base()}/${a.selection_id}`, owner).expect(204);
+    await h.db.sql`UPDATE project_ai_selections SET removed_at = now() - interval '31 days'
+                    WHERE id = ${a.selection_id}`;
+    await api('post', `${base()}/${a.selection_id}/undo`, owner).expect(404);
+  });
+});
+
+describe('who may read and write (AC-5)', () => {
+  it('owner and editor write, viewer reads, professional and outsider see nothing', async () => {
+    const mine = await choose({ redesign_version_id: await design(owner) });
+    const theirs = await choose(
+      { redesign_version_id: await design(editor), room_key: 't:dining' },
+      201,
+      editor,
+    );
+    expect(theirs.list.can_edit).toBe(true);
+    const seen = await list(viewer);
+    expect([seen.can_edit, seen.selections.length]).toEqual([false, 2]);
+    for (const who of [viewer, outsider, pro]) {
+      const version = await design(who);
+      for (const res of [
+        await api('post', base(), who, { redesign_version_id: version }),
+        await api('patch', `${base()}/${mine.selection_id}`, who, { note: 'x' }),
+        await api('delete', `${base()}/${mine.selection_id}`, who),
+        await api('post', `${base()}/${mine.selection_id}/undo`, who),
+      ])
+        expect(res.status).toBe(404);
+    }
+    for (const who of [outsider, pro]) await api('get', base(), who).expect(404);
+    await request(server()).get(`/api/v1${base()}`).expect(401);
+  });
+
+  it('the worker has no way to make a choice', async () => {
+    const [grant] = await h.db.sql<{ ins: boolean; del: boolean }[]>`
+      SELECT has_table_privilege('tatva_worker', 'project_ai_selections', 'INSERT') AS ins,
+             has_table_privilege('tatva_worker', 'project_ai_selections', 'DELETE') AS del`;
+    expect(grant).toEqual({ ins: false, del: true });
+  });
+
+  it('puts one generated line in the Brain for the household only, and no approval', async () => {
+    await choose({ redesign_version_id: await design(owner) });
+    const brain = async (who: Who) =>
+      ProjectBrain.parse(
+        (await api('get', `/home-projects/${projectId}/brain`, who).expect(200)).body,
+      );
+    expect((await brain(viewer)).finishes[0]).toMatchObject({
+      text: expect.stringMatching(/^Living room: Tatva AI concept chosen, \d+ \w+ \d{4}$/),
+      evidence: 'generated',
+    });
+    expect((await brain(pro)).finishes).toEqual([]);
+    const approvals = (await api('get', `/home-projects/${projectId}/approvals`, owner).expect(200))
+      .body as { data: unknown[] };
+    expect(approvals.data.map((a) => Approval.parse(a))).toEqual([]);
+  });
+});

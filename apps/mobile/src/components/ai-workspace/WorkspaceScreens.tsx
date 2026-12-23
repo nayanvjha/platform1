@@ -7,6 +7,7 @@
  */
 
 import {
+  AI_SELECTION_COPY,
   workspaceReadingState,
   type AiCapabilityStatus,
   type AiStatus,
@@ -20,6 +21,11 @@ import {
   type WorkspaceUses,
   type AiRunOutput,
   jobCaption,
+  AI_FAILURE_COPY,
+  AI_USAGE_COPY,
+  REFERENCE_COPY,
+  limitLine,
+  runFailureLine,
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import * as Haptics from 'expo-haptics';
@@ -37,8 +43,10 @@ import { useAiConsent } from '@/components/ai/useAiConsent';
 import { NotSetUp } from '@/components/NotSetUp';
 import { BottomSheet, Dialog, useToast } from '@/components/Overlays';
 import { useAttachToProject } from '@/components/projects/SaveToProject';
+import { UseInProject } from '@/components/projects/UseInProject';
+import { aiRecordsOn } from '@/lib/ai-selections';
 import { Skeleton } from '@/components/States';
-import { useAiAllowance, useAiStatus } from '@/lib/ai';
+import { useAiAllowance, useAiStatus, useTypicalSeconds } from '@/lib/ai';
 import { useIsOffline } from '@/lib/connection';
 import { featureOn, featureState, useFeatures, type Features } from '@/lib/features';
 import {
@@ -75,11 +83,14 @@ import { IntakeStatus, PhotoIntake, usePhotoIntake } from './PhotoIntake';
 import { WORKSPACE_SAMPLES } from './samples';
 import { ReadingPanel } from './ReadingPanel';
 import { ReferenceSection } from './ReferenceSlots';
+import { BasedOn } from './ReferenceTools';
 import { useRegionEdit } from './RegionEdit';
+import { useObjectEdit } from './ObjectEdit';
 import { useSurfaceEdit } from './SurfaceEdit';
 import { ResultActionRow } from './ResultActions';
 import { ResultsRefine } from './ResultsRefine';
 import { proposalCost } from './proposal';
+import { SaveShareSheet, saveShareRows } from './SaveShareSheet';
 import { SendToBoardSheet } from './SendToBoardSheet';
 import { ShopTheLookSheet } from './ShopTheLook';
 import { DesignDetailsSheet } from './DesignDetails';
@@ -615,6 +626,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const features = useFeatures();
   const looks = useLooks(featureOn(features, 'mvx_ai_looks'));
   const resultsOn = featureOn(features, 'mvx_ai_results');
+  const referencesOn = featureOn(features, 'mvx_ai_references');
   // AI-08 "Another look": the press is in flight, and whether the last one failed. The ref makes
   // a double tap one press; the key is minted once per confirmed press (its idempotency key).
   const [looking, setLooking] = useState(false);
@@ -645,6 +657,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     if (seenRuns.current !== null && seenRuns.current !== runsKey) reloadAllowance();
     seenRuns.current = runsKey;
   }, [runsKey, reloadAllowance]);
+  const allowanceOn = featureOn(features, 'mvx_ai_allowance');
+  const typicalSeconds = useTypicalSeconds(allowanceOn);
   const reading = useReadingControls(ws, features, offline);
   const { roomTypes, styleLoad } = useWorkspaceData();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -659,6 +673,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [note, setNote] = useState<string | null>(null);
   const [sharing, setSharing] = useState<RedesignVersion | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  // AI-12: the Save and share sheet.
+  const [saveShareOpen, setSaveShareOpen] = useState(false);
   const toProject = useAttachToProject();
   const [title, setTitle] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
@@ -776,6 +792,19 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     styleSlug: styleLoad.items.find((x) => x.id === ws.project?.settings.style_id)?.slug ?? null,
     editsLeft: allowanceOf('room_edit'),
   });
+  const lockState = useLocks(projectId, offline || ws.cachedAt !== null || ws.project === null);
+  // AI-05: "Edit one object" on the picture shown.
+  const objectEdit = useObjectEdit({
+    ws,
+    online: !offline && ws.cachedAt === null,
+    withConsent: ai.withConsent,
+    askConsent: ai.askConsent,
+    reloadAi: ai.reload,
+    onCompare: setCompare,
+    editsLeft: allowanceOf('room_edit'),
+    locks: lockState.locks,
+    onMore: (v) => edit.start(v),
+  });
   // RR-5: the chat's state lives here, so the thread sits in the sheet and the composer in its
   // pinned footer (visible at peek height).
   const chat = useChat({
@@ -810,7 +839,6 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     offline || ws.cachedAt !== null,
   );
   // T2 lock elements: the saved locks, and the version whose "Keep parts" sheet is open.
-  const lockState = useLocks(projectId, offline || ws.cachedAt !== null || ws.project === null);
   const [keepFor, setKeepFor] = useState<string | null>(null);
 
   const p = ws.project;
@@ -936,6 +964,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const sharingOn = featureState(features, 'sharing') === 'on';
   const exportsOn = featureState(features, 'design_exports') === 'on';
   const shopOn = featureState(features, 'mvx_ai_shop_look') === 'on';
+  const recordsOn = aiRecordsOn(features);
+  const saveShareOn = featureState(features, 'mvx_ai_save_share') === 'on';
   const conceptSelected = sel.kind === 'concept' ? sel : null;
   const shownVersion = sel.kind === 'version' ? sel.version : null;
   // AHS-P08.5: the photo tools on the phone (only while `ahs_photo_tools` is on): Continue from
@@ -970,8 +1000,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   // The chat's own question to mark a part works on the picture on screen, a concept included.
   const markTarget = continueBase ?? editTarget;
   const editPieces = edit.pieces(p);
+  const objectsOn = featureOn(features, 'mvx_ai_object_edit') && p.edits_state !== 'off';
   const surfacesOn = featureOn(features, 'mvx_ai_surfaces') && p.edits_state !== 'off';
-  const surfacePieces = surfaceEdit.pieces(p);
+  // One of the two focused editors at a time; both fill the same places of the screen.
+  const surfacesOpen = surfaceEdit.pieces(p);
+  const surfacePieces = surfacesOpen.open ? surfacesOpen : objectEdit.pieces(p);
   // ARD 10: the Chat tab, only while `chat_state` is on or not set up (absent or off: no tab).
   const chatShown = p.chat_state === 'on' || p.chat_state === 'not_set_up';
   // RR-5: chat first once there is a result (only while chat is on; otherwise Settings first).
@@ -1009,8 +1042,17 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       ? (p.versions.find((v) => v.id === shownVersion.source_version_id) ?? null)
       : null;
 
+  const plainFailure = newest?.copied_reference
+    ? REFERENCE_COPY.notCopied
+    : allowanceOn && newest
+      ? runFailureLine(newest)
+      : null;
   const failedPanel =
-    newest && lastFailed && ws.selected === null ? (
+    newest && lastFailed && ws.selected === null && plainFailure ? (
+      <View style={st.panel} accessibilityRole="alert" testID="ws-failure">
+        <WsText variant="body">{plainFailure}</WsText>
+      </View>
+    ) : newest && lastFailed && ws.selected === null ? (
       <View style={st.panel} accessibilityRole="alert" testID="ws-failure">
         <WsText variant="body">{t('ws.state.failure_concepts')}</WsText>
         {newest.use_returned ? (
@@ -1028,6 +1070,14 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const overlay = active ? (
     <StageIndicator
       run={active}
+      {...(allowanceOn
+        ? {
+            progress: {
+              typicalSeconds,
+              onCancel: () => ws.cancelGeneration(active.run_id).then((r) => r.ok),
+            },
+          }
+        : {})}
       note={openedRunning === active.run_id ? t('ws.state.reopened_running') : null}
     />
   ) : failedPanel ? (
@@ -1199,7 +1249,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           notSetUp: p.edits_state === 'not_set_up',
           onEdit: () => {
             setCompare(false);
-            edit.start(editTarget);
+            if (objectsOn && editTarget.made_with_ai) objectEdit.start(editTarget);
+            else edit.start(editTarget);
           },
         }
       : undefined;
@@ -1306,8 +1357,19 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           onDetails={
             sel.image?.ai && target?.outputId ? () => setDetailsFor(target.outputId) : undefined
           }
+          useInProject={
+            recordsOn && targetVersion?.made_with_ai && review !== 'held' ? (
+              <UseInProject
+                key={targetVersion.id}
+                versionId={targetVersion.id}
+                disabledReason={
+                  readOnly ? AI_SELECTION_COPY.offline : review ? AI_SELECTION_COPY.checking : null
+                }
+              />
+            ) : undefined
+          }
           project={
-            targetVersion
+            targetVersion && !recordsOn
               ? {
                   note: toProject.note,
                   onAdd: () =>
@@ -1340,6 +1402,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           shop={
             shopOn && sel.image?.ai && target?.outputId
               ? { onOpen: () => setShopFor(target.outputId) }
+              : undefined
+          }
+          saveShare={
+            saveShareOn && sel.image?.ai && target?.outputId
+              ? { onOpen: () => setSaveShareOpen(true) }
               : undefined
           }
           board={
@@ -1537,8 +1604,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             ) : null}
             {paused && !active ? (
               <WsNote
-                title={t('ws.state.paused')}
-                body={t('ws.state.paused_body')}
+                title={allowanceOn ? AI_FAILURE_COPY.paused : t('ws.state.paused')}
+                {...(allowanceOn ? {} : { body: t('ws.state.paused_body') })}
                 testID="ws-paused"
               />
             ) : null}
@@ -1546,11 +1613,25 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               <WsNote
                 testID="ws-limit"
                 title={
-                  limitAt
-                    ? t('ws.state.limit', { date: shortDate(limitAt) })
-                    : t('ws.err.ai_limit_reached_no_date')
+                  limitAt && allowanceOn && roomAllowance
+                    ? limitLine(roomAllowance, shortDate(limitAt))
+                    : limitAt
+                      ? t('ws.state.limit', { date: shortDate(limitAt) })
+                      : t('ws.err.ai_limit_reached_no_date')
                 }
                 body={t('ws.state.limit_body')}
+                {...(allowanceOn
+                  ? {
+                      action: (
+                        <WsButton
+                          label={AI_USAGE_COPY.savedDesigns}
+                          variant="secondary"
+                          small
+                          onPress={() => router.push('/ai/history')}
+                        />
+                      ),
+                    }
+                  : {})}
               />
             ) : null}
             {refusal?.kind === 'run_in_progress' ? (
@@ -1569,7 +1650,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         }
         settings={({ openFull, rest }) =>
           surfacePieces.open ? (
-            surfacePieces.settings()
+            surfacePieces.settings(openFull)
           ) : editPieces.open ? (
             editPieces.settings(openFull)
           ) : (
@@ -1710,6 +1791,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                         load={loadChanges}
                       />
                       <ConceptWhy concept={conceptSelected.concept} run={conceptSelected.run} />
+                      {referencesOn ? <BasedOn project={p} run={conceptSelected.run} /> : null}
                     </>
                   ) : null}
                   {readingRefused ? readingPanel : null}
@@ -1774,6 +1856,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                           addReference={ws.addReference}
                           patchReference={ws.patchReference}
                           removeReference={ws.removeReference}
+                          references07={referencesOn}
                         />
                       ) : undefined
                     }
@@ -1848,6 +1931,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           projectTitle={p.title}
           version={sharing}
           onClose={() => setSharing(null)}
+          shortLinks={saveShareOn}
         />
       ) : null}
       {toProject.sheet}
@@ -1886,6 +1970,73 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             setShopFor(null);
             router.push({ pathname: '/products/[id]', params: { id } });
           }}
+        />
+      ) : null}
+      {saveShareOpen && target?.outputId ? (
+        <SaveShareSheet
+          rows={saveShareRows({
+            saved: actions.save === 'saved',
+            onKeep: actions.save === 'save' ? () => void keep(target.outputId!) : null,
+            onProject: targetVersion
+              ? () => {
+                  setSaveShareOpen(false);
+                  toProject.open({
+                    kind: 'redesign_version',
+                    redesign_version_id: targetVersion.id,
+                    title: `${p.title}, ${nameOf(targetVersion)}`.slice(0, 120),
+                  });
+                }
+              : null,
+            onShare:
+              actions.share && targetVersion
+                ? () => {
+                    setSaveShareOpen(false);
+                    setSharing(targetVersion);
+                  }
+                : null,
+            onDownload:
+              actions.download && targetVersion
+                ? () => {
+                    setSaveShareOpen(false);
+                    setExporting(targetVersion.id);
+                  }
+                : null,
+            onMoodboard: () => {
+              setSaveShareOpen(false);
+              makeMoodboard(target.outputId!);
+            },
+            onAsk:
+              targetVersion && featureOn(features, 'mvx_look_search')
+                ? () => {
+                    setSaveShareOpen(false);
+                    router.push({
+                      pathname: '/discover/look',
+                      params: { concept: targetVersion.id },
+                    });
+                  }
+                : null,
+            checking: review !== undefined,
+            readOnly,
+          })}
+          project={
+            recordsOn && targetVersion ? (
+              <UseInProject
+                key={targetVersion.id}
+                versionId={targetVersion.id}
+                asConcept
+                disabledReason={
+                  readOnly
+                    ? AI_SELECTION_COPY.offline
+                    : review !== undefined
+                      ? AI_SELECTION_COPY.checking
+                      : null
+                }
+              />
+            ) : undefined
+          }
+          checking={review === 'checking'}
+          pictureDate={targetVersion?.created_at ?? null}
+          onClose={() => setSaveShareOpen(false)}
         />
       ) : null}
       {detailsFor ? (

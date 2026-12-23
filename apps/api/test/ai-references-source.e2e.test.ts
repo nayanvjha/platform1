@@ -1,0 +1,386 @@
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  CLIENT_FEATURE,
+  ErrorEnvelope,
+  HEADER,
+  ReferenceAnalysis,
+  RoomPhotoSet,
+  WorkspaceProject,
+} from '@tatva/contracts';
+import { type Storage } from '@tatva/storage';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { STORAGE } from '../src/infra/infra.module';
+import { IdeasService } from '../src/modules/ideas/ideas.service';
+import { createHarness, type Harness } from './harness';
+import { bearer, memberFactory } from './member';
+
+/**
+ * AI-07: a reference from a saved idea or a moodboard, the rights rule, the parts and the member's
+ * words. No model is called: runs are only queued. Object storage is a map in memory.
+ */
+
+let h: Harness;
+let ho: { token: string; userId: string };
+let other: { token: string; userId: string };
+let routes: Record<string, Record<string, unknown>>;
+let providers: Record<string, Record<string, unknown>>;
+let aiNotice: string;
+
+const server = () => h.app.getHttpServer();
+const code = (body: unknown) => ErrorEnvelope.parse(body).error;
+const setting = (key: string, value: unknown) =>
+  h.db
+    .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+const api = (method: 'get' | 'post' | 'patch' | 'delete', path: string, token: string) => {
+  const agent = request(server());
+  return agent[method](`/api/v1${path}`).set(bearer(token)).set('Idempotency-Key', randomUUID());
+};
+
+async function file(
+  owner: string,
+  purpose: 'ai_input' | 'ai_reference' | 'ai_output' = 'ai_reference',
+  size = { width: 1200, height: 900 },
+): Promise<string> {
+  const id = randomUUID();
+  const key = `files/${id}/display.jpg`;
+  await h.db.sql`
+    INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height, sha256,
+                       variants, scan_status, moderation_status, exif_stripped, upload_completed_at, source_kind)
+    VALUES (${id}, ${owner}, ${purpose}::file_purpose, 'private', ${key}, 'image/jpeg', 2048, ${size.width}, ${size.height},
+            ${createHash('sha256').update(id).digest('hex')},
+            ${JSON.stringify({ original: key, display: key, thumb: key })}::jsonb, 'clean', 'pending', true, now(),
+            ${purpose === 'ai_output' ? 'ai_output' : 'user_upload'})`;
+  return id;
+}
+
+async function newProject(m: { token: string; userId: string }): Promise<WorkspaceProject> {
+  const files = [await file(m.userId, 'ai_input')];
+  const set = RoomPhotoSet.parse(
+    (await api('post', '/rooms/photo-sets', m.token).send({ file_ids: files }).expect(201)).body,
+  );
+  const res = await api('post', '/workspace/projects', m.token)
+    .send({ source_photo_set_id: set.id })
+    .expect(201);
+  return WorkspaceProject.parse(res.body);
+}
+
+const from = (
+  token: string,
+  projectId: string,
+  source: { kind: 'idea' | 'moodboard_item'; id: string },
+  role = 'style',
+) =>
+  api('post', `/workspace/projects/${projectId}/references`, token)
+    .set(HEADER.clientFeatures, CLIENT_FEATURE.aiReferences)
+    .send({ source, role });
+const board = (token: string, projectId: string, documentId: string) =>
+  api('post', `/workspace/projects/${projectId}/references/from-moodboard`, token)
+    .set(HEADER.clientFeatures, CLIENT_FEATURE.aiReferences)
+    .send({ document_id: documentId });
+const objects = new Map<string, Buffer>();
+
+async function moodboard(owner: string, pictures: { file: string; w: number; h: number }[]) {
+  const [d] = await h.db.sql<{ id: string }[]>`
+    INSERT INTO canvas_documents (owner_user_id, title) VALUES (${owner}, 'Board') RETURNING id`;
+  const items: string[] = [];
+  for (const [i, p] of pictures.entries()) {
+    const [e] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO canvas_elements (document_id, type, z, x, y, w, h, file_id, created_by)
+      VALUES (${d!.id}, 'image', ${i + 1}, ${i * 10}, 0, ${p.w}, ${p.h}, ${p.file}, ${owner})
+      RETURNING id`;
+    items.push(e!.id);
+  }
+  return { id: d!.id, items };
+}
+const reading = ReferenceAnalysis.parse({
+  palette: ['#aa8866', '#ffffff'],
+  materials: ['oak'],
+  furniture: [],
+  lighting: [],
+  style_words: ['calm'],
+  style_match: null,
+  composition: { view: 'wide', height: 'eye_level' },
+  mood: [],
+  contains_people: false,
+  contains_text: false,
+  contains_logo_or_brand: false,
+  refusal: null,
+  notes: [],
+  flags: { injection_suspected: false },
+});
+
+const add = (token: string, projectId: string, fileId: string, role = 'style') =>
+  api('post', `/workspace/projects/${projectId}/references`, token).send({ file_id: fileId, role });
+
+async function aiConsent(token: string) {
+  const res = await api('post', '/me/consents', token).send({
+    action: 'given',
+    consents: [{ notice_id: aiNotice, purposes: ['ai_processing'] }],
+  });
+  if (res.status >= 300) throw new Error(`consent ${res.status}`);
+}
+
+const refRuns = (userId: string) =>
+  h.db.sql<{ id: string; params: { member_references?: unknown[] } }[]>`
+    SELECT id, params FROM ai_runs WHERE user_id = ${userId} AND capability = 'reference_analysis'
+     ORDER BY created_at`;
+
+beforeAll(async () => {
+  h = await createHarness({ valkeyDb: 7 });
+  const member = memberFactory(h, '98771');
+  ho = await member('Kavya Rao', 'homeowner');
+  other = await member('Rohan Das', 'homeowner');
+  const [n] = await h.db.sql<
+    { id: string }[]
+  >`SELECT id FROM legal_notices WHERE kind = 'ai_processing'`;
+  aiNotice = n!.id;
+  await setting('features.ai', { enabled: true });
+  for (const m of [ho, other]) await aiConsent(m.token);
+  const [r] = await h.db.sql<{ value: Record<string, Record<string, unknown>> }[]>`
+    SELECT value FROM settings WHERE key = 'ai.routes'`;
+  routes = {
+    ...r!.value,
+    room_redesign: { primary: 'fake', model_id: 'fake-image-1', region: 'local' },
+    design_spec: { primary: 'fake', model_id: 'fake-text-1', region: 'local' },
+    reference_analysis: { primary: 'fake', model_id: 'fake-text-1', region: 'local' },
+  };
+  const [p] = await h.db.sql<{ value: Record<string, Record<string, unknown>> }[]>`
+    SELECT value FROM settings WHERE key = 'ai.providers'`;
+  providers = { ...p!.value, fake: { enabled: true } };
+});
+
+beforeAll(() => {
+  const storage = h.app.get<Storage>(STORAGE);
+  vi.spyOn(storage, 'read').mockImplementation((key) =>
+    Promise.resolve(objects.get(key) ?? Buffer.from('jpg')),
+  );
+  vi.spyOn(storage, 'write').mockImplementation((key, b) => {
+    objects.set(key, b);
+    return Promise.resolve();
+  });
+  vi.spyOn(storage, 'remove').mockImplementation((key) => {
+    objects.delete(key);
+    return Promise.resolve();
+  });
+});
+
+afterAll(async () => {
+  await h?.close();
+});
+
+beforeEach(async () => {
+  const rl = await h.valkey.keys('rl:*');
+  if (rl.length) await h.valkey.del(...rl);
+  await setting('features.ai', { enabled: true });
+  await setting('features.flags', { overrides: {} });
+  await setting('features.mvx_ai_references', { enabled: true });
+  await setting('ai.capabilities', {
+    room_analysis: true,
+    design_brief: false,
+    room_redesign: true,
+    moodboard: false,
+    design_spec: true,
+    reference_analysis: true,
+  });
+  await setting('ai.routes', routes);
+  await setting('ai.providers', providers);
+  await setting('ai.kill_switch', false);
+  await setting('ai.paused_capabilities', []);
+  await setting('ai.workspace', {
+    max_concepts: 4,
+    max_references: 3,
+    prompt_max_chars: 1000,
+    edit_feather_px: 8,
+  });
+  await h.db.sql`DELETE FROM settings WHERE key IN ('ai.limits', 'ai.envelope_paise_month')`;
+  await h.db
+    .sql`UPDATE ai_runs SET status = 'cancelled' WHERE status IN ('queued', 'running', 'partial')`;
+});
+
+describe('AI-07 a reference from an idea', () => {
+  const idea = (fileId: string) =>
+    vi
+      .spyOn(h.app.get(IdeasService), 'detail')
+      .mockResolvedValue({ image: { file_id: fileId } } as never);
+
+  it('refuses a picture its owner has not allowed, on the server, and copies nothing', async () => {
+    const p = await newProject(ho);
+    idea(await file(other.userId));
+    const before = objects.size;
+    const id = randomUUID();
+    const rights = await api('get', `/ideas/${id}/reference-rights`, ho.token).expect(200);
+    expect(rights.body).toEqual({ allowed: false, reason: 'not_allowed' });
+    const refused = await from(ho.token, p.id, { kind: 'idea', id }).expect(403);
+    expect(code(refused.body)).toMatchObject({
+      code: 'FORBIDDEN',
+      details: { reason: 'reference_rights' },
+    });
+    expect(objects.size).toBe(before);
+    expect(await refRuns(ho.userId)).toHaveLength(0);
+  });
+
+  it('takes an allowed picture as a private copy that says where it came from', async () => {
+    const p = await newProject(ho);
+    const original = await file(ho.userId);
+    idea(original);
+    const id = randomUUID();
+    expect((await api('get', `/ideas/${id}/reference-rights`, ho.token)).body).toEqual({
+      allowed: true,
+    });
+    const res = await from(ho.token, p.id, { kind: 'idea', id }, 'colour').expect(201);
+    const [ref] = WorkspaceProject.parse(res.body).references;
+    expect(ref).toMatchObject({ role: 'colour', source: { kind: 'idea', id } });
+    expect(ref!.file_id).not.toBe(original);
+    const [copy] = await h.db.sql`
+      SELECT owner_user_id, purpose::text AS purpose FROM files WHERE id = ${ref!.file_id}`;
+    expect(copy).toMatchObject({ owner_user_id: ho.userId, purpose: 'ai_reference' });
+    // An installed app is given the shape it knows.
+    const old = await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200);
+    expect(old.body.references[0]).not.toHaveProperty('source');
+    expect(code((await from(ho.token, p.id, { kind: 'idea', id }).expect(400)).body)).toMatchObject(
+      {
+        details: { issues: [{ rule: 'duplicate' }] },
+      },
+    );
+  });
+
+  it("follows the picture's rights record: Tatva AI use allowed, and in force now", async () => {
+    const p = await newProject(ho);
+    const licensed = async (aiUse: boolean, ends: string) => {
+      const f = await file(other.userId);
+      await h.db.sql`
+        WITH src AS (
+          INSERT INTO content_sources (channel, name) VALUES ('tatva_editorial', 'Tatva editorial (AI-07)')
+          RETURNING id),
+        lic AS (
+          INSERT INTO content_licences (source_id, licence_type, rights_holder, allowed_commercial,
+                                        allowed_edit, allowed_ai_features, attribution_required,
+                                        attribution_text, starts_at, expires_at, review_due_at)
+          SELECT id, 'tatva-assignment', 'Tatva Environment', true, true, ${aiUse}, true,
+                 'Test picture', now() - interval '30 days', now() + ${ends}::interval,
+                 now() + interval '180 days' FROM src RETURNING id, source_id)
+        INSERT INTO library_assets (status, source_id, licence_id, file_id, title)
+        SELECT 'licensed', source_id, id, ${f}, 'Test room' FROM lic`;
+      return f;
+    };
+    // [Tatva AI use, when the licence ends, the answer]
+    const cases: [boolean, string, number][] = [
+      [false, '30 days', 403],
+      [true, '-1 day', 403],
+      [true, '30 days', 201],
+    ];
+    for (const [aiUse, ends, status] of cases) {
+      idea(await licensed(aiUse, ends));
+      const id = randomUUID();
+      const rights = await api('get', `/ideas/${id}/reference-rights`, ho.token).expect(200);
+      expect(rights.body).toMatchObject({ allowed: status === 201 });
+      await from(ho.token, p.id, { kind: 'idea', id }).expect(status);
+    }
+  });
+
+  it('is not there while the switch is off', async () => {
+    const p = await newProject(ho);
+    await setting('features.mvx_ai_references', { enabled: false });
+    await from(ho.token, p.id, { kind: 'idea', id: randomUUID() }).expect(404);
+    await api('get', `/ideas/${randomUUID()}/reference-rights`, ho.token).expect(404);
+    await board(ho.token, p.id, randomUUID()).expect(404);
+  });
+});
+
+describe('AI-07 one picture for each part, two for style', () => {
+  it('holds for a client that knows the rule, and not for an installed app', async () => {
+    const p = await newProject(ho);
+    await add(ho.token, p.id, await file(ho.userId), 'colour').expect(201);
+    const second = await add(ho.token, p.id, await file(ho.userId), 'colour')
+      .set(HEADER.clientFeatures, CLIENT_FEATURE.aiReferences)
+      .expect(400);
+    expect(code(second.body)).toMatchObject({ details: { issues: [{ rule: 'role_taken' }] } });
+    await add(ho.token, p.id, await file(ho.userId), 'colour').expect(201);
+  });
+});
+
+describe('AI-07 from a moodboard', () => {
+  it('takes the same three largest pictures the member may use, once, with one reading', async () => {
+    const mine = await Promise.all([1, 2, 3, 4].map(() => file(ho.userId)));
+    const theirs = await file(other.userId);
+    const doc = await moodboard(ho.userId, [
+      { file: mine[0]!, w: 100, h: 100 },
+      { file: theirs, w: 900, h: 900 },
+      { file: mine[1]!, w: 400, h: 300 },
+      { file: mine[2]!, w: 300, h: 300 },
+      { file: mine[3]!, w: 200, h: 200 },
+    ]);
+    const want = [doc.items[2], doc.items[3], doc.items[4]];
+    for (let i = 0; i < 2; i += 1) {
+      const p = await newProject(ho);
+      const before = (await refRuns(ho.userId)).length;
+      const got = WorkspaceProject.parse((await board(ho.token, p.id, doc.id).expect(201)).body);
+      expect(got.references.map((r) => r.source?.id)).toEqual(want);
+      expect(got.references.map((r) => r.role)).toEqual(['style', 'colour', 'material']);
+      expect(await refRuns(ho.userId)).toHaveLength(before + 1);
+      const again = WorkspaceProject.parse((await board(ho.token, p.id, doc.id).expect(201)).body);
+      expect(again.references).toHaveLength(3);
+      expect(await refRuns(ho.userId)).toHaveLength(before + 1);
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE user_id = ${ho.userId}`;
+    }
+  });
+
+  it("is refused for somebody else's moodboard and for one with nothing usable", async () => {
+    const p = await newProject(other);
+    const mine = await moodboard(ho.userId, [{ file: await file(ho.userId), w: 9, h: 9 }]);
+    await board(other.token, p.id, mine.id).expect(404);
+    await from(other.token, p.id, { kind: 'moodboard_item', id: mine.items[0]! }).expect(404);
+    const blocked = await moodboard(other.userId, [{ file: await file(ho.userId), w: 9, h: 9 }]);
+    const res = await board(other.token, p.id, blocked.id).expect(400);
+    expect(code(res.body)).toMatchObject({ details: { issues: [{ rule: 'no_usable_picture' }] } });
+    await from(other.token, p.id, { kind: 'moodboard_item', id: blocked.items[0]! }).expect(403);
+  });
+});
+
+describe("AI-07 the member's words", () => {
+  it('replace what is taken for the part, as plain tags only', async () => {
+    const p = await newProject(ho);
+    const added = WorkspaceProject.parse(
+      (await add(ho.token, p.id, await file(ho.userId)).expect(201)).body,
+    );
+    const ref = added.references[0]!.id;
+    const patch = (words: string[]) =>
+      api('patch', `/workspace/projects/${p.id}/references/${ref}`, ho.token).send({ words });
+    await patch(['warm timber']).expect(409);
+    await h.db.sql`
+      UPDATE workspace_references SET analysis_status = 'ready', analysis = ${JSON.stringify(reading)}::jsonb
+       WHERE id = ${ref}`;
+    const res = await patch(['Warm timber', 'White walls!', '98765 43210']).expect(200);
+    const after = WorkspaceProject.parse(res.body).references[0]!;
+    expect(after.analysis).toMatchObject({
+      style_words: ['warm-timber', 'white-walls'],
+      materials: ['oak'],
+    });
+    await patch(['12345']).expect(400);
+  });
+});
+
+describe('AI-07 too close to a reference (FR-6)', () => {
+  it('is said on the run only to a client that knows the field', async () => {
+    const p = await newProject(ho);
+    const [run] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version,
+                           data_left_india, output)
+      VALUES (${ho.userId}, 'room_redesign', 'failed', 'test', ${'b'.repeat(64)}, 'v1', false,
+              ${JSON.stringify({ notes: ['copied_reference'] })}::jsonb) RETURNING id`;
+    await h.db.sql`
+      INSERT INTO room_redesigns (run_id, user_id, project_id, base_version, source_file_id, request)
+      VALUES (${run!.id}, ${ho.userId}, ${p.id}, 0, ${p.source_file_id}, '{}'::jsonb)`;
+    const read = async (knows: boolean) => {
+      const req = api('get', `/workspace/projects/${p.id}`, ho.token);
+      if (knows) void req.set(HEADER.clientFeatures, CLIENT_FEATURE.aiReferences);
+      return ((await req.expect(200)).body as { runs: object[] }).runs[0];
+    };
+    expect(await read(true)).toMatchObject({ copied_reference: true });
+    const old = await read(false);
+    expect(old).toBeDefined();
+    expect(old).not.toHaveProperty('copied_reference');
+  });
+});

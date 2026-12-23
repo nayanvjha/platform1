@@ -406,6 +406,10 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // other people's projects and the invitations they made, then the assets they added to other
   // people's projects (those projects keep everything else). Assets never own bytes; dropping them
   // releases the RESTRICT file references, so J-15 can remove the files marked deleted below.
+  // INT-02 (0395): Tatva AI choices the person made on other people's projects, and a note they wrote
+  // on someone else's choice. Their own projects' rows go with the assets below (cascade).
+  await tx`DELETE FROM project_ai_selections WHERE created_by = ${userId}`;
+  await tx`UPDATE project_ai_selections SET note = NULL, note_by = NULL WHERE note_by = ${userId}`;
   await tx`DELETE FROM project_assets
             WHERE project_id IN (SELECT id FROM home_projects WHERE owner_user_id = ${userId})`;
   await tx`DELETE FROM project_members

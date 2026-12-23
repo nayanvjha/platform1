@@ -11,6 +11,7 @@ import {
   type WorkspaceSegments,
   type WorkspaceUses,
   LOOKS_COPY,
+  objectEditRefusal,
 } from '@tatva/contracts';
 import { t, type WsKey } from './workspace-copy';
 import { promptProblem, shortDate } from './workspace-model';
@@ -316,6 +317,8 @@ export function editRefusalOf(r: {
   code: string;
   details: Record<string, unknown>;
 }): EditRefusal {
+  const object = objectEditRefusal(r);
+  if (object) return { kind: 'message', text: object.text };
   if (r.status === 0) return { kind: 'network', text: t('ws.err.network') };
   switch (r.code) {
     case 'AI_DISABLED':

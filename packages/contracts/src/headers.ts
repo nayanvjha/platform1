@@ -99,6 +99,11 @@ export const CLIENT_FEATURE = {
   jobWeekly: 'job_weekly',
   /** INT-06: the card of an acceptance may carry `fee_option_title`. Older builds parse a card strictly. */
   cardOption: 'card_option',
+  /**
+   * AI-07: a workspace reference may carry `source` (the idea or moodboard item it came from).
+   * Installed builds parse a reference strictly, and do not know the one-per-part rule.
+   */
+  aiReferences: 'ai_references',
 } as const;
 
 export const API_PREFIX = '/api/v1';

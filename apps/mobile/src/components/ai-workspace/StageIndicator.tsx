@@ -6,7 +6,7 @@
  * Changes are announced politely.
  */
 
-import type { WorkspaceRun } from '@tatva/contracts';
+import { AI_USAGE_COPY, type WorkspaceRun } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -14,7 +14,7 @@ import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { t } from './workspace-copy';
 import { runView, stageLine } from './workspace-model';
-import { WsText } from './ws-kit';
+import { WsButton, WsText } from './ws-kit';
 
 const STEPS = [
   { id: 'queued', label: () => t('ws.state.queued') },
@@ -43,13 +43,72 @@ export function Passing({ children }: { children: ReactNode }) {
   return shown ? <>{children}</> : null;
 }
 
-export function StageIndicator({ run, note }: { run: WorkspaceRun; note?: string | null }) {
+/** AI-10 (`mvx_ai_allowance`): the plain stage words, the usual time and Cancel. */
+export interface StageProgress {
+  /** Null until the server has enough runs to say. */
+  typicalSeconds: number | null;
+  /** Asks the server to stop the run; true when it agreed. */
+  onCancel: (() => Promise<boolean>) | null;
+}
+
+/** FR-8: one plain line for each stage; a run of several keeps "Making concept 2 of 3". */
+export function progressLine(run: WorkspaceRun): string {
+  const v = runView(run);
+  if (v === 'generating' && run.of && run.of > 1) return stageLine(run);
+  return v in AI_USAGE_COPY.stages
+    ? AI_USAGE_COPY.stages[v as keyof typeof AI_USAGE_COPY.stages]
+    : stageLine(run);
+}
+/** Cancel works until the picture is being saved. */
+export const canCancelRun = (run: WorkspaceRun) =>
+  ['queued', 'preparing_brief', 'generating', 'checking', 'partial'].includes(runView(run));
+
+function CancelRun({ onCancel }: { onCancel: () => Promise<boolean> }) {
+  const [state, setState] = useState<'idle' | 'asking' | 'asked' | 'failed'>('idle');
+  return (
+    <>
+      <WsButton
+        label={
+          state === 'asking' || state === 'asked' ? AI_USAGE_COPY.cancelling : AI_USAGE_COPY.cancel
+        }
+        variant="secondary"
+        disabled={state === 'asking' || state === 'asked'}
+        onPress={() => {
+          setState('asking');
+          void onCancel().then((ok) => setState(ok ? 'asked' : 'failed'));
+        }}
+        testID="ws-stage-cancel"
+      />
+      {state === 'failed' ? (
+        <WsText variant="caption" tone="secondary" live>
+          {AI_USAGE_COPY.cancelFailed}
+        </WsText>
+      ) : null}
+    </>
+  );
+}
+
+export function StageIndicator({
+  run,
+  note,
+  progress,
+}: {
+  run: WorkspaceRun;
+  note?: string | null;
+  /** Absent while `mvx_ai_allowance` is off. */
+  progress?: StageProgress;
+}) {
   const at = stepIndex(run);
   return (
     <View style={s.panel} testID="ws-stage" accessibilityRole="summary">
       <WsText variant="body" live testID="ws-stage-line">
-        {stageLine(run)}
+        {progress ? progressLine(run) : stageLine(run)}
       </WsText>
+      {progress?.typicalSeconds && at < 3 ? (
+        <WsText variant="caption" tone="secondary" testID="ws-stage-typical">
+          {AI_USAGE_COPY.typical(progress.typicalSeconds)}
+        </WsText>
+      ) : null}
       {note ? (
         <WsText variant="caption" tone="secondary">
           {note}
@@ -74,6 +133,9 @@ export function StageIndicator({ run, note }: { run: WorkspaceRun; note?: string
             ),
           )}
         </View>
+      ) : null}
+      {progress?.onCancel && canCancelRun(run) ? (
+        <CancelRun key={run.run_id} onCancel={progress.onCancel} />
       ) : null}
     </View>
   );

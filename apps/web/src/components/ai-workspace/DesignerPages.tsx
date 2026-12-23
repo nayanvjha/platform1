@@ -51,10 +51,13 @@ import { buttonClass } from '@/components/ui/button-class';
 import { useOnline } from '@/components/ui/useOnline';
 import { wallSampleSrc } from '@/components/wall-studio/paths';
 import { proposalCost } from './chat-model';
+import { LookReferences } from './ReferenceTools';
 import { dropDesignerDraft, readDesignerDraft, writeDesignerDraft } from './designer-draft';
 import { JobCards } from './JobCards';
 import {
   DESIGNER_PATH,
+  designerIdeaPath,
+  designerMoodboardPath,
   DESIGNER_RESUME_PATH,
   designerLookPath,
   designerSamplePath,
@@ -123,17 +126,32 @@ export function DesignerPage({
   sample = null,
   resume = false,
   look = null,
+  ideaId = null,
+  moodboardId = null,
 }: {
   sample?: string | null;
   resume?: boolean;
   /** AI-03: a look chosen in the looks gallery (`?look=`). */
   look?: StyleSlug | null;
+  /** AI-07: the idea (`?idea=`) or moodboard (`?moodboard=`) offered as references. */
+  ideaId?: string | null;
+  moodboardId?: string | null;
 }) {
   const valid = sampleRoomOf(sample) ? sample : null;
   return (
     <WorkspaceFrame
       title={COPY.entryTitle}
-      here={valid ? designerSamplePath(valid) : look ? designerLookPath(look) : DESIGNER_PATH}
+      here={
+        valid
+          ? designerSamplePath(valid)
+          : look
+            ? designerLookPath(look)
+            : moodboardId
+              ? designerMoodboardPath(moodboardId)
+              : ideaId
+                ? designerIdeaPath(ideaId)
+                : DESIGNER_PATH
+      }
       allowGuest
     >
       {(ctx) =>
@@ -142,7 +160,13 @@ export function DesignerPage({
         ) : ctx.guest ? (
           <GuestSteps features={ctx.features} sample={valid} look={look} />
         ) : (
-          <MemberSteps ctx={ctx} resume={resume} look={look} />
+          <MemberSteps
+            ctx={ctx}
+            resume={resume}
+            look={look}
+            ideaId={ideaId}
+            moodboardId={moodboardId}
+          />
         )
       }
     </WorkspaceFrame>
@@ -479,10 +503,14 @@ function MemberSteps({
   ctx,
   resume,
   look,
+  ideaId,
+  moodboardId,
 }: {
   ctx: MemberCtx;
   resume: boolean;
   look: StyleSlug | null;
+  ideaId: string | null;
+  moodboardId: string | null;
 }) {
   const [at, setAt] = useState<{
     id: string;
@@ -492,7 +520,20 @@ function MemberSteps({
     const d = resume ? readDesignerDraft() : null;
     return d ? { id: d.project_id, step: d.step, seed: null } : null;
   });
-  if (!at) return <MemberPhoto ctx={ctx} onReady={setAt} />;
+  if (!at)
+    return (
+      <MemberPhoto
+        ctx={ctx}
+        source={
+          moodboardId
+            ? { kind: 'moodboard', id: moodboardId }
+            : ideaId
+              ? { kind: 'idea', id: ideaId }
+              : null
+        }
+        onReady={setAt}
+      />
+    );
   return (
     <MemberProject
       key={at.id}
@@ -501,6 +542,8 @@ function MemberSteps({
       initial={at.step}
       seed={at.seed}
       look={look}
+      ideaId={ideaId}
+      moodboardId={moodboardId}
       onNewPhoto={() => {
         dropDesignerDraft();
         setAt(null);
@@ -523,9 +566,11 @@ async function pictureSize(file: File): Promise<{ width: number; height: number 
 
 function MemberPhoto({
   ctx: { ai },
+  source,
   onReady,
 }: {
   ctx: MemberCtx;
+  source: { kind: 'idea' | 'moodboard'; id: string } | null;
   onReady: (d: { id: string; step: DesignerStep; seed: WorkspaceSettings | null }) => void;
 }) {
   const online = useOnline();
@@ -542,7 +587,11 @@ function MemberPhoto({
     const sample = sampleRoomOf(from.current.sample);
     const created = await createProject({
       source_photo_set_id: setId,
-      ...(sample ? { source: { kind: 'sample' as const, id: sample.id } } : {}),
+      ...(source
+        ? { source }
+        : sample
+          ? { source: { kind: 'sample' as const, id: sample.id } }
+          : {}),
     });
     if (!created.ok) return setError(refusalOf(created).text);
     const seed = from.current.kept && kept ? kept.settings : null;
@@ -643,6 +692,8 @@ function MemberProject({
   initial,
   seed,
   look,
+  ideaId,
+  moodboardId,
   onNewPhoto,
 }: {
   ctx: MemberCtx;
@@ -650,6 +701,8 @@ function MemberProject({
   initial: DesignerStep;
   seed: WorkspaceSettings | null;
   look: StyleSlug | null;
+  ideaId: string | null;
+  moodboardId: string | null;
   onNewPhoto: () => void;
 }) {
   const router = useRouter();
@@ -826,6 +879,17 @@ function MemberProject({
         <p className={styles.error} role="alert">
           {JOB_COPY.notARoom}
         </p>
+      ) : null}
+      {step === 'look' && p && on(features, 'mvx_ai_references') ? (
+        <LookReferences
+          project={p}
+          online={online}
+          ideaId={ideaId}
+          moodboardId={moodboardId}
+          withConsent={ai.withConsent}
+          control={{ add: ws.addReference, patch: ws.patchReference, remove: ws.removeReference }}
+          addBoard={ws.addBoardReferences}
+        />
       ) : null}
       <StepFields
         step={step}

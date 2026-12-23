@@ -1,7 +1,10 @@
 import {
+  AI_CONCEPT_LABEL,
+  AI_CONCEPT_NOT_TO_SCALE,
   OUTPUT_LEVEL_LABELS,
   REDESIGN_EXPORT_MAX_EDGE,
   REDESIGN_EXPORT_PAIR_MAX_WIDTH,
+  aiConceptLabelLine,
 } from '@tatva/contracts';
 import { tokens } from '@tatva/tokens';
 import sharp from 'sharp';
@@ -16,11 +19,15 @@ import { burnAiTag, chipImage, tagGeometry, textImage } from '../media/ai-tag';
 const LIMIT = { limitInputPixels: 50_000_000 } as const;
 
 /** The footer line of a before and after: says which half is AI and that it is not a plan. */
-export const PAIR_FOOTER_TEXT = `After: Made with Tatva AI. ${OUTPUT_LEVEL_LABELS[1]}. Tatva AI image, not a plan.`;
+export const PAIR_FOOTER_TEXT = `After: Made with Tatva AI. ${OUTPUT_LEVEL_LABELS[1]}. ${AI_CONCEPT_LABEL}. ${AI_CONCEPT_NOT_TO_SCALE}.`;
 /** W1.01: the level of every Tatva AI picture (OUTPUT_LEVEL_LABELS[1]). */
 export const LEVEL_TEXT = OUTPUT_LEVEL_LABELS[1];
 export const BEFORE_LABEL = 'Before';
 export const AFTER_LABEL = 'After';
+
+/** Under the level chip, or over it when the picture is too short for both. */
+export const labelTop = (g: { left: number; height: number }, imageHeight: number) =>
+  Math.min(g.left + g.height + Math.round(g.left / 2), Math.max(0, imageHeight - g.height));
 
 export interface PngResult {
   bytes: Buffer;
@@ -47,7 +54,12 @@ function encode(image: sharp.Sharp, xmp: string | null): Promise<Buffer> {
  * burned in again at the same place as the stored image's tag, so even an image stored before the
  * tag existed leaves Tatva marked.
  */
-export async function renderRedesignPng(after: Buffer, xmp: string | null): Promise<PngResult> {
+export async function renderRedesignPng(
+  after: Buffer,
+  xmp: string | null,
+  /** AI-12: the picture's own date, for the label. */
+  madeAt: string | null = null,
+): Promise<PngResult> {
   const fitted = await sharp(after, LIMIT)
     .rotate()
     .resize({
@@ -63,9 +75,16 @@ export async function renderRedesignPng(after: Buffer, xmp: string | null): Prom
   // W1.01: the level words at the top-start corner, away from the burned-in tag at the bottom.
   const g = tagGeometry(tagged.width, tagged.height);
   const level = await chipImage(LEVEL_TEXT, g.height, { maxWidth: tagged.width - 2 * g.left });
+  // AI-12: the one label, under the level. No option leaves it out.
+  const label = await chipImage(aiConceptLabelLine(madeAt), g.height, {
+    maxWidth: tagged.width - 2 * g.left,
+  });
   const leveled = sharp(
     await tagged.image
-      .composite([{ input: level.input, left: g.left, top: g.left }])
+      .composite([
+        { input: level.input, left: g.left, top: g.left },
+        { input: label.input, left: g.left, top: labelTop(g, tagged.height) },
+      ])
       .removeAlpha()
       .png({ compressionLevel: 1 })
       .toBuffer(),

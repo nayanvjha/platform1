@@ -1,0 +1,166 @@
+import type { IdeaDetail, WorkspaceProject, WorkspaceReference } from '@tatva/contracts';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import type { ReactNode } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { BasedOn, LookReferences, ReferenceWords } from './ReferenceTools';
+
+// AI-07 on the phone. Every value here is a TEST FIXTURE.
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('@/components/ai/PrivateImage', () => ({ PrivateImage: () => null }));
+let mockAllowed = true;
+jest.mock('@/lib/api', () => {
+  const real = jest.requireActual<{ api: object }>('@/lib/api');
+  return {
+    ...real,
+    api: {
+      ...real.api,
+      request: () =>
+        Promise.resolve(
+          mockAllowed ? { allowed: true } : { allowed: false, reason: 'not_allowed' },
+        ),
+    },
+  };
+});
+
+const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const metrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+const wrap = (node: ReactNode) =>
+  render(<SafeAreaProvider initialMetrics={metrics}>{node}</SafeAreaProvider>);
+const flush = async () => {
+  await act(async () => {
+    for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  });
+};
+const ref = (over: Partial<WorkspaceReference> = {}): WorkspaceReference => ({
+  id: ID(1),
+  file_id: ID(2),
+  role: 'style',
+  status: 'ready',
+  analysis: {
+    palette: ['#aa8866', '#ffffff'],
+    materials: ['oak'],
+    furniture: [],
+    lighting: [],
+    style_words: ['warm-timber', 'white-walls'],
+    style_match: null,
+    composition: { view: 'wide', height: 'eye_level' },
+    mood: [],
+    contains_people: false,
+    contains_text: false,
+    contains_logo_or_brand: false,
+    refusal: null,
+    notes: [],
+    flags: { injection_suspected: false },
+  },
+  created_at: '2026-12-20T10:00:00.000Z',
+  ...over,
+});
+const project = (references: WorkspaceReference[]) =>
+  ({
+    id: ID(9),
+    references,
+    references_state: 'on',
+    limits: { max_references: 3 },
+  }) as unknown as WorkspaceProject;
+const look = (p: WorkspaceProject, over: object = {}) => {
+  const addReference = jest.fn(() =>
+    Promise.resolve({
+      ok: false,
+      status: 403,
+      code: 'FORBIDDEN',
+      details: { reason: 'reference_rights' },
+    }),
+  );
+  const addMoodboardReferences = jest.fn(() => Promise.resolve({ ok: true, data: p }));
+  const props = {
+    project: p,
+    idea: null,
+    moodboardId: null,
+    offline: false,
+    withConsent: (run: () => void) => run(),
+    addReference,
+    addMoodboardReferences,
+    patchReference: jest.fn(),
+    removeReference: jest.fn(),
+    ...over,
+  };
+  return {
+    addReference,
+    addMoodboardReferences,
+    node: <LookReferences {...(props as unknown as Parameters<typeof LookReferences>[0])} />,
+  };
+};
+const idea = { id: ID(5) } as unknown as IdeaDetail;
+
+describe('AI-07 references on the look step', () => {
+  beforeEach(() => {
+    mockAllowed = true;
+  });
+  it('sends an idea with the first free part, and says why it was refused', async () => {
+    const v = look(project([ref(), ref({ id: ID(3) })]), { idea });
+    wrap(v.node);
+    await flush();
+    fireEvent.press(screen.getByTestId('look-idea-add'));
+    await flush();
+    expect(v.addReference).toHaveBeenCalledWith({
+      source: { kind: 'idea', id: ID(5) },
+      role: 'colour',
+    });
+    expect(screen.getByTestId('look-references-error')).toHaveTextContent(
+      'The owner has not allowed this image as a reference.',
+    );
+  });
+  it('offers no button for an idea that may not be used', async () => {
+    mockAllowed = false;
+    wrap(look(project([]), { idea }).node);
+    await flush();
+    expect(screen.queryByTestId('look-idea-add')).toBeNull();
+    expect(screen.getByTestId('look-idea-refused')).toBeTruthy();
+  });
+  it('adds a moodboard once, on the press only, and not offline', async () => {
+    const v = look(project([]), { moodboardId: ID(6) });
+    const view = wrap(v.node);
+    await flush();
+    expect(v.addMoodboardReferences).not.toHaveBeenCalled();
+    const b = screen.getByTestId('look-moodboard-add');
+    fireEvent.press(b);
+    fireEvent.press(b);
+    await flush();
+    expect(v.addMoodboardReferences).toHaveBeenCalledTimes(1);
+    view.unmount();
+    const off = look(project([]), { moodboardId: ID(6), offline: true });
+    wrap(off.node);
+    fireEvent.press(screen.getByTestId('look-moodboard-add'));
+    expect(off.addMoodboardReferences).not.toHaveBeenCalled();
+  });
+});
+
+describe('AI-07 the reading line', () => {
+  it('is shown in words and can be changed', async () => {
+    const onSave = jest.fn(() => Promise.resolve(true));
+    wrap(<ReferenceWords reference={ref()} busy={false} onSave={onSave} />);
+    expect(screen.getByText('Taking: Warm timber, white walls')).toBeTruthy();
+    fireEvent.press(screen.getByTestId(`ws-ref-words-edit-${ID(1)}`));
+    fireEvent.changeText(screen.getByTestId(`ws-ref-input-${ID(1)}`), 'Dark oak, linen');
+    fireEvent.press(screen.getByTestId(`ws-ref-save-${ID(1)}`));
+    await flush();
+    expect(onSave).toHaveBeenCalledWith(['Dark oak', 'linen']);
+  });
+});
+
+describe('AI-07 Based on', () => {
+  it('names the pictures the run used, never one added later, and opens the source', () => {
+    const p = project([
+      ref({ source: { kind: 'moodboard_item', id: ID(7), document_id: ID(6) } }),
+      ref({ id: ID(4), role: 'colour', created_at: '2026-12-22T10:00:00.000Z' }),
+    ]);
+    wrap(<BasedOn project={p} run={{ created_at: '2026-12-21T10:00:00.000Z' }} />);
+    expect(screen.queryByText('Colour')).toBeNull();
+    fireEvent.press(screen.getByTestId(`ws-based-on-${ID(1)}`));
+    expect(router.push).toHaveBeenCalledWith(`/canvas/${ID(6)}`);
+  });
+});

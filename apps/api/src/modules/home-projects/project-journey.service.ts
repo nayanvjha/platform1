@@ -62,7 +62,7 @@ export class ProjectJourneyService {
     const edits = head.role === 'owner' || head.role === 'editor';
     const [facts, next] = await Promise.all([
       this.facts(actor, head),
-      edits ? this.nextStep.choose(actor, head.id) : null,
+      edits ? this.nextStep.choose(actor, head.id, head.role) : null,
     ]);
     return {
       project_id: head.id,
