@@ -257,6 +257,9 @@ describe('AI-06 surfaces and light: marking and the result', () => {
     expect(screen.getByTestId('surface-place')).toHaveTextContent(SURFACE_COPY.notSetUp);
     green();
     press('surface-mark');
+    press('surface-mark-cancel');
+    expect(screen.queryByTestId('surface-mark-done')).toBeNull();
+    press('surface-mark');
     act(() => {
       fireEvent(screen.getByTestId('ws-mask-stage'), 'layout', {
         nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 300 } },

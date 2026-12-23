@@ -763,6 +763,13 @@ export function useSurfaceEdit({
             setMarking(false);
           }}
         />
+        <WsButton
+          testID="surface-mark-cancel"
+          label={C.cancel}
+          variant="tertiary"
+          small
+          onPress={() => setMarking(false)}
+        />
       </View>
     ) : showResult ? (
       <View style={s.footer}>

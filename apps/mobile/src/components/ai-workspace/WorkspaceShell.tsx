@@ -7,7 +7,7 @@
  */
 
 import { Icon } from '@tatva/icons/native';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -97,7 +97,21 @@ export function WorkspaceShell({
   const [snap, setSnap] = useState<SheetSnap>('peek');
   const [peek, setPeek] = useState(SHEET_PEEK);
   const [locked, setLocked] = useState(false);
-  const page = useMemo(() => ({ gesture: Gesture.Native(), lock: setLocked }), []);
+  const scrollRef = useRef<ScrollView>(null);
+  // Marking lowers the sheet off the picture; the member's panel comes back up when it ends.
+  const beforeMark = useRef<SheetSnap>('peek');
+  const latestSnap = useRef(snap);
+  useEffect(() => {
+    latestSnap.current = snap;
+  }, [snap]);
+  const mark = useCallback((marking: boolean) => {
+    if (marking) {
+      beforeMark.current = latestSnap.current;
+      setSnap('peek');
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    } else setSnap(beforeMark.current);
+  }, []);
+  const page = useMemo(() => ({ gesture: Gesture.Native(), lock: setLocked, mark }), [mark]);
   const controls = useMemo<ShellControls>(
     () => ({ openFull: () => setSnap('full'), rest: () => setSnap('peek') }),
     [],
@@ -142,6 +156,7 @@ export function WorkspaceShell({
       <PageScroll.Provider value={page}>
         <GestureDetector gesture={page.gesture}>
           <ScrollView
+            ref={scrollRef}
             testID="ws-shell-scroll"
             // The page stops at the resting sheet (less its round corners). Running on behind it, a
             // screen reader put its focus on Save design while the sheet covered the button.
