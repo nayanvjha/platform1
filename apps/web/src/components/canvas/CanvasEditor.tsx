@@ -789,7 +789,7 @@ export function CanvasEditor({
             fill: colour('ink', 'ink'),
           }),
         );
-        if (typeof p.family === 'string')
+        if (typeof p.family === 'string' && p.family !== p.name)
           g.add(
             new K.Text({
               text: p.family,

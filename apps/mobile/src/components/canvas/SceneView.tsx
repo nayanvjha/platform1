@@ -294,7 +294,7 @@ const Node = memo(function Node({ e, ...props }: NodeProps) {
           <View style={{ flex: 2, backgroundColor: hex, opacity: scene.opacityOf(p) }} />
           <View style={styles.pad}>
             <Text variant="caption">{typeof p.name === 'string' ? p.name : hex}</Text>
-            {typeof p.family === 'string' ? (
+            {typeof p.family === 'string' && p.family !== p.name ? (
               <Text variant="caption" tone="secondary">
                 {p.family}
               </Text>
