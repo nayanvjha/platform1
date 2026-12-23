@@ -514,7 +514,7 @@ describe('quotation studio', () => {
       await h.db.sql`DELETE FROM project_estimates WHERE project_id = ${id} AND version = 2`;
       const opened = QuoteDraft.parse(
         (await as(pro.token).get(`${path}/draft/priced`).expect(200)).body,
-      ).body.milestones!;
+      ).body.milestones;
       expect(opened.map((m) => m.amount)).toEqual([
         { basis: 'fixed', amount_paise: 66_661 },
         { basis: 'percent', percent: 33.33 },
