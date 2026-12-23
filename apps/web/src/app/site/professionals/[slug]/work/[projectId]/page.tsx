@@ -4,12 +4,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { preload } from 'react-dom';
+import { HomeStoryFollow, HomeStoryProvider, PhotoAsk } from '@/components/community/HomeStory';
 import { firstName, PROFILE } from '@/components/public/copy';
 import { ActionBar, ActionCard } from '@/components/public/OpenInApp';
 import { SamplePill, VerifiedPill } from '@/components/public/ProfileHeader';
 import { ProjectGallery } from '@/components/public/ProjectGallery';
 import { Avatar } from '@/components/ui/Avatar';
 import { enquireHref } from '@/lib/enquiry-look';
+import { imagePath } from '@/lib/public-paths';
 import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 import { publicOrigin, storeLinks } from '@/lib/public-api';
 import { DoneOnTatva } from '@/components/public/DoneOnTatva';
@@ -104,7 +106,13 @@ export default async function ProjectPage({ params }: Params) {
     PROFILE.photos(p.images.length),
   ].filter((f): f is string => !!f);
 
-  return (
+  const lookHref = ask
+    ? (id: string) => enquireHref(p.professional.slug, { source: 'idea', portfolio_image_id: id })
+    : undefined;
+  // PT-09: Follow and the ask under each photo; with the switch off this page is as it was.
+  const story = features.communityFollows === true;
+
+  const page = (
     <article className={styles.page}>
       <script
         type="application/ld+json"
@@ -129,6 +137,7 @@ export default async function ProjectPage({ params }: Params) {
               </p>
             ) : null}
             {p.description ? <p className={`${styles.prose} t-body-lg`}>{p.description}</p> : null}
+            {story ? <HomeStoryFollow /> : null}
           </header>
           <div className={styles.sideCard}>
             <ActionCard
@@ -145,10 +154,15 @@ export default async function ProjectPage({ params }: Params) {
             images={images}
             title={p.title}
             signedFirst
-            askHref={
-              ask
-                ? (id) =>
-                    enquireHref(p.professional.slug, { source: 'idea', portfolio_image_id: id })
+            askHref={lookHref}
+            under={
+              story
+                ? (img, alt) => (
+                    <PhotoAsk
+                      image={{ id: img.id, alt, src: imagePath(img.file_id, 'thumb') }}
+                      lookHref={lookHref?.(img.id)}
+                    />
+                  )
                 : undefined
             }
           />
@@ -165,5 +179,16 @@ export default async function ProjectPage({ params }: Params) {
       </div>
       {desktop ? null : <ActionBar href={open} firstName={first} />}
     </article>
+  );
+  return story ? (
+    <HomeStoryProvider
+      projectId={p.id}
+      consult={features.consultation === true}
+      answersPublic={features.photoAnswersPublic === true}
+    >
+      {page}
+    </HomeStoryProvider>
+  ) : (
+    page
   );
 }

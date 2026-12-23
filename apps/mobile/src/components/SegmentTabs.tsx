@@ -23,6 +23,8 @@ export function SegmentTabs<T extends string>({
             accessibilityState={{ selected: on }}
             accessibilityLabel={`${it.label}, ${i + 1} of ${items.length}`}
             onPress={() => onChange(it.id)}
+            // 44 high, topped up to 48 from the row's own padding.
+            hitSlop={{ top: space[2], bottom: space[2] }}
             style={[styles.seg, on && styles.on]}
           >
             <Text

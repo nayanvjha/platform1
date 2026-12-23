@@ -1,20 +1,25 @@
-import { ProfessionalList, type ProfessionalProfile } from '@tatva/contracts';
+import {
+  CityList,
+  HomesPage,
+  ProfessionalList,
+  StyleList,
+  type ProfessionalProfile,
+} from '@tatva/contracts';
 import { VerifiedMark } from '@tatva/ui-web/smc';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { FollowingFeed } from '@/components/community/FollowingFeed';
+import { HOMES } from '@/components/community/homes-copy';
+import { HomesSection } from '@/components/community/HomesSection';
+import { MyQuestions } from '@/components/community/Questions';
 import { SiteImage } from '@/components/images/SiteImage';
 import { SIZES } from '@/components/images/site-image';
 import { AiTag, projectSummaryMeta } from '@/components/public/WorkGrid';
 import { EmptyState } from '@/components/states/EmptyState';
-import {
-  COMMUNITY_PROS,
-  communityProjects,
-  communitySegment,
-  proMeta,
-  type CommunitySegment,
-} from '@/lib/community-page';
+import { COMMUNITY_PROS, communityProjects, proMeta } from '@/lib/community-page';
+import { communityView, homesFilters, homesQuery, type CommunityView } from '@/lib/community-homes';
 import { loadProfile } from '@/lib/public-pages';
 import { publicRead } from '@/lib/public-api';
 import { profilePath, projectPath } from '@/lib/seo';
@@ -33,6 +38,9 @@ export const dynamic = 'force-dynamic';
  * `smc_nav_v3` is on (off: the same 404 as any unknown page). Two sections from live data:
  * verified professionals and their published projects. Design questions join with A18, public
  * boards with SMC-20, posts with community waves 2 and 3; until then they are absent, not empty.
+ *
+ * PT-09 (`mvx_community_follows`): Homes takes the place of Projects, with Following beside it and,
+ * with `mvx_photo_questions`, My questions. Off, the page is exactly as above.
  */
 export default async function CommunityPage({
   searchParams,
@@ -41,11 +49,37 @@ export default async function CommunityPage({
 }) {
   const features = await siteFeatures();
   if (!features.navV3) notFound();
-  const segment = communitySegment((await searchParams).segment);
+  const params = await searchParams;
+  const segment = communityView(params.segment, features);
+  // The member's own lists are read in their browser; nothing else is read for them.
+  if (segment === 'following')
+    return (
+      <Frame segment={segment} questions={features.photoQuestions === true}>
+        <section aria-labelledby="c-following" className={styles.section}>
+          <h2 id="c-following" className="t-title-2">
+            {HOMES.following}
+          </h2>
+          <FollowingFeed />
+        </section>
+      </Frame>
+    );
+  if (segment === 'questions')
+    return (
+      <Frame segment={segment} questions>
+        <section aria-labelledby="c-questions" className={styles.section}>
+          <h2 id="c-questions" className="t-title-2">
+            {HOMES.questions}
+          </h2>
+          <MyQuestions consult={features.consultation === true} />
+        </section>
+      </Frame>
+    );
   const res = await publicRead(`/professionals?limit=${COMMUNITY_PROS}`, ProfessionalList);
   if (res.kind === 'failed') throw new Error(`community professionals ${res.status}`);
   const pros = res.kind === 'ok' ? res.data.data : [];
-  const reads = await Promise.all(pros.map((p) => loadProfile(p.slug)));
+  const reads = features.communityFollows
+    ? []
+    : await Promise.all(pros.map((p) => loadProfile(p.slug)));
   const profiles = reads.flatMap((r): ProfessionalProfile[] => (r.kind === 'ok' ? [r.data] : []));
   const projects = communityProjects(profiles);
 
@@ -140,11 +174,47 @@ export default async function CommunityPage({
     </section>
   );
 
-  const order: Record<CommunitySegment, ReactNode[]> = {
-    professionals: [prosSection, projectsSection],
-    projects: [projectsSection, prosSection],
-  };
+  if (features.communityFollows) {
+    const filters = homesFilters(params);
+    const [homes, cities, looks] = await Promise.all([
+      publicRead(`/community/homes${homesQuery(filters)}`, HomesPage),
+      publicRead('/taxonomy/cities', CityList),
+      publicRead('/taxonomy/styles', StyleList),
+    ]);
+    const homesSection = (
+      <HomesSection
+        key="homes"
+        page={homes.kind === 'ok' ? homes.data : null}
+        filters={filters}
+        cities={cities.kind === 'ok' ? cities.data.data : []}
+        looks={looks.kind === 'ok' ? looks.data.data : []}
+      />
+    );
+    return (
+      <Frame segment={segment} questions={features.photoQuestions === true}>
+        {segment === 'professionals' ? [prosSection, homesSection] : [homesSection, prosSection]}
+      </Frame>
+    );
+  }
 
+  return (
+    <Frame segment={segment}>
+      {segment === 'projects' ? [projectsSection, prosSection] : [prosSection, projectsSection]}
+    </Frame>
+  );
+}
+
+/** The page's heading and its sections' links. `questions` is set only with PT-09's Homes. */
+function Frame({
+  segment,
+  questions,
+  children,
+}: {
+  segment: CommunityView;
+  questions?: boolean;
+  children: ReactNode;
+}) {
+  const current = (v: CommunityView) => (segment === v ? 'true' : undefined);
   return (
     <div className={styles.page}>
       <header className={styles.hero}>
@@ -152,21 +222,36 @@ export default async function CommunityPage({
         <h1 className="t-title-1">Ask, learn and plan with people who build homes</h1>
         <p className={styles.lede}>Homeowners and verified professionals in Gurugram.</p>
         <nav aria-label="Community sections" className={styles.segments}>
-          <a
-            href="?segment=professionals#professionals"
-            aria-current={segment === 'professionals' ? 'true' : undefined}
-          >
-            Professionals
-          </a>
-          <a
-            href="?segment=projects#projects"
-            aria-current={segment === 'projects' ? 'true' : undefined}
-          >
-            Projects
-          </a>
+          {questions === undefined ? (
+            <>
+              <a
+                href="?segment=professionals#professionals"
+                aria-current={current('professionals')}
+              >
+                Professionals
+              </a>
+              <a href="?segment=projects#projects" aria-current={current('projects')}>
+                Projects
+              </a>
+            </>
+          ) : (
+            <>
+              <Link href="/community" aria-current={current('homes')}>
+                {HOMES.homes}
+              </Link>
+              <Link href="/community?segment=following" aria-current={current('following')}>
+                {HOMES.following}
+              </Link>
+              {questions ? (
+                <Link href="/community?segment=questions" aria-current={current('questions')}>
+                  {HOMES.questions}
+                </Link>
+              ) : null}
+            </>
+          )}
         </nav>
       </header>
-      {order[segment]}
+      {children}
     </div>
   );
 }

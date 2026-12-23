@@ -1,0 +1,238 @@
+'use client';
+
+import {
+  BlockCreated,
+  ReportCreated,
+  type CreateBlock,
+  type ReportReason,
+  type ReportTarget,
+} from '@tatva/contracts';
+import { REPORT_NOTE_MAX, reportNoteProblem, REPORT_REASONS, reportTitle } from '@tatva/core';
+import { buttonClass, Sheet } from '@tatva/ui-web';
+import { CheckboxField, TextAreaField } from '@tatva/ui-web/ui/Field';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { memberFetch } from '@/lib/member-api';
+import { goSignIn, hasSession } from './community-client';
+import styles from './community.module.css';
+import { REPORT } from './homes-copy';
+
+interface Props {
+  target: { type: ReportTarget; id: string };
+  /** Who a block is about: never a user id the reader was not given. */
+  block: CreateBlock;
+  name: string;
+  /** After a block the item is no longer readable, so the page behind must move on. */
+  onBlocked: () => void;
+  onReported?: () => void;
+}
+
+/**
+ * PT-09 FR-9 on the web: report a home, a question or an answer, block the other person, or both.
+ * The same reasons and words as the phone's sheet; the server decides what a report does.
+ */
+export function ReportBlock(props: Props) {
+  const [open, setOpen] = useState(false);
+  const title = reportTitle(props.target.type, props.name);
+  return (
+    <>
+      <button
+        type="button"
+        className={styles.ask}
+        onClick={() => (hasSession() ? setOpen(true) : goSignIn())}
+      >
+        {REPORT.open}
+        <span className="visually-hidden">: {title}</span>
+      </button>
+      <Sheet open={open} title={title} onClose={() => setOpen(false)}>
+        {open ? <ReportForm {...props} /> : null}
+      </Sheet>
+    </>
+  );
+}
+
+type Step = 'form' | 'confirm' | 'reported' | 'blocked';
+
+export function ReportForm({ target, block, name, onBlocked, onReported }: Props) {
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [note, setNote] = useState('');
+  const [also, setAlso] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>('form');
+  // The pressed button leaves with its step: focus goes to the new one, so Escape still closes.
+  const here = useRef<HTMLDivElement>(null);
+  const shown = useRef<Step>('form');
+  useEffect(() => {
+    if (shown.current !== step) here.current?.focus();
+    shown.current = step;
+  }, [step]);
+
+  const blockNow = async (): Promise<boolean> => {
+    const r = await memberFetch('/blocks', BlockCreated, { method: 'POST', body: block });
+    if (r.ok || r.code === 'BLOCK_EXISTS') return true;
+    if (r.status === 401) goSignIn();
+    setProblem(r.status === 429 ? REPORT.blockLimit : REPORT.blockFailed(name));
+    return false;
+  };
+  const doBlock = async () => {
+    if (busy) return;
+    setBusy(true);
+    setProblem(null);
+    const done = await blockNow();
+    setBusy(false);
+    if (done) {
+      setStep('blocked');
+      onBlocked();
+    }
+  };
+  const send = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    if (!reason) return setProblem(REPORT.chooseReason);
+    if (reportNoteProblem(reason, note)) return setProblem(REPORT.noteRequired);
+    setBusy(true);
+    setProblem(null);
+    const words = note.trim();
+    const r = await memberFetch('/reports', ReportCreated, {
+      method: 'POST',
+      body: {
+        target_type: target.type,
+        target_id: target.id,
+        reason,
+        ...(words ? { note: words } : {}),
+      },
+    });
+    // Reported before: the report stands, and a wish to block is still carried out.
+    const stands = r.ok || r.code === 'REPORT_EXISTS';
+    const blocked = stands && also ? await blockNow() : false;
+    setBusy(false);
+    if (!stands) {
+      if (r.status === 401) return goSignIn();
+      return setProblem(r.status === 429 ? REPORT.reportLimit : REPORT.failed);
+    }
+    if (blocked) onBlocked();
+    else onReported?.();
+    setStep(blocked ? 'blocked' : 'reported');
+  };
+
+  if (step === 'reported' || step === 'blocked')
+    return (
+      <div ref={here} tabIndex={-1} className={styles.form}>
+        <p role="status" className={styles.plain}>
+          {step === 'reported' ? REPORT.thanks : REPORT.blocked(name)}
+        </p>
+        {/* The report was sent but the block was not: say so, and offer it again. */}
+        {step === 'reported' && problem ? (
+          <>
+            <p role="alert" className={styles.problem}>
+              {problem}
+            </p>
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className={buttonClass('secondary')}
+                aria-disabled={busy}
+                onClick={() => void doBlock()}
+              >
+                {REPORT.block(name)}
+              </button>
+            </div>
+          </>
+        ) : null}
+      </div>
+    );
+  const alert = problem ? (
+    <p role="alert" className={styles.problem}>
+      {problem}
+    </p>
+  ) : null;
+  if (step === 'confirm')
+    return (
+      <div ref={here} tabIndex={-1} className={styles.form}>
+        <h3 className="t-title-3">{REPORT.blockTitle(name)}</h3>
+        <ul className={styles.lines}>
+          {REPORT.blockLines(name).map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+        {alert}
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={buttonClass('primary')}
+            aria-disabled={busy}
+            onClick={() => void doBlock()}
+          >
+            {busy ? REPORT.blocking : REPORT.block(name)}
+          </button>
+          <button
+            type="button"
+            className={buttonClass('secondary')}
+            onClick={() => {
+              setProblem(null);
+              setStep('form');
+            }}
+          >
+            {REPORT.back}
+          </button>
+        </div>
+      </div>
+    );
+  return (
+    <div ref={here} tabIndex={-1}>
+      <form className={styles.form} onSubmit={(e) => void send(e)} noValidate>
+        <fieldset>
+          <legend className={styles.muted}>{REPORT.legend}</legend>
+          {REPORT_REASONS.map((r) => (
+            <label key={r.code} className={styles.radio}>
+              <input
+                type="radio"
+                name="report-reason"
+                value={r.code}
+                checked={reason === r.code}
+                onChange={() => {
+                  setReason(r.code);
+                  setProblem(null);
+                }}
+              />
+              {r.label}
+            </label>
+          ))}
+        </fieldset>
+        <TextAreaField
+          label={REPORT.note}
+          helper={reason === 'other' ? REPORT.noteRequired : REPORT.noteOptional}
+          value={note}
+          maxLength={REPORT_NOTE_MAX}
+          rows={3}
+          onChange={(e) => {
+            setNote(e.target.value);
+            setProblem(null);
+          }}
+        />
+        <CheckboxField
+          label={REPORT.also(name)}
+          helper={REPORT.promise}
+          checked={also}
+          onChange={(e) => setAlso(e.target.checked)}
+        />
+        {alert}
+        <div className={styles.actions}>
+          <button type="submit" className={buttonClass('primary')} aria-disabled={busy}>
+            {busy ? REPORT.sending : REPORT.send}
+          </button>
+          <button
+            type="button"
+            className={buttonClass('secondary')}
+            onClick={() => {
+              setProblem(null);
+              setStep('confirm');
+            }}
+          >
+            {REPORT.block(name)}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
