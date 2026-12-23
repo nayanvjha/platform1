@@ -75,6 +75,36 @@ describe('Home next step (UX-04)', () => {
     await as(stranger.token).get(`/home-projects/${randomUUID()}/next-step`).expect(404);
   });
 
+  it('counts the room and budget kept from a consultation, for those who may edit only', async () => {
+    const viewer = await k.homeowner('Kabir Das', 'homeowner');
+    const editor = await k.homeowner('Ravi Rao', 'homeowner');
+    for (const [who, role] of [
+      [viewer, 'viewer'],
+      [editor, 'editor'],
+    ] as const)
+      await h.db.sql`
+        INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+        VALUES (${projectId}, ${who.userId}, ${role}, 'active', ${owner.userId})`;
+    const keep = (brief: object | null) => h.db.sql`
+      UPDATE home_projects SET request_brief = ${brief ? JSON.stringify(brief) : null}::jsonb
+       WHERE id = ${projectId}`;
+    const none = [
+      { room_focus: 'kitchen', timeline: 'exploring' },
+      { budget_band: '5_to_15l' },
+      { room_focus: 'kitchen', budget_band: 'plenty' },
+    ];
+    for (const brief of none) {
+      await keep(brief);
+      expect((await step())?.id, JSON.stringify(brief)).toBe('add_brief');
+    }
+    await keep({ room_focus: 'kitchen', budget_band: '5_to_15l' });
+    expect((await step())?.id).toBe('find_ideas');
+    expect((await step(editor))?.id).toBe('find_ideas');
+    // A viewer never learns what was asked of a professional.
+    expect((await step(viewer))?.id).toBe('add_brief');
+    await keep(null);
+  });
+
   it('walks the rule table over the records', async () => {
     expect((await step())?.id).toBe('add_brief');
     await h.db.sql`UPDATE home_projects SET brief = '{"rooms":1}'::jsonb WHERE id = ${projectId}`;
