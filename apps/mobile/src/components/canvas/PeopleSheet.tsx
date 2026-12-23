@@ -316,6 +316,7 @@ export function PeopleSheet({
             {W.proAsk(part.name)}
           </Text>
           <Text tone="secondary">{W.proBody}</Text>
+          <Text>{W.proPhotos}</Text>
           {roleChips}
         </>
       ) : (
