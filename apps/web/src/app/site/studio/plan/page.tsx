@@ -102,8 +102,11 @@ export default async function PlanStudioPage({
     report: webFlagOn('spatial_report', process.env),
     simulation: webFlagOn('spatial_simulation', process.env),
     capture: webFlagOn('spatial_capture', process.env),
-    // PS-02: the API's own switch, so the scale row says what the server derives.
-    scaleGate: (await readAppFeatures())?.flags.mvx_plan_scale_gate?.state === 'on',
+    // PS-02: the API's own switch, so the scale row says what the server derives. PS-06 (FR-7): on
+    // with the upload switch too, so an uploaded plan with no scale never shows a made-up size.
+    scaleGate:
+      (await readAppFeatures())?.flags.mvx_plan_scale_gate?.state === 'on' ||
+      (await readAppFeatures())?.flags.mvx_plan_upload_in_project?.state === 'on',
     input: webFlagOn('plan_input', process.env),
     // PS-06: the API's own switch (stored settings row), like the scale gate above.
     uploadInProject: (await readAppFeatures())?.flags.mvx_plan_upload_in_project?.state === 'on',
