@@ -54,6 +54,7 @@ let mockContextOn = false;
 const MOCK_SHARE_FLAGS = ['enquiry_project_share', 'project_spine', 'ai_redesign', 'sharing'];
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
+  currentFeatures: () => ({}),
   featureOn: (_f: unknown, id: string) => id === 'mvx_consultation',
   featureState: (_f: unknown, id: string) =>
     (mockShareOn && MOCK_SHARE_FLAGS.includes(id)) ||
