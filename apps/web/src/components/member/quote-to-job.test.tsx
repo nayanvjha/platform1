@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  formatInr,
   JOB_START_WORDS,
   JOURNEY_STAGE_KEYS,
   PANEL_SECTION_KEYS,
@@ -109,6 +110,7 @@ const checklist = {
   version: 1,
   total: m(1180),
   option: { title: 'Design and site', total: m(90) },
+  unstaged: m(5),
   people: [{ name: 'Priya', role: 'you' }],
   items: START_CHECKLIST_KEYS.map((key, i) => ({
     key,
@@ -186,6 +188,27 @@ describe('a quote on the job page (INT-05)', () => {
     expect(host.querySelector('dialog[open]')!.textContent).toContain(
       QUOTE_WORDS.refused.fee_option_required,
     );
+  });
+
+  it('says what is in no stage, and names an option its stages do not fit', async () => {
+    const stages = [m(70)];
+    doc = ok({
+      ...quote,
+      fee_options: quote.fee_options.map((o) => ({ ...o, stages })),
+      milestones: [{ title: 'Start', amount: m(70), planned_date: '2027-01-04' }],
+    });
+    await draw();
+    await press(host.querySelector<HTMLInputElement>(`input[value="${B}"]`));
+    const rest = QUOTE_WORDS.unstaged(formatInr(2_000));
+    expect(host.querySelector('[data-testid=quote-view]')!.textContent).toContain(rest);
+    await press(button(QUOTE_WORDS.accept, '[data-testid=decision-estimate]'));
+    expect(host.querySelector('[data-testid=agreed-amounts]')!.textContent).toContain(rest);
+    await press(host.querySelector<HTMLInputElement>(`input[value="${A}"]`));
+    const over = QUOTE_WORDS.stagesOverAccept('Design only');
+    expect(host.querySelector('[data-testid=agreed-amounts]')!.textContent).toContain(over);
+    memberFetch.mockResolvedValueOnce(no(409, 'PROJECT_STATE', 'stages_over_option'));
+    await press(button(QUOTE_WORDS.accept, 'dialog[open]'));
+    expect(host.querySelector('dialog[open]')!.textContent.split(over)).toHaveLength(3);
   });
 
   it('is accepted only with a fee option chosen, and sends that option', async () => {
@@ -271,6 +294,9 @@ describe('the job page (INT-06)', () => {
   it('shows the first things to do and saves a visit note as a step', async () => {
     accepted = true;
     await draw();
+    expect(host.querySelector('[data-testid=job-started]')!.textContent).toContain(
+      QUOTE_WORDS.unstaged('₹5'),
+    );
     const list = host.querySelector('[data-testid=start-checklist]')!;
     expect(list.textContent).toContain(JOB_START_WORDS.progress(1, 4));
     await press(button(JOB_START_WORDS.note));

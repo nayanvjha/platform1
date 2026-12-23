@@ -166,6 +166,23 @@ describe('the quote builder', () => {
     expect(document.activeElement).toBe(field('Item'));
   });
 
+  it('names the options its milestones do not fit when the quote is not sent', async () => {
+    const answer = memberFetch.getMockImplementation()!;
+    memberFetch.mockImplementation((path, s, init) =>
+      path.endsWith('/draft/send')
+        ? Promise.resolve({
+            ok: false,
+            status: 409,
+            code: 'PROJECT_STATE',
+            details: { reason: 'stages_over_option', options: ['Lite', 'Basic'] },
+          })
+        : answer(path, s, init),
+    );
+    await draw(<QuoteBuilder jobId={JOB} />);
+    await press(B.send);
+    expect(host.textContent).toContain('more than "Lite" and "Basic"');
+  });
+
   it('sends, then shows the number, the link and WhatsApp', async () => {
     await draw(<QuoteBuilder jobId={JOB} />);
     await press(B.send);

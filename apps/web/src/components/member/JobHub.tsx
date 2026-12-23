@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  unstagedLine,
   JOB_START_WORDS as J,
   MILESTONE_NOTE_MAX,
   MilestoneDetail,
@@ -93,6 +94,7 @@ export function JobStarted({ jobId, refresh }: { jobId: string; refresh: number 
       <span className={styles.small}>{Q.number(s.quote_number, s.version)}</span>
       <p>{J.agreed((s.option ?? s).total.display)}</p>
       {s.option ? <p>{s.option.title}</p> : null}
+      {s.unstaged ? <p>{Q.unstaged(s.unstaged.display)}</p> : null}
       <p className={styles.muted}>
         {J.people}:{' '}
         {s.people
@@ -182,6 +184,7 @@ export function JobHub({
   jobId,
   homeowner,
   milestones,
+  agreedPaise,
   issues,
   documents,
   refresh,
@@ -190,6 +193,8 @@ export function JobHub({
   jobId: string;
   homeowner: boolean;
   milestones: Milestone[];
+  /** What was agreed for the job, or null when this page does not say it. */
+  agreedPaise: number | null;
   issues: ProjectIssue[];
   documents: ReactNode;
   refresh: number;
@@ -215,6 +220,7 @@ export function JobHub({
             jobId={jobId}
             homeowner={homeowner}
             list={milestones}
+            agreedPaise={agreedPaise}
             refresh={refresh}
             onChanged={onChanged}
           />
@@ -234,12 +240,14 @@ function Milestones({
   jobId,
   homeowner,
   list,
+  agreedPaise,
   refresh,
   onChanged,
 }: {
   jobId: string;
   homeowner: boolean;
   list: Milestone[];
+  agreedPaise: number | null;
   refresh: number;
   onChanged: () => void;
 }) {
@@ -247,6 +255,13 @@ function Milestones({
   const [picked, setPicked] = useState<string | null>(null);
   const id = picked ?? shown.find((m) => m.status !== 'confirmed')?.id ?? shown[0]?.id ?? null;
   if (id === null) return <p className={styles.muted}>{H.noMilestones}</p>;
+  const rest =
+    agreedPaise === null
+      ? null
+      : unstagedLine(
+          agreedPaise,
+          shown.flatMap((m) => m.agreed_amount_paise ?? []),
+        );
   return (
     <div className={styles.hub}>
       <ol className={styles.rows}>
@@ -273,6 +288,7 @@ function Milestones({
           </li>
         ))}
         {shown.every((m) => m.status === 'confirmed') ? <li>{H.allConfirmed}</li> : null}
+        {rest ? <li>{rest}</li> : null}
       </ol>
       <OneMilestone
         key={id}

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  overOptions,
   blankDraftLine,
   draftSaver,
   GST_STATES,
@@ -282,7 +283,7 @@ function Builder({
           : why === 'business_details' || why === 'business_details_changed'
             ? 'Your business details changed. Open them, save, and try again.'
             : why === 'stages_over_option'
-              ? 'The fixed milestones come to more than one of your fee options.'
+              ? Q.stagesOverSend(overOptions(r.details))
               : r.code === 'BLOCKED_TEXT'
                 ? 'Remove phone numbers and links from what you wrote.'
                 : r.code === 'RATE_LIMITED'

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  quoteUnstagedLine,
   QUOTE_WORDS as Q,
   shoppingList,
   agreedPreview,
@@ -249,13 +250,16 @@ function Options({
 /** What accepting with this option agrees, shown in the confirmation before it is given. */
 export function AgreedAmounts({ doc, optionId }: { doc: QuoteDocument; optionId: string | null }) {
   const agreed = agreedPreview(doc, optionId);
-  if (!agreed) return null;
+  const rest = quoteUnstagedLine(doc, optionId);
+  if (!agreed && !rest) return null;
   return (
     <div className={styles.tight} data-testid="agreed-amounts">
-      <p>
-        <strong>{Q.toAgree(agreed.amount.display)}</strong>
-      </p>
-      {agreed.stages.length > 0 ? (
+      {agreed ? (
+        <p>
+          <strong>{Q.toAgree(agreed.amount.display)}</strong>
+        </p>
+      ) : null}
+      {agreed && agreed.stages.length > 0 ? (
         <ol className={styles.rows} aria-label={Q.milestones}>
           {agreed.stages.map((m, i) => (
             <li key={`${i}-${m.title}`} className={styles.row}>
@@ -265,6 +269,8 @@ export function AgreedAmounts({ doc, optionId }: { doc: QuoteDocument; optionId:
           ))}
         </ol>
       ) : null}
+      {rest ? <p>{rest}</p> : null}
+      {agreed?.over ? <p role="alert">{Q.stagesOverAccept(agreed.option)}</p> : null}
     </div>
   );
 }
@@ -272,6 +278,7 @@ export function AgreedAmounts({ doc, optionId }: { doc: QuoteDocument; optionId:
 function Stages({ doc, optionId }: { doc: QuoteDocument; optionId: string | null }) {
   if (doc.milestones.length === 0) return null;
   const amounts = stageAmountsFor(doc, optionId);
+  const rest = quoteUnstagedLine(doc, optionId);
   const option = doc.fee_options.find((o) => o.fee_option_id === optionId);
   return (
     <div className={styles.tight}>
@@ -291,6 +298,7 @@ function Stages({ doc, optionId }: { doc: QuoteDocument; optionId: string | null
           </li>
         ))}
       </ol>
+      {rest ? <p>{rest}</p> : null}
       <p className={styles.muted}>{Q.milestonesNote}</p>
     </div>
   );

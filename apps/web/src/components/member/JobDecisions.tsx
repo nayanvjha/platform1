@@ -199,6 +199,8 @@ export function JobDecisions({
     }
     if (quotes && r.code === 'PROJECT_STATE' && r.details.reason === 'cancelled')
       return setError(Q.refused.cancelled);
+    if (quotes && r.code === 'PROJECT_STATE' && r.details.reason === 'stages_over_option')
+      return setError(Q.stagesOverAccept(chosen?.title ?? ''));
     if (r.code === 'VALIDATION_FAILED' && needsFeeOption(r.details))
       return setError(Q.refused.fee_option_required);
     if (quotes && r.code === 'BLOCKED_TEXT') return setError(Q.reasonBlocked);
@@ -448,6 +450,7 @@ export function JobDecisions({
             jobId={jobId}
             homeowner={project.my_side === 'homeowner'}
             milestones={state.milestones}
+            agreedPaise={quotes ? (project.accepted_total_paise ?? null) : null}
             issues={state.issues}
             documents={waiting ? estimate : document}
             refresh={refresh}
