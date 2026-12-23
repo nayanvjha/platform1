@@ -91,6 +91,7 @@ import {
 import {
   assertNotExpired,
   copyPricing,
+  assertFeeOptionChosen,
   recordAcceptedFee,
   stampPricedSend,
 } from '../quotation-studio/priced';
@@ -1666,6 +1667,8 @@ export class ProjectRecordService {
       }
       const { row, e } = await this.answerable(tx, actor, id, version, body, true);
       await assertNotExpired(tx, row.id, version);
+      if (studio && body.fee_option_id === undefined)
+        await assertFeeOptionChosen(tx, row.id, version);
       const change = row.accepted_estimate_version !== null;
       if (!change) await assertProfessionalVerified(tx, row.professional_id);
       await tx.execute(sql`

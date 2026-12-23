@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
+  agreedPreview,
   CLIENT_FEATURE,
+  FEE_OPTION_REQUIRED,
   HEADER,
   JobQuoteCompare,
   Project,
@@ -171,6 +173,19 @@ describe('accepting a quote starts the job once (INT-06)', () => {
     expect(doc.milestones[0]!.planned_date).toBe(later(10));
 
     const answer = { version: 1, total_paise: 500_000, fee_option_id: b!.fee_option_id };
+    // Without an option the server says which rule it broke, and nothing is agreed.
+    const { fee_option_id: _left, ...bare } = answer;
+    const refused = await as(owner.token)
+      .post(`/projects/${id}/estimates/1/accept`, bare)
+      .expect(400);
+    expect(refused.body.error).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      details: { issues: [{ path: '$.fee_option_id', rule: FEE_OPTION_REQUIRED }] },
+    });
+    expect(await stagesOf(id)).toEqual([]);
+    expect((await document(id)).status).toBe('sent');
+
+    const preview = agreedPreview(doc, b!.fee_option_id)!;
     const res = await as(owner.token, CLIENT_FEATURE.jobStarted)
       .post(`/projects/${id}/estimates/1/accept`, answer)
       .expect(200);
@@ -178,7 +193,8 @@ describe('accepting a quote starts the job once (INT-06)', () => {
       milestones: 3,
       chosen_option: b!.fee_option_id,
     });
-    expect(await stagesOf(id)).toEqual(b!.stages!.map((s) => s.paise));
+    expect(await stagesOf(id)).toEqual(preview.stages.map((s) => s.amount.paise));
+    expect(preview.amount.paise).toBe(77_777);
     expect((await stagesOf(id)).reduce((t, p) => t + p, 0)).toBe(77_777);
 
     // A client that does not name the feature reads the older shape.

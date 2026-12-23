@@ -1,4 +1,4 @@
-import type { QuoteDocument } from './quotation-studio';
+import { FEE_OPTION_REQUIRED, type Money, type QuoteDocument } from './quotation-studio';
 
 /**
  * INT-05 to INT-07: the words the phone and the web both show, kept once so the two never drift.
@@ -38,6 +38,8 @@ export const QUOTE_WORDS = Object.freeze({
   chosen: 'Chosen when you accepted',
   milestones: 'Milestones',
   milestonesFor: (option: string) => `Amounts for ${option}`,
+  stagesDepend: 'Stage amounts depend on the fee option chosen.',
+  toAgree: (amount: string) => `Amount you will agree: ${amount}`,
   milestonesNote: 'Records only. Tatva does not handle this money.',
   terms: 'Terms',
   paymentTerms: 'Payment terms you both agreed',
@@ -62,6 +64,7 @@ export const QUOTE_WORDS = Object.freeze({
   refused: {
     expired: 'This quote has expired. Ask for a new version.',
     already_accepted: 'You already accepted this quote with another option.',
+    fee_option_required: 'This quote has fee options. Choose one, then accept.',
     cancelled: 'This job was cancelled, so its quote cannot be accepted.',
   },
   loadFailed: 'This quote could not be loaded. Try again.',
@@ -153,14 +156,57 @@ export function shoppingList(doc: Pick<QuoteDocument, 'rooms'>): ShoppingRow[] {
   );
 }
 
-/** What each stage comes to: the chosen option's own amounts, or the quote's when there is none. */
-export function stageAmountsFor(
-  doc: Pick<QuoteDocument, 'fee_options' | 'milestones'>,
+type StagedQuote = Pick<QuoteDocument, 'status' | 'fee_options' | 'milestones'>;
+
+/**
+ * What accepting with this option agrees: its total and its stages. The figures are the server's
+ * own, from the calculation that writes the milestones on acceptance, and are never worked out here.
+ * Null when no option is chosen, or when its stages did not come with the quote.
+ */
+export function agreedPreview(
+  doc: StagedQuote,
   optionId: string | null,
-): string[] {
+): {
+  option: string;
+  amount: Money;
+  stages: { title: string; amount: Money; planned_date?: string }[];
+} | null {
   const option = doc.fee_options.find((o) => o.fee_option_id === optionId);
-  return doc.milestones.map((m, i) => (option?.stages?.[i] ?? m.amount).display);
+  if (!option || option.stages?.length !== doc.milestones.length) return null;
+  const amounts = option.stages;
+  return {
+    option: option.title,
+    amount: option.total,
+    stages: doc.milestones.map((m, i) => ({
+      title: m.title,
+      amount: amounts[i]!,
+      ...(m.planned_date ? { planned_date: m.planned_date } : {}),
+    })),
+  };
 }
+
+/** True while fee options exist and none is chosen: a share of the total has no amount yet. */
+export const stagesOpen = (doc: StagedQuote, optionId: string | null): boolean =>
+  doc.fee_options.length > 0 &&
+  doc.status !== 'accepted' &&
+  doc.status !== 'superseded' &&
+  agreedPreview(doc, optionId) === null;
+
+/** What to write beside each stage: its amount, or its percentage while the amount is still open. */
+export function stageAmountsFor(doc: StagedQuote, optionId: string | null): string[] {
+  const agreed = agreedPreview(doc, optionId);
+  const open = stagesOpen(doc, optionId);
+  return doc.milestones.map((m, i) =>
+    open && m.percent !== undefined
+      ? `${m.percent}%`
+      : (agreed?.stages[i]!.amount ?? m.amount).display,
+  );
+}
+
+/** Whether the server refused an acceptance because no fee option was chosen. */
+export const needsFeeOption = (details: Record<string, unknown>): boolean =>
+  Array.isArray(details.issues) &&
+  details.issues.some((i: { rule?: unknown } | null) => i?.rule === FEE_OPTION_REQUIRED);
 
 /** The text sent with a quote link. No phone, email or address. */
 export function quoteShareText(

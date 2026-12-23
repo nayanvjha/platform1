@@ -3,6 +3,7 @@ import {
   priceQuotation,
   quotationNumber,
   financialYear,
+  FEE_OPTION_REQUIRED,
   stateCodeFromGstin,
   type Discount,
   type GstContext,
@@ -259,6 +260,23 @@ export async function assertNotExpired(
           FROM project_estimates WHERE project_id = ${projectId} AND version = ${version}`,
   );
   if (row?.expired) throw new ApiError('ESTIMATE_STALE', { reason: 'expired' });
+}
+
+/** INT-06: the option decides the agreed amount, so a quote with options is never accepted without one. */
+export async function assertFeeOptionChosen(
+  run: Runner,
+  projectId: string,
+  version: number,
+): Promise<void> {
+  const options = await rowsOf(
+    run,
+    sql`SELECT 1 FROM project_estimate_fee_options
+         WHERE project_id = ${projectId} AND version = ${version} LIMIT 1`,
+  );
+  if (options.length > 0)
+    throw new ApiError('VALIDATION_FAILED', {
+      issues: [{ path: '$.fee_option_id', rule: FEE_OPTION_REQUIRED }],
+    });
 }
 
 /** FR-5: the signed-in homeowner's chosen fee alternative, recorded with the acceptance. */

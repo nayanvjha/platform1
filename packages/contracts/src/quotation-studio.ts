@@ -217,6 +217,9 @@ export const PRICING_ISSUE_TEXT: Readonly<Record<PricingIssueCode, string>> = Ob
   tax_on_unregistered_supplier: 'Add your GSTIN before charging GST.',
 });
 
+/** The rule named when a quote with fee options is accepted without one (`$.fee_option_id`). */
+export const FEE_OPTION_REQUIRED = 'fee_option_required';
+
 export const QuoteDocument = z
   .object({
     /** Always "Estimate" until accepted. */
