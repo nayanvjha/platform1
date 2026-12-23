@@ -14,6 +14,7 @@ import { TextField } from '@/components/TextField';
 import { ApiError } from '@/lib/api';
 import { consultationOn } from '@/lib/consultation';
 import { useFeatures } from '@/lib/features';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import {
   canCompare,
   compareRows,
@@ -119,7 +120,14 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
   return (
     <PushedScreen
       title={C.title}
-      banner={offline ? <Banner tone="info" title={C.offline} /> : undefined}
+      banner={
+        offline ? (
+          <>
+            <OwnsOfflineNotice />
+            {data ? <Banner tone="info" title={C.offline} /> : null}
+          </>
+        ) : undefined
+      }
       footer={
         data && canCompare(ticked.length) ? (
           <Button
@@ -149,7 +157,7 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
           title="Couldn't load your shortlist"
           message={offline ? 'You are offline. Connect and try again.' : 'Try again in a moment.'}
           error={failed}
-          onRetry={offline ? undefined : load}
+          onRetry={load}
         />
       ) : !data ? (
         <Skeleton preset="row" />
@@ -318,7 +326,14 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
   return (
     <PushedScreen
       title="Compare"
-      banner={offline ? <Banner tone="info" title={C.offline} /> : undefined}
+      banner={
+        offline ? (
+          <>
+            <OwnsOfflineNotice />
+            {columns ? <Banner tone="info" title={C.offline} /> : null}
+          </>
+        ) : undefined
+      }
     >
       {!valid ? (
         <ErrorState
@@ -332,7 +347,7 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
           title="Couldn't load the comparison"
           message={offline ? 'You are offline. Connect and try again.' : 'Try again in a moment.'}
           error={failed}
-          onRetry={offline ? undefined : load}
+          onRetry={load}
         />
       ) : !columns ? (
         <Skeleton preset="card" />
@@ -438,11 +453,12 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.borderSubtle,
     backgroundColor: color.surfaceCard,
+    paddingHorizontal: space[16],
     paddingBottom: space[8],
   },
-  note: { paddingHorizontal: space[16], paddingBottom: space[8] },
-  actions: { paddingHorizontal: space[16], gap: space[4] },
-  row: { flexDirection: 'row', gap: space[8] },
+  note: { paddingBottom: space[8] },
+  actions: { gap: space[4] },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   table: { flexDirection: 'row' },
   head: { minHeight: space[48], justifyContent: 'center', paddingHorizontal: space[8] },
   cell: {

@@ -30,6 +30,11 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void) => jest.requireActual<typeof React>('react').useEffect(cb, []),
   useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
 }));
+let mockOffline = false;
+jest.mock('@/components/States', () => ({
+  ...jest.requireActual<object>('@/components/States'),
+  useOffline: () => mockOffline,
+}));
 let mockConsult = false;
 jest.mock('@/lib/features', () => ({
   ...jest.requireActual<object>('@/lib/features'),
@@ -92,6 +97,7 @@ beforeEach(() => {
   mockRequest.mockReset();
   mockPush.mockReset();
   mockConsult = false;
+  mockOffline = false;
 });
 
 describe('compareRows', () => {
@@ -213,6 +219,36 @@ describe('ShortlistScreen', () => {
     mockRequest.mockResolvedValue(list([]));
     await mount(<ShortlistScreen projectId="p-1" />);
     expect(screen.getByText(/Nothing shortlisted yet/)).toBeTruthy();
+  });
+});
+
+describe('with no connection', () => {
+  const NOTE = 'You are offline. The shortlist is read only for now.';
+  it.each([
+    ['the shortlist', <ShortlistScreen key="s" projectId="p-1" />],
+    ['compare', <CompareScreen key="c" projectId="p-1" ids={[P1, P2]} />],
+  ])('%s that never loaded says so once, with Try again', async (_, ui) => {
+    mockOffline = true;
+    mockRequest.mockRejectedValue(new Error('offline'));
+    await mount(ui);
+    expect(screen.queryByText(NOTE)).toBeNull();
+    const before = mockRequest.mock.calls.length;
+    fireEvent.press(screen.getByText('Try again'));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockRequest.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  it('a comparison already on screen stays, marked read only', async () => {
+    mockOffline = true;
+    mockRequest.mockResolvedValue({
+      columns: [column(P1, 'Asha') as never, column(P2, 'Ravi') as never],
+      can_edit: true,
+    });
+    await mount(<CompareScreen projectId="p-1" ids={[P1, P2]} />);
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    expect(screen.getByTestId('compare-table')).toBeTruthy();
   });
 });
 

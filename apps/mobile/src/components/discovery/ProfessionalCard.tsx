@@ -151,7 +151,7 @@ export function ProfessionalCard({
             </Text>
           ) : null}
           {why && !compact ? (
-            <Text variant="caption" tone="secondary" numberOfLines={2}>
+            <Text variant="caption" tone="secondary">
               {`Why you see this: ${why}`}
             </Text>
           ) : null}

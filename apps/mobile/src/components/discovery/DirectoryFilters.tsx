@@ -117,14 +117,25 @@ export function DirectoryFilters({
           onChange={(matchSaved) => onChange({ ...draft, matchSaved })}
         />
       ) : null}
-      {signedIn && featureOn(features, 'mvx_saved_searches') ? (
-        <SavedSearches visible={visible} draft={draft} onChange={onChange} />
-      ) : null}
     </>
   );
 }
 
-function SavedSearches({
+/** Kept searches: the last group of the sheet, after every filter. A member's only, by its switch. */
+export function SavedSearches({
+  signedIn,
+  ...rest
+}: {
+  visible: boolean;
+  draft: Filters;
+  onChange: (next: Filters) => void;
+  signedIn: boolean;
+}) {
+  const on = featureOn(useFeatures(), 'mvx_saved_searches');
+  return signedIn && on ? <KeptSearches {...rest} /> : null;
+}
+
+function KeptSearches({
   visible,
   draft,
   onChange,
