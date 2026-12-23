@@ -5,6 +5,7 @@ import {
   type InspirationBudgetBand,
   type InspirationHomeType,
   type InspirationRoomSize,
+  type TatvaAiConceptList,
 } from '@tatva/contracts';
 import Link from 'next/link';
 import styles from './ideas.module.css';
@@ -27,6 +28,14 @@ export const WEB_IDEAS_COPY = {
   related: 'Related ideas',
   back: 'All ideas',
   professional: 'See the professional',
+  /** PT-02 FR-6 (D-SMC-16): the filter that shows Tatva AI concepts, as on the phone. PROPOSED. */
+  concepts: 'Made with Tatva AI',
+  conceptsGroup: 'Kind of picture',
+  conceptsNote:
+    'Ideas drawn by Tatva AI and checked by our team. They are not finished homes or the work of a professional.',
+  conceptsEmpty:
+    'Nothing made with Tatva AI here yet. New ones show here once our team has checked them.',
+  conceptsBack: 'Back to all ideas',
   /** PT-03 (FR-3): the maker and, when known, the project's area. */
   byAt: (name: string, place: string | null | undefined) =>
     place ? `By ${name}, ${place}` : `By ${name}`,
@@ -53,6 +62,54 @@ export function ideasHref(bands: WebBands, cursor?: string | null): string {
   if (cursor) p.set('cursor', cursor);
   const q = p.toString();
   return q ? `/ideas?${q}` : '/ideas';
+}
+
+/** Kept to itself: the tag filters mean "tagged by a professional", which no concept is. */
+export function conceptsHref(cursor?: string | null): string {
+  return `/ideas?made_with=tatva-ai${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+}
+
+/** The filter itself: a plain link, picked again to go back to the feed. */
+export function ConceptsLink({ on }: { on: boolean }) {
+  return (
+    <nav aria-label={WEB_IDEAS_COPY.conceptsGroup} className={styles.group}>
+      <Link
+        href={on ? '/ideas' : conceptsHref()}
+        className={on ? `${styles.option} ${styles.optionOn}` : styles.option}
+        aria-current={on ? 'true' : undefined}
+      >
+        {WEB_IDEAS_COPY.concepts}
+      </Link>
+    </nav>
+  );
+}
+
+/** Each picture says what it is and names no maker. The web has no page for one, so none is a link. */
+export function ConceptsGrid({ concepts }: { concepts: TatvaAiConceptList['data'] }) {
+  return (
+    <ul className={styles.grid}>
+      {concepts.map((d) => (
+        <li key={d.id} className={styles.card}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- immutable public image route */}
+          <img
+            src={d.image.w400 ?? d.image.display}
+            alt={d.image.alt}
+            width={d.image.width ?? undefined}
+            height={d.image.height ?? undefined}
+            loading="lazy"
+            className={styles.image}
+          />
+          <span className={`${styles.meta} ${styles.conceptMeta}`}>
+            <span className={`${styles.source} ${styles.sample}`}>
+              <span>{WEB_IDEAS_COPY.concepts}</span>
+              {d.is_seed ? <span>{WEB_IDEAS_COPY.sample}</span> : null}
+            </span>
+            <span className={styles.name}>{d.title}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function IdeaCard({ idea }: { idea: Idea }) {

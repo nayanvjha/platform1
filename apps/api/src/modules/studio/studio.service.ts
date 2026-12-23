@@ -21,6 +21,8 @@ import type {
   StudioSearchResult,
   StudioPreferences,
   StudioStatus,
+  TatvaAiConceptList,
+  TatvaAiConceptsQuery,
 } from '@tatva/contracts';
 import {
   chipKey,
@@ -71,6 +73,7 @@ import {
   studioFeedQuery,
   studioFindQuery,
   studioIdeaDesignsQuery,
+  studioLibraryPageQuery,
   studioMixedPageQuery,
   studioSearchQuery,
   studioDesignKindQuery,
@@ -309,6 +312,53 @@ export class StudioService {
     return {
       data: items.map((it) => (it.kind === 'idea_design' ? { ...it, design: labelled[n++]! } : it)),
       next_cursor: next,
+    };
+  }
+
+  /**
+   * `GET /studio/tatva-ai` (PT-02 FR-6, D-SMC-16): the Ideas filter "Made with Tatva AI". The only
+   * read that shows concepts for that filter; the Ideas feed itself never asks for them. Its own
+   * cursor scope, so a cursor from another feed is refused.
+   */
+  async tatvaAiConcepts(
+    actor: Actor | undefined,
+    query: TatvaAiConceptsQuery,
+  ): Promise<TatvaAiConceptList> {
+    await this.assertOn();
+    const key = this.cursorKey;
+    if (!key) throw new ApiError('SERVICE_UNAVAILABLE');
+    const settings = await this.settings.get(SETTING.studioFeed.key, SETTING.studioFeed.schema);
+    const rooms = [...new Set(query.room ?? [])].sort();
+    const hash = inputHash({ scope: 'studio_tatva_ai', rooms });
+    let after: StudioPosition | null = null;
+    let depth = 0;
+    if (query.cursor) {
+      const pos = decodeCursor(key, query.cursor, hash);
+      const [publishedAt, d] = pos.k;
+      if (typeof publishedAt !== 'string') throw new ApiError('INVALID_CURSOR');
+      after = { publishedAt, id: pos.id };
+      depth = typeof d === 'number' ? d : 1;
+    }
+    const limit = query.limit ?? settings.page_size;
+    const viewer = actor?.kind === 'user' ? actor.userId : null;
+    const rows = await this.readRows<MixedRow>(
+      studioLibraryPageQuery(this.library.concepts(rooms), viewer, after, limit),
+    );
+    const page = rows.slice(0, limit);
+    const designs = await this.library.designs(page.map((r) => r.design_id));
+    // Only what is labelled as a concept leaves here, whatever the query answered.
+    const data = page.flatMap((r) => {
+      const d = designs.get(r.design_id);
+      return d?.label === 'ai_concept' ? [{ ...d, label: d.label }] : [];
+    });
+    const last = page.at(-1);
+    await this.served(actor, { page_size: data.length, cursor_depth: depth, filtered: true });
+    return {
+      data,
+      next_cursor:
+        rows.length > limit && last
+          ? encodeCursor(key, { k: [last.design_published_k, depth + 1], id: last.design_id }, hash)
+          : null,
     };
   }
 

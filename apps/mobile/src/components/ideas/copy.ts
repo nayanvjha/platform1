@@ -24,6 +24,17 @@ export const IDEAS = {
   filtersSelected: (n: number) => `Filters, ${n} selected`,
   searchOfflineShort: 'Connect to search.', // PROPOSED
   list: 'Ideas',
+  // PT-02 FR-6 (D-SMC-16): the filter that shows Tatva AI concepts, never mixed into the feed. PROPOSED.
+  conceptsGroup: 'Kind of picture',
+  conceptsChip: 'Made with Tatva AI',
+  conceptsNote:
+    'Ideas drawn by Tatva AI and checked by our team. They are not finished homes or the work of a professional.',
+  conceptsList: 'Ideas made with Tatva AI',
+  conceptsListFor: (room: string) => `Ideas made with Tatva AI for ${room}`,
+  conceptsEmpty: 'Nothing made with Tatva AI here yet.',
+  conceptsEmptyBody: 'New ones show here once our team has checked them.',
+  conceptsEnd: "That's every one so far.",
+  conceptsBack: 'Back to all ideas',
   listFor: (room: string) => `Ideas for ${room}`,
   // A2 T-C02 (C-01 Chip selected, Bedroom): "Browse professionals for bedrooms"
   browseFor: (rooms: string) => `Browse professionals for ${rooms}`,

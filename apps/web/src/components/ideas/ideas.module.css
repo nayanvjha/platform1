@@ -70,6 +70,9 @@
   content: '·';
   margin-left: var(--tv-space-4);
 }
+.conceptMeta {
+  margin-top: var(--tv-space-8);
+}
 .name {
   color: var(--tv-text-primary);
   font-weight: var(--tv-font-weight-medium);

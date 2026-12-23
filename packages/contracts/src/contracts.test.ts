@@ -585,6 +585,7 @@ describe('openapi', () => {
       '/studio/search/related',
       '/studio/search/suggest',
       '/studio/status',
+      '/studio/tatva-ai',
       '/supplier/enquiries',
       '/supplier/enquiries/{id}',
       '/supplier/enquiries/{id}/close',

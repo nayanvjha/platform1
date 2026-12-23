@@ -537,6 +537,7 @@ describe('route coverage', () => {
       'GET /api/v1/studio/search/related optional',
       'GET /api/v1/studio/search/suggest optional',
       'GET /api/v1/studio/status optional',
+      'GET /api/v1/studio/tatva-ai optional',
       'GET /api/v1/supplier/enquiries session',
       'GET /api/v1/supplier/enquiries/:id session',
       'GET /api/v1/supplier/enquiries/:id/picture session',

@@ -3,6 +3,7 @@ import {
   CLIENT_EVENT_PROPS,
   type CanvasFeedList,
   type Idea,
+  type LibraryDesign,
   type Me,
   type StudioDesign,
   type StudioDesignDetail,
@@ -274,6 +275,85 @@ const CATEGORIES = {
 };
 
 // ---------------------------------------------------------------------------------------------
+
+describe('C-01 "Made with Tatva AI" (PT-02 FR-6, D-SMC-16)', () => {
+  const concept = (n: number, over: Partial<LibraryDesign> = {}) => ({
+    id: uuid(0x900 + n),
+    title: `Imagined room ${n}`,
+    summary: 'A calm corner in lime plaster.',
+    category: { slug: 'living-rooms', name: 'Living rooms' },
+    room_type: 'living',
+    image: design(n).idea.image,
+    source_name: 'Tatva',
+    label: 'ai_concept' as const,
+    is_seed: false,
+    published_at: T0,
+    ...over,
+  });
+  const chip = () => screen.queryByLabelText(/^Made with Tatva AI$/);
+  const conceptReads = () => paths().filter((p) => p.startsWith('/studio/tatva-ai'));
+  beforeEach(() => {
+    routes['GET /studio/categories'] = () => CATEGORIES;
+    routes['GET /canvas/feed'] = () => canvasPage([{ kind: 'idea', idea: idea(0) }]);
+    routes['GET /studio/tatva-ai'] = () => ({
+      data: [concept(1), concept(2, { is_seed: true })],
+      next_cursor: null,
+    });
+  });
+
+  it('is off at first: the feed is read as before and no concept is asked for', async () => {
+    await show(<IdeasFeed />);
+    expect(chip()).toBeTruthy();
+    expect(paths()).toContain('/canvas/feed?limit=20');
+    expect(conceptReads()).toEqual([]);
+    expect(screen.queryByText('Imagined room 1')).toBeNull();
+  });
+
+  it('picked, shows only labelled concepts with no maker and no Save; picked again, the feed returns', async () => {
+    await show(<IdeasFeed />);
+    fireEvent.press(chip()!);
+    await flush();
+    expect(conceptReads()).toEqual(['/studio/tatva-ai?limit=20']);
+    expect(screen.getByText('Imagined room 1')).toBeTruthy();
+    expect(screen.queryByText('Courtyard home')).toBeNull();
+    // Every tile says it, the sample one too, on screen and aloud.
+    for (const n of [1, 2])
+      expect(
+        screen.getByLabelText(new RegExp(`^Made with Tatva AI\\. Imagined room ${n}`)),
+      ).toBeTruthy();
+    expect(screen.queryByLabelText(/not saved/)).toBeNull();
+    expect(screen.queryByText(/Kavya/)).toBeNull();
+    fireEvent.press(screen.getByLabelText(/Imagined room 1/));
+    expect(mockPush).toHaveBeenLastCalledWith(`/studio/library/${uuid(0x901)}`);
+    fireEvent.press(chip()!);
+    await flush();
+    expect(screen.getByText('Courtyard home')).toBeTruthy();
+    expect(screen.queryByText('Imagined room 1')).toBeNull();
+  });
+
+  it('an empty list says so and leads back; a failed one can be tried again', async () => {
+    let answer: Handler = fail(new Error('down'));
+    routes['GET /studio/tatva-ai'] = (o) => answer(o);
+    await show(<IdeasFeed />);
+    fireEvent.press(chip()!);
+    await flush();
+    answer = () => ({ data: [], next_cursor: null });
+    fireEvent.press(screen.getByText('Try again'));
+    await flush();
+    expect(screen.getByText('Nothing made with Tatva AI here yet.')).toBeTruthy();
+    fireEvent.press(screen.getByText('Back to all ideas'));
+    await flush();
+    expect(screen.getByText('Courtyard home')).toBeTruthy();
+  });
+
+  it('there is no chip while the Studio is off', async () => {
+    studioOn = false;
+    routes['GET /ideas'] = () => ({ data: [idea(0)], next_cursor: null, meta: META });
+    await show(<IdeasFeed />);
+    expect(chip()).toBeNull();
+    expect(conceptReads()).toEqual([]);
+  });
+});
 
 describe('C-01 one feed (TC2.5, D-TC-09)', () => {
   const MIXED = canvasPage(

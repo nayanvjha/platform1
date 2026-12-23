@@ -333,6 +333,26 @@ export function studioMixedPageQuery(
      LIMIT ${limit + 1}`;
 }
 
+/** One page (limit + 1 rows) of library designs alone, in the mixed feed's order (PT-02 FR-6). */
+export function studioLibraryPageQuery(
+  library: SQL,
+  viewer: string | null,
+  after: StudioPosition | null,
+  limit: number,
+): SQL {
+  return sql`
+    SELECT 'library'::text AS kind, u.design_id, u.design_published_at::text AS design_published_k
+      FROM (SELECT l.design_id, l.design_published_at FROM (${library}) l
+             ${libraryNotHidden(viewer)}) u
+     WHERE ${
+       after
+         ? sql`(u.design_published_at, u.design_id) < (${after.publishedAt}::timestamptz, ${after.id}::uuid)`
+         : sql`TRUE`
+     }
+     ORDER BY u.design_published_at DESC, u.design_id DESC
+     LIMIT ${limit + 1}`;
+}
+
 /** The idea designs with these ids, shaped exactly as the Studio feed shapes them (any order). */
 export function studioIdeaDesignsQuery(ids: readonly string[], viewer: string | null): SQL {
   const page = sql`
