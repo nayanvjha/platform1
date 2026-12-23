@@ -66,7 +66,6 @@ function useList<T extends { id: string }>(
     if (mine === turn.current) setState(next);
   }, [load]);
   useEffect(() => {
-     
     void reload();
   }, [reload]);
   const more = async () => {
