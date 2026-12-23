@@ -1,10 +1,12 @@
 import {
   CreateWorkspaceProject,
+  isSampleRoomPhoto,
   WORKSPACE_SAMPLE_ROOMS,
   WorkspaceSampleList,
   workspaceSampleList,
 } from '@tatva/contracts';
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -17,6 +19,21 @@ describe('AI-01 sample rooms', () => {
     const { items } = WorkspaceSampleList.parse(workspaceSampleList());
     expect(items).toHaveLength(4);
     for (const s of items) expect(existsSync(`${web}${s.image_path}`)).toBe(true);
+  });
+});
+
+describe('a sample photo is known by its own bytes', () => {
+  it('knows the four files the web serves and the phone carries, and no other', () => {
+    const phone = resolve(__dirname, '../../../../mobile/assets/workspace-samples');
+    for (const s of WORKSPACE_SAMPLE_ROOMS)
+      for (const dir of [`${web}/wall-samples`, phone]) {
+        const bytes = readFileSync(`${dir}/${s.id}.jpg`);
+        expect(isSampleRoomPhoto(createHash('sha256').update(bytes).digest('hex')), s.id).toBe(
+          true,
+        );
+      }
+    expect(isSampleRoomPhoto('0'.repeat(64))).toBe(false);
+    expect(isSampleRoomPhoto(null)).toBe(false);
   });
 });
 

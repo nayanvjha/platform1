@@ -2534,7 +2534,25 @@ export const projectAiSelections = pgTable('project_ai_selections', {
   removedAt: tstz('removed_at'),
 });
 
+/** 0397: Tatva AI's own reading of the built-in sample rooms. No member data. */
+export const SAMPLE_ROOM_TABLES = ['sample_room_readings'] as const;
+
+export const sampleRoomReadings = pgTable(
+  'sample_room_readings',
+  {
+    sha256: text('sha256').notNull(),
+    stage: text('stage').notNull(),
+    promptVersion: text('prompt_version').notNull(),
+    provider: text('provider').notNull(),
+    modelId: text('model_id').notNull(),
+    answer: jsonb('answer').notNull(),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.sha256, t.stage, t.promptVersion, t.provider, t.modelId] })],
+);
+
 export const ALL_TABLES = [
+  ...SAMPLE_ROOM_TABLES,
   ...INT_02_SELECTION_TABLES,
   ...AI_09_SHOP_TABLES,
   ...PT_10_RIGHTS_TABLES,

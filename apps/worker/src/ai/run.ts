@@ -16,6 +16,7 @@ import {
   RoomFindingDetails,
   RoomReadingV3,
   deriveRoomFindings,
+  isSampleRoomPhoto,
   runUses,
   type PlanPictureChecks,
 } from '@tatva/contracts';
@@ -1149,6 +1150,64 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         return op === 'analyseImage' ? p.analyseImage(signed) : p.generateText(signed);
       });
 
+    /** Ends a run with a checked answer, a room reading with its findings. */
+    const done = async (
+      value: unknown,
+      by: Pick<
+        Parameters<typeof finish>[0],
+        'provider' | 'model' | 'region' | 'tokensIn' | 'tokensOut' | 'cost'
+      >,
+    ) => {
+      // EC-008 (D-EC-0803): a room reading's `details` go to room_findings; the output keeps the
+      // RoomAnalysis shape installed app builds read. ARD 05: a v3 reading also stores `analysis`
+      // (the whole v3) and `analysis_version` 3, and its `details` are derived from v3.
+      const { output, findings, analysis, version } =
+        cap === 'room_analysis'
+          ? splitRoomReading(value)
+          : { output: value, findings: null, analysis: null, version: 2 as const };
+      if (findings) {
+        const storeAt = Date.now();
+        const provenance = {
+          source: 'photos',
+          photo_count: Math.min(Math.max(resolved.length, 1), ROOM_PHOTOS_MAX),
+          calibrated: false,
+          measurements: 'none',
+        };
+        await sql`
+        INSERT INTO room_findings (run_id, details, provenance, analysis, analysis_version)
+        VALUES (${runId}, ${JSON.stringify(findings)}::jsonb, ${JSON.stringify(provenance)}::jsonb,
+                ${analysis ? JSON.stringify(analysis) : null}::jsonb, ${version})
+        ON CONFLICT (run_id) DO UPDATE SET details = EXCLUDED.details,
+               provenance = EXCLUDED.provenance, analysis = EXCLUDED.analysis,
+               analysis_version = EXCLUDED.analysis_version, updated_at = now()`;
+        await event('store', storeAt, 'ok', { detail: { table: 'room_findings', version } });
+      }
+      return await finish({ status: 'done', output, ...by });
+    };
+    // A built-in sample room is read once for each prompt and model, then answered from that reading.
+    const only = cap === 'room_analysis' && resolved.length === 1 && !test ? resolved[0]! : null;
+    const sample = only && isSampleRoomPhoto(only.sha256) ? only.sha256 : null;
+    if (sample) {
+      const [row] = await sql<{ answer: unknown }[]>`
+        SELECT answer FROM sample_room_readings
+         WHERE sha256 = ${sample} AND stage = 'reading' AND prompt_version = ${run.prompt_version}
+           AND provider = ${route.primary.name} AND model_id = ${route.modelId}`;
+      const answer: unknown =
+        typeof row?.answer === 'string' ? JSON.parse(row.answer) : row?.answer;
+      const kept = answer ? validateOutput(answer, schema) : null;
+      if (kept?.ok) {
+        await event('sample_reading', Date.now(), 'ok');
+        return await done(kept.output, {
+          provider: route.primary.name,
+          model: route.modelId,
+          region: route.region,
+          tokensIn: 0,
+          tokensOut: 0,
+          cost: 0,
+        });
+      }
+    }
+
     await progress({ stage: 'generating' });
     // ARD 06 (carried from 05): one retry on a malformed answer with a stricter "JSON only"
     // reminder; the sub-reason is in the provider_text event. The use and the envelope hold are
@@ -1258,33 +1317,16 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         cost,
       });
     }
-    // EC-008 (D-EC-0803): a room reading's `details` go to room_findings; the output keeps the
-    // RoomAnalysis shape installed app builds read. ARD 05: a v3 reading also stores `analysis`
-    // (the whole v3) and `analysis_version` 3, and its `details` are derived from v3.
-    const { output, findings, analysis, version } =
-      cap === 'room_analysis'
-        ? splitRoomReading(verdict.output)
-        : { output: verdict.output, findings: null, analysis: null, version: 2 as const };
-    if (findings) {
-      const storeAt = Date.now();
-      const provenance = {
-        source: 'photos',
-        photo_count: Math.min(Math.max(resolved.length, 1), ROOM_PHOTOS_MAX),
-        calibrated: false,
-        measurements: 'none',
-      };
-      await sql`
-        INSERT INTO room_findings (run_id, details, provenance, analysis, analysis_version)
-        VALUES (${runId}, ${JSON.stringify(findings)}::jsonb, ${JSON.stringify(provenance)}::jsonb,
-                ${analysis ? JSON.stringify(analysis) : null}::jsonb, ${version})
-        ON CONFLICT (run_id) DO UPDATE SET details = EXCLUDED.details,
-               provenance = EXCLUDED.provenance, analysis = EXCLUDED.analysis,
-               analysis_version = EXCLUDED.analysis_version, updated_at = now()`;
-      await event('store', storeAt, 'ok', { detail: { table: 'room_findings', version } });
+    if (sample && provider === route.primary) {
+      const refused = !!(verdict.output as { refusal?: unknown } | null)?.refusal;
+      if (!refused)
+        await sql`
+          INSERT INTO sample_room_readings (sha256, stage, prompt_version, provider, model_id, answer)
+          VALUES (${sample}, 'reading', ${run.prompt_version}, ${route.primary.name}, ${route.modelId},
+                  ${JSON.stringify(verdict.output)}::jsonb)
+          ON CONFLICT DO NOTHING`;
     }
-    return await finish({
-      status: 'done',
-      output,
+    return await done(verdict.output, {
       provider: provider.name,
       model: result.model_id,
       region: result.region,

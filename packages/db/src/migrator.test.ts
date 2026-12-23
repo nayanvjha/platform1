@@ -312,6 +312,8 @@ describe('migrations', () => {
       '0395',
       // AI-07: workspace_references.source (nullable).
       '0396',
+      // Tatva AI's own reading of the built-in sample rooms.
+      '0397',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

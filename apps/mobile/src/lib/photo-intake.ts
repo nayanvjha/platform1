@@ -191,6 +191,15 @@ export async function sampleAsPicked(
     const got = await File.downloadFileAsync(url, dest, { idempotent: true });
     return got.uri;
   };
+  // An installed Android build packs the picture and only names it, so its bytes cannot be read: the
+  // web host's copy is the same file. The server reads a sample it knows by its bytes only once.
+  if (!useFallback && fallbackUrl && src?.uri && !/^(https?|file):/i.test(src.uri)) {
+    try {
+      return await sampleAsPicked(asset, file, fallbackUrl, true);
+    } catch {
+      // No connection to the web host: the packed picture, prepared as before.
+    }
+  }
   try {
     if (useFallback || !src?.uri) throw new Error('no asset uri');
     return {
@@ -199,6 +208,7 @@ export async function sampleAsPicked(
       height: src.height,
       mimeType: 'image/jpeg',
       fileSize: null,
+      asIs: true,
     };
   } catch (err) {
     if (!fallbackUrl) throw err;
@@ -208,6 +218,7 @@ export async function sampleAsPicked(
       height: src?.height ?? 0,
       mimeType: 'image/jpeg',
       fileSize: null,
+      asIs: true,
     };
   }
 }
