@@ -240,6 +240,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'record/[id]/activity': 'PR-15',
   // Scenario 2 W4.02: structured handover, both seats.
   'record/[id]/handover': 'PR-06',
+  'pro/quotes/details': null,
+  'pro/quotes/index': null,
+  'pro/quotes/rates': null,
   'pro/records': 'PR-13',
   record: 'PR-14',
   // Design parity P2.17 (screen 073): the approvals inbox. No analytics screen id yet (the ScreenId

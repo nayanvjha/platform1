@@ -19,6 +19,7 @@ import { Dialog, useToast } from '@/components/Overlays';
 import { OverflowMenu } from '@/components/safety/OverflowMenu';
 import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { QuoteDocumentView, ShoppingList } from '@/components/quotes/QuoteDocumentView';
+import { QuoteShareActions } from '@/components/quotes/QuoteShareActions';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { useIsOffline } from '@/lib/connection';
@@ -496,6 +497,18 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
                 chosen={option}
                 onChoose={canAct && !expired ? setOption : undefined}
               />
+            )}
+            {quote.status === 'draft' ? null : (
+              <View style={styles.block}>
+                <QuoteShareActions
+                  jobId={id}
+                  version={quote.version}
+                  quoteNumber={quote.quote_number}
+                  business={quote.business?.business_name ?? ''}
+                  validUntil={quote.valid_until}
+                  homeowner={homeowner}
+                />
+              </View>
             )}
             {homeowner && homeId ? (
               <View style={styles.block}>

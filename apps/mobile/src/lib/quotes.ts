@@ -1,11 +1,22 @@
 import {
   BrainPanel,
+  EstimateExport,
   JobQuoteCompare,
+  ProfessionalExtrasSelf,
   ProjectJourney,
+  ProQuoteList,
   QuoteDocument,
+  QuoteDraft,
+  QuoteProfile,
+  QuoteShareCreated,
+  RateLibrary,
+  RateNodeCreated,
   StartChecklist,
+  type DraftFeeOption,
   type JourneyStageKey,
   type ProjectRef,
+  type QuoteDraftBody,
+  type QuoteProfilePut,
   type ResolvePanelConflict,
 } from '@tatva/contracts';
 import { api } from './api';
@@ -37,6 +48,71 @@ export const quoteApi = {
       schema: StartChecklist,
       screenId: 'PR-01',
     }),
+};
+
+const draftPath = (jobId: string) => `/projects/${enc(jobId)}/estimates/draft`;
+const PRO = { screenId: 'PR-11' } as const;
+
+/** INT-05: the professional's side. The send itself is `projectRecordApi.send`, as before. */
+export const proQuoteApi = {
+  list: () => api.request('/pro/quotes', { schema: ProQuoteList, ...PRO }),
+  profile: () => api.request('/pro/quote-profile', { schema: QuoteProfile, ...PRO }),
+  saveProfile: (body: QuoteProfilePut) =>
+    api.request('/pro/quote-profile', { method: 'PUT', body, schema: QuoteProfile, ...PRO }),
+  /** The logo on the professional's own profile, which a quote may print. */
+  extras: () => api.request('/professionals/me/extras', { schema: ProfessionalExtrasSelf, ...PRO }),
+  rates: () => api.request('/pro/rate-library', { schema: RateLibrary, ...PRO }),
+  addRate: (kind: 'types' | 'rooms' | 'items', body: object) =>
+    api.request(`/pro/rate-library/${kind}`, {
+      method: 'POST',
+      body,
+      schema: RateNodeCreated,
+      ...PRO,
+    }),
+  changeRate: (kind: 'types' | 'rooms' | 'items', id: string, body: object) =>
+    api.request(`/pro/rate-library/${kind}/${enc(id)}`, {
+      method: 'PATCH',
+      body,
+      schema: RateNodeCreated,
+      ...PRO,
+    }),
+  draft: (jobId: string) =>
+    api.request(`${draftPath(jobId)}/priced`, { schema: QuoteDraft, ...PRO }),
+  /** The lines, then the fee options: together they are the draft. */
+  saveDraft: async (jobId: string, body: QuoteDraftBody, options: DraftFeeOption[]) => {
+    await api.request(`${draftPath(jobId)}/priced`, {
+      method: 'PUT',
+      body,
+      schema: QuoteDocument,
+      ...PRO,
+    });
+    return api.request(`${draftPath(jobId)}/fee-options`, {
+      method: 'PUT',
+      body: { options },
+      schema: QuoteDocument,
+      ...PRO,
+    });
+  },
+  share: (jobId: string, version: number) =>
+    api.request(`/projects/${enc(jobId)}/estimates/${version}/shares`, {
+      method: 'POST',
+      body: {},
+      schema: QuoteShareCreated,
+      screenId: 'PR-02',
+    }),
+  /** The PDF is made in the background; its short-lived link, or null when it did not come. */
+  pdf: async (jobId: string, version: number, pauseMs = 2_000): Promise<string | null> => {
+    const base = `/projects/${enc(jobId)}/estimates/${version}/exports`;
+    const read = { schema: EstimateExport, screenId: 'PR-02' } as const;
+    let made = await api.request(base, { method: 'POST', ...read });
+    for (let i = 0; i < 20; i += 1) {
+      if (made.status === 'ready') return made.url;
+      if (made.status === 'failed') return null;
+      await new Promise((done) => setTimeout(done, pauseMs));
+      made = await api.request(`${base}/${enc(made.id)}`, read);
+    }
+    return null;
+  },
 };
 
 export const journeyApi = {

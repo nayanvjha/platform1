@@ -13,6 +13,10 @@ const WORDS: readonly [keyof UnsentWork, (n: number) => string][] = [
   ['photos', (n) => (n === 1 ? '1 photo not uploaded' : `${n} photos not uploaded`)],
   ['messages', (n) => (n === 1 ? '1 message not sent' : `${n} messages not sent`)],
   ['visits', (n) => (n === 1 ? '1 site visit not sent' : `${n} site visits not sent`)],
+  [
+    'quotes',
+    (n) => (n === 1 ? '1 quote with unsaved changes' : `${n} quotes with unsaved changes`),
+  ],
 ];
 
 /** "1 canvas or board with unsaved changes, 2 messages not sent and 1 site visit not sent". */

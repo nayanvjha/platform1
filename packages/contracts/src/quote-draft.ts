@@ -53,6 +53,7 @@ export const QUOTE_BUILDER_WORDS = Object.freeze({
   details: 'Business details',
   detailsHelp: 'Printed on every quote you send. Saved once.',
   detailsNeeded: 'Add your business details before you send.',
+  logo: 'Print my profile logo on my quotes',
   rates: 'Rate library',
   ratesHelp: 'Your own rooms, items and rates. Only you can see them.',
   rooms: 'Items by room',
