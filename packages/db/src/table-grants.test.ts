@@ -91,6 +91,23 @@ describe('table grants', () => {
     expect(await may('tatva_worker', 'professional_declarations')).toBe('');
   });
 
+  it('0399: staff may only hold a photo question, the worker only settle or erase it', async () => {
+    const column = async (role: string, col: string) => {
+      const [row] = await temp.sql<{ ok: boolean }[]>`
+        SELECT has_column_privilege(${role}, 'photo_questions', ${col}, 'UPDATE') AS ok`;
+      return row!.ok;
+    };
+    expect(await column('tatva_admin', 'question_hidden_at')).toBe(true);
+    expect(await column('tatva_admin', 'body')).toBe(false);
+    expect(await column('tatva_admin', 'answer_body')).toBe(false);
+    expect(await column('tatva_worker', 'status')).toBe(true);
+    expect(await column('tatva_worker', 'answer_body')).toBe(false);
+    const [follows] = await temp.sql<{ admin: boolean; app_update: boolean }[]>`
+      SELECT has_table_privilege('tatva_admin', 'follows', 'SELECT') AS admin,
+             has_table_privilege('tatva_app', 'follows', 'UPDATE') AS app_update`;
+    expect(follows).toEqual({ admin: false, app_update: false });
+  });
+
   it('0201: the database refuses a half check, a wrong price, and one file as both images', async () => {
     const { sql } = temp;
     const [pro] = await sql<{ id: string; user_id: string }[]>`

@@ -1,4 +1,6 @@
 import {
+  COMMUNITY_LIMITS_KEY,
+  CommunityLimitsSetting,
   HomeBlocksSetting,
   JobFailuresSetting,
   NoticeChannelsSetting,
@@ -572,6 +574,17 @@ export const SETTING = {
   mvxConsultationFeatures: { key: 'features.mvx_consultation', schema: FeatureSwitchSetting },
   /** HZ-10: the professional's leads pipeline and metrics (seed 362). */
   mvxProPipelineFeatures: { key: 'features.mvx_pro_pipeline', schema: FeatureSwitchSetting },
+  /** PT-09: homes and follows, photo questions, their published answers, and the limits (489 to 492). */
+  mvxCommunityFollowsFeatures: {
+    key: 'features.mvx_community_follows',
+    schema: FeatureSwitchSetting,
+  },
+  mvxPhotoQuestionsFeatures: { key: 'features.mvx_photo_questions', schema: FeatureSwitchSetting },
+  mvxPhotoAnswersPublicFeatures: {
+    key: 'features.mvx_photo_answers_public',
+    schema: FeatureSwitchSetting,
+  },
+  communityLimits: { key: COMMUNITY_LIMITS_KEY, schema: CommunityLimitsSetting },
   /** HZ-11: system-granted trust badges (seed 392). */
   mvxTrustBadgesFeatures: { key: 'features.mvx_trust_badges', schema: FeatureSwitchSetting },
   /** UX-05: the homeowner's intent step and first project (seed 440). */

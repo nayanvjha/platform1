@@ -6,8 +6,8 @@ JSON, never this page.
 
 Production states read from /api/v1/app/features on 9 Dec 2026 (91 switches: 65 on, 14 off, 12 not set up), with the four switches outside MVP scope turned off and the registry rules applied (a switch whose requirement is off is off). Staging keeps the positions it had on 9 Dec 2026 (76 on, 12 off, 3 not set up): it is where work is tested, so the scope freeze does not turn anything off there. Not decided: the founder decides before any switch is changed.
 
-177 switches. Intended staging: 81 on, 96 off.
-Intended production: 65 on, 112 off.
+180 switches. Intended staging: 81 on, 99 off.
+Intended production: 65 on, 115 off.
 
 Compare a live environment with this matrix (read-only):
 
@@ -201,6 +201,9 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_project_context` | Tools know the project | People and projects | yes | off | off |
 | `mvx_consultation` | Consultation request that carries the project | People and projects | yes | off | off |
 | `mvx_pro_pipeline` | Professional leads pipeline and response metrics | People and projects | yes | off | off |
+| `mvx_community_follows` | Homes, follow and Following | Ideas and boards | yes | off | off |
+| `mvx_photo_questions` | Ask about this photo | People and projects | yes | off | off |
+| `mvx_photo_answers_public` | Published answers under a photo | People and projects | yes | off | off |
 | `mvx_trust_badges` | System-granted trust badges | People and projects | yes | off | off |
 | `mvx_onboarding_intent` | Ask a new homeowner what they want to do | People and projects | yes | off | off |
 | `mvx_moodboard_brief` | Moodboard starting brief and starter templates | Ideas and boards | yes | off | off |

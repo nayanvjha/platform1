@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LEAD_NUDGE_JOB, runLeadNudges, runStageRecords } from '../src/jobs/lead-nudge';
 import { syncPipelineSchedulers } from '../src/jobs/pipeline-schedulers';
 import { runPushDelivery } from '../src/jobs/push';
+import { FOLLOW_NOTICE_JOB, QUESTION_EXPIRY_JOB } from '../src/jobs/question-expiry';
 import { REPLY_METRICS_JOB, runReplyMetrics } from '../src/jobs/reply-metrics';
 import { TRUST_BADGES_JOB } from '../src/jobs/trust-badges';
 import { FakePushProvider } from '../src/push/provider';
@@ -249,6 +250,17 @@ describe('HZ-10 schedules', () => {
       await badges(false);
       await syncPipelineSchedulers(worker, queue);
       expect((await names()).schedulers).toEqual(both);
+      // PT-09: each schedule follows its own switch.
+      const community = (name: string, on: boolean) => temp.sql`
+        UPDATE settings SET value = ${JSON.stringify({ enabled: on })}::jsonb WHERE key = ${name}`;
+      await community('features.mvx_photo_questions', true);
+      await syncPipelineSchedulers(worker, queue);
+      expect((await names()).schedulers).toEqual([...both, QUESTION_EXPIRY_JOB].sort());
+      await community('features.mvx_photo_questions', false);
+      await community('features.mvx_community_follows', true);
+      await syncPipelineSchedulers(worker, queue);
+      expect((await names()).schedulers).toEqual([...both, FOLLOW_NOTICE_JOB].sort());
+      await community('features.mvx_community_follows', false);
       await flag(false);
       await syncPipelineSchedulers(worker, queue);
       expect(await names()).toEqual({ schedulers: [], queued: [] });

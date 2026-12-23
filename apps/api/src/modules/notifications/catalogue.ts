@@ -26,6 +26,15 @@ export function longDateIst(date: Date): string {
   });
 }
 
+/** What the member did with the content, for the NTF-33 title. */
+const HIDDEN_VERB = {
+  message: 'sent',
+  board: 'shared',
+  'Tatva AI design': 'made',
+  question: 'asked',
+  'photo answer': 'gave',
+} as const;
+
 /**
  * In-app copy from 11 §2 (NTF catalogue). Wording of NTF-37 and NTF-38 is a placeholder until
  * counsel approves it (MVP-D-032). Each later phase adds the events it emits here.
@@ -100,14 +109,14 @@ export const NTF = {
    * portfolio photos the P6 copy in `@tatva/core`. Codes are worded, never shown (12 §5.5).
    */
   contentHidden: (
-    kind: 'message' | 'board' | 'Tatva AI design',
+    kind: 'message' | 'board' | 'Tatva AI design' | 'question' | 'photo answer',
     reasonCode: string,
     deepLink: string | null,
   ): InAppCopy => ({
     code: 'NTF-33',
     group: 'verification',
     priority: 'critical',
-    title: `A ${kind} you ${kind === 'message' ? 'sent' : kind === 'board' ? 'shared' : 'made'} was hidden. Reason: ${reasonText(reasonCode)}.`,
+    title: `A ${kind} you ${HIDDEN_VERB[kind]} was hidden. Reason: ${reasonText(reasonCode)}.`,
     body: null,
     deepLink,
   }),

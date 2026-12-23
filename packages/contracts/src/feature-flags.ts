@@ -281,6 +281,10 @@ export const FeatureFlagId = z.enum([
   'mvx_consultation',
   // HZ-10 (TATVA-MVP-EXPERIENCE).
   'mvx_pro_pipeline',
+  // PT-09: homes and follows, private photo questions, and their published answers.
+  'mvx_community_follows',
+  'mvx_photo_questions',
+  'mvx_photo_answers_public',
   'mvx_trust_badges',
   'mvx_onboarding_intent',
   // MB-02 (TATVA-MVP-EXPERIENCE).
@@ -2114,6 +2118,37 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_pro_pipeline')],
     testingDefault: false,
     note: 'HZ-10: a professional sees their enquiries and consultation requests in seven stages (New, Contacted, Site visit, Quote sent, Negotiating, Won, Lost) with Reply due after 24 hours (GET /professionals/me/pipeline), moves a lead by hand (PATCH /professionals/me/conversations/{id}/stage), keeps a private note of up to 500 characters (PUT .../note), and reads their own response numbers (GET /professionals/me/metrics): median first reply and reply rate in 90 and 30 day windows, hidden below 10 requests. The stage follows the facts (a reply, a sent estimate, an accepted job, a decline) unless moved by hand, and a newer fact moves it on; an accepted job is always Won. While on, the public card median covers 90 days, recomputed nightly (off restores the all-time figure at once), and the professional gets one reminder (NTF-28, copy PROPOSED) for a client waiting 48 hours. Only the owner reads it; the homeowner never sees notes. Off everywhere (seed 362) until the phone walk passes. No legal gate. Whether the reply time shows to homeowners before 10 requests exist is a founder question (default hidden, as the directory card already does).',
+  },
+  {
+    id: 'mvx_community_follows',
+    title: 'Homes, follow and Following',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_community_follows')],
+    testingDefault: false,
+    note: "PT-09: Homes lists published projects of verified professionals, newest first, by city, room and style (GET /community/homes); a member follows up to 200 professionals (PUT and DELETE /follows/{kind}/{id}) and reads their new homes in Following. A follow is private: no route returns a follower list or count to anyone and the professional is never told. A followed professional's new home gives at most one in-app notice a day (NTF-44, no push) and counts as the follow signal in the personalised Ideas order. Boards can be followed only while mvx_member_publish is on. Off everywhere (seed 489) until the phone walk passes. No legal gate. The limit is a proposal in settings community.limits.",
+  },
+  {
+    id: 'mvx_photo_questions',
+    title: 'Ask about this photo',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_photo_questions')],
+    testingDefault: false,
+    note: 'PT-09: a member asks the professional a private question about one published photo (at most 3 a day, no phone numbers, links or email addresses). Only the asker, the professional and staff can read it. The professional answers, answers with a wish to publish, or declines within 72 hours, after which it expires and the asker is offered a consultation. Ask is hidden for a professional who answered under half of at least 5 questions in 90 days. All figures are proposals in settings community.limits. Off everywhere (seed 490) until the phone walk passes. The words rest on the same messaging purpose as consultation requests, whose privacy notice is still placeholder text (MVP-D-032): the prompt asks for a notice update with the release.',
+  },
+  {
+    id: 'mvx_photo_answers_public',
+    title: 'Published answers under a photo',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_photo_answers_public')],
+    requires: ['mvx_photo_questions'],
+    testingDefault: false,
+    note: 'PT-09: a question and answer the professional published can be read by anyone under the photo, without the asker named. Legal gate: counsel CQ-05 and CQ-07; never on in production before counsel signs. While off, publish is stored only as the wish of the professional, the public read answers 404, and only the asker, the professional and staff can read the words. Answers given while it was off are not published when it is switched on. Off everywhere (seed 491).',
   },
   {
     id: 'mvx_trust_badges',

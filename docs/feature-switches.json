@@ -1279,6 +1279,30 @@
       "production": "off"
     },
     {
+      "id": "mvx_community_follows",
+      "title": "Homes, follow and Following",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_photo_questions",
+      "title": "Ask about this photo",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_photo_answers_public",
+      "title": "Published answers under a photo",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_trust_badges",
       "title": "System-granted trust badges",
       "area": "People and projects",

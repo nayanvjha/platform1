@@ -850,6 +850,9 @@ export const SERVER_EVENT_PROPS = {
         'project',
         // HZ-05: an added value (a review).
         'review',
+        // PT-09: added values.
+        'photo_question',
+        'photo_answer',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other', 'privacy']),
       has_note: z.boolean(),
@@ -1010,6 +1013,9 @@ export const SERVER_EVENT_PROPS = {
         'project',
         // HZ-05: an added value (a review is decided in Reviews, never hidden from a report).
         'review',
+        // PT-09: added values.
+        'photo_question',
+        'photo_answer',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other', 'privacy']),
       action: z.enum(['dismiss', 'hide', 'warn', 'suspend']),

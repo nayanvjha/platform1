@@ -26,6 +26,7 @@ import { registerSiteCapture } from './site-capture';
 import { registerSafety } from './safety';
 import { registerVerification } from './verification';
 import { registerCommunity } from './community';
+import { registerCommunityFollows } from './community-follows';
 import { registerLibrary } from './library';
 import { registerCatalogue } from './catalogue';
 import { registerDesignAssets } from './design-assets';
@@ -234,6 +235,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerStudioAdmin(registry, { error, requestIdHeader });
   registerDesign(registry, { error, requestIdHeader });
   registerCommunity(registry, { error, requestIdHeader });
+  registerCommunityFollows(registry, { error, requestIdHeader });
   registerLibrary(registry, { error, requestIdHeader });
   registerCatalogue(registry, { error, requestIdHeader });
   registerSupplier(registry, { error, requestIdHeader });

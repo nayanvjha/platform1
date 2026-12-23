@@ -5,8 +5,8 @@ import { sql, type SQL } from 'drizzle-orm';
  * choices only (the member's picked rooms, styles and city, and their "See fewer" answers). No model
  * reads a member's behaviour, and saves or dwell time are never read (OD-07, counsel, is open).
  *
- * FR-1 weights. `follow` is inert until follows exist (PT-09): no table holds them yet, so no tile
- * earns it. A tile with a room or style the member said "See fewer" to is left out of the feed
+ * FR-1 weights. `follow` counts only for a member with `follower` set (PT-09, while
+ * `mvx_community_follows` is on). A tile with a room or style the member said "See fewer" to is left out of the feed
  * entirely (stronger than the -5 penalty, so 0 tiles of it appear in the next 50 even on thin supply
  * and with a cursor issued before the tap: AC-2). The TS scorer and the SQL expression share these
  * numbers; `feed-score.test.ts` asserts they agree.
@@ -23,6 +23,8 @@ export interface TasteSignals {
   city: string | null;
   negativeRooms: readonly string[];
   negativeStyles: readonly string[];
+  /** PT-09: whose follows count; absent while `mvx_community_follows` is off. */
+  follower?: string;
 }
 
 /** What a tile offers the scorer. */
@@ -138,7 +140,12 @@ function inCity(city: string): SQL {
                        WHERE pl.professional_id = i.professional_id AND l.city_slug = ${city}))`;
 }
 
-/** FR-1 as one SQL integer over the view alias `i` (no follows yet, so that term is absent). */
+/** The member follows the tile's professional (PT-09). Over the view alias `i`. */
+export const followsSql = (userId: string): SQL =>
+  sql`EXISTS (SELECT 1 FROM follows fw WHERE fw.follower_user_id = ${userId}
+                 AND fw.target_kind = 'professional' AND fw.target_id = i.professional_id)`;
+
+/** FR-1 as one SQL integer over the view alias `i`. */
 export function scoreSql(signals: TasteSignals): SQL {
   const s = effective(signals);
   const terms: SQL[] = [sql`0`];
@@ -150,6 +157,11 @@ export function scoreSql(signals: TasteSignals): SQL {
   if (s.styles.length > 0) {
     terms.push(
       sql`(CASE WHEN ${hasStyle(s.styles)} THEN ${sql.raw(String(FEED_WEIGHTS.style))} ELSE 0 END)`,
+    );
+  }
+  if (s.follower) {
+    terms.push(
+      sql`(CASE WHEN ${followsSql(s.follower)} THEN ${sql.raw(String(FEED_WEIGHTS.follow))} ELSE 0 END)`,
     );
   }
   if (s.city !== null) {

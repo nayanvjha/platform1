@@ -248,6 +248,10 @@ async function seedEverything(): Promise<void> {
     INSERT INTO portfolio_images (project_id, file_id) VALUES (${viewProject!.id}, ${cover})
     RETURNING id`;
   await sql`INSERT INTO idea_views (user_id, portfolio_image_id) VALUES (${erased}, ${viewImage!.id})`;
+  // PT-09 (0399): a question someone asked the erased professional, with its figures.
+  await sql`INSERT INTO photo_questions (portfolio_image_id, asker_user_id, professional_id, body, expires_at)
+            VALUES (${viewImage!.id}, ${other}, ${myPro}, 'Which paint is this?', now() + interval '72 hours')`;
+  await sql`INSERT INTO professional_question_stats (professional_id, sample, answered) VALUES (${myPro}, 1, 1)`;
   // G-07 (0072): a design view of the erased member (an idea design of the viewed photo).
   const [viewDesign] = await sql<{ id: string }[]>`
     INSERT INTO studio_designs (source_kind, portfolio_image_id, category_id, title, status, published_at)
@@ -541,6 +545,19 @@ async function seedEverything(): Promise<void> {
                    (${other}, 'Theirs', '{}'::jsonb)`;
   // HZ-08 (0334): professionals the person saved outside a project.
   await sql`INSERT INTO saved_professionals (user_id, professional_id) VALUES (${erased}, ${otherPro}), (${other}, ${otherPro})`;
+  // PT-09 (0399): the person follows another professional, someone follows them, and they asked about
+  // another professional's photo; another member's own follow and question stay.
+  await sql`INSERT INTO follows (follower_user_id, target_kind, target_id)
+            VALUES (${erased}, 'professional', ${otherPro}), (${other}, 'professional', ${myPro}),
+                   (${other}, 'professional', ${otherPro})`;
+  const [otherPhoto] = await sql<{ id: string }[]>`
+    WITH f AS (
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${ravi!.user_id}, 'portfolio', ${`incoming/${randomUUID()}`}, 'image/jpeg', 10) RETURNING id)
+    INSERT INTO portfolio_images (project_id, file_id) SELECT ${raviPortfolio!.id}, f.id FROM f RETURNING id`;
+  await sql`INSERT INTO photo_questions (portfolio_image_id, asker_user_id, professional_id, body, expires_at)
+            VALUES (${otherPhoto!.id}, ${erased}, ${otherPro}, 'Mine: which tile?', now() + interval '72 hours'),
+                   (${otherPhoto!.id}, ${other}, ${otherPro}, 'Theirs: which tile?', now() + interval '72 hours')`;
   // G-13 (0077): the person's own canvas (no project) with an element, and an element they made in
   // another member's canvas (it passes to that canvas's owner).
   const [myCanvas] = await sql<{ id: string }[]>`
@@ -1099,6 +1116,16 @@ describe('the deletion diff (D-TC-111)', () => {
     expect(all!.n).toBe(1);
     const saved = await temp.sql<{ user_id: string }[]>`SELECT user_id FROM saved_professionals`;
     expect([...new Set(saved.map((r) => r.user_id))]).toEqual([other]);
+  });
+
+  it("removes follows and photo questions on both sides, and nobody else's (PT-09)", async () => {
+    const follows = await temp.sql<{ follower_user_id: string; user_id: string }[]>`
+      SELECT f.follower_user_id, p.user_id FROM follows f JOIN professionals p ON p.id = f.target_id`;
+    expect(follows).toHaveLength(1);
+    expect(follows[0]!.follower_user_id).toBe(other);
+    expect(follows[0]!.user_id).not.toBe(erased);
+    const questions = await temp.sql<{ body: string }[]>`SELECT body FROM photo_questions`;
+    expect(questions.map((q) => q.body)).toEqual(['Theirs: which tile?']);
   });
 
   it('removes lead notes, stages and figures, both written by and about the person (HZ-10)', async () => {

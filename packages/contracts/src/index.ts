@@ -33,6 +33,8 @@ export * from './ai-selections';
 export * from './portfolio-import';
 export * from './consultation';
 export * from './pro-pipeline';
+export * from './community-follows';
+export * from './photo-questions';
 export * from './trust-badges';
 export * from './quotation-studio';
 export * from './project-journey';

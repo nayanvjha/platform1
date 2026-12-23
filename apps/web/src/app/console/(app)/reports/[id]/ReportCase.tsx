@@ -669,6 +669,22 @@ function ReportedItem({
       </Region>
     );
   }
+  if (t.type === 'photo_question' || t.type === 'photo_answer') {
+    // PT-09: both texts are shown; the decision applies to the reported one only.
+    return (
+      <Region title="Reported item">
+        <KeyValues
+          rows={[
+            ['Type', t.type === 'photo_question' ? 'Photo question' : 'Photo answer'],
+            ['Project', t.project_title],
+            ['State', t.held ? 'Held after a report' : t.status],
+            ['Question', t.question],
+            ['Answer', t.answer ?? 'Not answered'],
+          ]}
+        />
+      </Region>
+    );
+  }
   const provenance = Object.entries(t.provenance)
     .filter(([, v]) => v !== null && typeof v !== 'object')
     .map(([k, v]) => [k.replace(/_/g, ' '), String(v)] as [string, string]);

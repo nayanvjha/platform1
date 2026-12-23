@@ -120,6 +120,18 @@ export function ntf33PhotoUnderReview(projectTitle: string, projectId: string): 
   };
 }
 
+/** NTF-33 review variant for a photo question or its answer (PT-09, PROPOSED). Never quotes it. */
+export function ntf33PhotoQuestionUnderReview(half: 'question' | 'answer'): SharedInAppCopy {
+  return {
+    code: 'NTF-33',
+    group: 'verification',
+    priority: 'high',
+    title: 'Some of your content is being reviewed',
+    body: `We've hidden ${half === 'question' ? 'a question you asked' : 'an answer you gave'} about a photo while our team reviews a report about it. You'll hear from us when the review is done.`,
+    deepLink: '/notifications',
+  };
+}
+
 /** One NTF-33 per automated hold (11 dedupe `ntf33:{moderation_action_id}`). */
 export const ntf33DedupeKey = (moderationActionId: string) => `ntf33:${moderationActionId}`;
 
@@ -217,3 +229,73 @@ export function ntf28LeadWaiting(conversationId: string): SharedInAppCopy {
 }
 
 export const ntf28DedupeKey = (conversationId: string) => `ntf28:${conversationId}`;
+
+/**
+ * PT-09 (copy PROPOSED). NTF-44 is the catalogue's own code for a followed professional's new project:
+ * in-app only, no push. At most one a day for a member, whatever the number of homes, so it names
+ * the newest and says when there are more. The professional is never told who follows them.
+ */
+export function ntf44FollowedHome(
+  professionalName: string,
+  projectTitle: string,
+  more: number,
+): SharedInAppCopy {
+  return {
+    code: 'NTF-44',
+    group: 'messages',
+    priority: 'normal',
+    title: `New home from ${professionalName}`,
+    body:
+      more > 0
+        ? `"${projectTitle}" and ${more} more from the professionals you follow.`
+        : `"${projectTitle}" is now in Following.`,
+    deepLink: '/notifications',
+  };
+}
+
+/** One a day for each member, by the date in India. */
+export const ntf44DedupeKey = (istDate: string) => `ntf44:${istDate}`;
+
+/**
+ * NTF-25 (PROPOSED, PT-09 FR-7): a member asked about one of the professional's photos. The catalogue
+ * gave NTF-25 and NTF-29 to consultation calls that were cut (MVP-D-119), as NTF-28 was. Quotes nothing
+ * and names nobody.
+ */
+export function ntf25PhotoQuestion(projectTitle: string, answerHours: number): SharedInAppCopy {
+  return {
+    code: 'NTF-25',
+    group: 'messages',
+    priority: 'normal',
+    title: `A question about a photo in "${projectTitle}"`,
+    body: `You have ${answerHours} hours to answer it or decline.`,
+    deepLink: '/notifications',
+  };
+}
+
+export const ntf25DedupeKey = (questionId: string) => `ntf25:${questionId}`;
+
+/** NTF-29 (PROPOSED, PT-09 FR-7): what became of the member's question. Never quotes the words. */
+export function ntf29QuestionUpdate(
+  outcome: 'answered' | 'declined' | 'expired',
+  projectTitle: string,
+): SharedInAppCopy {
+  const about = `your question about "${projectTitle}"`;
+  return {
+    code: 'NTF-29',
+    group: 'messages',
+    priority: 'normal',
+    title:
+      outcome === 'answered'
+        ? `The professional answered ${about}`
+        : outcome === 'declined'
+          ? `The professional could not answer ${about}`
+          : `Time ran out on ${about}`,
+    body:
+      outcome === 'answered'
+        ? 'Read it in My questions.'
+        : 'You can request a consultation instead.',
+    deepLink: '/notifications',
+  };
+}
+
+export const ntf29DedupeKey = (questionId: string) => `ntf29:${questionId}`;

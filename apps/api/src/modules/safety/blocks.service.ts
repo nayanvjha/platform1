@@ -22,7 +22,7 @@ import { isoSql } from '../discovery/cards';
 import { publicImage, type PublicFile } from '../discovery/images';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
-import { otherParticipant, visibleTo } from './visibility';
+import { otherInQuestion, otherParticipant, visibleTo } from './visibility';
 
 const DAY_MS = 86_400_000;
 const PAGE = 20;
@@ -102,7 +102,9 @@ export class BlocksService {
         ? sql`SELECT user_id FROM professionals WHERE id = ${body.professional_id} AND deleted_at IS NULL`
         : body.conversation_id
           ? otherParticipant(me, body.conversation_id)
-          : sql`SELECT id AS user_id FROM users WHERE id = ${body.user_id!}`,
+          : body.question_id
+            ? otherInQuestion(me, body.question_id)
+            : sql`SELECT id AS user_id FROM users WHERE id = ${body.user_id!}`,
     )) as unknown as { user_id: string }[];
     if (!rows[0]) throw new ApiError('NOT_FOUND');
     return rows[0].user_id;

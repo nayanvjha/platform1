@@ -47,6 +47,12 @@ import { runA3Set } from './jobs/a3-set';
 import { runCabinetSchedule } from './jobs/cabinet-schedule';
 import { runWeeklyJobUpdates, WEEKLY_JOB_UPDATE_JOB } from './jobs/weekly-job-update';
 import { LEAD_NUDGE_JOB, runLeadNudges, runStageRecords } from './jobs/lead-nudge';
+import {
+  FOLLOW_NOTICE_JOB,
+  QUESTION_EXPIRY_JOB,
+  runFollowNotices,
+  runQuestionExpiry,
+} from './jobs/question-expiry';
 import { PIPELINE_SYNC_MS, syncPipelineSchedulers } from './jobs/pipeline-schedulers';
 import { runTrustBadges, TRUST_BADGES_JOB } from './jobs/trust-badges';
 import { REPLY_METRICS_JOB, runReplyMetrics } from './jobs/reply-metrics';
@@ -632,6 +638,16 @@ async function main(): Promise<void> {
           ...(await runLeadNudges(db.sql)),
         };
         log.info({ job: job.name, ...result }, 'lead reminders sent');
+        return result;
+      }
+      if (job.name === QUESTION_EXPIRY_JOB) {
+        const result = await runQuestionExpiry(db.sql);
+        log.info({ job: job.name, ...result }, 'photo questions expired');
+        return result;
+      }
+      if (job.name === FOLLOW_NOTICE_JOB) {
+        const result = await runFollowNotices(db.sql);
+        log.info({ job: job.name, ...result }, 'follow notices sent');
         return result;
       }
       if (job.name === WEEKLY_JOB_UPDATE_JOB) {

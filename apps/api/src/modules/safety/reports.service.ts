@@ -10,6 +10,7 @@ import {
   ntf15PortfolioProjectAutoHidden,
   ntf33DedupeKey,
   ntf33MessageUnderReview,
+  ntf33PhotoQuestionUnderReview,
   ntf33PhotoUnderReview,
   reportNoteProblem,
   canReportBoard,
@@ -17,6 +18,7 @@ import {
   type ReportTarget,
 } from '@tatva/core';
 import {
+  blockedBetweenSql,
   imagePublicSql,
   projectPublicSql,
   refreshPortfolioCompleteness,
@@ -60,6 +62,8 @@ const MODERATION_TARGET: Record<
   portfolio_project: 'portfolio_project',
   portfolio_image: 'portfolio_image',
   plan_comment: 'plan_comment',
+  photo_question: 'photo_question',
+  photo_answer: 'photo_answer',
 };
 
 function pgCode(err: unknown): string | undefined {
@@ -384,6 +388,40 @@ export class ReportsService {
         if (r.author === me || r.pro === me) throw new ApiError('SELF_TARGET');
         return { targetType: 'review', targetId: body.target_id!, subjectUserId: r.author };
       }
+      case 'photo_question':
+      case 'photo_answer': {
+        // PT-09: whoever can read the words may report them: the asker and the professional, and
+        // anyone else only a published pair while `mvx_photo_answers_public` is on. The question is
+        // about its asker, the answer about the professional; one's own words are SELF_TARGET.
+        if (!(await this.flags.isOn('mvx_photo_questions'))) throw new ApiError('NOT_FOUND');
+        const publicOn = await this.flags.isOn('mvx_photo_answers_public');
+        const answer = body.target_type === 'photo_answer';
+        const q = await one<{ asker: string; pro: string }>(sql`
+          SELECT q.asker_user_id AS asker, pr.user_id AS pro
+            FROM photo_questions q
+            JOIN portfolio_images pi ON pi.id = q.portfolio_image_id
+            JOIN files f ON f.id = pi.file_id
+            JOIN portfolio_projects pp ON pp.id = pi.project_id
+            JOIN professionals pr ON pr.id = q.professional_id AND pr.deleted_at IS NULL
+            JOIN users u ON u.id = pr.user_id
+           WHERE q.id = ${body.target_id!} ${answer ? sql`AND q.answer_body IS NOT NULL` : sql``}
+             AND NOT ${sql.raw(blockedBetweenSql('q.asker_user_id', 'pr.user_id'))}
+             AND (${me} IN (q.asker_user_id, pr.user_id)
+               OR (${publicOn} AND q.answer_published_at IS NOT NULL
+                   AND q.question_hidden_at IS NULL AND q.answer_hidden_at IS NULL
+                   AND ${sql.raw(imagePublicSql('pi', 'f', 'pp', 'pr', 'u'))}
+                   AND NOT EXISTS (SELECT 1 FROM blocks bk
+                        WHERE (bk.blocker_user_id = ${me} AND bk.blocked_user_id IN (q.asker_user_id, pr.user_id))
+                           OR (bk.blocked_user_id = ${me} AND bk.blocker_user_id IN (q.asker_user_id, pr.user_id)))))`);
+        if (!q) throw new ApiError('NOT_FOUND');
+        const subject = answer ? q.pro : q.asker;
+        if (subject === me) throw new ApiError('SELF_TARGET');
+        return {
+          targetType: answer ? 'photo_answer' : 'photo_question',
+          targetId: body.target_id!,
+          subjectUserId: subject,
+        };
+      }
       case 'user': {
         const u = await one<{ user_id: string }>(
           body.professional_id
@@ -416,7 +454,11 @@ export class ReportsService {
                     FROM portfolio_images pi JOIN files f ON f.id = pi.file_id WHERE pi.id = ${t.targetId}`
             : t.targetType === 'plan_comment'
               ? sql`SELECT hidden_at IS NOT NULL AS held FROM plan_comments WHERE id = ${t.targetId}`
-              : null;
+              : t.targetType === 'photo_question'
+                ? sql`SELECT question_hidden_at IS NOT NULL AS held FROM photo_questions WHERE id = ${t.targetId}`
+                : t.targetType === 'photo_answer'
+                  ? sql`SELECT answer_hidden_at IS NOT NULL AS held FROM photo_questions WHERE id = ${t.targetId}`
+                  : null;
     if (!query) return false;
     const [row] = (await tx.execute(query)) as unknown as { held: boolean }[];
     return row?.held === true;
@@ -442,6 +484,12 @@ export class ReportsService {
       await tx.execute(sql`SELECT id FROM portfolio_projects WHERE id = ${t.targetId} FOR UPDATE`);
     } else if (t.targetType === 'plan_comment') {
       await tx.execute(sql`SELECT id FROM plan_comments WHERE id = ${t.targetId} FOR UPDATE`);
+    } else if (t.targetType === 'photo_question' || t.targetType === 'photo_answer') {
+      const [q] = (await tx.execute(sql`
+        SELECT answer_published_at IS NULL AS private FROM photo_questions
+         WHERE id = ${t.targetId} FOR UPDATE`)) as unknown as { private: boolean }[];
+      // PT-09: only one person can report a private question, so one report holds it.
+      if (q?.private) threshold = 1;
     } else if (t.targetType === 'portfolio_image') {
       await tx.execute(sql`
         SELECT pp.id FROM portfolio_projects pp
@@ -497,6 +545,18 @@ export class ReportsService {
       // BF-140 / DS-060: a held comment reads "Hidden after reports" to everyone but its author.
       // The author is not sent a notice in this prompt (staff decisions are DS-066).
       await tx.execute(sql`UPDATE plan_comments SET hidden_at = now() WHERE id = ${t.targetId}`);
+    } else if (t.targetType === 'photo_question' || t.targetType === 'photo_answer') {
+      const answer = t.targetType === 'photo_answer';
+      await tx.execute(sql`
+        UPDATE photo_questions
+           SET ${answer ? sql`answer_hidden_at` : sql`question_hidden_at`} = now()
+         WHERE id = ${t.targetId}`);
+      await this.notifications.emit(tx, {
+        userId: subjectUserId,
+        copy: ntf33PhotoQuestionUnderReview(answer ? 'answer' : 'question'),
+        entity: { type: 'photo_question', id: t.targetId },
+        dedupeKey: ntf33DedupeKey(actionId),
+      });
     } else if (t.targetType === 'message') {
       const [m] = (await tx.execute(sql`
         UPDATE messages SET moderation_hidden_at = now() WHERE id = ${t.targetId}

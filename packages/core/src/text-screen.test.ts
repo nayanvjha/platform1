@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { containsLink, screenText } from './text-screen';
+import { containsLink, screenContact, screenText } from './text-screen';
 
 describe('screenText (TC-6a, D-TC-92)', () => {
   it('holds phone numbers in the shapes people type', () => {
@@ -39,5 +39,22 @@ describe('screenText (TC-6a, D-TC-92)', () => {
     const start = performance.now();
     expect(containsLink(long)).toBe(false);
     expect(performance.now() - start).toBeLessThan(200);
+  });
+});
+
+describe('screenContact (PT-09)', () => {
+  it.each([
+    'Write to me at riya.sharma@example.com',
+    'riya @ example . com please',
+    'riya(at)example.com',
+  ])('holds an email address: %s', (text) => {
+    expect(screenContact(text)).toBe('email');
+  });
+
+  it('keeps the phone and link answers, and lets ordinary words through', () => {
+    expect(screenContact('Call 98765 43210')).toBe('phone');
+    expect(screenContact('See www.example.com')).toBe('link');
+    expect(screenContact('Is this stone 600 x 600 @ Rs 90 a sq ft?')).toBeNull();
+    expect(screenContact('Which paint shade is on the back wall?')).toBeNull();
   });
 });

@@ -320,6 +320,8 @@ describe('migrations', () => {
       '0397',
       // MVP: when the homeowner confirmed a job's milestone dates.
       '0398',
+      // PT-09: follows, private questions on a photo, and the answer figures.
+      '0399',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -3882,20 +3884,52 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
   });
 
   it('appends library_design to the report, moderation and board item enums', async () => {
-    // BF-140 (0053) appends `plan_comment` after it, W4.01 (0118) `project`, HZ-05 (0275) `review`.
-    expect((await values('report_target')).slice(-4)).toEqual([
+    // BF-140 (0053) appends `plan_comment` after it, W4.01 (0118) `project`, HZ-05 (0275) `review`,
+    // PT-09 (0399) `photo_question` and `photo_answer`.
+    expect((await values('report_target')).slice(-6)).toEqual([
       'library_design',
       'plan_comment',
       'project',
       'review',
+      'photo_question',
+      'photo_answer',
     ]);
-    expect((await values('moderation_target')).slice(-4)).toEqual([
+    expect((await values('moderation_target')).slice(-6)).toEqual([
       'library_design',
       'plan_comment',
       'project',
       'review',
+      'photo_question',
+      'photo_answer',
     ]);
     expect((await values('board_item_kind')).slice(-2)).toEqual(['post', 'library_design']);
+  });
+
+  it('PT-09 (0399): a deleted photo takes its questions, and an answer is public only by its own date', async () => {
+    const asker = await member();
+    const owner = await member();
+    const [pro] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+      SELECT ${owner}, 'pt09-check', 'PT09 Check', id FROM categories LIMIT 1 RETURNING id`;
+    const [file] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${owner}, 'portfolio', 'pt09/check', 'image/jpeg', 10) RETURNING id`;
+    const [project] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_projects (professional_id, title, category_id)
+      SELECT ${pro!.id}, 'PT09 home', id FROM categories LIMIT 1 RETURNING id`;
+    const [image] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_images (project_id, file_id) VALUES (${project!.id}, ${file!.id}) RETURNING id`;
+    const [q] = await temp.sql<{ id: string }[]>`
+      INSERT INTO photo_questions (portfolio_image_id, asker_user_id, professional_id, body, expires_at)
+      VALUES (${image!.id}, ${asker}, ${pro!.id}, 'Which paint?', now() + interval '72 hours') RETURNING id`;
+    await expect(
+      temp.sql`UPDATE photo_questions SET answer_published_at = now() WHERE id = ${q!.id}`,
+    ).rejects.toThrow(/photo_questions_published_ck/);
+    await expect(
+      temp.sql`UPDATE photo_questions SET status = 'answered', closed_at = now() WHERE id = ${q!.id}`,
+    ).rejects.toThrow(/photo_questions_answer_ck/);
+    await temp.sql`DELETE FROM portfolio_images WHERE id = ${image!.id}`;
+    expect(await temp.sql`SELECT 1 FROM photo_questions WHERE id = ${q!.id}`).toHaveLength(0);
   });
 
   it('keeps a note on any item to 1..280 and a design source on library items only', async () => {

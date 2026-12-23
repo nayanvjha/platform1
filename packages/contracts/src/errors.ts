@@ -203,6 +203,10 @@ export const ERROR_STATUS = {
   LIBRARY_ASSET_NOT_FOUND: 404,
   LICENCE_EXPIRED: 409,
   BLOCKED_TEXT: 422,
+  // PT-09: follows and private questions on a photo
+  FOLLOW_LIMIT_REACHED: 409,
+  QUESTIONS_CLOSED: 422,
+  QUESTION_LIMIT_REACHED: 429,
   // Member controls, Track C Part 6a (D-TC-96)
   INTERESTS_TOO_MANY: 422,
   INTERESTS_UNKNOWN: 422,
