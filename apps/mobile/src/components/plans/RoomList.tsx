@@ -138,5 +138,5 @@ const styles = StyleSheet.create({
     backgroundColor: color.surfaceCard,
   },
   selected: { borderColor: color.actionPrimary, backgroundColor: color.surfaceSelected },
-  press: { minHeight: 44, gap: space[4] },
+  press: { minHeight: 48, gap: space[4] },
 });

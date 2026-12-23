@@ -150,7 +150,7 @@ describe('EC-R-11 download with "Made with Tatva AI" (EC-011a)', () => {
     await flush();
     expect(screen.getByRole('button', { name: 'Download this design' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Download before and after' })).toBeTruthy();
-    await press(/Version 1/);
+    await press(/Your photo/);
     expect(screen.queryByRole('button', { name: 'Download this design' })).toBeNull();
   });
 

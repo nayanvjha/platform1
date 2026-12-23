@@ -118,10 +118,10 @@ describe('EC-R-10 versions (EC-011)', () => {
     serve(3);
     show(<RedesignVersions projectId={PROJECT} />);
     await flush();
-    expect(screen.getByRole('button', { name: 'Version 1, Your photo' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Version 2, Tatva AI design' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Your photo' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Version 1, Tatva AI design' })).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Version 3, Tatva AI design, Current, selected' }),
+      screen.getByRole('button', { name: 'Version 2, Tatva AI design, Current, selected' }),
     ).toBeTruthy();
     expect(screen.getByRole('adjustable', { name: 'Before and after divider' })).toBeTruthy();
     expect(screen.getByText('Made with Tatva AI')).toBeTruthy();
@@ -132,24 +132,24 @@ describe('EC-R-10 versions (EC-011)', () => {
     serve(3);
     show(<RedesignVersions projectId={PROJECT} />);
     await flush();
-    await press('Version 1, Your photo');
+    await press('Your photo');
     // The photo itself has no before and after.
     expect(screen.queryByRole('adjustable')).toBeNull();
     await press('Make this the current version');
     expect(calls('POST', `/rooms/versions/${id(1)}/restore`)[0]![1]!.body).toEqual({
       expected_current_version_id: id(3),
     });
-    expect(screen.getByRole('button', { name: /Version 1, Your photo, Current/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Your photo, Current/ })).toBeTruthy();
     await press('Undo');
     expect(calls('POST', `/rooms/versions/${id(3)}/restore`)[0]![1]!.body).toEqual({
       expected_current_version_id: id(1),
     });
     expect(
-      screen.getByRole('button', { name: /Version 3, Tatva AI design, Current/ }),
+      screen.getByRole('button', { name: /Version 2, Tatva AI design, Current/ }),
     ).toBeTruthy();
     await press('Redo');
     expect(calls('POST', `/rooms/versions/${id(1)}/restore`)).toHaveLength(2);
-    expect(screen.getByRole('button', { name: /Version 1, Your photo, Current/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Your photo, Current/ })).toBeTruthy();
   });
 
   it('if another device moved the current version, it says so and shows the latest', async () => {
@@ -157,7 +157,7 @@ describe('EC-R-10 versions (EC-011)', () => {
     show(<RedesignVersions projectId={PROJECT} />);
     await flush();
     srv.moveElsewhere(2);
-    await press('Version 1, Your photo');
+    await press('Your photo');
     await press('Make this the current version');
     expect(
       screen.getByText(
@@ -165,7 +165,7 @@ describe('EC-R-10 versions (EC-011)', () => {
       ),
     ).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: /Version 2, Tatva AI design, Current/ }),
+      screen.getByRole('button', { name: /Version 1, Tatva AI design, Current/ }),
     ).toBeTruthy();
     const undo = screen.getByRole('button', { name: 'Undo' }).props as {
       accessibilityState?: { disabled?: boolean };
@@ -179,9 +179,9 @@ describe('EC-R-10 versions (EC-011)', () => {
     await flush();
     await press('Compare two versions');
     expect(screen.getByText('Pick another version to see them side by side.')).toBeTruthy();
-    await press('Version 2, Tatva AI design');
-    expect(screen.getAllByText('Version 3, Tatva AI design')).toHaveLength(1);
+    await press('Version 1, Tatva AI design');
     expect(screen.getAllByText('Version 2, Tatva AI design')).toHaveLength(1);
+    expect(screen.getAllByText('Version 1, Tatva AI design')).toHaveLength(1);
     expect(screen.queryByRole('adjustable')).toBeNull();
     await press('Stop comparing');
     expect(screen.getByRole('adjustable')).toBeTruthy();
@@ -211,6 +211,6 @@ describe('EC-R-10 versions (EC-011)', () => {
     ).toBeTruthy();
     serve(3);
     await press('Try again');
-    expect(screen.getByRole('button', { name: /Version 3/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Version 2/ })).toBeTruthy();
   });
 });

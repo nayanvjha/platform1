@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import type { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
+import { versionSeenNumberSql } from './version-seen-number';
 
 type Runner = Pick<Tx, 'execute'>;
 
@@ -14,6 +15,8 @@ export interface OwnedVersion {
   id: string;
   project_id: string;
   number: number;
+  /** The database's own count, photo included: what an approval record keeps. */
+  stored_number: number;
   kind: RedesignVersionKind;
   made_with_ai: boolean;
   title: string;
@@ -30,7 +33,8 @@ export async function ownedVersion(
   lock = false,
 ): Promise<OwnedVersion> {
   const rows = (await tx.execute(sql`
-      SELECT v.id, v.project_id, v.number, v.kind, v.made_with_ai, p.title,
+      SELECT v.id, v.project_id, ${sql.raw(versionSeenNumberSql('v'))} AS number, v.number AS stored_number,
+             v.kind, v.made_with_ai, p.title,
              f.purpose::text AS file_purpose, f.moderation_status::text AS file_moderation
         FROM redesign_versions v
         JOIN design_projects p ON p.id = v.project_id AND p.deleted_at IS NULL
@@ -39,7 +43,7 @@ export async function ownedVersion(
        ${lock ? sql`FOR UPDATE OF p` : sql``}`)) as unknown as OwnedVersion[];
   const row = rows[0];
   if (!row) throw new ApiError('NOT_FOUND');
-  return { ...row, number: Number(row.number) };
+  return { ...row, number: Number(row.number), stored_number: Number(row.stored_number) };
 }
 
 /**

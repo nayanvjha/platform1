@@ -594,7 +594,7 @@ describe('the project behind the request', () => {
     );
     // Older apps read both as plain text.
     expect(thread.data.map((x) => x.kind)).toEqual(['text', 'text']);
-    expect(thread.data[1]!.body).toContain('sent a room design: Warm study, version 2');
+    expect(thread.data[1]!.body).toContain('sent a room design: Warm study, version 1');
     expect(JSON.stringify(thread)).not.toContain('Secret study');
     const open = (token: string) =>
       request(k.server())
