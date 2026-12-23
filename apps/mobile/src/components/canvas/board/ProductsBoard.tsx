@@ -13,7 +13,7 @@ import {
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { importsApi, settleIn } from '@/lib/canvas/imports';
+import { importsApi, leftBeside, settleIn } from '@/lib/canvas/imports';
 import { productsApi as onBoardApi } from '@/lib/canvas/moodboard-products';
 import type { useCanvasDoc } from '@/lib/canvas/use-canvas-doc';
 import { productsApi, type ProductQuery } from '@/lib/products';
@@ -25,6 +25,7 @@ import { SegmentTabs } from '../../SegmentTabs';
 import { Banner, Skeleton } from '../../States';
 import { Text } from '../../Text';
 import { CanvasSheet } from '../CanvasSheet';
+import { IMPORT_WORDS } from '../editing-copy';
 import { Chips } from './parts';
 import { ProductDetail, type AskFor, type ProductChoice } from './ProductDetail';
 import { ProductRows } from './ProductRows';
@@ -104,7 +105,11 @@ function Body({
       // Laid into the open moodboard as one step, so Undo takes it off again.
       const [settled = made] = await settleIn(docId, [made], canvas.doc?.scene, centre);
       canvas.filled([], settled);
-      setSaid({ tone: 'success', words: W.added(name) });
+      const beside = leftBeside([settled], canvas.doc?.scene) > 0;
+      setSaid({
+        tone: 'success',
+        words: beside ? `${W.added(name)} ${IMPORT_WORDS.beside}` : W.added(name),
+      });
       setView({ at: 'tabs' });
       setTab('on');
     } catch {

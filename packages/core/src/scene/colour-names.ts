@@ -1,7 +1,7 @@
 /**
  * MB-02: a short plain name for a colour, so a swatch says "Teak" and not "Contemporary Indian 2".
  * The names are the ones the starter templates use (seed 488); any other colour takes the name of
- * the nearest. Every name fits one line of a small swatch.
+ * the nearest, or its own code when none is near. Every name fits one line of a small swatch.
  */
 const NAMES: readonly (readonly [hex: string, name: string])[] = [
   ['#ffffff', 'White'],
@@ -48,7 +48,22 @@ const NAMES: readonly (readonly [hex: string, name: string])[] = [
   ['#c7922f', 'Turmeric'],
   ['#1e4d3b', 'Temple green'],
   ['#d46a1f', 'Saffron'],
+  // Common in photos, and in none of the templates.
+  ['#a4cff5', 'Sky blue'],
+  ['#d3e3ee', 'Pale blue'],
+  ['#2f58a8', 'Blue'],
+  ['#1f2f4f', 'Navy'],
+  ['#b9aed6', 'Lavender'],
+  ['#5e3a5c', 'Plum'],
+  ['#dd94a8', 'Pink'],
+  ['#c8322b', 'Red'],
+  ['#f0dc6a', 'Yellow'],
+  ['#bfdcc6', 'Mint'],
+  ['#a3c96a', 'Light green'],
 ];
+
+/** Further than this from every name, a colour is called by its own code, never by a wrong name. */
+const TOO_FAR = 70 ** 2;
 
 const rgb = (hex: string): [number, number, number] => [
   parseInt(hex.slice(1, 3), 16),
@@ -76,7 +91,8 @@ export function colourNames(hexes: readonly string[]): string[] {
     if (!/^#[0-9a-f]{6}$/.test(hex)) return raw;
     const best = [...NAMES]
       .sort((a, b) => far(hex, a[0]) - far(hex, b[0]))
-      .find(([, name]) => !used.has(name))!;
+      .find(([, name]) => !used.has(name));
+    if (!best || far(hex, best[0]) > TOO_FAR) return hex.toUpperCase();
     used.add(best[1]);
     return best[1];
   });

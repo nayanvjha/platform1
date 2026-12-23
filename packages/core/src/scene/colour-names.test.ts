@@ -12,6 +12,11 @@ describe('colourNames', () => {
     expect(colourNames(['#1c1c1d'])).toEqual(['Black']);
   });
 
+  it('calls the sky blue of a photo blue, and a colour far from every name by its code', () => {
+    expect(colourNames(['#a4cff5'])).toEqual(['Sky blue']);
+    expect(colourNames(['#ff00ff', '#00ff00'])).toEqual(['#FF00FF', '#00FF00']);
+  });
+
   it('never gives two colours of one palette the same name, and every name is short', () => {
     const names = colourNames(['#ffffff', '#fffffe', '#fffefe', '#fefefe', '#fdfdfd', '#fcfcfc']);
     expect(new Set(names).size).toBe(6);
