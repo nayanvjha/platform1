@@ -23,10 +23,20 @@ export const hasTatvaAiItem = (els: Iterable<Pick<SceneElement, 'props'>>): bool
   return false;
 };
 
-/** The person's own photo of their home: put here from their phone or their project, not by Tatva AI. */
+/** Places a picture can come from that are never the person's own photo. */
+const NOT_OWN: ReadonlySet<unknown> = new Set(['collection_item', 'catalogue_product', 'plan']);
+
+/**
+ * The person's own photo of their home, wherever they added it from: their phone, their project, a
+ * saved board or the photo a design began with. A picture Tatva AI made is not one, and neither is a
+ * published picture with its maker's credit. When in doubt it counts as their own, so it stays private.
+ */
 export function isOwnPhoto(e: Pick<SceneElement, 'type' | 'props'>): boolean {
+  if (e.type !== 'image' || e.props.made_with_ai === true) return false;
+  if (typeof e.props.generated === 'object' && e.props.generated !== null) return false;
+  if (e.props.credit_locked === true) return false;
   const from = (e.props.source as { kind?: unknown } | undefined)?.kind;
-  return e.type === 'image' && (from === 'upload' || from === 'project_asset') && !isTatvaAiItem(e);
+  return from === undefined ? typeof e.props.file_id === 'string' : !NOT_OWN.has(from);
 }
 
 /**

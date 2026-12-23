@@ -22,7 +22,7 @@ import {
   type ProjectRole,
   CLIENT_FEATURE,
 } from '@tatva/contracts';
-import type { DbHandle } from '@tatva/db';
+import { professionalPublicSql, type DbHandle } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -162,7 +162,9 @@ export class CanvasDocumentsService {
       SELECT s.role, s.created_by FROM canvas_shares s
         JOIN users u ON u.id = s.invitee_user_id AND u.deleted_at IS NULL
         JOIN home_projects hp ON hp.id = ${doc.project_id} AND hp.deleted_at IS NULL
+        JOIN professionals pr ON pr.user_id = u.id
        WHERE s.document_id = ${doc.id} AND s.invitee_user_id = ${me}
+         AND ${sql.raw(professionalPublicSql('pr', 'u'))}
          AND s.revoked_at IS NULL AND s.expires_at > now()`)) as unknown as {
       role: 'viewer' | 'commenter';
       created_by: string;

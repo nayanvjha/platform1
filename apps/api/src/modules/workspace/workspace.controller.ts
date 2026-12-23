@@ -152,9 +152,10 @@ export class WorkspaceController {
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
     @Body() body: unknown,
+    @Headers('idempotency-key') key: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<WorkspaceRun> {
-    const { run, replayed } = await this.workspace.generate(actor, id, body);
+    const { run, replayed } = await this.workspace.generate(actor, id, body, { key });
     res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
     if (replayed) res.setHeader('Idempotent-Replayed', 'true');
     return run;
@@ -460,9 +461,10 @@ export class WorkspaceController {
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
     @Body() body: unknown,
+    @Headers('idempotency-key') key: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<WorkspaceRun> {
-    const { run, replayed } = await this.workspace.generateWithLocks(actor, id, body);
+    const { run, replayed } = await this.workspace.generateWithLocks(actor, id, body, key);
     res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
     if (replayed) res.setHeader('Idempotent-Replayed', 'true');
     return run;
@@ -661,7 +663,7 @@ export class WorkspaceController {
   @RateLimit(L_WORKSPACE_PUBLIC)
   @Header('Cache-Control', 'public, max-age=300')
   async samples(): Promise<WorkspaceSampleList> {
-    await this.workspace.assertWorkspaceOn();
+    await this.workspace.assertSamplesOn();
     return workspaceSampleList();
   }
 

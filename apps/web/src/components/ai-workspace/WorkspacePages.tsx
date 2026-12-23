@@ -657,6 +657,8 @@ export function ProjectWorkspace({
   const [title, setTitle] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
   const [watched, setWatched] = useState<string[]>([]);
+  /** The key of a press whose answer was lost, and the newest run on the screen when it was made. */
+  const lostPress = useRef<{ key: string; seen: string | null } | null>(null);
   const [openedRunning, setOpenedRunning] = useState<string | null | undefined>(undefined);
   // AI3-14: the Studio layout's right panel tab, and a counter that opens the panel when a project
   // step or a result action asks for a tab (on narrow screens the panel is a drawer).
@@ -777,8 +779,10 @@ export function ProjectWorkspace({
     if (!p || sending) return;
     setSending(true);
     setRefusal(null);
-    // One key per press, held until the answer; the button stays busy until then.
-    const key = newKey();
+    // One key per press. A press whose answer was lost keeps its key, so pressing again gets the same
+    // run and never pays for a second one; once a newer run is on the screen, a press is a new press.
+    const seen = newest?.run_id ?? null;
+    const key = lostPress.current?.seen === seen ? lostPress.current.key : newKey();
     // AHS-P06.6: Generate in a two-pass flow is the first pass; Continue and Skip are the design pass.
     const flowStep =
       step ??
@@ -791,6 +795,7 @@ export function ProjectWorkspace({
       flowStep,
     );
     const r = await ws.generate(body, key);
+    lostPress.current = !r.ok && (r.status === 0 || r.status >= 500) ? { key, seen } : null;
     setSending(false);
     if (r.ok) {
       setCompare(false);

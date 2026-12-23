@@ -244,6 +244,24 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     expect(fresh.run_id).not.toBe(first.run_id);
   });
 
+  it('Try again sent twice with one key is one run, even after the first has finished', async () => {
+    const p = await newProject(ho);
+    const body = { settings: { prompt: 'Cane and linen' }, concepts: 1, regenerate: true };
+    const press = async (key: string) =>
+      WorkspaceRun.parse(
+        (await generate(ho.token, p.id, body).set('Idempotency-Key', key).expect(202)).body,
+      ).run_id;
+    const finish = (id: string) =>
+      h.db
+        .sql`UPDATE ai_runs SET status = 'done', finished_at = now(), reserved_paise = 0 WHERE id = ${id}`;
+    const one = await press('press-one-key');
+    await finish(one);
+    expect(await press('press-one-key')).toBe(one);
+    const two = await press('press-two-key');
+    expect(two).not.toBe(one);
+    await finish(two);
+  });
+
   it('LIVE-02: with c5 the active room_redesign prompt, runs record c5 and compiler 5', async () => {
     const p = await newProject(ho);
     const was = await h.db.sql<{ version: string }[]>`

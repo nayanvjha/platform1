@@ -3,6 +3,7 @@ import {
   CanvasAccessList,
   CanvasDocumentFull,
   CanvasInvite,
+  CanvasPeople,
   CanvasThread,
   ErrorEnvelope,
   HomeProjectDetail,
@@ -200,6 +201,54 @@ describe('asking a professional to one moodboard', () => {
     expect((await people(owner.token)).professionals).toHaveLength(1);
   });
 
+  it('the professional knows the owner only: not who else is there, was mentioned, or what is hidden', async () => {
+    const seen = await as(pro.token).get(`/canvas/documents/${doc}/people`).expect(200);
+    expect(CanvasPeople.parse(seen.body).data.map((p) => p.user_id)).toEqual([owner.userId]);
+    expect(
+      (await as(owner.token).get(`/canvas/documents/${doc}/people`).expect(200)).body.data.length,
+    ).toBeGreaterThan(1);
+    const at = { kind: 'point', x: 10, y: 10 };
+    const open = await as(owner.token)
+      .post(`/canvas/documents/${doc}/threads`, {
+        anchor: at,
+        body: 'See this',
+        mentions: [editor.userId],
+      })
+      .expect(201);
+    const [hid] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM canvas_elements WHERE document_id = ${doc} AND hidden LIMIT 1`;
+    await as(owner.token)
+      .post(`/canvas/documents/${doc}/threads`, {
+        anchor: { kind: 'element', element_id: hid!.id },
+        body: 'About the hidden one',
+      })
+      .expect(201);
+    const list = await as(pro.token).get(`/canvas/documents/${doc}/threads`).expect(200);
+    expect(JSON.stringify(list.body)).toContain('See this');
+    expect(JSON.stringify(list.body)).not.toContain('About the hidden one');
+    const answered = await as(pro.token)
+      .post(`/canvas/threads/${open.body.id}/comments`, { body: 'Noted' })
+      .expect(201);
+    for (const b of [list.body, answered.body])
+      expect(JSON.stringify(b)).not.toContain(editor.userId);
+    await as(pro.token)
+      .post(`/canvas/threads/${open.body.id}/comments`, { body: 'Hi', mentions: [editor.userId] })
+      .expect(400);
+  });
+
+  it('a professional who is no longer public loses it at once', async () => {
+    await h.db
+      .sql`UPDATE users SET status = 'suspended', suspended_at = now(), suspension_reason_code = 'other' WHERE id = ${pro.userId}`;
+    const during = (await as(pro.token).get(`/canvas/documents/${doc}`)).status;
+    await h.db
+      .sql`UPDATE users SET status = 'active', suspended_at = NULL, suspension_reason_code = NULL WHERE id = ${pro.userId}`;
+    expect([401, 403, 404]).toContain(during);
+    await h.db.sql`UPDATE professionals SET deleted_at = now() WHERE user_id = ${pro.userId}`;
+    await as(pro.token).get(`/canvas/documents/${doc}`).expect(404);
+    await h.db.sql`UPDATE professionals SET deleted_at = NULL WHERE user_id = ${pro.userId}`;
+    await as(pro.token).get(`/canvas/documents/${doc}`).expect(200);
+  });
+
   it('blocking either way closes it at once, and stops a new one', async () => {
     await h.db
       .sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${pro.userId}, ${owner.userId})`;
@@ -248,7 +297,9 @@ describe('asking a professional to one moodboard', () => {
 
   it('a person can write 30 comments in an hour, not 31', async () => {
     const body = { anchor: { kind: 'point', x: 5, y: 5 }, body: 'One' };
-    for (let i = 0; i < 30; i += 1)
+    const [had] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM canvas_comments WHERE author_user_id = ${owner.userId}`;
+    for (let i = had!.n; i < 30; i += 1)
       await as(owner.token).post(`/canvas/documents/${doc}/threads`, body).expect(201);
     await as(owner.token).post(`/canvas/documents/${doc}/threads`, body).expect(429);
   });

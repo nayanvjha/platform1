@@ -57,9 +57,6 @@ const versionNo = new ParseIntPipe({
 const L_READ = { id: 'canvas.doc.read', limit: 240, windowS: 60, key: 'user' } as const;
 const L_EXPORT = { id: 'canvas.export.create', limit: 10, windowS: 60, key: 'user' } as const;
 const L_COMMENT = { id: 'canvas.comment.write', limit: 60, windowS: 60, key: 'user' } as const;
-/** MB-07: 30 new comments and replies an hour, and 10 new links a day, for each person. */
-const L_POST = { id: 'canvas.comment.post', limit: 30, windowS: 3600, key: 'user' } as const;
-const L_LINK = { id: 'canvas.share.link', limit: 10, windowS: 86_400, key: 'user' } as const;
 const L_SHARE = { id: 'canvas.share.create', limit: 20, windowS: 60, key: 'user' } as const;
 const L_VERSION = { id: 'canvas.version.write', limit: 30, windowS: 60, key: 'user' } as const;
 const L_SHARED = { id: 'canvas.shared.read', limit: 600, windowS: 60, key: 'ip' } as const;
@@ -150,7 +147,7 @@ export class CanvasCollabController {
 
   @Post('canvas/documents/:id/threads')
   @Access(MEMBER_WRITE)
-  @RateLimit(L_POST)
+  @RateLimit(L_COMMENT)
   newThread(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
@@ -161,7 +158,7 @@ export class CanvasCollabController {
 
   @Post('canvas/threads/:id/comments')
   @Access(MEMBER_WRITE)
-  @RateLimit(L_POST)
+  @RateLimit(L_COMMENT)
   reply(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
@@ -256,7 +253,7 @@ export class CanvasCollabController {
 
   @Post('canvas/documents/:id/shares')
   @Access(MEMBER_WRITE)
-  @RateLimit(L_LINK)
+  @RateLimit(L_SHARE)
   share(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
@@ -299,7 +296,7 @@ export class CanvasCollabController {
   /** A signed-in member with a comment link may start threads and reply; never mention or edit. */
   @Post('shared/canvas/:token/threads')
   @Access(MEMBER_WRITE)
-  @RateLimit(L_POST)
+  @RateLimit(L_COMMENT)
   async sharedThread(
     @CurrentUser() actor: UserActor,
     @Param('token') token: string,
@@ -311,7 +308,7 @@ export class CanvasCollabController {
 
   @Post('shared/canvas/:token/threads/:id/comments')
   @Access(MEMBER_WRITE)
-  @RateLimit(L_POST)
+  @RateLimit(L_COMMENT)
   sharedReply(
     @CurrentUser() actor: UserActor,
     @Param('token') token: string,

@@ -663,6 +663,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [title, setTitle] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
   const [watched, setWatched] = useState<string[]>([]);
+  /** The key of a press whose answer was lost, and the newest run on the screen when it was made. */
+  const lostPress = useRef<{ key: string; seen: string | null } | null>(null);
+  /** The same for "Keep parts", which is a different request. */
+  const lostKeep = useRef<{ key: string; seen: string | null } | null>(null);
   const [openedRunning, setOpenedRunning] = useState<string | null | undefined>(undefined);
   // ARD 10: the sheet's tab (Settings or Chat) and the full version history sheet. RR-5: until the
   // member picks a tab, the sheet opens on Chat once there is a result and chat is on.
@@ -901,7 +905,12 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       photoFlow,
       flowStep,
     );
-    const r = await ws.generate(body, uuidV4());
+    // A press whose answer was lost keeps its key, so pressing again gets the same run and never pays
+    // for a second one; once a newer run is on the screen, a press is a new press.
+    const seen = newest?.run_id ?? null;
+    const key = lostPress.current?.seen === seen ? lostPress.current.key : uuidV4();
+    const r = await ws.generate(body, key);
+    lostPress.current = !r.ok && (r.status === 0 || r.status >= 500) ? { key, seen } : null;
     setSending(false);
     if (r.ok) {
       if (body.photo_pass) setFirstPassRun(r.data.run_id);
@@ -1109,7 +1118,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       regenerate: true,
       budgetBand: room.bandForRequest,
     });
-    const r = await ws.generateKeeping(body, uuidV4());
+    const seen = newest?.run_id ?? null;
+    const key = lostKeep.current?.seen === seen ? lostKeep.current.key : uuidV4();
+    const r = await ws.generateKeeping(body, key);
+    lostKeep.current = !r.ok && (r.status === 0 || r.status >= 500) ? { key, seen } : null;
     setSending(false);
     if (r.ok) {
       setCompare(false);

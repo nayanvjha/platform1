@@ -31,6 +31,21 @@ describe('what a moodboard shows outside its editor', () => {
     expect(ids(outside(els))).toEqual(['own', 'ai', 'saved']);
     expect(ids(outside(els, { photos: false }))).toEqual(['ai', 'saved']);
   });
+  it('counts an own photo wherever it was added from', () => {
+    const own = [
+      el('board', 'image', { source: { kind: 'board_item' } }),
+      el('before', 'image', { source: { kind: 'redesign_version' }, made_with_ai: false }),
+      el('suggested', 'image', { source: { kind: 'board_item' }, suggested: 'tatva_ai' }),
+      el('older', 'image', { file_id: 'f' }),
+    ];
+    const others = [
+      el('design', 'image', { source: { kind: 'redesign_version' }, made_with_ai: true }),
+      el('idea', 'image', { source: { kind: 'board_item' }, credit: 'A', credit_locked: true }),
+      el('place', 'image', {}),
+    ];
+    expect(ownPhotoCount([...own, ...others])).toBe(own.length);
+    expect(ids(outside([...own, ...others], { photos: false }))).toEqual(ids(others));
+  });
   it('knows every kind of Tatva AI item', () => {
     expect(isTatvaAiItem(el('a', 'image', { made_with_ai: true }))).toBe(true);
     expect(isTatvaAiItem(el('b', 'frame', { generated: { run_id: 'x' } }))).toBe(true);

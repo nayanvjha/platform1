@@ -568,6 +568,22 @@ describe('every settings control changes the request', () => {
     await flush();
     expect(bodyOf(generations(f)[0] as unknown[]).regenerate).toBe(true);
   });
+
+  it('a press whose answer was lost is sent again with the same key', async () => {
+    const f = await open(
+      project({ runs: [run({ status: 'failed', stage: 'failed', concepts: [] })] }),
+      { extra: (u) => (u.endsWith('/generations') ? json(502, {}) : null) },
+    );
+    const keyOf = (i: number) =>
+      new Headers((generations(f)[i] as [string, RequestInit])[1].headers).get('idempotency-key');
+    click(genButton());
+    await flush();
+    click(genButton());
+    await flush();
+    expect(generations(f)).toHaveLength(2);
+    expect(keyOf(0)).toBeTruthy();
+    expect(keyOf(1)).toBe(keyOf(0));
+  });
 });
 
 describe('versions and concepts call the right routes', () => {

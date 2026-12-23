@@ -430,6 +430,12 @@ export class WorkspaceService {
     return this.features.assertOn('ai_workspace');
   }
 
+  /** AI-01: the public sample rooms are part of the guided entry. */
+  async assertSamplesOn(): Promise<void> {
+    await this.assertWorkspaceOn();
+    await this.features.assertOn('mvx_ai_designer_entry');
+  }
+
   private async own(actor: UserActor, projectId: string): Promise<ProjectRow> {
     const row = await ownProject(this.db.sql, actor.userId, projectId);
     if (!row) throw new ApiError('NOT_FOUND');
@@ -757,7 +763,7 @@ export class WorkspaceService {
     projectId: string,
     rawBody: unknown,
     /** RR-5 (chat only, server side): what the member asked to keep unchanged in the chat. */
-    opts: { keepList?: string[]; locked?: boolean } = {},
+    opts: { keepList?: string[]; locked?: boolean; key?: string } = {},
   ): Promise<{ run: WorkspaceRun; replayed: boolean }> {
     await this.assertWorkspaceOn();
     const project = await this.own(actor, projectId);
@@ -891,8 +897,11 @@ export class WorkspaceService {
       : flowBase
         ? { base_version_id: flowBase.versionId }
         : {};
+    // One press is one run: a press sent again with its own key is answered with the run it started.
     const nonce = body.regenerate
-      ? randomUUID()
+      ? opts.key
+        ? createHash('sha256').update(`${projectId}:${opts.key}`).digest('hex')
+        : randomUUID()
       : createHash('sha256')
           .update(
             JSON.stringify(
@@ -1762,8 +1771,9 @@ export class WorkspaceService {
     actor: UserActor,
     projectId: string,
     rawBody: unknown,
+    key?: string,
   ): Promise<{ run: WorkspaceRun; replayed: boolean }> {
-    return this.generate(actor, projectId, rawBody, { locked: true });
+    return this.generate(actor, projectId, rawBody, { locked: true, key });
   }
 
   private async locksOf(row: ProjectRow): Promise<WorkspaceLocks> {

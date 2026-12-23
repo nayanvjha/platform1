@@ -107,7 +107,7 @@ export class CanvasNotesService {
     }
     for (const t of threads) {
       const item = t.element_id ? byId.get(t.element_id) : undefined;
-      if (t.element_id && !item) continue;
+      if (t.element_id && (!item || at(item).hidden)) continue;
       const text = t.body ? clip(oneLine(t.body), 300) : '';
       if (!text) continue;
       const name = item ? named(item.props, item.type) : 'Moodboard';

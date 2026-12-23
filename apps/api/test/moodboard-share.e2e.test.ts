@@ -101,7 +101,11 @@ beforeAll(async () => {
     file_id: files.own,
     source: { kind: 'upload', id: files.own },
   });
-  els.idea = await place('image', { file_id: files.idea });
+  els.idea = await place('image', {
+    file_id: files.idea,
+    credit: 'TEST Maker',
+    credit_locked: true,
+  });
   els.ai = await place('image', { file_id: files.ai, made_with_ai: true });
   els.note = await place('sticky', { text: NOTE }, els.page);
   els.empty = await place('frame', { slot: { kind_hint: 'image', order: 0 } }, els.page);
@@ -182,6 +186,8 @@ describe('a shared moodboard (MB-09)', () => {
     const l = await link({ role: 'viewer' });
     const shown = (await open(l.token)).elements.find((e) => e.id === els.ai);
     expect(shown?.props.made_with_ai).toBe(true);
+    await h.db
+      .sql`UPDATE canvas_elements SET props = props || '{"made_with_ai":true}' WHERE id = ${els.ai!}`;
   });
 
   it('the share state tells the owner everything and a stranger nothing', async () => {
