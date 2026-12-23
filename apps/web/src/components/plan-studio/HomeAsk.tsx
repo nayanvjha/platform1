@@ -140,7 +140,7 @@ export function HomeAsk({
       <header className={styles.topbar}>
         <span className={styles.brand}>{C['brand.name']}</span>
       </header>
-      <main className={styles.home}>
+      <div className={styles.home}>
         <div className={styles.askInner}>
           {notice}
           <div className={styles.askHead}>
@@ -289,7 +289,7 @@ export function HomeAsk({
             {canSave ? C['home.saving'] : C['home.saving_blocked']}
           </p>
         </div>
-      </main>
+      </div>
     </>
   );
 }

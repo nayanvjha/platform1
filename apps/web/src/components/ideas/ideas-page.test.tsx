@@ -6,6 +6,7 @@ import { WEB_IDEAS_COPY as C } from './IdeasGrid';
 
 const readFeed = vi.fn();
 const readConcepts = vi.fn();
+const readConcept = vi.fn();
 let studioOn = false;
 vi.mock('@/lib/web-ideas', async (original) => ({
   ...(await original<typeof WebIdeas>()),
@@ -14,9 +15,17 @@ vi.mock('@/lib/web-ideas', async (original) => ({
   readFeed: (...args: unknown[]) => readFeed(...args) as unknown,
   conceptsOpen: () => Promise.resolve(studioOn),
   readConcepts: (...args: unknown[]) => readConcepts(...args) as unknown,
+  readConcept: (...args: unknown[]) => readConcept(...args) as unknown,
+}));
+
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NOT_FOUND');
+  },
 }));
 
 const { default: IdeasPage } = await import('@/app/site/ideas/page');
+const { default: ConceptPage } = await import('@/app/site/ideas/tatva-ai/[id]/page');
 
 const render = async (sp: Record<string, string>) =>
   renderToStaticMarkup((await IdeasPage({ searchParams: Promise.resolve(sp) })) as ReactElement);
@@ -76,6 +85,7 @@ describe('the filter "Made with Tatva AI" (PT-02 FR-6, D-SMC-16)', () => {
       expect(t).not.toMatch(/\bBy /);
     }
     expect(tiles[1]).toContain(C.sample);
+    expect(tiles[0]).toContain('href="/ideas/tatva-ai/c1"');
     expect(out).toContain('aria-current="true"');
     expect(out).toContain('href="/ideas?made_with=tatva-ai&amp;cursor=n2"');
   });
@@ -93,5 +103,51 @@ describe('the filter "Made with Tatva AI" (PT-02 FR-6, D-SMC-16)', () => {
     expect(out).not.toContain(C.concepts);
     expect(readConcepts).not.toHaveBeenCalled();
     expect(readFeed).toHaveBeenCalledTimes(1);
+  });
+
+  describe('one picture on its own page', () => {
+    const ID = '00000000-0000-4000-8000-000000000001';
+    const open = async (id = ID) =>
+      renderToStaticMarkup(
+        (await ConceptPage({ params: Promise.resolve({ id }) })) as ReactElement,
+      );
+    const answer = (over: object = {}) =>
+      readConcept.mockResolvedValue({
+        kind: 'ok',
+        data: { ...concept(1), summary: 'A calm room.', colours: [], related: [], ...over },
+      });
+
+    it('is labelled, names no maker, and shows only other concepts below', async () => {
+      answer({
+        related: [
+          { kind: 'library_design', design: concept(2) },
+          { kind: 'library_design', design: { ...concept(3), label: 'licensed' } },
+          { kind: 'idea_design', design: { id: 'i4', title: 'A real room' } },
+        ],
+      });
+      const out = await open();
+      expect(out).toContain('Imagined room 1');
+      expect(out).toContain(C.concepts);
+      expect(out).toContain(C.conceptNote);
+      expect(out).toContain('Imagined room 2');
+      expect(out).not.toMatch(/Imagined room 3|A real room|A Source|\bBy /);
+    });
+
+    it('a licensed photo, a missing one or a bad address is not found', async () => {
+      answer({ label: 'licensed' });
+      await expect(open()).rejects.toThrow('NOT_FOUND');
+      readConcept.mockResolvedValue({ kind: 'failed', status: 404 });
+      await expect(open()).rejects.toThrow('NOT_FOUND');
+      readConcept.mockClear();
+      await expect(open('nope')).rejects.toThrow('NOT_FOUND');
+      expect(readConcept).not.toHaveBeenCalled();
+    });
+
+    it('Studio off: not available, and nothing is read', async () => {
+      studioOn = false;
+      readConcept.mockClear();
+      expect(await open()).not.toContain('Imagined room');
+      expect(readConcept).not.toHaveBeenCalled();
+    });
   });
 });

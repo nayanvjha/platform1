@@ -102,7 +102,7 @@ export function CanvasList({
     else router.push(`/canvas/${r.data.document_id}`);
   };
   return (
-    <main className={styles.state}>
+    <div className={styles.state}>
       <h1 className="t-title-1">{w.title}</h1>
       {moodboard ? (
         <div>
@@ -224,6 +224,6 @@ export function CanvasList({
           </ul>
         </>
       ) : null}
-    </main>
+    </div>
   );
 }

@@ -24,8 +24,8 @@ export default async function ReviewerApproveRoute({
   const { reviewId } = await params;
   if (!z.uuid().safeParse(reviewId).success) notFound();
   return (
-    <main className={styles.sharedPage}>
+    <div className={styles.sharedPage}>
       <ApprovalScreen party={{ kind: 'reviewer', reviewId }} />
-    </main>
+    </div>
   );
 }

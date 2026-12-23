@@ -95,29 +95,29 @@ export function ProRegistration({ initialStep }: { initialStep?: string }) {
 
   if (load.kind === 'loading')
     return (
-      <main className={styles.page} aria-busy="true">
+      <div className={styles.page} aria-busy="true">
         <p role="status" className={styles.help}>
           Loading your registration
         </p>
         <Skeleton variant="row" />
         <Skeleton variant="row" />
-      </main>
+      </div>
     );
   if (load.kind === 'off')
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <h1 className="t-title-1">This part of Tatva isn&apos;t available yet.</h1>
         <p className={styles.help}>Everything else on Tatva works as usual.</p>
         <p>
           <Link href="/">Go home</Link>
         </p>
-      </main>
+      </div>
     );
   if (load.kind === 'needs_role')
     return <AddProfessionalRole onAdded={() => setAttempt((a) => a + 1)} />;
   if (load.kind === 'signed_out')
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <h1 className="t-title-1">Work with Tatva as a professional</h1>
         <p className={styles.help}>
           Sign in with your mobile number to start. Your account stays the same.
@@ -127,11 +127,11 @@ export function ProRegistration({ initialStep }: { initialStep?: string }) {
             Sign in
           </Link>
         </p>
-      </main>
+      </div>
     );
   if (load.kind === 'failed' || !lists)
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <Banner
           tone="danger"
           urgent
@@ -149,7 +149,7 @@ export function ProRegistration({ initialStep }: { initialStep?: string }) {
             </Button>
           }
         />
-      </main>
+      </div>
     );
 
   if (load.kind !== 'ready') return null;
@@ -157,7 +157,7 @@ export function ProRegistration({ initialStep }: { initialStep?: string }) {
   const apply = (state: RegistrationState) => setLoad({ kind: 'ready', state });
   const common = { state: load.state, lists, apply, go, step };
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <p className={styles.progress} aria-live="polite">
         {`Step ${step} of ${WEB_STEPS.length}: ${meta.label}`}
       </p>
@@ -174,7 +174,7 @@ export function ProRegistration({ initialStep }: { initialStep?: string }) {
       {meta.id === 'work' && <WorkStep key="w" {...common} />}
       {meta.id === 'styles' && <StylesStep key="s" {...common} />}
       {meta.id === 'rule' && <RuleStep state={load.state} go={go} />}
-    </main>
+    </div>
   );
 }
 
@@ -687,7 +687,7 @@ function AddProfessionalRole({ onAdded }: { onAdded: () => void }) {
     setProblem("We couldn't add it. Check your connection and try again.");
   };
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <h1 className="t-title-1">Work with Tatva as a professional</h1>
       <p className={styles.help}>
         Your account is set up as a homeowner. Add the professional side to register your work. You
@@ -721,6 +721,6 @@ function AddProfessionalRole({ onAdded }: { onAdded: () => void }) {
           Add professional to my account
         </button>
       </p>
-    </main>
+    </div>
   );
 }

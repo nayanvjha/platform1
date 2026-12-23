@@ -36,6 +36,10 @@ export const WEB_IDEAS_COPY = {
   conceptsEmpty:
     'Nothing made with Tatva AI here yet. New ones show here once our team has checked them.',
   conceptsBack: 'Back to all ideas',
+  conceptsAll: 'All made with Tatva AI',
+  conceptsRelated: 'More made with Tatva AI',
+  conceptNote:
+    'Drawn by Tatva AI and checked by our team. It is not a finished home or the work of a professional.',
   /** PT-03 (FR-3): the maker and, when known, the project's area. */
   byAt: (name: string, place: string | null | undefined) =>
     place ? `By ${name}, ${place}` : `By ${name}`,
@@ -69,6 +73,9 @@ export function conceptsHref(cursor?: string | null): string {
   return `/ideas?made_with=tatva-ai${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
 }
 
+/** One concept's page. */
+export const conceptHref = (id: string) => `/ideas/tatva-ai/${encodeURIComponent(id)}`;
+
 /** The filter itself: a plain link, picked again to go back to the feed. */
 export function ConceptsLink({ on }: { on: boolean }) {
   return (
@@ -84,28 +91,30 @@ export function ConceptsLink({ on }: { on: boolean }) {
   );
 }
 
-/** Each picture says what it is and names no maker. The web has no page for one, so none is a link. */
+/** Each picture says what it is, names no maker and opens on its own page. */
 export function ConceptsGrid({ concepts }: { concepts: TatvaAiConceptList['data'] }) {
   return (
     <ul className={styles.grid}>
       {concepts.map((d) => (
         <li key={d.id} className={styles.card}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- immutable public image route */}
-          <img
-            src={d.image.w400 ?? d.image.display}
-            alt={d.image.alt}
-            width={d.image.width ?? undefined}
-            height={d.image.height ?? undefined}
-            loading="lazy"
-            className={styles.image}
-          />
-          <span className={`${styles.meta} ${styles.conceptMeta}`}>
-            <span className={`${styles.source} ${styles.sample}`}>
-              <span>{WEB_IDEAS_COPY.concepts}</span>
-              {d.is_seed ? <span>{WEB_IDEAS_COPY.sample}</span> : null}
+          <Link href={conceptHref(d.id)} className={styles.cardLink}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- immutable public image route */}
+            <img
+              src={d.image.w400 ?? d.image.display}
+              alt={d.image.alt}
+              width={d.image.width ?? undefined}
+              height={d.image.height ?? undefined}
+              loading="lazy"
+              className={styles.image}
+            />
+            <span className={styles.meta}>
+              <span className={`${styles.source} ${styles.sample}`}>
+                <span>{WEB_IDEAS_COPY.concepts}</span>
+                {d.is_seed ? <span>{WEB_IDEAS_COPY.sample}</span> : null}
+              </span>
+              <span className={styles.name}>{d.title}</span>
             </span>
-            <span className={styles.name}>{d.title}</span>
-          </span>
+          </Link>
         </li>
       ))}
     </ul>

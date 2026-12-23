@@ -60,7 +60,7 @@ function DecisionList({ onSaid }: { onSaid: (said: string) => void }) {
         <RowSkeleton label="Loading decisions" />
       ) : items.length === 0 ? (
         <EmptyState icon="status-success" title={DECISIONS.empty} headingLevel={2}>
-          <p className={styles.muted}>{DECISIONS.emptyBody}</p>
+          {DECISIONS.emptyBody}
         </EmptyState>
       ) : (
         <>

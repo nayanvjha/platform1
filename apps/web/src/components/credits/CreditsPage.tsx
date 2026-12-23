@@ -45,20 +45,20 @@ export function CreditsPage() {
 
   if (b === null)
     return (
-      <main className={styles.accountPage}>
+      <div className={styles.accountPage}>
         <p className={styles.muted}>Loading</p>
-      </main>
+      </div>
     );
   if (b === 'failed')
     return (
-      <main className={styles.accountPage}>
+      <div className={styles.accountPage}>
         <h1 className={styles.display}>Credits</h1>
         <p>Your credits could not be loaded. Sign in and try again.</p>
         <a href="/sign-in?next=/account/credits">Sign in</a>
-      </main>
+      </div>
     );
   return (
-    <main className={styles.accountPage} data-testid="credits-page">
+    <div className={styles.accountPage} data-testid="credits-page">
       <h1 className={styles.display}>Credits</h1>
       {!b.enabled ? (
         <p className={styles.muted}>Designs do not use credits at the moment.</p>
@@ -85,6 +85,6 @@ export function CreditsPage() {
           Show more
         </button>
       ) : null}
-    </main>
+    </div>
   );
 }

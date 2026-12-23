@@ -328,6 +328,11 @@ test('Ideas shows Tatva AI concepts only when asked, each one labelled', async (
     await expect(page.getByText('Teak dining nook')).toHaveCount(0);
     await sound(page);
     await shot(page, '02-ideas-tatva-ai');
+    await page.getByRole('link', { name: /Sample quiet study/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sample quiet study' })).toBeVisible();
+    await expect(page.locator('main')).toHaveCount(1);
+    await sound(page);
+    await shot(page, '02b-tatva-ai-picture');
   });
 });
 

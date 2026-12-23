@@ -133,7 +133,11 @@ export function BandsSection({ page }: { page: ProfessionalPage | null }) {
 
 function Stars({ value }: { value: number }) {
   return (
-    <span className={styles.stars} aria-label={`${value} of 5, ${RATING_WORDS[value as 1]}`}>
+    <span
+      className={styles.stars}
+      role="img"
+      aria-label={`${value} of 5, ${RATING_WORDS[value as 1]}`}
+    >
       <span aria-hidden="true">{'★'.repeat(value)}</span>
       <span aria-hidden="true" className={styles.starsOff}>
         {'★'.repeat(5 - value)}

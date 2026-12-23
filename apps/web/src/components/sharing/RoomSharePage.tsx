@@ -6,8 +6,8 @@ import { RoomShareView, type RoomShareSource } from './RoomShareView';
 /** EC-018: the page frame around a shared room design (a client boundary for the server routes). */
 export function RoomSharePage({ source }: { source: RoomShareSource }) {
   return (
-    <main className={studio.sharedPage}>
+    <div className={studio.sharedPage}>
       <RoomShareView source={source} />
-    </main>
+    </div>
   );
 }

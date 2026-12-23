@@ -130,13 +130,13 @@ export function ThreadPage({
   const onChanged = () => void refresh();
   if (msgs === 'gone')
     return (
-      <main className={styles.accountPage} data-testid="thread">
+      <div className={styles.accountPage} data-testid="thread">
         <h1 className={styles.display}>{CONSULT_COPY.threadTitle}</h1>
         <p>{CONSULT_COPY.threadGone}</p>
-      </main>
+      </div>
     );
   return (
-    <main className={styles.accountPage} data-testid="thread">
+    <div className={styles.accountPage} data-testid="thread">
       <h1 className={styles.display}>{name ?? CONSULT_COPY.threadTitle}</h1>
       {canReport ? (
         <ReportBlock
@@ -251,7 +251,7 @@ export function ThreadPage({
           </div>
         </form>
       )}
-    </main>
+    </div>
   );
 }
 
