@@ -43,7 +43,7 @@ beforeAll(async () => {
   stranger = await k.homeowner('Neha Jain', 'homeowner');
   pro = await k.verifiedPro('Ankit Sharma');
   await h.valkey.flushdb();
-  for (const f of ['plan_studio', 'project_spine', 'project_management', 'mvx_journey_notices'])
+  for (const f of ['plan_studio', 'project_spine', 'project_record', 'mvx_journey_notices'])
     await setting(`features.${f}`, true);
   flat = await project('Our flat');
   office = await project('Office');

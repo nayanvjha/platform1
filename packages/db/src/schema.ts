@@ -6351,3 +6351,15 @@ export const publicationEvents = pgTable('publication_events', {
   actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'restrict' }),
   at: tstz('at').notNull().defaultNow(),
 });
+
+/** INT-08 (0403): the Project, or the Job on it, that each member opened last. */
+export const memberLastOpened = pgTable('member_last_opened', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  homeProjectId: uuid('home_project_id')
+    .notNull()
+    .references(() => homeProjects.id, { onDelete: 'cascade' }),
+  jobId: uuid('job_id').references(() => projects.id, { onDelete: 'set null' }),
+  openedAt: tstz('opened_at').notNull().defaultNow(),
+});
