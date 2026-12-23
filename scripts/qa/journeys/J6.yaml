@@ -1,38 +1,43 @@
-# QA-05 draft journey J6. Walked on the phone by QA-05; not yet run on a device.
 id: J6
-title: Come back and continue
+title: Coming back to a project later
 role: homeowner
 preconditions:
-  account: staging test fixture accounts
+  switches: [project_spine, smc_nav_v3, mvx_home_next_step, mvx_journey_notices]
+  account: staging test homeowner with one project and one job
   network: wifi
 steps:
   - n: 1
-    do: After a forced app stop, look at Home
-    screen: SCR-05
-    expect: Continue my project names the next step
-    kind: observe
-    evidence: j6 step 1
-    criteria: [AC-8]
+    do: Open a project, then close the app completely
+    screen: SCR-73
+    expect: The project is on screen before closing
+    kind: founder
+    evidence: project before closing
+    criteria: [J6]
   - n: 2
-    do: Tap Continue my project
+    do: Open the app again
     screen: SCR-05
-    expect: The project hub opens
-    kind: tap
-    target: Continue my project
-    evidence: j6 step 2
-    criteria: [AC-8]
-  - n: 3
-    do: Look at the hub
-    screen: SCR-73
-    expect: The latest object and next step are showing
+    expect: Home offers the same project first
     kind: observe
-    evidence: j6 step 3
-    criteria: [AC-8, AC-9]
-  - n: 4
-    do: Open one notification
+    evidence: continue on home
+    criteria: [J6]
+  - n: 3
+    do: Open it from Home
     screen: SCR-73
-    expect: It opens its own object in one tap
-    kind: tap
-    target: Notifications
-    evidence: j6 step 4
-    criteria: [AC-8, AC-7]
+    expect: The project opens in one tap
+    kind: observe
+    evidence: resumed
+    criteria: [J6]
+  - n: 4
+    do: Open the latest notice about the job
+    screen: SCR-07
+    expect: It opens the right thing
+    kind: observe
+    evidence: notice opens the job
+    criteria: [J6]
+  - n: 5
+    do: Open a notice about something that was removed
+    screen: SCR-72
+    expect: It says the thing is not available and offers a way back
+    kind: observe
+    evidence: removed thing
+    criteria: [J6]
