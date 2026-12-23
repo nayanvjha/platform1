@@ -43,6 +43,7 @@ import { t, type WsKey } from './workspace-copy';
 import {
   errorLine,
   shortDate,
+  reviewOf,
   versionKept,
   versionName,
   versionsNewestFirst,
@@ -120,11 +121,13 @@ export function VersionList({
               const keptWord =
                 kept === null ? null : kept ? t('ws.canvas.kept') : t('ws.canvas.not_kept');
               const staleAt = photoTools ? staleFrom(v) : null;
+              const held = reviewOf({ runs }, { versionId: v.id }) === 'held';
               const name = [
                 nameOf(v),
                 staleAt !== null ? t('ws.versions.stale', { n: staleAt }) : null,
                 keptWord,
                 current ? t('ws.versions.in_use') : null,
+                held ? t('ws.review.held') : null,
               ]
                 .filter(Boolean)
                 .join(', ');
@@ -137,8 +140,8 @@ export function VersionList({
                   // The short part of "Version 4: Japandi"; the whole name is in the line below. A
                   // member's own name keeps its colon.
                   title={nameOf(v).replace(/^(Version \d+):.*$/, '$1')}
-                  sub={current ? t('ws.versions.in_use') : null}
-                  fileId={v.file_id}
+                  sub={held ? t('ws.review.held') : current ? t('ws.versions.in_use') : null}
+                  fileId={held ? null : v.file_id}
                   selected={on}
                   dimmed={staleAt !== null}
                   checked={kept === true}
@@ -176,7 +179,7 @@ export function VersionList({
           name={nameOf(selected)}
           staleAt={photoTools ? staleFrom(selected) : null}
           inUse={selected.id === currentId}
-          use={use}
+          use={reviewOf({ runs }, { versionId: selected.id }) === 'held' ? undefined : use}
         />
       ) : null}
     </View>
