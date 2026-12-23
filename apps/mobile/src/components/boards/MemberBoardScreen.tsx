@@ -3,7 +3,7 @@ import { boardRoleAtLeast } from '@tatva/contracts';
 import { IdempotencyKeys, ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -23,6 +23,7 @@ import { TextField } from '../TextField';
 import { aspectOf, BoardItemTile } from './BoardItemTile';
 import { BoardComments, boardItemName } from './BoardComments';
 import { BoardPeople, PEOPLE } from './BoardPeople';
+import { BOARDS } from './copy';
 import { MEMBER_BOARD, activityLine } from './member-board-copy';
 
 type Tab = 'board' | 'comments' | 'recent' | 'people';
@@ -259,6 +260,11 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
     return a ? MEMBER_BOARD.addedBy(a.name) : null;
   };
 
+  /** The owner's own notes carry no "added by": to anyone else they are not "Your note". */
+  const noteCaptionFor = (itemId: string) =>
+    captionFor(itemId) ??
+    (role === 'owner' || load.kind !== 'ready' ? BOARDS.yourNote : BOARDS.ownerNote(load.owner));
+
   const masonry: MasonryItem[] = [...tiles, ...notes].map((item) => ({
     id: item.id,
     aspect: item.kind === 'note' ? 1 : aspectOf(item),
@@ -269,7 +275,7 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
           <BoardItemTile
             item={item}
             width={width}
-            noteCaption={captionFor(item.id) ?? undefined}
+            noteCaption={noteCaptionFor(item.id)}
             onMenu={by?.mine && canEdit ? () => void removeMine(item.id) : undefined}
           />
           {by && item.kind !== 'note' ? (
@@ -312,79 +318,79 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <AppBar variant="back" title={board?.name} />
-      {load.kind === 'loading' ? (
-        <View style={styles.pad} testID="member-board-loading">
-          <Skeleton preset="image" />
-          <Skeleton lines={3} />
-        </View>
-      ) : load.kind === 'failed' ? (
-        <View style={styles.pad}>
-          <ErrorState
-            title={MEMBER_BOARD.failedTitle}
-            message={MEMBER_BOARD.failedBody}
-            onRetry={reload}
-          />
-        </View>
-      ) : tab === 'board' ? (
-        masonry.length === 0 ? (
-          <View style={styles.pad}>
-            {header}
-            <Text variant="body">{MEMBER_BOARD.empty}</Text>
+      {/* As PushedScreen: Android draws edge to edge, so its keyboard would cover the comment box. */}
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
+        {load.kind === 'loading' ? (
+          <View style={styles.pad} testID="member-board-loading">
+            <Skeleton preset="image" />
+            <Skeleton lines={3} />
           </View>
-        ) : (
-          <MasonryGrid
-            items={masonry}
-            status="loaded"
-            listLabel={board?.name ?? ''}
-            header={<View style={styles.pad}>{header}</View>}
-          />
-        )
-      ) : (
-        <ScrollView
-          contentContainerStyle={styles.pad}
-          keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets
-        >
-          {header}
-          {tab === 'comments' ? (
-            <BoardComments
-              boardId={boardId}
-              items={items}
-              about={about}
-              onAbout={setAbout}
-              offline={offline}
-              onGone={() => setLoad({ kind: 'gone' })}
+        ) : load.kind === 'failed' ? (
+          <View style={styles.pad}>
+            <ErrorState
+              title={MEMBER_BOARD.failedTitle}
+              message={MEMBER_BOARD.failedBody}
+              onRetry={reload}
             />
-          ) : tab === 'recent' ? (
-            activity === 'failed' ? (
-              <Banner tone="danger" title={MEMBER_BOARD.recentFailed} />
-            ) : activity === null ? (
-              <Skeleton lines={3} />
-            ) : activity.data.length === 0 ? (
-              <Text variant="body" tone="secondary">
-                {MEMBER_BOARD.noRecent}
-              </Text>
-            ) : (
-              activity.data.map((a) => (
-                <ListRow
-                  key={a.id}
-                  title={activityLine(a)}
-                  supporting={formatDay(a.created_at)}
-                  testID={`member-board-activity-${a.id}`}
-                />
-              ))
-            )
+          </View>
+        ) : tab === 'board' ? (
+          masonry.length === 0 ? (
+            <View style={styles.pad}>
+              {header}
+              <Text variant="body">{MEMBER_BOARD.empty}</Text>
+            </View>
           ) : (
-            <BoardPeople boardId={boardId} offline={offline} />
-          )}
-        </ScrollView>
-      )}
+            <MasonryGrid
+              items={masonry}
+              status="loaded"
+              listLabel={board?.name ?? ''}
+              header={<View style={styles.pad}>{header}</View>}
+            />
+          )
+        ) : (
+          <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
+            {header}
+            {tab === 'comments' ? (
+              <BoardComments
+                boardId={boardId}
+                items={items}
+                about={about}
+                onAbout={setAbout}
+                offline={offline}
+                onGone={() => setLoad({ kind: 'gone' })}
+              />
+            ) : tab === 'recent' ? (
+              activity === 'failed' ? (
+                <Banner tone="danger" title={MEMBER_BOARD.recentFailed} />
+              ) : activity === null ? (
+                <Skeleton lines={3} />
+              ) : activity.data.length === 0 ? (
+                <Text variant="body" tone="secondary">
+                  {MEMBER_BOARD.noRecent}
+                </Text>
+              ) : (
+                activity.data.map((a) => (
+                  <ListRow
+                    key={a.id}
+                    title={activityLine(a)}
+                    supporting={formatDay(a.created_at)}
+                    testID={`member-board-activity-${a.id}`}
+                  />
+                ))
+              )
+            ) : (
+              <BoardPeople boardId={boardId} offline={offline} />
+            )}
+          </ScrollView>
+        )}
+      </KeyboardAvoidingView>
       {footer}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   safe: { flex: 1, backgroundColor: color.bgPage },
   pad: { paddingHorizontal: size.gutter, gap: space[16], paddingBottom: space[16] },
   header: { gap: space[12] },

@@ -276,7 +276,7 @@ describe('comments on a shared board (PT-05, "Can comment")', () => {
     fireEvent.changeText(screen.getByTestId('board-comment-box'), 'Some words');
     fireEvent.press(screen.getByTestId('board-comment-send'));
     await flush();
-    expect(screen.getByText(/Some of these words are not allowed/)).toBeTruthy();
+    expect(screen.getByText(/Take out the phone number or link/)).toBeTruthy();
     expect(screen.getByTestId('board-comment-box').props.value).toBe('Some words');
   });
 
@@ -383,5 +383,19 @@ describe('BoardPrivacyControl (PT-05)', () => {
       `/boards/${BOARD}/privacy`,
       expect.objectContaining({ method: 'PUT', body: { privacy: 'collaborative' } }),
     );
+  });
+
+  it('a note is "Your note" only to the person who wrote it', async () => {
+    route('viewer');
+    await show();
+    // One is Ravi's; the other has no "added by", so it is the owner's.
+    expect(screen.getByText('Added by Ravi Iyer')).toBeTruthy();
+    expect(screen.getByText("Asha Iyer's note")).toBeTruthy();
+    expect(screen.queryByText('Your note')).toBeNull();
+    screen.unmount();
+    route('owner');
+    await show();
+    expect(screen.getByText('Your note')).toBeTruthy();
+    expect(screen.queryByText("Asha Iyer's note")).toBeNull();
   });
 });

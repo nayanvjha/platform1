@@ -150,6 +150,8 @@ export function BoardDetailScreen({
   // MVP-T15: the board in a home project (behind the project spine).
   const features = useFeatures();
   const collab = featureOn(features, 'mvx_board_collab');
+  // PT-05: who added what, for the owner: a note someone else wrote is not "Your note".
+  const [addedBy, setAddedBy] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [privacy, setPrivacy] = useState<BoardPrivacy | null>(null);
   const spine = spineOn(features);
   // SMC-26: the links from this board to a project, a comparison and its suppliers.
@@ -249,6 +251,15 @@ export function BoardDetailScreen({
         },
       );
     } else setLikes(new Map());
+    if (collab)
+      boardsApi.addedBy(id).then(
+        (r) => {
+          if (mine === seq.current)
+            setAddedBy(new Map(r.items.filter((a) => !a.mine).map((a) => [a.item_id, a.name])));
+        },
+        // Names are extra: without them the board still reads.
+        () => undefined,
+      );
     // PT-05, owner only: with people invited or a live link, "Private" would be untrue.
     if (collab)
       boardsApi.privacy(id).then(
@@ -397,10 +408,15 @@ export function BoardDetailScreen({
     );
   };
 
+  const noteCaption = (itemId: string) => {
+    const by = addedBy.get(itemId);
+    return by ? BOARDS.ownerNote(by) : BOARDS.yourNote;
+  };
+
   /** The tile menu's title names the item (tatva-boards "B-02 / Tile overflow"). */
   const itemTitle = (item: BoardItem): string =>
     item.kind === 'note'
-      ? BOARDS.yourNote
+      ? noteCaption(item.id)
       : item.kind === 'colour_swatch' && item.swatch
         ? item.swatch.name
         : item.snapshot.title || BOARDS.itemActions;
@@ -728,6 +744,7 @@ export function BoardDetailScreen({
         item={item}
         width={width}
         onOpen={item.idea ? () => openItem(item) : undefined}
+        noteCaption={noteCaption(item.id)}
         note={notes.get(item.id) ?? null}
         liked={likes.get(item.id) ?? []}
         madeWithAi={board?.tag === 'made_with_ai'}
