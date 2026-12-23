@@ -135,6 +135,26 @@ describe('HZ-03 professional claims', () => {
     expect(kept!.n).toBe(0);
   });
 
+  it('tells the professional once per decision, without the claim or the reason (NTF-64)', async () => {
+    const notices = () => h.db.sql<{ title: string; body: string | null; link: string }[]>`
+      SELECT title, body, deep_link AS link FROM notifications
+       WHERE user_id = ${pro.userId} AND event_code = 'NTF-64' ORDER BY created_at`;
+    const before = await notices();
+    expect(before.map((n) => n.title)).toEqual([
+      'We checked a claim on your profile and verified it.',
+      'We could not verify a claim on your profile. Open your claims to see why.',
+    ]);
+    expect(before.every((n) => n.link === '/pro/claims' && n.body === null)).toBe(true);
+    // The same outcome again, with the reason corrected, is not a new notice.
+    const gst = await claim('gstin');
+    await decide(gst.id, {
+      decision: 'rejected',
+      reason_code: 'gstin_not_active',
+      value_seen: gst.value,
+    }).expect(200);
+    expect(await notices()).toHaveLength(2);
+  });
+
   it('a changed verified value goes back to submitted (FR-7); resubmitting a rejected one too', async () => {
     await put({ kind: 'coa', value: 'CA/2020/54321' }).expect(200);
     const changed = await claim('coa');

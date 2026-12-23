@@ -210,6 +210,9 @@ describe('push deep links (D-P11-14)', () => {
     expect(m.routeForLink('/admin/verifications/1')).toBeNull();
     // PT-10: NTF-66 is never pushed; its in-app row opens the decisions list.
     expect(m.routeForLink('/account/decisions')).toBe('/account/decisions');
+    // HZ-03: NTF-64 is never pushed; its in-app row opens the claims.
+    expect(m.routeForLink('/pro/claims')).toBe('/pro/claims');
+    expect(m.isPushCode('NTF-64')).toBe(false);
     // BF-151: a home plan opens the read-only viewer; the sheet flag is not a push link.
     expect(m.routeForLink(`/plans/${id}`)).toBe('/plans/[id]');
     expect(m.routeForLink(`/plans/${id}/edit`)).toBeNull();

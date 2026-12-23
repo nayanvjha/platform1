@@ -362,6 +362,8 @@ export const PUSH_LINK_ROUTES = [
   '/messages/[id]',
   '/pro/portfolio/[projectId]',
   '/pro/verification',
+  // HZ-03: NTF-64 (in-app only) opens the professional's claims.
+  '/pro/claims',
   '/app/update',
   '/notifications',
   // P14 account standing (11 NTF-34 `/account`, NTF-35 `/suspended`, NTF-36 `/home`; NTF-54 and

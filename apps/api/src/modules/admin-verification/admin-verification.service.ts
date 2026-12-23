@@ -21,6 +21,8 @@ import {
   ntf10Verified,
   ntf11NeedsMore,
   ntf12Rejected,
+  ntf64ClaimDecided,
+  ntf64DedupeKey,
   ntf49ChangeApproved,
   ntf50ChangeNotApproved,
   verificationDecisionDedupeKey,
@@ -674,6 +676,20 @@ export class AdminVerificationService {
         before: { state: claim.state },
         after: { state: row!.state, reason_code: row!.reasonCode },
       });
+      // One notice per decision; staff correcting a reason on the same outcome is not a new one.
+      if (body.decision !== 'needs_more' && claim.state !== row!.state) {
+        const [p] = await tx
+          .select({ userId: schema.professionals.userId })
+          .from(schema.professionals)
+          .where(eq(schema.professionals.id, c.professionalId));
+        if (p)
+          await this.notifications.emit(tx, {
+            userId: p.userId,
+            copy: ntf64ClaimDecided(body.decision),
+            entity: { type: 'professional_claim', id: claim.id },
+            dedupeKey: ntf64DedupeKey(claim.id, now),
+          });
+      }
       return claimView(row!);
     });
   }
