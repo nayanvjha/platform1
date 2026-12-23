@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CloseThenGateLinks, GateLinksProvider } from '../review/GateRefusal';
 import { DrawingIssues } from './DrawingIssues';
 
 /** Scenario 2 W1.09: the issued drawings list says revision, purpose, state and what replaced it. */
@@ -117,5 +118,31 @@ describe('DrawingIssues (W1.09)', () => {
     expect(box?.textContent).toContain('Bedroom is not closed by walls.');
     expect(box?.textContent).toContain('And 2 more.');
     expect(box?.textContent).toContain('do not cover structure, plumbing or electrical');
+  });
+
+  it('PS-05: over the editor a blocker leads to its element, and Open Checks to the list', async () => {
+    refuse = true;
+    const went: string[] = [];
+    act(() =>
+      root.render(
+        <GateLinksProvider
+          value={{ show: (ids) => went.push(ids.join()), checks: () => went.push('checks') }}
+        >
+          <CloseThenGateLinks onClose={() => went.push('closed')}>
+            <DrawingIssues accountPlanId={PLAN} />
+          </CloseThenGateLinks>
+        </GateLinksProvider>,
+      ),
+    );
+    await wait();
+    act(() => (document.querySelector('form') as HTMLFormElement).requestSubmit());
+    await wait();
+    const buttons = [...document.querySelectorAll('[data-testid="gate-refusal"] button')];
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      'Bedroom is not closed by walls.',
+      'Open Checks',
+    ]);
+    for (const b of buttons) act(() => (b as HTMLButtonElement).click());
+    expect(went).toEqual(['closed', 'r1', 'closed', 'checks']);
   });
 });

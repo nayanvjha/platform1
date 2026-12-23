@@ -1,4 +1,5 @@
 import type { PlanFinding, PlanScene, PlanStatusStep } from '@tatva/contracts';
+import { planGate } from './approval-gate';
 import { analysePlan, type PlanAnalysis } from './analyse';
 import { columnOpeningClashes } from './columns';
 import { compareIds } from './robust';
@@ -677,7 +678,8 @@ export function statusLadder(
       reason: !hasGeometry
         ? 'Draw some walls first.'
         : errors
-          ? `${errors} error${errors === 1 ? '' : 's'} to fix in Checks.`
+          ? // PS-05 (FR-9): the first blocker is named, in the order the approval gate lists them.
+            `${errors} error${errors === 1 ? '' : 's'} to fix in Checks: ${planGate(findings).blockers[0]!.rule_id}.`
           : 'Checks ran on this version with no errors.',
     },
     {

@@ -239,7 +239,7 @@ describe('ConversationSheet (BF-151 items 4 to 8, 11)', () => {
     // No preview, no save, no undo on the phone.
     expect(screen.queryByText(/^(Apply|Undo|Save|Preview)/)).toBeNull();
     // PS-02: the sheet reads the app's switch list once; the question itself goes nowhere.
-    expect(mockRequest.mock.calls.map(([path]) => path as string)).toEqual(['/app/features']);
+    expect(mockRequest.mock.calls.map(([path]) => path)).toEqual(['/app/features']);
   });
 
   it('offers example buttons when it cannot read a sentence, and a tap asks that example', () => {

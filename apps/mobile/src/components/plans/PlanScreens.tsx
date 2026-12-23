@@ -127,11 +127,9 @@ const PLAN_PAGE_MODES = PROJECT_MODES.filter((m) => m.key !== 'rooms');
 
 type Tab = 'plan' | 'rooms' | 'iso' | 'checks' | 'estimate' | 'spatial';
 
-/** What a link may open the plan on: the estimate, listed by trade, room or material (007). */
-export interface PlanStart {
-  tab: 'estimate';
-  by: EstimateGroup;
-}
+/** What a link may open the plan on: the estimate by trade, room or material (007), or the checks
+ * (PS-05, from "Fix these first"). */
+export type PlanStart = { tab: 'estimate'; by: EstimateGroup } | { tab: 'checks' };
 
 /** DS-041 items 5 to 13 and BF-151 section 7: the read-only viewer and the conversation sheet. */
 export function PlanViewerScreen({
@@ -448,7 +446,11 @@ function PlanViewer({
       ) : null}
       {tab === 'checks' ? <PlanChecks plan={plan} findings={detail.findings} /> : null}
       {tab === 'estimate' ? (
-        <PlanEstimate plan={plan} version={detail.current_version} by={start?.by} />
+        <PlanEstimate
+          plan={plan}
+          version={detail.current_version}
+          by={start?.tab === 'estimate' ? start.by : undefined}
+        />
       ) : null}
       {tab === 'spatial' ? <SpatialPanel planId={detail.id} /> : null}
       {/* W3.02: the specification lines and their physical samples (hidden screen answers 404). */}

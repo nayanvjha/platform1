@@ -1445,9 +1445,10 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
     expect(n!.n).toBe(298);
   });
 
-  it('PS-02: a plan never scaled cannot fill a quote; scaled, or with the gate off, it can', async () => {
-    const startedAt = new Date().toISOString();
+  it('AC-04, PS-02: the homeowner cannot fill; a plan never scaled cannot fill or refresh a quote; scaled, or with the gate off, it can', async () => {
+    // One plan for both checks: the server also limits how many plans a member makes in an hour.
     const { id, planId } = await linked(true);
+    expect((await fillPlan(id, {}, ho.token)).status).toBe(403);
     const gate = (on: boolean) =>
       setting('features.flags', {
         overrides: { spatial_capture: true, mvx_plan_scale_gate: on },
@@ -1471,6 +1472,16 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
       expect(boq.rooms[0]).toMatchObject({ status: 'failed', lines: [] });
       expect(boq.rooms[0]!.reason).toBe(BOQ_NOT_SCALED_REASON);
 
+      // Off: exactly as before. On again: the drafted lines are not refreshed from it either.
+      await gate(false);
+      expect(FillFromPlanResult.parse((await fillPlan(id).expect(200)).body).added).toBeGreaterThan(
+        0,
+      );
+      await gate(true);
+      const recalc = () =>
+        call('post', `/projects/${id}/estimates/draft/recalculate-from-plan`, pro.token, {});
+      expect(err(await recalc().expect(409)).details).toEqual({ reason: 'plan_not_scaled' });
+
       const plan = PlanDetail.parse((await call('get', `/plans/${planId}`, ho.token)).body);
       const scaled = applyPlanCommands(plan.scene as PlanScene, [
         { type: 'calibrate_underlay', factor: 1.1 },
@@ -1479,27 +1490,10 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
         scene: scaled,
         base_version: plan.current_version,
       }).expect(200);
-      expect(FillFromPlanResult.parse((await fillPlan(id).expect(200)).body).added).toBeGreaterThan(
-        0,
-      );
-
-      await gate(false);
-      const off = await linked(true);
-      expect(
-        FillFromPlanResult.parse((await fillPlan(off.id).expect(200)).body).added,
-      ).toBeGreaterThan(0);
+      await recalc().expect(200);
     } finally {
       await setting('features.flags', flagsBefore?.value ?? { overrides: {} });
-      // A member keeps at most 20 plans: hand these two back for the tests that follow.
-      await h.db.sql`UPDATE home_plans SET deleted_at = now()
-        WHERE owner_user_id = ${ho.userId} AND created_at >= ${startedAt}::timestamptz`;
     }
-  });
-
-  it('AC-04: the homeowner cannot fill', async () => {
-    const { id } = await linked();
-    const res = await fillPlan(id, {}, ho.token);
-    expect([403]).toContain(res.status);
   });
 
   it('AC-05: a published card with band low prices matching lines at its low rate', async () => {

@@ -12,7 +12,8 @@ import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { ApiError, NetworkError } from '@/lib/api';
-import { PLAN_GATE_COPY, planGateRefusalOf } from '@tatva/contracts';
+import { planGateRefusalOf, type PlanGateRefusal } from '@tatva/contracts';
+import { GateNotice } from '@/components/plans/GateNotice';
 import { issueBody, planDrawingsApi, type IssuePaper } from '@/lib/plan-drawings';
 import { space } from '@/theme';
 import { PLAN_EDIT } from './copy';
@@ -23,15 +24,6 @@ const NOTE_MAX = 200;
 /** The words for a refused or failed issue: the server's own reason where it gives one. */
 export function issueProblem(e: unknown): string {
   if (e instanceof NetworkError) return PLAN_EDIT.offlineTryAgain;
-  // PS-05: the approval gate refused a construction issue; say what to fix, in the findings' words.
-  const gate = e instanceof ApiError ? planGateRefusalOf(e.details) : null;
-  if (gate)
-    return [
-      `${PLAN_GATE_COPY.title}. ${PLAN_GATE_COPY.intro(gate.version)}`,
-      ...gate.blockers.slice(0, 5).map((b) => b.message),
-      ...(gate.more > 0 ? [PLAN_GATE_COPY.more(gate.more)] : []),
-      PLAN_GATE_COPY.next,
-    ].join('\n');
   if (e instanceof ApiError && e.code === 'ISSUE_PURPOSE_NOT_ALLOWED')
     return PLAN_EDIT.issueConstruction;
   if (e instanceof ApiError && e.code === 'PROJECT_ARCHIVED') return PLAN_EDIT.issueArchived;
@@ -61,14 +53,19 @@ export function IssueSheet({
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<PlanGateRefusal | null>(null);
 
   const send = async () => {
     setBusy(true);
     setProblem(null);
+    setRefusal(null);
     try {
       onIssued(await planDrawingsApi.issue(planId, issueBody(purpose, paper, note)));
     } catch (e) {
-      setProblem(issueProblem(e));
+      // PS-05: a refused version says what to fix and leads to it.
+      const gate = e instanceof ApiError ? planGateRefusalOf(e.details) : null;
+      setRefusal(gate);
+      setProblem(gate ? null : issueProblem(e));
       setBusy(false);
     }
   };
@@ -127,6 +124,7 @@ export function IssueSheet({
           maxLength={NOTE_MAX}
           testID="issue-note"
         />
+        {refusal ? <GateNotice refusal={refusal} planId={planId} onLeave={onClose} /> : null}
         {problem ? <Banner tone="danger" title={problem} /> : null}
       </View>
     </BottomSheet>

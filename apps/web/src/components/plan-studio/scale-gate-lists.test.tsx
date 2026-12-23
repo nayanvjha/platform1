@@ -106,9 +106,7 @@ describe('an unscaled plan in the web lists (PS-02)', () => {
     };
     const rooms = (s: ReturnType<typeof packSummary>) =>
       s.sections.flatMap((x) => x.lines).filter((l) => l.text.startsWith('Room 1, '));
-    expect(rooms(packSummary({ ...input, scaleGate: true }))[0]!.text).toContain(
-      NOT_SCALED_WORDS,
-    );
+    expect(rooms(packSummary({ ...input, scaleGate: true }))[0]!.text).toContain(NOT_SCALED_WORDS);
     expect(rooms(packSummary(input as never))[0]!.text).toMatch(SIZE);
   });
 });

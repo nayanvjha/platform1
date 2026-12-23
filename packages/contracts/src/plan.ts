@@ -2003,6 +2003,7 @@ export const PLAN_GATE_COPY = {
   intro: (v: number) => `Version ${v} has an error, so it cannot move forward yet.`,
   more: (n: number) => `And ${n} more.`,
   next: 'Open Checks in the Plan Studio, fix it, save, then try again.',
+  openChecks: 'Open Checks',
   scope: PLAN_NOT_CHECKED,
 } as const;
 

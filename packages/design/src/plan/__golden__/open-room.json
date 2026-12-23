@@ -36,7 +36,7 @@
   },
   {
    "reached": false,
-   "reason": "1 error to fix in Checks.",
+   "reason": "1 error to fix in Checks: PL-GEO-01.",
    "step": "rule_checked"
   },
   {

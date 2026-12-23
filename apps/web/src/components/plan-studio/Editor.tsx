@@ -207,6 +207,7 @@ import type { ProjectMenuEntry } from './ProjectMenu';
 import { REQUIREMENT_CHIP, requirementListHref } from './requirement-chip';
 import { CommentsPanel, COMMENT_COPY, useCommentCount } from './share/CommentsPanel';
 import { ShareDialog } from './share/ShareDialog';
+import { GateLinksProvider } from './review/GateRefusal';
 import { AskReviewDialog, OpenRequests, ReviewLine, useReviews } from './review/ReviewPieces';
 import { ReportDialog } from './review/ReportDialog';
 import { SitePanel } from './review/SitePanel';
@@ -2228,9 +2229,7 @@ export function Editor({
             `You picked two points ${len(calib ? Math.hypot(calib.b.x - calib.a.x, calib.b.y - calib.a.y) : 0, units)} apart at the current scale. What is the real length between them, as printed on the plan?`
           )}
         </p>
-        {spatial.scaleGate === true ? (
-          <p className={styles.caption}>{CALIB_BASIS}</p>
-        ) : null}
+        {spatial.scaleGate === true ? <p className={styles.caption}>{CALIB_BASIS}</p> : null}
         <form
           className={styles.field}
           onSubmit={(e) => {
@@ -2664,12 +2663,33 @@ export function Editor({
   // `display: contents`, so it adds no box.
   // AHS-P05.8: the dialogs (export, saved versions, shortcuts) sit outside the hidden 2D layout
   // while the workspace shows, so Export and Saved versions open from 3D too. One copy each.
+  /** PS-05: a refused step over the editor leads to its element, or to the Checks list. */
+  const openChecks = () => {
+    setReviewOpen(false);
+    setShareOpen(false);
+    setLeftTab('checks');
+  };
   const allDialogs = (
-    <>
+    <GateLinksProvider
+      value={{
+        show: (ids) => {
+          const level = doc.levels.find(
+            (l) => selectionFromIds(focusLevel(doc, l.id), ids).items.length > 0,
+          )?.id;
+          if (level && level !== activeLevel) goToLevel(level);
+          const sel = selectionFromIds(multi && level ? focusLevel(doc, level) : plan, ids);
+          openChecks();
+          // The refused version may be older than the plan on screen: then the list says it all.
+          if (sel.items.length) setSelection(sel);
+          setView('2d');
+        },
+        checks: openChecks,
+      }}
+    >
       {dialogs}
       {account.dialogs}
       {shareDialogs}
-    </>
+    </GateLinksProvider>
   );
   const dialogsIn2d = shellOn ? null : allDialogs;
   const keep2d = (layout: ReactNode) =>

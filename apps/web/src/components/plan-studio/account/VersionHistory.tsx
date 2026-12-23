@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { Modal } from '../Modal';
 import { SpecificationPanel } from './SpecificationPanel';
+import { CloseThenGateLinks } from '../review/GateRefusal';
 import { DrawingIssues } from './DrawingIssues';
 import styles from '../studio.module.css';
 
@@ -349,7 +350,11 @@ export function VersionHistory({
         <button type="button" className={styles.btn} onClick={close}>
           {VERSION_COPY.close}
         </button>
-        {simple ? null : <DrawingIssues accountPlanId={accountPlanId} />}
+        {simple ? null : (
+          <CloseThenGateLinks onClose={close}>
+            <DrawingIssues accountPlanId={accountPlanId} />
+          </CloseThenGateLinks>
+        )}
         {simple ? null : <SpecificationPanel accountPlanId={accountPlanId} />}
       </div>
     </Modal>
