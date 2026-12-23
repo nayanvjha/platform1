@@ -299,6 +299,9 @@ export const FeatureFlagId = z.enum([
   'mvx_moodboard_cutout',
   // AI-12 (TATVA-MVP-EXPERIENCE).
   'mvx_ai_save_share',
+  'mvx_ai_project_records',
+  'mvx_ai_object_edit',
+  'mvx_ai_references',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -2210,6 +2213,39 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['ai_workspace'],
     testingDefault: false,
     note: 'AI-12 part 1: one Save and share sheet on the phone results screen (Keep, Add to a project, Share a link or send, Download), each row saying what happens and what the receiver sees, under the one label "Tatva AI concept, not measured. Not to scale." from packages/contracts/src/ai-label.ts. Each row calls the existing action (keep, project attach, redesign_share, redesign_export), so those switches still decide what is offered. POST /rooms/versions/{versionId}/shares/revoke-all (stop every link of a version) is an additive route and needs no switch. No model call, no spend, no legal gate. Concept-to-project record kind and the label on export files wait for INT-02. Off everywhere (seed 311) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_ai_project_records',
+    title: 'Tatva AI results as project records',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_project_records')],
+    requires: ['project_spine'],
+    testingDefault: false,
+    note: 'INT-02: "Use in my project" on a kept Tatva AI picture, on the phone and the web, makes a record on the home project for a room (project_ai_selections), the hub section "From Tatva AI" lists them, and the Project Brain names the chosen one per room as a generated fact. One chosen picture per room; the one before stays as a concept. A choice is never an approval. Household only, never the professional role. A picture being checked or held is refused. AI-12 saves to a project through the same records while this is on. No model call, no spend, no legal gate. Migration 0395, seed 485 (off) until the phone walk passes.',
+  },
+  {
+    id: 'mvx_ai_object_edit',
+    title: 'Tatva AI: Edit one object',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_object_edit')],
+    requires: ['ai_workspace', 'ai_workspace_edits'],
+    testingDefault: false,
+    note: 'AI-05: tap one thing in a picture, then Remove, Replace, Change its material or Change its colour. The result is a preview that the member applies or discards; a locked part is refused before anything is used; twenty edits in a row ask for a new start. Runs only on the existing room_edit capability, so its own switch and caps still decide whether any model is called: this switch opens no spend by itself. Seed 486 (off) until the phone walk passes and D-MVX-01 is recorded.',
+  },
+  {
+    id: 'mvx_ai_references',
+    title: 'Tatva AI: References and moodboards',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_references')],
+    requires: ['ai_workspace', 'ai_workspace_references'],
+    testingDefault: false,
+    note: "AI-07: a reference picture chosen from the member's own photos, their moodboards or a saved idea they may use, with a plain line saying what will be taken from it that they can edit, one picture per part and two for style, and a design started from a moodboard. An idea whose owner has not allowed it is refused. Reading a picture stays the existing reference_analysis capability with its own switch and caps: this switch opens no spend by itself. Seed 487 (off) until the phone walk passes and D-MVX-01 is recorded.",
   },
 ];
 

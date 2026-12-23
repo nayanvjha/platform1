@@ -706,4 +706,19 @@ export const SETTING = {
   },
   /** AI-12: the Save and share step on the phone (seed 311). */
   mvxAiSaveShareFeatures: { key: 'features.mvx_ai_save_share', schema: FeatureSwitchSetting },
+  /** Tatva AI results as project records (seed 485). */
+  mvxAiProjectRecordsFeatures: {
+    key: 'features.mvx_ai_project_records',
+    schema: FeatureSwitchSetting,
+  },
+  /** Tatva AI: Edit one object (seed 486). */
+  mvxAiObjectEditFeatures: {
+    key: 'features.mvx_ai_object_edit',
+    schema: FeatureSwitchSetting,
+  },
+  /** Tatva AI: References and moodboards (seed 487). */
+  mvxAiReferencesFeatures: {
+    key: 'features.mvx_ai_references',
+    schema: FeatureSwitchSetting,
+  },
 } as const;

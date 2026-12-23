@@ -308,6 +308,8 @@ describe('migrations', () => {
       // AI-09: products shown for a concept, a picture sent to a maker, the notify choice.
       '0370',
       '0371',
+      // INT-02: Tatva AI pictures and products chosen for a home project.
+      '0395',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

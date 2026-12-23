@@ -2515,7 +2515,27 @@ export const shopPreferences = pgTable('shop_preferences', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+/** 0395 (INT-02): Tatva AI pictures and products chosen for a home project. */
+export const INT_02_SELECTION_TABLES = ['project_ai_selections'] as const;
+
+export const projectAiSelections = pgTable('project_ai_selections', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  homeProjectId: uuid('home_project_id').notNull(),
+  assetId: uuid('asset_id').notNull(),
+  roomKey: text('room_key'),
+  roomName: text('room_name').notNull(),
+  role: text('role').notNull(),
+  sourceRunId: uuid('source_run_id'),
+  labelKey: text('label_key'),
+  note: text('note'),
+  noteBy: uuid('note_by'),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  removedAt: tstz('removed_at'),
+});
+
 export const ALL_TABLES = [
+  ...INT_02_SELECTION_TABLES,
   ...AI_09_SHOP_TABLES,
   ...PT_10_RIGHTS_TABLES,
   ...M1_TABLES,
