@@ -58,6 +58,12 @@ export const ReportTarget = z.enum([
    * reports only raise severity and staff decide in Reviews.
    */
   'review',
+  /**
+   * PT-09 (0399): a question on a photo (the asker is the subject) and the professional's answer to it
+   * (the professional is the subject), both by the question's id. Held at the threshold, as a message.
+   */
+  'photo_question',
+  'photo_answer',
 ]);
 export type ReportTarget = z.infer<typeof ReportTarget>;
 

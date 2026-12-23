@@ -547,7 +547,10 @@ export type ReportTargetType =
   /** Scenario 2 W4.01: a job; never hidden (D-PR-18), the other person may be warned or suspended. */
   | 'project'
   /** HZ-05: a review; never hidden from here, staff decide it in Reviews (SCR-82). */
-  | 'review';
+  | 'review'
+  /** PT-09: a question on a photo and its answer; each is hidden on its own. */
+  | 'photo_question'
+  | 'photo_answer';
 export type DecisionAction = 'dismiss' | 'hide' | 'warn' | 'suspend';
 
 /** The reason level each decision needs (08 §4.6.4). */
@@ -566,6 +569,8 @@ const HIDEABLE: ReadonlySet<ReportTargetType> = new Set([
   'board',
   'ai_output',
   'library_design',
+  'photo_question',
+  'photo_answer',
 ]);
 
 /**

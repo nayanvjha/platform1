@@ -29,7 +29,10 @@ export type ReportTarget =
    */
   | 'project'
   /** HZ-05 (0275): a review; never auto-held by reports, staff decide it in Reviews. */
-  | 'review';
+  | 'review'
+  /** PT-09 (0399): a question on a photo, and the answer to it; held at the threshold, as a message. */
+  | 'photo_question'
+  | 'photo_answer';
 export type ReportReason =
   | 'spam'
   | 'abuse'
@@ -92,6 +95,10 @@ export function reportTitle(target: ReportTarget, first: string): string {
       return 'Report this job';
     case 'review':
       return 'Report this review';
+    case 'photo_question':
+      return 'Report this question';
+    case 'photo_answer':
+      return 'Report this answer';
   }
 }
 

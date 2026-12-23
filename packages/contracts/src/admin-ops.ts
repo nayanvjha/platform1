@@ -557,6 +557,32 @@ export const AdminReportTarget = z.discriminatedUnion('type', [
       status: z.string(),
     })
     .strict(),
+  /**
+   * PT-09: a question on a photo, or the answer to it. Staff see both texts, because one is read in the
+   * light of the other; the decision applies to the reported one only.
+   */
+  z
+    .object({
+      type: z.literal('photo_question'),
+      question_id: id,
+      project_title: z.string(),
+      question: z.string(),
+      answer: z.string().nullable(),
+      status: z.string(),
+      held: z.boolean(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('photo_answer'),
+      question_id: id,
+      project_title: z.string(),
+      question: z.string(),
+      answer: z.string().nullable(),
+      status: z.string(),
+      held: z.boolean(),
+    })
+    .strict(),
 ]);
 export type AdminReportTarget = z.infer<typeof AdminReportTarget>;
 
