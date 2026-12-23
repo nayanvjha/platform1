@@ -1,4 +1,9 @@
-import type { ProjectActivityGroup, ProjectActivityItem, ProjectEventKind } from '@tatva/contracts';
+import {
+  JOB_START_WORDS,
+  type ProjectActivityGroup,
+  type ProjectActivityItem,
+  type ProjectEventKind,
+} from '@tatva/contracts';
 import type { IconName } from '@tatva/icons/native';
 import { firstOf, shortDay } from '@/lib/project-record';
 
@@ -136,6 +141,8 @@ const WHAT: Record<ProjectEventKind, (i: ProjectActivityItem) => string> = {
 
 /** The row's sentence: "Ankit sent a new estimate, version 2". */
 export function activityText(item: ProjectActivityItem, jobs = false): string {
+  // INT-06: the weekly line, counted from the job's records. Nobody wrote it.
+  if (item.summary) return `${JOB_START_WORDS.weeklySource}: ${item.summary}`;
   // Only the fixed words change: a milestone or snag title a person typed is left as it is.
   const own = item.kind === 'project_cancelled' || item.kind === 'project_closed';
   const word = (text: string) =>

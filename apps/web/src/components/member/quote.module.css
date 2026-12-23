@@ -1,0 +1,375 @@
+/* INT-05 to INT-07: the quote, the comparison, the job hub, the journey and the Brain panel.
+   Semantic tokens only. */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-24);
+  min-width: 0;
+}
+
+.tight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  min-width: 0;
+}
+
+.tight p,
+.stack p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--tv-text-secondary);
+}
+
+.small {
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+}
+
+.figure {
+  font-family: var(--tv-type-title-2-family);
+  font-size: var(--tv-type-title-2-size);
+  line-height: var(--tv-type-title-2-line);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wide tables scroll inside their own box, never the page. */
+.scroll {
+  overflow-x: auto;
+}
+
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare th,
+.compare td {
+  padding: var(--tv-space-12);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+
+.compare td > span {
+  display: block;
+}
+
+.options {
+  display: grid;
+  gap: var(--tv-space-12);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.option {
+  display: flex;
+  gap: var(--tv-space-12);
+  align-items: flex-start;
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-12) var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-default);
+  border-radius: var(--tv-radius-ctl);
+}
+
+.option input,
+.check input {
+  accent-color: var(--tv-action-primary-bg);
+}
+
+.options > legend,
+.group > legend {
+  padding: 0;
+  margin-bottom: var(--tv-space-8);
+}
+
+.option:has(input:checked) {
+  border-color: var(--tv-border-strong);
+  background: var(--tv-bg-subtle);
+}
+
+.option:has(input:focus-visible) {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+@media (min-width: 768px) {
+  .options {
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    grid-auto-flow: column;
+  }
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-8) var(--tv-space-16);
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-8) 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+
+/* The job hub: the milestones on the left, the one chosen on the right. */
+.hub {
+  display: grid;
+  gap: var(--tv-space-24);
+}
+
+@media (min-width: 1024px) {
+  .hub {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  width: 100%;
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-12);
+  border: 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: none;
+  color: var(--tv-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick[aria-pressed='true'] {
+  background: var(--tv-bg-subtle);
+}
+
+.pick:focus-visible,
+.source:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.photos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--tv-radius-img);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+}
+
+.field input,
+.field textarea,
+.field select {
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+}
+
+/* The seven steps: a list on a phone, one row from a tablet up. */
+.steps {
+  display: grid;
+  gap: 0 var(--tv-space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  min-width: 0;
+  min-height: 3.5rem;
+  padding: var(--tv-space-12) 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-default);
+}
+
+.step[aria-current='step'] {
+  border-top: var(--tv-border-width-indicator) solid var(--tv-action-primary-bg);
+}
+
+.step > a,
+.step > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+@media (min-width: 1024px) {
+  .steps {
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+
+/* The Brain: a panel on the right from 1024 pixels, a full tab below that. */
+.withPanel {
+  display: grid;
+  gap: var(--tv-space-32);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-16);
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .withPanel {
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
+    align-items: start;
+  }
+
+  .panel {
+    padding-left: var(--tv-space-24);
+    border-left: var(--tv-border-width-hairline) solid var(--tv-border-default);
+  }
+}
+
+/* Below 1024 pixels an open Brain takes the place of the page's columns. */
+@media (max-width: 1023px) {
+  .withPanel > :first-child {
+    display: none;
+  }
+}
+
+.conflict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+  padding: var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-strong);
+  border-radius: var(--tv-radius-ctl);
+}
+
+.pair {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+
+@media (min-width: 560px) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-8) 0;
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-4) var(--tv-space-12);
+}
+
+.source {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
+}
+
+.evidence {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-bg-subtle);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+
+/* The builder: one grid of fields per line, so it reads as a table on a wide page and as stacked
+   fields on a phone. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cells {
+  display: grid;
+  gap: var(--tv-space-12);
+  align-items: start;
+}
+
+@media (min-width: 768px) {
+  .cells {
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  }
+}
+
+.line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  padding-top: var(--tv-space-12);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.check {
+  display: flex;
+  gap: var(--tv-space-8);
+  align-items: center;
+  min-height: var(--tv-target-min);
+}

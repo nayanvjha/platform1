@@ -1777,6 +1777,14 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
                   ]),
                 )
               : {}),
+            // INT-05 to INT-07: STUB_QUOTES=on (quote-to-job.spec.ts only).
+            ...(process.env.STUB_QUOTES === 'on'
+              ? Object.fromEntries(
+                  ['quotation_studio', 'mvx_quote_compare', 'mvx_job_start', 'mvx_brain_panel'].map(
+                    (k) => [k, { state: 'on', missing: [] }],
+                  ),
+                )
+              : {}),
             // SMC-26: STUB_JOURNEY=on (project-journey.spec.ts only).
             ...(process.env.STUB_JOURNEY === 'on'
               ? Object.fromEntries(
@@ -3757,6 +3765,21 @@ createServer((req, res) => {
         },
       });
     req.url = req.url.slice('/e3d'.length);
+  }
+  // PS-06: the upload-to-project server (port 3012) reads this API under `/ps06`: the upload
+  // switch, the member shell and project hub it opens from, and the 3D editor.
+  if (req.url?.startsWith('/ps06/')) {
+    if (req.url.split('?')[0] === '/ps06/api/v1/app/features')
+      return json(res, 200, {
+        flags: {
+          ...EC_FEATURES.flags,
+          mvx_plan_upload_in_project: { state: 'on', missing: [] },
+          web_member_shell: { state: 'on', missing: [] },
+          project_spine: { state: 'on', missing: [] },
+          editor_3d: { state: 'on', missing: [] },
+        },
+      });
+    req.url = req.url.slice('/ps06'.length);
   }
   // G-03: a test tells the stub how one share token answers (share-links.spec.ts).
   if (req.method === 'POST' && req.url === '/__e2e/shares') {

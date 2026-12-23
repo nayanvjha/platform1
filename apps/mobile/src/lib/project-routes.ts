@@ -22,6 +22,10 @@ function qs(query?: Query): string {
 export const projectHref = (id: string, query?: Query): `/home-projects/${string}` =>
   `/home-projects/${enc(id)}${qs(query)}`;
 
+/** The quotes of a Project beside each other; `jobId` starts with one chosen. */
+export const quotesHref = (id: string, jobId?: string): `/home-projects/quotes/${string}` =>
+  `/home-projects/quotes/${enc(id)}${qs({ job: jobId })}`;
+
 /** What happened on a Project; `name` titles the screen before the Project loads. */
 export const projectActivityHref = (
   id: string,

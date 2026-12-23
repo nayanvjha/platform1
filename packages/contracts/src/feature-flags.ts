@@ -301,6 +301,12 @@ export const FeatureFlagId = z.enum([
   'mvx_moodboard_cutout',
   // PS-04 (TATVA-MVP-EXPERIENCE).
   'mvx_plan_export_hash',
+  // PS-03 (TATVA-MVP-EXPERIENCE).
+  'mvx_plan_site_inside_face',
+  // INT-05, INT-06, INT-07 (TATVA-MVP-EXPERIENCE).
+  'mvx_quote_compare',
+  'mvx_job_start',
+  'mvx_brain_panel',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -2223,6 +2229,50 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['plan_generation'],
     testingDefault: false,
     note: 'PS-04: each export (GLB, IFC, DXF) carries the geometry hash of the plan version it was made from (GLB asset.extras, IFC header description, DXF group-999 comment) and the 3D model download answers it in the X-Tatva-Geometry-Hash header; the export dialog says "Matches the plan on screen" or "Made from an earlier version". Metadata only: no geometry changes. No legal gate. Off everywhere (seed 330) until the export walk passes.',
+  },
+  {
+    id: 'mvx_plan_site_inside_face',
+    title: 'Inside-face site readings and owner corrections',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_plan_site_inside_face')],
+    requires: ['plan_site_visit'],
+    testingDefault: false,
+    note: 'PS-03: a site visit reading carries its basis (inside face or centre to centre) and, for inside face, the room it was read from (site_measurements.basis and room_id, 0230); an inside-face reading is compared with the inside-face length of that wall in that room, so a correct tape reading is no longer marked wrong by half the end walls; submit still stamps only in-tolerance walls site_verified. POST /site-visits/{id}/corrections/preview (visitor or owner, read only) lists one proposal per out-of-tolerance reading (move one side of a rectangular room, redraw, or measure again); POST /plans/{id}/site-corrections/apply (plan owner only, confirm required, 409 PLAN_SITE_VERSION_STALE when the plan moved on) writes one new version, never stamping a wall site_verified. New response keys go only to clients that list site_basis in x-tatva-client-features. A legal gate applies through plan_site_visit (counsel reads the wording), so it is never switched on for customers before that. Off everywhere (seed 280).',
+  },
+  {
+    id: 'mvx_quote_compare',
+    title: 'Compare quotes',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_quote_compare')],
+    requires: ['quotation_studio'],
+    testingDefault: false,
+    note: 'INT-05: a homeowner sets up to three quotes of their own jobs in one project side by side: total, GST, discount, validity, fee options and room totals, with the difference worked out by the server ("Rs 41,000 lower"). Never names a best one. Off everywhere (seed 475) until the phone walk passes. No legal gate of its own.',
+  },
+  {
+    id: 'mvx_job_start',
+    title: 'Your job has started',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_job_start')],
+    requires: ['project_management'],
+    testingDefault: false,
+    note: 'INT-06: after a homeowner accepts, the Job started screen with four first actions read from records (GET /projects/{id}/start-checklist, POST .../dismiss), the web job hub, and one line of activity per running job every Monday 09:00 IST counted from milestones and issues. No model, no payment. Off everywhere (seed 476) until the phone walk passes. No legal gate.',
+  },
+  {
+    id: 'mvx_brain_panel',
+    title: 'Project journey and what the project knows',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_brain_panel')],
+    requires: ['project_spine'],
+    testingDefault: false,
+    note: 'INT-07: the seven-step journey (GET /home-projects/{id}/journey, skip and unskip) and the panel of project facts, each with its source and evidence (GET /home-projects/{id}/brain-panel). A quote more than 20% above the budget band asks the owner to decide; nothing decides for them. Off, the hub keeps its present journey card and Brain sheet. Off everywhere (seed 477) until the phone walk passes. No legal gate.',
   },
 ];
 

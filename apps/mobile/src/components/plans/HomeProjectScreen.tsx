@@ -8,6 +8,8 @@ import {
   type HomeProjectJob,
   type HomeProjectPerson,
   type HomeProjectStep,
+  JOURNEY_WORDS,
+  type ProjectRef,
   type ProjectStatus,
   stagesOf,
 } from '@tatva/contracts';
@@ -24,6 +26,7 @@ import { usePhonePlanEdit } from '@/lib/plans';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { featureOn, useFeatures } from '@/lib/features';
 import { projectContextOn, useProjectContext } from '@/lib/project-context';
+import { refHref } from '@/lib/quotes';
 import { SPINE_COPY, spineApi, spineOn } from '@/lib/project-spine';
 import { color, size, space } from '@/theme';
 import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
@@ -51,6 +54,9 @@ import { brainApi, ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
 import { ProjectRooms, ViewOnlyStrip } from '../projects/ProjectRooms';
 import { ProjectNext } from '../projects/ProjectNext';
+import { useProjectJourney } from '../projects/use-journey';
+import { BrainPanelScreen } from '../projects/BrainPanelScreen';
+import { JourneyStepper } from '../projects/JourneyStepper';
 import { ProjectStages } from '../projects/ProjectStages';
 import { ProjectStart } from '../projects/ProjectStart';
 import {
@@ -79,8 +85,12 @@ export const homeProjectApi = {
       screenId: 'EC-J-06',
     }),
   /** W0.03: the project with its brief, readable by every member. */
-  detail: (id: string) =>
-    api.request(`/home-projects/${enc(id)}`, { schema: HomeProjectDetail, screenId: 'EC-J-06' }),
+  /** `labels` (PS-06): each plan's output level in words, for the plan card. */
+  detail: (id: string, labels = false) =>
+    api.request(`/home-projects/${enc(id)}${labels ? '?include=plan_label' : ''}`, {
+      schema: HomeProjectDetail,
+      screenId: 'EC-J-06',
+    }),
   /** W0.04: the project's Approvals history, newest first. */
   approvals: (id: string) =>
     api.request(`/home-projects/${enc(id)}/approvals`, {
@@ -400,7 +410,13 @@ export function HomeProjectScreen({
   const phoneEdit = usePhonePlanEdit();
   const people = useLoad(() => homeProjectApi.people(id), `hp-people:${id}`);
   const steps = useLoad(() => homeProjectApi.steps(id), `hp-steps:${id}`);
-  const detail = useLoad(() => homeProjectApi.detail(id), `hp-detail:${id}`);
+  const features = useFeatures();
+  // PS-06: the plan card's label is asked for only while the upload switch is on.
+  const labels = featureOn(features, 'mvx_plan_upload_in_project');
+  const detail = useLoad(
+    () => homeProjectApi.detail(id, labels),
+    `hp-detail:${id}${labels ? ':labels' : ''}`,
+  );
   const jobs = useLoad(() => homeProjectApi.jobs(id), `hp-jobs:${id}`);
   const approvals = useLoad(() => homeProjectApi.approvals(id), `hp-approvals:${id}`);
   const [title, setTitle] = useState('');
@@ -431,7 +447,6 @@ export function HomeProjectScreen({
     setOpenedAt(open.at);
     if (open.mode === 'brief' || open.mode === 'rooms' || open.mode === 'brain') setMode(open.mode);
   }
-  const features = useFeatures();
   const spine = spineOn(features);
   // INT-01: the answers kept with a request, so the hub never says a budget is missing when it is not.
   const kept = useProjectContext(projectContextOn(features) ? id : null);
@@ -464,6 +479,9 @@ export function HomeProjectScreen({
     detail.data?.archived === false &&
     (myRole === 'owner' || myRole === 'editor');
   const next = useHomeNextStep(id, nextOn);
+  // INT-07: the seven steps and the full-screen Brain, instead of the short stage row and the sheet.
+  const journeyOn = featureOn(features, 'mvx_brain_panel');
+  const journey = useProjectJourney(id, journeyOn);
   // Back from a plan, a board, a job or an approval made from here: the overview says so.
   useReloadOnReturn(() => {
     for (const part of [
@@ -481,6 +499,7 @@ export function HomeProjectScreen({
     ])
       part.reload();
     if (nextOn) next.retry();
+    journey.reload();
   });
   const saved = boards.saved;
   const boardIds = saved?.map((b) => b.id) ?? null;
@@ -636,6 +655,24 @@ export function HomeProjectScreen({
     );
   }
 
+  const openRef = (ref: ProjectRef) => {
+    const to = refHref(ref, id);
+    if (to) return router.push(to);
+    setMode('brief');
+  };
+  if (mode === 'brain' && journeyOn) {
+    return (
+      <BrainPanelScreen
+        projectId={id}
+        name={projectName}
+        footer={modeBar}
+        onBack={() => setMode(null)}
+        onOpen={openRef}
+        onBrief={owner ? () => setMode('brief') : undefined}
+      />
+    );
+  }
+
   if (mode === 'brief') {
     // A board taken off the project while its tab was open: back to what was asked for.
     const tab = briefTab === 'board' && !saved?.length ? 'asked' : briefTab;
@@ -688,6 +725,14 @@ export function HomeProjectScreen({
       </PushedScreen>
     );
   }
+
+  const nextCard = nextOn ? (
+    <ProjectNext
+      load={next.load}
+      onBrief={() => setMode('brief')}
+      onNotNow={(step) => void next.dismiss(step)}
+    />
+  ) : null;
 
   const peopleBlock = people.data ? (
     <View style={styles.part} testID="project-people">
@@ -791,6 +836,7 @@ export function HomeProjectScreen({
       </BottomSheet>
       {detail.data?.archived ? <Banner tone="neutral" title={HUB.archived} /> : null}
       {notice ? <Banner tone="neutral" title={notice} /> : null}
+      {journey.failed ? <Banner tone="danger" title={JOURNEY_WORDS.saveFailed} /> : null}
       {/* 014: someone else's project says so first. */}
       {viewOnly ? <ViewOnlyStrip ownerName={ownerName} testID="project-view-only" /> : null}
       {/* P2.3 (027): the Project Brain opens as a sheet over this overview. */}
@@ -813,16 +859,21 @@ export function HomeProjectScreen({
           activeAt={card.data?.last_activity_at ?? detail.data.updated_at}
           cover={card.data?.cover_file_id ? <ProjectCover id={id} hasCover token={token} /> : null}
           name={detail.data.name}
-          stages={stages.length ? <ProjectStages steps={stages} testID="hub-stages" /> : null}
-          next={
-            nextOn ? (
-              <ProjectNext
-                load={next.load}
-                onBrief={() => setMode('brief')}
-                onNotNow={(step) => void next.dismiss(step)}
+          stages={
+            journey.data ? (
+              <JourneyStepper
+                stages={journey.data.stages}
+                canSkip={journey.data.can_skip && !offline}
+                busy={journey.busy}
+                next={nextCard}
+                onOpen={openRef}
+                onMark={(s, needed) => void journey.mark(s.key, needed)}
               />
+            ) : stages.length ? (
+              <ProjectStages steps={stages} testID="hub-stages" />
             ) : null
           }
+          next={journey.data?.stages.some((s) => s.state === 'current') ? null : nextCard}
           onRooms={() => setMode('rooms')}
           onBudget={() => {
             setMode('brief');

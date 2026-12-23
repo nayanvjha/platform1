@@ -3,6 +3,7 @@ import {
   Estimate,
   EstimateDiff,
   EstimateList,
+  needsFeeOption,
   Project,
   ProjectList,
   QUOTATION_UNIT_LABEL,
@@ -96,17 +97,21 @@ export const projectRecordApi = {
       schema: EstimateDiff,
       screenId: RECORD_SCREEN.changes,
     }),
-  accept: (id: string, v: number, totalPaise: number, screenId: string) =>
+  accept: (id: string, v: number, totalPaise: number, screenId: string, feeOptionId?: string) =>
     api.request(`/projects/${enc(id)}/estimates/${v}/accept`, {
       method: 'POST',
-      body: { version: v, total_paise: totalPaise },
+      body: {
+        version: v,
+        total_paise: totalPaise,
+        ...(feeOptionId ? { fee_option_id: feeOptionId } : {}),
+      },
       schema: Project,
       screenId,
     }),
-  decline: (id: string, v: number, totalPaise: number) =>
+  decline: (id: string, v: number, totalPaise: number, reason?: string) =>
     api.request(`/projects/${enc(id)}/estimates/${v}/decline`, {
       method: 'POST',
-      body: { version: v, total_paise: totalPaise },
+      body: { version: v, total_paise: totalPaise, ...(reason ? { reason } : {}) },
       schema: Project,
       screenId: RECORD_SCREEN.estimate,
     }),
@@ -192,6 +197,8 @@ export type RecordProblem =
   | { kind: 'state'; reason: string }
   | { kind: 'incomplete'; reason: 'empty' | 'unpriced' | 'change_reason'; lineNos: number[] }
   | { kind: 'rate_limited' }
+  /** INT-06: the quote has fee options and none was chosen. */
+  | { kind: 'fee_option' }
   | { kind: 'failed' };
 
 export function recordProblemOf(err: unknown): RecordProblem {
@@ -217,6 +224,8 @@ export function recordProblemOf(err: unknown): RecordProblem {
     }
     case 'RATE_LIMITED':
       return { kind: 'rate_limited' };
+    case 'VALIDATION_FAILED':
+      return needsFeeOption(d) ? { kind: 'fee_option' } : { kind: 'failed' };
     default:
       return { kind: 'failed' };
   }

@@ -28,10 +28,12 @@ import {
   type JobQuoteCompare,
   type EstimateExport,
   type QuoteDocument,
+  type QuoteDraft,
   type QuoteIndicated,
   type QuoteProfile,
   type QuoteShareCreated,
   type QuoteShareList,
+  type ProQuoteList,
   type RateLibrary,
   type RateNodeCreated,
 } from '@tatva/contracts';
@@ -85,6 +87,14 @@ export class QuotationStudioController {
     @Body(new ZodPipe(QuoteProfilePut)) body: QuoteProfilePut,
   ): Promise<QuoteProfile> {
     return this.library.putProfile(actor, body);
+  }
+
+  /** INT-05 FR-5: the professional's own quotes, newest first. */
+  @Get('pro/quotes')
+  @WebSession()
+  @Access(PROFESSIONAL)
+  myQuotes(@CurrentUser() actor: UserActor): Promise<ProQuoteList> {
+    return this.quotes.myQuotes(actor);
   }
 
   @Get('pro/rate-library')
@@ -167,6 +177,14 @@ export class QuotationStudioController {
     @Body(new ZodPipe(PricedDraftBody)) body: PricedDraftBody,
   ): Promise<QuoteDocument> {
     return this.quotes.putPricedDraft(actor, id, body);
+  }
+
+  /** INT-05 FR-3: the draft as the builder edits it. Reading makes no draft. */
+  @Get('projects/:id/estimates/draft/priced')
+  @WebSession()
+  @Access(PROFESSIONAL)
+  readDraft(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<QuoteDraft> {
+    return this.quotes.readDraft(actor, id);
   }
 
   @Post('projects/:id/estimates/draft/add-library-items')

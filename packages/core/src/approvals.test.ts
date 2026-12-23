@@ -41,6 +41,27 @@ describe('snapshot builders', () => {
     expect(a).toMatchObject({ kind: 'estimate', version: 2, total_paise: 120000, design: null });
   });
 
+  it('names the option agreed, and without one is byte for byte what it was', () => {
+    const base = {
+      job_id: 'a',
+      version: 1,
+      total_paise: 9_000_000,
+      design_project_id: null,
+      design_version: null,
+      board_id: null,
+    };
+    const before =
+      '{"board_id":null,"design":null,"job_id":"a","kind":"estimate","total_paise":9000000,"version":1}';
+    expect(canonicalJson(estimateSnapshot(base))).toBe(before);
+    expect(canonicalJson(estimateSnapshot({ ...base, fee_option: null }))).toBe(before);
+    expect(
+      estimateSnapshot({ ...base, fee_option: { id: 'B', quote_total_paise: 14_632_000 } }),
+    ).toMatchObject({
+      total_paise: 9_000_000,
+      fee_option: { id: 'b', quote_total_paise: 14_632_000 },
+    });
+  });
+
   it('carries no timestamps, so a backfilled snapshot equals a live one', () => {
     const s = redesignSnapshot({
       design_project_id: 'b',

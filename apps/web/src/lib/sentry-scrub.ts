@@ -39,6 +39,9 @@ export interface ScrubbableEvent {
 const TOKEN_PREFIXES = [
   '/shared/room/',
   '/shared/design/',
+  // INT-05: quote links, page and API.
+  '/shared/quote/',
+  '/api/v1/quote-links/',
   '/studio/plan/shared/',
   // HZ-05: review links (32 characters, under the free-text token length below), page and API.
   '/reviews/',

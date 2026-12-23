@@ -47,7 +47,9 @@ import { PlanIso } from './PlanIso';
 import { PlanLabel } from './PlanLabel';
 import { Plan3DViewer } from './Plan3DViewer';
 import { PlanView2D } from './PlanView2D';
+import { isUploadedPlan, PROJECT_PLAN_COPY, ProjectPlanPanel } from './ProjectPlanChip';
 import { RoomList } from './RoomList';
+import { SiteCorrectionsBanner } from './SiteCorrectionsBanner';
 import { usePlanProject } from './use-plan-project';
 
 /** The web address of the Plan Studio, from the app's own site setting; null when it is not set. */
@@ -300,6 +302,9 @@ function PlanViewer({
   const paused = useIsOffline() || stale;
   // The editor opens from the plan itself too, not only from a project's Rooms (P4.1, AHS-P08.2).
   const mayEdit = usePhonePlanEdit() && (detail.my_role === 'owner' || detail.my_role === 'editor');
+  // PS-06 (`mvx_plan_upload_in_project`): an uploaded plan carries its project chip, scale line,
+  // versions, Share and "Open on a computer"; upload and scale are done on a computer.
+  const uploadPanel = featureOn(features, 'mvx_plan_upload_in_project') && isUploadedPlan(plan);
   return (
     <PushedScreen
       title={detail.title}
@@ -363,9 +368,19 @@ function PlanViewer({
         tone="secondary"
         accessibilityLabel={`${detail.title}. ${STEP_WORDS[detail.status]}`}
       >
-        {STEP_WORDS[detail.status]}.{mayEdit || paused ? '' : ` ${PLAN_APP.viewOnly}.`}
+        {STEP_WORDS[detail.status]}.
+        {mayEdit || paused
+          ? ''
+          : ` ${uploadPanel ? PROJECT_PLAN_COPY.uploadedViewOnly : PLAN_APP.viewOnly}.`}
       </Text>
       <PlanLabel detail={detail} />
+      {uploadPanel ? (
+        <ProjectPlanPanel
+          detail={detail}
+          project={project ? { id: project.modes.projectId, name: project.name } : null}
+          offline={paused}
+        />
+      ) : null}
       {paused ? (
         <>
           <OwnsOfflineNotice />
@@ -376,6 +391,14 @@ function PlanViewer({
             message={PLAN_APP.offlineBody}
           />
         </>
+      ) : null}
+      {/* PS-03: the owner applies site visit corrections (hidden while switched off). */}
+      {detail.my_role === 'owner' && featureOn(features, 'mvx_plan_site_inside_face') ? (
+        <SiteCorrectionsBanner
+          planId={detail.id}
+          paused={paused}
+          onApplied={() => void plansApi.get(detail.id).then(onSaved, () => undefined)}
+        />
       ) : null}
       <View style={styles.actions}>
         {mayEdit ? (

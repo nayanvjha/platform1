@@ -30,7 +30,7 @@ export class NextStepService {
   async read(actor: UserActor, id: string): Promise<HomeNextStepResponse> {
     if (!(await this.features.isOn('mvx_home_next_step'))) throw new ApiError('FEATURE_OFF');
     await projectAccess(this.handle.db, actor.userId, id, 'view');
-    return { step: chooseNextStep(await this.facts(actor, id), await this.hidden(actor, id)) };
+    return { step: await this.choose(actor, id) };
   }
 
   async dismiss(
@@ -46,7 +46,12 @@ export class NextStepService {
               now() + make_interval(hours => ${HOME_NEXT_STEP_DISMISS_HOURS}))
       ON CONFLICT (home_project_id, user_id, step_id)
       DO UPDATE SET until = EXCLUDED.until`);
-    return { step: chooseNextStep(await this.facts(actor, id), await this.hidden(actor, id)) };
+    return { step: await this.choose(actor, id) };
+  }
+
+  /** The card's step for a reader already let in (INT-07 shows the same one on the journey). */
+  async choose(actor: UserActor, id: string): Promise<HomeNextStepResponse['step']> {
+    return chooseNextStep(await this.facts(actor, id), await this.hidden(actor, id));
   }
 
   private async hidden(actor: UserActor, id: string): Promise<Set<string>> {

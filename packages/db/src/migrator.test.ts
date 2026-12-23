@@ -245,6 +245,8 @@ describe('migrations', () => {
       '0220',
       '0227',
       '0228',
+      // PS-03: a site reading's basis and room.
+      '0230',
       // UX-04: the Home next-step card's "Not now" (0240 to 0244 are reserved for the UX stream).
       '0240',
       // MB-09: moodboard export footer.
@@ -308,6 +310,8 @@ describe('migrations', () => {
       // AI-09: products shown for a concept, a picture sent to a maker, the notify choice.
       '0370',
       '0371',
+      // INT-05, INT-06, INT-07: job start, decline reason, journey skips, budget answers.
+      '0385',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

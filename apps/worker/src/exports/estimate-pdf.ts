@@ -1,5 +1,11 @@
 import fontkit from '@pdf-lib/fontkit';
-import type { QuoteDocument } from '@tatva/contracts';
+import {
+  QUOTE_WORDS,
+  quoteUnstagedLine,
+  stageAmountsFor,
+  stagesOpen,
+  type QuoteDocument,
+} from '@tatva/contracts';
 import {
   hasDevanagari,
   installFontkitShim,
@@ -312,12 +318,20 @@ export async function renderEstimatePdf(
   }
   if (doc.milestones.length) {
     heading('Stages');
-    for (const m of doc.milestones)
+    const chosen = doc.chosen_fee_option_id ?? null;
+    const open = stagesOpen(doc, chosen);
+    const option = doc.fee_options.find((f) => f.fee_option_id === chosen);
+    if (open) text(QUOTE_WORDS.amountsDepend);
+    else if (option) text(QUOTE_WORDS.milestonesFor(option.title));
+    const amounts = stageAmountsFor(doc, chosen);
+    for (const [i, m] of doc.milestones.entries())
       total(
         m.title,
-        m.amount.display,
-        m.percent === undefined ? [] : [`${m.percent}% of the total`],
+        amounts[i]!,
+        m.percent === undefined || open ? [] : [`${m.percent}% of the total`],
       );
+    const rest = quoteUnstagedLine(doc, chosen);
+    if (rest) text(rest);
   }
   const terms = [doc.payment_terms, doc.terms, doc.payment_instructions].filter(Boolean);
   if (terms.length) {

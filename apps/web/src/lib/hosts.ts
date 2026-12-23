@@ -63,6 +63,8 @@ export const TOKEN_PATH_PREFIXES = [
   '/shared/design/',
   // G-15: a canvas shared as a view or comment link (`GET /shared/canvas/:token`).
   '/shared/canvas/',
+  // INT-05: a quote opened from the link its professional sent (`GET /quote-links/:token`).
+  '/shared/quote/',
   // HZ-05: a professional's one-time review link.
   '/reviews/',
 ] as const;

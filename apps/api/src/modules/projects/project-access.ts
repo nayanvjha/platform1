@@ -113,6 +113,12 @@ export const PROJECT_ROUTE_NEEDS: Record<
   // SMC-26: the counts behind the journey card, for every member.
   'GET /home-projects/:id/progress': 'view',
   'GET /home-projects/:id/people': 'view',
+  // INT-07: the journey and the Brain panel, for every member; each reader gets their own share.
+  'GET /home-projects/:id/journey': 'view',
+  'POST /home-projects/:id/journey/stages/:key/skip': 'edit',
+  'POST /home-projects/:id/journey/stages/:key/unskip': 'edit',
+  'GET /home-projects/:id/brain-panel': 'view',
+  'POST /home-projects/:id/brain-panel/resolve': 'owner',
   // UX-06: the caller's own notes on the boards linked to the project.
   'GET /home-projects/:id/saved-notes': 'view',
   // The next step, and the requirements with their confirmations: every member; the service

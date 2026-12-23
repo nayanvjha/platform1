@@ -14,6 +14,9 @@ import { ProjectContextController } from './project-context.controller';
 import { ProjectContextService } from './project-context.service';
 import { NextStepController } from './next-step.controller';
 import { NextStepService } from './next-step.service';
+import { BrainPanelService } from './brain-panel.service';
+import { ProjectJourneyController } from './project-journey.controller';
+import { ProjectJourneyService } from './project-journey.service';
 import { ProjectProgressService } from './project-progress.service';
 
 /** BF-081 running DS-009: home projects, the list above plans (`PlansModule` imports it). */
@@ -23,6 +26,7 @@ import { ProjectProgressService } from './project-progress.service';
     HomeProjectsController,
     NextStepController,
     ProjectContextController,
+    ProjectJourneyController,
     ProjectRequirementsController,
   ],
   providers: [
@@ -36,6 +40,8 @@ import { ProjectProgressService } from './project-progress.service';
     HomeProjectActivityService,
     ProjectProgressService,
     NextStepService,
+    ProjectJourneyService,
+    BrainPanelService,
   ],
   exports: [HomeProjectsService],
 })

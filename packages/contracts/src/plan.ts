@@ -2011,6 +2011,17 @@ export const PLAN_GATE_COPY = {
 
 export const PlanList = z.object({ items: z.array(PlanSummary) }).strict();
 
+/** PS-06 (FR-8): how long a deleted plan can be restored. */
+export const PLAN_TRASH_DAYS = 30;
+/** PS-06 (`mvx_plan_upload_in_project`): `GET /plans/trash?project_id=`, the owner's deleted plans. */
+export const PlanTrashItem = PlanSummary.extend({
+  deleted_at: isoInstant,
+  restore_until: isoInstant,
+}).strict();
+export type PlanTrashItem = z.infer<typeof PlanTrashItem>;
+export const PlanTrashList = z.object({ items: z.array(PlanTrashItem) }).strict();
+export type PlanTrashList = z.infer<typeof PlanTrashList>;
+
 /** BF-081 / DS-009 (0.95.0): `GET /plans?project_id=` lists one home project's plans. */
 export const PlanListQuery = z.object({ project_id: z.uuid().optional() }).strict();
 export type PlanListQuery = z.infer<typeof PlanListQuery>;

@@ -674,6 +674,12 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`UPDATE home_project_steps SET done_by = NULL WHERE done_by = ${userId}`;
   // BF-081 / DS-009: then the person's home projects (plans point at them with RESTRICT).
   await tx`DELETE FROM home_projects WHERE owner_user_id = ${userId}`;
+  // INT-07 (0385): stages they marked "Not needed" on someone else's project.
+  await tx`DELETE FROM home_project_stage_skips WHERE user_id = ${userId}`;
+  // INT-05 (0385): why they declined a quote, in their own words. The declined version stays.
+  await tx`
+    UPDATE project_estimates SET decline_reason = NULL
+     WHERE decline_reason IS NOT NULL AND decided_by_user_id = ${userId}`;
   // TB-11 (D-TB-112): the person's professional documents go, drafts and sent ones. A `document` card
   // they sent is a message and stays with the conversation under the KEEP rule, with its frozen snapshot.
   await tx`DELETE FROM pro_documents WHERE author_user_id = ${userId}`;

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { QuoteDocument } from '@tatva/contracts';
+import { formatInr, QuoteDocument } from '@tatva/contracts';
 import { connectAs, createTempDatabase } from '@tatva/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import sharp from 'sharp';
@@ -189,6 +189,52 @@ describe('estimate-export', () => {
       expect(r.texts.some((t) => t.startsWith(`${n}. रसोई की अलमारी 12.5 sq ft`))).toBe(true);
     expect(r.texts).toContain('Advance ₹2,360.00');
     expect(r.texts).toContain('40% of the total');
+  });
+
+  it('prints percentages until an option is chosen, then the amounts of that option', async () => {
+    const a = randomUUID();
+    const b = randomUUID();
+    const option = (fee_option_id: string, title: string, stages: number[], sum: number) => ({
+      fee_option_id,
+      title,
+      scope: '',
+      deliverables: '',
+      exclusions: '',
+      fee: money(sum, `F${sum}`),
+      tax: nil,
+      total: money(sum, `T${sum}`),
+      stages: stages.map((n) => money(n, `S${n}`)),
+    });
+    const quote = {
+      ...doc,
+      fee_options: [option(a, 'Lite', [40, 60], 100), option(b, 'Full', [80, 120], 100_200)],
+      milestones: [
+        { title: 'Start', amount: money(94_400, 'Q1'), percent: 40 },
+        { title: 'Finish', amount: money(141_600, 'Q2'), percent: 60 },
+      ],
+    };
+    const lines = async (over: object) =>
+      (await renderEstimatePdf(QuoteDocument.parse({ ...quote, ...over }), estimateFonts())).texts;
+    const settled = /\b(Q1|Q2|S\d+)\b/;
+
+    const open = await lines({});
+    expect(open).toContain('Amounts depend on the option you choose');
+    expect(open).toEqual(expect.arrayContaining(['Start 40%', 'Finish 60%']));
+    expect(open.filter((t) => settled.test(t))).toEqual([]);
+    // A document kept before options carried their own stages is still never printed as settled.
+    const older = quote.fee_options.map(({ stages: _stages, ...o }) => o);
+    expect((await lines({ fee_options: older })).filter((t) => settled.test(t))).toEqual([]);
+
+    const chosen = await lines({ status: 'accepted', chosen_fee_option_id: b });
+    expect(chosen).toEqual(
+      expect.arrayContaining([
+        'Amounts for Full',
+        'Start S80',
+        'Finish S120',
+        `${formatInr(100_000)} is not in any stage yet.`,
+      ]),
+    );
+    expect(chosen).not.toContain('Amounts depend on the option you choose');
   });
 
   it('marks a request it cannot draw as failed and keeps no document', async () => {

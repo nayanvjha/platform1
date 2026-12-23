@@ -50,6 +50,14 @@ export const CreateSiteVisit = z
   .strict();
 export type CreateSiteVisit = z.infer<typeof CreateSiteVisit>;
 
+/**
+ * PS-03 (FR-1): what a site reading was measured between. `inside_face`: from the inside face of
+ * the wall to the inside face of the wall at the other end, in one named room. `centre_line_legacy`:
+ * node to node (every reading an older app sent). A reading with no basis is a legacy reading.
+ */
+export const SiteReadingBasis = z.enum(['inside_face', 'centre_line_legacy']);
+export type SiteReadingBasis = z.infer<typeof SiteReadingBasis>;
+
 export const SiteWallDifference = z
   .object({
     wall_id: z.string(),
@@ -59,6 +67,13 @@ export const SiteWallDifference = z
     difference_mm: z.number().int(),
     within_tolerance: z.boolean(),
     photos: z.number().int().min(0),
+    /**
+     * PS-03: present only when `features.mvx_plan_site_inside_face` is on and the client lists
+     * `site_basis` in `x-tatva-client-features` (older builds parse this object strictly). With an
+     * inside-face basis, `drawn_mm` is the inside-face length of the wall in `room_id`.
+     */
+    basis: SiteReadingBasis.optional(),
+    room_id: z.string().optional(),
   })
   .strict();
 export type SiteWallDifference = z.infer<typeof SiteWallDifference>;
@@ -98,8 +113,23 @@ export const SiteMeasurement = z
     measured_mm: z.number().int().min(1).max(SITE_MEASURED_MAX_MM),
     note: z.string().trim().min(1).max(300).nullable().optional(),
     photo_file_ids: z.array(z.uuid()).max(10),
+    /**
+     * PS-03 (FR-1, FR-9): sent by a client only when the visit detail says
+     * `measurement_basis_supported`; returned only when stored (older builds parse strictly).
+     * Absent means centre to centre. `inside_face` needs `room_id`, a closed room the wall bounds.
+     */
+    basis: SiteReadingBasis.optional(),
+    room_id: z.string().min(1).max(80).optional(),
   })
-  .strict();
+  .strict()
+  .refine((m) => m.basis !== 'inside_face' || m.room_id !== undefined, {
+    message: 'An inside-face reading names its room.',
+    path: ['room_id'],
+  })
+  .refine((m) => m.room_id === undefined || m.basis === 'inside_face', {
+    message: 'Only an inside-face reading names a room.',
+    path: ['room_id'],
+  });
 export type SiteMeasurement = z.infer<typeof SiteMeasurement>;
 
 export const PutSiteMeasurements = z
@@ -117,6 +147,17 @@ export const SiteVisitWall = z
     level_name: z.string(),
     rooms: z.array(z.string()),
     drawn_mm: z.number().int(),
+    /**
+     * PS-03 (FR-3, FR-8): the closed rooms the wall bounds, each with the wall's inside-face length
+     * on that side (the room chips), and whether the wall is open (on no closed room: measure centre
+     * to centre or skip). Present under the same rule as `SiteWallDifference.basis`.
+     */
+    room_options: z
+      .array(
+        z.object({ room_id: z.string(), name: z.string(), inside_mm: z.number().int() }).strict(),
+      )
+      .optional(),
+    open_wall: z.boolean().optional(),
   })
   .strict();
 export type SiteVisitWall = z.infer<typeof SiteVisitWall>;
@@ -135,6 +176,11 @@ export const SiteVisitDetail = z
         photos_max_per_wall: z.number().int(),
       })
       .strict(),
+    /**
+     * PS-03 (FR-9): `true` when this server stores a reading's basis and room; a client sends
+     * `basis` and `room_id` only then. Present under the same rule as `SiteWallDifference.basis`.
+     */
+    measurement_basis_supported: z.literal(true).optional(),
   })
   .strict();
 export type SiteVisitDetail = z.infer<typeof SiteVisitDetail>;
@@ -158,6 +204,81 @@ export const SiteVisitSubmitted = z
   })
   .strict();
 export type SiteVisitSubmitted = z.infer<typeof SiteVisitSubmitted>;
+
+/** PS-03 (FR-7): what the plan owner reads and confirms before a site correction is applied. */
+export const SITE_CORRECTION_OWNER_WARNING =
+  'This changes the plan. A review or approval of the earlier version will not carry over.';
+
+/** PS-03 (FR-4): one proposal per out-of-tolerance inside-face reading, worked out by the server. */
+export const SiteCorrectionProposal = z
+  .object({
+    /** Stable: `<wall id>@<room id>`. */
+    id: z.string(),
+    wall_id: z.string(),
+    room_id: z.string(),
+    room_name: z.string(),
+    measured_inside_mm: z.number().int(),
+    drawn_inside_mm: z.number().int(),
+    implied_centre_mm: z.number().int(),
+    /** Measured minus drawn (negative when the room is smaller on site). */
+    delta_mm: z.number().int(),
+    outcome: z.enum(['apply_side_move', 'needs_redraw', 'ambiguous']),
+    /** Only for `apply_side_move`: the room side that moves, as the plan's `move_room_side`. */
+    move: z
+      .object({
+        side: z.enum(['north', 'east', 'south', 'west']),
+        delta_mm: z.number().int(),
+      })
+      .strict()
+      .nullable(),
+    /** The words for the person, for example "Move the east side of Bedroom 6 mm out". */
+    words: z.string(),
+    reason: z.string(),
+  })
+  .strict();
+export type SiteCorrectionProposal = z.infer<typeof SiteCorrectionProposal>;
+
+export const SiteCorrectionPreview = z
+  .object({
+    visit_id: z.uuid(),
+    plan_id: z.uuid(),
+    /** The version the visit measured (proposals are worked out on its geometry). */
+    measured_version: z.number().int().min(1),
+    /** The version the visit's submit wrote; apply needs it to still be the current version. */
+    result_version: z.number().int().min(1),
+    current_version: z.number().int().min(1),
+    /** The plan moved on since the visit: apply would answer 409 `PLAN_SITE_VERSION_STALE`. */
+    stale: z.boolean(),
+    /** Only the plan owner may apply (FR-6). */
+    can_apply: z.boolean(),
+    owner_warning: z.literal(SITE_CORRECTION_OWNER_WARNING),
+    proposals: z.array(SiteCorrectionProposal),
+  })
+  .strict();
+export type SiteCorrectionPreview = z.infer<typeof SiteCorrectionPreview>;
+
+export const ApplySiteCorrections = z
+  .object({
+    visit_id: z.uuid(),
+    proposal_ids: z.array(z.string().min(1).max(170)).min(1).max(50),
+    /** FR-7: the owner read `SITE_CORRECTION_OWNER_WARNING` and confirmed. */
+    confirm: z.literal(true),
+  })
+  .strict()
+  .refine((b) => new Set(b.proposal_ids).size === b.proposal_ids.length, {
+    message: 'Each proposal once.',
+  });
+export type ApplySiteCorrections = z.infer<typeof ApplySiteCorrections>;
+
+export const SiteCorrectionsApplied = z
+  .object({
+    plan_id: z.uuid(),
+    version: z.number().int().min(1),
+    applied: z.array(z.string()),
+    note: z.string(),
+  })
+  .strict();
+export type SiteCorrectionsApplied = z.infer<typeof SiteCorrectionsApplied>;
 
 export const SiteVisitListQuery = z.object({ status: SiteVisitStatus.optional() }).strict();
 export type SiteVisitListQuery = z.infer<typeof SiteVisitListQuery>;

@@ -39,6 +39,10 @@ export const SHELL = localised({
         title: 'Plan my home or upload a plan',
         body: 'Rooms, floors and a layout for your plot.',
       },
+      uploadPlan: {
+        title: 'Upload a plan',
+        body: 'Bring a plan from your builder or architect.',
+      },
       continue: { title: 'Continue my project' },
       continueJob: { title: 'Continue a job' },
       startProject: {
@@ -100,6 +104,10 @@ export const SHELL = localised({
       plan: {
         title: 'मेरे घर का प्लान बनाएँ या प्लान अपलोड करें',
         body: 'आपके प्लॉट के लिए कमरे, फ़्लोर और लेआउट।',
+      },
+      uploadPlan: {
+        title: 'प्लान अपलोड करें',
+        body: 'अपने बिल्डर या आर्किटेक्ट का प्लान लाएँ।',
       },
       continue: { title: 'मेरा प्रोजेक्ट जारी रखें' },
       continueJob: { title: 'काम जारी रखें' },

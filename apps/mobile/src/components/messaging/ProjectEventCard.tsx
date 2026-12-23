@@ -71,7 +71,9 @@ export function projectCardView(
     case 'estimate_accepted':
       return {
         title: mine ? words.acceptedMine : words.accepted(who),
-        line: words.version(v),
+        line: card.fee_option_title
+          ? `${words.version(v)}. ${card.fee_option_title}`
+          : words.version(v),
         amount: total,
         amountLabel: total === null ? null : words.agreedLabel,
         pill: 'accepted',
@@ -91,7 +93,9 @@ export function projectCardView(
     case 'change_accepted':
       return {
         title: mine ? words.changeAcceptedMine : words.changeAccepted(who),
-        line: words.version(v),
+        line: card.fee_option_title
+          ? `${words.version(v)}. ${card.fee_option_title}`
+          : words.version(v),
         amount: total,
         amountLabel: total === null ? null : words.agreedLabel,
         pill: 'accepted',

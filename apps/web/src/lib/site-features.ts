@@ -42,6 +42,8 @@ export interface SiteFeatures {
   journey: boolean;
   /** SMC-26: "Convert to plan" on a project's canvas: every switch the canvas asks for is on. */
   canvasToPlan: boolean;
+  /** PS-06: "Upload a plan" and the plan list on a project (`mvx_plan_upload_in_project`). */
+  uploadPlan?: boolean;
   /** PT-05: boards shared with family and a designer (`mvx_board_collab`, with web sign-in). Present only while on. */
   boardCollab?: true;
   /** HZ-09: the consultation request and its thread (`mvx_consultation`, with web sign-in). Present only while on. */
@@ -62,6 +64,14 @@ export interface SiteFeatures {
   proPipeline?: true;
   /** HZ-10: `/pro` links a lead to its thread; the thread page is HZ-09's (`mvx_consultation`). */
   proThread?: true;
+  /** INT-05: the quote document on a job (`quotation_studio`). Present only while on. */
+  quoteDocument?: true;
+  /** INT-05 FR-7: two or three quotes side by side (`mvx_quote_compare` too). Present only while on. */
+  quoteCompare?: true;
+  /** INT-06: the start of a job and its tabs (`mvx_job_start`). Present only while on. */
+  jobStart?: true;
+  /** INT-07: the project's steps and the Project Brain (`mvx_brain_panel`). Present only while on. */
+  brainPanel?: true;
 }
 
 export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
@@ -104,6 +114,12 @@ export function siteFeaturesFrom(
     canvas:
       (flags?.flags as Record<string, { state: string } | undefined> | undefined)?.canvas_web
         ?.state === 'on',
+    // PS-06: only present when on, so older readers of the shape see no new key.
+    ...(webFlagOn('plan_generation', env) &&
+    signIn &&
+    flags?.flags.mvx_plan_upload_in_project?.state === 'on'
+      ? { uploadPlan: true as const }
+      : {}),
     ...(memberShell && (flags?.flags.mvx_board_collab?.state ?? 'off') === 'on'
       ? { boardCollab: true as const }
       : {}),
@@ -139,6 +155,21 @@ export function siteFeaturesFrom(
       ? {
           proPipeline: true as const,
           ...(flags?.flags.mvx_consultation?.state === 'on' ? { proThread: true as const } : {}),
+        }
+      : {}),
+    // INT-05 to INT-07 live on the project's own pages, so they need the project spine as well.
+    ...(signIn && flags?.flags.project_spine?.state === 'on'
+      ? {
+          ...(flags.flags.quotation_studio?.state === 'on'
+            ? {
+                quoteDocument: true as const,
+                ...(flags.flags.mvx_quote_compare?.state === 'on'
+                  ? { quoteCompare: true as const }
+                  : {}),
+              }
+            : {}),
+          ...(flags.flags.mvx_job_start?.state === 'on' ? { jobStart: true as const } : {}),
+          ...(flags.flags.mvx_brain_panel?.state === 'on' ? { brainPanel: true as const } : {}),
         }
       : {}),
   };

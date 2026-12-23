@@ -11,6 +11,7 @@ import {
   WAITING_COUNT_COLUMNS,
   jobSideOf,
   waitingCountOf,
+  AGREED_TOTAL,
 } from '../project-record/project-record.views';
 import { projectAccess } from './project-access';
 
@@ -39,9 +40,7 @@ export class ProjectJobsService {
                THEN left(COALESCE(NULLIF(btrim(pr.business_name), ''), pr.display_name), 120) END)
                AS professional_name,
              p.accepted_estimate_version, p.updated_at,
-             (SELECT ae.total_paise FROM project_estimates ae
-               WHERE ae.project_id = p.id AND ae.version = p.accepted_estimate_version)
-               AS accepted_total_paise,
+             ${AGREED_TOTAL} AS accepted_total_paise,
              p.homeowner_user_id, pr.user_id AS pro_user_id,
              ${sql.raw(blockedBetweenSql('p.homeowner_user_id', 'pr.user_id'))} AS blocked,
              EXISTS (SELECT 1 FROM project_estimates se

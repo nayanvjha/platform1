@@ -1,4 +1,10 @@
-import { HomeProjectDetail, PlanDetail, PlanVersionList } from '@tatva/contracts';
+import {
+  HomeProjectDetail,
+  OUTPUT_LEVEL_NOT_SCALED_LABEL,
+  PlanDetail,
+  PlanTrashList,
+  PlanVersionList,
+} from '@tatva/contracts';
 import { applyPlanCommand, createBlankPlan } from '@tatva/design';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -121,9 +127,71 @@ describe('PS-06 upload a plan into a home project', () => {
     expect([403, 404]).toContain(read.status);
   });
 
+  it('labels a plan only when asked, and says when its sizes are not measured (PS-05)', async () => {
+    await flags(true);
+    const pid = await project(owner, 'TEST Flat 4F');
+    await create(owner, { scene: uploaded(), project_id: pid, source: 'upload' });
+    const hub = (query: string) =>
+      request(server()).get(`/api/v1/home-projects/${pid}${query}`).set(bearer(owner));
+    // An installed app does not ask: the key must not reach its strict reader.
+    expect((await hub('')).body.plans[0]).not.toHaveProperty('plan_label');
+    const asked = await hub('?include=plan_label');
+    expect(HomeProjectDetail.parse(asked.body).plans[0]!.plan_label).toBe(
+      OUTPUT_LEVEL_NOT_SCALED_LABEL,
+    );
+    // A stored scene that no longer parses loses its label, never the whole project.
+    // Saved versions are frozen, so a newer one is added, as a newer release would write it.
+    await h.db.sql`
+      INSERT INTO home_plan_versions
+      SELECT (jsonb_populate_record(v, jsonb_build_object(
+               'version', v.version + 1, 'scene', '{}'::jsonb))).*
+        FROM home_plan_versions v
+        JOIN home_plans p ON p.id = v.plan_id AND p.current_version = v.version
+       WHERE p.project_id = ${pid}`;
+    await h.db.sql`UPDATE home_plans SET current_version = current_version + 1
+      WHERE project_id = ${pid}`;
+    const broken = await hub('?include=plan_label');
+    expect(broken.status).toBe(200);
+    expect(broken.body.plans[0]).not.toHaveProperty('plan_label');
+    await flags(false);
+    expect((await hub('?include=plan_label')).body.plans[0]).not.toHaveProperty('plan_label');
+  });
+
   it('an unknown source is refused', async () => {
     await flags(true);
     const res = await create(owner, { scene: uploaded(), source: 'scan' });
     expect(res.status).toBe(400);
+  });
+
+  it('trash: a deleted plan is listed for 30 days and the owner restores it (FR-8)', async () => {
+    await flags(true);
+    const pid = await project(owner, 'TEST Flat 4E');
+    const made = await create(owner, { scene: uploaded(), project_id: pid, source: 'upload' });
+    const id = made.body.id as string;
+    await request(server()).delete(`/api/v1/plans/${id}`).set(bearer(owner)).expect(204);
+    const trash = await request(server())
+      .get(`/api/v1/plans/trash?project_id=${pid}`)
+      .set(bearer(owner));
+    expect(trash.status, JSON.stringify(trash.body)).toBe(200);
+    const items = PlanTrashList.parse(trash.body).items;
+    expect(items.map((p) => p.id)).toEqual([id]);
+    expect(Date.parse(items[0]!.restore_until) - Date.parse(items[0]!.deleted_at)).toBe(
+      30 * 86_400_000,
+    );
+    // Someone else cannot restore it.
+    await request(server()).post(`/api/v1/plans/${id}/restore`).set(bearer(stranger)).expect(404);
+    const back = await request(server()).post(`/api/v1/plans/${id}/restore`).set(bearer(owner));
+    expect(back.status, JSON.stringify(back.body)).toBe(200);
+    expect(PlanDetail.parse(back.body).project_id).toBe(pid);
+    await request(server()).get(`/api/v1/plans/${id}`).set(bearer(owner)).expect(200);
+    const after = await request(server())
+      .get(`/api/v1/plans/trash?project_id=${pid}`)
+      .set(bearer(owner));
+    expect(PlanTrashList.parse(after.body).items).toEqual([]);
+  });
+
+  it('trash: switch off, the routes answer 404', async () => {
+    await flags(false);
+    await request(server()).get('/api/v1/plans/trash').set(bearer(owner)).expect(404);
   });
 });

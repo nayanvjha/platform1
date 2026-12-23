@@ -711,4 +711,15 @@ export const SETTING = {
   },
   /** PS-04: exports name the geometry hash of the plan they were made from (seed 330). */
   mvxPlanExportHashFeatures: { key: 'features.mvx_plan_export_hash', schema: FeatureSwitchSetting },
+  /** PS-03: inside-face site readings and owner corrections (seed 280; needs planSiteVisit). */
+  mvxPlanSiteInsideFaceFeatures: {
+    key: 'features.mvx_plan_site_inside_face',
+    schema: FeatureSwitchSetting,
+  },
+  /** INT-05: compare quotes (seed 475). */
+  mvxQuoteCompareFeatures: { key: 'features.mvx_quote_compare', schema: FeatureSwitchSetting },
+  /** INT-06: the start of a job (seed 476). */
+  mvxJobStartFeatures: { key: 'features.mvx_job_start', schema: FeatureSwitchSetting },
+  /** INT-07: the project journey and Brain panel (seed 477). */
+  mvxBrainPanelFeatures: { key: 'features.mvx_brain_panel', schema: FeatureSwitchSetting },
 } as const;

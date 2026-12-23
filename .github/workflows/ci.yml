@@ -485,6 +485,14 @@ jobs:
         env:
           CI: 'true'
           DIRECTORY_E2E: 'on'
+      # INT-05 to INT-07: a quote built, sent, compared and accepted, the job it starts, the project's
+      # steps and its Brain. The spec answers the reads itself. No secrets.
+      - name: Quotes, jobs and the Project Brain on the web
+        if: matrix.shard == 2
+        run: pnpm --filter @tatva/web exec playwright test e2e/quote-to-job.spec.ts --project=desktop --project=mobile
+        env:
+          CI: 'true'
+          QUOTES_E2E: 'on'
       # HZ-02 and HZ-04: the profile checklist and preview, a finished job turned into a portfolio
       # project, and the client's answer to the request. No secrets.
       - name: Profile checklist and portfolio import on the web
@@ -578,11 +586,12 @@ jobs:
       - name: Install Chromium for Playwright, retried because apt mirrors fail now and then
         run: for i in 1 2 3; do pnpm --filter @tatva/web exec playwright install --with-deps chromium && exit 0; sleep $((i * 15)); done; exit 1
       - name: Beginner suite (Plan Studio)
-        run: pnpm --filter @tatva/web exec playwright test --project=plan-beginner-desktop --project=plan-beginner-tablet --project=plan-beginner-phone
+        run: pnpm --filter @tatva/web exec playwright test --project=plan-beginner-desktop --project=plan-beginner-tablet --project=plan-beginner-phone --project=plan-upload-to-project
         env:
           CI: 'true'
           PLAN_STUDIO_E2E: 'on'
           PLAN_BEGINNER_E2E: 'on'
+          PLAN_UPLOAD_E2E: 'on'
       - name: Upload the beginner suite report
         if: failure()
         uses: actions/upload-artifact@v4

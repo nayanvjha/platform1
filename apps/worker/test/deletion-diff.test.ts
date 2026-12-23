@@ -284,6 +284,16 @@ async function seedEverything(): Promise<void> {
             VALUES (${hoProject!.id}, 1, 'accepted', now(), now(), ${erased})`;
   await sql`INSERT INTO project_events (project_id, kind, actor_user_id)
             VALUES (${hoProject!.id}, 'estimate_accepted', ${erased})`;
+  // INT-05 (0385): an earlier version they declined, with why, in their own words.
+  await sql`INSERT INTO project_estimates (project_id, version, status, sent_at, decided_at,
+                                           decided_by_user_id, change_reason, decline_reason)
+            VALUES (${hoProject!.id}, 2, 'declined', now(), now(), ${erased}, 'New prices',
+                    'Our budget at Gurugram is smaller')`;
+  // INT-07 (0385): a stage they marked "Not needed" on someone else's project.
+  await sql`WITH theirs AS (INSERT INTO home_projects (owner_user_id, name)
+                            VALUES (${other}, 'A shared flat') RETURNING id)
+            INSERT INTO home_project_stage_skips (home_project_id, stage_key, user_id)
+            SELECT id, 'plan', ${erased} FROM theirs`;
   // P2.6 design parity (0143): Ravi asked to show this job in his portfolio and the person agreed;
   // the project is published. J-10 withdraws the agreement (account_closed) and hides the project;
   // the request and its proof stay (KEEP).
@@ -1082,6 +1092,17 @@ describe('the deletion diff (D-TC-111)', () => {
       >`SELECT count(*)::int AS n FROM ${temp.sql(table)}`;
       expect(n!.n, table).toBe(0);
     }
+  });
+
+  it('INT-05, INT-07: removes why they declined a quote and their "Not needed" marks', async () => {
+    const sql = temp.sql;
+    expect(
+      await sql`SELECT 1 FROM project_estimates WHERE decline_reason IS NOT NULL`,
+    ).toHaveLength(0);
+    expect(
+      await sql`SELECT 1 FROM project_estimates WHERE status = 'declined' AND version = 2`,
+    ).toHaveLength(1);
+    expect(await sql`SELECT 1 FROM home_project_stage_skips`).toHaveLength(0);
   });
 
   it('UX-05 AC-7: removes the stored city, pincode and budget band', async () => {
