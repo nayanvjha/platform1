@@ -452,7 +452,8 @@ export function planSvg(
     );
   }
   // DS-014: face polygons with their joins; glass walls as a thin double line; columns with the
-  // wall fill, so a column in a wall reads as one with it.
+  // wall fill, so a column in a wall reads as one with it. PS-04 (FR-4): each wall polygon names
+  // its plan wall id (`data-wall-id`), which viewers ignore and the export checker reads.
   const pts = (poly: Point[]) =>
     poly.map((p) => `${Math.round(p.x * 10) / 10},${Math.round(p.y * 10) / 10}`).join(' ');
   for (const band of wallBands(scene, an, options.levelId)) {
@@ -460,8 +461,8 @@ export function planSvg(
     for (const piece of band.pieces)
       parts.push(
         t.line === 'outline'
-          ? `<polygon class="wall-face wall-${band.kind}" points="${pts(piece)}" fill="${t.fill}" fill-opacity="0.35" stroke="${t.stroke}" stroke-width="12"/>`
-          : `<polygon class="wall-face wall-${band.kind}" points="${pts(piece)}" fill="${t.fill}"/>`,
+          ? `<polygon class="wall-face wall-${band.kind}" data-wall-id="${esc(band.wall_id)}" points="${pts(piece)}" fill="${t.fill}" fill-opacity="0.35" stroke="${t.stroke}" stroke-width="12"/>`
+          : `<polygon class="wall-face wall-${band.kind}" data-wall-id="${esc(band.wall_id)}" points="${pts(piece)}" fill="${t.fill}"/>`,
       );
   }
   for (const c of plan.columns)
