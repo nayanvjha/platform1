@@ -1,13 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import {
   AdminReportCase,
+  CommunityLimitsSetting,
   HomeStoryState,
   MyPhotoQuestion,
   MyPhotoQuestionPage,
+  NotificationList,
   ProPhotoQuestion,
   ProPhotoQuestionPage,
   PublicPhotoAnswers,
 } from '@tatva/contracts';
+import { recomputeQuestionStats } from '@tatva/db';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conversationKit, errorOf } from './conversations';
@@ -204,16 +207,18 @@ describe('PT-09 asking', () => {
 describe('PT-09 who can read a waiting question (AC-2)', () => {
   it('is 404 or absent for six others, and there for its two people', async () => {
     const q = await asked();
-    // 1. a guest and 2. another member on the photo's public read;
-    await published().expect(404);
-    await published(other).expect(404);
+    // 1. another member and 2. another professional try to block by it, which would confirm it exists;
+    await post('/blocks', other, { question_id: q.id }).expect(404);
+    await post('/blocks', pro2, { question_id: q.id }).expect(404);
     // 3. another professional answers, 4. declines;
     await answer(pro2, q.id).expect(404);
     await decline(pro2, q.id).expect(404);
     // 5. another member and 6. another professional report it, which would confirm it exists.
     await report(other, 'photo_question', q.id).expect(404);
     await report(pro2, 'photo_question', q.id).expect(404);
-    // Nor is it in anyone else's list.
+    // Nor on the photo's public read, nor in anyone else's list.
+    await published().expect(404);
+    await published(other).expect(404);
     expect(await mine(other)).toEqual([]);
     expect(await mine(pro)).toEqual([]);
     expect(await received(pro2)).toEqual([]);
@@ -238,6 +243,15 @@ describe('PT-09 answering', () => {
     expect(res).toMatchObject({ status: 'answered', publish_wished: false, answer_public: false });
     expect((await mine())[0]).toMatchObject({ status: 'answered', answer: 'Kota stone, honed.' });
     expect(await notices(asker.userId, 'NTF-29')).toHaveLength(1);
+    // Both notices read with the schema installed apps already hold, and are not marked stale.
+    for (const [who, code] of [
+      [asker, 'NTF-29'],
+      [pro, 'NTF-25'],
+    ] as const) {
+      const list = NotificationList.parse((await get('/notifications', who).expect(200)).body);
+      const row = list.data.find((n) => n.event_code === code);
+      expect(row).toMatchObject({ entity_id: q.id, deep_link: '/notifications', stale: false });
+    }
     expect(errorOf((await answer(pro, q.id)).body).code).toBe('INVALID_STATE');
     expect(errorOf((await decline(pro, q.id)).body).code).toBe('INVALID_STATE');
     const text = await answer(pro, (await asked()).id, { answer: 'Call me on 98765 43210' });
@@ -290,21 +304,41 @@ describe('PT-09 answering', () => {
 });
 
 describe('PT-09 answer-rate rule (FR-8, AC-4)', () => {
+  const state = async () =>
+    HomeStoryState.parse((await get(`/community/homes/${home}`, asker).expect(200)).body).ask;
+
   it.each([
-    // settled, answered, shown?
-    [4, 0, 'ask'],
+    // settled, answered, shown? Hidden in 3 of 3, shown just inside the rule.
+    [5, 0, 'consultation'],
     [5, 2, 'consultation'],
+    [100, 49, 'consultation'],
+    [4, 0, 'ask'],
     [10, 5, 'ask'],
   ] as const)('%i settled, %i answered: %s', async (sample, answered, shown) => {
     await h.db.sql`INSERT INTO professional_question_stats (professional_id, sample, answered)
                    VALUES (${pro.proId}, ${sample}, ${answered})`;
-    const state = HomeStoryState.parse(
-      (await get(`/community/homes/${home}`, asker).expect(200)).body,
-    );
-    expect(state.ask).toBe(shown);
+    expect(await state()).toBe(shown);
     const res = await ask(asker);
     if (shown === 'ask') expect(res.status).toBe(201);
     else expect(errorOf(res.body).code).toBe('QUESTIONS_CLOSED');
+  });
+
+  it('closes Ask from real questions, through the figures the worker writes', async () => {
+    await h.db.sql`UPDATE settings SET value = '{"questions_per_day":10}'::jsonb
+                   WHERE key = 'community.limits'`;
+    try {
+      const ids: string[] = [];
+      for (let i = 0; i < 5; i += 1) ids.push((await asked()).id);
+      for (const id of ids.slice(0, 2)) await answer(pro, id).expect(200);
+      for (const id of ids.slice(2)) await decline(pro, id).expect(200);
+      expect(await state()).toBe('ask');
+      const run = async (text: string, params: unknown[] = []) =>
+        h.db.sql.unsafe(text, params as never[]);
+      await recomputeQuestionStats(run as never, CommunityLimitsSetting.parse({}), new Date());
+      expect(await state()).toBe('consultation');
+    } finally {
+      await h.db.sql`UPDATE settings SET value = '{}'::jsonb WHERE key = 'community.limits'`;
+    }
   });
 });
 
@@ -348,10 +382,11 @@ describe('PT-09 the clock, suspension and blocks', () => {
     }
   });
 
-  it('lets the professional block the asker by the question, without learning who they are', async () => {
+  it('lets the professional block the asker by the question, and nobody else use it', async () => {
     const q = await asked();
-    const notMine = await post('/blocks', pro2, { question_id: q.id });
-    expect(notMine.status).toBe(404);
+    // This professional already talks to the asker, so only the question's own check refuses.
+    await k.enquire(asker.token, pro2.proId);
+    await post('/blocks', pro2, { question_id: q.id }).expect(404);
     const res = await post('/blocks', pro, { question_id: q.id });
     expect(res.status).toBeLessThan(300);
     expect(await received()).toEqual([]);
