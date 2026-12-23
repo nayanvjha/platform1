@@ -298,6 +298,46 @@ describe('collaborative boards (PT-05)', () => {
     expect(BoardActivity.parse(lines.body).data.map((a) => a.kind)).toEqual(['member_invited']);
   });
 
+  it('a block with the owner, either way, closes the whole board while it stands, and tells nobody', async () => {
+    const b = await board('Closed by a block');
+    await invite(b, { phone: await phoneOf(family), role: 'editor' }).expect(200);
+    await call('post', `/invitations/${b}/accept`, family).expect(200);
+    const waiting = await board('Never answered');
+    await invite(waiting, { phone: await phoneOf(family), role: 'viewer' }).expect(200);
+    const ids = async (path: string) =>
+      (
+        (await call('get', path, family).expect(200)).body as { data: { board_id: string }[] }
+      ).data.map((r) => r.board_id);
+    const lines = async () =>
+      (await h.db.sql`SELECT 1 FROM board_activity WHERE board_id = ${b}`).length;
+    const before = await lines();
+    for (const [from, to] of [
+      [owner, family],
+      [family, owner],
+    ] as const) {
+      await h.db
+        .sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${from.userId}, ${to.userId})`;
+      try {
+        for (const path of ['as-member', 'members', 'activity', 'added-by', 'privacy', 'comments'])
+          await call('get', `/${b}/${path}`, family).expect(404);
+        await call('post', `/${b}/member-items`, family)
+          .set('Idempotency-Key', randomUUID())
+          .send({ kind: 'note', note_text: 'Hello' })
+          .expect(404);
+        expect(await ids('/shared-with-me')).not.toContain(b);
+        expect(await ids('/invitations')).not.toContain(waiting);
+        await call('post', `/invitations/${waiting}/accept`, family).expect(404);
+        await call('get', `/${b}/members`).expect(200);
+      } finally {
+        await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${from.userId}`;
+      }
+    }
+    expect(await lines()).toBe(before);
+    expect(await ids('/shared-with-me')).toContain(b);
+    expect(await ids('/invitations')).toContain(waiting);
+    await call('get', `/${b}/as-member`, family).expect(200);
+  });
+
   it('at most 8 people including the owner', async () => {
     const b = await board('Big family');
     for (const who of ['Anu', 'Bina', 'Chetan', 'Diya', 'Esha', 'Farhan', 'Gita']) {
