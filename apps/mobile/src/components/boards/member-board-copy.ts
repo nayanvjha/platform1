@@ -16,6 +16,7 @@ export const MEMBER_BOARD = {
   addNote: 'Add note',
   noteAdded: 'Note added to the board.',
   noteFailed: "Couldn't add the note. Try again.",
+  ideasHint: 'To add an idea, save it from Ideas and pick this board.',
   notAllowed: 'You can view this board.',
   removeItem: 'Remove your item',
   itemRemoved: 'Removed from the board.',
