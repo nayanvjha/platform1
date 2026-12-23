@@ -116,6 +116,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // HZ-08: the shortlist and the side-by-side compare have no design sheet id yet (no analytics screen id).
   'home-projects/shortlist': null,
   'home-projects/compare': null,
+  // INT-05, INT-06: no analytics screen id yet (the ScreenId list is a contract).
+  'home-projects/quotes/[id]': null,
+  'record/[id]/started': null,
   library: 'HP-03',
   // TC3.3 (D-TC-46): ST-02 for a library design, on its own route.
   'studio/library/[id]': 'ST-02',

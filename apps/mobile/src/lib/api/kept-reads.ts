@@ -16,7 +16,11 @@ const QUERY = '(\\?.*)?';
 const path = (shape: string) => new RegExp(`^${shape}${QUERY}$`);
 
 const ON_PHONE = [
-  path(`/home-projects/${ID}(/(people|steps|jobs|approvals|requirements|members|assets))?`),
+  path(
+    `/home-projects/${ID}(/(people|steps|jobs|approvals|requirements|members|assets|journey|brain-panel))?`,
+  ),
+  // INT-05: the quotes last compared, by the same jobs in the same order.
+  path(`/home-projects/${ID}/quotes/compare`),
   path(`/ideas/${ID}(/related)?`),
   path(`/catalogue/items/${ID}`),
   // MB-06: the first page of products, and what is on a moodboard, for the moodboard's own sheet.
@@ -27,7 +31,9 @@ const ON_PHONE = [
   /^\/canvas\/templates$/,
   path(`/canvas/templates/${ID}`),
   path(`/canvas/documents/${ID}/products`),
-  path(`/projects/${ID}(/(milestones|estimates|estimates/\\d+|issues|handover|closure|evidence))?`),
+  path(
+    `/projects/${ID}(/(milestones|estimates|estimates/\\d+(/document)?|start-checklist|issues|handover|closure|evidence))?`,
+  ),
   path('/me/portfolio-consents'),
   // UX-03: the Projects tab's lists (HP-01), so the homes are there offline instead of an error.
   path('/me/projects'),

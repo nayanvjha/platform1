@@ -1,17 +1,28 @@
-import type { Estimate, EstimateStaleness, Project } from '@tatva/contracts';
+import {
+  QUOTE_WORDS,
+  type Estimate,
+  type EstimateStaleness,
+  type Project,
+  type QuoteDocument,
+} from '@tatva/contracts';
 import { router, type Href } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBar } from '@/components/AppBar';
+import { ApiError } from '@/lib/api';
 import { useSignedInName } from '@/lib/auth';
 import { Button } from '@/components/Button';
+import { Tabs } from '@/components/Display';
 import { requestComposerText } from '@/components/messaging/Composer';
 import { Dialog, useToast } from '@/components/Overlays';
 import { OverflowMenu } from '@/components/safety/OverflowMenu';
 import { Banner, ErrorState, Skeleton } from '@/components/States';
+import { QuoteDocumentView, ShoppingList } from '@/components/quotes/QuoteDocumentView';
 import { Text } from '@/components/Text';
+import { TextField } from '@/components/TextField';
 import { useIsOffline } from '@/lib/connection';
+import { featureOn, useFeatures } from '@/lib/features';
 import {
   firstOf,
   projectRecordApi,
@@ -20,6 +31,7 @@ import {
   recordProblemOf,
   type RecordProblem,
 } from '@/lib/project-record';
+import { quoteApi } from '@/lib/quotes';
 import { color, size, space } from '@/theme';
 import { ESTIMATE, HEAD, HOME_SCREEN } from './copy';
 import { useRecordCopy } from './job-words-copy';
@@ -38,7 +50,8 @@ import {
   totalsOf,
   TotalsBand,
 } from './parts';
-import { jobHref } from '@/lib/project-routes';
+import { jobHref, quotesHref } from '@/lib/project-routes';
+import { useJobProject } from '@/lib/project-words';
 
 type Load =
   | { kind: 'loading' }
@@ -74,6 +87,34 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
+  // INT-05 (`quotation_studio`): the full quote document. Without it, or for a version it cannot
+  // draw, the page is the estimate it always was.
+  const features = useFeatures();
+  const studio = featureOn(features, 'quotation_studio');
+  const [doc, setDoc] = useState<QuoteDocument | null>(null);
+  const [docFailed, setDocFailed] = useState(false);
+  const [option, setOption] = useState<string | null>(null);
+  const [tab, setTab] = useState<'quote' | 'shopping'>('quote');
+  const [reason, setReason] = useState('');
+  const homeId = useJobProject(
+    id,
+    studio && featureOn(features, 'mvx_quote_compare') && load.kind === 'ready',
+  );
+  useEffect(() => {
+    if (!studio) return;
+    let live = true;
+    quoteApi.document(id, version).then(
+      (d) => {
+        if (!live) return;
+        setDoc(d);
+        setDocFailed(false);
+      },
+      () => live && setDocFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [studio, id, version, attempt]);
   // Scenario 2 W3.07: the plan staleness report (null until read, or when it cannot be read).
   const [planStale, setPlanStale] = useState<EstimateStaleness | null>(null);
   useEffect(() => {
@@ -165,6 +206,21 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
     !p.frozen &&
     (p.needs_me.includes('review_estimate') || p.needs_me.includes('review_change'));
   const canAct = waiting && !stale && !accepted && !planStale?.stale;
+  const quote = studio ? doc : null;
+  const expired = quote?.expired === true && e.status === 'sent';
+  const options = quote?.fee_options ?? [];
+  const chosen = options.find((o) => o.fee_option_id === option) ?? null;
+  // The words for a quote that cannot be accepted yet, shown beside the closed button.
+  // A quote that could not be read may hold fee options, so it is not accepted unseen.
+  const hold = expired
+    ? QUOTE_WORDS.expiredAsk(first)
+    : studio && !quote
+      ? docFailed
+        ? QUOTE_WORDS.loadFailed
+        : 'Loading the quote'
+      : options.length > 0 && !chosen
+        ? QUOTE_WORDS.chooseOption
+        : null;
 
   const meta =
     e.status === 'accepted' && e.decided_at
@@ -196,6 +252,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         e.version,
         e.total_paise,
         RECORD_SCREEN.estimate,
+        chosen?.fee_option_id,
       );
       setSheet(null);
       setAccepted(true);
@@ -206,11 +263,26 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         estimate: { ...e, status: 'accepted', decided_at: new Date().toISOString() },
       });
       reload();
+      // INT-06: a first acceptance opens the page that says what happens now.
+      if (featureOn(features, 'mvx_job_start') && !p.accepted_estimate_version)
+        router.push(jobHref(id, ['started']));
     } catch (err) {
       const problem = recordProblemOf(err);
       if (problem.kind === 'state' && problem.reason === 'professional_not_verified')
         setError(copy.ESTIMATE.notVerified(first));
-      else if (!onStale(problem))
+      else if (problem.kind === 'state' && problem.reason === 'already_accepted') {
+        setError(QUOTE_WORDS.refused.already_accepted);
+        reload();
+      } else if (problem.kind === 'state' && problem.reason === 'cancelled')
+        setError(QUOTE_WORDS.refused.cancelled);
+      else if (
+        problem.kind === 'stale' &&
+        err instanceof ApiError &&
+        err.details.reason === 'expired'
+      ) {
+        setError(QUOTE_WORDS.refused.expired);
+        reload();
+      } else if (!onStale(problem))
         setError(problem.kind === 'offline' ? ESTIMATE.offline : ESTIMATE.failed);
     } finally {
       setBusy(false);
@@ -221,13 +293,19 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
     setBusy(true);
     setError(null);
     try {
-      const next = await projectRecordApi.decline(id, e.version, e.total_paise);
+      const next = await projectRecordApi.decline(
+        id,
+        e.version,
+        e.total_paise,
+        quote ? reason.trim() : undefined,
+      );
       setSheet(null);
       setLoad({ kind: 'ready', project: next, estimate: { ...e, status: 'declined' } });
       reload();
     } catch (err) {
       const problem = recordProblemOf(err);
-      if (!onStale(problem))
+      if (problem.kind === 'blocked_text') setError(QUOTE_WORDS.reasonBlocked);
+      else if (!onStale(problem))
         setError(problem.kind === 'offline' ? ESTIMATE.offline : ESTIMATE.failed);
     } finally {
       setBusy(false);
@@ -397,10 +475,47 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
             ))}
           </View>
         ) : null}
-        <RoomGroups lines={e.lines} />
-        <TotalsBand totals={totalsOf(e)} gst={e} by={homeowner ? first : ESTIMATE.byYou} />
-        <TermsBox terms={e.payment_terms} by={homeowner ? name : undefined} />
-        <MilestoneTerms milestones={e.milestones} />
+        {quote ? (
+          <>
+            <Tabs
+              tabs={[
+                { key: 'quote', label: QUOTE_WORDS.tabs.quote },
+                { key: 'shopping', label: QUOTE_WORDS.tabs.shopping },
+              ]}
+              value={tab}
+              onChange={setTab}
+              label={QUOTE_WORDS.tabsLabel}
+              testID="quote-tabs"
+            />
+            {tab === 'shopping' ? (
+              <ShoppingList doc={quote} />
+            ) : (
+              <QuoteDocumentView
+                doc={quote}
+                name={homeowner ? first : ESTIMATE.byYou}
+                chosen={option}
+                onChoose={canAct && !expired ? setOption : undefined}
+              />
+            )}
+            {homeowner && homeId ? (
+              <View style={styles.block}>
+                <Button
+                  label={QUOTE_WORDS.compareOpen}
+                  variant="secondary"
+                  onPress={() => router.push(quotesHref(homeId, id))}
+                  testID="quote-compare-open"
+                />
+              </View>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <RoomGroups lines={e.lines} />
+            <TotalsBand totals={totalsOf(e)} gst={e} by={homeowner ? first : ESTIMATE.byYou} />
+            <TermsBox terms={e.payment_terms} by={homeowner ? name : undefined} />
+            <MilestoneTerms milestones={e.milestones} />
+          </>
+        )}
         {e.status === 'accepted' && e.decided_at ? (
           // 075: the seal sits at the foot of the document it approves, then the record of the
           // approval, then the fixed no-money line. The approver is named for both sides, because
@@ -432,9 +547,14 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
               {HOME_SCREEN.offlineAccept}
             </Text>
           ) : null}
+          {hold && canAct ? (
+            <Text variant="small" tone="secondary" testID="accept-hold">
+              {hold}
+            </Text>
+          ) : null}
           <Button
-            label={ESTIMATE.accept}
-            disabled={!canAct || offline}
+            label={quote ? QUOTE_WORDS.accept : ESTIMATE.accept}
+            disabled={!canAct || offline || hold !== null}
             onPress={() => {
               setError(null);
               setSheet('accept');
@@ -450,10 +570,10 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
       ) : null}
       <AcceptSheet
         visible={sheet === 'accept'}
-        title={ESTIMATE.acceptTitle}
-        body={ESTIMATE.acceptBody(e.version, name)}
+        title={quote ? QUOTE_WORDS.acceptTitle : ESTIMATE.acceptTitle}
+        body={quote ? QUOTE_WORDS.acceptBody : ESTIMATE.acceptBody(e.version, name)}
         professional={name}
-        confirm={ESTIMATE.accept}
+        confirm={quote ? QUOTE_WORDS.accept : ESTIMATE.accept}
         busy={busy}
         error={error}
         onConfirm={() => void accept()}
@@ -465,6 +585,11 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         }}
       >
         <TotalsBand totals={totalsOf(e)} gst={e} by={first} />
+        {chosen ? (
+          <Text variant="label" testID="accept-option">
+            {QUOTE_WORDS.acceptOption(chosen.title, chosen.total.display)}
+          </Text>
+        ) : null}
       </AcceptSheet>
       <OverflowMenu
         visible={menu}
@@ -493,7 +618,19 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         error={error}
         onConfirm={() => void decline()}
         onCancel={() => setSheet(null)}
-      />
+      >
+        {quote ? (
+          <TextField
+            label={QUOTE_WORDS.declineReason}
+            helper={QUOTE_WORDS.declineReasonHelp}
+            value={reason}
+            onChangeText={setReason}
+            maxLength={300}
+            multiline
+            testID="decline-reason"
+          />
+        ) : null}
+      </Dialog>
     </SafeAreaView>
   );
 }
