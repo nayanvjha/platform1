@@ -46,6 +46,7 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { clientHasFeature } from '../../common/request-context';
 import { DB } from '../../infra/infra.module';
 import { AiGatewayService } from '../ai/gateway.service';
+import { assertAiOutputNotHeld } from '../ai/output-review';
 import { iso } from '../ai/sql-values';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
@@ -122,6 +123,14 @@ export class WorkspaceEditsService {
     private readonly gateway: AiGatewayService,
   ) {}
 
+  /** 409 when this version's picture was held: it may not be read, or sent to a provider, again. */
+  async assertNotHeld(versionId: string): Promise<void> {
+    const [f] = await this.db.sql<{ purpose: string; moderation: string }[]>`
+      SELECT f.purpose::text AS purpose, f.moderation_status::text AS moderation
+        FROM redesign_versions v JOIN files f ON f.id = v.file_id WHERE v.id = ${versionId}`;
+    assertAiOutputNotHeld(f?.purpose, f?.moderation);
+  }
+
   async version(projectId: string, versionId: string) {
     const [v] = await this.db.sql<
       {
@@ -130,12 +139,17 @@ export class WorkspaceEditsService {
         width: number | null;
         height: number | null;
         variants_meta: unknown;
+        purpose: string;
+        moderation: string;
       }[]
     >`
-      SELECT v.id, v.file_id, f.width, f.height, f.variants_meta
+      SELECT v.id, v.file_id, f.width, f.height, f.variants_meta, f.purpose::text AS purpose,
+             f.moderation_status::text AS moderation
         FROM redesign_versions v JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
        WHERE v.id = ${versionId} AND v.project_id = ${projectId}`;
     if (!v) throw new ApiError('NOT_FOUND');
+    // Every edit, surface change and segmentation starts here, before anything is spent.
+    assertAiOutputNotHeld(v.purpose, v.moderation);
     const meta = json<Record<string, { w?: number; h?: number }>>(v.variants_meta) ?? {};
     const width = Number(meta.display?.w ?? v.width ?? 0);
     const height = Number(meta.display?.h ?? v.height ?? 0);

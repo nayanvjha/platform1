@@ -10,6 +10,7 @@ import {
   type BoardItem,
   type BoardLikedAspect,
   type BoardLimits,
+  type BoardPrivacy,
   type BoardSections,
   type Swatch,
 } from '@tatva/contracts';
@@ -58,6 +59,7 @@ import { BoardJourneyRows, liveProducts, useBoardCompare } from './BoardJourney'
 import { BoardProductsSection, useBoardProducts } from './BoardProductsSection';
 import { JOURNEY_BOARD } from './journey-copy';
 import { BOARDS } from './copy';
+import { PRIVACY } from './member-board-copy';
 import { useBoardToProject } from '../projects/SaveToProject';
 import { featureOn, useFeatures } from '@/lib/features';
 import { PUBLISH } from '../publications/publish-copy';
@@ -147,6 +149,8 @@ export function BoardDetailScreen({
   const [barMenu, setBarMenu] = useState(false);
   // MVP-T15: the board in a home project (behind the project spine).
   const features = useFeatures();
+  const collab = featureOn(features, 'mvx_board_collab');
+  const [privacy, setPrivacy] = useState<BoardPrivacy | null>(null);
   const spine = spineOn(features);
   // SMC-26: the links from this board to a project, a comparison and its suppliers.
   const journey = featureOn(features, 'smc_journey');
@@ -245,6 +249,14 @@ export function BoardDetailScreen({
         },
       );
     } else setLikes(new Map());
+    // PT-05, owner only: with people invited or a live link, "Private" would be untrue.
+    if (collab)
+      boardsApi.privacy(id).then(
+        (p) => {
+          if (mine === seq.current) setPrivacy(p.privacy);
+        },
+        () => undefined,
+      );
     if (sectionsOn) {
       boardsApi.sections(id).then(
         (x) => {
@@ -272,7 +284,7 @@ export function BoardDetailScreen({
         );
       },
     );
-  }, [id, refreshProducts, saveV2, sectionsOn]);
+  }, [id, refreshProducts, saveV2, sectionsOn, collab]);
   useFocusEffect(reload);
 
   const board = load.kind === 'ready' ? load.board.value : null;
@@ -664,9 +676,10 @@ export function BoardDetailScreen({
         <FromThisDesignLinks by={{ board_id: board.id }} self={board.id} />
       ) : null}
       <Text variant="caption" tone="tertiary">
-        {[fmt.boardMeta(roomLabel, board.item_count), shared ? BOARDS.shared : BOARDS.private].join(
-          ' · ',
-        )}
+        {[
+          fmt.boardMeta(roomLabel, board.item_count),
+          shared ? BOARDS.shared : PRIVACY.options[privacy ?? 'private'].label,
+        ].join(' · ')}
       </Text>
       {load.kind === 'ready' && load.board.fromCache ? (
         <Text variant="caption" tone="tertiary">

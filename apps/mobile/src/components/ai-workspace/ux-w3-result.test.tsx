@@ -8,7 +8,7 @@ import { ScrollView, StyleSheet, Text, type StyleProp, type ViewStyle } from 're
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { workspaceColor as c } from '@/theme/workspace';
-import { wsVersion } from '@/lib/testing/workspace-fixtures';
+import { wsConcept, wsVersion } from '@/lib/testing/workspace-fixtures';
 import { DesignCanvas } from './DesignCanvas';
 import { ResultActionRow } from './ResultActions';
 import { StripTile } from './StripTile';
@@ -37,6 +37,7 @@ const inSafeArea = (node: React.ReactElement) => (
 );
 const image = { fileId: wsVersion(5).file_id, label: 'Concept 2', ai: true };
 const noop = () => undefined;
+const HELD = 'This image was held by our safety check. Nothing was used up.';
 
 describe('the photo', () => {
   it('has no words or buttons on it; the label, level and Compare are in the line under it', () => {
@@ -105,6 +106,71 @@ describe('the actions', () => {
       />,
     );
     expect(bg('ws-save-share')).not.toBe(c.actionPrimary);
+  });
+
+  it('Share or download opens the Save and share sheet when there is one', () => {
+    const onOpen = jest.fn();
+    wrap(
+      <ResultActionRow
+        actions={{ save: 'saved', share: true, download: true, refine: false, moreLike: false }}
+        readOnly={false}
+        review={undefined}
+        saving={false}
+        moreLike={{ disabled: false, line: null }}
+        saveShare={{ onOpen }}
+        onSave={noop}
+        onShare={noop}
+        onDownload={noop}
+        onRefine={noop}
+        onMoreLike={noop}
+      />,
+    );
+    fireEvent.press(screen.getByTestId('ws-save-share'));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('ws-share')).toBeNull();
+  });
+
+  it('a held picture says why and offers no action', () => {
+    wrap(
+      <ResultActionRow
+        actions={{ save: 'save', share: false, download: false, refine: true, moreLike: true }}
+        readOnly={false}
+        review="held"
+        saving={false}
+        moreLike={{ disabled: false, line: null }}
+        onSave={noop}
+        onShare={noop}
+        onDownload={noop}
+        onRefine={noop}
+        onMoreLike={noop}
+      />,
+    );
+    expect(screen.getByText(HELD)).toBeTruthy();
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('a held version says why in the strip and cannot be put in use', () => {
+    const v = wsVersion(3);
+    const list = (review?: 'held') =>
+      wrap(
+        <VersionList
+          versions={[v]}
+          runs={[
+            { concepts: [wsConcept(1, true, { version_id: v.id, ...(review && { review }) })] },
+          ]}
+          currentId={null}
+          selectedId={v.id}
+          onView={noop}
+          use={{ disabled: false, run: jest.fn() }}
+        />,
+      );
+    const fine = list();
+    expect(screen.getByTestId('ws-version-use')).toBeTruthy();
+    fine.unmount();
+    list('held');
+    expect(screen.queryByTestId('ws-version-use')).toBeNull();
+    // The whole reason, never cut.
+    expect(screen.getByText(HELD).props.numberOfLines).toBeUndefined();
   });
 
   it('a button in the menu is a row, with the same name, state and press', () => {

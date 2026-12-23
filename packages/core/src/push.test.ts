@@ -190,6 +190,21 @@ describe('push deep links (D-P11-14)', () => {
       expect(m.isPushCode(code), code).toBe(true);
       expect(m.routeForLink(link), `${code} ${link}`).not.toBeNull();
     }
+    // INT-08: the job pages, projects, Tatva AI runs and account deletion.
+    for (const link of [
+      `/record/${id}/milestones/${id}`,
+      `/record/${id}/issues/${id}`,
+      `/record/${id}/handover`,
+      '/projects',
+      `/projects/${id}`,
+      '/ai/history',
+      '/account/delete',
+    ]) {
+      expect(m.routeForLink(link), link).not.toBeNull();
+      expect(m.phonePathForLink(link)).toBe(link);
+    }
+    expect(m.routeForLink(`/record/${id}/edit`)).toBeNull();
+    expect(m.routeForLink(`/record/${id}/milestones/${id}?next=https://example.com`)).toBeNull();
     expect(m.routeForLink('/admin/verifications/1')).toBeNull();
     // BF-151: a home plan opens the read-only viewer; the sheet flag is not a push link.
     expect(m.routeForLink(`/plans/${id}`)).toBe('/plans/[id]');
@@ -200,6 +215,20 @@ describe('push deep links (D-P11-14)', () => {
     expect(m.routeForLink(`/canvas/${id}?next=https://example.com`)).toBeNull();
     expect(m.routeForLink(`/plans/${id}?sheet=1`)).toBeNull();
     expect(m.routeForLink(null)).toBeNull();
+  });
+
+  it('a plan notice opens the phone viewer; a review and an unknown page do not', () => {
+    for (const link of [
+      `/studio/plan/${id}`,
+      `/studio/plan/${id}?thread=${id}`,
+      `/studio/plan/projects?plan=${id}`,
+    ]) {
+      expect(m.phonePathForLink(link), link).toBe(`/plans/${id}`);
+    }
+    expect(m.phonePathForLink(`/studio/plan/review/${id}`)).toBeNull();
+    expect(m.phonePathForLink(`/studio/plan/${id}?next=https://example.com`)).toBeNull();
+    expect(m.phonePathForLink('https://example.com')).toBeNull();
+    expect(m.phonePathForLink(null)).toBeNull();
   });
 });
 

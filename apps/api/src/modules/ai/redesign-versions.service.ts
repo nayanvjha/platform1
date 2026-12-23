@@ -11,6 +11,7 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { assertAiOutputNotHeld } from './output-review';
 
 interface VersionRow {
   id: string;
@@ -61,6 +62,10 @@ export class RedesignVersionsService {
       if (p.current !== expectedCurrent) {
         throw new ApiError('DESIGN_VERSION_CONFLICT', { current_version_id: p.current });
       }
+      const [picture] = await tx<{ purpose: string; moderation: string }[]>`
+        SELECT purpose::text AS purpose, moderation_status::text AS moderation
+          FROM files WHERE id = ${version.file_id}`;
+      assertAiOutputNotHeld(picture?.purpose, picture?.moderation);
       await tx`
         UPDATE design_projects SET current_redesign_version_id = ${version.id}, updated_at = now()
          WHERE id = ${version.project_id}`;

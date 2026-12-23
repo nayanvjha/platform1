@@ -312,8 +312,14 @@ export function readPushData(input: unknown): {
   return {
     notificationId: parsed.data.n ?? null,
     code: parsed.data.code ?? null,
-    // Only a relative path is ever followed (SRS DL-1); anything else opens the centre.
-    link: link && /^\/[A-Za-z0-9/_\-[\]]*$/.test(link) && !link.startsWith('//') ? link : null,
+    // Only a relative path is ever followed (SRS DL-1); anything else opens the centre. The two known
+    // ids a Tatva link may carry (INT-08) are a plan and a comment thread; no other query is read.
+    link:
+      link &&
+      /^\/[A-Za-z0-9/_\-[\]]*(?:\?(?:plan|thread)=[A-Za-z0-9-]+)?$/.test(link) &&
+      !link.startsWith('//')
+        ? link
+        : null,
   };
 }
 
