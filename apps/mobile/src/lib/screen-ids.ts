@@ -94,6 +94,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'canvases/templates': 'B-04',
   'boards/new': 'B-03',
   'boards/shared/[id]': 'B-06',
+  'canvas/[id]': 'B-04',
   'canvas/search': 'C-03',
   // G-17: a canvas document by id draws the same canvas screen as boards/[id]/canvas.
   'canvases/[id]': 'B-04',
