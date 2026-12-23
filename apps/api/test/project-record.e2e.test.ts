@@ -1483,7 +1483,7 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
       expect(err(await recalc().expect(409)).details).toEqual({ reason: 'plan_not_scaled' });
 
       const plan = PlanDetail.parse((await call('get', `/plans/${planId}`, ho.token)).body);
-      const scaled = applyPlanCommands(plan.scene as PlanScene, [
+      const scaled = applyPlanCommands(plan.scene, [
         { type: 'calibrate_underlay', factor: 1.1 },
       ]);
       await call('put', `/plans/${planId}`, ho.token, {
