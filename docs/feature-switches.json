@@ -1357,6 +1357,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "mvx_plan_export_hash",
+      "title": "Exports name the plan they were made from",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

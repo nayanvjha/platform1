@@ -709,4 +709,6 @@ export const SETTING = {
     key: 'features.mvx_plan_approval_gate',
     schema: FeatureSwitchSetting,
   },
+  /** PS-04: exports name the geometry hash of the plan they were made from (seed 330). */
+  mvxPlanExportHashFeatures: { key: 'features.mvx_plan_export_hash', schema: FeatureSwitchSetting },
 } as const;

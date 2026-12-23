@@ -10,6 +10,7 @@ import {
   phoneGlbRoomPieces,
   phoneGlbScene,
   planToGlb,
+  sceneGeometryHash,
   specHash,
 } from '@tatva/design';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -180,5 +181,43 @@ describe('plan GLB phone profile (AHS-P08.2)', () => {
     await expect(
       s.glb(ACTOR, PLAN, 3, { profile: 'phone', level_id: 'nope' }),
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+});
+
+// PS-04 (`mvx_plan_export_hash`): the whole version's hash, in the file and in the answer.
+describe('PlanGlbService export hash (PS-04)', () => {
+  const only = (flag: string | null) => {
+    const isOn = vi.fn((name: string) => Promise.resolve(name === flag));
+    return new PlanGlbService(
+      { db: { execute: vi.fn(() => Promise.resolve([])) } } as never,
+      { get: () => Promise.resolve({ scene }) } as never,
+      { exportVariantModels: () => Promise.resolve(new Map()) } as never,
+      { isOn } as never,
+      { read: vi.fn() } as never,
+    );
+  };
+  const extras = (bytes: Uint8Array) => {
+    const p = parseGlb(bytes);
+    if (typeof p === 'string') throw new Error(p);
+    return (p.json.asset as { extras?: Record<string, unknown> }).extras;
+  };
+
+  it('switch off: no hash anywhere and the bytes are the plain export', async () => {
+    const out = await only(null).glb(ACTOR, PLAN, 3);
+    expect(out.geometry_hash).toBeUndefined();
+    expect(extras(out.glb)).toBeUndefined();
+    expect(Buffer.from(out.glb).equals(Buffer.from(planToGlb(scene).glb))).toBe(true);
+  });
+
+  it('switch on: the hash of the whole version is in asset.extras and the answer, also for the phone profile', async () => {
+    const want = await sceneGeometryHash(scene);
+    const full = await only('mvx_plan_export_hash').glb(ACTOR, PLAN, 3);
+    expect(full.geometry_hash).toBe(want);
+    expect(extras(full.glb)).toMatchObject({ geometry_hash: want });
+    const phone = await only('mvx_plan_export_hash').glb(ACTOR, PLAN, 3, {
+      profile: 'phone',
+    } as never);
+    expect(phone.geometry_hash).toBe(want);
+    expect(extras(phone.glb)).toMatchObject({ geometry_hash: want });
   });
 });

@@ -4,8 +4,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 46315,
-          "sha256": "94e10498603aace62fb11a247e00bd67603770375ef3c78d766c8b88d8bf6c77"
+          "bytes": 50810,
+          "sha256": "7b488db357b40c20c7c09f4cec0e6174b897ce5fb1d6a4a5370a3f11e16d1034"
         },
         "glb": {
           "bytes": 121164,
@@ -73,8 +73,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 4481,
-          "sha256": "2a7616ae7e467e3ce1c6d7801811bb6ad3d75a01244e71ddb3d3e69c2827fb96"
+          "bytes": 4566,
+          "sha256": "aaf8af2031ddf9a0feb4e653d4e39aec7b7bdd3881be999aecc2c6530f642912"
         },
         "glb": {
           "bytes": 864,
@@ -135,8 +135,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 31776,
-          "sha256": "44ce719e4632f398ba73fc6b14ee8baa6b7d8791bc777dafaf31b3b7c3ada41a"
+          "bytes": 35834,
+          "sha256": "05abba85ca266de26e9c5351434e3ab598e83b1972eb2f516bdca8b63de72f54"
         },
         "glb": {
           "bytes": 107348,
@@ -200,8 +200,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 31038,
-          "sha256": "8a1d8088889c73efc0d8410dd68533b204cf93772d21d0294d09737cf8dc6090"
+          "bytes": 34708,
+          "sha256": "d2cfccbd0bdf11730d0e407522cfc12634a5348ae7cedcf3df7ead6142efd4a6"
         },
         "glb": {
           "bytes": 102192,
@@ -268,8 +268,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 30964,
-          "sha256": "c477b8cbffa0322d7d270828d8eaac932dfc7fec18e8579e82350bad52e5c074"
+          "bytes": 34634,
+          "sha256": "606233e971e356cd4550fc996d6c3bc0c3e65fec0edb73cba5213e432ec0c0f7"
         },
         "glb": {
           "bytes": 102132,
@@ -334,8 +334,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 43587,
-          "sha256": "03cc88468c7c098bd686c854fe3b1c824a436e86c0727ca84d98b7faaa19600f"
+          "bytes": 49495,
+          "sha256": "803030f4a27a5b1c4d1db4224c1e73c494c95e45eb07a10a2a26b8b232264580"
         },
         "glb": {
           "bytes": 148172,
@@ -404,8 +404,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 43165,
-          "sha256": "fac6b1ce88d5fdbc7628edd31c7e338c13a8cad9c0c0e9350d4e6f5f7baffc1a"
+          "bytes": 48745,
+          "sha256": "6ffcbaf42d4f2195920efef72d32c64b3527e6f141fdcd6d6885ad73143e35c1"
         },
         "glb": {
           "bytes": 150176,
@@ -474,8 +474,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 43653,
-          "sha256": "9f4cce6ef8f4fb16334fb4bc000637a1124e596bce4389fd79667edec43e4e47"
+          "bytes": 49549,
+          "sha256": "cd310742ef72077f3e38064e84b9a793d05442a4c61a7a1b9f59e6f84ebc17dd"
         },
         "glb": {
           "bytes": 148232,
@@ -543,8 +543,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 59971,
-          "sha256": "9ad9366df73924863266a9b31e436903d7bf4e994246493e970e815c07ac757e"
+          "bytes": 68427,
+          "sha256": "7f2cbd2f44e25995e571326f9b519f36bc542e57db246d6fc91aae916fbe34c6"
         },
         "glb": {
           "bytes": 213932,
@@ -612,8 +612,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 59962,
-          "sha256": "d3837426c5063d813fe08568f09d15cb786b9dc47508a4e64d83fcbd392412b5"
+          "bytes": 68422,
+          "sha256": "583f37e6de138711b8bb4c460cfe00617a1390a63ec2376faf9f04cc317ca283"
         },
         "glb": {
           "bytes": 214028,
@@ -681,8 +681,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 59889,
-          "sha256": "c5f61daff3294c4780412e2f77f51b169a50ce765dc61bfc223845e2463fb531"
+          "bytes": 68341,
+          "sha256": "f770769387a79d006e093984de89a480d93c381be36ba7912798430e8f32b8f5"
         },
         "glb": {
           "bytes": 213456,
@@ -751,8 +751,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 64984,
-          "sha256": "b40b954ad60d7fd8fa31829387f2f5f799df10da80f88b741ab20a76d6222f38"
+          "bytes": 74310,
+          "sha256": "188d5bd2e91844671508a4312623d5f5712a8fb4272e75f64630b22ee0050a28"
         },
         "glb": {
           "bytes": 241392,
@@ -821,8 +821,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 64775,
-          "sha256": "cdf39c165e871efada75f1dc4cf43a46d505888a5ed48db4398f8c69a097a01b"
+          "bytes": 73808,
+          "sha256": "7d05280da2e3e7b88079fbde9b11f34802096b7c61ebe6f6e42b454efb618be6"
         },
         "glb": {
           "bytes": 250280,
@@ -893,8 +893,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 65585,
-          "sha256": "e724f3ff2da0535c1a7c9331a8245458a77f4b18e401230f0f880c6a270c0eca"
+          "bytes": 74973,
+          "sha256": "977861a0072f45cab43caa1d81ce68f80a8bfb22a87da040dec32eee5d519e86"
         },
         "glb": {
           "bytes": 248116,
@@ -962,8 +962,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 10152,
-          "sha256": "480f577e0ebb3891e7a1cb80eca65ab418598e45f167773c4b032d3be192ede4"
+          "bytes": 10829,
+          "sha256": "ebd99254096bf2ebd5757ad1ff4ed265ddccf0594d489db9c105e6c55683ecff"
         },
         "glb": {
           "bytes": 11564,
@@ -1027,8 +1027,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 6030,
-          "sha256": "8637d57de191ba09122f526569f0053038fd72d9e9df0ec0dc8054734523c09a"
+          "bytes": 6451,
+          "sha256": "d725962fdc7dc3f4356e8a2900f63a4bba014fc3314891ab89e55f4fb1578021"
         },
         "glb": {
           "bytes": 7460,
@@ -1091,8 +1091,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 43575,
-          "sha256": "876fc9d489f5723879fdf418c912d9d8860779ef96fd93cf7ae88bf86aa3557b"
+          "bytes": 49483,
+          "sha256": "932383480dba587fff10fdfd0dc2fac6a0701165056ea80cb48780efad8fb138"
         },
         "glb": {
           "bytes": 148172,
@@ -1164,8 +1164,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 10122,
-          "sha256": "abcab15b11e25b0e16ca79efdcc9999c751fb842ee3dbcb8227ddecf0190bcdd"
+          "bytes": 10799,
+          "sha256": "546204ab978e7b452586e24bcf84a205472e90333609deb977de83b05ff68c8d"
         },
         "glb": {
           "bytes": 11564,
@@ -1229,8 +1229,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 13149,
-          "sha256": "20ec8e4ecde185c1716e9bf39a11a05f92ae8d880627f1e775a1af4beff8b27e"
+          "bytes": 14208,
+          "sha256": "9e4ec18300e16a26d426898267903306fb892ae3b701f5681d0a0173b421d993"
         },
         "glb": {
           "bytes": 18308,
@@ -1295,8 +1295,8 @@
     {
       "exports": {
         "dxf": {
-          "bytes": 10625,
-          "sha256": "40e09bb2f12d5d44533ed1e486b1f425273f0b87803e3ef53d79427d71242bfc"
+          "bytes": 11386,
+          "sha256": "0b184fa925df96471b1de9abf652fe963f58d62c5a23e88c7954039214223b2c"
         },
         "glb": {
           "bytes": 13272,

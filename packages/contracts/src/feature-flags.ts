@@ -299,6 +299,8 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_shop_look',
   // MB-03 cut out (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_cutout',
+  // PS-04 (TATVA-MVP-EXPERIENCE).
+  'mvx_plan_export_hash',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -2210,6 +2212,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_moodboard_editing', 'mvx_moodboard_imports'],
     testingDefault: false,
     note: 'MB-03: Cut out on one chosen picture in the phone moodboard editor: a copy without its background is placed above the original, which stays. Only the member\'s own pictures, or a catalogue picture whose permission allows changes; 8 MB and 4096 px at most; 20 an hour. The only background remover built is the test one, loaded only in local and test, so on a real server every ask ends "could not cut this one out" at no cost. Stays off until D-EC-03 and D-MVX-01 are recorded and a remover is chosen (it would spend money). Migration 0360, seed 450 (off).',
+  },
+  {
+    id: 'mvx_plan_export_hash',
+    title: 'Exports name the plan they were made from',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_plan_export_hash')],
+    requires: ['plan_generation'],
+    testingDefault: false,
+    note: 'PS-04: each export (GLB, IFC, DXF) carries the geometry hash of the plan version it was made from (GLB asset.extras, IFC header description, DXF group-999 comment) and the 3D model download answers it in the X-Tatva-Geometry-Hash header; the export dialog says "Matches the plan on screen" or "Made from an earlier version". Metadata only: no geometry changes. No legal gate. Off everywhere (seed 330) until the export walk passes.',
   },
 ];
 

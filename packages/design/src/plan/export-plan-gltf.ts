@@ -15,6 +15,7 @@ import {
   unitScale,
 } from './parts/assembly-merge';
 import { checkGlb } from './parts/glb-guard';
+import { PLAN_RULES_VERSION } from './validate';
 
 /**
  * Scenario 2 W2.09: the plan as one binary glTF (metres, y up; plan x is glTF x and plan y is glTF
@@ -140,6 +141,9 @@ export function planToGlb(
   scene: PlanScene,
   models: ReadonlyMap<string, PlanGlbModel> = new Map(),
   assemblies: ReadonlyMap<string, PlanGlbAssembly> = new Map(),
+  /** PS-04 (`mvx_plan_export_hash`): the scene's `sceneGeometryHash`, written in `asset.extras`
+   * with the rules version. Absent: the bytes are what they were. */
+  geometryHash?: string,
 ): { glb: Uint8Array; embedded: PlanGlbEmbedded[] } {
   const chunks: Uint8Array[] = [];
   let byteLength = 0;
@@ -414,7 +418,13 @@ export function planToGlb(
   }
 
   const gltf: Record<string, unknown> = {
-    asset: { version: '2.0', generator: `Tatva plan ${ENGINE}` },
+    asset: {
+      version: '2.0',
+      generator: `Tatva plan ${ENGINE}`,
+      ...(geometryHash
+        ? { extras: { geometry_hash: geometryHash, rules_version: PLAN_RULES_VERSION } }
+        : {}),
+    },
     scene: 0,
     scenes: [
       {

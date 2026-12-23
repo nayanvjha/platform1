@@ -432,6 +432,8 @@ export class PlansController {
     const out = await this.glbs.glb(actor, id, q.version, q);
     const name = q.profile === 'phone' ? `plan-v${out.version}-phone` : `plan-v${out.version}`;
     res.setHeader('Content-Disposition', `attachment; filename="${name}.glb"`);
+    res.setHeader('X-Tatva-Plan-Version', String(out.version));
+    if (out.geometry_hash) res.setHeader('X-Tatva-Geometry-Hash', out.geometry_hash);
     return new StreamableFile(Buffer.from(out.glb));
   }
 

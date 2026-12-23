@@ -58,6 +58,8 @@ export interface SpatialFlags {
   exportIfc?: boolean;
   /** G-23 (`features.plan_export_boq_xlsx`): the BOQ spreadsheet export. */
   exportXlsx?: boolean;
+  /** PS-04 (`features.mvx_plan_export_hash`): exports carry the plan's geometry hash. */
+  exportHash?: boolean;
 }
 
 /** SI-007: the simulation controls, held by the editor (it owns the overlay the canvas draws). */
