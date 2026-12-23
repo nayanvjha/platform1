@@ -165,6 +165,31 @@ describe('PR-01 project home (homeowner)', () => {
     expect(router.push).toHaveBeenCalledWith(`/record/${PID}/milestones/m2`);
   });
 
+  it('a change with a fee to choose never calls the work alone the new total (fault 33)', async () => {
+    const v1 = estimate({ status: 'accepted', decided_at: LATER });
+    const v2 = estimate({ version: 2, sent_at: NINTH, total_paise: 925_000 });
+    serve(
+      project({
+        status: 'active',
+        needs_me: ['review_change'],
+        accepted_estimate_version: 1,
+        accepted_total_paise: 1_425_000,
+        accepted_at: LATER,
+        current_estimate: summaryOf(v2),
+      }),
+      [summaryOf(v1), { ...summaryOf(v2), fee_options: 2 }],
+    );
+    await show();
+    expect(
+      screen.getByText(
+        'The work is Rs 9,250, plus the fee option you choose. Nothing changes until you accept.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Rs 9,250 + fee')).toBeTruthy();
+    expect(screen.getByText('Rs 14,250')).toBeTruthy();
+    expect(screen.queryByText(/New total/)).toBeNull();
+  });
+
   it('Change waiting: the warning strip, version 2 waiting and version 1 still the agreed amount', async () => {
     const v1 = estimate({ status: 'accepted', decided_at: LATER });
     const v2 = estimate({ version: 2, sent_at: NINTH, total_paise: 12_982_400 });

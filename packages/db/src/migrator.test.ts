@@ -318,6 +318,8 @@ describe('migrations', () => {
       '0396',
       // Tatva AI's own reading of the built-in sample rooms.
       '0397',
+      // MVP: when the homeowner confirmed a job's milestone dates.
+      '0398',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

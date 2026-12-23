@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import {
   formatInr,
+  JOB_START_WORDS as J,
   JobQuoteCompare,
   QUOTE_WORDS,
   QuoteDocument,
@@ -12,6 +13,7 @@ import {
 } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ReactModule from 'react';
+import { Linking } from 'react-native';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import { EstimateScreen } from '../project-record/EstimateScreen';
@@ -44,7 +46,11 @@ jest.mock('@/lib/project-words', () => ({
   useJobProject: (_id: string, on: boolean) => (on ? mockHome : null),
 }));
 const mockPermission = jest.fn(() => Promise.resolve('granted'));
-jest.mock('@/lib/push', () => ({ requestPermission: () => mockPermission() }));
+const mockAllowed = jest.fn(() => Promise.resolve({ status: 'undetermined', canAskAgain: true }));
+jest.mock('@/lib/push', () => ({
+  requestPermission: () => mockPermission(),
+  permission: () => mockAllowed(),
+}));
 
 const HOME = '00000000-0000-4000-8000-0000000000b1';
 const A = '00000000-0000-4000-8000-0000000000a7';
@@ -394,6 +400,92 @@ describe('Job started (INT-06 FR-3)', () => {
     fireEvent.press(screen.getByTestId('start-hide'));
     await flush();
     expect(screen.queryByTestId('start-checklist')).toBeNull();
+  });
+
+  it('a job on no project asks for one, and never picks it (fault 28)', async () => {
+    await open(() => Promise.resolve({ ...checklist(), home_project_id: null }));
+    const usual = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path.startsWith('/home-projects?')
+        ? Promise.resolve({
+            items: [
+              {
+                id: HOME,
+                name: 'Our flat',
+                archived: false,
+                plan_count: 0,
+                updated_at: LATER,
+                cover: null,
+              },
+            ],
+            next_cursor: null,
+          })
+        : path.endsWith('/start-checklist/project')
+          ? Promise.resolve(checklist())
+          : usual(path, opts),
+    );
+    expect(screen.getAllByText(J.linkFirst)).toHaveLength(2);
+    fireEvent.press(screen.getByTestId('start-invite_family'));
+    await flush();
+    expect(screen.getByText(J.linkShows)).toBeTruthy();
+    expect(screen.getByTestId('link-new')).toBeTruthy();
+    expect(posts()).toHaveLength(0);
+    fireEvent.press(screen.getByTestId(`link-${HOME}`));
+    expect(posts()).toHaveLength(0);
+    expect(screen.getByText(J.linkOnce)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('link-save'));
+    await flush();
+    expect(posts()[0]![0]).toBe(`/projects/${PID}/start-checklist/project`);
+    expect(posts()[0]![1]!.body).toEqual({ home_project_id: HOME });
+    expect(screen.queryByTestId('link-project')).toBeNull();
+    expect(screen.queryByText(J.linkFirst)).toBeNull();
+  });
+
+  it('with no milestones the dates can only be asked for (fault 31)', async () => {
+    await open(() => Promise.resolve(checklist()));
+    fireEvent.press(screen.getByTestId('start-confirm_start_date'));
+    await flush();
+    expect(screen.getByText(J.datesNone)).toBeTruthy();
+    expect(screen.queryByTestId('dates-confirm')).toBeNull();
+    expect(screen.getByTestId('dates-ask')).toBeTruthy();
+  });
+
+  it('the homeowner confirms the dates of the milestones they read (fault 31)', async () => {
+    await open(() => Promise.resolve(checklist()));
+    const stage = { id: A, title: 'Advance', due_date: '2027-01-05', status: 'planned' };
+    const usual = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path.endsWith('/milestones')
+        ? Promise.resolve({ data: [{ ...stage, agreed_amount_paise: 100 }] })
+        : path.endsWith('/start-checklist/dates')
+          ? Promise.resolve(checklist([0]))
+          : usual(path, opts),
+    );
+    screen.unmount();
+    wrap(<JobStartedScreen id={PID} />);
+    await flush();
+    fireEvent.press(screen.getByTestId('start-confirm_start_date'));
+    expect(screen.getAllByText('Advance')).toHaveLength(2);
+    fireEvent.press(screen.getByTestId('dates-confirm'));
+    await flush();
+    expect(posts().at(-1)![0]).toBe(`/projects/${PID}/start-checklist/dates`);
+    expect(posts().at(-1)![1]!.body).toEqual({
+      milestones: [{ id: A, due_date: '2027-01-05' }],
+    });
+    expect(screen.getByText('1 of 4')).toBeTruthy();
+  });
+
+  it('opens the phone settings only when the phone will not ask again (fault 29)', async () => {
+    const settings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    mockPermission.mockResolvedValueOnce('denied');
+    await open(() => Promise.resolve(checklist()));
+    fireEvent.press(screen.getByTestId('start-set_reminders'));
+    await flush();
+    expect(settings).not.toHaveBeenCalled();
+    mockAllowed.mockResolvedValueOnce({ status: 'denied', canAskAgain: false });
+    fireEvent.press(screen.getByTestId('start-set_reminders'));
+    await flush();
+    expect(settings).toHaveBeenCalledTimes(1);
   });
 
   it('the milestones screen says what is in no stage, only with the studio on', async () => {

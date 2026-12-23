@@ -32,6 +32,8 @@ const QUOTE_HOME = {
   needsSendTitle: 'Write the quote',
   needsSendDeclinedBody: 'Revise the quote and send a new version.',
   estimateVersion: (v: number) => `Quote, version ${v}`,
+  cancelBodyHome: (first: string) =>
+    `${first} will be told. The job and its quotes stay in your records.`,
   noEstimate: 'No quote yet',
   noEstimateBody: (first: string) => `${first} has not sent a quote yet.`,
 };
@@ -57,6 +59,11 @@ const QUOTE_START = {
   create: 'Create and write the quote',
 };
 
+const quoteActivity = (jobs: boolean) => ({
+  filters: { ...(jobs ? ACTIVITY_JOB : ACTIVITY).filters, estimate: 'Quote' },
+  emptyBody: 'Quotes, milestones, snags and handover appear here as they happen.',
+});
+
 /** The same words on the cards in the conversation. */
 export const QUOTE_CARD = {
   review: 'Review the quote',
@@ -75,7 +82,11 @@ export function useRecordCopy() {
   const quotes = featureOn(useFeatures(), 'quotation_studio');
   return {
     jobs,
-    ACTIVITY: jobs ? ACTIVITY_JOB : ACTIVITY,
+    quotes,
+    ACTIVITY: {
+      ...(jobs ? ACTIVITY_JOB : ACTIVITY),
+      ...(quotes ? quoteActivity(jobs) : {}),
+    },
     CHANGES: { ...CHANGES, ...(quotes ? QUOTE_CHANGES : {}) },
     EDITOR: jobs ? EDITOR_JOB : EDITOR,
     ESTIMATE: { ...(jobs ? ESTIMATE_JOB : ESTIMATE), ...(quotes ? QUOTE_ESTIMATE : {}) },

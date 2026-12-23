@@ -54,11 +54,12 @@ jest.mock('expo-router', () => {
     },
   };
 });
-const mockSpine = { on: false };
+const mockSpine = { loaded: true, on: false };
 jest.mock('@/lib/features', () => {
   const actual = jest.requireActual<Record<string, unknown>>('@/lib/features');
   return {
     ...actual,
+    useFeaturesLoaded: () => mockSpine.loaded,
     useFeatures: () => (mockSpine.on ? { project_spine: { state: 'on', missing: [] } } : {}),
   };
 });
@@ -603,6 +604,14 @@ describe('HomeProjectScreen mode bar', () => {
       expect(screen.queryByTestId('hub-professional')).toBeNull();
       expect(screen.queryByLabelText(/^Place: /)).toBeNull();
       expect(screen.getByLabelText('Budget: Not chosen yet')).toBeTruthy();
+    });
+
+    it('says nothing is missing before the switches are known (fault 6)', async () => {
+      mockSpine.loaded = false;
+      await open();
+      expect(screen.getByLabelText('Budget: Checking')).toBeTruthy();
+      expect(screen.queryByText('No brief written yet.')).toBeNull();
+      mockSpine.loaded = true;
     });
 
     it('says the budget kept from a request when the Brief has none', () => {

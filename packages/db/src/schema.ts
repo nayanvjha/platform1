@@ -3456,6 +3456,8 @@ export const projects = pgTable('projects', {
   acceptedAt: tstz('accepted_at'),
   /** INT-06 (0385): the homeowner put the start checklist away. */
   startChecklistDismissedAt: tstz('start_checklist_dismissed_at'),
+  /** INT-06 (0398): the homeowner said the agreed milestone dates suit them. */
+  startDatesConfirmedAt: tstz('start_dates_confirmed_at'),
   closedAt: tstz('closed_at'),
   cancelledAt: tstz('cancelled_at'),
   cancelReason: text('cancel_reason'),

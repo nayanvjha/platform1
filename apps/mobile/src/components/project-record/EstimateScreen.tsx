@@ -50,7 +50,7 @@ import {
   EstimateStamp,
   FixedLine,
   ProjectHead,
-  projectPill,
+  versionPill,
   RoomGroups,
   TermsBox,
   totalsOf,
@@ -471,7 +471,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
           seat={p.my_side}
           name={name}
           first={first}
-          pill={accepted ? 'active' : projectPill(p)}
+          pill={accepted ? 'active' : versionPill(p, e.status)}
           meta={meta}
         />
         {top ? <View style={styles.block}>{top}</View> : null}

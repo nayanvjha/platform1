@@ -55,7 +55,7 @@ import { brainApi, ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
 import { ProjectRooms, ViewOnlyStrip } from '../projects/ProjectRooms';
 import { ProjectNext } from '../projects/ProjectNext';
-import { JOURNEY_LINES, useProjectJourney } from '../projects/use-journey';
+import { JOURNEY_LINES, useProjectJourney, useSwitchesPending } from '../projects/use-journey';
 import { BrainPanelScreen } from '../projects/BrainPanelScreen';
 import { JourneyStepper } from '../projects/JourneyStepper';
 import { ProjectStages } from '../projects/ProjectStages';
@@ -451,6 +451,8 @@ export function HomeProjectScreen({
   const spine = spineOn(features);
   // INT-01: the answers kept with a request, so the hub never says a budget is missing when it is not.
   const kept = useProjectContext(projectContextOn(features) ? id : null);
+  // On a link straight here the switches are not read yet, so nothing is said to be missing.
+  const pending = useSwitchesPending();
   const boards = useProjectBoards(id, spine);
   // 004: the room count is the Project Brain's, the same rooms the Brief's Rooms tab lists.
   const brain = useLoad(() => brainApi.read(id), `hp-brain:${id}`);
@@ -579,7 +581,7 @@ export function HomeProjectScreen({
               {TEAM_APP.brief}
             </Text>
           )}
-          {briefLine(detail.data) || requirementCount(detail.data) === 0 ? (
+          {briefLine(detail.data) || (requirementCount(detail.data) === 0 && !pending) ? (
             <Text variant="body">{briefLine(detail.data) ?? TEAM_APP.briefNone}</Text>
           ) : null}
           <Text variant="caption" tone="tertiary">
@@ -855,6 +857,7 @@ export function HomeProjectScreen({
           detail={detail.data}
           rooms={brain.data ? brain.data.rooms.length : null}
           professional={job?.professional_name ?? proPerson?.first_name ?? null}
+          keptLoading={pending || kept.status === 'loading'}
           keptBudget={kept.status === 'ready' ? kept.context.request_brief?.budget_band : null}
           role={me ? TEAM_APP.role[me.role] : null}
           activeAt={card.data?.last_activity_at ?? detail.data.updated_at}

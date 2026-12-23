@@ -20,6 +20,7 @@ export const HUB = localised({
       premium: 'Premium',
       not_chosen: 'Not chosen yet',
     },
+    checking: 'Checking',
     bands: {
       under_5l: 'Up to 5 lakh rupees',
       '5_to_15l': '5 to 15 lakh rupees',
@@ -41,6 +42,7 @@ export const HUB = localised({
       premium: 'प्रीमियम',
       not_chosen: 'अभी नहीं चुना',
     },
+    checking: 'देख रहे हैं',
     bands: {
       under_5l: '5 लाख रुपये तक',
       '5_to_15l': '5 से 15 लाख रुपये',
@@ -68,6 +70,7 @@ export function HubSummary({
   rooms,
   professional,
   keptBudget = null,
+  keptLoading = false,
   role,
   activeAt,
   cover,
@@ -84,6 +87,8 @@ export function HubSummary({
   professional: string | null;
   /** The budget given with a request (`request_brief`), said when the Brief has none of its own. */
   keptBudget?: ProBudgetBand | null;
+  /** That budget is still being read, so nothing is said to be missing yet. */
+  keptLoading?: boolean;
   /** 023: what this person is here, in words. */
   role: string | null;
   /** When something last happened on the project. */
@@ -115,7 +120,14 @@ export function HubSummary({
     {
       key: 'budget',
       label: HUB.budget,
-      value: chosen === 'not_chosen' && keptBudget ? HUB.bands[keptBudget] : HUB.budgets[chosen],
+      value:
+        chosen !== 'not_chosen'
+          ? HUB.budgets[chosen]
+          : keptBudget
+            ? HUB.bands[keptBudget]
+            : keptLoading
+              ? HUB.checking
+              : HUB.budgets.not_chosen,
       onPress: onBudget,
     },
     ...(professional

@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  HomeProjectDetail,
+  HomeProjectList,
   unstagedLine,
   JOB_START_WORDS as J,
   MILESTONE_NOTE_MAX,
@@ -39,13 +41,28 @@ import styles from './quote.module.css';
  * INT-06 FR-3 (switch `mvx_job_start`): what was agreed and the first things to do. A tick is a
  * record found, never a box typed. Nothing is drawn while the job has not started.
  */
-export function JobStarted({ jobId, refresh }: { jobId: string; refresh: number }) {
+export function JobStarted({
+  jobId,
+  refresh,
+  chatId,
+  milestones,
+  onStale,
+}: {
+  jobId: string;
+  refresh: number;
+  /** The job's conversation, where a date is asked about. */
+  chatId: string;
+  /** The job's milestones; null while they could not be read. */
+  milestones: readonly Milestone[] | null;
+  /** A date moved while the dates were open: read the job again. */
+  onStale: () => void;
+}) {
   const base = `/projects/${encodeURIComponent(jobId)}/start-checklist`;
   const online = useOnline();
   const [s, setS] = useState<StartChecklist | null>(null);
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
-  const [writing, setWriting] = useState(false);
+  const [open, setOpen] = useState<'note' | 'link' | 'dates' | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +81,9 @@ export function JobStarted({ jobId, refresh }: { jobId: string; refresh: number 
   if (failed && !s) return <ErrorPanel onRetry={() => setTick((n) => n + 1)} />;
   if (!s) return null;
   const home = s.home_project_id;
+  // A job on no project has nowhere to keep a note or invite family to.
+  const needsHome = (key: string) =>
+    !home && (key === 'site_visit_note' || key === 'invite_family');
   const hide = async () => {
     setBusy(true);
     setError(null);
@@ -82,9 +102,30 @@ export function JobStarted({ jobId, refresh }: { jobId: string; refresh: number 
     });
     setBusy(false);
     if (!r.ok) return setError(J.noteFailed);
-    setWriting(false);
+    setOpen(null);
     setNote('');
     setTick((n) => n + 1);
+  };
+  const stages = (milestones ?? []).filter((m) => m.status !== 'withdrawn');
+  const confirmDates = async () => {
+    setBusy(true);
+    setError(null);
+    const r = await memberFetch(`${base}/dates`, StartChecklist, {
+      method: 'POST',
+      body: { milestones: stages.map((m) => ({ id: m.id, due_date: m.due_date })) },
+    });
+    setBusy(false);
+    if (!r.ok) {
+      const moved = r.details?.reason === 'dates_changed';
+      if (moved) onStale();
+      return setError(moved ? J.datesChanged : J.datesFailed);
+    }
+    setOpen(null);
+    setS(r.data);
+  };
+  const toggle = (part: 'note' | 'link' | 'dates') => {
+    setError(null);
+    setOpen(open === part ? null : part);
   };
   return (
     <section className={styles.summary} aria-labelledby="started-title" data-testid="job-started">
@@ -98,7 +139,7 @@ export function JobStarted({ jobId, refresh }: { jobId: string; refresh: number 
       <p className={styles.muted}>
         {J.people}:{' '}
         {s.people
-          .map((p) => `${p.name} (${(p.role === 'you' ? J.you : J.professional).toLowerCase()})`)
+          .map((p) => (p.role === 'you' ? J.you : `${p.name} (${J.professional.toLowerCase()})`))
           .join(', ')}
       </p>
       {s.show ? (
@@ -113,18 +154,40 @@ export function JobStarted({ jobId, refresh }: { jobId: string; refresh: number 
             {s.items.map((i) => (
               <li key={i.key} className={styles.row}>
                 <span>
-                  {i.label}. <span className={styles.muted}>{i.done ? J.done : J.open}</span>
+                  {i.label}.{' '}
+                  <span className={styles.muted}>
+                    {i.done ? J.done : needsHome(i.key) ? J.linkFirst : J.open}
+                  </span>
                 </span>
                 {i.done ? null : i.key === 'confirm_start_date' ? (
-                  <a href="#job-parts">{H.tabs.milestones}</a>
+                  milestones ? (
+                    <button
+                      type="button"
+                      className={buttonClass('tertiary')}
+                      aria-expanded={open === 'dates'}
+                      onClick={() => toggle('dates')}
+                    >
+                      {J.dates}
+                    </button>
+                  ) : null
+                ) : needsHome(i.key) ? (
+                  <button
+                    type="button"
+                    className={buttonClass('tertiary')}
+                    aria-expanded={open === 'link'}
+                    aria-label={`${J.linkChoose}: ${i.label}`}
+                    onClick={() => toggle('link')}
+                  >
+                    {J.linkChoose}
+                  </button>
                 ) : i.key === 'invite_family' && home ? (
                   <Link href={`/projects/${encodeURIComponent(home)}#people-title`}>People</Link>
                 ) : i.key === 'site_visit_note' && home ? (
                   <button
                     type="button"
                     className={buttonClass('tertiary')}
-                    aria-expanded={writing}
-                    onClick={() => setWriting(!writing)}
+                    aria-expanded={open === 'note'}
+                    onClick={() => toggle('note')}
                   >
                     {J.note}
                   </button>
@@ -134,7 +197,45 @@ export function JobStarted({ jobId, refresh }: { jobId: string; refresh: number 
               </li>
             ))}
           </ul>
-          {writing ? (
+          {open === 'link' ? (
+            <LinkProject
+              jobId={jobId}
+              online={online}
+              onLinked={(next) => {
+                setOpen(null);
+                setS(next);
+              }}
+            />
+          ) : null}
+          {open === 'dates' ? (
+            <div className={styles.tight} data-testid="job-dates">
+              <p>{stages.length > 0 ? J.datesBody : J.datesNone}</p>
+              {stages.length > 0 ? (
+                <ul className={styles.rows}>
+                  {stages.map((m) => (
+                    <li key={m.id} className={styles.row}>
+                      <span>{m.title}</span>
+                      <span className={styles.small}>{dayText(m.due_date)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {stages.length > 0 ? (
+                <button
+                  type="button"
+                  className={buttonClass('secondary')}
+                  disabled={busy || !online}
+                  onClick={() => void confirmDates()}
+                >
+                  {busy ? J.datesSaving : J.datesConfirm}
+                </button>
+              ) : null}
+              <Link href={`/messages/${encodeURIComponent(chatId)}`}>
+                {stages.length > 0 ? J.datesAsk : J.datesAskNone}
+              </Link>
+            </div>
+          ) : null}
+          {open === 'note' ? (
             <div className={styles.field}>
               <label htmlFor="visit-note">{J.note}</label>
               <textarea
@@ -174,6 +275,142 @@ export function JobStarted({ jobId, refresh }: { jobId: string; refresh: number 
         </div>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * Fault 28: a job on no project goes on one the homeowner picks, or on a new one. Nothing is picked
+ * for them, and what the professional will see is said before the choice.
+ */
+function LinkProject({
+  jobId,
+  online,
+  onLinked,
+}: {
+  jobId: string;
+  online: boolean;
+  onLinked: (next: StartChecklist) => void;
+}) {
+  const [items, setItems] = useState<HomeProjectList['items'] | null>(null);
+  const [chosen, setChosen] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void memberFetch('/home-projects?limit=50', HomeProjectList).then((r) => {
+      if (!live) return;
+      if (r.ok) setItems(r.data.items);
+      else setError(J.linkFailed);
+    });
+    return () => {
+      live = false;
+    };
+  }, [tick]);
+  const fresh = chosen === 'new' || items?.length === 0;
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    let home = chosen;
+    if (fresh) {
+      const made = await memberFetch('/home-projects', HomeProjectDetail, {
+        method: 'POST',
+        body: { name: name.trim() },
+      });
+      if (!made.ok) {
+        setBusy(false);
+        return setError(J.linkCreateFailed);
+      }
+      home = made.data.id;
+    }
+    const r = await memberFetch(
+      `/projects/${encodeURIComponent(jobId)}/start-checklist/project`,
+      StartChecklist,
+      { method: 'POST', body: { home_project_id: home } },
+    );
+    setBusy(false);
+    if (r.ok) return onLinked(r.data);
+    // A project made just now is in the list to choose, so it is never made twice.
+    setError(J.linkFailed);
+    if (fresh) {
+      setChosen(home);
+      setName('');
+      setTick((n) => n + 1);
+    }
+  };
+  return (
+    <form
+      className={styles.field}
+      data-testid="link-project"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <p>{J.linkBody}</p>
+      <p id="link-shows" className={styles.small}>
+        {J.linkShows} {J.linkPeople}
+      </p>
+      {items === null ? (
+        error ? (
+          <button
+            type="button"
+            className={buttonClass('tertiary')}
+            onClick={() => {
+              setError(null);
+              setTick((n) => n + 1);
+            }}
+          >
+            Try again
+          </button>
+        ) : (
+          <p className={styles.muted}>{J.linkLoading}</p>
+        )
+      ) : items.length === 0 ? (
+        <p>{J.linkNone}</p>
+      ) : (
+        <>
+          <label htmlFor="link-choice">{J.linkTitle}</label>
+          <select
+            id="link-choice"
+            value={chosen}
+            aria-describedby="link-shows"
+            onChange={(e) => setChosen(e.target.value)}
+          >
+            <option value="">{J.linkChoose}</option>
+            {items.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+            <option value="new">{J.linkNew}</option>
+          </select>
+        </>
+      )}
+      {items && fresh ? (
+        <>
+          <label htmlFor="link-name">{J.linkNewName}</label>
+          <input
+            id="link-name"
+            value={name}
+            maxLength={80}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </>
+      ) : null}
+      {items ? <p className={styles.small}>{J.linkOnce}</p> : null}
+      {error ? <p role="alert">{error}</p> : null}
+      {items ? (
+        <button
+          type="submit"
+          className={buttonClass('secondary')}
+          disabled={busy || !online || (fresh ? !name.trim() : !chosen)}
+        >
+          {busy ? J.linkSaving : fresh ? J.linkCreate : J.linkSave}
+        </button>
+      ) : null}
+    </form>
   );
 }
 

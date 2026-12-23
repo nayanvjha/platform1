@@ -38,7 +38,7 @@ import { countInWords, HANDOVER } from './handover-copy';
 import { HandoverScreen } from './HandoverScreen';
 import { ISSUE } from './issue-copy';
 import { IssuesScreen } from './IssuesScreen';
-import { projectPill } from './parts';
+import { projectPill, versionPill } from './parts';
 import { ProjectHomeScreen } from './ProjectHomeScreen';
 import { flush, isDisabled, wait, wrap } from './testing';
 
@@ -535,6 +535,17 @@ describe('PR-01 handover entry points', () => {
   it('marks a job in handover with its own pill, not "Closed"', () => {
     expect(projectPill(job())).toBe('handover');
     expect(projectPill(job({ status: 'closed' }))).toBe('closed');
+    // Fault 27: a newer unsent draft does not turn a version that was sent into a draft.
+    const p = job({
+      status: 'proposed',
+      my_side: 'professional',
+      needs_me: [],
+      current_estimate: { ...job().current_estimate!, status: 'draft' },
+    });
+    expect(projectPill(p)).toBe('draft');
+    expect(versionPill(p, 'draft')).toBe('draft');
+    expect(versionPill(p, 'sent')).toBe('waiting');
+    expect(versionPill(p, 'declined')).toBe('changesAsked');
   });
 });
 

@@ -242,8 +242,29 @@ export const StartChecklist = z
   .strict();
 export type StartChecklist = z.infer<typeof StartChecklist>;
 
+/**
+ * `POST /projects/{id}/start-checklist/project`: the homeowner puts a job that is on no project on
+ * one of their own, so its note and family have somewhere to go.
+ */
+export const LinkJobProjectBody = z.object({ home_project_id: z.uuid() }).strict();
+export type LinkJobProjectBody = z.infer<typeof LinkJobProjectBody>;
+
+/**
+ * `POST /projects/{id}/start-checklist/dates`: the milestones and dates the homeowner was looking at.
+ * If one has moved since, the server refuses (`dates_changed`), so no unseen date is confirmed.
+ */
+export const ConfirmDatesBody = z
+  .object({
+    milestones: z
+      .array(z.object({ id: z.uuid(), due_date: z.iso.date() }).strict())
+      .min(1)
+      .max(50),
+  })
+  .strict();
+export type ConfirmDatesBody = z.infer<typeof ConfirmDatesBody>;
+
 export const START_CHECKLIST_LABEL: Readonly<Record<StartChecklistKey, string>> = Object.freeze({
-  confirm_start_date: 'Confirm the start date',
+  confirm_start_date: 'Confirm the milestone dates',
   site_visit_note: 'Add the site address and visit note',
   invite_family: 'Invite family to the project',
   set_reminders: 'Turn on reminders',

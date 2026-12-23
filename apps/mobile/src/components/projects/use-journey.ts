@@ -35,12 +35,18 @@ export function useProjectJourney(id: string, on: boolean) {
   // Known to be on its way: the hub waits for it rather than drawing the shorter row first.
   // Just after the app opens the switches are on their way too. They may never arrive (no
   // connection and nothing kept), so that wait is short.
+  const pending = useSwitchesPending();
+  const loading = on ? !data && !error : pending;
+  return { data: on ? data : null, loading, reload, busy, failed, mark };
+}
+
+/** True while the switches are not known yet, for a short while: nothing is called missing in it. */
+export function useSwitchesPending(): boolean {
   const known = useFeaturesLoaded();
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setWaited(true), SWITCHES_WAIT_MS);
     return () => clearTimeout(t);
   }, []);
-  const loading = on ? !data && !error : !known && !waited;
-  return { data: on ? data : null, loading, reload, busy, failed, mark };
+  return !known && !waited;
 }

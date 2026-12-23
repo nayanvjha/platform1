@@ -19,6 +19,7 @@ export const FIXED_LINE = (professional: string) =>
 
 export const PILL = {
   toReview: 'Estimate to review',
+  quoteToReview: 'Quote to review',
   active: 'Active',
   change: 'Change to review',
   cancelled: 'Cancelled',
@@ -57,6 +58,9 @@ export const HOME_SCREEN = {
   reviewEstimate: 'Review estimate',
   needsChangeTitle: (first: string) => `${first} changed the estimate`,
   needsChangeBody: (total: string) => `New total ${total}. Nothing changes until you accept.`,
+  /** INT-05: the fee is still to be chosen, so the work alone is never called the new total. */
+  needsChangeFeeBody: (total: string) =>
+    `The work is ${total}, plus the fee option you choose. Nothing changes until you accept.`,
   seeChanges: 'See the changes',
   needsSendTitle: 'Write the estimate',
   needsSendBody: (first: string) => `${first} sees nothing until you send it.`,

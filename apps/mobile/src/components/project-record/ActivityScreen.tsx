@@ -208,7 +208,13 @@ export function ActivityScreen({ id }: { id: string }) {
               </Text>
               <View style={styles.group}>
                 {day.items.map((item, i) => (
-                  <ActivityRow jobs={copy.jobs} key={item.id} item={item} first={i === 0} />
+                  <ActivityRow
+                    jobs={copy.jobs}
+                    quotes={copy.quotes}
+                    key={item.id}
+                    item={item}
+                    first={i === 0}
+                  />
                 ))}
               </View>
             </View>
@@ -242,13 +248,16 @@ function ActivityRow({
   item,
   first,
   jobs,
+  quotes,
 }: {
   item: ProjectActivityItem;
   first: boolean;
   /** UX-07: read once by the screen, not once per row. */
   jobs: boolean;
+  /** INT-05: the document is a quote in every sentence. */
+  quotes: boolean;
 }) {
-  const text = activityText(item, jobs);
+  const text = activityText(item, jobs, quotes);
   const time = formatTime(item.created_at);
   return (
     <View

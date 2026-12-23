@@ -127,6 +127,7 @@ let host: HTMLDivElement;
 let root: Root;
 const project = () => ({
   id: JOB,
+  conversation_id: 'chat-1',
   title: 'Kitchen',
   professional_name: 'Ankit Sharma',
   homeowner: { display_name: 'Priya', is_former_member: false },
@@ -312,6 +313,74 @@ describe('the job page (INT-06)', () => {
     await press(button(JOB_START_WORDS.noteSave));
     expect(posts()[0]![0]).toBe(`/home-projects/${HOME}/steps`);
     expect(posts()[0]![2]!.body).toEqual({ title: 'Site visit: Tower B, gate 2' });
+  });
+
+  it('asks which project a loose job is on, and says what that shows (fault 28)', async () => {
+    accepted = true;
+    const usual = memberFetch.getMockImplementation()!;
+    memberFetch.mockImplementation((path, s, init) => {
+      if (init?.method !== 'POST' && path.endsWith('/start-checklist'))
+        return Promise.resolve(ok({ ...checklist, home_project_id: null }));
+      if (init?.method !== 'POST' && path.startsWith('/home-projects?'))
+        return Promise.resolve(ok({ items: [{ id: HOME, name: 'Our flat' }], next_cursor: null }));
+      return usual(path, s, init);
+    });
+    await draw();
+    expect(host.querySelector('[data-testid=start-checklist]')!.textContent).toContain(
+      JOB_START_WORDS.linkFirst,
+    );
+    await press(button(`${JOB_START_WORDS.linkChoose}: ${START_CHECKLIST_LABEL.invite_family}`));
+    const form = host.querySelector('[data-testid=link-project]')!;
+    expect(form.textContent).toContain(JOB_START_WORDS.linkShows);
+    expect(button(JOB_START_WORDS.linkSave)!.disabled).toBe(true);
+    const choice = host.querySelector<HTMLSelectElement>('#link-choice')!;
+    expect(choice.value).toBe('');
+    act(() => {
+      choice.value = HOME;
+      choice.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await press(button(JOB_START_WORDS.linkSave));
+    expect(posts()[0]![0]).toBe(`/projects/${JOB}/start-checklist/project`);
+    expect(posts()[0]![2]!.body).toEqual({ home_project_id: HOME });
+    expect(host.querySelector('[data-testid=link-project]')).toBeNull();
+  });
+
+  it('the homeowner confirms the milestone dates, or asks in the chat (fault 31)', async () => {
+    accepted = true;
+    const usual = memberFetch.getMockImplementation()!;
+    let failed = false;
+    memberFetch.mockImplementation((path, s, init) => {
+      if (init?.method !== 'POST' && path.endsWith('/start-checklist'))
+        return Promise.resolve(
+          ok({ ...checklist, items: checklist.items.map((i) => ({ ...i, done: false })) }),
+        );
+      if (init?.method !== 'POST' && path.endsWith('/milestones'))
+        return Promise.resolve(
+          failed
+            ? { ok: false, status: 500, code: 'INTERNAL' }
+            : ok({
+                data: [{ id: 'm1', title: 'Advance', due_date: '2027-01-05', status: 'planned' }],
+              }),
+        );
+      return usual(path, s, init);
+    });
+    await draw();
+    await press(button(JOB_START_WORDS.dates));
+    const part = host.querySelector('[data-testid=job-dates]')!;
+    expect(part.textContent).toContain('Advance');
+    expect(part.querySelector('a')!.getAttribute('href')).toBe('/messages/chat-1');
+    await press(button(JOB_START_WORDS.datesConfirm));
+    expect(posts()[0]![0]).toBe(`/projects/${JOB}/start-checklist/dates`);
+    expect(host.querySelector('[data-testid=job-dates]')).toBeNull();
+    // Milestones that could not be read are never called "none".
+    failed = true;
+    act(() => root.unmount());
+    root = createRoot(host);
+    await draw();
+    expect(host.textContent).not.toContain(JOB_START_WORDS.datesNone);
+    expect(
+      [...host.querySelectorAll('button')].some((b) => b.textContent === JOB_START_WORDS.dates),
+    ).toBe(false);
   });
 
   it('refuses eleven photos, a large one and a wrong kind before anything is sent', () => {

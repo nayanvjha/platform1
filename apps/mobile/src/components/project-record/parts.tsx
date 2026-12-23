@@ -17,6 +17,7 @@ import { StatusPill } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
 import { Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
+import { featureOn, useFeatures } from '@/lib/features';
 import { firstOf, groupByRoom, inr, quantityText, shortDay, specText } from '@/lib/project-record';
 import { color, radius, size, space, type Tone } from '@/theme';
 import { ESTIMATE, FIXED_LINE, HEAD, PILL } from './copy';
@@ -57,7 +58,13 @@ const PILLS: Record<PillKind, { tone: Tone; icon: IconName }> = {
 
 export function RecordPill({ kind, first = '' }: { kind: PillKind; first?: string }) {
   const p = PILLS[kind];
-  const label = kind === 'waiting' ? PILL.waiting(first) : PILL[kind];
+  const quotes = featureOn(useFeatures(), 'quotation_studio');
+  const label =
+    kind === 'waiting'
+      ? PILL.waiting(first)
+      : kind === 'toReview' && quotes
+        ? PILL.quoteToReview
+        : PILL[kind];
   return <StatusPill tone={p.tone} icon={p.icon} label={label} />;
 }
 
@@ -78,6 +85,16 @@ export function projectPill(p: Project): PillKind {
     if (cur?.status === 'sent') return 'waiting';
   }
   return p.status === 'active' ? 'active' : 'proposed';
+}
+
+/**
+ * The pill on one version's own page. The professional's newest version may be a draft nobody has
+ * seen; the version being read is still the one that was sent (fault 27).
+ */
+export function versionPill(p: Project, status: Estimate['status']): PillKind {
+  const kind = projectPill(p);
+  if (kind !== 'draft' || status === 'draft') return kind;
+  return status === 'sent' ? 'waiting' : status === 'declined' ? 'changesAsked' : 'proposed';
 }
 
 /** The pill for a list row (PR-13, PR-14); the summary carries no estimate status (D-PR1-44). */
@@ -452,12 +469,15 @@ export function ProjectRowSkeleton() {
 export function VersionRow({
   label,
   total,
+  plus = false,
   caption,
   onPress,
   first = true,
 }: {
   label: string;
   total: number;
+  /** A fee is still to be chosen, so the amount shown is not all of it. */
+  plus?: boolean;
   caption: string;
   onPress?: () => void;
   first?: boolean;
@@ -469,7 +489,7 @@ export function VersionRow({
           {label}
         </Text>
         <Text variant="body" numberOfLines={1} style={styles.tabular}>
-          {inr(total)}
+          {plus ? `${inr(total)} + fee` : inr(total)}
         </Text>
         {onPress ? (
           <Icon name="chevron-right" size={size.iconMd} color={color.textTertiary} />

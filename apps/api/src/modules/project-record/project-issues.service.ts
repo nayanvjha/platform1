@@ -29,6 +29,7 @@ import type { Runner } from '../conversations/conversation-views';
 import { isoSql } from '../discovery/cards';
 import { FilesService } from '../files/files.service';
 import { NTF } from '../notifications/catalogue';
+import { jobReadsPlan } from './job-plans';
 import { TODAY_IST, invalid } from './project-milestones.store';
 import { DAY_S, ProjectRecordService } from './project-record.service';
 import { homeownerNameOf, proNameOf, type ProjectRow } from './project-record.views';
@@ -335,7 +336,7 @@ export class ProjectIssuesService {
 
   async list(actor: UserActor, id: string, q: IssueListQuery): Promise<IssueList> {
     await this.records.assertOn();
-    const { row } = await this.records.project(this.db.db, actor, id);
+    const { row, side } = await this.records.project(this.db.db, actor, id);
     const after = decodeCursor(q.cursor);
     const filter =
       q.filter === 'open'
@@ -367,7 +368,7 @@ export class ProjectIssuesService {
       next_cursor: last
         ? encodeCursor(new Date(last.sort_at).toISOString().replace('Z', '') + 'Z', last.id)
         : null,
-      rooms: await this.rooms(this.db.db, row.id),
+      rooms: await this.rooms(this.db.db, row.id, side),
     };
   }
 
@@ -413,9 +414,9 @@ export class ProjectIssuesService {
 
   /**
    * The rooms a snag can name: every room of the current version of each live plan of the job's home
-   * project (W0.03). Read from the stored scene, never the client's copy.
+   * project (W0.03); for the professional, only of plans they may read. Read from the stored scene, never the client's copy.
    */
-  private async rooms(runner: Runner, projectId: string): Promise<IssueRoom[]> {
+  private async rooms(runner: Runner, projectId: string, side: ProjectSide): Promise<IssueRoom[]> {
     const rows = (await runner.execute(sql`
       SELECT p.id AS plan_id, p.current_version AS plan_version, r->>'id' AS plan_room_id,
              left(r->>'name', 40) AS name
@@ -424,7 +425,9 @@ export class ProjectIssuesService {
         JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
         CROSS JOIN LATERAL jsonb_array_elements(
           CASE WHEN jsonb_typeof(v.scene->'rooms') = 'array' THEN v.scene->'rooms' ELSE '[]'::jsonb END) r
-       WHERE j.id = ${projectId} AND r->>'id' IS NOT NULL AND coalesce(r->>'name', '') <> ''
+       WHERE j.id = ${projectId}
+         ${side === 'professional' ? sql`AND ${jobReadsPlan(projectId)}` : sql``}
+         AND r->>'id' IS NOT NULL AND coalesce(r->>'name', '') <> ''
        ORDER BY p.created_at, p.id, r->>'name'
        LIMIT 200`)) as unknown as {
       plan_id: string;
@@ -442,6 +445,7 @@ export class ProjectIssuesService {
     planId: string,
     version: number,
     roomId: string,
+    side: ProjectSide,
   ): Promise<string> {
     const [r] = (await tx.execute(sql`
       SELECT left(r->>'name', 40) AS name
@@ -451,6 +455,7 @@ export class ProjectIssuesService {
         CROSS JOIN LATERAL jsonb_array_elements(
           CASE WHEN jsonb_typeof(v.scene->'rooms') = 'array' THEN v.scene->'rooms' ELSE '[]'::jsonb END) r
        WHERE j.id = ${projectId} AND r->>'id' = ${roomId}
+         ${side === 'professional' ? sql`AND ${jobReadsPlan(projectId)}` : sql``}
        LIMIT 1`)) as unknown as { name: string | null }[];
     if (!r?.name) throw invalid([{ path: '$.plan_room_id', rule: 'not_in_plan' }]);
     return r.name;
@@ -499,7 +504,14 @@ export class ProjectIssuesService {
       }
       const roomName =
         body.plan_id && body.plan_room_id && body.plan_version !== undefined
-          ? await this.roomName(tx, row.id, body.plan_id, body.plan_version, body.plan_room_id)
+          ? await this.roomName(
+              tx,
+              row.id,
+              body.plan_id,
+              body.plan_version,
+              body.plan_room_id,
+              side,
+            )
           : null;
       const [created] = (await tx.execute(sql`
         INSERT INTO project_issues (project_id, milestone_id, kind, title, detail, severity, owner_user_id,

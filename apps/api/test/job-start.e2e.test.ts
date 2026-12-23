@@ -112,7 +112,12 @@ const profileOf = (business_name: string) => ({
 });
 
 /** A job of `who` with the one homeowner, on their home project. */
-async function job(who: typeof pro, body: object, fees: object | null) {
+async function job(
+  who: typeof pro,
+  body: object,
+  fees: object | null,
+  home: string | null = homeId,
+) {
   const chat = (await k.enquire(owner.token, who.proId)).conversation.id;
   await as(who.token)
     .post(`/conversations/${chat}/messages`, { body: 'Hello.', client_msg_id: randomUUID() })
@@ -122,7 +127,7 @@ async function job(who: typeof pro, body: object, fees: object | null) {
     .expect(201);
   const id = (made.body as { id: string }).id;
   await h.db.sql`UPDATE users SET active_role = 'homeowner' WHERE id = ${owner.userId}`;
-  await h.db.sql`UPDATE projects SET home_project_id = ${homeId} WHERE id = ${id}`;
+  await h.db.sql`UPDATE projects SET home_project_id = ${home} WHERE id = ${id}`;
   await as(who.token).put(`/projects/${id}/estimates/draft/priced`, body).expect(200);
   if (fees)
     await as(who.token).put(`/projects/${id}/estimates/draft/fee-options`, fees).expect(200);
@@ -465,8 +470,90 @@ describe('the start checklist (INT-06 FR-3)', () => {
     await as(stranger.token).get(`/projects/${id}/start-checklist`).expect(404);
   });
 
+  it('puts a job with no project on one of the homeowner own, once (fault 28)', async () => {
+    const sixth = await k.verifiedPro('Sixth Pro');
+    await as(sixth.token).put('/pro/quote-profile', profileOf('Sixth Studio')).expect(200);
+    const loose = await job(sixth, quote(200_000, [100]), null, null);
+    const link = (home: string, token = owner.token) =>
+      as(token).post(`/projects/${loose}/start-checklist/project`, { home_project_id: home });
+    const seen = async () => ({
+      milestones: await h.db.sql<{ id: string; due_date: string }[]>`
+        SELECT id, due_date::text AS due_date FROM project_milestones WHERE project_id = ${loose}`,
+    });
+    const dates = (body: object) =>
+      as(owner.token).post(`/projects/${loose}/start-checklist/dates`, body);
+    const refused = await link(homeId).expect(409);
+    expect(refused.body.error.details.reason).toBe('not_accepted');
+    await dates({ milestones: [{ id: randomUUID(), due_date: later(1) }] }).expect(409);
+    await dates({}).expect(400);
+    await send(sixth, loose).expect(200);
+    await as(owner.token)
+      .post(`/projects/${loose}/estimates/1/accept`, { version: 1, total_paise: 200_000 })
+      .expect(200);
+    const on = async () =>
+      (
+        await h.db.sql<{ at: string | null }[]>`
+          SELECT home_project_id AS at FROM projects WHERE id = ${loose}`
+      )[0]!.at;
+    expect(await on()).toBeNull();
+
+    // Never another person's project, and never by the professional.
+    const other = await k.homeowner('Ravi Iyer', 'homeowner');
+    const [theirs] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${other.userId}, 'Villa') RETURNING id`;
+    await link(theirs!.id).expect(404);
+    expect([403, 404]).toContain((await link(homeId, sixth.token)).status);
+    await link(theirs!.id, other.token).expect(404);
+    await link('not-an-id').expect(400);
+    expect(await on()).toBeNull();
+
+    const linked = StartChecklist.parse((await link(homeId).expect(200)).body);
+    expect(linked.home_project_id).toBe(homeId);
+    await link(homeId).expect(200);
+    const [second] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${owner.userId}, 'Shop') RETURNING id`;
+    const moved = await link(second!.id).expect(409);
+    expect(moved.body.error.details.reason).toBe('already_linked');
+    expect(await on()).toBe(homeId);
+    const audits = await h.db.sql<{ after: { linked_by: string } }[]>`
+      SELECT after FROM audit_log
+       WHERE entity_id = ${loose} AND action = 'project.home_project_link'`;
+    expect(audits.map((a) => a.after.linked_by)).toEqual(['homeowner']);
+    // The link adds nobody to the project.
+    const [members] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM project_members
+       WHERE project_id = ${homeId} AND user_id = ${sixth.userId}`;
+    expect(members!.n).toBe(0);
+
+    // Fault 31: the homeowner's own word ticks the dates; a date moved after that asks again.
+    const ticked = (body: unknown) => StartChecklist.parse(body).items[0]!.done;
+    expect(ticked(linked)).toBe(false);
+    const before = await seen();
+    expect(ticked((await dates(before).expect(200)).body)).toBe(true);
+    const [stage] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM project_milestones WHERE project_id = ${loose}`;
+    await as(sixth.token)
+      .post(`/projects/${loose}/milestones/${stage!.id}/move`, {
+        to_date: later(40),
+        reason: 'The wood arrives later.',
+      })
+      .expect(200);
+    const again = await as(owner.token).get(`/projects/${loose}/start-checklist`).expect(200);
+    expect(ticked(again.body)).toBe(false);
+    // The dates they were looking at before the move cannot confirm the new one.
+    const stale = await dates(before).expect(409);
+    expect(stale.body.error.details.reason).toBe('dates_changed');
+    expect(ticked((await dates(await seen()).expect(200)).body)).toBe(true);
+  });
+
   it('is 404 while the switch is off', async () => {
     await setFlag('mvx_job_start', false);
+    await as(owner.token)
+      .post(`/projects/${id}/start-checklist/dates`, { milestones: [{ id, due_date: later(1) }] })
+      .expect(404);
+    await as(owner.token)
+      .post(`/projects/${id}/start-checklist/project`, { home_project_id: homeId })
+      .expect(404);
     await as(owner.token).get(`/projects/${id}/start-checklist`).expect(404);
     await as(owner.token).post(`/projects/${id}/start-checklist/dismiss`).expect(404);
     await setFlag('mvx_job_start', true);
