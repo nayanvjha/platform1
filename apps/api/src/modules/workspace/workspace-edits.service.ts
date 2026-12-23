@@ -3,6 +3,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { cleanKeepList, isSacredLabel } from '@tatva/ai';
 import {
   AiRunStatus,
+  EDIT_CHAIN_MAX,
+  EDIT_CHAIN_REASON,
+  EDIT_LOCKED_REASON,
+  lockFor,
   AiStage,
   EditChecks,
   withoutQuality,
@@ -43,6 +47,7 @@ import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { collagePlacement, collageSelection } from './edit-references';
+import { storedLocks } from './element-locks';
 import { photoToolsEditOptions } from './edit-photo-tools';
 
 /** A mask at or above this share of the picture is the whole picture (prompt 09 H.4). */
@@ -181,8 +186,12 @@ export class WorkspaceEditsService {
     const prior = await this.priorEdit(actor, projectId, body.nonce);
     if (prior) return prior;
 
+    const objectEdit = opts.editor === true && (await this.features.isOn('mvx_ai_object_edit'));
+    if (body.preview && !objectEdit) throw new ApiError('NOT_FOUND');
+
     await this.gateway.preflight(actor, 'room_edit');
     const base = await this.version(projectId, body.base_version_id);
+    if (body.preview) await this.assertChainOpen(base.id);
     const aspect = base.width && base.height ? base.width / base.height : 4 / 3;
 
     let reference: { file_id: string; role: string } | null = null;
@@ -273,6 +282,10 @@ export class WorkspaceEditsService {
       throw invalid(SACRED_RULE);
     }
 
+    // AI-05 (FR-5): never a mask over a part the member locked.
+    if (objectEdit && selection && scope === 'local')
+      await this.assertUnlocked(actor.userId, projectId, base.id, selection, aspect);
+
     // Quota answers before any write (429 with reset_at).
     await this.gateway.assertWithinLimits(actor.userId, 'room_edit');
     return this.queueEdit(actor, projectId, {
@@ -295,6 +308,7 @@ export class WorkspaceEditsService {
         ...(placement && scope === 'local' ? { placement } : {}),
         feather_px: featherPx,
         ...(keepList.length ? { keep_list: keepList } : {}),
+        ...(body.preview ? { preview: true } : {}),
       },
     });
   }
@@ -310,11 +324,22 @@ export class WorkspaceEditsService {
     selection: MaskSelection,
     aspect: number,
   ): Promise<boolean> {
+    return this.coversPart(userId, versionId, selection, aspect, isSacredLabel);
+  }
+
+  /** Whether a selection takes in a found part of a kind: by its label, or by how much it covers. */
+  private async coversPart(
+    userId: string,
+    versionId: string,
+    selection: MaskSelection,
+    aspect: number,
+    is: (label: string) => boolean,
+  ): Promise<boolean> {
     const parts = selectionParts(selection);
-    if (parts.some((p) => p.kind === 'segment' && isSacredLabel(p.label))) return true;
+    if (parts.some((p) => p.kind === 'segment' && p.label !== null && is(p.label))) return true;
     const latest = await this.latestSegments(userId, versionId);
-    const sacred = (latest?.segments ?? []).filter((s) => isSacredLabel(s.label));
-    if (sacred.length === 0) return false;
+    const guarded = (latest?.segments ?? []).filter((s) => is(s.label));
+    if (guarded.length === 0) return false;
     const runs = new Map<string, StoredSegment[]>();
     for (const p of parts) {
       if (p.kind === 'segment' && !runs.has(p.segment_run_id))
@@ -329,7 +354,54 @@ export class WorkspaceEditsService {
         return s ? hitTest(s.hit_grid, x, y) : false;
       },
     };
-    return sacred.some((s) => gridCovered(selection, s.hit_grid, aspect, lookup) >= SACRED_COVER);
+    return guarded.some((s) => gridCovered(selection, s.hit_grid, aspect, lookup) >= SACRED_COVER);
+  }
+
+  /**
+   * AI-05 (FR-5): 409 when the selection takes in a part the member locked on this picture or on a
+   * picture it was made from. Known from the found parts, as for a religious item.
+   */
+  private async assertUnlocked(
+    userId: string,
+    projectId: string,
+    versionId: string,
+    selection: MaskSelection,
+    aspect: number,
+  ): Promise<void> {
+    const [p] = await this.db.sql<{ workspace_settings: unknown }[]>`
+      SELECT workspace_settings FROM design_projects
+       WHERE id = ${projectId} AND owner_user_id = ${userId}`;
+    const { locks, source_version_id: source } = storedLocks(json(p?.workspace_settings));
+    if (!source || locks.length === 0) return;
+    if (!(await this.ancestors(versionId)).some((v) => v.id === source)) return;
+    if (
+      await this.coversPart(userId, versionId, selection, aspect, (l) => lockFor(l, locks) !== null)
+    )
+      throw new ApiError('INVALID_STATE', { reason: EDIT_LOCKED_REASON });
+  }
+
+  /** AI-05 (FR-6): twenty edits in a row, then a new version is started (a branch starts again). */
+  private async assertChainOpen(versionId: string): Promise<void> {
+    let edits = 0;
+    for (const v of await this.ancestors(versionId)) {
+      if (v.kind !== 'ai_edit') break;
+      edits += 1;
+    }
+    if (edits >= EDIT_CHAIN_MAX) throw new ApiError('INVALID_STATE', { reason: EDIT_CHAIN_REASON });
+  }
+
+  /** The version and what it was made from, newest first. */
+  private ancestors(versionId: string): Promise<{ id: string; kind: string }[]> {
+    return this.db.sql<{ id: string; kind: string }[]>`
+      WITH RECURSIVE chain AS (
+        SELECT id, kind::text AS kind, source_version_id, project_id, 1 AS depth
+          FROM redesign_versions WHERE id = ${versionId}
+        UNION ALL
+        SELECT v.id, v.kind::text, v.source_version_id, v.project_id, c.depth + 1
+          FROM redesign_versions v
+          JOIN chain c ON v.id = c.source_version_id AND v.project_id = c.project_id
+         WHERE c.depth < 200)
+      SELECT id, kind FROM chain ORDER BY depth`;
   }
 
   /** The answer of an earlier press with the same nonce, or null. */
@@ -493,7 +565,14 @@ export class WorkspaceEditsService {
          AND params->>'version_id' = ${version.id} AND params->'labels' = ${JSON.stringify(labels)}::jsonb
          AND created_at > now() - make_interval(days => ${SEGMENT_CACHE_DAYS})
        ORDER BY created_at DESC LIMIT 1`;
-    if (cached) return { run_id: cached.id, replayed: true };
+    if (cached) {
+      // AI-05: the picture asked about last is the one the payload answers for (`segments`).
+      if (await this.features.isOn('mvx_ai_object_edit'))
+        await this.db.sql`
+          UPDATE ai_runs SET params = params || jsonb_build_object('asked_at', now())
+           WHERE id = ${cached.id}`;
+      return { run_id: cached.id, replayed: true };
+    }
     const started = await this.gateway.createRun(actor, {
       capability: 'room_segment',
       inputFileIds: [version.fileId],
@@ -610,6 +689,19 @@ export class WorkspaceEditsService {
     };
   }
 
+  /** The version of this project whose objects were asked for last, or null. */
+  private async lastAskedVersion(userId: string, currentVersionId: string): Promise<string | null> {
+    const [r] = await this.db.sql<{ version_id: string }[]>`
+      SELECT v.id AS version_id
+        FROM redesign_versions c
+        JOIN redesign_versions v ON v.project_id = c.project_id
+        JOIN ai_runs r ON r.params->>'version_id' = v.id::text
+       WHERE c.id = ${currentVersionId} AND r.user_id = ${userId}
+         AND r.capability = 'room_segment' AND r.deleted_at IS NULL
+       ORDER BY coalesce((r.params->>'asked_at')::timestamptz, r.created_at) DESC LIMIT 1`;
+    return r?.version_id ?? null;
+  }
+
   async segments(actor: UserActor, currentVersionId: string | null): Promise<WorkspaceSegments> {
     const empty = (state: WorkspaceSegments['state']): WorkspaceSegments => ({
       state,
@@ -623,10 +715,15 @@ export class WorkspaceEditsService {
       .catch(() => ({ enabled: false }));
     if (!s.enabled) return empty('not_set_up');
     if (!currentVersionId) return empty('none');
+    // AI-05: any picture of the project can be edited, so the objects are those of the picture asked
+    // about last; `version_id` says which, and every client checks it against the one on screen.
+    const versionId = (await this.features.isOn('mvx_ai_object_edit'))
+      ? ((await this.lastAskedVersion(actor.userId, currentVersionId)) ?? currentVersionId)
+      : currentVersionId;
     const [r] = await this.db.sql<{ id: string; status: string; output: unknown }[]>`
       SELECT id, status::text AS status, output FROM ai_runs
        WHERE user_id = ${actor.userId} AND capability = 'room_segment' AND deleted_at IS NULL
-         AND params->>'version_id' = ${currentVersionId}
+         AND params->>'version_id' = ${versionId}
        ORDER BY created_at DESC LIMIT 1`;
     if (!r) return empty('none');
     const state =
@@ -638,7 +735,7 @@ export class WorkspaceEditsService {
     return {
       state,
       run_id: r.id,
-      version_id: currentVersionId,
+      version_id: versionId,
       items:
         state === 'ready'
           ? this.parseSegments(r.output)

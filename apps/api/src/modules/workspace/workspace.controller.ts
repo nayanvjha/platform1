@@ -209,6 +209,23 @@ export class WorkspaceController {
     return this.workspace.addReference(actor, id, body);
   }
 
+  /**
+   * AI-07 (`mvx_ai_references`): up to three pictures of an own moodboard as references. 201 with
+   * the project; one press starts one reading and adds nothing that is already there.
+   */
+  @Post('projects/:id/references/from-moodboard')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_SPEND)
+  @HttpCode(201)
+  addMoodboardReferences(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+  ): Promise<WorkspaceProject> {
+    return this.workspace.addMoodboardReferences(actor, id, body);
+  }
+
   /** ARD 08: change a reference's role, or read a failed one again (`retry`). 200 with the project. */
   @Patch('projects/:id/references/:refId')
   @Access(HOMEOWNER)

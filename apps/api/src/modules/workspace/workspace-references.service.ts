@@ -1,7 +1,16 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  AddMoodboardReferences,
   AddWorkspaceReference,
+  CLIENT_FEATURE,
+  MOODBOARD_REFERENCE_ROLES,
+  REFERENCE_WORDS_FIELD,
+  ReferenceSource,
+  canEditReferenceWords,
+  referenceRoleLimit,
+  referenceWordTags,
+  type IdeaReferenceRights,
   PatchWorkspaceReference,
   ReferenceAnalysis,
   WORKSPACE_MAX_REFERENCES,
@@ -12,16 +21,20 @@ import {
   type WorkspaceProject,
   type WorkspaceReference,
 } from '@tatva/contracts';
-import { type AiRegistry } from '@tatva/ai';
+import { referenceAnalysisIssues, type AiRegistry } from '@tatva/ai';
 import { type DbHandle } from '@tatva/db';
+import { type Storage } from '@tatva/storage';
 import type { TransactionSql } from 'postgres';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { ZodPipe } from '../../common/validation/zod.pipe';
-import { DB } from '../../infra/infra.module';
+import { clientHasFeature } from '../../common/request-context';
+import { DB, STORAGE } from '../../infra/infra.module';
 import { AiGatewayService } from '../ai/gateway.service';
 import { AI_REGISTRY } from '../ai/registry.token';
-import { iso } from '../ai/sql-values';
+import { iso, pgArray } from '../ai/sql-values';
+import { IdeasService } from '../ideas/ideas.service';
+import { projectRoleCan } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -38,7 +51,16 @@ export interface ReferenceRow {
   analysis: unknown;
   created_at: Date | string;
   analysis_run_id?: string | null;
+  source?: unknown;
 }
+
+/** A picture the member may use, found on the server from an idea or a moodboard item. */
+interface SourcePicture {
+  file_id: string;
+  source: ReferenceSource & { document_id?: string };
+}
+/** The largest picture a reference copy reads. */
+const COPY_MAX_BYTES = 20 * 1024 * 1024;
 
 function json<T>(v: unknown): T | null {
   if (v === null || v === undefined) return null;
@@ -56,8 +78,9 @@ function json<T>(v: unknown): T | null {
 export const referenceLockKey = (userId: string) => `ws_ref:${userId}`;
 
 /** ARD 08: a stored row as the payload shows it (an unreadable reading reads as null). */
-export function toWorkspaceReference(r: ReferenceRow): WorkspaceReference {
+export function toWorkspaceReference(r: ReferenceRow, withSource = false): WorkspaceReference {
   const a = ReferenceAnalysis.safeParse(json(r.analysis));
+  const source = withSource ? json<WorkspaceReference['source']>(r.source) : null;
   return {
     id: r.id,
     file_id: r.file_id,
@@ -65,6 +88,7 @@ export function toWorkspaceReference(r: ReferenceRow): WorkspaceReference {
     status: r.analysis_status as WorkspaceReference['status'],
     analysis: a.success ? a.data : null,
     created_at: iso(r.created_at),
+    ...(source ? { source } : {}),
   };
 }
 
@@ -95,6 +119,8 @@ export class WorkspaceReferencesService {
     private readonly settings: SettingsService,
     private readonly gateway: AiGatewayService,
     @Inject(AI_REGISTRY) private readonly registry: AiRegistry,
+    @Inject(STORAGE) private readonly storage: Storage,
+    private readonly ideas: IdeasService,
   ) {}
 
   /** 404 unless `ai_workspace_references` is on (the workspace flag is checked by the caller). */
@@ -104,7 +130,7 @@ export class WorkspaceReferencesService {
 
   list(projectId: string): Promise<ReferenceRow[]> {
     return this.db.sql<ReferenceRow[]>`
-      SELECT id, file_id, role, analysis_status, analysis, created_at, analysis_run_id
+      SELECT id, file_id, role, analysis_status, analysis, created_at, analysis_run_id, source
         FROM workspace_references
        WHERE project_id = ${projectId} AND deleted_at IS NULL
        ORDER BY created_at`;
@@ -136,10 +162,20 @@ export class WorkspaceReferencesService {
   async add(actor: UserActor, projectId: string, rawBody: unknown): Promise<void> {
     await this.assertOn();
     const body = new ZodPipe(AddWorkspaceReference).transform(rawBody ?? {});
+    if (body.source) {
+      await this.features.assertOn('mvx_ai_references');
+      const picture =
+        body.source.kind === 'idea'
+          ? await this.ideaPicture(actor, body.source.id)
+          : await this.moodboardItem(actor, body.source.id);
+      await this.addPictures(actor, projectId, [{ ...picture, role: body.role }]);
+      return;
+    }
+    await this.assertRoleFree(projectId, body.role);
     await this.gateway.preflight(actor, 'reference_analysis');
     const [file] = await this.db.sql<{ width: number | null; height: number | null }[]>`
       SELECT width, height FROM files
-       WHERE id = ${body.file_id} AND owner_user_id = ${actor.userId} AND purpose = 'ai_reference'
+       WHERE id = ${body.file_id!} AND owner_user_id = ${actor.userId} AND purpose = 'ai_reference'
          AND scan_status = 'clean' AND deleted_at IS NULL`;
     if (!file) throw new ApiError('NOT_FOUND');
     const intake = await this.settings.get(SETTING.aiIntake.key, SETTING.aiIntake.schema);
@@ -167,7 +203,7 @@ export class WorkspaceReferencesService {
       }
       const [row] = await tx<{ id: string }[]>`
         INSERT INTO workspace_references (project_id, user_id, file_id, role)
-        VALUES (${projectId}, ${actor.userId}, ${body.file_id}, ${body.role})
+        VALUES (${projectId}, ${actor.userId}, ${body.file_id!}, ${body.role})
         RETURNING id`;
       inserted = row!.id;
     });
@@ -187,6 +223,11 @@ export class WorkspaceReferencesService {
     await this.assertOn();
     const body = new ZodPipe(PatchWorkspaceReference).transform(rawBody ?? {});
     const row = await this.row(actor, projectId, refId);
+    if (body.role && body.role !== row.role) await this.assertRoleFree(projectId, body.role);
+    if (body.words) {
+      await this.features.assertOn('mvx_ai_references');
+      await this.setWords(row, body.role ?? (row.role as ReferenceRole), body.words);
+    }
     if (body.retry) {
       if (row.analysis_status !== 'failed') {
         throw new ApiError('INVALID_STATE', { reason: 'reference_not_failed' });
@@ -214,6 +255,274 @@ export class WorkspaceReferencesService {
            WHERE id = ${refId} AND analysis_status = 'pending'`;
         throw err;
       }
+    }
+  }
+
+  /** AI-07: the sources are answered and the one-per-part rule holds only for a client that knows. */
+  async answersSources(): Promise<boolean> {
+    return (
+      clientHasFeature(CLIENT_FEATURE.aiReferences) &&
+      (await this.features.isOn('mvx_ai_references'))
+    );
+  }
+
+  /** AI-07 (FR-2): one picture for each part, two for style. */
+  private async assertRoleFree(projectId: string, role: ReferenceRole): Promise<void> {
+    if (!(await this.answersSources())) return;
+    const live = await this.list(projectId);
+    if (live.filter((r) => r.role === role).length < referenceRoleLimit(role)) return;
+    throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.role', rule: 'role_taken' }] });
+  }
+
+  /**
+   * AI-07 (FR-5): the member's words replace the reading's own for this role. Kept as the reading's
+   * plain tags (letters only), so nothing typed reaches the instruction as a sentence.
+   */
+  private async setWords(row: ReferenceRow, role: ReferenceRole, words: string[]): Promise<void> {
+    const analysis = ReferenceAnalysis.safeParse(json(row.analysis));
+    if (row.analysis_status !== 'ready' || !analysis.success) {
+      throw new ApiError('INVALID_STATE', { reason: 'reference_not_ready' });
+    }
+    const tags = referenceWordTags(role, words);
+    const next =
+      tags && canEditReferenceWords(role)
+        ? ReferenceAnalysis.safeParse({
+            ...analysis.data,
+            [REFERENCE_WORDS_FIELD[role].field]: tags,
+          })
+        : null;
+    if (
+      !next?.success ||
+      referenceAnalysisIssues({ items: [{ file_id: row.file_id, analysis: next.data }] }).length > 0
+    ) {
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.words', rule: 'not_usable' }],
+      });
+    }
+    await this.db.sql`
+      UPDATE workspace_references SET analysis = ${JSON.stringify(next.data)}::jsonb
+       WHERE id = ${row.id} AND analysis_status = 'ready' AND deleted_at IS NULL`;
+  }
+
+  /**
+   * AI-07 (FR-7), the one rule for a picture the member did not upload as a reference: their own
+   * file, or one whose rights record allows Tatva AI use now (`asset_rights_v`, the view every other
+   * AI path reads). A professional's portfolio picture has no such record, so it is refused.
+   */
+  private async usable(userId: string, fileIds: string[]): Promise<Set<string>> {
+    if (fileIds.length === 0) return new Set();
+    const rows = await this.db.sql<{ id: string }[]>`
+      SELECT f.id FROM files f
+       WHERE f.id = ANY (${pgArray(fileIds)}::uuid[]) AND f.deleted_at IS NULL
+         AND f.scan_status = 'clean' AND f.moderation_status NOT IN ('flagged', 'removed')
+         AND f.mime LIKE 'image/%' AND (f.exif_stripped OR f.variants ? 'display')
+         AND (f.owner_user_id = ${userId}
+              OR EXISTS (SELECT 1 FROM asset_rights_v r
+                          WHERE r.file_id = f.id AND r.ai_use AND r.current))`;
+    return new Set(rows.map((r) => r.id));
+  }
+
+  /** `GET /ideas/:id/reference-rights`. */
+  async ideaRights(actor: UserActor, ideaId: string): Promise<IdeaReferenceRights> {
+    await this.features.assertOn('mvx_ai_references');
+    const idea = await this.ideas.detail(actor, ideaId);
+    const ok = await this.usable(actor.userId, [idea.image.file_id]);
+    return ok.size > 0 ? { allowed: true } : { allowed: false, reason: 'not_allowed' };
+  }
+
+  private async ideaPicture(actor: UserActor, ideaId: string): Promise<SourcePicture> {
+    const idea = await this.ideas.detail(actor, ideaId);
+    const fileId = idea.image.file_id;
+    if (!(await this.usable(actor.userId, [fileId])).has(fileId)) {
+      throw new ApiError('FORBIDDEN', { reason: 'reference_rights' });
+    }
+    return { file_id: fileId, source: { kind: 'idea', id: ideaId } };
+  }
+
+  private async moodboardItem(actor: UserActor, elementId: string): Promise<SourcePicture> {
+    const [el] = await this.db.sql<{ document_id: string }[]>`
+      SELECT document_id FROM canvas_elements WHERE id = ${elementId} AND deleted_at IS NULL`;
+    if (!el) throw new ApiError('NOT_FOUND');
+    const picture = (await this.boardPictures(actor, el.document_id)).find(
+      (p) => p.source.id === elementId,
+    );
+    if (!picture) throw new ApiError('NOT_FOUND');
+    if (!(await this.usable(actor.userId, [picture.file_id])).has(picture.file_id)) {
+      throw new ApiError('FORBIDDEN', { reason: 'reference_rights' });
+    }
+    return picture;
+  }
+
+  /**
+   * The visible pictures of a moodboard its owner or an editor of its project may use, largest
+   * first, then top to bottom and left to right (always the same order). 404 for anybody else.
+   */
+  private async boardPictures(actor: UserActor, documentId: string): Promise<SourcePicture[]> {
+    const [doc] = await this.db.sql<{ role: 'owner' | 'editor' | 'viewer' | null }[]>`
+      SELECT CASE WHEN d.owner_user_id = ${actor.userId} OR hp.owner_user_id = ${actor.userId}
+                  THEN 'owner' ELSE m.role::text END AS role
+        FROM canvas_documents d
+        LEFT JOIN home_projects hp ON hp.id = d.project_id AND hp.deleted_at IS NULL
+        LEFT JOIN project_members m
+          ON m.project_id = hp.id AND m.user_id = ${actor.userId} AND m.status = 'active'
+       WHERE d.id = ${documentId} AND d.deleted_at IS NULL`;
+    if (!doc?.role || !projectRoleCan(doc.role, 'edit')) throw new ApiError('NOT_FOUND');
+    const els = await this.db.sql<{ id: string; file_id: string }[]>`
+      SELECT e.id, e.file_id FROM canvas_elements e
+        LEFT JOIN canvas_elements p ON p.id = e.parent_id
+       WHERE e.document_id = ${documentId} AND e.type = 'image' AND e.file_id IS NOT NULL
+         AND e.deleted_at IS NULL AND NOT e.hidden AND NOT coalesce(p.hidden, false)
+       ORDER BY e.w * e.h DESC, e.y, e.x, e.id`;
+    return els.map((e) => ({
+      file_id: e.file_id,
+      source: { kind: 'moodboard_item', id: e.id, document_id: documentId },
+    }));
+  }
+
+  /**
+   * AI-07 (FR-3): up to three of the moodboard's largest pictures the member may use fill the free
+   * places. Pressing again adds nothing that is already there; one press starts one reading.
+   */
+  async addFromMoodboard(actor: UserActor, projectId: string, rawBody: unknown): Promise<void> {
+    await this.assertOn();
+    await this.features.assertOn('mvx_ai_references');
+    const body = new ZodPipe(AddMoodboardReferences).transform(rawBody ?? {});
+    const all = await this.boardPictures(actor, body.document_id);
+    const ok = await this.usable(
+      actor.userId,
+      all.map((p) => p.file_id),
+    );
+    const seen = new Set<string>();
+    const pictures = all.filter((p) => {
+      if (!ok.has(p.file_id) || seen.has(p.file_id)) return false;
+      seen.add(p.file_id);
+      return true;
+    });
+    if (pictures.length === 0) {
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.document_id', rule: 'no_usable_picture' }],
+      });
+    }
+    const max = await this.maxReferences();
+    const live = await this.list(projectId);
+    const from = new Set(live.map((r) => json<ReferenceSource>(r.source)?.id));
+    const wanted = pictures.slice(0, Math.min(body.max_refs ?? max, max));
+    const fresh = wanted.filter((p) => !from.has(p.source.id)).slice(0, max - live.length);
+    const roles: string[] = live.map((r) => r.role);
+    const picks = fresh.map((p) => {
+      const role = MOODBOARD_REFERENCE_ROLES.find((r) => !roles.includes(r)) ?? 'style';
+      roles.push(role);
+      return { ...p, role };
+    });
+    if (picks.length > 0) await this.addPictures(actor, projectId, picks);
+  }
+
+  /** Copies the pictures into private `ai_reference` files, adds the rows, starts one reading. */
+  private async addPictures(
+    actor: UserActor,
+    projectId: string,
+    picks: (SourcePicture & { role: ReferenceRole })[],
+  ): Promise<void> {
+    for (const p of picks) if (picks.length === 1) await this.assertRoleFree(projectId, p.role);
+    await this.gateway.preflight(actor, 'reference_analysis');
+    const intake = await this.settings.get(SETTING.aiIntake.key, SETTING.aiIntake.schema);
+    const max = await this.maxReferences();
+    await this.gateway.assertWithinLimits(actor.userId, 'reference_analysis');
+    // Everything that can refuse is asked before a picture is copied; the lock asks again.
+    const room = (live: { source: unknown }[]) => {
+      if (live.length + picks.length > max) {
+        throw new ApiError('VALIDATION_FAILED', {
+          issues: [{ path: '$.source', rule: 'reference_limit', max }],
+        });
+      }
+      const from = new Set(live.map((r) => json<ReferenceSource>(r.source)?.id));
+      if (picks.some((p) => from.has(p.source.id))) {
+        throw new ApiError('VALIDATION_FAILED', {
+          issues: [{ path: '$.source', rule: 'duplicate' }],
+        });
+      }
+    };
+    room((await this.list(projectId)).map((r) => ({ source: r.source })));
+    const sources = await this.db.sql<
+      {
+        id: string;
+        width: number | null;
+        height: number | null;
+        mime: string;
+        storage_key: string;
+        variants: unknown;
+      }[]
+    >`
+      SELECT id, width, height, mime, storage_key, variants FROM files
+       WHERE id = ANY (${pgArray(picks.map((p) => p.file_id))}::uuid[]) AND deleted_at IS NULL`;
+    const copies: { id: string; key: string; mime: string; bytes: number; sha256: string }[] = [];
+    const drop = () =>
+      Promise.all(copies.map((c) => this.storage.remove(c.key).catch(() => undefined)));
+    const inserted: string[] = [];
+    try {
+      for (const p of picks) {
+        const f = sources.find((x) => x.id === p.file_id);
+        if (!f) throw new ApiError('NOT_FOUND');
+        if (Math.min(Number(f.width ?? 0), Number(f.height ?? 0)) < intake.min_edge) {
+          throw new ApiError('VALIDATION_FAILED', {
+            issues: [{ path: '$.source', rule: 'too_small', min: intake.min_edge }],
+          });
+        }
+        const display = json<Record<string, string>>(f.variants)?.display;
+        const mime = display ? 'image/jpeg' : f.mime;
+        const bytes = await this.storage.read(display ?? f.storage_key, COPY_MAX_BYTES);
+        const id = randomUUID();
+        const key = `files/${id}/display.${mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'}`;
+        await this.storage.write(key, bytes, mime);
+        copies.push({
+          id,
+          key,
+          mime,
+          bytes: bytes.length,
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+        });
+      }
+      await this.withLock(actor.userId, projectId, async (tx) => {
+        room(
+          await tx<{ source: unknown }[]>`
+            SELECT source FROM workspace_references
+             WHERE project_id = ${projectId} AND deleted_at IS NULL`,
+        );
+        for (const [i, p] of picks.entries()) {
+          const c = copies[i]!;
+          const f = sources.find((x) => x.id === p.file_id)!;
+          // Already checked and re-encoded once: the copy of a clean picture is clean.
+          await tx`
+            INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, sniffed_mime,
+                               size_bytes, width, height, sha256, variants, scan_status,
+                               moderation_status, exif_stripped, upload_completed_at)
+            VALUES (${c.id}, ${actor.userId}, 'ai_reference', 'private', ${c.key}, ${c.mime}, ${c.mime},
+                    ${c.bytes}, ${f.width}, ${f.height}, ${c.sha256},
+                    ${JSON.stringify({ original: c.key, display: c.key, thumb: c.key })}::jsonb,
+                    'clean', 'pending', true, now())`;
+          const [row] = await tx<{ id: string }[]>`
+            INSERT INTO workspace_references (project_id, user_id, file_id, role, source)
+            VALUES (${projectId}, ${actor.userId}, ${c.id}, ${p.role}, ${JSON.stringify(p.source)}::jsonb)
+            RETURNING id`;
+          inserted.push(row!.id);
+        }
+      });
+    } catch (err) {
+      await drop();
+      throw err;
+    }
+    try {
+      await this.withLock(actor.userId, projectId, (tx) => this.startIfIdle(tx, actor, projectId));
+    } catch (err) {
+      // A refused reading leaves nothing behind: the rows, the files and the copies go.
+      await this.db.sql`
+        DELETE FROM workspace_references
+         WHERE id = ANY (${pgArray(inserted)}::uuid[]) AND analysis_status = 'pending'`;
+      await this.db.sql`
+        DELETE FROM files WHERE id = ANY (${pgArray(copies.map((c) => c.id))}::uuid[])
+           AND owner_user_id = ${actor.userId}`;
+      await drop();
+      throw err;
     }
   }
 
