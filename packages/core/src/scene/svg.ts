@@ -252,7 +252,7 @@ function elementSvg(
           colour('ink', 'ink'),
         ),
       );
-      if (typeof p.family === 'string')
+      if (typeof p.family === 'string' && p.family !== p.name)
         parts.push(
           textBlock(
             [p.family],

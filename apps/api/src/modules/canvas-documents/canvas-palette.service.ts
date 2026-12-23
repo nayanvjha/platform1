@@ -6,14 +6,13 @@ import {
   type MoodboardPalettes,
   type MoodboardPalettesQuery,
 } from '@tatva/contracts';
-import { familyName, hexToLab } from '@tatva/core';
+import { scene } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, STORAGE } from '../../infra/infra.module';
-import { colourFamilies } from '../boards/views';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { CanvasDocumentsService } from './canvas-documents.service';
 import { measuredPalette, mergeColours, type MeasuredColour } from './palette';
@@ -69,24 +68,22 @@ export class CanvasPaletteService {
       colours = await measuredPalette(await this.storage.read(key, MAX_BYTES));
       if (!colours?.length) throw new ApiError('VALIDATION_FAILED', { reason: 'unreadable' });
     }
-    const families = await colourFamilies(this.handle.db);
+    const names = scene.colourNames(colours.map((c) => c.hex));
     return {
-      colours: colours.map((c) => ({
-        hex: c.hex,
-        weight: c.weight,
-        family: familyName(hexToLab(c.hex), families),
-      })),
+      colours: colours.map((c, i) => ({ hex: c.hex, weight: c.weight, family: names[i]! })),
       from,
     };
   }
 
-  /** The ready palettes: Tatva's colour stories, then each style's own colours, with family names. */
+  /** The ready palettes: Tatva's colour stories, then each style's own colours, each named. */
   async ready(style?: MoodboardPalettesQuery['style']): Promise<MoodboardPalettes> {
     await this.docs.assertOn();
     await this.features.assertOn('mvx_moodboard_palette', () => new ApiError('FEATURE_OFF'));
-    const families = await colourFamilies(this.handle.db);
-    const colours = (hexes: readonly string[]) =>
-      hexes.map((hex) => ({ hex, family: familyName(hexToLab(hex), families) }));
+    // The names a new moodboard uses: the nearest of a dozen families called a dark green "Brown".
+    const colours = (hexes: readonly string[]) => {
+      const names = scene.colourNames(hexes);
+      return hexes.map((hex, i) => ({ hex, family: names[i]! }));
+    };
     return {
       palettes: [
         ...(style ? [] : TATVA_PALETTES).map((p) => ({

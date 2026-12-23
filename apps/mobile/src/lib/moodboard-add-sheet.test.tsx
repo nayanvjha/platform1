@@ -349,3 +349,29 @@ describe("a template's empty places", () => {
     expect(screen.queryByTestId('canvas-add-sheet')).toBeNull();
   });
 });
+
+it('new words go on the page, in free space, never over a picture', async () => {
+  await open([
+    picture(50, {
+      type: 'frame',
+      file_id: null,
+      x: 1000,
+      w: 800,
+      h: 800,
+      props: { artboard: { preset: 'custom' }, name: 'Page' },
+    }),
+    picture(51, { parent_id: id(50), z: 1, x: 200, y: 300, w: 400, h: 200 }),
+  ]);
+  await act(() => new Promise<void>((r) => setTimeout(r, 50)));
+  fireEvent.press(screen.getAllByLabelText('Text')[0]!);
+  type Made = { op: string; element?: Partial<CanvasElement> };
+  const made = () =>
+    mockApi.ops.mock.calls
+      .flatMap((c) => c[2] as Made[])
+      .find((o) => o.op === 'create' && o.element?.type === 'text')?.element;
+  await waitFor(() => expect(made()).toBeTruthy(), { timeout: 4000 });
+  const { parent_id, x = 0, y = 0, w = 0, h = 0 } = made()!;
+  expect(parent_id).toBe(id(50));
+  expect(x >= 0 && y >= 0 && x + w <= 800 && y + h <= 800).toBe(true);
+  expect(x + w <= 200 || x >= 600 || y + h <= 300 || y >= 500).toBe(true);
+});
