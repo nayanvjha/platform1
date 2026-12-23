@@ -1,4 +1,4 @@
-import { RoomType, type BoardDetail } from '@tatva/contracts';
+import { RoomType, type BoardDetail, type BoardPrivacy } from '@tatva/contracts';
 import { IdempotencyKeys, ROOM_LABEL } from '@tatva/core';
 import { router, useNavigation } from 'expo-router';
 import { Icon } from '@tatva/icons/native';
@@ -36,6 +36,8 @@ import { boardDetailsApi, DESCRIPTION_MAX } from '@/lib/member-controls';
 import { MEMBER } from '../community/copy';
 import { useReadOnlyBoards } from './MyBoards';
 import { spineApi } from '@/lib/project-spine';
+import { featureOn, useFeatures } from '@/lib/features';
+import { PRIVACY } from './member-board-copy';
 
 const NAME_MAX = 60;
 const COUNTER_FROM = 50;
@@ -75,6 +77,16 @@ export function BoardEditor({
   const [board, setBoard] = useState<BoardDetail | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [kept] = useState(() => (editing ? null : takeBoardDraft()));
+  // PT-05: with people invited or a live link, "Only you" would be untrue.
+  const collab = featureOn(useFeatures(), 'mvx_board_collab');
+  const [seen, setSeen] = useState<BoardPrivacy | null>(null);
+  useEffect(() => {
+    if (!boardId || !collab) return;
+    boardsApi.privacy(boardId).then(
+      (p) => setSeen(p.privacy),
+      () => setSeen(null),
+    );
+  }, [boardId, collab]);
   const [name, setName] = useState(kept?.name ?? '');
   const [room, setRoom] = useState<RoomType | null>(kept?.room ?? null);
   const nameRef = useRef<TextInput>(null);
@@ -242,6 +254,7 @@ export function BoardEditor({
     );
   }
 
+  const people = seen && seen !== 'private' ? PRIVACY.options[seen] : null;
   const shared = (board?.shares.conversation_count ?? 0) > 0;
   return (
     <PushedScreen
@@ -328,20 +341,22 @@ export function BoardEditor({
           />
         </View>
         <View style={styles.privacy}>
-          {shared ? (
+          {shared || people ? (
             <Icon name="link" size={size.iconMd} color={color.textSecondary} />
           ) : (
             <Icon name="locked" size={size.iconMd} color={color.textSecondary} />
           )}
           <View style={styles.flex}>
             <Text variant="label">
-              {shared ? BOARDS.sharedIn(board?.shares.conversation_count ?? 0) : BOARDS.private}
+              {shared
+                ? BOARDS.sharedIn(board?.shares.conversation_count ?? 0)
+                : (people?.label ?? BOARDS.private)}
             </Text>
             <Text variant="small" tone="secondary">
-              {shared ? BOARDS.sharedInBody : BOARDS.privateBody}
+              {shared ? BOARDS.sharedInBody : (people?.hint ?? BOARDS.privateBody)}
             </Text>
           </View>
-          {shared && editing ? (
+          {(shared || people) && editing ? (
             <Button
               label={BOARDS.manageSharing}
               variant="tertiary"

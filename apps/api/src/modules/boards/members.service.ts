@@ -219,14 +219,22 @@ export class BoardMembersService {
   }
 
   /**
-   * DELETE /boards/{id}/members/{userId}: the owner removes anyone, or a member leaves (their own
-   * id). Effective on their next request. Items they added stay on the board.
+   * DELETE /boards/{id}/members/{userId}: the owner removes anyone, or a member leaves or
+   * declines their invitation (their own id). Effective on their next request. Items they added stay on the board.
    */
   async remove(actor: UserActor, boardId: string, userId: string): Promise<void> {
     await this.assertOn();
     const me = actor.userId;
     await this.db.transaction(async (tx) => {
       const leaving = userId === me;
+      if (leaving) {
+        // Declining an invitation: they never joined, so "Recent" gets no line about it.
+        const declined = (await tx.execute(sql`
+          DELETE FROM board_members
+           WHERE board_id = ${boardId} AND user_id = ${me} AND status = 'invited'
+          RETURNING user_id`)) as unknown as unknown[];
+        if (declined.length > 0) return;
+      }
       if (leaving) await this.access.accessible(tx, me, boardId, 'viewer', true);
       else await this.access.owned(tx, me, boardId, true);
       const gone = (await tx.execute(sql`
@@ -343,9 +351,12 @@ export class BoardMembersService {
     return this.privacyState(this.db, boardId);
   }
 
+  /** "Private" means only the owner, so a board with anyone on it or invited reads as invite only. */
   private async privacyState(runner: Runner, boardId: string): Promise<BoardPrivacyState> {
     const [row] = (await runner.execute(sql`
-      SELECT b.privacy::text AS privacy,
+      SELECT CASE WHEN b.privacy = 'private'
+                   AND EXISTS (SELECT 1 FROM board_members m WHERE m.board_id = b.id)
+                  THEN 'collaborative' ELSE b.privacy::text END AS privacy,
              (SELECT to_char(l.expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
                 FROM board_invite_links l
                WHERE l.board_id = b.id AND l.revoked_at IS NULL AND l.expires_at > now()

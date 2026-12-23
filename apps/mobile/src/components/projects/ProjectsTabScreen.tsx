@@ -62,7 +62,7 @@ export function ProjectsTabScreen() {
       <SpineProjectsScreen
         refreshKey={visit}
         frame={({ body, onNew }) => (
-          <Screen title={SPINE_COPY.projects} appBar={rootBar}>
+          <Screen tab="projects" title={SPINE_COPY.projects} appBar={rootBar}>
             {tabs}
             {onNew ? (
               <Button
@@ -83,13 +83,13 @@ export function ProjectsTabScreen() {
     );
   if (shown === 'professionals')
     return (
-      <Screen title={SPINE_COPY.projects} appBar={rootBar}>
+      <Screen tab="projects" title={SPINE_COPY.projects} appBar={rootBar}>
         {tabs}
         <SavedProfessionals showEmpty />
       </Screen>
     );
   return (
-    <Screen title={SPINE_COPY.projects} appBar={rootBar}>
+    <Screen tab="projects" title={SPINE_COPY.projects} appBar={rootBar}>
       {tabs}
       <StudioEntry screen="B-01" />
       <MyBoards onBrowseIdeas={flags.canvas ? () => router.navigate('/canvas') : undefined} />

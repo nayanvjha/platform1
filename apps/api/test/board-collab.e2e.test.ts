@@ -277,6 +277,25 @@ describe('collaborative boards (PT-05)', () => {
     await call('get', `/${b}/as-member`, family).expect(404);
   });
 
+  it('an invited person may decline; the board reads "invite only" while anyone is on it', async () => {
+    const b = await board('Not for me');
+    const privacy = async () =>
+      BoardPrivacyState.parse((await call('get', `/${b}/privacy`).expect(200)).body).privacy;
+    expect(await privacy()).toBe('private');
+    await invite(b, { phone: await phoneOf(family), role: 'viewer' }).expect(200);
+    expect(await privacy()).toBe('collaborative');
+    // Asking for private with someone invited does not hide them.
+    const asked = await call('put', `/${b}/privacy`).send({ privacy: 'private' }).expect(200);
+    expect(BoardPrivacyState.parse(asked.body).privacy).toBe('collaborative');
+    await call('delete', `/${b}/members/${family.userId}`, stranger).expect(404);
+    await call('delete', `/${b}/members/${family.userId}`, family).expect(204);
+    expect(await memberRows(b)).toHaveLength(0);
+    expect(await privacy()).toBe('private');
+    await call('post', `/invitations/${b}/accept`, family).expect(404);
+    const lines = await call('get', `/${b}/activity`).expect(200);
+    expect(BoardActivity.parse(lines.body).data.map((a) => a.kind)).toEqual(['member_invited']);
+  });
+
   it('at most 8 people including the owner', async () => {
     const b = await board('Big family');
     for (const who of ['Anu', 'Bina', 'Chetan', 'Diya', 'Esha', 'Farhan', 'Gita']) {

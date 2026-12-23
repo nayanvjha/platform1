@@ -35,6 +35,7 @@ import { formatTime } from '@/lib/dates';
 import { supportMailto, websiteUrl } from '@/lib/links';
 import { usePhotoChecks } from '@/lib/photo-checks';
 import { useProfessional } from '@/lib/professional';
+import { useTabTop } from '@/lib/tab-top';
 import { chipState, useVerificationDashboard, verificationDraft } from '@/lib/verification';
 import { color, size, space } from '@/theme';
 import { useBellAction } from '../notifications/useBellAction';
@@ -74,6 +75,7 @@ export function ProfessionalHome() {
   const { state } = useAuth();
   const me = state.kind === 'signed_in' ? state.me : null;
   const offline = useOffline();
+  const top = useTabTop('home');
   const { pro, refresh: refreshPro } = useProfessional();
   const checks = usePhotoChecks();
   const { dash, at, error, refresh, reload } = useVerificationDashboard();
@@ -372,6 +374,7 @@ export function ProfessionalHome() {
       {/* 089: said here, as on the homeowner's Home, in place of the app's general strip. */}
       {offline ? <OfflinePanel lastSync={synced} testID="home-offline" /> : null}
       <ScrollView
+        ref={top}
         contentContainerStyle={styles.scroll}
         refreshControl={
           <RefreshControl

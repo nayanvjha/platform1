@@ -160,6 +160,7 @@ export function InboxScreen({ onHold = false }: { onHold?: boolean }) {
 
   return (
     <Screen
+      tab="messages"
       title={INBOX.title}
       appBar={onHold ? { variant: 'back', onBack: () => router.back() } : rootBar}
       refreshing={inbox.refreshing}
