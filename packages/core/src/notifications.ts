@@ -151,6 +151,49 @@ export function ntf40HandoverPackReady(projectTitle: string, projectId: string):
   };
 }
 
+/**
+ * NTF-26 (INT-08): the homeowner opened the sent estimate; to the professional, once per version. In
+ * the app only: it is a fact to find, not something to act on.
+ */
+export function ntf26EstimateViewed(
+  homeownerName: string,
+  title: string,
+  projectId: string,
+): SharedInAppCopy {
+  return {
+    code: 'NTF-26',
+    group: 'messages',
+    priority: 'low',
+    title: `${homeownerName} opened the estimate for ${title}`,
+    body: null,
+    deepLink: `/record/${projectId}`,
+  };
+}
+
+export const ntf26DedupeKey = (projectId: string, version: number) =>
+  `ntf26:${projectId}:${version}`;
+
+/** NTF-27 (INT-08): a milestone is due in two days; to both sides of the job. Never the amount. */
+export function ntf27MilestoneDue(
+  milestoneTitle: string,
+  projectTitle: string,
+  projectId: string,
+  milestoneId: string,
+): SharedInAppCopy {
+  return {
+    code: 'NTF-27',
+    group: 'messages',
+    priority: 'normal',
+    title: `${milestoneTitle} is due in 2 days`,
+    body: `A milestone of ${projectTitle}. Open it to see where it stands.`,
+    deepLink: `/record/${projectId}/milestones/${milestoneId}`,
+  };
+}
+
+/** The date is part of the key, so a milestone that is moved is announced again for its new date. */
+export const ntf27DedupeKey = (milestoneId: string, dueDate: string) =>
+  `ntf27:${milestoneId}:${dueDate}`;
+
 export const ntf40DedupeKey = (exportId: string) => `ntf40:${exportId}`;
 
 /**

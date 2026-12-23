@@ -52,6 +52,12 @@ export const SHELL = localised({
     },
     home: {
       reason: 'Suggested by your project',
+      draft: {
+        enquiry: (name: string) =>
+          name ? `Continue your message to ${name}` : 'Continue your message',
+        quote: (name: string) => `Continue your quote for ${name}`,
+        hide: 'Hide this. Your words stay saved',
+      },
       notNow: 'Not now',
       notNowName: 'Not now, hide this step for 24 hours',
       firstTitle: 'Start your first project',
@@ -118,6 +124,12 @@ export const SHELL = localised({
     },
     home: {
       reason: 'आपके प्रोजेक्ट के हिसाब से सुझाव',
+      draft: {
+        enquiry: (name: string) =>
+          name ? `${name} को अपना संदेश पूरा करें` : 'अपना संदेश पूरा करें',
+        quote: (name: string) => `${name} के लिए अपना कोटेशन पूरा करें`,
+        hide: 'इसे छिपाएँ। आपके शब्द सुरक्षित रहेंगे',
+      },
       notNow: 'अभी नहीं',
       notNowName: 'अभी नहीं, यह कदम 24 घंटे के लिए छिपाएँ',
       firstTitle: 'अपना पहला प्रोजेक्ट शुरू करें',

@@ -326,6 +326,8 @@ describe('migrations', () => {
       '0400',
       // HZ-03: a changed claim loses the decision made on its old value.
       '0402',
+      // INT-08: the Project or Job a member opened last.
+      '0403',
       // PT-05: comments on a shared board.
       '0404',
     ]);

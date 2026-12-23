@@ -312,6 +312,8 @@ export const FeatureFlagId = z.enum([
   'mvx_quote_compare',
   'mvx_job_start',
   'mvx_brain_panel',
+  // INT-08 (TATVA-MVP-EXPERIENCE).
+  'mvx_journey_notices',
   // AI-12 (TATVA-MVP-EXPERIENCE).
   'mvx_ai_save_share',
   'mvx_ai_project_records',
@@ -2324,6 +2326,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['project_spine'],
     testingDefault: false,
     note: 'INT-07: the seven-step journey (GET /home-projects/{id}/journey, skip and unskip) and the panel of project facts, each with its source and evidence (GET /home-projects/{id}/brain-panel). A quote more than 20% above the budget band asks the owner to decide; nothing decides for them. Off, the hub keeps its present journey card and Brain sheet. Off everywhere (seed 477) until the phone walk passes. No legal gate.',
+  },
+  {
+    id: 'mvx_journey_notices',
+    title: 'Job notices and quiet hours',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_journey_notices')],
+    requires: ['project_management'],
+    testingDefault: false,
+    note: 'INT-08: pushes about a job wait from 21:00 to 08:00 in India (messages, enquiries, account and safety still go at once); the professional is told in the app once per estimate version that it was opened (NTF-26); both sides hear at 09:00 IST that a milestone is due in two days (NTF-27); a home project invitation also pushes (NTF-86). Off: every notice behaves as before and nothing new is written. No model, no payment. Off everywhere (seed 493) until the phone walk passes. No legal gate.',
   },
   {
     id: 'mvx_ai_save_share',

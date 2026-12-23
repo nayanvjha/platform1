@@ -48,6 +48,7 @@ import { pipelineOn } from '@/lib/pro-pipeline';
 import { useLastSync } from '@/lib/last-sync';
 import { useMeHome, useMeHomeMore } from '@/lib/me-home';
 import { startChoices } from '@/lib/start-choices';
+import { ContinueDraftChip } from './ContinueDraftChip';
 import { HomeBlocks, homeBlockDrawn } from './HomeBlocks';
 import { MyTrustBadges } from '../discovery/TrustBadges';
 import { ProQuestionsEntry } from '../community/ProQuestionsEntry';
@@ -400,6 +401,7 @@ export function ProfessionalHome() {
               onPress={() => setChooser(true)}
             />
           ) : null}
+          <ContinueDraftChip kind="quote" />
           {body}
         </Stack>
       </ScrollView>

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { JobDecisions } from '@/components/member/JobDecisions';
+import { RememberOpened } from '@/components/member/RememberOpened';
 import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 
 export const metadata: Metadata = { title: { absolute: 'Job | Tatva' } };
@@ -21,13 +22,16 @@ export default async function MemberJob({
   if (!f.projectSpine) notFound();
   const projectWords = (await readAppFeatures())?.flags.mvx_project_words?.state === 'on';
   return (
-    <JobDecisions
-      projectId={id}
-      jobId={jobId}
-      projectWords={projectWords}
-      quotes={f.quoteDocument}
-      compare={f.quoteCompare}
-      jobStart={f.jobStart}
-    />
+    <>
+      {f.lastProject ? <RememberOpened kind="job" id={jobId} /> : null}
+      <JobDecisions
+        projectId={id}
+        jobId={jobId}
+        projectWords={projectWords}
+        quotes={f.quoteDocument}
+        compare={f.quoteCompare}
+        jobStart={f.jobStart}
+      />
+    </>
   );
 }

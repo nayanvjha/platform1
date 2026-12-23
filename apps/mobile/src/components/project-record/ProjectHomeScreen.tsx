@@ -43,6 +43,7 @@ import { ISSUE } from './issue-copy';
 import { milestoneApi } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
 import { dayOf, LinesCard, ProjectHead, projectPill, VersionRow } from './parts';
+import { useRememberOpened } from '@/lib/latest-project';
 import { jobHref, projectHref } from '@/lib/project-routes';
 import { jobWords, useJobProject, useProjectWords } from '@/lib/project-words';
 import { JobBreadcrumb } from './JobBreadcrumb';
@@ -129,6 +130,7 @@ export function ProjectHomeScreen({
 
   const project = load.kind === 'ready' ? load.project : null;
   const seat = project?.my_side ?? 'homeowner';
+  useRememberOpened('job', id, project?.my_side === 'homeowner');
   const boardId = project?.board_id ?? null;
   const conversationId = project?.conversation_id ?? null;
 

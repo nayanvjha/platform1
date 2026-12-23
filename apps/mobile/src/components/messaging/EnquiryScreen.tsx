@@ -3,6 +3,7 @@ import { ProfessionalProfile } from '@tatva/contracts';
 import { containsPhoneNumber } from '@tatva/core';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
+import { forgetDraft, noteDraft } from '@/lib/continue-draft';
 import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { LookAttachment } from './EnquiryLook';
@@ -166,6 +167,8 @@ export function EnquiryScreen({
     setText(next);
     setRestored(false);
     drafts.write(`enquiry-${slug}`, next);
+    if (next.trim()) noteDraft('enquiry', slug, first);
+    else forgetDraft('enquiry', slug);
   };
 
   const trimmed = text.trim();
@@ -209,6 +212,7 @@ export function EnquiryScreen({
       enquiryKeys.release(action);
       enquiryKeys.release(`${action}#msg`);
       drafts.clear(`enquiry-${slug}`);
+      forgetDraft('enquiry', slug);
       router.replace({
         pathname: '/messages/[id]',
         params: { id: created.conversation.id, from: 'M-03' },
@@ -419,6 +423,7 @@ export function EnquiryScreen({
         destructive
         onConfirm={() => {
           drafts.clear(`enquiry-${slug}`);
+          forgetDraft('enquiry', slug);
           setDialog(null);
           if (router.canGoBack()) router.back();
           else router.replace('/');

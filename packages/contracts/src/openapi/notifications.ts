@@ -1,5 +1,6 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import { AccessibilityPrefs } from '../accessibility';
+import { LastOpened, SetLastOpened } from '../last-opened';
 import {
   Badges,
   InboxSummary,
@@ -172,6 +173,35 @@ export function registerNotifications(
       401: error('Signed out'),
       403: error('ACCOUNT_SUSPENDED or DELETION_PENDING'),
       404: error('The feature is switched off'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/me/last-project',
+    operationId: 'getLastProject',
+    summary: 'The Project or Job the member opened last (INT-08); null when it cannot be continued',
+    tags,
+    security: session,
+    responses: {
+      200: ok('Where to continue', LastOpened),
+      401: error('Signed out'),
+      404: error('The feature is switched off'),
+    },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/me/last-project',
+    operationId: 'setLastProject',
+    summary: 'Remember the Project or Job the member just opened',
+    tags,
+    security: session,
+    request: { body: json(SetLastOpened) },
+    responses: {
+      204: { description: 'Remembered', headers: requestIdHeader },
+      400: error('VALIDATION_FAILED'),
+      401: error('Signed out'),
+      403: error('ACCOUNT_SUSPENDED or DELETION_PENDING'),
+      404: error("Not the member's own, or the feature is switched off"),
     },
   });
   registry.registerPath({

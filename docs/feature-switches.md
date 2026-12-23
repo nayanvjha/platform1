@@ -220,6 +220,7 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_quote_compare` | Compare quotes | People and projects | yes | off | off |
 | `mvx_job_start` | Your job has started | People and projects | yes | off | off |
 | `mvx_brain_panel` | Project journey and what the project knows | People and projects | yes | off | off |
+| `mvx_journey_notices` | Job notices and quiet hours | People and projects | yes | off | off |
 | `mvx_ai_save_share` | Tatva AI: Save and share step | Room photo and Tatva AI | yes | off | off |
 | `mvx_ai_project_records` | Tatva AI results as project records | People and projects | yes | off | off |
 | `mvx_ai_object_edit` | Tatva AI: Edit one object | Room photo and Tatva AI | yes | off | off |

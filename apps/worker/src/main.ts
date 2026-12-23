@@ -48,6 +48,7 @@ import {
 import { runA3Set } from './jobs/a3-set';
 import { runCabinetSchedule } from './jobs/cabinet-schedule';
 import { runWeeklyJobUpdates, WEEKLY_JOB_UPDATE_JOB } from './jobs/weekly-job-update';
+import { MILESTONE_DUE_JOB, runMilestoneDue } from './jobs/milestone-due';
 import { LEAD_NUDGE_JOB, runLeadNudges, runStageRecords } from './jobs/lead-nudge';
 import {
   FOLLOW_NOTICE_JOB,
@@ -660,6 +661,11 @@ async function main(): Promise<void> {
       if (job.name === WEEKLY_JOB_UPDATE_JOB) {
         const result = await runWeeklyJobUpdates(db.sql);
         log.info({ job: job.name, ...result }, 'weekly job updates written');
+        return result;
+      }
+      if (job.name === MILESTONE_DUE_JOB) {
+        const result = await runMilestoneDue(db.sql);
+        log.info({ job: job.name, ...result }, 'milestone due notices written');
         return result;
       }
       if (job.name === TRUST_BADGES_JOB) {

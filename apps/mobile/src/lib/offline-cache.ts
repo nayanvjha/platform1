@@ -75,12 +75,13 @@ export async function readCache<T>(
   schema: ZodType<T>,
   now = Date.now(),
   who: string | null = scope,
+  ttlMs = CACHE_TTL_MS,
 ): Promise<{ value: T; savedAt: string } | null> {
   try {
     const file = fileFor(key, who);
     if (!file.exists) return null;
     const entry = JSON.parse(await file.text()) as Entry;
-    if (now - Date.parse(entry.saved_at) > CACHE_TTL_MS) {
+    if (now - Date.parse(entry.saved_at) > ttlMs) {
       file.delete();
       return null;
     }

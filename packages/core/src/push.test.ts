@@ -4,11 +4,13 @@ import {
   badgeText,
   compareAppVersions,
   fit,
+  JOURNEY_PUSH_CODES,
   OFFABLE_GROUPS,
   PUSH_CODES,
   pushCopy,
   pushCopyProblems,
   pushDecision,
+  quietUntil,
   type PushContext,
   type PushInput,
 } from './push';
@@ -245,5 +247,35 @@ describe('UX-07 job words', () => {
       expect(pushCopyProblems(on)).toEqual([]);
     }
     expect(pushCopy({ code: 'NTF-41', jobWords: true })).toEqual(pushCopy({ code: 'NTF-41' }));
+  });
+});
+
+describe('quiet hours for job notices (INT-08 FR-7)', () => {
+  it.each([
+    // India is UTC + 5:30.
+    ['2026-12-23T15:29:59Z', null], // 20:59:59
+    ['2026-12-23T15:30:00Z', '2026-12-24T02:30:00.000Z'], // 21:00, held to 08:00 the next day
+    ['2026-12-23T18:29:00Z', '2026-12-24T02:30:00.000Z'], // 23:59
+    ['2026-12-23T18:31:00Z', '2026-12-24T02:30:00.000Z'], // 00:01, the same morning
+    ['2026-12-24T02:29:59Z', '2026-12-24T02:30:00.000Z'], // 07:59:59
+    ['2026-12-24T02:30:00Z', null], // 08:00
+    ['2026-12-31T16:00:00Z', '2027-01-01T02:30:00.000Z'], // across the new year
+  ])('%s waits until %s', (now, until) => {
+    expect(quietUntil(new Date(now))?.toISOString() ?? null).toBe(until);
+  });
+
+  it('holds only pushed job notices, never a message, an enquiry or a locked group', () => {
+    for (const code of JOURNEY_PUSH_CODES) expect(PUSH_CODES[code]?.group, code).toBe('messages');
+    for (const code of ['NTF-16', 'NTF-17', 'NTF-18', 'NTF-10', 'NTF-33', 'NTF-35', 'NTF-70'])
+      expect(JOURNEY_PUSH_CODES.has(code), code).toBe(false);
+  });
+
+  it('NTF-26 stays in the app; NTF-27 names no amount', () => {
+    expect(m.isPushCode('NTF-26')).toBe(false);
+    const due = m.ntf27MilestoneDue('Carcass', 'Kitchen', 'p', 'm');
+    expect(due).toMatchObject({ code: 'NTF-27', deepLink: '/record/p/milestones/m' });
+    expect(JSON.stringify([due, m.ntf26EstimateViewed('Asha', 'Kitchen', 'p')])).not.toMatch(
+      /₹|Rs|paise|—/,
+    );
   });
 });

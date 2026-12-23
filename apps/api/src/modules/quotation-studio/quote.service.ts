@@ -514,6 +514,7 @@ export class QuoteService {
     const { row, side } = await this.projects.project(this.db.db, actor, id);
     const doc = await this.document(this.db.db, row.id, version);
     if (side === 'homeowner' && doc.status === 'draft') throw new ApiError('NOT_FOUND');
+    if (side === 'homeowner' && doc.status === 'sent') await this.projects.tellViewed(row, version);
     return side === 'homeowner' ? { ...doc, issues: [] } : doc;
   }
 

@@ -11,7 +11,9 @@ import {
 } from '@tatva/core';
 import {
   type DbHandle,
+  journeyNoticesOn,
   pushFacts,
+  pushSendAt,
   queueEmailDelivery,
   queueSmsDelivery,
   readyDevices,
@@ -166,6 +168,8 @@ export class NotificationService {
     const copy = pushCopy(input.push ?? { code });
     if (!copy) return;
     const run = runnerOf(tx);
+    // INT-08: the invitation was in the app only before the switch, and is again when it is off.
+    if (code === 'NTF-86' && !(await journeyNoticesOn(run))) return;
     const facts = await pushFacts(
       run,
       input.userId,
@@ -192,13 +196,14 @@ export class NotificationService {
            AND n.entity_id = ${input.entity.id} AND n.id <> ${notificationId}
            AND d.status = 'queued' AND d.channel = 'push'`);
     }
+    const sendAt = await pushSendAt(run, code);
     await tx.insert(schema.notificationDeliveries).values(
       devices.map((d) => ({
         notificationId,
         channel: 'push' as const,
         templateVersion: PUSH_TEMPLATE_VERSION,
         status: 'queued' as const,
-        nextAttemptAt: sql`now()`,
+        nextAttemptAt: sendAt,
         deviceId: d.id,
         pushTitle: copy.title,
         pushBody: copy.body,
