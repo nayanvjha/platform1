@@ -384,4 +384,18 @@ describe('BoardPrivacyControl (PT-05)', () => {
       expect.objectContaining({ method: 'PUT', body: { privacy: 'collaborative' } }),
     );
   });
+
+  it('a note is "Your note" only to the person who wrote it', async () => {
+    route('viewer');
+    await show();
+    // One is Ravi's; the other has no "added by", so it is the owner's.
+    expect(screen.getByText('Added by Ravi Iyer')).toBeTruthy();
+    expect(screen.getByText("Asha Iyer's note")).toBeTruthy();
+    expect(screen.queryByText('Your note')).toBeNull();
+    screen.unmount();
+    route('owner');
+    await show();
+    expect(screen.getByText('Your note')).toBeTruthy();
+    expect(screen.queryByText("Asha Iyer's note")).toBeNull();
+  });
 });

@@ -976,6 +976,24 @@ describe('B-05 Share a board', () => {
     expect(screen.queryByLabelText('Create view-only link')).toBeNull();
   });
 
+  it('PT-05: on my own board, a note someone else wrote carries their name', async () => {
+    resetFeatures();
+    routes['GET /app/features'] = () => ({
+      flags: { mvx_board_collab: { state: 'on', missing: [] } },
+    });
+    const board = detail();
+    const mineToo = board.items.find((i) => i.kind === 'note');
+    routes[`GET /boards/${B1}`] = () => board;
+    routes[`GET /boards/${B1}/added-by`] = () => ({
+      board_id: B1,
+      items: [{ item_id: mineToo?.id, name: 'Ravi Iyer', mine: false }],
+    });
+    await show(<BoardDetailScreen id={B1} />);
+    expect(await screen.findByText("Ravi Iyer's note")).toBeTruthy();
+    expect(screen.queryByText('Your note')).toBeNull();
+    resetFeatures();
+  });
+
   it('PT-05: with people invited, neither the share page nor the edit page says "Only you"', async () => {
     resetFeatures();
     routes['GET /app/features'] = () => ({
