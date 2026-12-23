@@ -117,7 +117,13 @@ export function CompareTable({ data }: { data: JobQuoteCompare }) {
           </Text>
           <AmountRow label={Q.gst} value={j.tax.display} />
           <AmountRow label={Q.discount} value={j.discount.display} />
-          {j.expired ? (
+          {j.accepted ? (
+            <StatusPill
+              tone="success"
+              icon="status-success"
+              label={Q.acceptedWith(j.accepted.option)}
+            />
+          ) : j.expired ? (
             <StatusPill tone="warning" icon="status-attention" label={Q.expired} />
           ) : j.valid_until ? (
             <Text variant="small">{Q.validUntil(dateInWords(j.valid_until))}</Text>

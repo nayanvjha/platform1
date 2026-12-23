@@ -1,5 +1,11 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
-import { diffEstimates, QUOTE_WORDS, type Estimate, type Project } from '@tatva/contracts';
+import {
+  diffEstimates,
+  QUOTE_WORDS,
+  type Estimate,
+  type Project,
+  type QuoteDocument,
+} from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
@@ -16,6 +22,11 @@ jest.mock('@/lib/api', () => {
   const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
   return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
 });
+let mockStudio = false;
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<object>('@/lib/features'),
+  useFeatures: () => (mockStudio ? { quotation_studio: { state: 'on', missing: [] } } : {}),
+}));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
@@ -46,6 +57,7 @@ let accept: () => Promise<unknown>;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockStudio = false;
   from = v1;
   to = estimate({
     version: 2,
@@ -76,6 +88,102 @@ const show = async () => {
   wrap(<ChangesScreen id={PID} version={2} />);
   await flush();
 };
+
+const rs = (paise: number) => ({ paise, display: inr(paise) });
+/** Only what the changes page reads. */
+const quoteOf = (over: object) =>
+  ({
+    status: 'accepted',
+    chosen_fee_option_id: null,
+    fee_options: [],
+    milestones: [],
+    totals: { total: rs(925_000), tax: rs(0) },
+    ...over,
+  }) as unknown as QuoteDocument;
+const feeOption = {
+  fee_option_id: '00000000-0000-4000-8000-0000000000f1',
+  title: 'Site visits',
+  scope: '',
+  deliverables: '',
+  exclusions: '',
+  fee: rs(500_000),
+  tax: rs(0),
+  total: rs(500_000),
+  agreed: rs(1_425_000),
+  stages: [rs(570_000)],
+};
+
+describe('a quote whose fee options and stages changed (INT-06, faults 19 and 22)', () => {
+  let after: QuoteDocument;
+  beforeEach(() => {
+    mockStudio = true;
+    from = estimate({ status: 'accepted', decided_at: LATER });
+    to = estimate({ version: 2, sent_at: NINTH });
+    after = quoteOf({
+      status: 'sent',
+      fee_options: [feeOption],
+      milestones: [
+        { title: 'Work starts', amount: rs(370_000), percent: 40, planned_date: '2027-01-10' },
+      ],
+    });
+    const plain = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) => {
+      if (path === `/projects/${PID}/estimates/1/document`) return Promise.resolve(quoteOf({}));
+      if (path === `/projects/${PID}/estimates/2/document`) return Promise.resolve(after);
+      return plain(path, opts);
+    });
+  });
+
+  it('names them with the total each option makes, and leads to the quote instead of Accept', async () => {
+    await show();
+    expect(screen.getByText('Changes to the quote')).toBeTruthy();
+    expect(screen.queryByText(/No change/)).toBeNull();
+    expect(screen.queryByText('GST changed')).toBeNull();
+    expect(screen.getByText('Total with Site visits')).toBeTruthy();
+    expect(screen.getByText(inr(to.total_paise + 500_000))).toBeTruthy();
+    expect(
+      within(screen.getByTestId(`changes-${QUOTE_WORDS.optionsChanged}`)).getByText(
+        `Site visits, ${inr(500_000)}`,
+      ),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByTestId(`changes-${QUOTE_WORDS.stagesChanged}`)).getByText(
+        /^Work starts, 40%/,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Accept changes' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: QUOTE_WORDS.chooseToAccept }));
+    expect(router.push).toHaveBeenCalledWith(`/record/${PID}/estimate/2`);
+  });
+
+  it('counts the difference from what was agreed, the fee chosen with it included', async () => {
+    p = { ...p, accepted_total_paise: from.total_paise + 500_000 };
+    after = quoteOf({ status: 'sent' });
+    await show();
+    expect(screen.getByText(inr(from.total_paise + 500_000))).toBeTruthy();
+    expect(screen.getByText(signedInr(-500_000))).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Accept changes' })).toBeTruthy();
+  });
+
+  it('once accepted, shows the total with the fee that was chosen and asks for no choice', async () => {
+    p = { ...p, needs_me: [], accepted_estimate_version: 2 };
+    after = quoteOf({ fee_options: [feeOption], chosen_fee_option_id: feeOption.fee_option_id });
+    await show();
+    expect(screen.getByText(inr(to.total_paise + 500_000))).toBeTruthy();
+    expect(screen.queryByText('Total with Site visits')).toBeNull();
+    expect(screen.queryByRole('button', { name: QUOTE_WORDS.chooseToAccept })).toBeNull();
+  });
+
+  it('shows no amount to accept when the quotes cannot be read', async () => {
+    const answers = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path.endsWith('/document') ? Promise.reject(new Error('down')) : answers(path, opts),
+    );
+    await show();
+    expect(screen.queryByRole('button', { name: 'Accept changes' })).toBeNull();
+    expect(screen.queryByText(/No change/)).toBeNull();
+  });
+});
 
 describe('PR-03 changes to accept', () => {
   it('Changes: the reason, totals with a computed difference, added, changed, removed, unchanged', async () => {

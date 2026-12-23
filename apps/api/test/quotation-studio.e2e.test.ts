@@ -317,10 +317,11 @@ describe('quotation studio', () => {
     await h.db.sql`UPDATE projects SET home_project_id = ${home!.id} WHERE id = ${job}`;
     const compare = `/home-projects/${home!.id}/quotes/compare?job_ids=${job}`;
     const seen = JobQuoteCompare.parse((await as(client.token).get(compare).expect(200)).body);
-    expect(seen.jobs.map((j) => j.total.paise)).toEqual([236_000]);
+    // This quote was accepted with a fee option of 11,800: what was agreed is what is compared.
+    expect(seen.jobs.map((j) => j.total.paise)).toEqual([236_000 + 1_180_000]);
     expect(seen.rooms).toEqual([
       {
-        room: 'kitchen',
+        room: 'Kitchen',
         totals: [expect.objectContaining({ paise: 200_000 })],
         differences: [null],
       },

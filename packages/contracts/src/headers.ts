@@ -104,6 +104,8 @@ export const CLIENT_FEATURE = {
    * `fee_options`, how many options wait beside the total. Older builds parse all three strictly.
    */
   quoteFees: 'quote_fees',
+  /** INT-05: a compared quote may carry `accepted`. Older builds parse the comparison strictly. */
+  compareAccepted: 'compare_accepted',
   /**
    * AI-07: a workspace reference may carry `source` (the idea or moodboard item it came from).
    * Installed builds parse a reference strictly, and do not know the one-per-part rule.

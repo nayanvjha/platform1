@@ -195,10 +195,26 @@ export function storeProblems(
     if (!m.planned_date) out.push({ at, text: `${name}: choose a date.` });
     if (m.amount.basis === 'percent' && !(m.amount.percent > 0))
       out.push({ at, text: `${name}: enter its share.` });
+    // Tatva refuses to store stages out of order, so this is said before a save is tried.
+    if (i > 0 && m.planned_date && m.planned_date < body.milestones[i - 1]!.planned_date)
+      out.push({ at, text: `${name}: this date is before the one above it.` });
   });
   if (percents > 10_000)
     out.push({ at: 'stage:0', text: 'The milestones come to more than 100% of the total.' });
   return out;
+}
+
+/** Why Tatva refused to store a draft, from the rules named in its answer. */
+export function saveRefusal(code: string, details: Record<string, unknown> = {}): string {
+  const rules = Array.isArray(details.issues)
+    ? details.issues.map((i: { rule?: unknown } | null) => i?.rule)
+    : [];
+  if (code === 'BLOCKED_TEXT')
+    return 'Remove phone numbers and links from the names and descriptions.';
+  if (rules.includes('amounts_over_total')) return 'The milestones come to more than the total.';
+  if (rules.includes('dates_out_of_order'))
+    return 'A milestone has a date before the one above it.';
+  return 'Tatva could not save this. Check the last thing you changed.';
 }
 
 /** Everything still open before a send, in the order it is met on the page. */
@@ -232,12 +248,7 @@ export function sendProblems(
     if (m.planned_date && m.planned_date < today)
       out.push({
         at: `stage:${i}`,
-        text: `${m.title.trim() || 'Milestone'}: this date has passed.`,
-      });
-    else if (i > 0 && m.planned_date && m.planned_date < body.milestones[i - 1]!.planned_date)
-      out.push({
-        at: `stage:${i}`,
-        text: `${m.title.trim() || 'Milestone'}: this date is before the one above it.`,
+        text: `${m.title.trim() || `Milestone ${i + 1}`}: this date has passed.`,
       });
   });
   if (draft.needs_reason && !reason.trim()) out.push({ at: 'reason', text: W.reasonNeeded });

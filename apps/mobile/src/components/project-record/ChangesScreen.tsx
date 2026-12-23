@@ -1,9 +1,11 @@
 import {
+  quoteChanges,
   QUOTE_WORDS,
   type Estimate,
   type EstimateDiff,
   type EstimateLine,
   type Project,
+  type QuoteDocument,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -27,7 +29,10 @@ import {
   type RecordProblem,
 } from '@/lib/project-record';
 import { color, size, space } from '@/theme';
-import { CHANGES, ESTIMATE, HEAD, HOME_SCREEN } from './copy';
+import { dateInWords } from './milestone-copy';
+import { quoteApi } from '@/lib/quotes';
+import { featureOn, useFeatures } from '@/lib/features';
+import { CHANGES as WORDS, ESTIMATE, HEAD, HOME_SCREEN } from './copy';
 import { useRecordCopy } from './job-words-copy';
 import { askForChanges } from './EstimateScreen';
 import { counterpartOf } from './ProjectHomeScreen';
@@ -49,18 +54,26 @@ import { jobHref } from '@/lib/project-routes';
 type Load =
   | { kind: 'loading' }
   | { kind: 'problem'; problem: RecordProblem }
-  | { kind: 'ready'; project: Project; diff: EstimateDiff; to: Estimate; from: Estimate };
+  | {
+      kind: 'ready';
+      project: Project;
+      diff: EstimateDiff;
+      to: Estimate;
+      from: Estimate;
+      /** INT-05: both versions as quote documents, while `quotation_studio` is on. */
+      quotes: { from: QuoteDocument; to: QuoteDocument } | null;
+    };
 
 /** What changed on one line, as facts ("Quantity was 10 running ft"), never judged. */
 export function changeCaption(before: EstimateLine, fields: readonly string[]): string | null {
   const parts: string[] = [];
   if (fields.includes('quantity') || fields.includes('unit'))
-    parts.push(CHANGES.was.quantity(quantityText(before)));
-  if (fields.includes('rate_paise')) parts.push(CHANGES.was.rate(inr(before.rate_paise)));
-  if (fields.includes('label')) parts.push(CHANGES.was.label(before.label));
-  if (fields.includes('room') && before.room) parts.push(CHANGES.was.room(before.room));
-  if (fields.includes('kind')) parts.push(CHANGES.was.kind);
-  if (fields.includes('spec')) parts.push(CHANGES.was.spec(specText(before.spec)));
+    parts.push(WORDS.was.quantity(quantityText(before)));
+  if (fields.includes('rate_paise')) parts.push(WORDS.was.rate(inr(before.rate_paise)));
+  if (fields.includes('label')) parts.push(WORDS.was.label(before.label));
+  if (fields.includes('room') && before.room) parts.push(WORDS.was.room(before.room));
+  if (fields.includes('kind')) parts.push(WORDS.was.kind);
+  if (fields.includes('spec')) parts.push(WORDS.was.spec(specText(before.spec)));
   return parts.length > 0 ? parts.join('. ') : null;
 }
 
@@ -79,9 +92,13 @@ const gstLine = (e: Estimate, by: string) =>
  */
 export function ChangesScreen({ id, version }: { id: string; version: number }) {
   const copy = useRecordCopy();
+  const CHANGES = copy.CHANGES;
+  const studio = featureOn(useFeatures(), 'quotation_studio');
   const offline = useIsOffline();
   const toast = useToast();
-  const [load, setLoad] = useState<Load>({ kind: 'loading' });
+  const [read, setLoad] = useState<Load>({ kind: 'loading' });
+  // Read before the switches arrived: the quote itself is still on its way.
+  const load: Load = read.kind === 'ready' && studio && !read.quotes ? { kind: 'loading' } : read;
   const [attempt, setAttempt] = useState(0);
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -99,20 +116,30 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
         projectRecordApi.estimate(id, version, RECORD_SCREEN.changes),
       ]);
       const from = await projectRecordApi.estimate(id, diff.from_version, RECORD_SCREEN.changes);
-      return { project, diff, to, from };
+      // Fee options, stages and per-line GST are only in the documents. If they cannot be read the
+      // page says so: leaving them out would show an amount that is not the one to agree.
+      const quotes = studio
+        ? await Promise.all([
+            quoteApi.document(id, diff.from_version),
+            quoteApi.document(id, version),
+          ]).then(([before, after]) => ({ from: before, to: after }))
+        : null;
+      return { project, diff, to, from, quotes };
     })().then(
       (r) => live && setLoad({ kind: 'ready', ...r }),
       (err: unknown) => {
         if (live)
           setLoad((prev) =>
-            prev.kind === 'ready' ? prev : { kind: 'problem', problem: recordProblemOf(err) },
+            prev.kind === 'ready' && (!studio || prev.quotes)
+              ? prev
+              : { kind: 'problem', problem: recordProblemOf(err) },
           );
       },
     );
     return () => {
       live = false;
     };
-  }, [id, version, attempt]);
+  }, [id, version, attempt, studio]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
   const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id)));
 
@@ -141,7 +168,7 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
     );
   }
 
-  const { project: p, diff, to, from } = load;
+  const { project: p, diff, to, from, quotes } = load;
   const name = counterpartOf(p);
   const first = firstOf(name);
   const homeowner = p.my_side === 'homeowner';
@@ -158,9 +185,19 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
   ]);
   const unchanged = to.lines.filter((l) => !touched.has(l.line_key)).length;
   const termsChanged = from.payment_terms.trim() !== to.payment_terms.trim();
-  const gstChanged = from.gst_mode !== to.gst_mode || from.gst_rate_percent !== to.gst_rate_percent;
   const agreedIsFrom = p.accepted_estimate_version === diff.from_version;
-  const delta = diff.new_total_paise - diff.old_total_paise;
+  const quoted = quotes ? quoteChanges(quotes.from, quotes.to, dateInWords) : [];
+  // Compared as they read: a quote sets GST line by line, so its own two columns say nothing.
+  const gstChanged = !quotes && gstLine(from, by) !== gstLine(to, by);
+  /** The fee chosen when that version was accepted: part of what was agreed. */
+  const feeOf = (q?: QuoteDocument) =>
+    q?.fee_options.find((o) => o.fee_option_id === q.chosen_fee_option_id)?.total.paise ?? 0;
+  // Still to be chosen from. Once one is, the total holds it.
+  const options = quotes && !quotes.to.chosen_fee_option_id ? quotes.to.fee_options : [];
+  const oldTotal =
+    (agreedIsFrom ? p.accepted_total_paise : null) ?? diff.old_total_paise + feeOf(quotes?.from);
+  const newTotal = diff.new_total_paise + feeOf(quotes?.to);
+  const delta = newTotal - oldTotal;
 
   const accept = async () => {
     setBusy(true);
@@ -242,12 +279,8 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
           <ReasonQuote label={CHANGES.reasonFrom(first)} reason={to.change_reason} />
         ) : null}
         <TotalsBox>
-          {delta === 0 && lineChanges === 0 ? (
-            <TotalsRow
-              label={CHANGES.totalLabel}
-              value={CHANGES.noChange(inr(diff.new_total_paise))}
-              total
-            />
+          {delta === 0 && lineChanges === 0 && quoted.length === 0 ? (
+            <TotalsRow label={CHANGES.totalLabel} value={CHANGES.noChange(inr(newTotal))} total />
           ) : (
             <>
               <TotalsRow
@@ -256,14 +289,25 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
                     ? CHANGES.agreedVersion(diff.from_version)
                     : CHANGES.earlierVersion(diff.from_version)
                 }
-                value={inr(diff.old_total_paise)}
+                value={inr(oldTotal)}
               />
-              <TotalsRow
-                label={CHANGES.newVersion(diff.to_version)}
-                value={inr(diff.new_total_paise)}
-                total
-              />
-              <TotalsRow label={CHANGES.difference} value={signedInr(delta)} />
+              <TotalsRow label={CHANGES.newVersion(diff.to_version)} value={inr(newTotal)} total />
+              {options.length === 0 ? (
+                <TotalsRow label={CHANGES.difference} value={signedInr(delta)} />
+              ) : (
+                <>
+                  <Text variant="small" tone="secondary" style={styles.plusFee}>
+                    {QUOTE_WORDS.plusFee}
+                  </Text>
+                  {options.map((o) => (
+                    <TotalsRow
+                      key={o.fee_option_id}
+                      label={QUOTE_WORDS.totalWith(o.title)}
+                      value={inr(diff.new_total_paise + o.total.paise)}
+                    />
+                  ))}
+                </>
+              )}
             </>
           )}
         </TotalsBox>
@@ -321,6 +365,24 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
               'unchanged',
             )
           : null}
+        {quoted.map((c) =>
+          section(
+            c.title,
+            <LinesCard>
+              <View style={styles.unchanged}>
+                {(c.after.length ? c.after : [QUOTE_WORDS.none]).map((words, i) => (
+                  <Text key={`${i}-${words}`} variant="body">
+                    {words}
+                  </Text>
+                ))}
+                <Text variant="caption" tone="secondary">
+                  {`${QUOTE_WORDS.before}: ${c.before.join('; ') || QUOTE_WORDS.none}`}
+                </Text>
+              </View>
+            </LinesCard>,
+            c.title,
+          ),
+        )}
         {termsChanged
           ? section(
               CHANGES.termsChanged,
@@ -343,15 +405,23 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
       </ScrollView>
       {waiting && !stale && !choose ? (
         <View style={styles.footer} testID="changes-bar">
-          <Button
-            label={CHANGES.accept}
-            disabled={offline}
-            onPress={() => {
-              setError(null);
-              setSheet(true);
-            }}
-          />
-          {lineChanges > 0 ? (
+          {options.length > 0 ? (
+            // One option has to be chosen, which the quote's own page does.
+            <Button
+              label={QUOTE_WORDS.chooseToAccept}
+              onPress={() => router.push(jobHref(id, ['estimate', to.version]))}
+            />
+          ) : (
+            <Button
+              label={CHANGES.accept}
+              disabled={offline}
+              onPress={() => {
+                setError(null);
+                setSheet(true);
+              }}
+            />
+          )}
+          {lineChanges + quoted.length > 0 ? (
             <Button
               label={ESTIMATE.askChanges}
               variant="secondary"
@@ -375,7 +445,7 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
         onConfirm={() => void accept()}
         onClose={() => setSheet(false)}
         approval={{
-          subject: ESTIMATE.approvalSubject(p.title),
+          subject: copy.ESTIMATE.approvalSubject(p.title),
           version: to.version,
           pins: p.design ? [ESTIMATE.approvalDesignPin(p.design.version)] : [],
         }}
@@ -391,6 +461,7 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: size.gutter, paddingTop: space[8], paddingBottom: space[32] },
   block: { marginTop: space[12] },
   unchanged: { paddingVertical: space[12], paddingHorizontal: space[16] },
+  plusFee: { paddingHorizontal: space[16] },
   footer: {
     gap: space[8],
     paddingHorizontal: size.gutter,

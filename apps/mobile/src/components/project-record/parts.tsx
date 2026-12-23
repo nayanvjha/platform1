@@ -73,7 +73,6 @@ export function projectPill(p: Project): PillKind {
     if (p.status === 'proposed') {
       if (cur?.status === 'sent') return 'waiting';
       if (cur?.status === 'declined') return 'changesAsked';
-      if (cur?.status === 'draft' && cur.version > 1) return 'changesAsked';
       return 'draft';
     }
     if (cur?.status === 'sent') return 'waiting';

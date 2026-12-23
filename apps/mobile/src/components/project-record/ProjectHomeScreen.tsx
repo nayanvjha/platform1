@@ -273,6 +273,13 @@ export function ProjectHomeScreen({
     return go(jobHref(p.id, ['estimate', e.version]));
   };
 
+  /** The agreed version stands at what was agreed, the fee chosen included. */
+  const agreedFee = (e: EstimateSummary) =>
+    e.status === 'accepted' && e.version === p.accepted_estimate_version
+      ? (p.accepted_total_paise ?? null)
+      : null;
+  const totalOf = (e: EstimateSummary) => agreedFee(e) ?? e.total_paise;
+  const feeOpen = (e: EstimateSummary) => !!e.fee_options && agreedFee(e) === null;
   const captionOf = (e: EstimateSummary): string => {
     const day = dayOf(e.sent_at);
     switch (e.status) {
@@ -329,8 +336,8 @@ export function ProjectHomeScreen({
               key={e.version}
               first={i === 0}
               label={copy.HOME_SCREEN.estimateVersion(e.version)}
-              total={e.total_paise}
-              caption={e.fee_options ? `${captionOf(e)}. ${QUOTE_WORDS.plusFee}` : captionOf(e)}
+              total={totalOf(e)}
+              caption={feeOpen(e) ? `${captionOf(e)}. ${QUOTE_WORDS.plusFee}` : captionOf(e)}
               onPress={() => openVersion(e)}
             />
           ))}
@@ -347,8 +354,8 @@ export function ProjectHomeScreen({
                 key={e.version}
                 first={i === 0}
                 label={copy.HOME_SCREEN.estimateVersion(e.version)}
-                total={e.total_paise}
-                caption={e.fee_options ? `${captionOf(e)}. ${QUOTE_WORDS.plusFee}` : captionOf(e)}
+                total={totalOf(e)}
+                caption={feeOpen(e) ? `${captionOf(e)}. ${QUOTE_WORDS.plusFee}` : captionOf(e)}
                 onPress={() => openVersion(e)}
               />
             ))}

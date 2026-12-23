@@ -1005,6 +1005,8 @@ export class QuoteService {
     if (ids.length > 3 || !ids.every((i) => UUID.test(i))) throw issue('$.job_ids', 'one_to_three');
     const jobs: JobQuoteCompare['jobs'] = [];
     const rooms: Map<string | null, JobQuoteCompare['jobs'][number]['total']>[] = [];
+    /** Each room as it was first written, for the page to show. */
+    const spelled = new Map<string, string>();
     for (const jobId of ids) {
       const [job] = await this.rows<{ version: number | null; name: string }>(
         this.db.db,
@@ -1019,6 +1021,12 @@ export class QuoteService {
       if (!job) throw new ApiError('NOT_FOUND');
       if (job.version === null) continue;
       const doc = await this.document(this.db.db, jobId, Number(job.version));
+      const agreed = doc.status === 'accepted';
+      // What was agreed includes the fee chosen, so it is compared with it.
+      const fee = agreed
+        ? doc.fee_options.find((f) => f.fee_option_id === doc.chosen_fee_option_id)
+        : undefined;
+      const total = money(doc.totals.total.paise + (fee?.total.paise ?? 0));
       jobs.push({
         job_id: jobId,
         professional_name: job.name,
@@ -1026,16 +1034,19 @@ export class QuoteService {
         valid_until: doc.valid_until,
         expired: doc.expired,
         discount: doc.totals.discount,
-        tax: doc.totals.tax,
-        total: doc.totals.total,
-        fee_options: doc.fee_options.map((f) => ({ title: f.title, total: f.total })),
-        difference:
-          jobs.length === 0 ? null : quoteDifference(doc.totals.total.paise, jobs[0]!.total.paise),
+        tax: money(doc.totals.tax.paise + (fee?.tax.paise ?? 0)),
+        total,
+        fee_options: agreed ? [] : doc.fee_options.map((f) => ({ title: f.title, total: f.total })),
+        difference: jobs.length === 0 ? null : quoteDifference(total.paise, jobs[0]!.total.paise),
+        ...(agreed && clientHasFeature(CLIENT_FEATURE.compareAccepted)
+          ? { accepted: { option: fee?.title ?? null } }
+          : {}),
       });
       // Room names are matched ignoring case and surrounding space.
       const byName = new Map<string | null, JobQuoteCompare['jobs'][number]['total']>();
       for (const r of doc.rooms) {
         const key = r.room === null ? null : r.room.trim().toLowerCase();
+        if (key !== null && !spelled.has(key)) spelled.set(key, r.room!.trim());
         byName.set(key, money((byName.get(key)?.paise ?? 0) + r.total.paise));
       }
       rooms.push(byName);
@@ -1047,7 +1058,7 @@ export class QuoteService {
         const totals = rooms.map((m) => m.get(room) ?? null);
         const first = totals[0] ?? null;
         return {
-          room,
+          room: room === null ? null : (spelled.get(room) ?? room),
           totals,
           differences: totals.map((t, i) =>
             i === 0 || !t || !first ? null : quoteDifference(t.paise, first.paise),

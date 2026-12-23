@@ -55,6 +55,8 @@ import {
   TermsBox,
   totalsOf,
   TotalsBand,
+  TotalsBox,
+  TotalsRow,
 } from './parts';
 import { jobHref, quotesHref } from '@/lib/project-routes';
 import { useJobProject } from '@/lib/project-words';
@@ -621,7 +623,14 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
           pins: p.design ? [ESTIMATE.approvalDesignPin(p.design.version)] : [],
         }}
       >
-        <TotalsBand totals={totalsOf(e)} gst={e} by={first} />
+        {/* A quote's figures and GST are its document's; the plain band knows one GST rate only. */}
+        {quote ? (
+          <TotalsBox>
+            <TotalsRow label={QUOTE_WORDS.total} value={quote.totals.total.display} total />
+          </TotalsBox>
+        ) : (
+          <TotalsBand totals={totalsOf(e)} gst={e} by={first} />
+        )}
         {chosen ? (
           <Text variant="label" testID="accept-option">
             {QUOTE_WORDS.acceptOption(chosen.title, chosen.total.display)}

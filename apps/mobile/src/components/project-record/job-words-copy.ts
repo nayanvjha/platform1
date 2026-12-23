@@ -3,10 +3,12 @@
  * work between a homeowner and a professional is a job (the `*_JOB` sets); off, they are the words
  * the screens have always used.
  */
+import { QUOTE_WORDS } from '@tatva/contracts';
 import { featureOn, useFeatures } from '@/lib/features';
 import { useProjectWords } from '@/lib/project-words';
 import { ACTIVITY, ACTIVITY_JOB } from './activity-copy';
 import {
+  CHANGES,
   EDITOR,
   EDITOR_JOB,
   ESTIMATE,
@@ -45,6 +47,10 @@ const QUOTE_ESTIMATE = {
   acceptedTitle: 'Quote accepted',
   acceptedToast: 'Quote accepted',
 };
+const QUOTE_CHANGES = {
+  title: QUOTE_WORDS.changesTitle,
+  earlierVersion: (v: number) => `Quote total, version ${v}`,
+};
 const QUOTE_START = {
   menuSub: (first: string) => `A quote ${first} can accept, kept with this chat`,
   intro: (name: string) => `For ${name}. Nothing is shown until you send the first quote.`,
@@ -70,6 +76,7 @@ export function useRecordCopy() {
   return {
     jobs,
     ACTIVITY: jobs ? ACTIVITY_JOB : ACTIVITY,
+    CHANGES: { ...CHANGES, ...(quotes ? QUOTE_CHANGES : {}) },
     EDITOR: jobs ? EDITOR_JOB : EDITOR,
     ESTIMATE: { ...(jobs ? ESTIMATE_JOB : ESTIMATE), ...(quotes ? QUOTE_ESTIMATE : {}) },
     HOME_SCREEN: { ...(jobs ? HOME_SCREEN_JOB : HOME_SCREEN), ...(quotes ? QUOTE_HOME : {}) },

@@ -34,12 +34,14 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
 }));
 let mockOn: string[] = [];
+let mockLoaded = true;
 jest.mock('@/lib/features', () => {
   const on = () => Object.fromEntries(mockOn.map((k) => [k, { state: 'on', missing: [] }]));
   return {
     ...jest.requireActual<object>('@/lib/features'),
     useFeatureSnapshot: on,
     useFeatures: on,
+    useFeaturesLoaded: () => mockLoaded,
   };
 });
 
@@ -79,6 +81,7 @@ const filled = (id: string) =>
   );
 
 beforeEach(() => {
+  mockLoaded = true;
   mockOn = ['project_spine', 'mvx_home_next_step'];
   projects = [project()];
   next = step();
@@ -265,6 +268,13 @@ describe('Project page', () => {
     expect(at('hub-stages')).toBeLessThan(at('project-next'));
     expect(at('project-next')).toBeLessThan(at('hub-budget'));
     expect(at('hub-budget')).toBeLessThan(at('project-start'));
+  });
+
+  it('never draws the shorter row before the switches say which layout is on (fault 6)', async () => {
+    mockLoaded = false;
+    await page();
+    expect(screen.getByTestId('journey-loading')).toBeTruthy();
+    expect(screen.queryByTestId('hub-stages')).toBeNull();
   });
 
   it('"Add details" opens the brief here instead of this same page again', async () => {

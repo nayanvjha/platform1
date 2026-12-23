@@ -1,5 +1,10 @@
+import { QUOTATION_UNIT_LABEL } from './pro-tools';
 import { formatInr } from './quotation-engine';
 import { FEE_OPTION_REQUIRED, type Money, type QuoteDocument } from './quotation-studio';
+
+/** "running ft", never the stored "running_ft". Words already plain are left as they are. */
+const unitWords = (unit: string): string =>
+  (QUOTATION_UNIT_LABEL as Record<string, string | undefined>)[unit] ?? unit;
 
 /**
  * INT-05 to INT-07: the words the phone and the web both show, kept once so the two never drift.
@@ -28,12 +33,22 @@ export const QUOTE_WORDS = Object.freeze({
   tabsLabel: 'Parts of this quote',
   noRoom: 'Whole home',
   roomTotal: (room: string, total: string) => `${room}, total ${total}`,
-  quantity: (q: string, unit: string, rate: string) => `${q} ${unit} at ${rate}`,
+  quantity: (q: string, unit: string, rate: string) => `${q} ${unitWords(unit)} at ${rate}`,
   lineDiscount: (d: string) => `Discount ${d}`,
   options: 'Fee options',
   optionsHelp: 'Choose one before you accept. Its fee is added to the total above.',
   /** Where options are only read, or listed beside a total that leaves them out. */
   optionsAdded: 'The fee you choose is added to the total.',
+  /** Beside the agreed amount of an accepted quote. */
+  acceptedWith: (option: string | null) => (option ? `Accepted, with ${option}` : 'Accepted'),
+  changesTitle: 'Changes to the quote',
+  stagesChanged: 'Milestones changed',
+  optionsChanged: 'Fee options changed',
+  before: 'Before',
+  none: 'None',
+  totalWith: (option: string) => `Total with ${option}`,
+  gstChanged: 'GST changed',
+  chooseToAccept: 'Open the quote to choose and accept',
   /** Beside a total that leaves the fee options out. */
   plusFee: 'Plus the fee option chosen',
   optionsExtra: 'Fee options, added to the total',
@@ -170,7 +185,7 @@ export function shoppingList(doc: Pick<QuoteDocument, 'rooms'>): ShoppingRow[] {
         room: r.room ?? QUOTE_WORDS.noRoom,
         label: l.label,
         detail: l.description,
-        quantity: `${l.quantity} ${l.unit}`,
+        quantity: `${l.quantity} ${unitWords(l.unit)}`,
       })),
   );
 }
@@ -249,6 +264,48 @@ export function quoteUnstagedLine(doc: StagedQuote, optionId: string | null): st
         doc.totals.total.paise,
         doc.milestones.map((m) => m.amount.paise),
       );
+}
+
+/** What two versions of a quote say about its fee options, stages and GST, where they differ. */
+export function quoteChanges(
+  before: QuoteDocument,
+  after: QuoteDocument,
+  dateInWords: (iso: string) => string,
+): { title: string; before: string[]; after: string[] }[] {
+  const option = (doc: QuoteDocument) => {
+    // An accepted quote, replaced since or not, is what was agreed: the option chosen.
+    const settled = doc.fee_options.filter((o) => o.fee_option_id === doc.chosen_fee_option_id);
+    return (doc.chosen_fee_option_id ? settled : doc.fee_options).map((o) =>
+      [
+        `${o.title}, ${o.total.display}`,
+        ...(
+          [
+            [QUOTE_WORDS.scope, o.scope],
+            [QUOTE_WORDS.deliverables, o.deliverables],
+            [QUOTE_WORDS.exclusions, o.exclusions],
+          ] as const
+        ).flatMap(([name, words]) => (words.trim() ? [`${name}: ${words.trim()}`] : [])),
+      ].join('. '),
+    );
+  };
+  const stages = (doc: QuoteDocument) => {
+    const amounts = stageAmountsFor(doc, doc.chosen_fee_option_id ?? null);
+    return doc.milestones.map((m, i) =>
+      [m.title, amounts[i]!, m.planned_date ? dateInWords(m.planned_date) : null]
+        .filter(Boolean)
+        .join(', '),
+    );
+  };
+  const gst = (doc: QuoteDocument) => [doc.totals.tax.display];
+  return (
+    [
+      [QUOTE_WORDS.optionsChanged, option(before), option(after)],
+      [QUOTE_WORDS.stagesChanged, stages(before), stages(after)],
+      [QUOTE_WORDS.gstChanged, gst(before), gst(after)],
+    ] as const
+  ).flatMap(([title, b, a]) =>
+    b.join('\n') === a.join('\n') ? [] : [{ title, before: b, after: a }],
+  );
 }
 
 /** The fee options a send was refused for (`PROJECT_STATE`, `stages_over_option`). */

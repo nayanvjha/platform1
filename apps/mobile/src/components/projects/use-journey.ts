@@ -1,7 +1,13 @@
 import type { JourneyStageKey, ProjectJourney } from '@tatva/contracts';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLoad } from '@/lib/design';
+import { useFeaturesLoaded } from '@/lib/features';
 import { journeyApi } from '@/lib/quotes';
+
+/** How long the hub waits for the switches before it draws the shorter row. */
+const SWITCHES_WAIT_MS = 4000;
+/** Two lines for each of the seven steps. */
+export const JOURNEY_LINES = 14;
 
 /**
  * INT-07: the project's steps. Null while the switch is off, while loading, or when the read fails:
@@ -27,6 +33,14 @@ export function useProjectJourney(id: string, on: boolean) {
     }
   };
   // Known to be on its way: the hub waits for it rather than drawing the shorter row first.
-  const loading = on && !data && !error;
+  // Just after the app opens the switches are on their way too. They may never arrive (no
+  // connection and nothing kept), so that wait is short.
+  const known = useFeaturesLoaded();
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setWaited(true), SWITCHES_WAIT_MS);
+    return () => clearTimeout(t);
+  }, []);
+  const loading = on ? !data && !error : !known && !waited;
   return { data: on ? data : null, loading, reload, busy, failed, mark };
 }
