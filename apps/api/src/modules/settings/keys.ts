@@ -704,4 +704,6 @@ export const SETTING = {
     key: 'features.mvx_moodboard_cutout',
     schema: FeatureSwitchSetting,
   },
+  /** AI-12: the Save and share step on the phone (seed 311). */
+  mvxAiSaveShareFeatures: { key: 'features.mvx_ai_save_share', schema: FeatureSwitchSetting },
 } as const;

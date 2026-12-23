@@ -80,6 +80,7 @@ import { useSurfaceEdit } from './SurfaceEdit';
 import { ResultActionRow } from './ResultActions';
 import { ResultsRefine } from './ResultsRefine';
 import { proposalCost } from './proposal';
+import { SaveShareSheet, saveShareRows } from './SaveShareSheet';
 import { SendToBoardSheet } from './SendToBoardSheet';
 import { ShopTheLookSheet } from './ShopTheLook';
 import { DesignDetailsSheet } from './DesignDetails';
@@ -659,6 +660,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [note, setNote] = useState<string | null>(null);
   const [sharing, setSharing] = useState<RedesignVersion | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  // AI-12: the Save and share sheet.
+  const [saveShareOpen, setSaveShareOpen] = useState(false);
   const toProject = useAttachToProject();
   const [title, setTitle] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
@@ -936,6 +939,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const sharingOn = featureState(features, 'sharing') === 'on';
   const exportsOn = featureState(features, 'design_exports') === 'on';
   const shopOn = featureState(features, 'mvx_ai_shop_look') === 'on';
+  const saveShareOn = featureState(features, 'mvx_ai_save_share') === 'on';
   const conceptSelected = sel.kind === 'concept' ? sel : null;
   const shownVersion = sel.kind === 'version' ? sel.version : null;
   // AHS-P08.5: the photo tools on the phone (only while `ahs_photo_tools` is on): Continue from
@@ -1337,6 +1341,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           shop={
             shopOn && sel.image?.ai && target?.outputId
               ? { onOpen: () => setShopFor(target.outputId) }
+              : undefined
+          }
+          saveShare={
+            saveShareOn && sel.image?.ai && target?.outputId
+              ? { onOpen: () => setSaveShareOpen(true) }
               : undefined
           }
           board={
@@ -1883,6 +1892,43 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             setShopFor(null);
             router.push({ pathname: '/products/[id]', params: { id } });
           }}
+        />
+      ) : null}
+      {saveShareOpen && target?.outputId ? (
+        <SaveShareSheet
+          rows={saveShareRows({
+            saved: actions.save === 'saved',
+            onKeep: actions.save === 'save' ? () => void keep(target.outputId!) : null,
+            onProject: targetVersion
+              ? () => {
+                  setSaveShareOpen(false);
+                  toProject.open({
+                    kind: 'redesign_version',
+                    redesign_version_id: targetVersion.id,
+                    title: `${p.title}, ${nameOf(targetVersion)}`.slice(0, 120),
+                  });
+                }
+              : null,
+            onShare:
+              actions.share && targetVersion
+                ? () => {
+                    setSaveShareOpen(false);
+                    setSharing(targetVersion);
+                  }
+                : null,
+            onDownload:
+              actions.download && targetVersion
+                ? () => {
+                    setSaveShareOpen(false);
+                    setExporting(targetVersion.id);
+                  }
+                : null,
+            checking: review !== undefined,
+            readOnly,
+          })}
+          checking={review === 'checking'}
+          pictureDate={targetVersion?.created_at ?? null}
+          onClose={() => setSaveShareOpen(false)}
         />
       ) : null}
       {detailsFor ? (

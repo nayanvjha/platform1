@@ -47,6 +47,7 @@ export function ResultActionRow({
   photo,
   tools,
   shop,
+  saveShare,
 }: {
   /** AHS-P08.5: the photo tools row; `onContinue` null when there is no picture to edit. */
   photo?: { onContinue: (() => void) | null; notSetUp: boolean };
@@ -91,6 +92,8 @@ export function ResultActionRow({
   problem?: { sent: boolean; onOpen: () => void };
   /** AI-09: "Shop the look" (a Tatva AI picture, while `mvx_ai_shop_look` is on). */
   shop?: { onOpen: () => void };
+  /** AI-12: "Save and share" (a Tatva AI picture, while `mvx_ai_save_share` is on). */
+  saveShare?: { onOpen: () => void };
   /** Make it wider, Adjust light and Enlarge, for a Tatva AI picture whose tools are on. */
   tools?: ReactNode;
 }) {
@@ -120,6 +123,7 @@ export function ResultActionRow({
     (findPros ? 1 : 0) +
     (problem ? 1 : 0) +
     (shop ? 1 : 0) +
+    (saveShare ? 1 : 0) +
     (tools ? 1 : 0);
   const anything =
     actions.save !== null ||
@@ -268,6 +272,16 @@ export function ResultActionRow({
               small
               disabled={closed}
               onPress={shop.onOpen}
+            />
+          ) : null}
+          {saveShare ? (
+            <WsButton
+              testID="ws-save-share-open"
+              label={t('ws.saveshare.open')}
+              hint={t('ws.saveshare.open_hint')}
+              variant="secondary"
+              small
+              onPress={saveShare.onOpen}
             />
           ) : null}
           {onDetails ? (
