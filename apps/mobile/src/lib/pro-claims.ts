@@ -61,14 +61,14 @@ export const KIND: Record<
   qualification: {
     title: 'Qualification',
     field: 'Qualification and institution',
-    placeholder: 'For example B.Arch, School of Planning and Architecture',
+    placeholder: 'For example B.Arch, SPA Delhi',
     multi: true,
     keyboard: 'default',
   },
   award: {
     title: 'Award',
     field: 'Award and year',
-    placeholder: 'For example IIID Design Excellence 2024',
+    placeholder: 'For example IIID award 2024',
     multi: true,
     keyboard: 'default',
   },

@@ -163,6 +163,29 @@ export const StudioFeedList = z
   .strict();
 export type StudioFeedList = z.infer<typeof StudioFeedList>;
 
+/**
+ * `GET /studio/tatva-ai` (PT-02 FR-6, D-SMC-16): what the Ideas filter "Made with Tatva AI" shows.
+ * Its own route, so the Ideas feed and its answers stay as they are. It takes a room and nothing
+ * else: "Real projects only" has no meaning here, so asking for both is refused.
+ */
+export const TatvaAiConceptsQuery = z
+  .object({
+    room: rooms,
+    cursor: z.string().min(1).max(512).optional(),
+    limit: z.coerce.number().int().min(1).max(STUDIO_PAGE.max).optional(),
+  })
+  .strict();
+export type TatvaAiConceptsQuery = z.infer<typeof TatvaAiConceptsQuery>;
+
+/** Reviewed, published Tatva AI concepts, newest first. Every one carries the label; none a maker. */
+export const TatvaAiConceptList = z
+  .object({
+    data: z.array(LibraryDesign.extend({ label: z.literal('ai_concept') }).strict()),
+    next_cursor: z.string().nullable(),
+  })
+  .strict();
+export type TatvaAiConceptList = z.infer<typeof TatvaAiConceptList>;
+
 /** `GET /studio/library-designs/{id}`: the design, its colours and more in its category. */
 export const LibraryDesignDetail = LibraryDesign.extend({
   colours: z.array(IdeaColour).max(6),

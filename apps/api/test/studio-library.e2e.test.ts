@@ -4,6 +4,7 @@ import {
   StudioDesignDetail,
   StudioDesignList,
   StudioFeedList,
+  TatvaAiConceptList,
   type StudioDesign,
   type StudioFeedItem,
 } from '@tatva/contracts';
@@ -73,7 +74,7 @@ interface LibraryOpts {
   ago: number;
   channel?: 'tatva_editorial' | 'creator_direct' | 'manufacturer' | 'licensed_provider';
   sourceName?: string;
-  contentKind?: 'editorial' | 'product_photo';
+  contentKind?: 'editorial' | 'product_photo' | 'ai_concept';
   room?: string | null;
   attributionText?: string;
   attributionUrl?: string | null;
@@ -715,6 +716,140 @@ describe('public images of library files (D-TC-47)', () => {
       await guest(paths[i]!).expect(404);
       await guest(`${IMAGES}/${c.file}/display`).expect(404);
       await guest(`${IMAGES}/${c.file}/thumb`).expect(404);
+    }
+  });
+});
+
+describe('GET /studio/tatva-ai, the Ideas filter "Made with Tatva AI" (PT-02 FR-6, D-SMC-16)', () => {
+  const CONCEPTS = `${STUDIO}/tatva-ai`;
+  const read = async (path: string, token?: string) =>
+    (await walk(path, (b) => TatvaAiConceptList.parse(b), token)).pages.flatMap((p) => p.data);
+  const ids = (list: { id: string }[]) => list.map((d) => d.id);
+  /** What the Ideas feed answers on both routes, for a guest and a member. */
+  const defaults = async () => {
+    const out = await frozen();
+    for (const token of [undefined, memberToken])
+      for (const path of ['/api/v1/ideas?limit=50', '/api/v1/canvas/feed?limit=50'])
+        out.push(
+          ...(await walk(path, (b) => b as { next_cursor: string | null }, token)).texts.map(
+            stable,
+          ),
+        );
+    return out;
+  };
+  let before: string[];
+  let living: LibraryMade;
+  let pooja: LibraryMade;
+
+  beforeAll(async () => {
+    before = await defaults();
+    expect(await read(CONCEPTS)).toEqual([]);
+    living = await libraryDesign({
+      title: 'Courtyard living room, imagined',
+      category: 'living-rooms',
+      ago: 1,
+      contentKind: 'ai_concept',
+      sourceName: 'Tatva',
+    });
+    pooja = await libraryDesign({
+      title: 'A pooja niche, imagined',
+      category: 'pooja-corners',
+      ago: 3,
+      room: 'pooja',
+      contentKind: 'ai_concept',
+      sourceName: 'Tatva',
+      seed: true,
+    });
+  });
+  afterAll(async () => {
+    await h.db
+      .sql`UPDATE library_assets SET status = 'expired' WHERE id IN (${living.asset}, ${pooja.asset})`;
+  });
+
+  it('shows only concepts, newest first, each with the label and no maker', async () => {
+    const all = await read(`${CONCEPTS}?limit=1`);
+    expect(ids(all)).toEqual([living.design, pooja.design]);
+    // Two concepts fill a page of two and nothing follows: other library designs are not counted.
+    const two = TatvaAiConceptList.parse((await guest(`${CONCEPTS}?limit=2`).expect(200)).body);
+    expect(two.data).toHaveLength(2);
+    expect(two.next_cursor).toBeNull();
+    for (const d of all) {
+      expect(d.label).toBe('ai_concept');
+      expect(d).not.toHaveProperty('professional');
+      expect(d).not.toHaveProperty('idea');
+    }
+    expect(ids(await read(`${CONCEPTS}?room=pooja`))).toEqual([pooja.design]);
+    expect(ids(await read(`${CONCEPTS}?room=kitchen`))).toEqual([]);
+  });
+
+  it('leaves the Ideas feed byte for byte as it was, and never a concept in it', async () => {
+    const after = await defaults();
+    expect(after).toEqual(before);
+    for (const text of after) {
+      expect(text).not.toContain(living.design);
+      expect(text).not.toContain(living.file);
+      expect(text).not.toContain(pooja.file);
+    }
+  });
+
+  it('never shows a concept as real projects only, and refuses the two together', async () => {
+    const real = idsOf(await feedItems(`${FEED}?limit=50&real_projects_only=true`));
+    expect(real).not.toContain(living.design);
+    expect(real).not.toContain(pooja.design);
+    expect((await guest(`${CONCEPTS}?real_projects_only=true`)).status).toBe(400);
+  });
+
+  it.each([
+    [
+      'the asset is not published',
+      (d: LibraryMade) =>
+        h.db.sql`UPDATE library_assets SET status = 'expired' WHERE id = ${d.asset}`,
+      (d: LibraryMade) =>
+        h.db.sql`UPDATE library_assets SET status = 'published' WHERE id = ${d.asset}`,
+    ],
+    [
+      'the picture is not approved',
+      (d: LibraryMade) =>
+        h.db.sql`UPDATE files SET moderation_status = 'pending' WHERE id = ${d.file}`,
+      (d: LibraryMade) =>
+        h.db.sql`UPDATE files SET moderation_status = 'approved' WHERE id = ${d.file}`,
+    ],
+    [
+      'the design is not published',
+      (d: LibraryMade) =>
+        h.db.sql`UPDATE studio_designs SET status = 'hidden' WHERE id = ${d.design}`,
+      (d: LibraryMade) =>
+        h.db.sql`UPDATE studio_designs SET status = 'published' WHERE id = ${d.design}`,
+    ],
+  ])('hides a concept at once when %s', async (_why, spoil, mend) => {
+    await spoil(living);
+    try {
+      expect(ids(await read(CONCEPTS))).toEqual([pooja.design]);
+    } finally {
+      await mend(living);
+    }
+    expect(ids(await read(CONCEPTS))).toEqual([living.design, pooja.design]);
+  });
+
+  it('leaves out what this member said is not for them, for them only', async () => {
+    const [m] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM users WHERE name = 'Library Reader'`;
+    await h.db
+      .sql`INSERT INTO studio_hidden (user_id, item_kind, item_id) VALUES (${m!.id}, 'design', ${living.design})`;
+    expect(ids(await read(CONCEPTS, memberToken))).toEqual([pooja.design]);
+    expect(ids(await read(CONCEPTS))).toEqual([living.design, pooja.design]);
+  });
+
+  it('refuses a cursor from another feed or room, and answers 404 while the Studio is off', async () => {
+    const page = TatvaAiConceptList.parse((await guest(`${CONCEPTS}?limit=1`).expect(200)).body);
+    const cursor = encodeURIComponent(page.next_cursor!);
+    expect((await guest(`${FEED}?limit=1&cursor=${cursor}`)).status).toBe(400);
+    expect((await guest(`${CONCEPTS}?limit=1&room=pooja&cursor=${cursor}`)).status).toBe(400);
+    await flag('features.studio', false);
+    try {
+      expect((await guest(CONCEPTS)).status).toBe(404);
+    } finally {
+      await flag('features.studio', true);
     }
   });
 });

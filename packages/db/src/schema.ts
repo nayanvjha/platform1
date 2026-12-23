@@ -1721,6 +1721,20 @@ export const boardActivity = pgTable('board_activity', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
+/** PT-05 (0404): what the people on a board say about it or one item; emptied when removed. */
+export const boardComments = pgTable('board_comments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  itemId: uuid('item_id').references((): AnyPgColumn => boardItems.id, { onDelete: 'set null' }),
+  onItem: boolean('on_item').notNull().default(false),
+  authorUserId: uuid('author_user_id').references(() => users.id, { onDelete: 'set null' }),
+  body: text('body'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
 export const boardItems = pgTable('board_items', {
   id: uuid('id').primaryKey().defaultRandom(),
   boardId: uuid('board_id')
@@ -1838,6 +1852,8 @@ export const M2_NOTIFICATION_TABLES = [
   'notification_preferences',
 ] as const;
 
+/** INT-08 (0403): the Project or Job each member opened last. */
+export const INT_08_TABLES = ['member_last_opened'] as const;
 /** SMC-29 (0192): the member's accessibility choices. */
 export const ACCESSIBILITY_TABLES = ['accessibility_preferences'] as const;
 /** 0200: internal staff notes on a professional. */
@@ -1906,6 +1922,8 @@ export const M10_BOARD_TABLES = [
   'board_activity',
   // PT-05 part 2 (0228): seven-day invite links.
   'board_invite_links',
+  // PT-05 (0404): comments on a shared board.
+  'board_comments',
 ] as const;
 
 /** Tables created by migration 0017 (batch M10 ideas, MB-4). The `ideas` view is read with raw SQL. */
@@ -2011,6 +2029,9 @@ export const removalRequests = pgTable('removal_requests', {
   counterNoticeText: text('counter_notice_text'),
   counterNoticeBy: uuid('counter_notice_by').references(() => users.id, { onDelete: 'set null' }),
   appealState: text('appeal_state'),
+  // PT-10 part 3 (0400): what the removal changed, and when an overturned one was put back.
+  restoreSnapshot: jsonb('restore_snapshot'),
+  restoredAt: tstz('restored_at'),
 });
 
 /** PT-10 (0285): a rights notice from the public as sent, kept as proof, with a hashed IP. */
@@ -2055,9 +2076,11 @@ export const removedFingerprints = pgTable('removed_fingerprints', {
   id: uuid('id').primaryKey().defaultRandom(),
   sha256: text('sha256').notNull(),
   phash: bigint('phash', { mode: 'bigint' }),
-  removalRequestId: uuid('removal_request_id')
-    .notNull()
-    .references(() => removalRequests.id, { onDelete: 'restrict' }),
+  /** Exactly one of the two sources is set (0400): a removal request, or a staff hide on a report. */
+  removalRequestId: uuid('removal_request_id').references(() => removalRequests.id, {
+    onDelete: 'restrict',
+  }),
+  reportId: uuid('report_id').references(() => reports.id, { onDelete: 'restrict' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
@@ -2630,6 +2653,7 @@ export const ALL_TABLES = [
   ...M2_DATA_REQUEST_TABLES,
   ...M2_NOTIFICATION_TABLES,
   ...ACCESSIBILITY_TABLES,
+  ...INT_08_TABLES,
   ...PROFESSIONAL_MANAGEMENT_TABLES,
   ...PROFESSIONAL_EXTRAS_TABLES,
   ...M3_TABLES,
@@ -6347,4 +6371,16 @@ export const publicationEvents = pgTable('publication_events', {
   kind: text('kind').$type<'published' | 'withdrawn' | 'held' | 'released'>().notNull(),
   actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'restrict' }),
   at: tstz('at').notNull().defaultNow(),
+});
+
+/** INT-08 (0403): the Project, or the Job on it, that each member opened last. */
+export const memberLastOpened = pgTable('member_last_opened', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  homeProjectId: uuid('home_project_id')
+    .notNull()
+    .references(() => homeProjects.id, { onDelete: 'cascade' }),
+  jobId: uuid('job_id').references(() => projects.id, { onDelete: 'set null' }),
+  openedAt: tstz('opened_at').notNull().defaultNow(),
 });

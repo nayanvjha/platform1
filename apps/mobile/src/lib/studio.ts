@@ -15,6 +15,7 @@ import {
   StudioSearchResult,
   StudioPreferences,
   StudioStatus,
+  TatvaAiConceptList,
   type ChipRef,
   type RoomType,
   type StudioFeedItem,
@@ -132,6 +133,12 @@ export const studioApi = {
       schema: StudioFeedList,
       screenId: 'ST-01',
     }),
+  /** PT-02 FR-6: the Ideas filter "Made with Tatva AI". Reviewed and published concepts only. */
+  tatvaAi: (room?: RoomType | null, cursor?: string | null, limit = 20) =>
+    api.request(
+      `/studio/tatva-ai?limit=${limit}${room ? `&room=${enc(room)}` : ''}${cursor ? `&cursor=${enc(cursor)}` : ''}`,
+      { schema: TatvaAiConceptList, screenId: 'C-01' },
+    ),
   /** ST-02 for a library design (TC3.3): source, kind and licence attribution, no maker. */
   libraryDetail: (id: string) =>
     api.request(`/studio/library-designs/${enc(id)}`, {

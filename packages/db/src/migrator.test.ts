@@ -322,6 +322,14 @@ describe('migrations', () => {
       '0398',
       // PT-09: follows, private questions on a photo, and the answer figures.
       '0399',
+      // PT-10 part 3: what a removal changed, and fingerprints from a report hide.
+      '0400',
+      // HZ-03: a changed claim loses the decision made on its old value.
+      '0402',
+      // INT-08: the Project or Job a member opened last.
+      '0403',
+      // PT-05: comments on a shared board.
+      '0404',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -2207,13 +2215,39 @@ describe('0018 content operations (MB-6)', () => {
     expect(p).toEqual({
       admin_update: true,
       admin_fp: true,
-      admin_fp_delete: false,
+      // PT-10 part 3 (0290): an overturned decision releases its own fingerprints.
+      admin_fp_delete: true,
       worker_read: true,
       worker_update: false,
       worker_fp: true,
       app_read: false,
       app_fp: false,
     });
+  });
+
+  it('PT-10 (0290): the worker may write only restored_at, and a fingerprint has one source', async () => {
+    const [p] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_column_privilege('tatva_worker', 'removal_requests', 'restored_at', 'UPDATE') AS restored,
+             has_column_privilege('tatva_worker', 'removal_requests', 'appeal_state', 'UPDATE') AS state,
+             has_column_privilege('tatva_worker', 'removal_requests', 'restore_snapshot', 'UPDATE') AS snapshot,
+             has_column_privilege('tatva_worker', 'removal_requests', 'restore_snapshot', 'SELECT') AS read,
+             has_table_privilege('tatva_worker', 'removed_fingerprints', 'DELETE') AS worker_delete,
+             has_table_privilege('tatva_app', 'removed_fingerprints', 'DELETE') AS app_delete`;
+    expect(p).toEqual({
+      restored: true,
+      state: false,
+      snapshot: false,
+      read: true,
+      worker_delete: false,
+      app_delete: false,
+    });
+    await expect(
+      temp.sql`INSERT INTO removed_fingerprints (sha256) VALUES (${'a'.repeat(64)})`,
+    ).rejects.toThrow(/removed_fp_one_source_ck/);
+    const [r] = await insertRequest('other', null, '00000000-0000-4000-8000-000000001803');
+    await expect(
+      temp.sql`UPDATE removal_requests SET restored_at = now() WHERE id = ${r!.id}`,
+    ).rejects.toThrow(/removal_restored_ck/);
   });
 
   it('seeds the rights clocks and keeps licensed content off', async () => {

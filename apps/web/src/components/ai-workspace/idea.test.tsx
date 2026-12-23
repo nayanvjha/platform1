@@ -175,6 +175,10 @@ describe('the results', () => {
     expect(host.querySelector('img')?.getAttribute('src')).toBe(
       '/api/v1/files/00000000-0000-4000-8000-0000000000f1?variant=display',
     );
+    // PT-10: the member can report the picture, as on the phone.
+    expect([...host.querySelectorAll('button')].map((b) => b.textContent)).toContain(
+      'Report: Report this Tatva AI design',
+    );
   });
 
   it('reads a run in progress as working and a missing run as not found', async () => {

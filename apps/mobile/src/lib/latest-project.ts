@@ -1,8 +1,33 @@
-import type { SpineProject } from '@tatva/contracts';
+import { LastOpened, type SetLastOpened, type SpineProject } from '@tatva/contracts';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
+import { api } from './api';
+import { featureOn, useFeatures } from './features';
 import { readCache, writeCache } from './offline-cache';
 import { spineApi } from './project-spine';
+import { useReloadOnReturn } from './reload-on-return';
+
+/** `jobId`: the Job on that project the member had open last, so "Continue" goes to it. */
+export type LatestProject = { id: string; name: string; jobId?: string | null };
+
+/** INT-08 FR-3: where this member left off, on any device. Read and written only while it is on. */
+const LAST = 'mvx_journey_notices';
+export const lastOpenedApi = {
+  read: () => api.request('/me/last-project', { schema: LastOpened }),
+  write: (body: SetLastOpened) =>
+    api.request('/me/last-project', { method: 'PUT', body, schema: z.undefined() }),
+};
+
+/**
+ * Remembers an opened Project or Job once `ready` says it is really the member's. A failed write is
+ * dropped: Home then offers the one before it.
+ */
+export function useRememberOpened(kind: SetLastOpened['kind'], id: string, ready: boolean): void {
+  const on = featureOn(useFeatures(), LAST) && ready;
+  useEffect(() => {
+    if (on) lastOpenedApi.write({ kind, id }).catch(() => undefined);
+  }, [kind, id, on]);
+}
 
 /** The most recently active project the member belongs to (an unanswered invitation is not one). */
 export function latestOf(list: readonly SpineProject[]): { id: string; name: string } | null {
@@ -13,25 +38,34 @@ export function latestOf(list: readonly SpineProject[]): { id: string; name: str
 }
 
 const CACHE_KEY = 'latest-project';
-const Saved = z.object({ id: z.string(), name: z.string() }).nullable();
+const Saved = z
+  .object({ id: z.string(), name: z.string(), jobId: z.string().nullish() })
+  .nullable();
 
 /**
- * UX-02 FR-4: the project "Continue my project" opens. Read each time the Create sheet opens, so
+ * UX-02 FR-4: the project "Continue my project" opens: the one opened last (INT-08), else the one
+ * that changed last. Read each time the Create sheet opens, so
  * it is current; a failed or switched-off read leaves null, and the sheet then offers "Start a
  * project" or nothing, never a dead row.
  */
-export function useLatestProject(active: boolean): { id: string; name: string } | null {
+export function useLatestProject(active: boolean): LatestProject | null {
   return useLatestProjectLoad(active).latest;
 }
 
 /** The same read, also saying whether it has answered, so "no project" is told from "not yet". */
 export function useLatestProjectLoad(active: boolean): {
-  latest: { id: string; name: string } | null;
+  latest: LatestProject | null;
   loaded: boolean;
   failed: boolean;
 } {
+  const remembers = featureOn(useFeatures(), LAST);
+  const [returns, setReturns] = useState(0);
+  // Back on Home from another project: that one is now where they left off.
+  useReloadOnReturn(() => {
+    if (remembers) setReturns((n) => n + 1);
+  });
   const [state, setState] = useState<{
-    latest: { id: string; name: string } | null;
+    latest: LatestProject | null;
     loaded: boolean;
     failed: boolean;
   }>({ latest: null, loaded: false, failed: false });
@@ -39,10 +73,18 @@ export function useLatestProjectLoad(active: boolean): {
     if (!active) return;
     let live = true;
     Promise.resolve()
-      .then(() => spineApi.projects())
+      .then(() =>
+        Promise.all([
+          spineApi.projects(),
+          remembers ? lastOpenedApi.read().catch(() => null) : null,
+        ]),
+      )
       .then(
-        (res) => {
-          const latest = latestOf(res.data);
+        ([res, opened]) => {
+          const last = opened?.last;
+          const latest = last
+            ? { id: last.project_id, name: last.name, jobId: last.job_id }
+            : latestOf(res.data);
           writeCache(CACHE_KEY, latest);
           if (live) setState({ latest, loaded: true, failed: false });
         },
@@ -56,6 +98,6 @@ export function useLatestProjectLoad(active: boolean): {
     return () => {
       live = false;
     };
-  }, [active]);
+  }, [active, remembers, returns]);
   return state;
 }

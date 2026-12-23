@@ -22,6 +22,8 @@ import {
   type DesignAssetValidateData,
   REMOVAL_PURGE_JOB,
   type RemovalPurgeData,
+  REMOVAL_RESTORE_JOB,
+  type RemovalRestoreData,
   Storage,
   VERIFICATION_SLA_JOB,
   type CropRenderData,
@@ -46,6 +48,7 @@ import {
 import { runA3Set } from './jobs/a3-set';
 import { runCabinetSchedule } from './jobs/cabinet-schedule';
 import { runWeeklyJobUpdates, WEEKLY_JOB_UPDATE_JOB } from './jobs/weekly-job-update';
+import { MILESTONE_DUE_JOB, runMilestoneDue } from './jobs/milestone-due';
 import { LEAD_NUDGE_JOB, runLeadNudges, runStageRecords } from './jobs/lead-nudge';
 import {
   FOLLOW_NOTICE_JOB,
@@ -143,6 +146,7 @@ import {
   runCatalogueHeldSheetSweep,
 } from './catalogue/held-sheet-sweep';
 import { runRemovalPurge } from './content/removal-purge';
+import { runRemovalRestore, runRemovalRestoreSweep } from './content/removal-restore';
 import { REMOVAL_SLA_SWEEP_JOB, runRemovalSlaSweep } from './content/removal-sla';
 import { PORTFOLIO_PURGE_JOB, runPortfolioPurge } from './media/purge-portfolio';
 import { FEATURES_BACKFILL_JOB, runFeaturesBackfill } from './media/backfill-features';
@@ -475,6 +479,10 @@ async function main(): Promise<void> {
       if (job.name === REMOVAL_SLA_SWEEP_JOB) {
         const result = await runRemovalSlaSweep(db.sql);
         log.info({ job: job.name, ...result }, 'removal sla sweep completed');
+        const back = await runRemovalRestoreSweep({ sql: db.sql, storage, log });
+        if (back.restored + back.failed > 0) {
+          log.info({ job: job.name, ...back }, 'overturned removals restored');
+        }
         return result;
       }
       if (job.name === LICENCE_REVIEW_JOB) {
@@ -653,6 +661,11 @@ async function main(): Promise<void> {
       if (job.name === WEEKLY_JOB_UPDATE_JOB) {
         const result = await runWeeklyJobUpdates(db.sql);
         log.info({ job: job.name, ...result }, 'weekly job updates written');
+        return result;
+      }
+      if (job.name === MILESTONE_DUE_JOB) {
+        const result = await runMilestoneDue(db.sql);
+        log.info({ job: job.name, ...result }, 'milestone due notices written');
         return result;
       }
       if (job.name === TRUST_BADGES_JOB) {
@@ -886,7 +899,11 @@ async function main(): Promise<void> {
 
   // J-12: two files at a time keeps sharp's memory bounded on a small box.
   const media = new Worker<
-    ProcessFileData | CropRenderData | RemovalPurgeData | DesignAssetValidateData
+    | ProcessFileData
+    | CropRenderData
+    | RemovalPurgeData
+    | RemovalRestoreData
+    | DesignAssetValidateData
   >(
     MEDIA_QUEUE,
     async (job) => {
@@ -909,6 +926,12 @@ async function main(): Promise<void> {
         const data = job.data as RemovalPurgeData;
         const outcome = await runRemovalPurge(db.sql, storage, data);
         log.info({ job: job.name, fileId: data.fileId, ...outcome }, 'removal purge done');
+        return outcome;
+      }
+      if (job.name === REMOVAL_RESTORE_JOB) {
+        const data = job.data as RemovalRestoreData;
+        const outcome = await runRemovalRestore({ sql: db.sql, storage, log }, data);
+        log.info({ job: job.name, ...data, ...outcome }, 'removal restore done');
         return outcome;
       }
       if (job.name === CROP_RENDER_JOB) {

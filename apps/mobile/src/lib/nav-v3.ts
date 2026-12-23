@@ -5,6 +5,7 @@ import { portfolioWords } from './portfolio-words';
 import { currentFeatures, featureOn, useFeatureSnapshot, type Features } from './features';
 import { startChoices, type StartChoiceId } from './start-choices';
 import { SHELL } from '@/components/nav/shell-copy';
+import type { LatestProject } from '@/lib/latest-project';
 import { jobHref, projectHref } from '@/lib/project-routes';
 
 /**
@@ -64,8 +65,8 @@ export interface CreateChoice {
 
 /** What the sheet may need to know besides the switches: the member's most recent project. */
 export interface CreateContext {
-  /** The most recently updated project hub, or null when there is none (UX-02 FR-4). */
-  latestProject?: { id: string; name: string } | null;
+  /** Where the member left off (INT-08), else the project that changed last; null with none. */
+  latestProject?: LatestProject | null;
   /** Whether the project record is on, so "Start a project" has somewhere to go. */
   projectsOn?: boolean;
   /** A professional's most recently updated job, or null (UX-02 FR-3 "Continue a job"). */
@@ -212,7 +213,9 @@ export function createChoices(
       icon: 'project',
       title: SHELL.choices.continue.title,
       body: ctx.latestProject.name,
-      route: projectHref(ctx.latestProject.id),
+      route: ctx.latestProject.jobId
+        ? jobHref(ctx.latestProject.jobId)
+        : projectHref(ctx.latestProject.id),
     });
   else if (ctx.projectsOn)
     add({

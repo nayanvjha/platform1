@@ -1215,6 +1215,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_moderation_appeals",
+      "title": "Moderation appeals and one staff queue",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_home_next_step",
       "title": "Home next step",
       "area": "People and projects",
@@ -1417,6 +1425,14 @@
     {
       "id": "mvx_brain_panel",
       "title": "Project journey and what the project knows",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_journey_notices",
+      "title": "Job notices and quiet hours",
       "area": "People and projects",
       "own_switch": true,
       "staging": "off",

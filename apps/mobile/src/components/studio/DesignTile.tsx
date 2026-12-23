@@ -64,6 +64,8 @@ export function libraryItem(
   opts: { onPress: () => void; onMore?: () => void },
 ): MasonryItem {
   const img = d.image;
+  // A concept always says so, on the tile and aloud, even beside "Sample" (PT-02 FR-6).
+  const concept = d.label === 'ai_concept' ? STUDIO.kind.ai_concept : undefined;
   return {
     id: d.id,
     aspect: img.width && img.height ? img.width / img.height : 1,
@@ -79,6 +81,7 @@ export function libraryItem(
         professional={d.source_name}
         sample={d.is_seed}
         tag={STUDIO.kind[d.label]}
+        source={concept}
         name={STUDIO.libraryTileLabel(d.title, d.source_name, d.is_seed)}
         width={width}
         onPress={opts.onPress}

@@ -614,6 +614,90 @@ const job = {
   updated_at: T(20),
 };
 
+// PT-10 part 3: appeals and the one queue (moderation-appeals.spec.ts).
+export const SAMPLE_APPEAL = uid(401);
+const sampleStaff = { id: uid(402), name: 'Sample Reviewer' };
+const appeal = (n: number, over: Json = {}) => ({
+  id: uid(400 + n),
+  kind: 'report',
+  case_id: uid(410 + n),
+  target_type: 'portfolio_project',
+  target_id: uid(420 + n),
+  decision_reason: 'fake',
+  decided_at: T(10 + n),
+  original_staff: sampleStaff,
+  member_user_id: SAMPLE_MEMBER,
+  created_at: T(11 + n),
+  outcome: null,
+  appeal_decided_at: null,
+  appeal_decided_by: null,
+  can_decide: true,
+  earlier_rights_notices: null,
+  ...over,
+});
+const appeals = {
+  data: [
+    appeal(1),
+    appeal(4, {
+      kind: 'removal',
+      target_type: 'file',
+      decision_reason: 'rights_holder',
+      earlier_rights_notices: 2,
+      can_decide: false,
+    }),
+    appeal(5, {
+      target_type: 'photo_answer',
+      decision_reason: 'abuse',
+      outcome: 'overturned',
+      appeal_decided_at: T(18),
+      appeal_decided_by: { id: uid(403), name: 'Sample Second Reviewer' },
+    }),
+  ],
+  open_count: 2,
+};
+export const SAMPLE_APPEAL_CASE = {
+  ...appeal(1),
+  reason: 'Sample words: this is my own project and I can show the drawings for it.',
+  counter_notice: null,
+};
+const moderationCase = (n: number, over: Json) => ({
+  id: uid(440 + n),
+  target_id: uid(450 + n),
+  received_at: T(10 + n),
+  due_at: T(11 + n),
+  overdue: false,
+  subject_user_id: SAMPLE_MEMBER,
+  ...over,
+});
+const moderationQueue = [
+  moderationCase(1, {
+    kind: 'removal',
+    overdue: true,
+    target_type: 'file',
+    reason: 'rights_holder',
+    status: 'acknowledged',
+    acknowledge_due_at: null,
+    counter_notice_at: T(12),
+    earlier_rights_notices: 1,
+  }),
+  moderationCase(2, {
+    kind: 'report',
+    target_type: 'photo_question',
+    reason: 'privacy',
+    status: 'open',
+    severity: 'high',
+    open_reports_on_target: 3,
+  }),
+  moderationCase(3, {
+    kind: 'report',
+    target_type: 'message',
+    reason: 'abuse',
+    status: 'in_review',
+    severity: 'high',
+    open_reports_on_target: 1,
+  }),
+];
+
 export const SAMPLES = {
   prices,
   memberCredits,
@@ -628,6 +712,9 @@ export const SAMPLES = {
   supplierMembers,
   supplierProfile,
   job,
+  appeals,
+  appealCase: SAMPLE_APPEAL_CASE,
+  moderationCases: { data: moderationQueue, next_cursor: null, overdue_count: 1 },
 };
 
 const matches = (row: Json, url: URL, keys: string[]) =>
@@ -643,6 +730,7 @@ export function consoleSample(url: URL): unknown {
     '/ops/job-failures': jobFailures,
     '/ops/geometry': geometry,
     '/ai/spend': spend,
+    '/appeals': appeals,
     '/features': features,
     '/studio/catalogue/suppliers': suppliers,
     [`/studio/catalogue/suppliers/${SAMPLE_SUPPLIER}/members`]: supplierMembers,
@@ -650,6 +738,12 @@ export function consoleSample(url: URL): unknown {
     [`/projects/${SAMPLE_JOB}`]: job,
   };
   if (p in fixed) return fixed[p];
+  if (p === '/moderation-queue')
+    return {
+      data: moderationQueue.filter((c) => matches(c, url, ['kind', 'target_type', 'reason'])),
+      next_cursor: null,
+      overdue_count: 1,
+    };
   if (p === '/ai/rules') {
     const latest = RULES.filter((r) => r.id !== 'SAMPLE-01' || r.version === 2);
     return { data: latest.filter((r) => matches(r, url, ['domain', 'status', 'kind'])) };

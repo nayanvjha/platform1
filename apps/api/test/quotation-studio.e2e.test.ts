@@ -151,6 +151,20 @@ describe('quotation studio', () => {
       .set(bearer(rival.token))
       .send({ rate_paise: 1 })
       .expect(404);
+    // QA-08: a price type and a room are as private as an item, to add to and to rename.
+    const type = mine.project_types[0]!;
+    await as(rival.token)
+      .post('/pro/rate-library/rooms', { project_type_id: type.id, name: 'Taken over' })
+      .expect(404);
+    for (const path of [`types/${type.id}`, `rooms/${room.id}`]) {
+      await request(server())
+        .patch(`${API}/pro/rate-library/${path}`)
+        .set(bearer(rival.token))
+        .send({ name: 'Taken over' })
+        .expect(404);
+    }
+    const after = RateLibrary.parse((await as(pro.token).get('/pro/rate-library')).body);
+    expect(JSON.stringify(after)).not.toContain('Taken over');
     const theirs = RateLibrary.parse((await as(rival.token).get('/pro/rate-library')).body);
     expect(JSON.stringify(theirs)).not.toContain('Loft');
   });

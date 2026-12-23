@@ -12,6 +12,8 @@ import {
   type PhotoQuestionStatus,
   type QuestionDeclineReason,
 } from '@tatva/contracts';
+import { readFeatures } from '@/components/ai-helpers/ai-client';
+import { featureState } from '@/components/ai-helpers/ai-model';
 import { signInHref } from '@/components/sharing/return-path';
 import { csrfToken, memberFetch } from '@/lib/member-api';
 
@@ -87,4 +89,10 @@ export function writeSeen(userId: string, before: string | null, newest: string 
   } catch {
     // Nothing to keep it in: the next visit marks nothing as new.
   }
+}
+
+/** PT-10: whether the privacy reason is offered. False when the answer is missing, never a guess. */
+export async function moderationV2On(): Promise<boolean> {
+  const r = await readFeatures();
+  return r.ok && featureState(r.data, 'mvx_moderation_v2') === 'on';
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { ACCESSIBILITY_COPY, type Me, type MemberSession } from '@tatva/contracts';
+import { DECISIONS } from '@tatva/core';
 import { Icon } from '@tatva/icons/web';
 import { buttonClass } from '@tatva/ui-web';
 import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
@@ -115,6 +116,7 @@ export function MemberAccount({
   privacyHref = null,
   portfolioImport = false,
   portfolioRequests = false,
+  decisions = false,
 }: {
   accessibility?: boolean;
   privacyHref?: string | null;
@@ -122,6 +124,8 @@ export function MemberAccount({
   portfolioImport?: boolean;
   /** HZ-04: "Portfolio requests", while `portfolio_consent` is on. */
   portfolioRequests?: boolean;
+  /** PT-10 part 3: "Decisions about your content", while `mvx_moderation_appeals` or `mvx_rights_notice` is on. */
+  decisions?: boolean;
 }) {
   const [me, setMe] = useState<Me | null>(null);
   const [failed, setFailed] = useState(false);
@@ -276,6 +280,11 @@ export function MemberAccount({
             <TatvaAiUsage />
           </Section>
           <Section {...section('privacy')}>
+            {decisions ? (
+              <p>
+                <Link href="/account/decisions">{DECISIONS.row}</Link>
+              </p>
+            ) : null}
             <p>Download your data or delete your account in the Tatva app.</p>
             {privacyHref ? (
               <p>

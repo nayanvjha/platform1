@@ -64,13 +64,27 @@ describe('BoardPeople (PT-05)', () => {
     ).toBeTruthy();
   });
 
-  it('never offers comments, which boards do not have, and shows an old commenter as Can view', async () => {
-    mockRequest.mockResolvedValue(
-      members('owner', [OWNER, { ...RAVI, role: 'commenter', is_professional: true }]),
+  it('offers Can comment to family and to a designer, and says who has it', async () => {
+    mockRequest.mockImplementation((_path, opts) =>
+      Promise.resolve(
+        opts?.method === 'POST'
+          ? { status: 'sent' }
+          : members('owner', [OWNER, { ...RAVI, role: 'commenter', is_professional: true }]),
+      ),
     );
     await show();
-    expect(screen.getByLabelText('Ravi Iyer, Can view, Professional')).toBeTruthy();
-    expect(screen.queryByText(/comment/i)).toBeNull();
+    expect(screen.getByLabelText('Ravi Iyer, Can comment, Professional')).toBeTruthy();
+    fireEvent.changeText(screen.getByTestId('board-people-phone'), '98765 43210');
+    fireEvent.press(screen.getByTestId('board-people-role-commenter'));
+    fireEvent.press(screen.getByTestId('board-people-invite'));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/boards/${BOARD}/members`,
+      expect.objectContaining({
+        method: 'POST',
+        body: { phone: '98765 43210', role: 'commenter' },
+      }),
+    );
   });
 
   it('a collaborator sees the people but cannot invite, change or remove', async () => {

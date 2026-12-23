@@ -494,9 +494,10 @@ jobs:
           CI: 'true'
           QUOTES_E2E: 'on'
       # PT-09: homes, following, a private question and its answer, report and block. No secrets.
+      # PT-10 and PT-05: decisions, appeals and rights answers; the Ideas filter, board comments, reports.
       - name: Community homes and questions on the web
         if: matrix.shard == 1
-        run: pnpm --filter @tatva/web exec playwright test e2e/community-questions.spec.ts --project=desktop --workers=1
+        run: pnpm --filter @tatva/web exec playwright test e2e/community-questions.spec.ts e2e/moderation-appeals.spec.ts e2e/board-comments-and-reports.spec.ts --project=desktop --workers=1
         env:
           CI: 'true'
           COMMUNITY_E2E: 'on'

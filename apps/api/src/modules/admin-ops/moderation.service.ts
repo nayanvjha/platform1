@@ -519,7 +519,27 @@ export class ModerationService {
       }
     }
     if (type === 'message') await this.clearAutoHide(tx, 'message', id);
+    // PT-10 FR-8: a hide on a report may have kept fingerprints; a restore releases them.
+    await tx.execute(sql`
+      DELETE FROM removed_fingerprints rf USING reports r
+       WHERE r.id = rf.report_id AND r.target_type = ${type}::report_target AND r.target_id = ${id}`);
     return change;
+  }
+
+  /**
+   * PT-10 FR-8: fingerprints of the photos a report decision hid, so J-12 holds a re-upload. Photos
+   * only: a message or a board has no picture of its own, and a Tatva AI design cannot be uploaded.
+   */
+  async keepFingerprints(tx: Tx, reportId: string, type: string, id: string): Promise<void> {
+    if (type !== 'portfolio_image' && type !== 'portfolio_project') return;
+    await tx.execute(sql`
+      INSERT INTO removed_fingerprints (sha256, phash, report_id)
+      SELECT DISTINCT ON (f.sha256) f.sha256, f.phash, ${reportId}::uuid
+        FROM portfolio_images pi JOIN files f ON f.id = pi.file_id
+       WHERE ${type === 'portfolio_image' ? sql`pi.id` : sql`pi.project_id`} = ${id}
+         AND f.sha256 IS NOT NULL
+       ORDER BY f.sha256, f.phash NULLS LAST
+      ON CONFLICT DO NOTHING`);
   }
 
   /** A question or its answer (PT-09), locked, with its author: the asker or the professional. */

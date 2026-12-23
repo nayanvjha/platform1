@@ -89,7 +89,8 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // HZ-03 adds the claim decision and the case claims checklist read; HZ-05 adds the review queue and decision (ops and super admin).
     // HZ-11 adds GET /admin/professionals/{id}/badges (row 126, support refused) and
     // POST /admin/professionals/{id}/badges/{badge}/revoke (row 125, support refused).
-    expect(staffRoutes().length).toBe(233);
+    // PT-10 part 3 adds the appeals list, one appeal, its decision and the one moderation queue.
+    expect(staffRoutes().length).toBe(237);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {

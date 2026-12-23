@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   QUOTE_WORDS,
   formatInr,
@@ -42,6 +42,8 @@ import {
   ESTIMATE_APPROVAL_WORDING_VERSION,
   estimateSnapshot,
   isVerifiedNow,
+  ntf26DedupeKey,
+  ntf26EstimateViewed,
   screenText,
 } from '@tatva/core';
 import {
@@ -203,6 +205,8 @@ type AgreedRecord = {
 @Injectable()
 export class ProjectRecordService {
   private readonly cursorKey: Buffer;
+
+  private readonly log = new Logger(ProjectRecordService.name);
 
   constructor(
     @Inject(DB) private readonly db: DbHandle,
@@ -757,11 +761,35 @@ export class ProjectRecordService {
     await this.assertOn();
     const { row, side } = await this.project(this.db.db, actor, id);
     const e = await this.visibleEstimate(this.db.db, row, side, version);
+    if (side === 'homeowner' && e.status === 'sent') await this.tellViewed(row, version);
     return toEstimate(
       e,
       await loadLines(this.db.db, row.id, version),
       await loadEstimateMilestones(this.db.db, row.id, version),
     );
+  }
+
+  /**
+   * INT-08: the professional hears once per version that the homeowner opened the sent estimate.
+   * Reading an estimate must never fail because a notice could not be written. Also used by the priced
+   * document (QuoteService).
+   */
+  async tellViewed(row: ProjectRow, version: number): Promise<void> {
+    try {
+      if (!(await this.flags.isOn('mvx_journey_notices'))) return;
+      await this.db.db.transaction((tx) =>
+        this.notify(
+          tx,
+          row,
+          'professional',
+          row.homeowner_user_id,
+          ntf26EstimateViewed(homeownerNameOf(row).name, row.title, row.id),
+          ntf26DedupeKey(row.id, version),
+        ),
+      );
+    } catch (err) {
+      this.log.warn(`estimate opened notice not written: ${(err as Error).name}`);
+    }
   }
 
   /**

@@ -1,3 +1,4 @@
+import { ReportHere } from '@/components/community/ReportHere';
 import {
   CLAIM_SELF_DECLARED,
   CLAIM_VERIFIED_PREFIX,
@@ -141,7 +142,7 @@ function Stars({ value }: { value: number }) {
   );
 }
 
-function ReviewItem({ r }: { r: PublicReview }) {
+function ReviewItem({ r, canReport }: { r: PublicReview; canReport: boolean }) {
   const ticks = (Object.keys(REVIEW_ANSWER_LABELS) as (keyof typeof REVIEW_ANSWER_LABELS)[]).filter(
     (k) => r.answers[k] === true,
   );
@@ -166,6 +167,8 @@ function ReviewItem({ r }: { r: PublicReview }) {
           <p className="t-body">{r.reply.body}</p>
         </div>
       ) : null}
+      {/* Nobody to block: a review shows a label, not a person the reader can name. */}
+      {canReport ? <ReportHere target={{ type: 'review', id: r.id }} /> : null}
     </li>
   );
 }
@@ -174,7 +177,14 @@ function ReviewItem({ r }: { r: PublicReview }) {
  * HZ-05 on the web (FR-5): the summary with the count beside the rating, bars with their counts in
  * text, the first 3 reviews and "See all" (no script: a disclosure with the rest of the first page).
  */
-export function ReviewsSection({ reviews }: { reviews: ProfessionalReviewPage | null }) {
+export function ReviewsSection({
+  reviews,
+  canReport = false,
+}: {
+  reviews: ProfessionalReviewPage | null;
+  /** A signed-in member: each review can be reported (PT-10). */
+  canReport?: boolean;
+}) {
   if (!reviews) return null;
   const { summary, data } = reviews;
   const first = data.slice(0, PROFILE_PAGE_REVIEWS_SHOWN);
@@ -206,7 +216,7 @@ export function ReviewsSection({ reviews }: { reviews: ProfessionalReviewPage | 
       {first.length > 0 ? (
         <ul className={styles.reviews}>
           {first.map((r) => (
-            <ReviewItem key={r.id} r={r} />
+            <ReviewItem key={r.id} r={r} canReport={canReport} />
           ))}
         </ul>
       ) : null}
@@ -215,7 +225,7 @@ export function ReviewsSection({ reviews }: { reviews: ProfessionalReviewPage | 
           <summary className="t-body">{PROFILE_V2_COPY.seeAll(summary.review_count)}</summary>
           <ul className={styles.reviews}>
             {rest.map((r) => (
-              <ReviewItem key={r.id} r={r} />
+              <ReviewItem key={r.id} r={r} canReport={canReport} />
             ))}
           </ul>
           {beyond > 0 ? (
@@ -227,8 +237,17 @@ export function ReviewsSection({ reviews }: { reviews: ProfessionalReviewPage | 
   );
 }
 
-/** FR-1's last section: report (in the app, where the report flow lives) and help, one tap each. */
-export function ReportAndHelp({ appHref }: { appHref: string }) {
+/**
+ * FR-1's last section: report and help, one tap each. A signed-in member reports or blocks right here
+ * (PT-10); a visitor is still sent to the app.
+ */
+export function ReportAndHelp({
+  appHref,
+  person = null,
+}: {
+  appHref: string;
+  person?: { id: string; name: string } | null;
+}) {
   return (
     <section className={shared.section} aria-labelledby="report-title" data-section="report">
       <h2 id="report-title" className="t-title-2">
@@ -236,9 +255,18 @@ export function ReportAndHelp({ appHref }: { appHref: string }) {
       </h2>
       <ul className={styles.links}>
         <li>
-          <a href={appHref} className="t-body">
-            {PROFILE_V2_COPY.report}
-          </a>
+          {person ? (
+            <ReportHere
+              target={{ type: 'user', professional_id: person.id }}
+              block={{ professional_id: person.id }}
+              name={person.name}
+              leaveTo="/professionals"
+            />
+          ) : (
+            <a href={appHref} className="t-body">
+              {PROFILE_V2_COPY.report}
+            </a>
+          )}
         </li>
         <li>
           <a href="/help" className="t-body">

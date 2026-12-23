@@ -1,5 +1,6 @@
 import { keys, type Storage, type Variant } from '@tatva/storage';
 import type { Sql } from 'postgres';
+import { lockPublicCopies } from '../content/removal-restore';
 
 export const FILE_PURGE_JOB = 'j15-file-purge';
 
@@ -85,6 +86,8 @@ async function purgeOne(
     (k): k is string => typeof k === 'string',
   );
   await sql.begin(async (tx) => {
+    // PT-10: a restore writing this file's copies finishes first, so none outlives the file.
+    await lockPublicCopies(tx, row.id);
     // G-10: a removed project asset (live ones keep the file through the ownership check) still
     // points at the file with RESTRICT, so its row goes first.
     await tx`DELETE FROM project_assets WHERE file_id = ${row.id} AND deleted_at IS NOT NULL`;

@@ -201,3 +201,46 @@ export const BoardPrivacyState = z
   })
   .strict();
 export type BoardPrivacyState = z.infer<typeof BoardPrivacyState>;
+
+/** PT-05 "Can comment": a comment on a shared board or on one item of it. */
+export const BOARD_COMMENT_MAX = 1000;
+export const BOARD_COMMENTS_PAGE = 50;
+
+/** `GET /boards/{id}/comments`: `before` is the last page's `next_before`. */
+export const BoardCommentsQuery = z.object({ before: id.optional() }).strict();
+export type BoardCommentsQuery = z.infer<typeof BoardCommentsQuery>;
+
+/** `POST /boards/{id}/comments`: in any language; about the board, or one item on it. */
+export const CreateBoardComment = z
+  .object({ body: z.string().trim().min(1).max(BOARD_COMMENT_MAX), item_id: id.optional() })
+  .strict();
+export type CreateBoardComment = z.infer<typeof CreateBoardComment>;
+
+export const BoardComment = z
+  .object({
+    id,
+    /** The item it is about, while that item is on this board. */
+    item_id: id.nullable(),
+    /** True for a comment made on an item, also after the item has gone. */
+    on_item: z.boolean(),
+    /** As the members see them; null once their account is gone. */
+    author_name: z.string().min(1).max(120).nullable(),
+    mine: z.boolean(),
+    /** The person who wrote it, or the board's owner. */
+    can_delete: z.boolean(),
+    body: z.string().min(1).max(BOARD_COMMENT_MAX),
+    created_at: z.iso.datetime({ offset: false }),
+  })
+  .strict();
+export type BoardComment = z.infer<typeof BoardComment>;
+
+/** The newest first. `can_comment` false (a viewer, or anyone who joined by link) shows no box. */
+export const BoardComments = z
+  .object({
+    board_id: id,
+    can_comment: z.boolean(),
+    data: z.array(BoardComment).max(BOARD_COMMENTS_PAGE),
+    next_before: id.nullable(),
+  })
+  .strict();
+export type BoardComments = z.infer<typeof BoardComments>;

@@ -199,6 +199,7 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const REPORT = {
   member: 'this member',
   open: 'Report or block',
+  openOnly: 'Report',
   legend: "What's the problem?",
   chooseReason: 'Choose a reason.',
   note: 'Anything else we should know?',
@@ -210,6 +211,8 @@ export const REPORT = {
   sending: 'Sending',
   thanks: 'Thanks. Our team will review this.',
   failed: "We couldn't send your report. Nothing was submitted. Try again.",
+  own: "This is yours, so you can't report or block it.",
+  gone: 'This is no longer available.',
   reportLimit: "You've sent several reports today. Try again tomorrow.",
   block: (name: string) => `Block ${name}`,
   blockTitle: (name: string) => `Block ${name}?`,

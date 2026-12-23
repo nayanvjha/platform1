@@ -321,6 +321,8 @@ describe('states from the project payload', () => {
     expect(text()).toContain(WS['ws.canvas.ai_chip']);
     expect(button(WS['ws.canvas.keep'])).toBeTruthy();
     expect(button(WS['ws.canvas.compare'])).toBeTruthy();
+    // PT-10: the picture on show can be reported, as on the phone.
+    expect(text()).toContain('Report: Report this Tatva AI design');
   });
 
   it('partial: what arrived, and what could not be made', async () => {

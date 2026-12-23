@@ -74,6 +74,8 @@ export interface SiteFeatures {
   jobStart?: true;
   /** INT-07: the project's steps and the Project Brain (`mvx_brain_panel`). Present only while on. */
   brainPanel?: true;
+  /** INT-08 (`mvx_journey_notices`): Home continues where the member left off. */
+  lastProject?: true;
   /**
    * PT-09: Homes and Following on the Community page, and Follow on a home (`mvx_community_follows`,
    * in the member shell). Present only while on.
@@ -198,6 +200,9 @@ export function siteFeaturesFrom(
             : {}),
           ...(flags.flags.mvx_job_start?.state === 'on' ? { jobStart: true as const } : {}),
           ...(flags.flags.mvx_brain_panel?.state === 'on' ? { brainPanel: true as const } : {}),
+          ...(flags.flags.mvx_journey_notices?.state === 'on'
+            ? { lastProject: true as const }
+            : {}),
         }
       : {}),
   };

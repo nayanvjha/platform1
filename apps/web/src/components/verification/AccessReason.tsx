@@ -24,6 +24,7 @@ export type AccessKind =
   | 'person_phone'
   | 'report_message'
   | 'report'
+  | 'appeal'
   | 'held_image'
   | 'ai_params';
 
@@ -107,6 +108,14 @@ const DIALOG: Record<
   report: {
     title: 'Why are you opening this report?',
     confirm: 'Open report',
+    presets: AI_OUTPUT_PRESETS,
+    help: RECORD_HELP,
+  },
+  /** PT-10 part 3: the member's own words about a decision. */
+  appeal: {
+    title: 'Why are you opening this appeal?',
+    body: "You will see the member's own words about the decision.",
+    confirm: 'Open appeal',
     presets: AI_OUTPUT_PRESETS,
     help: RECORD_HELP,
   },

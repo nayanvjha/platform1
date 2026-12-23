@@ -19,6 +19,8 @@ import {
   StudioSearchBody,
   StudioSuggestQuery,
   StudioPreferences,
+  TatvaAiConceptsQuery,
+  type TatvaAiConceptList,
   type StudioChipList,
   type StudioFacets,
   type StudioSuggestList,
@@ -244,6 +246,18 @@ export class StudioController {
   ): Promise<StudioFeedList> {
     if (req.actor?.kind !== 'user') await this.guestBucket(req);
     return this.studio.feed(req.actor, query);
+  }
+
+  /** PT-02 FR-6: the Ideas filter "Made with Tatva AI". */
+  @Get('tatva-ai')
+  @Access(OPTIONAL)
+  @RateLimit(L_STUDIO)
+  async tatvaAiConcepts(
+    @Query(new ZodPipe(TatvaAiConceptsQuery)) query: TatvaAiConceptsQuery,
+    @Req() req: ActorRequest,
+  ): Promise<TatvaAiConceptList> {
+    if (req.actor?.kind !== 'user') await this.guestBucket(req);
+    return this.studio.tatvaAiConcepts(req.actor, query);
   }
 
   /** ST-02 for a library design (TC3.3): source name and attribution in place of a maker. */

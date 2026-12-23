@@ -23,6 +23,7 @@ import { homeActivityApi } from '@/lib/home-activity';
 import { useHomeNextStep } from '@/lib/home-next-step';
 import { localised } from '@/lib/i18n';
 import { usePhonePlanEdit } from '@/lib/plans';
+import { useRememberOpened } from '@/lib/latest-project';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { featureOn, useFeatures } from '@/lib/features';
 import { projectContextOn, useProjectContext } from '@/lib/project-context';
@@ -420,6 +421,7 @@ export function HomeProjectScreen({
   );
   const jobs = useLoad(() => homeProjectApi.jobs(id), `hp-jobs:${id}`);
   const approvals = useLoad(() => homeProjectApi.approvals(id), `hp-approvals:${id}`);
+  useRememberOpened('project', id, detail.data?.archived === false);
   const [title, setTitle] = useState('');
   const [who, setWho] = useState('');
   const [due, setDue] = useState<string | null>(null);

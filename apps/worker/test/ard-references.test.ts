@@ -37,6 +37,23 @@ const deps = (): RunDeps => ({
   allowTestHooks: true,
 });
 
+/** Text calls report a real cost of 3 paise; the upper estimate is 900 (pictures cost nothing). */
+function priceTextCalls(f: FakeAdapter): void {
+  for (const op of ['generateText', 'analyseImage'] as const) {
+    const real = f[op].bind(f);
+    vi.spyOn(f, op).mockImplementation(async (req) => ({ ...(await real(req)), billed_paise: 3 }));
+  }
+  vi.spyOn(f, 'estimate').mockImplementation((op) => ({
+    paise: op === 'generateText' || op === 'analyseImage' ? 900 : 0,
+    basis: 'test',
+  }));
+}
+async function costOf(id: string): Promise<number> {
+  const [r] = await temp.sql<{ c: number }[]>`
+    SELECT cost_paise::int AS c FROM ai_runs WHERE id = ${id}`;
+  return r!.c;
+}
+
 async function picture(purpose: string, fill: string, sha?: string): Promise<string> {
   const id = await newFile(temp.sql, owner, purpose);
   if (sha) await temp.sql`UPDATE files SET sha256 = ${sha} WHERE id = ${id}`;
@@ -152,6 +169,37 @@ describe('reference_analysis run (task 14)', () => {
     const [run] = await temp.sql<{ params: { claims_closed?: boolean } }[]>`
       SELECT params FROM ai_runs WHERE id = ${runId}`;
     expect(run!.params.claims_closed).toBe(true);
+  });
+
+  it('records what the reading really cost (fault 46)', async () => {
+    priceTextCalls(fake);
+    const projectId = await project();
+    const a = await reference(projectId, 'colour', { status: 'analysing' });
+    const runId = await newRun(temp.sql, owner, 'reference_analysis', {
+      params: {
+        project_id: projectId,
+        member_references: [{ file_id: a.fileId, role: 'colour' }],
+      },
+    });
+    await temp.sql`UPDATE workspace_references SET analysis_run_id = ${runId} WHERE id = ${a.id}`;
+    expect((await runAiJob(deps(), runId)).status).toBe('done');
+    expect(await costOf(runId)).toBe(3);
+  });
+
+  it('counts an unusable first answer too, at its estimate', async () => {
+    priceTextCalls(fake);
+    const projectId = await project();
+    const a = await reference(projectId, 'colour', { status: 'analysing' });
+    const runId = await newRun(temp.sql, owner, 'reference_analysis', {
+      params: {
+        project_id: projectId,
+        member_references: [{ file_id: a.fileId, role: 'colour' }],
+        test: { fail: 'malformed', fail_times: 1 },
+      },
+    });
+    await temp.sql`UPDATE workspace_references SET analysis_run_id = ${runId} WHERE id = ${a.id}`;
+    expect((await runAiJob(deps(), runId)).status).toBe('done');
+    expect(await costOf(runId)).toBe(903);
   });
 
   it('claims a row added while it ran (one run, every row ready)', async () => {

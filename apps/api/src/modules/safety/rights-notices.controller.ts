@@ -1,6 +1,8 @@
 import {
   Body,
   Controller,
+  Get,
+  Header,
   HttpCode,
   Inject,
   Param,
@@ -14,6 +16,7 @@ import {
   PublicRightsNotice,
   RIGHTS_NOTICE_RECEIVED_MESSAGE,
   type CounterNoticeSent,
+  type MemberRightsCaseList,
   type RightsNoticeReceived,
 } from '@tatva/contracts';
 import type { Request, Response } from 'express';
@@ -30,7 +33,7 @@ import { RightsNoticesService } from './rights-notices.service';
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 
 /**
- * PT-10 part 2 (FR-5, FR-6, FR-10). Both routes answer 404 while `features.mvx_rights_notice` is
+ * PT-10 part 2 (FR-5, FR-6, FR-10). Every route answers 404 while `features.mvx_rights_notice` is
  * off. LEGAL GATE: never on in production before counsel signs (CQ-05, CQ-07).
  */
 @Controller()
@@ -72,6 +75,16 @@ export class RightsNoticesController {
     }
     const body = new ZodPipe(PublicRightsNotice).transform(raw);
     return this.notices.submit(body, clientIp(req, this.forwardSecret));
+  }
+
+  /** The open cases on the member's own content, for the counter-notice below. */
+  @Get('me/rights-cases')
+  @Access({ realm: 'app', auth: 'session', states: ['active', 'suspended'], role: 'any' })
+  @WebSession()
+  @Header('Cache-Control', 'no-store')
+  async mine(@CurrentUser() actor: UserActor): Promise<MemberRightsCaseList> {
+    await this.flags.assertOn('mvx_rights_notice');
+    return this.notices.mine(actor.userId);
   }
 
   @Post('me/removals/:id/counter-notice')

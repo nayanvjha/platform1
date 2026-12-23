@@ -147,6 +147,13 @@ export const ERROR_STATUS = {
   /** PT-10: one counter-notice per rights case, and none after a decision. */
   COUNTER_NOTICE_EXISTS: 409,
   REMOVAL_RESOLVED: 409,
+  /** PT-10 part 3: one appeal per decision, by a different staff member, that really restores. */
+  APPEAL_EXISTS: 409,
+  APPEAL_NOT_POSSIBLE: 409,
+  APPEAL_DECIDED: 409,
+  APPEAL_SAME_STAFF: 403,
+  APPEAL_ORIGINAL_STAFF_UNKNOWN: 409,
+  APPEAL_RESTORE_UNAVAILABLE: 409,
   TAG_NOT_FOUND: 404,
   // MB-8 AI platform
   AI_LIMIT_REACHED: 429,

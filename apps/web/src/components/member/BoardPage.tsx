@@ -23,9 +23,10 @@ import { activityLine, PRIVACY_WORDS, ROLE_WORDS, roleLine } from '@/lib/board-c
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import extra from './board-collab.module.css';
+import { BoardComments, boardItemName } from './BoardComments';
 import styles from './spine.module.css';
 
-type Tab = 'board' | 'recent' | 'people';
+type Tab = 'board' | 'comments' | 'recent' | 'people';
 type Load =
   | { kind: 'loading' }
   | { kind: 'gone' }
@@ -38,8 +39,14 @@ type Load =
     };
 
 const SIZES = '(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw';
-/** Family views or edits; a professional's view-only role is `commenter` (the server's rule). */
-const FAMILY_ROLES: readonly BoardMemberRole[] = ['viewer', 'editor'];
+/** A professional is asked for their view, so theirs starts at `commenter` (the server's rule). */
+const FAMILY_ROLES: readonly BoardMemberRole[] = ['viewer', 'commenter', 'editor'];
+const TAB_WORDS: Record<Tab, string> = {
+  board: 'Board',
+  comments: 'Comments',
+  recent: 'Recent',
+  people: 'People',
+};
 const PRO_ROLES: readonly BoardMemberRole[] = ['commenter', 'editor'];
 const key = () => crypto.randomUUID();
 
@@ -53,6 +60,8 @@ const key = () => crypto.randomUUID();
 export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn?: boolean }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [tab, setTab] = useState<Tab>('board');
+  /** The item the next comment is about; null for the whole board. */
+  const [about, setAbout] = useState<string | null>(null);
   const [said, setSaid] = useState('');
   const [tick, setTick] = useState(0);
   const reload = () => setTick((t) => t + 1);
@@ -107,6 +116,7 @@ export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn
   const owner = members.members.find((m) => m.role === 'owner')?.name ?? 'The owner';
   const isOwner = role === 'owner';
   const canEdit = boardRoleAtLeast(role, 'editor');
+  const canComment = boardRoleAtLeast(role, 'commenter');
   const items = board.items.filter((i) => i.state === 'ok');
 
   return (
@@ -134,15 +144,18 @@ export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn
         {said}
       </p>
       <ul className={styles.chips} aria-label="Board sections">
-        {(['board', 'recent', 'people'] as const).map((t) => (
+        {(['board', 'comments', 'recent', 'people'] as const).map((t) => (
           <li key={t}>
             <button
               type="button"
               className={styles.chip}
               aria-pressed={tab === t}
-              onClick={() => setTab(t)}
+              onClick={() => {
+                setAbout(null);
+                setTab(t);
+              }}
             >
-              {t === 'board' ? 'Board' : t === 'recent' ? 'Recent' : 'People'}
+              {TAB_WORDS[t]}
             </button>
           </li>
         ))}
@@ -158,7 +171,7 @@ export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn
                 reload();
               }}
             />
-          ) : (
+          ) : canComment ? null : (
             <p className={extra.banner}>You can view this board.</p>
           )}
           {items.length === 0 ? (
@@ -170,6 +183,14 @@ export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn
                   key={item.id}
                   item={item}
                   by={added.get(item.id)}
+                  onComment={
+                    canComment
+                      ? () => {
+                          setAbout(item.id);
+                          setTab('comments');
+                        }
+                      : undefined
+                  }
                   canRemove={isOwner || (canEdit && added.get(item.id)?.mine === true)}
                   onRemove={async () => {
                     const r = await memberFetch(
@@ -187,6 +208,15 @@ export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn
             </ul>
           )}
         </>
+      ) : tab === 'comments' ? (
+        <BoardComments
+          boardId={boardId}
+          items={items}
+          about={about}
+          onAbout={setAbout}
+          onSaid={setSaid}
+          onGone={() => setLoad({ kind: 'gone' })}
+        />
       ) : tab === 'recent' ? (
         <Recent boardId={boardId} />
       ) : (
@@ -213,11 +243,13 @@ function ItemCard({
   by,
   canRemove,
   onRemove,
+  onComment,
 }: {
   item: BoardItem;
   by: BoardAddedBy['items'][number] | undefined;
   canRemove: boolean;
   onRemove: () => Promise<void>;
+  onComment: (() => void) | undefined;
 }) {
   return (
     <li className={styles.card}>
@@ -242,6 +274,16 @@ function ItemCard({
         {by ? `Added by ${by.name}` : ''}
         {item.swatch ? ` ${item.swatch.name}` : ''}
       </p>
+      {onComment ? (
+        <button
+          type="button"
+          className={buttonClass('tertiary')}
+          aria-label={`Comment on ${boardItemName(item)}`}
+          onClick={onComment}
+        >
+          Comment
+        </button>
+      ) : null}
       {canRemove ? (
         <button type="button" className={buttonClass('tertiary')} onClick={() => void onRemove()}>
           {by?.mine ? 'Remove your item' : 'Remove'}
@@ -411,7 +453,7 @@ function People({
               <span className={extra.row}>
                 <select
                   aria-label={`Role for ${m.name}`}
-                  value={!m.is_professional && m.role === 'commenter' ? 'viewer' : m.role}
+                  value={m.role}
                   onChange={(e) => void change(m.user_id, e.target.value as BoardMemberRole)}
                 >
                   {(m.is_professional ? PRO_ROLES : FAMILY_ROLES).map((r) => (

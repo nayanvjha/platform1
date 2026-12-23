@@ -74,6 +74,23 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         roles: ['ops', 'support'],
       },
       {
+        // PT-10 part 3: reports and removal requests in one list, only while the switch is on.
+        href: '/moderation',
+        label: 'All cases',
+        icon: 'inbox',
+        screen: 'ADM-21',
+        phase: 'PT-10',
+        roles: ['ops', 'support'],
+      },
+      {
+        href: '/appeals',
+        label: 'Appeals',
+        icon: 'report',
+        screen: 'ADM-21',
+        phase: 'PT-10',
+        roles: ['ops', 'support'],
+      },
+      {
         // MB-6 (21/07 section 9.3): takedown notices with their clocks.
         href: '/removal-requests',
         label: 'Removal requests',
@@ -438,15 +455,19 @@ export const ADMIN_NAV: AdminNavGroup[] = [
 /** The console's list of every job (MVP-T17). Its route keeps the old word. */
 export const JOB_OVERSIGHT_HREF = '/projects';
 
+/** Shown only while `mvx_moderation_appeals` is on (PT-10 part 3). */
+const APPEALS_HREFS: readonly string[] = ['/moderation', '/appeals'];
+
 /** Sections a role may use; the others are not rendered (06 §12.6), and the API still checks. */
 export function navFor(
   role: 'ops' | 'support' | 'super_admin',
-  switches: { collections?: boolean; projectWords?: boolean } = {},
+  switches: { collections?: boolean; projectWords?: boolean; appeals?: boolean } = {},
 ): AdminNavGroup[] {
   return ADMIN_NAV.filter((g) => g.label !== COLLECTIONS_GROUP || switches.collections === true)
     .map((g) => ({
       ...g,
       items: g.items
+        .filter((i) => switches.appeals === true || !APPEALS_HREFS.includes(i.href))
         .filter((i) => role === 'super_admin' || (i.roles as readonly string[]).includes(role))
         // UX-07 FR-5: with `mvx_project_words` on, the job oversight list is called Jobs.
         .map((i) =>
