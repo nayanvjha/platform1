@@ -29,7 +29,7 @@ import { blockedBetween, type Runner } from '../conversations/conversation-views
 import { NTF } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
-import { BoardAccess } from './board-access';
+import { BoardAccess, NOT_BLOCKED } from './board-access';
 import { BoardsService } from './boards.service';
 
 const ACTIVITY_SHOWN = 50;
@@ -235,7 +235,7 @@ export class BoardMembersService {
           RETURNING user_id`)) as unknown as unknown[];
         if (declined.length > 0) return;
       }
-      if (leaving) await this.access.accessible(tx, me, boardId, 'viewer', true);
+      if (leaving) await this.access.accessible(tx, me, boardId, 'viewer', true, true);
       else await this.access.owned(tx, me, boardId, true);
       const gone = (await tx.execute(sql`
         DELETE FROM board_members WHERE board_id = ${boardId} AND user_id = ${userId}
@@ -255,7 +255,7 @@ export class BoardMembersService {
         UPDATE board_members m SET status = 'active', accepted_at = now()
           FROM boards b
          WHERE m.board_id = ${boardId} AND m.user_id = ${actor.userId} AND m.status = 'invited'
-           AND b.id = m.board_id AND b.deleted_at IS NULL
+           AND b.id = m.board_id AND b.deleted_at IS NULL AND ${NOT_BLOCKED}
         RETURNING m.user_id`)) as unknown as unknown[];
       if (done.length === 0) throw new ApiError('BOARD_NOT_FOUND');
       await this.log(tx, boardId, actor.userId, 'member_joined');
@@ -273,7 +273,7 @@ export class BoardMembersService {
         FROM board_members m
         JOIN boards b ON b.id = m.board_id AND b.deleted_at IS NULL
         JOIN users o ON o.id = b.owner_user_id
-       WHERE m.user_id = ${actor.userId} AND m.status = 'invited'
+       WHERE m.user_id = ${actor.userId} AND m.status = 'invited' AND ${NOT_BLOCKED}
        ORDER BY m.created_at DESC, b.id`)) as unknown as BoardInvitations['data'];
     return { data: rows };
   }
@@ -288,7 +288,7 @@ export class BoardMembersService {
         FROM board_members m
         JOIN boards b ON b.id = m.board_id AND b.deleted_at IS NULL
         JOIN users o ON o.id = b.owner_user_id
-       WHERE m.user_id = ${actor.userId} AND m.status = 'active'
+       WHERE m.user_id = ${actor.userId} AND m.status = 'active' AND ${NOT_BLOCKED}
        ORDER BY b.last_edited_at DESC, b.id`)) as unknown as SharedWithMe['data'];
     return { data: rows };
   }
