@@ -5,7 +5,9 @@ import {
   EstimateExport,
   JobQuoteCompare,
   Project,
+  ProQuoteList,
   QuoteDocument,
+  QuoteDraft,
   QuoteShareCreated,
   RateLibrary,
 } from '@tatva/contracts';
@@ -162,6 +164,41 @@ describe('quotation studio', () => {
     expect(doc.totals.total.paise).toBe(236_000);
     expect(doc.tax_rows[0]).toMatchObject({ cgst: { paise: 18_000 }, sgst: { paise: 18_000 } });
     expect(doc.rooms[0]!.lines[0]!.amount.paise).toBe(200_000);
+  });
+
+  it('opens the builder on what is stored, and reading it makes no draft', async () => {
+    const job = await newJob(pro, 'Builder Client');
+    const path = `/projects/${job.id}/estimates/draft/priced`;
+    const open = async () => QuoteDraft.parse((await as(pro.token).get(path).expect(200)).body);
+    const count = () => h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM project_estimates WHERE project_id = ${job.id}`;
+    const before = (await count())[0]!.n;
+    const blank = await open();
+    expect(blank).toMatchObject({ version: 1, needs_reason: false, business_ready: true });
+    expect(blank.body.lines).toEqual([]);
+    expect((await count())[0]!.n).toBe(before);
+    const starts = ProQuoteList.parse((await as(pro.token).get('/pro/quotes')).body).to_start;
+    expect(starts.map((x) => x.job_id)).toContain(job.id);
+
+    const percent = { basis: 'percent', percent: 40 };
+    await as(pro.token)
+      .put(path, {
+        ...draft,
+        milestones: [{ title: 'Start', planned_date: '2027-06-01', amount: percent }],
+      })
+      .expect(200);
+    const kept = await open();
+    expect(kept.saved).toBe(true);
+    expect(kept.body.lines[0]).toMatchObject({ label: 'Base cabinets', quantity: 2 });
+    expect(kept.body.milestones[0]).toMatchObject({ title: 'Start', amount: percent });
+    // What was read can be saved again as it is, to the same figures.
+    const again = await as(pro.token).put(path, kept.body).expect(200);
+    expect(QuoteDocument.parse(again.body).totals).toEqual(kept.document!.totals);
+
+    await as(rival.token).get(path).expect(404);
+    await as(job.client.token)
+      .get(path)
+      .expect((r) => expect([403, 404]).toContain(r.status));
   });
 
   it('numbers on send, then accepts only from the signed-in client with the chosen fee', async () => {

@@ -28,6 +28,7 @@ import {
   type JobQuoteCompare,
   type EstimateExport,
   type QuoteDocument,
+  type QuoteDraft,
   type QuoteIndicated,
   type QuoteProfile,
   type QuoteShareCreated,
@@ -176,6 +177,14 @@ export class QuotationStudioController {
     @Body(new ZodPipe(PricedDraftBody)) body: PricedDraftBody,
   ): Promise<QuoteDocument> {
     return this.quotes.putPricedDraft(actor, id, body);
+  }
+
+  /** INT-05 FR-3: the draft as the builder edits it. Reading makes no draft. */
+  @Get('projects/:id/estimates/draft/priced')
+  @WebSession()
+  @Access(PROFESSIONAL)
+  readDraft(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<QuoteDraft> {
+    return this.quotes.readDraft(actor, id);
   }
 
   @Post('projects/:id/estimates/draft/add-library-items')

@@ -442,7 +442,15 @@ export const ProQuote = z
   })
   .strict();
 export type ProQuote = z.infer<typeof ProQuote>;
-export const ProQuoteList = z.object({ items: z.array(ProQuote).max(100) }).strict();
+export const ProQuoteList = z
+  .object({
+    items: z.array(ProQuote).max(100),
+    /** Open jobs that have no quote yet, so one can be started. */
+    to_start: z
+      .array(z.object({ job_id: uuid, job_title: z.string(), client_name: z.string() }).strict())
+      .max(100),
+  })
+  .strict();
 export type ProQuoteList = z.infer<typeof ProQuoteList>;
 
 // -- the PDF (FR-10) --------------------------------------------------------------------------

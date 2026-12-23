@@ -16,6 +16,7 @@ import {
   type JobQuoteCompare,
   type ProQuoteList,
   type QuoteDocument,
+  type QuoteDraft,
   type QuoteIndicated,
   type QuoteShare,
   type QuoteShareCreate,
@@ -40,6 +41,7 @@ import {
   writePricedMilestones,
 } from '../project-record/project-milestones.store';
 import { DAY_S, ProjectRecordService } from '../project-record/project-record.service';
+import { homeownerNameOf } from '../project-record/project-record.views';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { money } from './library.service';
 import {
@@ -307,6 +309,88 @@ export class QuoteService {
       round_to_rupee: h!.round_to_rupee,
       valid_until: h!.valid_until !== null && h!.valid_until >= today ? h!.valid_until : null,
     };
+  }
+
+  /**
+   * INT-05 FR-3: what the builder opens with: the stored draft, or the newest version ready to be
+   * revised, or a blank one. A read: no draft is made until the professional saves.
+   */
+  async readDraft(actor: UserActor, id: string): Promise<QuoteDraft> {
+    await this.assertOn();
+    return this.db.db.transaction(async (tx) => {
+      const { row } = await this.projects.project(tx, actor, id, { seat: 'professional' });
+      const versions = await this.rows<{ version: number; status: string }>(
+        tx,
+        sql`SELECT version, status FROM project_estimates WHERE project_id = ${row.id}
+             ORDER BY version DESC`,
+      );
+      const draft = versions.find((v) => v.status === 'draft');
+      const base =
+        draft ?? versions.find((v) => ['sent', 'accepted', 'declined'].includes(v.status));
+      const profile = await loadProfileRow(tx, row.professional_id);
+      const version = draft?.version ?? (versions[0]?.version ?? 0) + 1;
+      const stored = base ? await this.draftBody(tx, row.id, base.version) : null;
+      const stages = base
+        ? await this.rows<{
+            milestone_key: string;
+            title: string;
+            planned_date: string;
+            agreed_condition: string | null;
+            basis: string | null;
+            percent: string | null;
+            amount_paise: string | null;
+          }>(
+            tx,
+            sql`SELECT milestone_key, title, planned_date::text AS planned_date, agreed_condition,
+                       basis, percent, agreed_amount_paise AS amount_paise
+                  FROM project_estimate_milestones
+                 WHERE project_id = ${row.id} AND version = ${base.version} ORDER BY seq`,
+          )
+        : [];
+      const fees = base
+        ? await this.rows<QuoteDraft['fee_options'][number]>(
+            tx,
+            sql`SELECT title, basis, tax, scope, deliverables, exclusions
+                  FROM project_estimate_fee_options
+                 WHERE project_id = ${row.id} AND version = ${base.version} ORDER BY seq`,
+          )
+        : [];
+      return {
+        job_id: row.id,
+        job_title: row.title,
+        client_name: homeownerNameOf(row).name.trim().split(/\s+/)[0] || 'Client',
+        version,
+        saved: draft !== undefined,
+        needs_reason: version >= 2,
+        business_ready: profile !== null,
+        gst_registered: stateCodeFromGstin(profile?.gstin) !== null,
+        body: {
+          payment_terms: stored?.payment_terms ?? '',
+          // Prices are written before GST unless the professional says otherwise.
+          gst_mode: stored?.gst_mode ?? 'exclusive',
+          place_of_supply_state_code: stored?.place_of_supply_state_code ?? null,
+          document_discount: stored?.document_discount ?? null,
+          round_to_rupee: stored?.round_to_rupee ?? true,
+          valid_until: stored?.valid_until ?? addDays(todayIst(), 30),
+          lines: (stored?.lines ?? []).map(({ rate_item_id: _item, ...l }) => ({
+            ...l,
+            quantity: l.pricing_method === 'unit' ? l.quantity : null,
+          })),
+          milestones: stages.map((m) => ({
+            milestone_key: m.milestone_key,
+            title: m.title,
+            planned_date: m.planned_date,
+            ...(m.agreed_condition ? { agreed_condition: m.agreed_condition } : {}),
+            amount:
+              m.basis === 'percent'
+                ? { basis: 'percent' as const, percent: Number(m.percent) }
+                : { basis: 'fixed' as const, amount_paise: Number(m.amount_paise ?? 0) },
+          })),
+        },
+        fee_options: fees,
+        document: draft ? await this.document(tx, row.id, draft.version) : null,
+      };
+    });
   }
 
   /** FR-4: rate, unit, method and tax copied from the professional's own items. */
@@ -859,7 +943,20 @@ export class QuoteService {
                                 WHERE sh.project_id = p.id AND sh.version = e.version) s ON true
            ORDER BY e.updated_at DESC, p.id LIMIT 100`,
     );
+    const toStart = await this.rows<ProQuoteList['to_start'][number]>(
+      this.db.db,
+      sql`SELECT p.id AS job_id, p.title AS job_title,
+                 coalesce(split_part(nullif(btrim(hu.name), ''), ' ', 1), 'Client') AS client_name
+            FROM projects p
+            JOIN professionals pr ON pr.id = p.professional_id AND pr.user_id = ${actor.userId}
+            JOIN users hu ON hu.id = p.homeowner_user_id AND hu.deleted_at IS NULL
+           WHERE p.status IN ('proposed', 'active')
+             AND NOT EXISTS (SELECT 1 FROM project_estimates x
+                              WHERE x.project_id = p.id AND x.pricing_version IS NOT NULL)
+           ORDER BY p.updated_at DESC, p.id LIMIT 100`,
+    );
     return {
+      to_start: toStart,
       items: rows.map((r) => ({
         job_id: r.job_id,
         job_title: r.job_title,
