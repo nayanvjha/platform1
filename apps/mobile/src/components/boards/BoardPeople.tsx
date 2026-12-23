@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { boardsApi } from '@/lib/boards';
-import { shareLink } from '@/lib/share';
+import { publicUrl, shareLink } from '@/lib/share';
 import { space } from '@/theme';
 import { Button } from '../Button';
 import { Avatar, FilterChip, ListRow } from '../Display';
@@ -156,7 +156,9 @@ export function BoardPeople({
     setLinking(true);
     try {
       const link = await boardsApi.createInviteLink(boardId);
-      await shareLink(boardName, `tatva://boards/join/${link.token}`).catch(() => false);
+      // A web address can be tapped in any chat app; its page opens the board in this app.
+      const url = publicUrl(`/shared/board/${link.token}`) ?? `tatva://boards/join/${link.token}`;
+      await shareLink(boardName, url).catch(() => false);
       setPrivacyTick((t) => t + 1);
     } catch {
       toast(PEOPLE.failed);
