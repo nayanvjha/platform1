@@ -11,11 +11,13 @@ import {
   BoardMembers,
   SharedWithMe,
 } from '@tatva/contracts';
+import { connectAs } from '@tatva/db/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
+import { ADMIN_ORIGIN, staffSession } from './staff-session';
 import { setWebSignin, webGet, webSignIn, webWrite } from './web-member';
 
 /**
@@ -605,6 +607,102 @@ describe('comments on a shared board (PT-05, "Can comment")', () => {
         expect(bodies(await read(b))).toEqual(['From Dev']);
       });
     expect(bodies(await read(b, family))).toEqual(['From Dev', 'From family']);
+  });
+
+  it('a comment is reported, held, hidden for good or given back by staff, and its writer told', async () => {
+    const b = await board('Reported talk');
+    await join(b, family, 'commenter');
+    await join(b, stranger, 'viewer');
+    const c = await saying(b, { body: 'My neighbour lives at number 12' }, family);
+    const other = await saying(b, { body: 'Fine words' }, family);
+    const report = (who: Member, id: string, reason: string) =>
+      request(k.server())
+        .post('/api/v1/reports')
+        .set(bearer(who.token))
+        .set('Idempotency-Key', randomUUID())
+        .send({ target_type: 'board_comment', target_id: id, reason });
+    await report(family, c.id, 'spam').expect(422);
+    await report(pro, c.id, 'spam').expect(404);
+    await report(owner, randomUUID(), 'spam').expect(404);
+    // One ordinary report only waits for staff; a privacy report holds the comment at once.
+    const plain = (await report(stranger, other.id, 'spam').expect(201)).body as {
+      report_id: string;
+    };
+    expect(bodies(await read(b))).toEqual(['Fine words', 'My neighbour lives at number 12']);
+    const [on] = await h.db.sql<{ value: { overrides: Record<string, boolean> } }[]>`
+      SELECT value FROM settings WHERE key = 'features.flags'`;
+    await h.db
+      .sql`INSERT INTO settings (key, value) VALUES ('features.mvx_moderation_v2', '{"enabled":true}'::jsonb)
+                   ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+    await overrides({ ...on!.value.overrides, mvx_moderation_v2: true });
+    const { report_id: held } = (await report(owner, c.id, 'privacy').expect(201)).body as {
+      report_id: string;
+    };
+    expect(bodies(await read(b))).toEqual(['Fine words']);
+    expect(bodies(await read(b, stranger))).toEqual(['Fine words']);
+    expect(bodies(await read(b, family))).toHaveLength(2);
+    const told = () => h.db.sql<{ title: string; body: string | null }[]>`
+      SELECT title, body FROM notifications
+       WHERE user_id = ${family.userId} AND event_code = 'NTF-33' ORDER BY created_at`;
+    expect(await told()).toHaveLength(1);
+
+    const ops = await staffSession(h, 'ops-board-comment@tatva.test', 'ops');
+    const seen = await request(k.server())
+      .get(`/api/v1/admin/reports/${held}`)
+      .set('Cookie', ops)
+      .set('X-Access-Reason', 'Report%20review')
+      .expect(200);
+    expect(JSON.stringify(seen.body)).toContain('My neighbour lives at number 12');
+    const decide = (id: string, body: object) =>
+      request(k.server())
+        .post(`/api/v1/admin/reports/${id}/decision`)
+        .set('Cookie', ops)
+        .set('Origin', ADMIN_ORIGIN)
+        .set('X-Action-Reason', encodeURIComponent('Checked the report'))
+        .send(body);
+    await decide(held, { action: 'dismiss', reason_code: 'no_violation', note: 'Fine' }).expect(
+      200,
+    );
+    expect(bodies(await read(b))).toHaveLength(2);
+    await decide(plain.report_id, { action: 'hide', reason_code: 'spam', note: 'Spam' }).expect(
+      200,
+    );
+    expect(bodies(await read(b))).toEqual(['My neighbour lives at number 12']);
+    const notices = await told();
+    expect(notices).toHaveLength(2);
+    expect(JSON.stringify(notices)).not.toMatch(/number 12|Fine words|Reported talk/);
+    expect(notices[1]!.title).toMatch(/^A comment you wrote was hidden\./);
+
+    // The staff role holds and restores; it never edits the words (0406).
+    const admin = connectAs(h.db.url, 'tatva_admin');
+    try {
+      await admin`UPDATE board_comments SET hidden_at = NULL WHERE id = ${other.id}`;
+      await expect(
+        admin`UPDATE board_comments SET body = 'Changed' WHERE id = ${other.id}`,
+      ).rejects.toThrow(/permission denied/);
+    } finally {
+      await admin.end();
+    }
+  });
+
+  it('the writer of a comment can be blocked from it, without their id being shown', async () => {
+    const b = await board('Blocked from a comment');
+    await join(b, family, 'commenter');
+    const c = await saying(b, { body: 'Hello all' }, family);
+    const block = (who: Member) =>
+      request(k.server())
+        .post('/api/v1/blocks')
+        .set(bearer(who.token))
+        .send({ board_comment_id: c.id });
+    await block(pro).expect(404);
+    await block(family).expect(422);
+    try {
+      await block(owner).expect(201);
+      expect(bodies(await read(b))).toEqual([]);
+      await call('get', `/${b}/as-member`, family).expect(404);
+    } finally {
+      await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${owner.userId}`;
+    }
   });
 
   it('refuses too long, empty, screened words, an item of another board, and the 31st in an hour', async () => {

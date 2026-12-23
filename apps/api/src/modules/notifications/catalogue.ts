@@ -33,6 +33,7 @@ const HIDDEN_VERB = {
   'Tatva AI design': 'made',
   question: 'asked',
   'photo answer': 'gave',
+  comment: 'wrote',
 } as const;
 
 /**
@@ -109,7 +110,7 @@ export const NTF = {
    * portfolio photos the P6 copy in `@tatva/core`. Codes are worded, never shown (12 §5.5).
    */
   contentHidden: (
-    kind: 'message' | 'board' | 'Tatva AI design' | 'question' | 'photo answer',
+    kind: 'message' | 'board' | 'Tatva AI design' | 'question' | 'photo answer' | 'comment',
     reasonCode: string,
     deepLink: string | null,
   ): InAppCopy => ({

@@ -1379,6 +1379,8 @@ export const reportTarget = pgEnum('report_target', [
   // 0399 (PT-09): a question on a photo, and the professional's answer to it.
   'photo_question',
   'photo_answer',
+  // 0406 (PT-05): a comment on a shared board.
+  'board_comment',
 ]);
 export const reportReason = pgEnum('report_reason', [
   'spam',
@@ -1413,6 +1415,8 @@ export const moderationTarget = pgEnum('moderation_target', [
   // 0399 (PT-09): a question on a photo, and the professional's answer to it.
   'photo_question',
   'photo_answer',
+  // 0406 (PT-05): a comment on a shared board.
+  'board_comment',
 ]);
 export const moderationActionType = pgEnum('moderation_action_type', [
   'hold',
@@ -1733,6 +1737,7 @@ export const boardComments = pgTable('board_comments', {
   body: text('body'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
+  hiddenAt: tstz('hidden_at'),
 });
 
 export const boardItems = pgTable('board_items', {

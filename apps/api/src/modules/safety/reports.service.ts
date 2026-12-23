@@ -8,6 +8,7 @@ import {
   initialSeverity,
   ntf15DedupeKey,
   ntf15PortfolioProjectAutoHidden,
+  ntf33BoardCommentUnderReview,
   ntf33DedupeKey,
   ntf33MessageUnderReview,
   ntf33PhotoQuestionUnderReview,
@@ -37,7 +38,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { SETTING } from '../settings/keys';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
-import { otherParticipant, visibleTo } from './visibility';
+import { commentAuthor, otherParticipant, visibleTo } from './visibility';
 
 const DAY_MS = 86_400_000;
 const UNIQUE_VIOLATION = '23505';
@@ -64,6 +65,7 @@ const MODERATION_TARGET: Record<
   plan_comment: 'plan_comment',
   photo_question: 'photo_question',
   photo_answer: 'photo_answer',
+  board_comment: 'board_comment',
 };
 
 function pgCode(err: unknown): string | undefined {
@@ -422,6 +424,15 @@ export class ReportsService {
           subjectUserId: subject,
         };
       }
+      case 'board_comment': {
+        // PT-05: another person's comment on a live board the caller is on. Removed comments, a board
+        // closed to the caller by a block with its owner, and anything else are 404.
+        if (!(await this.flags.isOn('mvx_board_collab'))) throw new ApiError('NOT_FOUND');
+        const c = await one<{ user_id: string }>(commentAuthor(me, body.target_id!));
+        if (!c) throw new ApiError('NOT_FOUND');
+        if (c.user_id === me) throw new ApiError('SELF_TARGET');
+        return { targetType: 'board_comment', targetId: body.target_id!, subjectUserId: c.user_id };
+      }
       case 'user': {
         const u = await one<{ user_id: string }>(
           body.professional_id
@@ -458,7 +469,9 @@ export class ReportsService {
                 ? sql`SELECT question_hidden_at IS NOT NULL AS held FROM photo_questions WHERE id = ${t.targetId}`
                 : t.targetType === 'photo_answer'
                   ? sql`SELECT answer_hidden_at IS NOT NULL AS held FROM photo_questions WHERE id = ${t.targetId}`
-                  : null;
+                  : t.targetType === 'board_comment'
+                    ? sql`SELECT hidden_at IS NOT NULL AS held FROM board_comments WHERE id = ${t.targetId}`
+                    : null;
     if (!query) return false;
     const [row] = (await tx.execute(query)) as unknown as { held: boolean }[];
     return row?.held === true;
@@ -484,6 +497,8 @@ export class ReportsService {
       await tx.execute(sql`SELECT id FROM portfolio_projects WHERE id = ${t.targetId} FOR UPDATE`);
     } else if (t.targetType === 'plan_comment') {
       await tx.execute(sql`SELECT id FROM plan_comments WHERE id = ${t.targetId} FOR UPDATE`);
+    } else if (t.targetType === 'board_comment') {
+      await tx.execute(sql`SELECT id FROM board_comments WHERE id = ${t.targetId} FOR UPDATE`);
     } else if (t.targetType === 'photo_question' || t.targetType === 'photo_answer') {
       const [q] = (await tx.execute(sql`
         SELECT answer_published_at IS NULL AS private FROM photo_questions
@@ -555,6 +570,14 @@ export class ReportsService {
         userId: subjectUserId,
         copy: ntf33PhotoQuestionUnderReview(answer ? 'answer' : 'question'),
         entity: { type: 'photo_question', id: t.targetId },
+        dedupeKey: ntf33DedupeKey(actionId),
+      });
+    } else if (t.targetType === 'board_comment') {
+      await tx.execute(sql`UPDATE board_comments SET hidden_at = now() WHERE id = ${t.targetId}`);
+      await this.notifications.emit(tx, {
+        userId: subjectUserId,
+        copy: ntf33BoardCommentUnderReview(),
+        entity: { type: 'board_comment', id: t.targetId },
         dedupeKey: ntf33DedupeKey(actionId),
       });
     } else if (t.targetType === 'message') {

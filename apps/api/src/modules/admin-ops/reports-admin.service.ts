@@ -47,6 +47,7 @@ const RESTORABLE: ReadonlySet<string> = new Set<RestoreTarget>([
   'portfolio_image',
   'photo_question',
   'photo_answer',
+  'board_comment',
 ]);
 const EXCERPT_EACH_SIDE = 5;
 const OPEN = ['open', 'in_review'] as const;
@@ -677,6 +678,21 @@ export class ReportsAdminService {
             held: c.held,
           },
         };
+      }
+      case 'board_comment': {
+        // PT-05: the words and their state. Never the board, nor who else is on it.
+        const c = await one<{
+          board_id: string;
+          body: string | null;
+          removed: boolean;
+          held: boolean;
+        }>(
+          tx,
+          sql`SELECT board_id, body, deleted_at IS NOT NULL AS removed, hidden_at IS NOT NULL AS held
+                FROM board_comments WHERE id = ${r.target_id}`,
+        );
+        if (!c) throw new ApiError('NOT_FOUND');
+        return { target: { type: 'board_comment', comment_id: r.target_id, ...c } };
       }
       case 'photo_question':
       case 'photo_answer': {

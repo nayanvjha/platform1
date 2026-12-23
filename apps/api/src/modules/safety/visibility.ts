@@ -1,15 +1,25 @@
 import { professionalPublicSql } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
+import { NOT_BLOCKED } from '../boards/board-access';
 
 /**
  * A member the caller may block or report (D-P10-27, D-P10-28, SRS rules 3 and 15): someone they share a conversation or
- * a photo question (PT-09) with, either side, or the owner of a public professional profile. `target` is a user id column.
+ * a photo question (PT-09) with, either side, or a board (PT-05) both are on, or the owner of a public professional profile. `target` is a user id column.
  */
 export function visibleTo(me: string, target: SQL): SQL {
   return sql`(EXISTS (SELECT 1 FROM photo_questions vq
                         JOIN professionals vqp ON vqp.id = vq.professional_id
                        WHERE (vq.asker_user_id = ${me} AND vqp.user_id = ${target})
                           OR (vq.asker_user_id = ${target} AND vqp.user_id = ${me}))
+           OR EXISTS (SELECT 1 FROM (SELECT board_id FROM board_members
+                                      WHERE user_id = ${me} AND status = 'active'
+                                     UNION ALL
+                                     SELECT id FROM boards WHERE owner_user_id = ${me}) vm
+                        JOIN boards vb ON vb.id = vm.board_id AND vb.deleted_at IS NULL
+                       WHERE vb.owner_user_id = ${target}
+                          OR EXISTS (SELECT 1 FROM board_members vt
+                                      WHERE vt.board_id = vb.id AND vt.user_id = ${target}
+                                        AND vt.status = 'active'))
            OR EXISTS (SELECT 1 FROM conversations vc
                         JOIN professionals vp ON vp.id = vc.professional_id
                        WHERE (vc.homeowner_user_id = ${me} AND vp.user_id = ${target})
@@ -41,4 +51,18 @@ export function otherInQuestion(me: string, questionId: string): SQL {
                FROM photo_questions q JOIN professionals pr ON pr.id = q.professional_id
               WHERE q.id = ${questionId}
                 AND (q.asker_user_id = ${me} OR pr.user_id = ${me})`;
+}
+
+/**
+ * Who wrote a comment on a live board the caller is on (PT-05), as `user_id`; no row for a removed
+ * comment or for anyone else, so it reads as not found.
+ */
+export function commentAuthor(me: string, commentId: string): SQL {
+  return sql`SELECT c.author_user_id AS user_id
+               FROM board_comments c JOIN boards b ON b.id = c.board_id AND b.deleted_at IS NULL
+              WHERE c.id = ${commentId} AND c.deleted_at IS NULL AND c.author_user_id IS NOT NULL
+                AND (b.owner_user_id = ${me} OR EXISTS (
+                       SELECT 1 FROM board_members m
+                        WHERE m.board_id = b.id AND m.user_id = ${me} AND m.status = 'active'
+                          AND ${NOT_BLOCKED}))`;
 }

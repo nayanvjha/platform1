@@ -203,6 +203,13 @@ describe('BoardPage comments (PT-05, "Can comment")', () => {
     });
   };
 
+  it("someone else's comment has Report or block; one's own has not", async () => {
+    withComments('viewer', [comment(1), comment(2, { mine: true })]);
+    await render(<BoardPage boardId={BOARD} />);
+    await press('Comments');
+    expect(text().match(/Report this comment/g)).toHaveLength(1);
+  });
+
   it('a viewer reads them with no box and no way to comment on an item', async () => {
     withComments('viewer', [comment(1)]);
     await render(<BoardPage boardId={BOARD} />);
