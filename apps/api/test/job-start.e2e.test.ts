@@ -621,6 +621,7 @@ describe('comparing, declining and the professional’s list (INT-05)', () => {
       ).map((r) => ({ ...r }));
     // Its own professional: a chat holds one open job.
     const viewed = await k.verifiedPro('Viewed Pro');
+    await as(viewed.token).put('/pro/quote-profile', profileOf('Viewed Studio')).expect(200);
     const id = await job(viewed, quote(5_000_00, []), null);
     const [proUser] = await h.db.sql<{ id: string }[]>`
       SELECT user_id AS id FROM professionals WHERE id = ${viewed.proId}`;
