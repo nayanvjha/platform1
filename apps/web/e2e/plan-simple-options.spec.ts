@@ -299,11 +299,12 @@ test.describe('Regenerate with locks and preferences (BF-051)', () => {
       await cardsIn(page);
     }
     await plan(page).getByRole('button', { name: 'Choose design A' }).click();
-    // "Show me other designs" is in the conversation; on a phone its sheet is raised first.
-    if (onPhone) {
-      await expect(page.getByTestId('simple-workspace')).toBeVisible({ timeout: 30_000 });
-      await page.getByRole('button', { name: 'Show more', exact: true }).click();
-    }
+    // "Show me other designs" is in the conversation: raise its sheet on a phone, open its drawer on a
+    // tablet; beside the plan it is already there.
+    await expect(page.getByTestId('simple-workspace')).toBeVisible({ timeout: 30_000 });
+    if (onPhone) await page.getByRole('button', { name: 'Show more', exact: true }).click();
+    else if ((page.viewportSize()?.width ?? 0) < 1200)
+      await page.getByRole('button', { name: 'Talk to Tatva', exact: true }).click();
     const other = page.getByRole('button', { name: 'Show me other designs' });
     await expect(other).toBeVisible({ timeout: 30_000 });
     await other.scrollIntoViewIfNeeded();

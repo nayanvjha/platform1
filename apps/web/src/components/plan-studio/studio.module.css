@@ -2587,6 +2587,13 @@
   border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
 }
 
+/* Beside the plan the last messages stay readable above the designs. */
+@media (min-width: 48rem) {
+  .wsSheetRegen {
+    max-height: 50dvh;
+  }
+}
+
 /* The pill and the empty-plan note sit over the plan's top-left corner, above the hints. */
 .wsPlan .hud {
   z-index: 1;
