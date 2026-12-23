@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import { BrandMark, type IconName } from '@tatva/icons/native';
 import { useContext, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { color, size, space } from '@/theme';
 import { IconButton } from './IconButton';
 import { RootBarContext } from './nav/RootBarContext';
 import { OfflineStripRoom } from './OfflineStripRoom';
 import { Text } from './Text';
 
+/** Above this text size the text action takes its own row under the title. */
+const ACTION_BELOW_SCALE = 1.3;
 const WORDMARK_HEIGHT = space[16] + space[2];
 
 /** A trailing icon action. Put any count in the label too: "Notifications, 3 unread". */
@@ -104,6 +106,7 @@ export function AppBar({
   strip = true,
 }: AppBarProps) {
   // SMC-16: with navigation V3 the tabs layout adds the avatar, Search and Messages to every root bar.
+  const { fontScale } = useWindowDimensions();
   const shell = useContext(RootBarContext);
   const extras = variant === 'root' ? shell : null;
   const avatar = ownAvatar ?? extras?.avatar;
@@ -136,6 +139,30 @@ export function AppBar({
     ) : back ? (
       <IconButton icon="back" label={backLabel} onPress={onBack} />
     ) : null;
+  // At a large text size a long title and the action do not fit side by side: words broke in half.
+  const below = !!action && fontScale > ACTION_BELOW_SCALE;
+  const textAction = action ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={action.label}
+      accessibilityState={{ disabled: !!action.disabled, busy: !!action.loading }}
+      disabled={action.disabled || action.loading}
+      onPress={action.onPress}
+      style={styles.textAction}
+      testID={action.testID}
+    >
+      {action.loading ? (
+        <ActivityIndicator size="small" color={color.textLink} />
+      ) : (
+        <Text
+          variant="label"
+          style={{ color: action.disabled ? color.textDisabled : color.textLink }}
+        >
+          {action.label}
+        </Text>
+      )}
+    </Pressable>
+  ) : null;
   return (
     <>
       <View style={[styles.bar, scrolled && styles.scrolled]}>
@@ -162,28 +189,7 @@ export function AppBar({
           )}
         </View>
         {trailing}
-        {action ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={action.label}
-            accessibilityState={{ disabled: !!action.disabled, busy: !!action.loading }}
-            disabled={action.disabled || action.loading}
-            onPress={action.onPress}
-            style={styles.textAction}
-            testID={action.testID}
-          >
-            {action.loading ? (
-              <ActivityIndicator size="small" color={color.textLink} />
-            ) : (
-              <Text
-                variant="label"
-                style={{ color: action.disabled ? color.textDisabled : color.textLink }}
-              >
-                {action.label}
-              </Text>
-            )}
-          </Pressable>
-        ) : null}
+        {below ? null : textAction}
         {icons.map((a) => (
           <IconButton
             key={a.label}
@@ -197,6 +203,11 @@ export function AppBar({
           />
         ))}
       </View>
+      {below ? (
+        <View style={styles.actionBelow} testID="app-bar-action-below">
+          {textAction}
+        </View>
+      ) : null}
       {strip ? <OfflineStripRoom /> : null}
     </>
   );
@@ -216,6 +227,7 @@ const styles = StyleSheet.create({
   lead: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   title: { flex: 1, minWidth: 0, paddingLeft: space[4], justifyContent: 'center' },
   titleAlone: { paddingLeft: space[12] },
+  actionBelow: { alignItems: 'flex-end', paddingHorizontal: space[8] },
   textAction: {
     minHeight: size.target,
     minWidth: size.target,

@@ -61,7 +61,7 @@ async function file(owner: string, purpose: 'ai_input' | 'ai_output'): Promise<s
   return row!.id;
 }
 
-/** A design project with the person's photo (version 1) and one AI redesign (version 2). */
+/** A design project with the person's photo (no number) and one AI redesign (seen as version 1). */
 async function project(owner: string, title = 'Main bedroom') {
   const [p] = await h.db.sql<{ id: string }[]>`
     INSERT INTO design_projects (owner_user_id, title, room_type)
@@ -149,7 +149,7 @@ describe('share links for one redesign version (spec 6.11, D-EC-1802)', () => {
     const shared = SharedRedesign.parse(open.body);
     expect(shared).toMatchObject({
       project_title: 'Main bedroom',
-      version_number: 2,
+      version_number: 1,
       kind: 'ai_redesign',
       made_with_ai: true,
       approved: false,
@@ -296,7 +296,7 @@ describe('approval by name (spec 12.11 rule 3, D-EC-1806)', () => {
     );
     expect(approved.approval).toMatchObject({
       version_id: p.v2,
-      version_number: 2,
+      version_number: 1,
       approved_by_first_name: 'Meera',
       approved_by_me: true,
     });
@@ -359,6 +359,28 @@ describe('approval by name (spec 12.11 rule 3, D-EC-1806)', () => {
     const report = await runSpineIntegrityReport(h.db.sql);
     expect(report.approvals_without_project).toBeGreaterThanOrEqual(3);
   });
+
+  it('the record keeps the stored number; the project history shows the number seen elsewhere', async () => {
+    const p = await project(ho.userId);
+    const [home] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'Iyer flat') RETURNING id`;
+    await h.db.sql`UPDATE design_projects SET home_project_id = ${home!.id} WHERE id = ${p.id}`;
+    await api('post', `/rooms/versions/${p.v2}/approve`, ho.token)
+      .send({ confirm: true })
+      .expect(200);
+    const [row] = await h.db.sql<{ version: number }[]>`
+      SELECT subject_version AS version FROM approvals WHERE subject_id = ${p.id}`;
+    expect(row!.version).toBe(2);
+    await setting('features.project_spine', { enabled: true });
+    try {
+      const list = await api('get', `/home-projects/${home!.id}/approvals`, ho.token).expect(200);
+      expect(list.body.data).toMatchObject([
+        { subject_kind: 'redesign', subject_id: p.id, subject_version: 1 },
+      ]);
+    } finally {
+      await setting('features.project_spine', { enabled: false });
+    }
+  });
 });
 
 describe('send a version to a professional (spec 12.10 rule 4, D-EC-1804)', () => {
@@ -375,7 +397,7 @@ describe('send a version to a professional (spec 12.10 rule 4, D-EC-1804)', () =
     const msg = Message.parse(first.body);
     expect(msg.kind).toBe('text');
     expect(msg.body).toMatch(
-      /^Meera sent a room design: Main bedroom, version 2\. Open it on the web: /,
+      /^Meera sent a room design: Main bedroom, version 1\. Open it on the web: /,
     );
     const share = /\/rooms\/received\/([0-9a-f-]{36})\/([0-9a-f-]{36})$/.exec(msg.body!);
     expect(share![1]).toBe(conversationId);
@@ -385,7 +407,7 @@ describe('send a version to a professional (spec 12.10 rule 4, D-EC-1804)', () =
     const [stored] = await h.db.sql<{ kind: string; card: Record<string, unknown> }[]>`
       SELECT kind::text AS kind, card FROM messages WHERE id = ${msg.id}`;
     expect(stored!.kind).toBe('redesign');
-    expect(stored!.card).toMatchObject({ type: 'redesign', version_id: p.v2, version_number: 2 });
+    expect(stored!.card).toMatchObject({ type: 'redesign', version_id: p.v2, version_number: 1 });
 
     // The professional reads it in the conversation, as a plain line, and through the share.
     const list = await request(server())
@@ -399,7 +421,7 @@ describe('send a version to a professional (spec 12.10 rule 4, D-EC-1804)', () =
         .body,
     );
     expect(received).toMatchObject({
-      version_number: 2,
+      version_number: 1,
       made_with_ai: true,
       homeowner_first_name: 'Meera',
     });
@@ -418,7 +440,7 @@ describe('send a version to a professional (spec 12.10 rule 4, D-EC-1804)', () =
     expect(sharing.conversations).toEqual([
       expect.objectContaining({
         id: share![2],
-        version_number: 2,
+        version_number: 1,
         conversation_id: conversationId,
         professional_name: 'Studio Pro',
       }),

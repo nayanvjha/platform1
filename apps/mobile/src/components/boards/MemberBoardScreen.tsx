@@ -222,6 +222,11 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
       </View>
       {tab === 'board' && canEdit ? (
         <View style={styles.add}>
+          {role === 'owner' ? null : (
+            <Text variant="small" tone="secondary">
+              {MEMBER_BOARD.ideasHint}
+            </Text>
+          )}
           <TextField
             label={MEMBER_BOARD.noteLabel}
             value={note}

@@ -15,10 +15,12 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
 import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
+import { approvalSeenVersionSql } from '../ai/version-seen-number';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { projectAccess, projectRoleCan } from '../projects/project-access';
 import { HomeProjectsService } from './home-projects.service';
 
+const SEEN_VERSION = sql.raw(approvalSeenVersionSql('x'));
 const PAGE = 20;
 const GROUP: Record<HomeProjectActivityKind, HomeProjectActivityGroup> = {
   project_created: 'changes',
@@ -188,7 +190,7 @@ export class HomeProjectActivityService {
         // A superseded row is bookkeeping for the decision that replaced it.
         return sql`
           SELECT 'approval:' || x.id, 'approval', x.decided_at, x.approver_user_id,
-                 x.approver_name_snapshot, p.title, x.subject_version, i.revision, p.id, NULL::text,
+                 x.approver_name_snapshot, p.title, ${SEEN_VERSION}, i.revision, p.id, NULL::text,
                  x.subject_kind, x.decision
             FROM approvals x
             LEFT JOIN drawing_issues i ON x.subject_kind = 'drawing_issue' AND i.id = x.subject_id

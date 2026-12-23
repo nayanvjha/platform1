@@ -20,6 +20,7 @@ import {
   learnBoardLimit,
   loadBoardList,
 } from '@/lib/boards';
+import { SharedBoardRows } from '../boards/SharedBoardRows';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { useToast } from '../Overlays';
 import { useOffline } from '../States';
@@ -619,6 +620,11 @@ export function useSaveToBoard(
               onToggle: () => setSectionOn((v) => !v),
             }
           : null
+      }
+      shared={
+        target && !guest && featureOn(snapshot, 'mvx_board_collab') ? (
+          <SharedBoardRows key={keyOf(target)} item={itemBody(target)} offline={offline} />
+        ) : undefined
       }
       onSave={(id) => target && void saveTo(target, id)}
       onUnsave={(id) => target && void unsaveFrom(target, id)}

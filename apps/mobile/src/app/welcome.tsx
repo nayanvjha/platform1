@@ -9,6 +9,7 @@ import { ImageHold, ON_IMAGE, ScreenOfflineBanner, SessionCheck } from '@/compon
 import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useAuth } from '@/lib/auth';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import { openNotice } from '@/lib/links';
 import { useScreenOffline } from '@/lib/screen-offline';
 import { homeFor, shortDate, signInFlow, useSignInFlow } from '@/lib/sign-in-flow';
@@ -32,7 +33,7 @@ export default function WelcomeScreen() {
   const flow = useSignInFlow();
   const offline = useScreenOffline();
   const insets = useSafeAreaInsets();
-  const [photoFailed, setPhotoFailed] = useState(false);
+  const [photoFailed, setPhotoFailed] = useFailedPhoto<boolean>(false);
   // This screen stays under Sign in: its light status bar must not follow onto the ivory screens.
   const [inFront, setInFront] = useState(true);
   useFocusEffect(

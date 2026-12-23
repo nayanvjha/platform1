@@ -43,7 +43,7 @@ export class RedesignApprovalService {
         action: 'redesign_version.approve',
         entityType: 'design_project',
         entityId: version.project_id,
-        after: { version_id: version.id, version_number: version.number },
+        after: { version_id: version.id, version_number: version.stored_number },
       });
       const [d] = (await tx.execute(sql`
         SELECT dp.home_project_id, v.file_id FROM design_projects dp
@@ -56,14 +56,14 @@ export class RedesignApprovalService {
         homeProjectId: d?.home_project_id ?? null,
         subjectKind: 'redesign',
         subjectId: version.project_id,
-        subjectVersion: version.number,
+        subjectVersion: version.stored_number,
         subjectRefId: version.id,
         scope: 'design',
         decision: 'approved',
         snapshot: redesignSnapshot({
           design_project_id: version.project_id,
           version_id: version.id,
-          number: version.number,
+          number: version.stored_number,
           file_id: d?.file_id ?? null,
         }),
         approverUserId: me,

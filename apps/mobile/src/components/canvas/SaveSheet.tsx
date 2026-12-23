@@ -140,6 +140,7 @@ export function SaveSheet({
   projectScope,
   likes,
   section,
+  shared,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -183,6 +184,8 @@ export function SaveSheet({
   likes?: SaveSheetLikes;
   /** PT-04: the room section row; omitted, today's sheet. */
   section?: SaveSheetSection | null;
+  /** PT-05: other people's boards the member may edit, under their own; omitted, today's sheet. */
+  shared?: ReactNode;
 }) {
   const [view, setView] = useState<'list' | 'all' | 'creating' | 'projects'>('list');
   const [noteOpen, setNoteOpen] = useState(false);
@@ -703,6 +706,7 @@ export function SaveSheet({
         ) : null}
         {sectionBlock}
         {likesBlock}
+        {shared}
         {keepLoose}
       </>
     );
@@ -765,6 +769,7 @@ export function SaveSheet({
         ) : null}
         {sectionBlock}
         {likesBlock}
+        {shared}
       </>
     );
   }

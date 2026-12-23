@@ -30,6 +30,7 @@ import { ConversationsService } from '../conversations/conversations.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { assertAiOutputReleasable } from './output-review';
 import { ownedVersion, shareVersionInConversation, type OwnedVersion } from './redesign-card';
+import { versionSeenNumberSql } from './version-seen-number';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || null;
@@ -62,9 +63,11 @@ const AFTER_OK = (alias: string) =>
            AND ${alias}.moderation_status NOT IN ('flagged', 'removed')
            AND (${alias}.purpose <> 'ai_output' OR ${alias}.moderation_status = 'approved')`);
 
+const SEEN = sql.raw(versionSeenNumberSql('v'));
+
 /** The columns a shared view reads: the version, its image and its "before" photo. */
 const IMAGE_COLUMNS = sql`
-  p.title, v.number, v.kind, v.made_with_ai, v.created_at,
+  p.title, ${SEEN} AS number, v.kind, v.made_with_ai, v.created_at,
   (p.approved_redesign_version_id = v.id) AS approved,
   fa.storage_key AS after_key, fa.mime AS after_mime, fa.variants->>'display' AS after_display,
   fb.storage_key AS before_key, fb.mime AS before_mime, fb.variants->>'display' AS before_display`;
@@ -130,7 +133,7 @@ export class RedesignSharesService {
 
   async view(tx: Runner, me: string, projectId: string): Promise<RedesignSharing> {
     const [approval] = (await tx.execute(sql`
-      SELECT p.approved_redesign_version_id AS version_id, v.number, p.approved_at,
+      SELECT p.approved_redesign_version_id AS version_id, ${SEEN} AS number, p.approved_at,
              p.approved_by_user_id, u.name
         FROM design_projects p
         JOIN redesign_versions v ON v.id = p.approved_redesign_version_id
@@ -143,7 +146,7 @@ export class RedesignSharesService {
       name: string | null;
     }[];
     const links = (await tx.execute(sql`
-      SELECT s.id, s.version_id, v.number, s.created_at, s.expires_at
+      SELECT s.id, s.version_id, ${SEEN} AS number, s.created_at, s.expires_at
         FROM redesign_shares s JOIN redesign_versions v ON v.id = s.version_id
        WHERE s.project_id = ${projectId} AND s.kind = 'link' AND s.revoked_at IS NULL
          AND s.expires_at > now()
@@ -155,7 +158,7 @@ export class RedesignSharesService {
       expires_at: string | Date;
     }[];
     const sent = (await tx.execute(sql`
-      SELECT s.id, s.version_id, v.number, s.conversation_id, s.created_at,
+      SELECT s.id, s.version_id, ${SEEN} AS number, s.conversation_id, s.created_at,
              CASE WHEN pr.deleted_at IS NULL THEN pr.display_name END AS professional_name
         FROM redesign_shares s
         JOIN redesign_versions v ON v.id = s.version_id

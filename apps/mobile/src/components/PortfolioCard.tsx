@@ -2,6 +2,7 @@ import type { ImageCrop, PortfolioProjectOwn } from '@tatva/contracts';
 import { Icon, type IconName } from '@tatva/icons/native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import { usePortfolioWordsAsRead } from '@/lib/portfolio-words';
 import { color, elevation, radius, size, space } from '@/theme';
 import { STATUS, StatusPill } from './Display';
@@ -51,7 +52,7 @@ function Cover({
   mark?: { icon: IconName; text?: string };
   children?: React.ReactNode;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useFailedPhoto<boolean>(false);
   const showImage = !!uri && !failed && !mark;
   const ground = mark ?? (showImage ? null : { icon: 'image' as const });
   return (

@@ -34,6 +34,7 @@ import { DB, EXPORT_JOBS } from '../../infra/infra.module';
 import { DRAWING_ISSUE_JOB, type DrawingIssueData } from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import { reviewerRecord } from '../plan-reviews/eligibility';
+import { approvalSeenVersionSql } from '../ai/version-seen-number';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
 import { SETTING } from '../settings/keys';
@@ -44,6 +45,7 @@ import { lineFacts, lineHash } from '../plans/spec-line-hash';
 
 type Runner = Pick<Tx, 'execute'>;
 
+const SEEN_VERSION = sql.raw(approvalSeenVersionSql('a'));
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 
 /** SHA-256 of the canonical JSON of what was approved (`@tatva/core` builds the snapshot). */
@@ -342,10 +344,10 @@ export class ApprovalsService {
     await this.assertOn();
     await projectAccess(this.handle.db, actor.userId, projectId, 'view');
     const rows = (await this.handle.db.execute(sql`
-      SELECT id, home_project_id, subject_kind, subject_id, subject_version, scope, decision,
-             approver_name_snapshot, approver_role, wording_version, content_hash, supersedes_id,
-             backfilled, decided_at
-        FROM approvals
+      SELECT id, home_project_id, subject_kind, subject_id, ${SEEN_VERSION} AS subject_version, scope,
+             decision, approver_name_snapshot, approver_role, wording_version, content_hash,
+             supersedes_id, backfilled, decided_at
+        FROM approvals a
        WHERE home_project_id = ${projectId}
        ORDER BY decided_at DESC, id DESC
        LIMIT 200`)) as unknown as ApprovalRow[];
@@ -390,7 +392,7 @@ export class ApprovalsService {
         SELECT a.id FROM approvals a WHERE a.home_project_id IN (${viewableProjects(userId)})
         ${jobRows}
       )
-      SELECT a.id, a.subject_kind, a.subject_id, a.subject_version, a.scope, a.decision,
+      SELECT a.id, a.subject_kind, a.subject_id, ${SEEN_VERSION} AS subject_version, a.scope, a.decision,
              a.approver_name_snapshot, a.approver_role, a.decided_at,
              CASE a.subject_kind
                WHEN 'milestone' THEN pm.title
