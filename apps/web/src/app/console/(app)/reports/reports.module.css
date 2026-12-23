@@ -162,3 +162,15 @@
   font: inherit;
   cursor: pointer;
 }
+/* PT-10 part 3: the image an appeal is about, and its two outcomes. */
+.appealImage {
+  display: block;
+  max-width: 100%;
+  max-height: 24rem;
+  min-height: 8rem;
+  object-fit: contain;
+}
+.appealActions {
+  display: grid;
+  gap: var(--tv-space-12);
+}

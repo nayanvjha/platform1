@@ -7,12 +7,12 @@ import {
   type ReportReason,
   type ReportTarget,
 } from '@tatva/contracts';
-import { REPORT_NOTE_MAX, reportNoteProblem, REPORT_REASONS, reportTitle } from '@tatva/core';
+import { REPORT_NOTE_MAX, reportNoteProblem, reportReasons, reportTitle } from '@tatva/core';
 import { buttonClass, Sheet } from '@tatva/ui-web';
 import { CheckboxField, TextAreaField } from '@tatva/ui-web/ui/Field';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { memberFetch } from '@/lib/member-api';
-import { goSignIn, hasSession } from './community-client';
+import { goSignIn, hasSession, moderationV2On } from './community-client';
 import styles from './community.module.css';
 import { REPORT } from './homes-copy';
 
@@ -59,6 +59,17 @@ export function ReportForm({ target, block, name, onBlocked, onReported }: Props
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [step, setStep] = useState<Step>('form');
+  // PT-10: the privacy reason only while `mvx_moderation_v2` is on; until that is known, the six.
+  const [privacy, setPrivacy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void moderationV2On().then((on) => {
+      if (live) setPrivacy(on);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   // The pressed button leaves with its step: focus goes to the new one, so Escape still closes.
   const here = useRef<HTMLDivElement>(null);
   const shown = useRef<Step>('form');
@@ -183,7 +194,7 @@ export function ReportForm({ target, block, name, onBlocked, onReported }: Props
       <form className={styles.form} onSubmit={(e) => void send(e)} noValidate>
         <fieldset>
           <legend className={styles.muted}>{REPORT.legend}</legend>
-          {REPORT_REASONS.map((r) => (
+          {reportReasons(privacy).map((r) => (
             <label key={r.code} className={styles.radio}>
               <input
                 type="radio"

@@ -65,3 +65,54 @@ export function ntf66AppealDecided(
 }
 
 export const ntf66DedupeKey = (appealId: string) => `ntf66:${appealId}`;
+
+/**
+ * PT-10 part 3, member side: the page listing decisions on the member's own content, the same words
+ * on the phone and the web. Wording waits for counsel with the switch.
+ */
+export const DECISIONS = {
+  title: 'Decisions about your content',
+  row: 'Decisions about your content',
+  intro:
+    'When our team hides or removes something of yours, it is listed here with the reason. You can ask once for a different person to look again.',
+  empty: 'No decisions about your content.',
+  emptyBody: 'If our team ever hides or removes something of yours, you will see why here.',
+  failed: "We couldn't load this list.",
+  failedBody: 'Check your connection and try again.',
+  retry: 'Try again',
+  what: (content: string, title: string | null) => {
+    const word = CONTENT[content] ?? 'content';
+    const named = title && content === 'photo' ? `Your photo in ${title}` : null;
+    return named ?? (title ? `Your ${word}, ${title}` : `Your ${word}`);
+  },
+  decided: (day: string) => `Decided on ${day}`,
+  ask: 'Ask for a second look',
+  askTitle: 'Ask for a second look',
+  askNote:
+    'A different person on our team will check the decision. You can ask once, so say everything that matters.',
+  reason: 'Why should we look again?',
+  reasonHelper: 'Only our team reads this.',
+  send: 'Send',
+  sending: 'Sending',
+  sent: 'Sent. We will tell you what we decide.',
+  cancel: 'Cancel',
+  needWords: 'Write a few words first.',
+  offline: 'Connect to send this.',
+  notPossible: 'This can no longer be looked at again.',
+  exists: 'You already asked for a second look at this.',
+  tooMany: 'Too many requests. Try again later.',
+  sendFailed: "We couldn't send this. Your words are kept. Try again.",
+  state: {
+    requested: 'You asked for a second look. A different person is checking it.',
+    upheld: 'We looked again and our decision stays.',
+    overturned: 'We looked again and changed our decision.',
+  },
+} as const;
+
+/** What to say when asking for a second look is refused, by the API's error code. */
+export function appealProblemText(code: string | null): string {
+  if (code === 'APPEAL_EXISTS') return DECISIONS.exists;
+  if (code === 'APPEAL_NOT_POSSIBLE' || code === 'NOT_FOUND') return DECISIONS.notPossible;
+  if (code === 'RATE_LIMITED') return DECISIONS.tooMany;
+  return DECISIONS.sendFailed;
+}

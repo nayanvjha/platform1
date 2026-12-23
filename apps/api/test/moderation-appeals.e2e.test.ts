@@ -673,6 +673,11 @@ describe('a hide decided on a report', () => {
       const res = await decideAppeal('ops2', (await appealOf('ops2', report)).id, 'overturned');
       expect(res.body).toMatchObject({ content_state: 'restored' });
       expect(await held()).toEqual({ question: false, answer: false });
+      // No portfolio page to open: the notice opens the member's list of decisions.
+      const [notice] = await h.db.sql<{ deep_link: string | null }[]>`
+        SELECT deep_link FROM notifications WHERE user_id = ${author.userId}
+         AND event_code = 'NTF-66' ORDER BY created_at DESC LIMIT 1`;
+      expect(notice!.deep_link).toBe('/account/decisions');
     }
   });
 

@@ -324,6 +324,8 @@ export const PUSH_LINK_ROUTES = [
   '/plans/[id]',
   // P2.6 design parity: NTF-68 opens the homeowner's portfolio request (screen 092).
   '/account/portfolio-requests/[id]',
+  // PT-10: NTF-66 on content with no portfolio page opens the decisions on the member's content.
+  '/account/decisions',
   // NTF-69: a checked profile photo or logo opens the page that holds both.
   '/pro/profile',
   // PT-05: NTF-65 opens the invitations and shared boards screen.

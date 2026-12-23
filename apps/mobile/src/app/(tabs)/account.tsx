@@ -7,6 +7,7 @@ import {
 } from '@tatva/contracts';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
+import { DECISIONS } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
@@ -257,6 +258,15 @@ function AccountSettings({ me }: { me: Me }) {
         />,
       ]
     : null;
+  // PT-10 part 3: what our team hid or removed, and the one second look.
+  const decisionsRow = featureOn(features, 'mvx_moderation_appeals') ? (
+    <ListRow
+      title={DECISIONS.row}
+      dense={pro}
+      onPress={() => router.push('/account/decisions')}
+      testID="row-decisions"
+    />
+  ) : null;
   const blockedRow = (
     <ListRow
       title={BLOCKED.title}
@@ -553,6 +563,7 @@ function AccountSettings({ me }: { me: Me }) {
           />
           {aiProcessingRow}
           {blockedRow}
+          {decisionsRow}
         </RowGroup>
         {helpGroup}
         {accountGroup}
@@ -604,6 +615,7 @@ function AccountSettings({ me }: { me: Me }) {
           <ListRow title="Privacy and consent" onPress={() => router.push('/account/privacy')} />
           {aiProcessingRow}
           {blockedRow}
+          {decisionsRow}
         </RowGroup>
         {helpGroup}
         {accountGroup}

@@ -1908,6 +1908,8 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
                 'web_member_shell',
                 'mvx_consultation',
                 'mvx_look_search',
+                'mvx_moderation_appeals',
+                'mvx_moderation_v2',
                 'mvx_community_follows',
                 'mvx_photo_questions',
                 ...(communityPublic ? ['mvx_photo_answers_public'] : []),
@@ -3985,7 +3987,13 @@ createServer((req, res) => {
     return json(res, 200, { data: rows });
   }
   // Credits, Queues, spend, rulebook, knowledge, features, suppliers, a job record (invented rows).
-  if (req.method === 'GET' && req.url?.startsWith('/api/v1/admin/') && role !== 'support') {
+  // Support reads the appeals list and the one queue (PT-10), never a case.
+  const forSupport = /^\/api\/v1\/admin\/(appeals|moderation-queue)(\?|$)/.test(req.url ?? '');
+  if (
+    req.method === 'GET' &&
+    req.url?.startsWith('/api/v1/admin/') &&
+    (role !== 'support' || forSupport)
+  ) {
     const sample = consoleSample(new URL(req.url, 'http://stub'));
     if (sample !== null) return json(res, 200, sample);
   }

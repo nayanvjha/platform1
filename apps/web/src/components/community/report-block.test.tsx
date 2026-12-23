@@ -8,8 +8,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Reply = { ok: boolean; status: number; data?: unknown; code?: string; details?: object };
 const memberFetch = vi.fn<(path: string, schema: unknown, init?: unknown) => Promise<Reply>>();
+let privacyOn: boolean | 'failed' = false;
+const readSwitches = (): Promise<Reply> =>
+  Promise.resolve(
+    privacyOn === 'failed'
+      ? { ok: false, status: 0, code: 'NETWORK' }
+      : {
+          ok: true,
+          status: 200,
+          data: { flags: { mvx_moderation_v2: { state: privacyOn ? 'on' : 'off' } } },
+        },
+  );
 vi.mock('@/lib/member-api', () => ({
-  memberFetch: (path: string, schema: unknown, init?: unknown) => memberFetch(path, schema, init),
+  // The switches are read apart, so the other calls stay countable.
+  memberFetch: (path: string, schema: unknown, init?: unknown) =>
+    path === '/app/features' ? readSwitches() : memberFetch(path, schema, init),
   csrfToken: () => 'csrf',
 }));
 const { ReportForm } = await import('./ReportBlock');
@@ -21,13 +34,8 @@ let host: HTMLElement;
 const onBlocked = vi.fn();
 const onReported = vi.fn();
 
-beforeEach(() => {
-  memberFetch.mockReset().mockResolvedValue(ok);
-  onBlocked.mockReset();
-  onReported.mockReset();
-  host = document.body.appendChild(document.createElement('div'));
-  root = createRoot(host);
-  act(() =>
+const show = () =>
+  act(() => {
     root.render(
       <ReportForm
         target={{ type: 'photo_question', id: ID }}
@@ -36,8 +44,18 @@ beforeEach(() => {
         onBlocked={onBlocked}
         onReported={onReported}
       />,
-    ),
-  );
+    );
+    return new Promise<void>((r) => setTimeout(r, 0));
+  });
+
+beforeEach(async () => {
+  privacyOn = false;
+  memberFetch.mockReset().mockResolvedValue(ok);
+  onBlocked.mockReset();
+  onReported.mockReset();
+  host = document.body.appendChild(document.createElement('div'));
+  root = createRoot(host);
+  await show();
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -112,5 +130,19 @@ describe('report and block', () => {
       { body: { question_id: ID } },
     ]);
     expect(host.textContent).toContain('Asha is blocked.');
+  });
+
+  it('offers the privacy reason only while the switch is on', async () => {
+    expect(reason('privacy')).toBeNull();
+    for (const state of ['failed', true] as const) {
+      act(() => root.unmount());
+      root = createRoot(host);
+      privacyOn = state;
+      await show();
+      expect(reason('privacy') !== null).toBe(state === true);
+    }
+    await press(reason('privacy'));
+    await press(button('Send report'));
+    expect(memberFetch.mock.calls[0]![2]).toMatchObject({ body: { reason: 'privacy' } });
   });
 });

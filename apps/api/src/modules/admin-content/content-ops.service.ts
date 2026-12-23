@@ -538,7 +538,7 @@ export class ContentOpsService {
   }
 
   /**
-   * The state an overturned appeal returns to (0290): ids and states only. Every project is locked
+   * The state an overturned appeal returns to (0400): ids and states only. Every project is locked
    * before any file, as everywhere else.
    */
   private async stateBefore(tx: Tx, req: RemovalRow, fileIds: string[]): Promise<RemovalSnapshot> {

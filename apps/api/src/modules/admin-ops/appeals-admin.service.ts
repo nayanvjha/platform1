@@ -515,7 +515,11 @@ export class AppealsAdminService {
     const projectId = owned?.project_id ?? null;
     await this.notifications.emit(tx, {
       userId: a.requested_by,
-      copy: ntf66AppealDecided(content, state, projectId ? `/pro/portfolio/${projectId}` : null),
+      copy: ntf66AppealDecided(
+        content,
+        state,
+        projectId ? `/pro/portfolio/${projectId}` : '/account/decisions',
+      ),
       entity: projectId
         ? { type: 'portfolio_project', id: projectId }
         : { type: 'moderation_appeal', id: a.id },

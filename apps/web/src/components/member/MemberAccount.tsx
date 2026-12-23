@@ -1,6 +1,7 @@
 'use client';
 
 import { ACCESSIBILITY_COPY, type Me, type MemberSession } from '@tatva/contracts';
+import { DECISIONS } from '@tatva/core';
 import { Icon } from '@tatva/icons/web';
 import { buttonClass } from '@tatva/ui-web';
 import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
@@ -115,6 +116,7 @@ export function MemberAccount({
   privacyHref = null,
   portfolioImport = false,
   portfolioRequests = false,
+  decisions = false,
 }: {
   accessibility?: boolean;
   privacyHref?: string | null;
@@ -122,6 +124,8 @@ export function MemberAccount({
   portfolioImport?: boolean;
   /** HZ-04: "Portfolio requests", while `portfolio_consent` is on. */
   portfolioRequests?: boolean;
+  /** PT-10 part 3: "Decisions about your content", while `mvx_moderation_appeals` is on. */
+  decisions?: boolean;
 }) {
   const [me, setMe] = useState<Me | null>(null);
   const [failed, setFailed] = useState(false);
@@ -198,6 +202,11 @@ export function MemberAccount({
             {portfolioRequests ? (
               <p>
                 <Link href="/account/portfolio-requests">Portfolio requests</Link>
+              </p>
+            ) : null}
+            {decisions ? (
+              <p>
+                <Link href="/account/decisions">{DECISIONS.row}</Link>
               </p>
             ) : null}
             <h3 className={`t-title-2 ${styles.subhead}`}>{ACCOUNT_COPY.sessions}</h3>
