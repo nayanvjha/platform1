@@ -709,6 +709,8 @@ describe('quotation studio', () => {
     await setFlag('features.quotation_studio', false);
     await as(pro.token).get('/pro/rate-library').expect(404);
     await as(pro.token).get(`/projects/${jobs[0]}/estimates/1/document`).expect(404);
+    await as(pro.token).get('/pro/quotes').expect(404);
+    await as(pro.token).get(`/projects/${jobs[0]}/estimates/draft/priced`).expect(404);
     await as(pro.token).put(`/projects/${jobs[0]}/estimates/draft/priced`, draft).expect(404);
     await request(server())
       .get(`${API}/quote-links/${'a'.repeat(43)}`)
