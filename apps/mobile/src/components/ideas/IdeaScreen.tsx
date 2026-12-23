@@ -66,6 +66,7 @@ import { useIdeaToProject } from './useIdeaToProject';
 import { DESIGNER_COPY, designerOn } from '@/components/ai-workspace/designer-model';
 import { AdaptToRoom } from '@/components/design/AdaptToRoom';
 import { track } from '@/lib/analytics';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import { publicUrl, shareLink } from '@/lib/share';
 
 const SCREEN = 'C-02';
@@ -785,7 +786,7 @@ function Hero({
   onOpen: () => void;
   offline: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useFailedPhoto<boolean>(false);
   const [attempt, setAttempt] = useState(0);
   const blur = useMemo(
     () => decodeThumbhashToDataUri(idea.image.placeholder_hash),

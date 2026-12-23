@@ -8,13 +8,14 @@ import type {
 } from '@tatva/contracts';
 import { Icon, type IconName } from '@tatva/icons/native';
 import { router, type Href } from 'expo-router';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Divider } from '@/components/Display';
 import { ProjectThumb, RowThumb, useToken } from '@/components/projects/ProjectThumb';
 import { Text } from '@/components/Text';
 import { formatTime } from '@/lib/dates';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import { localised } from '@/lib/i18n';
 import { activeWhen, editedAgo, lastLoaded, roleWord, shortDate } from '@/lib/me-home';
 import { inr } from '@/lib/project-record';
@@ -277,7 +278,7 @@ function ContinueCard({
   offline: boolean;
   professional: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useFailedPhoto<boolean>(false);
   const picture = item.image && !failed;
   // 015 V4 the edit time; 016 V3 the home project's name, and no line when there is none.
   const sub =

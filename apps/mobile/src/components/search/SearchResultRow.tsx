@@ -1,9 +1,9 @@
 import { Icon } from '@tatva/icons/native';
-import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { Avatar, VerifiedBadge } from '@/components/Display';
 import { Text } from '@/components/Text';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import type { SearchEntityKind, SearchHit } from '@/lib/universal-search';
 import { color, radius, size, space } from '@/theme';
 
@@ -39,7 +39,7 @@ export function SearchResultRow({
   onPress: () => void;
   testID?: string;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useFailedPhoto<boolean>(false);
   const spoken = [
     hit.title,
     line,

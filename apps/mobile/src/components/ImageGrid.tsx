@@ -9,6 +9,7 @@ import {
   View,
   type DimensionValue,
 } from 'react-native';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import { breakpoint, color, elevation, FONT, radius, size, space } from '@/theme';
 import { ImageViewer, type ViewerImage } from './ImageViewer';
 import { Text } from './Text';
@@ -273,7 +274,7 @@ export function UploadTile({
    */
   morePhases?: TilePhase[];
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useFailedPhoto<boolean>(false);
   const { phase } = photo;
   const percent = Math.round((photo.progress ?? 0) * 100);
   const NoImage = NO_IMAGE[phase];

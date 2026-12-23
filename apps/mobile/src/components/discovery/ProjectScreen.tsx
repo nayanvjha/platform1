@@ -26,6 +26,7 @@ import { consultationOn } from '@/lib/consultation';
 import { formatDay, formatTime } from '@/lib/dates';
 import { featureOn, useFeatures } from '@/lib/features';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import { DoneOnTatva } from './DoneOnTatva';
 import { discoverHref } from '@/lib/nav-v3';
 import { onSafetyChange } from '@/lib/safety';
@@ -103,7 +104,7 @@ function Photo({
   onOpen: () => void;
   offline: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useFailedPhoto<boolean>(false);
   const [attempt, setAttempt] = useState(0);
   return (
     <Pressable

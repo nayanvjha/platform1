@@ -19,6 +19,7 @@ import {
   thumbPath,
 } from '@/lib/canvas/imports';
 import { API_BASE_URL } from '@/lib/config';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import { readCache, writeCache } from '@/lib/offline-cache';
 import { sessionStore } from '@/lib/session/store';
 import { color, radius, space } from '@/theme';
@@ -330,7 +331,7 @@ function Cell({
   onPress: () => void;
   onHold: () => void;
 }) {
-  const [broken, setBroken] = useState(false);
+  const [broken, setBroken] = useFailedPhoto<boolean>(false);
   const thumb = thumbPath(docId, c);
   const title = c.title || (c.source === 'upload' ? W.untitledPhoto : W.untitled);
   // For a finish, `credit` is its family ("wood"), not a person.

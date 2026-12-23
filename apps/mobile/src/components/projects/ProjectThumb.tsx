@@ -3,6 +3,7 @@ import type { IconName } from '@tatva/icons';
 import { useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { API_BASE_URL } from '@/lib/config';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import { sessionStore } from '@/lib/session/store';
 import { color, radius, size, space } from '@/theme';
 import { Text } from '../Text';
@@ -35,7 +36,7 @@ export function RowThumb({
   icon: IconName;
   testID?: string;
 }) {
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useFailedPhoto<string | null>(null);
   return (
     <View style={styles.thumb}>
       {uri && failed !== uri ? (
@@ -94,7 +95,7 @@ export function ProjectPhoto({
   hasCover: boolean;
   token: string | null;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useFailedPhoto<boolean>(false);
   return (
     <View style={styles.photo}>
       {hasCover && token && !failed ? (
@@ -140,7 +141,7 @@ export function ProjectCover({
   hasCover: boolean;
   token: string | null;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useFailedPhoto<boolean>(false);
   if (!hasCover || !token || failed) return null;
   return (
     <View style={styles.cover}>

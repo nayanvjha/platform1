@@ -1,7 +1,7 @@
 import type { DirectoryCard, ProfessionalCard as Card } from '@tatva/contracts';
 import { PROFESSIONAL_RATE_BASIS_LABEL } from '@tatva/core';
-import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import { inr } from '@/lib/project-record';
 import { color, radius, size, space } from '@/theme';
 import { Avatar, SampleTag, VerifiedBadge } from '../Display';
@@ -42,7 +42,7 @@ export function ProfessionalCard({
   /** HZ-11: up to three badge names, when the card list read them. */
   badges?: string;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useFailedPhoto<boolean>(false);
   const trades = card.categories.map((c) => c.name);
   const primary = card.primary_category.name;
   const areas = shortList(card.localities.map((l) => l.name));

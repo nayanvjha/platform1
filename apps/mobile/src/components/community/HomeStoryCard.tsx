@@ -1,12 +1,12 @@
 import type { HomeStory } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { PROFILE } from '@/components/discovery/copy';
 import { Bone, Bones } from '@/components/pro/parts';
 import { Text } from '@/components/Text';
+import { useFailedPhoto } from '@/lib/failed-photo';
 import { color, radius, space } from '@/theme';
 import { HOMES } from './homes-copy';
 
@@ -25,7 +25,7 @@ const placeOf = (s: HomeStory) =>
 
 /** PT-09 FR-2: one home as a story: a large cover, its title, place and professional. */
 export function HomeStoryCard({ story, fresh = false }: { story: HomeStory; fresh?: boolean }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useFailedPhoto<boolean>(false);
   const line = [
     story.room_type ? ROOM_LABEL[story.room_type] : null,
     placeOf(story) || null,
