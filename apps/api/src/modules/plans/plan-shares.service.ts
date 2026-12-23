@@ -12,6 +12,7 @@ import {
   PLAN_SHARE_EXPIRY_DAYS,
   PlanShareToken,
 } from '@tatva/contracts';
+import { findingsShown } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
@@ -433,18 +434,18 @@ export class PlanSharesService {
     >[0][];
     const row = rows[0];
     if (!row) throw notFound();
-    return toShared(this.plans.toDetail(row));
+    return toShared(this.plans.toDetail(row), await this.plans.scaleGateOn());
   }
 }
 
 /** The shared shape of a plan detail: drops ids, the project, counts and the caller's role. */
-export function toShared(d: ReturnType<PlansService['toDetail']>): SharedPlan {
+export function toShared(d: ReturnType<PlansService['toDetail']>, scaleGate: boolean): SharedPlan {
   return {
     title: d.title,
     version: d.current_version,
     status: d.status,
     scene: d.scene,
-    findings: d.findings,
+    findings: findingsShown(d.scene, d.findings, scaleGate),
     ladder: d.ladder,
     updated_at: d.updated_at,
   };

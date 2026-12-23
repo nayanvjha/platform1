@@ -132,7 +132,15 @@ export function useObjectEdit({
 
   function nodes(p: WorkspaceProject): SurfaceEditNodes {
     const version = p.versions.find((v) => v.id === trail[at]) ?? null;
-    if (!version) return { open: false, editor: null, overlay: null, settings: null, footer: null };
+    if (!version)
+      return {
+        open: false,
+        editor: null,
+        overlay: null,
+        settings: null,
+        settingsFor: null,
+        footer: null,
+      };
 
     const segs = segmentsFor(p.segments ?? null, version.id);
     const segState = segs?.state ?? 'off';
@@ -511,8 +519,14 @@ export function useObjectEdit({
       </div>
     );
 
+    // On a phone or tablet: open once an object is chosen and for anything to read; closed while the
+    // picture itself is what matters (choosing by touch, waiting, the preview).
+    const settingsFor =
+      sending || running ? null : note || failed ? 'note' : !made && only ? 'choose' : null;
+
     return {
       open: true,
+      settingsFor,
       editor:
         made || running ? null : (
           <MaskEditor

@@ -177,6 +177,25 @@ describe('PS-02 (FR-5): the server lists of a plan never scaled', () => {
     expect(schedule).toContain(BOQ_NOT_SCALED_REASON);
   });
 
+  it('gate on: the check report and a shared link carry no size', async () => {
+    await flags(true);
+    token = (await member('TEST Told', 'homeowner')).token;
+    const id = await plan(room(uploaded()));
+    const size = /\d[\d,.]*\s?(?:mm|m²|sq ?ft)/;
+    const report = (await read(id, 'report')).body;
+    expect(report.light_air).toEqual([]);
+    expect(JSON.stringify(report.sections)).not.toMatch(size);
+    const share = await request(server())
+      .post(`/api/v1/plans/${id}/shares`)
+      .set(bearer(token))
+      .send({ expiry: '7_days' });
+    expect(share.status, JSON.stringify(share.body)).toBe(201);
+    const link = share.body.token as string;
+    const shared = await request(server()).get(`/api/v1/plans/shared/${link}`).expect(200);
+    expect(shared.body.findings.length).toBeGreaterThan(0);
+    expect(JSON.stringify(shared.body.findings)).not.toMatch(size);
+  });
+
   it('PS-05: the list says whether a plan is to scale, only to a client that reads it', async () => {
     token = (await member('TEST Cards', 'homeowner')).token;
     const traced = await plan(room(uploaded()));

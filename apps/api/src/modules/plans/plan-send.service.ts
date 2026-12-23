@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { PlanGateService } from './plan-gate.service';
 import { type ConversationPlan, type Message, type SendPlanToConversation } from '@tatva/contracts';
 import { screenText } from '@tatva/core';
-import { reraCarpetArea } from '@tatva/design';
+import { reraCarpetArea, scaleKnown } from '@tatva/design';
 import { blockedBetweenSql, type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
@@ -56,6 +56,7 @@ export class PlanSendService {
     if (body.note && screenText(body.note) !== null) throw new ApiError('BLOCKED_TEXT');
     // Owner first: anyone else (an editor included) is 404 before the conversation is looked at.
     await planAccess(this.db, me, planId, 'owner');
+    const scaleGate = await this.plans.scaleGateOn();
     try {
       return await this.conversations.sharePlan(
         actor,
@@ -85,7 +86,9 @@ export class PlanSendService {
               RETURNING id`)) as unknown as { id: string }[];
             shareId = row!.id;
           }
-          const carpet = reraCarpetArea(detail.scene).value_mm2;
+          // PS-02: no area is told for a plan whose real size is not known.
+          const carpet =
+            scaleGate && !scaleKnown(detail.scene) ? null : reraCarpetArea(detail.scene).value_mm2;
           const card = {
             type: 'plan',
             plan_id: planId,
@@ -160,7 +163,7 @@ export class PlanSendService {
     if (!row) throw new ApiError('NOT_FOUND');
     const detail = this.plans.toDetail(row);
     return {
-      ...toShared(detail),
+      ...toShared(detail, await this.plans.scaleGateOn()),
       homeowner_first_name: firstName(row.owner_name),
       sent_version: row.sent_version ?? detail.current_version,
     };

@@ -13,7 +13,8 @@ import { numbersIn } from './brief-draft';
 import { areaText, roomSize, type SimpleUnits } from './display-units';
 import { roomZone } from './refs';
 import { edgeSide, outsideEdges } from './language';
-import { validatePlan } from './validate';
+import { isUnscaled } from './model';
+import { findingsShown, validatePlan } from './validate';
 
 /**
  * DS-045 compact plan summary for the model (sub-task 6, D-DS-264; proposal). What a model may know
@@ -79,6 +80,8 @@ export function planSummaryForModel(
   selection: readonly string[] = [],
   findings: readonly PlanFinding[] = validatePlan(plan),
   an: PlanAnalysis = analysePlan(plan),
+  /** PS-02 (`mvx_plan_scale_gate`): no area, and no size in a finding, on a level never scaled. */
+  scaleGate = false,
 ): PlanSummaryForModel {
   const rooms = plan.rooms.map((room): PlanSummaryRoom => {
     const g = an.rooms.find((r) => r.room.id === room.id);
@@ -98,7 +101,8 @@ export function planSummaryForModel(
       id: room.id,
       name: cap(room.name, PLAN_SUMMARY_NAME_MAX),
       type: room.type,
-      area_m2: g?.polygon ? m2(g.area_mm2) : null,
+      area_m2:
+        g?.polygon && !(scaleGate && isUnscaled(plan, room.level_id)) ? m2(g.area_mm2) : null,
       neighbours: [...neighbours].sort(),
       outer_sides: (['north', 'east', 'south', 'west'] as const).filter((s) => sides.has(s)),
       openings: an.openings.filter((o) => o.sides.includes(room.id)).length,
@@ -114,11 +118,13 @@ export function planSummaryForModel(
     selection: selection.filter((id) => ids.has(id)),
     facing: plan.facing ?? 'unknown',
     wall_height_mm: plan.wall_height.value_mm,
-    findings: findings.slice(0, PLAN_SUMMARY_FINDINGS_MAX).map((f) => ({
-      rule_id: f.rule_id,
-      severity: f.severity,
-      message: cap(f.message, PLAN_SUMMARY_MESSAGE_MAX),
-    })),
+    findings: findingsShown(plan, findings, scaleGate)
+      .slice(0, PLAN_SUMMARY_FINDINGS_MAX)
+      .map((f) => ({
+        rule_id: f.rule_id,
+        severity: f.severity,
+        message: cap(f.message, PLAN_SUMMARY_MESSAGE_MAX),
+      })),
     notes: plan.annotations
       .slice(0, PLAN_SUMMARY_NOTES_MAX)
       .map((a) => cap(a.text, PLAN_SUMMARY_NOTE_MAX)),

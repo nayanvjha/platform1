@@ -617,6 +617,7 @@ export function useWorkspaceEdits({
           plan: live.current.doc,
           level_id: live.current.levelId,
           selection: live.current.selection,
+          scaleGate,
         }),
         rules: () => read(text, context),
       });

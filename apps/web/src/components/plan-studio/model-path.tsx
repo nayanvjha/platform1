@@ -77,7 +77,7 @@ export function usePlanInterpretersContext(): PlanInterpreters {
 }
 
 /** The conversation's interpreter: `ruleInterpret` itself when local. */
-export function interpretFrom(interpreter: Interpreter): Interpret {
+export function interpretFrom(interpreter: Interpreter, scaleGate = false): Interpret {
   if (interpreter.kind === 'local') return ruleInterpret;
   return async (text: string, context: ConversationContext) => {
     const edit = context.edit;
@@ -91,6 +91,7 @@ export function interpretFrom(interpreter: Interpreter): Interpret {
         plan: edit?.plan ?? null,
         level_id: edit?.level_id ?? null,
         selection: edit?.selection ?? [],
+        scaleGate,
       }),
       rules: () => ruleInterpretNow(text, context),
     });
@@ -233,7 +234,7 @@ export function turnFromModel(
 }
 
 /** The assistant panel's reader: `localAsk` itself when local. */
-export function askFrom(interpreter: Interpreter): AssistantAsk {
+export function askFrom(interpreter: Interpreter, scaleGate = false): AssistantAsk {
   if (interpreter.kind === 'local') return localAsk;
   return async (text, plan, selection) => {
     const outcome = await interpreter.interpret({
@@ -245,6 +246,7 @@ export function askFrom(interpreter: Interpreter): AssistantAsk {
         locks: [],
         plan,
         selection,
+        scaleGate,
       }),
       rules: () => ({ kind: 'not_understood', reader: 'rule', suggestions: [] }),
     });

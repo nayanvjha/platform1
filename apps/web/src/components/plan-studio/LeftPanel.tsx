@@ -139,7 +139,7 @@ export function LeftPanel({
   const whole = doc ?? plan;
   // BF-110: the editor passes the assistant's reader built from the chosen interpreter (the
   // fixed reader itself while every switch is off).
-  const ask = askFrom(usePlanInterpretersContext().edit);
+  const ask = askFrom(usePlanInterpretersContext().edit, useScaleGateOn());
   const errors = findings.filter((f) => f.severity === 'error').length;
   const warnings = findings.filter((f) => f.severity === 'warning').length;
   // DS-030: the tabs pattern (WAI-ARIA): one tab stop, arrow keys, Home and End move between tabs.

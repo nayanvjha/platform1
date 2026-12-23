@@ -19,6 +19,7 @@ import { screenText } from '@tatva/core';
 import {
   buildValidationReport,
   findingKey,
+  findingsShown,
   geometryFingerprint,
   planIds,
   statusLadder,
@@ -554,9 +555,10 @@ export class PlanReviewsService {
       reviews: await reviewEntriesFor(this.db, row.plan_id, row.version, stored),
     };
     const findings = validatePlan(scene, undefined, { extended: true });
+    const scaleGate = await this.plans.scaleGateOn();
     const report = buildValidationReport(
       scene,
-      findings,
+      findingsShown(scene, findings, scaleGate),
       statusLadder(scene, findings, row.version),
       {
         plan_id: row.plan_id,
@@ -564,6 +566,7 @@ export class PlanReviewsService {
         title: row.plan_title,
         generated_at: iso(new Date()),
         stored_status: null,
+        scaleGate,
       },
     );
     return {

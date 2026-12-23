@@ -1,7 +1,13 @@
 'use client';
 
 import type { PlanFinding, PlanScene, PlanValidationReport } from '@tatva/contracts';
-import { CHECKS_SCREENING_LINE, checksView, planElementNames, REVIEW_COPY } from '@tatva/design';
+import {
+  CHECKS_SCREENING_LINE,
+  checksView,
+  isUnscaled,
+  planElementNames,
+  REVIEW_COPY,
+} from '@tatva/design';
 import { Icon } from '@tatva/icons/web';
 import { useMemo } from 'react';
 import { ChecksList } from '../ChecksList';
@@ -51,6 +57,10 @@ export function ValidationReport({
     () => checksView(scene, findingsOfReport(report), { separateVastu: false }),
     [scene, report],
   );
+  // PS-02: the server leaves out the rooms of a floor whose scale was never set.
+  const unscaledRooms = scene.rooms.some(
+    (r) => isUnscaled(scene, r.level_id) && !report.light_air.some((l) => l.room_id === r.id),
+  );
   const names = useMemo(() => planElementNames(scene), [scene]);
   const generated = new Date(report.generated_at).toLocaleString('en-IN', {
     dateStyle: 'long',
@@ -89,6 +99,7 @@ export function ValidationReport({
       />
       <section aria-label="Light and air by room">
         <h3 className={styles.h3}>Light and air by room</h3>
+        {unscaledRooms ? <p className={styles.muted}>{REVIEW_COPY.lightAirUnscaled}</p> : null}
         <table className={styles.reportTable}>
           <thead>
             <tr>

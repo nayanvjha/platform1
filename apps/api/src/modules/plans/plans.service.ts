@@ -328,14 +328,21 @@ export class PlansService {
     const stored = PlansService.readStored(id, row.scene);
     const scene = { ...stored, reviews: await reviewEntriesFor(this.db, id, row.version, stored) };
     const findings = validatePlan(scene, undefined, { extended: true });
-    const shown = findingsShown(scene, findings, await this.flags.isOn('mvx_plan_scale_gate'));
+    const scaleGate = await this.scaleGateOn();
+    const shown = findingsShown(scene, findings, scaleGate);
     return buildValidationReport(scene, shown, statusLadder(scene, findings, row.version), {
       plan_id: id,
       version: row.version,
       title: plan.title,
       generated_at: iso(new Date()),
       stored_status: row.status,
+      scaleGate,
     });
+  }
+
+  /** PS-02 (`mvx_plan_scale_gate`): sizes of a level whose scale was never set are not shown. */
+  scaleGateOn(): Promise<boolean> {
+    return this.flags.isOn('mvx_plan_scale_gate');
   }
 
   /**

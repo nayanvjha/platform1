@@ -164,6 +164,7 @@ export class ProjectJourneyService {
           generated_at: new Date().toISOString(),
           plan_id: plan.id,
           version: plan.version,
+          scaleGate: await this.features.isOn('mvx_plan_scale_gate'),
         })
       : null;
     // The owner holds the homeowner's seat even before a first job, so they see both stages.

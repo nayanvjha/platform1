@@ -1,5 +1,6 @@
 'use client';
 
+import { useScaleGateOn } from './furniture-flag';
 import { PLAN_NOT_CHECKED, type PlanBrief, type PlanScene } from '@tatva/contracts';
 import { PlanCardLabel } from './PlanLabel';
 import {
@@ -122,7 +123,7 @@ export default function PlanStudioApp({
   spatial?: SpatialFlags;
 }) {
   // BF-110: the conversation's reader from the chosen interpreter (the rule reader while off).
-  const conversationInterpret = interpretFrom(usePlanInterpretersContext().brief);
+  const conversationInterpret = interpretFrom(usePlanInterpretersContext().brief, useScaleGateOn());
   // BF-080: designs are read from the browser database, so the first screen waits for it to open
   // ("Opening your design"; "Moving your designs to safer storage" when the one-time move takes
   // over a second).

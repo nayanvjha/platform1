@@ -72,9 +72,10 @@ class Prism {
     }
     this.indices.push(i, i + 1, i + 2);
   }
-  /** A plan outline (mm) raised from z0 to z1 (mm above this floor) plus `base` (mm). */
-  extrude(outline: readonly Point[], z0: number, z1: number, base: number) {
-    const poly = counterClockwise(wholeOutline(outline));
+  /** A plan outline (mm) raised from z0 to z1 (mm above this floor) plus `base` (mm). `exact` keeps
+   * the corners: a piece of furniture has its true size (RT-1), wherever its centre stands. */
+  extrude(outline: readonly Point[], z0: number, z1: number, base: number, exact = false) {
+    const poly = counterClockwise(exact ? outline : wholeOutline(outline));
     if (poly.length < 3) return;
     const v = (p: Point, z: number): Vec3 => [p.x * K, (z + base) * K, p.y * K];
     for (const [i, j, k] of triangulate([...poly])) {
@@ -324,7 +325,7 @@ export function planToGlb(
           continue;
         }
         const p = new Prism();
-        p.extrude(b.polygon, b.z0, b.z1, base);
+        p.extrude(b.polygon, b.z0, b.z1, base, true);
         children.push(
           meshNode(b.label, p, BOX, {
             kind: 'furniture',
@@ -397,7 +398,7 @@ export function planToGlb(
         }
       }
       const p = new Prism();
-      p.extrude(b.polygon, b.z0, b.z1, base);
+      p.extrude(b.polygon, b.z0, b.z1, base, true);
       children.push(
         meshNode(b.label, p, BOX, {
           kind: 'furniture',
