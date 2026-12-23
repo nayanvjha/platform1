@@ -1776,6 +1776,14 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
                   ]),
                 )
               : {}),
+            // INT-05 to INT-07: STUB_QUOTES=on (quote-to-job.spec.ts only).
+            ...(process.env.STUB_QUOTES === 'on'
+              ? Object.fromEntries(
+                  ['quotation_studio', 'mvx_quote_compare', 'mvx_job_start', 'mvx_brain_panel'].map(
+                    (k) => [k, { state: 'on', missing: [] }],
+                  ),
+                )
+              : {}),
             // SMC-26: STUB_JOURNEY=on (project-journey.spec.ts only).
             ...(process.env.STUB_JOURNEY === 'on'
               ? Object.fromEntries(

@@ -435,6 +435,14 @@ jobs:
         env:
           CI: 'true'
           DIRECTORY_E2E: 'on'
+      # INT-05 to INT-07: a quote built, sent, compared and accepted, the job it starts, the project's
+      # steps and its Brain. The spec answers the reads itself. No secrets.
+      - name: Quotes, jobs and the Project Brain on the web
+        if: matrix.shard == 2
+        run: pnpm --filter @tatva/web exec playwright test e2e/quote-to-job.spec.ts --project=desktop --project=mobile
+        env:
+          CI: 'true'
+          QUOTES_E2E: 'on'
       # HZ-02 and HZ-04: the profile checklist and preview, a finished job turned into a portfolio
       # project, and the client's answer to the request. No secrets.
       - name: Profile checklist and portfolio import on the web

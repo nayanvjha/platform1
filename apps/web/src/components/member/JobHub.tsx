@@ -2,6 +2,7 @@
 
 import {
   JOB_START_WORDS as J,
+  MILESTONE_NOTE_MAX,
   MilestoneDetail,
   ProjectActivityPage,
   ProjectEvidence,
@@ -184,6 +185,7 @@ export function JobHub({
   issues,
   documents,
   refresh,
+  onChanged,
 }: {
   jobId: string;
   homeowner: boolean;
@@ -191,6 +193,8 @@ export function JobHub({
   issues: ProjectIssue[];
   documents: ReactNode;
   refresh: number;
+  /** A milestone moved: the page reads the job again. */
+  onChanged: () => void;
 }) {
   const [part, setPart] = useState<Part>('milestones');
   return (
@@ -207,7 +211,13 @@ export function JobHub({
       />
       <div role="tabpanel" id={tabPanelId('job', part)} aria-labelledby={tabId('job', part)}>
         {part === 'milestones' ? (
-          <Milestones jobId={jobId} homeowner={homeowner} list={milestones} refresh={refresh} />
+          <Milestones
+            jobId={jobId}
+            homeowner={homeowner}
+            list={milestones}
+            refresh={refresh}
+            onChanged={onChanged}
+          />
         ) : part === 'issues' ? (
           <Issues list={issues} />
         ) : part === 'documents' ? (
@@ -225,11 +235,13 @@ function Milestones({
   homeowner,
   list,
   refresh,
+  onChanged,
 }: {
   jobId: string;
   homeowner: boolean;
   list: Milestone[];
   refresh: number;
+  onChanged: () => void;
 }) {
   const shown = list.filter((m) => m.status !== 'withdrawn');
   const [picked, setPicked] = useState<string | null>(null);
@@ -261,7 +273,14 @@ function Milestones({
           </li>
         ))}
       </ol>
-      <OneMilestone key={id} jobId={jobId} id={id} homeowner={homeowner} refresh={refresh} />
+      <OneMilestone
+        key={id}
+        jobId={jobId}
+        id={id}
+        homeowner={homeowner}
+        refresh={refresh}
+        onChanged={onChanged}
+      />
     </div>
   );
 }
@@ -271,16 +290,19 @@ function OneMilestone({
   id,
   homeowner,
   refresh,
+  onChanged,
 }: {
   jobId: string;
   id: string;
   homeowner: boolean;
   refresh: number;
+  onChanged: () => void;
 }) {
   const base = `/projects/${encodeURIComponent(jobId)}`;
   const online = useOnline();
   const [m, setM] = useState<MilestoneDetail | null | 'failed'>(null);
   const [tick, setTick] = useState(0);
+  const [note, setNote] = useState('');
   const [sending, setSending] = useState<string | null>(null);
   const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null);
   useEffect(() => {
@@ -332,6 +354,25 @@ function OneMilestone({
         : { text: H.added(files.length), bad: false },
     );
     setTick((n) => n + 1);
+  };
+  /** INT-06 FR-5: the professional starts a milestone and hands it over to be confirmed. */
+  const move = async (what: 'start' | 'submit') => {
+    setSending(what === 'start' ? 'Starting' : 'Submitting');
+    setSaid(null);
+    const r = await memberFetch(`${base}/milestones/${encodeURIComponent(id)}/${what}`, null, {
+      method: 'POST',
+      body: what === 'submit' && note.trim() ? { note: note.trim() } : {},
+    });
+    setSending(null);
+    if (r.ok) {
+      setNote('');
+      onChanged();
+    } else
+      setSaid({
+        text:
+          r.code === 'BLOCKED_TEXT' ? 'Remove phone numbers and links from your note.' : J.failed,
+        bad: true,
+      });
   };
   const canAdd = m.status !== 'confirmed' && m.status !== 'withdrawn';
   return (
@@ -389,6 +430,37 @@ function OneMilestone({
             {online ? H.addHelp : J.offline}
           </span>
         </div>
+      ) : null}
+      {!homeowner && m.status === 'planned' ? (
+        <button
+          type="button"
+          className={buttonClass('secondary')}
+          disabled={sending !== null || !online}
+          onClick={() => void move('start')}
+        >
+          {H.start}
+        </button>
+      ) : null}
+      {!homeowner && m.status === 'in_progress' ? (
+        <>
+          <label className={styles.field}>
+            {H.submitNote}
+            <textarea
+              rows={2}
+              maxLength={MILESTONE_NOTE_MAX}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className={buttonClass('secondary')}
+            disabled={sending !== null || !online}
+            onClick={() => void move('submit')}
+          >
+            {H.submit}
+          </button>
+        </>
       ) : null}
       {sending ? <p role="status">{sending}</p> : null}
       {said ? <p role={said.bad ? 'alert' : 'status'}>{said.text}</p> : null}

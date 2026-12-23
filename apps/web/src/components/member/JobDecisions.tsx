@@ -5,6 +5,7 @@ import {
   IssueList,
   MilestoneList,
   Project,
+  QUOTE_BUILDER_WORDS,
   QUOTE_WORDS as Q,
   QuoteDocument,
   type Milestone,
@@ -30,6 +31,7 @@ import { signInFor } from '@/lib/member-shell';
 import { inr } from '@/lib/project-record-admin';
 import { JobEstimate } from './JobEstimate';
 import { JobHub, JobStarted } from './JobHub';
+import { QuotePdfButton } from './ProQuotes';
 import { QuoteView } from './QuoteView';
 import quoteStyles from './quote.module.css';
 import styles from './spine.module.css';
@@ -287,6 +289,10 @@ export function JobDecisions({
             : null
         }
       />
+      {project.my_side === 'professional' ? (
+        <Link href={`/pro/quotes/${encodeURIComponent(jobId)}`}>{QUOTE_BUILDER_WORDS.revise}</Link>
+      ) : null}
+      {quote.status === 'draft' ? null : <QuotePdfButton jobId={jobId} version={quote.version} />}
       {quote.version > 1 ? (
         <details className={quoteStyles.tight}>
           <summary>All versions of this quote</summary>
@@ -442,6 +448,7 @@ export function JobDecisions({
             issues={state.issues}
             documents={waiting ? estimate : document}
             refresh={refresh}
+            onChanged={() => void load()}
           />
         </>
       ) : (

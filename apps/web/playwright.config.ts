@@ -40,7 +40,7 @@ const remoteBase = process.env.PLAN_E2E_BASE_URL;
 // browser's API calls are forwarded per test to the stateful workspace stub in e2e/stub-api.ts.
 const aiWorkspace = process.env.AI_WORKSPACE_E2E === 'on';
 // G-10: the project spine screenshot run (member shell and spine on in the stub).
-const spine = process.env.SPINE_E2E === 'on';
+const spine = process.env.SPINE_E2E === 'on' || process.env.QUOTES_E2E === 'on';
 // HZ-10: the professional's web home (pro-home.spec.ts).
 const proHome = process.env.PRO_HOME_E2E === 'on';
 // HZ-06 and HZ-08: the web directory, saved searches and shortlist (directory-v2.spec.ts).
@@ -140,6 +140,7 @@ export default defineConfig({
               env: {
                 ...(spine ? { STUB_SPINE: 'on' } : {}),
                 ...(directory ? { STUB_SPINE: 'on', STUB_DIRECTORY: 'on' } : {}),
+                ...(process.env.QUOTES_E2E === 'on' ? { STUB_SPINE: 'on', STUB_QUOTES: 'on' } : {}),
                 ...(proHome ? { STUB_PRO_HOME: 'on' } : {}),
                 ...(process.env.JOURNEY_E2E === 'on' ? { STUB_JOURNEY: 'on' } : {}),
                 ...(canvas ? { STUB_CANVAS: 'on' } : {}),
