@@ -4,6 +4,7 @@ import {
   type RedesignVersion,
   type RedesignVersionList,
 } from '@tatva/contracts';
+import { Icon } from '@tatva/icons/native';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -17,7 +18,7 @@ import { ApiError } from '@/lib/api';
 import { featureOn, useFeatures } from '@/lib/features';
 import { versionsApi } from '@/lib/redesign';
 import { isVersionConflict, versionDisplayName } from '@/lib/version-history';
-import { color, radius, space } from '@/theme';
+import { color, radius, size, space } from '@/theme';
 import { BeforeAfter } from './BeforeAfter';
 import { OutputLevelBadge } from './OutputLevelBadge';
 import { PrivateImage } from './PrivateImage';
@@ -50,6 +51,7 @@ export function RedesignVersions({
   projectId,
   onDuplicated,
   keptWord,
+  heldText,
 }: {
   projectId: string;
   /**
@@ -57,6 +59,11 @@ export function RedesignVersions({
    * reads it from the project's concepts), else null for no tag.
    */
   keptWord?: (v: RedesignVersion) => string | null;
+  /**
+   * D-ARD-20: why a version's picture is not shown, when our safety check held it. Such a version
+   * keeps its place and its note, and nothing here can use, copy, share or export the picture.
+   */
+  heldText?: (v: RedesignVersion) => string | null;
   /** ARD 04B: where a copy opens (the workspace history opens it in the workspace). */
   onDuplicated?: (projectId: string) => void;
 }) {
@@ -204,6 +211,7 @@ export function RedesignVersions({
   }
 
   const isCurrent = selected?.id === list.current_version_id;
+  const held = selected ? (heldText?.(selected) ?? null) : null;
   return (
     <TaskScreen title={VERSIONS.title} lede={REDESIGN.project(list.project_title)}>
       {notice ? <Banner tone={notice.tone} title={notice.text} /> : null}
@@ -217,13 +225,21 @@ export function RedesignVersions({
         <View style={s.pair}>
           {[selected, other].map((v) => (
             <View key={v.id} style={s.half}>
-              <PrivateImage fileId={v.file_id} style={s.halfImage} label={label(v)} />
+              {heldText?.(v) ? (
+                <Text variant="small" tone="secondary">
+                  {heldText(v)}
+                </Text>
+              ) : (
+                <PrivateImage fileId={v.file_id} style={s.halfImage} label={label(v)} />
+              )}
               <Text variant="caption" tone="secondary">
                 {label(v)}
               </Text>
             </View>
           ))}
         </View>
+      ) : held ? (
+        <Banner tone="info" title={held} />
       ) : selected ? (
         selected.kind === 'original' ? (
           <PrivateImage fileId={selected.file_id} style={s.hero} label={label(selected)} />
@@ -240,16 +256,16 @@ export function RedesignVersions({
         <View style={s.tags}>
           <Tag label={seenAs(selected, list.items)} />
           {isCurrent ? <Tag label={VERSIONS.current} /> : null}
-          {keptWord?.(selected) ? <Tag label={keptWord(selected)!} /> : null}
+          {!held && keptWord?.(selected) ? <Tag label={keptWord(selected)!} /> : null}
           {selected.made_with_ai ? <Tag label={REDESIGN.madeWithAi} /> : null}
         </View>
       ) : null}
-      {selected?.made_with_ai ? (
+      {selected?.made_with_ai && !held ? (
         <Text variant="caption" tone="secondary">
           {REDESIGN.notAPlan}
         </Text>
       ) : null}
-      {selected?.made_with_ai ? (
+      {selected?.made_with_ai && !held ? (
         // W1.01 (AC-01): a Tatva AI version is level 1, from the shared rule.
         <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
       ) : null}
@@ -258,7 +274,9 @@ export function RedesignVersions({
         {list.items.map((v) => {
           const on = v.id === selectedId || v.id === compareId;
           const parts = [label(v)];
-          const kept = keptWord?.(v) ?? null;
+          const why = heldText?.(v) ?? null;
+          const kept = why ? null : (keptWord?.(v) ?? null);
+          if (why) parts.push(why);
           if (kept) parts.push(kept);
           if (v.is_current) parts.push(VERSIONS.current);
           if (on) parts.push(VERSIONS.selected);
@@ -270,7 +288,13 @@ export function RedesignVersions({
               accessibilityLabel={parts.join(', ')}
               style={[s.thumbWrap, on && s.thumbOn]}
             >
-              <PrivateImage fileId={v.file_id} variant="thumb" style={s.thumb} label={label(v)} />
+              {why ? (
+                <View style={[s.thumb, s.thumbHeld]}>
+                  <Icon name="status-info" size={size.iconMd} color={color.textSecondary} />
+                </View>
+              ) : (
+                <PrivateImage fileId={v.file_id} variant="thumb" style={s.thumb} label={label(v)} />
+              )}
               <Text variant="caption" tone={v.is_current ? 'primary' : 'secondary'}>
                 {seenAs(v, list.items)}
               </Text>
@@ -286,11 +310,13 @@ export function RedesignVersions({
 
       {selected ? (
         <View style={s.actions}>
-          <Button
-            label={isCurrent ? VERSIONS.isCurrent : VERSIONS.makeCurrent}
-            disabled={isCurrent || busy}
-            onPress={() => void moveTo(selected.id, 'fresh')}
-          />
+          {held ? null : (
+            <Button
+              label={isCurrent ? VERSIONS.isCurrent : VERSIONS.makeCurrent}
+              disabled={isCurrent || busy}
+              onPress={() => void moveTo(selected.id, 'fresh')}
+            />
+          )}
           <View style={s.row}>
             <Button
               label={VERSIONS.undo}
@@ -350,72 +376,76 @@ export function RedesignVersions({
             disabled={note.trim() === (selected.note ?? '')}
             onPress={() => void saveNote()}
           />
-          <Button
-            label={VERSIONS.duplicate}
-            variant="tertiary"
-            disabled={busy}
-            onPress={() => void duplicate()}
-          />
-          {lookOn && selected.made_with_ai ? (
-            <Button
-              label={REDESIGN.findPros}
-              variant="tertiary"
-              onPress={() =>
-                router.push({
-                  pathname: '/discover/look',
-                  params: { concept: selected.id, picture: selected.file_id },
-                })
-              }
-            />
-          ) : null}
-          <View style={s.actions}>
-            <Text variant="label">{SPINE_COPY.projectHeading}</Text>
-            <Button
-              label={SPINE_COPY.saveToProject}
-              variant="secondary"
-              disabled={offline}
-              reason={offline ? EXPORT.needsConnection : undefined}
-              onPress={() =>
-                selectedId &&
-                keep.open({ kind: 'redesign_version', redesign_version_id: selectedId })
-              }
-              testID="version-save-to-project"
-            />
-            {keep.note ? (
-              <Text variant="small" tone="secondary" accessibilityLiveRegion="polite">
-                {keep.note}
-              </Text>
-            ) : null}
-          </View>
-          <View style={s.actions}>
-            <Text variant="label">{SHARE.heading}</Text>
-            <Button
-              label={SHARE.open}
-              variant="secondary"
-              disabled={offline}
-              reason={offline ? EXPORT.needsConnection : undefined}
-              onPress={() => setSharingVersion(selected)}
-            />
-          </View>
-          {selected.made_with_ai ? (
-            <View style={s.actions}>
-              <Text variant="label">{EXPORT.heading}</Text>
+          {held ? null : (
+            <>
               <Button
-                label={EXPORT.image}
-                variant="secondary"
-                disabled={offline}
-                reason={offline ? EXPORT.needsConnection : undefined}
-                onPress={() => setExporting({ id: selected.id, kind: 'image' })}
+                label={VERSIONS.duplicate}
+                variant="tertiary"
+                disabled={busy}
+                onPress={() => void duplicate()}
               />
-              <Button
-                label={EXPORT.pair}
-                variant="secondary"
-                disabled={offline}
-                reason={offline ? EXPORT.needsConnection : undefined}
-                onPress={() => setExporting({ id: selected.id, kind: 'before_after' })}
-              />
-            </View>
-          ) : null}
+              {lookOn && selected.made_with_ai ? (
+                <Button
+                  label={REDESIGN.findPros}
+                  variant="tertiary"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/discover/look',
+                      params: { concept: selected.id, picture: selected.file_id },
+                    })
+                  }
+                />
+              ) : null}
+              <View style={s.actions}>
+                <Text variant="label">{SPINE_COPY.projectHeading}</Text>
+                <Button
+                  label={SPINE_COPY.saveToProject}
+                  variant="secondary"
+                  disabled={offline}
+                  reason={offline ? EXPORT.needsConnection : undefined}
+                  onPress={() =>
+                    selectedId &&
+                    keep.open({ kind: 'redesign_version', redesign_version_id: selectedId })
+                  }
+                  testID="version-save-to-project"
+                />
+                {keep.note ? (
+                  <Text variant="small" tone="secondary" accessibilityLiveRegion="polite">
+                    {keep.note}
+                  </Text>
+                ) : null}
+              </View>
+              <View style={s.actions}>
+                <Text variant="label">{SHARE.heading}</Text>
+                <Button
+                  label={SHARE.open}
+                  variant="secondary"
+                  disabled={offline}
+                  reason={offline ? EXPORT.needsConnection : undefined}
+                  onPress={() => setSharingVersion(selected)}
+                />
+              </View>
+              {selected.made_with_ai ? (
+                <View style={s.actions}>
+                  <Text variant="label">{EXPORT.heading}</Text>
+                  <Button
+                    label={EXPORT.image}
+                    variant="secondary"
+                    disabled={offline}
+                    reason={offline ? EXPORT.needsConnection : undefined}
+                    onPress={() => setExporting({ id: selected.id, kind: 'image' })}
+                  />
+                  <Button
+                    label={EXPORT.pair}
+                    variant="secondary"
+                    disabled={offline}
+                    reason={offline ? EXPORT.needsConnection : undefined}
+                    onPress={() => setExporting({ id: selected.id, kind: 'before_after' })}
+                  />
+                </View>
+              ) : null}
+            </>
+          )}
         </View>
       ) : null}
       <RedesignShareSheet
@@ -461,6 +491,7 @@ const s = StyleSheet.create({
   },
   thumbOn: { borderColor: color.actionPrimary },
   thumb: { width: space[64], height: space[48], borderRadius: radius.ctl },
+  thumbHeld: { alignItems: 'center', justifyContent: 'center', backgroundColor: color.bgSunken },
   actions: { gap: space[8] },
   row: { flexDirection: 'row', gap: space[8] },
 });
