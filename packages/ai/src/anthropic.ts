@@ -202,7 +202,8 @@ export interface AnthropicUsage {
  * `output_tokens` already includes thinking. After a server-side fallback the top-level counts cover
  * only the attempt that answered, so every entry of `iterations` is priced at its own model. A
  * declined attempt is counted even where it may not be billed, and a cache read at the full input
- * price: this figure feeds the monthly cap, so it may be a little high, never low.
+ * price: this figure feeds the monthly cap, so it leans high. A model with no price line of its own is
+ * read at the Opus 5.5 line, so a dearer backup model would be recorded too low.
  */
 export function anthropicBilledPaise(
   requestedModel: string,
