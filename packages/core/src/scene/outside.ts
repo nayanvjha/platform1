@@ -39,6 +39,10 @@ export function isOwnPhoto(e: Pick<SceneElement, 'type' | 'props'>): boolean {
   return from === undefined ? typeof e.props.file_id === 'string' : !NOT_OWN.has(from);
 }
 
+/** A private note: a sticky, or a note pinned to an item (MB-07), whose words sit inside its group. */
+const isNote = (e: Item): boolean =>
+  e.type === 'sticky' || (e.type === 'group' && typeof e.props.callout_for === 'string');
+
 /**
  * The elements that may leave the editor: hidden layers, private notes and empty template places go,
  * with everything inside them. Comments and people are never elements, so they cannot be here.
@@ -55,7 +59,7 @@ export function outside<T extends Item>(els: readonly T[], keep: { photos?: bool
     }
   };
   orphans();
-  drop((e) => e.type === 'sticky' || (keep.photos === false && isOwnPhoto(e)));
+  drop((e) => isNote(e) || (keep.photos === false && isOwnPhoto(e)));
   orphans();
   const held = new Set([...shown.values()].map((e) => e.parent_id));
   drop((e) => e.type === 'frame' && typeof e.props.slot === 'object' && !held.has(e.id));
