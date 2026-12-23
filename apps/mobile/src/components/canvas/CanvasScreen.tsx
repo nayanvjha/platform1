@@ -45,7 +45,7 @@ import {
 } from '@/lib/canvas/viewport';
 import { pinsOf, useComments } from '@/lib/canvas/comments';
 import { useIsOffline } from '@/lib/connection';
-import { mergeResults, settleIn } from '@/lib/canvas/imports';
+import { freePlace, mergeResults, settleIn, spaceAt } from '@/lib/canvas/imports';
 import { useCanvasUploads } from '@/lib/canvas/uploads';
 import { featureOn, useFeatures } from '@/lib/features';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
@@ -484,16 +484,32 @@ export function CanvasScreen({
     }
   };
 
-  const create = (at: { x: number; y: number }, tool: Tool) => {
+  /**
+   * `placed`: the person tapped the spot, so it goes just there. Otherwise a free place nearest the
+   * middle of the view. Words and notes belong to the page they are on, as added pictures do.
+   */
+  const create = (at: { x: number; y: number }, tool: Tool, placed = false) => {
     if (tool === 'select') return;
     const [w, h] = SIZE[tool];
+    const space = tool === 'frame' ? null : spaceAt(sc, at);
+    const spot = space?.page
+      ? placed
+        ? space.centre
+        : freePlace(space, w, h)
+      : space && !placed
+        ? freePlace(space, w, h)
+        : at;
+    const page = space?.page;
+    const off =
+      !!page && placed && (spot.x < 0 || spot.y < 0 || spot.x > page.w || spot.y > page.h);
+    const to = off ? at : spot;
     const id2 = Crypto.randomUUID();
     const base = {
       id: id2,
-      parent_id: null,
-      z: top() + 1,
-      x: Math.round(at.x),
-      y: Math.round(at.y),
+      parent_id: off ? null : (space?.parent_id ?? null),
+      z: (off || !space ? top() : space.z) + 1,
+      x: Math.round(to.x),
+      y: Math.round(to.y),
       w,
       h,
       rotation: 0,
@@ -533,7 +549,7 @@ export function CanvasScreen({
     .onEnd((e) => {
       if (present !== null) return;
       const p = toCanvas(v, e.x, e.y);
-      if (tool !== 'select' && edit) return create(p, tool);
+      if (tool !== 'select' && edit) return create(p, tool, true);
       if (handleUnder(e.x, e.y)) return;
       if (ergonomics) {
         const under = hitStack(sc, p);
@@ -1175,7 +1191,8 @@ export function CanvasScreen({
   // MB-04: the five tools of the moodboard editor. Text goes on the page at once, ready to type.
   const middle = (kind: Exclude<Tool, 'select'>) => {
     const p = toCanvas(v, area.w / 2, Math.max(1, area.h - covered) / 2);
-    return { x: p.x - SIZE[kind][0] / 2, y: p.y - SIZE[kind][1] / 2 };
+    // A page is drawn around the middle; words and notes look for a free place near it.
+    return kind === 'frame' ? { x: p.x - SIZE.frame[0] / 2, y: p.y - SIZE.frame[1] / 2 } : p;
   };
   const editorTools = [
     {

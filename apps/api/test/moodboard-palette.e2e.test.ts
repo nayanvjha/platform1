@@ -102,7 +102,7 @@ describe('palette from a photo', () => {
     expect(p.from).toBe('stored');
     expect(p.colours.map((c) => c.hex)).toEqual(['#7d5d2e', '#f0ead6', '#1e1d1a']);
     expect(p.colours[0]!.weight).toBeCloseTo(0.5, 2);
-    expect(p.colours.every((c) => c.family.length > 0)).toBe(true);
+    expect(new Set(p.colours.map((c) => c.family)).size).toBe(p.colours.length);
     const after = await h.db
       .sql`SELECT count(*)::int AS n FROM canvas_elements WHERE document_id = ${doc}`;
     expect(after).toEqual(before);
@@ -140,6 +140,9 @@ describe('ready palettes', () => {
       expect(library.has(c.hex)).toBe(true);
       expect(c.family).not.toBe('');
     }
+    // One name for each colour in a palette, as on a new moodboard: never "Blue" twice.
+    for (const p of palettes)
+      expect(new Set(p.colours.map((c) => c.family)).size).toBe(p.colours.length);
     const one = MoodboardPalettes.parse(
       (await read(owner.token, '?style=japandi').expect(200)).body,
     );

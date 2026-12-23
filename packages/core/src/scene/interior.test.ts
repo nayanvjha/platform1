@@ -98,6 +98,14 @@ describe('product cards', () => {
       }),
     ).toBe('180 x 90 cm · Estimated');
     expect(
+      sizeLine({
+        width_mm: 1800,
+        depth_mm: 900,
+        height_mm: null,
+        size_provenance: 'supplier_stated',
+      }),
+    ).toBe('180 x 90 cm · Supplier’s stated size');
+    expect(
       sizeLine({ width_mm: null, depth_mm: 900, height_mm: null, size_provenance: null }),
     ).toBeNull();
   });
