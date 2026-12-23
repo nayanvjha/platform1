@@ -93,6 +93,8 @@ export const CLIENT_FEATURE = {
   jobStarted: 'job_started',
   /** INT-06: activity may carry the Monday line in `summary`. Older builds parse a row strictly. */
   jobWeekly: 'job_weekly',
+  /** INT-06: the card of an acceptance may carry `fee_option_title`. Older builds parse a card strictly. */
+  cardOption: 'card_option',
 } as const;
 
 export const API_PREFIX = '/api/v1';

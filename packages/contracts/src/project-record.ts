@@ -1625,6 +1625,8 @@ export const ProjectEventCardPayload = z
     /** W4.01: the issue an issue card is about, and its title. */
     issue_id: id.optional(),
     issue_title: z.string().max(ISSUE_TITLE_MAX).optional(),
+    /** INT-06: the option accepted. Read from the job's history, only for `card_option` clients. */
+    fee_option_title: z.string().optional(),
   })
   .strict();
 export type ProjectEventCardPayload = z.infer<typeof ProjectEventCardPayload>;
@@ -1639,10 +1641,11 @@ export const FORMER_PROFESSIONAL_NAME = 'Former member';
 export function projectEventFallbackText(
   kind: ProjectEventKind,
   /** `jobWords`: UX-07, `mvx_project_words` is on, so the engagement is called a job. */
-  names: { actor: string; title: string; jobWords?: boolean },
+  names: { actor: string; title: string; jobWords?: boolean; option?: string },
 ): string {
   const { actor, title } = names;
   const tail = 'Update Tatva to open it.';
+  const chosen = names.option ? `, ${names.option}` : '';
   const line = (() => {
     switch (kind) {
       case 'project_proposed':
@@ -1650,7 +1653,7 @@ export function projectEventFallbackText(
       case 'estimate_sent':
         return `${actor} sent an estimate for ${title}.`;
       case 'estimate_accepted':
-        return `${actor} accepted the estimate for ${title}.`;
+        return `${actor} accepted the estimate for ${title}${chosen}.`;
       case 'estimate_declined':
         return `${actor} declined the estimate for ${title}.`;
       case 'change_sent':

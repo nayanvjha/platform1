@@ -15121,6 +15121,9 @@
                   "issue_title": {
                     "type": "string",
                     "maxLength": 120
+                  },
+                  "fee_option_title": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -16199,6 +16202,9 @@
               "issue_title": {
                 "type": "string",
                 "maxLength": 120
+              },
+              "fee_option_title": {
+                "type": "string"
               }
             },
             "required": [
@@ -17275,6 +17281,9 @@
                     "issue_title": {
                       "type": "string",
                       "maxLength": 120
+                    },
+                    "fee_option_title": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -57996,6 +58005,9 @@
               "issue_title": {
                 "type": "string",
                 "maxLength": 120
+              },
+              "fee_option_title": {
+                "type": "string"
               }
             },
             "required": [

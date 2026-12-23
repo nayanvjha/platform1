@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   agreedPreview,
+  formatInr,
   needsFeeOption,
+  overOptions,
+  QUOTE_WORDS,
+  quoteUnstagedLine,
+  unstagedLine,
   stageAmountsFor,
   stagesOpen,
   FEE_OPTION_REQUIRED,
@@ -17,8 +22,9 @@ const doc = (over: object = {}) =>
       { title: 'Start', amount: m(58), percent: 40, planned_date: '2027-01-04' },
       { title: 'Finish', amount: m(88), percent: 60 },
     ],
+    totals: { total: m(146) },
     ...over,
-  }) as unknown as Pick<QuoteDocument, 'status' | 'fee_options' | 'milestones'>;
+  }) as unknown as Pick<QuoteDocument, 'status' | 'fee_options' | 'milestones' | 'totals'>;
 
 describe('what accepting a quote agrees', () => {
   it('shows percentages, never amounts, until an option is chosen', () => {
@@ -37,6 +43,7 @@ describe('what accepting a quote agrees', () => {
         { title: 'Start', amount: m(36), planned_date: '2027-01-04' },
         { title: 'Finish', amount: m(54) },
       ],
+      over: false,
     });
   });
 
@@ -49,6 +56,35 @@ describe('what accepting a quote agrees', () => {
   it('keeps the quote amounts with no options, or once accepted without one', () => {
     expect(stageAmountsFor(doc({ fee_options: [] }), null)).toEqual(['p58', 'p88']);
     expect(stageAmountsFor(doc({ status: 'accepted' }), null)).toEqual(['p58', 'p88']);
+  });
+
+  it('stays open for an older version nobody answered', () => {
+    expect(stagesOpen(doc({ status: 'superseded' }), null)).toBe(true);
+  });
+
+  it('says what is in no stage, and never scales or caps', () => {
+    const opt = (paise: number) =>
+      doc({
+        fee_options: [{ fee_option_id: 'b', title: 'B', total: m(paise), stages: [m(36), m(54)] }],
+      });
+    expect(quoteUnstagedLine(opt(90), 'b')).toBeNull();
+    expect(quoteUnstagedLine(opt(150_090), 'b')).toBe(
+      `${formatInr(150_000)} is not in any stage yet.`,
+    );
+    expect(quoteUnstagedLine(opt(150_090), null)).toBeNull();
+    expect(quoteUnstagedLine(opt(80), 'b')).toBeNull();
+    expect(agreedPreview(opt(80), 'b')).toMatchObject({ over: true, amount: m(80) });
+    // With no options the quote's own total is what is agreed.
+    expect(quoteUnstagedLine(doc({ fee_options: [], totals: { total: m(1_146) } }), null)).toBe(
+      `${formatInr(1_000)} is not in any stage yet.`,
+    );
+    expect(unstagedLine(100, [])).toBeNull();
+  });
+
+  it('names every option a send was refused for', () => {
+    expect(overOptions({ options: ['A', 2, 'C'] })).toEqual(['A', 'C']);
+    expect(QUOTE_WORDS.stagesOverSend(['A', 'C'])).toContain('"A" and "C"');
+    expect(QUOTE_WORDS.stagesOverSend([])).toContain('a fee option');
   });
 
   it('knows the refusal by its rule name only', () => {

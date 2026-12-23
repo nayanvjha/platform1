@@ -227,6 +227,8 @@ export const StartChecklist = z
     total: Money,
     /** The fee option chosen with the acceptance. */
     option: z.object({ title: z.string(), total: Money }).strict().nullable(),
+    /** What of the agreed amount is in no stage yet; left out when the stages carry it all. */
+    unstaged: Money.optional(),
     people: z
       .array(z.object({ name: z.string(), role: z.enum(['you', 'professional']) }).strict())
       .max(2),

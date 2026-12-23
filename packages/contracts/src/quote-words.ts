@@ -1,3 +1,4 @@
+import { formatInr } from './quotation-engine';
 import { FEE_OPTION_REQUIRED, type Money, type QuoteDocument } from './quotation-studio';
 
 /**
@@ -39,6 +40,16 @@ export const QUOTE_WORDS = Object.freeze({
   milestones: 'Milestones',
   milestonesFor: (option: string) => `Amounts for ${option}`,
   stagesDepend: 'Stage amounts depend on the fee option chosen.',
+  /** Printed on the PDF of a quote that waits for an answer. */
+  amountsDepend: 'Amounts depend on the option you choose',
+  /** Said, never scaled away: the stages carry less than the agreed amount. */
+  unstaged: (amount: string) => `${amount} is not in any stage yet.`,
+  /** To the professional, when the quote is refused at sending. */
+  stagesOverSend: (options: readonly string[]) =>
+    `The milestones come to more than ${options.map((o) => `"${o}"`).join(' and ') || 'a fee option'}. Change the milestones or that option, then send.`,
+  /** To the homeowner, for a quote sent before that was refused. */
+  stagesOverAccept: (option: string) =>
+    `The milestones come to more than "${option}", so it cannot be accepted. Ask for a new version.`,
   toAgree: (amount: string) => `Amount you will agree: ${amount}`,
   milestonesNote: 'Records only. Tatva does not handle this money.',
   terms: 'Terms',
@@ -156,7 +167,17 @@ export function shoppingList(doc: Pick<QuoteDocument, 'rooms'>): ShoppingRow[] {
   );
 }
 
-type StagedQuote = Pick<QuoteDocument, 'status' | 'fee_options' | 'milestones'>;
+type StagedQuote = Pick<QuoteDocument, 'status' | 'fee_options' | 'milestones' | 'totals'>;
+
+/** What of the agreed amount no stage carries yet. 0 with no stages, or when they carry it all. */
+export const unstagedPaise = (agreedPaise: number, stagePaise: readonly number[]): number =>
+  stagePaise.length === 0 ? 0 : Math.max(0, agreedPaise - stagePaise.reduce((a, b) => a + b, 0));
+
+/** The same in words, or null when there is nothing to say. */
+export function unstagedLine(agreedPaise: number, stagePaise: readonly number[]): string | null {
+  const rest = unstagedPaise(agreedPaise, stagePaise);
+  return rest === 0 ? null : QUOTE_WORDS.unstaged(formatInr(rest));
+}
 
 /**
  * What accepting with this option agrees: its total and its stages. The figures are the server's
@@ -170,6 +191,8 @@ export function agreedPreview(
   option: string;
   amount: Money;
   stages: { title: string; amount: Money; planned_date?: string }[];
+  /** The stages come to more than the option: the server refuses to accept or send it. */
+  over: boolean;
 } | null {
   const option = doc.fee_options.find((o) => o.fee_option_id === optionId);
   if (!option || option.stages?.length !== doc.milestones.length) return null;
@@ -182,15 +205,13 @@ export function agreedPreview(
       amount: amounts[i]!,
       ...(m.planned_date ? { planned_date: m.planned_date } : {}),
     })),
+    over: amounts.reduce((a, s) => a + s.paise, 0) > option.total.paise,
   };
 }
 
 /** True while fee options exist and none is chosen: a share of the total has no amount yet. */
 export const stagesOpen = (doc: StagedQuote, optionId: string | null): boolean =>
-  doc.fee_options.length > 0 &&
-  doc.status !== 'accepted' &&
-  doc.status !== 'superseded' &&
-  agreedPreview(doc, optionId) === null;
+  doc.fee_options.length > 0 && doc.status !== 'accepted' && agreedPreview(doc, optionId) === null;
 
 /** What to write beside each stage: its amount, or its percentage while the amount is still open. */
 export function stageAmountsFor(doc: StagedQuote, optionId: string | null): string[] {
@@ -202,6 +223,27 @@ export function stageAmountsFor(doc: StagedQuote, optionId: string | null): stri
       : (agreed?.stages[i]!.amount ?? m.amount).display,
   );
 }
+
+/** The part of the amount that is in no stage, in words. Null while the amount is still open. */
+export function quoteUnstagedLine(doc: StagedQuote, optionId: string | null): string | null {
+  if (stagesOpen(doc, optionId)) return null;
+  const agreed = agreedPreview(doc, optionId);
+  return agreed
+    ? unstagedLine(
+        agreed.amount.paise,
+        agreed.stages.map((s) => s.amount.paise),
+      )
+    : unstagedLine(
+        doc.totals.total.paise,
+        doc.milestones.map((m) => m.amount.paise),
+      );
+}
+
+/** The fee options a send was refused for (`PROJECT_STATE`, `stages_over_option`). */
+export const overOptions = (details: Record<string, unknown>): string[] =>
+  Array.isArray(details.options)
+    ? details.options.filter((o): o is string => typeof o === 'string')
+    : [];
 
 /** Whether the server refused an acceptance because no fee option was chosen. */
 export const needsFeeOption = (details: Record<string, unknown>): boolean =>
