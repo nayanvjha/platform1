@@ -210,6 +210,7 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
           />
         }
       >
+        <ProjectChip projectId={projectId} />
         <Text variant="title1" accessibilityRole="header">
           {NEW_PLAN.detailsTitle}
         </Text>

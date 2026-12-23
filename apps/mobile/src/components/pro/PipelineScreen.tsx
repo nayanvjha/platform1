@@ -143,17 +143,6 @@ export function PipelineScreen() {
           {offline ? (
             <Banner tone="info" title="You are offline. This list may be out of date." />
           ) : null}
-          <View style={styles.group} accessible accessibilityLabel="Your response numbers">
-            <Text variant="label">How you are doing</Text>
-            {metricLines(metrics).map((line) => (
-              <Text key={line} variant="small">
-                {line}
-              </Text>
-            ))}
-            <Text variant="caption" tone="secondary">
-              {metrics.note}
-            </Text>
-          </View>
           {data.reply_due > 0 ? (
             <Banner
               tone="warning"
@@ -204,6 +193,7 @@ export function PipelineScreen() {
                 supporting={[
                   stageLabel(l.stage) + (l.manual ? ' (marked by you)' : ''),
                   requestLine(l),
+                  l.consultation ? `Consultation ${consultationWords(l.consultation)}` : null,
                   l.reply_due ? 'Reply due' : null,
                 ]
                   .filter(Boolean)
@@ -216,6 +206,17 @@ export function PipelineScreen() {
               />
             ))
           )}
+          <View style={styles.group} accessible accessibilityLabel="Your response numbers">
+            <Text variant="label">How you are doing</Text>
+            {metricLines(metrics).map((line) => (
+              <Text key={line} variant="small">
+                {line}
+              </Text>
+            ))}
+            <Text variant="caption" tone="secondary">
+              {metrics.note}
+            </Text>
+          </View>
         </View>
       )}
       <BottomSheet
@@ -223,15 +224,33 @@ export function PipelineScreen() {
         onClose={() => setOpen(null)}
         title={open?.homeowner_first_name ?? 'Lead'}
         footer={
-          <Button
-            label="Open conversation"
-            variant="secondary"
-            onPress={() => {
-              const id = open?.conversation_id;
-              setOpen(null);
-              if (id) router.push(`/messages/${id}`);
-            }}
-          />
+          <View style={styles.group}>
+            {problem ? (
+              <Text
+                variant="small"
+                accessibilityLiveRegion="polite"
+                style={{ color: color.dangerText }}
+              >
+                {problem}
+              </Text>
+            ) : null}
+            <Button
+              label="Save note"
+              variant="secondary"
+              loading={busy}
+              disabled={offline || suspended}
+              onPress={() => void keepNote()}
+            />
+            <Button
+              label="Open conversation"
+              variant="secondary"
+              onPress={() => {
+                const id = open?.conversation_id;
+                setOpen(null);
+                if (id) router.push(`/messages/${id}`);
+              }}
+            />
+          </View>
         }
       >
         {open ? (
@@ -281,22 +300,6 @@ export function PipelineScreen() {
               multiline
               helper="Only you can see this. Clients never do."
             />
-            <Button
-              label="Save note"
-              variant="secondary"
-              loading={busy}
-              disabled={offline || suspended}
-              onPress={() => void keepNote()}
-            />
-            {problem ? (
-              <Text
-                variant="small"
-                accessibilityLiveRegion="polite"
-                style={{ color: color.dangerText }}
-              >
-                {problem}
-              </Text>
-            ) : null}
           </View>
         ) : null}
       </BottomSheet>

@@ -154,7 +154,7 @@ describe('Saved professionals', () => {
     mockRequest.mockResolvedValue({ entries: [], limit: 10, can_edit: true });
     const view = render(<SavedProfessionals showEmpty />);
     await flush();
-    expect(screen.getByText('No saved professionals yet.')).toBeTruthy();
+    expect(screen.getByText(/Nobody saved outside a project/)).toBeTruthy();
     view.unmount();
     mockRequest.mockRejectedValue(new Error('down'));
     render(<SavedProfessionals showEmpty />);
@@ -182,9 +182,36 @@ describe('Add to shortlist', () => {
     fireEvent.press(screen.getByTestId('add-to-shortlist'));
     await flush();
     expect(calls('PUT')).toEqual([path]);
+    // The message names the project and carries its own Undo, because it lies over the button.
+    const [words, action] = mockToast.mock.calls.at(-1) as [
+      string,
+      { label: string; onPress: () => void },
+    ];
+    expect(words).toBe(
+      data.length
+        ? 'Added to the shortlist for Our flat'
+        : 'Saved. Start a project to build a shortlist.',
+    );
+    expect(action.label).toBe('Undo');
+    expect(screen.getByText('View shortlist')).toBeTruthy();
     fireEvent.press(screen.getByTestId('add-to-shortlist'));
     await flush();
     expect(calls('DELETE')).toEqual([path]);
+  });
+
+  it('the Undo in the message takes it off again', async () => {
+    mockRequest.mockImplementation((p) =>
+      Promise.resolve(
+        p === '/me/projects' ? { data: [home] } : { entries: [], limit: 10, can_edit: true },
+      ),
+    );
+    render(<AddToShortlist professionalId={id(9)} own={false} />);
+    fireEvent.press(screen.getByTestId('add-to-shortlist'));
+    await flush();
+    act(() => (mockToast.mock.calls.at(-1) as [string, { onPress: () => void }])[1].onPress());
+    await flush();
+    expect(calls('DELETE')).toEqual([`/home-projects/${id(5)}/shortlist/${id(9)}`]);
+    expect(screen.queryByText('View shortlist')).toBeNull();
   });
 
   it('is not on their own profile, or while the switch is off', () => {

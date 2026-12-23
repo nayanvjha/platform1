@@ -149,18 +149,19 @@ export default function ClaimsScreen() {
     const editable = c?.state !== 'verified' || !meta.multi;
     return (
       <View key={c?.id ?? `${kind}-empty`} style={styles.row} accessible={false}>
-        <View style={styles.rowHead}>
-          <View style={styles.flex}>
-            <Text variant="body">
-              {meta.title}
-              {required.has(kind) ? ' (required for your trade)' : ''}
+        <View>
+          <Text variant="body">
+            {meta.title}
+            {required.has(kind) ? ' (required for your trade)' : ''}
+          </Text>
+          {c ? (
+            <Text variant="small" tone="secondary">
+              {c.value}
             </Text>
-            {c ? (
-              <Text variant="small" tone="secondary">
-                {c.value}
-              </Text>
-            ) : null}
-          </View>
+          ) : null}
+        </View>
+        {/* Under the title, never beside it: "Verified by Tatva on ..." is wide enough to leave the title no room. */}
+        <View style={styles.status} testID={`claim-status-${kind}`}>
           <StatusPill tone={s.tone} icon={ICON[s.tone]} label={s.word} />
         </View>
         {c?.evidence_file_id ? (
@@ -335,9 +336,8 @@ const styles = StyleSheet.create({
     borderColor: color.borderSubtle,
     backgroundColor: color.surfaceCard,
   },
-  rowHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space[12] },
   actions: { flexDirection: 'row' },
-  flex: { flex: 1 },
+  status: { alignItems: 'flex-start' },
   sheet: { gap: space[12] },
   sheetActions: { gap: space[8] },
 });
