@@ -87,7 +87,7 @@ function Body({
   const palette = tab === 'photo' ? found : tab === 'style' ? style : null;
   /** A free place on the page for a row of `n` swatches, small enough to stay inside it. */
   const spot = (n: number) => {
-    const space = spaceAt(sc ?? new Map(), centre);
+    const space = spaceAt(sc ?? new Map<string, scene.SceneElement>(), centre);
     const gaps = SWATCH_GAP * (n - 1);
     const room = space.page ? space.page.w * 0.8 - gaps : Infinity;
     const side = Math.floor(Math.min(SIDE, room / n));

@@ -206,10 +206,12 @@ describe('AddSheet', () => {
       .spyOn(importsApi, 'candidates')
       .mockResolvedValue({ tab: 'boards', data: [cand(1, { file_id: file })] });
     show();
-    const { source } = (await screen.findByTestId(`canvas-thumb-${cand(1).id}`)).props;
+    const { source } = (await screen.findByTestId(`canvas-thumb-${cand(1).id}`)).props as {
+      source: { uri: string; headers: object }[];
+    };
     expect(Array.isArray(source)).toBe(true);
-    expect(source[0].uri).toContain(`/import-candidates/board_item/${cand(1).id}/thumb`);
-    expect(source[0].headers).toEqual({ Authorization: 'Bearer token' });
+    expect(source[0]!.uri).toContain(`/import-candidates/board_item/${cand(1).id}/thumb`);
+    expect(source[0]!.headers).toEqual({ Authorization: 'Bearer token' });
   });
 
   it('moves the added pictures side by side; they stay where they landed if that fails', async () => {
@@ -239,7 +241,9 @@ describe('AddSheet', () => {
       fireEvent.press(screen.getByTestId(`canvas-add-${cand(2).id}`));
       fireEvent.press(screen.getByText(W.addMany(2)));
       await waitFor(() => expect(onAdded).toHaveBeenCalled());
-      return onAdded.mock.calls[0]![0] as { version: number; elements: { id: string }[] }[];
+      return (
+        onAdded.mock.calls as unknown as [{ version: number; elements: { id: string }[] }[]][]
+      )[0]![0];
     };
     ops.mockImplementationOnce((_d, _v, o) =>
       Promise.resolve({

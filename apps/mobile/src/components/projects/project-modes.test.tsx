@@ -605,7 +605,7 @@ describe('HomeProjectScreen mode bar', () => {
       expect(screen.getByLabelText('Budget: Not chosen yet')).toBeTruthy();
     });
 
-    it('says the budget kept from a request when the Brief has none', async () => {
+    it('says the budget kept from a request when the Brief has none', () => {
       show(
         <HubSummary
           detail={detail([PLAN]) as never}
