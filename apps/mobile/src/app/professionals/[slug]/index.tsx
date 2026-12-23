@@ -23,7 +23,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { RequestConsultation } from '@/components/messaging/RequestConsultation';
-import { AddToShortlist } from '@/components/projects/ShortlistActions';
+import { ProfileShortlist } from '@/components/projects/ShortlistActions';
 import { ContactBar, type ContactState } from '@/components/discovery/ContactBar';
 import { monogram, PROFILE, repliesIn, firstName as firstOf } from '@/components/discovery/copy';
 import { FactsSheet } from '@/components/discovery/FactsSheet';
@@ -531,7 +531,7 @@ export default function ProfileScreen() {
                 />
               ) : null}
               <ProfessionalExtras pro={p} />
-              <AddToShortlist
+              <ProfileShortlist
                 professionalId={p.id}
                 own={own}
                 returnTo={`/professionals/${p.slug}`}
