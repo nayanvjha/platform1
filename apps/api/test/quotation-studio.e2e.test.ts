@@ -282,7 +282,11 @@ describe('quotation studio', () => {
     const seen = JobQuoteCompare.parse((await as(client.token).get(compare).expect(200)).body);
     expect(seen.jobs.map((j) => j.total.paise)).toEqual([236_000]);
     expect(seen.rooms).toEqual([
-      { room: 'kitchen', totals: [expect.objectContaining({ paise: 200_000 })] },
+      {
+        room: 'kitchen',
+        totals: [expect.objectContaining({ paise: 200_000 })],
+        differences: [null],
+      },
     ]);
     await h.db.sql`UPDATE users SET active_role = 'homeowner' WHERE id = ${other.userId}`;
     await as(other.token).get(compare).expect(404);
@@ -517,7 +521,11 @@ describe('quotation studio', () => {
         .expect(200);
       const plain = QuoteDocument.parse((await put(120_000).expect(200)).body);
       expect(plain.milestones).toEqual([
-        { title: 'Half', amount: expect.objectContaining({ paise: 45_000 }) as unknown },
+        {
+          title: 'Half',
+          planned_date: later(5),
+          amount: expect.objectContaining({ paise: 45_000 }) as unknown,
+        },
       ]);
     });
   });

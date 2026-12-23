@@ -81,7 +81,9 @@ function evidenceOf(req: HomeRequirements | null, field: RequirementField): Brai
 }
 
 /** "Budget and constraints": the brief values that bound the design, then accepted estimates. */
-function constraintsOf(input: BrainInput): BrainFact[] {
+export function constraintsOf(
+  input: Pick<BrainInput, 'requirements' | 'brief' | 'jobs'>,
+): BrainFact[] {
   const out: BrainFact[] = [];
   const req = input.requirements;
   const brief = input.brief;

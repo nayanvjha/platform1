@@ -14,6 +14,7 @@ import {
 } from '@tatva/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
+import { optionTooSmall } from '../project-record/project-milestones.store';
 
 /**
  * INT-04: the pricing side of the job estimate. Plain functions over one transaction, so the
@@ -127,6 +128,7 @@ export interface StoredLine {
   room: string | null;
   label: string;
   description: string | null;
+  kind: 'item' | 'labour' | 'material' | 'service' | 'other';
   unit: string;
   quantity: string;
   rate_paise: string;
@@ -143,7 +145,7 @@ export interface StoredLine {
 export const storedLines = (run: Runner, projectId: string, version: number) =>
   rowsOf<StoredLine>(
     run,
-    sql`SELECT line_key, room, label, description, unit, quantity, rate_paise, amount_paise,
+    sql`SELECT line_key, room, kind, label, description, unit, quantity, rate_paise, amount_paise,
                pricing_method, length, width, discount, discount_paise, tax_treatment,
                tax_rate_percent
           FROM project_estimate_lines
@@ -211,6 +213,9 @@ export async function stampPricedSend(
   const { issues } = priceStored(header, await storedLines(run, projectId, version));
   // PROJECT_STATE: installed apps read an unknown incomplete reason as "empty".
   if (issues.length > 0) throw new ApiError('PROJECT_STATE', { reason: 'pricing', issues });
+  const tooSmall = await optionTooSmall(run, projectId, version);
+  if (tooSmall !== null)
+    throw new ApiError('PROJECT_STATE', { reason: 'stages_over_option', option: tooSmall });
   const today = todayIst();
   const fy = financialYear(today);
   const [counter] = await rowsOf<{ last_seq: number }>(
@@ -263,20 +268,23 @@ export async function recordAcceptedFee(
   version: number,
   optionKey: string,
   userId: string,
-): Promise<void> {
-  const written = await rowsOf(
+): Promise<number> {
+  const written = await rowsOf<{ total_paise: string }>(
     run,
     sql`INSERT INTO project_estimate_fee_choices (project_id, version, option_key, by_user_id, kind)
         SELECT project_id, version, option_key, ${userId}, 'accepted'
           FROM project_estimate_fee_options
          WHERE project_id = ${projectId} AND version = ${version} AND option_key = ${optionKey}
-        RETURNING id`,
+        RETURNING id, (SELECT o.total_paise FROM project_estimate_fee_options o
+                        WHERE o.project_id = ${projectId} AND o.version = ${version}
+                          AND o.option_key = ${optionKey}) AS total_paise`,
   );
   if (written.length === 0) {
     throw new ApiError('VALIDATION_FAILED', {
       issues: [{ path: '$.fee_option_id', rule: 'unknown_fee_option' }],
     });
   }
+  return Number(written[0]!.total_paise);
 }
 
 /** A new draft made from a priced version keeps its pricing, never its number or validity. */

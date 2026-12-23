@@ -32,6 +32,7 @@ import {
   type QuoteProfile,
   type QuoteShareCreated,
   type QuoteShareList,
+  type ProQuoteList,
   type RateLibrary,
   type RateNodeCreated,
 } from '@tatva/contracts';
@@ -85,6 +86,14 @@ export class QuotationStudioController {
     @Body(new ZodPipe(QuoteProfilePut)) body: QuoteProfilePut,
   ): Promise<QuoteProfile> {
     return this.library.putProfile(actor, body);
+  }
+
+  /** INT-05 FR-5: the professional's own quotes, newest first. */
+  @Get('pro/quotes')
+  @WebSession()
+  @Access(PROFESSIONAL)
+  myQuotes(@CurrentUser() actor: UserActor): Promise<ProQuoteList> {
+    return this.quotes.myQuotes(actor);
   }
 
   @Get('pro/rate-library')

@@ -1,6 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
+  type DeclineEstimateBody,
   computeTotals,
   diffEstimates,
   estimateLineAmount,
@@ -50,6 +52,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { ApprovalsService } from '../projects/approvals.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
 import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
@@ -93,6 +96,7 @@ import {
 } from '../quotation-studio/priced';
 import {
   applyAcceptedMilestones,
+  applyOptionAmounts,
   assertSendable,
   copyMilestones,
   resolveDraftMilestones,
@@ -1566,6 +1570,64 @@ export class ProjectRecordService {
   }
 
   /**
+   * INT-06 FR-1 (QX-4): the same person accepting the same version again (a double tap, a retry
+   * after a lost answer) reads the job as it is and nothing is written twice. Choosing another fee
+   * option after accepting is a different answer, and is refused.
+   */
+  private async acceptedAlready(
+    tx: Tx,
+    actor: UserActor,
+    id: string,
+    version: number,
+    body: AcceptEstimateBody,
+  ): Promise<Project | null> {
+    const { row } = await this.project(tx, actor, id, { seat: 'homeowner', lock: true });
+    if (row.accepted_estimate_version === null || Number(row.accepted_estimate_version) !== version)
+      return null;
+    const [e] = (await tx.execute(sql`
+      SELECT total_paise, decided_by_user_id,
+             (SELECT c.option_key FROM project_estimate_fee_choices c
+               WHERE c.project_id = ${row.id} AND c.version = ${version} AND c.kind = 'accepted'
+               ORDER BY c.at DESC LIMIT 1) AS option_key
+        FROM project_estimates
+       WHERE project_id = ${row.id} AND version = ${version} AND status = 'accepted'`)) as unknown as {
+      total_paise: string;
+      decided_by_user_id: string;
+      option_key: string | null;
+    }[];
+    if (
+      !e ||
+      body.version !== version ||
+      Number(e.total_paise) !== body.total_paise ||
+      e.decided_by_user_id !== actor.userId
+    )
+      return null;
+    if ((body.fee_option_id ?? null) !== e.option_key) throw state('already_accepted');
+    return this.started(tx, await this.view(tx, row, actor.userId), version);
+  }
+
+  /** `job_started` goes only to a client that says it reads it: a job is parsed strictly. */
+  private async started(tx: Tx, project: Project, version: number): Promise<Project> {
+    if (!clientHasFeature(CLIENT_FEATURE.jobStarted)) return project;
+    const [r] = (await tx.execute(sql`
+      SELECT (SELECT count(*) FROM project_milestones
+               WHERE project_id = ${project.id} AND status <> 'withdrawn')::int AS milestones,
+             (SELECT c.option_key FROM project_estimate_fee_choices c
+               WHERE c.project_id = ${project.id} AND c.version = ${version} AND c.kind = 'accepted'
+               ORDER BY c.at DESC LIMIT 1) AS option_key`)) as unknown as {
+      milestones: number;
+      option_key: string | null;
+    }[];
+    return {
+      ...project,
+      job_started: {
+        milestones: r!.milestones,
+        ...(r!.option_key ? { chosen_option: r!.option_key } : {}),
+      },
+    };
+  }
+
+  /**
    * A job started from a chat has no home project, so it never shows on the homeowner's project
    * page. When they accept it, it joins the one home of theirs whose plan or board they shared in
    * that chat (`project_job_home_candidates`, 0091: the rule the worker's backfill and the console
@@ -1598,6 +1660,10 @@ export class ProjectRecordService {
     const me = actor.userId;
     const studio = await this.flags.isOn('quotation_studio');
     return this.db.db.transaction(async (tx) => {
+      if (studio) {
+        const again = await this.acceptedAlready(tx, actor, id, version, body);
+        if (again) return again;
+      }
       const { row, e } = await this.answerable(tx, actor, id, version, body, true);
       await assertNotExpired(tx, row.id, version);
       const change = row.accepted_estimate_version !== null;
@@ -1612,9 +1678,10 @@ export class ProjectRecordService {
         UPDATE projects SET status = 'active', accepted_estimate_version = ${version}, accepted_at = now()
          WHERE id = ${row.id}`);
       if (!change) await this.linkSharedHome(tx, row.id, me);
+      let optionTotal: number | null = null;
       if (body.fee_option_id !== undefined) {
         if (!studio) throw new ApiError('NOT_FOUND');
-        await recordAcceptedFee(tx, row.id, version, body.fee_option_id, me);
+        optionTotal = await recordAcceptedFee(tx, row.id, version, body.fee_option_id, me);
       }
       await this.recordEstimate(tx, row, me, version, Number(e.total_paise), 'approved');
       // W4.04: the accepted version's milestones become the agreed timeline, in this transaction.
@@ -1626,6 +1693,8 @@ export class ProjectRecordService {
         e.change_reason,
         row.accepted_estimate_version === null ? null : Number(row.accepted_estimate_version),
       );
+      // INT-06 FR-1: percentage stages follow the chosen option's total.
+      if (optionTotal !== null) await applyOptionAmounts(tx, row.id, version, optionTotal);
       const eventId = await this.card(
         tx,
         row,
@@ -1647,7 +1716,7 @@ export class ProjectRecordService {
         project_id: row.id,
         version,
       });
-      return this.view(tx, row, me);
+      return this.started(tx, await this.view(tx, row, me), version);
     });
   }
 
@@ -1655,14 +1724,20 @@ export class ProjectRecordService {
     actor: UserActor,
     id: string,
     version: number,
-    body: { version: number; total_paise: number },
+    body: DeclineEstimateBody,
   ): Promise<Project> {
     await this.assertOn();
     const me = actor.userId;
+    const studio = await this.flags.isOn('quotation_studio');
     return this.db.db.transaction(async (tx) => {
       const { row, e } = await this.answerable(tx, actor, id, version, body);
+      if (body.reason !== undefined) {
+        if (!studio) throw new ApiError('NOT_FOUND');
+        if (screenText(body.reason) !== null) throw new ApiError('BLOCKED_TEXT');
+      }
       await tx.execute(sql`
-        UPDATE project_estimates SET status = 'declined', decided_at = now(), decided_by_user_id = ${me}
+        UPDATE project_estimates SET status = 'declined', decided_at = now(),
+               decided_by_user_id = ${me}, decline_reason = ${body.reason ?? null}
          WHERE project_id = ${row.id} AND version = ${version}`);
       await this.recordEstimate(tx, row, me, version, Number(e.total_paise), 'rejected');
       await this.touch(tx, row.id);

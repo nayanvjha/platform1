@@ -7,7 +7,7 @@ import {
   type PricedMilestone,
 } from '@tatva/contracts';
 import { screenText } from '@tatva/core';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import type { Runner } from '../conversations/conversation-views';
@@ -98,6 +98,81 @@ export async function writePricedMilestones(
 }
 
 /**
+ * INT-06 AC-2: what each stage comes to when the job is agreed at `totalPaise` (the chosen fee
+ * option's own total). A percentage follows the total; an amount typed as a figure stays.
+ */
+export function stageAmounts(
+  stages: readonly { basis: string | null; percent: string | null; amount_paise: string | null }[],
+  totalPaise: number,
+) {
+  return resolveMilestones(
+    stages.map((m) =>
+      m.basis === 'percent'
+        ? { basis: 'percent' as const, percent: Number(m.percent) }
+        : { basis: 'fixed' as const, amount_paise: Number(m.amount_paise) },
+    ),
+    totalPaise,
+  );
+}
+
+/** Any open transaction, whichever module opened it. */
+type AnyRunner = { execute(query: SQL): PromiseLike<unknown> };
+
+const storedStages = async (tx: AnyRunner, projectId: string, version: number) =>
+  (await tx.execute(sql`
+    SELECT milestone_key, basis, percent, agreed_amount_paise AS amount_paise
+      FROM project_estimate_milestones
+     WHERE project_id = ${projectId} AND version = ${version} AND agreed_amount_paise IS NOT NULL
+     ORDER BY seq`)) as {
+    milestone_key: string;
+    basis: string | null;
+    percent: string | null;
+    amount_paise: string;
+  }[];
+
+/** At send: every fee option must be able to carry the stages, or the client could not accept it. */
+export async function optionTooSmall(
+  tx: AnyRunner,
+  projectId: string,
+  version: number,
+): Promise<string | null> {
+  const stages = await storedStages(tx, projectId, version);
+  if (stages.length === 0) return null;
+  const options = (await tx.execute(sql`
+    SELECT title, total_paise FROM project_estimate_fee_options
+     WHERE project_id = ${projectId} AND version = ${version} ORDER BY seq`)) as {
+    title: string;
+    total_paise: string;
+  }[];
+  return (
+    options.find((o) =>
+      stageAmounts(stages, Number(o.total_paise)).issues.includes('sum_over_payable'),
+    )?.title ?? null
+  );
+}
+
+/**
+ * INT-06 FR-1: the agreed stages take the chosen option's amounts, in the acceptance transaction.
+ * The sent version keeps its own rows (they are frozen); a confirmed stage keeps its amount.
+ */
+export async function applyOptionAmounts(
+  tx: AnyRunner,
+  projectId: string,
+  version: number,
+  optionTotalPaise: number,
+): Promise<void> {
+  const stages = await storedStages(tx, projectId, version);
+  if (stages.length === 0) return;
+  const { amounts_paise } = stageAmounts(stages, optionTotalPaise);
+  const records = stages.map((m, i) => ({ key: m.milestone_key, paise: amounts_paise[i]! }));
+  await tx.execute(sql`
+    UPDATE project_milestones m SET agreed_amount_paise = x.paise
+      FROM jsonb_to_recordset(${JSON.stringify(records)}::jsonb) AS x(key uuid, paise bigint)
+     WHERE m.project_id = ${projectId} AND m.milestone_key = x.key
+       AND m.estimate_version = ${version} AND m.status NOT IN ('confirmed', 'withdrawn')`);
+}
+
+/**
  * Percentage stages of a draft follow its total whenever that changes. Amounts typed as a figure
  * stay as they are, and a sent version is never touched. A schedule that no longer fits is reported
  * at send (`assertSendable`).
@@ -148,7 +223,8 @@ export async function copyMilestones(tx: Tx, projectId: string, from: number, to
     INSERT INTO project_estimate_milestones (project_id, version, seq, milestone_key, title, planned_date,
                                              agreed_condition, agreed_amount_paise, basis, percent)
     SELECT e.project_id, ${to}, e.seq, e.milestone_key, e.title, coalesce(m.due_date, e.planned_date),
-           e.agreed_condition, e.agreed_amount_paise,
+           e.agreed_condition,
+           CASE WHEN m.status = 'confirmed' THEN m.agreed_amount_paise ELSE e.agreed_amount_paise END,
            CASE WHEN m.status = 'confirmed' AND e.basis = 'percent' THEN 'fixed' ELSE e.basis END,
            CASE WHEN m.status = 'confirmed' THEN NULL ELSE e.percent END
       FROM project_estimate_milestones e

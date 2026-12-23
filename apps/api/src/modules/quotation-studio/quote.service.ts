@@ -5,6 +5,7 @@ import {
   PRICING_ISSUE_TEXT,
   priceFeeOption,
   priceQuotation,
+  quoteDifference,
   stateCodeFromGstin,
   type AddLibraryItemsBody,
   type FeeOptionsPut,
@@ -13,6 +14,7 @@ import {
   type PricedDraftLine,
   type QuotationPricing,
   type JobQuoteCompare,
+  type ProQuoteList,
   type QuoteDocument,
   type QuoteIndicated,
   type QuoteShare,
@@ -24,7 +26,7 @@ import {
   type EstimateExport,
   type EstimateExportData,
 } from '@tatva/contracts';
-import { screenText } from '@tatva/core';
+import { isVerifiedNow, screenText } from '@tatva/core';
 import { blockedBetweenSql, type DbHandle } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import type { Queue } from 'bullmq';
@@ -34,6 +36,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
 import {
   resolveDraftMilestones,
+  stageAmounts,
   writePricedMilestones,
 } from '../project-record/project-milestones.store';
 import { DAY_S, ProjectRecordService } from '../project-record/project-record.service';
@@ -96,6 +99,7 @@ interface VersionRow {
   business_snapshot: Snapshot | null;
   professional_name: string;
   professional_removed: boolean | null;
+  verification_status: string | null;
 }
 
 /**
@@ -430,7 +434,8 @@ export class QuoteService {
                  (e.sent_at AT TIME ZONE 'Asia/Kolkata')::date::text AS sent_on,
                  e.valid_until::text AS valid_until, e.business_snapshot,
                  coalesce(p.professional_name, pr.display_name, '') AS professional_name,
-                 pr.deleted_at IS NOT NULL AS professional_removed
+                 pr.deleted_at IS NOT NULL AS professional_removed,
+                 pr.verification_status::text AS verification_status
             FROM project_estimates e
             JOIN projects p ON p.id = e.project_id
             LEFT JOIN professionals pr ON pr.id = p.professional_id
@@ -466,11 +471,22 @@ export class QuoteService {
     const milestones = await this.rows<{
       title: string;
       amount_paise: string | null;
+      basis: string | null;
       percent: string | null;
+      planned_date: string;
     }>(
       run,
-      sql`SELECT title, agreed_amount_paise AS amount_paise, percent FROM project_estimate_milestones
+      sql`SELECT title, agreed_amount_paise AS amount_paise, basis, percent,
+                 planned_date::text AS planned_date
+            FROM project_estimate_milestones
            WHERE project_id = ${projectId} AND version = ${version} ORDER BY seq`,
+    );
+    const paid = milestones.filter((m) => m.amount_paise !== null);
+    const [chosen] = await this.rows<{ option_key: string }>(
+      run,
+      sql`SELECT option_key FROM project_estimate_fee_choices
+           WHERE project_id = ${projectId} AND version = ${version} AND kind = 'accepted'
+           ORDER BY at DESC LIMIT 1`,
     );
     const net = (l: StoredLine) =>
       share.get(l.line_key)?.net_paise ?? Number(l.amount_paise) - Number(l.discount_paise);
@@ -497,12 +513,14 @@ export class QuoteService {
         !business && v.status !== 'draft' && v.pricing_version !== null && v.professional_removed
           ? 'Business details removed'
           : null,
+      professional_verified: !v.professional_removed && isVerifiedNow(v.verification_status),
       rooms: roomNames.map((room) => {
         const own = lines.filter((l) => l.room === room);
         return {
           room,
           lines: own.map((l) => ({
             line_id: l.line_key,
+            kind: l.kind,
             label: l.label,
             description: l.description,
             unit: l.unit,
@@ -542,14 +560,15 @@ export class QuoteService {
         fee: money(f.fee_paise),
         tax: money(f.tax_paise),
         total: money(f.total_paise),
+        stages: stageAmounts(paid, Number(f.total_paise)).amounts_paise.map(money),
       })),
-      milestones: milestones
-        .filter((m) => m.amount_paise !== null)
-        .map((m) => ({
-          title: m.title,
-          amount: money(m.amount_paise!),
-          ...(m.percent === null ? {} : { percent: Number(m.percent) }),
-        })),
+      chosen_fee_option_id: chosen?.option_key ?? null,
+      milestones: paid.map((m) => ({
+        title: m.title,
+        amount: money(m.amount_paise!),
+        planned_date: m.planned_date,
+        ...(m.percent === null ? {} : { percent: Number(m.percent) }),
+      })),
       amount_in_words: amountInWords(Number(v.total_paise)),
       payment_terms: v.payment_terms,
       terms: business?.terms ?? '',
@@ -795,6 +814,74 @@ export class QuoteService {
     });
   }
 
+  // -- the professional's list ----------------------------------------------------------------
+
+  /** INT-05 FR-5: the newest quote of each of the caller's own jobs. Priced versions only. */
+  async myQuotes(actor: UserActor): Promise<ProQuoteList> {
+    await this.assertOn();
+    const today = todayIst();
+    const rows = await this.rows<{
+      job_id: string;
+      job_title: string;
+      client_name: string;
+      version: number;
+      quote_number: string | null;
+      status: QuoteDocument['status'];
+      total_paise: string;
+      valid_until: string | null;
+      view_count: number;
+      last_viewed_at: string | Date | null;
+      indicated_option: string | null;
+      decline_reason: string | null;
+    }>(
+      this.db.db,
+      sql`SELECT p.id AS job_id, p.title AS job_title,
+                 CASE WHEN hu.deleted_at IS NULL
+                   THEN coalesce(split_part(nullif(btrim(hu.name), ''), ' ', 1), 'Client')
+                   ELSE 'Former member' END AS client_name,
+                 e.version, e.quote_number, e.status, e.total_paise,
+                 e.valid_until::text AS valid_until, e.decline_reason,
+                 coalesce(s.views, 0)::int AS view_count, s.last_viewed_at,
+                 (SELECT o.title FROM project_estimate_fee_choices c
+                    JOIN project_estimate_fee_options o
+                      ON o.project_id = c.project_id AND o.version = c.version
+                     AND o.option_key = c.option_key
+                   WHERE c.project_id = p.id AND c.version = e.version AND c.kind = 'indicated'
+                   ORDER BY c.at DESC LIMIT 1) AS indicated_option
+            FROM projects p
+            JOIN professionals pr ON pr.id = p.professional_id AND pr.user_id = ${actor.userId}
+            JOIN users hu ON hu.id = p.homeowner_user_id
+            JOIN LATERAL (SELECT * FROM project_estimates x
+                           WHERE x.project_id = p.id AND x.pricing_version IS NOT NULL
+                           ORDER BY x.version DESC LIMIT 1) e ON true
+            LEFT JOIN LATERAL (SELECT sum(view_count) AS views, max(last_viewed_at) AS last_viewed_at
+                                 FROM project_estimate_shares sh
+                                WHERE sh.project_id = p.id AND sh.version = e.version) s ON true
+           ORDER BY e.updated_at DESC, p.id LIMIT 100`,
+    );
+    return {
+      items: rows.map((r) => ({
+        job_id: r.job_id,
+        job_title: r.job_title,
+        client_name: r.client_name,
+        version: r.version,
+        quote_number: r.quote_number,
+        status:
+          r.status === 'sent' && r.valid_until !== null && r.valid_until < today
+            ? 'expired'
+            : r.status === 'withdrawn'
+              ? 'superseded'
+              : r.status,
+        total: money(r.total_paise),
+        valid_until: r.valid_until,
+        view_count: r.view_count,
+        last_viewed_at: r.last_viewed_at === null ? null : iso(r.last_viewed_at),
+        indicated_option: r.indicated_option,
+        decline_reason: r.decline_reason,
+      })),
+    };
+  }
+
   // -- comparison -----------------------------------------------------------------------------
 
   /** FR-11: the homeowner's own jobs in one home project, each at its latest sent version. */
@@ -828,6 +915,8 @@ export class QuoteService {
         tax: doc.totals.tax,
         total: doc.totals.total,
         fee_options: doc.fee_options.map((f) => ({ title: f.title, total: f.total })),
+        difference:
+          jobs.length === 0 ? null : quoteDifference(doc.totals.total.paise, jobs[0]!.total.paise),
       });
       // Room names are matched ignoring case and surrounding space.
       const byName = new Map<string | null, JobQuoteCompare['jobs'][number]['total']>();
@@ -840,7 +929,17 @@ export class QuoteService {
     const names = [...new Set(rooms.flatMap((m) => [...m.keys()]))];
     return {
       jobs,
-      rooms: names.map((room) => ({ room, totals: rooms.map((m) => m.get(room) ?? null) })),
+      rooms: names.map((room) => {
+        const totals = rooms.map((m) => m.get(room) ?? null);
+        const first = totals[0] ?? null;
+        return {
+          room,
+          totals,
+          differences: totals.map((t, i) =>
+            i === 0 || !t || !first ? null : quoteDifference(t.paise, first.paise),
+          ),
+        };
+      }),
     };
   }
 }
