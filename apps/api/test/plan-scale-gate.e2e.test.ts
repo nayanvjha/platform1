@@ -1,5 +1,10 @@
 import { SpatialCaptureRecord } from '@tatva/contracts';
-import { applyPlanCommand, calibrationFromReference, createBlankPlan } from '@tatva/design';
+import {
+  applyPlanCommand,
+  BOQ_NOT_SCALED_REASON,
+  calibrationFromReference,
+  createBlankPlan,
+} from '@tatva/design';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
@@ -13,6 +18,7 @@ import { bearer, memberFactory } from './member';
  */
 let h: Harness;
 let token: string;
+let member: ReturnType<typeof memberFactory>;
 let studioBefore: unknown;
 const server = () => h.app.getHttpServer();
 const setting = (key: string, value: unknown) =>
@@ -68,7 +74,8 @@ beforeAll(async () => {
     SELECT value FROM settings WHERE key = 'features.plan_studio'`;
   studioBefore = row?.value ?? { enabled: false };
   await setting('features.plan_studio', { enabled: true });
-  token = (await memberFactory(h, '92300')('TEST Scale', 'homeowner')).token;
+  member = memberFactory(h, '92300');
+  token = (await member('TEST Scale', 'homeowner')).token;
 });
 
 afterAll(async () => {
@@ -110,5 +117,72 @@ describe('PS-02 scale gate on spatial capture', () => {
     const [row] = await h.db.sql<{ state: { scaleSet: boolean } }[]>`
       SELECT state FROM spatial_captures WHERE plan_id = ${id}`;
     expect(row!.state.scaleSet).toBe(true);
+  });
+
+  it('AC-1: 20 of 20 traced plans answer scaleSet false, each with a ticked box', async () => {
+    await flags(true);
+    // A member may keep 20 plans, so this one starts empty.
+    token = (await member('TEST Twenty', 'homeowner')).token;
+    for (let i = 0; i < 20; i++) {
+      const id = await plan(
+        applyPlanCommand(uploaded(), {
+          type: 'add_rect_room',
+          x_mm: 0,
+          y_mm: 0,
+          w_mm: 2_500 + i * 130,
+          h_mm: 3_000,
+          name: 'Room',
+          room_type: 'living',
+        }),
+      );
+      expect(SpatialCaptureRecord.parse((await put(id).expect(200)).body).state.scaleSet).toBe(
+        false,
+      );
+    }
+  });
+});
+
+describe('PS-02 (FR-5): the server lists of a plan never scaled', () => {
+  const room = (p: ReturnType<typeof uploaded>) =>
+    applyPlanCommand(p, {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 4_000,
+      h_mm: 3_000,
+      name: 'Living',
+      room_type: 'living',
+    });
+  const read = async (id: string, path: string) => {
+    const res = await request(server()).get(`/api/v1/plans/${id}/${path}`).set(bearer(token));
+    expect(res.status, path).toBe(200);
+    return res;
+  };
+
+  it('gate on: no quantity by room, by material, in the CSV or the finish schedule', async () => {
+    await flags(true);
+    token = (await member('TEST Lists', 'homeowner')).token;
+    const id = await plan(room(uploaded()));
+    expect((await read(id, 'boq')).body.rooms[0]).toMatchObject({
+      status: 'failed',
+      reason: BOQ_NOT_SCALED_REASON,
+      lines: [],
+    });
+    expect(JSON.stringify((await read(id, 'boq?group=material')).body)).toContain(
+      BOQ_NOT_SCALED_REASON,
+    );
+    const csv = (await read(id, 'boq.csv')).text;
+    expect(csv).not.toMatch(/,12(\.0+)?,/);
+    const schedule = JSON.stringify((await read(id, 'versions/1/finish-schedule')).body);
+    expect(schedule).toContain(BOQ_NOT_SCALED_REASON);
+  });
+
+  it('gate off, or once scaled: the quantities are there', async () => {
+    await flags(false);
+    const off = await plan(room(uploaded()));
+    expect((await read(off, 'boq')).body.rooms[0].status).toBe('measured');
+    await flags(true);
+    const on = await plan(room(calibrated()));
+    expect((await read(on, 'boq')).body.rooms[0].status).toBe('measured');
   });
 });

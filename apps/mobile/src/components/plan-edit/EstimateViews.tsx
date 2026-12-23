@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FilterChip } from '@/components/Display';
 import { Text } from '@/components/Text';
+import { featureOn, useFeatures } from '@/lib/features';
 import { color, size, space } from '@/theme';
 import { PLAN_EDIT } from './copy';
 
@@ -82,11 +83,15 @@ export function RoomQuantities({ boq, version }: { boq: PlanBoq; version: number
  * (`materialBoq`): one line per finish and surface, with the rooms it comes from. Quantities only.
  */
 export function MaterialQuantities({ plan }: { plan: PlanScene }) {
-  const boq = useMemo(() => materialBoq(plan, { generated_at: NOT_SHOWN_TIME }), [plan]);
+  const scaleGate = featureOn(useFeatures(), 'mvx_plan_scale_gate');
+  const boq = useMemo(
+    () => materialBoq(plan, { generated_at: NOT_SHOWN_TIME, scaleGate }),
+    [plan, scaleGate],
+  );
   if (boq.lines.length === 0)
     return (
       <Text variant="small" tone="secondary">
-        {PLAN_EDIT.materialEmpty}
+        {boq.not_measured[0]?.reason ?? PLAN_EDIT.materialEmpty}
       </Text>
     );
   return (

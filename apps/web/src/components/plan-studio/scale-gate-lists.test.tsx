@@ -15,7 +15,7 @@ import { compareRows } from './editor3d/ComparePanel';
 import { roomScheduleOf } from './editor3d/materials';
 import { measureWords } from './editor3d/measure3d';
 import { ElevationsPanel } from './ElevationsPanel';
-import { shownUnits } from './format';
+import { calibReadout, shownUnits } from './format';
 import { ScaleGateFlag } from './furniture-flag';
 import { packSummary } from './pack/summary';
 import { thingHeading } from './selected-actions';
@@ -110,5 +110,14 @@ describe('an unscaled plan in the web lists (PS-02)', () => {
       NOT_SCALED_WORDS,
     );
     expect(rooms(packSummary(input as never))[0]!.text).toMatch(SIZE);
+  });
+});
+
+describe('PS-02: the "Set the scale" read-out', () => {
+  it('says the picked pixels and the typed millimetres, in any unit', () => {
+    expect(calibReadout(412.3, '3000')).toBe('You picked 412 px, you typed 3,000 mm.');
+    expect(calibReadout(412, '3.6 m')).toBe('You picked 412 px, you typed 3,600 mm.');
+    expect(calibReadout(412, '10 ft')).toBe('You picked 412 px, you typed 3,048 mm.');
+    expect(calibReadout(412, 'long')).toContain('Type the real length');
   });
 });

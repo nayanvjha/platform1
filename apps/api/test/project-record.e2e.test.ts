@@ -19,7 +19,7 @@ import {
   type PlanScene,
 } from '@tatva/contracts';
 import request from 'supertest';
-import { applyPlanCommands, createBlankPlan } from '@tatva/design';
+import { applyPlanCommands, BOQ_NOT_SCALED_REASON, createBlankPlan } from '@tatva/design';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotificationService } from '../src/modules/notifications/notification.service';
 import { CONV, conversationKit, errorOf } from './conversations';
@@ -1339,11 +1339,26 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
     call('post', `/projects/${id}/estimates/draft/fill-from-plan`, token, body);
 
   /** A measured 4 by 3 m living room plan in a home project linked to a new job. */
-  async function linked(): Promise<{ id: string; planId: string }> {
+  async function linked(picture = false): Promise<{ id: string; planId: string }> {
     await setting('features.plan_studio', { enabled: true });
     await setting('features.estimate_fill_from_plan', { enabled: true });
     const p = await newProject();
     const scene = applyPlanCommands(createBlankPlan('Fill flat'), [
+      ...(picture
+        ? [
+            {
+              type: 'set_underlay' as const,
+              underlay: {
+                file_name: 'TEST-plan.png',
+                width_px: 1_000,
+                height_px: 800,
+                mm_per_px: 10,
+                calibrated: false,
+                opacity: 0.5,
+              },
+            },
+          ]
+        : []),
       {
         type: 'add_rect_room',
         x_mm: 0,
@@ -1428,6 +1443,57 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
     const [n] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM project_estimate_lines WHERE project_id = ${id}`;
     expect(n!.n).toBe(298);
+  });
+
+  it('PS-02: a plan never scaled cannot fill a quote; scaled, or with the gate off, it can', async () => {
+    const startedAt = new Date().toISOString();
+    const { id, planId } = await linked(true);
+    const gate = (on: boolean) =>
+      setting('features.flags', {
+        overrides: { spatial_capture: true, mvx_plan_scale_gate: on },
+      });
+    const [flagsBefore] = await h.db.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.flags'`;
+    try {
+      await gate(true);
+      const refused = err(await fillPlan(id).expect(409));
+      expect(refused).toMatchObject({
+        code: 'INVALID_STATE',
+        details: { reason: 'plan_not_scaled' },
+      });
+      const [n] = await h.db.sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM project_estimate_lines
+         WHERE project_id = ${id} AND source_ref IS NOT NULL`;
+      expect(n!.n).toBe(0);
+      const boq = (await call('get', `/plans/${planId}/boq`, ho.token).expect(200)).body as {
+        rooms: { status: string; reason: string | null; lines: unknown[] }[];
+      };
+      expect(boq.rooms[0]).toMatchObject({ status: 'failed', lines: [] });
+      expect(boq.rooms[0]!.reason).toBe(BOQ_NOT_SCALED_REASON);
+
+      const plan = PlanDetail.parse((await call('get', `/plans/${planId}`, ho.token)).body);
+      const scaled = applyPlanCommands(plan.scene as PlanScene, [
+        { type: 'calibrate_underlay', factor: 1.1 },
+      ]);
+      await call('put', `/plans/${planId}`, ho.token, {
+        scene: scaled,
+        base_version: plan.current_version,
+      }).expect(200);
+      expect(FillFromPlanResult.parse((await fillPlan(id).expect(200)).body).added).toBeGreaterThan(
+        0,
+      );
+
+      await gate(false);
+      const off = await linked(true);
+      expect(
+        FillFromPlanResult.parse((await fillPlan(off.id).expect(200)).body).added,
+      ).toBeGreaterThan(0);
+    } finally {
+      await setting('features.flags', flagsBefore?.value ?? { overrides: {} });
+      // A member keeps at most 20 plans: hand these two back for the tests that follow.
+      await h.db.sql`UPDATE home_plans SET deleted_at = now()
+        WHERE owner_user_id = ${ho.userId} AND created_at >= ${startedAt}::timestamptz`;
+    }
   });
 
   it('AC-04: the homeowner cannot fill', async () => {

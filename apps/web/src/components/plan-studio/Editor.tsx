@@ -135,7 +135,15 @@ import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
 import { ExportDialog } from './ExportDialog';
 import { GetDrawingsDialog } from './GetDrawingsDialog';
-import { len, lenBoth, STEP_LABEL, type Units, shownUnits } from './format';
+import {
+  CALIB_BASIS,
+  calibReadout,
+  len,
+  lenBoth,
+  shownUnits,
+  STEP_LABEL,
+  type Units,
+} from './format';
 import { TapeExtrasLines } from './TapeExtrasLines';
 import { Inspector } from './Inspector';
 import { LevelBar } from './LevelBar';
@@ -1388,6 +1396,11 @@ export function Editor({
     openLibrary,
   ]);
 
+  /** PS-02: how far apart the two picked points are on the picture itself. */
+  const calibPx =
+    calib && underlay
+      ? Math.hypot(calib.b.x - calib.a.x, calib.b.y - calib.a.y) / underlay.mm_per_px
+      : 0;
   const applyCalibration = () => {
     if (!calib || !underlay) return;
     const v = parseLength(calibText);
@@ -2205,9 +2218,19 @@ export function Editor({
         onOpenProject={simple ? undefined : onOpenProject}
       />
       <Modal open={calib !== null} onClose={() => setCalib(null)} title="Set the scale">
-        <p
-          className={styles.muted}
-        >{`You picked two points ${len(calib ? Math.hypot(calib.b.x - calib.a.x, calib.b.y - calib.a.y) : 0, units)} apart at the current scale. What is the real length between them, as printed on the plan?`}</p>
+        <p className={styles.muted}>
+          {spatial.scaleGate === true ? (
+            // PS-02 (FR-7): pixels, because a plan not yet scaled has no millimetres to show.
+            <span role="status" data-testid="calib-readout">
+              {calibReadout(calibPx, calibText)}
+            </span>
+          ) : (
+            `You picked two points ${len(calib ? Math.hypot(calib.b.x - calib.a.x, calib.b.y - calib.a.y) : 0, units)} apart at the current scale. What is the real length between them, as printed on the plan?`
+          )}
+        </p>
+        {spatial.scaleGate === true ? (
+          <p className={styles.caption}>{CALIB_BASIS}</p>
+        ) : null}
         <form
           className={styles.field}
           onSubmit={(e) => {

@@ -8,6 +8,7 @@ import {
   editWords,
   explainFinding,
   explainRoom,
+  findingsShown,
   findingForWhyQuestion,
   isVastuOutcomeQuestion,
   isWhyQuestion,
@@ -204,7 +205,11 @@ function vastuAnswer(ctx: PhoneQuestionContext, pick: RoomPick): PhoneAnswer {
 }
 
 /** One question in, one answer out. Never throws; never changes `ctx.plan`. */
-export function answerPlanQuestion(input: string, ctx: PhoneQuestionContext): PhoneAnswer {
+export function answerPlanQuestion(input: string, asked: PhoneQuestionContext): PhoneAnswer {
+  const ctx: PhoneQuestionContext = {
+    ...asked,
+    findings: findingsShown(asked.plan, asked.findings, asked.scaleGate === true),
+  };
   const text = input.slice(0, EDIT_TEXT_MAX).trim();
   if (!text) return notUnderstood(ctx);
   try {
@@ -258,7 +263,9 @@ function read(text: string, ctx: PhoneQuestionContext): PhoneAnswer {
     if (pick) {
       const r = pickOrSay(pick, 'explain_room');
       if (typeof r !== 'string') return r;
-      const ex = explainRoom(ctx.plan, r, ctx.units, ctx.findings);
+      const ex = explainRoom(ctx.plan, r, ctx.units, ctx.findings, {
+        scaleGate: ctx.scaleGate === true,
+      });
       if (ex) return answer('explain_room', ex.text, ex.label, [r]);
     }
   }

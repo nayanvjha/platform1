@@ -59,12 +59,13 @@ import { planUnits, roomRows } from '@/lib/plan-view-model';
 import { PLAN_APP } from '../plans/copy';
 import { plansApi, PlanTooNewError, rememberPlan } from '@/lib/plans';
 import { color, size, space } from '@/theme';
-import { PLAN_3D, PLAN_EDIT } from './copy';
+import { PLAN_3D, PLAN_EDIT, PLAN_SCALE } from './copy';
 import { AddPieceSheet } from './AddPieceSheet';
 import { FinishesSheet } from './FinishesSheet';
 import { PieceSheet } from './PieceSheet';
 import { PlanProjectStrip } from './PlanProjectStrip';
 import { ReplaceSheet } from './ReplaceSheet';
+import { ScalePanel } from './ScalePanel';
 
 /** 064: the line above the buttons: what is chosen on the plan, and its size where known. */
 interface Chosen {
@@ -686,6 +687,23 @@ function EditBody({
         </View>
       ) : null}
       {view}
+      {/* PS-02: beside the plan, so the wall is tapped while the panel says what to do. */}
+      {scaleGate && isUnscaled(scene, levelId) ? (
+        <ScalePanel
+          key={levelId}
+          scene={scene}
+          levelId={levelId}
+          wallId={wallId}
+          units={units}
+          onSet={(factor) =>
+            run(
+              [{ type: 'calibrate_underlay', factor, level_id: levelId }],
+              PLAN_SCALE.step,
+              PLAN_SCALE.done,
+            )
+          }
+        />
+      ) : null}
       {/* 064: every room by name too, so a small one never needs a precise tap on the plan. */}
       {levelRows.length ? (
         <View style={styles.group}>

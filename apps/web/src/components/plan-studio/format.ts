@@ -166,3 +166,19 @@ export function parseAngle(text: string): number | null {
   const m = /^(-?\d+(?:\.\d+)?)\s*(?:°|deg|degs|degree|degrees)?$/i.exec(text.trim());
   return m ? Number(m[1]) : null;
 }
+
+/**
+ * PS-02 (FR-1, FR-7): what the "Set the scale" dialog will use, said before anything changes: the
+ * picked distance in the picture's own pixels and the typed length in millimetres.
+ */
+export function calibReadout(pixels: number, typed: string): string {
+  const px = Math.round(pixels).toLocaleString('en-IN');
+  const mm = parseLength(typed);
+  return mm
+    ? `You picked ${px} px, you typed ${mm.toLocaleString('en-IN')} mm.`
+    : `You picked ${px} px on the picture. Type the real length between the two points.`;
+}
+
+/** Which length is meant: a point pair has no wall faces, so it is exactly point to point. */
+export const CALIB_BASIS =
+  'The length runs from the first point you picked to the second. For a room size printed on the plan, pick the two inside faces. For a grid size, pick the two wall centres.';
