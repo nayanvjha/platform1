@@ -126,15 +126,8 @@ export function ThreadPage({
   const name = detail ? counterpartName(detail) : null;
   const pro = detail?.counterpart.kind === 'homeowner';
   // PT-10: report or block the other person here, or report one message under it. Read again after.
-  const safety =
-    detail && !detail.counterpart.is_former_member
-      ? {
-          block: { conversation_id: conversationId },
-          name: name ?? CONSULT_COPY.them,
-          onBlocked: () => void refresh(),
-          onReported: () => void refresh(),
-        }
-      : null;
+  const canReport = detail !== null && !detail.counterpart.is_former_member;
+  const onChanged = () => void refresh();
   if (msgs === 'gone')
     return (
       <main className={styles.accountPage} data-testid="thread">
@@ -145,8 +138,14 @@ export function ThreadPage({
   return (
     <main className={styles.accountPage} data-testid="thread">
       <h1 className={styles.display}>{name ?? CONSULT_COPY.threadTitle}</h1>
-      {safety ? (
-        <ReportBlock target={{ type: 'user', conversation_id: conversationId }} {...safety} />
+      {canReport ? (
+        <ReportBlock
+          target={{ type: 'user', conversation_id: conversationId }}
+          block={{ conversation_id: conversationId }}
+          name={name ?? CONSULT_COPY.them}
+          onBlocked={onChanged}
+          onReported={onChanged}
+        />
       ) : null}
       {request ? (
         <section aria-labelledby="request-title" data-testid="consult-card">
@@ -200,11 +199,8 @@ export function ThreadPage({
                 </span>
               )}
               <MessageLine message={m} conversationId={conversationId} plans={plans} />
-              {safety && m.sender === 'counterpart' && !m.hidden ? (
-                <ReportBlock
-                  target={{ type: 'message', id: m.id }}
-                  onReported={safety.onReported}
-                />
+              {canReport && m.sender === 'counterpart' && !m.hidden ? (
+                <ReportBlock target={{ type: 'message', id: m.id }} onReported={onChanged} />
               ) : null}
             </li>
           ))}
