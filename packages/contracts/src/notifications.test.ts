@@ -53,6 +53,17 @@ describe('notification contracts (P11)', () => {
       expect(readPushData(bad)).toEqual({ notificationId: null, code: null, link: null });
     for (const link of ['https://evil.example', '//evil.example', 'javascript:alert(1)', '/a b'])
       expect(readPushData({ v: 1, link }).link).toBeNull();
+    // INT-08: a plan or a comment id may follow; any other query is dropped with the link.
+    for (const link of [`/canvas/${n}?thread=${n}`, `/studio/plan/projects?plan=${n}`])
+      expect(readPushData({ v: 1, link }).link).toBe(link);
+    for (const link of [
+      `/canvas/${n}?next=${n}`,
+      `/canvas/${n}?thread=https://evil.example`,
+      `/canvas/${n}?thread=${n}&next=x`,
+      `//evil.example?thread=${n}`,
+      '/canvas/x?thread=',
+    ])
+      expect(readPushData({ v: 1, link }).link, link).toBeNull();
   });
 
   it('updates groups by name and records changes without text', () => {
