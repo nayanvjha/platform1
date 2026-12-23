@@ -15,6 +15,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { indiaDate } from './claims-store';
 import { ProfessionalsService } from './professionals.service';
 
 type ClaimRow = typeof schema.professionalClaims.$inferSelect;
@@ -61,7 +62,7 @@ export function claimView(r: ClaimRow): ProfessionalClaim {
     value: r.value,
     state: r.state,
     evidence_file_id: r.evidenceFileId,
-    decided_on: r.decidedAt ? r.decidedAt.toISOString().slice(0, 10) : null,
+    decided_on: r.decidedAt ? indiaDate(r.decidedAt) : null,
     reason_code: r.state === 'rejected' || r.state === 'submitted' ? r.reasonCode : null,
   };
 }
@@ -142,18 +143,29 @@ export class ProfessionalClaimsService {
     }
     const t = schema.professionalClaims;
     await this.db.db.transaction(async (tx) => {
-      const existing = SINGLE_VALUE_CLAIMS.includes(body.kind)
-        ? await tx
-            .select()
-            .from(t)
-            .where(and(eq(t.professionalId, row.id), eq(t.kind, body.kind)))
-            .for('update')
-        : await tx
-            .select()
-            .from(t)
-            .where(and(eq(t.professionalId, row.id), eq(t.kind, body.kind), eq(t.value, value)))
-            .for('update');
-      const cur = existing[0];
+      const mine = and(eq(t.professionalId, row.id), eq(t.kind, body.kind));
+      const [cur] = await tx
+        .select()
+        .from(t)
+        .where(
+          body.id
+            ? and(mine, eq(t.id, body.id))
+            : SINGLE_VALUE_CLAIMS.includes(body.kind)
+              ? mine
+              : and(mine, eq(t.value, value)),
+        )
+        .for('update');
+      if (body.id && !cur) throw new ApiError('NOT_FOUND');
+      if (cur && cur.value !== value) {
+        const [twin] = await tx
+          .select({ id: t.id })
+          .from(t)
+          .where(and(mine, eq(t.value, value)));
+        if (twin)
+          throw new ApiError('VALIDATION_FAILED', {
+            fields: [{ path: 'value', rule: 'already_added' }],
+          });
+      }
       if (!cur) {
         // Only the columns the API role may write (0214): the query builder names every column of the
         // table, the staff ones too, and the database then refuses the whole row.
@@ -175,7 +187,8 @@ export class ProfessionalClaimsService {
         .set({
           value,
           // FR-7: a changed value waits for a staff check again. The database clears the old
-          // decision (0402), so no stale staff decision can stand behind a later `verified`.
+          // decision (0402, and 0405 for a refused claim sent again), so no stale staff decision
+          // can stand behind a later `verified`.
           state: claimStateAfterSave(cur, value, body.submit === true),
           evidenceFileId: body.evidence_file_id ?? cur.evidenceFileId,
           ...resubmit,

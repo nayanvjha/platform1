@@ -19,11 +19,12 @@ import type {
   CreateBoard,
   RoomType,
   SaveSuggestion,
+  SavedIdeas,
   SavedIn,
   UpdateBoard,
   UpdateBoardItem,
 } from '@tatva/contracts';
-import { BOARD_LIKED_ASPECTS } from '@tatva/contracts';
+import { BOARD_LIKED_ASPECTS, SAVED_IDEAS_MAX } from '@tatva/contracts';
 import { screenText, validateBoardName, type NoteSection } from '@tatva/core';
 import { blockedBetweenSql, imagePublicSql, type schema } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
@@ -233,6 +234,19 @@ export class BoardsService {
        WHERE b.owner_user_id = ${actor.userId} AND b.deleted_at IS NULL AND ${match}
        ORDER BY b.last_edited_at DESC, b.id DESC`)) as unknown as { id: string }[];
     return { board_ids: rows.map((r) => r.id) };
+  }
+
+  /** C-01: the idea photos on the caller's own live boards, under the same rule as `savedIn`. */
+  async savedIdeas(actor: UserActor): Promise<SavedIdeas> {
+    await this.access.assertOn();
+    const rows = (await this.db.execute(sql`
+      SELECT i.portfolio_image_id AS id FROM boards b JOIN board_items i ON i.board_id = b.id
+       WHERE b.owner_user_id = ${actor.userId} AND b.deleted_at IS NULL
+         AND i.portfolio_image_id IS NOT NULL
+       GROUP BY i.portfolio_image_id
+       ORDER BY max(i.created_at) DESC, i.portfolio_image_id
+       LIMIT ${SAVED_IDEAS_MAX}`)) as unknown as { id: string }[];
+    return { portfolio_image_ids: rows.map((r) => r.id) };
   }
 
   /**

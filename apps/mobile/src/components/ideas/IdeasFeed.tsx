@@ -284,7 +284,7 @@ export function IdeasFeed({
   const seq = useRef(0);
   /** Bumped by every restart, so a restart always reloads, even when the query did not change. */
   const [reloadKey, setReloadKey] = useState(0);
-  const saver = useSaveToBoard('/canvas');
+  const saver = useSaveToBoard('/canvas', { knowsSaved: flags.boards });
   const [search, setSearch] = useState<IdeasSearchState | null>(ideasSearchSession.get());
   // Why and See fewer belong to the feed, not to search results, so in a search the menu opens only
   // for Not for me (never empty).

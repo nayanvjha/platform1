@@ -330,6 +330,8 @@ describe('migrations', () => {
       '0403',
       // PT-05: comments on a shared board.
       '0404',
+      // HZ-03: a refused claim sent again loses the old decision.
+      '0405',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

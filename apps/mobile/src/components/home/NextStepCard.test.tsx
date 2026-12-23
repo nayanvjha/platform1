@@ -59,6 +59,7 @@ describe('NextStepCard (UX-04)', () => {
   it('shows the step, says where it came from, and opens its action', () => {
     render(<NextStepCard enabled />);
     expect(screen.getByText('Suggested by your project')).toBeTruthy();
+    expect(screen.getByText('Flat')).toBeTruthy();
     expect(screen.getByText('Create a Tatva AI concept')).toBeTruthy();
     fireEvent.press(screen.getByText('Create a concept'));
     expect(router.push).toHaveBeenCalledWith('/ai?project=p1');

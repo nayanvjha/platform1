@@ -209,6 +209,7 @@ describe('openapi', () => {
       '/boards/invitations/{id}/accept',
       '/boards/invite-links/join',
       '/boards/limits',
+      '/boards/saved-ideas',
       '/boards/saved-in',
       '/boards/shared-with-me',
       '/boards/suggestion',

@@ -71,6 +71,7 @@ export function NextStepCard({
     <StepBody
       quiet={quiet}
       reason={step.reason}
+      project={latest.name}
       title={step.title}
       line={step.line}
       action={{ ...step.action, route: nextStepHref(step) }}
@@ -83,6 +84,7 @@ export function NextStepCard({
 function StepBody({
   quiet,
   reason,
+  project,
   title,
   line,
   action,
@@ -91,6 +93,8 @@ function StepBody({
 }: {
   quiet: boolean;
   reason: string;
+  /** Whose step it is: a member with several projects cannot tell from the step alone. */
+  project?: string;
   title: string;
   line: string;
   action: HomeNextStep['action'];
@@ -112,6 +116,11 @@ function StepBody({
         <Text variant="caption" tone="tertiary">
           {reason}
         </Text>
+        {project ? (
+          <Text variant="caption" tone="secondary" numberOfLines={1}>
+            {project}
+          </Text>
+        ) : null}
         <Text variant="title3" accessibilityRole="header">
           {title}
         </Text>

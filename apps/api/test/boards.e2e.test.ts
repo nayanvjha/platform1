@@ -10,6 +10,7 @@ import {
   MessageList,
   ReportCreated,
   SaveSuggestion,
+  SavedIdeas,
   SavedIn,
   Share,
   SharedBoardDetail,
@@ -251,6 +252,7 @@ describe('boards (MB-3)', () => {
         get(ho.token, BOARDS),
         get(ho.token, `${BOARDS}/${b.id}`),
         get(ho.token, `${BOARDS}/suggestion`),
+        get(ho.token, `${BOARDS}/saved-ideas`),
         create(ho.token, { name: 'Off' }),
         add(ho.token, b.id, { kind: 'note', note_text: 'Off' }),
         get(ho.token, `${SHARED}/${conversationId}/${b.id}`),
@@ -283,6 +285,15 @@ describe('boards (MB-3)', () => {
       (await get(ho.token, `${BOARDS}/saved-in?portfolio_image_id=${images[0]}`).expect(200)).body,
     );
     expect(saved.board_ids).toContain(b.id);
+
+    // The feed's saved mark: the same photo, on two boards, once; and only for its own member.
+    const ideas = async (token: string) =>
+      SavedIdeas.parse((await get(token, `${BOARDS}/saved-ideas`).expect(200)).body)
+        .portfolio_image_ids;
+    const second = await board(ho.token, 'Kitchen again', 'kitchen');
+    await add(ho.token, second.id, { kind: 'idea', portfolio_image_id: images[0] }).expect(201);
+    expect((await ideas(ho.token)).filter((x) => x === images[0])).toHaveLength(1);
+    expect(await ideas(pro.token)).not.toContain(images[0]);
   });
 
   it('10. refuses a photo of a draft project', async () => {

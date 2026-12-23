@@ -1,6 +1,7 @@
 import { ProfessionalClaimList, PublicClaims, StaffClaimList } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { indiaDate } from '../src/modules/professionals/claims-store';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
 import { ADMIN_ORIGIN, staffSession } from './staff-session';
@@ -117,7 +118,7 @@ describe('HZ-03 part 2, public and staff claim reads', () => {
       {
         kind: 'coa',
         label: 'Council of Architecture registration',
-        decided_on: new Date().toISOString().slice(0, 10),
+        decided_on: indiaDate(new Date()),
       },
     ]);
     expect(body.self_declared.map((c) => c.label).sort()).toEqual(

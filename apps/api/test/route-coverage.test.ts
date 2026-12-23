@@ -235,6 +235,7 @@ describe('route coverage', () => {
       'GET /api/v1/boards/:id/shares session',
       'GET /api/v1/boards/invitations session',
       'GET /api/v1/boards/limits session',
+      'GET /api/v1/boards/saved-ideas session',
       'GET /api/v1/boards/saved-in session',
       'GET /api/v1/boards/shared-with-me session',
       'GET /api/v1/boards/suggestion session',

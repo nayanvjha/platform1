@@ -440,6 +440,8 @@ export type ProfessionalClaimList = z.infer<typeof ProfessionalClaimList>;
 /** `PUT /professionals/me/claims`: declare or submit one claim (never verified by this route). */
 export const PutClaim = z
   .object({
+    /** The claim being changed or sent again. Without it a kind with many values adds a new claim. */
+    id: z.uuid().optional(),
     kind: ClaimKind,
     value: z.string().min(1).max(200),
     submit: z.boolean().default(false),

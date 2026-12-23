@@ -120,6 +120,7 @@ export default function ClaimsScreen() {
     try {
       setData(
         await putClaim({
+          ...(editing.current ? { id: editing.current.id } : {}),
           kind: editing.kind,
           value: v,
           submit,
@@ -220,7 +221,8 @@ export default function ClaimsScreen() {
         <View style={styles.column}>
           <Text variant="body" tone="secondary">
             Only Tatva staff can verify a claim. Clients see verified claims as checked by Tatva
-            staff, and the rest as self-declared by you. Rejected claims are never shown.
+            staff, and the rest as self-declared by you. A claim Tatva did not accept is not shown
+            until staff have checked it again.
           </Text>
           {offline ? (
             <>

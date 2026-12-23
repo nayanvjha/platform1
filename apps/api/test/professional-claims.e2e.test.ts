@@ -4,6 +4,7 @@ import { connectAs } from '@tatva/db/testing';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { indiaDate, publicClaimsOf } from '../src/modules/professionals/claims-store';
 import { ProfessionalClaimsService } from '../src/modules/professionals/professional-claims.service';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
@@ -134,6 +135,26 @@ describe('HZ-03 professional claims', () => {
     expect(kept!.n).toBe(0);
   });
 
+  it('tells the professional once per decision, without the claim or the reason (NTF-64)', async () => {
+    const notices = () => h.db.sql<{ title: string; body: string | null; link: string }[]>`
+      SELECT title, body, deep_link AS link FROM notifications
+       WHERE user_id = ${pro.userId} AND event_code = 'NTF-64' ORDER BY created_at`;
+    const before = await notices();
+    expect(before.map((n) => n.title)).toEqual([
+      'We checked a claim on your profile and verified it.',
+      'We could not verify a claim on your profile. Open your claims to see why.',
+    ]);
+    expect(before.every((n) => n.link === '/pro/claims' && n.body === null)).toBe(true);
+    // The same outcome again, with the reason corrected, is not a new notice.
+    const gst = await claim('gstin');
+    await decide(gst.id, {
+      decision: 'rejected',
+      reason_code: 'gstin_not_active',
+      value_seen: gst.value,
+    }).expect(200);
+    expect(await notices()).toHaveLength(2);
+  });
+
   it('a changed verified value goes back to submitted (FR-7); resubmitting a rejected one too', async () => {
     await put({ kind: 'coa', value: 'CA/2020/54321' }).expect(200);
     const changed = await claim('coa');
@@ -167,6 +188,53 @@ describe('HZ-03 professional claims', () => {
     await h.db.sql`UPDATE professional_claims SET resubmit_since = now() - interval '31 days'
                     WHERE professional_id = ${pro.proId} AND kind = 'gstin'`;
     await again().expect(200);
+  });
+
+  it('a refused qualification sent again keeps its row, loses the old decision and stays private', async () => {
+    const shown = async () =>
+      (await publicClaimsOf(h.db.db, pro.proId)).self_declared.map((c) => c.label).join(' | ');
+    const row = async (id: string) =>
+      (
+        await h.db
+          .sql`SELECT state, value, decided_by_staff_id AS staff, decided_at AS at, reason_code AS reason
+                         FROM professional_claims WHERE id = ${id}`
+      )[0];
+    const q = { kind: 'qualification', submit: true };
+    const refuse = (id: string, value_seen: string) =>
+      decide(id, { decision: 'rejected', reason_code: 'evidence_missing', value_seen }).expect(200);
+    await put({ ...q, value: 'TEST Diploma one' }).expect(200);
+    const { id } = await claim('qualification');
+    expect(await shown()).toContain('TEST Diploma one');
+
+    // The same words, from an app that does not name the claim.
+    await refuse(id, 'TEST Diploma one');
+    await put({ ...q, value: 'TEST Diploma one' }).expect(200);
+    expect(await row(id)).toEqual({
+      state: 'submitted',
+      value: 'TEST Diploma one',
+      staff: null,
+      at: null,
+      reason: null,
+    });
+    expect(await shown()).not.toContain('TEST Diploma one');
+
+    // Changed words change the refused claim instead of leaving it behind a new one.
+    await refuse(id, 'TEST Diploma one');
+    await put({ ...q, id, value: 'TEST Diploma two' }).expect(200);
+    expect(await row(id)).toMatchObject({
+      state: 'submitted',
+      value: 'TEST Diploma two',
+      staff: null,
+    });
+    const mineNow = ProfessionalClaimList.parse((await mine().expect(200)).body).claims;
+    expect(mineNow.filter((c) => c.value.startsWith('TEST Diploma')).length).toBe(1);
+    expect(await shown()).not.toContain('TEST Diploma');
+
+    // Words another claim already has, and a claim that is not this professional's.
+    await put({ kind: 'qualification', value: 'TEST Diploma three' }).expect(200);
+    await put({ ...q, id, value: 'TEST Diploma three' }).expect(400);
+    await put({ ...q, id: pro.proId, value: 'TEST Diploma four' }).expect(404);
+    expect(indiaDate(new Date('2026-12-23T19:27:00Z'))).toBe('2026-12-24');
   });
 
   it('the required list is the setting, for the member and the staff checklist alike', async () => {

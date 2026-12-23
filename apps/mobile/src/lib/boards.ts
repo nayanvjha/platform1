@@ -10,6 +10,7 @@ import {
   BoardLimits,
   BoardList,
   BoardProducts,
+  SavedIdeas,
   SavedIn,
   SaveSuggestion,
   FiledItem,
@@ -241,6 +242,8 @@ export const boardsApi = {
     api.request(`/boards/saved-in?portfolio_image_id=${enc(portfolioImageId)}`, {
       schema: SavedIn,
     }),
+  /** C-01: every idea photo on the caller's own boards, for the filled bookmark in a feed. */
+  savedIdeas: () => api.request('/boards/saved-ideas', { schema: SavedIdeas }),
   /** TC-15 (D-EV-02): where one library design sits among the caller's boards. */
   savedInLibrary: (designId: string) =>
     api.request(`/boards/saved-in?library_design_id=${enc(designId)}`, { schema: SavedIn }),
