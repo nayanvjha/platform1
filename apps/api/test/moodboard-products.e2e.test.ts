@@ -5,6 +5,8 @@ import {
   MoodboardProductList,
   SIZE_LABEL_CONFIRMED,
   SIZE_LABEL_SAMPLE,
+  SIZE_LABELS,
+  type SizeProvenance,
 } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -33,7 +35,7 @@ async function product(slug: string, status = 'active') {
     INSERT INTO catalogue_products (maker_id, slug, name, category, status, materials, colours)
     VALUES (${maker}, ${slug}, ${'Sofa ' + slug}, 'sofa', ${status}, ${['solid_wood']}, ${['walnut']})
     RETURNING id`;
-  const variant = async (code: string, prov: 'demo_template' | 'manufacturer_confirmed') => {
+  const variant = async (code: string, prov: SizeProvenance) => {
     const [v] = await h.db.sql<{ id: string }[]>`
       INSERT INTO catalogue_variants (product_id, code, label, width_mm, depth_mm, height_mm,
                                       front_access, size_provenance, size_evidence_ref)
@@ -104,6 +106,9 @@ describe('products on a moodboard', () => {
     await sample.variant('a', 'demo_template');
     const confirmed = await product('confirmed');
     await confirmed.variant('a', 'manufacturer_confirmed');
+    const stated = await product('stated');
+    await stated.variant('a', 'supplier_stated');
+    const e5 = await place({ product_id: stated.id, name: 'Sofa stated' });
     const gone = await product('gone', 'retired');
     await gone.variant('a', 'demo_template');
     const e1 = await place({ product_id: sample.id, name: 'Sofa sample' });
@@ -119,11 +124,14 @@ describe('products on a moodboard', () => {
     const by = (e: string) => body.items.find((i) => i.element_id === e)!;
     expect(by(e1).size_label).toBe(SIZE_LABEL_SAMPLE);
     expect(by(e2).size_label).toBe(SIZE_LABEL_CONFIRMED);
+    // A supplier's own figure is neither a sample nor the maker's word (D-EC-0402).
+    expect(by(e5).size_provenance).toBe('supplier_stated');
+    expect(by(e5).size_label).toBe(SIZE_LABELS.supplier_stated);
     expect(by(e2).room).toBe('Living room');
     expect(by(e2).materials).toEqual(['solid_wood']);
     expect(by(e3).status).toBe('retired');
     expect(by(e4).status).toBe('removed');
-    expect(body.items).toHaveLength(4);
+    expect(body.items).toHaveLength(5);
     expect(JSON.stringify(res.body)).not.toMatch(/price_(minor|inr)|₹|\$|"price":/);
   });
 

@@ -79,7 +79,7 @@ describe('requestText', () => {
     const t = requestText(base, 'Sector 56');
     expect(t).toContain('Consultation request: kitchen, about 120 sq ft.');
     expect(t).toContain('Budget 5 to 15 lakh rupees. Timeline: within 1 month.');
-    expect(t).toContain('Area: Sector 56 122011.');
+    expect(t).toContain('Area: Sector 56. Pincode: 122011.');
     expect(t).toContain('Preferred: video call.');
     expect(t).toMatch(/22 Dec.*morning/);
     expect(t.endsWith('We want an L-shaped kitchen.')).toBe(true);

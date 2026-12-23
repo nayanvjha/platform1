@@ -1,3 +1,4 @@
+import { SizeProvenance } from './catalogue';
 import { z } from './zod';
 
 const id = z.uuid();
@@ -17,7 +18,7 @@ export const MoodboardProductItem = z
     maker: z.string().nullable(),
     /** `retired`: the maker withdrew it; the picture stays on the board. `removed`: no record any more. */
     status: z.enum(['active', 'retired', 'removed']),
-    size_provenance: z.enum(['demo_template', 'manufacturer_confirmed']).nullable(),
+    size_provenance: SizeProvenance.nullable(),
     /** The words for the size chip. Never colour alone. */
     size_label: z.string().nullable(),
     size_line: z.string().nullable(),
@@ -27,7 +28,7 @@ export const MoodboardProductItem = z
           id,
           code: z.string(),
           label: z.string(),
-          size_provenance: z.enum(['demo_template', 'manufacturer_confirmed']),
+          size_provenance: SizeProvenance,
         })
         .strict(),
     ),
@@ -55,3 +56,9 @@ export type MoodboardVariantBody = z.infer<typeof MoodboardVariantBody>;
 
 export const SIZE_LABEL_SAMPLE = 'Sample size, not confirmed by the maker';
 export const SIZE_LABEL_CONFIRMED = 'Size confirmed by the maker';
+/** The words for where a size came from, one for each value the catalogue has. */
+export const SIZE_LABELS: Record<SizeProvenance, string> = {
+  demo_template: SIZE_LABEL_SAMPLE,
+  manufacturer_confirmed: SIZE_LABEL_CONFIRMED,
+  supplier_stated: 'Supplier’s stated size, not confirmed by the maker',
+};

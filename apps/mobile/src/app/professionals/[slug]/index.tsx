@@ -430,8 +430,6 @@ export default function ProfileScreen() {
               <VerificationRow
                 checks={p.verification.checks}
                 verifiedAt={p.verification.verified_at}
-                // One verified mark: HZ-11's badge takes it over when it is shown.
-                mark={!badges.some((b) => b.code === 'verified')}
                 onPress={() => {
                   track('verification_facts_opened', { professional_id: p.id }, SCREEN);
                   setSheet('facts');

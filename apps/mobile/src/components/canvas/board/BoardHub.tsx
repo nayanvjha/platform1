@@ -2,7 +2,7 @@ import { RoomType } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import type { IconName } from '@tatva/icons/native';
 import { Icon } from '@tatva/icons/native';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { presentPages } from '@/lib/canvas/moodboard-share';
 import type { useCanvasDoc } from '@/lib/canvas/use-canvas-doc';
@@ -23,6 +23,12 @@ import { SHARE_WORDS } from './share-copy';
 import { ShareSheet } from './ShareSheet';
 
 type Sheet = 'assist' | 'share' | 'present' | 'products' | 'palette';
+interface HubProps {
+  id: string;
+  canvas: ReturnType<typeof useCanvasDoc>;
+  offline: boolean;
+  selected: readonly string[];
+}
 interface Entry {
   key: string;
   label: string;
@@ -35,20 +41,24 @@ interface Entry {
 /**
  * What a moodboard can do besides being edited: share, present and export (MB-09), and its products
  * (MB-06), its palette and finishes (MB-05), and
- * Tatva AI suggestions (MB-08). One row of buttons under the title and the sheets they open, mounted by the editor in one
- * line. Each entry has its own switch; with all of them off nothing is drawn.
+ * Tatva AI suggestions (MB-08). Two pieces, because they belong in two places: `strip`, a row of
+ * buttons under the title, and `sheets`, what the buttons open. The editor draws `sheets` after its
+ * canvas and toolbar: there a sheet slides over the page, and anything drawn later would cover it.
+ * Each entry has its own switch; with all of them off nothing is drawn.
  */
-export function BoardHub({
+export function useBoardHub({
   id,
   canvas,
   offline,
   selected,
-}: {
-  id: string;
-  canvas: ReturnType<typeof useCanvasDoc>;
-  offline: boolean;
-  selected: readonly string[];
-}) {
+  otherOpen = false,
+  onOpen,
+}: HubProps & {
+  /** Another of the editor's sheets is open: one at a time, so the hub's own closes. */
+  otherOpen?: boolean;
+  /** One of the hub's sheets is opening. */
+  onOpen?: () => void;
+}): { strip: ReactNode; sheets: ReactNode } {
   const features = useFeatures();
   const shareOn = featureOn(features, 'mvx_moodboard_share');
   const productsOn = featureOn(features, 'mvx_moodboard_products');
@@ -59,12 +69,17 @@ export function BoardHub({
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [from, setFrom] = useState<ProductsStart>({ at: 'on' });
   const [ask, setAsk] = useState<AskFor | null>(null);
+  if (otherOpen && sheet) setSheet(null);
+  const open = (s: Sheet) => {
+    onOpen?.();
+    setSheet(s);
+  };
   const sc = canvas.doc?.scene;
   const pages = useMemo(() => (shareOn && sc ? presentPages([...sc.values()]) : []), [shareOn, sc]);
   const one = selected.length === 1 ? sc?.get(selected[0]!) : undefined;
   const products = (start: ProductsStart) => {
     setFrom(start);
-    setSheet('products');
+    open('products');
   };
   const entries: Entry[] = [];
   if (shareOn)
@@ -73,7 +88,7 @@ export function BoardHub({
       label: SHARE_WORDS.share,
       says: SHARE_WORDS.title,
       icon: 'share',
-      onPress: () => setSheet('share'),
+      onPress: () => open('share'),
     });
   if (productsOn && one?.type === 'product' && one.props.product_id)
     entries.push({
@@ -95,7 +110,7 @@ export function BoardHub({
       label: PALETTE.entry,
       says: PALETTE.title,
       icon: 'palette',
-      onPress: () => setSheet('palette'),
+      onPress: () => open('palette'),
     });
   if (assistOn && canvas.canEdit)
     entries.push({
@@ -103,32 +118,34 @@ export function BoardHub({
       label: ASSIST.entry,
       says: ASSIST.title,
       icon: 'ai',
-      onPress: () => setSheet('assist'),
+      onPress: () => open('assist'),
     });
-  if (!entries.length || !canvas.doc) return null;
-  return (
+  if (!entries.length || !canvas.doc) return { strip: null, sheets: null };
+  const strip = (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.strip}
+      contentContainerStyle={styles.row}
+      testID="board-hub"
+    >
+      {entries.map((e) => (
+        <Pressable
+          key={e.key}
+          accessibilityRole="button"
+          accessibilityLabel={e.says ?? e.label}
+          onPress={e.onPress}
+          style={({ pressed }) => [styles.entry, pressed && styles.pressed]}
+          testID={`hub-${e.key}`}
+        >
+          <Icon name={e.icon} size={20} color={color.textPrimary} />
+          <Text variant="label">{e.label}</Text>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+  const sheets = (
     <>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.strip}
-        contentContainerStyle={styles.row}
-        testID="board-hub"
-      >
-        {entries.map((e) => (
-          <Pressable
-            key={e.key}
-            accessibilityRole="button"
-            accessibilityLabel={e.says ?? e.label}
-            onPress={e.onPress}
-            style={({ pressed }) => [styles.entry, pressed && styles.pressed]}
-            testID={`hub-${e.key}`}
-          >
-            <Icon name={e.icon} size={20} color={color.textPrimary} />
-            <Text variant="label">{e.label}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
       <ShareSheet
         visible={sheet === 'share'}
         onClose={() => setSheet(null)}
@@ -185,6 +202,18 @@ export function BoardHub({
         files={canvas.doc.files}
         declared={canvas.declared}
       />
+    </>
+  );
+  return { strip, sheets };
+}
+
+/** Both pieces together, for a place with nothing drawn after them. */
+export function BoardHub(props: HubProps) {
+  const { strip, sheets } = useBoardHub(props);
+  return (
+    <>
+      {strip}
+      {sheets}
     </>
   );
 }

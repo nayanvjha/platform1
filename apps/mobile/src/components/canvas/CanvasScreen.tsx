@@ -45,7 +45,7 @@ import {
 } from '@/lib/canvas/viewport';
 import { pinsOf, useComments } from '@/lib/canvas/comments';
 import { useIsOffline } from '@/lib/connection';
-import { mergeResults } from '@/lib/canvas/imports';
+import { mergeResults, settleIn } from '@/lib/canvas/imports';
 import { useCanvasUploads } from '@/lib/canvas/uploads';
 import { featureOn, useFeatures } from '@/lib/features';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
@@ -87,7 +87,7 @@ import { FillSheet } from './FillSheet';
 import { CANVAS_WORDS } from './phone-boards-copy';
 import { POLISH_WORDS } from './phone-polish-copy';
 import { AddSheet } from './AddSheet';
-import { BoardHub } from './board/BoardHub';
+import { useBoardHub } from './board/BoardHub';
 import { EDITING_WORDS, CUTOUT_WORDS, IMPORT_WORDS, PALETTE_WORDS } from './editing-copy';
 import { paletteApi, swatchRowOps } from '@/lib/canvas/palette-extract';
 import { CutoutBar } from './CutoutBar';
@@ -230,7 +230,13 @@ export function CanvasScreen({
   }
   // SMC-06 (F-73): a photo that did not finish is sent again when the canvas opens or comes back.
   const uploads = useCanvasUploads(id, phoneBoards && c.canEdit && !offline, (r) => {
-    if (importsOn) return showAdded([r], CANVAS_WORDS.upload.placed);
+    if (importsOn) {
+      const e = r.elements[0];
+      const at = e ? { x: e.x, y: e.y } : { x: 0, y: 0 };
+      return void settleIn(id, [r], c.doc?.scene, at).then((placed) =>
+        showAdded(placed, CANVAS_WORDS.upload.placed),
+      );
+    }
     setNotice(CANVAS_WORDS.upload.placed);
     void c.reload();
   });
@@ -325,6 +331,14 @@ export function CanvasScreen({
   const sc = c.doc?.scene;
   // An undo, a restore or somebody else can take a chosen item away.
   const selected = useMemo(() => chosen.filter((i) => sc?.has(i)), [chosen, sc]);
+  const hub = useBoardHub({
+    id,
+    canvas: c,
+    offline,
+    selected,
+    otherOpen: sheet !== null,
+    onOpen: closeSheet,
+  });
   const covered = ergonomics && !docked ? Math.max(0, sheetHeight - footHeight) : 0;
   const v: Vp = useMemo(() => {
     if (!sc) return view ?? { x: 0, y: 0, scale: 1 };
@@ -1351,7 +1365,7 @@ export function CanvasScreen({
                 />
               </>
             ) : null}
-            <BoardHub id={id} canvas={c} offline={offline} selected={selected} />
+            {hub.strip}
             {c.pictureGone ? (
               <Banner
                 tone="warning"
@@ -1627,6 +1641,8 @@ export function CanvasScreen({
               }}
             />
           ) : null}
+          {/* After the canvas and the toolbar, like every sheet here, or they are drawn over it. */}
+          {hub.sheets}
           {ergonomics ? (
             <>
               <LayerList
@@ -1697,6 +1713,7 @@ export function CanvasScreen({
               interior={interior}
               inProject={!!c.meta?.project_id}
               centre={toCanvas(v, area.w / 2, area.h / 2)}
+              sc={sc}
               offline={offline}
               onAdded={(results, asked) => {
                 const n = results.length;

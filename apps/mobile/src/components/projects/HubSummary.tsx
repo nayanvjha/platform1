@@ -1,5 +1,5 @@
 import { Icon } from '@tatva/icons/native';
-import type { BudgetBand, HomeProjectDetail } from '@tatva/contracts';
+import type { BudgetBand, HomeProjectDetail, ProBudgetBand } from '@tatva/contracts';
 import { budgetChoiceOf } from '@tatva/design';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -20,6 +20,12 @@ export const HUB = localised({
       premium: 'Premium',
       not_chosen: 'Not chosen yet',
     },
+    bands: {
+      under_5l: 'Up to 5 lakh rupees',
+      '5_to_15l': '5 to 15 lakh rupees',
+      '15_to_40l': '15 to 40 lakh rupees',
+      '40l_plus': 'Above 40 lakh rupees',
+    } satisfies Record<ProBudgetBand, string>,
     place: (city: string) => `Place: ${city}`,
     sep: '. ',
     copied: 'A copy of this project is in your projects.',
@@ -35,6 +41,12 @@ export const HUB = localised({
       premium: 'प्रीमियम',
       not_chosen: 'अभी नहीं चुना',
     },
+    bands: {
+      under_5l: '5 लाख रुपये तक',
+      '5_to_15l': '5 से 15 लाख रुपये',
+      '15_to_40l': '15 से 40 लाख रुपये',
+      '40l_plus': '40 लाख रुपये से ऊपर',
+    } satisfies Record<ProBudgetBand, string>,
     place: (city: string) => `जगह: ${city}`,
     sep: '। ',
     copied: 'इस प्रोजेक्ट की एक कॉपी आपके प्रोजेक्ट में है।',
@@ -55,6 +67,7 @@ export function HubSummary({
   detail,
   rooms,
   professional,
+  keptBudget = null,
   role,
   activeAt,
   cover,
@@ -69,6 +82,8 @@ export function HubSummary({
   /** Rooms on the current plan; null while unknown. */
   rooms: number | null;
   professional: string | null;
+  /** The budget given with a request (`request_brief`), said when the Brief has none of its own. */
+  keptBudget?: ProBudgetBand | null;
   /** 023: what this person is here, in words. */
   role: string | null;
   /** When something last happened on the project. */
@@ -87,6 +102,7 @@ export function HubSummary({
   useLocale();
   // At larger text three cells would break a word in two, so they stand one under another.
   const stacked = useWindowDimensions().fontScale > 1.2;
+  const chosen = budgetChoiceOf(projectBudget(detail));
   const city = detail.requirements?.city ?? null;
   const active = activeWhen(activeAt);
   const status = [active.charAt(0).toUpperCase() + active.slice(1), role]
@@ -99,7 +115,7 @@ export function HubSummary({
     {
       key: 'budget',
       label: HUB.budget,
-      value: HUB.budgets[budgetChoiceOf(projectBudget(detail))],
+      value: chosen === 'not_chosen' && keptBudget ? HUB.bands[keptBudget] : HUB.budgets[chosen],
       onPress: onBudget,
     },
     ...(professional

@@ -13,7 +13,7 @@ import {
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { importsApi } from '@/lib/canvas/imports';
+import { importsApi, settleIn } from '@/lib/canvas/imports';
 import { productsApi as onBoardApi } from '@/lib/canvas/moodboard-products';
 import type { useCanvasDoc } from '@/lib/canvas/use-canvas-doc';
 import { productsApi, type ProductQuery } from '@/lib/products';
@@ -102,7 +102,8 @@ function Body({
         randomUUID(),
       );
       // Laid into the open moodboard as one step, so Undo takes it off again.
-      canvas.filled([], made);
+      const [settled = made] = await settleIn(docId, [made], canvas.doc?.scene, centre);
+      canvas.filled([], settled);
       setSaid({ tone: 'success', words: W.added(name) });
       setView({ at: 'tabs' });
       setTab('on');

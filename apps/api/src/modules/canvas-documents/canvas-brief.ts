@@ -36,8 +36,8 @@ export function briefPalette(brief: CanvasStartBrief): string[] {
 export function briefElements(brief: CanvasStartBrief, newId: () => string): NewElement[] {
   const out: NewElement[] = [];
   const label = briefLabel(brief);
-  const style = brief.style ? styleSpec(brief.style) : null;
   const colours = briefPalette(brief);
+  const names = scene.colourNames(colours);
   let on = { parent: null as string | null, x: 0, y: 0, w: LABEL.w, side: SWATCH.w };
   if (brief.page_size) {
     const page = scene.pageFor(brief.page_size);
@@ -92,7 +92,7 @@ export function briefElements(brief: CanvasStartBrief, newId: () => string): New
       w: on.side,
       h: on.side,
       rotation: 0,
-      props: { hex, name: style ? `${style.display_name} ${i + 1}` : hex },
+      props: { hex, name: names[i]! },
       locked: false,
     }),
   );
