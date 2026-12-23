@@ -43,6 +43,13 @@ test('mark a wall, see the cost, preview, then apply', async ({ page }, info) =>
   await page.mouse.up();
   await act(page, 'mark-done').click();
   await panel.locator('button[aria-pressed]').first().click();
+  // On a phone or tablet the choices are a drawer over the picture: marking closed it and came back.
+  await expect(panel).toBeVisible();
+  const drawer = page.locator('#ws-settings[role="dialog"]');
+  if (await drawer.isVisible()) {
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+  }
   await act(page, 'preview').click();
   await expect(page.locator('[data-surface-cost]')).toHaveText('This uses 1 edit. 10 left.');
   expect(await presses(page, key)).toHaveLength(0);
@@ -55,6 +62,7 @@ test('mark a wall, see the cost, preview, then apply', async ({ page }, info) =>
     timeout: 60_000,
   });
   await act(page, 'apply').click();
+  await expect(panel).toBeVisible();
   await expect(panel).toContainText('Applied. The earlier picture is still in History.');
   const sent = await presses(page, key);
   expect(sent).toHaveLength(1);

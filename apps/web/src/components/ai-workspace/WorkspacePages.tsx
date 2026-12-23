@@ -1761,6 +1761,7 @@ export function ProjectWorkspace({
         }
         saved={savedLine}
         modeKey={surfaces.open ? 'surfaces' : editing ? 'edit' : 'design'}
+        settingsFor={surfaces.open ? surfaces.settingsFor : null}
         settingsLabel={studioUx ? UX_COPY.project : undefined}
         contextRequest={ctxRequest}
         settings={

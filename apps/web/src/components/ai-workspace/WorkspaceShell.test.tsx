@@ -24,7 +24,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function show(narrow: boolean) {
+function show(narrow: boolean, settingsFor: string | null = null) {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: narrow && query === NARROW_QUERY,
     addEventListener: () => undefined,
@@ -38,6 +38,7 @@ function show(narrow: boolean) {
         generate={null}
         canvas={null}
         context={<button type="button">Version 1</button>}
+        settingsFor={settingsFor}
       />,
     ),
   );
@@ -73,5 +74,24 @@ describe('WorkspaceShell drawers: focus returns to the opener', () => {
     show(false);
     act(() => toggle('ws-context').click());
     expect(focusRightAfter(escape)).toBe(toggle('ws-context'));
+  });
+
+  it('opens the drawer for a step that needs it, closes it for the picture, and leaves a wide screen alone', () => {
+    const drawer = () => host.querySelector('#ws-settings[role="dialog"]');
+    show(true);
+    expect(drawer()).toBeNull();
+    show(true, 'choose');
+    expect(drawer()).not.toBeNull();
+    // Closed by hand, it stays closed until the step changes, and focus goes to its own button.
+    expect(focusRightAfter(escape)).toBe(toggle('ws-settings'));
+    show(true, 'choose');
+    expect(drawer()).toBeNull();
+    show(true, null);
+    show(true, 'applied');
+    expect(drawer()).not.toBeNull();
+    show(true, null);
+    expect(drawer()).toBeNull();
+    show(false, 'choose');
+    expect(drawer()).toBeNull();
   });
 });
