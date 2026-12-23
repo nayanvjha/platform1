@@ -3,8 +3,8 @@
  * what the picture is stays in words under it, and a saved design's Share is not a second filled
  * button beside "Make it".
  */
-import { render, screen, within } from '@testing-library/react-native';
-import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { ScrollView, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { workspaceColor as c } from '@/theme/workspace';
@@ -14,6 +14,7 @@ import { ResultActionRow } from './ResultActions';
 import { StripTile } from './StripTile';
 import { VersionList } from './VersionList';
 import { SHEET_PEEK, WorkspaceSheet } from './WorkspaceSheet';
+import { HoldPageStill } from './page-scroll';
 import { WorkspaceShell } from './WorkspaceShell';
 import { WsButton, WsMenu } from './ws-kit';
 
@@ -141,6 +142,31 @@ describe('with a screen reader (TalkBack walk, 22 Dec 2026)', () => {
       screen.getByTestId('ws-shell-scroll').props.style as StyleProp<ViewStyle>,
     );
     expect(page.marginBottom).toBeGreaterThan(SHEET_PEEK / 2);
+  });
+
+  it('marking lowers the panel and shows the top of the picture; the panel returns after', () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(noop);
+    const shell = (marking: boolean) =>
+      inSafeArea(
+        <WorkspaceShell
+          topBar={null}
+          canvas={marking ? <HoldPageStill /> : null}
+          settings={({ openFull }) => <WsButton label="Make it" onPress={openFull} />}
+          strip={({ openFull }) => <WsButton label="Open" onPress={openFull} />}
+          generate={null}
+        />,
+      );
+    const view = wrap(shell(false));
+    const again = (marking: boolean) =>
+      view.rerender(<GestureHandlerRootView>{shell(marking)}</GestureHandlerRootView>);
+    fireEvent.press(screen.getByRole('button', { name: 'Open' }));
+    expect(screen.getByRole('button', { name: 'Make it' })).toBeTruthy();
+    again(true);
+    expect(screen.queryByRole('button', { name: 'Make it' })).toBeNull();
+    expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+    again(false);
+    expect(screen.getByRole('button', { name: 'Make it' })).toBeTruthy();
+    scrollTo.mockRestore();
   });
 
   it('what the resting sheet hides cannot be reached, and opening the sheet brings it back', () => {
