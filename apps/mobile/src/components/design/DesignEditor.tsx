@@ -22,7 +22,7 @@ import { Divider, FilterChip, Tabs } from '@/components/Display';
 import { PushedScreen } from '@/components/PushedScreen';
 import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
-import { ApiError } from '@/lib/api';
+import { ApiError, NetworkError } from '@/lib/api';
 import { designApi } from '@/lib/design';
 import { useAssistantAvailable } from '@/lib/design-assistant';
 import { useDesignRules } from '@/lib/design-rules';
@@ -196,7 +196,10 @@ export function DesignEditor({
       const code = e instanceof ApiError ? e.code : null;
       setMessage({
         tone: 'danger',
-        text: saveErrorText(code, e instanceof ApiError ? e.details : {}),
+        text:
+          e instanceof NetworkError
+            ? DS.offlineSave
+            : saveErrorText(code, e instanceof ApiError ? e.details : {}),
       });
     } finally {
       setSaving(false);

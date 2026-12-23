@@ -204,7 +204,7 @@ describe('an export for other people (MB-09)', () => {
     expect((await pages([product({})])).getPageCount()).toBe(2);
     const many = Array.from({ length: 30 }, () => product({}));
     expect((await pages(many)).getPageCount()).toBeGreaterThan(3);
-    const hidden = many.map((e, i) => (i ? { ...e, inside: 1 } : { ...e, type: 'group' }));
+    const hidden: El[] = many.map((e, i) => (i ? { ...e, inside: 1 } : { ...e, type: 'group' }));
     hidden[0]!.hidden = true;
     expect((await pages(hidden)).getPageCount()).toBe(2);
   });

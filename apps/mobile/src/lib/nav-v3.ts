@@ -1,6 +1,7 @@
 import type { MeHome, UserRole } from '@tatva/contracts';
 import type { IconName } from '@tatva/icons/native';
 import type { Href } from 'expo-router';
+import { portfolioWords } from './portfolio-words';
 import { currentFeatures, featureOn, useFeatureSnapshot, type Features } from './features';
 import { startChoices, type StartChoiceId } from './start-choices';
 import { SHELL } from '@/components/nav/shell-copy';
@@ -113,7 +114,7 @@ export function createChoices(
     add({
       id: 'portfolio',
       icon: 'gallery',
-      title: SHELL.choices.portfolio.title,
+      title: portfolioWords(SHELL.choices.portfolio.title, featureOn(f, 'mvx_project_words')),
       body: SHELL.choices.portfolio.body,
       route: '/portfolio?add=1',
     });

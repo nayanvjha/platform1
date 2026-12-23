@@ -639,6 +639,7 @@ export function boardToElements(
 }
 
 export * from './artboard';
+export * from './colour-names';
 export * from './crop';
 export * from './crop-edit';
 export * from './interior';

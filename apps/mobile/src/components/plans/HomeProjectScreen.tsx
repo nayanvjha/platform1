@@ -23,6 +23,7 @@ import { localised } from '@/lib/i18n';
 import { usePhonePlanEdit } from '@/lib/plans';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { featureOn, useFeatures } from '@/lib/features';
+import { projectContextOn, useProjectContext } from '@/lib/project-context';
 import { SPINE_COPY, spineApi, spineOn } from '@/lib/project-spine';
 import { color, size, space } from '@/theme';
 import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
@@ -432,6 +433,8 @@ export function HomeProjectScreen({
   }
   const features = useFeatures();
   const spine = spineOn(features);
+  // INT-01: the answers kept with a request, so the hub never says a budget is missing when it is not.
+  const kept = useProjectContext(projectContextOn(features) ? id : null);
   const boards = useProjectBoards(id, spine);
   // 004: the room count is the Project Brain's, the same rooms the Brief's Rooms tab lists.
   const brain = useLoad(() => brainApi.read(id), `hp-brain:${id}`);
@@ -805,6 +808,7 @@ export function HomeProjectScreen({
           detail={detail.data}
           rooms={brain.data ? brain.data.rooms.length : null}
           professional={job?.professional_name ?? proPerson?.first_name ?? null}
+          keptBudget={kept.status === 'ready' ? kept.context.request_brief?.budget_band : null}
           role={me ? TEAM_APP.role[me.role] : null}
           activeAt={card.data?.last_activity_at ?? detail.data.updated_at}
           cover={card.data?.cover_file_id ? <ProjectCover id={id} hasCover token={token} /> : null}

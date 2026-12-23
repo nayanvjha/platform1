@@ -5,17 +5,14 @@ import { Banner } from './States';
 const WORDS: readonly [keyof UnsentWork, (n: number) => string][] = [
   [
     'canvases',
-    (n) =>
-      n === 1
-        ? '1 canvas or board with unsaved changes'
-        : `${n} moodboards or boards with unsaved changes`,
+    (n) => (n === 1 ? '1 moodboard with unsaved changes' : `${n} moodboards with unsaved changes`),
   ],
   ['photos', (n) => (n === 1 ? '1 photo not uploaded' : `${n} photos not uploaded`)],
   ['messages', (n) => (n === 1 ? '1 message not sent' : `${n} messages not sent`)],
   ['visits', (n) => (n === 1 ? '1 site visit not sent' : `${n} site visits not sent`)],
 ];
 
-/** "1 canvas or board with unsaved changes, 2 messages not sent and 1 site visit not sent". */
+/** "1 moodboard with unsaved changes, 2 messages not sent and 1 site visit not sent". */
 export function unsentWords(work: UnsentWork): string {
   const parts = WORDS.filter(([kind]) => work[kind] > 0).map(([kind, say]) => say(work[kind]));
   const last = parts.pop();

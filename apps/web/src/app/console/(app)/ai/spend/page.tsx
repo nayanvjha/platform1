@@ -4,6 +4,7 @@ import styles from '@/components/admin/console.module.css';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { PageState } from '@/components/admin/PageState';
 import { adminGet } from '@/lib/admin-api';
+import { shortDate } from '@/lib/admin-list';
 import { requireStaff, signInAgain } from '@/lib/admin-session';
 import { CAPABILITY_LABEL } from '@/lib/ai-model';
 
@@ -51,7 +52,7 @@ export default async function AiSpendPage() {
       <PageHeader
         eyebrow="Tatva AI and media"
         title="Tatva AI spend this month"
-        description={`From ${s.month_start}. ${s.basis}`}
+        description={`From ${shortDate(s.month_start)}. ${s.basis}`}
       />
       <p data-testid="spend-total">
         {`Estimated so far: ${rupees(s.spent_paise)}. Held by runs still going: ${rupees(s.reserved_paise)}. `}

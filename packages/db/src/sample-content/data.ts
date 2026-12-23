@@ -211,6 +211,10 @@ export interface SampleProfessional {
   projects: readonly SampleProject[];
 }
 
+/** Made-up sample facts, the same for every sample: with them the profile meets the published minimum. */
+export const SAMPLE_BUDGET_BANDS = ['under_5l', '5_to_15l'] as const;
+export const SAMPLE_LANGUAGES = ['en', 'hi'] as const;
+
 export const SAMPLE_PROFESSIONALS: readonly SampleProfessional[] = [
   {
     slug: 'sample-kavya-malhotra',

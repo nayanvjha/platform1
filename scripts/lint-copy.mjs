@@ -2,7 +2,8 @@
 // Copy lint (SMC-17, TATVA-DOCS/50 doc 19 "Open items resolved"). Scans the string literals in
 // copy files and screen code a person reads, and fails on:
 //   bare-ai      the word "AI" not preceded by "Tatva " (a named provider such as "Gemini" is
-//                written without "AI"; code identifiers are not string literals and are skipped);
+//                written without "AI"; code identifiers and server codes such as AI_DISABLED are
+//                skipped);
 //   dash         an em or en dash character;
 //   rupee-figure a rupee amount typed into copy ("₹12,400", "Rs 500"). Prices rendered from data
 //                (VerifiedPrice, estimate bands) are formatted by code and never appear as literals.
@@ -18,7 +19,7 @@ const DIRS = ['apps/web/src', 'apps/mobile/src', 'packages/ui-web/src'];
 const SKIP = [/\.test\.tsx?$/, /\/__tests__\//, /\/dev\//, /\/console\/\(app\)\/kit\//, /\.d\.ts$/];
 
 export const RULES = [
-  ['bare-ai', /(?<!Tatva )(?<![A-Za-z])AI(?![A-Za-z])/],
+  ['bare-ai', /(?<!Tatva )(?<![A-Za-z])AI(?![A-Za-z_])/],
   ['dash', /[–—]/],
   ['rupee-figure', /(₹|\bRs\.? ?)\s?\d/],
 ];

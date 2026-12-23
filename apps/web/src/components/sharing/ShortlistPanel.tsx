@@ -42,9 +42,9 @@ export function compareFacts(c: ShortlistCompareColumn): [string, string][] {
     ['Typical price from', priceLine(c)?.replace(/^From /, '') ?? 'Not stated'],
     ['Typical first reply', replyText(c.first_reply_median_s)],
     ['Checked by Tatva', c.verified_claims.length ? c.verified_claims.join(', ') : 'Nothing yet'],
-    ['Projects shown', String(c.published_projects)],
+    ['Portfolio work', String(c.published_projects)],
     ['Jobs done on Tatva', c.completed_jobs > 0 ? String(c.completed_jobs) : 'None yet'],
-    ['Your note', c.note ?? 'None'],
+    ['Your note', c.note ?? 'No note yet'],
   ];
   // No rating row while reviews are off (the server sends no count).
   if (c.review_count !== null)

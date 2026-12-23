@@ -63,7 +63,7 @@ export default async function AiRulesPage({
           <a href="/ai/rules">{AI_RULES_COPY.backToList}</a>
         </p>
       ) : (
-        <form method="get" action="/ai/rules" className={styles.region} aria-label="Rule filter">
+        <form method="get" action="/ai/rules" className={styles.filters} aria-label="Rule filter">
           <label className={styles.ctl}>
             <span>Domain</span>
             <select name="domain" defaultValue={domain ?? ''}>

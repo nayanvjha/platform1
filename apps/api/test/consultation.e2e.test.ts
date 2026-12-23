@@ -124,7 +124,7 @@ describe('consultation request', () => {
       (await send(own.token, body(pro.proId, { locality_id: area!.id })).expect(201)).body,
     );
     expect(c.consultation.locality_id).toBe(area!.id);
-    expect(c.message.body).toContain(`Area: ${area!.name} 122011.`);
+    expect(c.message.body).toContain(`Area: ${area!.name}. Pincode: 122011.`);
     const bad = body(pro2.proId, { locality_id: randomUUID() });
     expect((await send(own.token, bad)).status).toBe(400);
   });

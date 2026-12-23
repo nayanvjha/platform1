@@ -113,12 +113,17 @@ export interface PresentPage {
 
 /**
  * The pages of a moodboard as other people may see them: its frames in reading order, or everything
- * on it as one page when there are none. Notes, empty places and hidden things are not on them.
+ * on it as one page when there are none. What lies loose over a page is on it, as in a made file. Notes, empty places and hidden things are not on them.
  */
 export function presentPages(all: readonly scene.SceneElement[]): PresentPage[] {
   const shown = scene.outside(all);
   const sc = new Map(shown.map((e) => [e.id, e]));
-  const page = (id: string, name: string | null, roots: scene.SceneElement[]): PresentPage[] => {
+  const page = (
+    id: string,
+    name: string | null,
+    roots: scene.SceneElement[],
+    loose: scene.SceneElement[] = [],
+  ): PresentPage[] => {
     const rect = scene.unionRect(roots.map((e) => ({ x: e.x, y: e.y, w: e.w, h: e.h })));
     if (!rect) return [];
     const on = new Map<string, scene.SceneElement>();
@@ -126,7 +131,7 @@ export function presentPages(all: readonly scene.SceneElement[]): PresentPage[] 
       on.set(e.id, e);
       scene.childrenOf(sc, e.id).forEach(add);
     };
-    roots.forEach(add);
+    [...roots, ...loose].forEach(add);
     return [{ id, name, rect, sc: on, tatvaAi: scene.hasTatvaAiItem([...on.values()]) }];
   };
   const top = scene.childrenOf(sc, null);
@@ -135,6 +140,11 @@ export function presentPages(all: readonly scene.SceneElement[]): PresentPage[] 
     .sort((a, b) => (Math.abs(a.y - b.y) > 40 ? a.y - b.y : a.x - b.x));
   if (!frames.length) return page('all', null, top);
   return frames.flatMap((f) =>
-    page(f.id, typeof f.props.name === 'string' ? f.props.name : null, [f]),
+    page(
+      f.id,
+      typeof f.props.name === 'string' ? f.props.name : null,
+      [f],
+      top.filter((e) => e.type !== 'frame' && scene.intersects(e, f)),
+    ),
   );
 }

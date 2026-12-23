@@ -2,6 +2,7 @@ import type { ImageCrop, PortfolioProjectOwn } from '@tatva/contracts';
 import { Icon, type IconName } from '@tatva/icons/native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { usePortfolioWordsAsRead } from '@/lib/portfolio-words';
 import { color, elevation, radius, size, space } from '@/theme';
 import { STATUS, StatusPill } from './Display';
 import { IconButton } from './IconButton';
@@ -118,6 +119,7 @@ export function PortfolioCard({
 }) {
   const pill = STATUS[`portfolio.${status}`]!;
   const [coverHeight, setCoverHeight] = useState(0);
+  const w = usePortfolioWordsAsRead();
   const noPhoto = photoCount === 0;
   const mark =
     status === 'held_for_review'
@@ -165,7 +167,7 @@ export function PortfolioCard({
       </View>
       {line ? (
         <View style={styles.lineRow}>
-          <Text variant="small">{line}</Text>
+          <Text variant="small">{w(line)}</Text>
           {status === 'removed' && onContactSupport ? (
             <Pressable
               accessibilityRole="link"

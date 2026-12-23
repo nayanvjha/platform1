@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type React from 'react';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ClaimsScreen from '@/app/pro/claims';
 import { ToastProvider } from '@/components/Overlays';
@@ -22,6 +23,13 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
   useFocusEffect: (cb: () => void) => jest.requireActual<typeof React>('react').useEffect(cb, []),
   useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
+}));
+let mockOffline = false;
+const mockClaimBanner = jest.fn(() => () => undefined);
+jest.mock('@/components/States', () => ({
+  ...jest.requireActual<object>('@/components/States'),
+  useOffline: () => mockOffline,
+  claimOfflineBanner: () => mockClaimBanner(),
 }));
 const mockPick = jest.fn<Promise<unknown>, unknown[]>();
 const mockUpload = jest.fn<Promise<unknown>, unknown[]>();
@@ -136,6 +144,24 @@ describe('Your claims screen', () => {
     expect(screen.getByText('Submitted, waiting for Tatva')).toBeTruthy();
   });
 
+  it('puts the status under the title, so a long one never squeezes it', async () => {
+    mockRequest.mockResolvedValue({
+      claims: [claim({ state: 'verified', decided_on: '2026-12-16' })],
+      required: ['coa'],
+    });
+    await show();
+    const status = screen.getByTestId('claim-status-coa');
+    expect(status).toHaveTextContent(/^Verified by Tatva on /);
+    expect(status).not.toHaveTextContent(/Council of Architecture/);
+    let card = status.parent;
+    while (card && (typeof card.type !== 'string' || card.props.testID === status.props.testID))
+      card = card.parent;
+    expect(card).toBeTruthy();
+    expect(StyleSheet.flatten(card!.props.style as object)).not.toMatchObject({
+      flexDirection: 'row',
+    });
+  });
+
   it('says why when a rejected claim cannot be sent back again yet', async () => {
     const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
     mockRequest.mockImplementation((_path, opts) =>
@@ -199,5 +225,14 @@ describe('Your claims screen', () => {
     await show();
     expect(screen.getByText('Not available yet')).toBeTruthy();
     expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('offline with nothing loaded, only the page speaks: the strip about saved work stays away', async () => {
+    mockOffline = true;
+    mockRequest.mockRejectedValue(new Error('offline'));
+    await show();
+    expect(screen.getByText('You are offline. Connect and try again.')).toBeTruthy();
+    expect(mockClaimBanner).toHaveBeenCalled();
+    mockOffline = false;
   });
 });

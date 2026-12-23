@@ -86,6 +86,8 @@ export const FACTS = {
   title: 'What Tatva checked',
   intro: (first: string, month: string) =>
     `Our team checked these before ${first}'s profile appeared on Tatva. Verified ${month}.`, // PROPOSED
+  /** With no check to list, never "these". */
+  introNone: (first: string, month: string) => `Tatva verified ${first}'s profile in ${month}.`, // PROPOSED
   limitEyebrow: "What verification doesn't mean",
   limitBody:
     "We check who someone is and that their business is real. We don't inspect or guarantee the quality of their work. Look at their projects and ask questions before you hire.",

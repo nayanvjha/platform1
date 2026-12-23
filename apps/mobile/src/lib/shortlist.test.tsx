@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CompareScreen, ShortlistScreen } from '@/components/projects/ShortlistScreens';
@@ -29,6 +29,11 @@ jest.mock('expo-router', () => ({
   },
   useFocusEffect: (cb: () => void) => jest.requireActual<typeof React>('react').useEffect(cb, []),
   useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
+}));
+let mockOffline = false;
+jest.mock('@/components/States', () => ({
+  ...jest.requireActual<object>('@/components/States'),
+  useOffline: () => mockOffline,
 }));
 let mockConsult = false;
 jest.mock('@/lib/features', () => ({
@@ -92,6 +97,7 @@ beforeEach(() => {
   mockRequest.mockReset();
   mockPush.mockReset();
   mockConsult = false;
+  mockOffline = false;
 });
 
 describe('compareRows', () => {
@@ -216,6 +222,36 @@ describe('ShortlistScreen', () => {
   });
 });
 
+describe('with no connection', () => {
+  const NOTE = 'You are offline. The shortlist is read only for now.';
+  it.each([
+    ['the shortlist', <ShortlistScreen key="s" projectId="p-1" />],
+    ['compare', <CompareScreen key="c" projectId="p-1" ids={[P1, P2]} />],
+  ])('%s that never loaded says so once, with Try again', async (_, ui) => {
+    mockOffline = true;
+    mockRequest.mockRejectedValue(new Error('offline'));
+    await mount(ui);
+    expect(screen.queryByText(NOTE)).toBeNull();
+    const before = mockRequest.mock.calls.length;
+    fireEvent.press(screen.getByText('Try again'));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockRequest.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  it('a comparison already on screen stays, marked read only', async () => {
+    mockOffline = true;
+    mockRequest.mockResolvedValue({
+      columns: [column(P1, 'Asha') as never, column(P2, 'Ravi') as never],
+      can_edit: true,
+    });
+    await mount(<CompareScreen projectId="p-1" ids={[P1, P2]} />);
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    expect(screen.getByTestId('compare-table')).toBeTruthy();
+  });
+});
+
 describe('CompareScreen', () => {
   it('renders the facts with the labels, folds the same, and has no winner element', async () => {
     mockRequest.mockResolvedValue({
@@ -233,6 +269,35 @@ describe('CompareScreen', () => {
     expect(screen.queryByText(/best match|score|recommended/i)).toBeNull();
     expect(screen.getAllByText(/winner/i)).toHaveLength(1);
     expect(screen.getByLabelText('Remove Ravi from the shortlist')).toBeTruthy();
+  });
+});
+
+describe('CompareScreen layout', () => {
+  const show = async (n: number) => {
+    const ids = [P1, P2, P3].slice(0, n);
+    mockRequest.mockResolvedValue({
+      columns: ids.map((p, i) => column(p, `Pro ${i}`, { languages: i ? ['en'] : ['hi'] })),
+      can_edit: true,
+    });
+    await mount(<CompareScreen projectId="p-1" ids={ids} />);
+  };
+  const scrolls = () => screen.UNSAFE_queryAllByProps({ horizontal: true }).length;
+
+  it('fits two people in the width, with each label written once over its values', async () => {
+    await show(2);
+    expect(scrolls()).toBe(0);
+    expect(within(screen.getByTestId('compare-languages')).getAllByText('Languages')).toHaveLength(
+      1,
+    );
+    expect(screen.getAllByLabelText('Your note: No note yet')).toHaveLength(2);
+  });
+
+  it('scrolls for three, and every value then carries its own label', async () => {
+    await show(3);
+    expect(scrolls()).toBeGreaterThan(0);
+    expect(within(screen.getByTestId('compare-languages')).getAllByText('Languages')).toHaveLength(
+      3,
+    );
   });
 });
 

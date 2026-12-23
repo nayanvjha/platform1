@@ -8,6 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PrivateImage } from '@/components/ai/PrivateImage';
 import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
 import { firstName } from '@/components/discovery/copy';
@@ -22,6 +23,7 @@ import { ApiError } from '@/lib/api';
 import { forLook } from '@/lib/for-look';
 import { useListedTrades, useProjectFit } from '@/lib/project-city';
 import { useCardBadges } from '@/lib/trust-badges';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { color, radius, size, space } from '@/theme';
 
 const SCREEN = 'SCR-50';
@@ -45,6 +47,9 @@ const COPY = {
   failed: 'Could not load professionals.',
   gone: 'This is no longer available.',
   view: 'View profile',
+  concept: 'Your Tatva AI concept',
+  conceptNoStyle:
+    'This concept has no style recorded, so these are matched by trade, city and budget.',
 };
 
 /**
@@ -57,6 +62,10 @@ export default function LookScreen() {
     image?: string;
     /** A Tatva AI concept: a kept version, or a room design (its approved version). */
     concept?: string;
+    /** The concept's own picture, by file id. The server still checks who may see it. */
+    picture?: string;
+    /** Its item on `project`: the link that opens a picture another member of the project made. */
+    asset?: string;
     style?: string;
     project?: string;
   }>();
@@ -64,6 +73,12 @@ export default function LookScreen() {
   const image = board ? undefined : uuid(params.image);
   const [conceptGone, setConceptGone] = useState(false);
   const concept = board || image || conceptGone ? undefined : uuid(params.concept);
+  const picture = concept ? uuid(params.picture) : undefined;
+  const asset = uuid(params.asset);
+  const via =
+    asset && uuid(params.project)
+      ? `/home-projects/${params.project}/assets/${asset}/link`
+      : undefined;
   // A concept that is not kept yet names the style it was made with.
   const style = board || image || concept ? undefined : uuid(params.style);
   const offline = useOffline();
@@ -162,6 +177,7 @@ export default function LookScreen() {
             title={current.gone ? COPY.gone : COPY.failed}
             message={offline ? COPY.offline : ''}
             onRetry={current.gone ? undefined : () => setAttempt((n) => n + 1)}
+            action={offline ? <OwnsOfflineNotice /> : undefined}
           />
         ) : (
           <>
@@ -171,6 +187,19 @@ export default function LookScreen() {
                 style={styles.lookImage}
                 accessibilityLabel={data.look_image.image.alt}
               />
+            ) : picture ? (
+              <PrivateImage
+                fileId={picture}
+                via={via}
+                variant="thumb"
+                style={styles.lookImage}
+                label={COPY.concept}
+              />
+            ) : null}
+            {concept && !styleIds && data.applied.styles.length === 0 ? (
+              <Text variant="small" tone="secondary">
+                {COPY.conceptNoStyle}
+              </Text>
             ) : null}
             {trades.length > 1 ? (
               <View style={styles.chips} accessibilityRole="radiogroup">

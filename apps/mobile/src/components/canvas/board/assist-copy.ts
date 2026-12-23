@@ -1,6 +1,6 @@
 import { formatDay } from '@/lib/dates';
 
-/** MB-08: the words of "Suggest with Tatva AI". Never "AI" alone, never a promise about time. */
+/** MB-08: the words of "Suggest with Tatva AI". Always the full name, never a promise about time. */
 export const ASSIST = {
   entry: 'Tatva AI ideas',
   title: 'Suggest with Tatva AI',

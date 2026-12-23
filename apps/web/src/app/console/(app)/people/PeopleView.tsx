@@ -313,7 +313,13 @@ export function PeopleView({
   return (
     <div className={styles.stack}>
       <div className={styles.search}>
-        <form className={styles.searchField} role="search" onSubmit={searchName} noValidate>
+        <form
+          className={styles.searchField}
+          role="search"
+          aria-label="By name or account ID"
+          onSubmit={searchName}
+          noValidate
+        >
           <Field
             ref={nameRef}
             label="Name or account ID"
@@ -340,7 +346,13 @@ export function PeopleView({
             </Button>
           </span>
         </form>
-        <form className={styles.searchField} role="search" onSubmit={searchPhone} noValidate>
+        <form
+          className={styles.searchField}
+          role="search"
+          aria-label="By phone number"
+          onSubmit={searchPhone}
+          noValidate
+        >
           <Field
             label="Phone number"
             value={phone}

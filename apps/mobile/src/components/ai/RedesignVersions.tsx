@@ -352,7 +352,10 @@ export function RedesignVersions({
               label={REDESIGN.findPros}
               variant="tertiary"
               onPress={() =>
-                router.push({ pathname: '/discover/look', params: { concept: selected.id } })
+                router.push({
+                  pathname: '/discover/look',
+                  params: { concept: selected.id, picture: selected.file_id },
+                })
               }
             />
           ) : null}

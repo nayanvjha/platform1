@@ -60,7 +60,10 @@ export const SHORTLIST_COPY = {
   title: 'Shortlist',
   add: 'Add to shortlist',
   added: 'On your shortlist',
-  addedToast: 'Added to your shortlist',
+  addedTo: (project: string) => `Added to the shortlist for ${project}`,
+  count: (n: number) => (n === 1 ? '1 professional' : `${n} professionals`),
+  signIn: 'Sign in to keep a shortlist',
+  viewList: 'View shortlist',
   view: 'View',
   undo: 'Undo',
   removed: 'Removed from your shortlist',
@@ -69,7 +72,8 @@ export const SHORTLIST_COPY = {
   savedTitle: 'Saved professionals',
   savedMoves:
     'Saved professionals move into your next project. People you invite to it can see them; only those who can edit it see the notes.',
-  savedEmpty: 'No saved professionals yet.',
+  savedEmpty:
+    'Nobody saved outside a project. People you shortlist for a project are on that project.',
   addSaved: 'Add to this shortlist',
   savedRemoved: 'Removed from saved',
   undoAdd: 'Added. Undo',
@@ -82,6 +86,7 @@ export const SHORTLIST_COPY = {
   noteHint: 'Only people who can edit this project see it. Up to 200 characters.',
   saveNote: 'Save note',
   addNote: 'Add a note',
+  noNote: 'No note yet',
   viewOnly: 'You can see this shortlist. Only people who can edit the project change it.',
   offline: 'You are offline. The shortlist is read only for now.',
   same: 'Same for all',
@@ -96,7 +101,7 @@ export const SHORTLIST_COPY = {
     experience: 'Experience',
     reply: 'Usually replies',
     checked: 'Checked by Tatva',
-    projects: 'Published projects',
+    projects: 'Portfolio work',
     price: 'Typical price from',
     rating: 'Rating',
     done: 'Jobs done on Tatva',
@@ -147,7 +152,7 @@ function valuesOf(c: ShortlistCompareColumn) {
       price: gone,
       rating: gone,
       done: gone,
-      note: c.note ?? SHORTLIST_COPY.notStated,
+      note: c.note ?? SHORTLIST_COPY.noNote,
     } satisfies Record<keyof typeof SHORTLIST_COPY.rows, string>;
   }
   const reply = repliesIn(c.first_reply_median_s);
@@ -172,7 +177,7 @@ function valuesOf(c: ShortlistCompareColumn) {
         ? SHORTLIST_COPY.noReviews
         : `${c.rating_avg.toFixed(1)} from ${c.review_count} ${c.review_count === 1 ? 'review' : 'reviews'}`,
     done: c.completed_jobs > 0 ? String(c.completed_jobs) : SHORTLIST_COPY.noneYet,
-    note: c.note ?? SHORTLIST_COPY.notStated,
+    note: c.note ?? SHORTLIST_COPY.noNote,
   } satisfies Record<keyof typeof SHORTLIST_COPY.rows, string>;
 }
 

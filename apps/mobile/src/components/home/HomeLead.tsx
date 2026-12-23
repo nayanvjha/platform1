@@ -65,7 +65,8 @@ export function HomeLead({
           label={copy.leadMore}
           variant="tertiary"
           size="sm"
-          onPress={() => router.push(choice.route)}
+          // `choice.route` is the designer too while it is on; this one is the way to everything else.
+          onPress={() => router.push('/ai')}
           testID="home-lead-more"
         />
       ) : null}

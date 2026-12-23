@@ -462,6 +462,11 @@
   gap: var(--tv-space-8);
 }
 
+/* Each choice is a full-size target, however small its circle or box is. */
+.fields label:has(> input[type='radio'], > input[type='checkbox']) {
+  min-height: var(--tv-target-min);
+}
+
 /* G-16: people present and the live status (icon and words, never colour alone). */
 .presence {
   display: inline-flex;

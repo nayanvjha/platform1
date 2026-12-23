@@ -38,8 +38,15 @@ const FILL: Record<ButtonVariant, { bg: string; pressed: string; text: string; b
     },
   };
 
+/** The touch height a small button is topped up to (dp). */
+const TOUCH = space[48];
+const SMALL_SLOP = {
+  top: (TOUCH - size.button.sm.height) / 2,
+  bottom: (TOUCH - size.button.sm.height) / 2,
+};
+
 /**
- * Button (06 §12.7). Pill shape; sizes sm 40 (hit area 44), md 48, lg 56. Loading keeps the
+ * Button (06 §12.7). Sizes sm 40 (hit area 48, above and below), md 48, lg 56. Loading keeps the
  * width and shows a spinner with the present-participle label; disabled shows its reason below.
  */
 export function Button({
@@ -100,7 +107,9 @@ export function Button({
         accessibilityState={{ disabled: inactive, busy: loading }}
         disabled={inactive}
         onPress={onPress}
-        hitSlop={sz === 'sm' ? (size.target - dims.height) / 2 : undefined}
+        // A sm button is 40 high and at least 48 wide from its padding, so only its height is
+        // topped up: two side by side never share a touch area.
+        hitSlop={sz === 'sm' ? SMALL_SLOP : undefined}
         style={({ pressed }) => [
           styles.base,
           {

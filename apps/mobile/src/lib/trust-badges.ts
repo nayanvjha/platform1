@@ -28,7 +28,10 @@ export function useProfileBadges(slug: string | undefined): TrustBadge[] {
   return badges;
 }
 
-/** Badge names for the cards on screen, by professional id (at most three each). */
+/**
+ * Badge names for the cards on screen, by professional id (at most three each). Not the verified one:
+ * every card carries that mark already.
+ */
 export function useCardBadges(ids: string[]): Record<string, string> {
   const on = useBadgesOn();
   const [names, setNames] = useState<Record<string, string>>({});
@@ -42,7 +45,13 @@ export function useCardBadges(ids: string[]): Record<string, string> {
       .then((r) => {
         if (!active) return;
         const read = Object.fromEntries(
-          r.items.map((i) => [i.professional_id, i.badges.map((b) => b.label).join(' · ')]),
+          r.items.map((i) => [
+            i.professional_id,
+            i.badges
+              .filter((b) => b.code !== 'verified')
+              .map((b) => b.label)
+              .join(' · '),
+          ]),
         );
         setNames((before) => ({ ...before, ...read }));
       })

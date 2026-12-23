@@ -1,6 +1,6 @@
 import type { Approval } from '@tatva/contracts';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ListRow } from '@/components/Display';
 import { Button } from '@/components/Button';
@@ -8,31 +8,93 @@ import { useToast } from '@/components/Overlays';
 import { useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { signInFlow } from '@/lib/sign-in-flow';
 import { featureOn, useFeatures } from '@/lib/features';
 import { SHORTLIST_COPY as C, shortlistApi, shortlistOn } from '@/lib/shortlist';
 import { spineApi } from '@/lib/project-spine';
 import { space } from '@/theme';
 
+/** The member's current project: the most recently active one they can edit. */
+const currentProject = async () =>
+  (await spineApi.projects()).data.find(
+    (p) => p.invite_id === null && (p.role === 'owner' || p.role === 'editor'),
+  );
+
+/** The list "Add to shortlist" adds to: a project's id, or '' for the saved list, and who is on it. */
+export interface MyShortlist {
+  project: string;
+  ids: ReadonlySet<string>;
+}
+
+/** Read again each time the page comes back to the front, so a removal made on the list shows here. */
+export function useMyShortlist(wanted: boolean): MyShortlist | null {
+  const on = shortlistOn(useFeatures());
+  const read = useAuth().state.kind === 'signed_in' && on && wanted;
+  const [mine, setMine] = useState<MyShortlist | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!read) return;
+      let live = true;
+      void (async () => {
+        const project = await currentProject();
+        const list = project ? await shortlistApi.list(project.id) : await shortlistApi.saved();
+        if (live)
+          setMine({
+            project: project?.id ?? '',
+            ids: new Set(list.entries.map((e) => e.professional_id)),
+          });
+      })().catch(() => undefined); // Not known: the button still adds, and adding twice changes nothing.
+      return () => {
+        live = false;
+      };
+    }, [read]),
+  );
+  return read ? mine : null;
+}
+
+/** The button on one professional's own page. */
+export function ProfileShortlist(p: { professionalId: string; own: boolean; returnTo: string }) {
+  return <AddToShortlist {...p} mine={useMyShortlist(!p.own)} />;
+}
+
 /**
  * HZ-08 FR-1: "Add to shortlist" on a professional's profile. It adds to the member's current
  * project (the most recently active one they can edit). A member with no project is told to start
- * one; there is no second list. Renders nothing while `mvx_shortlist` is off, or for the
+ * one; there is no second list. Someone already on that project's shortlist is shown as such, and a
+ * guest signs in first and comes back. Renders nothing while `mvx_shortlist` is off, or for the
  * professional's own profile.
  */
-export function AddToShortlist({ professionalId, own }: { professionalId: string; own: boolean }) {
+export function AddToShortlist({
+  professionalId,
+  own,
+  returnTo,
+  mine,
+}: {
+  professionalId: string;
+  own: boolean;
+  /** Read once for the whole page (`useMyShortlist`), never once per card. */
+  mine: MyShortlist | null;
+  /** This profile's own address, for a guest who signs in here. */
+  returnTo: string;
+}) {
   const on = shortlistOn(useFeatures());
   const toast = useToast();
   const offline = useOffline();
   const [busy, setBusy] = useState(false);
   /** The project it went to, or '' for the member's saved list. Null until added. */
   const [done, setDone] = useState<string | null>(null);
+  const signedIn = useAuth().state.kind === 'signed_in';
   if (!on || own) return null;
+  const openList = (project: string) =>
+    router.push({ pathname: '/home-projects/shortlist', params: { project } });
 
-  const undo = async () => {
-    if (busy || done === null) return;
+  // The project is passed in: the toast's Undo is pressed after this render.
+  const undo = async (from: string) => {
+    if (busy) return;
     setBusy(true);
     try {
-      if (done) await shortlistApi.remove(done, professionalId);
+      if (from) await shortlistApi.remove(from, professionalId);
       else await shortlistApi.unsave(professionalId);
       setDone(null);
     } catch {
@@ -44,20 +106,22 @@ export function AddToShortlist({ professionalId, own }: { professionalId: string
 
   const add = async () => {
     if (busy) return;
+    if (!signedIn) {
+      signInFlow.startGated(C.signIn, returnTo);
+      router.push('/sign-in');
+      return;
+    }
     setBusy(true);
     try {
-      const mine = await spineApi.projects();
-      const project = mine.data.find(
-        (p) => p.invite_id === null && (p.role === 'owner' || p.role === 'editor'),
-      );
+      const project = await currentProject();
       if (project) await shortlistApi.put(project.id, professionalId);
       else await shortlistApi.save(professionalId);
       const target = project?.id ?? '';
       setDone(target);
-      toast(project ? C.addedToast : C.noProject, {
-        label: C.view,
-        onPress: () =>
-          router.push({ pathname: '/home-projects/shortlist', params: { project: target } }),
+      // The toast lies over this button, so it carries the Undo; the way to the list stays below.
+      toast(project ? C.addedTo(project.name) : C.noProject, {
+        label: C.undo,
+        onPress: () => void undo(target),
       });
     } catch (e) {
       toast(
@@ -70,8 +134,21 @@ export function AddToShortlist({ professionalId, own }: { professionalId: string
     }
   };
 
+  if (mine?.ids.has(professionalId) && done === null)
+    return (
+      <View style={styles.root}>
+        <Button
+          label={C.added}
+          variant="secondary"
+          icon="check"
+          accessibilityHint={C.viewList}
+          onPress={() => openList(mine.project)}
+          testID="on-shortlist"
+        />
+      </View>
+    );
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, done !== null && styles.after]}>
       <Button
         label={done !== null ? C.undoAdd : C.add}
         variant="secondary"
@@ -79,9 +156,13 @@ export function AddToShortlist({ professionalId, own }: { professionalId: string
         loading={busy}
         disabled={offline}
         reason={offline ? C.offline : undefined}
-        onPress={() => void (done !== null ? undo() : add())}
+        onPress={() => void (done !== null ? undo(done) : add())}
         testID="add-to-shortlist"
       />
+      {done !== null ? (
+        // Beside the button just pressed, so the page's bottom bar never covers it.
+        <Button label={C.viewList} variant="tertiary" onPress={() => openList(done)} />
+      ) : null}
     </View>
   );
 }
@@ -114,7 +195,7 @@ export function HubShortlist({ projectId }: { projectId: string }) {
       <ListRow
         icon="people"
         title={C.title}
-        supporting={count === 0 ? C.empty : `${count} professionals`}
+        supporting={count === 0 ? C.empty : C.count(count)}
         onPress={() =>
           router.push({ pathname: '/home-projects/shortlist', params: { project: projectId } })
         }
@@ -170,5 +251,6 @@ export function HubFindPros({
 
 const styles = StyleSheet.create({
   root: { paddingVertical: space[8] },
+  after: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   hub: { gap: space[8] },
 });

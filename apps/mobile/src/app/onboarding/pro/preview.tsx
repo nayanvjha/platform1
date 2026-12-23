@@ -35,6 +35,8 @@ import { messageFor } from '@/lib/errors';
 import { siteUrl } from '@/lib/links';
 import { missingLabel, usePhotoChecks } from '@/lib/photo-checks';
 import { projectMeta } from '@/lib/portfolio';
+import { PORTFOLIO_COUNT_LINES, usePortfolioWords } from '@/lib/portfolio-words';
+import { useProjectWords } from '@/lib/project-words';
 import { shortDate, shownCategories, useProfessionalRole } from '@/lib/pro-onboarding';
 import {
   cachedProfessional,
@@ -100,6 +102,7 @@ const timeOf = (at: number) =>
  */
 export default function PreviewStep() {
   const toast = useToast();
+  const w = usePortfolioWords();
   const offline = useOffline();
   const role = useProfessionalRole();
   const { setMe } = useAuth();
@@ -330,7 +333,7 @@ export default function PreviewStep() {
     ? MISSING_ORDER.filter((m) => pro.profile_missing_items.includes(m)).map((m) => {
         const href = route(m);
         return {
-          label: missingLabel(m, checks),
+          label: w(missingLabel(m, checks)),
           later: MISSING_LATER[m],
           onPress: href && !editOff ? () => router.push(href) : undefined,
         };
@@ -339,7 +342,7 @@ export default function PreviewStep() {
   // "Still to add" names the first project while none is published (pro-profile P-07 frames).
   if (pro && workProjects(pro).length === 0)
     missing.push({
-      label: P07_WORK.publishFirst,
+      label: w(P07_WORK.publishFirst),
       later: undefined,
       onPress: editOff ? undefined : () => router.push(work),
     });
@@ -498,6 +501,8 @@ function Profile({
   onBadge: () => void;
 }) {
   const go = (href: Href) => () => router.push(href);
+  const w = usePortfolioWords();
+  const counts = useProjectWords() ? PORTFOLIO_COUNT_LINES : P07_WORK;
   const work = portfolioHref(onboarding);
   const published = workProjects(pro);
   const drafts = pro.own_projects.filter((p) => p.status === 'draft').length;
@@ -585,7 +590,7 @@ function Profile({
         ) : (
           <DashedBox>
             <Text variant="small" tone="secondary">
-              {P07_WORK.empty}
+              {w(P07_WORK.empty)}
             </Text>
             <LinkAction label="Open portfolio" disabled={editOff} onPress={go(work)} />
           </DashedBox>
@@ -594,12 +599,12 @@ function Profile({
           <Stack gap={4}>
             {drafts ? (
               <Text variant="caption" tone="secondary">
-                {P07_WORK.drafts(drafts)}
+                {counts.drafts(drafts)}
               </Text>
             ) : null}
             {held ? (
               <Text variant="caption" tone="secondary">
-                {P07_WORK.held(held)}
+                {counts.held(held)}
               </Text>
             ) : null}
             {published.length ? (

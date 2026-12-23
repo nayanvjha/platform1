@@ -39,6 +39,13 @@ const when = (iso: string | null) =>
       })
     : '';
 
+const KIND_LABEL: Record<AdminCollection['kind'], string> = {
+  taxonomy: 'Taxonomy page',
+  editorial: 'Editorial',
+  seasonal: 'Seasonal',
+  smart: 'Smart',
+};
+
 export function CollectionsListView({
   rows,
   minLive,
@@ -57,7 +64,7 @@ export function CollectionsListView({
       wrap: true,
       render: (c) => <Link href={`/collections/${c.id}`}>{c.title}</Link>,
     },
-    { key: 'kind', label: 'Kind', wide: true, render: (c) => c.kind },
+    { key: 'kind', label: 'Kind', wide: true, render: (c) => KIND_LABEL[c.kind] },
     { key: 'status', label: 'Status', render: (c) => STATUS[c.status] },
     {
       key: 'items',
@@ -211,7 +218,7 @@ export function TaggingView({ queue, canEdit }: { queue: TaggingQueue; canEdit: 
               <p>Suggestion: {x.suggestions.map((s) => s.slug).join(', ')}</p>
             ) : null}
             {x.ai_read_values.map((v) => (
-              <p key={v.key} className={styles.apart}>
+              <div key={v.key} className={styles.rowActions}>
                 <span>
                   Suggestion for {v.key}: {v.value}
                 </span>
@@ -223,7 +230,7 @@ export function TaggingView({ queue, canEdit }: { queue: TaggingQueue; canEdit: 
                     value={v}
                   />
                 ) : null}
-              </p>
+              </div>
             ))}
           </li>
         ))}

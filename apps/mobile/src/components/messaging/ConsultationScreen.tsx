@@ -10,6 +10,7 @@ import { StyleSheet, View } from 'react-native';
 import { containsPhoneNumber, IdempotencyKeys } from '@tatva/core';
 import { useAuth } from '@/lib/auth';
 import { featureState, useFeatures } from '@/lib/features';
+import { discoverHref } from '@/lib/nav-v3';
 import { discoveryApi, useLocalities, usePublicRead } from '@/lib/discovery';
 import {
   BUDGET_OPTIONS,
@@ -36,6 +37,7 @@ import type { ShareChoice, ShareOptions } from '@/lib/enquiry-share';
 import { enquiryProblem, phoneNotice } from '@/lib/messaging';
 import { forgetProjectContext, projectContextOn, useProjectContext } from '@/lib/project-context';
 import { spineApi } from '@/lib/project-spine';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { space } from '@/theme';
 import { Button } from '../Button';
@@ -257,16 +259,25 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
     <PushedScreen
       title={C.title}
       subtitle={name ? `To ${firstOf(name)}` : undefined}
-      banner={offline ? <Banner tone="info" title={C.offline} /> : undefined}
+      banner={
+        offline ? (
+          <>
+            <OwnsOfflineNotice />
+            <Banner tone="info" title={C.offline} />
+          </>
+        ) : undefined
+      }
       footer={
-        <Button
-          label={C.send}
-          loading={sending}
-          disabled={offline || !p}
-          reason={offline ? C.offline : undefined}
-          onPress={() => void send()}
-          testID="consultation-send"
-        />
+        !on || (!p && read.status !== 'loading') ? undefined : (
+          <Button
+            label={C.send}
+            loading={sending}
+            disabled={offline || !p}
+            reason={offline ? C.offline : undefined}
+            onPress={() => void send()}
+            testID="consultation-send"
+          />
+        )
       }
     >
       {!on ? (
@@ -274,6 +285,23 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
           variant="not-available"
           title="Not available yet"
           message="Consultation requests are not switched on for your account."
+        />
+      ) : !p && read.status === 'not_found' ? (
+        // An old link, or someone who left: one answer for every reason, as on the profile.
+        <ErrorState
+          variant="not-available"
+          title={PROFILE.goneTitle}
+          message={PROFILE.goneBody}
+          action={
+            <Button label={PROFILE.backToDiscover} onPress={() => router.replace(discoverHref())} />
+          }
+        />
+      ) : !p && read.status === 'failed' ? (
+        <ErrorState
+          variant="page"
+          title={PROFILE.failed}
+          message={PROFILE.failedBody}
+          onRetry={read.retry}
         />
       ) : !p ? (
         <Skeleton preset="card" />

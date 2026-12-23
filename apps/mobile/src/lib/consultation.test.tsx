@@ -54,6 +54,7 @@ let mockContextOn = false;
 const MOCK_SHARE_FLAGS = ['enquiry_project_share', 'project_spine', 'ai_redesign', 'sharing'];
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
+  currentFeatures: () => ({}),
   featureOn: (_f: unknown, id: string) => id === 'mvx_consultation',
   featureState: (_f: unknown, id: string) =>
     (mockShareOn && MOCK_SHARE_FLAGS.includes(id)) ||
@@ -98,11 +99,13 @@ const mockProfile = {
   display_name: 'Asha Rao',
   first_reply_median_s: 3 * 3600,
 };
+/** The profile read, when a test needs it to have failed. */
+let mockRead: { data: null; status: string; retry: () => void } | null = null;
 jest.mock('@/lib/discovery', () => ({
   cacheFileName: (key: string) => `discovery-${key}.json`,
   discoveryApi: { profile: jest.fn() },
   useLocalities: () => ({ value: [{ id: MOCK_AREA, name: 'Sector 56' }], failed: false }),
-  usePublicRead: () => ({ data: mockProfile, status: 'ready', fromCache: false }),
+  usePublicRead: () => mockRead ?? { data: mockProfile, status: 'ready', fromCache: false },
 }));
 
 const metrics = {
@@ -120,6 +123,7 @@ const show = async (ui: React.ReactElement) => {
   });
 };
 beforeEach(() => {
+  mockRead = null;
   mockRequest.mockReset();
   mockReplace.mockReset();
   mockRequest.mockResolvedValue({ data: [] });
@@ -191,6 +195,27 @@ const press = async (testID: string) => {
   });
 };
 const sent = () => mockRequest.mock.calls.filter(([p]) => p === '/conversations/consultation');
+
+describe('a link to someone who is not there', () => {
+  it('says so with a way on, and offers nothing to send', async () => {
+    mockRead = { data: null, status: 'not_found', retry: jest.fn() };
+    await show(<ConsultationScreen slug="nobody-here" />);
+    expect(screen.getByText('This professional is no longer available')).toBeTruthy();
+    expect(screen.queryByTestId('consultation-send')).toBeNull();
+    fireEvent.press(screen.getByText('Back to professionals'));
+    expect(mockReplace).toHaveBeenCalled();
+  });
+
+  it('offers Try again when the profile could not be read', async () => {
+    const retry = jest.fn();
+    mockRead = { data: null, status: 'failed', retry };
+    await show(<ConsultationScreen slug="asha-rao" />);
+    expect(screen.getByText("We couldn't load this profile")).toBeTruthy();
+    expect(screen.queryByTestId('consultation-send')).toBeNull();
+    fireEvent.press(screen.getByText('Try again'));
+    expect(retry).toHaveBeenCalled();
+  });
+});
 
 describe('kept answers', () => {
   it('brings back known answers only, without a day that has gone by', () => {

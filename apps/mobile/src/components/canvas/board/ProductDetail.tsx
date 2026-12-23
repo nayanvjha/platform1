@@ -2,8 +2,7 @@ import {
   CATALOGUE_COLOUR_LABEL,
   CATALOGUE_MATERIAL_LABEL,
   CATALOGUE_ROOM_SHORTCUTS,
-  SIZE_LABEL_CONFIRMED,
-  SIZE_LABEL_SAMPLE,
+  SIZE_LABELS,
   type CatalogueItemPage,
   type CatalogueVariant,
 } from '@tatva/contracts';
@@ -30,7 +29,7 @@ export interface AskFor {
 export type ProductChoice = Pick<scene.SceneElement, 'props'>['props'];
 
 export const sizeWords = (v: Pick<CatalogueVariant, 'size_provenance'>) =>
-  v.size_provenance === 'manufacturer_confirmed' ? SIZE_LABEL_CONFIRMED : SIZE_LABEL_SAMPLE;
+  SIZE_LABELS[v.size_provenance];
 
 /**
  * MB-06: one product, from the picker (`element` absent: it can be added) or from the moodboard (its
@@ -191,7 +190,11 @@ export function ProductDetail({
       </View>
       <Disclosure title={W.sizeInfo}>
         <Text variant="small" tone="secondary">
-          {label === SIZE_LABEL_CONFIRMED ? W.confirmed : W.sample}
+          {label === SIZE_LABELS.manufacturer_confirmed
+            ? W.confirmed
+            : label === SIZE_LABELS.supplier_stated
+              ? W.supplierStated
+              : W.sample}
         </Text>
       </Disclosure>
       {element && canEdit && variant.finishes.length > 1 ? (

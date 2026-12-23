@@ -179,7 +179,7 @@ export function MilestonesSection({ milestones }: { milestones: AdminMilestone[]
           <p className={styles.small}>{COPY.noMilestones}</p>
         ) : (
           <div className={styles.stack}>
-            <Panel title={`Timeline (${list.length})`} table>
+            <Panel level={3} title={`Timeline (${list.length})`} table>
               <MiniTable
                 caption="Agreed milestones"
                 columns={MILESTONE_COLUMNS}
@@ -188,7 +188,7 @@ export function MilestonesSection({ milestones }: { milestones: AdminMilestone[]
               />
             </Panel>
             {moved.map((m) => (
-              <Panel key={m.id} title={`Date history: ${m.title}`}>
+              <Panel key={m.id} level={3} title={`Date history: ${m.title}`}>
                 <ul className={styles.small}>
                   {m.date_changes.map((c) => (
                     <li key={c.created_at}>
@@ -273,7 +273,7 @@ export function IssuesSection({ issues }: { issues: AdminIssue[] }) {
           <p className={styles.small}>{COPY.noIssues}</p>
         ) : (
           <div className={styles.stack}>
-            <Panel title={`Snags and issues (${issues.length})`} table>
+            <Panel level={3} title={`Snags and issues (${issues.length})`} table>
               <MiniTable
                 caption={COPY.issuesCaption}
                 columns={ISSUE_COLUMNS}
@@ -282,7 +282,7 @@ export function IssuesSection({ issues }: { issues: AdminIssue[] }) {
               />
             </Panel>
             {issues.map((i) => (
-              <Panel key={i.id} title={`Status history: ${i.title}`}>
+              <Panel key={i.id} level={3} title={`Status history: ${i.title}`}>
                 {i.history.length === 0 ? (
                   <p className={styles.small}>Nothing recorded yet.</p>
                 ) : (
@@ -365,7 +365,7 @@ export function HandoverSection({ handover }: { handover: AdminProjectRecord['ha
               ]}
             />
             {handover.lines.length > 0 ? (
-              <Panel title={`Line check (${handover.lines.length})`} table>
+              <Panel level={3} title={`Line check (${handover.lines.length})`} table>
                 <MiniTable
                   caption="Handover line check"
                   columns={HANDOVER_COLUMNS}
@@ -387,6 +387,11 @@ export function HandoverSection({ handover }: { handover: AdminProjectRecord['ha
 type AdminClosure = NonNullable<AdminProjectRecord['closure']>;
 type AdminClosureItem = AdminClosure['items'][number];
 
+const sentence = (code: string) => {
+  const words = code.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 const CLOSURE_COLUMNS = [
   {
     key: 'kind',
@@ -399,7 +404,7 @@ const CLOSURE_COLUMNS = [
     key: 'status',
     label: 'State',
     end: true,
-    render: (i: AdminClosureItem) => (i.status ? i.status.replace(/_/g, ' ') : 'None'),
+    render: (i: AdminClosureItem) => (i.status ? sentence(i.status) : 'None'),
   },
 ];
 
@@ -437,7 +442,7 @@ export function ClosureSection({
                 ['Lines marked not done', notDoneText(closure.not_done_count)],
               ]}
             />
-            <Panel title={`Closure list (${closure.items.length})`} table>
+            <Panel level={3} title={`Closure list (${closure.items.length})`} table>
               <MiniTable
                 caption="Closure list"
                 columns={CLOSURE_COLUMNS}
@@ -462,15 +467,15 @@ export function EstimateVersion({ estimate: e }: { estimate: Estimate }) {
   if (e.decided_at) facts.push(['Decided', dateTime(e.decided_at)]);
   return (
     <div className={styles.stack} data-version={e.version}>
-      <Panel title={versionLabel(e)}>
+      <Panel level={3} title={versionLabel(e)}>
         <KeyValues rows={facts} />
       </Panel>
       {e.change_reason ? (
-        <Panel title={COPY.changeReason}>
+        <Panel level={3} title={COPY.changeReason}>
           <p className={styles.small}>{e.change_reason}</p>
         </Panel>
       ) : null}
-      <Panel title={`${COPY.lines} (${e.lines.length})`} table>
+      <Panel level={3} title={`${COPY.lines} (${e.lines.length})`} table>
         <MiniTable
           caption={`Lines of version ${e.version}`}
           columns={LINE_COLUMNS}
@@ -479,7 +484,7 @@ export function EstimateVersion({ estimate: e }: { estimate: Estimate }) {
         />
       </Panel>
       <div className={styles.cols}>
-        <Panel title={COPY.totals}>
+        <Panel level={3} title={COPY.totals}>
           <KeyValues rows={totalsRows(e)} />
           {totalsMatch(e) ? null : (
             <p className={styles.caption}>
@@ -487,7 +492,7 @@ export function EstimateVersion({ estimate: e }: { estimate: Estimate }) {
             </p>
           )}
         </Panel>
-        <Panel title={COPY.terms}>
+        <Panel level={3} title={COPY.terms}>
           <p className={styles.small} style={{ whiteSpace: 'pre-wrap' }}>
             {e.payment_terms.trim() ? e.payment_terms : COPY.noTerms}
           </p>

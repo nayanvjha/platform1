@@ -21,6 +21,17 @@ describe('what a moodboard shows outside its editor', () => {
     ];
     expect(ids(outside(els))).toEqual(['page', 'filled', 'pic']);
   });
+  it('leaves out a note pinned to an item, with its words and its line, and keeps the item', () => {
+    const els = [
+      el('sofa', 'product'),
+      el('pinned', 'group', { callout_for: 'sofa' }),
+      el('words', 'text', { text: 'The builder is late' }, { parent_id: 'pinned' }),
+      el('line', 'line', {}, { parent_id: 'pinned' }),
+      el('set', 'group', { name: 'Seating' }),
+      el('title', 'text', { text: 'Living room' }, { parent_id: 'set' }),
+    ];
+    expect(ids(outside(els))).toEqual(['sofa', 'set', 'title']);
+  });
   it('keeps own photos unless told not to, and never treats a Tatva AI picture as one', () => {
     const els = [
       el('own', 'image', { source: { kind: 'upload' } }),

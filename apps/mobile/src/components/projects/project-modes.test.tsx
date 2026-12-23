@@ -8,6 +8,7 @@ import { Text as RNText } from 'react-native';
 import type * as ReactModule from 'react';
 import type * as Zod from 'zod';
 import { HomeProjectScreen } from '@/components/plans/HomeProjectScreen';
+import { HubSummary } from '@/components/projects/HubSummary';
 import type * as ApiModule from '@/lib/api';
 import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { show } from '@/lib/testing/fixtures';
@@ -602,6 +603,26 @@ describe('HomeProjectScreen mode bar', () => {
       expect(screen.queryByTestId('hub-professional')).toBeNull();
       expect(screen.queryByLabelText(/^Place: /)).toBeNull();
       expect(screen.getByLabelText('Budget: Not chosen yet')).toBeTruthy();
+    });
+
+    it('says the budget kept from a request when the Brief has none', () => {
+      show(
+        <HubSummary
+          detail={detail([PLAN]) as never}
+          rooms={null}
+          professional={null}
+          keptBudget="5_to_15l"
+          role={null}
+          activeAt={new Date().toISOString()}
+          cover={null}
+          name="TEST home"
+          stages={null}
+          next={null}
+          onRooms={jest.fn()}
+          onBudget={jest.fn()}
+        />,
+      );
+      expect(screen.getByLabelText('Budget: 5 to 15 lakh rupees')).toBeTruthy();
     });
 
     it('someone else on the project reads who it is with, but the job is not theirs to open', async () => {

@@ -57,7 +57,7 @@ export function StudioFacetSheet({
       <View style={s.sheet}>
         {facets.groups.map((g) => (
           <View key={g.kind} style={s.group}>
-            <Text variant="title3" accessibilityRole="header">
+            <Text variant="title2" accessibilityRole="header">
               {STUDIO.facetGroup[g.kind]}
             </Text>
             {BASES.map((basis) => {

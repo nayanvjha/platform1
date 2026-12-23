@@ -8,6 +8,7 @@ import { scene } from '@tatva/core';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type * as StubConsole from './stub-console';
 import type * as StubTemplates from './stub-templates';
 
 /** 4100 for the specs; `STUB_PORT` lets a local look at a page run beside another run's stub. */
@@ -1734,10 +1735,10 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
               state: process.env.STUB_CANVAS_POLISH === 'on' ? 'on' : 'off',
               missing: [],
             },
-            // MB-05, MB-06, MB-08, MB-09: STUB_MOODBOARD=on (moodboard-assist.spec.ts only).
+            // MB-05, MB-06, MB-08, MB-09: STUB_MOODBOARD=on (moodboard-*.spec.ts only).
             ...(process.env.STUB_MOODBOARD === 'on'
               ? Object.fromEntries(
-                  ['assist', 'palette', 'products', 'share'].map((k) => [
+                  ['assist', 'notes', 'palette', 'products', 'share'].map((k) => [
                     `mvx_moodboard_${k}`,
                     { state: 'on', missing: [] },
                   ]),
@@ -3872,6 +3873,11 @@ createServer((req, res) => {
     const rows = CATEGORIES.map((c) => (role === 'support' ? { ...c, target_count: null } : c));
     return json(res, 200, { data: rows });
   }
+  // Credits, Queues, spend, rulebook, knowledge, features, suppliers, a job record (invented rows).
+  if (req.method === 'GET' && req.url?.startsWith('/api/v1/admin/') && role !== 'support') {
+    const sample = consoleSample(new URL(req.url, 'http://stub'));
+    if (sample !== null) return json(res, 200, sample);
+  }
   // G-06: the console Collections reads (a stand-in launch set: drafts only, nothing live yet).
   if (req.method === 'GET' && req.url?.startsWith('/api/v1/admin/collections')) {
     const c1 = {
@@ -4278,6 +4284,8 @@ export const CANVAS_PERF_ID = '00000000-0000-4000-8000-00000000c0de';
 type StubEl = Record<string, unknown> & { id: string };
 const canvasDocs = new Map<string, { title: string; version: number; els: Map<string, StubEl> }>();
 // SMC-02: Node needs the file's ending here and TypeScript does not allow it, so it is loaded by name.
+const CONSOLE_FILE = './stub-console.ts';
+const { consoleSample } = (await import(CONSOLE_FILE)) as typeof StubConsole;
 const TEMPLATES_FILE = './stub-templates.ts';
 const { templateStub, adminTemplates } = (await import(TEMPLATES_FILE)) as typeof StubTemplates;
 Object.assign(READS, adminTemplates());

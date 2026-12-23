@@ -8,8 +8,12 @@ import { Text } from '@/components/Text';
 import { badgeDay, fetchMyBadges, useBadgesOn } from '@/lib/trust-badges';
 import { space } from '@/theme';
 
-/** HZ-11 FR-3: the profile's badges; a tap says what one means and the numbers behind it. */
-export function ProfileBadges({ badges }: { badges: TrustBadge[] }) {
+/**
+ * HZ-11 FR-3: the profile's badges; a tap says what one means and the numbers behind it. The verified
+ * one is not repeated here: the row above already carries the mark, its date and its own sheet.
+ */
+export function ProfileBadges({ badges: held }: { badges: TrustBadge[] }) {
+  const badges = held.filter((b) => b.code !== 'verified');
   const [open, setOpen] = useState<TrustBadge | null>(null);
   if (badges.length === 0) return null;
   return (

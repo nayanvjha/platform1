@@ -65,6 +65,8 @@ export const IMPORT_COPY = {
   pickJobIntro: 'Jobs that are handed over or closed. Each job can be imported once.',
   noJobsTitle: 'No finished jobs yet',
   noJobsBody: 'A job appears here once it is handed over or closed.',
+  prosOnlyTitle: 'This page is for professionals',
+  prosOnlyBody: 'You can import a finished job once you have a professional profile.',
   loadFailed: "Your jobs didn't load. Try again.",
   photosLoadFailed: "The photos didn't load. Try again.",
   pickPhotosTitle: 'Choose photos',

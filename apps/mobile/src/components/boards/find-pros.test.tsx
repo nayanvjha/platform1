@@ -22,6 +22,13 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
 }));
 // HZ-11 badges have their own route and tests.
+jest.mock('@/components/ai/PrivateImage', () => ({
+  PrivateImage: (p: { fileId: string; label: string }) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { Text } = require('react-native') as { Text: React.ComponentType<{ children: string }> };
+    return <Text>{`${p.label} ${p.fileId}`}</Text>;
+  },
+}));
 jest.mock('@/lib/project-city', () => ({
   useProjectFit: () => ({ city: null, budget: null }),
   useListedTrades: () => [],
@@ -167,4 +174,20 @@ it('goes on with the project alone when its approved design is gone, and says so
   await open({ concept: id(20) });
   expect(mockRequest).toHaveBeenCalledTimes(1);
   expect(screen.queryByText('TEST Pro')).toBeNull();
+});
+
+it('shows the concept it was opened from, and says when that concept has no style', async () => {
+  const file = '00000000-0000-4000-8000-000000000077';
+  mockParams = { concept: mockBoard, picture: file };
+  mockRequest.mockResolvedValue(look([], [result]));
+  render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <LookScreen />
+    </SafeAreaProvider>,
+  );
+  await act(() => new Promise<void>((r) => setTimeout(r, 0)));
+  expect(screen.getByText(`Your Tatva AI concept ${file}`)).toBeTruthy();
+  expect(screen.getByText(/no style recorded/)).toBeTruthy();
+  // The picture is only shown: the search is asked with the concept alone.
+  expect(JSON.stringify(mockRequest.mock.calls)).not.toContain(file);
 });

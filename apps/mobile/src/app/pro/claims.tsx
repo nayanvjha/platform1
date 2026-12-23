@@ -22,6 +22,7 @@ import {
   stateOf,
   valueProblem,
 } from '@/lib/pro-claims';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { color, radius, space } from '@/theme';
 
 type Editing = { kind: ClaimKind; current: ProfessionalClaim | null };
@@ -149,18 +150,19 @@ export default function ClaimsScreen() {
     const editable = c?.state !== 'verified' || !meta.multi;
     return (
       <View key={c?.id ?? `${kind}-empty`} style={styles.row} accessible={false}>
-        <View style={styles.rowHead}>
-          <View style={styles.flex}>
-            <Text variant="body">
-              {meta.title}
-              {required.has(kind) ? ' (required for your trade)' : ''}
+        <View>
+          <Text variant="body">
+            {meta.title}
+            {required.has(kind) ? ' (required for your trade)' : ''}
+          </Text>
+          {c ? (
+            <Text variant="small" tone="secondary">
+              {c.value}
             </Text>
-            {c ? (
-              <Text variant="small" tone="secondary">
-                {c.value}
-              </Text>
-            ) : null}
-          </View>
+          ) : null}
+        </View>
+        {/* Under the title, never beside it: "Verified by Tatva on ..." is wide enough to leave the title no room. */}
+        <View style={styles.status} testID={`claim-status-${kind}`}>
           <StatusPill tone={s.tone} icon={ICON[s.tone]} label={s.word} />
         </View>
         {c?.evidence_file_id ? (
@@ -204,7 +206,9 @@ export default function ClaimsScreen() {
           title="Couldn't load your claims"
           message={offline ? 'You are offline. Connect and try again.' : 'Try again in a moment.'}
           error={failed}
-          onRetry={offline ? undefined : load}
+          onRetry={load}
+          // The app's strip would say saved work is showing, and here nothing was saved.
+          action={offline ? <OwnsOfflineNotice /> : undefined}
         />
       ) : !data ? (
         <Bones label="Loading your claims">
@@ -219,7 +223,10 @@ export default function ClaimsScreen() {
             staff, and the rest as self-declared by you. Rejected claims are never shown.
           </Text>
           {offline ? (
-            <Banner tone="info" title="You are offline. Your claims are read only for now." />
+            <>
+              <OwnsOfflineNotice />
+              <Banner tone="info" title="You are offline. Your claims are read only for now." />
+            </>
           ) : null}
           {kinds.map((kind) => {
             const mine = data.claims.filter((c) => c.kind === kind);
@@ -335,9 +342,8 @@ const styles = StyleSheet.create({
     borderColor: color.borderSubtle,
     backgroundColor: color.surfaceCard,
   },
-  rowHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space[12] },
   actions: { flexDirection: 'row' },
-  flex: { flex: 1 },
+  status: { alignItems: 'flex-start' },
   sheet: { gap: space[12] },
   sheetActions: { gap: space[8] },
 });

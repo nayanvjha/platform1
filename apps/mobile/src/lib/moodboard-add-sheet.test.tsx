@@ -140,8 +140,13 @@ const openAdd = async () => {
   await screen.findByTestId('canvas-add-sheet');
 };
 const sentOps = async () => {
-  await waitFor(() => expect(mockApi.ops).toHaveBeenCalled(), { timeout: 4000 });
-  return mockApi.ops.mock.calls.flatMap((c) => c[2] as Record<string, unknown>[]);
+  // What was added is first moved into its place; the deletes are what Undo sends.
+  const deletes = () =>
+    mockApi.ops.mock.calls
+      .flatMap((c) => c[2] as Record<string, unknown>[])
+      .filter((o) => o.op === 'delete');
+  await waitFor(() => expect(deletes()).not.toHaveLength(0), { timeout: 4000 });
+  return deletes();
 };
 
 beforeEach(() => {

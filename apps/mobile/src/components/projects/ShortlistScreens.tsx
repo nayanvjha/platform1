@@ -14,6 +14,7 @@ import { TextField } from '@/components/TextField';
 import { ApiError } from '@/lib/api';
 import { consultationOn } from '@/lib/consultation';
 import { useFeatures } from '@/lib/features';
+import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import {
   canCompare,
   compareRows,
@@ -119,7 +120,14 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
   return (
     <PushedScreen
       title={C.title}
-      banner={offline ? <Banner tone="info" title={C.offline} /> : undefined}
+      banner={
+        offline ? (
+          <>
+            <OwnsOfflineNotice />
+            {data ? <Banner tone="info" title={C.offline} /> : null}
+          </>
+        ) : undefined
+      }
       footer={
         data && canCompare(ticked.length) ? (
           <Button
@@ -149,7 +157,7 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
           title="Couldn't load your shortlist"
           message={offline ? 'You are offline. Connect and try again.' : 'Try again in a moment.'}
           error={failed}
-          onRetry={offline ? undefined : load}
+          onRetry={load}
         />
       ) : !data ? (
         <Skeleton preset="row" />
@@ -259,7 +267,6 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
   );
 }
 
-const LABEL_W = 108;
 const COL_W = 168;
 
 /**
@@ -276,7 +283,6 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
   const [failed, setFailed] = useState<unknown>(null);
   const [canEdit, setCanEdit] = useState(false);
   const toast = useToast();
-  const [heights, setHeights] = useState<Record<string, number>>({});
   const reading = useRef(false);
   const valid = on && !!projectId && canCompare(ids.length);
   // One comparison is keyed on its ids, not on the array's identity (the route passes a new array).
@@ -312,13 +318,97 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
   const rows = columns ? compareRows(columns) : [];
   const differing = rows.filter((r) => !r.same);
   const same = rows.filter((r) => r.same);
-  const measure = (key: string, h: number) =>
-    setHeights((m) => (h > (m[key] ?? 0) ? { ...m, [key]: h } : m));
+  const wide = (columns?.length ?? 0) > 2;
+  const col = wide ? styles.colWide : styles.col;
+  // Every fact is one row across all the columns, so a label or value that wraps moves them all.
+  const table = columns ? (
+    <View testID="compare-table">
+      <View style={styles.row2}>
+        {columns.map((c) => (
+          <View key={c.professional_id} style={[col, styles.head]}>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`${c.display_name ?? C.unavailable}, open profile`}
+              disabled={!c.available || !c.slug}
+              onPress={() =>
+                router.push({ pathname: '/professionals/[slug]', params: { slug: c.slug! } })
+              }
+              style={styles.headLink}
+            >
+              <Text variant="label">
+                {c.available ? (c.business_name ?? c.display_name) : C.unavailable}
+              </Text>
+            </Pressable>
+          </View>
+        ))}
+      </View>
+      {differing.map((r) => (
+        <View key={r.key} style={styles.fact} testID={`compare-${r.key}`}>
+          {wide ? null : (
+            <Text variant="caption" tone="secondary" style={styles.factLabel}>
+              {r.label}
+            </Text>
+          )}
+          <View style={styles.row2}>
+            {columns.map((c, i) => (
+              <View
+                key={c.professional_id}
+                style={[col, styles.cell]}
+                accessible
+                accessibilityLabel={`${r.label}: ${r.values[i]}`}
+              >
+                {wide ? (
+                  <Text variant="caption" tone="secondary">
+                    {r.label}
+                  </Text>
+                ) : null}
+                <Text variant="body">{r.values[i]}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+      <View style={styles.row2}>
+        {columns.map((c) => (
+          <View key={c.professional_id} style={[col, styles.foot]}>
+            {c.available && c.slug ? (
+              <Button
+                label={consult ? C.consult : C.openProfile}
+                size="sm"
+                variant="secondary"
+                onPress={() =>
+                  consult
+                    ? requestConsultation(c.slug!, projectId)
+                    : router.push({ pathname: '/professionals/[slug]', params: { slug: c.slug! } })
+                }
+              />
+            ) : null}
+            {canEdit && !offline ? (
+              <Button
+                label={C.remove}
+                size="sm"
+                variant="tertiary"
+                accessibilityLabel={`${C.remove} ${c.display_name ?? 'this professional'} from the shortlist`}
+                onPress={() => void remove(c.professional_id)}
+              />
+            ) : null}
+          </View>
+        ))}
+      </View>
+    </View>
+  ) : null;
 
   return (
     <PushedScreen
       title="Compare"
-      banner={offline ? <Banner tone="info" title={C.offline} /> : undefined}
+      banner={
+        offline ? (
+          <>
+            <OwnsOfflineNotice />
+            {columns ? <Banner tone="info" title={C.offline} /> : null}
+          </>
+        ) : undefined
+      }
     >
       {!valid ? (
         <ErrorState
@@ -332,7 +422,7 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
           title="Couldn't load the comparison"
           message={offline ? 'You are offline. Connect and try again.' : 'Try again in a moment.'}
           error={failed}
-          onRetry={offline ? undefined : load}
+          onRetry={load}
         />
       ) : !columns ? (
         <Skeleton preset="card" />
@@ -341,83 +431,14 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
           <Text variant="small" tone="secondary">
             {C.noWinner}
           </Text>
-          <View style={styles.table} testID="compare-table">
-            <View style={{ width: LABEL_W }}>
-              <View style={styles.head} />
-              {differing.map((r) => (
-                <View
-                  key={r.key}
-                  style={[styles.cell, { minHeight: heights[r.key] }]}
-                  accessible
-                  accessibilityRole="header"
-                >
-                  <Text variant="caption" tone="secondary">
-                    {r.label}
-                  </Text>
-                </View>
-              ))}
-            </View>
+          {/* Two people always fit the width; three scroll sideways, so each value then carries its label. */}
+          {columns.length > 2 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {columns.map((c, i) => (
-                <View key={c.professional_id} style={{ width: COL_W }}>
-                  <View style={styles.head}>
-                    <Pressable
-                      accessibilityRole="link"
-                      accessibilityLabel={`${c.display_name ?? C.unavailable}, open profile`}
-                      disabled={!c.available || !c.slug}
-                      onPress={() =>
-                        router.push({
-                          pathname: '/professionals/[slug]',
-                          params: { slug: c.slug! },
-                        })
-                      }
-                    >
-                      <Text variant="label">
-                        {c.available ? (c.business_name ?? c.display_name) : C.unavailable}
-                      </Text>
-                    </Pressable>
-                  </View>
-                  {differing.map((r) => (
-                    <View
-                      key={r.key}
-                      style={[styles.cell, { minHeight: heights[r.key] }]}
-                      onLayout={(e) => measure(r.key, e.nativeEvent.layout.height)}
-                      accessible
-                      accessibilityLabel={`${r.label}: ${r.values[i]}`}
-                    >
-                      <Text variant="body">{r.values[i]}</Text>
-                    </View>
-                  ))}
-                  <View style={styles.foot}>
-                    {c.available && c.slug ? (
-                      <Button
-                        label={consult ? C.consult : C.openProfile}
-                        size="sm"
-                        variant="secondary"
-                        onPress={() =>
-                          consult
-                            ? requestConsultation(c.slug!, projectId)
-                            : router.push({
-                                pathname: '/professionals/[slug]',
-                                params: { slug: c.slug! },
-                              })
-                        }
-                      />
-                    ) : null}
-                    {canEdit && !offline ? (
-                      <Button
-                        label={C.remove}
-                        size="sm"
-                        variant="tertiary"
-                        accessibilityLabel={`${C.remove} ${c.display_name ?? 'this professional'} from the shortlist`}
-                        onPress={() => void remove(c.professional_id)}
-                      />
-                    ) : null}
-                  </View>
-                </View>
-              ))}
+              {table}
             </ScrollView>
-          </View>
+          ) : (
+            table
+          )}
           {same.length > 0 ? (
             <Disclosure title={C.same}>
               {same.map((r) => (
@@ -438,18 +459,23 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.borderSubtle,
     backgroundColor: color.surfaceCard,
+    paddingHorizontal: space[16],
     paddingBottom: space[8],
   },
-  note: { paddingHorizontal: space[16], paddingBottom: space[8] },
-  actions: { paddingHorizontal: space[16], gap: space[4] },
-  row: { flexDirection: 'row', gap: space[8] },
-  table: { flexDirection: 'row' },
-  head: { minHeight: space[48], justifyContent: 'center', paddingHorizontal: space[8] },
-  cell: {
-    paddingHorizontal: space[8],
+  note: { paddingBottom: space[8] },
+  actions: { gap: space[4] },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  row2: { flexDirection: 'row' },
+  col: { flex: 1, minWidth: 0 },
+  colWide: { width: COL_W },
+  head: { paddingRight: space[12] },
+  headLink: { minHeight: space[48], justifyContent: 'center' },
+  fact: {
     paddingVertical: space[8],
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: color.borderSubtle,
   },
-  foot: { padding: space[8] },
+  factLabel: { paddingBottom: space[4] },
+  cell: { paddingRight: space[12] },
+  foot: { paddingRight: space[12], paddingVertical: space[8] },
 });

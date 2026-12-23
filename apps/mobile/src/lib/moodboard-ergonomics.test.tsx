@@ -142,6 +142,37 @@ beforeEach(() => {
   mockApi.ops.mockResolvedValue({ version: 5, merged: false, elements: [] });
 });
 
+describe('Share, Products and Colours', () => {
+  const HUB = ['share', 'products', 'palette'];
+  beforeEach(() => mockOn.push(...HUB.map((k) => `mvx_moodboard_${k}`)));
+
+  it.each(HUB)('%s opens over the page and the toolbar, not behind them', async (key) => {
+    const view = await open([PAGE, inPage(2)]);
+    fireEvent.press(screen.getByTestId(`hub-${key}`));
+    await settled();
+    // What is drawn later lies on top; the panel has no order of its own.
+    const drawn = JSON.stringify(view.toJSON());
+    const panel = drawn.indexOf('"testID":"canvas-sheet"');
+    expect(panel).toBeGreaterThan(drawn.indexOf('"testID":"canvas-area"'));
+    expect(panel).toBeGreaterThan(drawn.indexOf('"Layers"'));
+    expect(drawn.indexOf('"Layers"')).toBeGreaterThan(0);
+  });
+
+  it('one panel at a time, whichever opened first', async () => {
+    await open([PAGE, inPage(2)]);
+    fireEvent.press(screen.getByTestId('hub-share'));
+    await settled();
+    fireEvent.press(screen.getByLabelText('Layers'));
+    await settled();
+    expect(screen.getAllByTestId('canvas-sheet')).toHaveLength(1);
+    expect(screen.getByTestId('canvas-sheet').props.accessibilityLabel).toBe('Layers');
+    fireEvent.press(screen.getByTestId('hub-share'));
+    await settled();
+    expect(screen.getAllByTestId('canvas-sheet')).toHaveLength(1);
+    expect(screen.getByTestId('canvas-sheet').props.accessibilityLabel).not.toBe('Layers');
+  });
+});
+
 describe('fingers', () => {
   it('a second tap on the same spot chooses what lies beneath', async () => {
     await open([PAGE, inPage(2), inPage(3)]);

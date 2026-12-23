@@ -140,6 +140,8 @@ export interface SurfaceEditNodes {
   editor: ReactNode;
   overlay: ReactNode;
   settings: ReactNode;
+  /** What the left panel must show now; null while the picture is what matters. */
+  settingsFor: string | null;
   footer: ReactNode;
 }
 
@@ -219,7 +221,15 @@ export function useSurfaceEdit({
 
   function nodes(p: WorkspaceProject): SurfaceEditNodes {
     const version = base ? (p.versions.find((v) => v.id === base) ?? null) : null;
-    if (!version) return { open: false, editor: null, overlay: null, settings: null, footer: null };
+    if (!version)
+      return {
+        open: false,
+        editor: null,
+        overlay: null,
+        settings: null,
+        settingsFor: null,
+        footer: null,
+      };
 
     const segs = segmentsFor(p.segments ?? null, version.id);
     const segState = segs?.state ?? 'off';
@@ -660,6 +670,7 @@ export function useSurfaceEdit({
           setMarking(false);
         },
         !opsPaint(mask.present),
+        note ?? undefined,
       )
     ) : made ? (
       applied ? (
@@ -705,8 +716,22 @@ export function useSurfaceEdit({
       )
     );
 
+    // On a phone or tablet the choices sit in a drawer: open for choosing and for anything to read,
+    // closed while the picture itself is what matters.
+    const settingsFor =
+      marking || sending || running
+        ? null
+        : note || failed
+          ? 'note'
+          : applied
+            ? 'applied'
+            : made || confirming
+              ? null
+              : 'choose';
+
     return {
       open: true,
+      settingsFor,
       editor: marking ? (
         <MaskEditor
           key={version.id}

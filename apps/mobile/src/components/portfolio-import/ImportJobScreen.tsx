@@ -12,6 +12,7 @@ import { Screen } from '@/components/Screen';
 import { Banner, ErrorState, Skeleton, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
+import { ApiError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
 import { useFeatures, useFeaturesLoaded } from '@/lib/features';
 import {
@@ -21,6 +22,7 @@ import {
   portfolioImportOn,
   shortDay,
 } from '@/lib/portfolio-import';
+import { usePortfolioWords } from '@/lib/portfolio-words';
 import { portfolioErrorCopy } from '@/lib/portfolio';
 import { color, radius, size, space } from '@/theme';
 
@@ -53,13 +55,28 @@ export function ImportJobScreen() {
   );
 }
 
+/** The server's own words for "you have not started a professional profile". */
+const noProfessionalProfile = (e: unknown): boolean =>
+  e instanceof ApiError &&
+  e.code === 'NOT_FOUND' &&
+  (e.details as { reason?: string } | undefined)?.reason === 'not_started';
+
 function JobStep({ enabled, onPick }: { enabled: boolean; onPick: (j: ImportableJob) => void }) {
   const jobs = useLoad(
     async () => (enabled ? (await portfolioImportApi.jobs()).data : null),
     `importable-jobs:${enabled}`,
   );
   let body;
-  if (!jobs.data && jobs.error) {
+  // Someone without a professional profile is refused, however good the connection is.
+  if (noProfessionalProfile(jobs.error)) {
+    body = (
+      <ErrorState
+        variant="not-available"
+        title={IMPORT_COPY.prosOnlyTitle}
+        message={IMPORT_COPY.prosOnlyBody}
+      />
+    );
+  } else if (!jobs.data && jobs.error) {
     body = (
       <ErrorState
         title={IMPORT_COPY.loadFailed}
@@ -113,6 +130,7 @@ function JobStep({ enabled, onPick }: { enabled: boolean; onPick: (j: Importable
 
 function PhotoStep({ job, onBack }: { job: ImportableJob; onBack: () => void }) {
   const toast = useToast();
+  const w = usePortfolioWords();
   const offline = useOffline();
   const { width } = useWindowDimensions();
   const photos = useLoad(
@@ -143,7 +161,7 @@ function PhotoStep({ job, onBack }: { job: ImportableJob; onBack: () => void }) 
       });
       router.replace(`/pro/portfolio/${res.portfolio_project_id}?step=3`);
     } catch (err) {
-      toast(importRefusal(err) ?? portfolioErrorCopy(err));
+      toast(w(importRefusal(err) ?? portfolioErrorCopy(err)));
     } finally {
       setImporting(false);
     }
@@ -211,7 +229,7 @@ function PhotoStep({ job, onBack }: { job: ImportableJob; onBack: () => void }) 
       ) : null}
       {grid}
       <TextField
-        label={IMPORT_COPY.titleLabel}
+        label={w(IMPORT_COPY.titleLabel)}
         value={title}
         maxLength={80}
         onChangeText={setTitle}
