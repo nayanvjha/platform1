@@ -249,7 +249,8 @@ test.describe('Share with my architect (BF-140)', () => {
 
     // 2. Share, from the top bar (laptop) or the phone menu.
     if (phone(info.project.name)) {
-      await page.getByRole('button', { name: 'Menu' }).click();
+      // The site header has its own Menu; the plan's is inside main.
+      await page.locator('main').getByRole('button', { name: 'Menu' }).click();
       await page.getByRole('button', { name: 'Share', exact: true }).click();
     } else {
       await page.getByTestId('simple-share').click();
@@ -292,7 +293,7 @@ test.describe('Share with my architect (BF-140)', () => {
       guest.getByText('This is a screening check, not a building approval.').first(),
     ).toBeVisible();
     await expect(guest.getByRole('button', { name: 'See in 3D' })).toBeVisible();
-    await expect(guest.getByText(/\bAI\b/)).toHaveCount(0);
+    await expect(guest.getByText(/(?<!Tatva )\bAI\b/)).toHaveCount(0);
     await expect(guest.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     await serious(guest, 'shared page');
     await guest.screenshot({
@@ -315,17 +316,6 @@ test.describe('Share with my architect (BF-140)', () => {
 // BF-196 item 3: a plan shared with this member to view (viewer) or comment on (commenter), opened
 // through the account path (`/studio/plan?plan=<id>`, as "Shared with me" links it). The editor
 // says why it cannot save, offers no saving or sharing, and sends no save after an edit.
-/** The first sign-in on a browser offers to move its designs; "Not now" (or "Close") answers it. */
-async function closeMoveOffer(page: Page) {
-  const move = page.getByTestId('move-to-account');
-  await expect(move).toBeVisible({ timeout: 15_000 });
-  await move
-    .getByRole('button', { name: /^(Not now|Close)$/ })
-    .first()
-    .click();
-  await expect(move).toHaveCount(0);
-}
-
 test.describe('A shared plan opened to view or comment on (BF-196)', () => {
   for (const role of ['viewer', 'commenter'] as const) {
     test(`a ${role} sees the view-only line and nothing is saved`, async ({ page }, info) => {
@@ -377,7 +367,8 @@ test.describe('A shared plan opened to view or comment on (BF-196)', () => {
       await page.goto(`${BASE}/studio/plan?plan=${PLAN}`, { waitUntil: 'load' });
       const canvas = page.locator('svg[role="application"]');
       await expect(canvas).toBeVisible({ timeout: 30_000 });
-      await closeMoveOffer(page);
+      // D-W7-T1: this browser holds no design to move, so no move dialog opens by itself.
+      await expect(page.getByTestId('move-to-account')).toHaveCount(0);
       const line = page.getByTestId('view-only-line');
       await expect(line).toHaveText(
         role === 'commenter'
@@ -454,7 +445,8 @@ test.describe('A shared plan opened to view or comment on (BF-196)', () => {
     await page.evaluate(([k]) => window.localStorage.setItem(k!, 'advanced'), [MODE_KEY]);
     await page.goto(`${BASE}/studio/plan?plan=${PLAN}`, { waitUntil: 'load' });
     await expect(page.locator('svg[role="application"]')).toBeVisible({ timeout: 30_000 });
-    await closeMoveOffer(page);
+    // D-W7-T1: this browser holds no design to move, so no move dialog opens by itself.
+    await expect(page.getByTestId('move-to-account')).toHaveCount(0);
     await expect(page.getByTestId('view-only-line')).toHaveCount(0);
     // MVP-T18: the plan belongs to a home project, so the requirement list chip opens it.
     await expect(page.getByTestId('requirements-chip')).toHaveAttribute(

@@ -44,6 +44,7 @@ test.describe('Floors and stairs walk (DS-015)', () => {
     mkdirSync(SHOTS, { recursive: true });
     await page.goto(`${BASE}/studio/plan`, { waitUntil: 'load' });
     await page.getByRole('button', { name: /Draw from scratch/ }).click();
+    await page.getByRole('button', { name: 'Start drawing' }).click();
     const svg = page.locator('svg[role="application"]');
     await expect(svg).toBeVisible();
     // 1. A ground floor box with the Room box tool.

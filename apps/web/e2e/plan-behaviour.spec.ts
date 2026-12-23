@@ -16,6 +16,26 @@ const LABEL = process.env.PLAN_BEHAVIOUR_LABEL ?? 'after';
 const OUT = process.env.PLAN_BEHAVIOUR_OUT ?? 'test-results/plan-behaviour';
 const ID = 'fixture-blank';
 
+/** The saved plan as JSON text, from IndexedDB `tatva-plans` (BF-080), or null. */
+function savedPlan(page: Page) {
+  return page.evaluate(
+    (id) =>
+      new Promise<string | null>((resolve, reject) => {
+        const req = indexedDB.open('tatva-plans', 1);
+        req.onsuccess = () => {
+          const get = req.result.transaction('plans', 'readonly').objectStore('plans').get(id);
+          get.onsuccess = () => {
+            resolve(get.result === undefined ? null : JSON.stringify(get.result));
+            req.result.close();
+          };
+          get.onerror = () => reject(new Error(String(get.error)));
+        };
+        req.onerror = () => reject(new Error(String(req.error)));
+      }),
+    ID,
+  );
+}
+
 async function at(page: Page, x: number, y: number) {
   return page.evaluate(
     ([px, py]) => {
@@ -83,10 +103,7 @@ test.describe('Plan canvas behaviour (DS-027)', () => {
     await click(page, 4_000, 3_000);
     // The editor saves 500 ms after the last change.
     await page.waitForTimeout(1_000);
-    const json = await page.evaluate(
-      (id) => window.localStorage.getItem(`tatva.plans.plan.v1.${id}`),
-      ID,
-    );
+    const json = await savedPlan(page);
     expect(json).not.toBeNull();
     const pretty = `${JSON.stringify(JSON.parse(json!), null, 2)}\n`;
     mkdirSync(OUT, { recursive: true });
@@ -105,10 +122,7 @@ test.describe('Plan canvas behaviour (DS-027)', () => {
 
 async function stored(page: Page): Promise<Plan> {
   await page.waitForTimeout(800);
-  const json = await page.evaluate(
-    (id) => window.localStorage.getItem(`tatva.plans.plan.v1.${id}`),
-    ID,
-  );
+  const json = await savedPlan(page);
   expect(json).not.toBeNull();
   return JSON.parse(json!) as Plan;
 }
