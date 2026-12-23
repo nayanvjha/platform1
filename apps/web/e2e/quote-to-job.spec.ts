@@ -18,7 +18,8 @@ import { expectNoSeriousAxe } from './ai-workspace-helpers';
 // here by a small in-memory job. CI runs it on `desktop` and `mobile`. TEST FIXTURES only.
 test.skip(process.env.QUOTES_E2E !== 'on', 'QUOTES_E2E=on only');
 
-const PID = '00000000-0000-4000-8000-00000000b010';
+// The stub's one project, so the page's own server reads answer too.
+const PID = '00000000-0000-4000-8000-00000000a010';
 const JOB = '00000000-0000-4000-8000-00000000b021';
 const JOB2 = '00000000-0000-4000-8000-00000000b022';
 const A = '00000000-0000-4000-8000-00000000b0a1';
@@ -239,7 +240,7 @@ async function route(page: Page) {
             title: 'Kitchen',
             status: 'proposed',
             accepted_estimate_version: null,
-            created_at: T,
+            updated_at: T,
           })),
         });
       case `${h}/quotes/compare`:

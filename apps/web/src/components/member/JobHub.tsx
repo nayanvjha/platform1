@@ -272,6 +272,7 @@ function Milestones({
             </button>
           </li>
         ))}
+        {shown.every((m) => m.status === 'confirmed') ? <li>{H.allConfirmed}</li> : null}
       </ol>
       <OneMilestone
         key={id}

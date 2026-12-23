@@ -355,3 +355,10 @@
   padding-top: var(--tv-space-12);
   border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
 }
+
+.check {
+  display: flex;
+  gap: var(--tv-space-8);
+  align-items: center;
+  min-height: var(--tv-target-min);
+}

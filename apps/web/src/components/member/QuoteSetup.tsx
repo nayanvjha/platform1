@@ -52,6 +52,14 @@ export function QuoteDetails() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
   const [wrong, setWrong] = useState<Record<string, string>>({});
+  const [logo, setLogo] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void quoteClient.extras().then((r) => live && r.ok && setLogo(r.data.logo?.file_id ?? null));
+    return () => {
+      live = false;
+    };
+  }, []);
   useEffect(() => {
     let live = true;
     void quoteClient
@@ -194,6 +202,19 @@ export function QuoteDetails() {
           error={wrong.number_prefix}
           onChange={(e) => set('number_prefix', e.target.value)}
         />
+        {logo || p.logo_file_id ? (
+          <label className={styles.check}>
+            <input
+              type="checkbox"
+              checked={p.logo_file_id !== null}
+              onChange={(e) => {
+                setP({ ...p, logo_file_id: e.target.checked ? (logo ?? p.logo_file_id) : null });
+                setNote(null);
+              }}
+            />
+            {B.logo}
+          </label>
+        ) : null}
         {area('default_terms', 'Terms printed on each quote', 4000)}
         {area('payment_instructions', 'How your client pays you, outside Tatva', 1000)}
         <div className={styles.actions}>

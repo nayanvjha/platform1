@@ -1,6 +1,7 @@
 import {
   CLIENT_FEATURE,
   EstimateExport,
+  ProfessionalExtrasSelf,
   HEADER,
   ProQuoteList,
   QuoteDocument,
@@ -25,6 +26,8 @@ export const quoteClient = {
   profile: () => memberFetch('/pro/quote-profile', QuoteProfile),
   saveProfile: (body: QuoteProfilePut) =>
     memberFetch('/pro/quote-profile', QuoteProfile, { method: 'PUT', body }),
+  /** The logo on the professional's own profile, which a quote may print. */
+  extras: () => memberFetch('/professionals/me/extras', ProfessionalExtrasSelf),
   rates: () => memberFetch('/pro/rate-library', RateLibrary),
   addRate: (kind: 'types' | 'rooms' | 'items', body: object) =>
     memberFetch(`/pro/rate-library/${kind}`, RateNodeCreated, { method: 'POST', body }),

@@ -34,6 +34,8 @@ export const HUB = {
   tooLarge: (name: string) => `${name} is larger than 10 MB.`,
   wrongType: (name: string) => `${name} is not a JPEG, PNG or WebP picture.`,
   notAdded: (names: string) => `These were not added: ${names}. Choose them again.`,
+  // INT-06 FR-9: the handover list and its photos are kept on the phone; never a payment.
+  allConfirmed: 'Every milestone is confirmed. Start the handover in the Tatva app.',
   start: 'Start this milestone',
   submit: 'Submit for confirmation',
   submitNote: 'Note for your client (optional)',
