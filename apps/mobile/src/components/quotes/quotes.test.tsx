@@ -244,9 +244,10 @@ describe('the quote (INT-05 FR-6, FR-8)', () => {
     fireEvent.press(screen.getByRole('radio', { name: 'Design and site, ₹90,000' }));
     const rest = QUOTE_WORDS.unstaged(formatInr(3_500_000));
     expect(within(screen.getByTestId('quote-milestones')).getByText(rest)).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Accept this quote' }));
+    expect(sheet().getByText(rest)).toBeTruthy();
     fireEvent.press(screen.getByRole('radio', { name: 'Design only, ₹50,000' }));
     expect(screen.queryByText(rest)).toBeNull();
-    fireEvent.press(screen.getByRole('button', { name: 'Accept this quote' }));
     expect(sheet().getByText(QUOTE_WORDS.stagesOverAccept('Design only'))).toBeTruthy();
     fireEvent.press(screen.getByTestId('accept-confirm'));
     await flush();
