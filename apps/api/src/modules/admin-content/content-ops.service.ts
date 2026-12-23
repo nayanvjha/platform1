@@ -27,7 +27,12 @@ import {
   type RightsSourceKind,
 } from '@tatva/core';
 import { type DbHandle, withholdPortfolioImage } from '@tatva/db';
-import { REMOVAL_PURGE_JOB, removalPurgeJobId, type RemovalPurgeData } from '@tatva/storage';
+import {
+  REMOVAL_PURGE_JOB,
+  removalPurgeJobId,
+  type RemovalPurgeData,
+  type RemovalSnapshot,
+} from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import { sql } from 'drizzle-orm';
 import type { StaffActor } from '../../common/access/current-user.decorator';
@@ -38,6 +43,7 @@ import { DB, MEDIA_JOBS } from '../../infra/infra.module';
 import { LibraryOpsService } from '../library/library-ops.service';
 import { NotificationService } from '../notifications/notification.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 
@@ -104,6 +110,7 @@ export class ContentOpsService {
     private readonly professionals: ProfessionalsService,
     private readonly settings: SettingsService,
     private readonly library: LibraryOpsService,
+    private readonly flags: FeatureFlagsService,
   ) {}
 
   // ------------------------------------------------------------------------------------------
@@ -468,6 +475,8 @@ export class ContentOpsService {
   ): Promise<Record<string, unknown>> {
     const notify = req.kind !== 'owner_withdrawal';
     if (req.target_kind === 'board') {
+      // The board first, as a hide and an overturned appeal lock it: neither misses the other.
+      await tx.execute(sql`SELECT 1 FROM boards WHERE id = ${req.target_id} FOR UPDATE`);
       const revoked = (await tx.execute(sql`
         UPDATE board_shares SET revoked_at = now()
          WHERE board_id = ${req.target_id} AND revoked_at IS NULL
@@ -496,6 +505,10 @@ export class ContentOpsService {
     } else {
       fileIds = [req.target_id];
     }
+    // PT-10 part 3: only while appeals are on, what this removal changes, so it can be put back.
+    const before = (await this.flags.isOn('mvx_moderation_appeals'))
+      ? await this.stateBefore(tx, req, fileIds)
+      : null;
     let killed = 0;
     for (const fileId of fileIds) {
       const outcome = await this.killFile(tx, req, fileId);
@@ -512,6 +525,7 @@ export class ContentOpsService {
                status = CASE WHEN status = 'published' THEN 'hidden'::portfolio_status ELSE status END
          WHERE id = ${req.target_id}`);
     }
+    if (before) await this.saveSnapshot(tx, req.id, before);
     if (notify && projectForNotice && ownerForNotice) {
       await this.notifications.emit(tx, {
         userId: ownerForNotice,
@@ -521,6 +535,53 @@ export class ContentOpsService {
       });
     }
     return { files_removed: killed };
+  }
+
+  /**
+   * The state an overturned appeal returns to (0400): ids and states only. Every project is locked
+   * before any file, as everywhere else.
+   */
+  private async stateBefore(tx: Tx, req: RemovalRow, fileIds: string[]): Promise<RemovalSnapshot> {
+    const ids = sql`(SELECT value::uuid FROM jsonb_array_elements_text(${JSON.stringify(fileIds)}::jsonb))`;
+    const projects = (await tx.execute(sql`
+      SELECT id, status::text AS status, moderation_hidden_at IS NOT NULL AS hidden, cover_image_id
+        FROM portfolio_projects
+       WHERE deleted_at IS NULL
+         AND (id = ${req.target_id} OR id IN
+               (SELECT project_id FROM portfolio_images WHERE file_id IN ${ids}))
+       ORDER BY id FOR UPDATE`)) as unknown as {
+      id: string;
+      status: string;
+      hidden: boolean;
+      cover_image_id: string | null;
+    }[];
+    const files = (await tx.execute(sql`
+      SELECT id, moderation_status::text AS status FROM files
+       WHERE id IN ${ids} AND deleted_at IS NULL ORDER BY id FOR UPDATE`)) as unknown as {
+      id: string;
+      status: string;
+    }[];
+    return {
+      files: Object.fromEntries(files.map((f) => [f.id, f.status])),
+      projects: Object.fromEntries(
+        projects.map((p) => [
+          p.id,
+          { status: p.status, hidden: p.hidden, cover: p.cover_image_id, cover_after: null },
+        ]),
+      ),
+    };
+  }
+
+  private async saveSnapshot(tx: Tx, requestId: string, snapshot: RemovalSnapshot) {
+    for (const [id, project] of Object.entries(snapshot.projects)) {
+      const [now] = (await tx.execute(
+        sql`SELECT cover_image_id FROM portfolio_projects WHERE id = ${id}`,
+      )) as unknown as { cover_image_id: string | null }[];
+      project.cover_after = now?.cover_image_id ?? null;
+    }
+    await tx.execute(sql`
+      UPDATE removal_requests SET restore_snapshot = ${JSON.stringify(snapshot)}::jsonb
+       WHERE id = ${requestId}`);
   }
 
   /** Marks one file removed, withholds its portfolio photos and records its fingerprints. */

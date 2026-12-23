@@ -87,6 +87,25 @@ export class LibraryReader {
   }
 
   /**
+   * PT-02 FR-6 (D-SMC-16): the Tatva AI concepts among them, by the fact `labelFor` labels on, so
+   * every row reads "Made with Tatva AI". Same gates as any library design: a concept that has not
+   * passed staff review and publication is not in the view.
+   */
+  concepts(rooms: readonly RoomType[]): SQL {
+    const inRooms =
+      rooms.length > 0
+        ? sql`AND le.room_type IN (${sql.join(
+            rooms.map((r) => sql`${r}::room_type`),
+            sql`, `,
+          )})`
+        : sql``;
+    return sql`
+      SELECT le.design_id, le.published_at AS design_published_at
+        FROM ${ELIGIBLE}
+       WHERE le.content_kind = 'ai_concept' ${inRooms}`;
+  }
+
+  /**
    * Studio search over library designs (TC-4b, D-TC-63): `(design_id, design_published_at, score)`
    * rows for `POST /studio/find`. The category filter as `candidates`; a room matches the asset's
    * room or the design's one-room Studio category (D-TC-62); text by word similarity on the design's

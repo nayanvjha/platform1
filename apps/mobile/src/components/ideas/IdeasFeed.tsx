@@ -24,6 +24,7 @@ import { Icon } from '@tatva/icons/native';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { SearchField } from '@/components/SearchField';
+import { EmptyState } from '@/components/EmptyState';
 import { Banner, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { STUDIO } from '@/components/studio/copy';
@@ -93,9 +94,11 @@ import { IDEAS } from './copy';
 import { FilterSheet } from './FilterSheet';
 import { OrderLine } from './OrderLine';
 import { shortName } from './shortName';
+import { useTatvaAiConcepts } from './useTatvaAiConcepts';
 
 const ROOMS = Object.keys(ROOM_LABEL) as RoomType[];
 const ALL = 'all';
+const CONCEPTS = 'tatva_ai';
 /** Scroll distance that counts as a direction change for the sticky chip row. */
 const SCROLL_SLOP = 4;
 
@@ -248,6 +251,7 @@ export function IdeasFeed({
   const studio = useStudioStatus();
   const studioOn = studio.enabled;
   const [designs, setDesigns] = useState<ReadonlyMap<string, StudioDesign>>(new Map());
+  const [conceptsPicked, setConceptsPicked] = useState(false);
   const [studioCategories, setStudioCategories] = useState<StudioCategory[]>([]);
   const [studioCategory, setStudioCategory] = useState<string | null>(null);
   const [meta, setMeta] = useState<IdeaList['meta']>({
@@ -288,6 +292,7 @@ export function IdeasFeed({
   useEffect(
     () =>
       ideasSearchSession.subscribe((next) => {
+        setConceptsPicked(false);
         // A new search or a cleared one starts again from the skeleton (set in the event).
         if (!clearingInvalid.current) setInvalidCleared(false);
         setRateLimited(false);
@@ -299,6 +304,10 @@ export function IdeasFeed({
       }),
     [],
   );
+
+  // PT-02 FR-6 (D-SMC-16): Tatva AI concepts show only while this chip is picked, from their own read.
+  const conceptsOn = conceptsPicked && studioOn && !search;
+  const concepts = useTatvaAiConcepts(conceptsOn, room);
 
   // MB-7: preferences narrow the feed (prefs=1); room and style chips still filter on top.
   // A filters-only search (no text) is read from the feed: POST /ideas/search needs text.
@@ -490,9 +499,9 @@ export function IdeasFeed({
 
   // The first page waits for the Studio switch, so a launch reads one feed, not both (TC2.5).
   useEffect(() => {
-    if (!studio.settled) return;
+    if (!studio.settled || conceptsOn) return;
     void load();
-  }, [load, reloadKey, studio.settled]);
+  }, [load, reloadKey, studio.settled, conceptsOn]);
 
   useEffect(() => {
     if (!meta.styles_active) return;
@@ -646,6 +655,7 @@ export function IdeasFeed({
   const applyFilters = (filters: IdeasSearchFilters, labels: Record<string, string>) => {
     setFiltersOpen(false);
     restart();
+    setConceptsPicked(false);
     setRoom(null);
     setStyleSlugs([]);
     // SMC-10: the sheet knows no name for a material (or for a colour while its list is away), so the search's own are kept.
@@ -853,6 +863,33 @@ export function IdeasFeed({
       }}
     />
   );
+  const pickConcepts = (next: boolean) => {
+    restart();
+    // The filters a concept has no answer for (style, home, budget, category) do not wait behind it.
+    setStyleSlugs([]);
+    setBands({});
+    setStudioCategory(null);
+    setConceptsPicked(next);
+  };
+  const conceptsChip =
+    studioOn && !search ? (
+      <View style={styles_.concepts}>
+        <FilterChips
+          variant="room"
+          group={IDEAS.conceptsGroup}
+          chips={[{ id: CONCEPTS, label: IDEAS.conceptsChip }]}
+          selected={conceptsOn ? [CONCEPTS] : []}
+          // Without a connection the way back to the feed's saved copy stays open.
+          disabled={off && !conceptsOn}
+          onToggle={() => pickConcepts(!conceptsOn)}
+        />
+        {conceptsOn ? (
+          <Text variant="small" tone="secondary" style={styles_.padded}>
+            {IDEAS.conceptsNote}
+          </Text>
+        ) : null}
+      </View>
+    ) : null;
   const bandFilters = (
     <BandFilters
       value={bands}
@@ -889,6 +926,7 @@ export function IdeasFeed({
       {hero &&
       !compact &&
       !search &&
+      !conceptsOn &&
       room === null &&
       styleSlugs.length === 0 &&
       bandCount(bands) === 0 ? (
@@ -904,10 +942,11 @@ export function IdeasFeed({
       </View>
       {notice}
       {summary}
-      {scopeLine}
-      {!search ? <TasteCard show={taste.view?.taste.show_card === true} /> : null}
+      {conceptsOn ? null : scopeLine}
+      {!search && !conceptsOn ? <TasteCard show={taste.view?.taste.show_card === true} /> : null}
       {roomChips}
-      {search ? null : compact ? (
+      {conceptsChip}
+      {search || conceptsOn ? null : compact ? (
         <View style={styles_.toolsRow}>
           {bandFilters}
           <OrderLine short updatedAt={cachedAt} />
@@ -915,7 +954,7 @@ export function IdeasFeed({
       ) : (
         bandFilters
       )}
-      {showStyles ? (
+      {showStyles && !conceptsOn ? (
         <FilterChips
           variant="style"
           chips={styles.map((s) => ({ id: s.slug, label: s.name }))}
@@ -928,7 +967,7 @@ export function IdeasFeed({
           }}
         />
       ) : null}
-      {oneFeed && !compact && !search && studioCategories.length > 0 ? (
+      {oneFeed && !compact && !search && !conceptsOn && studioCategories.length > 0 ? (
         <FilterChips
           variant="room"
           group={STUDIO.canvasGroup}
@@ -941,7 +980,7 @@ export function IdeasFeed({
           }}
         />
       ) : null}
-      {compact && !search ? null : <OrderLine updatedAt={cachedAt} />}
+      {(compact && !search) || conceptsOn ? null : <OrderLine updatedAt={cachedAt} />}
     </View>
   );
 
@@ -956,7 +995,7 @@ export function IdeasFeed({
     }
   };
   // The pinned block shows only over a scrolled grid; a reload starts at the top again.
-  const showPinned = stuck && items.length > 0;
+  const showPinned = stuck && (conceptsOn ? concepts.items : items).length > 0;
   useEffect(() => {
     onStuckChange?.(showPinned);
   }, [showPinned, onStuckChange]);
@@ -970,6 +1009,7 @@ export function IdeasFeed({
   const emptyVariant = meta.thin_supply && !filtered ? 'thin_supply' : 'empty';
   const clearAll = () => {
     restart();
+    setConceptsPicked(false);
     setRoom(null);
     setStyleSlugs([]);
     setBands({});
@@ -986,22 +1026,66 @@ export function IdeasFeed({
       {/* The header stays in the list in every state, so the hero and chips never remount. */}
       <MasonryGrid
         thin
-        items={grid}
+        items={conceptsOn ? concepts.items : grid}
         // PT-03: tiles with a source or "Sample" label carry one more row under the photo.
         captionReserve={
-          items.some((i) => i.source || i.is_sample)
+          conceptsOn || items.some((i) => i.source || i.is_sample)
             ? CAPTION_RESERVE + LABEL_RESERVE
             : CAPTION_RESERVE
         }
-        status={status}
-        listLabel={room ? IDEAS.listFor(ROOM_LABEL[room]) : IDEAS.list}
+        status={conceptsOn ? concepts.status : status}
+        listLabel={
+          conceptsOn
+            ? room
+              ? IDEAS.conceptsListFor(ROOM_LABEL[room])
+              : IDEAS.conceptsList
+            : room
+              ? IDEAS.listFor(ROOM_LABEL[room])
+              : IDEAS.list
+        }
         header={header}
-        offline={offline}
+        offline={conceptsOn ? concepts.offline : offline}
         onScroll={onScroll}
-        onEndReached={() => void more()}
-        onRetry={items.length > 0 ? () => void more(true) : () => restart()}
+        onEndReached={conceptsOn ? concepts.more : () => void more()}
+        onRetry={
+          conceptsOn
+            ? concepts.items.length > 0
+              ? concepts.more
+              : concepts.retry
+            : items.length > 0
+              ? () => void more(true)
+              : () => restart()
+        }
         // PT-02 FR-7: pull to refresh reloads page 1, with the personalised switch on.
-        onRefresh={feedPersonal && !search ? () => restart() : undefined}
+        onRefresh={
+          conceptsOn ? concepts.retry : feedPersonal && !search ? () => restart() : undefined
+        }
+        endState={
+          conceptsOn ? (
+            <Text variant="small" tone="secondary" style={styles_.padded}>
+              {IDEAS.conceptsEnd}
+            </Text>
+          ) : undefined
+        }
+        emptyState={
+          conceptsOn ? (
+            <View style={styles_.padded}>
+              <EmptyState
+                icon="ai"
+                title={IDEAS.conceptsEmpty}
+                body={IDEAS.conceptsEmptyBody}
+                action={
+                  <Button
+                    label={IDEAS.conceptsBack}
+                    variant="secondary"
+                    fullWidth={false}
+                    onPress={() => pickConcepts(false)}
+                  />
+                }
+              />
+            </View>
+          ) : undefined
+        }
         emptyVariant={emptyVariant}
         emptyReason="no_results"
         endRoom={room ? ROOM_LABEL[room] : undefined}
@@ -1009,7 +1093,7 @@ export function IdeasFeed({
         filtered={filtered}
         emptyQuery={textSearch?.q || undefined}
         errorState={
-          rateLimited ? (
+          rateLimited && !conceptsOn ? (
             <View style={styles_.state}>
               <Banner tone="warning" title={IDEAS.rateLimited} />
             </View>
@@ -1121,6 +1205,7 @@ const styles_ = StyleSheet.create({
   // The sheet's x-cv: 12 between blocks; chips run edge to edge with their own gutter.
   header: { gap: space[12], paddingBottom: space[16] },
   padded: { paddingHorizontal: size.gutter },
+  concepts: { gap: space[8] },
   pinnedBody: { gap: space[12] },
   pinned: {
     position: 'absolute',

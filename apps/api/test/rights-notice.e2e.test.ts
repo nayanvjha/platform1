@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { CounterNoticeSent, ErrorEnvelope, RightsNoticeReceived } from '@tatva/contracts';
+import {
+  CounterNoticeSent,
+  ErrorEnvelope,
+  MemberRightsCaseList,
+  RightsNoticeReceived,
+} from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
@@ -191,5 +196,85 @@ describe('counter-notice (PT-10 part 2)', () => {
       .set(bearer(pro.token))
       .send({ text: 'Mine.', statement: true })
       .expect(404);
+  });
+});
+
+describe('the open cases a member can answer (PT-10 FR-6)', () => {
+  const read = async (who: Member) => {
+    const res = await request(k.server())
+      .get('/api/v1/me/rights-cases')
+      .set(bearer(who.token))
+      .expect(200);
+    return { text: res.text, data: MemberRightsCaseList.parse(res.body).data };
+  };
+
+  it('lists the case to its owner only, with nothing about who complained', async () => {
+    await overrides({ mvx_rights_notice: true });
+    const project = await publishedProject('Veranda in brick');
+    const canary = {
+      name: 'Canary Claimant',
+      email: 'canary-claimant@example.com',
+      work: 'Canary words about a picture',
+      signature: 'Canary Signature',
+    };
+    await send(notice(`https://tatva.example/pro/projects/${project.id}`, canary)).expect(202);
+    const [c] = await casesFor(project.id);
+    const mine = await read(pro);
+    const entry = mine.data.find((x) => x.id === c!.id);
+    expect(entry).toEqual({
+      id: c!.id,
+      content: 'project',
+      title: 'Veranda in brick',
+      received_at: new Date(c!.received_at).toISOString(),
+      answered_at: null,
+    });
+    // Nor its reference, its deadline or its staff side.
+    expect(mine.text).not.toMatch(/canary|public notice|due|claimant|staff/i);
+    expect((await read(asha)).data).toEqual([]);
+    await request(k.server()).get('/api/v1/me/rights-cases').expect(401);
+  });
+
+  it('shows the answer once sent, after those still waiting, and drops a decided or other case', async () => {
+    await overrides({ mvx_rights_notice: true });
+    const answered = await publishedProject('Porch in cane');
+    const waiting = await publishedProject('Attic in pine');
+    const decided = await publishedProject('Study in ash');
+    const other = await publishedProject('Den in cork');
+    for (const p of [waiting, answered, decided])
+      await send(notice(`https://tatva.example/pro/projects/${p.id}`)).expect(202);
+    // The member's own withdrawal is not a complaint.
+    await h.db
+      .sql`INSERT INTO removal_requests (target_kind, target_id, kind, reference, received_at, due_at)
+                   VALUES ('portfolio_project', ${other.id}, 'owner_withdrawal', 'x', now(), now() + interval '1 day')`;
+    const idOf = async (id: string) => (await casesFor(id))[0]!.id;
+    const a = await idOf(answered.id);
+    const d = await idOf(decided.id);
+    await request(k.server())
+      .post(counter(a))
+      .set(bearer(pro.token))
+      .send({ text: 'I took it.', statement: true })
+      .expect(200);
+    await h.db
+      .sql`UPDATE removal_requests SET status = 'resolved', resolution = 'rejected_with_reason', resolution_note = 'TEST', resolved_at = now(), acknowledged_at = now()
+                    WHERE id = ${d}`;
+    const { data } = await read(pro);
+    const ids = data.map((x) => x.id);
+    expect(ids).not.toContain(d);
+    expect(ids).not.toContain(await idOf(other.id));
+    expect(ids.indexOf(await idOf(waiting.id))).toBeGreaterThanOrEqual(0);
+    expect(ids.indexOf(a)).toBeGreaterThan(ids.indexOf(await idOf(waiting.id)));
+    expect(data.find((x) => x.id === a)!.answered_at).not.toBeNull();
+    // Every case still open to an answer takes one.
+    const open = data.find((x) => x.answered_at === null)!;
+    await request(k.server())
+      .post(counter(open.id))
+      .set(bearer(pro.token))
+      .send({ text: 'Mine too.', statement: true })
+      .expect(200);
+  });
+
+  it('answers 404 while the switch is off', async () => {
+    await overrides({ mvx_rights_notice: false });
+    await request(k.server()).get('/api/v1/me/rights-cases').set(bearer(pro.token)).expect(404);
   });
 });

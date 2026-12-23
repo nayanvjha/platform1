@@ -342,3 +342,31 @@ describe('what the thread draws', () => {
     expect(host.querySelector('a[href="/professionals"]')).not.toBeNull();
   });
 });
+
+describe('report and block in the thread (PT-10)', () => {
+  const named = () => [...host.querySelectorAll('button')].map((b) => b.textContent);
+  it('offers the person and each message of theirs, not my own or a hidden one', async () => {
+    list = [
+      { id: 'm1', kind: 'text', sender: 'counterpart', body: 'Hello', created_at: '1' },
+      { id: 'm2', kind: 'text', sender: 'me', body: 'Hi', created_at: '2' },
+      {
+        id: 'm3',
+        kind: 'text',
+        sender: 'counterpart',
+        body: '',
+        created_at: '3',
+        hidden: true,
+      } as (typeof list)[number],
+    ];
+    await open();
+    expect(named().filter((n) => n?.startsWith('Report'))).toEqual([
+      'Report or block: Report Asha',
+      'Report: Report this message',
+    ]);
+  });
+  it('offers nothing about someone who has left', async () => {
+    detail.counterpart = { kind: 'homeowner', name: null, is_former_member: true };
+    await open();
+    expect(named().some((n) => n?.startsWith('Report'))).toBe(false);
+  });
+});

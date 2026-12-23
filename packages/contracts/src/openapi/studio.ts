@@ -22,6 +22,8 @@ import {
   StudioSearchResult,
   StudioStatus,
   StudioPreferences,
+  TatvaAiConceptList,
+  TatvaAiConceptsQuery,
 } from '../studio';
 import { PutTaste, TasteView } from '../taste';
 import { z } from '../zod';
@@ -122,6 +124,22 @@ export function registerStudio(registry: OpenAPIRegistry, { error, requestIdHead
       404: error('Studio off'),
       429: error('RATE_LIMITED (guest per IP, member per minute, as Ideas search)'),
       503: error('SERVICE_UNAVAILABLE (the search took too long; Retry-After)'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/tatva-ai',
+    operationId: 'listTatvaAiConcepts',
+    summary: 'Reviewed, published Tatva AI concepts for the Ideas filter (PT-02), newest first',
+    tags: ['Studio'],
+    security: optional,
+    request: { query: TatvaAiConceptsQuery },
+    responses: {
+      200: ok('A page of concepts', registry.register('TatvaAiConceptList', TatvaAiConceptList)),
+      400: error('INVALID_CURSOR, VALIDATION_FAILED'),
+      404: error('Studio off'),
+      429: error('RATE_LIMITED (guest 60 per minute per IP, member 300)'),
     },
   });
 

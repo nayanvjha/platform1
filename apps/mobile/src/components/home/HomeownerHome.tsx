@@ -47,6 +47,7 @@ import { color, radius, size, space } from '@/theme';
 import { HomeProjectsSection } from '@/components/project-record/ProjectsList';
 import { DesignerHomeCard } from '@/components/ai-workspace/DesignerHomeCard';
 import { designerOn } from '@/components/ai-workspace/designer-model';
+import { ContinueDraftChip } from './ContinueDraftChip';
 import { ContinueList } from './ContinueList';
 import { DescribeRoomField } from './DescribeRoomField';
 import { HomeLead } from './HomeLead';
@@ -543,6 +544,7 @@ export function HomeownerHome() {
             <HomeLead choice={lead} status={aiLine === HOME.tiles.ai.body ? null : aiLine} />
           ) : null}
           {lead && designerOn(features) ? <DesignerHomeCard resumeOnly /> : null}
+          <ContinueDraftChip kind="enquiry" />
           <NextStepCard
             enabled={featureOn(features, 'mvx_home_next_step') && spineOn(features)}
             quiet={lead !== null}

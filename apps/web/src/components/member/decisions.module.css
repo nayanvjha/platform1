@@ -1,0 +1,48 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-24);
+  min-width: 0;
+  max-width: 44rem;
+}
+.page h1,
+.page p,
+.form p {
+  margin: 0;
+}
+.cases {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+}
+.muted {
+  color: var(--tv-text-secondary);
+}
+.problem {
+  color: var(--tv-status-danger-text);
+}
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+.list li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-24) 0;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  overflow-wrap: anywhere;
+}
+.list h2,
+.list h3,
+.cases h2 {
+  margin: 0;
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-16);
+}

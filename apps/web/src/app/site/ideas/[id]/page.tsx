@@ -3,11 +3,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { designerIdeaPath } from '@/components/ai-workspace/paths';
+import { ReportHere } from '@/components/community/ReportHere';
 import { SaveIdea } from '@/components/ideas/SaveIdea';
 import { DeclaredAiLabel } from '@/components/site/DeclaredAiLabel';
 import { IdeasGrid, WEB_IDEAS_COPY as C } from '@/components/ideas/IdeasGrid';
 import styles from '@/components/ideas/ideas.module.css';
 import { NotAvailable } from '@/components/states/NotAvailable';
+import { signedIn } from '@/lib/signed-in';
 import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 import { NOT_AVAILABLE_COPY } from '@/lib/web-features';
 import { ideasOn, readIdea, readRelated } from '@/lib/web-ideas';
@@ -41,6 +43,7 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
   if (res.kind !== 'ok') notFound();
   const idea = res.data;
   const flags = (await readAppFeatures())?.flags;
+  const member = await signedIn(features);
   const lookOn = flags?.mvx_look_search?.state === 'on';
   // AI-07: the look as a reference for the member's own room (the server checks the rights there).
   const useLook =
@@ -103,6 +106,15 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
                 Find professionals for this look
               </Link>
             </p>
+          ) : null}
+          {/* PT-10: members report the photo here, as on the phone. */}
+          {member ? (
+            <ReportHere
+              target={{ type: 'portfolio_image', id: idea.id }}
+              block={{ professional_id: idea.professional.id }}
+              name={idea.professional.display_name}
+              leaveTo="/ideas"
+            />
           ) : null}
         </div>
       </section>

@@ -67,3 +67,28 @@ it('orders Waiting, Your projects with their covers, then Continue', async () =>
   expect(projects[1]!.querySelector('img')).toBeNull();
   expect(projects[1]!.textContent).toContain('1 item');
 });
+
+it('INT-08: Continue starts with the job or project the homeowner had open last', async () => {
+  const block = { status: 'ok', items: [], total: 0 };
+  const read = (job_id: string | null) => (path: string) =>
+    Promise.resolve({
+      ok: true,
+      status: 200,
+      data:
+        path === '/me/last-project'
+          ? { last: { project_id: 'p1', name: 'Our flat', job_id } }
+          : { waiting: block, projects: block, continue: block, jobs: block },
+    });
+  const link = () => host.querySelector('#today-continue ~ ul a')?.getAttribute('href');
+  memberFetch.mockReset();
+  memberFetch.mockImplementation(read('j1'));
+  await render(<HomeToday role="homeowner" boards={false} />);
+  expect(link()).toBeUndefined();
+  expect(memberFetch).toHaveBeenCalledTimes(1);
+  await render(<HomeToday role="homeowner" boards={false} lastProject />);
+  expect(link()).toBe('/projects/p1/jobs/j1');
+  expect(host.textContent).toContain('Where you left off');
+  memberFetch.mockImplementation(read(null));
+  await render(<HomeToday key="again" role="homeowner" boards={false} lastProject />);
+  expect(link()).toBe('/projects/p1');
+});

@@ -21,8 +21,7 @@ export const PEOPLE = {
   role: {
     owner: 'Owner',
     editor: 'Can edit',
-    // Boards have no comments yet (MB-07 is the canvas), so the role says what it does today.
-    commenter: 'Can view',
+    commenter: 'Can comment',
     viewer: 'Can view',
   } as Record<BoardMemberRole | 'owner', string>,
   invited: 'Invited',
@@ -51,8 +50,8 @@ export const PEOPLE = {
   seeAddedHint: 'The board with who added each item, and what happened lately.',
 } as const;
 
-/** Family views or edits; a professional's view-only role is `commenter` (the server's rule). */
-const FAMILY_ROLES: readonly BoardMemberRole[] = ['viewer', 'editor'];
+/** A professional is asked for their view, so theirs starts at `commenter` (the server's rule). */
+const FAMILY_ROLES: readonly BoardMemberRole[] = ['viewer', 'commenter', 'editor'];
 const PRO_ROLES = ['commenter', 'editor'] as const;
 
 /** A professional from the owner's conversations, for "Add your designer" (FR-3). */
@@ -244,7 +243,7 @@ export function BoardPeople({
             {editable ? (
               <View style={styles.chips} accessibilityRole="radiogroup">
                 {(m.is_professional ? PRO_ROLES : FAMILY_ROLES).map((r) => {
-                  const now = PEOPLE.role[m.role] === PEOPLE.role[r];
+                  const now = m.role === r;
                   return (
                     <FilterChip
                       key={r}

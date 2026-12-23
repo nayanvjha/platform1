@@ -528,6 +528,10 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // PT-05 (0220): their places on other members' boards go; activity lines keep the change but no
   // longer name them (the subject id in `detail` is dropped with it).
   await tx`DELETE FROM board_members WHERE user_id = ${userId} OR invited_by = ${userId}`;
+  // PT-05 (0404): their comments there keep their rows with no words and no author, as moodboard comments.
+  await tx`
+    UPDATE board_comments SET body = NULL, deleted_at = coalesce(deleted_at, now()), author_user_id = NULL
+     WHERE author_user_id = ${userId}`;
   await tx`DELETE FROM board_invite_links WHERE created_by = ${userId}`;
   await tx`UPDATE board_activity SET actor_user_id = NULL WHERE actor_user_id = ${userId}`;
   await tx`UPDATE board_activity SET detail = detail - 'user_id' WHERE detail->>'user_id' = ${userId}`;
@@ -738,6 +742,7 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM user_roles WHERE user_id = ${userId}`;
   await tx`DELETE FROM notification_preferences WHERE user_id = ${userId}`;
   await tx`DELETE FROM accessibility_preferences WHERE user_id = ${userId}`; // SMC-29
+  await tx`DELETE FROM member_last_opened WHERE user_id = ${userId}`; // INT-08
   await tx`DELETE FROM notifications WHERE user_id = ${userId}`; // deliveries cascade
   // P10 (07 step 5, blocks ERASE): the person's blocks, both ways. The user row stays as a
   // tombstone, so the foreign key cascade alone would never remove them.

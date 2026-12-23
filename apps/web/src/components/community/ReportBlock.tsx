@@ -7,22 +7,32 @@ import {
   type ReportReason,
   type ReportTarget,
 } from '@tatva/contracts';
-import { REPORT_NOTE_MAX, reportNoteProblem, REPORT_REASONS, reportTitle } from '@tatva/core';
+import { REPORT_NOTE_MAX, reportNoteProblem, reportReasons, reportTitle } from '@tatva/core';
 import { buttonClass, Sheet } from '@tatva/ui-web';
 import { CheckboxField, TextAreaField } from '@tatva/ui-web/ui/Field';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { memberFetch } from '@/lib/member-api';
-import { goSignIn, hasSession } from './community-client';
+import { goSignIn, hasSession, moderationV2On } from './community-client';
 import styles from './community.module.css';
 import { REPORT } from './homes-copy';
 
+/** What is reported: an item by its id, or a person as the reader knows them, never by a user id. */
+export type ReportBlockTarget =
+  | { type: Exclude<ReportTarget, 'user'>; id: string }
+  | { type: 'user'; professional_id: string }
+  | { type: 'user'; conversation_id: string };
+
 interface Props {
-  target: { type: ReportTarget; id: string };
-  /** Who a block is about: never a user id the reader was not given. */
-  block: CreateBlock;
-  name: string;
+  target: ReportBlockTarget;
+  /**
+   * Who a block is about: never a user id the reader was not given. Left out where there is nobody to
+   * block (a design of ours, the member's own Tatva AI picture, a review by a label): report only.
+   */
+  block?: CreateBlock;
+  /** The person's name; only needed with `block`. */
+  name?: string;
   /** After a block the item is no longer readable, so the page behind must move on. */
-  onBlocked: () => void;
+  onBlocked?: () => void;
   onReported?: () => void;
 }
 
@@ -32,7 +42,7 @@ interface Props {
  */
 export function ReportBlock(props: Props) {
   const [open, setOpen] = useState(false);
-  const title = reportTitle(props.target.type, props.name);
+  const title = reportTitle(props.target.type, props.name ?? REPORT.member);
   return (
     <>
       <button
@@ -40,7 +50,7 @@ export function ReportBlock(props: Props) {
         className={styles.ask}
         onClick={() => (hasSession() ? setOpen(true) : goSignIn())}
       >
-        {REPORT.open}
+        {props.block ? REPORT.open : REPORT.openOnly}
         <span className="visually-hidden">: {title}</span>
       </button>
       <Sheet open={open} title={title} onClose={() => setOpen(false)}>
@@ -52,13 +62,24 @@ export function ReportBlock(props: Props) {
 
 type Step = 'form' | 'confirm' | 'reported' | 'blocked';
 
-export function ReportForm({ target, block, name, onBlocked, onReported }: Props) {
+export function ReportForm({ target, block, name = REPORT.member, onBlocked, onReported }: Props) {
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState('');
   const [also, setAlso] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [step, setStep] = useState<Step>('form');
+  // PT-10: the privacy reason only while `mvx_moderation_v2` is on; until that is known, the six.
+  const [privacy, setPrivacy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void moderationV2On().then((on) => {
+      if (live) setPrivacy(on);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   // The pressed button leaves with its step: focus goes to the new one, so Escape still closes.
   const here = useRef<HTMLDivElement>(null);
   const shown = useRef<Step>('form');
@@ -71,7 +92,13 @@ export function ReportForm({ target, block, name, onBlocked, onReported }: Props
     const r = await memberFetch('/blocks', BlockCreated, { method: 'POST', body: block });
     if (r.ok || r.code === 'BLOCK_EXISTS') return true;
     if (r.status === 401) goSignIn();
-    setProblem(r.status === 429 ? REPORT.blockLimit : REPORT.blockFailed(name));
+    setProblem(
+      r.status === 429
+        ? REPORT.blockLimit
+        : r.code === 'SELF_TARGET'
+          ? REPORT.own
+          : REPORT.blockFailed(name),
+    );
     return false;
   };
   const doBlock = async () => {
@@ -82,7 +109,7 @@ export function ReportForm({ target, block, name, onBlocked, onReported }: Props
     setBusy(false);
     if (done) {
       setStep('blocked');
-      onBlocked();
+      onBlocked?.();
     }
   };
   const send = async (e: FormEvent) => {
@@ -93,11 +120,12 @@ export function ReportForm({ target, block, name, onBlocked, onReported }: Props
     setBusy(true);
     setProblem(null);
     const words = note.trim();
+    const { type, ...which } = target;
     const r = await memberFetch('/reports', ReportCreated, {
       method: 'POST',
       body: {
-        target_type: target.type,
-        target_id: target.id,
+        target_type: type,
+        ...('id' in which ? { target_id: which.id } : which),
         reason,
         ...(words ? { note: words } : {}),
       },
@@ -108,9 +136,17 @@ export function ReportForm({ target, block, name, onBlocked, onReported }: Props
     setBusy(false);
     if (!stands) {
       if (r.status === 401) return goSignIn();
-      return setProblem(r.status === 429 ? REPORT.reportLimit : REPORT.failed);
+      return setProblem(
+        r.status === 429
+          ? REPORT.reportLimit
+          : r.code === 'SELF_TARGET'
+            ? REPORT.own
+            : r.code === 'NOT_FOUND'
+              ? REPORT.gone
+              : REPORT.failed,
+      );
     }
-    if (blocked) onBlocked();
+    if (blocked) onBlocked?.();
     else onReported?.();
     setStep(blocked ? 'blocked' : 'reported');
   };
@@ -183,7 +219,7 @@ export function ReportForm({ target, block, name, onBlocked, onReported }: Props
       <form className={styles.form} onSubmit={(e) => void send(e)} noValidate>
         <fieldset>
           <legend className={styles.muted}>{REPORT.legend}</legend>
-          {REPORT_REASONS.map((r) => (
+          {reportReasons(privacy).map((r) => (
             <label key={r.code} className={styles.radio}>
               <input
                 type="radio"
@@ -210,27 +246,31 @@ export function ReportForm({ target, block, name, onBlocked, onReported }: Props
             setProblem(null);
           }}
         />
-        <CheckboxField
-          label={REPORT.also(name)}
-          helper={REPORT.promise}
-          checked={also}
-          onChange={(e) => setAlso(e.target.checked)}
-        />
+        {block ? (
+          <CheckboxField
+            label={REPORT.also(name)}
+            helper={REPORT.promise}
+            checked={also}
+            onChange={(e) => setAlso(e.target.checked)}
+          />
+        ) : null}
         {alert}
         <div className={styles.actions}>
           <button type="submit" className={buttonClass('primary')} aria-disabled={busy}>
             {busy ? REPORT.sending : REPORT.send}
           </button>
-          <button
-            type="button"
-            className={buttonClass('secondary')}
-            onClick={() => {
-              setProblem(null);
-              setStep('confirm');
-            }}
-          >
-            {REPORT.block(name)}
-          </button>
+          {block ? (
+            <button
+              type="button"
+              className={buttonClass('secondary')}
+              onClick={() => {
+                setProblem(null);
+                setStep('confirm');
+              }}
+            >
+              {REPORT.block(name)}
+            </button>
+          ) : null}
         </div>
       </form>
     </div>

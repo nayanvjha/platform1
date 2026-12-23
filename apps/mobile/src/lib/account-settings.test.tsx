@@ -5,6 +5,7 @@ import YourDetailsScreen from '@/app/account/details';
 import type * as Zod from 'zod';
 import type * as ApiModule from '@/lib/api';
 import { ApiError, NetworkError } from '@/lib/api';
+import { refreshFeatures, resetFeatures } from '@/lib/features';
 import { baseMe, emitConnection, proMe, show } from '@/lib/testing/fixtures';
 import { useUnsavedChanges } from '@/lib/unsaved';
 
@@ -160,6 +161,26 @@ describe('A-09 homeowner', () => {
     await screen.findByText('Priya Malhotra');
     expect(await screen.findByLabelText('Blocked people')).toBeTruthy();
     expect(screen.queryByLabelText(/Blocked people, /)).toBeNull();
+  });
+
+  it('Decisions about your content is there only while either of its switches is on, for both roles (PT-10)', async () => {
+    const answer = (on: string | null) => ({
+      'GET /app/features': () =>
+        Promise.resolve({ flags: on ? { [on]: { state: 'on', missing: [] } } : {} }),
+    });
+    for (const me of [baseMe, proMe]) {
+      for (const on of [null, 'mvx_moderation_appeals', 'mvx_rights_notice']) {
+        serve(me, answer(on));
+        await act(() => refreshFeatures());
+        const { unmount } = show(<AccountScreen />);
+        await screen.findByLabelText('Privacy and consent');
+        if (on) fireEvent.press(screen.getByTestId('row-decisions'));
+        else expect(screen.queryByTestId('row-decisions')).toBeNull();
+        unmount();
+      }
+    }
+    expect(mockPush.mock.calls).toEqual(Array(4).fill(['/account/decisions']));
+    act(() => resetFeatures());
   });
 
   it('a professional sees Blocked people too, "20+" with more pages', async () => {

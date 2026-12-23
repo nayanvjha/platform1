@@ -4,6 +4,8 @@ import {
   RIGHTS_NOTICE_RECEIVED_MESSAGE,
   type CounterNotice,
   type CounterNoticeSent,
+  type MemberRightsCase,
+  type MemberRightsCaseList,
   type PublicRightsNotice,
   type RemovalTargetKind,
   type RightsNoticeReceived,
@@ -17,6 +19,7 @@ import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { removalOwnerSql } from './removal-sql';
 
 type Tx = Parameters<Parameters<DbHandle['db']['transaction']>[0]>[0];
 
@@ -169,6 +172,47 @@ export class RightsNoticesService {
     return received;
   }
 
+  /**
+   * GET /me/rights-cases: exactly the cases `counterNotice` below takes an answer to, and those already
+   * answered while staff decide. Only the content and two dates are read: never the claimant, their
+   * words, the reference, the staff member or a deadline (section 11).
+   */
+  async mine(userId: string): Promise<MemberRightsCaseList> {
+    const rows = (await this.db.db.execute(sql`
+      SELECT rr.id,
+             CASE rr.target_kind WHEN 'file' THEN 'photo' WHEN 'board' THEN 'board'
+                                 ELSE 'project' END AS content,
+             CASE rr.target_kind
+               WHEN 'board' THEN (SELECT name FROM boards WHERE id = rr.target_id)
+               WHEN 'portfolio_project' THEN
+                 (SELECT title FROM portfolio_projects WHERE id = rr.target_id)
+               ELSE (SELECT pp.title FROM portfolio_images pi
+                       JOIN portfolio_projects pp ON pp.id = pi.project_id
+                      WHERE pi.file_id = rr.target_id ORDER BY pp.created_at, pp.id LIMIT 1)
+             END AS title,
+             rr.received_at, rr.counter_notice_at
+        FROM removal_requests rr
+       WHERE rr.kind = 'rights_holder' AND rr.status <> 'resolved'
+         AND ${removalOwnerSql('rr')} = ${userId}
+       ORDER BY (rr.counter_notice_at IS NOT NULL), rr.received_at DESC, rr.id
+       LIMIT 100`)) as unknown as {
+      id: string;
+      content: MemberRightsCase['content'];
+      title: string | null;
+      received_at: string | Date;
+      counter_notice_at: string | Date | null;
+    }[];
+    return {
+      data: rows.map((r) => ({
+        id: r.id,
+        content: r.content,
+        title: r.title,
+        received_at: new Date(r.received_at).toISOString(),
+        answered_at: r.counter_notice_at ? new Date(r.counter_notice_at).toISOString() : null,
+      })),
+    };
+  }
+
   /** The publisher's one answer to a rights notice on their own content; back to staff. */
   async counterNotice(
     userId: string,
@@ -179,14 +223,7 @@ export class RightsNoticesService {
     return this.db.db.transaction(async (tx) => {
       const [row] = (await tx.execute(sql`
         SELECT rr.id, rr.status, rr.counter_notice_at,
-               CASE rr.target_kind
-                 WHEN 'file' THEN (SELECT owner_user_id FROM files WHERE id = rr.target_id)
-                 WHEN 'board' THEN (SELECT owner_user_id FROM boards WHERE id = rr.target_id)
-                 WHEN 'portfolio_project' THEN (
-                   SELECT pr.user_id FROM portfolio_projects pp
-                     JOIN professionals pr ON pr.id = pp.professional_id
-                    WHERE pp.id = rr.target_id)
-               END AS owner
+               ${removalOwnerSql('rr')} AS owner
           FROM removal_requests rr
          WHERE rr.id = ${removalId} AND rr.kind = 'rights_holder'
          FOR UPDATE OF rr`)) as unknown as {

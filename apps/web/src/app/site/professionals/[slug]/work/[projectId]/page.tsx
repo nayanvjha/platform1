@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { preload } from 'react-dom';
 import { HomeStoryFollow, HomeStoryProvider, PhotoAsk } from '@/components/community/HomeStory';
+import { ReportHere } from '@/components/community/ReportHere';
 import { firstName, PROFILE } from '@/components/public/copy';
 import { ActionBar, ActionCard } from '@/components/public/OpenInApp';
 import { SamplePill, VerifiedPill } from '@/components/public/ProfileHeader';
@@ -12,6 +13,7 @@ import { ProjectGallery } from '@/components/public/ProjectGallery';
 import { Avatar } from '@/components/ui/Avatar';
 import { enquireHref } from '@/lib/enquiry-look';
 import { imagePath } from '@/lib/public-paths';
+import { signedIn } from '@/lib/signed-in';
 import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 import { publicOrigin, storeLinks } from '@/lib/public-api';
 import { DoneOnTatva } from '@/components/public/DoneOnTatva';
@@ -111,6 +113,8 @@ export default async function ProjectPage({ params }: Params) {
     : undefined;
   // PT-09: Follow and the ask under each photo; with the switch off this page is as it was.
   const story = features.communityFollows === true;
+  // PT-10: members report the project here, as on the phone; with PT-09 on, its own row has it.
+  const report = !story && (await signedIn(features));
 
   const page = (
     <article className={styles.page}>
@@ -138,6 +142,14 @@ export default async function ProjectPage({ params }: Params) {
             ) : null}
             {p.description ? <p className={`${styles.prose} t-body-lg`}>{p.description}</p> : null}
             {story ? <HomeStoryFollow /> : null}
+            {report ? (
+              <ReportHere
+                target={{ type: 'portfolio_project', id: p.id }}
+                block={{ professional_id: p.professional.id }}
+                name={name}
+                leaveTo="/professionals"
+              />
+            ) : null}
           </header>
           <div className={styles.sideCard}>
             <ActionCard

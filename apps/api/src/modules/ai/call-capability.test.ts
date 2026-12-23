@@ -10,7 +10,8 @@ import { CapabilityOutputInvalid, callCapability, estimateCall, spentOf } from '
  * `test/call-capability.e2e.test.ts`.
  */
 
-type Step = { fail: AiProviderError['kind'] } | { output: unknown } | { hang: true };
+type Step =
+  { fail: AiProviderError['kind'] } | { output: unknown; billed?: number } | { hang: true };
 
 function adapter(name: string, steps: Step[], paise = 7) {
   const seen: StructuredRequest[] = [];
@@ -29,6 +30,7 @@ function adapter(name: string, steps: Step[], paise = 7) {
         model_id: req.model_id,
         region: 'local',
         latency_ms: 1,
+        ...(step.billed === undefined ? {} : { billed_paise: step.billed }),
       };
     },
     analyseImage(req: StructuredRequest) {
@@ -237,5 +239,39 @@ describe('callCapability (W0.05)', () => {
     const p = adapter('p', [{ output: { ok: true } }]);
     const res = await callCapability({ ...base, op: 'analyseImage', resolved: route(p) });
     expect(res.raw).toEqual({ ok: true });
+  });
+});
+
+describe('what an answered call is recorded at (fault 46)', () => {
+  const input = (r: ReturnType<typeof route>) => ({
+    resolved: r,
+    op: 'generateText' as const,
+    req: REQ,
+    timeoutMs: 1000,
+    timeoutMessage: 't',
+    sleep: () => Promise.resolve(),
+  });
+
+  it('the cost the provider reported, not the upper estimate', async () => {
+    const a = await callCapability(input(route(adapter('p', [{ output: {}, billed: 2 }], 900))));
+    expect(a.cost_paise).toBe(2);
+  });
+
+  it('the estimate when the provider reported none', async () => {
+    const a = await callCapability(input(route(adapter('p', [{ output: {} }], 900))));
+    expect(a.cost_paise).toBe(900);
+  });
+
+  it('a timed-out attempt keeps its estimate beside the real cost of the answer', async () => {
+    const r = route(
+      adapter('p', [{ fail: 'timeout' }], 900),
+      adapter('f', [{ output: {}, billed: 2 }]),
+    );
+    const a = await callCapability(input(r));
+    expect(a.cost_paise).toBe(902);
+  });
+
+  it('the reserve before a call is still the upper estimate', () => {
+    expect(estimateCall(route(adapter('p', [], 900)), 'generateText', REQ)).toBe(900);
   });
 });

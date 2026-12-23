@@ -1,6 +1,7 @@
 import type { DraftFeeOption, QuoteDraft, QuoteDraftBody } from '@tatva/contracts';
 import { File, Paths } from 'expo-file-system';
 import { z } from 'zod';
+import { forgetDraft, noteDraft } from './continue-draft';
 import { cacheFileName } from './offline-cache';
 
 /** What was typed and has not reached Tatva, with the draft it was typed over. */
@@ -39,12 +40,14 @@ export const quoteDraftStore = {
       const file = fileOf(jobId);
       if (!file.exists) file.create();
       file.write(JSON.stringify(kept));
+      noteDraft('quote', jobId, kept.draft.client_name);
       return true;
     } catch {
       return false;
     }
   },
   clear(jobId: string): void {
+    forgetDraft('quote', jobId);
     try {
       const file = fileOf(jobId);
       if (file.exists) file.delete();

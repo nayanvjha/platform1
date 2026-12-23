@@ -33,6 +33,7 @@ import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import { NTF } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { AccountActionsService } from './account-actions.service';
@@ -106,6 +107,7 @@ export class ReportsAdminService {
     private readonly settings: SettingsService,
     private readonly actions: AccountActionsService,
     private readonly moderation: ModerationService,
+    private readonly flags: FeatureFlagsService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
@@ -923,6 +925,10 @@ export class ReportsAdminService {
             r.target_id,
             body.reason_code,
           );
+          // PT-10 FR-8: a re-upload of the hidden photos is held, as after a removal request.
+          if (await this.flags.isOn('mvx_moderation_appeals')) {
+            await this.moderation.keepFingerprints(tx, r.id, r.target_type, r.target_id);
+          }
         }
         actionId = await this.actions.moderationAction(tx, staff, {
           subjectUserId: r.subject_user_id,

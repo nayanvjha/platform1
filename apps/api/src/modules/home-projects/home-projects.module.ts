@@ -12,6 +12,8 @@ import { HomeProjectActivityService } from './home-project-activity.service';
 import { ProjectBrainService } from './project-brain.service';
 import { ProjectContextController } from './project-context.controller';
 import { ProjectContextService } from './project-context.service';
+import { LastOpenedController } from './last-opened.controller';
+import { LastOpenedService } from './last-opened.service';
 import { NextStepController } from './next-step.controller';
 import { NextStepService } from './next-step.service';
 import { BrainPanelService } from './brain-panel.service';
@@ -24,6 +26,7 @@ import { ProjectProgressService } from './project-progress.service';
   imports: [ApprovalsModule, ProjectsModule],
   controllers: [
     HomeProjectsController,
+    LastOpenedController,
     NextStepController,
     ProjectContextController,
     ProjectJourneyController,
@@ -39,6 +42,7 @@ import { ProjectProgressService } from './project-progress.service';
     ProjectContextService,
     HomeProjectActivityService,
     ProjectProgressService,
+    LastOpenedService,
     NextStepService,
     ProjectJourneyService,
     BrainPanelService,

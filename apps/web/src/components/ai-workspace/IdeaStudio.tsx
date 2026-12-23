@@ -22,6 +22,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { needsConsent } from '@/components/ai-helpers/ai-model';
 import type { AiContext } from '@/components/ai-helpers/AiFrame';
+import { ReportBlock } from '@/components/community/ReportBlock';
 import { buttonClass } from '@/components/ui/button-class';
 import { Button } from '@/components/ui/Button';
 import { Field, SelectField, TextAreaField } from '@/components/ui/Field';
@@ -272,6 +273,7 @@ export function IdeaRun({ runId }: { runId: string }) {
               <div className={styles.cardPlaceholder} />
             )}
             <span className={styles.meta}>{IDEA_COPY.madeWith}</span>
+            {o.file_id ? <ReportBlock target={{ type: 'ai_output', id: o.output_id }} /> : null}
           </li>
         ))}
       </ul>

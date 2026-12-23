@@ -8,6 +8,8 @@ import {
   InspirationHomeType,
   InspirationRoomSize,
   RelatedIdeas,
+  StudioStatus,
+  TatvaAiConceptList,
 } from '@tatva/contracts';
 import type { WebBands } from '@/components/ideas/IdeasGrid';
 import { publicRead } from './public-api';
@@ -71,3 +73,15 @@ export const readFeed = (bands: WebBands, cursor?: string) =>
 export const readIdea = (id: string) => publicRead(`/ideas/${encodeURIComponent(id)}`, IdeaDetail);
 export const readRelated = (id: string) =>
   publicRead(`/ideas/${encodeURIComponent(id)}/related`, RelatedIdeas);
+
+/** PT-02 FR-6 (D-SMC-16): whether the filter "Made with Tatva AI" is there; it goes with the Studio. */
+export async function conceptsOpen(): Promise<boolean> {
+  const res = await publicRead('/studio/status', StudioStatus);
+  return res.kind === 'ok' && res.data.enabled;
+}
+/** Its own read: the Ideas feed is never asked for these pictures, nor mixed with them. */
+export const readConcepts = (cursor?: string) =>
+  publicRead(
+    `/studio/tatva-ai?limit=24${cursor && cursor.length <= 512 ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+    TatvaAiConceptList,
+  );

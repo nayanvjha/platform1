@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import { ToastProvider } from '../Overlays';
@@ -136,7 +137,7 @@ describe('MemberBoardScreen (PT-05)', () => {
     expect(screen.getAllByText('Our flat').length).toBeGreaterThan(0);
     expect(screen.getByText('Added by Ravi Iyer')).toBeTruthy();
     expect(screen.getByTestId('member-board-role').props.children).toContain(
-      'You can add ideas and notes.',
+      'You can add ideas, notes and comments.',
     );
     expect(screen.getByTestId('member-board-add-note')).toBeTruthy();
     fireEvent.changeText(screen.getByTestId('member-board-note'), 'Matte black taps');
@@ -158,12 +159,14 @@ describe('MemberBoardScreen (PT-05)', () => {
     expect(screen.getByText('You can view this board')).toBeTruthy();
   });
 
-  it('a commenter is told the truth: they can view; the owner has no Leave button', async () => {
+  it('a commenter is told they can view and comment; the owner has no Leave button', async () => {
     route('commenter');
     await show();
     expect(screen.getByTestId('member-board-role').props.children).toBe(
-      "Asha Iyer's board. You can view this board.",
+      "Asha Iyer's board. You can view and comment.",
     );
+    expect(screen.queryByText('You can view this board')).toBeNull();
+    expect(screen.queryByTestId('member-board-add-note')).toBeNull();
     expect(screen.getByTestId('member-board-leave')).toBeTruthy();
     screen.unmount();
     route('owner');
@@ -185,6 +188,132 @@ describe('MemberBoardScreen (PT-05)', () => {
     fireEvent.press(screen.getByTestId('member-board-tab-recent'));
     await flush();
     expect(screen.getByText('Ravi Iyer added 3 items')).toBeTruthy();
+  });
+});
+
+describe('comments on a shared board (PT-05, "Can comment")', () => {
+  const comment = (n: number, over: object = {}) => ({
+    id: uuid(400 + n),
+    item_id: null,
+    on_item: false,
+    author_name: 'Asha Iyer',
+    mine: false,
+    can_delete: false,
+    body: `Words ${n}`,
+    created_at: '2026-12-22T10:00:00.000Z',
+    ...over,
+  });
+  const list = (can_comment: boolean, data: object[]) => ({
+    board_id: BOARD,
+    can_comment,
+    data,
+    next_before: null,
+  });
+  const open = async () => {
+    fireEvent.press(screen.getByTestId('member-board-tab-comments'));
+    await flush();
+  };
+
+  it('a viewer reads them and never sees a box, nor Comment on an item', async () => {
+    route('viewer', (p) => (p.endsWith('/comments') ? list(false, [comment(1)]) : undefined));
+    await show();
+    expect(screen.queryByTestId(`member-board-comment-${uuid(101)}`)).toBeNull();
+    await open();
+    expect(screen.getByText('Words 1')).toBeTruthy();
+    expect(screen.queryByTestId('board-comment-box')).toBeNull();
+    expect(screen.queryByText('Delete comment')).toBeNull();
+  });
+
+  it('a commenter comments on one item; it shows at the top and the box is empty again', async () => {
+    route('commenter', (p, o) => {
+      if (!p.endsWith('/comments')) return undefined;
+      return o?.method === 'POST'
+        ? comment(2, {
+            mine: true,
+            can_delete: true,
+            body: 'यह अच्छा है',
+            item_id: uuid(101),
+            on_item: true,
+          })
+        : list(true, []);
+    });
+    await show();
+    fireEvent.press(screen.getByLabelText('Comment on Warm lamp'));
+    await flush();
+    expect(screen.getByText('No comments yet. Yours can be the first.')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Your comment on Warm lamp'), ' यह अच्छा है ');
+    fireEvent.press(screen.getByTestId('board-comment-send'));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/boards/${BOARD}/comments`,
+      expect.objectContaining({
+        method: 'POST',
+        body: { body: 'यह अच्छा है', item_id: uuid(101) },
+      }),
+    );
+    expect(screen.getByText('यह अच्छा है')).toBeTruthy();
+    expect(screen.getByText('On Warm lamp')).toBeTruthy();
+    expect(screen.getByLabelText('Say something about this board').props.value).toBe('');
+  });
+
+  it('refused words stay in the box with the reason; a failed list can be tried again', async () => {
+    let up = false;
+    mockRequest.mockImplementation((path, opts) => {
+      if (path.endsWith('/comments')) {
+        if (opts?.method === 'POST')
+          return Promise.reject(new ApiError('BLOCKED_TEXT', 422, 'req-3'));
+        return up ? Promise.resolve(list(true, [])) : Promise.reject(new Error('down'));
+      }
+      if (path.endsWith('/as-member')) return Promise.resolve(detail);
+      if (path.endsWith('/members')) return Promise.resolve(members('commenter'));
+      return Promise.resolve({ board_id: BOARD, items: [] });
+    });
+    await show();
+    await open();
+    up = true;
+    fireEvent.press(screen.getByText('Try again'));
+    await flush();
+    fireEvent.changeText(screen.getByTestId('board-comment-box'), 'Some words');
+    fireEvent.press(screen.getByTestId('board-comment-send'));
+    await flush();
+    expect(screen.getByText(/Some of these words are not allowed/)).toBeTruthy();
+    expect(screen.getByTestId('board-comment-box').props.value).toBe('Some words');
+  });
+
+  it('deleting asks first, then the comment goes', async () => {
+    const asked = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    route('owner', (p) =>
+      p.endsWith('/comments') ? list(true, [comment(1, { can_delete: true })]) : undefined,
+    );
+    await show();
+    await open();
+    fireEvent.press(screen.getByLabelText('Delete the comment by Asha Iyer'));
+    expect(mockRequest).not.toHaveBeenCalledWith(
+      `/boards/${BOARD}/comments/${uuid(401)}`,
+      expect.anything(),
+    );
+    act(() => asked.mock.calls[0]![2]![1]!.onPress!());
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/boards/${BOARD}/comments/${uuid(401)}`,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+    expect(screen.queryByText('Words 1')).toBeNull();
+    asked.mockRestore();
+  });
+
+  it('taken off the board meanwhile: the neutral line, no board name', async () => {
+    mockRequest.mockImplementation((path) => {
+      if (path.endsWith('/comments'))
+        return Promise.reject(new ApiError('BOARD_NOT_FOUND', 404, 'req-4'));
+      if (path.endsWith('/as-member')) return Promise.resolve(detail);
+      if (path.endsWith('/members')) return Promise.resolve(members('commenter'));
+      return Promise.resolve({ board_id: BOARD, items: [] });
+    });
+    await show();
+    await open();
+    expect(screen.getByText('This board is no longer shared with you')).toBeTruthy();
+    expect(screen.queryByText('Our flat')).toBeNull();
   });
 });
 

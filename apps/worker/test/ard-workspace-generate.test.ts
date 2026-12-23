@@ -70,6 +70,28 @@ const controls = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** Text calls report a real cost of 3 paise; the upper estimate is 900 (pictures cost nothing). */
+function priceTextCalls(f: FakeAdapter): () => number {
+  let calls = 0;
+  for (const op of ['generateText', 'analyseImage'] as const) {
+    const real = f[op].bind(f);
+    vi.spyOn(f, op).mockImplementation(async (req) => {
+      calls += 1;
+      return { ...(await real(req)), billed_paise: 3 };
+    });
+  }
+  vi.spyOn(f, 'estimate').mockImplementation((op) => ({
+    paise: op === 'generateText' || op === 'analyseImage' ? 900 : 0,
+    basis: 'test',
+  }));
+  return () => calls;
+}
+async function costOf(id: string): Promise<number> {
+  const [r] = await temp.sql<{ c: number }[]>`
+    SELECT cost_paise::int AS c FROM ai_runs WHERE id = ${id}`;
+  return r!.c;
+}
+
 async function photo(): Promise<string> {
   const id = await newFile(temp.sql, owner);
   // A real 800 x 600 photo stand-in with structure, stored under the display key J-30 signs.
@@ -341,6 +363,20 @@ describe('malformed structured answers (carried from 05)', () => {
     expect(ev[1]!.outcome).toBe('ok');
   });
 
+  it('a reading: the failed answer at its estimate, the good one at its real cost', async () => {
+    await setting(temp.sql, 'ai.routes', {
+      room_analysis: { primary: 'fake', model_id: 'fake-text-1', region: 'local' },
+    });
+    priceTextCalls(fake);
+    const input = await photo();
+    const id = await newRun(temp.sql, owner, 'room_analysis', {
+      inputs: [input],
+      params: { test: { fail: 'malformed', fail_times: 1 } },
+    });
+    expect((await runAiJob(deps(), id)).status).toBe('done');
+    expect(await costOf(id)).toBe(903);
+  });
+
   it('a second malformed answer ends EMPTY_OUTPUT and returns the use', async () => {
     await setting(temp.sql, 'ai.routes', {
       room_analysis: { primary: 'fake', model_id: 'fake-text-1', region: 'local' },
@@ -400,6 +436,23 @@ describe('compiler 3 workspace runs (ARD 07)', () => {
     expect(explain.outcome).toBe('removed:3');
     const compile1 = (await events(id)).find((e) => e.step === 'compile:1')!;
     expect((compile1.detail as { fragments: string }).fragments).toBe('c3');
+  });
+
+  it('records what the brief really cost, not the most it could cost (fault 46)', async () => {
+    await setting(temp.sql, 'ai.capabilities', {
+      room_analysis: true,
+      design_brief: false,
+      room_redesign: true,
+      moodboard: false,
+      design_spec: true,
+    });
+    const calls = priceTextCalls(fake);
+    const { id } = await v3Run({ room_type: 'pooja', concepts: 3 });
+    expect((await runAiJob(deps(), id)).status).toBe('done');
+    const brief = (await events(id)).find((e) => e.step === 'brief')?.detail;
+    expect(brief).toMatchObject({ source: 'brief' });
+    expect(calls()).toBeGreaterThan(0);
+    expect(await costOf(id)).toBe(3 * calls());
   });
 
   it('a chosen style: every concept follows it; the code fallback uses its spec', async () => {

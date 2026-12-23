@@ -1,6 +1,8 @@
 import {
   AdminAiRuleList,
   AdminAiSpend,
+  AdminAppealCase,
+  AdminAppealList,
   AdminCatalogueSupplierList,
   AdminFeatureStatus,
   AdminGeometryHealth,
@@ -13,6 +15,7 @@ import {
   CreditBalance,
   CreditLedgerPage,
   CreditPriceList,
+  ModerationCaseList,
 } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { SAMPLES as S } from '../../../e2e/stub-console';
@@ -34,6 +37,9 @@ describe('console samples in the e2e stub', () => {
     ['supplier members', AdminSupplierMemberList, S.supplierMembers],
     ['supplier profile', AdminSupplierProfile, S.supplierProfile],
     ['job', AdminProjectRecord, S.job],
+    ['appeals', AdminAppealList, S.appeals],
+    ['appeal', AdminAppealCase, S.appealCase],
+    ['cases', ModerationCaseList, S.moderationCases],
   ])('%s', (_name, schema, sample) => {
     const r = schema.safeParse(sample);
     expect(r.success ? [] : r.error.issues).toEqual([]);

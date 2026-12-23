@@ -105,6 +105,7 @@ describe('J-10 deletion', () => {
       'notifications',
       'notification_preferences',
       'accessibility_preferences',
+      'member_last_opened',
       'devices',
     ]) {
       const rows = await sql`SELECT 1 FROM ${sql(table)} WHERE user_id = ${due.id}`;

@@ -24,6 +24,10 @@ import {
 import { BoardAiPictures, BoardExtras, BoardProducts } from '../board-extras';
 import {
   BoardAddedBy,
+  BoardComment,
+  BoardComments,
+  BoardCommentsQuery,
+  CreateBoardComment,
   BoardInviteLink,
   BoardPrivacyState,
   JoinBoardByLink,
@@ -608,6 +612,44 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { params: itemParams },
     responses: { 204: { description: 'Removed' }, 403: error('FORBIDDEN'), ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/comments',
+    operationId: 'listBoardComments',
+    summary: 'PT-05: comments on a shared board, newest first, for the people on it',
+    tags,
+    security: session,
+    request: { params: boardParams, query: BoardCommentsQuery },
+    responses: { 200: ok('Comments', BoardComments), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/{id}/comments',
+    operationId: 'addBoardComment',
+    summary: 'PT-05: the owner, an editor or a commenter comments on the board or one item',
+    tags,
+    security: session,
+    request: {
+      params: boardParams,
+      body: { content: { 'application/json': { schema: CreateBoardComment } }, required: true },
+    },
+    responses: {
+      201: ok('The comment', BoardComment),
+      403: error('FORBIDDEN: a viewer'),
+      422: error('BLOCKED_TEXT'),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/boards/{id}/comments/{commentId}',
+    operationId: 'removeBoardComment',
+    summary: 'PT-05: the person who wrote it, or the owner, removes a comment',
+    tags,
+    security: session,
+    request: { params: z.object({ id: z.uuid(), commentId: z.uuid() }) },
+    responses: { 204: { description: 'Removed' }, ...common },
   });
   registry.registerPath({
     method: 'get',

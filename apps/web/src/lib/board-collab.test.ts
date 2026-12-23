@@ -12,7 +12,10 @@ const base = {
 
 describe('board collaboration words (PT-05 web)', () => {
   it('says the role in words', () => {
-    expect(roleLine('Asha Iyer', 'editor')).toBe("Asha Iyer's board. You can add notes.");
+    expect(roleLine('Asha Iyer', 'editor')).toBe(
+      "Asha Iyer's board. You can add notes and comments.",
+    );
+    expect(roleLine('Asha Iyer', 'commenter')).toBe("Asha Iyer's board. You can view and comment.");
     expect(roleLine('Asha Iyer', 'viewer')).toBe("Asha Iyer's board. You can view this board.");
     expect(roleLine('Asha Iyer', 'owner')).toBe('This is your board.');
   });

@@ -66,6 +66,8 @@ export function MasonryGrid({
   filtered = false,
   emptyQuery,
   errorState,
+  emptyState: ownEmpty,
+  endState,
   onEmptyAction,
   onEmptySecondary,
   nested = false,
@@ -97,6 +99,10 @@ export function MasonryGrid({
   emptyQuery?: string;
   /** Drawn instead of the error frame on a failed first page (C-03 Rate limited banner). */
   errorState?: ReactElement;
+  /** Drawn instead of the empty frame (PT-02: no Tatva AI concepts yet). */
+  emptyState?: ReactElement;
+  /** Drawn instead of the end-of-feed frame, under the last tile. */
+  endState?: ReactElement;
   onEmptyAction?: () => void;
   onEmptySecondary?: () => void;
   /**
@@ -148,6 +154,8 @@ export function MasonryGrid({
       );
     } else if (status === 'error' && errorState) {
       emptyState = errorState;
+    } else if (status === 'empty' && ownEmpty) {
+      emptyState = ownEmpty;
     } else {
       const variant: EmptyFeedVariant =
         status === 'error' ? 'error' : status === 'end' ? 'end' : emptyVariant;
@@ -170,6 +178,8 @@ export function MasonryGrid({
   const footer =
     items.length === 0 ? (
       emptyState
+    ) : status === 'end' && endState ? (
+      endState
     ) : status === 'end' ? (
       <EmptyFeed
         variant="end"

@@ -8,11 +8,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Reply = { ok: boolean; status: number; data?: unknown; code?: string; details?: object };
 const memberFetch = vi.fn<(path: string, schema: unknown, init?: unknown) => Promise<Reply>>();
+let privacyOn: boolean | 'failed' = false;
+const readSwitches = (): Promise<Reply> =>
+  Promise.resolve(
+    privacyOn === 'failed'
+      ? { ok: false, status: 0, code: 'NETWORK' }
+      : {
+          ok: true,
+          status: 200,
+          data: { flags: { mvx_moderation_v2: { state: privacyOn ? 'on' : 'off' } } },
+        },
+  );
 vi.mock('@/lib/member-api', () => ({
-  memberFetch: (path: string, schema: unknown, init?: unknown) => memberFetch(path, schema, init),
+  // The switches are read apart, so the other calls stay countable.
+  memberFetch: (path: string, schema: unknown, init?: unknown) =>
+    path === '/app/features' ? readSwitches() : memberFetch(path, schema, init),
   csrfToken: () => 'csrf',
 }));
-const { ReportForm } = await import('./ReportBlock');
+const { ReportBlock, ReportForm } = await import('./ReportBlock');
 
 const ID = '00000000-0000-4000-8000-000000000001';
 const ok: Reply = { ok: true, status: 201, data: {} };
@@ -21,13 +34,8 @@ let host: HTMLElement;
 const onBlocked = vi.fn();
 const onReported = vi.fn();
 
-beforeEach(() => {
-  memberFetch.mockReset().mockResolvedValue(ok);
-  onBlocked.mockReset();
-  onReported.mockReset();
-  host = document.body.appendChild(document.createElement('div'));
-  root = createRoot(host);
-  act(() =>
+const show = () =>
+  act(() => {
     root.render(
       <ReportForm
         target={{ type: 'photo_question', id: ID }}
@@ -36,8 +44,18 @@ beforeEach(() => {
         onBlocked={onBlocked}
         onReported={onReported}
       />,
-    ),
-  );
+    );
+    return new Promise<void>((r) => setTimeout(r, 0));
+  });
+
+beforeEach(async () => {
+  privacyOn = false;
+  memberFetch.mockReset().mockResolvedValue(ok);
+  onBlocked.mockReset();
+  onReported.mockReset();
+  host = document.body.appendChild(document.createElement('div'));
+  root = createRoot(host);
+  await show();
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -112,5 +130,65 @@ describe('report and block', () => {
       { body: { question_id: ID } },
     ]);
     expect(host.textContent).toContain('Asha is blocked.');
+  });
+
+  it('offers the privacy reason only while the switch is on', async () => {
+    expect(reason('privacy')).toBeNull();
+    for (const state of ['failed', true] as const) {
+      act(() => root.unmount());
+      root = createRoot(host);
+      privacyOn = state;
+      await show();
+      expect(reason('privacy') !== null).toBe(state === true);
+    }
+    await press(reason('privacy'));
+    await press(button('Send report'));
+    expect(memberFetch.mock.calls[0]![2]).toMatchObject({ body: { reason: 'privacy' } });
+  });
+});
+
+describe('other things a member can report (PT-10)', () => {
+  const form = (props: Parameters<typeof ReportForm>[0]) =>
+    act(() => {
+      root.render(<ReportForm key={props.target.type} {...props} />);
+      return new Promise<void>((r) => setTimeout(r, 0));
+    });
+
+  it('a person is named by the conversation, never by a user id', async () => {
+    await form({
+      target: { type: 'user', conversation_id: ID },
+      block: { conversation_id: ID },
+      name: 'Asha',
+      onBlocked,
+    });
+    await press(reason('spam'));
+    await press(button('Send report'));
+    expect(memberFetch.mock.calls[0]![2]).toEqual({
+      method: 'POST',
+      body: { target_type: 'user', conversation_id: ID, reason: 'spam' },
+    });
+  });
+
+  it('offers no block where there is nobody to block', async () => {
+    await form({ target: { type: 'library_design', id: ID } });
+    expect(host.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(host.textContent).not.toContain('Block');
+    await press(reason('spam'));
+    await press(button('Send report'));
+    expect(paths()).toEqual(['/reports']);
+    expect(host.textContent).toContain('Thanks. Our team will review this.');
+    act(() => root.render(<ReportBlock target={{ type: 'library_design', id: ID }} />));
+    expect(host.querySelector('button')!.textContent).toBe('Report: Report this design');
+  });
+
+  it("says when it is the member's own, or gone", async () => {
+    memberFetch.mockResolvedValue({ ok: false, status: 409, code: 'SELF_TARGET' });
+    await form({ target: { type: 'portfolio_image', id: ID } });
+    await press(reason('spam'));
+    await press(button('Send report'));
+    expect(alert()).toBe("This is yours, so you can't report or block it.");
+    memberFetch.mockResolvedValue({ ok: false, status: 404, code: 'NOT_FOUND' });
+    await press(button('Send report'));
+    expect(alert()).toBe('This is no longer available.');
   });
 });

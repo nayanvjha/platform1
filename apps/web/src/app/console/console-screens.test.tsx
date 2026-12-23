@@ -94,6 +94,19 @@ describe('Console shell', () => {
     expect(out).toContain('Maintenance mode is on. App users see the maintenance screen.');
   });
 
+  it('PT-10: the shell shows Appeals and All cases only while the switch is on', () => {
+    const menu = (on?: boolean) =>
+      html(
+        <AdminShell me={me('ops')} appealsOn={on}>
+          <p>Page</p>
+        </AdminShell>,
+      );
+    expect(menu(true)).toContain('href="/appeals"');
+    expect(menu(true)).toContain('href="/moderation"');
+    expect(menu()).not.toContain('href="/appeals"');
+    expect(menu()).not.toContain('href="/moderation"');
+  });
+
   it('UX-07: the shell passes the words switch to the pages inside it', () => {
     const inside = (on?: boolean) =>
       html(

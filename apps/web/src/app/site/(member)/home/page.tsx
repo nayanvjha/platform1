@@ -23,7 +23,13 @@ export default async function MemberHome() {
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
   const role = await memberRole(cookieHeader);
-  const today = <HomeToday role={role} boards={features.boardCollab === true} />;
+  const today = (
+    <HomeToday
+      role={role}
+      boards={features.boardCollab === true}
+      lastProject={features.lastProject === true}
+    />
+  );
   if (role === 'professional')
     return (
       <>
