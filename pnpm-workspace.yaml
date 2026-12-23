@@ -9,3 +9,8 @@ onlyBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+
+# Security fixes in libraries we only reach through another one (express). Drop a line once express asks for it.
+overrides:
+  'body-parser@^2': ^2.4.0
+  'qs@^6': ^6.16.1
