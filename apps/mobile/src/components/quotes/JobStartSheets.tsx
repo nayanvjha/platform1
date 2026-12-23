@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { requestComposerText } from '@/components/messaging/Composer';
 import { ApiError } from '@/lib/api';
+import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { inr, projectRecordApi } from '@/lib/project-record';
 import { SPINE_COPY, spineApi } from '@/lib/project-spine';
@@ -104,12 +105,13 @@ export function LinkProjectSheet({
                   key={p.id}
                   icon="project"
                   title={p.name}
+                  supporting={J.linkOption(p.plan_count, formatDay(p.updated_at))}
                   trailing={
                     p.id === chosen ? (
                       <Icon name="check" size={size.iconMd} color={color.textPrimary} />
                     ) : undefined
                   }
-                  accessibilityLabel={p.id === chosen ? `${p.name}, chosen` : p.name}
+                  accessibilityLabel={`${p.name}, ${J.linkOption(p.plan_count, formatDay(p.updated_at))}${p.id === chosen ? ', chosen' : ''}`}
                   onPress={
                     busy
                       ? undefined

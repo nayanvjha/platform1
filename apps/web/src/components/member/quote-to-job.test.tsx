@@ -322,7 +322,14 @@ describe('the job page (INT-06)', () => {
       if (init?.method !== 'POST' && path.endsWith('/start-checklist'))
         return Promise.resolve(ok({ ...checklist, home_project_id: null }));
       if (init?.method !== 'POST' && path.startsWith('/home-projects?'))
-        return Promise.resolve(ok({ items: [{ id: HOME, name: 'Our flat' }], next_cursor: null }));
+        return Promise.resolve(
+          ok({
+            items: [
+              { id: HOME, name: 'Our flat', plan_count: 1, updated_at: '2026-12-12T05:00:00Z' },
+            ],
+            next_cursor: null,
+          }),
+        );
       return usual(path, s, init);
     });
     await draw();
@@ -335,6 +342,7 @@ describe('the job page (INT-06)', () => {
     expect(button(JOB_START_WORDS.linkSave)!.disabled).toBe(true);
     const choice = host.querySelector<HTMLSelectElement>('#link-choice')!;
     expect(choice.value).toBe('');
+    expect(choice.textContent).toContain('Our flat (1 plan, changed 12 Dec 2026)');
     act(() => {
       choice.value = HOME;
       choice.dispatchEvent(new Event('change', { bubbles: true }));

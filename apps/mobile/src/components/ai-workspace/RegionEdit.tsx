@@ -58,7 +58,7 @@ export interface RegionEditPieces {
   open: boolean;
   canvas: ReactNode;
   settings: (openFull?: () => void) => ReactNode;
-  footer: ReactNode;
+  footer: (openFull?: () => void) => ReactNode;
   /** The stage line of an edit in progress, or the result of the watched edit (over the canvas). */
   overlay: ReactNode;
 }
@@ -296,9 +296,13 @@ export function useRegionEdit({
         />
       ) : null;
 
-    const footer =
+    const footer = (openFull?: () => void) =>
       open && version ? (
-        <EditApplyBar state={state} onPress={() => withConsent(() => void send())} />
+        <EditApplyBar
+          state={state}
+          onPress={() => withConsent(() => void send())}
+          onWrite={openFull}
+        />
       ) : null;
 
     let overlay: ReactNode = null;
