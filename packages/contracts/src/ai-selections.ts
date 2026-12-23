@@ -170,7 +170,7 @@ export const AI_SELECTION_COPY = {
   product: 'Product',
   choose: 'Choose for this room',
   remove: 'Remove',
-  removed: 'Removed from your project.',
+  removed: 'No longer chosen. It is still saved in this project, where its members can see it.',
   undo: 'Undo',
   note: 'Note',
   notePlaceholder: 'What you like about it',

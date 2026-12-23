@@ -477,7 +477,7 @@ export class AiSelectionsService {
       const row = await this.one(tx, projectId, id, false);
       let keep = row.id;
       if (body.role && row.role === 'product') throw new ApiError('ASSET_KIND_MISMATCH');
-      const role = body.role ?? row.role;
+      let role = body.role ?? row.role;
       const roomChanged = body.room_key !== undefined && body.room_key !== row.room_key;
       if (roomChanged || role !== row.role) {
         const room = roomChanged
@@ -488,14 +488,18 @@ export class AiSelectionsService {
             fields: [{ field: 'room_key', rule: 'unknown_room' }],
           });
         const key = room ? room.key : row.room_key;
-        if (role === 'selected') await this.clearRoom(tx, projectId, key, row.id, body.replace);
         // The same picture is already on that room: one record is kept, the older one there.
         const [twin] = (await tx.execute(sql`
-          SELECT id FROM project_ai_selections
+          SELECT id, role FROM project_ai_selections
            WHERE home_project_id = ${projectId} AND asset_id = ${row.asset_id} AND id <> ${row.id}
              AND coalesce(room_key, '') = ${key ?? ''} AND removed_at IS NULL`)) as unknown as {
           id: string;
+          role: AiSelectionRole;
         }[];
+        // Already the chosen one there: moving a copy onto it never takes that choice away.
+        if (twin?.role === 'selected') role = 'selected';
+        else if (role === 'selected')
+          await this.clearRoom(tx, projectId, key, row.id, body.replace);
         if (twin) {
           await tx.execute(
             sql`UPDATE project_ai_selections SET removed_at = now() WHERE id = ${row.id}`,
@@ -518,7 +522,10 @@ export class AiSelectionsService {
     });
   }
 
-  /** Off the project at once; it can come back for 30 days. The picture itself is untouched. */
+  /**
+   * No longer chosen, at once; it can come back for 30 days. The picture stays among what is saved in
+   * the project (it may have been saved there on its own), and the words on screen say so.
+   */
   async remove(actor: UserActor, projectId: string, id: string): Promise<void> {
     await this.assertOn();
     await this.handle.db.transaction(async (tx) => {

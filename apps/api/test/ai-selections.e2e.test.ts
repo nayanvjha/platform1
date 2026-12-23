@@ -287,6 +287,27 @@ describe('changing and removing', () => {
     expect(row!.note_by).toBe(editor.userId);
   });
 
+  it('stays chosen when the same picture moves onto the room where it is already chosen', async () => {
+    const version = await design(owner);
+    const dining = await choose({ redesign_version_id: version, room_key: 't:dining' });
+    for (const patch of [{}, { role: 'selected' }]) {
+      const living = await choose({
+        redesign_version_id: version,
+        room_key: 't:living',
+        role: 'concept',
+      });
+      const res = await api('patch', `${base()}/${living.selection_id}`, owner, {
+        room_key: 't:dining',
+        ...patch,
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      const w = AiSelectionWrite.parse(res.body);
+      expect(w.selection_id).toBe(dining.selection_id);
+      expect(w.list.selections).toHaveLength(1);
+      expect(w.list.selections[0]).toMatchObject({ room_key: 't:dining', role: 'selected' });
+    }
+  });
+
   it('removes at once, and undo brings it back unless the room is taken by then', async () => {
     const a = await choose({ redesign_version_id: await design(owner) });
     await api('delete', `${base()}/${a.selection_id}`, owner).expect(204);
