@@ -27,6 +27,7 @@ import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { assertAiOutputReleasable } from '../ai/output-review';
+import { versionSeenNumberSql } from '../ai/version-seen-number';
 import type { Runner } from '../conversations/conversation-views';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { projectAccess, projectRoleCan } from './project-access';
@@ -163,7 +164,7 @@ export class AiSelectionsService {
   ): Promise<AiSelectionList> {
     const rows = (await runner.execute(sql`
       SELECT s.id, s.asset_id, s.role, s.room_key, s.room_name, s.label_key, s.note, s.created_at,
-             coalesce(a.title, dp.title, cp.name) AS title, rv.number AS version_number,
+             coalesce(a.title, dp.title, cp.name) AS title, CASE WHEN rv.id IS NULL THEN NULL ELSE ${sql.raw(versionSeenNumberSql('rv'))} END AS version_number,
              s.source_run_id AS run_id, a.redesign_version_id,
              f.id AS file_id,
              CASE a.kind

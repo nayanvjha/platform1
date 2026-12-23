@@ -407,7 +407,7 @@ describe('save to project from collections, rights and the library', () => {
           .expect(201)
       ).body,
     );
-    expect(version).toMatchObject({ made_with_ai: true, title: 'Bedroom, version 2', file_id: g });
+    expect(version).toMatchObject({ made_with_ai: true, title: 'Bedroom, version 1', file_id: g });
     // Another member's version is not theirs to link.
     await as(editor.token)
       .post(

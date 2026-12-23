@@ -289,5 +289,5 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   photo: { alignItems: 'center', gap: space[4] },
   thumb: { width: 64, height: 64, borderRadius: radius.tile },
-  target: { minHeight: 44, justifyContent: 'center' },
+  target: { minHeight: 48, justifyContent: 'center' },
 });

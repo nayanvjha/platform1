@@ -144,7 +144,7 @@ describe('choosing', () => {
       room_key: 't:living',
       room_name: 'Living room',
       label_key: 'ai_concept',
-      version_number: 3,
+      version_number: 1,
       redesign_version_id: version,
       note: 'Warm wood',
       available: true,

@@ -28,6 +28,7 @@ import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { DB } from '../../infra/infra.module';
+import { versionSeenNumberSql } from '../ai/version-seen-number';
 import type { Runner } from '../conversations/conversation-views';
 import { FilesService } from '../files/files.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -387,7 +388,8 @@ export class ProjectAssetsService {
           model_id: string | null;
           run_id: string | null;
         }>(sql`
-          SELECT rv.id, dp.title, rv.made_with_ai, rv.number, r.model_id, rv.run_id
+          SELECT rv.id, dp.title, rv.made_with_ai,
+                 ${sql.raw(versionSeenNumberSql('rv'))} AS number, r.model_id, rv.run_id
             FROM redesign_versions rv
             JOIN design_projects dp ON dp.id = rv.project_id AND dp.deleted_at IS NULL
             LEFT JOIN ai_runs r ON r.id = rv.run_id

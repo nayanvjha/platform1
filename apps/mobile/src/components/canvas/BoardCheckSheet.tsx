@@ -183,6 +183,6 @@ export function BoardCheckSheet({
 const styles = StyleSheet.create({
   block: { marginTop: space[16], gap: space[4] },
   rooms: { gap: space[8], paddingVertical: space[8] },
-  row: { minHeight: 44, justifyContent: 'center', paddingVertical: space[8] },
+  row: { minHeight: 48, justifyContent: 'center', paddingVertical: space[8] },
   pressed: { backgroundColor: color.surfaceSelected },
 });

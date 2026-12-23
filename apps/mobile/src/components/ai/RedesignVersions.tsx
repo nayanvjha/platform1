@@ -22,14 +22,22 @@ import { BeforeAfter } from './BeforeAfter';
 import { OutputLevelBadge } from './OutputLevelBadge';
 import { PrivateImage } from './PrivateImage';
 import { SPINE_COPY } from '@/lib/project-spine';
+import { versionOrdinal } from '../ai-workspace/workspace-model';
 import { useAttachToProject } from '../projects/SaveToProject';
 import { RedesignExportSheet } from './RedesignExportSheet';
 import { RedesignShareSheet } from './RedesignShareSheet';
 import { EXPORT, REDESIGN, SHARE, VERSIONS } from './redesign-copy';
 
 /** ARD 10: a version renamed in the workspace shows its `label` here too (shared helper). */
-const label = (v: RedesignVersion) =>
-  `${versionDisplayName(v, VERSIONS.version)}, ${VERSIONS.kind[v.kind]}`;
+/** The number the rest of the app shows (RR-6): the photo has none, the first design is Version 1. */
+const seenAs = (v: RedesignVersion, all: readonly RedesignVersion[]) => {
+  const n = versionOrdinal(v, all);
+  return n === null ? VERSIONS.kind.original : VERSIONS.version(n);
+};
+const nameIn = (v: RedesignVersion, all: readonly RedesignVersion[]) => {
+  const name = versionDisplayName(v, () => seenAs(v, all));
+  return name === VERSIONS.kind[v.kind] ? name : `${name}, ${VERSIONS.kind[v.kind]}`;
+};
 
 /**
  * EC-011 versions (spec EC-R-10): the timeline of one design project. The selected version shows
@@ -124,6 +132,7 @@ export function RedesignVersions({
     );
   }
 
+  const label = (v: RedesignVersion) => nameIn(v, list.items);
   const selected = list.items.find((v) => v.id === selectedId) ?? null;
   const other = comparing ? (list.items.find((v) => v.id === compareId) ?? null) : null;
 
@@ -229,7 +238,7 @@ export function RedesignVersions({
 
       {selected ? (
         <View style={s.tags}>
-          <Tag label={VERSIONS.version(selected.number)} />
+          <Tag label={seenAs(selected, list.items)} />
           {isCurrent ? <Tag label={VERSIONS.current} /> : null}
           {keptWord?.(selected) ? <Tag label={keptWord(selected)!} /> : null}
           {selected.made_with_ai ? <Tag label={REDESIGN.madeWithAi} /> : null}
@@ -263,7 +272,7 @@ export function RedesignVersions({
             >
               <PrivateImage fileId={v.file_id} variant="thumb" style={s.thumb} label={label(v)} />
               <Text variant="caption" tone={v.is_current ? 'primary' : 'secondary'}>
-                {VERSIONS.version(v.number)}
+                {seenAs(v, list.items)}
               </Text>
               {kept ? (
                 <Text variant="caption" tone="secondary">

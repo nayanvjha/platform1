@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import type { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
+import { versionSeenNumberSql } from './version-seen-number';
 
 type Runner = Pick<Tx, 'execute'>;
 
@@ -30,7 +31,7 @@ export async function ownedVersion(
   lock = false,
 ): Promise<OwnedVersion> {
   const rows = (await tx.execute(sql`
-      SELECT v.id, v.project_id, v.number, v.kind, v.made_with_ai, p.title,
+      SELECT v.id, v.project_id, ${sql.raw(versionSeenNumberSql('v'))} AS number, v.kind, v.made_with_ai, p.title,
              f.purpose::text AS file_purpose, f.moderation_status::text AS file_moderation
         FROM redesign_versions v
         JOIN design_projects p ON p.id = v.project_id AND p.deleted_at IS NULL

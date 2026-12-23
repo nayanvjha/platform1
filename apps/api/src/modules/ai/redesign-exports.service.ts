@@ -11,6 +11,7 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { currentRequestId } from '../../common/request-context';
 import { assertAiOutputReleasable } from './output-review';
+import { versionSeenNumberSql } from './version-seen-number';
 import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 
@@ -68,7 +69,8 @@ export class RedesignExportsService {
   private async row(userId: string, exportId: string): Promise<ExportRow> {
     const [row] = await this.db.sql<ExportRow[]>`
       SELECT e.id, e.version_id, e.project_id, e.kind, e.status, e.stage, e.width, e.height,
-             e.byte_size, e.failure_reason, e.created_at, f.storage_key, p.title, v.number
+             e.byte_size, e.failure_reason, e.created_at, f.storage_key, p.title,
+             ${this.db.sql.unsafe(versionSeenNumberSql('v'))} AS number
         FROM redesign_exports e
         JOIN redesign_versions v ON v.id = e.version_id
         JOIN design_projects p ON p.id = e.project_id AND p.deleted_at IS NULL
