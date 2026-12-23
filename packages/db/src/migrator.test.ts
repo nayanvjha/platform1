@@ -324,6 +324,8 @@ describe('migrations', () => {
       '0399',
       // PT-10 part 3: what a removal changed, and fingerprints from a report hide.
       '0400',
+      // HZ-03: a changed claim loses the decision made on its old value.
+      '0402',
       // PT-05: comments on a shared board.
       '0404',
     ]);
