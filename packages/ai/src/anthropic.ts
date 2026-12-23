@@ -77,6 +77,8 @@ const PRICES: Readonly<Record<string, { input: number; output: number }>> = {
 };
 /** Room for adaptive thinking on top of the visible answer (thinking counts against `max_tokens`). */
 const THINKING_HEADROOM = 8000;
+/** A five-minute cache write costs 1.25 times an input token. */
+const CACHE_WRITE_FACTOR = 1.25;
 
 type Block = Anthropic.Beta.BetaContentBlockParam;
 
@@ -169,11 +171,59 @@ function userContent(req: StructuredRequest): Block[] {
   return [...images, { type: 'text', text: req.user_text.length > 0 ? req.user_text : '-' }];
 }
 
-/** What a number of tokens costs in paise at the listed price: for a call that was made, its real use. */
+/** The price line of a model; a dated name (`claude-sonnet-5-5-20261101`) reads the same line. */
+function priceOf(modelId: string): { input: number; output: number } {
+  return PRICES[modelId.replace(/-\d{8}$/, '')] ?? PRICES[ANTHROPIC_PRICE_FALLBACK_MODEL]!;
+}
+
+function usdOf(modelId: string, tokensIn: number, tokensOut: number): number {
+  const price = priceOf(modelId);
+  return (tokensIn * price.input + tokensOut * price.output) / 1_000_000;
+}
+
+const toPaise = (usd: number): number => Math.ceil(usd * inrPerUsd() * 100);
+
+/** What a number of tokens costs in paise at the listed price. */
 export function anthropicPaise(modelId: string, tokensIn: number, tokensOut: number): number {
-  const price = PRICES[modelId] ?? PRICES[ANTHROPIC_PRICE_FALLBACK_MODEL]!;
-  const usd = (tokensIn * price.input + tokensOut * price.output) / 1_000_000;
-  return Math.ceil(usd * inrPerUsd() * 100);
+  return toPaise(usdOf(modelId, tokensIn, tokensOut));
+}
+
+/** The token counts of an answer that carry a price. */
+export interface AnthropicUsage {
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_input_tokens?: number | null;
+  cache_creation_input_tokens?: number | null;
+  iterations?: readonly (Omit<AnthropicUsage, 'iterations'> & { model?: string | null })[] | null;
+}
+
+/**
+ * What an answered call cost, from the tokens the API reported; undefined when it reported none.
+ * `output_tokens` already includes thinking. After a server-side fallback the top-level counts cover
+ * only the attempt that answered, so every entry of `iterations` is priced at its own model. A
+ * declined attempt is counted even where it may not be billed, and a cache read at the full input
+ * price: this figure feeds the monthly cap, so it may be a little high, never low.
+ */
+export function anthropicBilledPaise(
+  requestedModel: string,
+  answeredModel: string,
+  usage: AnthropicUsage,
+): number | undefined {
+  const usd = (model: string, u: Omit<AnthropicUsage, 'iterations'>) =>
+    usdOf(
+      model,
+      u.input_tokens +
+        (u.cache_read_input_tokens ?? 0) +
+        (u.cache_creation_input_tokens ?? 0) * CACHE_WRITE_FACTOR,
+      u.output_tokens,
+    );
+  const answer = usd(answeredModel, usage);
+  const attempts = (usage.iterations ?? []).reduce(
+    (sum, it) => sum + usd(it.model ?? requestedModel, it),
+    0,
+  );
+  const total = Math.max(answer, attempts);
+  return total > 0 ? toPaise(total) : undefined;
 }
 
 export class AnthropicAdapter implements AiProvider {
@@ -266,6 +316,7 @@ export class AnthropicAdapter implements AiProvider {
       .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')
       .map((b) => b.text)
       .join('');
+    const billed = anthropicBilledPaise(req.model_id, message.model, message.usage);
     return {
       output: parseJsonReply(text),
       usage: {
@@ -277,6 +328,7 @@ export class AnthropicAdapter implements AiProvider {
       model_id: message.model,
       region: 'global',
       latency_ms: Date.now() - started,
+      ...(billed === undefined ? {} : { billed_paise: billed }),
     };
   }
 
@@ -287,7 +339,7 @@ export class AnthropicAdapter implements AiProvider {
     if (op === 'editImage' || op === 'segment')
       return { paise: 0, basis: 'anthropic: image editing and segmentation not offered' };
     const r = req as StructuredRequest;
-    const price = PRICES[r.model_id] ?? PRICES[ANTHROPIC_PRICE_FALLBACK_MODEL]!;
+    const price = priceOf(r.model_id);
     // About 4 characters a token for text; an image costs about width x height / 750 tokens.
     const imageTokens = r.images.reduce(
       (n, img) => n + Math.ceil((img.width * img.height) / 750),

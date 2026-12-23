@@ -76,6 +76,7 @@ import {
   candidateStyles,
   choiceSentences,
   compile,
+  answeredCallPaise,
   fragmentsFromSchema,
   fragmentsV3FromSchema,
   groundExplanation,
@@ -363,7 +364,12 @@ async function briefStep(
     );
     spent.tokensIn += result.usage.tokens_in;
     spent.tokensOut += result.usage.tokens_out;
-    spent.cost += provider.estimate('generateText', r).paise;
+    spent.cost += answeredCallPaise(
+      provider,
+      'generateText',
+      { ...r, model_id: modelFor(provider) },
+      result,
+    );
     return result;
   };
   const params = { concepts: base.concepts };
