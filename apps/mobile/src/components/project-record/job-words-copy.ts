@@ -26,6 +26,8 @@ const QUOTE_HOME = {
   writeEstimate: 'Write the quote',
   reviewEstimate: 'Review the quote',
   needsEstimateTitle: 'Quote to review',
+  needsChangeTitle: (first: string) => `${first} changed the quote`,
+  needsSendTitle: 'Write the quote',
   needsSendDeclinedBody: 'Revise the quote and send a new version.',
   estimateVersion: (v: number) => `Quote, version ${v}`,
   noEstimate: 'No quote yet',
@@ -35,6 +37,10 @@ const QUOTE_ESTIMATE = {
   title: 'Quote',
   barTitle: (version: number, scope: string) => `Quote version ${version}, ${scope}`,
   recordSubject: (version: number, scope: string) => `Quote version ${version}, ${scope}`,
+  notFoundTitle: 'This quote is not available',
+  staleTitle: 'A newer quote arrived',
+  seeNewest: 'See the newest quote',
+  planChangedTitle: 'Plan changed since this quote',
   approvalSubject: (title: string) => `Quote for ${title}`,
   acceptedTitle: 'Quote accepted',
   acceptedToast: 'Quote accepted',
@@ -43,6 +49,19 @@ const QUOTE_START = {
   menuSub: (first: string) => `A quote ${first} can accept, kept with this chat`,
   intro: (name: string) => `For ${name}. Nothing is shown until you send the first quote.`,
   create: 'Create and write the quote',
+};
+
+/** The same words on the cards in the conversation. */
+export const QUOTE_CARD = {
+  review: 'Review the quote',
+  edit: 'Revise the quote',
+  sentMine: 'You sent a new quote',
+  sent: (first: string) => `${first} sent a new quote`,
+  acceptedMine: 'You accepted the quote',
+  accepted: (first: string) => `${first} accepted the quote`,
+  changeMine: 'You changed the quote',
+  change: (first: string) => `${first} changed the quote`,
+  totalLabel: 'Quote total',
 };
 
 export function useRecordCopy() {

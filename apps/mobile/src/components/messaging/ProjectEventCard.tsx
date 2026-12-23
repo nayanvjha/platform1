@@ -3,7 +3,9 @@ import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { RecordPill, type PillKind } from '@/components/project-record/parts';
 import { CARD, CARD_JOB } from '@/components/project-record/copy';
+import { QUOTE_CARD } from '@/components/project-record/job-words-copy';
 import { Text } from '@/components/Text';
+import { featureOn, useFeatures } from '@/lib/features';
 import { inr } from '@/lib/project-record';
 import { color, radius, size, space } from '@/theme';
 import { jobHref } from '@/lib/project-routes';
@@ -40,8 +42,10 @@ export function projectCardView(
   counterpartFirst: string,
   /** UX-07: `mvx_project_words` is on, so the engagement is called a job. */
   jobs = false,
+  /** INT-05: `quotation_studio` is on, so the document is called a quote. */
+  quotes = false,
 ): ProjectCardView {
-  const words = jobs ? CARD_JOB : CARD;
+  const words = { ...(jobs ? CARD_JOB : CARD), ...(quotes ? QUOTE_CARD : {}) };
   const project: ProjectCardTarget = { kind: 'project', projectId: card.project_id };
   const v = card.version ?? 1;
   const total = card.total_paise ?? null;
@@ -302,6 +306,7 @@ export function ProjectEventCard({
   onLongPress?: () => void;
 }) {
   const jobs = useProjectWords();
+  const quotes = featureOn(useFeatures(), 'quotation_studio');
   if (hidden) {
     return (
       <View style={[styles.card, mine && styles.mine]}>
@@ -311,7 +316,7 @@ export function ProjectEventCard({
       </View>
     );
   }
-  const view = projectCardView(card, viewer, mine, counterpartFirst, jobs);
+  const view = projectCardView(card, viewer, mine, counterpartFirst, jobs, quotes);
   const words = jobs ? CARD_JOB : CARD;
   return (
     <Pressable

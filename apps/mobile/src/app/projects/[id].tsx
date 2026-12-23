@@ -65,7 +65,8 @@ export default function ProjectLinkRoute() {
     };
   }, [ask, id]);
 
-  if ((ask && answer?.id !== id) || (mine && !loaded && !waited)) {
+  // Once the wait for the switches is over the page is open; the question goes on behind it.
+  if (!waited && ((ask && answer?.id !== id) || (mine && !loaded))) {
     return (
       <SafeAreaView style={styles.safe} testID="project-link-wait">
         <View style={styles.pad}>

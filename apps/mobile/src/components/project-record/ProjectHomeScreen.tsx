@@ -687,7 +687,7 @@ function needsStrip(
       <Banner
         tone="warning"
         icon="file-edit"
-        title={HOME_SCREEN.needsChangeTitle(first)}
+        title={copy.HOME_SCREEN.needsChangeTitle(first)}
         message={HOME_SCREEN.needsChangeBody(inr(current.total_paise))}
         action={
           <Button
@@ -726,7 +726,9 @@ function needsStrip(
       <Banner
         tone="info"
         icon="file-edit"
-        title={declined ? HOME_SCREEN.needsSendDeclinedTitle(first) : HOME_SCREEN.needsSendTitle}
+        title={
+          declined ? HOME_SCREEN.needsSendDeclinedTitle(first) : copy.HOME_SCREEN.needsSendTitle
+        }
         message={
           declined ? copy.HOME_SCREEN.needsSendDeclinedBody : HOME_SCREEN.needsSendBody(first)
         }

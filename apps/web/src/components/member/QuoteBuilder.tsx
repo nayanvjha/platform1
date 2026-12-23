@@ -276,6 +276,8 @@ function Builder({
   const ask = async () => {
     setError(null);
     setChecked(true);
+    // A revision nobody has changed yet is not on Tatva: it is stored first, so its figures exist.
+    if (!saver.document() && !doc) saver.change(body, fees);
     setBusy(true);
     const stored = await saver.flush();
     setBusy(false);
@@ -687,27 +689,30 @@ function Builder({
           disabled={busy || !online}
           onClick={() => void ask()}
         >
-          {busy ? 'Sending' : B.send}
+          {busy && confirming ? 'Sending' : B.send}
         </button>
         <p className={styles.small}>{Q.record}</p>
       </section>
-      {confirming ? (
-        <Dialog
-          open
-          title={B.sendTitle(draft.client_name)}
-          body={B.sendBody(
-            draft.client_name,
-            draft.version,
-            doc?.totals.total.display ?? '',
-            (doc?.fee_options ?? []).map((f) => `${f.title} ${f.total.display}`),
-          )}
-          confirmLabel={B.send}
-          confirmLoadingLabel="Sending"
-          submitting={busy}
-          onClose={() => setConfirming(false)}
-          onConfirm={() => void send()}
-        />
-      ) : null}
+      {/* Kept in the page so that closing it hands the focus back to the button. */}
+      <Dialog
+        open={confirming}
+        title={B.sendTitle(draft.client_name)}
+        body={
+          confirming
+            ? B.sendBody(
+                draft.client_name,
+                draft.version,
+                doc?.totals.total.display ?? '',
+                (doc?.fee_options ?? []).map((f) => `${f.title} ${f.total.display}`),
+              )
+            : null
+        }
+        confirmLabel={B.send}
+        confirmLoadingLabel="Sending"
+        submitting={busy}
+        onClose={() => setConfirming(false)}
+        onConfirm={() => void send()}
+      />
     </article>
   );
 }

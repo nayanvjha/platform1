@@ -210,7 +210,12 @@ describe('estimate-export', () => {
       ...doc,
       fee_options: [option(a, 'Lite', [40, 60], 100), option(b, 'Full', [80, 120], 100_200)],
       milestones: [
-        { title: 'Start', amount: money(94_400, 'Q1'), percent: 40 },
+        {
+          title: 'Start',
+          amount: money(94_400, 'Q1'),
+          percent: 40,
+          planned_date: '2027-01-12',
+        },
         { title: 'Finish', amount: money(141_600, 'Q2'), percent: 60 },
       ],
     };
@@ -220,6 +225,7 @@ describe('estimate-export', () => {
 
     const open = await lines({});
     expect(open).toContain('Amounts depend on the option you choose');
+    expect(open).toContain('Planned for 12 Jan 2027');
     expect(open.some((t) => t.startsWith('Agreed total'))).toBe(false);
     expect(open).toEqual(expect.arrayContaining(['Start 40%', 'Finish 60%']));
     expect(open.filter((t) => settled.test(t))).toEqual([]);

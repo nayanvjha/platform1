@@ -584,7 +584,7 @@ export class QuoteService {
       share.get(l.line_key)?.net_paise ?? Number(l.amount_paise) - Number(l.discount_paise);
     const name = business?.business_name || v.professional_name;
     return {
-      title: 'Estimate',
+      title: 'Quote',
       version: v.version,
       status: v.status,
       quote_number: v.quote_number,
@@ -669,7 +669,7 @@ export class QuoteService {
       terms: business?.terms ?? '',
       payment_instructions: business?.payment_instructions ?? '',
       notes: [
-        `Estimate prepared by ${name}. Tatva records this document; it does not handle payments.`,
+        `Quote prepared by ${name}. Tatva records this document; it does not handle payments.`,
         'Tatva does not handle this money.',
       ],
       issues:

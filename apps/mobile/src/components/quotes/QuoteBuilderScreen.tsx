@@ -283,6 +283,8 @@ function Builder({
     setChecked(true);
     setError(null);
     if (problems.length > 0) return setTop((n) => n + 1);
+    // A revision nobody has changed yet is not on Tatva: it is stored first, so its figures exist.
+    if (!saver.document() && !doc) saver.change(body, fees);
     setBusy(true);
     const stored = await saver.flush();
     setBusy(false);

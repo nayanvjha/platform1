@@ -716,7 +716,7 @@ describe('quotation studio', () => {
     expect((await as(pro.token).post(path).expect(202)).body).toMatchObject({ id: made.id });
     const [stored] = await h.db.sql<{ document: unknown }[]>`
       SELECT document FROM project_estimate_exports WHERE id = ${made.id}`;
-    expect(QuoteDocument.parse(stored!.document).title).toBe('Estimate');
+    expect(QuoteDocument.parse(stored!.document).title).toBe('Quote');
     await as(pro.token).get(`${path}/${made.id}`).expect(200);
     await as(rival.token).get(`${path}/${made.id}`).expect(404);
     await h.db.sql`DELETE FROM project_estimate_exports`;

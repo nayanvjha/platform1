@@ -238,6 +238,16 @@ it('sends once and opens the sent quote', async () => {
   expect(router.replace).toHaveBeenCalledWith(`/record/${JOB}/estimate/1`);
 });
 
+it('stores a revision nobody has changed before it asks, so the total is there', async () => {
+  served = draft({ document: null, saved: false, version: 2 });
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  fireEvent.press(screen.getByLabelText(B.send));
+  await flush();
+  expect(calls('PUT')).not.toEqual([]);
+  expect(screen.getByText(/version 2 with a total of ₹590/)).toBeTruthy();
+});
+
 it('names the options its milestones do not fit when the quote is not sent', async () => {
   const answer = mockRequest.getMockImplementation()!;
   mockRequest.mockImplementation((path, o) =>

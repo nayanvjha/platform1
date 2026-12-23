@@ -179,7 +179,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
           ) : load.problem.kind === 'not_found' ? (
             <ErrorState
               variant="not-available"
-              title={ESTIMATE.notFoundTitle}
+              title={copy.ESTIMATE.notFoundTitle}
               message={HOME_SCREEN.notFoundBody}
               action={
                 <Button
@@ -359,7 +359,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
     top = (
       <Banner
         tone="warning"
-        title={ESTIMATE.staleTitle}
+        title={copy.ESTIMATE.staleTitle}
         message={
           stale.newest ? ESTIMATE.staleBody(first, stale.newest) : ESTIMATE.staleBodyUnknown(first)
         }
@@ -398,7 +398,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         title={ESTIMATE.withdrawnTitle}
         action={
           <Button
-            label={ESTIMATE.seeNewest}
+            label={copy.ESTIMATE.seeNewest}
             variant="secondary"
             size="sm"
             fullWidth={false}
@@ -475,7 +475,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         {top ? <View style={styles.block}>{top}</View> : null}
         {planStale?.stale ? (
           <View style={styles.block} testID="plan-stale">
-            <Text variant="label">{ESTIMATE.planChangedTitle}</Text>
+            <Text variant="label">{copy.ESTIMATE.planChangedTitle}</Text>
             <Text variant="body">
               {homeowner ? ESTIMATE.planChangedBody(first) : ESTIMATE.planChangedPro}
             </Text>
