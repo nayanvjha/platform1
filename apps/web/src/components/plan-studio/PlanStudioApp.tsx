@@ -55,6 +55,8 @@ import { SiteSetup } from './SiteSetup';
 import styles from './studio.module.css';
 import { useAccountFlag } from './account/account-flag';
 import { ACCOUNT_PLAN_MISSING, openAccountPlan } from './account/open-account-plan';
+import { rememberUploadProject } from './account/UploadToProject';
+import { storedUnderlayUrl } from './spatial-capture-client';
 import {
   ACCEPT,
   ACCEPT_WITH_DXF,
@@ -201,7 +203,18 @@ export default function PlanStudioApp({
           // Opening still works without a history API.
         }
         if (opened) {
-          setScreen({ kind: 'editor', id: opened.id, scene: opened.scene, underlayUrl: null });
+          // PS-06: the drawing kept in this browser comes back with the account plan (another
+          // computer has no copy of the picture: the plan opens without it).
+          let underlayUrl = await underlayUrlFor(opened.id, opened.scene);
+          // PS-06: opened on another computer, the picture kept on the server is drawn instead.
+          if (
+            !underlayUrl &&
+            spatial.uploadInProject === true &&
+            opened.scene.levels.some((l) => l.underlay)
+          )
+            underlayUrl = await storedUnderlayUrl(accountFlag.openAccountPlanId);
+          if (!live) return;
+          setScreen({ kind: 'editor', id: opened.id, scene: opened.scene, underlayUrl });
         } else setAccountMissing(true);
       }
       const scene = simpleAvailable && openPlanId ? await loadPlan(openPlanId) : null;
@@ -224,6 +237,24 @@ export default function PlanStudioApp({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the flag is fixed for the page
   }, [refresh, simpleAvailable, openPlanId]);
+
+  // PS-06: the project hub's "Upload a plan" (`?upload=1&project=<id>`) opens the upload step at
+  // once; the project is remembered for "Save to my project" as its default choice.
+  useEffect(() => {
+    if (boot !== 'ready' || spatial.uploadInProject !== true) return;
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('upload') !== '1') return;
+    const project = q.get('project');
+    try {
+      rememberUploadProject(project);
+      window.history.replaceState(null, '', window.location.pathname);
+    } catch {
+      // The upload step still opens without session storage or a history API.
+    }
+    // A one-time read of the address once the store is open (an outside system), like the boot above.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setStart('upload');
+  }, [boot, spatial.uploadInProject]);
 
   /** A new plan, saved at once; an uploaded image is kept with it (BF-080 item 5). */
   const open = (scene: PlanScene, image: LoadedPlanImage | null = null, note?: string) => {

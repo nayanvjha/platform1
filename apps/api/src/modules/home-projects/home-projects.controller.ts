@@ -20,6 +20,7 @@ import {
   HomeProjectFromBoards,
   type HomeProjectFromBoardsResult,
   type ProjectSavedNotes,
+  HomeProjectDetailQuery,
   HomeProjectListQuery,
   UpdateHomeProject,
   UpdateHomeProjectStep,
@@ -128,8 +129,12 @@ export class HomeProjectsController {
 
   @Get(':id')
   @Access(READ)
-  get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<HomeProjectDetail> {
-    return this.projects.get(actor, id);
+  get(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(HomeProjectDetailQuery)) query: HomeProjectDetailQuery,
+  ): Promise<HomeProjectDetail> {
+    return this.projects.get(actor, id, query.include === 'plan_label');
   }
 
   @Patch(':id')

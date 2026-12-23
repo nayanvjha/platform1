@@ -42,6 +42,8 @@ export interface SiteFeatures {
   journey: boolean;
   /** SMC-26: "Convert to plan" on a project's canvas: every switch the canvas asks for is on. */
   canvasToPlan: boolean;
+  /** PS-06: "Upload a plan" and the plan list on a project (`mvx_plan_upload_in_project`). */
+  uploadPlan?: boolean;
   /** PT-05: boards shared with family and a designer (`mvx_board_collab`, with web sign-in). Present only while on. */
   boardCollab?: true;
   /** HZ-09: the consultation request and its thread (`mvx_consultation`, with web sign-in). Present only while on. */
@@ -104,6 +106,12 @@ export function siteFeaturesFrom(
     canvas:
       (flags?.flags as Record<string, { state: string } | undefined> | undefined)?.canvas_web
         ?.state === 'on',
+    // PS-06: only present when on, so older readers of the shape see no new key.
+    ...(webFlagOn('plan_generation', env) &&
+    signIn &&
+    flags?.flags.mvx_plan_upload_in_project?.state === 'on'
+      ? { uploadPlan: true as const }
+      : {}),
     ...(memberShell && (flags?.flags.mvx_board_collab?.state ?? 'off') === 'on'
       ? { boardCollab: true as const }
       : {}),

@@ -173,20 +173,33 @@ export function homeChoices(f: SiteFeatures): HomeChoice[] {
   return all.filter((x): x is HomeChoice => Boolean(x));
 }
 
+/** A Create menu tile: a home choice, or PS-06's upload, which is no navigation place. */
+export type CreateItem = Omit<HomeChoice, 'key'> & { key: NavKey | 'upload_plan' };
+
 /**
  * SMC-16 (doc 19 section 3a.5): the web Create menu for signed-in members, built from the home
  * choices. An item whose flow is off, or has no web page yet (boards, templates, design questions,
  * search with a photo), is absent: the menu never shows a dead item.
  */
-export function createItems(f: SiteFeatures): HomeChoice[] {
+export function createItems(f: SiteFeatures): CreateItem[] {
   const byKey = new Map(homeChoices(f).map((c) => [c.key, c]));
   const pros = byKey.get('professionals');
-  const all: (HomeChoice | undefined)[] = [
+  const all: (CreateItem | undefined)[] = [
     byKey.get('redesign'),
     byKey.get('plan_studio'),
+    // PS-06 (FR-1, `mvx_plan_upload_in_project`): a builder's or architect's plan, one tap away.
+    f.plan && f.uploadPlan
+      ? {
+          key: 'upload_plan',
+          label: 'Upload a plan',
+          body: 'Bring a plan from your builder or architect.',
+          href: '/studio/plan?upload=1',
+          icon: 'file-upload',
+        }
+      : undefined,
     pros && { ...pros, href: `${COMMUNITY_PATH}?segment=professionals` },
   ];
-  return all.filter((x): x is HomeChoice => Boolean(x));
+  return all.filter((x): x is CreateItem => Boolean(x));
 }
 
 export type MemberRole = 'homeowner' | 'professional';

@@ -42,6 +42,7 @@ import { ProjectNext } from './ProjectNext';
 import { ProjectSkeleton } from './ProjectSkeleton';
 import { ProjectStages } from './ProjectStages';
 import look from './projects.module.css';
+import { ProjectPlans } from './ProjectPlans';
 import { RequirementsSection } from './RequirementsSection';
 import styles from './spine.module.css';
 
@@ -71,10 +72,13 @@ export function SpineProject({
   journey,
   toPlan = false,
   tools = { ideas: false, canvas: false, design: false },
+  uploadPlan = false,
 }: {
   id: string;
   /** SMC-26: offer "Convert to plan" on this project's canvases. */
   toPlan?: boolean;
+  /** PS-06 (`mvx_plan_upload_in_project`): the plan list with "Upload a plan". */
+  uploadPlan?: boolean;
   /** SMC-26 (`smc_journey`): the tools a first step may open. Absent: no journey card. */
   journey?: JourneyTools;
   /** What this site has on, for the next step's link. */
@@ -119,7 +123,9 @@ export function SpineProject({
     void memberFetch(`/home-projects/${id}/steps`, HomeProjectSteps).then(
       (r) => live && setSteps(r.ok ? r.data : null),
     );
-    void memberFetch(`/home-projects/${id}`, HomeProjectDetail).then(
+    // PS-06: the plan card's labels are asked for only while the card is shown.
+    const labels = uploadPlan ? '?include=plan_label' : '';
+    void memberFetch(`/home-projects/${id}${labels}`, HomeProjectDetail).then(
       (r) => live && setDetail(r.ok ? r.data : null),
     );
     void memberFetch(`/home-projects/${id}/jobs`, HomeProjectJobList).then(
@@ -282,6 +288,15 @@ export function SpineProject({
         <ProjectStages steps={stages} />
       )}
       <ProjectNext key={id} projectId={id} tools={tools} />
+      {uploadPlan ? (
+        <ProjectPlans
+          projectId={id}
+          plans={detail ? detail.plans : null}
+          canAdd={canEdit}
+          owner={owner}
+          onRestored={() => setTick((n) => n + 1)}
+        />
+      ) : null}
 
       <div className={look.columns}>
         <div className={look.column}>

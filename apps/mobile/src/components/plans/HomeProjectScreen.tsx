@@ -78,8 +78,12 @@ export const homeProjectApi = {
       screenId: 'EC-J-06',
     }),
   /** W0.03: the project with its brief, readable by every member. */
-  detail: (id: string) =>
-    api.request(`/home-projects/${enc(id)}`, { schema: HomeProjectDetail, screenId: 'EC-J-06' }),
+  /** `labels` (PS-06): each plan's output level in words, for the plan card. */
+  detail: (id: string, labels = false) =>
+    api.request(`/home-projects/${enc(id)}${labels ? '?include=plan_label' : ''}`, {
+      schema: HomeProjectDetail,
+      screenId: 'EC-J-06',
+    }),
   /** W0.04: the project's Approvals history, newest first. */
   approvals: (id: string) =>
     api.request(`/home-projects/${enc(id)}/approvals`, {
@@ -399,7 +403,13 @@ export function HomeProjectScreen({
   const phoneEdit = usePhonePlanEdit();
   const people = useLoad(() => homeProjectApi.people(id), `hp-people:${id}`);
   const steps = useLoad(() => homeProjectApi.steps(id), `hp-steps:${id}`);
-  const detail = useLoad(() => homeProjectApi.detail(id), `hp-detail:${id}`);
+  const features = useFeatures();
+  // PS-06: the plan card's label is asked for only while the upload switch is on.
+  const labels = featureOn(features, 'mvx_plan_upload_in_project');
+  const detail = useLoad(
+    () => homeProjectApi.detail(id, labels),
+    `hp-detail:${id}${labels ? ':labels' : ''}`,
+  );
   const jobs = useLoad(() => homeProjectApi.jobs(id), `hp-jobs:${id}`);
   const approvals = useLoad(() => homeProjectApi.approvals(id), `hp-approvals:${id}`);
   const [title, setTitle] = useState('');
@@ -430,7 +440,6 @@ export function HomeProjectScreen({
     setOpenedAt(open.at);
     if (open.mode === 'brief' || open.mode === 'rooms' || open.mode === 'brain') setMode(open.mode);
   }
-  const features = useFeatures();
   const spine = spineOn(features);
   const boards = useProjectBoards(id, spine);
   // 004: the room count is the Project Brain's, the same rooms the Brief's Rooms tab lists.
