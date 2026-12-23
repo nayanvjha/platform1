@@ -245,6 +245,8 @@ describe('migrations', () => {
       '0220',
       '0227',
       '0228',
+      // PS-03: a site reading's basis and room.
+      '0230',
       // UX-04: the Home next-step card's "Not now" (0240 to 0244 are reserved for the UX stream).
       '0240',
       // MB-09: moodboard export footer.

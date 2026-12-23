@@ -704,4 +704,9 @@ export const SETTING = {
     key: 'features.mvx_moodboard_cutout',
     schema: FeatureSwitchSetting,
   },
+  /** PS-03: inside-face site readings and owner corrections (seed 280; needs planSiteVisit). */
+  mvxPlanSiteInsideFaceFeatures: {
+    key: 'features.mvx_plan_site_inside_face',
+    schema: FeatureSwitchSetting,
+  },
 } as const;

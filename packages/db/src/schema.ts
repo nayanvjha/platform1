@@ -4307,6 +4307,10 @@ export const siteMeasurements = pgTable('site_measurements', {
   measuredMm: integer('measured_mm').notNull(),
   note: text('note'),
   createdAt: tstz('created_at').notNull().defaultNow(),
+  /** PS-03 (0230): `inside_face` or `centre_line_legacy`; null is a legacy reading. */
+  basis: text('basis'),
+  /** PS-03 (0230): the closed room an inside-face reading was taken from. */
+  roomId: text('room_id'),
 });
 
 /** BF-141 / DS-055 (0058): the photos of a measurement (`site_photo` files). */

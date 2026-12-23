@@ -243,6 +243,8 @@ export const PLAN_ROUTE_NEEDS: Record<
   'GET /plans/:id/execution-approval': 'owner',
   'POST /plans/:id/execution-approval/approve': 'owner',
   'POST /plans/:id/execution-approval/withdraw': 'owner',
+  // PS-03: the plan owner applies site corrections (a member who is not the owner gets 403).
+  'POST /plans/:id/site-corrections/apply': 'owner',
   'POST /plans/:id/assistant/turn': 'write',
   'POST /plans/:id/explain': 'read',
   // SI-002, SI-003, SI-006, SI-008 (spatial intelligence): as their services check (W0.01 table fix).

@@ -1,8 +1,14 @@
 import {
+  ApplySiteCorrections,
   PutSiteMeasurements,
+  SiteCorrectionPreview,
+  SiteCorrectionsApplied,
   SiteVisitDetail,
+  SiteVisitList,
   SiteVisitSubmitted,
   type SiteMeasurement,
+  type SiteVisitSummary,
+  type SiteVisitWall,
 } from '@tatva/contracts';
 import { MM_PER_FOOT, MM_PER_INCH, parseLength } from '@tatva/design';
 import { File, Paths } from 'expo-file-system';
@@ -24,6 +30,8 @@ export interface DraftWall {
   /** Photo file ids already sent, and photos still waiting to upload (local uris). */
   photo_file_ids: string[];
   pending: string[];
+  /** PS-03: the room chip picked (inside face); absent on an open wall and in older drafts. */
+  room_id?: string | null;
 }
 
 export type VisitDraft = Record<string, DraftWall>;
@@ -57,8 +65,41 @@ export function differenceOf(drawnMm: number, measuredMm: number, toleranceMm: n
   return { diff, outside: Math.abs(diff) > toleranceMm };
 }
 
-/** The set the server is sent: measured walls only, with their sent photos. */
-export function toMeasurements(draft: VisitDraft): SiteMeasurement[] {
+/**
+ * PS-03 (FR-8): the room an inside-face reading is taken from: the chip picked, else the first
+ * (alphabetical) room. Null on an open wall (FR-3: centre to centre or skip) or from a server that
+ * sends no rooms.
+ */
+export function roomFor(wall: SiteVisitWall, picked: string | null | undefined) {
+  const options = wall.room_options ?? [];
+  if (wall.open_wall || options.length === 0) return null;
+  return options.find((o) => o.room_id === picked) ?? options[0]!;
+}
+
+const BASIS_WORDS = { inside: 'inside to inside', centre: 'centre to centre' } as const;
+
+/** PS-03 (FR-8): "4 mm shorter than the plan, inside to inside", in words, not colour. */
+export function differenceWords(
+  drawnMm: number,
+  measuredMm: number,
+  toleranceMm: number,
+  inside: boolean,
+): string {
+  const { diff, outside } = differenceOf(drawnMm, measuredMm, toleranceMm);
+  const basis = BASIS_WORDS[inside ? 'inside' : 'centre'];
+  const size =
+    diff === 0
+      ? 'Matches the plan'
+      : `${Math.abs(diff).toLocaleString('en-IN')} mm ${diff > 0 ? 'longer' : 'shorter'} than the plan`;
+  return `${size}, ${basis}${outside ? ', outside the tolerance' : ''}`;
+}
+
+/**
+ * The set the server is sent: measured walls only, with their sent photos. PS-03 (FR-9): `basis`
+ * and `room_id` only when the visit detail says the server reads them (`basisSupported`); an older
+ * server refuses unknown keys.
+ */
+export function toMeasurements(draft: VisitDraft, basisSupported = false): SiteMeasurement[] {
   return Object.values(draft)
     .filter((w) => w.measured_mm !== null)
     .map((w) => ({
@@ -66,6 +107,11 @@ export function toMeasurements(draft: VisitDraft): SiteMeasurement[] {
       measured_mm: w.measured_mm!,
       ...(w.note.trim() ? { note: w.note.trim() } : {}),
       photo_file_ids: w.photo_file_ids,
+      ...(basisSupported
+        ? w.room_id
+          ? { basis: 'inside_face' as const, room_id: w.room_id }
+          : { basis: 'centre_line_legacy' as const }
+        : {}),
     }));
 }
 
@@ -87,8 +133,19 @@ const DraftSchema = z.record(
     note: z.string(),
     photo_file_ids: z.array(z.string()),
     pending: z.array(z.string()),
+    room_id: z.string().nullable().optional(),
   }),
 );
+
+/** A kept draft, or nothing when it does not read (older drafts have no room and still read). */
+export function parseDraft(text: string): VisitDraft {
+  try {
+    const parsed = DraftSchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : {};
+  } catch {
+    return {};
+  }
+}
 
 // Removed on sign-out (`dropKeptWork`). The server refuses a visit to anyone but its professional.
 const draftFile = (visitId: string) =>
@@ -99,8 +156,7 @@ export const visitDrafts = {
     try {
       const f = draftFile(visitId);
       if (!f.exists) return {};
-      const parsed = DraftSchema.safeParse(JSON.parse(await f.text()));
-      return parsed.success ? parsed.data : {};
+      return parseDraft(await f.text());
     } catch {
       return {};
     }
@@ -127,10 +183,10 @@ export const visitDrafts = {
 export const siteVisitApi = {
   detail: (visitId: string) =>
     api.request(`/site-visits/${encodeURIComponent(visitId)}`, { schema: SiteVisitDetail }),
-  save: (visitId: string, draft: VisitDraft) =>
+  save: (visitId: string, draft: VisitDraft, basisSupported = false) =>
     api.request(`/site-visits/${encodeURIComponent(visitId)}/measurements`, {
       method: 'PUT',
-      body: PutSiteMeasurements.parse({ measurements: toMeasurements(draft) }),
+      body: PutSiteMeasurements.parse({ measurements: toMeasurements(draft, basisSupported) }),
       schema: SiteVisitDetail,
     }),
   submit: (visitId: string) =>
@@ -138,5 +194,39 @@ export const siteVisitApi = {
       method: 'POST',
       body: { confirm: true },
       schema: SiteVisitSubmitted,
+    }),
+};
+
+/**
+ * PS-03: the newest submitted visit with a wall outside the tolerance (the one whose corrections the
+ * owner is offered), or null.
+ */
+export function visitWithCorrections(items: readonly SiteVisitSummary[]): SiteVisitSummary | null {
+  return (
+    [...items]
+      .filter((v) => v.status === 'submitted' && v.differences.some((d) => !d.within_tolerance))
+      .sort((a, b) => (b.submitted_at ?? '').localeCompare(a.submitted_at ?? ''))[0] ?? null
+  );
+}
+
+/** PS-03 (FR-6): the plan owner's side: visits of a plan, their corrections, and applying them. */
+export const siteCorrectionsApi = {
+  visits: (planId: string) =>
+    api.request(`/plans/${encodeURIComponent(planId)}/site-visits`, { schema: SiteVisitList }),
+  preview: (visitId: string) =>
+    api.request(`/site-visits/${encodeURIComponent(visitId)}/corrections/preview`, {
+      method: 'POST',
+      body: {},
+      schema: SiteCorrectionPreview,
+    }),
+  apply: (planId: string, visitId: string, proposalIds: string[]) =>
+    api.request(`/plans/${encodeURIComponent(planId)}/site-corrections/apply`, {
+      method: 'POST',
+      body: ApplySiteCorrections.parse({
+        visit_id: visitId,
+        proposal_ids: proposalIds,
+        confirm: true,
+      }),
+      schema: SiteCorrectionsApplied,
     }),
 };

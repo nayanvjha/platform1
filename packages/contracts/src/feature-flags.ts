@@ -297,6 +297,8 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_shop_look',
   // MB-03 cut out (TATVA-MVP-EXPERIENCE).
   'mvx_moodboard_cutout',
+  // PS-03 (TATVA-MVP-EXPERIENCE).
+  'mvx_plan_site_inside_face',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -2197,6 +2199,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['mvx_moodboard_editing', 'mvx_moodboard_imports'],
     testingDefault: false,
     note: 'MB-03: Cut out on one chosen picture in the phone moodboard editor: a copy without its background is placed above the original, which stays. Only the member\'s own pictures, or a catalogue picture whose permission allows changes; 8 MB and 4096 px at most; 20 an hour. The only background remover built is the test one, loaded only in local and test, so on a real server every ask ends "could not cut this one out" at no cost. Stays off until D-EC-03 and D-MVX-01 are recorded and a remover is chosen (it would spend money). Migration 0360, seed 450 (off).',
+  },
+  {
+    id: 'mvx_plan_site_inside_face',
+    title: 'Inside-face site readings and owner corrections',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_plan_site_inside_face')],
+    requires: ['plan_site_visit'],
+    testingDefault: false,
+    note: 'PS-03: a site visit reading carries its basis (inside face or centre to centre) and, for inside face, the room it was read from (site_measurements.basis and room_id, 0230); an inside-face reading is compared with the inside-face length of that wall in that room, so a correct tape reading is no longer marked wrong by half the end walls; submit still stamps only in-tolerance walls site_verified. POST /site-visits/{id}/corrections/preview (visitor or owner, read only) lists one proposal per out-of-tolerance reading (move one side of a rectangular room, redraw, or measure again); POST /plans/{id}/site-corrections/apply (plan owner only, confirm required, 409 PLAN_SITE_VERSION_STALE when the plan moved on) writes one new version, never stamping a wall site_verified. New response keys go only to clients that list site_basis in x-tatva-client-features. A legal gate applies through plan_site_visit (counsel reads the wording), so it is never switched on for customers before that. Off everywhere (seed 280).',
   },
 ];
 
