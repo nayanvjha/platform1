@@ -832,6 +832,14 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO catalogue_supplier_enquiry_messages (enquiry_id, sender, sender_user_id, body, client_msg_id)
             VALUES (${otherEnq!.id}, 'supplier', ${erased}, 'Yes, in teak', ${randomUUID()})`;
 
+  // AI-09 (0370): a picture they sent to a maker (here on another person's question, so only their
+  // own row must go) and their "tell me" choice.
+  await sql`INSERT INTO supplier_enquiry_pictures (enquiry_id, output_id, file_id, shared_by,
+                                                   consent_version, expires_at)
+            VALUES (${otherEnq!.id}, ${pairOutputs[0]!.id}, ${daFile!.id}, ${erased}, 'ai09-picture-1',
+                    now() + interval '7 days')`;
+  await sql`INSERT INTO shop_preferences (user_id, notify_when_listed) VALUES (${erased}, true)`;
+
   await sql`INSERT INTO leads (kind, name, phone, email, message, consent_notice_id, converted_user_id)
             VALUES ('homeowner_interest', 'Asha Rao', '+919800000031', 'asha@example.test',
                     'Kitchen in Sector 56', ${notice!.id}, ${erased})`;

@@ -12,6 +12,8 @@
  */
 
 import {
+  applyRoomPreset,
+  presetFor,
   type CameraChoice,
   type CameraDirection,
   type CameraHeight,
@@ -34,6 +36,13 @@ import { RadioGroup, type Choice } from './RadioGroup';
 import { BaseKindPicker, RedesignToolPicker, redesignToolHelp } from './RedesignToolPicker';
 import { REDESIGN_TOOLS_COPY } from './reference-tools-copy';
 import { ReferenceSlots, type ReferenceControl } from './ReferenceSlots';
+import {
+  BudgetFeel,
+  PresetNote,
+  VastuFacing,
+  type LooksState,
+  type RoomOptionsControl,
+} from './Looks';
 import { RoomStatePicker, RoomTypePicker } from './RoomTypePicker';
 import { StylePicker, type StyleLoad } from './StylePicker';
 import { t, type WsKey } from './workspace-copy';
@@ -177,6 +186,8 @@ export function SettingsPanel({
   roleChips = false,
   photoFlow = null,
   jobs = null,
+  looks = null,
+  roomOptions = null,
 }: {
   draft: WorkspaceSettings;
   onChange: (next: WorkspaceSettings) => void;
@@ -213,6 +224,10 @@ export function SettingsPanel({
   photoFlow?: FlowControl | null;
   /** AI-04: the job cards (only while `mvx_ai_modes` is on), or null to leave them out. */
   jobs?: { reading: WorkspaceReading | null; photoTools: boolean } | null;
+  /** AI-03: the looks and room presets (only while `mvx_ai_looks` is on), or null. */
+  looks?: LooksState | null;
+  /** AI-03: the budget feel and the wall's direction of this design, same switch, or null. */
+  roomOptions?: RoomOptionsControl | null;
 }) {
   const ids = useId();
   const [improving, setImproving] = useState(false);
@@ -224,6 +239,7 @@ export function SettingsPanel({
     draftRef.current = draft;
   }, [draft]);
   const [fineOpen, setFineOpen] = useState(false);
+  const [presetShown, setPresetShown] = useState(false);
   const [prompt, setPrompt] = useState(draft.prompt ?? '');
   const [seedText, setSeedText] = useState(
     draft.seed === undefined || draft.seed === null ? '' : String(draft.seed),
@@ -305,10 +321,20 @@ export function SettingsPanel({
           <RoomTypePicker
             items={roomTypes}
             value={draft.room_type ?? 'auto'}
-            onChange={(v) => set({ room_type: v })}
+            onChange={(v) => {
+              if (!looks) return set({ room_type: v });
+              onChange(applyRoomPreset(draft, v, styleLoad.items));
+              // The preset's budget feel, unless the member already chose one.
+              const band = presetFor(v)?.budget_band;
+              if (band && roomOptions?.options?.budget_band === null) roomOptions.setBand(band);
+              setPresetShown(true);
+            }}
             disabled={disabled}
             describedBy={`${ids}-room-help`}
           />
+          {looks && presetShown ? (
+            <PresetNote room={draft.room_type} onSettings={() => setFineOpen(true)} />
+          ) : null}
           {(draft.room_type ?? 'auto') === 'auto' ? (
             <p id={`${ids}-room-help`} className={styles.help}>
               {t('ws.room.auto_help')}
@@ -354,6 +380,7 @@ export function SettingsPanel({
 
       <Section title={t('ws.style.title')} id={`${ids}-style`}>
         <StylePicker
+          looks={looks}
           load={styleLoad}
           value={draft.style_id ?? null}
           onChange={(v) => set({ style_id: v })}
@@ -698,6 +725,10 @@ export function SettingsPanel({
               disabled={disabled}
             />
           ) : null}
+          {roomOptions && draft.vastu === 'on' ? (
+            <VastuFacing control={roomOptions} disabled={disabled} />
+          ) : null}
+          {roomOptions ? <BudgetFeel control={roomOptions} disabled={disabled} /> : null}
         </div>
       </section>
 

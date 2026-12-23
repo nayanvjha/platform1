@@ -517,6 +517,7 @@ describe('route coverage', () => {
       'GET /api/v1/studio/status optional',
       'GET /api/v1/supplier/enquiries session',
       'GET /api/v1/supplier/enquiries/:id session',
+      'GET /api/v1/supplier/enquiries/:id/picture session',
       'GET /api/v1/supplier/home session',
       'GET /api/v1/supplier/imports session',
       'GET /api/v1/supplier/imports/:id session',
@@ -556,6 +557,8 @@ describe('route coverage', () => {
       'GET /api/v1/workspace/projects/:id/turns session',
       'GET /api/v1/workspace/projects/:id/validation session',
       'GET /api/v1/workspace/room-types none',
+      'GET /api/v1/workspace/samples none',
+      'GET /api/v1/workspace/shop-preferences session',
       'GET /api/v1/workspace/styles none',
       'PATCH /api/v1/admin/ai/knowledge/items/:id staff',
       'PATCH /api/v1/admin/canvas/templates/:id staff',
@@ -1010,6 +1013,7 @@ describe('route coverage', () => {
       'POST /api/v1/workspace/projects/:id/scene session',
       'POST /api/v1/workspace/projects/:id/segments session',
       'POST /api/v1/workspace/projects/:id/spec/exports session',
+      'POST /api/v1/workspace/projects/:id/surface-edits session',
       'POST /api/v1/workspace/projects/:id/turns session',
       'POST /api/v1/workspace/projects/:id/turns/:turnId/cancel session',
       'POST /api/v1/workspace/projects/:id/turns/:turnId/confirm session',
@@ -1062,6 +1066,7 @@ describe('route coverage', () => {
       'PUT /api/v1/studio/preferences/taste session',
       'PUT /api/v1/supplier/profile session',
       'PUT /api/v1/workspace/projects/:id/locks session',
+      'PUT /api/v1/workspace/shop-preferences session',
     ]);
   });
 });

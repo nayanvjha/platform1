@@ -10,6 +10,7 @@ import {
   RoomReadingV3Edits,
   readingPartlyRead,
 } from './room-photos';
+import { WorkspaceDesignSource } from './designer-flow';
 import { WorkspaceRoomType } from './room-types';
 import { StyleSlug } from './style-specs';
 
@@ -1110,6 +1111,38 @@ export const EditChecks = z
   .strict();
 export type EditChecks = z.infer<typeof EditChecks>;
 
+/** AI-06: the most changes one "Surfaces and light" press may ask for (surfaces and light). */
+export const SURFACE_STEPS_MAX = 3;
+/** AI-06: the surfaces of a room a member can change on a finished picture. */
+export const SurfaceLabel = z.enum(['walls', 'accent_wall', 'floor', 'ceiling', 'cabinet_fronts']);
+export type SurfaceLabel = z.infer<typeof SurfaceLabel>;
+
+/**
+ * AI-06: what a member reads about a surface edit: the changes in words and, for a painted surface,
+ * the colour chosen beside the colour measured on the picture. No number (the distance is staff
+ * only).
+ */
+export const WorkspaceEditSurfaces = z
+  .object({
+    uses: z.number().int().min(1).max(SURFACE_STEPS_MAX),
+    changes: z.array(z.string().max(200)).max(SURFACE_STEPS_MAX),
+    early_light: z.boolean(),
+    colours: z
+      .array(
+        z
+          .object({
+            surface: SurfaceLabel,
+            chosen_hex: z.string(),
+            measured_hex: z.string(),
+            close: z.boolean(),
+          })
+          .strict(),
+      )
+      .max(SURFACE_STEPS_MAX),
+  })
+  .strict();
+export type WorkspaceEditSurfaces = z.infer<typeof WorkspaceEditSurfaces>;
+
 /** ARD 09: one region edit of the project (`workspace_edits`, last 20 in the payload). */
 export const WorkspaceEdit = z
   .object({
@@ -1133,6 +1166,8 @@ export const WorkspaceEdit = z
      * installed phone apps that parse strictly never see it while the switch is off.
      */
     outside_mark: z.enum(['unchanged', 'repainted']).optional(),
+    /** AI-06: a "Surfaces and light" edit; only for clients that list `ai_surfaces`. */
+    surfaces: WorkspaceEditSurfaces.optional(),
     created_at: isoInstant,
   })
   .strict();
@@ -1182,6 +1217,8 @@ export const StartSegmentsRequest = z
   .object({
     version_id: id,
     labels: z.array(z.string().trim().min(1).max(40)).min(1).max(32).optional(),
+    /** AI-06: also look for an accent wall and cabinet fronts ("Find walls and floor"). */
+    surfaces: z.literal(true).optional(),
   })
   .strict();
 export type StartSegmentsRequest = z.infer<typeof StartSegmentsRequest>;
@@ -1883,6 +1920,12 @@ export const CreateWorkspaceProject = z
      * Not with a hand-off (`from_redesign_run_id`), which reuses an existing project.
      */
     home_project_id: id.optional(),
+    /**
+     * AI-01 (behind `mvx_ai_designer_entry`, else 400 `not_available`): the idea, moodboard or
+     * sample room the design started from. An idea must be visible to the caller and a moodboard
+     * theirs (404 otherwise). Kept as a record; no picture is copied or sent.
+     */
+    source: WorkspaceDesignSource.optional(),
   })
   .strict()
   .refine(

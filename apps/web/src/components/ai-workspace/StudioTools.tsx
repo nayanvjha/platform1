@@ -100,7 +100,7 @@ const TOOL_ICON: Record<MaskToolName, IconName> = {
 
 type Feedback = { tone: 'info' | 'error'; text: string } | null;
 
-function refusalText(r: {
+export function refusalText(r: {
   status: number;
   code: string;
   details: Record<string, unknown>;
@@ -171,6 +171,8 @@ export function StudioTools({
   /** AI-08: the one-press tool waiting for Make it, and the guard that makes a double press one. */
   const [asking, setAsking] = useState<string | null>(null);
   const starting = useRef(false);
+  /** AI-08: the masked change whose answer was lost, kept to be sent again as it was. */
+  const lostEdit = useRef<{ change: string; maskFileId: string; key: string } | null>(null);
 
   const editPoll = useJobStatus<WorkspaceEditView>({
     read: async () =>
@@ -253,24 +255,36 @@ export function StudioTools({
         text: cover === 'empty' ? STUDIO_COPY.empty : STUDIO_COPY.full,
       });
     setBusy(true);
-    setFeedback({ tone: 'info', text: STUDIO_COPY.uploading });
-    const blob = await maskPng(raster, w, h);
-    const up = blob ? await uploadMask(blob) : null;
-    if (!up || !up.ok) {
-      setBusy(false);
-      return setFeedback({
-        tone: 'error',
-        text: up && !up.ok ? refusalText(up) : STUDIO_COPY.failed,
-      });
+    // AI-08: after a lost answer, the same change again is the same request (mask, words and key),
+    // so an edit the server already started is never counted twice.
+    const change = JSON.stringify([version.id, kind, words, mask.strokes]);
+    let press = lostEdit.current?.change === change ? lostEdit.current : null;
+    if (!press) {
+      setFeedback({ tone: 'info', text: STUDIO_COPY.uploading });
+      const blob = await maskPng(raster, w, h);
+      const up = blob ? await uploadMask(blob) : null;
+      if (!up || !up.ok) {
+        setBusy(false);
+        return setFeedback({
+          tone: 'error',
+          text: up && !up.ok ? refusalText(up) : STUDIO_COPY.failed,
+        });
+      }
+      press = { change, maskFileId: up.data.file_id, key: crypto.randomUUID() };
     }
     webEvent('studio_mask_edit_started', { kind: kind === 'remove' ? 'remove' : 'edit' });
-    const r = await startEdit(projectId, {
-      base_version_id: version.id,
-      mask_file_id: up.data.file_id,
-      kind,
-      scope: 'local',
-      instruction: words,
-    });
+    const r = await startEdit(
+      projectId,
+      {
+        base_version_id: version.id,
+        mask_file_id: press.maskFileId,
+        kind,
+        scope: 'local',
+        instruction: words,
+      },
+      { key: press.key },
+    );
+    lostEdit.current = !r.ok && (r.status === 0 || r.status >= 500) ? press : null;
     setBusy(false);
     if (!r.ok) return setFeedback({ tone: 'error', text: refusalText(r) });
     setEdit(r.data);

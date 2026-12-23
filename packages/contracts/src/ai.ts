@@ -335,6 +335,12 @@ export const AiStatus = z
     active_run_id: id.nullable(),
     capabilities: z.partialRecord(AiCapabilityLive, AiCapabilityStatus),
     data_processing_regions: z.array(z.string()),
+    /**
+     * AI-08: how many days a picture nobody kept stays (`ai.retention_days.unkept_output_days`).
+     * Only for a client that names `ai_results`. Pictures in a design project are versions and do
+     * not expire (D-ARD-04), so only "Start from an idea" pictures say this.
+     */
+    retention_days: z.number().int().min(1).optional(),
   })
   .strict();
 export type AiStatus = z.infer<typeof AiStatus>;

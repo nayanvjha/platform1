@@ -1,4 +1,5 @@
 import {
+  SHOP_PICTURE_CONSENT_VERSION,
   CatalogueBrowseResult,
   CatalogueCategoryList,
   CatalogueItemPage,
@@ -66,7 +67,7 @@ export const productsApi = {
   item: (id: string) =>
     api.request(`/catalogue/items/${enc(id)}`, { schema: CatalogueItemPage, screenId: 'EC-P-04' }),
   /** EC-P-06: one question, with the consent ticked this time (D-EC-1707). */
-  ask: (productId: string, body: string, clientMsgId: string) =>
+  ask: (productId: string, body: string, clientMsgId: string, pictureOutputId?: string | null) =>
     api.request(`/catalogue/items/${enc(productId)}/enquiries`, {
       method: 'POST',
       body: {
@@ -74,6 +75,17 @@ export const productsApi = {
         client_msg_id: clientMsgId,
         consent: true,
         consent_version: SUPPLIER_ENQUIRY_CONSENT_VERSION,
+        // AI-09: only after the member ticked "Share this picture with the maker".
+        ...(pictureOutputId
+          ? {
+              context: {
+                kind: 'concept_match',
+                output_id: pictureOutputId,
+                share_picture: true,
+                consent_version: SHOP_PICTURE_CONSENT_VERSION,
+              },
+            }
+          : {}),
       },
       schema: SupplierEnquiryThread,
       screenId: 'EC-P-06',

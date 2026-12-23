@@ -9,7 +9,7 @@
  */
 
 import NetInfo from '@react-native-community/netinfo';
-import type { WorkspacePhotoFlow } from '@tatva/contracts';
+import { DESIGNER_COPY, photoTooSmall, type WorkspacePhotoFlow } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { PHOTO, type PhotoResult } from '@/components/ai/room-copy';
@@ -64,7 +64,11 @@ async function offlineNow(): Promise<boolean> {
 /** The intake steps as state. `onReady` gets the saved room's id (the project's source). */
 export function usePhotoIntake(
   /** Gets the saved room's id; answers an error line when the next step failed. */
-  onReady: (setId: string) => Promise<string | void> | string | void,
+  onReady: (
+    setId: string,
+    /** The sample room that was used, when it was one. */
+    sample: WorkspaceSample | null,
+  ) => Promise<string | void> | string | void,
   /** RR-2: back to the start once `onReady` succeeded (the home screen stays mounted under the project). */
   opts: {
     idleAfterReady?: boolean;
@@ -74,10 +78,17 @@ export function usePhotoIntake(
      * lost connection pauses and starts again once the phone is back online.
      */
     photoTools?: boolean;
+    /** AI-01 FR-4: the long edge the photo is resized to, before anything is sent. */
+    maxEdge?: number;
+    /** AI-01 FR-4: a photo whose shorter side is under this is refused on the phone. */
+    minShortEdge?: number;
   } = {},
 ) {
   const idleAfterReady = opts.idleAfterReady ?? false;
   const photoTools = opts.photoTools ?? false;
+  const maxEdge = opts.maxEdge ?? (photoTools ? PHOTO_TOOLS_MAX_EDGE : undefined);
+  const { minShortEdge } = opts;
+  const lastSample = useRef<WorkspaceSample | null>(null);
   const offline = useIsOffline();
   const [state, setState] = useState<IntakeState>({ k: 'idle' });
   const ctrl = useRef<AbortController | null>(null);
@@ -89,7 +100,7 @@ export function usePhotoIntake(
   useEffect(() => () => ctrl.current?.abort(), []);
   const handOn = useCallback(
     async (setId: string) => {
-      const problem = await ready.current(setId);
+      const problem = await ready.current(setId, lastSample.current);
       if (problem) setState({ k: 'error', text: problem });
       else if (idleAfterReady) setState({ k: 'idle' });
     },
@@ -102,8 +113,9 @@ export function usePhotoIntake(
       const cc = new AbortController();
       ctrl.current = cc;
       created.current = null;
+      lastSample.current = sample ?? null;
       setState({ k: 'uploading', percent: 0 });
-      const edge = photoTools ? { maxEdge: PHOTO_TOOLS_MAX_EDGE } : {};
+      const edge = maxEdge ? { maxEdge } : {};
       let out = await intakePhoto(picked, {
         ...edge,
         signal: cc.signal,
@@ -162,7 +174,7 @@ export function usePhotoIntake(
           return handOn(out.room.setId);
       }
     },
-    [handOn, photoTools],
+    [handOn, photoTools, maxEdge],
   );
 
   const start = useCallback(
@@ -170,10 +182,12 @@ export function usePhotoIntake(
       const next = intakeStart(picked, offline);
       if (next.kind === 'refused')
         return setState({ k: 'refused', text: refusalText(next.reason) });
+      if (minShortEdge && !sample && photoTooSmall(picked.width, picked.height))
+        return setState({ k: 'refused', text: DESIGNER_COPY.tooSmall });
       if (next.kind === 'queued') return setState({ k: 'queued', picked });
       void upload(picked, sample);
     },
-    [offline, upload],
+    [offline, upload, minShortEdge],
   );
 
   // Back online: a photo the member already chose uploads now. A paused transfer waits a little

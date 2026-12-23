@@ -113,6 +113,18 @@ export function stageLine(run: WorkspaceRun): string {
 /** The longest concept name shown in the strip and on the canvas. */
 export const CONCEPT_NAME_MAX = 32;
 
+/** AI-08 (`mvx_ai_results`): "Look A", "Look B, Warm teak"; past Z the looks are numbered. */
+export function lookLabel(index: number, label: string | null): string {
+  const letter = index < 26 ? String.fromCharCode(65 + index) : String(index + 1);
+  const name = label?.trim();
+  if (!name) return `Look ${letter}`;
+  const cut =
+    name.length > CONCEPT_NAME_MAX
+      ? `${name.slice(0, CONCEPT_NAME_MAX - 1).trimEnd()}\u2026`
+      : name;
+  return `Look ${letter}, ${cut}`;
+}
+
 /** "Concept 2: Warm teak" from the run's label (cut to 32 characters), else "Concept 2". */
 export function conceptName(label: string | null, n: number): string {
   const name = label?.trim();

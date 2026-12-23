@@ -54303,6 +54303,23 @@
         ],
         "additionalProperties": false
       },
+      "SupplierEnquiryPicture": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      },
       "CatalogueSupplierPage": {
         "type": "object",
         "properties": {
@@ -67398,6 +67415,69 @@
                     "repainted"
                   ]
                 },
+                "surfaces": {
+                  "type": "object",
+                  "properties": {
+                    "uses": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 3
+                    },
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "maxItems": 3
+                    },
+                    "early_light": {
+                      "type": "boolean"
+                    },
+                    "colours": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "surface": {
+                            "type": "string",
+                            "enum": [
+                              "walls",
+                              "accent_wall",
+                              "floor",
+                              "ceiling",
+                              "cabinet_fronts"
+                            ]
+                          },
+                          "chosen_hex": {
+                            "type": "string"
+                          },
+                          "measured_hex": {
+                            "type": "string"
+                          },
+                          "close": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "surface",
+                          "chosen_hex",
+                          "measured_hex",
+                          "close"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 3
+                    }
+                  },
+                  "required": [
+                    "uses",
+                    "changes",
+                    "early_light",
+                    "colours"
+                  ],
+                  "additionalProperties": false
+                },
                 "created_at": {
                   "type": "string",
                   "format": "date-time"
@@ -69605,6 +69685,30 @@
         ],
         "additionalProperties": false
       },
+      "SurfaceEditsResponse": {
+        "type": "object",
+        "properties": {
+          "edit_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uses": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          }
+        },
+        "required": [
+          "edit_id",
+          "run_id",
+          "uses"
+        ],
+        "additionalProperties": false
+      },
       "ConceptDesignReport": {
         "type": "object",
         "properties": {
@@ -70557,6 +70661,18 @@
           "matching",
           "items",
           "price_display"
+        ],
+        "additionalProperties": false
+      },
+      "ShopPreferences": {
+        "type": "object",
+        "properties": {
+          "notify_when_listed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "notify_when_listed"
         ],
         "additionalProperties": false
       },
@@ -147677,6 +147793,141 @@
         }
       }
     },
+    "/supplier/enquiries/{id}/picture": {
+      "get": {
+        "operationId": "getSupplierEnquiryPicture",
+        "summary": "The one Tatva AI picture the member shared with this enquiry, as a short link; 404 when none or after 7 days (AI-09)",
+        "tags": [
+          "Supplier"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The one Tatva AI picture the member shared with this enquiry, as a short link; 404 when none or after 7 days (AI-09)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEnquiryPicture"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SUPPLIER_NOT_MEMBER or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (switched off, or not this organisation)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/supplier/enquiries/{id}/replies": {
       "post": {
         "operationId": "replySupplierEnquiry",
@@ -148039,6 +148290,40 @@
                     "enum": [
                       "ec017-1"
                     ]
+                  },
+                  "context": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "concept_match"
+                        ]
+                      },
+                      "output_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "share_picture": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      },
+                      "consent_version": {
+                        "type": "string",
+                        "enum": [
+                          "ai09-picture-1"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "output_id",
+                      "share_picture",
+                      "consent_version"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -159849,6 +160134,75 @@
                   "home_project_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "source": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "idea"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "moodboard"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "sample"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "living-evening-window",
+                              "bedroom-panelled-headboard",
+                              "living-panelled-cove",
+                              "living-arch-serene"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -162527,6 +162881,637 @@
         }
       }
     },
+    "/workspace/projects/{id}/surface-edits": {
+      "post": {
+        "operationId": "startWorkspaceSurfaceEdits",
+        "summary": "Preview up to three surface and light changes on a finished picture: one run, one use for each change (AI-06, switch mvx_ai_surfaces)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "base_version_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "surfaces": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "enum": [
+                            "walls",
+                            "accent_wall",
+                            "floor",
+                            "ceiling",
+                            "cabinet_fronts"
+                          ]
+                        },
+                        "colour_hex": {
+                          "type": "string",
+                          "pattern": "^#[0-9a-f]{6}$/i"
+                        },
+                        "floor": {
+                          "type": "string",
+                          "enum": [
+                            "vitrified_tile",
+                            "marble",
+                            "wood",
+                            "terrazzo",
+                            "stone",
+                            "polished_concrete"
+                          ]
+                        },
+                        "wall_finish": {
+                          "type": "string",
+                          "enum": [
+                            "wallpaper",
+                            "wood_panelling",
+                            "textured_plaster",
+                            "stone_cladding"
+                          ]
+                        },
+                        "finish": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "ceiling": {
+                          "type": "string",
+                          "enum": [
+                            "lighter"
+                          ]
+                        },
+                        "selection": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "brush"
+                                  ]
+                                },
+                                "strokes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "mode": {
+                                        "type": "string",
+                                        "enum": [
+                                          "paint",
+                                          "erase"
+                                        ]
+                                      },
+                                      "width": {
+                                        "type": "number",
+                                        "minimum": 0.002,
+                                        "maximum": 0.2
+                                      },
+                                      "points": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "array",
+                                          "prefixItems": [
+                                            {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            }
+                                          ]
+                                        },
+                                        "minItems": 2,
+                                        "maxItems": 2000
+                                      }
+                                    },
+                                    "required": [
+                                      "mode",
+                                      "width",
+                                      "points"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 200
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "strokes"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "box"
+                                  ]
+                                },
+                                "x": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "y": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "w": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "h": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "mode": {
+                                  "type": "string",
+                                  "enum": [
+                                    "paint",
+                                    "erase"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "x",
+                                "y",
+                                "w",
+                                "h",
+                                "mode"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "lasso"
+                                  ]
+                                },
+                                "points": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "array",
+                                    "prefixItems": [
+                                      {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      },
+                                      {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      }
+                                    ]
+                                  },
+                                  "minItems": 3,
+                                  "maxItems": 500
+                                },
+                                "mode": {
+                                  "type": "string",
+                                  "enum": [
+                                    "paint",
+                                    "erase"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "points",
+                                "mode"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "segment"
+                                  ]
+                                },
+                                "segment_run_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "label": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 60
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "segment_run_id",
+                                "label"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "composite"
+                                  ]
+                                },
+                                "parts": {
+                                  "type": "array",
+                                  "items": {
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "brush"
+                                            ]
+                                          },
+                                          "strokes": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "mode": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "paint",
+                                                    "erase"
+                                                  ]
+                                                },
+                                                "width": {
+                                                  "type": "number",
+                                                  "minimum": 0.002,
+                                                  "maximum": 0.2
+                                                },
+                                                "points": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "array",
+                                                    "prefixItems": [
+                                                      {
+                                                        "type": "number",
+                                                        "minimum": 0,
+                                                        "maximum": 1
+                                                      },
+                                                      {
+                                                        "type": "number",
+                                                        "minimum": 0,
+                                                        "maximum": 1
+                                                      }
+                                                    ]
+                                                  },
+                                                  "minItems": 2,
+                                                  "maxItems": 2000
+                                                }
+                                              },
+                                              "required": [
+                                                "mode",
+                                                "width",
+                                                "points"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "maxItems": 200
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "strokes"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "box"
+                                            ]
+                                          },
+                                          "x": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 1
+                                          },
+                                          "y": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 1
+                                          },
+                                          "w": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 1
+                                          },
+                                          "h": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 1
+                                          },
+                                          "mode": {
+                                            "type": "string",
+                                            "enum": [
+                                              "paint",
+                                              "erase"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "x",
+                                          "y",
+                                          "w",
+                                          "h",
+                                          "mode"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "lasso"
+                                            ]
+                                          },
+                                          "points": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "array",
+                                              "prefixItems": [
+                                                {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 1
+                                                },
+                                                {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 1
+                                                }
+                                              ]
+                                            },
+                                            "minItems": 3,
+                                            "maxItems": 500
+                                          },
+                                          "mode": {
+                                            "type": "string",
+                                            "enum": [
+                                              "paint",
+                                              "erase"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "points",
+                                          "mode"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "segment"
+                                            ]
+                                          },
+                                          "segment_run_id": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                          },
+                                          "label": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ],
+                                            "maxLength": 60
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "segment_run_id",
+                                          "label"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  },
+                                  "minItems": 1,
+                                  "maxItems": 20
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "parts"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 3,
+                    "default": []
+                  },
+                  "light": {
+                    "type": "object",
+                    "properties": {
+                      "time_of_day": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "morning",
+                          "daylight",
+                          "golden_hour",
+                          "evening",
+                          "night"
+                        ]
+                      },
+                      "fixtures": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "off",
+                          "warm",
+                          "mixed"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "time_of_day",
+                      "fixtures"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "nonce": {
+                    "type": "string",
+                    "minLength": 16,
+                    "maxLength": 64
+                  },
+                  "confirmed_uses": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  }
+                },
+                "required": [
+                  "base_version_id",
+                  "nonce",
+                  "confirmed_uses"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The edit and its run",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurfaceEditsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspace/projects/{id}/concepts/{outputId}/report": {
       "get": {
         "operationId": "getWorkspaceConceptReport",
@@ -162834,6 +163819,226 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ShopTheLook"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/shop-preferences": {
+      "get": {
+        "operationId": "getWorkspaceShopPreferences",
+        "summary": "Whether the member asked to be told when makers list more (AI-09); nothing is sent yet",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The choice, off until made",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopPreferences"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putWorkspaceShopPreferences",
+        "summary": "Keep that choice (AI-09)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopPreferences"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The choice as kept",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopPreferences"
                 }
               }
             }
@@ -164410,6 +165615,108 @@
                   "required": [
                     "items",
                     "auto"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/samples": {
+      "get": {
+        "operationId": "listWorkspaceSamples",
+        "summary": "The four sample rooms; public (AI-01)",
+        "tags": [
+          "Workspace"
+        ],
+        "responses": {
+          "200": {
+            "description": "Sample rooms with their room type and picture path",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "living-evening-window",
+                              "bedroom-panelled-headboard",
+                              "living-panelled-cove",
+                              "living-arch-serene"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "room_type": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "living",
+                              "bedroom_master",
+                              "bedroom_kids",
+                              "bedroom_guest",
+                              "kitchen_modular",
+                              "dining",
+                              "pooja",
+                              "study_home_office",
+                              "balcony",
+                              "utility",
+                              "bathroom",
+                              "foyer",
+                              "multi_purpose"
+                            ]
+                          },
+                          "image_path": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "room_type",
+                          "image_path"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
                   ],
                   "additionalProperties": false
                 }

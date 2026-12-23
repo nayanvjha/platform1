@@ -8,6 +8,8 @@ import type {
   WorkspaceTurnList,
   EditRegionRequest,
   StartEditResponse,
+  SurfaceEditsRequest,
+  SurfaceEditsResponse,
   StartSegmentsRequest,
   StartSegmentsResponse,
   GenerateConceptsRequest,
@@ -41,6 +43,7 @@ import {
   startReading as postReading,
   startEdit as postEdit,
   startSegments as postSegments,
+  startSurfaceEdits as postSurfaceEdits,
   updateProject,
 } from './workspace-client';
 import {
@@ -146,6 +149,8 @@ export interface WorkspaceProjectHook {
   removeReference: (refId: string) => Promise<MemberResult<unknown>>;
   /** ARD 09: start a region edit (the nonce is in the body). */
   startEdit: (body: EditRegionRequest) => Promise<MemberResult<StartEditResponse>>;
+  /** AI-06: up to three surface and light changes as one run (the nonce is in the body). */
+  startSurfaceEdits: (body: SurfaceEditsRequest) => Promise<MemberResult<SurfaceEditsResponse>>;
   /** ARD 09: find the tap-to-select objects of a version. */
   startSegments: (body: StartSegmentsRequest) => Promise<MemberResult<StartSegmentsResponse>>;
 }
@@ -659,6 +664,15 @@ export function useWorkspaceProject(
     [projectId, f, write, reload],
   );
 
+  const startSurfaceEdits = useCallback(
+    async (body: SurfaceEditsRequest) => {
+      const r = await write((signal) => postSurfaceEdits(projectId, body, { signal, f }));
+      if (r.ok && alive.current) reload();
+      return r;
+    },
+    [projectId, f, write, reload],
+  );
+
   const startSegments = useCallback(
     async (body: StartSegmentsRequest) => {
       const r = await write((signal) => postSegments(projectId, body, { signal, f }));
@@ -673,6 +687,7 @@ export function useWorkspaceProject(
     decideTurn,
     earlierTurns,
     startEdit,
+    startSurfaceEdits,
     startSegments,
     addReference,
     patchReference,

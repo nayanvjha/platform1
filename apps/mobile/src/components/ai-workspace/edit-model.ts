@@ -10,6 +10,7 @@ import {
   type WorkspaceSegment,
   type WorkspaceSegments,
   type WorkspaceUses,
+  LOOKS_COPY,
 } from '@tatva/contracts';
 import { t, type WsKey } from './workspace-copy';
 import { promptProblem, shortDate } from './workspace-model';
@@ -332,6 +333,7 @@ export function editRefusalOf(r: {
       return { kind: 'message', text: INSUFFICIENT_CREDITS_WORDS };
     case 'VALIDATION_FAILED': {
       const rule = ruleOf(r.details);
+      if (rule === 'sacred_object') return { kind: 'message', text: LOOKS_COPY.sacredRefused };
       if (rule === 'selection_required' || rule === 'mask_empty')
         return { kind: 'message', text: t('ws.edit.select_first') };
       if (rule === 'mask_size_mismatch')

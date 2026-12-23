@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { AdminAiRunList, AiRun, AiRunList, AiStatus } from '@tatva/contracts';
+import {
+  AdminAiRunList,
+  AiRun,
+  AiRunList,
+  AiStatus,
+  CLIENT_FEATURE,
+  HEADER,
+} from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { UserActor } from '../src/common/access/current-user.decorator';
@@ -105,6 +112,18 @@ describe('flag off (AC-1)', () => {
 describe('consent and the gateway (AC-2, AC-3, AC-4)', () => {
   beforeAll(async () => {
     await flag(true);
+  });
+
+  it('AI-08: how long an unkept picture stays, only for a client that reads it', async () => {
+    await flag(true);
+    await setting('ai.retention_days', { input_days: 7, unkept_output_days: 12 });
+    const older = await get(ho.token, '/api/v1/ai/status').expect(200);
+    expect(older.body).not.toHaveProperty('retention_days');
+    const res = await get(ho.token, '/api/v1/ai/status')
+      .set(HEADER.clientFeatures, CLIENT_FEATURE.aiResults)
+      .expect(200);
+    expect(AiStatus.parse(res.body).retention_days).toBe(12);
+    await setting('ai.retention_days', { input_days: 7, unkept_output_days: 30 });
   });
 
   it('no run without a current ai_processing consent; status reports consent required', async () => {

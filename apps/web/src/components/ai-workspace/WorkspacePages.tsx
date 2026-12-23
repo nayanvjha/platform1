@@ -15,6 +15,7 @@ import {
   type EditKind,
   type EditKeepSurface,
   type EditRegionRequest,
+  SURFACE_COPY,
   type RedesignVersion,
   type ReferencePlacement,
   type SpineProject,
@@ -47,6 +48,9 @@ import { CompareSlider } from '@/components/wall-studio/CompareSlider';
 import { SAMPLES } from '@/components/wall-studio/copy';
 import { fileSrc, wallSampleSrc } from '@/components/wall-studio/paths';
 import { ChatPanel } from './ChatPanel';
+import { DesignerDoor, designerOn } from './DesignerPages';
+import { looksOn, useLooks, useRoomOptions } from './Looks';
+import { LooksDoor } from './LooksPage';
 import { useProjectMemory } from './MemoryPanel';
 import { SpecPanel, useDesignSpec } from './SpecPanel';
 import { ChecksPanel } from './ChecksPanel';
@@ -54,6 +58,7 @@ import { FurniturePanel } from './FurniturePanel';
 import { ApproximateRoomPanel } from './ApproximateRoomSheet';
 import { ContextPanel, type ContextTab, type SelectionDetails } from './ContextPanel';
 import { ProjectSteps, SpineSection } from './ProjectSpine';
+import { ShopTheLook, shopPicture } from './ShopTheLook';
 import { SimilarProducts } from './SimilarProducts';
 import { StudioStart } from './StudioStart';
 import {
@@ -74,6 +79,7 @@ import { StudioTools } from './StudioTools';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
 import { EditBar, editBarState } from './EditBar';
 import { MaskEditor } from './MaskEditor';
+import { useSurfaceEdit } from './SurfaceEdit';
 import {
   editActive,
   editFailureLines,
@@ -100,6 +106,8 @@ import {
   isTwoPass,
   type FlowStep,
 } from './PhotoFlows';
+import { proposalCost } from './chat-model';
+import { AnotherLook, ResultFeedback } from './ResultExtras';
 import { SettingsPanel, type ImproveControl } from './SettingsPanel';
 import { ShareDialog } from './ShareDialog';
 import { StageIndicator } from './StageIndicator';
@@ -192,6 +200,16 @@ const notSetUpPanel = (
 
 // ---- entry pages -------------------------------------------------------------------------------
 
+/** The ways in at the top of the page, each only while its switch is on. */
+function Doors({ features, guest }: { features: AppFeatures; guest: boolean }) {
+  return (
+    <>
+      {designerOn(features) ? <DesignerDoor guest={guest} /> : null}
+      {looksOn(features) ? <LooksDoor /> : null}
+    </>
+  );
+}
+
 export function WorkspaceHomePage({
   sample,
   fresh,
@@ -222,7 +240,7 @@ export function WorkspaceHomePage({
           return valid || fresh ? (
             <GuestWorkspace features={ctx.features} sample={valid} />
           ) : (
-            <GuestHome />
+            <GuestHome designer={<Doors features={ctx.features} guest />} />
           );
         if (valid || fresh)
           return (
@@ -236,6 +254,7 @@ export function WorkspaceHomePage({
         // AI3-14: with the Studio layout, "Start a design" lists the starts that exist.
         return (
           <WorkspaceHome
+            designer={<Doors features={ctx.features} guest={false} />}
             idea={<IdeaEntry features={ctx.features} />}
             start={
               studioUxOn(ctx.features) ? (
@@ -274,6 +293,7 @@ export function GuestWorkspace({
 }) {
   const router = useRouter();
   const { roomTypes, styleLoad, retryStyles } = useWorkspaceData();
+  const looks = useLooks(looksOn(features));
   const [chosen, setChosen] = useState<string | null>(sample);
   const [draft, setDraft] = useState<WorkspaceSettings>(() => {
     const stored = readStoredDraft();
@@ -305,6 +325,7 @@ export function GuestWorkspace({
       title={<span className={styles.titleStatic}>{t('ws.home.title')}</span>}
       settings={
         <SettingsPanel
+          looks={looks}
           draft={draft}
           onChange={setDraft}
           roomTypes={roomTypes}
@@ -368,6 +389,7 @@ export function StartWorkspace({
   const router = useRouter();
   const online = useOnline();
   const { roomTypes, styleLoad, retryStyles } = useWorkspaceData();
+  const looks = useLooks(looksOn(features));
   const stored = useMemo(() => readStoredDraft(), []);
   const [draft, setDraft] = useState<WorkspaceSettings>(() => ({
     ...(stored?.settings ?? {}),
@@ -461,6 +483,7 @@ export function StartWorkspace({
       title={<span className={styles.titleStatic}>{t('ws.home.untitled')}</span>}
       settings={
         <SettingsPanel
+          looks={looks}
           draft={draft}
           onChange={setDraft}
           // AHS-P06.6: the flow a Start link chose (only passed while the switch is on).
@@ -599,6 +622,17 @@ export function ProjectWorkspace({
   );
   const reading = useReadingControls(ws, features, online);
   const { roomTypes, styleLoad, retryStyles } = useWorkspaceData();
+  const looks = useLooks(looksOn(features));
+  // AI-03: the budget feel and the wall's direction, read again when what they depend on is saved.
+  const roomOptions = useRoomOptions(
+    id,
+    [
+      ws.project?.settings.vastu ?? 'off',
+      ws.project?.settings.room_type ?? 'auto',
+      (ws.project?.vastu?.lines ?? []).join('|'),
+    ].join('#'),
+    looks !== null && online,
+  );
   // AI3-02: the honest status of each made concept, loaded again when the made concepts change.
   const loadStatuses = useCallback((signal: AbortSignal) => readDesignStatus(id, { signal }), [id]);
   const statuses = useDesignStatuses(
@@ -648,6 +682,15 @@ export function ProjectWorkspace({
   const [watchEdit, setWatchEdit] = useState<string | null>(null);
   const [shownEdit, setShownEdit] = useState<string | null>(null);
   const editNonce = useRef<{ key: string; body: string } | null>(null);
+  // AI-06: "Surfaces and light" on the picture shown.
+  const surfaceEdit = useSurfaceEdit({
+    ws,
+    online,
+    withConsent: ai.withConsent,
+    reloadAi: ai.reloadStatus,
+    onCompare: setCompare,
+    styleSlug: styleLoad.items.find((x) => x.id === ws.project?.settings.style_id)?.slug ?? null,
+  });
   const watchedEdit = ws.project?.edits?.find((e) => e.id === watchEdit) ?? null;
   // A finished edit of this visit becomes the shown version, unless the current version moved.
   if (
@@ -864,6 +907,7 @@ export function ProjectWorkspace({
       ? (p.versions.find((v) => v.id === conceptSelected.versionId) ?? null)
       : null) ??
     (sel.kind === 'original' ? (p.versions.find((v) => v.kind === 'original') ?? null) : null);
+  const surfaces = surfaceEdit.nodes(p);
   const editBase = editing ? (p.versions.find((v) => v.id === editing.baseId) ?? null) : null;
   const segRunId =
     p.segments?.state === 'ready' && p.segments.version_id === editing?.baseId
@@ -1085,17 +1129,35 @@ export function ProjectWorkspace({
     );
   })();
 
+  const surfacesOn = editsOn && switchOn(features, 'mvx_ai_surfaces');
   const editAction =
-    editsOn && baseVersion && !editing ? (
-      <button
-        type="button"
-        className={styles.iconButton}
-        data-edit-action="edit-region"
-        disabled={!online}
-        onClick={() => openEdit(baseVersion.id)}
-      >
-        {t('ws.canvas.edit_region')}
-      </button>
+    editsOn && baseVersion && !editing && !surfaces.open ? (
+      <>
+        {surfacesOn && (baseVersion.made_with_ai || baseVersion.kind === 'ai_edit') ? (
+          <button
+            type="button"
+            className={styles.iconButton}
+            data-edit-action="surfaces"
+            disabled={!online}
+            onClick={() => {
+              setCompare(false);
+              setCompareTwo(false);
+              surfaceEdit.start(baseVersion);
+            }}
+          >
+            {SURFACE_COPY.open}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className={styles.iconButton}
+          data-edit-action="edit-region"
+          disabled={!online}
+          onClick={() => openEdit(baseVersion.id)}
+        >
+          {t('ws.canvas.edit_region')}
+        </button>
+      </>
     ) : null;
 
   async function keep(outputId = conceptSelected?.outputId) {
@@ -1133,6 +1195,11 @@ export function ProjectWorkspace({
           field?.scrollIntoView?.({ block: 'center' });
           field?.focus();
         };
+  // AI-08: looks named A, B, C, Another look, feedback and the words each version came from.
+  const resultsOn = switchOn(features, 'mvx_ai_results');
+  const conceptRun = conceptSelected
+    ? p.runs.find((r) => r.concepts.some((x) => x.output_id === conceptSelected.outputId))
+    : undefined;
   const resultActions =
     photoTools && sel.image?.ai ? (
       <ResultActions
@@ -1294,6 +1361,8 @@ export function ProjectWorkspace({
 
   const settingsPanel = (
     <SettingsPanel
+      looks={looks}
+      roomOptions={roomOptions}
       // AHS-P06.6: the guided photo flow, same switch.
       photoFlow={
         photoFlow
@@ -1555,9 +1624,11 @@ export function ProjectWorkspace({
         before={before}
         compare={compare}
         beforeAfter={photoTools}
-        overlay={editStagePanel ?? overlay}
+        overlay={surfaces.overlay ?? editStagePanel ?? overlay}
         editor={
-          editing && editBase && collageOn && collage && collageRef ? (
+          surfaces.editor ? (
+            surfaces.editor
+          ) : editing && editBase && collageOn && collage && collageRef ? (
             <CollagePlacer
               src={fileSrc(editBase.file_id)}
               alt={versionName(editBase)}
@@ -1615,7 +1686,35 @@ export function ProjectWorkspace({
                 onChanged={ws.reload}
               />
             ) : null}
+            {resultsOn && conceptSelected ? (
+              <>
+                {conceptSelected.versionId &&
+                featureState(features, 'redesign_variations') === 'on' ? (
+                  <AnotherLook
+                    key={`look-${conceptSelected.outputId}`}
+                    projectId={p.id}
+                    versionId={conceptSelected.versionId}
+                    cost={proposalCost('generate', p.uses)}
+                    disabled={!online || active !== null}
+                    withConsent={ai.withConsent}
+                    onStarted={() => {
+                      ai.reloadStatus();
+                      ws.reload();
+                    }}
+                  />
+                ) : null}
+                {conceptRun ? (
+                  <ResultFeedback
+                    key={`feedback-${conceptSelected.outputId}`}
+                    runId={conceptRun.run_id}
+                    outputId={conceptSelected.outputId}
+                    disabled={!online}
+                  />
+                ) : null}
+              </>
+            ) : null}
             <ConceptStrip
+              looks={resultsOn}
               project={p}
               selectedOutputId={conceptSelected?.outputId ?? null}
               onSelect={(item) => {
@@ -1656,11 +1755,13 @@ export function ProjectWorkspace({
           </>
         }
         saved={savedLine}
-        modeKey={editing ? 'edit' : 'design'}
+        modeKey={surfaces.open ? 'surfaces' : editing ? 'edit' : 'design'}
         settingsLabel={studioUx ? UX_COPY.project : undefined}
         contextRequest={ctxRequest}
         settings={
-          editing ? (
+          surfaces.open ? (
+            surfaces.settings
+          ) : editing ? (
             narrowScreen ? (
               <p className={styles.help}>{t('ws.edit.help')}</p>
             ) : (
@@ -1681,7 +1782,8 @@ export function ProjectWorkspace({
                   readOnly={!online}
                   actions={versionActions}
                   keptOf={(v) => versionKept(p, v)}
-                  history={featureState(features, 'studio_workspace_v2') === 'on'}
+                  history={featureState(features, 'studio_workspace_v2') === 'on' || resultsOn}
+                  stay={resultsOn}
                 />
               </SpineSection>
               <SpineSection title={UX_COPY.designSettings}>{settingsPanel}</SpineSection>
@@ -1691,7 +1793,9 @@ export function ProjectWorkspace({
           )
         }
         generate={
-          editing ? null : (
+          surfaces.open ? (
+            surfaces.footer
+          ) : editing ? null : (
             <GenerateBar
               state={gen}
               onPress={press}
@@ -1757,7 +1861,8 @@ export function ProjectWorkspace({
             why={conceptSelected?.why ?? null}
             designStatus={conceptSelected ? (statuses.get(conceptSelected.outputId) ?? null) : null}
             keptOf={(v) => versionKept(p, v)}
-            history={featureState(features, 'studio_workspace_v2') === 'on'}
+            history={featureState(features, 'studio_workspace_v2') === 'on' || resultsOn}
+            stay={resultsOn}
             editAction={editAction}
             spec={studioUx ? studioSpecNode : specNode}
             checks={studioUx && checksOn ? checksNode : null}
@@ -1769,7 +1874,16 @@ export function ProjectWorkspace({
             tab={studioUx ? ctxTab : undefined}
             onTab={studioUx ? setCtxTab : undefined}
             inspector={
-              studioUx && conceptSelected && switchOn(features, 'product_matching') ? (
+              conceptSelected && switchOn(features, 'mvx_ai_shop_look') ? (
+                <ShopTheLook
+                  key={conceptSelected.outputId}
+                  projectId={p.id}
+                  outputId={conceptSelected.outputId}
+                  online={online}
+                  spine={switchOn(features, 'project_spine')}
+                  picture={shopPicture(p, conceptSelected.outputId)}
+                />
+              ) : studioUx && conceptSelected && switchOn(features, 'product_matching') ? (
                 <SimilarProducts projectId={p.id} outputId={conceptSelected.outputId} />
               ) : null
             }

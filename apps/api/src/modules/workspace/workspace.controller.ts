@@ -14,6 +14,7 @@ import {
   Query,
   Res,
 } from '@nestjs/common';
+import { workspaceSampleList } from '@tatva/contracts';
 import type {
   ApproximateSceneResult,
   ConceptDesignReport,
@@ -25,14 +26,17 @@ import type {
   WorkspaceProjectList,
   WorkspaceRoomTypeList,
   WorkspacePresets,
+  WorkspaceSampleList,
   WorkspaceRun,
   PromptAssistResponse,
   StartEditResponse,
+  SurfaceEditsResponse,
   StartSegmentsResponse,
   WorkspaceStyleList,
   CreateTurnResponse,
   TurnDecisionResponse,
   TurnPlanPreview,
+  ShopPreferences,
   ShopTheLook,
   ProjectMemoryItem,
   ProjectMemoryList,
@@ -257,6 +261,33 @@ export class WorkspaceController {
   }
 
   /**
+   * AI-06: "Surfaces and light": up to three changes as one run and one new picture. 202
+   * `{ edit_id, run_id, uses }`. 404 while `mvx_ai_surfaces` is off; 400 `uses_not_confirmed` when
+   * the count shown to the member is not the count of the changes, `surface_not_found` when a
+   * surface was neither found nor marked; 429 when the allowance does not cover every change.
+   */
+  @Post('projects/:id/surface-edits')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_SPEND)
+  @HttpCode(202)
+  async startSurfaceEdits(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<SurfaceEditsResponse> {
+    const { edit_id, run_id, uses, replayed } = await this.workspace.startSurfaceEdits(
+      actor,
+      id,
+      body,
+    );
+    res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return { edit_id, run_id, uses };
+  }
+
+  /**
    * ARD 09: find objects for tap-to-select on a version. 202 `{ run_id }`; a done run for the same
    * version and labels is answered again. 404 while `ai_workspace_segmentation` is off; 503 not set up.
    */
@@ -348,6 +379,26 @@ export class WorkspaceController {
     @Query('category') category?: string,
   ): Promise<ShopTheLook> {
     return this.workspace.shopTheLook(actor, id, outputId, category);
+  }
+
+  /** AI-09: "Tell me when makers list more" (kept only; nothing is sent today). */
+  @Get('shop-preferences')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_READ)
+  shopPreferences(@CurrentUser() actor: UserActor): Promise<ShopPreferences> {
+    return this.workspace.shopPreferences(actor);
+  }
+
+  @Put('shop-preferences')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  saveShopPreferences(
+    @CurrentUser() actor: UserActor,
+    @Body() body: unknown,
+  ): Promise<ShopPreferences> {
+    return this.workspace.shopPreferences(actor, body ?? null);
   }
 
   /** RR-8: the budget band, the wall direction the member gave, and Vastu guidance for that wall. */
@@ -602,6 +653,16 @@ export class WorkspaceController {
   async presets(): Promise<WorkspacePresets> {
     await this.workspace.assertWorkspaceOn();
     return this.workspace.presets();
+  }
+
+  /** AI-01, public: the four sample rooms a signed-out person can try (pure data). */
+  @Get('samples')
+  @Public()
+  @RateLimit(L_WORKSPACE_PUBLIC)
+  @Header('Cache-Control', 'public, max-age=300')
+  async samples(): Promise<WorkspaceSampleList> {
+    await this.workspace.assertWorkspaceOn();
+    return workspaceSampleList();
   }
 
   /** Public: the fixed room type list, Indian rooms first (D-ARD-19). */

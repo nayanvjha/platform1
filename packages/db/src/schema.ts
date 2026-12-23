@@ -2143,6 +2143,8 @@ export const designProjects = pgTable('design_projects', {
   }),
   sourceFileId: uuid('source_file_id').references(() => files.id, { onDelete: 'restrict' }),
   lastOpenedAt: tstz('last_opened_at'),
+  /** 0371 (AI-01): the idea, moodboard or sample room a guided design started from. */
+  workspaceSource: jsonb('workspace_source').$type<{ kind: string; id: string }>(),
   sourceWorkspaceProjectId: uuid('source_workspace_project_id').references(
     (): AnyPgColumn => designProjects.id,
     { onDelete: 'set null' },
@@ -2480,7 +2482,41 @@ export const savedProfessionals = pgTable('saved_professionals', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
+/** 0370 (AI-09): products shown for a concept, a picture sent to a maker, and the notify choice. */
+export const AI_09_SHOP_TABLES = [
+  'concept_shop_views',
+  'supplier_enquiry_pictures',
+  'shop_preferences',
+] as const;
+
+export const conceptShopViews = pgTable('concept_shop_views', {
+  outputId: uuid('output_id').notNull(),
+  productId: uuid('product_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  category: text('category').notNull(),
+  reasons: text('reasons').array().notNull(),
+  firstShownAt: tstz('first_shown_at').notNull().defaultNow(),
+  lastShownAt: tstz('last_shown_at').notNull().defaultNow(),
+});
+
+export const supplierEnquiryPictures = pgTable('supplier_enquiry_pictures', {
+  enquiryId: uuid('enquiry_id').primaryKey(),
+  outputId: uuid('output_id').notNull(),
+  fileId: uuid('file_id').notNull(),
+  sharedBy: uuid('shared_by').notNull(),
+  consentVersion: text('consent_version').notNull(),
+  sharedAt: tstz('shared_at').notNull().defaultNow(),
+  expiresAt: tstz('expires_at').notNull(),
+});
+
+export const shopPreferences = pgTable('shop_preferences', {
+  userId: uuid('user_id').primaryKey(),
+  notifyWhenListed: boolean('notify_when_listed').notNull().default(false),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 export const ALL_TABLES = [
+  ...AI_09_SHOP_TABLES,
   ...PT_10_RIGHTS_TABLES,
   ...M1_TABLES,
   ...M2_AUTH_TABLES,

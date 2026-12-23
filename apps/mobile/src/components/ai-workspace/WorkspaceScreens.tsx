@@ -76,6 +76,7 @@ import { WORKSPACE_SAMPLES } from './samples';
 import { ReadingPanel } from './ReadingPanel';
 import { ReferenceSection } from './ReferenceSlots';
 import { useRegionEdit } from './RegionEdit';
+import { useSurfaceEdit } from './SurfaceEdit';
 import { ResultActionRow } from './ResultActions';
 import { ResultsRefine } from './ResultsRefine';
 import { proposalCost } from './proposal';
@@ -600,6 +601,15 @@ export function WorkspaceProjectRoute({ projectId }: { projectId: string | undef
   return <WorkspaceProjectScreen key={projectId} projectId={projectId} />;
 }
 
+/** AI-09: the concept's picture for the shop sheet, with the objects found in it when there are any. */
+function shopPicture(p: WorkspaceProject, outputId: string) {
+  const c = p.runs.flatMap((r) => r.concepts).find((x) => x.output_id === outputId);
+  if (!c?.file_id) return null;
+  const s = p.segments;
+  const found = s?.state === 'ready' && c.version_id && s.version_id === c.version_id;
+  return { outputId, fileId: c.file_id, segments: found ? s.items : [] };
+}
+
 export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const offline = useIsOffline();
   const features = useFeatures();
@@ -610,6 +620,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [looking, setLooking] = useState(false);
   const [lookFailed, setLookFailed] = useState(false);
   const lookPress = useRef<string | null>(null);
+  // AI-08: the press whose answer was lost, with its picture: trying again sends the same key, so
+  // the server answers the run it already started and nothing is counted twice.
+  const lookLost = useRef<{ versionId: string; press: string } | null>(null);
   // AI-10: the room design allowance for the footer line while `mvx_ai_allowance` is on.
   const allowanceState = useAiAllowance(featureOn(features, 'mvx_ai_allowance'));
   const allowanceLoad = allowanceState.load;
@@ -747,6 +760,17 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     reloadAi: ai.reload,
     onCompare: () => setCompare(true),
     photoTools: photoToolsOn(features),
+  });
+  // AI-06: "Surfaces and light" on the picture shown.
+  const surfaceEdit = useSurfaceEdit({
+    ws,
+    online: !offline && ws.cachedAt === null,
+    withConsent: ai.withConsent,
+    askConsent: ai.askConsent,
+    reloadAi: ai.reload,
+    onCompare: setCompare,
+    styleSlug: styleLoad.items.find((x) => x.id === ws.project?.settings.style_id)?.slug ?? null,
+    editsLeft: allowanceOf('room_edit'),
   });
   // RR-5: the chat's state lives here, so the thread sits in the sheet and the composer in its
   // pinned footer (visible at peek height).
@@ -937,6 +961,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   // The chat's own question to mark a part works on the picture on screen, a concept included.
   const markTarget = continueBase ?? editTarget;
   const editPieces = edit.pieces(p);
+  const surfacesOn = featureOn(features, 'mvx_ai_surfaces') && p.edits_state !== 'off';
+  const surfacePieces = surfaceEdit.pieces(p);
   // ARD 10: the Chat tab, only while `chat_state` is on or not set up (absent or off: no tab).
   const chatShown = p.chat_state === 'on' || p.chat_state === 'not_set_up';
   // RR-5: chat first once there is a result (only while chat is on; otherwise Settings first).
@@ -1181,12 +1207,17 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             ai.withConsent(() => {
               // One press at a time, whatever the taps: the ref is set before any await.
               if (lookPress.current !== null) return;
-              const press = uuidV4();
+              const press =
+                lookLost.current?.versionId === lookVersion.id ? lookLost.current.press : uuidV4();
               lookPress.current = press;
               setLooking(true);
               setLookFailed(false);
               void workspaceApi.variations(p.id, lookVersion.id, press).then((r) => {
                 lookPress.current = null;
+                lookLost.current =
+                  !r.ok && (r.status === 0 || r.status >= 500)
+                    ? { versionId: lookVersion.id, press }
+                    : null;
                 setLooking(false);
                 if (r.ok) ws.reload();
                 else setLookFailed(true);
@@ -1201,7 +1232,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       ? proposalCost('edit', allowanceOf('room_edit'), p.edit_uses.remaining ?? null)
       : proposalCost('generate', roomAllowance, p.uses.remaining ?? null);
   const resultRow = (controls: { openFull: () => void }) =>
-    editPieces.open ? null : (
+    editPieces.open || surfacePieces.open ? null : (
       <>
         <ResultActionRow
           actions={actions}
@@ -1210,6 +1241,18 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           saving={keeping}
           moreLike={{ disabled: gen.disabled, line: gen.line }}
           edit={editEntry}
+          surfaces={
+            surfacesOn && continueBase && sel.image?.ai
+              ? {
+                  disabled: readOnly || review === 'held',
+                  onOpen: () => {
+                    setCompare(false);
+                    surfaceEdit.start(continueBase);
+                    controls.openFull();
+                  },
+                }
+              : undefined
+          }
           onSave={() => {
             if (target?.outputId) void keep(target.outputId);
           }}
@@ -1387,10 +1430,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           />
         }
         canvas={
-          editPieces.open ? (
+          editPieces.open || surfacePieces.canvas ? (
             <>
               <HoldPageStill />
-              {editPieces.canvas}
+              {surfacePieces.canvas ?? editPieces.canvas}
             </>
           ) : (
             <DesignCanvas
@@ -1401,7 +1444,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               photo={
                 photoTools ? { beforeIsOriginal: !parentVersion, onSwipe: swipeIdea } : undefined
               }
-              overlay={editPieces.overlay ?? overlay}
+              overlay={surfacePieces.overlay ?? editPieces.overlay ?? overlay}
               empty={
                 <WsText variant="small" tone="secondary">
                   {t('ws.canvas.empty_body')}
@@ -1510,7 +1553,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           </>
         }
         settings={({ openFull, rest }) =>
-          editPieces.open ? (
+          surfacePieces.open ? (
+            surfacePieces.settings()
+          ) : editPieces.open ? (
             editPieces.settings(openFull)
           ) : (
             <>
@@ -1743,7 +1788,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           )
         }
         generate={({ openFull, rest }) =>
-          editPieces.open ? (
+          surfacePieces.open ? (
+            surfacePieces.footer
+          ) : editPieces.open ? (
             editPieces.footer
           ) : chatFooter ? (
             <ChatComposer
@@ -1777,8 +1824,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             />
           )
         }
-        footerAvoidsKeyboard={chatFooter && !editPieces.open}
-        sheetFollowsEnd={chatFooter}
+        footerAvoidsKeyboard={chatFooter && !editPieces.open && !surfacePieces.open}
+        sheetFollowsEnd={chatFooter && !surfacePieces.open}
       />
       {sharingOn ? (
         <RedesignShareSheet
@@ -1816,6 +1863,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         <ShopTheLookSheet
           key={shopFor}
           load={loadShop}
+          cacheKey={`shop:${projectId}:${shopFor}`}
+          picture={shopPicture(p, shopFor)}
           onClose={() => setShopFor(null)}
           onOpenProduct={(id) => {
             // Close the sheet first so the product page never opens under a modal.
@@ -1902,6 +1951,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           restore={ws.restore}
           branch={ws.branch}
           rename={ws.rename}
+          {...(resultsOn ? { results: { runs: p.runs, keep: ws.keep } } : {})}
         />
       </BottomSheet>
       {keepFor ? (

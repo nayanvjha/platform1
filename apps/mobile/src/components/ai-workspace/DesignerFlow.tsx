@@ -7,30 +7,39 @@
  * stopped (24 hours) for "Resume your redesign". Nothing here charges or runs without Go.
  */
 
-import { fromRoomType, JOB_COPY, type StyleSlug, type WorkspaceSettings } from '@tatva/contracts';
+import {
+  DESIGNER_PHOTO,
+  fromRoomType,
+  JOB_COPY,
+  sampleRoomOf,
+  type IdeaDetail,
+  type WorkspaceSettings,
+  type WorkspaceRoomType,
+} from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { View } from 'react-native';
 import { AIConsentSheet } from '@/components/ai/AIConsentSheet';
 import { useAiAllowance } from '@/lib/ai';
+import { useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
 import { featureOn, useFeatures } from '@/lib/features';
+import { ideasApi } from '@/lib/ideas';
 import { dropCache, readCache, writeCache } from '@/lib/offline-cache';
 import { useLooks, useWorkspaceData, useWorkspaceProject, workspaceApi } from '@/lib/workspace';
 import { useReadingControls } from '@/lib/workspace-reading';
-import { radius, size, space, typography } from '@/theme';
-import { workspaceColor as c } from '@/theme/workspace';
 import { PhotoIntake, usePhotoIntake } from './PhotoIntake';
 import { photoToolsOn } from './photo-tools';
+import { PresetNote } from './Looks';
+import { applyRoomPreset } from './room-presets';
 import { RoomTypePicker } from './RoomTypePicker';
-import { StylePicker } from './StylePicker';
+import { dropGuestDesign, GuestDesigner, keptGuestDesign } from './DesignerGuest';
+import { Frame, LookStep, st, Summary } from './DesignerParts';
 import {
   DESIGNER_COPY as COPY,
   DESIGNER_DRAFT_KEY,
-  DESIGNER_STEPS,
   MAIN_JOBS,
-  DESIGNER_SENTENCE_MAX,
   DesignerDraft,
   applyJob,
   assumptions,
@@ -43,19 +52,17 @@ import {
   twoStepJob,
   nextStep,
   previousStep,
-  stepNumber,
-  surprise,
   withBrief,
-  withSentence,
   type DesignerJob,
   type DesignerStep,
 } from './designer-model';
 import { JobCards } from './JobCards';
-import { SurfacesPanel, surfaceRows } from './SurfacesPanel';
+import { surfaceRows } from './SurfacesPanel';
 import { useFirstPassRun } from './FlowEntry';
 import { flowRequest, generateStep, pictureCountLine } from './PhotoFlows';
 import { WsScreen, leave, useWorkspaceAi, workspaceHref } from './WorkspaceScreens';
 import { allowanceLine, conceptCap, generateRequest, refusalOf } from './workspace-model';
+import { sampleLabel } from './samples';
 import { WsButton, WsChips, WsNote, WsText } from './ws-kit';
 
 /** Saves where the person stopped; an empty draft (no photo yet) clears it. */
@@ -70,17 +77,63 @@ export async function readDesignerDraft(): Promise<DesignerDraft | null> {
   return r?.value ?? null;
 }
 
-export function DesignerFlow({
-  resume = false,
-  brief = null,
-  homeProject = null,
-}: {
+interface DesignerProps {
   resume?: boolean;
   /** UX-05 FR-5: the project a new design belongs to. */
   homeProject?: string | null;
   /** UX-04 FR-4: the Home sentence (`?brief=`), already cleaned by `briefFromParam`. */
   brief?: string | null;
-}) {
+  /** FR-1: the idea this design starts from (`?idea=`). Its picture is never sent. */
+  ideaId?: string | null;
+  /** AI-03: a look chosen in the looks gallery (`?look=`), used unless an idea names one. */
+  look?: string | null;
+}
+
+/** What a fresh design starts with besides its photo: a guest's choices, or the idea's look. */
+interface DesignerSeed {
+  settings?: WorkspaceSettings;
+  /** The idea's style slugs; the first one Tatva AI also has becomes the look. */
+  styles?: readonly string[];
+}
+
+/** FR-7: signed out, the steps work with a sample room; signed in, the same steps make the design. */
+export function DesignerFlow(props: DesignerProps) {
+  const { state } = useAuth();
+  if (state.kind === 'loading') return <WsScreen testID="designer-loading">{null}</WsScreen>;
+  // A kept session the server could not be asked about is a connection problem, not a guest.
+  if (state.kind === 'signed_out' && !state.unreached)
+    return <GuestDesigner brief={props.brief ?? null} look={props.look ?? null} />;
+  return <MemberDesigner {...props} />;
+}
+
+function useIdea(id: string | null): IdeaDetail | null {
+  const [idea, setIdea] = useState<IdeaDetail | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    ideasApi.detail(id).then(
+      (i) => {
+        if (live) setIdea(i);
+      },
+      // The idea is gone or could not be read: the flow goes on without it.
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  return idea;
+}
+
+function MemberDesigner({
+  resume = false,
+  brief = null,
+  homeProject = null,
+  ideaId = null,
+  look = null,
+}: DesignerProps) {
+  const idea = useIdea(ideaId);
+  const [seed, setSeed] = useState<DesignerSeed | null>(null);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [start, setStart] = useState<{ step: DesignerStep; job: DesignerJob } | null>(null);
   const [checked, setChecked] = useState(!resume);
@@ -106,9 +159,24 @@ export function DesignerFlow({
     return (
       <PhotoStep
         homeProject={homeProject}
-        onReady={(id) => {
-          keepDraft(id, 'room', 'redesign');
-          setStart({ step: 'room', job: 'redesign' });
+        idea={idea}
+        onReady={(id, kept) => {
+          // A guest who chose everything before signing in goes on at step 5, with those choices.
+          const at = kept
+            ? { step: 'go' as const, job: kept.job }
+            : { step: 'room' as const, job: 'redesign' as const };
+          setSeed(
+            kept
+              ? { settings: kept.settings }
+              : idea
+                ? { styles: idea.styles.map((x) => x.slug) }
+                : look
+                  ? { styles: [look] }
+                  : null,
+          );
+          dropGuestDesign();
+          keepDraft(id, at.step, at.job);
+          setStart(at);
           setProjectId(id);
         }}
       />
@@ -118,9 +186,12 @@ export function DesignerFlow({
       key={projectId}
       projectId={projectId}
       brief={brief}
+      idea={idea}
+      seed={seed}
       initial={start ?? { step: 'room', job: 'redesign' }}
       onNewPhoto={() => {
         dropCache(DESIGNER_DRAFT_KEY);
+        setSeed(null);
         setStart(null);
         setProjectId(null);
       }}
@@ -128,83 +199,59 @@ export function DesignerFlow({
   );
 }
 
-// ---- the frame -----------------------------------------------------------------------------------
+// ---- step 1: the photo ---------------------------------------------------------------------------
 
-function Frame({
-  step,
-  onBack,
-  children,
-  footer,
-}: {
-  step: DesignerStep;
-  onBack: () => void;
-  children: ReactNode;
-  footer: ReactNode;
-}) {
-  const n = stepNumber(step);
+/** FR-1: the idea this design starts from, and the plain fact that its picture stays with Tatva. */
+function IdeaNote({ idea }: { idea: IdeaDetail | null }) {
+  if (!idea) return null;
   return (
-    <WsScreen testID={`designer-step-${step}`}>
-      <View style={st.header}>
-        <WsButton
-          label={previousStep(step) ? COPY.back : COPY.close}
-          variant="tertiary"
-          onPress={onBack}
-          testID="designer-back"
-        />
-        <WsText variant="small" tone="secondary" testID="designer-step-of" live>
-          {COPY.stepOf(n)}
-        </WsText>
-      </View>
-      {/* The approved prototype's step bar (05c): where you are, in words, never a percentage. */}
-      <View style={st.steps} accessible={false} importantForAccessibility="no-hide-descendants">
-        {DESIGNER_STEPS.map((k, i) => (
-          <View key={k} style={st.stepItem}>
-            <View style={[st.stepBar, i < n && st.stepBarOn]} />
-            <WsText variant="caption" tone={i + 1 === n ? 'primary' : 'tertiary'}>
-              {COPY.stepNames[k]}
-            </WsText>
-          </View>
-        ))}
-      </View>
-      <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
-        <WsText variant="title1" header>
-          {COPY.titles[step]}
-        </WsText>
-        <WsText variant="body" tone="secondary">
-          {COPY.bodies[step]}
-        </WsText>
-        {children}
-      </ScrollView>
-      <View style={st.footer}>{footer}</View>
-    </WsScreen>
+    <WsNote
+      title={COPY.fromIdeaTitle}
+      body={COPY.fromIdeaBody(idea.project_title, idea.professional.display_name)}
+      testID="designer-idea"
+    />
   );
 }
 
-// ---- step 1: the photo ---------------------------------------------------------------------------
+type GuestDesign = NonNullable<ReturnType<typeof keptGuestDesign>>;
 
 function PhotoStep({
   homeProject,
+  idea,
   onReady,
 }: {
   homeProject: string | null;
-  onReady: (projectId: string) => void;
+  idea: IdeaDetail | null;
+  /** `kept`: the photo was the sample room a guest chose, so their choices come with it. */
+  onReady: (projectId: string, kept: GuestDesign | null) => void;
 }) {
+  const [guest] = useState(keptGuestDesign);
+  const useKept = useRef(false);
   const offline = useIsOffline();
   const features = useFeatures();
   const ai = useWorkspaceAi();
   const intake = usePhotoIntake(
-    async (setId) => {
+    async (setId, sample) => {
+      const sampleId = sampleRoomOf(sample?.file)?.id;
       const created = await workspaceApi.create({
         source_photo_set_id: setId,
         // The server refuses the key while the Studio switch is off.
         ...(homeProject && featureOn(features, 'studio_workspace_v2')
           ? { home_project_id: homeProject }
           : {}),
+        ...(idea
+          ? { source: { kind: 'idea' as const, id: idea.id } }
+          : sampleId
+            ? { source: { kind: 'sample' as const, id: sampleId } }
+            : {}),
       });
       if (!created.ok) return refusalOf(created).text;
-      onReady(created.data.id);
+      onReady(
+        created.data.id,
+        useKept.current && guest?.sample.file === sample?.file ? guest : null,
+      );
     },
-    { photoTools: photoToolsOn(features) },
+    { photoTools: photoToolsOn(features), ...DESIGNER_PHOTO },
   );
   return (
     <>
@@ -224,6 +271,28 @@ function PhotoStep({
         }
       >
         {offline ? <WsNote title={COPY.offline} testID="designer-offline" /> : null}
+        <IdeaNote idea={idea} />
+        {guest && intake.state.k === 'idle' ? (
+          <WsNote
+            title={COPY.guestKeptTitle}
+            body={COPY.guestKeptBody(sampleLabel(guest.sample))}
+            testID="designer-guest-kept"
+            action={
+              <WsButton
+                label={COPY.guestUse}
+                small
+                disabled={offline}
+                testID="designer-guest-use"
+                onPress={() =>
+                  ai.withConsent(() => {
+                    useKept.current = true;
+                    void intake.sample(guest.sample);
+                  })
+                }
+              />
+            }
+          />
+        ) : null}
         <PhotoIntake intake={intake} disabled={offline} withConsent={ai.withConsent} bare />
       </Frame>
       <AIConsentSheet {...ai.sheet} />
@@ -236,11 +305,15 @@ function PhotoStep({
 function ProjectSteps({
   projectId,
   brief,
+  idea,
+  seed,
   initial,
   onNewPhoto,
 }: {
   projectId: string;
   brief: string | null;
+  idea: IdeaDetail | null;
+  seed: DesignerSeed | null;
   initial: { step: DesignerStep; job: DesignerJob };
   onNewPhoto: () => void;
 }) {
@@ -262,8 +335,11 @@ function ProjectSteps({
   // AI-04: an extra job kept from a draft counts as Redesign while the job cards are off.
   const job: DesignerJob =
     modes || (MAIN_JOBS as readonly DesignerJob[]).includes(chosenJob) ? chosenJob : 'redesign';
+  const [presetRoom, setPresetRoom] = useState<WorkspaceRoomType | null>(null);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const going = useRef(false);
+  const lostGo = useRef<{ key: string; sent: string } | null>(null);
   const p = ws.project;
   const draft = ws.draft;
   // AI-04 FR-9: a photo the reading says is not a room is not run while the job cards are on.
@@ -306,6 +382,24 @@ function ProjectSteps({
     if (next) ws.saveDraft(next);
   }, [brief, p, draft, ws, step]);
 
+  // FR-7 and FR-1: a guest's choices, or the look of the idea, laid in once when the design loads.
+  // A choice the person has already made on this design is never replaced.
+  const seeded = useRef(false);
+  const looksReady = styleLoad.state !== 'loading';
+  useEffect(() => {
+    if (seeded.current || !seed || !p) return;
+    if (seed.settings) {
+      seeded.current = true;
+      roomTouched.current = true;
+      ws.saveDraft({ ...draft, ...seed.settings });
+      return;
+    }
+    if (!seed.styles || !looksReady) return;
+    seeded.current = true;
+    const look = styleLoad.items.find((i) => seed.styles!.includes(i.slug));
+    if (look && !draft.style_id) ws.saveDraft({ ...draft, style_id: look.id });
+  }, [seed, p, draft, ws, looksReady, styleLoad.items]);
+
   // A kept draft whose design is gone (deleted elsewhere): drop it and start from the photo.
   const gone = ws.status === 'not_found';
   useEffect(() => {
@@ -336,7 +430,9 @@ function ProjectSteps({
   };
 
   async function run() {
-    if (!p || sending) return;
+    // The ref also stops a second tap that lands before the button has redrawn.
+    if (!p || going.current) return;
+    going.current = true;
     setSending(true);
     setProblem(null);
     const settings = applyJob(draft, job, photoTools, modes);
@@ -352,7 +448,13 @@ function ProjectSteps({
       flow,
       generateStep(flow, true),
     );
-    const r = await ws.generate(body, uuidV4());
+    // A press whose answer was lost is sent again under the same key, so it can never be charged
+    // twice; any real answer ends the press.
+    const sent = JSON.stringify(body);
+    const key = lostGo.current?.sent === sent ? lostGo.current.key : uuidV4();
+    const r = await ws.generate(body, key);
+    lostGo.current = !r.ok && (r.status === 0 || r.status >= 500) ? { key, sent } : null;
+    going.current = false;
     setSending(false);
     if (r.ok) {
       if (body.photo_pass) setFirstPassRun(r.data.run_id);
@@ -433,10 +535,14 @@ function ProjectSteps({
             value={draft.room_type}
             onChange={(v) => {
               roomTouched.current = true;
-              save({ ...draft, room_type: v });
+              setPresetRoom(v ?? null);
+              save(looks ? applyRoomPreset(draft, v, styleLoad.items) : { ...draft, room_type: v });
             }}
             disabled={!p}
           />
+        ) : null}
+        {step === 'room' && looks && presetRoom ? (
+          <PresetNote room={presetRoom} onSettings={() => router.push(workspaceHref(projectId))} />
         ) : null}
         {step === 'job' && modes ? (
           <JobCards
@@ -470,6 +576,7 @@ function ProjectSteps({
             {COPY.jobs[job].body}
           </WsText>
         ) : null}
+        {step === 'look' ? <IdeaNote idea={idea} /> : null}
         {step === 'look' ? (
           <LookStep
             // Remount once the design has loaded: the box reads the kept sentence when it first
@@ -506,139 +613,3 @@ function ProjectSteps({
     </>
   );
 }
-
-function LookStep({
-  draft,
-  styleLoad,
-  tested,
-  surfaces = false,
-  onChange,
-  disabled,
-}: {
-  tested?: readonly StyleSlug[];
-  /** AI-06 (`mvx_ai_surfaces`): walls, floor, palette and light under the sentence. */
-  surfaces?: boolean;
-  draft: WorkspaceSettings;
-  styleLoad: ReturnType<typeof useWorkspaceData>['styleLoad'];
-  onChange: (next: WorkspaceSettings) => void;
-  disabled: boolean;
-}) {
-  const [text, setText] = useState(draft.prompt ?? '');
-  const auto = !draft.style_id;
-  return (
-    <View style={st.stack}>
-      <WsButton
-        label={COPY.surprise}
-        hint={COPY.surpriseBody}
-        // 05c: one ink action per step (Next); the Auto card already shows the choice.
-        variant="secondary"
-        accessibilityLabel={auto ? `${COPY.surprise}, selected` : COPY.surprise}
-        disabled={disabled}
-        testID="designer-surprise"
-        onPress={() => onChange(surprise(draft))}
-      />
-      <StylePicker
-        styleLoad={styleLoad}
-        value={draft.style_id ?? null}
-        onChange={(id) => onChange({ ...draft, style_id: id })}
-        disabled={disabled}
-        readingDone={false}
-        {...(tested ? { tested } : {})}
-      />
-      <WsText variant="label">{COPY.sentenceLabel}</WsText>
-      <TextInput
-        testID="designer-sentence"
-        accessibilityLabel={COPY.sentenceLabel}
-        placeholder={COPY.sentenceHint}
-        placeholderTextColor={c.textTertiary}
-        value={text}
-        maxLength={DESIGNER_SENTENCE_MAX}
-        editable={!disabled}
-        onChangeText={(v) => {
-          // Saved as it is typed (the save is debounced), so Next never loses the words.
-          setText(v);
-          onChange(withSentence(draft, v));
-        }}
-        style={st.input}
-      />
-      <WsText variant="caption" tone="secondary">
-        {`${text.length} of ${DESIGNER_SENTENCE_MAX}`}
-      </WsText>
-      {surfaces ? <SurfacesPanel draft={draft} onChange={onChange} disabled={disabled} /> : null}
-    </View>
-  );
-}
-
-function Summary({ rows }: { rows: readonly { label: string; value: string }[] }) {
-  return (
-    <View style={st.stack} testID="designer-summary">
-      <WsText variant="label">{COPY.assumedTitle}</WsText>
-      {rows.map((r) => (
-        <View key={r.label} style={st.row} accessible accessibilityLabel={`${r.label}: ${r.value}`}>
-          <WsText variant="small" tone="secondary">
-            {r.label}
-          </WsText>
-          <WsText variant="body">{r.value}</WsText>
-        </View>
-      ))}
-      <WsText variant="small" testID="designer-label">
-        {COPY.label}
-      </WsText>
-      <WsText variant="caption" tone="secondary">
-        {COPY.planNote}
-      </WsText>
-    </View>
-  );
-}
-
-const st = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space[12],
-    minHeight: size.target,
-  },
-  steps: {
-    flexDirection: 'row',
-    gap: space[8],
-    paddingHorizontal: size.gutter,
-    paddingBottom: space[8],
-  },
-  stepItem: { flex: 1, gap: space[4] },
-  stepBar: { height: space[2], backgroundColor: c.borderSubtle },
-  stepBarOn: { backgroundColor: c.textPrimary },
-  body: {
-    gap: space[12],
-    paddingHorizontal: size.gutter,
-    paddingTop: space[8],
-    paddingBottom: space[24],
-  },
-  footer: {
-    gap: space[8],
-    paddingHorizontal: size.gutter,
-    paddingVertical: space[12],
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: c.borderSubtle,
-    backgroundColor: c.surfaceCard,
-  },
-  footerRow: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
-  flex: { flex: 1 },
-  stack: { gap: space[8] },
-  row: {
-    gap: space[2],
-    paddingVertical: space[8],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: c.borderSubtle,
-  },
-  input: {
-    ...typography.body,
-    minHeight: size.target,
-    paddingHorizontal: space[12],
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.borderSubtle,
-    borderRadius: radius.ctl,
-    color: c.textPrimary,
-    backgroundColor: c.surfaceCard,
-  },
-});

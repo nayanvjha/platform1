@@ -14,6 +14,7 @@
  * moved into More. Nothing is removed, only grouped.
  */
 
+import { SURFACE_COPY } from '@tatva/contracts';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { space } from '@/theme';
@@ -28,6 +29,7 @@ export function ResultActionRow({
   saving,
   moreLike,
   edit,
+  surfaces,
   keepParts,
   onSave,
   onShare,
@@ -59,6 +61,8 @@ export function ResultActionRow({
   moreLike: { disabled: boolean; line: string | null };
   /** "Change one part" (only while `edits_state` is not `off`). */
   edit?: { notSetUp: boolean; onEdit: () => void };
+  /** AI-06: "Surfaces and light" (only while `mvx_ai_surfaces` is on). */
+  surfaces?: { disabled: boolean; onOpen: () => void };
   /**
    * T2 lock elements: "Keep parts and redesign the rest" (a generated version only), and `kept`,
    * the "Kept: bed, walls" line when this design holds the saved locks.
@@ -106,6 +110,7 @@ export function ResultActionRow({
     (actions.share ? 1 : 0) +
     (actions.download ? 1 : 0) +
     (editInMenu ? 1 : 0) +
+    (surfaces ? 1 : 0) +
     (onAll ? 1 : 0) +
     (onDetails ? 1 : 0) +
     (board ? 1 : 0) +
@@ -353,6 +358,16 @@ export function ResultActionRow({
               small
               disabled={closed}
               onPress={onDownload}
+            />
+          ) : null}
+          {surfaces ? (
+            <WsButton
+              testID="ws-surfaces"
+              label={SURFACE_COPY.open}
+              variant="secondary"
+              small
+              disabled={surfaces.disabled}
+              onPress={surfaces.onOpen}
             />
           ) : null}
           {editInMenu ? (

@@ -12,10 +12,18 @@ import {
   SpineProjectList,
   StartEditResponse,
   StartSegmentsResponse,
+  SurfaceEditsResponse,
+  ShopPreferences,
+  ShopTheLook,
+  CatalogueFinishList,
+  type SurfaceEditsRequest,
   WorkspaceProject,
   WorkspaceProjectList,
   WorkspaceReading,
+  WorkspacePresets,
+  WorkspaceRoomOptions,
   WorkspaceRoomTypeList,
+  type UpdateWorkspaceRoomOptions,
   WorkspaceRun,
   WorkspaceStyleList,
   CreateTurnResponse,
@@ -63,7 +71,13 @@ const memberFetch: typeof plainFetch = (path, schema, init = {}, f) =>
   plainFetch(
     path,
     schema,
-    { ...init, headers: { ...init.headers, [HEADER.clientFeatures]: CLIENT_FEATURE.aiJobs } },
+    {
+      ...init,
+      headers: {
+        ...init.headers,
+        [HEADER.clientFeatures]: `${CLIENT_FEATURE.aiJobs},${CLIENT_FEATURE.aiSurfaces},${CLIENT_FEATURE.aiResults}`,
+      },
+    },
     f,
   );
 
@@ -224,6 +238,18 @@ export const startEdit = (id: string, body: EditRegionRequest, o: Opts = {}) =>
     o.f,
   );
 
+/** AI-06: up to three surface and light changes, one run. The nonce works as for `startEdit`. */
+export const startSurfaceEdits = (id: string, body: SurfaceEditsRequest, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/surface-edits`,
+    SurfaceEditsResponse,
+    { method: 'POST', body, signal: o.signal },
+    o.f,
+  );
+/** AI-06: the named finishes that can go with a wall or floor choice. */
+export const readFinishes = (o: Opts = {}) =>
+  memberFetch('/catalogue/finishes', CatalogueFinishList, { signal: o.signal }, o.f);
+
 /** Find the tap-to-select objects of a version (202 `{ run_id }`); progress comes with the project. */
 export const startSegments = (id: string, body: StartSegmentsRequest, o: Opts = {}) =>
   memberFetch(
@@ -236,6 +262,24 @@ export const startSegments = (id: string, body: StartSegmentsRequest, o: Opts = 
 /** Public (D-ARD-14): a guest reads these too. */
 export const readStyles = (o: Opts = {}) =>
   memberFetch('/workspace/styles', WorkspaceStyleList, { signal: o.signal }, o.f);
+/** AI-03: the room presets and the looks tested so far. */
+export const readPresets = (o: Opts = {}) =>
+  memberFetch('/workspace/presets', WorkspacePresets, { signal: o.signal }, o.f);
+/** The budget feel, the wall's direction and the guidance for that wall (RR-8). */
+export const readRoomOptions = (id: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/room-options`,
+    WorkspaceRoomOptions,
+    { signal: o.signal },
+    o.f,
+  );
+export const saveRoomOptions = (id: string, body: UpdateWorkspaceRoomOptions, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/room-options`,
+    WorkspaceRoomOptions,
+    { method: 'PATCH', body, signal: o.signal },
+    o.f,
+  );
 export const readRoomTypes = (o: Opts = {}) =>
   memberFetch('/workspace/room-types', WorkspaceRoomTypeList, { signal: o.signal }, o.f);
 
@@ -405,6 +449,19 @@ export const readConceptProducts = (id: string, outputId: string, o: Opts = {}) 
     { signal: o.signal },
     o.f,
   );
+
+/** AI-09: the items the concept names, each with similar listed products. */
+export const readShopTheLook = (id: string, outputId: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/concepts/${enc(outputId)}/shop-the-look`,
+    ShopTheLook,
+    { signal: o.signal },
+    o.f,
+  );
+export const readShopPreferences = (o: Opts = {}) =>
+  memberFetch('/workspace/shop-preferences', ShopPreferences, { signal: o.signal }, o.f);
+export const saveShopPreferences = (body: ShopPreferences, o: Opts = {}) =>
+  memberFetch('/workspace/shop-preferences', ShopPreferences, { method: 'PUT', body }, o.f);
 
 // ---- AI3-08: the design specification ------------------------------------------------------------
 

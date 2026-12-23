@@ -1,5 +1,5 @@
 import { CatalogueCategory } from './catalogue';
-import { CatalogueCard, CataloguePriceDisplay } from './catalogue-browse';
+import { CATALOGUE_MATERIAL_LABEL, CatalogueCard, CataloguePriceDisplay } from './catalogue-browse';
 import { WorkspaceBudgetBand } from './workspace';
 import { z } from './zod';
 
@@ -129,6 +129,116 @@ export const ShopTheLook = z
   })
   .strict();
 export type ShopTheLook = z.infer<typeof ShopTheLook>;
+
+/** AI-09: `GET` and `PUT /workspace/shop-preferences`. Stored only: no message is sent today. */
+export const ShopPreferences = z.object({ notify_when_listed: z.boolean() }).strict();
+export type ShopPreferences = z.infer<typeof ShopPreferences>;
+
+/** AI-09: the words the member agrees to when a picture goes with a question to a maker. */
+export const SHOP_PICTURE_CONSENT_VERSION = 'ai09-picture-1';
+/** AI-09: how long a maker can open a shared picture. */
+export const SHOP_PICTURE_DAYS = 7;
+
+/** AI-09: the one set of words for Shop the look, on the phone and the web. */
+export const SHOP_COPY = {
+  title: 'Shop the look',
+  free: 'Free',
+  note: 'Similar products. The picture was made by Tatva AI and does not show these exact items.',
+  similar: 'Similar product',
+  sameStyle: 'Same style',
+  sameMaterial: 'Same material',
+  sizeUnknown: 'Size not confirmed',
+  tapPicture: 'Tap an item in the picture to see only that kind of product.',
+  tapUnknown: 'We could not match that part of the picture, so every item is shown.',
+  actions: 'More for {name}',
+  save: 'Save to moodboard',
+  saveProject: 'Save to project',
+  savedProject: 'Saved to {name}',
+  chooseProject: 'Choose a project',
+  noProjects: 'You have no project to save to yet.',
+  projectFailed: 'This could not be saved to your project. Try again.',
+  ask: 'Ask the maker',
+  askStart:
+    'This looks similar to the product I liked in my design. Can you tell me more about it?',
+  askNotTaken: 'This maker does not take questions on Tatva yet.',
+  sharePicture: 'Share this picture with the maker',
+  sharePictureHelp:
+    'Off unless you tick it. The maker can open this one picture for 7 days, and none of your other designs.',
+  pictureHeld:
+    'This picture is still being checked, so it cannot be shared yet. You can ask without it.',
+  notify: 'Tell me when makers list more',
+  notifyHelp: 'We keep your choice. Messages are not sent yet.',
+  noneAll: 'No similar listed products yet. Save the picture and look again when makers list more.',
+  shareList: 'Share this list',
+  lastUpdated: 'Last updated {when}. Connect to the internet to refresh.',
+  makerTitle: 'Picture the member shared',
+  makerNote: 'Made by Tatva AI. It does not show your product. You can open it until {date}.',
+} as const;
+
+/** The size line of a card: numbers only while the maker confirmed every size (`verified`). */
+export function shopSizeLine(card: CatalogueCard): string {
+  if (card.data_state !== 'verified') return SHOP_COPY.sizeUnknown;
+  const cm = (mm: number) => String(Math.round(mm / 10));
+  const span = (a: number, b: number) => (cm(a) === cm(b) ? cm(a) : `${cm(a)} to ${cm(b)}`);
+  const s = card.size;
+  return `W ${span(s.min_width_mm, s.max_width_mm)} x D ${span(s.min_depth_mm, s.max_depth_mm)} x H ${span(s.min_height_mm, s.max_height_mm)} cm, confirmed by the maker`;
+}
+
+/** The product's first material in words, or null. */
+export const shopMaterial = (card: CatalogueCard): string | null =>
+  card.materials[0] ? CATALOGUE_MATERIAL_LABEL[card.materials[0]] : null;
+
+export const shopReasons = (reasons: readonly ConceptSimilarReason[]): string[] =>
+  reasons.map((r) => (r === 'style' ? SHOP_COPY.sameStyle : SHOP_COPY.sameMaterial));
+
+/** Words an object label may use for a catalogue category, beyond the category's own name. */
+const SEGMENT_WORDS: Readonly<Record<string, readonly string[]>> = {
+  sofa: ['couch', 'settee', 'loveseat'],
+  rug: ['carpet', 'dhurrie'],
+  coffee_table: ['centre table', 'center table'],
+  side_table: ['bedside table', 'nightstand', 'end table'],
+  tv_unit: ['tv stand', 'television unit', 'tv cabinet'],
+  bookshelf: ['bookcase', 'shelving unit'],
+  wardrobe: ['closet', 'almirah'],
+  desk: ['study table'],
+  chair: ['armchair', 'accent chair'],
+};
+
+/**
+ * AI-09: the item a tapped object belongs to, among the items on the sheet; null when it cannot be
+ * told (the whole list stays). The longest matching name wins, so "coffee table" is not a "table".
+ */
+export function shopCategoryOf(
+  label: string,
+  items: readonly Pick<ConceptShopItem, 'category' | 'label'>[],
+): CatalogueCategory | null {
+  const said = ` ${label.toLowerCase().replace(/[_-]+/g, ' ').trim()} `;
+  let best: { category: CatalogueCategory; length: number } | null = null;
+  for (const item of items) {
+    const names = [item.category.replace(/_/g, ' '), ...(SEGMENT_WORDS[item.category] ?? [])];
+    for (const name of names)
+      if (
+        (said.includes(` ${name} `) || said.includes(` ${name}s `)) &&
+        name.length > (best?.length ?? 0)
+      )
+        best = { category: item.category, length: name.length };
+  }
+  return best?.category ?? null;
+}
+
+/** FR-8: the list as plain text for a client: names, makers and reasons. Never a price. */
+export function shopListText(items: readonly ConceptShopItem[]): string {
+  const lines: string[] = [SHOP_COPY.title, SHOP_COPY.note];
+  for (const item of items) {
+    if (item.products.length === 0) continue;
+    lines.push('', item.label);
+    for (const p of item.products)
+      lines.push(
+        `- ${p.product.name}, by ${p.product.brand}. ${SHOP_COPY.similar}: ${shopReasons(p.reasons).join(', ')}. ${shopSizeLine(p.product)}.`,
+      );
+  }
+  return lines.join('\n');
+}
 
 // ---- T2 lock elements: keep parts of a chosen design, change the rest ---------------------------
 

@@ -656,6 +656,8 @@ export const WS = {
   'ws.versions.branch': 'Branch',
   'ws.versions.branched': 'Branch made. It is now the current version.',
   'ws.versions.keep': 'Keep',
+  'ws.versions.stay':
+    'Every picture here stays until you delete the design. Keep marks the ones you like. Nothing replaces a kept picture.',
   'ws.versions.compare_pick': 'Pick two versions to compare',
   'ws.versions.compare_with': 'Compare {a} with {b}',
   'ws.versions.compare_close': 'Close compare',

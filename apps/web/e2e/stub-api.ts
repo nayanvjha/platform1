@@ -1962,7 +1962,8 @@ export type WsScenario =
   // AI-04: the job cards (`mvx_ai_modes`) with the photo tools, and a done room reading of a
   // furnished room (`jobs`) or an empty one (`jobsempty`).
   | 'jobs'
-  | 'jobsempty';
+  | 'jobsempty'
+  | 'surfaces';
 
 const NOW = () => new Date().toISOString();
 const RESET_AT = '2026-11-30T00:00:00.000Z';
@@ -2054,6 +2055,8 @@ interface Edit {
   /** Not sent: the replay key and how the stand-in ends. */
   nonce: string;
   ends: 'done' | 'failed' | 'moved';
+  /** AI-06: what a surface edit changed (sent with the project). */
+  surfaces?: Record<string, unknown>;
 }
 interface Segments {
   state: 'off' | 'not_set_up' | 'none' | 'loading' | 'ready' | 'failed';
@@ -2278,7 +2281,7 @@ function features(s: State) {
       ai_workspace: on,
       ai_workspace_references: s.scenario === 'refs' ? on : off,
       ai_workspace_edits:
-        s.scenario === 'edits'
+        s.scenario === 'edits' || s.scenario === 'surfaces'
           ? on
           : s.scenario === 'editnotsetup'
             ? { state: 'not_set_up', missing: ['ai_key'] }
@@ -2298,6 +2301,7 @@ function features(s: State) {
             image_upscale: on,
           }
         : {}),
+      ...(s.scenario === 'surfaces' ? { mvx_ai_surfaces: on } : {}),
       ...(s.scenario === 'jobs' || s.scenario === 'jobsempty'
         ? { mvx_ai_modes: on, ahs_photo_tools: on }
         : {}),
@@ -2422,7 +2426,11 @@ function payload(s: State, p: Project) {
     uses: { remaining: s.remaining, limit: 5, reset_at: RESET_AT, period_days: 7 },
     limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3, edit_feather_px: 8 },
     edits_state:
-      s.scenario === 'edits' ? 'on' : s.scenario === 'editnotsetup' ? 'not_set_up' : 'off',
+      s.scenario === 'edits' || s.scenario === 'surfaces'
+        ? 'on'
+        : s.scenario === 'editnotsetup'
+          ? 'not_set_up'
+          : 'off',
     edits: [...p.edits]
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .slice(0, 20)
@@ -3381,6 +3389,61 @@ function route(
     };
     p.edits.push(edit);
     return { status: 202, body: { edit_id: edit.id, run_id: edit.run_id } };
+  }
+  // ---- AI-06: surfaces and light, one run for up to three changes (TEST FIXTURE colours) ----
+  const surf = /^\/workspace\/projects\/([\w-]+)\/surface-edits$/.exec(path);
+  if (surf && method === 'POST') {
+    const p = s.projects.get(surf[1]!);
+    if (!p || p.deleted || s.scenario !== 'surfaces')
+      return { status: 404, body: err('NOT_FOUND') };
+    const b = body as {
+      base_version_id: string;
+      nonce: string;
+      confirmed_uses: number;
+      surfaces: { label: string; colour_hex?: string }[];
+      light?: unknown;
+    };
+    const replay = p.edits.find((e) => e.nonce === b.nonce);
+    const uses = b.surfaces.length + (b.light ? 1 : 0);
+    if (replay) return { status: 202, body: { edit_id: replay.id, run_id: replay.run_id, uses } };
+    if (!s.consentGiven) return { status: 403, body: err('AI_CONSENT_REQUIRED') };
+    if (b.confirmed_uses !== uses) return { status: 400, body: err('VALIDATION_FAILED') };
+    if (s.editRemaining < uses)
+      return { status: 429, body: err('AI_LIMIT_REACHED', { reset_at: RESET_AT }) };
+    s.editRemaining -= uses;
+    const edit: Edit = {
+      id: randomUUID(),
+      base_version_id: b.base_version_id,
+      kind: 'colour',
+      scope: 'local',
+      instruction: 'Surfaces and light',
+      status: 'queued',
+      stage: 'queued',
+      run_id: randomUUID(),
+      result_version_id: null,
+      failure_code: null,
+      use_returned: false,
+      current_moved: false,
+      created_at: NOW(),
+      nonce: b.nonce,
+      // A surface preview never becomes the current picture by itself.
+      ends: 'moved',
+      surfaces: {
+        uses,
+        changes: b.surfaces.map((x) => `Changed: ${x.label}`),
+        early_light: Boolean(b.light),
+        colours: b.surfaces
+          .filter((x) => x.colour_hex)
+          .map((x) => ({
+            surface: x.label,
+            chosen_hex: x.colour_hex,
+            measured_hex: x.colour_hex,
+            close: true,
+          })),
+      },
+    };
+    p.edits.push(edit);
+    return { status: 202, body: { edit_id: edit.id, run_id: edit.run_id, uses } };
   }
   const segs = /^\/workspace\/projects\/([\w-]+)\/segments$/.exec(path);
   if (segs && method === 'POST') {

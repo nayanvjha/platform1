@@ -98,6 +98,7 @@ import {
   DEFAULT_OUTPUT_CHECKS,
   DEFAULT_REFERENCE_COPY_HAMMING,
   perceptualHash,
+  pixelBaseOf,
 } from './output-checks';
 import { tryPreservation } from './preservation-checks';
 import { FitRefusal, fitImageRequest } from './fit-request';
@@ -1000,7 +1001,7 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
           width: photo.width,
           height: photo.height,
           phash: inputHash,
-          ...(lockedBase ? { lockedBase } : {}),
+          lockedBase: pixelBaseOf(lockedBase, controls.job, inputBytes),
           requestedAspect: aspectRatioOf(req?.output?.aspect),
         },
         spec.preservation,

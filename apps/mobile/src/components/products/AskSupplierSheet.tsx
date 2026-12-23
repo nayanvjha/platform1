@@ -1,4 +1,5 @@
 import { uuidV4 } from '@tatva/core';
+import { SHOP_COPY } from '@tatva/contracts';
 import type { CatalogueVariant, CatalogueVariantFinish } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -9,6 +10,7 @@ import { useFeatureSnapshot } from '@/lib/features';
 import { productsApi, variantSizeText } from '@/lib/products';
 import { spineApi, spineOn } from '@/lib/project-spine';
 import { color, radius, space } from '@/theme';
+import { PrivateImage } from '../ai/PrivateImage';
 import { Button } from '../Button';
 import { Checkbox, Radio } from '../Choice';
 import { BottomSheet } from '../Overlays';
@@ -82,6 +84,7 @@ export function AskSupplierSheet({
   productName = '',
   variants = [],
   initialText = '',
+  picture,
   onSent,
 }: {
   visible: boolean;
@@ -93,6 +96,8 @@ export function AskSupplierSheet({
   variants?: readonly CatalogueVariant[];
   /** SMC-26: the question to start from; the member reads it, may change it, and agrees to it. */
   initialText?: string;
+  /** AI-09: one Tatva AI picture the member may send along. Off until they tick it, every time. */
+  picture?: { outputId: string; fileId: string };
   onSent?: () => void;
 }) {
   const offline = useOffline();
@@ -100,6 +105,7 @@ export function AskSupplierSheet({
   const sample = mode === 'sample';
   const [text, setText] = useState(initialText);
   const [consent, setConsent] = useState(false);
+  const [sharePicture, setSharePicture] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentId, setSentId] = useState<string | null>(null);
@@ -139,12 +145,20 @@ export function AskSupplierSheet({
     setBusy(true);
     setError(null);
     try {
-      const r = await productsApi.ask(productId, body, clientId.current);
+      const r = await productsApi.ask(
+        productId,
+        body,
+        clientId.current,
+        picture && sharePicture ? picture.outputId : null,
+      );
       setSentId(r.enquiry.id);
       clientId.current = uuidV4();
       onSent?.();
     } catch (e) {
-      setError(askError(e, sample ? SAMPLE_APP.failed : A.failed));
+      // The picture is still being checked, or was held: the question can go without it.
+      const held = picture && sharePicture && e instanceof ApiError && 'state' in e.details;
+      if (held) setSharePicture(false);
+      setError(held ? SHOP_COPY.pictureHeld : askError(e, sample ? SAMPLE_APP.failed : A.failed));
     } finally {
       setBusy(false);
     }
@@ -155,6 +169,7 @@ export function AskSupplierSheet({
     if (sentId) {
       setText(initialText);
       setConsent(false);
+      setSharePicture(false);
       setSentId(null);
       setVariantId(null);
       setFinishSlug(null);
@@ -270,6 +285,22 @@ export function AskSupplierSheet({
             multiline
             testID="ask-text"
           />
+          {picture ? (
+            <View style={styles.choice}>
+              <PrivateImage
+                fileId={picture.fileId}
+                label={SHOP_COPY.sharePicture}
+                variant="thumb"
+                style={styles.picture}
+              />
+              <Checkbox
+                label={SHOP_COPY.sharePicture}
+                description={SHOP_COPY.sharePictureHelp}
+                checked={sharePicture}
+                onChange={setSharePicture}
+              />
+            </View>
+          ) : null}
           <Checkbox label={A.consent(supplierName)} checked={consent} onChange={setConsent} />
         </View>
       )}
@@ -377,6 +408,7 @@ const styles = StyleSheet.create({
   footer: { gap: space[12] },
   body: { gap: space[16] },
   choice: { gap: space[4] },
+  picture: { width: space[64], height: space[64], borderRadius: radius.img },
   preview: {
     gap: space[4],
     padding: space[12],
