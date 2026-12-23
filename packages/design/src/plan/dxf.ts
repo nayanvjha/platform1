@@ -15,12 +15,23 @@ import {
 } from '../dxf/writer';
 import type { Point } from '../geometry';
 import { pointInPolygon } from '../geometry';
+import { scaleKnown } from '../capture/confirm';
+import { roundHalfAwayMm } from './canonical-geometry';
 import { analysePlan, interiorPoint, type PlanAnalysis, pointAt, type WallGeom } from './analyse';
+import { wallFaces } from './faces';
 import { columnPolygon } from './columns';
 import { noteLeaderEnd, roomSizeLines, storedDimensionLines } from './dimensions';
 import { levelsByElevation } from './levels';
-import { DEFAULT_LEVEL_ID, DEFAULT_LEVEL_NAME, levelView, planLevel, stateOfSource } from './model';
-import { planBounds, wallBands, type Bounds } from './outputs';
+import {
+  DEFAULT_LEVEL_ID,
+  DEFAULT_LEVEL_NAME,
+  isUnscaled,
+  levelView,
+  NOT_SCALED_WORDS,
+  planLevel,
+  stateOfSource,
+} from './model';
+import { planBounds, type Bounds } from './outputs';
 import { stairGeometry } from './stairs';
 import { upgradePlan } from './upgrade';
 import { runningDimensionLines } from './view3d-extras';
@@ -72,12 +83,19 @@ export interface PlanDxfOptions {
   /** The status step label the caller shows (`STEP_LABEL[status]`); the engine never works out
    * status itself here. Written in the notes. */
   status?: string;
+  /** PS-05 (FR-8): the honest label lines (`planLabelLines`), written under the status. */
+  label?: readonly string[];
   /** G-23: also write the running dimensions (every wall's length, the overall width and depth)
    * on their own DIMENSIONS layer, as the G-22 "Wall lengths" switch draws them on screen. Off by
    * default, and the file is then byte for byte what it was before. */
   runningDims?: boolean;
   /** W1.05: `R2000` (the default: `$INSUNITS` millimetres) or `R12` for older tools. */
   version?: DxfVersion;
+  /** PS-04 (`mvx_plan_export_hash`): the scene's `sceneGeometryHash`. Written as a group-999
+   * comment before the first section (readers ignore it). Absent: the bytes are what they were. */
+  geometry_hash?: string;
+  /** PS-02 (`mvx_plan_scale_gate`): a level never scaled prints "not scaled", never a size. */
+  scaleGate?: boolean;
 }
 
 export interface PlanDxfFile {
@@ -92,9 +110,11 @@ export interface PlanDxfFile {
   empty: boolean;
 }
 
-/** Plan point to DXF point: y flipped about the bounds' largest y (D-DS-212). */
+/** Plan point to DXF point, on whole millimetres (PS-04 FR-3): y flipped about the bounds' largest y
+ * (D-DS-212). */
 export function toDxfPoint(bounds: Pick<Bounds, 'maxY'>): (p: Point) => Point {
-  return (p) => ({ x: p.x, y: bounds.maxY - p.y });
+  const top = roundHalfAwayMm(bounds.maxY);
+  return (p) => ({ x: roundHalfAwayMm(p.x), y: top - roundHalfAwayMm(p.y) });
 }
 
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -175,6 +195,8 @@ function levelFile(
   const an = analysePlan(scene, level.id);
   const skipped = view.walls.filter((w) => !an.walls.has(w.id)).length;
   const P = toDxfPoint(bounds);
+  const sized: Sized =
+    options.scaleGate && isUnscaled(scene, level.id) ? () => NOT_SCALED_WORDS : (words) => words;
   const furniture = furnitureBlocks(
     scene.furniture
       .filter((f) => f.level_id === level.id)
@@ -192,8 +214,8 @@ function levelFile(
     FURNITURE_TEXT_MM,
   );
   const dxf = document(scene, bounds, level.name, options, furniture.blocks, (w) => {
-    levelEntities(w, scene, view, level, an, P);
-    if (options.runningDims) runningDimensionEntities(w, an, P);
+    levelEntities(w, scene, view, level, an, P, sized);
+    if (options.runningDims) runningDimensionEntities(w, an, P, sized);
     furniture.draw(w);
   });
   return {
@@ -215,9 +237,12 @@ function document(
 ): string {
   const P = toDxfPoint(bounds);
   const notes = [
-    `Units: millimetres. Tatva Plan Studio, rules ${PLAN_RULES_VERSION}. Sizes marked est. are estimates.`,
+    options.scaleGate && !scaleKnown(scene)
+      ? `Not to scale: the scale of the plan picture was never set. Tatva Plan Studio, rules ${PLAN_RULES_VERSION}.`
+      : `Units: millimetres. Tatva Plan Studio, rules ${PLAN_RULES_VERSION}. Sizes marked est. are estimates.`,
     `${scene.name}: ${levelName}`,
     `Status: ${options.status ?? 'not given'}`,
+    ...(options.label ?? []),
     PLAN_DXF_DISCLAIMER,
     // G-23: the precision sentence in the title block notes.
     PLAN_PRECISION_SENTENCE,
@@ -237,6 +262,11 @@ function document(
     ),
     blocks: blocks ?? undefined,
     version: options.version ?? DEFAULT_DXF_VERSION,
+    ...(options.geometry_hash
+      ? {
+          comments: [`Tatva geometry_hash ${options.geometry_hash} rules ${PLAN_RULES_VERSION}`],
+        }
+      : {}),
     entities: (w) => {
       draw(w);
       notes.forEach((t, i) =>
@@ -253,6 +283,9 @@ function document(
   });
 }
 
+/** A size in words, or "not scaled" on a level never scaled (PS-02). */
+type Sized = (words: string) => string;
+
 /** True when the length's provenance maps to the estimated state (D-DS-214). */
 const estimated = (source: Parameters<typeof stateOfSource>[0]) =>
   stateOfSource(source) === 'estimated';
@@ -264,14 +297,20 @@ function levelEntities(
   level: PlanLevel,
   an: PlanAnalysis,
   P: (p: Point) => Point,
+  sized: Sized,
 ) {
   const poly = (pts: Point[]) => pts.map(P);
 
   // WALLS: the DS-014 wall faces with their joins, cut at openings (D-DS-217).
-  const bands = [...wallBands(scene, an, level.id)].sort((a, b) =>
-    a.wall_id < b.wall_id ? -1 : a.wall_id > b.wall_id ? 1 : 0,
+  // PS-04 (FR-4): each wall piece's lines carry its canonical id (`<wall id>#<piece>`). The order
+  // is the order the bands gave: by wall id, then along the wall.
+  const faces = [...wallFaces(scene, an, level.id).faces].sort((a, b) =>
+    a.wall_id < b.wall_id ? -1 : a.wall_id > b.wall_id ? 1 : a.t0 - b.t0,
   );
-  for (const band of bands) for (const piece of band.pieces) w.polygon('WALLS', poly(piece));
+  for (const f of faces)
+    w.tagged(`${f.wall_id}#${f.piece}`, () => {
+      for (const solid of f.solids) w.polygon('WALLS', poly(solid));
+    });
 
   // OPENINGS: the opening across its wall on the centre line; a swinging door's leaf.
   for (const o of [...an.openings].sort((a, b) => byId(a.opening, b.opening))) {
@@ -292,20 +331,21 @@ function levelEntities(
   }
 
   // STRUCTURE: columns (drawn, never sized: D-DS-110).
-  for (const c of [...view.columns].sort(byId)) w.polygon('STRUCTURE', poly(columnPolygon(c)));
+  for (const c of [...view.columns].sort(byId))
+    w.tagged(c.id, () => w.polygon('STRUCTURE', poly(columnPolygon(c))));
 
   // ROOMS: the floor outline inside the wall faces (the centre-line outline when that could not
   // be built), with the name and the area.
   for (const r of [...an.rooms].sort((a, b) => byId(a.room, b.room))) {
     if (!r.polygon) continue;
     const outline = r.inner_polygon.length >= 3 ? r.inner_polygon : r.polygon;
-    w.polygon('ROOMS', poly(outline));
+    w.tagged(r.room.id, () => w.polygon('ROOMS', poly(outline)));
     const p = P(interiorPoint(r.polygon));
     w.text('ROOMS', { x: p.x, y: p.y + ROOM_NAME_MM }, r.room.name, ROOM_NAME_MM);
     w.text(
       'ROOMS',
       { x: p.x, y: p.y - ROOM_AREA_MM },
-      `${(r.net_area_mm2 / 1_000_000).toFixed(1)} m2`,
+      sized(`${(r.net_area_mm2 / 1_000_000).toFixed(1)} m2`),
       ROOM_AREA_MM,
     );
   }
@@ -337,7 +377,7 @@ function levelEntities(
 
   // DIMS: exterior walls along their direction, outside the building; rectangular rooms' inside
   // width and depth; the member's own dimension lines (DS-029).
-  exteriorDimensions(w, view, an, P);
+  exteriorDimensions(w, view, an, P, sized);
   for (const r of [...an.rooms].sort((a, b) => byId(a.room, b.room))) {
     const lines = roomSizeLines(an, r.room.id);
     if (!lines.length || lines[0]!.overall) continue;
@@ -346,12 +386,13 @@ function levelEntities(
       const g = an.walls.get(id);
       return g ? estimated(g.wall.length.source) : false;
     });
-    for (const l of lines) dimension(w, P(l.a), P(l.b), `${mm(l.value_mm)}${est ? ' est.' : ''}`);
+    for (const l of lines)
+      dimension(w, P(l.a), P(l.b), sized(`${mm(l.value_mm)}${est ? ' est.' : ''}`));
   }
   for (const g of storedDimensionLines(scene, view, an, level.id)) {
     w.line('DIMS', P(g.a), P(g.la));
     w.line('DIMS', P(g.b), P(g.lb));
-    dimension(w, P(g.la), P(g.lb), `${mm(g.value_mm)}${g.estimated ? ' est.' : ''}`);
+    dimension(w, P(g.la), P(g.lb), sized(`${mm(g.value_mm)}${g.estimated ? ' est.' : ''}`));
   }
 
   // NOTES: the member's notes on this level, with leaders.
@@ -365,7 +406,12 @@ function levelEntities(
 
 /** G-23: the running dimensions on DIMENSIONS, placed in plan coordinates before the y flip so each
  * line keeps its side of the wall; an estimated wall's length reads " est." (D-DS-214). */
-function runningDimensionEntities(w: DxfWriter, an: PlanAnalysis, P: (p: Point) => Point) {
+function runningDimensionEntities(
+  w: DxfWriter,
+  an: PlanAnalysis,
+  P: (p: Point) => Point,
+  sized: Sized,
+) {
   for (const d of runningDimensionLines(an)) {
     const g = d.wall_id ? an.walls.get(d.wall_id) : undefined;
     const est =
@@ -374,7 +420,7 @@ function runningDimensionEntities(w: DxfWriter, an: PlanAnalysis, P: (p: Point) 
       w,
       P(d.la),
       P(d.lb),
-      `${mm(d.value_mm)}${est ? ' est.' : ''}`,
+      sized(`${mm(d.value_mm)}${est ? ' est.' : ''}`),
       undefined,
       'DIMENSIONS',
     );
@@ -391,6 +437,7 @@ function exteriorDimensions(
   view: PlanScene,
   an: PlanAnalysis,
   P: (p: Point) => Point,
+  sized: Sized,
 ) {
   const onOutline = new Set(an.outlines.flatMap((o) => o.ring_walls));
   const walls = [...an.walls.values()]
@@ -409,7 +456,7 @@ function exteriorDimensions(
     const off = g.wall.thickness_mm / 2 + EXTERIOR_DIM_GAP_MM;
     const n = outwardNormal(g, an, centre);
     const shift = (p: Point) => ({ x: p.x + n.x * off, y: p.y + n.y * off });
-    const text = `${mm(g.length_mm)}${estimated(g.wall.length.source) ? ' est.' : ''}`;
+    const text = sized(`${mm(g.length_mm)}${estimated(g.wall.length.source) ? ' est.' : ''}`);
     dimension(w, P(shift(g.a)), P(shift(g.b)), text);
   }
 }

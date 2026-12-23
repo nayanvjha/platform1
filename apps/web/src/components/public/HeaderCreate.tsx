@@ -6,7 +6,7 @@ import { Icon } from '@tatva/icons/web';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { csrfToken } from '@/lib/member-api';
-import type { HomeChoice } from '@/lib/site-nav';
+import type { CreateItem } from '@/lib/site-nav';
 import { webEvent } from '@/lib/web-events';
 import styles from './header-create.module.css';
 
@@ -20,7 +20,7 @@ import styles from './header-create.module.css';
 const noSubscribe = () => () => undefined;
 const hasSession = () => csrfToken() !== null;
 
-export function HeaderCreate({ items, signedOut }: { items: HomeChoice[]; signedOut: ReactNode }) {
+export function HeaderCreate({ items, signedOut }: { items: CreateItem[]; signedOut: ReactNode }) {
   const signedIn = useSyncExternalStore(noSubscribe, hasSession, () => false);
   const router = useRouter();
   const path = usePathname();

@@ -1,4 +1,10 @@
-import type { CanvasTemplate, CanvasTemplateFull, DeclaredAi } from '@tatva/contracts';
+import {
+  StyleSlug,
+  type CanvasFrameBrief,
+  type CanvasTemplate,
+  type CanvasTemplateFull,
+  type DeclaredAi,
+} from '@tatva/contracts';
 import { ROOM_LABEL, scene } from '@tatva/core';
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
@@ -6,13 +12,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { canvasDocsApi } from '@/lib/canvas/api';
+import { paletteApi } from '@/lib/canvas/palette-extract';
 import { PAPER } from '@/lib/canvas/palette';
+import { featureOn, useFeatures } from '@/lib/features';
+import { useIsOffline } from '@/lib/connection';
 import { color, radius, size, space } from '@/theme';
 import { AppBar } from '../AppBar';
 import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
 import { FieldMessage } from '../FieldMessage';
+import { MOODBOARD } from '../moodboards/copy';
 import { BottomSheet } from '../Overlays';
+import { ProjectChip } from '../projects/ProjectChip';
 import { Select } from '../Select';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
@@ -22,6 +33,9 @@ import { useBoardChoices } from './use-board-choices';
 
 const ANY = '';
 const any = (label: string) => ({ value: ANY, label });
+
+/** The filters last used, kept while the app is open (MB-02). */
+let lastFilter: scene.TemplateFilter = scene.NO_FILTER;
 
 /** The preview is decorative; a canvas made from the template reads its own picture labels. */
 const NO_LABELS: ReadonlyMap<string, DeclaredAi> = new Map();
@@ -86,6 +100,16 @@ function Drawing({
   );
 }
 
+/** "A4 portrait, 6 places to fill". */
+function cardFacts(t: CanvasTemplate): string {
+  return [
+    t.page ? scene.pageName(t.page) : null,
+    t.slot_count ? CANVAS_WORDS.gallery.items(t.slot_count) : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
 function Card({ t, width, onPress }: { t: CanvasTemplate; width: number; onPress: () => void }) {
   const [full, setFull] = useState<CanvasTemplateFull | null>(null);
   useEffect(() => {
@@ -118,6 +142,9 @@ function Card({ t, width, onPress }: { t: CanvasTemplate; width: number; onPress
       <Text variant="caption" tone="secondary" numberOfLines={2}>
         {match ?? scene.roomWords(t)}
       </Text>
+      <Text variant="caption" tone="secondary" numberOfLines={2}>
+        {cardFacts(t)}
+      </Text>
     </Pressable>
   );
 }
@@ -126,13 +153,47 @@ function Card({ t, width, onPress }: { t: CanvasTemplate; width: number; onPress
  * SMC-06 (S-11 on the phone): templates by room, style and kind, or the closest to one of my boards
  * first. Using one makes a new canvas in the home project; the template never changes.
  */
-export function TemplatesScreen({ projectId }: { projectId: string | null }) {
+export function TemplatesScreen({
+  projectId,
+  brief,
+}: {
+  projectId: string | null;
+  /** MB-02: the starting brief that led here; the list opens narrowed to it. */
+  brief?: CanvasFrameBrief;
+}) {
   const win = useWindowDimensions();
   const w = CANVAS_WORDS.gallery;
   const boards = useBoardChoices();
   const [board, setBoard] = useState(ANY);
   const [list, setList] = useState<CanvasTemplate[] | 'failed' | null>(null);
-  const [f, setF] = useState<scene.TemplateFilter>(scene.NO_FILTER);
+  const features = useFeatures();
+  const briefOn = featureOn(features, 'mvx_moodboard_brief');
+  const paletteOn = briefOn && featureOn(features, 'mvx_moodboard_palette');
+  const offline = useIsOffline();
+  // Coming back in the same session finds the filters as they were; a new brief replaces them.
+  const [f, setF] = useState<scene.TemplateFilter>(() =>
+    brief
+      ? { ...scene.NO_FILTER, room: brief.room ?? null, style: brief.style ?? null }
+      : briefOn
+        ? lastFilter
+        : scene.NO_FILTER,
+  );
+  useEffect(() => {
+    lastFilter = f;
+  }, [f]);
+  const [palette, setPalette] = useState(ANY);
+  const [palettes, setPalettes] = useState<{ value: string; label: string }[]>([]);
+  useEffect(() => {
+    if (!paletteOn) return;
+    let live = true;
+    void paletteApi.ready().then(
+      (r) => live && setPalettes(r.palettes.map((p) => ({ value: p.id, label: p.name }))),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [paletteOn]);
   const [open, setOpen] = useState<CanvasTemplate | null>(null);
   // The order for a board chosen before is neither shown while the new one is read, nor after it.
   const [ordering, setOrdering] = useState(false);
@@ -144,11 +205,15 @@ export function TemplatesScreen({ projectId }: { projectId: string | null }) {
       setList(next);
       setOrdering(false);
     };
-    return canvasDocsApi.templates(board || undefined).then(
+    return (
+      palette
+        ? canvasDocsApi.templates(board || undefined, palette)
+        : canvasDocsApi.templates(board || undefined)
+    ).then(
       (r) => show(r.data),
       () => show('failed'),
     );
-  }, [board]);
+  }, [board, palette]);
   useEffect(() => {
     // read changes state only once the answer is back, never synchronously.
     void read();
@@ -180,6 +245,9 @@ export function TemplatesScreen({ projectId }: { projectId: string | null }) {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <AppBar variant="back" title={CANVAS_WORDS.templates} />
+      <View style={styles.project}>
+        <ProjectChip projectId={projectId} />
+      </View>
       {list === 'failed' ? (
         <ErrorState
           title={w.failedTitle}
@@ -201,7 +269,7 @@ export function TemplatesScreen({ projectId }: { projectId: string | null }) {
           columnWrapperStyle={styles.row}
           contentContainerStyle={styles.list}
           ListHeaderComponent={
-            all.length ? (
+            all.length || palette ? (
               <View style={styles.filters}>
                 {picker(
                   w.room,
@@ -227,6 +295,20 @@ export function TemplatesScreen({ projectId }: { projectId: string | null }) {
                   })),
                   (v) => setF({ ...f, category: v as scene.TemplateFilter['category'] }),
                 )}
+                {briefOn
+                  ? picker(
+                      w.size,
+                      w.allSizes,
+                      f.size ?? null,
+                      options.sizes.map(([value, label]) => ({ value, label })),
+                      (v) => setF({ ...f, size: v as scene.TemplateFilter['size'] }),
+                    )
+                  : null}
+                {picker(w.colours, w.allColours, palette, palettes, (v) => {
+                  if ((v ?? ANY) === palette) return;
+                  setOrdering(true);
+                  setPalette(v ?? ANY);
+                })}
                 {picker(w.closest, w.anyOrder, board, boards ?? [], (v) => {
                   if ((v ?? ANY) === board) return;
                   setOrdering(true);
@@ -240,6 +322,17 @@ export function TemplatesScreen({ projectId }: { projectId: string | null }) {
               <View style={styles.row}>
                 <Skeleton block={width} />
               </View>
+            ) : briefOn && projectId && (all.length || palette) ? (
+              <NoMix
+                projectId={projectId}
+                filter={f}
+                colours={brief?.palette}
+                offline={offline}
+                onClear={() => {
+                  setF(scene.NO_FILTER);
+                  setPalette(ANY);
+                }}
+              />
             ) : all.length ? (
               <EmptyState
                 icon="view-grid"
@@ -265,6 +358,8 @@ export function TemplatesScreen({ projectId }: { projectId: string | null }) {
           key={open.id}
           t={open}
           projectId={projectId}
+          brief={briefOn ? briefOf(f, brief?.palette) : undefined}
+          offline={offline}
           width={Math.min(win.width, size.sheetMax) - space[16] * 2}
           onClose={() => setOpen(null)}
         />
@@ -273,14 +368,78 @@ export function TemplatesScreen({ projectId }: { projectId: string | null }) {
   );
 }
 
+/** The filters as a brief: what was chosen here is what the person wants, whatever came before. */
+function briefOf(f: scene.TemplateFilter, palette?: string[]): CanvasFrameBrief | undefined {
+  const style = StyleSlug.safeParse(f.style).data;
+  if (!f.room && !style) return undefined;
+  return {
+    ...(f.room ? { room: f.room } : {}),
+    ...(style ? { style } : {}),
+    ...(palette ? { palette } : {}),
+  };
+}
+
+/** MB-02 (FR-2): nothing fits the mix, so the same answers start a labelled blank page. */
+function NoMix({
+  projectId,
+  filter,
+  colours,
+  offline,
+  onClear,
+}: {
+  projectId: string;
+  filter: scene.TemplateFilter;
+  colours?: string[];
+  offline: boolean;
+  onClear: () => void;
+}) {
+  const w = CANVAS_WORDS.gallery;
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const [key] = useState(() => Crypto.randomUUID());
+  const start = async () => {
+    setState('busy');
+    try {
+      const made = await canvasDocsApi.create(MOODBOARD.untitled, projectId, key, {
+        ...briefOf(filter, colours),
+        ...(filter.size ? { page_size: filter.size } : {}),
+      });
+      router.replace({ pathname: '/canvases/[id]', params: { id: made.id } });
+    } catch {
+      setState('failed');
+    }
+  };
+  return (
+    <View style={styles.mix} testID="templates-no-mix">
+      <Text variant="body">{w.noMix}</Text>
+      {state === 'failed' ? <FieldMessage message={w.blankFailed} /> : null}
+      <Button
+        label={w.startBlank}
+        loading={state === 'busy'}
+        disabled={offline}
+        onPress={() => void start()}
+      />
+      {offline ? (
+        <Text variant="small" tone="secondary">
+          {w.offline}
+        </Text>
+      ) : null}
+      <Button variant="secondary" label={w.clear} onPress={onClear} />
+    </View>
+  );
+}
+
 function Preview({
   t,
   projectId,
+  brief,
+  offline,
   width,
   onClose,
 }: {
   t: CanvasTemplate;
   projectId: string | null;
+  brief?: CanvasFrameBrief;
+  offline: boolean;
   width: number;
   onClose: () => void;
 }) {
@@ -306,7 +465,7 @@ function Preview({
     if (!projectId) return;
     setState('busy');
     try {
-      const made = await canvasDocsApi.applyTemplate(t.id, projectId, key);
+      const made = await canvasDocsApi.applyTemplate(t.id, projectId, key, brief);
       onClose();
       router.replace({ pathname: '/canvases/[id]', params: { id: made.id } });
     } catch {
@@ -320,7 +479,13 @@ function Preview({
       title={t.title}
       footer={
         projectId ? (
-          <Button label={w.use} loading={state === 'busy'} onPress={() => void use()} />
+          <Button
+            label={w.use}
+            loading={state === 'busy'}
+            disabled={offline}
+            reason={offline ? w.offline : undefined}
+            onPress={() => void use()}
+          />
         ) : undefined
       }
     >
@@ -334,7 +499,7 @@ function Preview({
           {[
             scene.roomWords(t),
             ...t.styles.map((s) => s.name),
-            t.page ? scene.pageWords(t.page) : null,
+            t.page ? scene.pageName(t.page) : null,
           ]
             .filter(Boolean)
             .join(' · ')}
@@ -350,10 +515,12 @@ function Preview({
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.bgPage },
   list: { padding: space[16], gap: space[16] },
+  project: { paddingHorizontal: space[16] },
   row: { gap: space[12] },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space[12] },
   filter: { flexGrow: 1, flexBasis: '45%' },
   card: { gap: space[4] },
   paper: { backgroundColor: PAPER, borderRadius: radius.float, overflow: 'hidden' },
   preview: { gap: space[12] },
+  mix: { gap: space[12], paddingVertical: space[24] },
 });

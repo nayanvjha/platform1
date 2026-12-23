@@ -168,7 +168,8 @@ export function productLabel(card: {
   return MATCH_WORDS[card.match];
 }
 
-/** The size line with its data state (002 spec 2.2): manufacturer sizes are confirmed, template sizes are estimates. */
+/** The size line with its data state (002 spec 2.2): manufacturer sizes are confirmed, a
+ * supplier's size is said to be theirs, template sizes are estimates. */
 export function sizeLine(v: {
   width_mm: number | null;
   depth_mm: number | null;
@@ -178,5 +179,11 @@ export function sizeLine(v: {
   if (!v.width_mm || !v.depth_mm) return null;
   const cm = (mm: number) => Math.round(mm / 10);
   const dims = `${cm(v.width_mm)} x ${cm(v.depth_mm)}${v.height_mm ? ` x ${cm(v.height_mm)}` : ''} cm`;
-  return `${dims} · ${v.size_provenance === 'manufacturer_confirmed' ? 'From the maker' : 'Estimated'}`;
+  const from =
+    v.size_provenance === 'manufacturer_confirmed'
+      ? 'From the maker'
+      : v.size_provenance === 'supplier_stated'
+        ? 'Supplier’s stated size'
+        : 'Estimated';
+  return `${dims} · ${from}`;
 }

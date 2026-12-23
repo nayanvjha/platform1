@@ -3,6 +3,8 @@ import {
   CAPTION_RESERVE,
   MASONRY_GAP,
   MASONRY_OUTER,
+  THIN_GUTTER,
+  THIN_OUTER,
   clampAspect,
   columnWidth,
   columnsFor,
@@ -32,7 +34,7 @@ describe('columnsFor (prompt 60 §60.5: two on phones, three on tablets, never f
 
 describe('gutters (resolution R8: 16 outer, 12 gap)', () => {
   it('uses 16 outside and 12 between columns', () => {
-    expect(MASONRY_OUTER).toBe(16);
+    expect(MASONRY_OUTER).toBe(20);
     expect(MASONRY_GAP).toBe(12);
   });
 
@@ -46,6 +48,19 @@ describe('gutters (resolution R8: 16 outer, 12 gap)', () => {
       const c = columnWidth(w, n);
       expect(c * n + MASONRY_GAP * (n - 1) + MASONRY_OUTER * 2).toBeCloseTo(w, 5);
     }
+  });
+
+  it('the thin Ideas grid stands on the page gutter with a hairline of page between photos', () => {
+    expect(THIN_GUTTER).toBeLessThan(MASONRY_GAP);
+    for (const [w, n] of [
+      [360, 2],
+      [390, 2],
+      [768, 3],
+    ] as const)
+      expect(columnWidth(w, n, true) * n + THIN_GUTTER * (n - 1) + THIN_OUTER * 2).toBeCloseTo(
+        w,
+        5,
+      );
   });
 
   it('never goes negative on a tiny width', () => {

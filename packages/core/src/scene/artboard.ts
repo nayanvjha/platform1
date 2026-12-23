@@ -62,3 +62,35 @@ const mm = (n: number) => String(Math.round(n * 10) / 10);
 /** "A4 (210 x 297 mm)", and "Custom (300 x 120 mm)". */
 export const pageWords = (a: Artboard) =>
   `${a.preset === 'custom' ? 'Custom' : ARTBOARD_PRESETS[a.preset].label} (${mm(a.width_mm)} x ${mm(a.height_mm)} mm)`;
+
+/** MB-02: the three page shapes a moodboard starts from. */
+export const PAGE_SIZES = ['4_3', 'a4', '9_16'] as const;
+export type PageSize = (typeof PAGE_SIZES)[number];
+export const PAGE_SIZE_LABEL: Readonly<Record<PageSize, string>> = {
+  '4_3': '4:3 landscape',
+  a4: 'A4 portrait',
+  '9_16': '9:16 for WhatsApp status',
+};
+/** 4:3 is stored as a custom size, so apps that know only the older named sizes can read it. */
+export const pageFor = (size: PageSize): Artboard =>
+  size === 'a4'
+    ? artboard('a4')
+    : size === '9_16'
+      ? artboard('r9x16')
+      : { preset: 'custom', width_mm: 266.67, height_mm: 200 };
+/** A page as the template lists say it: the shape's plain name, else its size in millimetres. */
+export function pageName(page: Artboard): string {
+  const size = ['a4', 'r9x16', 'custom'].includes(page.preset) ? pageSizeOf(page) : null;
+  return size ? PAGE_SIZE_LABEL[size] : pageWords(page);
+}
+/** Which of the three shapes a page is, or null for any other. */
+export function pageSizeOf(page: Pick<Artboard, 'width_mm' | 'height_mm'> | null): PageSize | null {
+  if (!page) return null;
+  const ratio = page.width_mm / page.height_mm;
+  return (
+    PAGE_SIZES.find((s) => {
+      const p = pageFor(s);
+      return Math.abs(ratio - p.width_mm / p.height_mm) < 0.005;
+    }) ?? null
+  );
+}

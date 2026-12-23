@@ -388,7 +388,7 @@ describe('a removed project (FR-7, AC-5, AC-7)', () => {
 
   it('tells the owner, audits the decision, and cannot be decided twice', async () => {
     const [n] = await h.db.sql<{ title: string; body: string }[]>`
-      SELECT title, body FROM notifications WHERE user_id = ${pro.userId} AND event_code = 'NTF-62'
+      SELECT title, body FROM notifications WHERE user_id = ${pro.userId} AND event_code = 'NTF-66'
        ORDER BY created_at DESC LIMIT 1`;
     expect(n!.title).toBe('We looked at your appeal and changed our decision.');
     expect(n!.body).toContain('project');
@@ -636,6 +636,46 @@ describe('a hide decided on a report', () => {
     expect(strike!.n).toBe(1);
   });
 
+  it('a hidden photo question or answer: its author may appeal, and only it comes back (PT-09)', async () => {
+    await flags(true, { mvx_photo_questions: true });
+    const p = await published(pro, [await picture()], 'Teak study');
+    const [q] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO photo_questions (asker_user_id, professional_id, portfolio_image_id, body, status,
+                                   answer_body, answered_at, closed_at, expires_at)
+      VALUES (${asha.userId}, ${pro.proId}, ${p.images[0]!.id}, 'Which polish is this?',
+              'answered', 'A matt melamine finish.', now(), now(), now() + interval '72 hours')
+      RETURNING id`;
+    const held = async () =>
+      (
+        await h.db.sql<{ question: boolean; answer: boolean }[]>`
+          SELECT question_hidden_at IS NOT NULL AS question, answer_hidden_at IS NOT NULL AS answer
+            FROM photo_questions WHERE id = ${q!.id}`
+      )[0];
+    for (const [type, author, reporter] of [
+      ['photo_question', asha, pro],
+      ['photo_answer', pro, asha],
+    ] as const) {
+      const report = await fileReport(reporter, {
+        target_type: type,
+        target_id: q!.id,
+        reason: 'abuse',
+      });
+      await hide('ops', report, 'abuse');
+      expect(await held()).toEqual({
+        question: type === 'photo_question',
+        answer: type === 'photo_answer',
+      });
+      const { list, raw } = await mine(author);
+      expect(list.find((r) => r.id === report)).toMatchObject({ content: type, can_appeal: true });
+      expect(raw).not.toContain(reporter.userId);
+      await appeal(reporter, report).expect(404);
+      await appeal(author, report).expect(statusWithBody(200));
+      const res = await decideAppeal('ops2', (await appealOf('ops2', report)).id, 'overturned');
+      expect(res.body).toMatchObject({ content_state: 'restored' });
+      expect(await held()).toEqual({ question: false, answer: false });
+    }
+  });
+
   it('a hidden project upheld stays hidden; restored by staff first, it cannot be appealed', async () => {
     const p = await published(pro, [await picture()], 'Marble bath');
     const r1 = await fileReport(asha, {
@@ -684,7 +724,7 @@ describe('a hide decided on a report', () => {
       const res = await decideAppeal('ops2', a.id, 'overturned').expect(statusWithBody(200));
       expect(res.body).toMatchObject({ content_state: 'restored_not_public' });
       const [n] = await h.db.sql<{ body: string }[]>`
-        SELECT body FROM notifications WHERE dedupe_key = ${`ntf62:${a.id}`}`;
+        SELECT body FROM notifications WHERE dedupe_key = ${`ntf66:${a.id}`}`;
       expect(n!.body).toContain('not public yet');
     } finally {
       await h.db

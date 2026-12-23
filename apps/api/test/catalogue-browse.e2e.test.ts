@@ -269,6 +269,17 @@ describe('products home and browse (EC-P-01, EC-P-02)', () => {
     expect(bed.cover?.image.alt).toBe('TEST walnut bed from the front');
   });
 
+  it('MB-06: a room keeps only what belongs in it, together with the other filters', async () => {
+    const all = (await browse()).data;
+    const beds = (await browse('?fits_room=bedroom')).data;
+    expect(beds.length).toBeGreaterThan(0);
+    expect(beds.length).toBeLessThan(all.length);
+    for (const c of beds)
+      expect(['bed', 'wardrobe', 'side_table', 'dresser', 'cot']).toContain(c.category);
+    expect((await browse('?fits_room=kitchen&category=bed')).data).toHaveLength(0);
+    await get('/browse?fits_room=attic').expect(400);
+  });
+
   it('filters by category, brand, material, colour, style, size, city and Verified', async () => {
     expect(names(await browse('?category=bed')).sort()).toEqual([
       'TEST Oak platform bed',

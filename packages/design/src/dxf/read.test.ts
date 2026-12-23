@@ -67,8 +67,9 @@ describe('readDxfPlan: round trip through Plan Studio DXF', () => {
     lengths.forEach((l, i) =>
       expect(Math.abs(l - want[i]!)).toBeLessThanOrEqual(plan.walls[0]!.thickness_mm + 1),
     );
+    // Each face sits on a whole millimetre (PS-04 FR-3), so an odd thickness can read 1 mm over.
     for (const w of r.walls)
-      expect(Math.abs(w.thickness - plan.walls[0]!.thickness_mm)).toBeLessThan(1);
+      expect(Math.abs(w.thickness - plan.walls[0]!.thickness_mm)).toBeLessThanOrEqual(1);
     expect(r.walls.every((w) => confidenceBand(w.confidence) === 'high')).toBe(true);
     expect(r.labels.some((l) => roomTypeHint(l.text) === 'bedroom')).toBe(true);
   });

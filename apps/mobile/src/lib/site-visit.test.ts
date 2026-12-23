@@ -1,4 +1,14 @@
-import { differenceOf, progressWords, readLength, sendBlocker, toMeasurements } from './site-visit';
+import {
+  differenceOf,
+  differenceWords,
+  parseDraft,
+  progressWords,
+  readLength,
+  roomFor,
+  sendBlocker,
+  toMeasurements,
+  visitWithCorrections,
+} from './site-visit';
 
 jest.mock('expo-file-system', () => ({ File: class {}, Paths: { document: '' } }));
 jest.mock('./api', () => ({ api: { request: jest.fn() } }));
@@ -30,5 +40,101 @@ describe('BF-141 site visit on the phone (DS-055 item 3)', () => {
     expect(toMeasurements(draft)).toEqual([
       { element_id: 'w1', measured_mm: 4000, photo_file_ids: ['f1'] },
     ]);
+  });
+});
+
+describe('PS-03 inside-face readings on the phone (FR-1, FR-3, FR-8, FR-9)', () => {
+  const draft = {
+    w1: {
+      element_id: 'w1',
+      measured_mm: 3770,
+      note: '',
+      photo_file_ids: ['f1'],
+      pending: [],
+      room_id: 'r1',
+    },
+    w2: { element_id: 'w2', measured_mm: 4000, note: '', photo_file_ids: ['f2'], pending: [] },
+  };
+
+  it('sends no basis or room to a server that does not say it reads them (AC-5)', () => {
+    expect(toMeasurements(draft)).toEqual([
+      { element_id: 'w1', measured_mm: 3770, photo_file_ids: ['f1'] },
+      { element_id: 'w2', measured_mm: 4000, photo_file_ids: ['f2'] },
+    ]);
+    expect(toMeasurements(draft, false)).toEqual(toMeasurements(draft));
+  });
+
+  it('sends the basis and room when supported; a wall with no room is centre to centre', () => {
+    expect(toMeasurements(draft, true)).toEqual([
+      {
+        element_id: 'w1',
+        measured_mm: 3770,
+        photo_file_ids: ['f1'],
+        basis: 'inside_face',
+        room_id: 'r1',
+      },
+      { element_id: 'w2', measured_mm: 4000, photo_file_ids: ['f2'], basis: 'centre_line_legacy' },
+    ]);
+  });
+
+  it('still reads a draft an older build kept (no room)', () => {
+    const old = JSON.stringify({
+      w2: { element_id: 'w2', measured_mm: 4000, note: '', photo_file_ids: [], pending: [] },
+    });
+    expect(parseDraft(old).w2!.measured_mm).toBe(4000);
+    expect(parseDraft('not json')).toEqual({});
+  });
+
+  it('picks the room chip and the drawn length to compare with', () => {
+    const wall = {
+      wall_id: 'w1',
+      level_id: 'l1',
+      level_name: 'Ground',
+      rooms: ['Bedroom', 'Hall'],
+      drawn_mm: 4000,
+      room_options: [
+        { room_id: 'r1', name: 'Bedroom', inside_mm: 3770 },
+        { room_id: 'r2', name: 'Hall', inside_mm: 3780 },
+      ],
+      open_wall: false,
+    };
+    expect(roomFor(wall, null)).toEqual(wall.room_options[0]);
+    expect(roomFor(wall, 'r2')).toEqual(wall.room_options[1]);
+    expect(roomFor({ ...wall, room_options: [], open_wall: true }, 'r1')).toBeNull();
+    expect(roomFor({ ...wall, room_options: undefined, open_wall: undefined }, null)).toBeNull();
+  });
+
+  it('says the difference in words with its basis, never by colour alone', () => {
+    expect(differenceWords(3770, 3774, 10, true)).toBe(
+      '4 mm longer than the plan, inside to inside',
+    );
+    expect(differenceWords(3770, 3730, 10, true)).toBe(
+      '40 mm shorter than the plan, inside to inside, outside the tolerance',
+    );
+    expect(differenceWords(4000, 4000, 10, false)).toBe('Matches the plan, centre to centre');
+  });
+});
+
+describe('PS-03 the owner is offered the newest visit with corrections', () => {
+  const visit = (id: string, status: string, at: string | null, outside: boolean) =>
+    ({
+      id,
+      status,
+      submitted_at: at,
+      differences: [{ within_tolerance: !outside }],
+    }) as unknown as Parameters<typeof visitWithCorrections>[0][number];
+
+  it('picks the newest submitted visit with a wall outside the tolerance', () => {
+    expect(
+      visitWithCorrections([
+        visit('a', 'submitted', '2026-12-01T00:00:00.000Z', true),
+        visit('b', 'submitted', '2026-12-10T00:00:00.000Z', true),
+        visit('c', 'submitted', '2026-12-12T00:00:00.000Z', false),
+        visit('d', 'in_progress', null, true),
+      ])?.id,
+    ).toBe('b');
+    expect(
+      visitWithCorrections([visit('c', 'submitted', '2026-12-12T00:00:00.000Z', false)]),
+    ).toBeNull();
   });
 });

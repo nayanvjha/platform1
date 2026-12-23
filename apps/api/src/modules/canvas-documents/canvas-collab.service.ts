@@ -8,6 +8,7 @@ import type {
   CanvasShare,
   CanvasShareCreate,
   CanvasShareCreated,
+  CanvasShareState,
   CanvasShareList,
   CanvasThread,
   CanvasThreadCreate,
@@ -19,7 +20,7 @@ import type {
   ProjectRole,
   SharedCanvas,
 } from '@tatva/contracts';
-import { screenText } from '@tatva/core';
+import { scene, screenText } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { pgArray } from '../ai/sql-values';
@@ -48,8 +49,29 @@ const isoOrNull = (v: string | Date | null) => (v ? iso(v) : null);
 const json = <T>(v: unknown): T => (typeof v === 'string' ? (JSON.parse(v) as T) : (v as T));
 const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || null;
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
-/** Props a viewer never needs: where an import came from (ids of other records). */
-const HIDDEN_PROPS = new Set(['source', 'board_item_id']);
+/** Props a viewer never gets: where an import came from (ids of other records), and the private brief. */
+const HIDDEN_PROPS = new Set(['source', 'board_item_id', 'brief']);
+
+/** MB-07: how much one person may post, while its switch is on. */
+const COMMENTS_AN_HOUR = 30;
+const LINKS_A_DAY = 10;
+
+interface LiveShare {
+  id: string;
+  document_id: string;
+  role: 'viewer' | 'commenter';
+  include_photos: boolean;
+}
+
+/** A thread in the shape the shared page draws. */
+const linkThread = (t: CanvasThread, signedIn: boolean): CanvasThread => ({
+  ...t,
+  comments: t.comments.map((c) => ({
+    ...c,
+    author_name: signedIn || c.author_name === null ? c.author_name : 'Someone',
+    mentions: [],
+  })),
+});
 
 interface ThreadRow {
   id: string;
@@ -105,7 +127,8 @@ export class CanvasCollabService {
   }
 
   private async open(runner: Runner, me: string, id: string, need: ProjectNeed, lock = false) {
-    return this.docs.access(runner, me, id, need, lock);
+    // MB-07: a professional asked to this moodboard reads it and comments; anything more is the project's.
+    return this.docs.access(runner, me, id, need, lock, need === 'view' || need === 'comment');
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -159,7 +182,7 @@ export class CanvasCollabService {
 
   async listVersions(actor: UserActor, id: string): Promise<CanvasVersionList> {
     await this.on('canvas_sharing');
-    await this.open(this.db, actor.userId, id, 'view');
+    await this.docs.access(this.db, actor.userId, id, 'view');
     const rows = (await this.db.execute(sql`
       SELECT v.number, v.label, v.element_count, v.restored_from, v.created_at, u.name AS made_by_name
         FROM canvas_versions v LEFT JOIN users u ON u.id = v.made_by
@@ -255,25 +278,30 @@ export class CanvasCollabService {
   // ---------------------------------------------------------------------------------------------
   // Comments
 
-  /** The document's owner and its project's active members: the people a comment may mention. */
+  /**
+   * The document's owner and its project's active members: the people a comment may mention. A
+   * professional asked to this one moodboard (`guest`) knows its owner only, not who else is there.
+   */
   private async people(
     runner: Runner,
     doc: DocRow,
+    guest = false,
   ): Promise<{ id: string; name: string | null }[]> {
     return (await runner.execute(sql`
       SELECT u.id, u.name FROM users u
        WHERE u.deleted_at IS NULL AND (u.id = ${doc.owner_user_id}
-          OR (${doc.project_id}::uuid IS NOT NULL AND (
+          OR (NOT ${guest} AND ${doc.project_id}::uuid IS NOT NULL AND (
                 u.id = (SELECT owner_user_id FROM home_projects WHERE id = ${doc.project_id})
-             OR u.id IN (SELECT user_id FROM project_members WHERE project_id = ${doc.project_id} AND status = 'active'))))
+             OR u.id IN (SELECT user_id FROM project_members WHERE project_id = ${doc.project_id} AND status = 'active')
+             OR u.id IN (SELECT invitee_user_id FROM canvas_shares WHERE document_id = ${doc.id} AND revoked_at IS NULL AND expires_at > now()))))
        ORDER BY u.name`)) as unknown as { id: string; name: string | null }[];
   }
 
   async listPeople(actor: UserActor, id: string): Promise<CanvasPeople> {
     await this.on('canvas_comments');
-    const { doc } = await this.open(this.db, actor.userId, id, 'comment');
+    const { doc, guest } = await this.open(this.db, actor.userId, id, 'comment');
     return {
-      data: (await this.people(this.db, doc)).map((p) => ({
+      data: (await this.people(this.db, doc, guest)).map((p) => ({
         user_id: p.id,
         name: firstName(p.name) ?? 'Member',
       })),
@@ -349,8 +377,17 @@ export class CanvasCollabService {
 
   async listThreads(actor: UserActor, id: string): Promise<CanvasThreadList> {
     await this.on('canvas_comments');
-    await this.open(this.db, actor.userId, id, 'view');
-    return this.threadsOf(this.db, id, actor.userId);
+    const { guest } = await this.open(this.db, actor.userId, id, 'view');
+    const list = await this.threadsOf(this.db, id, actor.userId);
+    if (!guest) return list;
+    const data = (await this.onShown(id, list.data)).map((t) => linkThread(t, true));
+    return { data, unread_count: data.filter((t) => t.unread && !t.resolved_at).length };
+  }
+
+  /** Without the threads on an item its owner has hidden: that item is not shown outside, nor its talk. */
+  private async onShown(docId: string, threads: CanvasThread[]): Promise<CanvasThread[]> {
+    const shown = new Set((await this.visibleElements(docId)).map((e) => e.id));
+    return threads.filter((t) => t.orphaned || !t.element_id || shown.has(t.element_id));
   }
 
   async markRead(actor: UserActor, id: string): Promise<void> {
@@ -373,10 +410,11 @@ export class CanvasCollabService {
     tx: Tx,
     doc: DocRow,
     mentions: string[] | undefined,
+    guest = false,
   ): Promise<string[]> {
     const unique = [...new Set(mentions ?? [])];
     if (!unique.length) return [];
-    const allowed = new Set((await this.people(tx, doc)).map((p) => p.id));
+    const allowed = new Set((await this.people(tx, doc, guest)).map((p) => p.id));
     if (unique.some((m) => !allowed.has(m)))
       throw new ApiError('VALIDATION_FAILED', {
         issues: [{ path: '$.mentions', rule: 'not_on_canvas' }],
@@ -385,7 +423,12 @@ export class CanvasCollabService {
   }
 
   /** The comment role: from the project, or from a comment link for a signed-in member. */
-  private async commentDoc(tx: Tx, me: string, id: string, viaToken?: string): Promise<DocRow> {
+  private async commentDoc(
+    tx: Tx,
+    me: string,
+    id: string,
+    viaToken?: string,
+  ): Promise<{ doc: DocRow; guest?: true }> {
     if (viaToken) {
       const share = await this.shareFor(tx, viaToken);
       if (share.document_id !== id || share.role !== 'commenter')
@@ -394,10 +437,10 @@ export class CanvasCollabService {
         SELECT id, project_id, owner_user_id, title, kind, source_board_id, version, updated_at, 0 AS element_count
           FROM canvas_documents WHERE id = ${id} AND deleted_at IS NULL`)) as unknown as DocRow[];
       if (!doc) throw new ApiError('NOT_FOUND');
-      return doc;
+      return { doc };
     }
     try {
-      return (await this.open(tx, me, id, 'comment')).doc;
+      return await this.open(tx, me, id, 'comment');
     } catch {
       // A viewer may read but not comment; a stranger gets NOT_FOUND as for any read.
       await this.open(tx, me, id, 'view');
@@ -415,8 +458,9 @@ export class CanvasCollabService {
     await this.checkBody(body.body);
     const me = actor.userId;
     const threadId = await this.db.transaction(async (tx) => {
-      const doc = await this.commentDoc(tx, me, id, viaToken);
-      const mentions = viaToken ? [] : await this.checkMentions(tx, doc, body.mentions);
+      const { doc, guest } = await this.commentDoc(tx, me, id, viaToken);
+      await this.withinHour(tx, me);
+      const mentions = viaToken ? [] : await this.checkMentions(tx, doc, body.mentions, guest);
       let x = 0;
       let y = 0;
       let elementId: string | null = null;
@@ -465,11 +509,27 @@ export class CanvasCollabService {
     return t;
   }
 
+  /** MB-07: 30 new comments and replies an hour for each person, counted where they are kept. */
+  private async withinHour(tx: Tx, me: string): Promise<void> {
+    if (!(await this.features.isOn('mvx_moodboard_notes'))) return;
+    const [n] = (await tx.execute(sql`
+      SELECT count(*)::int AS n FROM canvas_comments
+       WHERE author_user_id = ${me} AND created_at > now() - interval '1 hour'`)) as unknown as {
+      n: number;
+    }[];
+    if (n!.n >= COMMENTS_AN_HOUR) throw new ApiError('RATE_LIMITED', { retry_after_s: 600 });
+  }
+
+  /** One thread as this person may see it: a link reader or a guest never gets who was mentioned. */
   private async thread(docId: string, threadId: string, me: string): Promise<CanvasThread> {
+    const inside = await this.open(this.db, me, docId, 'view').then(
+      (a) => !a.guest,
+      () => false,
+    );
     const list = await this.threadsOf(this.db, docId, me);
     const t = list.data.find((x) => x.id === threadId);
     if (!t) throw new ApiError('NOT_FOUND');
-    return t;
+    return inside ? t : linkThread(t, true);
   }
 
   async reply(
@@ -483,8 +543,9 @@ export class CanvasCollabService {
     const me = actor.userId;
     const docId = await this.db.transaction(async (tx) => {
       const t = await this.threadDoc(tx, threadId);
-      const doc = await this.commentDoc(tx, me, t.document_id, viaToken);
-      const mentions = viaToken ? [] : await this.checkMentions(tx, doc, body.mentions);
+      const { doc, guest } = await this.commentDoc(tx, me, t.document_id, viaToken);
+      await this.withinHour(tx, me);
+      const mentions = viaToken ? [] : await this.checkMentions(tx, doc, body.mentions, guest);
       const [c] = (await tx.execute(sql`
         INSERT INTO canvas_comments (thread_id, author_user_id, body, mentions)
         VALUES (${threadId}, ${me}, ${body.body}, ${`{${mentions.join(',')}}`}::uuid[]) RETURNING id`)) as unknown as {
@@ -631,10 +692,54 @@ export class CanvasCollabService {
     await this.open(this.db, actor.userId, id, 'owner');
     const rows = (await this.db.execute(sql`
       SELECT id, role, created_at, expires_at, revoked_at, last_used_at FROM canvas_shares
-       WHERE document_id = ${id} ORDER BY created_at DESC LIMIT 50`)) as unknown as Parameters<
+       WHERE document_id = ${id} AND invitee_user_id IS NULL ORDER BY created_at DESC LIMIT 50`)) as unknown as Parameters<
       CanvasCollabService['share']
     >[0][];
     return { data: rows.map((r) => this.share(r)) };
+  }
+
+  /** MB-09: the Share sheet's one read. */
+  async shareState(actor: UserActor, id: string): Promise<CanvasShareState> {
+    await this.docs.assertOn();
+    await this.features.assertOn('mvx_moodboard_share', () => new ApiError('FEATURE_OFF'));
+    const { role } = await this.docs.access(this.db, actor.userId, id, 'view');
+    const [linksOn, exportOn, elements] = await Promise.all([
+      this.features.isOn('canvas_sharing'),
+      this.features.isOn('canvas_export'),
+      this.docs.elementsOf(this.db, id),
+    ]);
+    const mine = role === 'owner' && linksOn;
+    const rows = mine
+      ? ((await this.db.execute(sql`
+          SELECT id, role, created_at, expires_at, last_used_at, include_photos FROM canvas_shares
+           WHERE document_id = ${id} AND invitee_user_id IS NULL
+             AND revoked_at IS NULL AND expires_at > now()
+           ORDER BY created_at DESC LIMIT 50`)) as unknown as {
+          id: string;
+          role: 'viewer' | 'commenter';
+          created_at: string | Date;
+          expires_at: string | Date;
+          last_used_at: string | Date | null;
+          include_photos: boolean;
+        }[])
+      : [];
+    // As on the document itself: a professional on the project works on a moodboard like an editor.
+    const as = role === 'professional' ? 'editor' : role;
+    return {
+      role: as,
+      can_link: mine,
+      can_export: exportOn && (as === 'owner' || as === 'editor'),
+      links: rows.map((r) => ({
+        id: r.id,
+        role: r.role,
+        created_at: iso(r.created_at),
+        expires_at: iso(r.expires_at),
+        last_used_at: isoOrNull(r.last_used_at),
+        include_photos: r.include_photos,
+      })),
+      own_photos: scene.ownPhotoCount(elements),
+      has_tatva_ai: scene.hasTatvaAiItem(scene.outside(elements)),
+    };
   }
 
   async createShare(
@@ -646,11 +751,20 @@ export class CanvasCollabService {
     const { share_default_expiry_days } = await this.collab();
     const days = body.expires_in_days ?? share_default_expiry_days;
     const token = randomBytes(32).toString('base64url');
+    // MB-09: own photos go only when the owner says so; before it, a link always showed them.
+    const photos = body.include_photos ?? !(await this.features.isOn('mvx_moodboard_share'));
     return this.db.transaction(async (tx) => {
       await this.open(tx, actor.userId, id, 'owner');
+      if (await this.features.isOn('mvx_moodboard_notes')) {
+        const [n] = (await tx.execute(sql`
+          SELECT count(*)::int AS n FROM canvas_shares
+           WHERE created_by = ${actor.userId} AND invitee_user_id IS NULL
+             AND created_at > now() - interval '1 day'`)) as unknown as { n: number }[];
+        if (n!.n >= LINKS_A_DAY) throw new ApiError('RATE_LIMITED', { retry_after_s: 3600 });
+      }
       const [r] = (await tx.execute(sql`
-        INSERT INTO canvas_shares (document_id, token_hash, role, created_by, expires_at)
-        VALUES (${id}, ${hashToken(token)}, ${body.role}, ${actor.userId}, now() + make_interval(days => ${days}))
+        INSERT INTO canvas_shares (document_id, token_hash, role, created_by, expires_at, include_photos)
+        VALUES (${id}, ${hashToken(token)}, ${body.role}, ${actor.userId}, now() + make_interval(days => ${days}), ${photos})
         RETURNING id, role, created_at, expires_at, revoked_at, last_used_at`)) as unknown as Parameters<
         CanvasCollabService['share']
       >[0][];
@@ -659,7 +773,7 @@ export class CanvasCollabService {
         action: 'canvas.share_created',
         entityType: 'canvas_document',
         entityId: id,
-        after: { share_id: r!.id, role: body.role, days },
+        after: { share_id: r!.id, role: body.role, days, include_photos: photos },
       });
       return { ...this.share(r!), token };
     });
@@ -687,18 +801,11 @@ export class CanvasCollabService {
   }
 
   /** A live link, or CANVAS_SHARE_REVOKED: unknown, expired and revoked links get the same answer. */
-  private async shareFor(
-    runner: Runner,
-    token: string,
-  ): Promise<{ id: string; document_id: string; role: 'viewer' | 'commenter' }> {
+  private async shareFor(runner: Runner, token: string): Promise<LiveShare> {
     if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) throw new ApiError('CANVAS_SHARE_REVOKED');
     const [s] = (await runner.execute(sql`
-      SELECT s.id, s.document_id, s.role FROM canvas_shares s JOIN canvas_documents d ON d.id = s.document_id AND ${MEMBER_DOCUMENT}
-       WHERE s.token_hash = ${hashToken(token)} AND s.revoked_at IS NULL AND s.expires_at > now() AND d.deleted_at IS NULL`)) as unknown as {
-      id: string;
-      document_id: string;
-      role: 'viewer' | 'commenter';
-    }[];
+      SELECT s.id, s.document_id, s.role, s.include_photos FROM canvas_shares s JOIN canvas_documents d ON d.id = s.document_id AND ${MEMBER_DOCUMENT}
+       WHERE s.token_hash = ${hashToken(token)} AND s.revoked_at IS NULL AND s.expires_at > now() AND d.deleted_at IS NULL`)) as unknown as LiveShare[];
     if (!s) throw new ApiError('CANVAS_SHARE_REVOKED');
     return s;
   }
@@ -710,20 +817,23 @@ export class CanvasCollabService {
     const [doc] = (await this.db.execute(
       sql`SELECT title, version FROM canvas_documents WHERE id = ${s.document_id}`,
     )) as unknown as { title: string; version: number }[];
-    const elements = (await this.visibleElements(s.document_id)).map((r) => {
-      const e = this.docs.element(r);
+    const rows = await this.sharedElements(s);
+    const elements = (await this.marked(rows)).map((e) => {
       return {
         ...e,
         props: Object.fromEntries(Object.entries(e.props).filter(([k]) => !HIDDEN_PROPS.has(k))),
       };
     });
     const comments = s.role === 'commenter' && (await this.features.isOn('canvas_comments'));
+    const threads = comments ? (await this.threadsOf(this.db, s.document_id, me)).data : null;
     return {
       title: doc!.title,
       role: s.role,
       version: doc!.version,
       elements,
-      threads: comments ? (await this.threadsOf(this.db, s.document_id, me)).data : null,
+      threads:
+        threads &&
+        (await this.onShown(s.document_id, threads)).map((t) => linkThread(t, me !== null)),
     };
   }
 
@@ -735,13 +845,51 @@ export class CanvasCollabService {
   async sharedFile(token: string, fileId: string, variant: 'display' | 'thumb'): Promise<string> {
     await this.on('canvas_sharing');
     const s = await this.shareFor(this.db, token);
-    const visible = await this.visibleElements(s.document_id);
+    const visible = await this.sharedElements(s);
     if (!visible.some((r) => r.file_id === fileId)) throw new ApiError('NOT_FOUND');
     return this.docs.signedFile(s.document_id, fileId, variant);
   }
 
+  /** The elements with the mark of a picture Tatva AI made: its file says so, even if the element lost it. */
+  private async marked(rows: readonly ElRow[]): Promise<CanvasElement[]> {
+    const made = await this.madeByTatvaAi(rows);
+    return rows.map((r) => {
+      const e = this.docs.element(r);
+      return r.file_id && made.has(r.file_id)
+        ? { ...e, props: { ...e.props, made_with_ai: true } }
+        : e;
+    });
+  }
+
+  private async madeByTatvaAi(rows: readonly ElRow[]): Promise<Set<string>> {
+    const files = [...new Set(rows.flatMap((r) => r.file_id ?? []))];
+    if (!files.length) return new Set();
+    const made = (await this.db.execute(sql`
+      SELECT id FROM files WHERE purpose = 'ai_output'
+         AND id IN (SELECT jsonb_array_elements_text(${JSON.stringify(files)}::jsonb)::uuid)`)) as unknown as {
+      id: string;
+    }[];
+    return new Set(made.map((f) => f.id));
+  }
+
   /**
-   * The live elements a share link shows: hidden layers, and what sits inside a hidden group or
+   * What this link shows. Own photos stay out unless the owner chose otherwise; with the Share sheet
+   * on, notes and empty template places never leave the editor. The page and its files use this one
+   * list, so a file that is left out cannot be asked for either.
+   */
+  private async sharedElements(s: LiveShare): Promise<ElRow[]> {
+    const rows = await this.visibleElements(s.document_id);
+    const parsed = await this.marked(rows);
+    const keep = new Set(
+      (await this.features.isOn('mvx_moodboard_share'))
+        ? scene.outside(parsed, { photos: s.include_photos }).map((e) => e.id)
+        : parsed.filter((e) => s.include_photos || !scene.isOwnPhoto(e)).map((e) => e.id),
+    );
+    return rows.filter((r) => keep.has(r.id));
+  }
+
+  /**
+   * The live elements a share link may show: hidden layers, and what sits inside a hidden group or
    * frame, are left out. One walk used by the shared payload and the shared file route.
    */
   private async visibleElements(documentId: string): Promise<ElRow[]> {

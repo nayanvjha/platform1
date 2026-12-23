@@ -90,6 +90,9 @@ for (const key of [
   'features.web_member_signin',
   'features.plan_studio',
   'features.plan_sheets',
+  // PS-04 and PS-05: plan-gates in export.spec.ts.
+  'features.mvx_plan_export_hash',
+  'features.mvx_plan_approval_gate',
   'features.project_record',
   'features.project_spine',
   'features.canvas_web',

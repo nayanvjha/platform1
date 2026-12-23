@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import {
   CLIENT_EVENT_PROPS,
   type LibraryDesign,
@@ -11,6 +11,7 @@ import type * as ReactModule from 'react';
 import { Image, Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/Overlays';
+import { CategoryPage } from '@/components/studio/CategoryPage';
 import { LibraryDesignScreen } from '@/components/studio/LibraryDesignScreen';
 import { StudioFeed } from '@/components/studio/StudioFeed';
 import type * as ApiModule from '@/lib/api';
@@ -127,7 +128,7 @@ jest.mock('@/lib/sign-in-flow', () => ({
   signInFlow: { startGated: jest.fn() },
 }));
 
-const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
+const { ApiError, NetworkError } = jest.requireActual<typeof ApiModule>('@/lib/api');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const netinfo = () => require('@react-native-community/netinfo') as { __emit: (s: object) => void };
 
@@ -487,5 +488,45 @@ describe('ST-02 for a library design (TC3.3, D-TC-48, D-TC-49)', () => {
     fireEvent.press(screen.getByLabelText('Library design 5, from Tatva editorial'));
     expect(mockPush).toHaveBeenLastCalledWith(`/studio/library/${library(5).id}`);
     expect(sent('studio_design_opened')).toEqual([{ design_id: library(5).id, from: 'related' }]);
+  });
+});
+
+describe('U2: nothing is drawn over a library photo, and offline says why', () => {
+  const D: LibraryDesignDetail = { ...library(1), colours: [], related: [] };
+
+  it('"Sample" sits under the photo, not on it', async () => {
+    routes[`GET /studio/library-designs/${D.id}`] = () => ({ ...D, is_seed: true });
+    await show(<LibraryDesignScreen id={D.id} />);
+    const photo = within(screen.getByTestId('studio-design-photo'));
+    expect(photo.queryByText('Sample')).toBeNull();
+    expect(screen.getByText('Sample')).toBeTruthy();
+  });
+
+  it('a Tatva AI concept keeps its mark, under the photo', async () => {
+    routes[`GET /studio/library-designs/${D.id}`] = () => D;
+    routes[`GET /studio/designs/${D.id}/attribution`] = () => ({
+      design_id: D.id,
+      content_kind: 'ai_concept',
+      tag: 'ai_concept',
+      credit: { kind: 'ai' },
+      rights_line: null,
+      badges: { reviewed: false, site_verified_sizes: false },
+    });
+    await show(<LibraryDesignScreen id={D.id} />);
+    const photo = within(screen.getByTestId('studio-design-photo'));
+    expect(photo.queryByText('Made with Tatva AI')).toBeNull();
+    expect(within(screen.getByTestId('kind-line')).getByText('Made with Tatva AI')).toBeTruthy();
+  });
+
+  it('offline, a library design and a category page say so, with Try again', async () => {
+    routes[`GET /studio/library-designs/${D.id}`] = fail(new NetworkError('r', false));
+    const first = await show(<LibraryDesignScreen id={D.id} />);
+    expect(screen.getByText("You're offline. Connect to see this design.")).toBeTruthy();
+    expect(screen.getByText('Try again')).toBeTruthy();
+    first.unmount();
+
+    routes['GET /studio/categories/pooja-corners'] = fail(new NetworkError('r', false));
+    await show(<CategoryPage slug="pooja-corners" />);
+    expect(screen.getByText("You're offline. Connect to see these designs.")).toBeTruthy();
   });
 });

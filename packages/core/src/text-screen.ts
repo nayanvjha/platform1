@@ -43,3 +43,17 @@ export function screenText(text: string): TextScreenHit | null {
   if (containsLink(text)) return 'link';
   return null;
 }
+
+/** Every quantifier is bounded, as above. Spaces around the @ and the dot are allowed. */
+const EMAIL =
+  /[a-z0-9][a-z0-9._%+-]{0,63} {0,2}(?:@|\(at\)|\[at\]) {0,2}[a-z0-9-]{1,63}(?: {0,2}\. {0,2}[a-z0-9-]{1,63}){1,4}/i;
+
+export type ContactHit = TextScreenHit | 'email';
+
+/**
+ * PT-09: `screenText` plus email addresses, for words between two people who have not agreed to
+ * talk yet (a question on a photo and its answer). `screenText` itself is unchanged for its callers.
+ */
+export function screenContact(text: string): ContactHit | null {
+  return screenText(text) ?? (EMAIL.test(text) ? 'email' : null);
+}

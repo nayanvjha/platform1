@@ -8,6 +8,8 @@ import { TaskScreen } from '@/components/TaskScreen';
 import { TextField } from '@/components/TextField';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useFeatureSnapshot } from '@/lib/features';
+import { onboardingOn } from '@/lib/onboarding-intent';
 import { routeFor } from '@/lib/routing';
 import { useScreenOffline } from '@/lib/screen-offline';
 
@@ -24,6 +26,7 @@ const INVALID = 'Enter your name using 2 to 60 characters.';
 export default function NameScreen() {
   const { state, setMe } = useAuth();
   const offline = useScreenOffline();
+  const intentOn = onboardingOn(useFeatureSnapshot());
   const me = state.kind === 'signed_in' ? state.me : null;
   // Resumed: the app reopened here (A-02 session check) after the person left before saving.
   const resumed = useLocalSearchParams<{ resumed?: string }>().resumed === '1';
@@ -60,7 +63,7 @@ export default function NameScreen() {
       title="What should we call you?"
       lede="Professionals and homeowners see this name in messages. Please use your real name."
       appBar={false}
-      lead={<ProgressSteps step={2} total={3} />}
+      lead={<ProgressSteps step={2} total={intentOn ? 5 : 3} />}
       caption={resumed ? 'Pick up where you left off.' : undefined}
       banner={
         offline ? <ScreenOfflineBanner message="Saving your name needs a connection." /> : null

@@ -19,23 +19,24 @@ import { firstOf, inr, recordProblemOf, shortDay } from '@/lib/project-record';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { color, size, space } from '@/theme';
 import { APPROVALS, decisionWord, historyTitle, itemTitle } from './approvals-copy';
+import { jobHref } from '@/lib/project-routes';
 
 /** Where a live item opens: the job's own estimate, milestone or handover page, which carries the decision. */
 export function itemHref(i: ApprovalInboxItem): Href {
-  if (i.kind === 'handover') return `/record/${i.job_id}/handover`;
+  if (i.kind === 'handover') return jobHref(i.job_id, ['handover']);
   return i.kind === 'estimate'
-    ? `/record/${i.job_id}/estimate/${i.version}`
-    : `/record/${i.job_id}/milestones/${i.milestone_id}`;
+    ? jobHref(i.job_id, ['estimate', i.version])
+    : // An older server can leave the stage out: the list of stages, never a page for "null".
+      jobHref(i.job_id, i.milestone_id ? ['milestones', i.milestone_id] : ['milestones']);
 }
 
 /** Where a recorded decision opens, only when the viewer holds the job's seat; else nowhere. */
 export function historyHref(r: ApprovalInboxHistoryItem): Href | null {
   if (!r.job_id) return null;
-  if (r.subject_kind === 'estimate')
-    return `/record/${r.job_id}/estimate/${r.subject_version}` as Href;
+  if (r.subject_kind === 'estimate') return jobHref(r.job_id, ['estimate', r.subject_version]);
   if (r.subject_kind === 'milestone' && r.milestone_id)
-    return `/record/${r.job_id}/milestones/${r.milestone_id}` as Href;
-  if (r.subject_kind === 'handover') return `/record/${r.job_id}/handover` as Href;
+    return jobHref(r.job_id, ['milestones', r.milestone_id]);
+  if (r.subject_kind === 'handover') return jobHref(r.job_id, ['handover']);
   return null;
 }
 
@@ -173,6 +174,7 @@ export function ApprovalsInboxScreen() {
                     item={i}
                     mine={false}
                     first={n === 0}
+                    lead={n === waiting.findIndex((w) => w.kind !== 'milestone')}
                   />
                 ))}
               </Section>
@@ -253,10 +255,13 @@ function ItemRow({
   item,
   mine,
   first,
+  lead = false,
 }: {
   item: ApprovalInboxItem;
   mine: boolean;
   first: boolean;
+  /** The one filled button of the page: the first thing that waits for a review. */
+  lead?: boolean;
 }) {
   const title = itemTitle(item);
   const day = shortDay(item.at);
@@ -292,7 +297,7 @@ function ItemRow({
           <StatusPill tone="warning" icon="status-pending" label={pill} />
           <Button
             label={action}
-            variant={action === APPROVALS.review ? 'primary' : 'secondary'}
+            variant={lead ? 'primary' : 'secondary'}
             size="sm"
             fullWidth={false}
             accessibilityLabel={`${action}: ${title}`}
@@ -374,7 +379,6 @@ const styles = StyleSheet.create({
     paddingBottom: space[8],
   },
   group: {
-    backgroundColor: color.surfaceCard,
     borderTopWidth: size.hairline,
     borderBottomWidth: size.hairline,
     borderColor: color.borderSubtle,
@@ -398,11 +402,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   iconBox: {
-    width: size.target,
-    height: size.target,
+    width: size.iconMd,
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: color.bgSunken,
+    paddingTop: space[2],
   },
   note: { paddingHorizontal: size.gutter },
   pressed: { backgroundColor: color.bgSunken },

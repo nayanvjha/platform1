@@ -83,7 +83,7 @@ export const BUBBLE = {
   unknown: "This message can't be shown in this version of Tatva.", // PROPOSED
   copyText: 'Copy text', // PROPOSED
   copied: 'Copied', // PROPOSED
-  enquirySent: (first: string) => `Enquiry sent. ${first} has been notified.`,
+  enquirySent: (first: string) => `Sent. ${first} has been notified.`,
   /** 079 V5: a plan sent into the thread, shown as the version that was sent. */
   planTitle: (title: string, version: number) => `Plan ${title}, version ${version}`,
   planOpen: 'Open',
@@ -254,12 +254,19 @@ export const PILL = {
   newMessages: (n: number) => (n === 1 ? '1 new message' : `${n} new messages`),
 } as const;
 
+/** A trade in the middle of a sentence: "interior designer"; capitals such as MEP stay. */
+const tradeWords = (trade: string) =>
+  trade
+    .split(' ')
+    .map((w) => (/^[A-Z][a-z]/.test(w) ? w.toLowerCase() : w))
+    .join(' ');
+
 /** M-03 Start an enquiry (tatva-messaging-homeowner section m-03, prompt 14.1). */
 export const ENQUIRY = {
   // 083 V1: the task, then who it goes to and their trade (the trade once the profile is read).
   title: 'Send an enquiry',
   to: (name: string, trade: string | null) =>
-    trade ? `To ${name}, ${trade.charAt(0).toLowerCase()}${trade.slice(1)}` : `To ${name}`,
+    trade ? `To ${name}, ${tradeWords(trade)}` : `To ${name}`,
   cancel: 'Cancel',
   /** M-03 "Blocked" (messaging-homeowner 252), the same for both directions (P10). */
   blocked: "You can't message this professional",
@@ -541,6 +548,8 @@ export const PROJECT_SHARE = {
   board: 'A board',
   plan: 'A plan version',
   planLine: (title: string, v: number) => `${title}, version ${v}`,
+  concept: 'A Tatva AI concept',
+  conceptMost: (n: number) => `You can share up to ${n} concepts at once.`,
   nothingYet: 'This project has no brief, boards or saved plans yet.',
   willSee: (first: string) => `${first} will see`,
   noContact: 'No contact details are shared.',

@@ -31,6 +31,7 @@ import {
 import { rememberPlan } from '@/lib/plans';
 import { color, size, space } from '@/theme';
 import { NEW_PLAN } from './copy';
+import { ProjectChip } from '../projects/ProjectChip';
 import { PlanThumb } from './PlanThumb';
 
 type Step = 'words' | 'details' | 'layouts';
@@ -167,6 +168,7 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
           </View>
         }
       >
+        <ProjectChip projectId={projectId} />
         <Text variant="title1" accessibilityRole="header">
           {NEW_PLAN.wordsTitle}
         </Text>
@@ -208,6 +210,7 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
           />
         }
       >
+        <ProjectChip projectId={projectId} />
         <Text variant="title1" accessibilityRole="header">
           {NEW_PLAN.detailsTitle}
         </Text>

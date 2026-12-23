@@ -3,6 +3,7 @@
 import type { PlanScene, PlanValidationReport } from '@tatva/contracts';
 import { deviceReport } from '@tatva/design';
 import { useEffect, useMemo, useState } from 'react';
+import { useScaleGateOn } from '../furniture-flag';
 import { Modal } from '../Modal';
 import styles from '../studio.module.css';
 import { reportOf } from './review-client';
@@ -26,6 +27,7 @@ export function ReportDialog({
   scene: PlanScene;
   reviewNotes?: ReadonlyMap<string, string[]>;
 }) {
+  const scaleGate = useScaleGateOn();
   const [fetched, setFetched] = useState<PlanValidationReport | null>(null);
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
@@ -33,9 +35,9 @@ export function ReportDialog({
   const device = useMemo(
     () =>
       open && !accountPlanId
-        ? deviceReport(scene, new Date().toISOString().replace(/\.\d{3}Z$/, '.000Z'))
+        ? deviceReport(scene, new Date().toISOString().replace(/\.\d{3}Z$/, '.000Z'), scaleGate)
         : null,
-    [open, accountPlanId, scene],
+    [open, accountPlanId, scene, scaleGate],
   );
   useEffect(() => {
     if (!open || !accountPlanId) return;

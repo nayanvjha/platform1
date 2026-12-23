@@ -9,8 +9,11 @@ import { ActionBar, ActionCard } from '@/components/public/OpenInApp';
 import { SamplePill, VerifiedPill } from '@/components/public/ProfileHeader';
 import { ProjectGallery } from '@/components/public/ProjectGallery';
 import { Avatar } from '@/components/ui/Avatar';
+import { enquireHref } from '@/lib/enquiry-look';
+import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 import { publicOrigin, storeLinks } from '@/lib/public-api';
-import { cspNonce, isDesktop, loadProject } from '@/lib/public-pages';
+import { DoneOnTatva } from '@/components/public/DoneOnTatva';
+import { cspNonce, isDesktop, loadProject, loadProof } from '@/lib/public-pages';
 import {
   NOT_AVAILABLE_TITLE,
   profilePath,
@@ -76,6 +79,12 @@ export default async function ProjectPage({ params }: Params) {
   if (read.kind === 'failed') throw new Error('project_unavailable');
   const p = read.data;
   if (p.professional.slug !== slug) permanentRedirect(projectPath(p.professional.slug, p.id));
+  const [proof, features, app] = await Promise.all([
+    loadProof(p.id),
+    siteFeatures(),
+    readAppFeatures(),
+  ]);
+  const ask = features.consultation && app?.flags.mvx_look_search?.state === 'on';
   const origin = publicOrigin();
   const nonce = await cspNonce();
   const desktop = await isDesktop();
@@ -112,6 +121,7 @@ export default async function ProjectPage({ params }: Params) {
                 <li key={f}>{f}</li>
               ))}
             </ul>
+            <DoneOnTatva proof={proof} />
             {p.ai_edited ? (
               <p className={styles.ai}>
                 <Icon name="status-info" size={16} />
@@ -131,7 +141,17 @@ export default async function ProjectPage({ params }: Params) {
           </div>
         </div>
         <div className={styles.main}>
-          <ProjectGallery images={images} title={p.title} signedFirst />
+          <ProjectGallery
+            images={images}
+            title={p.title}
+            signedFirst
+            askHref={
+              ask
+                ? (id) =>
+                    enquireHref(p.professional.slug, { source: 'idea', portfolio_image_id: id })
+                : undefined
+            }
+          />
           <Link href={profilePath(p.professional.slug)} className={styles.strip}>
             <Avatar name={name} size={40} decorative />
             <span className={styles.stripText}>

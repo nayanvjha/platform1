@@ -11,10 +11,11 @@ import {
   FOOTER_BAND,
   footerSvg,
   footerWords,
+  itemRows,
+  LONG_EDGE,
   pdfSizePoints,
-  sizeBox,
+  sizedPage,
   type ExportSize,
-  itemLines,
   type ListedProduct,
 } from '../exports/canvas-footer';
 
@@ -43,10 +44,11 @@ interface Row {
   document_id: string;
   requested_by: string;
   format: 'png' | 'jpg' | 'pdf';
-  scope:
-    | { kind: 'board' }
-    | { kind: 'frames' | 'selection'; ids: string[]; save_to_project?: boolean }
-    | { kind: 'board'; save_to_project?: boolean };
+  /** `outside` (MB-09): notes and empty template places are left out, and lapsed pictures too. */
+  scope: ({ kind: 'board' } | { kind: 'frames' | 'selection'; ids: string[] }) & {
+    save_to_project?: boolean;
+    outside?: boolean;
+  };
   scale: 1 | 2;
   /** 0100 (W2.01): A4 or A3, portrait or landscape; null: each page at its frame's size. */
   paper: 'A4-portrait' | 'A4-landscape' | 'A3-portrait' | 'A3-landscape' | null;
@@ -62,6 +64,14 @@ const PAPER: Record<string, [number, number]> = {
   A4: [595.28, 841.89],
   A3: [841.89, 1190.55],
 };
+/**
+ * A canvas height as a PDF height, which counts up from the foot of the page. Measured from where
+ * the picture stands (`oy`), since a footer band lifts it: words stay on the thing they name.
+ */
+export function pdfTextY(y: number, rect: { y: number; h: number }, k: number, oy: number): number {
+  return oy + (rect.y + rect.h - y) * k;
+}
+
 export function paperSize(paper: NonNullable<Row['paper']>): [number, number] {
   const [size, orient] = paper.split('-') as ['A4' | 'A3', 'portrait' | 'landscape'];
   const [w, h] = PAPER[size]!;
@@ -99,8 +109,119 @@ function drawFooter(
   });
 }
 
-/** The product elements of a moodboard, resolved against the catalogue; no price is read. */
-async function listProducts(sql: Sql, documentId: string): Promise<ListedProduct[]> {
+const INK = rgb(0.12, 0.11, 0.1);
+const SOFT = rgb(0.3, 0.29, 0.26);
+const hexRgb = (hex: string) =>
+  rgb(
+    parseInt(hex.slice(1, 3), 16) / 255,
+    parseInt(hex.slice(3, 5), 16) / 255,
+    parseInt(hex.slice(5, 7), 16) / 255,
+  );
+
+/** Words cut to lines no wider than `width`; a single word longer than that is cut with dots. */
+function fitLines(font: PdfFont, text: string, size: number, width: number): string[] {
+  const out: string[] = [];
+  let line = '';
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${word}` : word;
+    if (font.widthOfTextAtSize(next, size) <= width) {
+      line = next;
+      continue;
+    }
+    if (line) out.push(line);
+    line = word;
+    while (line.length > 1 && font.widthOfTextAtSize(line, size) > width)
+      line = `${line.replace(/\.*$/, '').slice(0, -1)}...`;
+  }
+  if (line) out.push(line);
+  return out;
+}
+
+/** "What is on this moodboard": the products, then the colours and finishes. Never a price. */
+function drawItemPages(
+  pdf: PDFDocument,
+  font: PdfFont,
+  [pw, ph]: [number, number],
+  o: {
+    rows: ReturnType<typeof itemRows>;
+    colours: { hex: string; name: string }[];
+    footer: ReturnType<typeof footerWords> | null;
+  },
+): void {
+  const left = 40;
+  const width = pw - left * 2;
+  let page: PdfPage;
+  let y = 0;
+  const open = () => {
+    page = pdf.addPage([pw, ph]);
+    if (o.footer) drawFooter(page, font, pw, o.footer);
+    y = ph - 56;
+  };
+  const room = (need: number) => {
+    if (y - need < 48) open();
+  };
+  const write = (text: string, size: number, color = INK, x = left) => {
+    for (const line of fitLines(font, text, size, width - (x - left))) {
+      room(size);
+      page.drawText(line, { x, y, size, font, color });
+      y -= size * 1.45;
+    }
+  };
+  open();
+  write('What is on this moodboard', 16);
+  y -= 8;
+  if (!o.rows.length) write('No products on this moodboard.', 11, SOFT);
+  for (const r of o.rows) {
+    room(64);
+    page!.drawLine({
+      start: { x: left, y: y + 14 },
+      end: { x: pw - left, y: y + 14 },
+      thickness: 0.5,
+      color: rgb(0.82, 0.8, 0.76),
+    });
+    y -= 4;
+    write(r.name, 11);
+    if (r.detail) write(r.detail, 9.5, SOFT);
+    if (r.chip) {
+      const w = Math.min(width, font.widthOfTextAtSize(r.chip, 8.5) + 12);
+      page!.drawRectangle({
+        x: left,
+        y: y - 4,
+        width: w,
+        height: 14,
+        borderWidth: 0.6,
+        borderColor: SOFT,
+      });
+      page!.drawText(r.chip, { x: left + 6, y, size: 8.5, font, color: INK });
+      y -= 16;
+    }
+    y -= 12;
+  }
+  if (!o.colours.length) return;
+  room(80);
+  y -= 8;
+  write('Colours and finishes', 13);
+  y -= 4;
+  for (const c of o.colours) {
+    room(24);
+    page!.drawRectangle({
+      x: left,
+      y: y - 4,
+      width: 16,
+      height: 16,
+      color: hexRgb(c.hex),
+      borderWidth: 0.4,
+      borderColor: SOFT,
+    });
+    write(c.name === c.hex ? c.hex : `${c.name}, ${c.hex}`, 10, INK, left + 26);
+    y -= 8;
+  }
+}
+
+/** The product elements that are drawn, resolved against the catalogue; no price is read. */
+async function listProducts(sql: Sql, shown: readonly CanvasElement[]): Promise<ListedProduct[]> {
+  const ids = shown.filter((e) => e.type === 'product').map((e) => e.id);
+  if (!ids.length) return [];
   const rows = await sql<
     {
       name: string | null;
@@ -118,12 +239,11 @@ async function listProducts(sql: Sql, documentId: string): Promise<ListedProduct
            p.materials, p.colours, p.status, p.id AS pid,
            (SELECT v.size_provenance FROM catalogue_variants v
              WHERE v.product_id = p.id AND v.status = 'active'
-               AND (e.props->>'variant_id' IS NULL OR v.id::text = e.props->>'variant_id')
-             ORDER BY v.code LIMIT 1) AS prov
+             ORDER BY (v.id::text = e.props->>'variant_id') DESC NULLS LAST, v.code LIMIT 1) AS prov
       FROM canvas_elements e
       LEFT JOIN catalogue_products p
              ON (e.props->>'product_id') ~ '^[0-9a-f-]{36}$' AND p.id = (e.props->>'product_id')::uuid
-     WHERE e.document_id = ${documentId} AND e.type = 'product' AND e.deleted_at IS NULL AND NOT e.hidden
+     WHERE e.id IN ${sql(ids)}
      ORDER BY e.y, e.x, e.id`;
   return rows.map((r) => ({
     name: (r.pname ?? r.name ?? 'Product').slice(0, 80),
@@ -133,6 +253,68 @@ async function listProducts(sql: Sql, documentId: string): Promise<ListedProduct
     retired: !r.pid || r.status === 'retired',
     provenance: r.prov ?? null,
   }));
+}
+
+/** The colours and finishes on the moodboard, each once, in reading order. */
+function listColours(shown: readonly CanvasElement[]): { hex: string; name: string }[] {
+  const out = new Map<string, { hex: string; name: string }>();
+  for (const e of [...shown].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const { hex, name } = e.props;
+    if (e.type !== 'swatch' || typeof hex !== 'string' || !/^#[0-9a-f]{6}$/i.test(hex)) continue;
+    const label = typeof name === 'string' && name ? name.slice(0, 60) : hex;
+    out.set(`${hex.toLowerCase()} ${label}`, { hex: hex.toLowerCase(), name: label });
+  }
+  return [...out.values()].slice(0, 24);
+}
+
+/**
+ * MB-09 section 11: a picture whose display permission has ended (a maker's, or an idea's licence) is
+ * drawn as the neutral tile. The same two checks as the canvas file route.
+ */
+async function withoutLapsed(sql: Sql, els: CanvasElement[]): Promise<CanvasElement[]> {
+  const ids = els.filter((e) => typeof e.props.file_id === 'string').map((e) => e.id);
+  if (!ids.length) return els;
+  const lapsed = await sql<{ id: string }[]>`
+    SELECT e.id FROM canvas_elements e
+     WHERE e.id IN ${sql(ids)}
+       AND ((e.props->>'product_id' IS NOT NULL AND NOT EXISTS (
+              SELECT 1 FROM catalogue_product_images pi
+                JOIN catalogue_source_permissions sp ON sp.id = pi.permission_id
+               WHERE pi.product_id::text = e.props->>'product_id' AND pi.file_id = e.file_id
+                 AND sp.allow_display AND sp.revoked_at IS NULL
+                 AND (sp.expires_on IS NULL OR sp.expires_on >= current_date)))
+         OR (e.props->'source'->>'kind' = 'collection_item' AND NOT EXISTS (
+              SELECT 1 FROM collection_items ci
+                JOIN collections c ON c.id = ci.collection_id AND c.status = 'live'
+                LEFT JOIN library_assets la ON la.id = ci.library_asset_id
+                LEFT JOIN content_licences l ON l.id = la.licence_id
+                LEFT JOIN studio_designs d ON d.id = ci.studio_design_id
+                LEFT JOIN library_assets lad ON lad.studio_design_id = d.id
+                LEFT JOIN content_licences ld ON ld.id = lad.licence_id
+               WHERE ci.id::text = e.props->'source'->>'id'
+                 AND coalesce(la.status::text = 'published', d.status::text = 'published', false)
+                 AND coalesce(l.allowed_display, ld.allowed_display, d.source_kind::text <> 'licensed'))))`;
+  const gone = new Set(lapsed.map((r) => r.id));
+  // A file id no picture is loaded for: the renderer's own "Image no longer available" tile.
+  return els.map((e) =>
+    gone.has(e.id) ? { ...e, file_id: null, props: { ...e.props, file_id: GONE_FILE } } : e,
+  );
+}
+const GONE_FILE = '00000000-0000-0000-0000-000000000000';
+
+/** A picture Tatva AI made says so even when the element lost the mark (its file is the record). */
+async function withAiMarks(sql: Sql, els: CanvasElement[]): Promise<CanvasElement[]> {
+  const files = [...new Set(els.map((e) => e.file_id).filter((f): f is string => !!f))];
+  if (!files.length) return els;
+  const made = new Set(
+    (
+      await sql<{ id: string }[]>`
+        SELECT id FROM files WHERE id IN ${sql(files)} AND purpose::text IN ('ai_output', 'ai_master')`
+    ).map((r) => r.id),
+  );
+  return els.map((e) =>
+    e.file_id && made.has(e.file_id) ? { ...e, props: { ...e.props, made_with_ai: true } } : e,
+  );
 }
 
 export class CanvasExportError extends Error {
@@ -198,11 +380,11 @@ async function loadImages(
           const { data, info } = await pic.toBuffer({ resolveWithObject: true });
           pic = sharp(data).extract(scene.cropPixels({ w: info.width, h: info.height }, crop));
         }
-        const jpg = await pic
-          .resize({ width: long, height: long, fit: 'inside', withoutEnlargement: true })
-          .jpeg({ quality: 82 })
-          .toBuffer();
-        out.set(name, `data:image/jpeg;base64,${jpg.toString('base64')}`);
+        pic = pic.resize({ width: long, height: long, fit: 'inside', withoutEnlargement: true });
+        // MB-03: a cut out picture keeps what is behind it in view.
+        const clear = (await sharp(bytes).metadata()).hasAlpha;
+        const small = await (clear ? pic.png() : pic.jpeg({ quality: 82 })).toBuffer();
+        out.set(name, `data:image/${clear ? 'png' : 'jpeg'};base64,${small.toString('base64')}`);
       } catch {
         out.set(name, null);
       }
@@ -239,32 +421,48 @@ export async function runCanvasExport(
      RETURNING id, document_id, requested_by, format, scope, scale, paper, footer, item_list, size`;
   if (!row) return 'skipped';
   try {
-    const els = shownOnly(
+    const outside = row.scope.outside === true;
+    let els = shownOnly(
       (
         await sql<(Omit<CanvasElement, 'z'> & { z: string })[]>`
           SELECT id, type, parent_id, z, x, y, w, h, rotation, props, locked, version, file_id FROM canvas_elements
            WHERE document_id = ${row.document_id} AND deleted_at IS NULL AND NOT hidden`
       ).map((e) => ({ ...e, z: Number(e.z), rotation: Number(e.rotation) })),
     );
+    if (outside) els = await withoutLapsed(sql, scene.outside(els));
+    els = await withAiMarks(sql, els);
     if (!els.length) throw new CanvasExportError('empty');
     const scope =
       row.scope.kind === 'board'
         ? { kind: 'board' as const }
         : { kind: row.scope.kind, ids: row.scope.ids };
     const pages = exportPages(els, scope);
+    const stacked = {
+      w: Math.max(...pages.map((p) => p.rect.w)),
+      h: pages.reduce((n, p) => n + p.rect.h, 0) + GAP * (pages.length - 1),
+    };
+    // A chosen shape has a fixed size in pixels, so the content is drawn once at the size it needs.
+    const sized =
+      row.size && row.format !== 'pdf'
+        ? sizedPage(row.size, stacked.w, stacked.h, { footer: row.footer, scale: row.scale })
+        : null;
+    const pdfScale = (p: (typeof pages)[number]) =>
+      row.size ? Math.min(4, (LONG_EDGE * row.scale) / Math.max(p.rect.w, p.rect.h)) : row.scale;
+    const drawAt = (p: (typeof pages)[number]): number => (sized ? sized.k : pdfScale(p));
     for (const p of pages)
-      if (p.rect.w * p.rect.h * row.scale * row.scale > maxPixels)
+      if (p.rect.w * p.rect.h * drawAt(p) ** 2 > maxPixels)
         throw new CanvasExportError('too_large');
     if (!(await stage(sql, row.id, 'pictures', 10))) return 'skipped';
-    const images = await loadImages(deps, els, row.scale);
+    const images = await loadImages(deps, els, Math.max(...pages.map(drawAt)));
     const rasters: { png: Buffer; w: number; h: number }[] = [];
     for (const [i, p] of pages.entries()) {
       if (!(await stage(sql, row.id, 'drawing', 20 + (60 * i) / pages.length))) return 'skipped';
       // W2.01: a PDF writes the words as text, so its picture layer leaves them out.
+      const at = drawAt(p);
       const svg = p.missing
-        ? missingPageSvg(p.rect, row.scale)
+        ? missingPageSvg(p.rect, at)
         : canvasSvg(els, p.rect, {
-            scale: row.scale,
+            scale: at,
             images,
             ...(p.only ? { only: p.only } : {}),
             noText: row.format === 'pdf',
@@ -274,14 +472,14 @@ export async function runCanvasExport(
         .toBuffer();
       rasters.push({
         png,
-        w: Math.round(p.rect.w * row.scale),
-        h: Math.round(p.rect.h * row.scale),
+        w: Math.max(1, Math.round(p.rect.w * at)),
+        h: Math.max(1, Math.round(p.rect.h * at)),
       });
     }
     if (!(await stage(sql, row.id, 'writing', 85))) return 'skipped';
     let bytes: Buffer;
     let mime: string;
-    const hasAi = els.some((e) => e.props && typeof e.props === 'object' && 'generated' in e.props);
+    const hasAi = scene.hasTatvaAiItem(els);
     const [doc] = row.footer
       ? await sql<
           { title: string }[]
@@ -325,7 +523,7 @@ export async function runCanvasExport(
               ox +
               (t.x - rect.x) * k -
               (t.align === 'end' ? width : t.align === 'middle' ? width / 2 : 0);
-            const y = ph - (oy + (t.y - rect.y) * k);
+            const y = pdfTextY(t.y, rect, k, oy);
             page.drawText(t.text, {
               x,
               y,
@@ -337,53 +535,18 @@ export async function runCanvasExport(
           }
       }
       if (row.item_list) {
-        const items = await listProducts(sql, row.document_id);
         const [pw, ph] = row.paper
           ? paperSize(row.paper)
           : row.size
             ? pdfSizePoints(row.size)
             : [595.28, 841.89];
-        let page = pdf.addPage([pw, ph]);
-        let y = ph - 56;
-        page.drawText('What is on this moodboard', {
-          x: 40,
-          y,
-          size: 16,
-          font,
-          color: rgb(0.12, 0.11, 0.1),
+        drawItemPages(pdf, font, [pw, ph], {
+          rows: itemRows(await listProducts(sql, els)),
+          colours: listColours(els),
+          footer: row.footer
+            ? footerWords({ title: doc?.title ?? '', date: new Date(), hasAi })
+            : null,
         });
-        y -= 28;
-        const lines = itemLines(items);
-        if (!lines.length) {
-          page.drawText('No products on this moodboard.', {
-            x: 40,
-            y,
-            size: 11,
-            font,
-            color: rgb(0.12, 0.11, 0.1),
-          });
-        }
-        for (const line of lines) {
-          if (y < 56) {
-            page = pdf.addPage([pw, ph]);
-            y = ph - 56;
-          }
-          page.drawText(line.slice(0, 110), {
-            x: 40,
-            y,
-            size: 10,
-            font,
-            color: rgb(0.12, 0.11, 0.1),
-          });
-          y -= 18;
-        }
-        if (row.footer)
-          drawFooter(
-            page,
-            font,
-            pw,
-            footerWords({ title: doc?.title ?? '', date: new Date(), hasAi }),
-          );
       }
       bytes = Buffer.from(await pdf.save());
       mime = 'application/pdf';
@@ -391,12 +554,13 @@ export async function runCanvasExport(
       let one = rasters[0]!.png;
       if (rasters.length > 1) {
         const W = Math.max(...rasters.map((r) => r.w));
-        const H = rasters.reduce((n, r) => n + r.h, 0) + GAP * (rasters.length - 1);
+        const gap = Math.round(GAP * (sized ? sized.k : 1));
+        const H = rasters.reduce((n, r) => n + r.h, 0) + gap * (rasters.length - 1);
         if (W * H > maxPixels) throw new CanvasExportError('too_large');
         let top = 0;
         const layers = rasters.map((r) => {
           const l = { input: r.png, top, left: 0 };
-          top += r.h + GAP;
+          top += r.h + gap;
           return l;
         });
         one = await sharp({
@@ -406,41 +570,49 @@ export async function runCanvasExport(
           .png()
           .toBuffer();
       }
-      if (row.size || row.footer) {
+      if (sized || row.footer) {
         const meta = await sharp(one).metadata();
         const cw = meta.width ?? rasters[0]!.w;
         const ch = meta.height ?? rasters[0]!.h;
-        const box = row.size ? sizeBox(row.size, cw, ch) : { w: cw, h: ch };
-        if (box.w * box.h > maxPixels) throw new CanvasExportError('too_large');
-        const white = { r: 255, g: 255, b: 255, alpha: 1 };
-        let framed = sharp(one).flatten({ background: white });
-        if (box.w !== cw || box.h !== ch)
-          framed = sharp(
-            await framed
-              .extend({
-                top: Math.floor((box.h - ch) / 2),
-                bottom: Math.ceil((box.h - ch) / 2),
-                left: Math.floor((box.w - cw) / 2),
-                right: Math.ceil((box.w - cw) / 2),
-                background: white,
-              })
-              .png()
-              .toBuffer(),
-          );
-        if (row.footer) {
-          const strip = FOOTER_BAND * row.scale;
-          const svg = footerSvg(
-            box.w,
-            row.scale,
-            footerWords({ title: doc?.title ?? '', date: new Date(), hasAi }),
-          );
-          one = await sharp(
-            await framed.extend({ bottom: strip, background: white }).png().toBuffer(),
-          )
-            .composite([{ input: Buffer.from(svg), top: box.h, left: 0 }])
-            .png()
-            .toBuffer();
-        } else one = await framed.png().toBuffer();
+        // Without a chosen shape the footer is a strip added under the picture.
+        const page = sized ?? {
+          w: cw,
+          h: ch + FOOTER_BAND * row.scale,
+          band: FOOTER_BAND * row.scale,
+          left: 0,
+          top: 0,
+        };
+        if (page.w * page.h > maxPixels) throw new CanvasExportError('too_large');
+        const words = footerWords({ title: doc?.title ?? '', date: new Date(), hasAi });
+        // Rounding can leave the drawing a pixel wider than its place.
+        const body =
+          cw > page.w || ch > page.h - page.band
+            ? await sharp(one)
+                .resize(Math.min(cw, page.w), Math.min(ch, page.h - page.band), { fit: 'fill' })
+                .toBuffer()
+            : one;
+        one = await sharp({
+          create: {
+            width: page.w,
+            height: page.h,
+            channels: 3,
+            background: { r: 255, g: 255, b: 255 },
+          },
+        })
+          .composite([
+            { input: body, top: page.top, left: page.left },
+            ...(page.band
+              ? [
+                  {
+                    input: Buffer.from(footerSvg(page.w, page.band, words)),
+                    top: page.h - page.band,
+                    left: 0,
+                  },
+                ]
+              : []),
+          ])
+          .png()
+          .toBuffer();
       }
       bytes =
         row.format === 'jpg'

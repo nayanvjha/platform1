@@ -1,6 +1,8 @@
 'use client';
 
-import type { PlanBrief, PlanScene } from '@tatva/contracts';
+import { useScaleGateOn } from './furniture-flag';
+import { PLAN_NOT_CHECKED, type PlanBrief, type PlanScene } from '@tatva/contracts';
+import { PlanCardLabel } from './PlanLabel';
 import {
   applyPlanCommand,
   applyPlanReading,
@@ -55,6 +57,8 @@ import { SiteSetup } from './SiteSetup';
 import styles from './studio.module.css';
 import { useAccountFlag } from './account/account-flag';
 import { ACCOUNT_PLAN_MISSING, openAccountPlan } from './account/open-account-plan';
+import { rememberUploadProject } from './account/UploadToProject';
+import { storedUnderlayUrl } from './spatial-capture-client';
 import {
   ACCEPT,
   ACCEPT_WITH_DXF,
@@ -119,7 +123,7 @@ export default function PlanStudioApp({
   spatial?: SpatialFlags;
 }) {
   // BF-110: the conversation's reader from the chosen interpreter (the rule reader while off).
-  const conversationInterpret = interpretFrom(usePlanInterpretersContext().brief);
+  const conversationInterpret = interpretFrom(usePlanInterpretersContext().brief, useScaleGateOn());
   // BF-080: designs are read from the browser database, so the first screen waits for it to open
   // ("Opening your design"; "Moving your designs to safer storage" when the one-time move takes
   // over a second).
@@ -201,7 +205,18 @@ export default function PlanStudioApp({
           // Opening still works without a history API.
         }
         if (opened) {
-          setScreen({ kind: 'editor', id: opened.id, scene: opened.scene, underlayUrl: null });
+          // PS-06: the drawing kept in this browser comes back with the account plan (another
+          // computer has no copy of the picture: the plan opens without it).
+          let underlayUrl = await underlayUrlFor(opened.id, opened.scene);
+          // PS-06: opened on another computer, the picture kept on the server is drawn instead.
+          if (
+            !underlayUrl &&
+            spatial.uploadInProject === true &&
+            opened.scene.levels.some((l) => l.underlay)
+          )
+            underlayUrl = await storedUnderlayUrl(accountFlag.openAccountPlanId);
+          if (!live) return;
+          setScreen({ kind: 'editor', id: opened.id, scene: opened.scene, underlayUrl });
         } else setAccountMissing(true);
       }
       const scene = simpleAvailable && openPlanId ? await loadPlan(openPlanId) : null;
@@ -224,6 +239,24 @@ export default function PlanStudioApp({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the flag is fixed for the page
   }, [refresh, simpleAvailable, openPlanId]);
+
+  // PS-06: the project hub's "Upload a plan" (`?upload=1&project=<id>`) opens the upload step at
+  // once; the project is remembered for "Save to my project" as its default choice.
+  useEffect(() => {
+    if (boot !== 'ready' || spatial.uploadInProject !== true) return;
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('upload') !== '1') return;
+    const project = q.get('project');
+    try {
+      rememberUploadProject(project);
+      window.history.replaceState(null, '', window.location.pathname);
+    } catch {
+      // The upload step still opens without session storage or a history API.
+    }
+    // A one-time read of the address once the store is open (an outside system), like the boot above.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setStart('upload');
+  }, [boot, spatial.uploadInProject]);
 
   /** A new plan, saved at once; an uploaded image is kept with it (BF-080 item 5). */
   const open = (scene: PlanScene, image: LoadedPlanImage | null = null, note?: string) => {
@@ -643,6 +676,7 @@ function PlanStudioHome({
             </button>
           </div>
           <h2 className={styles.h2}>Your plans</h2>
+          {plans.length > 0 ? <p className={styles.muted}>{PLAN_NOT_CHECKED}</p> : null}
           {plans.length === 0 ? <p className={styles.muted}>No plans yet.</p> : null}
           <div className={styles.cards}>
             {plans.map((p) => {
@@ -651,7 +685,7 @@ function PlanStudioHome({
                 <div key={p.id} className={styles.card}>
                   <button
                     type="button"
-                    className={styles.btnGhost}
+                    className={`${styles.btnGhost} ${styles.cardThumb}`}
                     onClick={() => scene && onOpen(p.id, scene)}
                     disabled={!scene}
                   >
@@ -661,6 +695,7 @@ function PlanStudioHome({
                   <span
                     className={styles.caption}
                   >{`${p.rooms} rooms · ${new Date(p.updated_at).toLocaleString('en-IN')}`}</span>
+                  {scene ? <PlanCardLabel scene={scene} /> : null}
                   {!scene ? (
                     <span className={styles.error} role="status">
                       This plan could not be read. Download the saved file to keep it.{' '}

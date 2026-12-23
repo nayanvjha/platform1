@@ -17,6 +17,8 @@ import { Text } from '@/components/Text';
 import { api, ApiError } from '@/lib/api';
 import { NoContent, useAuth } from '@/lib/auth';
 import { messageFor } from '@/lib/errors';
+import { useFeatureSnapshot } from '@/lib/features';
+import { onboardingOn } from '@/lib/onboarding-intent';
 import { siteUrl } from '@/lib/links';
 import { routeFor } from '@/lib/routing';
 import { useScreenOffline } from '@/lib/screen-offline';
@@ -135,6 +137,7 @@ function NoticeRow({
 export default function ConsentScreen() {
   const { state, setMe, forget } = useAuth();
   const offline = useScreenOffline();
+  const intentOn = onboardingOn(useFeatureSnapshot());
   const reconsent = state.kind === 'signed_in' && state.me.consent.reason === 'material_change';
   const [notices, setNotices] = useState<LegalNotice[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -258,7 +261,7 @@ export default function ConsentScreen() {
       error={leaveError}
     />
   );
-  const steps = reconsent ? null : <ProgressSteps step={1} total={3} />;
+  const steps = reconsent ? null : <ProgressSteps step={1} total={intentOn ? 5 : 3} />;
   const title = reconsent
     ? "We've updated our privacy notice"
     : 'Before we begin: how Tatva uses your information';

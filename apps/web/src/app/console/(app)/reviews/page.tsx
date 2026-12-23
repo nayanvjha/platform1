@@ -1,4 +1,4 @@
-import { AdminJobReviewList } from '@tatva/contracts';
+import { AdminJobReviewList, CLIENT_FEATURE } from '@tatva/contracts';
 import type { Metadata } from 'next';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { DataTable, loadFailed } from '@/components/ui/DataTable';
@@ -20,7 +20,7 @@ type Search = Record<string, string | string[] | undefined>;
 export default async function ReviewsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const me = await requireStaff();
   const sp = await searchParams;
-  const res = await adminGet('/reviews', AdminJobReviewList);
+  const res = await adminGet('/reviews', AdminJobReviewList, CLIENT_FEATURE.reviewJob);
   if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
   const off = !res.ok && res.status === 404;
   const canAct = me.role !== 'support';

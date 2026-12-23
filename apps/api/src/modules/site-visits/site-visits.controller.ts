@@ -12,6 +12,7 @@ import {
   Res,
 } from '@nestjs/common';
 import {
+  ApplySiteCorrections,
   ApproveExecution,
   ConfirmBody,
   CreateSiteVisit,
@@ -20,6 +21,8 @@ import {
   SiteVisitListQuery,
   WithdrawExecutionApproval,
   type ExecutionApprovalState,
+  type SiteCorrectionPreview,
+  type SiteCorrectionsApplied,
   type SiteVisitDetail,
   type SiteVisitList,
   type SiteVisitSubmitted,
@@ -31,6 +34,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { SiteCorrectionsService } from './site-corrections.service';
 import { SiteVisitsService } from './site-visits.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -68,7 +72,23 @@ const L_PLAN = {
 @Controller('plans')
 @WebSession()
 export class SiteVisitsOwnerController {
-  constructor(private readonly visits: SiteVisitsService) {}
+  constructor(
+    private readonly visits: SiteVisitsService,
+    private readonly corrections: SiteCorrectionsService,
+  ) {}
+
+  /** PS-03 (FR-6, FR-7): the plan owner applies site corrections as one new version. */
+  @Post(':id/site-corrections/apply')
+  @Access(OWNER_WRITE)
+  @RateLimit(L_PLAN)
+  @HttpCode(200)
+  applyCorrections(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(ApplySiteCorrections)) body: ApplySiteCorrections,
+  ): Promise<SiteCorrectionsApplied> {
+    return this.corrections.apply(actor, id, body);
+  }
 
   @Post(':id/site-visits')
   @Access(OWNER_WRITE)
@@ -143,7 +163,24 @@ export class SiteVisitsOwnerController {
 @Controller('site-visits')
 @WebSession()
 export class SiteVisitsController {
-  constructor(private readonly visits: SiteVisitsService) {}
+  constructor(
+    private readonly visits: SiteVisitsService,
+    private readonly corrections: SiteCorrectionsService,
+  ) {}
+
+  /**
+   * PS-03 (FR-6): read only; the visit's owner (any role) or its visitor. Registered before
+   * `:visitId` so the longer path wins.
+   */
+  @Post(':visitId/corrections/preview')
+  @Access(READ)
+  @HttpCode(200)
+  previewCorrections(
+    @CurrentUser() actor: UserActor,
+    @Param('visitId', uuid) visitId: string,
+  ): Promise<SiteCorrectionPreview> {
+    return this.corrections.preview(actor, visitId);
+  }
 
   @Get()
   @Access(PRO_READ)

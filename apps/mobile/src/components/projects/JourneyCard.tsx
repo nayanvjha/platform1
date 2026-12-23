@@ -5,21 +5,21 @@ import {
   type ProjectAssetKind,
   type ProjectProgress,
 } from '@tatva/contracts';
-import { Icon } from '@tatva/icons/native';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { featureOn, type Features } from '@/lib/features';
 import { spineApi } from '@/lib/project-spine';
-import { color, radius, size, space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { ListRow } from '../Display';
 import { Text } from '../Text';
+import { ProjectStages } from './ProjectStages';
+import { jobHref } from '@/lib/project-routes';
 
 /** SMC-26 words (PROPOSED), the web card's own where the tool is the same. */
 export const JOURNEY_APP = {
   title: 'Your home journey',
   none: 'Nothing yet',
-  has: 'Has something',
   toPlan: 'Convert to plan',
 } as const;
 
@@ -96,7 +96,7 @@ export function JourneyCard({
         return go(p.plan_id && (p.plans === 1 || !owner) ? `/plans/${enc(p.plan_id)}` : '/plans');
       case 'estimates':
       case 'quotations':
-        return p.job_id ? go(`/record/${enc(p.job_id)}`) : undefined;
+        return p.job_id ? go(jobHref(p.job_id)) : undefined;
       case 'approvals':
         return go('/approvals');
     }
@@ -104,33 +104,10 @@ export function JourneyCard({
 
   return (
     <View style={styles.card} testID="journey">
-      <Text variant="title3" accessibilityRole="header">
+      <Text variant="title2" accessibilityRole="header">
         {JOURNEY_APP.title}
       </Text>
-      {rail ? null : (
-        // Prototype 10 (05c): the steps at a glance. A filled mark means the step holds something;
-        // there is still no "current step" and no percentage (SMC-26).
-        <View style={styles.marks} testID="journey-marks">
-          {steps.map((s) => {
-            const has = s.counts.length > 0;
-            return (
-              <View
-                key={s.key}
-                style={styles.markCol}
-                accessible
-                accessibilityLabel={`${s.title}: ${has ? JOURNEY_APP.has : JOURNEY_APP.none}`}
-              >
-                <View style={[styles.mark, has && styles.markOn]}>
-                  {has ? <Icon name="check" size={size.iconSm} color={color.textOnAction} /> : null}
-                </View>
-                <Text variant="caption" tone={has ? 'primary' : 'tertiary'} numberOfLines={1}>
-                  {s.title}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-      )}
+      {rail ? null : <ProjectStages steps={steps} testID="journey-marks" />}
       <View style={rail ? styles.rail : undefined}>
         {steps.map((s) => {
           const first = canEdit ? start(s.key, features) : null;
@@ -180,16 +157,4 @@ const styles = StyleSheet.create({
     borderTopColor: color.borderSubtle,
   },
   column: { flex: 1, minWidth: 0 },
-  marks: { flexDirection: 'row', paddingVertical: space[8] },
-  markCol: { flex: 1, alignItems: 'center', gap: space[8], minWidth: 0 },
-  mark: {
-    width: space[24],
-    height: space[24],
-    borderRadius: radius.round,
-    borderWidth: size.hairline,
-    borderColor: color.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  markOn: { backgroundColor: color.actionPrimary, borderColor: color.actionPrimary },
 });

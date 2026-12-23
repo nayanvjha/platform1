@@ -1,5 +1,12 @@
 import { ROOM_LABEL } from '../rooms';
-import { type Artboard, pageWords } from './artboard';
+import {
+  type Artboard,
+  PAGE_SIZE_LABEL,
+  PAGE_SIZES,
+  pageSizeOf,
+  pageName,
+  type PageSize,
+} from './artboard';
 import { childrenOf, type Scene, type SceneElement, type SceneOp } from './index';
 import { SLOT_HINTS, type SlotHint } from './templates';
 
@@ -46,6 +53,8 @@ export interface TemplateFilter {
   category: TemplateCategory | null;
   room: Room | null;
   style: string | null;
+  /** MB-02: one of the three page shapes. */
+  size?: PageSize | null;
   text: string;
 }
 export const NO_FILTER: TemplateFilter = { category: null, room: null, style: null, text: '' };
@@ -55,7 +64,9 @@ export function filterOptions<T extends TemplateCard>(list: readonly T[]) {
   const styles = new Map(list.flatMap((t) => t.styles.map((s) => [s.slug, s.name] as const)));
   const has = new Set<string>(list.map((t) => t.category));
   const rooms = new Set<string>(list.flatMap((t) => t.room_types));
+  const sizes = new Set(list.map((t) => pageSizeOf(t.page)));
   return {
+    sizes: PAGE_SIZES.filter((s) => sizes.has(s)).map((s) => [s, PAGE_SIZE_LABEL[s]] as const),
     categories: (Object.keys(TEMPLATE_CATEGORY_LABEL) as TemplateCategory[]).filter((c) =>
       has.has(c),
     ),
@@ -74,6 +85,7 @@ export function filterTemplates<T extends TemplateCard>(
     if (f.category && t.category !== f.category) return false;
     if (f.room && !t.room_types.includes(f.room)) return false;
     if (f.style && !t.styles.some((s) => s.slug === f.style)) return false;
+    if (f.size && pageSizeOf(t.page) !== f.size) return false;
     const hay = [
       t.title,
       TEMPLATE_CATEGORY_LABEL[t.category],
@@ -93,7 +105,7 @@ export const roomWords = (t: Pick<TemplateCard, 'room_types' | 'category'>) =>
 
 /** "{name}, {room}, {page size}", the name a screen reader says for a card. */
 export const cardName = (t: TemplateCard) =>
-  [t.title, roomWords(t), t.page ? pageWords(t.page) : null].filter(Boolean).join(', ');
+  [t.title, roomWords(t), t.page ? pageName(t.page) : null].filter(Boolean).join(', ');
 
 /** What it shares with the chosen board, in words, or null. */
 export function matchWords(t: TemplateCard): string | null {
@@ -128,6 +140,14 @@ export function placeWords(
   });
   if (!parts.length) return null;
   return `Places for ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}`;
+}
+
+/** What an empty place waits for: nothing in it, neither locked nor hidden. Text is written, not added. */
+export function emptyPlace(sc: Scene, id: string | undefined): SlotHint | null {
+  const e = id ? sc.get(id) : undefined;
+  if (!e || e.locked || e.hidden || childrenOf(sc, e.id).length) return null;
+  const hint = slotHint(e);
+  return hint === 'text' ? null : hint;
 }
 
 export const hasPlaces = (sc: Scene) => [...sc.values()].some((e) => slotHint(e) !== null);

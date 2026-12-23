@@ -7,6 +7,7 @@
  */
 
 import {
+  AI_SELECTION_COPY,
   workspaceReadingState,
   type AiCapabilityStatus,
   type AiStatus,
@@ -19,6 +20,12 @@ import {
   type WorkspaceSettings,
   type WorkspaceUses,
   type AiRunOutput,
+  jobCaption,
+  AI_FAILURE_COPY,
+  AI_USAGE_COPY,
+  REFERENCE_COPY,
+  limitLine,
+  runFailureLine,
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import * as Haptics from 'expo-haptics';
@@ -36,8 +43,10 @@ import { useAiConsent } from '@/components/ai/useAiConsent';
 import { NotSetUp } from '@/components/NotSetUp';
 import { BottomSheet, Dialog, useToast } from '@/components/Overlays';
 import { useAttachToProject } from '@/components/projects/SaveToProject';
+import { UseInProject } from '@/components/projects/UseInProject';
+import { aiRecordsOn } from '@/lib/ai-selections';
 import { Skeleton } from '@/components/States';
-import { useAiAllowance, useAiStatus } from '@/lib/ai';
+import { useAiAllowance, useAiStatus, useTypicalSeconds } from '@/lib/ai';
 import { useIsOffline } from '@/lib/connection';
 import { featureOn, featureState, useFeatures, type Features } from '@/lib/features';
 import {
@@ -74,11 +83,16 @@ import { IntakeStatus, PhotoIntake, usePhotoIntake } from './PhotoIntake';
 import { WORKSPACE_SAMPLES } from './samples';
 import { ReadingPanel } from './ReadingPanel';
 import { ReferenceSection } from './ReferenceSlots';
+import { BasedOn } from './ReferenceTools';
 import { useRegionEdit } from './RegionEdit';
+import { useObjectEdit } from './ObjectEdit';
+import { useSurfaceEdit } from './SurfaceEdit';
 import { ResultActionRow } from './ResultActions';
-import { ResultsRefine } from './ResultsRefine';
+import { RESULTS_COPY, ResultsRefine } from './ResultsRefine';
 import { proposalCost } from './proposal';
+import { SaveShareSheet, saveShareRows } from './SaveShareSheet';
 import { SendToBoardSheet } from './SendToBoardSheet';
+import { ShopTheLookSheet } from './ShopTheLook';
 import { DesignDetailsSheet } from './DesignDetails';
 import { DesignStatusChip, useDesignStatuses } from './DesignStatusChip';
 import { SettingsPanel, type ImproveFn } from './SettingsPanel';
@@ -598,16 +612,32 @@ export function WorkspaceProjectRoute({ projectId }: { projectId: string | undef
   return <WorkspaceProjectScreen key={projectId} projectId={projectId} />;
 }
 
+/** AI-09: the concept's picture for the shop sheet, with the objects found in it when there are any. */
+function shopPicture(p: WorkspaceProject, outputId: string) {
+  const c = p.runs.flatMap((r) => r.concepts).find((x) => x.output_id === outputId);
+  if (!c?.file_id) return null;
+  const s = p.segments;
+  const found = s?.state === 'ready' && c.version_id && s.version_id === c.version_id;
+  return { outputId, fileId: c.file_id, segments: found ? s.items : [] };
+}
+
 export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const offline = useIsOffline();
   const features = useFeatures();
   const looks = useLooks(featureOn(features, 'mvx_ai_looks'));
   const resultsOn = featureOn(features, 'mvx_ai_results');
+  const referencesOn = featureOn(features, 'mvx_ai_references');
   // AI-08 "Another look": the press is in flight, and whether the last one failed. The ref makes
   // a double tap one press; the key is minted once per confirmed press (its idempotency key).
   const [looking, setLooking] = useState(false);
   const [lookFailed, setLookFailed] = useState(false);
+  // The run the last press started. The failure panel shows only with no picture chosen, and here one
+  // always is, so a run that fails is said beside the button that started it.
+  const [lookRun, setLookRun] = useState<string | null>(null);
   const lookPress = useRef<string | null>(null);
+  // AI-08: the press whose answer was lost, with its picture: trying again sends the same key, so
+  // the server answers the run it already started and nothing is counted twice.
+  const lookLost = useRef<{ versionId: string; press: string } | null>(null);
   // AI-10: the room design allowance for the footer line while `mvx_ai_allowance` is on.
   const allowanceState = useAiAllowance(featureOn(features, 'mvx_ai_allowance'));
   const allowanceLoad = allowanceState.load;
@@ -630,6 +660,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     if (seenRuns.current !== null && seenRuns.current !== runsKey) reloadAllowance();
     seenRuns.current = runsKey;
   }, [runsKey, reloadAllowance]);
+  const allowanceOn = featureOn(features, 'mvx_ai_allowance');
+  const typicalSeconds = useTypicalSeconds(allowanceOn);
   const reading = useReadingControls(ws, features, offline);
   const { roomTypes, styleLoad } = useWorkspaceData();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -644,10 +676,16 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [note, setNote] = useState<string | null>(null);
   const [sharing, setSharing] = useState<RedesignVersion | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  // AI-12: the Save and share sheet.
+  const [saveShareOpen, setSaveShareOpen] = useState(false);
   const toProject = useAttachToProject();
   const [title, setTitle] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
   const [watched, setWatched] = useState<string[]>([]);
+  /** The key of a press whose answer was lost, and the newest run on the screen when it was made. */
+  const lostPress = useRef<{ key: string; seen: string | null } | null>(null);
+  /** The same for "Keep parts", which is a different request. */
+  const lostKeep = useRef<{ key: string; seen: string | null } | null>(null);
   const [openedRunning, setOpenedRunning] = useState<string | null | undefined>(undefined);
   // ARD 10: the sheet's tab (Settings or Chat) and the full version history sheet. RR-5: until the
   // member picks a tab, the sheet opens on Chat once there is a result and chat is on.
@@ -655,6 +693,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   // AIA-5: the concept whose "Design details" sheet is open (its output id), else null.
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
+  // AI-09: the concept whose "Shop the look" sheet is open.
+  const [shopFor, setShopFor] = useState<string | null>(null);
   // 052: what is wrong with one Tatva AI picture, and what was already said about each.
   const [problemFor, setProblemFor] = useState<{ runId: string; outputId: string } | null>(null);
   const [problems, setProblems] = useState<Record<string, AiRunOutput>>({});
@@ -715,6 +755,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     (signal: AbortSignal) => workspaceApi.conceptReport(projectId, detailsFor ?? '', { signal }),
     [projectId, detailsFor],
   );
+  const loadShop = useCallback(
+    (signal: AbortSignal) => workspaceApi.shopTheLook(projectId, shopFor ?? '', { signal }),
+    [projectId, shopFor],
+  );
   // RR-7: the concept's similar real products (the section shows only when there are some).
   const loadSimilar = useCallback(
     (signal: AbortSignal) => workspaceApi.conceptProducts(projectId, detailsFor ?? '', { signal }),
@@ -739,6 +783,30 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     reloadAi: ai.reload,
     onCompare: () => setCompare(true),
     photoTools: photoToolsOn(features),
+  });
+  // AI-06: "Surfaces and light" on the picture shown.
+  const surfaceEdit = useSurfaceEdit({
+    ws,
+    online: !offline && ws.cachedAt === null,
+    withConsent: ai.withConsent,
+    askConsent: ai.askConsent,
+    reloadAi: ai.reload,
+    onCompare: setCompare,
+    styleSlug: styleLoad.items.find((x) => x.id === ws.project?.settings.style_id)?.slug ?? null,
+    editsLeft: allowanceOf('room_edit'),
+  });
+  const lockState = useLocks(projectId, offline || ws.cachedAt !== null || ws.project === null);
+  // AI-05: "Edit one object" on the picture shown.
+  const objectEdit = useObjectEdit({
+    ws,
+    online: !offline && ws.cachedAt === null,
+    withConsent: ai.withConsent,
+    askConsent: ai.askConsent,
+    reloadAi: ai.reload,
+    onCompare: setCompare,
+    editsLeft: allowanceOf('room_edit'),
+    locks: lockState.locks,
+    onMore: (v) => edit.start(v),
   });
   // RR-5: the chat's state lives here, so the thread sits in the sheet and the composer in its
   // pinned footer (visible at peek height).
@@ -774,7 +842,6 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     offline || ws.cachedAt !== null,
   );
   // T2 lock elements: the saved locks, and the version whose "Keep parts" sheet is open.
-  const lockState = useLocks(projectId, offline || ws.cachedAt !== null || ws.project === null);
   const [keepFor, setKeepFor] = useState<string | null>(null);
 
   const p = ws.project;
@@ -869,7 +936,12 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       photoFlow,
       flowStep,
     );
-    const r = await ws.generate(body, uuidV4());
+    // A press whose answer was lost keeps its key, so pressing again gets the same run and never pays
+    // for a second one; once a newer run is on the screen, a press is a new press.
+    const seen = newest?.run_id ?? null;
+    const key = lostPress.current?.seen === seen ? lostPress.current.key : uuidV4();
+    const r = await ws.generate(body, key);
+    lostPress.current = !r.ok && (r.status === 0 || r.status >= 500) ? { key, seen } : null;
     setSending(false);
     if (r.ok) {
       if (body.photo_pass) setFirstPassRun(r.data.run_id);
@@ -894,6 +966,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const sel = resolveSelection(p, ws.selected);
   const sharingOn = featureState(features, 'sharing') === 'on';
   const exportsOn = featureState(features, 'design_exports') === 'on';
+  const shopOn = featureState(features, 'mvx_ai_shop_look') === 'on';
+  const recordsOn = aiRecordsOn(features);
+  const saveShareOn = featureState(features, 'mvx_ai_save_share') === 'on';
   const conceptSelected = sel.kind === 'concept' ? sel : null;
   const shownVersion = sel.kind === 'version' ? sel.version : null;
   // AHS-P08.5: the photo tools on the phone (only while `ahs_photo_tools` is on): Continue from
@@ -928,6 +1003,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   // The chat's own question to mark a part works on the picture on screen, a concept included.
   const markTarget = continueBase ?? editTarget;
   const editPieces = edit.pieces(p);
+  const objectsOn = featureOn(features, 'mvx_ai_object_edit') && p.edits_state !== 'off';
+  const surfacesOn = featureOn(features, 'mvx_ai_surfaces') && p.edits_state !== 'off';
+  // One of the two focused editors at a time; both fill the same places of the screen.
+  const surfacesOpen = surfaceEdit.pieces(p);
+  const surfacePieces = surfacesOpen.open ? surfacesOpen : objectEdit.pieces(p);
   // ARD 10: the Chat tab, only while `chat_state` is on or not set up (absent or off: no tab).
   const chatShown = p.chat_state === 'on' || p.chat_state === 'not_set_up';
   // RR-5: chat first once there is a result (only while chat is on; otherwise Settings first).
@@ -965,8 +1045,17 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       ? (p.versions.find((v) => v.id === shownVersion.source_version_id) ?? null)
       : null;
 
+  const plainFailure = newest?.copied_reference
+    ? REFERENCE_COPY.notCopied
+    : allowanceOn && newest
+      ? runFailureLine(newest)
+      : null;
   const failedPanel =
-    newest && lastFailed && ws.selected === null ? (
+    newest && lastFailed && ws.selected === null && plainFailure ? (
+      <View style={st.panel} accessibilityRole="alert" testID="ws-failure">
+        <WsText variant="body">{plainFailure}</WsText>
+      </View>
+    ) : newest && lastFailed && ws.selected === null ? (
       <View style={st.panel} accessibilityRole="alert" testID="ws-failure">
         <WsText variant="body">{t('ws.state.failure_concepts')}</WsText>
         {newest.use_returned ? (
@@ -984,6 +1073,14 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const overlay = active ? (
     <StageIndicator
       run={active}
+      {...(allowanceOn
+        ? {
+            progress: {
+              typicalSeconds,
+              onCancel: () => ws.cancelGeneration(active.run_id).then((r) => r.ok),
+            },
+          }
+        : {})}
       note={openedRunning === active.run_id ? t('ws.state.reopened_running') : null}
     />
   ) : failedPanel ? (
@@ -1074,7 +1171,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       regenerate: true,
       budgetBand: room.bandForRequest,
     });
-    const r = await ws.generateKeeping(body, uuidV4());
+    const seen = newest?.run_id ?? null;
+    const key = lostKeep.current?.seen === seen ? lostKeep.current.key : uuidV4();
+    const r = await ws.generateKeeping(body, key);
+    lostKeep.current = !r.ok && (r.status === 0 || r.status >= 500) ? { key, seen } : null;
     setSending(false);
     if (r.ok) {
       setCompare(false);
@@ -1152,7 +1252,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           notSetUp: p.edits_state === 'not_set_up',
           onEdit: () => {
             setCompare(false);
-            edit.start(editTarget);
+            if (objectsOn && editTarget.made_with_ai) objectEdit.start(editTarget);
+            else edit.start(editTarget);
           },
         }
       : undefined;
@@ -1160,27 +1261,44 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const variationsOn = resultsOn && featureState(features, 'redesign_variations') === 'on';
   const lookVersion = variationsOn && sel.image?.ai ? targetVersion : null;
   // AI-08: one chat box on the result screen (the sheet's composer); "Another look" asks first.
+  const lookEnded =
+    newest && lastFailed && newest.run_id === lookRun
+      ? [
+          plainFailure ?? runErrorLine(newest),
+          !plainFailure && newest.use_returned ? t('ws.state.failure_returned') : null,
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : null;
   const inlineRefine =
     resultsOn && sel.image?.ai && lookVersion ? (
       <ResultsRefine
         anotherLook={{
           busy: looking,
-          failed: lookFailed,
+          failed: lookFailed ? RESULTS_COPY.anotherLookFailed : lookEnded,
           disabled: readOnly || looking || active !== null,
           cost: proposalCost('generate', roomAllowance, p.uses.remaining ?? null),
           onPress: () =>
             ai.withConsent(() => {
               // One press at a time, whatever the taps: the ref is set before any await.
               if (lookPress.current !== null) return;
-              const press = uuidV4();
+              const press =
+                lookLost.current?.versionId === lookVersion.id ? lookLost.current.press : uuidV4();
               lookPress.current = press;
               setLooking(true);
               setLookFailed(false);
+              setLookRun(null);
               void workspaceApi.variations(p.id, lookVersion.id, press).then((r) => {
                 lookPress.current = null;
+                lookLost.current =
+                  !r.ok && (r.status === 0 || r.status >= 500)
+                    ? { versionId: lookVersion.id, press }
+                    : null;
                 setLooking(false);
-                if (r.ok) ws.reload();
-                else setLookFailed(true);
+                if (r.ok) {
+                  setLookRun(r.data.run_id);
+                  ws.reload();
+                } else setLookFailed(true);
               });
             }),
         }}
@@ -1192,7 +1310,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       ? proposalCost('edit', allowanceOf('room_edit'), p.edit_uses.remaining ?? null)
       : proposalCost('generate', roomAllowance, p.uses.remaining ?? null);
   const resultRow = (controls: { openFull: () => void }) =>
-    editPieces.open ? null : (
+    editPieces.open || surfacePieces.open ? null : (
       <>
         <ResultActionRow
           actions={actions}
@@ -1201,6 +1319,18 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           saving={keeping}
           moreLike={{ disabled: gen.disabled, line: gen.line }}
           edit={editEntry}
+          surfaces={
+            surfacesOn && continueBase && sel.image?.ai
+              ? {
+                  disabled: readOnly || review === 'held',
+                  onOpen: () => {
+                    setCompare(false);
+                    surfaceEdit.start(continueBase);
+                    controls.openFull();
+                  },
+                }
+              : undefined
+          }
           onSave={() => {
             if (target?.outputId) void keep(target.outputId);
           }}
@@ -1242,8 +1372,19 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           onDetails={
             sel.image?.ai && target?.outputId ? () => setDetailsFor(target.outputId) : undefined
           }
+          useInProject={
+            recordsOn && targetVersion?.made_with_ai && review !== 'held' ? (
+              <UseInProject
+                key={targetVersion.id}
+                versionId={targetVersion.id}
+                disabledReason={
+                  readOnly ? AI_SELECTION_COPY.offline : review ? AI_SELECTION_COPY.checking : null
+                }
+              />
+            ) : undefined
+          }
           project={
-            targetVersion
+            targetVersion && !recordsOn
               ? {
                   note: toProject.note,
                   onAdd: () =>
@@ -1256,12 +1397,31 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                 }
               : undefined
           }
+          findPros={
+            targetVersion?.made_with_ai && featureOn(features, 'mvx_look_search')
+              ? () =>
+                  router.push({
+                    pathname: '/discover/look',
+                    params: { concept: targetVersion.id, picture: targetVersion.file_id },
+                  })
+              : undefined
+          }
           problem={
             sel.image?.ai && target?.outputId && targetRun
               ? {
                   sent: target.outputId in problems,
                   onOpen: () => setProblemFor({ runId: targetRun, outputId: target.outputId! }),
                 }
+              : undefined
+          }
+          shop={
+            shopOn && sel.image?.ai && target?.outputId
+              ? { onOpen: () => setShopFor(target.outputId) }
+              : undefined
+          }
+          saveShare={
+            saveShareOn && sel.image?.ai && target?.outputId
+              ? { onOpen: () => setSaveShareOpen(true) }
               : undefined
           }
           board={
@@ -1327,14 +1487,15 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     sel.image?.ai && p.source_file_id ? (
       <WsButton
         testID="ws-compare"
-        label={
+        label={compare ? t('ws.compare.close') : t('ws.canvas.compare')}
+        accessibilityLabel={
           compare
             ? t('ws.compare.close')
             : parentVersion
               ? t('ws.edit.compare_previous')
               : t('ws.canvas.compare_original')
         }
-        variant="secondary"
+        variant="tertiary"
         small
         onPress={() => setCompare((v) => !v)}
       />
@@ -1366,10 +1527,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           />
         }
         canvas={
-          editPieces.open ? (
+          editPieces.open || surfacePieces.canvas ? (
             <>
               <HoldPageStill />
-              {editPieces.canvas}
+              {surfacePieces.canvas ?? editPieces.canvas}
             </>
           ) : (
             <DesignCanvas
@@ -1380,7 +1541,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               photo={
                 photoTools ? { beforeIsOriginal: !parentVersion, onSwipe: swipeIdea } : undefined
               }
-              overlay={editPieces.overlay ?? overlay}
+              overlay={surfacePieces.overlay ?? editPieces.overlay ?? overlay}
               empty={
                 <WsText variant="small" tone="secondary">
                   {t('ws.canvas.empty_body')}
@@ -1424,23 +1585,26 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           <>
             {/* RR-4: the version thumbnails sit below the result row; Change one part and All
                 versions moved into the row's More. */}
-            <VersionList
-              versions={p.versions}
-              runs={p.runs}
-              currentId={p.current_version_id}
-              selectedId={chatVersionId}
-              nameOf={nameOf}
-              photoTools={photoTools}
-              use={{ disabled: readOnly, run: ws.restore }}
-              onView={(v) => {
-                setCompare(false);
-                ws.select(
-                  v.kind === 'original'
-                    ? { kind: 'original' }
-                    : { kind: 'version', versionId: v.id },
-                );
-              }}
-            />
+            {/* While a picture is being edited it stays the picture shown: no other is picked. */}
+            {editPieces.open || surfacePieces.open ? null : (
+              <VersionList
+                versions={p.versions}
+                runs={p.runs}
+                currentId={p.current_version_id}
+                selectedId={chatVersionId}
+                nameOf={nameOf}
+                photoTools={photoTools}
+                use={{ disabled: readOnly, run: ws.restore }}
+                onView={(v) => {
+                  setCompare(false);
+                  ws.select(
+                    v.kind === 'original'
+                      ? { kind: 'original' }
+                      : { kind: 'version', versionId: v.id },
+                  );
+                }}
+              />
+            )}
             {readOnly ? <WsNote title={t('ws.state.offline')} testID="ws-offline" /> : null}
             {ws.refresh === 'stopped' || ws.refresh === 'stalled' ? (
               <WsNote
@@ -1458,8 +1622,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             ) : null}
             {paused && !active ? (
               <WsNote
-                title={t('ws.state.paused')}
-                body={t('ws.state.paused_body')}
+                title={allowanceOn ? AI_FAILURE_COPY.paused : t('ws.state.paused')}
+                {...(allowanceOn ? {} : { body: t('ws.state.paused_body') })}
                 testID="ws-paused"
               />
             ) : null}
@@ -1467,11 +1631,25 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               <WsNote
                 testID="ws-limit"
                 title={
-                  limitAt
-                    ? t('ws.state.limit', { date: shortDate(limitAt) })
-                    : t('ws.err.ai_limit_reached_no_date')
+                  limitAt && allowanceOn && roomAllowance
+                    ? limitLine(roomAllowance, shortDate(limitAt))
+                    : limitAt
+                      ? t('ws.state.limit', { date: shortDate(limitAt) })
+                      : t('ws.err.ai_limit_reached_no_date')
                 }
                 body={t('ws.state.limit_body')}
+                {...(allowanceOn
+                  ? {
+                      action: (
+                        <WsButton
+                          label={AI_USAGE_COPY.savedDesigns}
+                          variant="secondary"
+                          small
+                          onPress={() => router.push('/ai/history')}
+                        />
+                      ),
+                    }
+                  : {})}
               />
             ) : null}
             {refusal?.kind === 'run_in_progress' ? (
@@ -1489,7 +1667,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           </>
         }
         settings={({ openFull, rest }) =>
-          editPieces.open ? (
+          surfacePieces.open ? (
+            surfacePieces.settings(openFull)
+          ) : editPieces.open ? (
             editPieces.settings(openFull)
           ) : (
             <>
@@ -1616,6 +1796,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   ) : null}
                   {conceptSelected ? (
                     <>
+                      {jobCaption(conceptSelected.run.job) ? (
+                        <WsText variant="small" tone="secondary" testID="ws-job-caption">
+                          {jobCaption(conceptSelected.run.job)}
+                        </WsText>
+                      ) : null}
                       <DesignStatusChip status={statuses.get(conceptSelected.concept.output_id)} />
                       <DesignChanges
                         outputId={conceptSelected.outputId}
@@ -1624,6 +1809,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                         load={loadChanges}
                       />
                       <ConceptWhy concept={conceptSelected.concept} run={conceptSelected.run} />
+                      {referencesOn ? <BasedOn project={p} run={conceptSelected.run} /> : null}
                     </>
                   ) : null}
                   {readingRefused ? readingPanel : null}
@@ -1688,6 +1874,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                           addReference={ws.addReference}
                           patchReference={ws.patchReference}
                           removeReference={ws.removeReference}
+                          references07={referencesOn}
                         />
                       ) : undefined
                     }
@@ -1717,8 +1904,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           )
         }
         generate={({ openFull, rest }) =>
-          editPieces.open ? (
-            editPieces.footer
+          surfacePieces.open ? (
+            surfacePieces.footer
+          ) : editPieces.open ? (
+            editPieces.footer(openFull)
           ) : chatFooter ? (
             <ChatComposer
               chat={chat}
@@ -1751,8 +1940,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             />
           )
         }
-        footerAvoidsKeyboard={chatFooter && !editPieces.open}
-        sheetFollowsEnd={chatFooter}
+        footerAvoidsKeyboard={chatFooter && !editPieces.open && !surfacePieces.open}
+        sheetFollowsEnd={chatFooter && !surfacePieces.open}
       />
       {sharingOn ? (
         <RedesignShareSheet
@@ -1760,6 +1949,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           projectTitle={p.title}
           version={sharing}
           onClose={() => setSharing(null)}
+          shortLinks={saveShareOn}
         />
       ) : null}
       {toProject.sheet}
@@ -1784,6 +1974,87 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               onPress: () => router.push({ pathname: '/boards/[id]', params: { id: b.id } }),
             });
           }}
+        />
+      ) : null}
+      {shopFor ? (
+        <ShopTheLookSheet
+          key={shopFor}
+          load={loadShop}
+          cacheKey={`shop:${projectId}:${shopFor}`}
+          picture={shopPicture(p, shopFor)}
+          onClose={() => setShopFor(null)}
+          onOpenProduct={(id) => {
+            // Close the sheet first so the product page never opens under a modal.
+            setShopFor(null);
+            router.push({ pathname: '/products/[id]', params: { id } });
+          }}
+        />
+      ) : null}
+      {saveShareOpen && target?.outputId ? (
+        <SaveShareSheet
+          rows={saveShareRows({
+            saved: actions.save === 'saved',
+            onKeep: actions.save === 'save' ? () => void keep(target.outputId!) : null,
+            onProject: targetVersion
+              ? () => {
+                  setSaveShareOpen(false);
+                  toProject.open({
+                    kind: 'redesign_version',
+                    redesign_version_id: targetVersion.id,
+                    title: `${p.title}, ${nameOf(targetVersion)}`.slice(0, 120),
+                  });
+                }
+              : null,
+            onShare:
+              actions.share && targetVersion
+                ? () => {
+                    setSaveShareOpen(false);
+                    setSharing(targetVersion);
+                  }
+                : null,
+            onDownload:
+              actions.download && targetVersion
+                ? () => {
+                    setSaveShareOpen(false);
+                    setExporting(targetVersion.id);
+                  }
+                : null,
+            onMoodboard: () => {
+              setSaveShareOpen(false);
+              makeMoodboard(target.outputId!);
+            },
+            onAsk:
+              targetVersion && featureOn(features, 'mvx_look_search')
+                ? () => {
+                    setSaveShareOpen(false);
+                    router.push({
+                      pathname: '/discover/look',
+                      params: { concept: targetVersion.id },
+                    });
+                  }
+                : null,
+            checking: review !== undefined,
+            readOnly,
+          })}
+          project={
+            recordsOn && targetVersion ? (
+              <UseInProject
+                key={targetVersion.id}
+                versionId={targetVersion.id}
+                asConcept
+                disabledReason={
+                  readOnly
+                    ? AI_SELECTION_COPY.offline
+                    : review !== undefined
+                      ? AI_SELECTION_COPY.checking
+                      : null
+                }
+              />
+            ) : undefined
+          }
+          checking={review === 'checking'}
+          pictureDate={targetVersion?.created_at ?? null}
+          onClose={() => setSaveShareOpen(false)}
         />
       ) : null}
       {detailsFor ? (
@@ -1864,6 +2135,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           restore={ws.restore}
           branch={ws.branch}
           rename={ws.rename}
+          {...(resultsOn ? { results: { runs: p.runs, keep: ws.keep } } : {})}
         />
       </BottomSheet>
       {keepFor ? (
@@ -1915,9 +2187,12 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
       const cpt = outputId ? made.find((x) => x.output_id === outputId) : made[0];
       if (cpt?.file_id) {
         const n = run.concepts.indexOf(cpt) + 1;
-        const label = cpt.concept_label
+        const named = cpt.concept_label
           ? t('ws.concepts.item_named', { n, name: cpt.concept_label })
           : t('ws.concepts.item', { n });
+        // AI-04: the result says which job made it.
+        const caption = jobCaption(run.job);
+        const label = caption ? `${named}, ${caption}` : named;
         return {
           kind: 'concept',
           image: { fileId: cpt.file_id, label: `${label}. ${t('ws.canvas.ai_mark')}`, ai: true },

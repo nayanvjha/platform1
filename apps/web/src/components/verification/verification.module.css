@@ -29,6 +29,7 @@
 .tag {
   display: inline-flex;
   align-items: center;
+  gap: var(--tv-space-4);
   min-height: var(--tv-tag-height);
   padding: 0 var(--tv-tag-padding-x);
   border-radius: var(--tv-radius-ctl);
@@ -98,10 +99,12 @@
   min-width: 0;
   align-content: start;
   grid-template-columns: minmax(0, 1fr);
-  padding: var(--tv-space-16);
-  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
-  border-radius: var(--tv-radius-tile);
-  background: var(--tv-surface-card);
+  padding: var(--tv-space-12) 0 var(--tv-space-8);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-strong);
+}
+.region > :is(h2, h3),
+.region > .full > h2 {
+  font-family: var(--tv-font-family-display);
 }
 .fact {
   display: grid;
@@ -618,4 +621,10 @@
   .narrowOnly {
     display: block;
   }
+}
+
+/* HZ-03: a claim's own evidence photo, inside its row. */
+.claimPhoto {
+  max-width: 100%;
+  height: auto;
 }

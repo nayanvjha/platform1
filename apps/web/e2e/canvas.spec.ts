@@ -82,7 +82,7 @@ test('list, new canvas, draw with keys and the rail, undo, shortcuts, menu, save
   await shot(page, 'shortcuts');
   await page.getByRole('button', { name: 'Close' }).click();
   await stage.click({ position: { x: 700, y: 500 }, button: 'right' });
-  await expect(page.getByRole('menu', { name: 'Canvas menu' })).toBeVisible();
+  await expect(page.getByRole('menu', { name: 'Moodboard menu' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: /Edit in Studio|Animate/ })).toHaveCount(0);
 });
 

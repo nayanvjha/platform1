@@ -1,4 +1,10 @@
-import { normaliseSearchText, type CategoryRef } from '@tatva/contracts';
+import {
+  DIRECTORY_BUDGET_LABEL,
+  type DirectoryFilterKey,
+  DIRECTORY_LANGUAGE_LABEL,
+  normaliseSearchText,
+  type CategoryRef,
+} from '@tatva/contracts';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -20,10 +26,16 @@ import { SearchField } from '@/components/SearchField';
 import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { track } from '@/lib/analytics';
+import { useAuth } from '@/lib/auth';
+import { ideasApi } from '@/lib/ideas';
 import { formatTime } from '@/lib/dates';
 import {
+  directoryExtras,
   fieldState,
+  FILTER_WORDS,
   filterGroups,
+  takeHandedFilters,
+  withoutFilter,
   NO_FILTERS,
   SEARCH_MAX,
   useListedTrades,
@@ -72,7 +84,28 @@ export default function ResultsScreen() {
   const localities = useLocalities();
   const [text, setText] = useState('');
   const [submitted, setSubmitted] = useState<string | null>(null);
-  const [filters, setFilters] = useState<Filters>(() => filtersFrom(params));
+  const signedIn = useAuth().state.kind === 'signed_in';
+  const [filters, setFilters] = useState<Filters>(
+    () => (params.run === '1' ? takeHandedFilters() : null) ?? filtersFrom(params),
+  );
+  // Style names for the chips, read only once a style filter is in use.
+  const [styleNames, setStyleNames] = useState<Record<string, string>>({});
+  const styled = (filters.styleIds?.length ?? 0) > 0;
+  useEffect(() => {
+    if (!styled) return;
+    let live = true;
+    void (async () => {
+      try {
+        const r = await ideasApi.styles();
+        if (live) setStyleNames(Object.fromEntries(r.data.map((s) => [s.id, s.name])));
+      } catch {
+        // The chip then says "Style".
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [styled]);
   // `run=1`: the H-30 filter sheet already chose, so the list runs at once (D-NG-01).
   const [ran, setRan] = useState(params.run === '1');
   const [sheet, setSheet] = useState<'filters' | 'ordering' | null>(null);
@@ -163,6 +196,51 @@ export default function ResultsScreen() {
       label: RESULTS.years(filters.minYears),
       remove: () => changeFilters({ ...filters, minYears: null }),
     });
+  // HZ-06 directory v2 filters, each removable on its own.
+  if (filters.budgetBand)
+    chips.push({
+      key: 'budget',
+      label: DIRECTORY_BUDGET_LABEL[filters.budgetBand],
+      remove: () => changeFilters({ ...filters, budgetBand: null }),
+    });
+  for (const l of filters.languages ?? [])
+    chips.push({
+      key: `lang-${l}`,
+      label: DIRECTORY_LANGUAGE_LABEL[l],
+      remove: () =>
+        changeFilters({ ...filters, languages: (filters.languages ?? []).filter((x) => x !== l) }),
+    });
+  if (filters.respondsWithin)
+    chips.push({
+      key: 'replies',
+      label: `Replies within ${filters.respondsWithin} hours`,
+      remove: () => changeFilters({ ...filters, respondsWithin: null }),
+    });
+  if (filters.pincode)
+    chips.push({
+      key: 'pincode',
+      label: `Pincode ${filters.pincode}`,
+      remove: () => changeFilters({ ...filters, pincode: null }),
+    });
+  for (const id of filters.styleIds ?? [])
+    chips.push({
+      key: `style-${id}`,
+      label: styleNames[id] ?? 'Style',
+      remove: () =>
+        changeFilters({ ...filters, styleIds: (filters.styleIds ?? []).filter((x) => x !== id) }),
+    });
+  if (filters.minRating)
+    chips.push({
+      key: 'rating',
+      label: `Rated ${filters.minRating} or more`,
+      remove: () => changeFilters({ ...filters, minRating: null, includeNew: false }),
+    });
+  if (filters.matchSaved)
+    chips.push({
+      key: 'saved',
+      label: 'Matching my saved ideas',
+      remove: () => changeFilters({ ...filters, matchSaved: false }),
+    });
 
   const caption =
     field.note === 'short'
@@ -226,6 +304,16 @@ export default function ResultsScreen() {
       ) : (
         <View style={styles.zero}>
           <Text variant="body">{RESULTS.noFilters}</Text>
+          {(directoryExtras(meta)?.relax ?? []).map(
+            (x: { filter: DirectoryFilterKey; count: number }) => (
+              <Button
+                key={x.filter}
+                label={`Remove ${FILTER_WORDS[x.filter]} to see ${x.count} more`}
+                variant="secondary"
+                onPress={() => run(withoutFilter(filters, x.filter), submitted)}
+              />
+            ),
+          )}
           <RelatedTrades trades={related} onPick={pickTrade} />
           {filters.localityIds.length > 0 && all && all.count > 0 ? (
             <Button
@@ -259,6 +347,7 @@ export default function ResultsScreen() {
           />
         ) : null}
         <CardList
+          shortlist={signedIn}
           items={items}
           more={r.more}
           hasMore={!!r.nextCursor}
@@ -346,6 +435,8 @@ export default function ResultsScreen() {
         </View>
       </ScrollView>
       <FilterSheet
+        signedIn={signedIn}
+        ratingFilter={directoryExtras(meta)?.rating_filter}
         visible={sheet === 'filters'}
         onClose={() => setSheet(null)}
         trades={trades.value ?? []}

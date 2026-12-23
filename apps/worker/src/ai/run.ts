@@ -16,6 +16,8 @@ import {
   RoomFindingDetails,
   RoomReadingV3,
   deriveRoomFindings,
+  isSampleRoomPhoto,
+  runUses,
   type PlanPictureChecks,
 } from '@tatva/contracts';
 import {
@@ -49,6 +51,7 @@ import {
 import { FitRefusal, fitImageRequest } from './fit-request';
 import { JSON_ONLY, malformedReason, runWorkspaceGeneration } from './workspace-generate';
 import { resolveMemberReferences, runReferenceAnalysis } from './reference-analysis';
+import { runSurfaceEdit } from './surface-edit';
 import { runRoomEdit, runRoomSegment } from './workspace-edit';
 import { isPlanPicture, pictureChecks, pictureInstructionFor, pictureSource } from './plan-picture';
 import { tryPictureDrift } from './picture-drift';
@@ -224,6 +227,17 @@ export const SETUP_REFUSALS: ReadonlySet<string> = new Set([
   'provider_403',
 ]);
 
+/**
+ * Why a call was refused, as a code safe to log: one of the setup refusals, or the provider's status
+ * number. Any other message is left out, since it may carry words that are not ours.
+ */
+export function refusalCode(err: unknown): string | null {
+  return err instanceof AiProviderError &&
+    (SETUP_REFUSALS.has(err.message) || /^provider_\d{3}$/.test(err.message))
+    ? err.message
+    : null;
+}
+
 export function mapError(err: unknown): RunFailure {
   if (err instanceof RunFailure) return err;
   if (err instanceof AiProviderError) {
@@ -306,6 +320,16 @@ export function toResolved(r: FileRow): ResolvedImage {
  * ARD 03C (D-ARD-12): statuses that give the use back when nothing was stored. A time-out ends
  * `failed` with `TIMED_OUT`, so it is covered.
  */
+/** The runs that make a picture, and so have a per-picture ceiling (as the API's own list). */
+const IMAGE_RUNS: ReadonlySet<AiCapability> = new Set([
+  'room_redesign',
+  'moodboard',
+  'image_generate',
+  'image_outpaint',
+  'image_enhance',
+  'room_edit',
+]);
+
 export const USE_RETURN_STATUSES: ReadonlySet<string> = new Set([
   'failed',
   'blocked_policy',
@@ -333,6 +357,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
   >`SELECT value FROM settings WHERE key = 'ai.fx.inr_per_usd'`;
   setInrPerUsd(jsonValue<{ inr_per_usd?: number }>(fx?.value)?.inr_per_usd);
   const params = jsonValue<Record<string, unknown>>(run.params) ?? {};
+  // AI-06: a surface edit counts one use for each change, and gives back as many.
+  const uses = runUses(cap, params);
   const inputIds = parseUuidArray(run.input_file_ids);
   const refIds = run.reference_file_ids ? parseUuidArray(run.reference_file_ids) : [];
   const firstStart = run.started_at === null || run.started_at === undefined;
@@ -382,7 +408,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       const giveBack = wasActive && nothingMade && !alreadyReturned && !!prev?.started_at;
       if (giveBack) {
         await tx`
-          UPDATE ai_usage SET count = greatest(count - 1, 0)
+          UPDATE ai_usage SET count = greatest(count - ${uses}::int, 0)
            WHERE user_id = ${run.user_id} AND capability = ${cap}::ai_capability
              AND period_start = ${usagePeriodStart(new Date(prev.started_at!), returnPeriodDays)}::date`;
       }
@@ -478,7 +504,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     step: string,
     at: number,
     outcome: string,
-    extra: { provider?: string; detail?: Record<string, unknown> } = {},
+    extra: { provider?: string; detail?: Record<string, unknown>; reason?: string | null } = {},
   ) => {
     const latency = Math.max(0, Date.now() - at);
     // ARD 13 (D-ARD-20): the request id rides in `detail.request_id`; no new column.
@@ -501,6 +527,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         provider: extra.provider,
         stage: step,
         outcome,
+        // A code from `refusalCode` only.
+        ...(extra.reason ? { reason: extra.reason } : {}),
         latency_ms: latency,
         request_id: deps.requestId,
       }),
@@ -544,8 +572,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     if (firstStart) {
       await tx`
         INSERT INTO ai_usage (user_id, capability, period_start, count)
-        VALUES (${run.user_id}, ${cap}::ai_capability, ${usagePeriodStart(new Date(), periodDays)}::date, 1)
-        ON CONFLICT (user_id, capability, period_start) DO UPDATE SET count = ai_usage.count + 1`;
+        VALUES (${run.user_id}, ${cap}::ai_capability, ${usagePeriodStart(new Date(), periodDays)}::date, ${uses}::int)
+        ON CONFLICT (user_id, capability, period_start) DO UPDATE SET count = ai_usage.count + ${uses}::int`;
     }
     return 'started' as const;
   });
@@ -600,7 +628,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     } catch {
       return await (engineCtx?.finish ?? finish)({ status: 'failed', error_code: 'NO_ADAPTER' });
     }
-    const deadline = started + (timeouts[cap] ?? DEFAULT_TIMEOUT_MS[cap]);
+    const deadline = started + (timeouts[cap] ?? DEFAULT_TIMEOUT_MS[cap]) * uses;
     const callTimeout = () => Math.max(1, Math.min(PER_CALL_TIMEOUT_MS, deadline - Date.now()));
 
     const [prompt] = await sql<{ system: string; template: string; schema: unknown }[]>`
@@ -728,6 +756,30 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     const modelFor = (p: AiProvider) =>
       p === route.fallback ? (route.fallbackModelId ?? route.modelId) : route.modelId;
 
+    const tooDear = async (p: AiProvider): Promise<boolean> => {
+      if (!IMAGE_RUNS.has(cap)) return false;
+      const ceiling = await aiSettings.runCeiling(sql);
+      if (ceiling === undefined) return false;
+      const one = {
+        capability: cap,
+        model_id: modelFor(p),
+        prompt_version: 'estimate',
+        instruction: typeof params.instruction === 'string' ? params.instruction : '',
+        images: [...inputIds, ...refIds].map((file_id, i) => ({
+          file_id,
+          role: i === 0 ? 'room' : 'reference_layout',
+        })),
+        concepts: 1,
+      } as unknown as ImageEditRequest;
+      const paise = p.estimate('editImage', one).paise;
+      if (paise <= ceiling) return false;
+      deps.log.warn(
+        redactForLog({ run_id: runId, provider: p.name, estimate_paise: paise, ceiling }),
+        'ai fallback over the run ceiling',
+      );
+      return true;
+    };
+
     /**
      * One adapter call through the retry ladder; the fallback only after the ladder, on 429 and 5xx.
      * `detail` (ARD 03B) is read after each call for the event row: provider, model, notes, seed and
@@ -746,6 +798,9 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       ];
       let last: unknown;
       for (const p of providersInOrder) {
+        // AI-10 (FR-5): the API judged the first provider's price; a dearer stand-in is judged here,
+        // before it is called. Left out, the run ends as the first provider's own failure.
+        if (last !== undefined && (await tooDear(p))) break;
         for (let i = 0; i <= BACKOFF_MS.length; i++) {
           await sql`UPDATE ai_runs SET attempt = least(attempt + 1, 10) WHERE id = ${runId}`;
           const at = Date.now();
@@ -761,6 +816,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
             const malformed = malformedReason(err);
             await event(step, at, err instanceof AiProviderError ? err.kind : mapError(err).code, {
               provider: p.name,
+              reason: refusalCode(err),
               ...(d || err instanceof FitRefusal || malformed
                 ? {
                     detail: {
@@ -827,7 +883,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         mapError: mapAndLog,
         allowTestHooks: deps.allowTestHooks === true,
       };
-      return await (cap === 'room_edit' ? runRoomEdit(ctx) : runRoomSegment(ctx));
+      if (cap === 'room_segment') return await runRoomSegment(ctx);
+      return await (Array.isArray(params.surface_steps) ? runSurfaceEdit(ctx) : runRoomEdit(ctx));
     }
 
     // G-11: room_edit, outpaint, enhance (ai) and text to image (image-engine.ts).
@@ -1107,6 +1164,64 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         return op === 'analyseImage' ? p.analyseImage(signed) : p.generateText(signed);
       });
 
+    /** Ends a run with a checked answer, a room reading with its findings. */
+    const done = async (
+      value: unknown,
+      by: Pick<
+        Parameters<typeof finish>[0],
+        'provider' | 'model' | 'region' | 'tokensIn' | 'tokensOut' | 'cost'
+      >,
+    ) => {
+      // EC-008 (D-EC-0803): a room reading's `details` go to room_findings; the output keeps the
+      // RoomAnalysis shape installed app builds read. ARD 05: a v3 reading also stores `analysis`
+      // (the whole v3) and `analysis_version` 3, and its `details` are derived from v3.
+      const { output, findings, analysis, version } =
+        cap === 'room_analysis'
+          ? splitRoomReading(value)
+          : { output: value, findings: null, analysis: null, version: 2 as const };
+      if (findings) {
+        const storeAt = Date.now();
+        const provenance = {
+          source: 'photos',
+          photo_count: Math.min(Math.max(resolved.length, 1), ROOM_PHOTOS_MAX),
+          calibrated: false,
+          measurements: 'none',
+        };
+        await sql`
+        INSERT INTO room_findings (run_id, details, provenance, analysis, analysis_version)
+        VALUES (${runId}, ${JSON.stringify(findings)}::jsonb, ${JSON.stringify(provenance)}::jsonb,
+                ${analysis ? JSON.stringify(analysis) : null}::jsonb, ${version})
+        ON CONFLICT (run_id) DO UPDATE SET details = EXCLUDED.details,
+               provenance = EXCLUDED.provenance, analysis = EXCLUDED.analysis,
+               analysis_version = EXCLUDED.analysis_version, updated_at = now()`;
+        await event('store', storeAt, 'ok', { detail: { table: 'room_findings', version } });
+      }
+      return await finish({ status: 'done', output, ...by });
+    };
+    // A built-in sample room is read once for each prompt and model, then answered from that reading.
+    const only = cap === 'room_analysis' && resolved.length === 1 && !test ? resolved[0]! : null;
+    const sample = only && isSampleRoomPhoto(only.sha256) ? only.sha256 : null;
+    if (sample) {
+      const [row] = await sql<{ answer: unknown }[]>`
+        SELECT answer FROM sample_room_readings
+         WHERE sha256 = ${sample} AND stage = 'reading' AND prompt_version = ${run.prompt_version}
+           AND provider = ${route.primary.name} AND model_id = ${route.modelId}`;
+      const answer: unknown =
+        typeof row?.answer === 'string' ? JSON.parse(row.answer) : row?.answer;
+      const kept = answer ? validateOutput(answer, schema) : null;
+      if (kept?.ok) {
+        await event('sample_reading', Date.now(), 'ok');
+        return await done(kept.output, {
+          provider: route.primary.name,
+          model: route.modelId,
+          region: route.region,
+          tokensIn: 0,
+          tokensOut: 0,
+          cost: 0,
+        });
+      }
+    }
+
     await progress({ stage: 'generating' });
     // ARD 06 (carried from 05): one retry on a malformed answer with a stricter "JSON only"
     // reminder; the sub-reason is in the provider_text event. The use and the envelope hold are
@@ -1216,33 +1331,16 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         cost,
       });
     }
-    // EC-008 (D-EC-0803): a room reading's `details` go to room_findings; the output keeps the
-    // RoomAnalysis shape installed app builds read. ARD 05: a v3 reading also stores `analysis`
-    // (the whole v3) and `analysis_version` 3, and its `details` are derived from v3.
-    const { output, findings, analysis, version } =
-      cap === 'room_analysis'
-        ? splitRoomReading(verdict.output)
-        : { output: verdict.output, findings: null, analysis: null, version: 2 as const };
-    if (findings) {
-      const storeAt = Date.now();
-      const provenance = {
-        source: 'photos',
-        photo_count: Math.min(Math.max(resolved.length, 1), ROOM_PHOTOS_MAX),
-        calibrated: false,
-        measurements: 'none',
-      };
-      await sql`
-        INSERT INTO room_findings (run_id, details, provenance, analysis, analysis_version)
-        VALUES (${runId}, ${JSON.stringify(findings)}::jsonb, ${JSON.stringify(provenance)}::jsonb,
-                ${analysis ? JSON.stringify(analysis) : null}::jsonb, ${version})
-        ON CONFLICT (run_id) DO UPDATE SET details = EXCLUDED.details,
-               provenance = EXCLUDED.provenance, analysis = EXCLUDED.analysis,
-               analysis_version = EXCLUDED.analysis_version, updated_at = now()`;
-      await event('store', storeAt, 'ok', { detail: { table: 'room_findings', version } });
+    if (sample && provider === route.primary) {
+      const refused = !!(verdict.output as { refusal?: unknown } | null)?.refusal;
+      if (!refused)
+        await sql`
+          INSERT INTO sample_room_readings (sha256, stage, prompt_version, provider, model_id, answer)
+          VALUES (${sample}, 'reading', ${run.prompt_version}, ${route.primary.name}, ${route.modelId},
+                  ${JSON.stringify(verdict.output)}::jsonb)
+          ON CONFLICT DO NOTHING`;
     }
-    return await finish({
-      status: 'done',
-      output,
+    return await done(verdict.output, {
       provider: provider.name,
       model: result.model_id,
       region: result.region,

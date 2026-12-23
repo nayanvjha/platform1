@@ -639,6 +639,7 @@ export function boardToElements(
 }
 
 export * from './artboard';
+export * from './colour-names';
 export * from './crop';
 export * from './crop-edit';
 export * from './interior';
@@ -647,3 +648,6 @@ export * from './template-words';
 export * from './templates';
 export * from './ydoc';
 export * from './board-check';
+export * from './callout';
+export * from './outside';
+export * from './recolour';

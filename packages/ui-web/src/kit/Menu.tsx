@@ -44,7 +44,8 @@ export function MenuSurface({
   });
 
   useLayoutEffect(() => {
-    opener.current = document.activeElement;
+    // Kept from the first run: StrictMode runs this twice, and by then the first item has focus.
+    opener.current ??= document.activeElement;
     const el = ref.current;
     if (!el) return;
     if (anchor?.current) placeUnder(el, anchor.current);

@@ -45,6 +45,7 @@ import {
   singleItem,
   toggleSelection,
   tracedSource,
+  findingsShown,
   validatePlan,
   type WallGeom,
   type VastuGridZone,
@@ -83,7 +84,7 @@ import {
   readingOrder,
   sameItem,
 } from './a11y/order';
-import { len, type Units } from './format';
+import { len, type Units, shownUnits } from './format';
 import {
   type Finger,
   isDoubleTap,
@@ -140,6 +141,8 @@ export interface CanvasProps {
   detected: DetectedWall[] | null;
   /** G-22: running dimensions along every wall (the "Wall lengths" switch). */
   runningDims?: boolean;
+  /** PS-02: canvas lengths name their basis; an unscaled plan shows no figure. */
+  scaleGate?: boolean;
   fitKey: number;
   /** "Undo moves that cut off a room" (on this device). */
   snapBack: boolean;
@@ -390,6 +393,16 @@ interface Move {
   altKey: boolean;
 }
 
+/** Keeps a finger's moves coming to the canvas. A finger already lifted (or a synthetic one) cannot
+ * be captured and throws; the gesture still works without it. */
+function captureFinger(e: RPointerEvent<SVGSVGElement>) {
+  try {
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+  } catch {
+    // Not an active pointer.
+  }
+}
+
 /**
  * The 2D plan canvas. One SVG in three parts (DS-027, D-DS-031): the backdrop (paper and grid),
  * the static layer (plan shapes and labels, memoised) and the active layer (handles, previews,
@@ -615,12 +628,18 @@ export function Canvas2D(props: CanvasProps) {
 
   const endLive = useRef<() => void>(() => {});
 
-  // Escape ends a wall chain or a drag. A drag or a box selection in progress is cancelled
-  // without also clearing the selection (the editor's Escape), so this listens first.
+  // Escape finishes what is in progress (a wall chain, a drag, a measurement, a dimension) and stops
+  // there: this listens first, so the editor's Escape (clear the selection, then back to Select)
+  // is the next press, as the shortcut sheet says. The tool stays, ready for the next wall.
+  const inProgress = useRef(false);
+  useLayoutEffect(() => {
+    inProgress.current =
+      !!(chain ?? dragStart ?? kbCursor ?? marquee) || measure.length > 0 || dimPts.length > 0;
+  }, [chain, dragStart, kbCursor, marquee, measure, dimPts]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (drag.current) {
+        if (drag.current || inProgress.current) {
           drag.current = null;
           e.stopImmediatePropagation();
         }
@@ -752,7 +771,13 @@ export function Canvas2D(props: CanvasProps) {
         // Show where the room will really go.
         setPreview({ x: d.x, y: d.y, walls: d.walls, dx: r.cmd.dx_mm, dy: r.cmd.dy_mm });
       }
-      warnings = liveWarnings(r.next, newFindings(props.findings, validatePlan(r.next)));
+      warnings = liveWarnings(
+        r.next,
+        newFindings(
+          props.findings,
+          findingsShown(r.next, validatePlan(r.next), props.scaleGate === true),
+        ),
+      );
     } catch (err) {
       refused = err instanceof PlanCommandError ? err.message : 'That move cannot be made.';
     }
@@ -942,7 +967,7 @@ export function Canvas2D(props: CanvasProps) {
           ? Math.round(directionDeg({ x: p.x - chain.x, y: p.y - chain.y }) * 10) / 10
           : null;
       props.onHint(
-        `${len(length, units)}${angle !== null ? ` at ${angle} degrees` : ''}${label ? `, ${label}` : ''}. Click to place or type a length, Esc to finish.`,
+        `${len(length, shownUnits(plan, props.scaleGate === true, units))}${angle !== null ? ` at ${angle} degrees` : ''}${label ? `, ${label}` : ''}. Click to place or type a length, Esc to finish.`,
       );
       props.onChain?.({ from: chain, length_mm: length, angle_deg: angle, label });
     }
@@ -1428,9 +1453,10 @@ export function Canvas2D(props: CanvasProps) {
       if (props.snapBack) {
         const cut = liveWarnings(
           r.next,
-          newFindings(props.findings, validatePlan(r.next)).filter(
-            (f) => f.rule_id === 'PL-GEO-04',
-          ),
+          newFindings(
+            props.findings,
+            findingsShown(r.next, validatePlan(r.next), props.scaleGate === true),
+          ).filter((f) => f.rule_id === 'PL-GEO-04'),
         );
         if (cut.length) {
           props.onToast(
@@ -1589,11 +1615,7 @@ export function Canvas2D(props: CanvasProps) {
   const simpleDown = (e: RPointerEvent<SVGSVGElement>) => {
     lastTouchAt.current = e.timeStamp;
     fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
-    try {
-      (e.target as Element).setPointerCapture?.(e.pointerId);
-    } catch {
-      // Not an active pointer (a synthetic event): the gesture still works without capture.
-    }
+    captureFinger(e);
     if (simpleGestureFor(fingers.current.size, undefined) === 'pinch') {
       // A second finger: pinch to zoom and pan; the first finger's tap or pan is dropped.
       dropSimplePress();
@@ -1711,7 +1733,7 @@ export function Canvas2D(props: CanvasProps) {
       return;
     }
     fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
-    (e.target as Element).setPointerCapture?.(e.pointerId);
+    captureFinger(e);
     if (fingers.current.size >= 2) {
       // A second finger: a pinch and pan. Whatever the first finger started is dropped.
       cancelPress();
@@ -2044,10 +2066,13 @@ export function Canvas2D(props: CanvasProps) {
         setKbCursor(next);
         setCursor(next);
         const from = tool === 'wall' ? chain : dragStart;
+        const shown = shownUnits(plan, props.scaleGate === true, units);
         props.announce?.(
-          from
-            ? `${len(dist(from, next), units)} from the last point.`
-            : `Cursor at ${len(next.x, units)} across, ${len(next.y, units)} down.`,
+          shown === 'unscaled'
+            ? 'Cursor moved. This plan is not scaled.'
+            : from
+              ? `${len(dist(from, next), shown)} from the last point.`
+              : `Cursor at ${len(next.x, shown)} across, ${len(next.y, shown)} down.`,
         );
         return;
       }
@@ -2169,7 +2194,11 @@ export function Canvas2D(props: CanvasProps) {
           <>
             <SiteShapes site={plan.site} units={units} fontMm={fontMm} />
             {/* BF-042: the open space the house leaves, on the Site layer only. */}
-            <OpenSpaceShape plan={plan} units={units} fontMm={fontMm} />
+            <OpenSpaceShape
+              plan={plan}
+              units={shownUnits(plan, props.scaleGate === true, units)}
+              fontMm={fontMm}
+            />
           </>
         ) : null}
         <StaticLayer
@@ -2186,6 +2215,7 @@ export function Canvas2D(props: CanvasProps) {
           idPrefix={idPrefix}
           ghost={ghostEl}
           roomLabelSizes={props.roomLabelSizes}
+          scaleGate={props.scaleGate === true}
           crowdedSizes={props.crowdedSizes}
         />
         {props.vastuZones ? (
@@ -2404,13 +2434,15 @@ export function Canvas2D(props: CanvasProps) {
           selectedNotes={selectedNotes}
           roomSizes={props.roomSizes ?? NO_ROOM_SIZES}
           runningDims={props.runningDims === true}
+          scaleGate={props.scaleGate === true}
+          roomLabels={props.roomLabelSizes !== undefined}
         />
         <g aria-hidden="true">
           <ActiveLayer
             plan={plan}
             analysis={analysis}
             tool={tool}
-            units={units}
+            units={shownUnits(plan, props.scaleGate === true, units)}
             selectedWall={single?.kind === 'wall' ? single.id : null}
             draft={draft}
             marquee={marquee}

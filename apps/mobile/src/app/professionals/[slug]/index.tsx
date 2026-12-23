@@ -1,8 +1,14 @@
-import { ProfessionalProfile } from '@tatva/contracts';
+import {
+  ProfessionalPage,
+  ProfessionalProfile,
+  PublicClaims,
+  type PublicReview,
+  type ReviewSummary,
+} from '@tatva/contracts';
 import { istMonth, profilePhotoOf } from '@tatva/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Icon, type IconName } from '@tatva/icons/native';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Image,
   Linking,
@@ -16,14 +22,20 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
+import { RequestConsultation } from '@/components/messaging/RequestConsultation';
+import { ProfileShortlist } from '@/components/projects/ShortlistActions';
 import { ContactBar, type ContactState } from '@/components/discovery/ContactBar';
 import { monogram, PROFILE, repliesIn, firstName as firstOf } from '@/components/discovery/copy';
 import { FactsSheet } from '@/components/discovery/FactsSheet';
 import { useMessageAction } from '@/components/discovery/MessageAction';
 import { OrderingSheet } from '@/components/discovery/OrderingSheet';
 import { ProfessionalExtras } from '@/components/discovery/ProfessionalExtras';
+import { ProfileClaims } from '@/components/discovery/ProfileClaims';
+import { ProfilePageFacts, ReportAndHelp } from '@/components/discovery/ProfilePageFacts';
 import { ProfileReviews } from '@/components/reviews/ProfileReviews';
 import { ProjectCard } from '@/components/discovery/ProjectCard';
+import { ProfileBadges } from '@/components/discovery/TrustBadges';
+import { useProfileBadges } from '@/lib/trust-badges';
 import { VerificationRow } from '@/components/discovery/VerificationRow';
 import { Avatar, SampleTag, Tag, VerifiedBadge } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
@@ -36,6 +48,16 @@ import { Text } from '@/components/Text';
 import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { formatDay, formatTime } from '@/lib/dates';
+import { useFeatures } from '@/lib/features';
+import { REVIEW_COPY } from '@/lib/reviews';
+import {
+  PROFILE_V2,
+  priceBandText,
+  profileClaimsApi,
+  profileClaimsOn,
+  profilePageApi,
+  profileV2On,
+} from '@/lib/profile-page';
 import { discoveryApi, lastOrderingText, peekOf, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
 import { discoverHref } from '@/lib/nav-v3';
@@ -95,6 +117,26 @@ export default function ProfileScreen() {
   );
   const p = read.data;
   const peek = peekOf(slug);
+  // HZ-07: the page v2 when its switch is on and its facts route answers; else the old page.
+  const features = useFeatures();
+  const v2On = profileV2On(features);
+  const pageRead = usePublicRead(
+    v2On && slug ? `profile-page:${slug}` : null,
+    () => profilePageApi(slug, SCREEN),
+    ProfessionalPage,
+  );
+  const v2 = v2On && pageRead.status !== 'not_found';
+  // HZ-03 part 2 seam: "Checked by Tatva" reads its own route; a 404 or a failure leaves it out.
+  const claimsOn = v2 && profileClaimsOn(features);
+  const badges = useProfileBadges(slug);
+  const claimsRead = usePublicRead(
+    claimsOn && slug ? `profile-claims:${slug}` : null,
+    () => profileClaimsApi(slug, SCREEN),
+    PublicClaims,
+  );
+  const facts = v2 ? pageRead.data : null;
+  const [summary, setSummary] = useState<ReviewSummary | null>(null);
+  const onSummary = useCallback((s: ReviewSummary) => setSummary(s), []);
   const [solid, setSolid] = useState(false);
   const [sheet, setSheet] = useState<
     'facts' | 'ordering' | 'areas' | 'switch' | 'add' | 'roles' | null
@@ -157,6 +199,22 @@ export default function ProfileScreen() {
       report: { target_type: 'user', professional_id: p.id },
       block: { professional_id: p.id },
       onDone: retry,
+    });
+  };
+
+  // HZ-05: report one review; a guest signs in first and comes back here.
+  const reportReview = (r: PublicReview) => {
+    if (!p) return;
+    if (!me) {
+      signInFlow.startGated(AFTER.signIn, `/professionals/${p.slug}`);
+      router.push('/sign-in');
+      return;
+    }
+    safety.open({
+      target: { kind: 'review', first, quote: r.body },
+      report: { target_type: 'review', target_id: r.id },
+      promise: null,
+      thanks: REVIEW_COPY.reportThanks,
     });
   };
 
@@ -228,6 +286,69 @@ export default function ProfileScreen() {
       params: { slug: p?.slug ?? slug, projectId: id, from: SCREEN },
     });
   const replies = p ? repliesIn(p.first_reply_median_s) : null;
+  const priceBand = facts ? priceBandText(facts.budget_bands) : null;
+  // FR-2: the count always beside the rating; "New on Tatva" below the minimum (HZ-05).
+  const ratingLine = summary
+    ? summary.rating_avg !== null
+      ? REVIEW_COPY.ratingLine(summary.rating_avg, summary.review_count)
+      : `${REVIEW_COPY.newOnTatva} · ${REVIEW_COPY.count(summary.review_count)}`
+    : null;
+
+  // The projects section; the old page shows it first, the page v2 after the rates (FR-1).
+  const work = p ? (
+    <View style={styles.section}>
+      <Text variant="title2" accessibilityRole="header">
+        {PROFILE.work}
+      </Text>
+      {projects.length === 0 ? (
+        <View style={styles.empty}>
+          <Text variant="body" tone="secondary">
+            {PROFILE.noWork(first)}
+          </Text>
+        </View>
+      ) : projects.length <= 3 ? (
+        projects.map((pr) => (
+          <ProjectCard
+            key={pr.id}
+            project={pr}
+            trade={trade}
+            compact={false}
+            onPress={() => openProject(pr.id)}
+          />
+        ))
+      ) : (
+        <>
+          <ProjectCard
+            project={shown[0]!}
+            trade={trade}
+            compact={false}
+            onPress={() => openProject(shown[0]!.id)}
+          />
+          <View style={styles.grid}>
+            {shown.slice(1).map((pr) => (
+              <View key={pr.id} style={styles.cell}>
+                <ProjectCard
+                  project={pr}
+                  trade={trade}
+                  compact
+                  onPress={() => openProject(pr.id)}
+                />
+              </View>
+            ))}
+          </View>
+          {projects.length > WORK_SHOWN && !allWork ? (
+            <Button
+              label={PROFILE.showAllProjects(projects.length)}
+              accessibilityHint={`${projects.length - WORK_SHOWN} more`}
+              variant="tertiary"
+              fullWidth={false}
+              onPress={() => setAllWork(true)}
+            />
+          ) : null}
+        </>
+      )}
+    </View>
+  ) : null;
 
   return (
     <View style={styles.safe}>
@@ -314,8 +435,20 @@ export default function ProfileScreen() {
                   setSheet('facts');
                 }}
               />
+              <ProfileBadges badges={badges} />
+              {claimsOn ? <ProfileClaims claims={claimsRead.data} /> : null}
               <View style={styles.facts}>
+                {v2 && ratingLine ? (
+                  <Text variant="label" testID="profile-rating">
+                    {ratingLine}
+                  </Text>
+                ) : null}
                 <Text variant="body">{p.categories.map((c) => c.name).join(', ')}</Text>
+                {priceBand ? (
+                  <Text variant="body" testID="profile-price-band">
+                    {priceBand}
+                  </Text>
+                ) : null}
                 {areas.length > 0 ? (
                   <Text variant="body">
                     {PROFILE.worksIn(areas.slice(0, AREAS_SHOWN).join(', '))}
@@ -344,64 +477,19 @@ export default function ProfileScreen() {
                 ) : null}
                 {(offline || read.fromCache) && read.loadedAt ? (
                   <Text variant="caption" tone="tertiary">
-                    {PROFILE.lastUpdated(formatTime(read.loadedAt))}
+                    {v2
+                      ? `${PROFILE_V2.savedCopy} · ${PROFILE.lastUpdated(formatTime(read.loadedAt))}`
+                      : PROFILE.lastUpdated(formatTime(read.loadedAt))}
                   </Text>
                 ) : null}
               </View>
 
-              <View style={styles.section}>
-                <Text variant="title2" accessibilityRole="header">
-                  {PROFILE.work}
-                </Text>
-                {projects.length === 0 ? (
-                  <View style={styles.empty}>
-                    <Text variant="body" tone="secondary">
-                      {PROFILE.noWork(first)}
-                    </Text>
-                  </View>
-                ) : projects.length <= 3 ? (
-                  projects.map((pr) => (
-                    <ProjectCard
-                      key={pr.id}
-                      project={pr}
-                      trade={trade}
-                      compact={false}
-                      onPress={() => openProject(pr.id)}
-                    />
-                  ))
-                ) : (
-                  <>
-                    <ProjectCard
-                      project={shown[0]!}
-                      trade={trade}
-                      compact={false}
-                      onPress={() => openProject(shown[0]!.id)}
-                    />
-                    <View style={styles.grid}>
-                      {shown.slice(1).map((pr) => (
-                        <View key={pr.id} style={styles.cell}>
-                          <ProjectCard
-                            project={pr}
-                            trade={trade}
-                            compact
-                            onPress={() => openProject(pr.id)}
-                          />
-                        </View>
-                      ))}
-                    </View>
-                    {projects.length > WORK_SHOWN && !allWork ? (
-                      <Button
-                        label={PROFILE.showAllProjects(projects.length)}
-                        accessibilityHint={`${projects.length - WORK_SHOWN} more`}
-                        variant="tertiary"
-                        fullWidth={false}
-                        onPress={() => setAllWork(true)}
-                      />
-                    ) : null}
-                  </>
-                )}
-              </View>
+              {!v2 ? work : null}
 
+              <RequestConsultation
+                slug={p.slug}
+                hidden={own || Boolean(p.viewer?.contact_disabled_reason)}
+              />
               {p.bio ? (
                 <View style={styles.section}>
                   <Text variant="title2" accessibilityRole="header">
@@ -433,8 +521,31 @@ export default function ProfileScreen() {
                   </View>
                 </View>
               ) : null}
+              {v2 ? (
+                <ProfilePageFacts
+                  page={facts}
+                  failed={pageRead.status === 'failed'}
+                  onRetry={pageRead.retry}
+                />
+              ) : null}
               <ProfessionalExtras pro={p} />
-              <ProfileReviews slug={p.slug} />
+              <ProfileShortlist
+                professionalId={p.id}
+                own={own}
+                returnTo={`/professionals/${p.slug}`}
+              />
+              {v2 ? work : null}
+              <ProfileReviews
+                slug={p.slug}
+                onSummary={onSummary}
+                onReport={own ? undefined : reportReview}
+              />
+              {v2 ? (
+                <ReportAndHelp
+                  onReport={own ? undefined : openSafety}
+                  onHelp={() => void Linking.openURL(siteUrl('/help')).catch(() => undefined)}
+                />
+              ) : null}
             </>
           )}
         </View>

@@ -22,6 +22,7 @@ import {
   type WorkspaceSettings,
   type WorkspaceUses,
   type WorkspaceBudgetBand,
+  referenceRuleLine,
 } from '@tatva/contracts';
 import { featureState, type Features } from '@/lib/features';
 import { t, type WsKey } from './workspace-copy';
@@ -759,6 +760,8 @@ export function referenceErrorLine(
   r: { code: string; details: Record<string, unknown> },
   max: number,
 ): string {
+  const rule07 = referenceRuleLine(r);
+  if (rule07) return rule07;
   if (r.code === 'FILE_PURPOSE_NOT_ALLOWED') return t('ws.refs.not_set_up');
   if (r.code === 'AI_DISABLED' && r.details.reason === 'not_set_up') return t('ws.refs.not_set_up');
   if (r.code === 'VALIDATION_FAILED') {

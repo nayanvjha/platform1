@@ -38,12 +38,13 @@ import {
   VastuSearchError,
   type VastuStepInfo,
   type PlacementConfig,
+  scaleKnown,
 } from '@tatva/design';
 import { Icon } from '@tatva/icons/web';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ChangePreview, keptThing, type VastuPreview } from '../ChangePreview';
 import { CompassPicker } from '../CompassPicker';
-import { useFurnitureOn, useFurniturePlacement } from '../furniture-flag';
+import { useFurnitureOn, useFurniturePlacement, useScaleGateOn } from '../furniture-flag';
 import { useFurnishChoice, useRealProducts } from '../real-products';
 import { HONESTY_LABELS } from '../honesty';
 import { usePlanInterpretersContext } from '../model-path';
@@ -413,6 +414,7 @@ export function useWorkspaceEdits({
   /** BF-194: the Vastu search's time budget (the workspace gives phones longer). */
   vastuBudgetMs?: number;
 }) {
+  const scaleGate = useScaleGateOn();
   const [preview, setPreviewState] = useState<Preview | null>(null);
   const memory = useRef<EditMemory>(emptyEditMemory());
   // BF-091: furniture sentences only while `PLAN_STUDIO_FURNITURE` is on; "it" for a piece.
@@ -615,6 +617,7 @@ export function useWorkspaceEdits({
           plan: live.current.doc,
           level_id: live.current.levelId,
           selection: live.current.selection,
+          scaleGate,
         }),
         rules: () => read(text, context),
       });
@@ -788,6 +791,7 @@ export function useWorkspaceEdits({
         proposal={preview.proposal}
         summary={preview.proposal?.summary ?? preview.summary}
         units={units}
+        sizesHidden={scaleGate && !scaleKnown(doc)}
         canApply={
           !preview.blocked && (preview.commands.length > 0 || preview.lockChanges.length > 0)
         }

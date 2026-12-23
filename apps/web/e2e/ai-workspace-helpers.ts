@@ -25,18 +25,28 @@ export type Scenario =
   | 'chat'
   | 'scene'
   | 'welcome'
-  | 'studio';
+  | 'studio'
+  | 'jobs'
+  | 'jobsempty'
+  | 'surfaces';
 
 export async function useWorkspaceStub(page: Page, scenario: Scenario): Promise<string> {
   const key = `${scenario}.${randomUUID()}`;
   await page.route('**/api/v1/**', async (route) => {
     const req = route.request();
     const u = new URL(req.url());
-    const response = await route.fetch({
-      url: `${STUB}${u.pathname}${u.search}`,
-      headers: { ...req.headers(), cookie: `e2e_ws=${key}` },
-    });
-    await route.fulfill({ response });
+    try {
+      const response = await route.fetch({
+        url: `${STUB}${u.pathname}${u.search}`,
+        headers: { ...req.headers(), cookie: `e2e_ws=${key}` },
+      });
+      await route.fulfill({ response });
+    } catch (e) {
+      // The workspace polls, so a request can still be in flight when its test ends. That is not a
+      // failure; any other error still is.
+      if (page.isClosed() || /Test ended|has been closed/.test(String(e))) return;
+      throw e;
+    }
   });
   return key;
 }
@@ -73,9 +83,13 @@ export async function expectNoSeriousAxe(page: Page) {
     const axe = (
       window as unknown as {
         axe: {
-          run: (
-            o: unknown,
-          ) => Promise<{ violations: { id: string; impact: string; nodes: unknown[] }[] }>;
+          run: (o: unknown) => Promise<{
+            violations: {
+              id: string;
+              impact: string;
+              nodes: { target: unknown[]; failureSummary?: string }[];
+            }[];
+          }>;
         };
       }
     ).axe;
@@ -85,7 +99,7 @@ export async function expectNoSeriousAxe(page: Page) {
     });
     return r.violations
       .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-      .map((v) => `${v.id} (${v.nodes.length})`);
+      .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
   });
   expect(found).toEqual([]);
 }

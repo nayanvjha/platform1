@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type { HomeProjectJob, Me } from '@tatva/contracts';
 import { BUDGET_CHOICE_LABEL } from '@tatva/design';
 import { inr } from '@/lib/project-record';
@@ -8,6 +8,7 @@ import { Text as RNText } from 'react-native';
 import type * as ReactModule from 'react';
 import type * as Zod from 'zod';
 import { HomeProjectScreen } from '@/components/plans/HomeProjectScreen';
+import { HubSummary } from '@/components/projects/HubSummary';
 import type * as ApiModule from '@/lib/api';
 import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { show } from '@/lib/testing/fixtures';
@@ -53,11 +54,12 @@ jest.mock('expo-router', () => {
     },
   };
 });
-const mockSpine = { on: false };
+const mockSpine = { loaded: true, on: false };
 jest.mock('@/lib/features', () => {
   const actual = jest.requireActual<Record<string, unknown>>('@/lib/features');
   return {
     ...actual,
+    useFeaturesLoaded: () => mockSpine.loaded,
     useFeatures: () => (mockSpine.on ? { project_spine: { state: 'on', missing: [] } } : {}),
   };
 });
@@ -282,6 +284,34 @@ describe('HomeProjectScreen mode bar', () => {
     expect(screen.getByText('Starting something new needs a connection.')).toBeTruthy();
     act(() => net.__emit({ isConnected: true, isInternetReachable: true }));
     expect(screen.getByTestId('project-start-board')).toBeEnabled();
+  });
+
+  it('UX-03: a project this member cannot open shows the denied panel with Back, not a retry', async () => {
+    const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
+    const gone = () => Promise.reject(new ApiError('NOT_FOUND', 404, 'r1'));
+    serve({
+      [`/home-projects/${HP}`]: gone,
+      [`/home-projects/${HP}/people`]: gone,
+      [`/home-projects/${HP}/steps`]: gone,
+      [`/home-projects/${HP}/jobs`]: gone,
+      [`/home-projects/${HP}/approvals`]: gone,
+    });
+    show(<HomeProjectScreen id={HP} />);
+    await flush();
+    expect(screen.getByTestId('denied-panel')).toBeTruthy();
+    expect(screen.getByText('You do not have access to this project')).toBeTruthy();
+    expect(screen.queryByText('People and checklist')).toBeNull();
+    expect(screen.queryByText('People and checklist could not be loaded. Try again.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await press(within(screen.getByTestId('denied-panel')).getByRole('button', { name: 'Back' }));
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('a failure that is not a 404 still offers Try again', async () => {
+    serve(routes({ [`/home-projects/${HP}`]: () => Promise.reject(new Error('TEST')) }));
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    expect(screen.queryByTestId('denied-panel')).toBeNull();
   });
 
   it('coming back from a plan made here, the overview offers that plan, not a new one', async () => {
@@ -554,7 +584,7 @@ describe('HomeProjectScreen mode bar', () => {
       // The Brief's own words for the same answer, so the two pages cannot disagree.
       expect(screen.getByLabelText(`Budget: ${BUDGET_CHOICE_LABEL.balanced}`)).toBeTruthy();
       await press(screen.getByLabelText('Professional: TEST Meera Interiors'));
-      expect(mockPush).toHaveBeenCalledWith({ pathname: '/record/[id]', params: { id: JOB_A } });
+      expect(mockPush).toHaveBeenCalledWith(`/record/${JOB_A}`);
       await press(screen.getByTestId('hub-budget'));
       expect(screen.getByTestId('brief-tab-budget').props.accessibilityState).toEqual({
         selected: true,
@@ -576,6 +606,34 @@ describe('HomeProjectScreen mode bar', () => {
       expect(screen.getByLabelText('Budget: Not chosen yet')).toBeTruthy();
     });
 
+    it('says nothing is missing before the switches are known (fault 6)', async () => {
+      mockSpine.loaded = false;
+      await open();
+      expect(screen.getByLabelText('Budget: Checking')).toBeTruthy();
+      expect(screen.queryByText('No brief written yet.')).toBeNull();
+      mockSpine.loaded = true;
+    });
+
+    it('says the budget kept from a request when the Brief has none', () => {
+      show(
+        <HubSummary
+          detail={detail([PLAN]) as never}
+          rooms={null}
+          professional={null}
+          keptBudget="5_to_15l"
+          role={null}
+          activeAt={new Date().toISOString()}
+          cover={null}
+          name="TEST home"
+          stages={null}
+          next={null}
+          onRooms={jest.fn()}
+          onBudget={jest.fn()}
+        />,
+      );
+      expect(screen.getByLabelText('Budget: 5 to 15 lakh rupees')).toBeTruthy();
+    });
+
     it('someone else on the project reads who it is with, but the job is not theirs to open', async () => {
       await open(people(me('viewer'), PRO));
       await press(screen.getByTestId('hub-professional'));
@@ -590,16 +648,12 @@ describe('HomeProjectScreen mode bar', () => {
       expect(screen.queryByTestId('project-rename')).toBeNull();
       expect(screen.queryByTestId('project-delete')).toBeNull();
       await press(screen.getByTestId('member-activity'));
-      expect(mockPush).toHaveBeenLastCalledWith({
-        pathname: '/home-projects/activity/[id]',
-        params: { id: HP, name: 'TEST Rao residence' },
-      });
+      expect(mockPush).toHaveBeenLastCalledWith(
+        `/home-projects/activity/${HP}?name=TEST%20Rao%20residence`,
+      );
       await press(screen.getByLabelText(SPINE_COPY.projectMenu('TEST Rao residence')));
       await press(screen.getByTestId('member-files'));
-      expect(mockPush).toHaveBeenLastCalledWith({
-        pathname: '/home-projects/[id]',
-        params: { id: HP, view: 'files' },
-      });
+      expect(mockPush).toHaveBeenLastCalledWith(`/home-projects/${HP}?view=files`);
     });
 
     it('014: without the files page the menu leaves it out, and the professional has no menu here', async () => {

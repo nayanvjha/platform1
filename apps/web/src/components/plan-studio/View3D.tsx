@@ -95,7 +95,7 @@ import { EDIT3D_COPY, editWords, GIZMO_TOOLS, typingWords } from './editor3d/giz
 import vp from './editor3d/viewport.module.css';
 import { CLEARANCE3D_COPY, type ClearanceOverlay, tagWords } from './editor3d/clearance-overlay';
 import { MEASURE3D_COPY, measuredMm, measureWords } from './editor3d/measure3d';
-import type { Units } from './format';
+import type { ShownUnits } from './format';
 
 export type Mode3D = 'orbit' | 'iso' | 'walk';
 
@@ -192,7 +192,7 @@ export interface View3DEdit {
  * editor once per plan change; the view only draws it.
  */
 export interface View3DOverlay {
-  units: Units;
+  units: ShownUnits;
   /** The floor's clearance zones and shortfall tags (null: none). */
   clearance: ClearanceOverlay | null;
   /** Professional: the Clearances toggle, which shows every zone on the floor. */

@@ -1,5 +1,5 @@
 import { Icon } from '@tatva/icons/native';
-import type { BudgetBand, HomeProjectDetail } from '@tatva/contracts';
+import type { BudgetBand, HomeProjectDetail, ProBudgetBand } from '@tatva/contracts';
 import { budgetChoiceOf } from '@tatva/design';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -20,6 +20,13 @@ export const HUB = localised({
       premium: 'Premium',
       not_chosen: 'Not chosen yet',
     },
+    checking: 'Checking',
+    bands: {
+      under_5l: 'Up to 5 lakh rupees',
+      '5_to_15l': '5 to 15 lakh rupees',
+      '15_to_40l': '15 to 40 lakh rupees',
+      '40l_plus': 'Above 40 lakh rupees',
+    } satisfies Record<ProBudgetBand, string>,
     place: (city: string) => `Place: ${city}`,
     sep: '. ',
     copied: 'A copy of this project is in your projects.',
@@ -35,6 +42,13 @@ export const HUB = localised({
       premium: 'प्रीमियम',
       not_chosen: 'अभी नहीं चुना',
     },
+    checking: 'देख रहे हैं',
+    bands: {
+      under_5l: '5 लाख रुपये तक',
+      '5_to_15l': '5 से 15 लाख रुपये',
+      '15_to_40l': '15 से 40 लाख रुपये',
+      '40l_plus': '40 लाख रुपये से ऊपर',
+    } satisfies Record<ProBudgetBand, string>,
     place: (city: string) => `जगह: ${city}`,
     sep: '। ',
     copied: 'इस प्रोजेक्ट की एक कॉपी आपके प्रोजेक्ट में है।',
@@ -55,9 +69,14 @@ export function HubSummary({
   detail,
   rooms,
   professional,
+  keptBudget = null,
+  keptLoading = false,
   role,
   activeAt,
   cover,
+  name,
+  stages,
+  next,
   onRooms,
   onBudget,
   onProfessional,
@@ -66,12 +85,20 @@ export function HubSummary({
   /** Rooms on the current plan; null while unknown. */
   rooms: number | null;
   professional: string | null;
+  /** The budget given with a request (`request_brief`), said when the Brief has none of its own. */
+  keptBudget?: ProBudgetBand | null;
+  /** That budget is still being read, so nothing is said to be missing yet. */
+  keptLoading?: boolean;
   /** 023: what this person is here, in words. */
   role: string | null;
   /** When something last happened on the project. */
   activeAt: string;
   /** The project's cover picture; null while the project has none. */
   cover: ReactNode;
+  name: string;
+  /** The stages with something in them, and the one next step; null where there is none to show. */
+  stages: ReactNode;
+  next: ReactNode;
   onRooms: () => void;
   onBudget: () => void;
   /** Only where the job opens for this person. */
@@ -80,6 +107,7 @@ export function HubSummary({
   useLocale();
   // At larger text three cells would break a word in two, so they stand one under another.
   const stacked = useWindowDimensions().fontScale > 1.2;
+  const chosen = budgetChoiceOf(projectBudget(detail));
   const city = detail.requirements?.city ?? null;
   const active = activeWhen(activeAt);
   const status = [active.charAt(0).toUpperCase() + active.slice(1), role]
@@ -92,7 +120,14 @@ export function HubSummary({
     {
       key: 'budget',
       label: HUB.budget,
-      value: HUB.budgets[budgetChoiceOf(projectBudget(detail))],
+      value:
+        chosen !== 'not_chosen'
+          ? HUB.budgets[chosen]
+          : keptBudget
+            ? HUB.bands[keptBudget]
+            : keptLoading
+              ? HUB.checking
+              : HUB.budgets.not_chosen,
       onPress: onBudget,
     },
     ...(professional
@@ -110,6 +145,9 @@ export function HubSummary({
     <View style={styles.wrap} testID="hub-summary">
       {/* Prototype 10 (05c): the project's own photograph leads, full width. */}
       {cover}
+      <Text variant="title1" accessibilityRole="header" testID="hub-name">
+        {name}
+      </Text>
       <View style={styles.header}>
         <View
           style={styles.headerWords}
@@ -130,6 +168,8 @@ export function HubSummary({
           </Text>
         </View>
       </View>
+      {stages}
+      {next}
       <View style={[styles.strip, stacked && styles.stacked]}>
         {cells.map((c, i) => {
           const cell = [

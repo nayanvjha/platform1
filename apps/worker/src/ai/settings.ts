@@ -5,6 +5,7 @@ import {
   AiReaperSetting,
   AiRetentionSetting,
   AiRoutesSetting,
+  AiRunCeilingSetting,
   AiRunHistorySetting,
   AiTaggingSetting,
   AiTimeoutsSetting,
@@ -33,6 +34,8 @@ export const aiSettings = {
   timeouts: (sql: Sql) =>
     readSetting(sql, 'ai.timeouts_ms', AiTimeoutsSetting).then((v) => v ?? {}),
   limits: (sql: Sql) => readSetting(sql, 'ai.limits', AiLimitsInForce),
+  /** AI-10: the most one picture may be projected to cost; no row means no ceiling. */
+  runCeiling: (sql: Sql) => readSetting(sql, 'ai.run_ceiling_paise', AiRunCeilingSetting),
   retention: (sql: Sql) =>
     readSetting(sql, 'ai.retention_days', AiRetentionSetting).then(
       (v) => v ?? { input_days: 7, unkept_output_days: 30 },

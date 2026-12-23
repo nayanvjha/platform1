@@ -8,6 +8,12 @@ import {
 } from './consent.controller';
 import { PortfolioConsentService } from './consent.service';
 import { ImagesService } from './images.service';
+import {
+  ImportableJobsController,
+  PortfolioImportController,
+  PortfolioProofController,
+} from './portfolio-import.controller';
+import { PortfolioImportService } from './portfolio-import.service';
 import { PortfolioController } from './portfolio.controller';
 import { PortfolioService } from './portfolio.service';
 
@@ -18,11 +24,21 @@ import { PortfolioService } from './portfolio.service';
 @Module({
   imports: [ProfessionalsModule, NotificationsModule],
   controllers: [
+    // HZ-04: `POST .../portfolio-projects/import` has its own controller; no `:id` POST collides.
+    PortfolioImportController,
+    ImportableJobsController,
+    PortfolioProofController,
     PortfolioController,
     PortfolioConsentRequestsController,
     MyPortfolioConsentsController,
   ],
-  providers: [PortfolioService, ImagesService, FeedOrderRefresh, PortfolioConsentService],
+  providers: [
+    PortfolioService,
+    ImagesService,
+    FeedOrderRefresh,
+    PortfolioConsentService,
+    PortfolioImportService,
+  ],
   exports: [PortfolioService],
 })
 export class PortfolioModule {}

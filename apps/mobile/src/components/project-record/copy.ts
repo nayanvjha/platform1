@@ -19,6 +19,7 @@ export const FIXED_LINE = (professional: string) =>
 
 export const PILL = {
   toReview: 'Estimate to review',
+  quoteToReview: 'Quote to review',
   active: 'Active',
   change: 'Change to review',
   cancelled: 'Cancelled',
@@ -57,6 +58,9 @@ export const HOME_SCREEN = {
   reviewEstimate: 'Review estimate',
   needsChangeTitle: (first: string) => `${first} changed the estimate`,
   needsChangeBody: (total: string) => `New total ${total}. Nothing changes until you accept.`,
+  /** INT-05: the fee is still to be chosen, so the work alone is never called the new total. */
+  needsChangeFeeBody: (total: string) =>
+    `The work is ${total}, plus the fee option you choose. Nothing changes until you accept.`,
   seeChanges: 'See the changes',
   needsSendTitle: 'Write the estimate',
   needsSendBody: (first: string) => `${first} sees nothing until you send it.`,
@@ -130,6 +134,26 @@ export const HOME_SCREEN = {
   failedTitle: 'The project could not load',
   failedBody: 'Check your connection and try again.',
   offlineAccept: "You're offline. Accepting needs a connection.",
+};
+
+/**
+ * UX-07: the same words while `mvx_project_words` is on, where the work between the two people is a
+ * job. A `*_JOB` set replaces its base only then, so with the switch off nothing reads differently.
+ */
+export const HOME_SCREEN_JOB: typeof HOME_SCREEN = {
+  ...HOME_SCREEN,
+  cancelTitle: 'Cancel this job?',
+  cancelBodyHome: (first: string) =>
+    `${first} will be told. The job and its estimates stay in your records.`,
+  cancelReasonHelp: 'Needed for an active job. No phone numbers or links.',
+  cancelReasonOptional: 'Optional for a proposed job. No phone numbers or links.',
+  cancelConfirm: 'Cancel job',
+  cancelKeep: 'Keep job',
+  cancelMenu: 'Cancel job',
+  cancelledTitle: 'This job was cancelled',
+  frozenBody: 'This job stays readable.',
+  notFoundTitle: 'This job is not available',
+  failedTitle: 'The job could not load',
 };
 
 export const ESTIMATE = {
@@ -223,6 +247,12 @@ export const ESTIMATE = {
   notFoundTitle: 'This estimate is not available',
 };
 
+export const ESTIMATE_JOB: typeof ESTIMATE = {
+  ...ESTIMATE,
+  notVerified: (first: string) =>
+    `${first} isn't taking new jobs right now, so this estimate cannot be accepted. You can still decline it or keep talking in the chat.`,
+};
+
 export const CHANGES = {
   title: 'Changes to the estimate',
   reasonFrom: (first: string) => `Reason from ${first}`,
@@ -286,6 +316,23 @@ export const START = {
   notVerified:
     'Your verification is paused, so a new project cannot start. This conversation continues.',
   offline: "You're offline. Connect to create the project.",
+};
+
+export const START_JOB: typeof START = {
+  ...START,
+  title: 'Start a job',
+  menuTitle: 'Start a job',
+  menuOpen: (first: string, title: string) => `${first} already has an open job with you: ${title}`,
+  name: 'Job name',
+  nameNeeded: 'Give the job a name.',
+  open: (title?: string) =>
+    title ? `There is already an open job here: ${title}` : 'There is already an open job here.',
+  notActive: 'A job can start once the conversation is active.',
+  frozen: 'This conversation is closed, so a job cannot start here.',
+  failed: 'The job could not be created. Try again.',
+  notVerified:
+    'Your verification is paused, so a new job cannot start. This conversation continues.',
+  offline: "You're offline. Connect to create the job.",
 };
 
 export const EDITOR = {
@@ -401,9 +448,18 @@ export const EDITOR = {
   fillPlanGo: 'Add the plan lines',
   fillPlanNone:
     'No plan is shared for this job. Ask the homeowner to share their plan in the chat.',
+  /** PS-02: the server fills nothing from a plan whose real size is not known. */
+  fillPlanUnscaled:
+    'This plan has no scale yet, so its sizes are not known. Ask the homeowner to set the scale, then try again.',
   fromPlan: (v: number) => `From plan v${v}`,
   recalculatePlan: 'Update from plan',
   recalculated: 'Quantities updated from the plan. Check the rates and send.',
+};
+
+export const EDITOR_JOB: typeof EDITOR = {
+  ...EDITOR,
+  openProject: 'Open job',
+  readOnlyBody: 'The job is cancelled or closed.',
 };
 
 export const LIST = {
@@ -434,6 +490,19 @@ export const LIST = {
   failedBody: 'Check your connection and try again.',
   offTitle: 'Projects are not available yet',
   offBody: 'This part of Tatva is not switched on for your account.',
+};
+
+export const LIST_JOB: typeof LIST = {
+  ...LIST,
+  title: 'Jobs',
+  homeTitle: 'Your jobs',
+  seeAll: 'See all jobs',
+  emptyTitle: 'No jobs yet',
+  emptyBody: 'Start one from a conversation: open Tools and choose Start a job.',
+  emptyHomeBody: 'Jobs appear here when a professional sends you an estimate.',
+  loading: 'Loading jobs',
+  failedTitle: 'Jobs could not load',
+  offTitle: 'Jobs are not available yet',
 };
 
 export const CARD = {
@@ -499,4 +568,15 @@ export const CARD = {
   totalLabel: 'Estimate total',
   agreedLabel: 'Agreed amount',
   newTotalLabel: 'New total',
+};
+
+export const CARD_JOB: typeof CARD = {
+  ...CARD,
+  label: 'Job',
+  open: 'Open job',
+  proposedMine: 'You proposed a job',
+  proposed: (first: string) => `${first} proposed a job`,
+  cancelled: 'Job cancelled',
+  cancelledClosed: 'Job cancelled: account closed',
+  updated: 'Job updated',
 };

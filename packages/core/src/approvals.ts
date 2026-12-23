@@ -95,7 +95,11 @@ const id = (v: string | null | undefined) => (v ? v.toLowerCase() : null);
 const int = (v: number | string | null | undefined) =>
   v === null || v === undefined ? null : Math.trunc(Number(v));
 
-/** A professional's estimate at a version, with the design it was accepted against. */
+/**
+ * A professional's estimate at a version, with the design it was accepted against. `total_paise` is
+ * the amount agreed. With a fee option that is the option's total, and the option and the quote's own
+ * total are named beside it; without one the snapshot (and its hash) is as it always was.
+ */
 export function estimateSnapshot(s: {
   job_id: string;
   version: number | string;
@@ -103,6 +107,7 @@ export function estimateSnapshot(s: {
   design_project_id: string | null;
   design_version: number | string | null;
   board_id: string | null;
+  fee_option?: { id: string; quote_total_paise: number } | null;
 }) {
   return {
     kind: 'estimate' as const,
@@ -113,6 +118,14 @@ export function estimateSnapshot(s: {
       ? { design_project_id: id(s.design_project_id), version: int(s.design_version) }
       : null,
     board_id: id(s.board_id),
+    ...(s.fee_option
+      ? {
+          fee_option: {
+            id: id(s.fee_option.id),
+            quote_total_paise: int(s.fee_option.quote_total_paise),
+          },
+        }
+      : {}),
   };
 }
 

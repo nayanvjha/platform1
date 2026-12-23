@@ -29,11 +29,17 @@ const SLOP = (size.target - SWATCH) / 2;
 export function PaletteStrip({
   colours,
   loading = false,
+  title,
+  flush = false,
   onPress,
   onInfo,
 }: {
   colours: readonly PaletteColour[];
   loading?: boolean;
+  /** The heading where the strip is not on a board (a design says "Colours in this design"). */
+  title?: string;
+  /** The page already carries the gutter, so the strip adds none of its own. */
+  flush?: boolean;
   onPress?: (hex: string) => void;
   /** The `info` button that explains where the colours come from (B-02 opens a sheet). */
   onInfo?: () => void;
@@ -46,10 +52,10 @@ export function PaletteStrip({
   const nameOf = (hex: string) => named.find((c) => c.hex === hex)?.name;
   if (!loading && valid.length < MIN_COLOURS) return null;
   return (
-    <View style={styles.root} testID="palette-strip">
+    <View style={[styles.root, flush && styles.flush]} testID="palette-strip">
       <View style={styles.head}>
         <Text variant="eyebrow" tone="tertiary" accessibilityRole="header" style={styles.flex}>
-          {COPY['B02.palette.eyebrow']}
+          {title ?? COPY['B02.palette.eyebrow']}
         </Text>
         {onInfo ? (
           <IconButton
@@ -92,6 +98,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: size.hairline,
     borderColor: color.borderSubtle,
   },
+  flush: { paddingHorizontal: 0 },
   head: { flexDirection: 'row', alignItems: 'center', minHeight: size.target },
   flex: { flex: 1 },
   row: { flexDirection: 'row', gap: space[4], flexWrap: 'wrap' },

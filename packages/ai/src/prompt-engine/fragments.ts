@@ -774,3 +774,31 @@ export const DEFAULT_FRAGMENTS_V16: CompilerFragmentsV16 = DEFAULT_FRAGMENTS_V15
 export function fragmentsV16FromSchema(schema: unknown): CompilerFragmentsV16 | null {
   return readFragments(schema, FRAGMENT_KEYS_V16) as CompilerFragmentsV16 | null;
 }
+
+/**
+ * AI-04: compiler v17 adds the job block (where furniture may stand, and keeping what is there) to
+ * the c16 words. The c17 row carries the c16 keys plus these.
+ */
+export const JOB_V17_TEXT = {
+  'job.furnish':
+    'Furnish the empty room. Every piece of furniture stands on the visible floor, never in front of a door or window opening and never on stairs.',
+  'job.replace':
+    'Loose furniture may be replaced, whatever is said above about keeping it; the walls, windows, doors, built-in units and camera stay as they are. Every new piece stands on the visible floor, never in front of a door or window opening and never on stairs.',
+  'job.keep':
+    'Keep the furniture already in the room where it stands; do not remove or replace it. Any added piece stands on the visible floor, never in front of a door or window opening and never on stairs.',
+  'job.keep_items': 'The pieces to keep:',
+} as const;
+
+export const JOB_KEYS_V17 = Object.keys(JOB_V17_TEXT) as (keyof typeof JOB_V17_TEXT)[];
+export const FRAGMENT_KEYS_V17 = [...FRAGMENT_KEYS_V16, ...JOB_KEYS_V17] as const;
+export type FragmentKeyV17 = (typeof FRAGMENT_KEYS_V17)[number];
+export type CompilerFragmentsV17 = CompilerFragmentsV16 & Record<keyof typeof JOB_V17_TEXT, string>;
+export const DEFAULT_FRAGMENTS_V17: CompilerFragmentsV17 = {
+  ...DEFAULT_FRAGMENTS_V16,
+  ...JOB_V17_TEXT,
+};
+
+/** The c17 fragment map (every c16 key plus the job words), or null. */
+export function fragmentsV17FromSchema(schema: unknown): CompilerFragmentsV17 | null {
+  return readFragments(schema, FRAGMENT_KEYS_V17) as CompilerFragmentsV17 | null;
+}

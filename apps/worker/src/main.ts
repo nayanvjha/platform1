@@ -39,6 +39,7 @@ import pino from 'pino';
 import { loadWorkerEnv, type WorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { BOARD_EXPORT_SWEEP_JOB, runBoardExport, runBoardExportSweep } from './jobs/board-export';
+import { cutoutAdapterFor, markCutoutFailed, runCanvasCutout } from './jobs/canvas-cutout';
 import {
   markFailed as markCanvasExportFailed,
   runCanvasExport,
@@ -46,7 +47,19 @@ import {
 } from './jobs/canvas-export';
 import { runA3Set } from './jobs/a3-set';
 import { runCabinetSchedule } from './jobs/cabinet-schedule';
+import { runWeeklyJobUpdates, WEEKLY_JOB_UPDATE_JOB } from './jobs/weekly-job-update';
+import { LEAD_NUDGE_JOB, runLeadNudges, runStageRecords } from './jobs/lead-nudge';
+import {
+  FOLLOW_NOTICE_JOB,
+  QUESTION_EXPIRY_JOB,
+  runFollowNotices,
+  runQuestionExpiry,
+} from './jobs/question-expiry';
+import { PIPELINE_SYNC_MS, syncPipelineSchedulers } from './jobs/pipeline-schedulers';
+import { runTrustBadges, TRUST_BADGES_JOB } from './jobs/trust-badges';
+import { REPLY_METRICS_JOB, runReplyMetrics } from './jobs/reply-metrics';
 import { PLAN_SHEETS_SWEEP_JOB, runPlanSheets, runPlanSheetsSweep } from './jobs/plan-sheets';
+import { runEstimateExport } from './jobs/estimate-export';
 import { runProjectExport, runProjectExportSweep } from './jobs/project-export';
 import { runSpatialSnapshot } from './jobs/spatial-snapshot';
 import {
@@ -161,9 +174,11 @@ import {
   GEOM_EVAL_JOB,
   GEOM_REAPER_JOB,
   type GeomEvalData,
+  CANVAS_CUTOUT_JOB,
   CANVAS_EXPORT_JOB,
   CANVAS_EXPORT_QUEUE,
   CANVAS_EXPORT_SWEEP_JOB,
+  type CanvasCutoutData,
   type CanvasExportData,
   EXPORT_QUEUE,
   GEOM_EXPORT_JOB,
@@ -188,6 +203,7 @@ import {
   type AiRunData,
   type AiTagSuggestData,
 } from '@tatva/storage';
+import { ESTIMATE_EXPORT_JOB, type EstimateExportData } from '@tatva/contracts';
 import { AI_REAPER_JOB, AI_REAPER_PATTERN, runAiReaper } from './ai/reaper';
 import { qualityCheckTargets, runQualityCheck } from './ai/quality-checks';
 import { runAiJob } from './ai/run';
@@ -272,6 +288,16 @@ async function main(): Promise<void> {
       opts: { removeOnComplete: 100, removeOnFail: 500 },
     },
   );
+
+  // HZ-10: the two schedules exist only while `mvx_pro_pipeline` is on; a change to the switch is
+  // picked up within a minute.
+  const syncPipeline = () =>
+    syncPipelineSchedulers(db.sql, maintenance).catch((err: unknown) =>
+      log.warn({ err: { type: (err as Error).name } }, 'hz10 schedules not synced'),
+    );
+  await syncPipeline();
+  const pipelineTimer = setInterval(() => void syncPipeline(), PIPELINE_SYNC_MS);
+  pipelineTimer.unref();
 
   // J-08 sweeper (D-P7-15): catches any delayed SLA job that was lost.
   await maintenance.upsertJobScheduler(
@@ -606,6 +632,39 @@ async function main(): Promise<void> {
       if (job.name === VERIFICATION_SLA_JOB) {
         const result = await runSlaCheck(db.sql, job.data as VerificationSlaData);
         log.info({ job: job.name, ...result }, 'verification sla checked');
+        return result;
+      }
+      if (job.name === REPLY_METRICS_JOB) {
+        const result = await runReplyMetrics(db.sql);
+        log.info({ job: job.name, ...result }, 'reply metrics updated');
+        return result;
+      }
+      if (job.name === LEAD_NUDGE_JOB) {
+        const result = {
+          ...(await runStageRecords(db.sql)),
+          ...(await runLeadNudges(db.sql)),
+        };
+        log.info({ job: job.name, ...result }, 'lead reminders sent');
+        return result;
+      }
+      if (job.name === QUESTION_EXPIRY_JOB) {
+        const result = await runQuestionExpiry(db.sql);
+        log.info({ job: job.name, ...result }, 'photo questions expired');
+        return result;
+      }
+      if (job.name === FOLLOW_NOTICE_JOB) {
+        const result = await runFollowNotices(db.sql);
+        log.info({ job: job.name, ...result }, 'follow notices sent');
+        return result;
+      }
+      if (job.name === WEEKLY_JOB_UPDATE_JOB) {
+        const result = await runWeeklyJobUpdates(db.sql);
+        log.info({ job: job.name, ...result }, 'weekly job updates written');
+        return result;
+      }
+      if (job.name === TRUST_BADGES_JOB) {
+        const result = await runTrustBadges(db.sql);
+        log.info({ job: job.name, ...result }, 'trust badges evaluated');
         return result;
       }
       if (job.name === FIRST_REPLY_STATS_JOB) {
@@ -989,6 +1048,15 @@ async function main(): Promise<void> {
         log.info({ job: job.name, exportId: export_id, outcome }, 'handover pack');
         return { outcome };
       }
+      if (job.name === ESTIMATE_EXPORT_JOB) {
+        const { export_id } = job.data as EstimateExportData;
+        const final = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+        const outcome = await runEstimateExport({ sql: db.sql, storage, log }, export_id, {
+          final,
+        });
+        log.info({ job: job.name, exportId: export_id, outcome }, 'estimate pdf');
+        return { outcome };
+      }
       if (job.name === DRAWING_ISSUE_JOB) {
         const data = job.data as DrawingIssueData;
         const outcome = await runDrawingIssue({ sql: db.sql, storage }, data);
@@ -1050,10 +1118,20 @@ async function main(): Promise<void> {
   });
 
   // G-15: canvas exports on their own queue, one at a time (memory stays flat for large pages).
-  const canvasExports = new Worker<CanvasExportData>(
+  // MB-03: cutting a picture out waits its turn here too; it also holds a whole picture in memory.
+  const canvasExports = new Worker<CanvasExportData | CanvasCutoutData>(
     CANVAS_EXPORT_QUEUE,
     async (job) => {
-      if (job.name !== CANVAS_EXPORT_JOB) throw new Error(`unknown job ${job.name}`);
+      if (job.name === CANVAS_CUTOUT_JOB && 'cutout_id' in job.data) {
+        const outcome = await runCanvasCutout(
+          { sql: db.sql, storage, adapter: cutoutAdapterFor(env.APP_ENV), log },
+          job.data.cutout_id,
+        );
+        log.info({ job: job.name, cutoutId: job.data.cutout_id, outcome }, 'canvas cutout');
+        return { outcome };
+      }
+      if (job.name !== CANVAS_EXPORT_JOB || !('export_id' in job.data))
+        throw new Error(`unknown job ${job.name}`);
       const [cfg] = await db.sql<{ max: number }[]>`
         SELECT coalesce((value->>'export_max_pixels')::int, 40000000) AS max FROM settings WHERE key = 'canvas.collab'`;
       const outcome = await runCanvasExport(
@@ -1070,8 +1148,13 @@ async function main(): Promise<void> {
   // ends with its row marked failed, and Sentry hears of it (TD-13 does not repeat here).
   canvasExports.on('failed', (job, err) => {
     void onFinalFailure(failDeps, CANVAS_EXPORT_QUEUE, job, err);
-    if (job && job.attemptsMade >= (job.opts.attempts ?? 1))
-      void markCanvasExportFailed(db.sql, job.data.export_id, 'crashed').catch(() => undefined);
+    if (!job || job.attemptsMade < (job.opts.attempts ?? 1)) return;
+    const { data } = job;
+    void (
+      'cutout_id' in data
+        ? markCutoutFailed(db.sql, data.cutout_id, 'crashed')
+        : markCanvasExportFailed(db.sql, data.export_id, 'crashed')
+    ).catch(() => undefined);
   });
 
   log.info(
@@ -1085,6 +1168,7 @@ async function main(): Promise<void> {
   );
 
   const shutdown = async (signal: string) => {
+    clearInterval(pipelineTimer);
     log.info({ signal }, 'worker stopping');
     health?.stop();
     await worker.close();

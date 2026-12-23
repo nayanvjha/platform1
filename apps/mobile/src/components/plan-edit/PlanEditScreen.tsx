@@ -1,5 +1,12 @@
 import type { Lock, PlanScene } from '@tatva/contracts';
-import { analysePlan, isLayerLocked, pieceRoom, roomSides, type PlanCommand } from '@tatva/design';
+import {
+  analysePlan,
+  isLayerLocked,
+  isUnscaled,
+  pieceRoom,
+  roomSides,
+  type PlanCommand,
+} from '@tatva/design';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -49,14 +56,16 @@ import {
 import { planRoomsApi, planShareUrl } from '@/lib/plan-rooms';
 import { sizeLines } from '@/lib/plan-label';
 import { planUnits, roomRows } from '@/lib/plan-view-model';
+import { PLAN_APP } from '../plans/copy';
 import { plansApi, PlanTooNewError, rememberPlan } from '@/lib/plans';
 import { color, size, space } from '@/theme';
-import { PLAN_3D, PLAN_EDIT } from './copy';
+import { PLAN_3D, PLAN_EDIT, PLAN_SCALE } from './copy';
 import { AddPieceSheet } from './AddPieceSheet';
 import { FinishesSheet } from './FinishesSheet';
 import { PieceSheet } from './PieceSheet';
 import { PlanProjectStrip } from './PlanProjectStrip';
 import { ReplaceSheet } from './ReplaceSheet';
+import { ScalePanel } from './ScalePanel';
 
 /** 064: the line above the buttons: what is chosen on the plan, and its size where known. */
 interface Chosen {
@@ -476,7 +485,8 @@ function EditBody({
   // Design parity P4.2 (065): the same plan, history and selection seen in 3D. The 3D view only
   // picks the room; every change still goes through `run` and the one Save.
   const [mode, setMode] = useState<'2d' | '3d'>('2d');
-  const rows = useMemo(() => roomRows(scene, units), [scene, units]);
+  const scaleGate = featureOn(features, 'mvx_plan_scale_gate');
+  const rows = useMemo(() => roomRows(scene, units, [], { scaleGate }), [scene, units, scaleGate]);
   const levelRows = rows.filter((r) => r.level_id === levelId);
   const an = useMemo(() => analysePlan(scene, levelId), [scene, levelId]);
   const may = useMemo(() => editability(scene, locks), [scene, locks]);
@@ -484,6 +494,17 @@ function EditBody({
   const chosen = room ? rows.find((r) => r.id === room.id) : undefined;
   const wall = wallId ? (an.walls.get(wallId) ?? null) : null;
   const t = (mm: number) => stepText(mm, units);
+  // PS-02: a wall or side length names its basis; an unscaled plan shows no figure.
+  const drawn = (mm: number) =>
+    !scaleGate
+      ? t(mm)
+      : isUnscaled(scene, levelId)
+        ? PLAN_APP.notScaled
+        : `${t(mm)} centre to centre`;
+  const wallWords = (mm: number) =>
+    scaleGate && !isUnscaled(scene, levelId)
+      ? `${PLAN_EDIT.wallSelected(t(mm))}, centre to centre`
+      : PLAN_EDIT.wallSelected(drawn(mm));
   const hint = room
     ? PLAN_EDIT.roomSelected(room.name)
     : wall
@@ -492,7 +513,7 @@ function EditBody({
   const hintSize = room
     ? (sizeLines(chosen?.size ?? null, chosen?.estimated ?? false)[0]?.[0] ?? null)
     : wall
-      ? t(wall.length_mm)
+      ? drawn(wall.length_mm)
       : null;
   useEffect(() => onChosen({ hint, size: hintSize }), [onChosen, hint, hintSize]);
 
@@ -666,6 +687,23 @@ function EditBody({
         </View>
       ) : null}
       {view}
+      {/* PS-02: beside the plan, so the wall is tapped while the panel says what to do. */}
+      {scaleGate && isUnscaled(scene, levelId) ? (
+        <ScalePanel
+          key={levelId}
+          scene={scene}
+          levelId={levelId}
+          wallId={wallId}
+          units={units}
+          onSet={(factor) =>
+            run(
+              [{ type: 'calibrate_underlay', factor, level_id: levelId }],
+              PLAN_SCALE.step,
+              PLAN_SCALE.done,
+            )
+          }
+        />
+      ) : null}
       {/* 064: every room by name too, so a small one never needs a precise tap on the plan. */}
       {levelRows.length ? (
         <View style={styles.group}>
@@ -877,7 +915,7 @@ function EditBody({
                 roomSides(an, room.id).map((s) => (
                   <View key={s.index} style={styles.side}>
                     <Text variant="body">
-                      {PLAN_EDIT.sideLine(s.index, s.facing, t(s.length_mm))}
+                      {PLAN_EDIT.sideLine(s.index, s.facing, drawn(s.length_mm))}
                     </Text>
                     <View style={styles.row}>
                       <Button
@@ -962,7 +1000,7 @@ function EditBody({
       {wall ? (
         <View style={styles.group} testID="plan-edit-wall">
           <Text variant="title3" accessibilityRole="header">
-            {PLAN_EDIT.wallSelected(t(wall.length_mm))}
+            {wallWords(wall.length_mm)}
           </Text>
           {may.wall(wall.wall.id) ? (
             <View style={styles.row}>

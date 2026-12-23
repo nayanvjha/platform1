@@ -8,7 +8,7 @@ import type {
   AppealContentState,
   AppealRestoreRefusal,
 } from '@tatva/contracts';
-import { ntf62AppealDecided, ntf62DedupeKey } from '@tatva/core';
+import { ntf66AppealDecided, ntf66DedupeKey } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
 import {
   REMOVAL_RESTORE_JOB,
@@ -372,7 +372,13 @@ export class AppealsAdminService {
         sql`(SELECT created_at FROM moderation_actions
               WHERE report_id = ${a.report_id} AND action = 'hide')`,
       );
-    } else if (type === 'message' || type === 'portfolio_project' || type === 'portfolio_image') {
+    } else if (
+      type === 'message' ||
+      type === 'portfolio_project' ||
+      type === 'portfolio_image' ||
+      type === 'photo_question' ||
+      type === 'photo_answer'
+    ) {
       done = await this.liftHide(tx, type, a.target_id);
     } else {
       // A Tatva AI design: its credits went back and its marked copies are not made by J-12.
@@ -402,6 +408,17 @@ export class AppealsAdminService {
       );
       if (!m) throw refuse('content_gone');
       if (m.hidden) await this.moderation.restoreTarget(tx, type, id);
+      return { state: 'restored', change: {} };
+    }
+    // PT-09: a question, or its answer, by the question's id. Nothing else can hold it.
+    if (type === 'photo_question' || type === 'photo_answer') {
+      const column = type === 'photo_question' ? sql`question_hidden_at` : sql`answer_hidden_at`;
+      const q = await one<{ hidden: boolean }>(
+        tx,
+        sql`SELECT ${column} IS NOT NULL AS hidden FROM photo_questions WHERE id = ${id} FOR UPDATE`,
+      );
+      if (!q) throw refuse('content_gone');
+      if (q.hidden) await this.moderation.restoreTarget(tx, type, id);
       return { state: 'restored', change: {} };
     }
     const image = type === 'portfolio_image';
@@ -435,7 +452,7 @@ export class AppealsAdminService {
     };
   }
 
-  /** NTF-62 to the content's owner: the outcome only, never who reported, claimed or decided. */
+  /** NTF-66 to the content's owner: the outcome only, never who reported, claimed or decided. */
   private async tellOwner(tx: Tx, a: AppealRow, state: AppealContentState): Promise<void> {
     const type = a.target_type;
     const content =
@@ -456,11 +473,11 @@ export class AppealsAdminService {
     const projectId = owned?.project_id ?? null;
     await this.notifications.emit(tx, {
       userId: a.requested_by,
-      copy: ntf62AppealDecided(content, state, projectId ? `/pro/portfolio/${projectId}` : null),
+      copy: ntf66AppealDecided(content, state, projectId ? `/pro/portfolio/${projectId}` : null),
       entity: projectId
         ? { type: 'portfolio_project', id: projectId }
         : { type: 'moderation_appeal', id: a.id },
-      dedupeKey: ntf62DedupeKey(a.id),
+      dedupeKey: ntf66DedupeKey(a.id),
     });
   }
 }

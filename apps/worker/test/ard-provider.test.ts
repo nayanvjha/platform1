@@ -256,4 +256,29 @@ describe('notes, roles, seeds and models recorded (E2, H)', () => {
     expect(ok.detail).toMatchObject({ model: 'gpt-image-2' });
     expect(openaiCalls.some((u) => u === 'https://api.openai.com/v1/images/edits')).toBe(true);
   });
+
+  it('AI-10: a dearer fallback over the per-picture ceiling is never called, and the use comes back', async () => {
+    await setting(
+      temp.sql,
+      'ai.routes',
+      geminiRoute({ fallback: 'openai-image', fallback_model_id: 'gpt-image-2' }),
+    );
+    await setting(temp.sql, 'ai.run_ceiling_paise', 500);
+    const openaiCalls: string[] = [];
+    const fallback = new OpenAiImageAdapter('k', provider(200, {}, openaiCalls));
+    vi.spyOn(fallback, 'estimate').mockReturnValue({ paise: 501, basis: 'test estimate' });
+    const registry = new AiRegistry([new GeminiAdapter('k', provider(503, {}, [])), fallback]);
+    const photo = await newFile(temp.sql, owner);
+    const id = await newRun(temp.sql, owner, 'room_redesign', {
+      inputs: [photo],
+      params: { concepts: 1 },
+    });
+    expect(await runAiJob(deps(registry), id)).toMatchObject({
+      status: 'failed',
+      error_code: 'PROVIDER_UNAVAILABLE',
+    });
+    expect(openaiCalls).toEqual([]);
+    expect((await runRow(id)).output).toMatchObject({ usage_returned: true });
+    await temp.sql`DELETE FROM settings WHERE key = 'ai.run_ceiling_paise'`;
+  });
 });

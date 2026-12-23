@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { JobDecisions } from '@/components/member/JobDecisions';
-import { siteFeatures } from '@/lib/site-features';
+import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 
 export const metadata: Metadata = { title: { absolute: 'Job | Tatva' } };
 
@@ -17,6 +17,17 @@ export default async function MemberJob({
 }) {
   const { id, jobId } = await params;
   if (!z.uuid().safeParse(id).success || !z.uuid().safeParse(jobId).success) notFound();
-  if (!(await siteFeatures()).projectSpine) notFound();
-  return <JobDecisions projectId={id} jobId={jobId} />;
+  const f = await siteFeatures();
+  if (!f.projectSpine) notFound();
+  const projectWords = (await readAppFeatures())?.flags.mvx_project_words?.state === 'on';
+  return (
+    <JobDecisions
+      projectId={id}
+      jobId={jobId}
+      projectWords={projectWords}
+      quotes={f.quoteDocument}
+      compare={f.quoteCompare}
+      jobStart={f.jobStart}
+    />
+  );
 }

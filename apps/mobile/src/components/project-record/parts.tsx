@@ -17,6 +17,7 @@ import { StatusPill } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
 import { Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
+import { featureOn, useFeatures } from '@/lib/features';
 import { firstOf, groupByRoom, inr, quantityText, shortDay, specText } from '@/lib/project-record';
 import { color, radius, size, space, type Tone } from '@/theme';
 import { ESTIMATE, FIXED_LINE, HEAD, PILL } from './copy';
@@ -57,7 +58,13 @@ const PILLS: Record<PillKind, { tone: Tone; icon: IconName }> = {
 
 export function RecordPill({ kind, first = '' }: { kind: PillKind; first?: string }) {
   const p = PILLS[kind];
-  const label = kind === 'waiting' ? PILL.waiting(first) : PILL[kind];
+  const quotes = featureOn(useFeatures(), 'quotation_studio');
+  const label =
+    kind === 'waiting'
+      ? PILL.waiting(first)
+      : kind === 'toReview' && quotes
+        ? PILL.quoteToReview
+        : PILL[kind];
   return <StatusPill tone={p.tone} icon={p.icon} label={label} />;
 }
 
@@ -73,12 +80,21 @@ export function projectPill(p: Project): PillKind {
     if (p.status === 'proposed') {
       if (cur?.status === 'sent') return 'waiting';
       if (cur?.status === 'declined') return 'changesAsked';
-      if (cur?.status === 'draft' && cur.version > 1) return 'changesAsked';
       return 'draft';
     }
     if (cur?.status === 'sent') return 'waiting';
   }
   return p.status === 'active' ? 'active' : 'proposed';
+}
+
+/**
+ * The pill on one version's own page. The professional's newest version may be a draft nobody has
+ * seen; the version being read is still the one that was sent (fault 27).
+ */
+export function versionPill(p: Project, status: Estimate['status']): PillKind {
+  const kind = projectPill(p);
+  if (kind !== 'draft' || status === 'draft') return kind;
+  return status === 'sent' ? 'waiting' : status === 'declined' ? 'changesAsked' : 'proposed';
 }
 
 /** The pill for a list row (PR-13, PR-14); the summary carries no estimate status (D-PR1-44). */
@@ -101,6 +117,7 @@ export function ProjectHead({
   pill,
   first,
   meta,
+  showName = true,
 }: {
   title: string;
   seat: 'homeowner' | 'professional';
@@ -109,15 +126,19 @@ export function ProjectHead({
   pill: PillKind;
   first?: string;
   meta?: string | null;
+  /** False when the breadcrumb above already says who the job is with (UX-07). */
+  showName?: boolean;
 }) {
   return (
     <View style={styles.head} testID="record-head">
       <Text variant="title2" accessibilityRole="header">
         {title}
       </Text>
-      <Text variant="small" tone="secondary">
-        {seat === 'homeowner' ? HEAD.withPro(name) : HEAD.forClient(name)}
-      </Text>
+      {showName ? (
+        <Text variant="small" tone="secondary">
+          {seat === 'homeowner' ? HEAD.withPro(name) : HEAD.forClient(name)}
+        </Text>
+      ) : null}
       <View style={styles.headRow}>
         <RecordPill kind={pill} first={first ?? firstOf(name)} />
         {meta ? (
@@ -241,7 +262,7 @@ export function LineRow({
   );
 }
 
-/** x-lines: a card of rows. */
+/** x-lines: rows on the page between two hairlines. */
 export function LinesCard({ children }: { children: ReactNode }) {
   return <View style={styles.lines}>{children}</View>;
 }
@@ -286,7 +307,7 @@ export function RoomGroups<T extends AnyLine>({
 
 const gstRate = (r: number) => String(Number(r.toFixed(2)));
 
-/** x-totals: subtotal, GST (only when set) and the total in a brand-subtle band. */
+/** x-totals: subtotal, GST (only when set) and the total in display figures under a rule. */
 export function TotalsBand({
   totals,
   gst,
@@ -338,7 +359,7 @@ export function TotalsRow({
         {label}
       </Text>
       <Text
-        variant={total ? 'bodyLg' : 'small'}
+        variant={total ? 'title2' : 'small'}
         tone={total ? 'primary' : 'secondary'}
         style={styles.tabular}
         numberOfLines={1}
@@ -448,12 +469,15 @@ export function ProjectRowSkeleton() {
 export function VersionRow({
   label,
   total,
+  plus = false,
   caption,
   onPress,
   first = true,
 }: {
   label: string;
   total: number;
+  /** A fee is still to be chosen, so the amount shown is not all of it. */
+  plus?: boolean;
   caption: string;
   onPress?: () => void;
   first?: boolean;
@@ -465,7 +489,7 @@ export function VersionRow({
           {label}
         </Text>
         <Text variant="body" numberOfLines={1} style={styles.tabular}>
-          {inr(total)}
+          {plus ? `${inr(total)} + fee` : inr(total)}
         </Text>
         {onPress ? (
           <Icon name="chevron-right" size={size.iconMd} color={color.textTertiary} />
@@ -699,19 +723,21 @@ const styles = StyleSheet.create({
     marginBottom: space[4],
   },
   lines: {
-    backgroundColor: color.surfaceCard,
-    borderWidth: size.hairline,
+    borderTopWidth: size.hairline,
+    borderBottomWidth: size.hairline,
     borderColor: color.borderSubtle,
-    borderRadius: radius.card,
-    overflow: 'hidden',
   },
   line: {
     gap: space[4],
     paddingVertical: space[12],
-    paddingHorizontal: space[16],
   },
   lineEdge: { borderTopWidth: size.hairline, borderTopColor: color.borderSubtle },
-  lineError: { backgroundColor: color.dangerBg },
+  // The tint reaches past the text so the words do not touch its edge.
+  lineError: {
+    backgroundColor: color.dangerBg,
+    marginHorizontal: -space[8],
+    paddingHorizontal: space[8],
+  },
   lineTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space[12] },
   lineLabel: { flex: 1, minWidth: 0 },
   amount: { alignItems: 'flex-end', flexShrink: 0 },
@@ -720,28 +746,22 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: color.bgSunken },
   totals: {
     gap: space[4],
-    padding: space[16],
-    borderRadius: radius.card,
-    backgroundColor: color.surfaceSelected,
-    borderWidth: size.hairline,
-    borderColor: color.borderSelected,
-    marginTop: space[16],
+    marginTop: space[20],
   },
   totalsRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space[12] },
   totalsRowTotal: {
-    paddingTop: space[8],
-    marginTop: space[4],
+    alignItems: 'baseline',
+    paddingTop: space[12],
+    marginTop: space[8],
     borderTopWidth: size.hairline,
-    borderTopColor: color.borderSelected,
+    borderTopColor: color.borderDefault,
   },
   terms: {
     gap: space[4],
-    marginTop: space[16],
-    padding: space[16],
-    borderRadius: radius.card,
-    backgroundColor: color.surfaceCard,
-    borderWidth: size.hairline,
-    borderColor: color.borderSubtle,
+    marginTop: space[20],
+    paddingTop: space[16],
+    borderTopWidth: size.hairline,
+    borderTopColor: color.borderSubtle,
   },
   stamp: {
     marginTop: space[16],
@@ -776,13 +796,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[12],
-    paddingVertical: space[12],
-    paddingHorizontal: space[16],
-    backgroundColor: color.surfaceCard,
-    borderWidth: size.hairline,
-    borderColor: color.borderSubtle,
-    borderRadius: radius.card,
-    marginTop: space[8],
+    minHeight: size.target,
+    paddingVertical: space[16],
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.borderSubtle,
   },
   projText: { flex: 1, gap: space[2] },
   projPill: { alignSelf: 'flex-start', marginTop: space[4] },

@@ -158,7 +158,7 @@ test.describe('Save to my account (BF-081)', () => {
       'Save to my account so you can open this design on any device.',
       { timeout: 15_000 },
     );
-    await expect(page.getByText(/\bAI\b/)).toHaveCount(0);
+    await expect(page.getByText(/(?<!Tatva )\bAI\b/)).toHaveCount(0);
     if (phone(info.project.name)) expect(await noSidewaysScroll(page)).toBe(true);
 
     // 3. Sign in with the staging test number (allow-listed, no SMS).

@@ -1,23 +1,3 @@
 # Deliberate export changes since the last baseline
 
-One line each: `<plan id> <glb|ifc|dxf|svg>: <reason> (PR <number>)`.
-benchmark-home ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-blank ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-gen-1bhk-A ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-gen-1bhk-B ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-gen-1bhk-C ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-gen-2bhk-A ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-gen-2bhk-B ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-gen-2bhk-C ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-gen-3bhk-A ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-gen-3bhk-B ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-gen-3bhk-C ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-gen-4bhk-A ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-gen-4bhk-B ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-gen-4bhk-C ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-one-room ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-open-room ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-plot-east-vastu ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-site-verified-v1 ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-t-split ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
-underlay-calibrated ifc: element ids written as the IFC Tag of walls, openings, doors, windows, slabs and stairs; geometry unchanged (PS-04 part 4, PR 309)
+One line each: `<plan id> <glb|ifc|dxf|svg>: <reason> (PR <number>)`. None since 23 Dec 2026.

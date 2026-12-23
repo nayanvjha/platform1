@@ -8,7 +8,10 @@ import {
   type HomeProjectJob,
   type HomeProjectPerson,
   type HomeProjectStep,
+  JOURNEY_WORDS,
+  type ProjectRef,
   type ProjectStatus,
+  stagesOf,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -17,12 +20,15 @@ import { api, ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { homeActivityApi } from '@/lib/home-activity';
+import { useHomeNextStep } from '@/lib/home-next-step';
 import { localised } from '@/lib/i18n';
 import { usePhonePlanEdit } from '@/lib/plans';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { featureOn, useFeatures } from '@/lib/features';
+import { projectContextOn, useProjectContext } from '@/lib/project-context';
+import { refHref } from '@/lib/quotes';
 import { SPINE_COPY, spineApi, spineOn } from '@/lib/project-spine';
-import { space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
 import { Button } from '../Button';
 import { Checkbox } from '../Choice';
@@ -31,7 +37,9 @@ import { OfflineLine } from '../OfflineLine';
 import { BriefBoards, BriefFacts, BriefTabStrip, type BriefTab } from '../projects/BriefTabs';
 import { HUB, HubSummary } from '../projects/HubSummary';
 import { useProjectActions } from '../projects/ProjectActions';
+import { LikedBecause } from '../saved/LikedBecause';
 import {
+  HUB_ITEMS,
   HubActivity,
   HubBrain,
   HubDecisions,
@@ -39,11 +47,18 @@ import {
   HubItems,
   HubRooms,
 } from '../projects/HubSections';
+import { HubSelections } from '../projects/HubSelections';
+import { HubFindPros, HubShortlist } from '../projects/ShortlistActions';
 import { ProjectCover, useToken } from '../projects/ProjectThumb';
 import { useProjectBoards } from '../projects/project-boards';
 import { brainApi, ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
 import { ProjectRooms, ViewOnlyStrip } from '../projects/ProjectRooms';
+import { ProjectNext } from '../projects/ProjectNext';
+import { JOURNEY_LINES, useProjectJourney, useSwitchesPending } from '../projects/use-journey';
+import { BrainPanelScreen } from '../projects/BrainPanelScreen';
+import { JourneyStepper } from '../projects/JourneyStepper';
+import { ProjectStages } from '../projects/ProjectStages';
 import { ProjectStart } from '../projects/ProjectStart';
 import {
   primaryJob,
@@ -53,11 +68,13 @@ import {
 import { DateField } from '../project-record/MilestoneParts';
 import { BottomSheet } from '../Overlays';
 import { PushedScreen } from '../PushedScreen';
+import { DeniedPanel } from '../states/StateKit';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { PLAN_APP } from './copy';
 import { RequirementsList } from './RequirementsList';
+import { jobHref, projectActivityHref, projectHref } from '@/lib/project-routes';
 
 const enc = encodeURIComponent;
 
@@ -69,8 +86,12 @@ export const homeProjectApi = {
       screenId: 'EC-J-06',
     }),
   /** W0.03: the project with its brief, readable by every member. */
-  detail: (id: string) =>
-    api.request(`/home-projects/${enc(id)}`, { schema: HomeProjectDetail, screenId: 'EC-J-06' }),
+  /** `labels` (PS-06): each plan's output level in words, for the plan card. */
+  detail: (id: string, labels = false) =>
+    api.request(`/home-projects/${enc(id)}${labels ? '?include=plan_label' : ''}`, {
+      schema: HomeProjectDetail,
+      screenId: 'EC-J-06',
+    }),
   /** W0.04: the project's Approvals history, newest first. */
   approvals: (id: string) =>
     api.request(`/home-projects/${enc(id)}/approvals`, {
@@ -108,6 +129,8 @@ export const homeProjectApi = {
 export const TEAM_APP = localised({
   en: {
     title: 'People and checklist',
+    /** UX-03: the title over the denied panel, which never names the page it could not open. */
+    projectTitle: 'Project',
     people: 'People on this project',
     you: 'You',
     role: {
@@ -128,6 +151,7 @@ export const TEAM_APP = localised({
     stepTitle: 'Step',
     stepWho: 'Who does it (optional)',
     add: 'Add step',
+    addOpen: 'Add a step',
     adding: 'Adding step',
     due: (d: string) => `By ${d}`,
     doneBy: (name: string | null, d: string) => (name ? `Done by ${name} on ${d}` : `Done on ${d}`),
@@ -185,6 +209,7 @@ export const TEAM_APP = localised({
   } as const,
   hi: {
     title: 'लोग और काम की सूची',
+    projectTitle: 'प्रोजेक्ट',
     people: 'इस प्रोजेक्ट के लोग',
     you: 'आप',
     role: {
@@ -205,6 +230,7 @@ export const TEAM_APP = localised({
     stepTitle: 'काम',
     stepWho: 'कौन करेगा (ज़रूरी नहीं)',
     add: 'काम जोड़ें',
+    addOpen: 'नया काम जोड़ें',
     adding: 'काम जोड़ा जा रहा है',
     due: (d: string) => `${d} तक`,
     doneBy: (name: string | null, d: string) =>
@@ -385,7 +411,13 @@ export function HomeProjectScreen({
   const phoneEdit = usePhonePlanEdit();
   const people = useLoad(() => homeProjectApi.people(id), `hp-people:${id}`);
   const steps = useLoad(() => homeProjectApi.steps(id), `hp-steps:${id}`);
-  const detail = useLoad(() => homeProjectApi.detail(id), `hp-detail:${id}`);
+  const features = useFeatures();
+  // PS-06: the plan card's label is asked for only while the upload switch is on.
+  const labels = featureOn(features, 'mvx_plan_upload_in_project');
+  const detail = useLoad(
+    () => homeProjectApi.detail(id, labels),
+    `hp-detail:${id}${labels ? ':labels' : ''}`,
+  );
   const jobs = useLoad(() => homeProjectApi.jobs(id), `hp-jobs:${id}`);
   const approvals = useLoad(() => homeProjectApi.approvals(id), `hp-approvals:${id}`);
   const [title, setTitle] = useState('');
@@ -399,6 +431,8 @@ export function HomeProjectScreen({
     setDueBlank(true);
     setDueKey((n) => n + 1);
   };
+  /** The add-a-step form is open. */
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // P0.3: the mode bar. `mode` is the inline mode shown in place of the overview (null: overview).
@@ -414,8 +448,11 @@ export function HomeProjectScreen({
     setOpenedAt(open.at);
     if (open.mode === 'brief' || open.mode === 'rooms' || open.mode === 'brain') setMode(open.mode);
   }
-  const features = useFeatures();
   const spine = spineOn(features);
+  // INT-01: the answers kept with a request, so the hub never says a budget is missing when it is not.
+  const kept = useProjectContext(projectContextOn(features) ? id : null);
+  // On a link straight here the switches are not read yet, so nothing is said to be missing.
+  const pending = useSwitchesPending();
   const boards = useProjectBoards(id, spine);
   // 004: the room count is the Project Brain's, the same rooms the Brief's Rooms tab lists.
   const brain = useLoad(() => brainApi.read(id), `hp-brain:${id}`);
@@ -427,7 +464,7 @@ export function HomeProjectScreen({
     `hp-issued:${id}`,
   );
   const items = useLoad(
-    () => (spine ? spineApi.assets(id, 'limit=3') : Promise.resolve(null)),
+    () => (spine ? spineApi.assets(id, `limit=${HUB_ITEMS}`) : Promise.resolve(null)),
     `hp-items:${id}:${spine}`,
   );
   const card = useLoad(
@@ -438,6 +475,16 @@ export function HomeProjectScreen({
     `hp-card:${id}:${spine}`,
   );
   const token = useToken();
+  // Prototype 10: the one next step, for someone who can act on the project.
+  const myRole = people.data?.people.find((p) => p.is_me)?.role;
+  const nextOn =
+    featureOn(features, 'mvx_home_next_step') &&
+    detail.data?.archived === false &&
+    (myRole === 'owner' || myRole === 'editor');
+  const next = useHomeNextStep(id, nextOn);
+  // INT-07: the seven steps and the full-screen Brain, instead of the short stage row and the sheet.
+  const journeyOn = featureOn(features, 'mvx_brain_panel');
+  const journey = useProjectJourney(id, journeyOn);
   // Back from a plan, a board, a job or an approval made from here: the overview says so.
   useReloadOnReturn(() => {
     for (const part of [
@@ -454,6 +501,8 @@ export function HomeProjectScreen({
       card,
     ])
       part.reload();
+    if (nextOn) next.retry();
+    journey.reload();
   });
   const saved = boards.saved;
   const boardIds = saved?.map((b) => b.id) ?? null;
@@ -525,14 +574,14 @@ export function HomeProjectScreen({
   const brief = (
     <>
       {detail.data ? (
-        <View style={styles.block} testID="project-brief">
+        <View style={mode === 'brief' ? styles.block : styles.part} testID="project-brief">
           {/* 029: on its own page "Brief" is the title in the bar. */}
           {mode === 'brief' ? null : (
-            <Text variant="title3" accessibilityRole="header">
+            <Text variant="title2" accessibilityRole="header">
               {TEAM_APP.brief}
             </Text>
           )}
-          {briefLine(detail.data) || requirementCount(detail.data) === 0 ? (
+          {briefLine(detail.data) || (requirementCount(detail.data) === 0 && !pending) ? (
             <Text variant="body">{briefLine(detail.data) ?? TEAM_APP.briefNone}</Text>
           ) : null}
           <Text variant="caption" tone="tertiary">
@@ -553,6 +602,12 @@ export function HomeProjectScreen({
     </>
   );
 
+  const stages = stagesOf({
+    counts: items.data?.counts ?? null,
+    plans: detail.data?.plans.length ?? null,
+    jobs: jobs.data?.data ?? null,
+    approvals: approvals.data?.data.length ?? null,
+  });
   const me = people.data?.people.find((p) => p.is_me);
   // 004: who the project is with. A cancelled job is with nobody.
   const job = primaryJob((jobs.data?.data ?? []).filter((j) => j.status !== 'cancelled'));
@@ -566,6 +621,21 @@ export function HomeProjectScreen({
   // Invited to look, comment or edit. The professional has the job's own pages for this.
   const member = !!me && me.role !== 'owner' && me.role !== 'professional';
   const ownerName = people.data?.people.find((p) => p.role === 'owner')?.first_name ?? null;
+
+  // UX-03: an unknown project, or one this member is not in (the server answers 404 for both and
+  // 403 for a removed member), is never "try again": it is the kit's denied panel with Back.
+  const shut =
+    !detail.data &&
+    detail.error instanceof ApiError &&
+    (detail.error.status === 404 || detail.error.status === 403);
+  if (shut) {
+    const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
+    return (
+      <PushedScreen title={TEAM_APP.projectTitle} onBack={leave}>
+        <DeniedPanel onBack={leave} />
+      </PushedScreen>
+    );
+  }
 
   if (mode === 'rooms') {
     return (
@@ -588,6 +658,24 @@ export function HomeProjectScreen({
     );
   }
 
+  const openRef = (ref: ProjectRef) => {
+    const to = refHref(ref, id);
+    if (to) return router.push(to);
+    setMode('brief');
+  };
+  if (mode === 'brain' && journeyOn) {
+    return (
+      <BrainPanelScreen
+        projectId={id}
+        name={projectName}
+        footer={modeBar}
+        onBack={() => setMode(null)}
+        onOpen={openRef}
+        onBrief={owner ? () => setMode('brief') : undefined}
+      />
+    );
+  }
+
   if (mode === 'brief') {
     // A board taken off the project while its tab was open: back to what was asked for.
     const tab = briefTab === 'board' && !saved?.length ? 'asked' : briefTab;
@@ -607,7 +695,10 @@ export function HomeProjectScreen({
       >
         <View testID="mode-body-brief" style={styles.briefBody}>
           {tab === 'board' && saved ? (
-            <BriefBoards boards={saved} />
+            <>
+              <BriefBoards boards={saved} />
+              <LikedBecause projectId={id} />
+            </>
           ) : tab === 'rooms' || tab === 'budget' || tab === 'decisions' ? (
             <BriefFacts
               projectId={id}
@@ -638,9 +729,17 @@ export function HomeProjectScreen({
     );
   }
 
+  const nextCard = nextOn ? (
+    <ProjectNext
+      load={next.load}
+      onBrief={() => setMode('brief')}
+      onNotNow={(step) => void next.dismiss(step)}
+    />
+  ) : null;
+
   const peopleBlock = people.data ? (
-    <View style={styles.block} testID="project-people">
-      <Text variant="title3" accessibilityRole="header">
+    <View style={styles.part} testID="project-people">
+      <Text variant="title2" accessibilityRole="header">
         {TEAM_APP.people}
       </Text>
       {people.data.people.map((p, i) => (
@@ -675,9 +774,7 @@ export function HomeProjectScreen({
         <Button
           label={TEAM_APP.invitePeople}
           variant="secondary"
-          onPress={() =>
-            router.push({ pathname: '/home-projects/[id]', params: { id, view: 'files' } })
-          }
+          onPress={() => router.push(projectHref(id, { view: 'people' }))}
         />
       ) : null}
     </View>
@@ -685,7 +782,8 @@ export function HomeProjectScreen({
 
   return (
     <PushedScreen
-      title={projectName ?? TEAM_APP.title}
+      // The page says the project's name itself, large, under its photo.
+      title={detail.data ? TEAM_APP.projectTitle : (projectName ?? TEAM_APP.projectTitle)}
       banner={offlineLine}
       footer={modeBar}
       footerEdge
@@ -722,10 +820,7 @@ export function HomeProjectScreen({
           title={SPINE_COPY.memberActivity}
           onPress={() => {
             setMemberMenu(false);
-            router.push({
-              pathname: '/home-projects/activity/[id]',
-              params: { id, ...(projectName ? { name: projectName } : {}) },
-            });
+            router.push(projectActivityHref(id, { name: projectName || undefined }));
           }}
           testID="member-activity"
         />
@@ -736,7 +831,7 @@ export function HomeProjectScreen({
             supporting={SPINE_COPY.memberFilesSub}
             onPress={() => {
               setMemberMenu(false);
-              router.push({ pathname: '/home-projects/[id]', params: { id, view: 'files' } });
+              router.push(projectHref(id, { view: 'files' }));
             }}
             testID="member-files"
           />
@@ -744,6 +839,7 @@ export function HomeProjectScreen({
       </BottomSheet>
       {detail.data?.archived ? <Banner tone="neutral" title={HUB.archived} /> : null}
       {notice ? <Banner tone="neutral" title={notice} /> : null}
+      {journey.failed ? <Banner tone="danger" title={JOURNEY_WORDS.saveFailed} /> : null}
       {/* 014: someone else's project says so first. */}
       {viewOnly ? <ViewOnlyStrip ownerName={ownerName} testID="project-view-only" /> : null}
       {/* P2.3 (027): the Project Brain opens as a sheet over this overview. */}
@@ -761,19 +857,38 @@ export function HomeProjectScreen({
           detail={detail.data}
           rooms={brain.data ? brain.data.rooms.length : null}
           professional={job?.professional_name ?? proPerson?.first_name ?? null}
+          keptLoading={pending || kept.status === 'loading'}
+          keptBudget={kept.status === 'ready' ? kept.context.request_brief?.budget_band : null}
           role={me ? TEAM_APP.role[me.role] : null}
           activeAt={card.data?.last_activity_at ?? detail.data.updated_at}
           cover={card.data?.cover_file_id ? <ProjectCover id={id} hasCover token={token} /> : null}
+          name={detail.data.name}
+          stages={
+            journey.data ? (
+              <JourneyStepper
+                stages={journey.data.stages}
+                canSkip={journey.data.can_skip && !offline}
+                busy={journey.busy}
+                next={nextCard}
+                onOpen={openRef}
+                onMark={(s, needed) => void journey.mark(s.key, needed)}
+              />
+            ) : journey.loading ? (
+              // As tall as the steps to come, so the page does not read as the shorter layout first.
+              <View testID="journey-loading">
+                <Skeleton preset="lines" lines={JOURNEY_LINES} />
+              </View>
+            ) : stages.length ? (
+              <ProjectStages steps={stages} testID="hub-stages" />
+            ) : null
+          }
+          next={journey.data?.stages.some((s) => s.state === 'current') ? null : nextCard}
           onRooms={() => setMode('rooms')}
           onBudget={() => {
             setMode('brief');
             setBriefTab('budget');
           }}
-          onProfessional={
-            owner && job
-              ? () => router.push({ pathname: '/record/[id]', params: { id: job.id } })
-              : undefined
-          }
+          onProfessional={owner && job ? () => router.push(jobHref(job.id)) : undefined}
         />
       ) : null}
       {owner && detail.data ? (
@@ -800,6 +915,7 @@ export function HomeProjectScreen({
       {viewOnly ? peopleBlock : null}
       {brief}
       {brain.data ? <HubBrain brain={brain.data} onOpen={() => setMode('brain')} /> : null}
+      <HubSelections projectId={id} />
       {brain.data ? (
         <HubDecisions
           brain={brain.data}
@@ -810,8 +926,8 @@ export function HomeProjectScreen({
         />
       ) : null}
       {jobs.data ? (
-        <View style={styles.block} testID="project-jobs">
-          <Text variant="title3" accessibilityRole="header">
+        <View style={styles.part} testID="project-jobs">
+          <Text variant="title2" accessibilityRole="header">
             {TEAM_APP.jobs}
           </Text>
           {jobs.data.data.length === 0 ? (
@@ -826,7 +942,7 @@ export function HomeProjectScreen({
                 key={j.id}
                 title={j.title}
                 supporting={jobLine(j)}
-                onPress={() => router.push({ pathname: '/record/[id]', params: { id: j.id } })}
+                onPress={() => router.push(jobHref(j.id))}
                 testID={`project-job-${j.id}`}
               />
             ) : (
@@ -846,8 +962,8 @@ export function HomeProjectScreen({
         </View>
       ) : null}
       {approvals.data ? (
-        <View style={styles.block} testID="project-approvals">
-          <Text variant="title3" accessibilityRole="header">
+        <View style={styles.part} testID="project-approvals">
+          <Text variant="title2" accessibilityRole="header">
             {TEAM_APP.approvals}
           </Text>
           {approvals.data.data.length === 0 ? (
@@ -876,10 +992,16 @@ export function HomeProjectScreen({
       {feed.data ? <HubActivity feed={feed.data} projectId={id} name={projectName} /> : null}
       {drawings.data ? <HubDrawings feed={drawings.data} canOpen={phoneEdit} /> : null}
       {items.data ? <HubItems items={items.data} projectId={id} /> : null}
+      <HubShortlist projectId={id} />
+      {items.data &&
+      items.data.viewer_role !== 'professional' &&
+      (approvals.data || approvals.error) ? (
+        <HubFindPros projectId={id} approvals={approvals.data?.data ?? []} />
+      ) : null}
       {viewOnly ? null : peopleBlock}
       {steps.data ? (
-        <View style={styles.block} testID="project-checklist">
-          <Text variant="title3" accessibilityRole="header">
+        <View style={styles.part} testID="project-checklist">
+          <Text variant="title2" accessibilityRole="header">
             {TEAM_APP.checklist}
           </Text>
           {steps.data.items.length === 0 ? (
@@ -898,7 +1020,18 @@ export function HomeProjectScreen({
               onChange={(next) => void tick(s, next)}
             />
           ))}
-          {canStep && steps.data.items.length < steps.data.max ? (
+          {canStep && steps.data.items.length < steps.data.max && !adding ? (
+            <Button
+              label={TEAM_APP.addOpen}
+              icon="add"
+              variant="secondary"
+              size="md"
+              fullWidth={false}
+              onPress={() => setAdding(true)}
+              testID="step-open"
+            />
+          ) : null}
+          {canStep && steps.data.items.length < steps.data.max && adding ? (
             <View style={styles.block}>
               <TextField
                 label={TEAM_APP.stepTitle}
@@ -955,6 +1088,12 @@ export function HomeProjectScreen({
 
 const styles = StyleSheet.create({
   block: { gap: space[8] },
+  part: {
+    gap: space[8],
+    paddingTop: space[16],
+    borderTopWidth: size.hairline,
+    borderTopColor: color.borderSubtle,
+  },
   line: { gap: space[2] },
   person: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
   personText: { flex: 1, gap: space[2] },

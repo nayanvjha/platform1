@@ -27,7 +27,12 @@ export type ReportTarget =
    * Scenario 2 W4.01 (0118): a job, reported by one of its two people. The other person is the
    * subject; a job is never held (staff never edit a job, D-PR-18), reports only raise severity.
    */
-  | 'project';
+  | 'project'
+  /** HZ-05 (0275): a review; never auto-held by reports, staff decide it in Reviews. */
+  | 'review'
+  /** PT-09 (0399): a question on a photo, and the answer to it; held at the threshold, as a message. */
+  | 'photo_question'
+  | 'photo_answer';
 export type ReportReason =
   | 'spam'
   | 'abuse'
@@ -88,6 +93,12 @@ export function reportTitle(target: ReportTarget, first: string): string {
       return 'Report this comment';
     case 'project':
       return 'Report this job';
+    case 'review':
+      return 'Report this review';
+    case 'photo_question':
+      return 'Report this question';
+    case 'photo_answer':
+      return 'Report this answer';
   }
 }
 
@@ -159,7 +170,8 @@ export function autoHideOutcome(
     target === 'board' ||
     target === 'ai_output' ||
     target === 'library_design' ||
-    target === 'project'
+    target === 'project' ||
+    target === 'review'
   )
     return 'raise_only';
   return alreadyHeld ? 'none' : 'hold';

@@ -7,10 +7,12 @@ import { Image, StyleSheet, View } from 'react-native';
 import { imageUri } from '@/lib/collections';
 import { useOfflineGate } from '@/lib/connection';
 import { formatDay } from '@/lib/dates';
+import { featureOn, useFeatures } from '@/lib/features';
 import { fetchPrivateLink } from '@/lib/private-link-fetch';
 import { assetMeta, pictureOfAsset, SPINE_COPY, spineApi } from '@/lib/project-spine';
 import { color, radius, space } from '@/theme';
 import { AITag } from '../ai/AITag';
+import { REDESIGN } from '../ai/redesign-copy';
 import { OutputLevelBadge } from '../ai/OutputLevelBadge';
 import { PrivateImage } from '../ai/PrivateImage';
 import { Button } from '../Button';
@@ -19,12 +21,13 @@ import { Dialog } from '../Overlays';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
+import { projectHref } from '@/lib/project-routes';
 
 type State =
   | { kind: 'loading' }
   | { kind: 'failed' }
   | { kind: 'gone' }
-  | { kind: 'ready'; asset: ProjectAsset; canEdit: boolean };
+  | { kind: 'ready'; asset: ProjectAsset; canEdit: boolean; professional: boolean };
 
 /** The item, from the project's own list (there is no read of one item). */
 async function findItem(projectId: string, itemId: string): Promise<State> {
@@ -40,6 +43,7 @@ async function findItem(projectId: string, itemId: string): Promise<State> {
         kind: 'ready',
         asset,
         canEdit: r.viewer_role === 'owner' || r.viewer_role === 'editor',
+        professional: r.viewer_role === 'professional',
       };
     cursor = r.next_cursor;
   } while (cursor);
@@ -52,6 +56,7 @@ async function findItem(projectId: string, itemId: string): Promise<State> {
  */
 export function ProjectItemScreen({ projectId, itemId }: { projectId: string; itemId: string }) {
   const gate = useOfflineGate();
+  const lookOn = featureOn(useFeatures(), 'mvx_look_search');
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [tick, setTick] = useState(0);
   // The frame takes the picture's own shape, so nothing is cut off.
@@ -91,7 +96,7 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
       </PushedScreen>
     );
 
-  const { asset: a, canEdit } = state;
+  const { asset: a, canEdit, professional } = state;
   const picture = pictureOfAsset(a);
   const via = `/home-projects/${projectId}/assets/${a.id}/link`;
 
@@ -123,7 +128,7 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
       await spineApi.removeAsset(projectId, a.id);
       setAsking(false);
       if (router.canGoBack()) router.back();
-      else router.replace(`/home-projects/${projectId}?view=files` as never);
+      else router.replace(projectHref(projectId, { view: 'files' }));
     } catch {
       setAsking(false);
       setFailed(SPINE_COPY.removeFailed);
@@ -153,11 +158,11 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
               states={{ failed: SPINE_COPY.pictureFailed, retry: SPINE_COPY.pictureRetry }}
             />
           )}
-          {/* 024 V2: said on the picture itself. */}
+          {/* 024 V2: said with the picture, in its caption line (nothing is written over a photo). */}
           {a.made_with_ai ? (
-            <View style={styles.note} pointerEvents="none">
-              <Text variant="caption">{SPINE_COPY.conceptNote}</Text>
-            </View>
+            <Text variant="caption" tone="secondary" testID="item-concept-note">
+              {SPINE_COPY.conceptNote}
+            </Text>
           ) : null}
         </View>
       ) : null}
@@ -184,6 +189,24 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
         ) : null}
       </View>
       {failed ? <Banner tone="danger" title={failed} /> : null}
+      {lookOn && !professional && a.kind === 'redesign_version' && a.made_with_ai && a.ref_id ? (
+        <Button
+          label={REDESIGN.findPros}
+          variant="secondary"
+          icon="search"
+          onPress={() =>
+            router.push({
+              pathname: '/discover/look',
+              params: {
+                concept: a.ref_id!,
+                project: projectId,
+                ...(a.file_id ? { picture: a.file_id, asset: a.id } : {}),
+              },
+            })
+          }
+          testID="item-find-pros"
+        />
+      ) : null}
       {picture ? (
         <Button
           label={SPINE_COPY.download}
@@ -229,16 +252,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.img,
     backgroundColor: color.bgSunken,
     marginBottom: space[8],
-  },
-  // The picture keeps `space[8]` under it, so the strip sits that much higher. It wraps, never cuts.
-  note: {
-    position: 'absolute',
-    left: space[8],
-    right: space[8],
-    bottom: space[16],
-    paddingHorizontal: space[8],
-    paddingVertical: space[4],
-    borderRadius: radius.img,
-    backgroundColor: color.surfaceRaised,
   },
 });

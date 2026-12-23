@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   PROJECT_ACTIVITY_PAGE_MAX,
+  weeklyUpdateLine,
   type ProjectActivityGroup,
   type ProjectActivityItem,
   type ProjectActivityPage,
@@ -14,6 +16,7 @@ import { type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
+import { clientHasFeature } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import { isoSql } from '../discovery/cards';
@@ -73,6 +76,8 @@ const ALLOWED: Record<ProjectEventKind, { group: ProjectActivityGroup; parts: re
 const SHARED_FIELDS = new Set(['title', 'board', 'design']);
 /** `project_updated` changes that are the professional's draft-estimate work. */
 const DRAFT_CHANGES = new Set(['estimate_filled_from_plan', 'estimate_recalculated_from_plan']);
+/** INT-06 FR-7: the Monday line the worker counts from the job's records. */
+const WEEKLY = 'weekly_update';
 const CANCEL_CODES = new Set<string>(['by_homeowner', 'by_professional', 'account_closed']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUS = /^[a-z_]{1,20}$/;
@@ -108,7 +113,7 @@ const str = (v: unknown, re: RegExp): string | null =>
 
 /** Whether the homeowner may see a `project_updated` row: only shared changes, never draft work. */
 function sharedUpdate(p: Record<string, unknown>): boolean {
-  return !('change' in p) || p.change === 'created';
+  return !('change' in p) || p.change === 'created' || p.change === WEEKLY;
 }
 
 /**
@@ -120,6 +125,8 @@ export function activityItem(
   people: People,
   me: string,
   reader: ProjectSide,
+  /** The client listed `job_weekly`; without it a weekly line is left out. */
+  weekly = false,
 ): ProjectActivityItem | null {
   const rule = ALLOWED[row.kind as ProjectEventKind];
   if (!rule) return null;
@@ -127,10 +134,17 @@ export function activityItem(
   const has = (part: Part) => rule.parts.includes(part);
 
   let fields: string[] = [];
+  let summary: string | null = null;
   if (row.kind === 'project_updated') {
     if (reader === 'homeowner' && !sharedUpdate(p)) return null;
     if (p.change === 'created') fields = ['created'];
-    else if (typeof p.change === 'string' && DRAFT_CHANGES.has(p.change)) fields = [p.change];
+    else if (p.change === WEEKLY) {
+      const n = [p.confirmed, p.milestones, p.open_issues];
+      if (!weekly || !n.every((x) => typeof x === 'number' && Number.isInteger(x) && x >= 0))
+        return null;
+      fields = [WEEKLY];
+      summary = weeklyUpdateLine(...(n as [number, number, number]));
+    } else if (typeof p.change === 'string' && DRAFT_CHANGES.has(p.change)) fields = [p.change];
     else if (Array.isArray(p.fields)) {
       fields = p.fields.filter((f): f is string => typeof f === 'string' && SHARED_FIELDS.has(f));
     }
@@ -179,6 +193,7 @@ export function activityItem(
     from_date: has('dates') ? str(p.from_date, DATE) : null,
     to_date: has('dates') ? str(p.to_date, DATE) : null,
     cancel_code: cancel,
+    ...(summary === null ? {} : { summary }),
     created_at: row.created_at,
   };
 }
@@ -212,10 +227,12 @@ export class ProjectActivityService {
       ? sql`AND (e.created_at, e.id) < (${after.k[0] as string}::timestamptz, ${after.id}::uuid)`
       : sql``;
     // Mirrors `activityItem`'s homeowner rule in SQL so pages stay full.
+    const weekly = clientHasFeature(CLIENT_FEATURE.jobWeekly);
+    const shared = weekly ? ['created', WEEKLY] : ['created'];
     const hidden =
       side === 'homeowner'
         ? sql`AND NOT (e.kind = 'project_updated' AND (e.payload->'change') IS NOT NULL
-                       AND e.payload->>'change' IS DISTINCT FROM 'created')`
+                       AND NOT coalesce(e.payload->>'change' = ANY (string_to_array(${shared.join(',')}, ',')), false))`
         : sql``;
     const rows = (await this.db.db.execute(sql`
       SELECT e.id, e.kind::text AS kind, e.actor_user_id, e.payload,
@@ -234,7 +251,7 @@ export class ProjectActivityService {
     const last = slice.at(-1);
     return {
       data: slice
-        .map((r) => activityItem(r, row, actor.userId, side))
+        .map((r) => activityItem(r, row, actor.userId, side, weekly))
         .filter((x): x is ProjectActivityItem => x !== null),
       next_cursor:
         rows.length > limit && last

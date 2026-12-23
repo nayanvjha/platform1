@@ -39,6 +39,7 @@ const mockKeepRun = jest.fn<Promise<void>, unknown[]>();
 const mockSaveToBoard = jest.fn<Promise<unknown>, unknown[]>();
 jest.mock('@/lib/ai', () => ({
   keepRun: (...a: unknown[]) => mockKeepRun(...a),
+  useAiStatus: () => ({ status: null, failed: false, reload: jest.fn() }),
   aiApi: { saveToBoard: (...a: unknown[]) => mockSaveToBoard(...a) },
 }));
 const mockBoards = jest.fn<Promise<unknown>, unknown[]>();

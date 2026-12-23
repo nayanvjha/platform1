@@ -54,7 +54,40 @@ export const PROJECT_ADMIN_COPY = {
   conversationProjects: 'Projects in this conversation',
   conversationProjectsNone: 'No projects in this conversation.',
   conversationProjectsFailed: 'Projects could not be loaded.',
+  panel: 'Project',
+  idLabel: 'project ID',
+  noMilestones: 'No milestones on this project.',
+  noIssues: 'No snags or issues on this project.',
+  issuesCaption: 'Snags and issues on this project',
+  noHandover: 'Handover has not been asked for on this project.',
 } as const;
+
+/** UX-07: the same words while `mvx_project_words` is on, when an engagement is called a job. */
+export const JOB_ADMIN_COPY: Readonly<
+  Record<Exclude<keyof typeof PROJECT_ADMIN_COPY, 'recorded'>, string> &
+    Pick<typeof PROJECT_ADMIN_COPY, 'recorded'>
+> = {
+  ...PROJECT_ADMIN_COPY,
+  crumb: 'Job',
+  readOnly: 'Read only. Staff cannot change a job.',
+  recorded: (reason: string) => `Opening this job was recorded with your reason: ${reason}.`,
+  gone: 'Job not found',
+  goneLine: 'This job does not exist, or it was removed with the conversation it belonged to.',
+  loadFailed: 'This job could not be loaded',
+  historyCaption: 'What happened on this job, oldest first. Reasons are shown on the estimate.',
+  frozen: 'One of the two has blocked the other. The job can be read but not changed.',
+  conversationProjects: 'Jobs in this conversation',
+  conversationProjectsNone: 'No jobs in this conversation.',
+  conversationProjectsFailed: 'Jobs could not be loaded.',
+  panel: 'Job',
+  idLabel: 'job ID',
+  noMilestones: 'No milestones on this job.',
+  noIssues: 'No snags or issues on this job.',
+  issuesCaption: 'Snags and issues on this job',
+  noHandover: 'Handover has not been asked for on this job.',
+};
+
+export const recordCopy = (jobs: boolean) => (jobs ? JOB_ADMIN_COPY : PROJECT_ADMIN_COPY);
 
 export const PROJECT_STATUS_LABEL: Readonly<Record<ProjectStatus, string>> = {
   proposed: 'Proposed',
@@ -153,14 +186,15 @@ const FIELD_WORD: Readonly<Record<string, string>> = {
   design: 'the linked design',
 };
 
-function changedText(fields: string[]): string {
+function changedText(fields: string[], noun: string): string {
   const words = fields.map((f) => FIELD_WORD[f]).filter((w): w is string => Boolean(w));
-  if (words.length === 0) return 'Updated the project';
+  if (words.length === 0) return `Updated the ${noun}`;
   return `Changed ${words.join(' and ')}`;
 }
 
-/** One history line: who, what, when. Facts only. */
-export function eventLine(e: AdminProjectEvent): { line: string; detail: string } {
+/** One history line: who, what, when. Facts only. `jobs`: UX-07, `mvx_project_words` is on. */
+export function eventLine(e: AdminProjectEvent, jobs = false): { line: string; detail: string } {
+  const noun = jobs ? 'job' : 'project';
   const who = e.actor
     ? `${e.actor.display_name} (${e.actor.side === 'homeowner' ? 'homeowner' : 'professional'})`
     : 'Tatva';
@@ -180,9 +214,9 @@ export function eventLine(e: AdminProjectEvent): { line: string; detail: string 
       case 'change_accepted':
         return `Accepted the change,${v}`;
       case 'project_cancelled':
-        return e.cancel_code ? cancelLabel(e.cancel_code) : 'Cancelled the project';
+        return e.cancel_code ? cancelLabel(e.cancel_code) : `Cancelled the ${noun}`;
       case 'project_updated':
-        return e.fields.includes('created') ? 'Started the project' : changedText(e.fields);
+        return e.fields.includes('created') ? `Started the ${noun}` : changedText(e.fields, noun);
       // W4.04 agreed milestones.
       case 'milestone_started':
         return 'Started a milestone';

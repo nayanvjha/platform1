@@ -82,7 +82,7 @@ export const REMOVAL_RESTORE_JOB = 'removal-restore';
 export interface RemovalRestoreData {
   removalRequestId: string;
 }
-/** `removal_requests.restore_snapshot` (0290): written by the API, read by the worker. */
+/** `removal_requests.restore_snapshot` (0400): written by the API, read by the worker. */
 export interface RemovalSnapshot {
   /** File id to its moderation status before the removal. */
   files: Record<string, string>;
@@ -207,6 +207,14 @@ export const CANVAS_EXPORT_QUEUE = 'canvas-export';
 export const CANVAS_EXPORT_JOB = 'canvas-export';
 export interface CanvasExportData {
   export_id: string;
+}
+/**
+ * MB-03: cut a picture out of its background, on the same queue as the exports: both hold a whole
+ * picture in memory, so they take turns. jobId `cc-{cutout_id}`.
+ */
+export const CANVAS_CUTOUT_JOB = 'canvas-cutout';
+export interface CanvasCutoutData {
+  cutout_id: string;
 }
 export const CANVAS_EXPORT_SWEEP_JOB = 'canvas-export-sweep';
 /** J-25: one board PDF. */

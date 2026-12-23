@@ -151,10 +151,16 @@ const press = async (el: Parameters<typeof fireEvent.press>[0]) => {
   });
   await flush();
 };
+/** The sheet rests closed and keeps its contents from a screen reader: open it, as a person would. */
+const openSettings = async () => {
+  const handle = screen.queryByTestId('ws-sheet-handle');
+  if (handle) await press(handle);
+};
 const openProject = async () => {
   mockParams = { projectId: WS_PROJECT };
   show(<WorkspaceProjectRoute />);
   await flush();
+  await openSettings();
 };
 
 beforeEach(() => {

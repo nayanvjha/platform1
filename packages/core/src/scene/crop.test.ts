@@ -210,6 +210,35 @@ describe('drawing', () => {
     expect(rest).toContain('Made with Tatva AI');
     expect(svg).toContain('Studio Rao');
   });
+  it('writes the credit inside a picture whose frame would cut the line below it', () => {
+    const page = el({ id: 'page', type: 'frame', x: 0, y: 0, w: 800, h: 600, props: {} });
+    const place = { ...page, id: 'place', parent_id: 'page', x: 100, y: 100, w: 300, h: 200 };
+    const pic = (o: object) =>
+      el({
+        id: 'pic',
+        x: 0,
+        y: 0,
+        w: 300,
+        h: 200,
+        props: { file_id: 'f', credit: 'Studio Rao' },
+        ...o,
+      });
+    const at = (els: SceneElement[]) => {
+      const svg = canvasSvg(
+        els,
+        { x: 0, y: 0, w: 800, h: 600 },
+        { scale: 1, images: whole, palette: PALETTE },
+      );
+      return Number(/y="([\d.]+)"[^>]*>Studio Rao/.exec(svg)![1]);
+    };
+    expect(at([page, place, pic({ parent_id: 'place' })])).toBeLessThan(300);
+    expect(at([page, pic({ parent_id: 'page', y: 400 })])).toBeLessThan(600);
+    expect(at([page, pic({ parent_id: 'page', y: 100 })])).toBeGreaterThan(300);
+    // A frame that does not cut leaves the line where it was.
+    expect(
+      at([page, { ...place, props: { clip: false } }, pic({ parent_id: 'place' })]),
+    ).toBeGreaterThan(300);
+  });
   it('opacity fades the picture, never the mark or the credit', () => {
     const svg = draw(
       el({ props: { file_id: 'f', opacity: 0, made_with_ai: true, credit: 'Studio Rao' } }),

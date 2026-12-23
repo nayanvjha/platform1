@@ -4,6 +4,7 @@ import {
   AdminCatalogueIngestReport,
   CatalogueSheetPreview,
   SupplierEnquiryList,
+  SupplierEnquiryPicture,
   SupplierEnquiryThread,
   SupplierHome,
   SupplierMe,
@@ -98,6 +99,9 @@ export const supplierEnquiries = (f?: Fetcher) =>
   memberFetch('/supplier/enquiries', SupplierEnquiryList, {}, f);
 export const supplierEnquiry = (id: string, f?: Fetcher) =>
   memberFetch(`/supplier/enquiries/${id}`, SupplierEnquiryThread, {}, f);
+/** AI-09: the picture the member shared, or a 404 when there is none (any more). */
+export const supplierEnquiryPicture = (id: string, f?: Fetcher) =>
+  memberFetch(`/supplier/enquiries/${id}/picture`, SupplierEnquiryPicture, {}, f);
 export const supplierReply = (id: string, body: string, f?: Fetcher) =>
   memberFetch(
     `/supplier/enquiries/${id}/replies`,

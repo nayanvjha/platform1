@@ -40,8 +40,8 @@ function sources(dir: string): string[] {
 }
 
 describe('every audited staff action (ADMIN-006)', () => {
-  it('lists the 45 actions of the matrix and the CLI (PR1.4 added project.list and project.view; G-24 the four credits actions; G-26 the two job-failure actions; the G-25 provider check; W0.03 the home-link view and link; W4.01 the overdue-snags view; TATVA-DOCS/51 the six staff register actions and the two of the qualification check; PT-10 the appeal read and decision)', () => {
-    expect(ACTIONS).toHaveLength(45);
+  it('lists the 46 actions of the matrix and the CLI (PR1.4 added project.list and project.view; G-24 the four credits actions; G-26 the two job-failure actions; the G-25 provider check; W0.03 the home-link view and link; W4.01 the overdue-snags view; TATVA-DOCS/51 the six staff register actions and the two of the qualification check; HZ-11 professional.badge_revoke, which keeps only the badge code and the hold date; PT-10 the appeal read and decision)', () => {
+    expect(ACTIONS).toHaveLength(46);
   });
 
   it('is written by the API', () => {

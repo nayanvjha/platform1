@@ -8,9 +8,11 @@ import { scene } from '@tatva/core';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type * as StubConsole from './stub-console';
 import type * as StubTemplates from './stub-templates';
 
-export const STUB_PORT = 4100;
+/** 4100 for the specs; `STUB_PORT` lets a local look at a page run beside another run's stub. */
+export const STUB_PORT = Number(process.env.STUB_PORT ?? 4100);
 export const E2E_SESSION = 'e2e-staff-session';
 
 const ROLES: Record<string, 'super_admin' | 'ops' | 'support'> = {
@@ -866,6 +868,27 @@ const notFound = (res: ServerResponse) =>
     error: { code: 'NOT_FOUND', message: 'NOT_FOUND', details: {}, request_id: 'e2e' },
   });
 
+/** HZ-11: two badges as the API words them (`evaluateBadge`). */
+const STUB_BADGES = [
+  {
+    code: 'verified',
+    label: 'Verified by Tatva',
+    meaning: 'Tatva staff checked this profile and verified it.',
+    basis: [{ label: 'Verification', value: 'Verified' }],
+    granted_at: '2026-12-10T05:00:00.000Z',
+  },
+  {
+    code: 'responds_quickly',
+    label: 'Replies within 4 hours',
+    meaning: 'The median time to the first reply.',
+    basis: [
+      { label: 'Replies, last 90 days', value: '14' },
+      { label: 'Median first reply', value: '2 h' },
+    ],
+    granted_at: '2026-12-12T05:00:00.000Z',
+  },
+];
+
 /** Answers a public read; false when the path is not one of these routes. */
 /** MB-2 stand-ins for the versioned public image: a fixed version and a few WebP-looking bytes. */
 export const STUB_IMAGE_VERSION = 'abcdef12';
@@ -1317,6 +1340,34 @@ const ecSend = (res: ServerResponse, status: number, body: unknown) => {
   res.end(JSON.stringify(body));
 };
 
+/** UX-08: the stub's signed-in member (TEST FIXTURES only). */
+export const memberMe = (role: 'homeowner' | 'professional') => ({
+  id: id(900),
+  name: role === 'professional' ? 'Meera Nair' : 'Asha Rao',
+  phone_last2: '01',
+  email: null,
+  email_verified: false,
+  email_pending: false,
+  locale: 'en-IN',
+  roles: [role],
+  active_role: role,
+  status: 'active',
+  push_quiet_hours: false,
+  contact_warning_seen: false,
+  consent: { required: false, reason: null, notice_ids: [] },
+  onboarding: {
+    name_done: true,
+    role_done: true,
+    homeowner_done: true,
+    professional_step: null,
+    professional_done: null,
+  },
+  suspension: null,
+  deletion: null,
+  professional: null,
+  created_at: '2026-11-01T06:00:00.000Z',
+});
+
 /** `GET /app/features` as the web reads it: catalogue and text search on, photo search not. */
 export const EC_FEATURES = {
   flags: {
@@ -1338,6 +1389,8 @@ export const EC_FEATURES = {
     smc_search_suggest: { state: 'on', missing: [] },
     // SMC-10: "Describe it" on the search page.
     smc_nl_search: { state: 'on', missing: [] },
+    // HZ-05: the review link page (reviews.spec.ts).
+    mvx_reviews: { state: 'on', missing: [] },
   },
 };
 
@@ -1675,11 +1728,22 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             smc_board_check: { state: 'on', missing: [] },
             smc_canvas_edit: { state: 'on', missing: [] },
             smc_templates: { state: 'on', missing: [] },
+            // INT-01: the chosen project named under the picker (project-context.spec.ts).
+            mvx_project_context: { state: 'on', missing: [] },
             // SMC-15: CANVAS_POLISH=on (canvas-polish.spec.ts only).
             smc_canvas_polish: {
               state: process.env.STUB_CANVAS_POLISH === 'on' ? 'on' : 'off',
               missing: [],
             },
+            // MB-05, MB-06, MB-08, MB-09: STUB_MOODBOARD=on (moodboard-*.spec.ts only).
+            ...(process.env.STUB_MOODBOARD === 'on'
+              ? Object.fromEntries(
+                  ['assist', 'notes', 'palette', 'products', 'share'].map((k) => [
+                    `mvx_moodboard_${k}`,
+                    { state: 'on', missing: [] },
+                  ]),
+                )
+              : {}),
           },
         }),
         true
@@ -1695,6 +1759,32 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             ...EC_FEATURES.flags,
             web_member_shell: { state: 'on', missing: [] },
             project_spine: { state: 'on', missing: [] },
+            // HZ-09: the consultation request and its thread (consultation.spec.ts).
+            mvx_consultation: { state: 'on', missing: [] },
+            // HZ-02: the profile checklist and its link to the job import (profile-gate-preview).
+            mvx_pro_completeness: { state: 'on', missing: [] },
+            mvx_portfolio_import: { state: 'on', missing: [] },
+            // HZ-09 FR-3: ticked project items and Tatva AI concepts go with the request.
+            enquiry_project_share: { state: 'on', missing: [] },
+            ai_redesign: { state: 'on', missing: [] },
+            sharing: { state: 'on', missing: [] },
+            // HZ-06 and HZ-08: STUB_DIRECTORY=on (directory-v2.spec.ts only).
+            ...(process.env.STUB_DIRECTORY === 'on'
+              ? Object.fromEntries(
+                  ['mvx_directory_v2', 'mvx_saved_searches', 'mvx_shortlist'].map((k) => [
+                    k,
+                    { state: 'on', missing: [] },
+                  ]),
+                )
+              : {}),
+            // INT-05 to INT-07: STUB_QUOTES=on (quote-to-job.spec.ts only).
+            ...(process.env.STUB_QUOTES === 'on'
+              ? Object.fromEntries(
+                  ['quotation_studio', 'mvx_quote_compare', 'mvx_job_start', 'mvx_brain_panel'].map(
+                    (k) => [k, { state: 'on', missing: [] }],
+                  ),
+                )
+              : {}),
             // SMC-26: STUB_JOURNEY=on (project-journey.spec.ts only).
             ...(process.env.STUB_JOURNEY === 'on'
               ? Object.fromEntries(
@@ -1708,9 +1798,70 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
         }),
         true
       );
+    // A project's cover: a bundled sample photo, so the lead is checked with a real picture.
+    if (url.pathname === `/api/v1/home-projects/${SPINE_PID}/cover/image`) {
+      res.writeHead(200, { 'content-type': 'image/jpeg' });
+      res.end(readFileSync('public/wall-samples/living-arch-serene.jpg'));
+      return true;
+    }
     const r = spineStub(url);
     if (r) return (ecSend(res, r.status, r.body), true);
   }
+  // HZ-11: a profile's badges, read by the server when it draws the page (trust-badges.spec.ts only).
+  if (
+    process.env.STUB_PRO_HOME === 'on' &&
+    url.pathname === `/api/v1/professionals/${PROFILE.slug}/badges`
+  )
+    return (ecSend(res, 200, { badges: STUB_BADGES }), true);
+  // HZ-10: with STUB_PRO_HOME=on (pro-home.spec.ts only), `/pro` and the thread link are on.
+  if (process.env.STUB_PRO_HOME === 'on' && url.pathname === '/api/v1/app/features')
+    return (
+      ecSend(res, 200, {
+        flags: {
+          ...EC_FEATURES.flags,
+          web_member_shell: { state: 'on', missing: [] },
+          mvx_pro_pipeline: { state: 'on', missing: [] },
+          mvx_trust_badges: { state: 'on', missing: [] },
+          mvx_consultation: { state: 'on', missing: [] },
+        },
+      }),
+      true
+    );
+  // UX-08: with STUB_MEMBER=on (member-shell.spec.ts only), the member shell and its server-side
+  // reads are on (TEST FIXTURES only). The member cookie picks the role; the spec answers the rest.
+  if (process.env.STUB_MEMBER === 'on') {
+    if (url.pathname === '/api/v1/app/features')
+      return (
+        ecSend(res, 200, {
+          flags: {
+            ...EC_FEATURES.flags,
+            ...Object.fromEntries(
+              [
+                'web_member_shell',
+                'project_spine',
+                'mvx_board_collab',
+                'smc_nav_v3',
+                'ai_workspace',
+              ].map((k) => [k, { state: 'on', missing: [] }]),
+            ),
+          },
+        }),
+        true
+      );
+  }
+  // PS-02, PS-04, PS-05: with STUB_PLAN_GATES=on, the three plan switches are on (TEST FIXTURES only).
+  if (process.env.STUB_PLAN_GATES === 'on' && url.pathname === '/api/v1/app/features')
+    return (
+      ecSend(res, 200, {
+        flags: {
+          ...EC_FEATURES.flags,
+          mvx_plan_scale_gate: { state: 'on', missing: [] },
+          mvx_plan_approval_gate: { state: 'on', missing: [] },
+          mvx_plan_export_hash: { state: 'on', missing: [] },
+        },
+      }),
+      true
+    );
   // SMC-16: with STUB_NAV_V3=on, navigation V3 and the member shell are on (TEST FIXTURES only).
   if (process.env.STUB_NAV_V3 === 'on' && url.pathname === '/api/v1/app/features')
     return (
@@ -1829,7 +1980,12 @@ export type WsScenario =
   | 'scene'
   // G-12: the Studio tools and the G-11 flags on.
   | 'welcome'
-  | 'studio';
+  | 'studio'
+  // AI-04: the job cards (`mvx_ai_modes`) with the photo tools, and a done room reading of a
+  // furnished room (`jobs`) or an empty one (`jobsempty`).
+  | 'jobs'
+  | 'jobsempty'
+  | 'surfaces';
 
 const NOW = () => new Date().toISOString();
 const RESET_AT = '2026-11-30T00:00:00.000Z';
@@ -1921,6 +2077,8 @@ interface Edit {
   /** Not sent: the replay key and how the stand-in ends. */
   nonce: string;
   ends: 'done' | 'failed' | 'moved';
+  /** AI-06: what a surface edit changed (sent with the project). */
+  surfaces?: Record<string, unknown>;
 }
 interface Segments {
   state: 'off' | 'not_set_up' | 'none' | 'loading' | 'ready' | 'failed';
@@ -2145,7 +2303,7 @@ function features(s: State) {
       ai_workspace: on,
       ai_workspace_references: s.scenario === 'refs' ? on : off,
       ai_workspace_edits:
-        s.scenario === 'edits'
+        s.scenario === 'edits' || s.scenario === 'surfaces'
           ? on
           : s.scenario === 'editnotsetup'
             ? { state: 'not_set_up', missing: ['ai_key'] }
@@ -2157,12 +2315,17 @@ function features(s: State) {
       ...(s.scenario === 'studio'
         ? {
             studio_workspace_v2: on,
+            mvx_project_context: on,
             image_edit: on,
             image_generate: on,
             image_outpaint: on,
             image_enhance: on,
             image_upscale: on,
           }
+        : {}),
+      ...(s.scenario === 'surfaces' ? { mvx_ai_surfaces: on } : {}),
+      ...(s.scenario === 'jobs' || s.scenario === 'jobsempty'
+        ? { mvx_ai_modes: on, ahs_photo_tools: on }
         : {}),
     },
   };
@@ -2285,7 +2448,11 @@ function payload(s: State, p: Project) {
     uses: { remaining: s.remaining, limit: 5, reset_at: RESET_AT, period_days: 7 },
     limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3, edit_feather_px: 8 },
     edits_state:
-      s.scenario === 'edits' ? 'on' : s.scenario === 'editnotsetup' ? 'not_set_up' : 'off',
+      s.scenario === 'edits' || s.scenario === 'surfaces'
+        ? 'on'
+        : s.scenario === 'editnotsetup'
+          ? 'not_set_up'
+          : 'off',
     edits: [...p.edits]
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .slice(0, 20)
@@ -2301,7 +2468,14 @@ function payload(s: State, p: Project) {
             items: [],
           },
     seed_supported: false,
-    reading: s.scenario === 'scene' ? sceneReading() : null,
+    reading:
+      s.scenario === 'scene'
+        ? sceneReading()
+        : s.scenario === 'jobs'
+          ? { ...sceneReading(), room_state_suggestion: 'furnished' }
+          : s.scenario === 'jobsempty'
+            ? { ...sceneReading(), room_state_suggestion: 'finished_empty' }
+            : null,
     scene_state: s.scenario === 'scene' ? 'on' : 'off',
     scene_projects: [...p.scenes].reverse().map((r) => ({
       id: r.id,
@@ -3177,6 +3351,8 @@ function route(
       // ARD 08: the stand-in image service takes no pictures, so ready ones go as words.
       references_as_words: p.references.filter((r) => r.status === 'ready').length,
       created_at: NOW(),
+      // AI-04: the run says which job made it.
+      ...(b.settings.job ? { job: b.settings.job as 'furnish' | 'redesign' } : {}),
     };
     p.runs.push(run);
     return { status: 202, body: run };
@@ -3235,6 +3411,61 @@ function route(
     };
     p.edits.push(edit);
     return { status: 202, body: { edit_id: edit.id, run_id: edit.run_id } };
+  }
+  // ---- AI-06: surfaces and light, one run for up to three changes (TEST FIXTURE colours) ----
+  const surf = /^\/workspace\/projects\/([\w-]+)\/surface-edits$/.exec(path);
+  if (surf && method === 'POST') {
+    const p = s.projects.get(surf[1]!);
+    if (!p || p.deleted || s.scenario !== 'surfaces')
+      return { status: 404, body: err('NOT_FOUND') };
+    const b = body as {
+      base_version_id: string;
+      nonce: string;
+      confirmed_uses: number;
+      surfaces: { label: string; colour_hex?: string }[];
+      light?: unknown;
+    };
+    const replay = p.edits.find((e) => e.nonce === b.nonce);
+    const uses = b.surfaces.length + (b.light ? 1 : 0);
+    if (replay) return { status: 202, body: { edit_id: replay.id, run_id: replay.run_id, uses } };
+    if (!s.consentGiven) return { status: 403, body: err('AI_CONSENT_REQUIRED') };
+    if (b.confirmed_uses !== uses) return { status: 400, body: err('VALIDATION_FAILED') };
+    if (s.editRemaining < uses)
+      return { status: 429, body: err('AI_LIMIT_REACHED', { reset_at: RESET_AT }) };
+    s.editRemaining -= uses;
+    const edit: Edit = {
+      id: randomUUID(),
+      base_version_id: b.base_version_id,
+      kind: 'colour',
+      scope: 'local',
+      instruction: 'Surfaces and light',
+      status: 'queued',
+      stage: 'queued',
+      run_id: randomUUID(),
+      result_version_id: null,
+      failure_code: null,
+      use_returned: false,
+      current_moved: false,
+      created_at: NOW(),
+      nonce: b.nonce,
+      // A surface preview never becomes the current picture by itself.
+      ends: 'moved',
+      surfaces: {
+        uses,
+        changes: b.surfaces.map((x) => `Changed: ${x.label}`),
+        early_light: Boolean(b.light),
+        colours: b.surfaces
+          .filter((x) => x.colour_hex)
+          .map((x) => ({
+            surface: x.label,
+            chosen_hex: x.colour_hex,
+            measured_hex: x.colour_hex,
+            close: true,
+          })),
+      },
+    };
+    p.edits.push(edit);
+    return { status: 202, body: { edit_id: edit.id, run_id: edit.run_id, uses } };
   }
   const segs = /^\/workspace\/projects\/([\w-]+)\/segments$/.exec(path);
   if (segs && method === 'POST') {
@@ -3491,13 +3722,21 @@ export function workspaceRoute(req: IncomingMessage, res: ServerResponse, image:
       body = undefined;
     }
     s.calls.push({ method: req.method ?? 'GET', path, body });
+    // AI-04: like the API, the job fields go only to a client that says it reads them.
+    const readsJobs = String(req.headers['x-tatva-client-features'] ?? '').includes('ai_jobs');
     const reply = route(s, req.method ?? 'GET', path, url.searchParams, body) ?? {
       status: 404,
       body: err('NOT_FOUND'),
     };
     if (reply.status === 204) return res.writeHead(204).end();
     res.writeHead(reply.status, { 'content-type': 'application/json' });
-    res.end(JSON.stringify(reply.body));
+    res.end(
+      JSON.stringify(reply.body, (key, value: unknown) =>
+        !readsJobs && ['job', 'keep_furniture', 'room_state_suggestion'].includes(key)
+          ? undefined
+          : value,
+      ),
+    );
   });
   return true;
 }
@@ -3507,6 +3746,11 @@ const SIGNED_IMAGE = readFileSync(new URL('../public/brand/tatva-share.png', imp
 
 createServer((req, res) => {
   if (req.url === '/healthz') return res.writeHead(200).end('ok');
+  // UX-08: the member shell reads the signed-in role on the server; the cookie picks it.
+  if (process.env.STUB_MEMBER === 'on' && req.url === '/api/v1/me') {
+    const pro = (req.headers.cookie ?? '').includes('e2e-pro');
+    return json(res, 200, memberMe(pro ? 'professional' : 'homeowner'));
+  }
   // AHS-P05.2: the 3D editor test server (port 3011) reads this API under `/e3d`, where the stored
   // `editor_3d` switch answers on (so the web's stored-switch path is what turns the editor on);
   // every other route answers as it does at the root.
@@ -3521,6 +3765,21 @@ createServer((req, res) => {
         },
       });
     req.url = req.url.slice('/e3d'.length);
+  }
+  // PS-06: the upload-to-project server (port 3012) reads this API under `/ps06`: the upload
+  // switch, the member shell and project hub it opens from, and the 3D editor.
+  if (req.url?.startsWith('/ps06/')) {
+    if (req.url.split('?')[0] === '/ps06/api/v1/app/features')
+      return json(res, 200, {
+        flags: {
+          ...EC_FEATURES.flags,
+          mvx_plan_upload_in_project: { state: 'on', missing: [] },
+          web_member_shell: { state: 'on', missing: [] },
+          project_spine: { state: 'on', missing: [] },
+          editor_3d: { state: 'on', missing: [] },
+        },
+      });
+    req.url = req.url.slice('/ps06'.length);
   }
   // G-03: a test tells the stub how one share token answers (share-links.spec.ts).
   if (req.method === 'POST' && req.url === '/__e2e/shares') {
@@ -3550,9 +3809,13 @@ createServer((req, res) => {
     return;
   }
   // W0.03: a new canvas is filed under a project, so the canvas pages read the member's projects.
-  if (process.env.STUB_CANVAS === 'on' && (req.url ?? '').split('?')[0] === '/api/v1/me/projects') {
-    const r = spineStub(new URL(req.url!, 'http://stub'))!;
-    json(res, r.status, r.body);
+  // INT-01: and the project picked is named from its context.
+  if (
+    process.env.STUB_CANVAS === 'on' &&
+    /^\/api\/v1\/(me\/projects|home-projects\/[^/]+\/context)$/.test((req.url ?? '').split('?')[0]!)
+  ) {
+    const r = spineStub(new URL(req.url!, 'http://stub'));
+    json(res, r?.status ?? 404, r?.body ?? { error: { code: 'NOT_FOUND' } });
     return;
   }
   if (
@@ -3589,6 +3852,28 @@ createServer((req, res) => {
     req.resume();
     if (ecPublicRoute(req.url ?? '', res)) return;
   }
+  // HZ-06: the directory body holds the filters. A signed-out list is empty; the spec answers the
+  // signed-in one in the browser.
+  if (
+    process.env.STUB_DIRECTORY === 'on' &&
+    req.method === 'POST' &&
+    req.url === '/api/v1/professionals/directory'
+  ) {
+    req.resume();
+    return json(res, 200, {
+      data: [],
+      next_cursor: null,
+      meta: {
+        ordering_explained: 'No one pays to appear higher.',
+        filter_lines: [],
+        result_count: 0,
+        relax: [],
+        rating_filter: false,
+        match_saved: false,
+        capabilities: ['directory_v2'],
+      },
+    });
+  }
   const cookie = /__Host-tatva_admin=([^;]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '';
   if (cookie.startsWith('e2e-expired-')) {
     return json(
@@ -3610,6 +3895,11 @@ createServer((req, res) => {
     // Support never sees the internal target (12 §8.5 item 3).
     const rows = CATEGORIES.map((c) => (role === 'support' ? { ...c, target_count: null } : c));
     return json(res, 200, { data: rows });
+  }
+  // Credits, Queues, spend, rulebook, knowledge, features, suppliers, a job record (invented rows).
+  if (req.method === 'GET' && req.url?.startsWith('/api/v1/admin/') && role !== 'support') {
+    const sample = consoleSample(new URL(req.url, 'http://stub'));
+    if (sample !== null) return json(res, 200, sample);
   }
   // G-06: the console Collections reads (a stand-in launch set: drafts only, nothing live yet).
   if (req.method === 'GET' && req.url?.startsWith('/api/v1/admin/collections')) {
@@ -3786,6 +4076,15 @@ function spineList(data: unknown[]) {
 }
 function spineStub(url: URL): { status: number; body: unknown } | null {
   const p = url.pathname.replace('/api/v1', '');
+  if (p === `/home-projects/${SPINE_PID}/context`)
+    return {
+      status: 200,
+      body: {
+        context_version: 1,
+        project: { id: SPINE_PID, name: 'Our flat in Whitefield', kind: 'project' },
+        place: { city: 'Bengaluru' },
+      },
+    };
   if (p === '/me/projects')
     return {
       status: 200,
@@ -3796,7 +4095,7 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
             name: 'Our flat in Whitefield',
             role: 'owner',
             invite_id: null,
-            cover_file_id: null,
+            cover_file_id: '00000000-0000-4000-8000-00000000f010',
             asset_count: SPINE_ASSETS.length,
             last_activity_at: SPINE_T,
             owner_first_name: 'Asha',
@@ -3836,6 +4135,23 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
       },
     };
   }
+  // UX-04: the next step, in the server's own words (TEST FIXTURE).
+  if (p === `/home-projects/${SPINE_PID}/next-step`)
+    return {
+      status: 200,
+      body: {
+        step: {
+          id: 'find_professionals',
+          title: 'Find professionals for this look',
+          line: 'Your concept is ready. Ask a verified designer to make it real.',
+          action: {
+            label: 'Find professionals',
+            route: `/community?segment=professionals&project=${SPINE_PID}`,
+          },
+          reason: 'Suggested by your project',
+        },
+      },
+    };
   if (p === `/home-projects/${SPINE_PID}/progress`)
     return {
       status: 200,
@@ -3882,6 +4198,24 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
         max_members: 8,
       },
     };
+  // The project itself: its brief and plans, so every stage can be read.
+  if (p === `/home-projects/${SPINE_PID}`)
+    return {
+      status: 200,
+      body: {
+        id: SPINE_PID,
+        name: 'Our flat in Whitefield',
+        archived: false,
+        plan_count: 0,
+        updated_at: SPINE_T,
+        cover: null,
+        brief: null,
+        requirements: null,
+        design: null,
+        plans: [],
+      },
+    };
+  if (p === `/home-projects/${SPINE_PID}/approvals`) return { status: 200, body: { data: [] } };
   // W0.03: the jobs linked to the project.
   if (p === `/home-projects/${SPINE_PID}/jobs`)
     return {
@@ -3973,6 +4307,8 @@ export const CANVAS_PERF_ID = '00000000-0000-4000-8000-00000000c0de';
 type StubEl = Record<string, unknown> & { id: string };
 const canvasDocs = new Map<string, { title: string; version: number; els: Map<string, StubEl> }>();
 // SMC-02: Node needs the file's ending here and TypeScript does not allow it, so it is loaded by name.
+const CONSOLE_FILE = './stub-console.ts';
+const { consoleSample } = (await import(CONSOLE_FILE)) as typeof StubConsole;
 const TEMPLATES_FILE = './stub-templates.ts';
 const { templateStub, adminTemplates } = (await import(TEMPLATES_FILE)) as typeof StubTemplates;
 Object.assign(READS, adminTemplates());

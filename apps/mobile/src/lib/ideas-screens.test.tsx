@@ -419,7 +419,7 @@ describe('C-02 Idea detail (MB-4)', () => {
   it('the photo, its place in the project, tags and the maker, with no colours (D-A2-16)', async () => {
     routes[`GET /ideas/${D.id}`] = () => D;
     await show(<IdeaScreen id={D.id} />);
-    // The counter sits on the photo (canvas polish): "2 of 5", read as "Photo 2 of 5".
+    // The counter sits under the photo (PT-03): "2 of 5", read as "Photo 2 of 5".
     expect(screen.getByText('2 of 5')).toBeTruthy();
     expect(screen.getByLabelText('Photo 2 of 5')).toBeTruthy();
     expect(screen.getByText('Warm kitchen, Sector 56')).toBeTruthy();
@@ -1040,6 +1040,20 @@ describe('C-01 hero, chips and search (canvas polish)', () => {
     expect(screen.getByLabelText('Filters')).toBeDisabled();
     expect(screen.getByLabelText('Kitchen')).toBeDisabled();
     expect(screen.getByText(/^Last updated /)).toBeTruthy();
+  });
+
+  it('an offline copy reads again by itself when the connection returns (phone walk, 22 Dec 2026)', async () => {
+    writeCache(IDEAS_FIRST_PAGE_CACHE, page([idea(0)]), new Date());
+    await flush();
+    routes['GET /ideas'] = fail(new NetworkError('r', false));
+    await show(<IdeasFeed hero />);
+    goOffline();
+    await flush();
+    expect(screen.getByText(/^Last updated /)).toBeTruthy();
+    routes['GET /ideas'] = () => page([idea(0)]);
+    act(() => netinfo().__emit({ isConnected: true, isInternetReachable: true }));
+    await flush();
+    expect(screen.queryByText(/^Last updated /)).toBeNull();
   });
 
   it('a restart that does not change the query still reloads (no endless skeleton)', async () => {

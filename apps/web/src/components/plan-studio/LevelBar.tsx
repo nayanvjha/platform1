@@ -25,6 +25,7 @@ export function LevelBar({
   run,
   showGhost,
   onShowGhost,
+  atBottom = false,
 }: {
   doc: PlanScene;
   active: string;
@@ -32,6 +33,8 @@ export function LevelBar({
   run: (c: PlanCommand | PlanCommand[]) => void;
   showGhost: boolean;
   onShowGhost: (on: boolean) => void;
+  /** The full editor: along the bottom of the plan, clear of the hints at its top. */
+  atBottom?: boolean;
 }) {
   const levels = levelsByElevation(doc);
   const [adding, setAdding] = useState(false);
@@ -39,7 +42,7 @@ export function LevelBar({
   const [note, setNote] = useState<string | null>(null);
   const activeLevel = levels.find((l) => l.id === active) ?? levels[0]!;
   return (
-    <div className={styles.levelBar}>
+    <div className={`${styles.levelBar} ${atBottom ? styles.levelBarBottom : ''}`}>
       <span className={styles.seg} role="group" aria-label="Floors">
         {/* Top floor first, as floors read on a section. */}
         {[...levels].reverse().map((l) => (

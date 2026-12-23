@@ -1,4 +1,5 @@
 import {
+  CLIENT_FEATURE,
   FORMER_PROFESSIONAL_NAME,
   type Estimate,
   type EstimateLine,
@@ -13,6 +14,7 @@ import {
 } from '@tatva/contracts';
 import { blockedBetweenSql } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
+import { clientHasFeature } from '../../common/request-context';
 import type { Runner } from '../conversations/conversation-views';
 import { isoSql } from '../discovery/cards';
 
@@ -80,14 +82,26 @@ export const WAITING_COUNT_COLUMNS = sql`
   (p.status = 'handover' AND NOT EXISTS (SELECT 1 FROM project_handover_lines hl
       WHERE hl.project_id = p.id AND hl.result IS NULL)) AS handover_ready`;
 
+/**
+ * The amount agreed on job `p`: the accepted version's total, plus the chosen fee option's total when
+ * one was chosen (INT-06, FD-2026-12-23-C). Null before anything is accepted.
+ */
+export const AGREED_TOTAL = sql`(
+    (SELECT ae.total_paise FROM project_estimates ae
+      WHERE ae.project_id = p.id AND ae.version = p.accepted_estimate_version)
+    + coalesce((SELECT fo.total_paise FROM project_estimate_fee_choices fc
+       JOIN project_estimate_fee_options fo
+         ON fo.project_id = fc.project_id AND fo.version = fc.version AND fo.option_key = fc.option_key
+      WHERE fc.project_id = p.id AND fc.version = p.accepted_estimate_version AND fc.kind = 'accepted'
+      ORDER BY fc.at DESC LIMIT 1), 0))`;
+
 export const PROJECT_COLUMNS = sql`
   p.id, p.conversation_id, c.status::text AS conversation_status, p.homeowner_user_id, p.professional_id,
   pr.user_id AS pro_user_id, p.professional_name, p.title, p.status::text AS status, p.design_project_id,
   p.design_version, p.board_id, p.accepted_estimate_version,
   -- 095 V3: the agreed total, which is the accepted version's, not the newest one's. Without it
   -- the job's agreed total disappears the moment the professional sends a newer estimate.
-  (SELECT ae.total_paise FROM project_estimates ae
-    WHERE ae.project_id = p.id AND ae.version = p.accepted_estimate_version) AS accepted_total_paise,
+  ${AGREED_TOTAL} AS accepted_total_paise,
   ${iso('p.accepted_at')} AS accepted_at, ${iso('p.closed_at')} AS closed_at,
   ${iso('p.cancelled_at')} AS cancelled_at, p.cancel_reason, p.cancel_code,
   ${iso('p.created_at')} AS created_at, ${iso('p.updated_at')} AS updated_at,
@@ -172,6 +186,7 @@ export interface EstimateRow {
   gst_paise: string | number | null;
   total_paise: string | number;
   line_count: number;
+  fee_options: number;
   sent_at: string | null;
   decided_at: string | null;
   /** 075 D2: the recorded approval of this version, when there is one. */
@@ -204,6 +219,8 @@ const ESTIMATE_COLUMNS = sql`
   e.subtotal_paise, e.gst_paise, e.total_paise,
   (SELECT count(*)::int FROM project_estimate_lines l
     WHERE l.project_id = e.project_id AND l.version = e.version) AS line_count,
+  (SELECT count(*)::int FROM project_estimate_fee_options fo
+    WHERE fo.project_id = e.project_id AND fo.version = e.version) AS fee_options,
   ${iso('e.sent_at')} AS sent_at, ${iso('e.decided_at')} AS decided_at,
   -- 075 D2: the approval as it was recorded (who, which role, which scope, when), so the stamp
   -- names the person the record names instead of the app guessing from who is reading. An
@@ -283,6 +300,9 @@ export function toSummary(e: EstimateRow): EstimateSummary {
     line_count: Number(e.line_count),
     sent_at: isoOrNull(e.sent_at),
     decided_at: isoOrNull(e.decided_at),
+    ...(e.fee_options > 0 && clientHasFeature(CLIENT_FEATURE.quoteFees)
+      ? { fee_options: e.fee_options }
+      : {}),
   };
 }
 

@@ -1015,6 +1015,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_plan_approval_gate",
+      "title": "Plan approval gate",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_profile_v2",
       "title": "Professional profile page v2",
       "area": "People and projects",
@@ -1057,6 +1065,14 @@
     {
       "id": "mvx_shortlist",
       "title": "Shortlist and compare professionals",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_portfolio_import",
+      "title": "Portfolio import from a Tatva job",
       "area": "People and projects",
       "own_switch": true,
       "staging": "off",
@@ -1167,6 +1183,14 @@
       "production": "off"
     },
     {
+      "id": "mvx_moodboard_notes",
+      "title": "Notes for the professional from a moodboard",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "mvx_visual_search",
       "title": "Find this look (search by photo)",
       "area": "Ideas and boards",
@@ -1202,6 +1226,238 @@
       "id": "mvx_home_next_step",
       "title": "Home next step",
       "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_project_words",
+      "title": "One word for each project",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_directory_v2",
+      "title": "Directory filters and explained results",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_saved_searches",
+      "title": "Saved directory searches",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_look_search",
+      "title": "Find professionals for this look",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_project_context",
+      "title": "Tools know the project",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_consultation",
+      "title": "Consultation request that carries the project",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_pro_pipeline",
+      "title": "Professional leads pipeline and response metrics",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_community_follows",
+      "title": "Homes, follow and Following",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_photo_questions",
+      "title": "Ask about this photo",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_photo_answers_public",
+      "title": "Published answers under a photo",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_trust_badges",
+      "title": "System-granted trust badges",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_onboarding_intent",
+      "title": "Ask a new homeowner what they want to do",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_brief",
+      "title": "Moodboard starting brief and starter templates",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_editing",
+      "title": "Moodboard editing aids on the phone",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_imports",
+      "title": "Moodboard Add sheet on the phone",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_palette",
+      "title": "Moodboard palette from a photo",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_modes",
+      "title": "Furnish an empty room or redesign what is there",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_surfaces",
+      "title": "Walls, floor and light in Redesign my room",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_shop_look",
+      "title": "Tatva AI: Shop the look",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_moodboard_cutout",
+      "title": "Cut a picture out of its background",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_plan_export_hash",
+      "title": "Exports name the plan they were made from",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_plan_site_inside_face",
+      "title": "Inside-face site readings and owner corrections",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_quote_compare",
+      "title": "Compare quotes",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_job_start",
+      "title": "Your job has started",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_brain_panel",
+      "title": "Project journey and what the project knows",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_save_share",
+      "title": "Tatva AI: Save and share step",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_project_records",
+      "title": "Tatva AI results as project records",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_object_edit",
+      "title": "Tatva AI: Edit one object",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "mvx_ai_references",
+      "title": "Tatva AI: References and moodboards",
+      "area": "Room photo and Tatva AI",
       "own_switch": true,
       "staging": "off",
       "production": "off"

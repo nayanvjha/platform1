@@ -82,6 +82,37 @@ const KEEP: Record<string, string> = {
   'publication_events.actor_user_id': 'append-only proof of a publish or withdraw act (PT-08)',
 };
 
+/**
+ * The same diff for the professional record. The tombstone row is never deleted, so no cascade
+ * fires: every foreign key to `professionals` is either emptied by J-10 or listed here with why.
+ */
+const KEEP_PROFESSIONAL: Record<string, string> = {
+  'conversations.professional_id': 'conversations stay for the other person (MSG-014)',
+  'projects.professional_id': 'the job record stays for the homeowner (D-PR1-14)',
+  'plan_quotes.professional_id':
+    "the homeowner's copy of a quote, with the name replaced (D-DS-331)",
+  'portfolio_consents.professional_id': 'proof of a permission; ids, dates and a hash (0143)',
+  'professional_declarations.professional_id': 'proof: a wording version and a time (0201)',
+  'professional_reviews.professional_id': "the homeowner's review; the reply is erased (FR-8)",
+  'professional_review_stats.professional_id': 'counts worked out from the kept reviews (0217)',
+  'verification_cases.professional_id': 'the decision record, contacts and notes erased (D-P7-16)',
+  'verification_events.professional_id': 'kinds, dates and reason codes only (D-P7-16)',
+  'content_sources.professional_id': "staff's rights record for the content library (0031)",
+  'project_shortlist.professional_id':
+    "the homeowner's own list, shown as no longer available (HZ-08 FR-8)",
+  'saved_professionals.professional_id':
+    "the homeowner's own list, shown as no longer available (HZ-08 FR-8)",
+};
+
+async function professionalColumns(): Promise<string[]> {
+  const rows = await temp.sql<{ col: string }[]>`
+    SELECT DISTINCT c.conrelid::regclass::text || '.' || a.attname AS col
+      FROM pg_constraint c
+      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+     WHERE c.contype = 'f' AND c.confrelid = 'professionals'::regclass`;
+  return rows.map((r) => r.col).sort();
+}
+
 async function userColumns(): Promise<string[]> {
   const fks = await temp.sql<{ col: string }[]>`
     SELECT c.conrelid::regclass::text || '.' || a.attname AS col
@@ -131,6 +162,9 @@ let erased: string;
 let other: string;
 let columns: string[];
 let before: Record<string, number>;
+let erasedPro: string;
+let proColumns: string[];
+let proBefore: Record<string, number>;
 
 /** One member with a row in every user-linked column, plus rows of others that point at them. */
 async function seedEverything(): Promise<void> {
@@ -143,6 +177,7 @@ async function seedEverything(): Promise<void> {
     'Ravi Kumar',
   );
   const myPro = await professional(erased, 'asha-rao-tc14', 'Asha Rao');
+  erasedPro = myPro;
   const [notice] = await sql<{ id: string }[]>`SELECT id FROM legal_notices LIMIT 1`;
   const [locality] = await sql<{ id: string }[]>`SELECT id FROM localities LIMIT 1`;
   const [tag] = await sql<{ id: string }[]>`SELECT id FROM tags LIMIT 1`;
@@ -185,7 +220,9 @@ async function seedEverything(): Promise<void> {
             VALUES (${other}, ${erased}, 'NTF-10', 'messages', 'A new message')`;
   await sql`INSERT INTO analytics_events (event_id, name, schema_version, source, actor_type, user_id, occurred_at)
             VALUES (gen_random_uuid(), 'otp_verified', 1, 'server', 'user', ${erased}, now())`;
-  await sql`INSERT INTO homeowner_profiles (user_id, locality_id) VALUES (${erased}, ${locality!.id})`;
+  // UX-05 (0350): with what they came to do.
+  await sql`INSERT INTO homeowner_profiles (user_id, locality_id, primary_intent, onboarding_completed_at)
+            VALUES (${erased}, ${locality!.id}, 'redesign', now())`;
   await sql`INSERT INTO studio_hidden (user_id, item_kind, item_id) VALUES (${erased}, 'idea', gen_random_uuid())`;
   await sql`INSERT INTO user_interests (user_id, axis, key, source) VALUES (${erased}, 'room', 'kitchen', 'chosen')`;
   await sql`INSERT INTO studio_preferences (user_id, real_projects_only) VALUES (${erased}, true)`;
@@ -211,6 +248,10 @@ async function seedEverything(): Promise<void> {
     INSERT INTO portfolio_images (project_id, file_id) VALUES (${viewProject!.id}, ${cover})
     RETURNING id`;
   await sql`INSERT INTO idea_views (user_id, portfolio_image_id) VALUES (${erased}, ${viewImage!.id})`;
+  // PT-09 (0399): a question someone asked the erased professional, with its figures.
+  await sql`INSERT INTO photo_questions (portfolio_image_id, asker_user_id, professional_id, body, expires_at)
+            VALUES (${viewImage!.id}, ${other}, ${myPro}, 'Which paint is this?', now() + interval '72 hours')`;
+  await sql`INSERT INTO professional_question_stats (professional_id, sample, answered) VALUES (${myPro}, 1, 1)`;
   // G-07 (0072): a design view of the erased member (an idea design of the viewed photo).
   const [viewDesign] = await sql<{ id: string }[]>`
     INSERT INTO studio_designs (source_kind, portfolio_image_id, category_id, title, status, published_at)
@@ -247,6 +288,16 @@ async function seedEverything(): Promise<void> {
             VALUES (${hoProject!.id}, 1, 'accepted', now(), now(), ${erased})`;
   await sql`INSERT INTO project_events (project_id, kind, actor_user_id)
             VALUES (${hoProject!.id}, 'estimate_accepted', ${erased})`;
+  // INT-05 (0385): an earlier version they declined, with why, in their own words.
+  await sql`INSERT INTO project_estimates (project_id, version, status, sent_at, decided_at,
+                                           decided_by_user_id, change_reason, decline_reason)
+            VALUES (${hoProject!.id}, 2, 'declined', now(), now(), ${erased}, 'New prices',
+                    'Our budget at Gurugram is smaller')`;
+  // INT-07 (0385): a stage they marked "Not needed" on someone else's project.
+  await sql`WITH theirs AS (INSERT INTO home_projects (owner_user_id, name)
+                            VALUES (${other}, 'A shared flat') RETURNING id)
+            INSERT INTO home_project_stage_skips (home_project_id, stage_key, user_id)
+            SELECT id, 'plan', ${erased} FROM theirs`;
   // P2.6 design parity (0143): Ravi asked to show this job in his portfolio and the person agreed;
   // the project is published. J-10 withdraws the agreement (account_closed) and hides the project;
   // the request and its proof stay (KEEP).
@@ -418,6 +469,47 @@ async function seedEverything(): Promise<void> {
   // P2.5 design parity (0140): a project the person shared into an enquiry.
   await sql`INSERT INTO enquiry_project_shares (conversation_id, project_id, shared_by, project_name)
             VALUES (${asHomeowner!.id}, ${homeProject!.id}, ${erased}, 'My flat')`;
+  // UX-05: the onboarding answers kept on that project.
+  await sql`UPDATE home_projects
+               SET request_brief = '{"city":"Gurugram","pincode":"122011","budget_band":"under_5l"}'::jsonb
+             WHERE id = ${homeProject!.id}`;
+  // HZ-09 (0271): a consultation request the person sent on that conversation.
+  await sql`WITH m AS (
+              INSERT INTO messages (conversation_id, sender_user_id, kind, body, client_msg_id)
+              VALUES (${asHomeowner!.id}, ${erased}, 'text', 'Consultation request: kitchen.', ${randomUUID()})
+              RETURNING id)
+            INSERT INTO consultation_requests (conversation_id, message_id, requested_by_user_id,
+              home_project_id, room_type, budget_band, timeline, mode, pincode, note)
+            SELECT ${asHomeowner!.id}, m.id, ${erased}, ${homeProject!.id}, 'kitchen', 'under_5l',
+                   'exploring', 'message_first', '122011', 'Call me after six' FROM m`;
+  // INT-03 (0333): a look on the enquiry the person sent, on one they received as a professional, and
+  // on one between two other people, which stays.
+  const [notTheirs] = await sql<{ id: string }[]>`
+    INSERT INTO conversations (homeowner_user_id, professional_id) VALUES (${other}, ${otherPro})
+    RETURNING id`;
+  await sql`INSERT INTO conversation_looks (conversation_id, style_ids, source)
+            SELECT c.id, ARRAY(SELECT id FROM styles ORDER BY slug LIMIT 1), 'board'
+              FROM conversations c
+             WHERE c.id IN (${asHomeowner!.id}, ${asProfessional!.id}, ${notTheirs!.id})`;
+  // HZ-10 (0272, 0302): the other professional's private note and stage about the erased client.
+  await sql`INSERT INTO lead_pipeline (conversation_id, professional_id, stage)
+            VALUES (${asHomeowner!.id}, ${otherPro}, 'site_visit')`;
+  await sql`INSERT INTO lead_stage_events (conversation_id, professional_id, from_stage, to_stage)
+            VALUES (${asHomeowner!.id}, ${otherPro}, 'new', 'site_visit')`;
+  await sql`INSERT INTO lead_notes (conversation_id, professional_id, body)
+            VALUES (${asHomeowner!.id}, ${otherPro}, 'Lives in tower B, call after six')`;
+  // And what the erased person wrote and had worked out as a professional.
+  const [own] = await sql<{ id: string; conversation_id: string }[]>`
+    SELECT p.id, c.id AS conversation_id FROM professionals p
+      JOIN conversations c ON c.professional_id = p.id WHERE p.user_id = ${erased} LIMIT 1`;
+  await sql`INSERT INTO lead_notes (conversation_id, professional_id, body)
+            VALUES (${own!.conversation_id}, ${own!.id}, 'My own note')`;
+  await sql`INSERT INTO professional_metrics (professional_id, reply_sample, rate_sample,
+              requests_received_30d, jobs_won_90d) VALUES (${own!.id}, 1, 1, 1, 0)`;
+  // HZ-11 (0304): their badge grants and since when their profile was complete.
+  await sql`INSERT INTO professional_badges (professional_id, badge, basis)
+            VALUES (${own!.id}, 'verified', '[]'::jsonb)`;
+  await sql`INSERT INTO professional_complete_since (professional_id) VALUES (${own!.id})`;
   await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
             VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
   // G-10 (0073): the person is an editor on another member's project and added an upload and a
@@ -437,6 +529,35 @@ async function seedEverything(): Promise<void> {
   // HZ-08 (0270): the person put a professional on the other member's shortlist, with a note.
   await sql`INSERT INTO project_shortlist (home_project_id, professional_id, added_by_user_id, note)
             VALUES (${spineProject!.id}, ${otherPro}, ${erased}, 'Call back on Monday')`;
+  // 0335: they also wrote the note on an entry the other member added, whose own entry has a note too.
+  const thirdPro = await professional(
+    await user('+919800000035', 'Kiran Shah'),
+    'kiran-shah-hz08',
+    'Kiran Shah',
+  );
+  await sql`INSERT INTO project_shortlist
+              (home_project_id, professional_id, added_by_user_id, note, note_author_user_id)
+            VALUES (${spineProject!.id}, ${thirdPro}, ${other}, 'My brother knows them', ${erased}),
+                   (${spineProject!.id}, ${myPro}, ${other}, 'Ask for two quotes', ${other})`;
+  // HZ-06 (0331): the person's saved directory search goes; another member's stays.
+  await sql`INSERT INTO saved_directory_searches (user_id, name, query)
+            VALUES (${erased}, 'My area', '{"pincode":"560034"}'::jsonb),
+                   (${other}, 'Theirs', '{}'::jsonb)`;
+  // HZ-08 (0334): professionals the person saved outside a project.
+  await sql`INSERT INTO saved_professionals (user_id, professional_id) VALUES (${erased}, ${otherPro}), (${other}, ${otherPro})`;
+  // PT-09 (0399): the person follows another professional, someone follows them, and they asked about
+  // another professional's photo; another member's own follow and question stay.
+  await sql`INSERT INTO follows (follower_user_id, target_kind, target_id)
+            VALUES (${erased}, 'professional', ${otherPro}), (${other}, 'professional', ${myPro}),
+                   (${other}, 'professional', ${otherPro})`;
+  const [otherPhoto] = await sql<{ id: string }[]>`
+    WITH f AS (
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${ravi!.user_id}, 'portfolio', ${`incoming/${randomUUID()}`}, 'image/jpeg', 10) RETURNING id)
+    INSERT INTO portfolio_images (project_id, file_id) SELECT ${raviPortfolio!.id}, f.id FROM f RETURNING id`;
+  await sql`INSERT INTO photo_questions (portfolio_image_id, asker_user_id, professional_id, body, expires_at)
+            VALUES (${otherPhoto!.id}, ${erased}, ${otherPro}, 'Mine: which tile?', now() + interval '72 hours'),
+                   (${otherPhoto!.id}, ${other}, ${otherPro}, 'Theirs: which tile?', now() + interval '72 hours')`;
   // G-13 (0077): the person's own canvas (no project) with an element, and an element they made in
   // another member's canvas (it passes to that canvas's owner).
   const [myCanvas] = await sql<{ id: string }[]>`
@@ -459,11 +580,20 @@ async function seedEverything(): Promise<void> {
             VALUES (${theirCanvas!.id}, 1, '[]'::jsonb, 0, 1, ${erased})`;
   await sql`INSERT INTO canvas_shares (document_id, token_hash, role, created_by, expires_at)
             VALUES (${theirCanvas!.id}, ${'c'.repeat(64)}, 'viewer', ${erased}, now() + interval '1 day')`;
+  // MB-07 (0361): the other member asked them to look at that moodboard.
+  await sql`INSERT INTO canvas_shares (document_id, token_hash, role, created_by, expires_at, invitee_user_id)
+            VALUES (${theirCanvas!.id}, ${'d'.repeat(64)}, 'commenter', ${other}, now() + interval '1 day', ${erased})`;
   await sql`INSERT INTO canvas_exports (document_id, requested_by, format, scope, doc_version)
             VALUES (${theirCanvas!.id}, ${erased}, 'png', '{"kind":"board"}'::jsonb, 1)`;
   // MB-08 (0251): a Tatva AI assist run the person made on the other member's moodboard.
   await sql`INSERT INTO canvas_assist_runs (document_id, member_id, brief)
             VALUES (${theirCanvas!.id}, ${erased}, '{"room":"living"}'::jsonb)`;
+  // MB-03 (0360): a picture they asked to have cut out on the other member's moodboard.
+  const [cutFrom] = await sql<{ id: string }[]>`
+    INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+    VALUES (${other}, 'canvas_asset', 'files/cut-from/x.jpg', 'image/jpeg', 10) RETURNING id`;
+  await sql`INSERT INTO canvas_cutout_jobs (document_id, element_id, member_id, source_file_id)
+            VALUES (${theirCanvas!.id}, gen_random_uuid(), ${erased}, ${cutFrom!.id})`;
   // EC-012 stage 1 = DS-037 (0048): a plan room opened in the room designer; the link goes too.
   await sql`INSERT INTO plan_room_links (owner_user_id, plan_id, plan_room_id, design_project_id,
               linked_plan_version, linked_design_version, reviewed_plan_version, reviewed_design_version, base)
@@ -729,6 +859,28 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO catalogue_supplier_enquiry_messages (enquiry_id, sender, sender_user_id, body, client_msg_id)
             VALUES (${otherEnq!.id}, 'supplier', ${erased}, 'Yes, in teak', ${randomUUID()})`;
 
+  // AI-09 (0370): a picture they sent to a maker (here on another person's question, so only their
+  // own row must go) and their "tell me" choice.
+  await sql`INSERT INTO supplier_enquiry_pictures (enquiry_id, output_id, file_id, shared_by,
+                                                   consent_version, expires_at)
+            VALUES (${otherEnq!.id}, ${pairOutputs[0]!.id}, ${daFile!.id}, ${erased}, 'ai09-picture-1',
+                    now() + interval '7 days')`;
+  await sql`INSERT INTO shop_preferences (user_id, notify_when_listed) VALUES (${erased}, true)`;
+
+  // INT-02 (0395): on another member's project, a Tatva AI choice the person made, and a note they
+  // wrote on a choice that member made, beside one with the member's own note.
+  const [choiceFile] = await sql<{ id: string }[]>`
+    INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+    VALUES (${other}, 'cover', ${`incoming/${randomUUID()}`}, 'image/jpeg', 10) RETURNING id`;
+  const [choiceAsset] = await sql<{ id: string }[]>`
+    INSERT INTO project_assets (project_id, kind, file_id, source_kind, made_with_ai, added_by)
+    VALUES (${spineProject!.id}, 'file', ${choiceFile!.id}, 'studio', true, ${other}) RETURNING id`;
+  await sql`INSERT INTO project_ai_selections
+              (home_project_id, asset_id, room_key, room_name, role, label_key, note, note_by, created_by)
+            VALUES (${spineProject!.id}, ${choiceAsset!.id}, 't:living', 'Living room', 'selected', 'ai_concept', 'My pick', ${erased}, ${erased}),
+                   (${spineProject!.id}, ${choiceAsset!.id}, 't:dining', 'Dining', 'selected', 'ai_concept', 'Asha likes this', ${erased}, ${other}),
+                   (${spineProject!.id}, ${choiceAsset!.id}, NULL, 'Whole home', 'concept', 'ai_concept', 'Keep the lamp', ${other}, ${other})`;
+
   await sql`INSERT INTO leads (kind, name, phone, email, message, consent_notice_id, converted_user_id)
             VALUES ('homeowner_interest', 'Asha Rao', '+919800000031', 'asha@example.test',
                     'Kitchen in Sector 56', ${notice!.id}, ${erased})`;
@@ -761,8 +913,9 @@ async function seedEverything(): Promise<void> {
     [myJob!.id, erased],
     [hoProject!.id, ravi!.user_id],
   ] as const) {
-    await sql`INSERT INTO project_estimates (project_id, version, change_reason, pricing_version)
-              VALUES (${project}, 9, 'Two fee options', 1)`;
+    await sql`INSERT INTO project_estimates (project_id, version, change_reason, pricing_version,
+                                             business_snapshot)
+              VALUES (${project}, 9, 'Two fee options', 1, '{"phone":"+919800000999"}')`;
     const [option] = await sql<{ option_key: string }[]>`
       INSERT INTO project_estimate_fee_options (project_id, version, seq, title, method, basis, tax,
                                                 fee_paise, total_paise)
@@ -773,12 +926,80 @@ async function seedEverything(): Promise<void> {
     const [share] = await sql<{ id: string }[]>`
       INSERT INTO project_estimate_shares (project_id, version, token_hash, created_by_user_id, expires_at)
       VALUES (${project}, 9, ${hex64()}, ${maker}, now() + interval '30 days') RETURNING id`;
+    // Asked for by the other person, so only the professional's erasure can remove it.
+    const [pdf] = await sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status, exif_stripped,
+                         moderation_status)
+      VALUES (${ravi!.user_id}, 'project_export', ${`exports/estimates/${project}.pdf`}, 'application/pdf',
+              10, 'clean', true, 'approved') RETURNING id`;
+    await sql`INSERT INTO project_estimate_exports (project_id, version, requested_by_user_id, status, file_id)
+              VALUES (${project}, 9, ${ravi!.user_id}, 'ready', ${pdf!.id})`;
+    await sql`INSERT INTO project_estimate_exports (project_id, version, requested_by_user_id, status,
+                                                    error_code)
+              VALUES (${project}, 9, ${erased}, 'failed', 'render')`;
     await sql`INSERT INTO project_estimate_fee_choices (project_id, version, option_key, by_user_id, via_share_id, kind)
               VALUES (${project}, 9, ${option!.option_key}, ${erased}, ${share!.id}, 'indicated')`;
   }
 
+  // Every other row that hangs off the person's professional record.
+  await seedProfessional(myPro, asProfessional!.id, closedJob!.id);
+
   await sql`INSERT INTO data_requests (user_id, kind, status, requested_at, execute_after)
             VALUES (${erased}, 'deletion', 'pending', now() - interval '15 days', now() - interval '1 hour')`;
+}
+
+async function seedProfessional(pro: string, conversationId: string, jobId: string) {
+  const sql = temp.sql;
+  const [staff] = await sql<{ id: string }[]>`
+    INSERT INTO staff (email, name, role) VALUES ('diff@tatva.test', 'Diff Staff', 'ops')
+    RETURNING id`;
+  await sql`UPDATE professionals
+               SET budget_bands = '{under_5l}', languages = '{hi,en}', travel_limit_km = 10,
+                   remote_ok = true, years_experience = 12, team_size = 3
+             WHERE id = ${pro}`;
+  await sql`INSERT INTO professional_categories (professional_id, category_id)
+            SELECT id, primary_category_id FROM professionals WHERE id = ${pro}`;
+  await sql`
+    WITH s AS (
+      INSERT INTO services (category_id, slug, name)
+      SELECT primary_category_id, 'diff-service', 'Diff service' FROM professionals WHERE id = ${pro}
+      RETURNING id)
+    INSERT INTO professional_services (professional_id, service_id) SELECT ${pro}, id FROM s`;
+  await sql`INSERT INTO professional_localities (professional_id, locality_id)
+            SELECT ${pro}, id FROM localities LIMIT 1`;
+  await sql`INSERT INTO professional_styles (professional_id, style_id)
+            SELECT ${pro}, id FROM styles LIMIT 2`;
+  await sql`INSERT INTO professional_pincodes (professional_id, pincode)
+            VALUES (${pro}, '122011'), (${pro}, '560034')`;
+  await sql`INSERT INTO professional_qualifications (professional_id, kind, title)
+            VALUES (${pro}, 'diploma', 'Paint technology')`;
+  await sql`INSERT INTO professional_rates (professional_id, basis, amount_min_paise)
+            VALUES (${pro}, 'per_sqft', 2000)`;
+  await sql`INSERT INTO professional_notes (professional_id, staff_id, body)
+            VALUES (${pro}, ${staff!.id}, 'Called once')`;
+  await sql`INSERT INTO professional_claims (professional_id, kind, value)
+            VALUES (${pro}, 'award', 'Best painter')`;
+  const [vcase] = await sql<{ id: string }[]>`
+    INSERT INTO verification_cases (professional_id, requirements_version, sla_due_at)
+    VALUES (${pro}, 'v1', now() + interval '2 days') RETURNING id`;
+  await sql`INSERT INTO professional_declarations (professional_id, case_id, version)
+            VALUES (${pro}, ${vcase!.id}, '2026-12-draft-1')`;
+  await sql`INSERT INTO verification_events (professional_id, case_id, kind)
+            VALUES (${pro}, ${vcase!.id}, 'submitted')`;
+  await sql`INSERT INTO content_sources (channel, name, professional_id)
+            SELECT (enum_range(NULL::content_channel))[1], 'Diff source', ${pro}`;
+  await sql`INSERT INTO portfolio_consents (project_id, professional_id, homeowner_user_id,
+                                            wording_version, image_ids, content_sha256)
+            VALUES (${jobId}, ${pro}, ${other}, 'draft', ARRAY[${randomUUID()}]::uuid[], ${'f'.repeat(64)})`;
+  await sql`INSERT INTO professional_reviews (professional_id, project_id, author_user_id, rating, body)
+            VALUES (${pro}, ${jobId}, ${other}, 4, 'On time and tidy, would call again.')`;
+  await sql`INSERT INTO professional_review_stats (professional_id, review_count, rating_avg)
+            VALUES (${pro}, 1, 4) ON CONFLICT (professional_id) DO NOTHING`;
+  await sql`INSERT INTO lead_pipeline (conversation_id, professional_id, stage)
+            VALUES (${conversationId}, ${pro}, 'site_visit')`;
+  await sql`INSERT INTO lead_stage_events (conversation_id, professional_id, from_stage, to_stage)
+            VALUES (${conversationId}, ${pro}, 'new', 'site_visit')`;
+  await sql`INSERT INTO saved_professionals (user_id, professional_id) VALUES (${other}, ${pro})`;
 }
 
 beforeAll(async () => {
@@ -787,6 +1008,8 @@ beforeAll(async () => {
   await seedEverything();
   columns = await userColumns();
   before = await countsFor(erased, columns);
+  proColumns = await professionalColumns();
+  proBefore = await countsFor(erasedPro, proColumns);
 });
 
 afterAll(async () => {
@@ -803,6 +1026,11 @@ describe('the deletion diff (D-TC-111)', () => {
     for (const col of Object.keys(KEEP)) expect(columns, col).toContain(col);
   });
 
+  it('seeds every column that points at the professional record', () => {
+    expect(proColumns.filter((c) => proBefore[c] === 0)).toEqual([]);
+    for (const col of Object.keys(KEEP_PROFESSIONAL)) expect(proColumns, col).toContain(col);
+  });
+
   it('leaves no row pointing at the erased member outside the keep list', async () => {
     expect(await runDeletion(worker)).toEqual({ erased: 1 });
     const after = await countsFor(erased, columns);
@@ -814,6 +1042,126 @@ describe('the deletion diff (D-TC-111)', () => {
     expect((await countsFor(other, ['reports.reporter_user_id']))['reports.reporter_user_id']).toBe(
       1,
     );
+  });
+
+  it('leaves nothing on the professional record outside its keep list', async () => {
+    const after = await countsFor(erasedPro, proColumns);
+    const left = Object.entries(after)
+      .filter(([col, n]) => n > 0 && !(col in KEEP_PROFESSIONAL))
+      .map(([col, n]) => `${col}: ${n}`);
+    expect(left).toEqual([]);
+    const [row] = await temp.sql`
+      SELECT budget_bands, languages, travel_limit_km, remote_ok, years_experience, team_size
+        FROM professionals WHERE id = ${erasedPro}`;
+    expect(row).toEqual({
+      budget_bands: [],
+      languages: [],
+      travel_limit_km: null,
+      remote_ok: false,
+      years_experience: null,
+      team_size: null,
+    });
+  });
+
+  it('clears their Tatva AI choices and notes on another project, and only those (0395)', async () => {
+    const rows = await temp.sql`
+      SELECT room_name, note, note_by, created_by FROM project_ai_selections ORDER BY room_name`;
+    expect(rows).toEqual([
+      { room_name: 'Dining', note: null, note_by: null, created_by: other },
+      { room_name: 'Whole home', note: 'Keep the lamp', note_by: other, created_by: other },
+    ]);
+  });
+
+  it("clears a shortlist note they wrote on another person's entry, and only that (0335)", async () => {
+    const rows = await temp.sql`
+      SELECT note, note_author_user_id AS author FROM project_shortlist
+       WHERE added_by_user_id = ${other} ORDER BY note NULLS FIRST`;
+    expect(rows).toEqual([
+      { note: null, author: null },
+      { note: 'Ask for two quotes', author: other },
+    ]);
+  });
+
+  it("clears the business details printed on the erased professional's sent quotes (INT-04)", async () => {
+    const rows = await temp.sql<{ mine: boolean; printed: boolean; status: string }[]>`
+      SELECT pr.deleted_at IS NOT NULL AS mine, e.business_snapshot IS NOT NULL AS printed, e.status
+        FROM project_estimates e
+        JOIN projects p ON p.id = e.project_id
+        JOIN professionals pr ON pr.id = p.professional_id
+       WHERE e.version = 9 ORDER BY mine`;
+    expect(rows).toEqual([
+      { mine: false, printed: true, status: 'sent' },
+      { mine: true, printed: false, status: 'sent' },
+    ]);
+    const pdfs = await temp.sql<{ gone: boolean; listed: boolean }[]>`
+      SELECT f.deleted_at IS NOT NULL AS gone, x.id IS NOT NULL AS listed
+        FROM files f LEFT JOIN project_estimate_exports x ON x.file_id = f.id
+       WHERE f.storage_key LIKE 'exports/estimates/%' ORDER BY gone`;
+    expect(pdfs).toEqual([
+      { gone: false, listed: true },
+      { gone: true, listed: false },
+    ]);
+  });
+
+  it('removes the looks on both sides of their enquiries and their saved professionals (INT-03, HZ-08)', async () => {
+    const looks = await temp.sql<{ homeowner_user_id: string }[]>`
+      SELECT c.homeowner_user_id FROM conversation_looks l
+        JOIN conversations c ON c.id = l.conversation_id
+        JOIN professionals p ON p.id = c.professional_id
+       WHERE p.user_id <> ${erased}`;
+    const [all] = await temp.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM conversation_looks`;
+    expect(looks.map((r) => r.homeowner_user_id)).toEqual([other]);
+    expect(all!.n).toBe(1);
+    const saved = await temp.sql<{ user_id: string }[]>`SELECT user_id FROM saved_professionals`;
+    expect([...new Set(saved.map((r) => r.user_id))]).toEqual([other]);
+  });
+
+  it("removes follows and photo questions on both sides, and nobody else's (PT-09)", async () => {
+    const follows = await temp.sql<{ follower_user_id: string; user_id: string }[]>`
+      SELECT f.follower_user_id, p.user_id FROM follows f JOIN professionals p ON p.id = f.target_id`;
+    expect(follows).toHaveLength(1);
+    expect(follows[0]!.follower_user_id).toBe(other);
+    expect(follows[0]!.user_id).not.toBe(erased);
+    const questions = await temp.sql<{ body: string }[]>`SELECT body FROM photo_questions`;
+    expect(questions.map((q) => q.body)).toEqual(['Theirs: which tile?']);
+  });
+
+  it('removes lead notes, stages and figures, both written by and about the person (HZ-10)', async () => {
+    for (const table of [
+      'lead_pipeline',
+      'lead_stage_events',
+      'lead_notes',
+      'professional_metrics',
+      'professional_badges',
+      'professional_complete_since',
+    ]) {
+      const [n] = await temp.sql<
+        { n: number }[]
+      >`SELECT count(*)::int AS n FROM ${temp.sql(table)}`;
+      expect(n!.n, table).toBe(0);
+    }
+  });
+
+  it('INT-05, INT-07: removes why they declined a quote and their "Not needed" marks', async () => {
+    const sql = temp.sql;
+    expect(
+      await sql`SELECT 1 FROM project_estimates WHERE decline_reason IS NOT NULL`,
+    ).toHaveLength(0);
+    expect(
+      await sql`SELECT 1 FROM project_estimates WHERE status = 'declined' AND version = 2`,
+    ).toHaveLength(1);
+    expect(await sql`SELECT 1 FROM home_project_stage_skips`).toHaveLength(0);
+  });
+
+  it('UX-05 AC-7: removes the stored city, pincode and budget band', async () => {
+    const sql = temp.sql;
+    expect(
+      await sql`SELECT 1 FROM home_projects
+                 WHERE owner_user_id = ${erased} AND request_brief IS NOT NULL`,
+    ).toHaveLength(0);
+    expect(await sql`SELECT 1 FROM homeowner_profiles WHERE user_id = ${erased}`).toHaveLength(0);
   });
 
   it('keeps the kept rows free of what the person wrote or who they are', async () => {

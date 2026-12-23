@@ -69,7 +69,7 @@ const Page = () => (
     <OfflineBanner />
   </SafeAreaProvider>
 );
-const LOOK = 'You can look at this canvas. To change it, reconnect.';
+const LOOK = 'You can look at this moodboard. To change it, reconnect.';
 const KEPT = /Your last change is kept on this phone and is sent when you are back/;
 
 beforeEach(() => {
@@ -128,6 +128,6 @@ it('forgets the name of a canvas that is gone', async () => {
   first.unmount();
   mockRead.mockRejectedValue(new ApiError('NOT_FOUND', 404, 'r'));
   render(<Page />);
-  await screen.findByText('This canvas is not available');
+  await screen.findByText('This moodboard is no longer shared');
   expect([...mockCopies.keys()]).toEqual([]);
 });

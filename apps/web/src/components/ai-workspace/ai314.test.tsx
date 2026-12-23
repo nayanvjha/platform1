@@ -324,6 +324,22 @@ describe('AI3-14 Studio layout on the project page', () => {
     );
   });
 
+  it('a kept design links to professionals for this look, only while look search is on (INT-03)', async () => {
+    const link = () => host.querySelector('[data-studio-action="find-professionals"]');
+    await open(project(), features({ ...BASE, studio_ux: 'on', mvx_look_search: 'on' }));
+    expect(link()?.getAttribute('href')).toBe(`/professionals/look?concept=${V_AI}`);
+    act(() => root.render(null));
+    await open(project(), STUDIO);
+    expect(link()).toBeNull();
+    // The member's own photo is not a design: no link.
+    act(() => root.render(null));
+    await open(
+      project({ versions: [version(V_ORIG, 1, 'original')], runs: [], current_version_id: V_ORIG }),
+      features({ ...BASE, studio_ux: 'on', mvx_look_search: 'on' }),
+    );
+    expect(link()).toBeNull();
+  });
+
   it('"Write a brief" links to the brief form from the room reading', async () => {
     const reading = {
       run_id: READING,
@@ -354,6 +370,21 @@ describe('AI3-14 Studio layout on the project page', () => {
     const left = host.querySelector('#ws-settings')!;
     expect(left.querySelector('[data-edit-bar]')).not.toBeNull();
     expect(left.querySelector('[data-studio-steps]')).toBeNull();
+  });
+
+  it('AI-05: the same button opens "Edit one object" only while its switch is on', async () => {
+    await open(
+      project({ edits_state: 'on' }),
+      features({ ...BASE, studio_ux: 'on', mvx_ai_object_edit: 'on' }),
+    );
+    click(host.querySelector('[data-edit-action="edit-region"]'));
+    expect(host.querySelector('[data-object-panel]')).not.toBeNull();
+    expect(host.querySelector('[data-object-action="preview"]')).not.toBeNull();
+    expect(host.querySelector('[data-edit-bar]')).toBeNull();
+    // "More ways to change this picture" leads to the older editor.
+    click(host.querySelector('[data-object-action="more"]'));
+    expect(host.querySelector('[data-object-panel]')).toBeNull();
+    expect(host.querySelector('[data-edit-bar]')).not.toBeNull();
   });
 
   it('has no serious accessibility findings', async () => {

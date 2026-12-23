@@ -2,14 +2,7 @@ import { FEATURE_FLAGS, type AppFeatures, type ProfessionalProfile } from '@tatv
 import { describe, expect, it } from 'vitest';
 import { communityProjects, communitySegment, PER_PRO, proMeta } from './community-page';
 import { siteFeaturesFrom, type SiteFeatures } from './site-features';
-import {
-  createItems,
-  footerItems,
-  memberBarV3,
-  memberRailV3,
-  navItems,
-  navItemsV3,
-} from './site-nav';
+import { createItems, footerItems, navItems, navItemsV3 } from './site-nav';
 
 /** SMC-16 (doc 19 section 3a.8): navigation V3, only while `smc_nav_v3` is on. */
 const flags = (on: string[]): AppFeatures => ({
@@ -93,29 +86,15 @@ describe('smc_nav_v3 on', () => {
     for (const i of createItems(V3)) expect(i.body.length).toBeGreaterThan(0);
   });
 
-  it('member rail: Home, Projects, Ideas, Community, Products, Plans, Library', () => {
-    expect(memberRailV3(V3).map((i) => i.key)).toEqual([
-      'home',
-      'projects',
-      'ideas',
-      'community',
-      'products',
-      'plan_studio',
-      'library',
+  it('Upload a plan is in the Create menu only while its switch and the Studio are on', () => {
+    expect(createItems(V3).map((i) => i.key)).not.toContain('upload_plan');
+    expect(createItems({ ...V3, uploadPlan: true }).map((i) => [i.key, i.href])).toContainEqual([
+      'upload_plan',
+      '/studio/plan?upload=1',
     ]);
-    expect(
-      memberRailV3({ ...V3, ideas: false, products: false, plan: false }).map((i) => i.key),
-    ).toEqual(['home', 'projects', 'community', 'library']);
-  });
-
-  it('compact member bar mirrors the phone: five slots, Create in the centre', () => {
-    expect(memberBarV3(V3).map((i) => i.key)).toEqual([
-      'home',
-      'ideas',
-      'create',
-      'projects',
-      'community',
-    ]);
+    expect(createItems({ ...V3, uploadPlan: true, plan: false }).map((i) => i.key)).not.toContain(
+      'upload_plan',
+    );
   });
 });
 

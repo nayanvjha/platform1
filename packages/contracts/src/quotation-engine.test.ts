@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  GST_STATE_CHOICES,
+  GST_STATES,
   allocateProportionally,
   amountInWords,
   areaQuantity,
@@ -359,6 +361,12 @@ describe('milestones', () => {
 });
 
 describe('numbers and words', () => {
+  it('offers every state by name, in alphabetical order', () => {
+    const names = GST_STATE_CHOICES.map((s) => s.label);
+    expect(names).toEqual([...names].sort((x, y) => x.localeCompare(y, 'en')));
+    expect(names).toHaveLength(Object.keys(GST_STATES).length);
+  });
+
   it('uses the Indian financial year', () => {
     expect(financialYear('2026-03-31')).toBe('2025-26');
     expect(financialYear('2026-04-01')).toBe('2026-27');

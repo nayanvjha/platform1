@@ -24,7 +24,15 @@ export type AppealOutcome = z.infer<typeof AppealOutcome>;
 // Member
 
 /** What a decision was about, in the words the member's screens use. */
-export const MemberDecisionContent = z.enum(['photo', 'project', 'board', 'message', 'ai_design']);
+export const MemberDecisionContent = z.enum([
+  'photo',
+  'project',
+  'board',
+  'message',
+  'ai_design',
+  'photo_question',
+  'photo_answer',
+]);
 export type MemberDecisionContent = z.infer<typeof MemberDecisionContent>;
 
 export const MemberRemoval = z

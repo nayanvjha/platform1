@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   computeTotals,
   ConversationList,
+  type ConversationSummary,
   Estimate,
   EstimateDiff,
   EstimateList,
@@ -18,8 +19,9 @@ import {
   type PlanScene,
 } from '@tatva/contracts';
 import request from 'supertest';
-import { applyPlanCommands, createBlankPlan } from '@tatva/design';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { applyPlanCommands, BOQ_NOT_SCALED_REASON, createBlankPlan } from '@tatva/design';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NotificationService } from '../src/modules/notifications/notification.service';
 import { CONV, conversationKit, errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
@@ -1243,6 +1245,68 @@ describe('a job started from a chat joins the home shared there when it is accep
   });
 });
 
+describe('UX-07: with mvx_project_words on, the engagement is called a job', () => {
+  // The words need the project spine (the flag's `requires`), as on the phone.
+  const words = async (on: boolean) => {
+    await setting('features.project_spine', { enabled: on });
+    await setting('features.mvx_project_words', { enabled: on });
+  };
+
+  async function preview() {
+    const inbox = await request(server()).get(CONV).set(bearer(ho.token)).set(DRAWS).expect(200);
+    const row = ConversationList.parse(inbox.body).data.find((c) => c.id === conv);
+    const one = await request(server())
+      .get(`${CONV}/${conv}`)
+      .set(bearer(ho.token))
+      .set(DRAWS)
+      .expect(200);
+    const home = await request(server())
+      .get('/api/v1/home')
+      .set(bearer(ho.token))
+      .set(DRAWS)
+      .expect(200);
+    const recent = (home.body as { conversations: ConversationSummary[] }).conversations;
+    return [
+      row?.last_message?.snippet,
+      ConversationDetail.parse(one.body).last_message?.snippet,
+      recent.find((c) => c.id === conv)?.last_message?.snippet,
+    ];
+  }
+
+  it('names the notices, the push line, the plain line and the previews, then goes back when off', async () => {
+    const emit = vi.spyOn(h.app.get(NotificationService), 'emit');
+    const pushed = (code: string) =>
+      emit.mock.calls.map((c) => c[1]).find((i) => i.copy.code === code)?.push;
+    try {
+      await words(true);
+      const { project } = await sentProject();
+      expect((await notices(ho.userId, 'NTF-71', project.id))[0]?.title).toBe(
+        'Ankit Sharma proposed a job: Kitchen and living room',
+      );
+      expect(pushed('NTF-71')).toEqual({ code: 'NTF-71', jobWords: true });
+      const old = (await messages(ho.token, conv, false)).at(-1);
+      expect(old?.body).toContain('started a job: Kitchen and living room.');
+      expect(await preview()).toEqual(Array(3).fill('Job: Kitchen and living room'));
+      await call('post', `/projects/${project.id}/cancel`, ho.token, {}).expect(200);
+      expect((await notices(pro.userId, 'NTF-75', project.id))[0]?.title).toBe(
+        'Job cancelled: Kitchen and living room',
+      );
+
+      await words(false);
+      emit.mockClear();
+      const again = await sentProject();
+      expect((await notices(ho.userId, 'NTF-71', again.project.id))[0]?.title).toBe(
+        'Ankit Sharma proposed a project: Kitchen and living room',
+      );
+      expect(pushed('NTF-71')).toBeUndefined();
+      expect(await preview()).toEqual(Array(3).fill('Project: Kitchen and living room'));
+    } finally {
+      emit.mockRestore();
+      await words(false);
+    }
+  });
+});
+
 describe('POST /projects/{id}/nudge', () => {
   it('reminds the homeowner once a day of a version waiting for them', async () => {
     const p = await newProject();
@@ -1275,11 +1339,26 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
     call('post', `/projects/${id}/estimates/draft/fill-from-plan`, token, body);
 
   /** A measured 4 by 3 m living room plan in a home project linked to a new job. */
-  async function linked(): Promise<{ id: string; planId: string }> {
+  async function linked(picture = false): Promise<{ id: string; planId: string }> {
     await setting('features.plan_studio', { enabled: true });
     await setting('features.estimate_fill_from_plan', { enabled: true });
     const p = await newProject();
     const scene = applyPlanCommands(createBlankPlan('Fill flat'), [
+      ...(picture
+        ? [
+            {
+              type: 'set_underlay' as const,
+              underlay: {
+                file_name: 'TEST-plan.png',
+                width_px: 1_000,
+                height_px: 800,
+                mm_per_px: 10,
+                calibrated: false,
+                opacity: 0.5,
+              },
+            },
+          ]
+        : []),
       {
         type: 'add_rect_room',
         x_mm: 0,
@@ -1295,6 +1374,9 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
       INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'Fill home') RETURNING id`;
     await h.db.sql`UPDATE home_plans SET project_id = ${home!.id} WHERE id = ${plan.id}`;
     await h.db.sql`UPDATE projects SET home_project_id = ${home!.id} WHERE id = ${p.id}`;
+    await h.db.sql`
+      INSERT INTO plan_shares (plan_id, kind, conversation_id, created_by)
+      SELECT ${plan.id}, 'conversation', conversation_id, ${ho.userId} FROM projects WHERE id = ${p.id}`;
     return { id: p.id, planId: plan.id };
   }
 
@@ -1336,6 +1418,9 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
 
     // A job started from the chat has no linked home: it fills only from a plan still shared there.
     // (In this test so the suite makes no more homes: each person may hold 20.)
+    const [on] = await h.db.sql<{ home: string }[]>`
+      SELECT home_project_id AS home FROM projects WHERE id = ${id}`;
+    await h.db.sql`DELETE FROM plan_shares WHERE plan_id = ${planId}`;
     await h.db.sql`UPDATE projects SET home_project_id = NULL WHERE id = ${id}`;
     const recalc = () =>
       call('post', `/projects/${id}/estimates/draft/recalculate-from-plan`, pro.token, {});
@@ -1349,6 +1434,16 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
     await h.db.sql`UPDATE plan_shares SET revoked_at = now() WHERE id = ${share!.id}`;
     expect(JSON.stringify((await fillPlan(id).expect(404)).body)).toMatch(/no_plan/);
     expect(JSON.stringify((await recalc().expect(404)).body)).toMatch(/plan_unavailable/);
+
+    // Being on a project shares none of its plans; a professional who is on that project reads them.
+    await h.db.sql`UPDATE projects SET home_project_id = ${on!.home} WHERE id = ${id}`;
+    expect(JSON.stringify((await fillPlan(id).expect(404)).body)).toMatch(/no_plan/);
+    expect(JSON.stringify((await recalc().expect(404)).body)).toMatch(/plan_unavailable/);
+    await h.db.sql`
+      INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+      VALUES (${on!.home}, ${pro.userId}, 'professional', 'active', ${ho.userId})`;
+    await fillPlan(id).expect(200);
+    await recalc().expect(200);
   });
 
   it('AC-03: a fill that would pass 300 lines is refused and the draft is unchanged', async () => {
@@ -1366,10 +1461,53 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
     expect(n!.n).toBe(298);
   });
 
-  it('AC-04: the homeowner cannot fill', async () => {
-    const { id } = await linked();
-    const res = await fillPlan(id, {}, ho.token);
-    expect([403]).toContain(res.status);
+  it('AC-04, PS-02: the homeowner cannot fill; a plan never scaled cannot fill or refresh a quote; scaled, or with the gate off, it can', async () => {
+    // One plan for both checks: the server also limits how many plans a member makes in an hour.
+    const { id, planId } = await linked(true);
+    expect((await fillPlan(id, {}, ho.token)).status).toBe(403);
+    const gate = (on: boolean) =>
+      setting('features.flags', {
+        overrides: { spatial_capture: true, mvx_plan_scale_gate: on },
+      });
+    const [flagsBefore] = await h.db.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.flags'`;
+    try {
+      await gate(true);
+      const refused = err(await fillPlan(id).expect(409));
+      expect(refused).toMatchObject({
+        code: 'INVALID_STATE',
+        details: { reason: 'plan_not_scaled' },
+      });
+      const [n] = await h.db.sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM project_estimate_lines
+         WHERE project_id = ${id} AND source_ref IS NOT NULL`;
+      expect(n!.n).toBe(0);
+      const boq = (await call('get', `/plans/${planId}/boq`, ho.token).expect(200)).body as {
+        rooms: { status: string; reason: string | null; lines: unknown[] }[];
+      };
+      expect(boq.rooms[0]).toMatchObject({ status: 'failed', lines: [] });
+      expect(boq.rooms[0]!.reason).toBe(BOQ_NOT_SCALED_REASON);
+
+      // Off: exactly as before. On again: the drafted lines are not refreshed from it either.
+      await gate(false);
+      expect(FillFromPlanResult.parse((await fillPlan(id).expect(200)).body).added).toBeGreaterThan(
+        0,
+      );
+      await gate(true);
+      const recalc = () =>
+        call('post', `/projects/${id}/estimates/draft/recalculate-from-plan`, pro.token, {});
+      expect(err(await recalc().expect(409)).details).toEqual({ reason: 'plan_not_scaled' });
+
+      const plan = PlanDetail.parse((await call('get', `/plans/${planId}`, ho.token)).body);
+      const scaled = applyPlanCommands(plan.scene, [{ type: 'calibrate_underlay', factor: 1.1 }]);
+      await call('put', `/plans/${planId}`, ho.token, {
+        scene: scaled,
+        base_version: plan.current_version,
+      }).expect(200);
+      await recalc().expect(200);
+    } finally {
+      await setting('features.flags', flagsBefore?.value ?? { overrides: {} });
+    }
   });
 
   it('AC-05: a published card with band low prices matching lines at its low rate', async () => {
@@ -1438,6 +1576,9 @@ describe('estimate staleness after a plan change (Scenario 2 W3.07)', () => {
       INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'Stale home') RETURNING id`;
     await h.db.sql`UPDATE home_plans SET project_id = ${home!.id} WHERE id = ${plan.id}`;
     await h.db.sql`UPDATE projects SET home_project_id = ${home!.id} WHERE id = ${p.id}`;
+    await h.db.sql`
+      INSERT INTO plan_shares (plan_id, kind, conversation_id, created_by)
+      SELECT ${plan.id}, 'conversation', conversation_id, ${ho.userId} FROM projects WHERE id = ${p.id}`;
     const filled = FillFromPlanResult.parse((await fillPlan(p.id).expect(200)).body).estimate;
     const priced = filled.lines.map(({ line_no: _n, amount_paise: _a, ...l }) => ({
       ...l,
@@ -1512,6 +1653,18 @@ describe('estimate staleness after a plan change (Scenario 2 W3.07)', () => {
 
   it('AC-08: a deleted plan gives plan_unavailable and leaves the estimate untouched', async () => {
     const s = await sentFromPlan();
+    // The comparison follows the pair state. (In this test so the suite makes no more plans.)
+    const read = async (token: string) =>
+      EstimateStaleness.parse((await report(s.id, 1, token).expect(200)).body).reason;
+    for (const [from, to] of [
+      [ho.userId, pro.userId],
+      [pro.userId, ho.userId],
+    ] as const) {
+      for (const who of [ho, pro]) expect(await read(who.token)).toBeNull();
+      await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${from}, ${to})`;
+      for (const who of [ho, pro]) expect(await read(who.token)).toBe('plan_unavailable');
+      await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${from}`;
+    }
     await h.db.sql`UPDATE home_plans SET deleted_at = now() WHERE id = ${s.planId}`;
     const r = EstimateStaleness.parse((await report(s.id, 1).expect(200)).body);
     expect(r.reason).toBe('plan_unavailable');

@@ -52,6 +52,18 @@ export const ReportTarget = z.enum([
    * is the subject; a job is never held.
    */
   'project',
+  /**
+   * HZ-05 (0275): a published review of a professional, by its id. The review's author is the
+   * subject; a review is never auto-held by reports (it has its own held and dispute path), so
+   * reports only raise severity and staff decide in Reviews.
+   */
+  'review',
+  /**
+   * PT-09 (0399): a question on a photo (the asker is the subject) and the professional's answer to it
+   * (the professional is the subject), both by the question's id. Held at the threshold, as a message.
+   */
+  'photo_question',
+  'photo_answer',
 ]);
 export type ReportTarget = z.infer<typeof ReportTarget>;
 
@@ -89,18 +101,20 @@ const exactlyOne = (...values: (string | undefined)[]) =>
 /**
  * Exactly one target (08 line 2003): a professional by profile, a member by user id, or the other
  * person in one of the caller's conversations by `conversation_id` (D-P10-55: M-02 never carries
- * a homeowner's user id, MSG-014).
+ * a homeowner's user id, MSG-014), or the other person of a photo question by `question_id` (PT-09:
+ * the professional never gets the asker's user id).
  */
 export const CreateBlock = z
   .object({
     user_id: id.optional(),
     professional_id: id.optional(),
     conversation_id: id.optional(),
+    question_id: id.optional(),
     source_screen_id: ScreenId.optional(),
   })
   .strict()
-  .refine((b) => exactlyOne(b.user_id, b.professional_id, b.conversation_id), {
-    message: 'Give exactly one of user_id, professional_id or conversation_id',
+  .refine((b) => exactlyOne(b.user_id, b.professional_id, b.conversation_id, b.question_id), {
+    message: 'Give exactly one of user_id, professional_id, conversation_id or question_id',
     path: ['user_id'],
   });
 export type CreateBlock = z.infer<typeof CreateBlock>;

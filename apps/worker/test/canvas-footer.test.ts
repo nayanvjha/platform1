@@ -5,9 +5,9 @@ import {
   SIZE_SAMPLE,
   footerDate,
   footerWords,
-  itemLines,
+  itemRows,
   pdfSizePoints,
-  sizeBox,
+  sizedPage,
   footerSvg,
 } from '../src/exports/canvas-footer';
 
@@ -27,7 +27,7 @@ describe('footer words', () => {
 
 describe('item lines', () => {
   it('says the size honestly, flags a retired product and shows no price', () => {
-    const lines = itemLines([
+    const rows = itemRows([
       {
         name: 'Sofa',
         maker: 'Atelier',
@@ -53,26 +53,41 @@ describe('item lines', () => {
         provenance: 'demo_template',
       },
     ]);
-    expect(lines[0]).toBe(`Sofa by Atelier, solid wood, walnut, ${SIZE_SAMPLE}`);
-    expect(lines[1]).toBe(`Chair, ${SIZE_CONFIRMED}`);
-    expect(lines[2]).toBe('Lamp by Atelier, No longer available');
-    expect(lines.join(' ')).not.toMatch(/₹|\$|price/i);
+    expect(rows[0]).toEqual({
+      name: 'Sofa by Atelier',
+      detail: 'solid wood, walnut',
+      chip: SIZE_SAMPLE,
+    });
+    expect(rows[1]).toEqual({ name: 'Chair', detail: '', chip: SIZE_CONFIRMED });
+    expect(rows[2]?.chip).toBe('No longer available');
+    expect(JSON.stringify(rows)).not.toMatch(/₹|\$|price/i);
   });
 });
 
 describe('shapes and the image footer', () => {
-  it('fits content into the shape without cropping it', () => {
-    expect(sizeBox('4_3', 800, 600)).toEqual({ w: 800, h: 600 });
-    expect(sizeBox('4_3', 800, 800)).toEqual({ w: 1067, h: 801 });
-    const tall = sizeBox('9_16', 1000, 600);
-    expect(tall.w).toBeGreaterThanOrEqual(1000);
-    expect(tall.h).toBeGreaterThanOrEqual(600);
-    expect(Math.abs(tall.w / tall.h - 9 / 16)).toBeLessThan(0.01);
+  it('makes a page of exactly the shape, footer included, and fits the content whole (AC-6)', () => {
+    for (const [size, w, h] of [
+      ['4_3', 2400, 1800],
+      ['a4', 1697, 2400],
+      ['9_16', 1350, 2400],
+    ] as const)
+      for (const [cw, ch] of [
+        [800, 600],
+        [5000, 300],
+        [200, 4000],
+      ] as const) {
+        const p = sizedPage(size, cw, ch, { footer: true, scale: 1 });
+        expect([p.w, p.h]).toEqual([w, h]);
+        expect(p.band).toBeGreaterThanOrEqual(24);
+        expect(p.left + cw * p.k).toBeLessThanOrEqual(p.w + 1);
+        expect(p.top + ch * p.k).toBeLessThanOrEqual(p.h - p.band + 1);
+      }
+    expect(sizedPage('4_3', 800, 600, { footer: false, scale: 2 }).w).toBe(4800);
     expect(pdfSizePoints('4_3')).toEqual([842, 632]);
     expect(pdfSizePoints('9_16')).toEqual([474, 842]);
   });
-  it('the footer strip carries the words, escaped, at the chosen scale', () => {
-    const svg = footerSvg(800, 2, {
+  it('the footer strip carries the words, escaped, and cuts a long title before the label', () => {
+    const svg = footerSvg(800, 56, {
       left: 'A & B, 19 Dec 2026',
       middle: '',
       right: 'Made on Tatva',
@@ -80,5 +95,12 @@ describe('shapes and the image footer', () => {
     expect(svg).toContain('height="56"');
     expect(svg).toContain('A &amp; B, 19 Dec 2026');
     expect(svg).toContain('Made on Tatva');
+    const long = footerSvg(600, 60, {
+      left: `${'Living room for the whole family '.repeat(2)}, 19 Dec 2026`,
+      middle: AI_LABEL,
+      right: 'Made on Tatva',
+    });
+    expect(long).toContain(AI_LABEL);
+    expect(long).toContain('...');
   });
 });

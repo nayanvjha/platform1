@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  CLIENT_FEATURE,
   ErrorEnvelope,
+  HEADER,
   HomeProjectDetail,
   ProjectAssetList,
   RoomPhotoSet,
@@ -342,6 +344,20 @@ describe('history metadata per version', () => {
 
     // With the Studio switch off the payload is as before: neither key is sent.
     await setting('features.studio_workspace_v2', { enabled: false });
+    // AI-08: with the results switch, only a client that says it reads them gets the words.
+    await setting('features.mvx_ai_results', { enabled: true });
+    const path = `/workspace/projects/${p.id}`;
+    const older = (await api('get', path, owner.token).expect(200)).body as WorkspaceProject;
+    expect(older.versions.some((v) => 'instruction_summary' in v)).toBe(false);
+    const named = WorkspaceProject.parse(
+      (
+        await api('get', path, owner.token)
+          .set(HEADER.clientFeatures, CLIENT_FEATURE.aiResults)
+          .expect(200)
+      ).body,
+    );
+    expect(named.versions.find((v) => v.id === edited)!.instruction_summary).toBe('Teak floor');
+    await setting('features.mvx_ai_results', { enabled: false });
     const off = (await api('get', `/workspace/projects/${p.id}`, owner.token).expect(200))
       .body as WorkspaceProject;
     for (const v of off.versions) {

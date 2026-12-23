@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { resetFeatures } from '@/lib/features';
 import {
   CLIENT_EVENT_PROPS,
   type LibraryDesignDetail,
@@ -164,6 +165,7 @@ type Handler = (opts?: RequestOpts) => unknown;
 let routes: Record<string, Handler> = {};
 let flags = { canvas: true, boards: true };
 let web = false;
+let projectWords = false;
 let shareSpy: jest.SpyInstance;
 beforeEach(() => {
   mockCache.clear();
@@ -180,6 +182,8 @@ beforeEach(() => {
   mockParams = {};
   flags = { canvas: true, boards: true };
   web = false;
+  projectWords = false;
+  resetFeatures();
   mockAuth.state = { kind: 'signed_in', me: ME };
   routes = {};
   shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
@@ -194,6 +198,7 @@ beforeEach(() => {
           design_canvas: { state: design?.enabled ? 'on' : 'off', missing: [] },
           inspiration_feed: { state: flags.canvas ? 'on' : 'off', missing: [] },
           collections: { state: flags.boards ? 'on' : 'off', missing: [] },
+          mvx_project_words: { state: projectWords ? 'on' : 'off', missing: [] },
         },
       });
     }
@@ -928,6 +933,35 @@ describe('PT-03 FR-7: a Studio design opened before stays readable offline (phon
     expect(screen.queryByText(D.title)).toBeNull();
   });
 
+  it('reads again by itself when the connection returns (phone walk, 22 Dec 2026)', async () => {
+    routes[`GET /studio/designs/${D.id}/attribution`] = () => attribution();
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    (await show(<StudioDesignScreen id={D.id} />)).unmount();
+    routes[`GET /studio/designs/${D.id}`] = fail(new NetworkError('r', false));
+    await show(<StudioDesignScreen id={D.id} />);
+    act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
+    await flush();
+    expect(screen.getByText('Saved copy. Connect to see the latest.')).toBeTruthy();
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    act(() => netinfo().__emit({ isConnected: true, isInternetReachable: true }));
+    // The photo stays on screen while the page reads again.
+    expect(screen.getByText(D.title)).toBeTruthy();
+    await flush();
+    expect(screen.queryByText('Saved copy. Connect to see the latest.')).toBeNull();
+  });
+
+  it('keeps "Saved" on the offline copy of a design saved to a board (phone walk, 22 Dec 2026)', async () => {
+    const community = { likes_count: 0, liked: false, comments_count: 0, saved: true };
+    routes[`GET /studio/designs/${D.id}/attribution`] = () => attribution();
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    routes[`GET /studio/designs/${D.id}/community`] = () => community;
+    (await show(<StudioDesignScreen id={D.id} />)).unmount();
+    routes[`GET /studio/designs/${D.id}`] = fail(new NetworkError('r', false));
+    routes[`GET /studio/designs/${D.id}/community`] = fail(new NetworkError('r', false));
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeTruthy();
+  });
+
   it('a design that is gone loses its copy, so it never comes back offline', async () => {
     routes[`GET /studio/designs/${D.id}`] = () => D;
     routes[`GET /studio/designs/${D.id}/attribution`] = () => attribution();
@@ -938,5 +972,43 @@ describe('PT-03 FR-7: a Studio design opened before stays readable offline (phon
     await show(<StudioDesignScreen id={D.id} />);
     expect(screen.queryByText(D.title)).toBeNull();
     expect(screen.getByText("You're offline. Connect to see this design.")).toBeTruthy();
+  });
+});
+
+describe("U2: the maker's past work is Portfolio work, and no tag sits on the photo", () => {
+  it('says "See the portfolio work" only while the project words are on (UX-07)', async () => {
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    const off = await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.getByText('See the project')).toBeTruthy();
+    off.unmount();
+
+    projectWords = true;
+    resetFeatures();
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.getByLabelText('See the portfolio work')).toBeTruthy();
+    expect(screen.getByText('Portfolio work')).toBeTruthy();
+    expect(screen.queryByText('See the project')).toBeNull();
+  });
+
+  it('draws the Tatva AI mark under the photo, not on it', async () => {
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    routes[`GET /studio/designs/${D.id}/attribution`] = () =>
+      attribution({ content_kind: 'ai_concept', tag: 'ai_concept', credit: { kind: 'ai' } });
+    await show(<StudioDesignScreen id={D.id} />);
+    const photo = within(screen.getByTestId('studio-design-photo'));
+    expect(photo.queryByText('Made with Tatva AI')).toBeNull();
+    expect(within(screen.getByTestId('kind-line')).getByText('Made with Tatva AI')).toBeTruthy();
+  });
+});
+
+describe('U2: the strip of photos from a piece of past work', () => {
+  it('is headed "Photos from this work" while the project words are on', async () => {
+    projectWords = true;
+    resetFeatures();
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    routes[PROJECT_PATH] = () => projectOf(NINE);
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.getByText('Photos from this work')).toBeTruthy();
+    expect(screen.queryByText('Photos from this project')).toBeNull();
   });
 });

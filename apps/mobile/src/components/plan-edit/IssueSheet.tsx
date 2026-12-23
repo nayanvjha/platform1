@@ -12,6 +12,8 @@ import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { ApiError, NetworkError } from '@/lib/api';
+import { planGateRefusalOf, type PlanGateRefusal } from '@tatva/contracts';
+import { GateNotice } from '@/components/plans/GateNotice';
 import { issueBody, planDrawingsApi, type IssuePaper } from '@/lib/plan-drawings';
 import { space } from '@/theme';
 import { PLAN_EDIT } from './copy';
@@ -51,14 +53,19 @@ export function IssueSheet({
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<PlanGateRefusal | null>(null);
 
   const send = async () => {
     setBusy(true);
     setProblem(null);
+    setRefusal(null);
     try {
       onIssued(await planDrawingsApi.issue(planId, issueBody(purpose, paper, note)));
     } catch (e) {
-      setProblem(issueProblem(e));
+      // PS-05: a refused version says what to fix and leads to it.
+      const gate = e instanceof ApiError ? planGateRefusalOf(e.details) : null;
+      setRefusal(gate);
+      setProblem(gate ? null : issueProblem(e));
       setBusy(false);
     }
   };
@@ -117,6 +124,7 @@ export function IssueSheet({
           maxLength={NOTE_MAX}
           testID="issue-note"
         />
+        {refusal ? <GateNotice refusal={refusal} planId={planId} onLeave={onClose} /> : null}
         {problem ? <Banner tone="danger" title={problem} /> : null}
       </View>
     </BottomSheet>

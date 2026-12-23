@@ -7,18 +7,33 @@ import { useJourneyLink } from '@/lib/journey-links';
 
 /** G-17: a canvas by id (from a project or a link), only while `features.canvas_phone` is on. */
 export default function CanvasRoute() {
-  const { id = '' } = useLocalSearchParams<{ id: string }>();
+  const {
+    id = '',
+    name,
+    thread,
+  } = useLocalSearchParams<{
+    id: string;
+    name?: string;
+    thread?: string;
+  }>();
   const features = useFeatures();
   // SMC-26: `tatva://canvases/{id}?do=plan` opens "Plan this" on the canvas.
   const link = useJourneyLink(`/canvases/${id}`, ['plan']);
   if (!featureOn(features, 'canvas_phone'))
     return (
-      <PushedScreen title="Canvas">
+      <PushedScreen title="Moodboard">
         <ErrorState
-          title="This canvas is not available on the phone yet"
+          title="This moodboard is not available on the phone yet"
           message="Open it on the web."
         />
       </PushedScreen>
     );
-  return <CanvasScreen id={id} openPlan={link.action === 'plan'} />;
+  return (
+    <CanvasScreen
+      id={id}
+      openPlan={link.action === 'plan'}
+      nameFirst={name === '1'}
+      thread={thread}
+    />
+  );
 }

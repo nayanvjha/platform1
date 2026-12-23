@@ -38,6 +38,8 @@ describe('roomLabel', () => {
   it('says when a size is a guess, and nothing for a room that is not closed', () => {
     expect(sizeLines('13 ft x 11 ft', true)[1]).toEqual(['13 ft by', '11 ft est.']);
     expect(sizeLines(null, true)).toEqual([]);
+    // PS-02: words in place of a size are never split into "by undefined".
+    expect(sizeLines('Not scaled yet', true)).toEqual([['Not scaled yet']]);
   });
 
   it('shows more as the plan is zoomed in, when the type is smaller against the room', () => {

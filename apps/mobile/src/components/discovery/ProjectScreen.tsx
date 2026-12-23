@@ -17,7 +17,9 @@ import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { formatDay, formatTime } from '@/lib/dates';
+import { featureOn, useFeatures } from '@/lib/features';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
+import { DoneOnTatva } from './DoneOnTatva';
 import { discoverHref } from '@/lib/nav-v3';
 import { onSafetyChange } from '@/lib/safety';
 import { signInFlow } from '@/lib/sign-in-flow';
@@ -38,6 +40,7 @@ import { ContactBar, type ContactState } from './ContactBar';
 import { firstName as firstOf, PROFILE, PROJECT } from './copy';
 import { useMessageAction } from './MessageAction';
 import { PairToggle, type PairSide } from './PairToggle';
+import { portfolioWorkHref } from '@/lib/project-routes';
 
 const SCREEN = 'H-34';
 
@@ -159,15 +162,16 @@ export function ProjectScreen({
   const name = p?.professional.display_name ?? '';
   const first = firstOf(name);
   const profilePath = `/professionals/${p?.professional.slug ?? slug ?? ''}`;
-  const { onMessage, dialogs } = useMessageAction(
+  const { onMessage, askAbout, dialogs } = useMessageAction(
     first,
-    slug ? `${profilePath}/work/${id}` : `/projects/${id}`,
+    slug ? `${profilePath}/work/${id}` : portfolioWorkHref(id),
     { slug: p?.professional.slug ?? slug ?? null },
   );
 
   // C-04 from the viewer while `features.boards` is on (MB-3, OD-18); a guest signs in first.
+  const lookOn = featureOn(useFeatures(), 'mvx_look_search');
   const flags = useAppFlags();
-  const saver = useSaveToBoard(slug ? `${profilePath}/work/${id}` : `/projects/${id}`);
+  const saver = useSaveToBoard(slug ? `${profilePath}/work/${id}` : portfolioWorkHref(id));
 
   // A-22 from the bar's overflow and the viewer (SAFETY-001): never on one's own project.
   const safety = useBlockReport('H-34');
@@ -177,7 +181,10 @@ export function ProjectScreen({
   const report = (request: BlockReportRequest) => {
     if (!me) {
       // A guest signs in first and comes back here (AUTH-014, trust-safety 176).
-      signInFlow.startGated(AFTER.signIn, slug ? `${profilePath}/work/${id}` : `/projects/${id}`);
+      signInFlow.startGated(
+        AFTER.signIn,
+        slug ? `${profilePath}/work/${id}` : portfolioWorkHref(id),
+      );
       router.push('/sign-in');
       return;
     }
@@ -401,6 +408,7 @@ export function ProjectScreen({
                   </View>
                 ))}
               </View>
+              <DoneOnTatva projectId={p.id} />
               {p.ai_edited ? (
                 <View style={styles.ai}>
                   <Icon name="status-info" size={size.iconSm} color={color.infoText} />
@@ -510,6 +518,15 @@ export function ProjectScreen({
                 const img = imageAt(i);
                 setViewer(null);
                 if (img) saver.open({ portfolioImageId: img.id, roomType: p.room_type });
+              }
+            : undefined
+        }
+        onAsk={
+          p && lookOn && !own && !offline && contact !== 'blocked'
+            ? (i) => {
+                const img = imageAt(i);
+                setViewer(null);
+                if (img) askAbout(`source=idea&image=${img.id}`);
               }
             : undefined
         }

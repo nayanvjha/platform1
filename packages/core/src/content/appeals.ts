@@ -25,6 +25,8 @@ const CONTENT: Readonly<Record<string, string>> = {
   board: 'board',
   message: 'message',
   ai_design: 'Tatva AI design',
+  photo_question: 'question',
+  photo_answer: 'answer',
 };
 
 interface AppealCopy {
@@ -37,16 +39,16 @@ interface AppealCopy {
 }
 
 /**
- * NTF-62, in-app only: the outcome of an appeal. The body is true for what really happened to the
+ * NTF-66, in-app only: the outcome of an appeal. The body is true for what really happened to the
  * content (contracts `AppealContentState`).
  */
-export function ntf62AppealDecided(
+export function ntf66AppealDecided(
   content: string,
   state: 'hidden' | 'restored' | 'restoring' | 'restored_not_public',
   deepLink: string | null,
 ): AppealCopy {
   const what = CONTENT[content] ?? 'content';
-  const base = { code: 'NTF-62', group: 'safety', priority: 'high', deepLink } as const;
+  const base = { code: 'NTF-66', group: 'safety', priority: 'high', deepLink } as const;
   if (state === 'hidden') {
     return {
       ...base,
@@ -62,4 +64,4 @@ export function ntf62AppealDecided(
   return { ...base, title: 'We looked at your appeal and changed our decision.', body };
 }
 
-export const ntf62DedupeKey = (appealId: string) => `ntf62:${appealId}`;
+export const ntf66DedupeKey = (appealId: string) => `ntf66:${appealId}`;

@@ -366,6 +366,16 @@ export type MessageList = z.infer<typeof MessageList>;
 /** Images are cut: `file_ids` only absent or empty (D-P9-10). */
 const noFiles = z.array(id).max(0).optional();
 
+/** What an enquiry may carry from a look: one public photo and styles, only on Send. */
+export const EnquiryLookInput = z
+  .object({
+    portfolio_image_id: z.uuid().optional(),
+    style_ids: z.array(z.uuid()).max(5).optional(),
+    source: z.enum(['board', 'idea', 'concept']),
+  })
+  .strict();
+export type EnquiryLookInput = z.infer<typeof EnquiryLookInput>;
+
 /**
  * 08 line 1727. The minimum length comes from `limits.messaging.min_first_message_chars` (20)
  * and is checked by the API, so the setting can change without a contract change.
@@ -389,6 +399,8 @@ export const CreateConversation = z
      * the same transaction. Behind `features.enquiry_project_share`; refused while it is off.
      */
     project_share: EnquiryProjectShareInput.optional(),
+    /** INT-03: the look sent with the enquiry. Behind `mvx_look_search`; refused while off. */
+    look: EnquiryLookInput.optional(),
   })
   .strict();
 export type CreateConversation = z.infer<typeof CreateConversation>;

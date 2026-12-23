@@ -33,6 +33,7 @@ import {
   waitText,
 } from '@/lib/moderation';
 import { dateTime, personName, rolesText, STATUS_WORD } from '@/lib/operations';
+import { RESTORED_HIDDEN } from '@/lib/restore-copy';
 import { reasonFor, rememberReason } from '@/lib/verification-session';
 import panel from '../reports.module.css';
 import { DecisionPanel } from './DecisionPanel';
@@ -341,8 +342,8 @@ export function ReportCase({
               setConflict(line);
               if (reason) void load(reason);
             }}
-            onRestored={() => {
-              toast('Content restored.');
+            onRestored={(status) => {
+              toast(status === 'hidden' ? RESTORED_HIDDEN : 'Content restored.');
               if (reason) void load(reason);
             }}
           />
@@ -610,6 +611,27 @@ function ReportedItem({
       </Region>
     );
   }
+  if (t.type === 'review') {
+    // HZ-05: a review reported by a member. It is decided in Reviews, never from this case.
+    return (
+      <Region title="Reported item">
+        <KeyValues
+          rows={[
+            ['Type', 'Review'],
+            ['Job', t.project_title],
+            ['Rating', `${t.rating} of 5`],
+            ['State', t.status],
+            [
+              'Decide it',
+              <Link key="reviews" href="/reviews">
+                Open Reviews
+              </Link>,
+            ],
+          ]}
+        />
+      </Region>
+    );
+  }
   if (t.type === 'project') {
     // W4.01: a job reported from the phone. Its record opens read only, with its own access reason.
     return (
@@ -644,6 +666,22 @@ function ReportedItem({
           ]}
         />
         <p className={styles.caption}>{t.body ?? 'The comment has no text.'}</p>
+      </Region>
+    );
+  }
+  if (t.type === 'photo_question' || t.type === 'photo_answer') {
+    // PT-09: both texts are shown; the decision applies to the reported one only.
+    return (
+      <Region title="Reported item">
+        <KeyValues
+          rows={[
+            ['Type', t.type === 'photo_question' ? 'Photo question' : 'Photo answer'],
+            ['Project', t.project_title],
+            ['State', t.held ? 'Held after a report' : t.status],
+            ['Question', t.question],
+            ['Answer', t.answer ?? 'Not answered'],
+          ]}
+        />
       </Region>
     );
   }

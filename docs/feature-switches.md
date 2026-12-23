@@ -6,8 +6,8 @@ JSON, never this page.
 
 Production states read from /api/v1/app/features on 9 Dec 2026 (91 switches: 65 on, 14 off, 12 not set up), with the four switches outside MVP scope turned off and the registry rules applied (a switch whose requirement is off is off). Staging keeps the positions it had on 9 Dec 2026 (76 on, 12 off, 3 not set up): it is where work is tested, so the scope freeze does not turn anything off there. Not decided: the founder decides before any switch is changed.
 
-149 switches. Intended staging: 81 on, 68 off.
-Intended production: 65 on, 84 off.
+181 switches. Intended staging: 81 on, 100 off.
+Intended production: 65 on, 116 off.
 
 Compare a live environment with this matrix (read-only):
 
@@ -168,12 +168,14 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_plan_scale_gate` | Plan scale only from a typed length | House plans | yes | off | off |
 | `mvx_pro_completeness` | Profile completeness checklist | People and projects | yes | off | off |
 | `mvx_pro_claims` | Professional claims with evidence states | People and projects | yes | off | off |
+| `mvx_plan_approval_gate` | Plan approval gate | House plans | yes | off | off |
 | `mvx_profile_v2` | Professional profile page v2 | People and projects | yes | off | off |
 | `mvx_search_v2` | One search box with a scope | Ideas and boards | yes | off | off |
 | `mvx_taste_onboarding` | Taste step and Your taste | Ideas and boards | yes | off | off |
 | `mvx_feed_personalise` | Personalised Ideas order with Why and See fewer | Ideas and boards | yes | off | off |
 | `mvx_reviews` | Reviews from a real job | People and projects | yes | off | off |
 | `mvx_shortlist` | Shortlist and compare professionals | People and projects | yes | off | off |
+| `mvx_portfolio_import` | Portfolio import from a Tatva job | People and projects | yes | off | off |
 | `mvx_idea_source_labels` | Source labels on ideas | Ideas and boards | yes | off | off |
 | `mvx_save_v2` | Save into the room section | Ideas and boards | yes | off | off |
 | `mvx_board_collab` | Collaborative boards | Ideas and boards | yes | off | off |
@@ -187,8 +189,38 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_moodboard_assist` | Suggest with Tatva AI on a moodboard | Ideas and boards | yes | off | off |
 | `mvx_moodboard_share` | Moodboard export footer and item list | Ideas and boards | yes | off | off |
 | `mvx_moodboard_products` | Real products inside a moodboard | Ideas and boards | yes | off | off |
+| `mvx_moodboard_notes` | Notes for the professional from a moodboard | Ideas and boards | yes | off | off |
 | `mvx_visual_search` | Find this look (search by photo) | Ideas and boards | yes | off | off |
 | `mvx_moderation_v2` | Moderation v2 (privacy reports) | People and projects | yes | off | off |
 | `mvx_rights_notice` | Rights notices from the public | People and projects | yes | off | off |
 | `mvx_moderation_appeals` | Moderation appeals and one staff queue | People and projects | yes | off | off |
 | `mvx_home_next_step` | Home next step | People and projects | yes | off | off |
+| `mvx_project_words` | One word for each project | People and projects | yes | off | off |
+| `mvx_directory_v2` | Directory filters and explained results | People and projects | yes | off | off |
+| `mvx_saved_searches` | Saved directory searches | People and projects | yes | off | off |
+| `mvx_look_search` | Find professionals for this look | People and projects | yes | off | off |
+| `mvx_project_context` | Tools know the project | People and projects | yes | off | off |
+| `mvx_consultation` | Consultation request that carries the project | People and projects | yes | off | off |
+| `mvx_pro_pipeline` | Professional leads pipeline and response metrics | People and projects | yes | off | off |
+| `mvx_community_follows` | Homes, follow and Following | Ideas and boards | yes | off | off |
+| `mvx_photo_questions` | Ask about this photo | People and projects | yes | off | off |
+| `mvx_photo_answers_public` | Published answers under a photo | People and projects | yes | off | off |
+| `mvx_trust_badges` | System-granted trust badges | People and projects | yes | off | off |
+| `mvx_onboarding_intent` | Ask a new homeowner what they want to do | People and projects | yes | off | off |
+| `mvx_moodboard_brief` | Moodboard starting brief and starter templates | Ideas and boards | yes | off | off |
+| `mvx_moodboard_editing` | Moodboard editing aids on the phone | Ideas and boards | yes | off | off |
+| `mvx_moodboard_imports` | Moodboard Add sheet on the phone | Ideas and boards | yes | off | off |
+| `mvx_moodboard_palette` | Moodboard palette from a photo | Ideas and boards | yes | off | off |
+| `mvx_ai_modes` | Furnish an empty room or redesign what is there | Room photo and Tatva AI | yes | off | off |
+| `mvx_ai_surfaces` | Walls, floor and light in Redesign my room | Room photo and Tatva AI | yes | off | off |
+| `mvx_ai_shop_look` | Tatva AI: Shop the look | Room photo and Tatva AI | yes | off | off |
+| `mvx_moodboard_cutout` | Cut a picture out of its background | Ideas and boards | yes | off | off |
+| `mvx_plan_export_hash` | Exports name the plan they were made from | House plans | yes | off | off |
+| `mvx_plan_site_inside_face` | Inside-face site readings and owner corrections | House plans | yes | off | off |
+| `mvx_quote_compare` | Compare quotes | People and projects | yes | off | off |
+| `mvx_job_start` | Your job has started | People and projects | yes | off | off |
+| `mvx_brain_panel` | Project journey and what the project knows | People and projects | yes | off | off |
+| `mvx_ai_save_share` | Tatva AI: Save and share step | Room photo and Tatva AI | yes | off | off |
+| `mvx_ai_project_records` | Tatva AI results as project records | People and projects | yes | off | off |
+| `mvx_ai_object_edit` | Tatva AI: Edit one object | Room photo and Tatva AI | yes | off | off |
+| `mvx_ai_references` | Tatva AI: References and moodboards | Room photo and Tatva AI | yes | off | off |

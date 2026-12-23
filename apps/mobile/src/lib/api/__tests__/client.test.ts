@@ -47,7 +47,7 @@ describe('api client', () => {
     // server leaves the key off, which is what keeps builds that predate it parsing the jobs list.
     expect(headers['x-tatva-job-fields']).toBe('waiting_count,agreed_total_paise');
     expect(headers['x-tatva-client-features']).toBe(
-      'snag_no_due,handover_waits,ai_run_project,notice_project,declared_ai,open_flags,job_photo,person_trade,idea_source',
+      'snag_no_due,handover_waits,ai_run_project,notice_project,declared_ai,open_flags,job_photo,person_trade,idea_source,consent_facts,ai_jobs,source_removed,moodboard_cards,ai_surfaces,ai_results,plan_label,site_basis,job_started,job_weekly,card_option,quote_fees,compare_accepted,ai_references',
     );
   });
 
@@ -86,6 +86,32 @@ describe('api client', () => {
     expect(onError).toHaveBeenCalledWith(
       expect.objectContaining({ code: 'MAINTENANCE', status: 503 }),
     );
+  });
+
+  it('tells onSuccess only when the server answered well (UX-03 Last synced)', async () => {
+    const onSuccess = jest.fn();
+    const make = (fetchImpl: jest.Mock) =>
+      createApiClient({
+        baseUrl: 'https://api.tatva.test/api/v1',
+        getToken: () => Promise.resolve(null),
+        appVersion: '0.1.0',
+        platform: 'android',
+        fetchImpl,
+        onSuccess,
+      });
+    await make(jest.fn().mockResolvedValue(json(status))).request('/app/status', {
+      schema: AppStatus,
+    });
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+    const failing = jest
+      .fn()
+      .mockResolvedValue(
+        json({ error: { code: 'X', message: 'm', request_id: 'r', details: {} } }, { status: 500 }),
+      );
+    await expect(make(failing).request('/me', { schema: AppStatus })).rejects.toBeInstanceOf(
+      ApiError,
+    );
+    expect(onSuccess).toHaveBeenCalledTimes(1);
   });
 
   it('omits Authorization when there is no session', async () => {

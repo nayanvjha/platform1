@@ -44,3 +44,9 @@ Support, Ops or Super admin. Only inside the grace period.
 ## Data export
 
 Not built in this release (SC-25). Answer such requests through support and tell the founder.
+
+What a member's answer must cover, beyond the tables support already lists (PT-09): the professionals
+and boards they follow (`follows`, by `follower_user_id`), the questions they asked about photos with
+the answers they received (`photo_questions`, by `asker_user_id`), and, for a professional, the
+questions they received and answered (`photo_questions`, by `professional_id`, without the asker's
+identity). Who follows a professional is private to the follower: never include it, and never a count.

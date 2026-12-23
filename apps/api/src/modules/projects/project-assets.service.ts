@@ -84,7 +84,7 @@ interface AssetRow {
 }
 
 /** What a new asset points at, once the caller has been shown to be able to read it. */
-interface Target {
+export interface Target {
   kind: ProjectAssetKind;
   column: SQL;
   value: string;
@@ -592,6 +592,17 @@ export class ProjectAssetsService {
        LIMIT 1`)) as unknown as { id: string }[];
     if (!existing) throw new ApiError('IDEMPOTENCY_IN_PROGRESS');
     return { id: existing.id, already_present: true };
+  }
+
+  /** INT-02: the same add, inside a caller's transaction that has already checked edit rights. */
+  async addInTx(
+    tx: Tx,
+    actor: UserActor,
+    projectId: string,
+    body: ProjectAssetCreate,
+  ): Promise<string> {
+    return (await this.insertAsset(tx, actor, projectId, await this.target(tx, actor.userId, body)))
+      .id;
   }
 
   async create(

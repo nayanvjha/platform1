@@ -167,7 +167,7 @@ describe('keep unchanged and soft edge on the edit', () => {
         <Pressable testID="open" onPress={() => edit.start(p.versions[0]!)} />
         {pc.canvas}
         {pc.settings()}
-        {pc.footer}
+        {pc.footer()}
       </View>
     );
   }

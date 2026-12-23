@@ -523,8 +523,15 @@ export default function DeleteAccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  cons: { gap: space[12] },
-  consRow: { flexDirection: 'row', gap: space[12], alignItems: 'flex-start' },
+  cons: { borderTopWidth: size.hairline, borderTopColor: color.borderSubtle },
+  consRow: {
+    flexDirection: 'row',
+    gap: space[12],
+    alignItems: 'flex-start',
+    paddingVertical: space[12],
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.borderSubtle,
+  },
   consIcon: { paddingTop: space[2] },
   consText: { flex: 1, gap: space[4] },
   bone: {

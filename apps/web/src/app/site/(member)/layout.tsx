@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AccessibilitySync } from '@/components/accessibility/AccessibilitySync';
 import { MemberShell } from '@/components/member/MemberShell';
+import { memberRole } from '@/lib/member-server';
 import { hasMemberSession, signInFor } from '@/lib/member-shell';
 import { accessibilityOn } from '@/lib/accessibility-server';
 import { siteFeatures } from '@/lib/site-features';
@@ -27,7 +28,7 @@ export default async function MemberLayout({ children }: { children: ReactNode }
     redirect(signInFor((await headers()).get('x-tatva-path') ?? '/home'));
   }
   return (
-    <MemberShell features={features}>
+    <MemberShell features={features} role={await memberRole(cookieHeader)}>
       {(await accessibilityOn()) ? <AccessibilitySync /> : null}
       {children}
     </MemberShell>

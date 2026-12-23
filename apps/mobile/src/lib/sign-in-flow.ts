@@ -150,7 +150,7 @@ export function shortDate(iso: string): string {
  * only. Never a full URL or another flow, so a crafted link cannot send someone elsewhere after sign-in.
  */
 export function isReturnPath(path: string): boolean {
-  return /^\/(canvas|professionals\/[a-z0-9-]+(\/work\/[0-9a-f-]{36})?|projects\/[0-9a-f-]{36}|messages\/new\/[a-z0-9-]+|(ideas|boards|ai\/designs)\/[0-9a-f-]{36}|boards\/[0-9a-f-]{36}(\/quotes|\?do=(project|compare))|canvases\/[0-9a-f-]{36}\?do=plan|notifications|approvals|home-projects(\/[0-9a-f-]{36})?|record\/[0-9a-f-]{36}(\/(milestones|issues|estimate)\/[0-9a-f-]{1,36}|\/(milestones|issues|handover|activity))?)$/.test(
+  return /^\/(canvas|professionals\/[a-z0-9-]+(\/work\/[0-9a-f-]{36})?|projects\/[0-9a-f-]{36}|messages\/(new|consultation)\/[a-z0-9-]+|messages\/new\/[a-z0-9-]+\?from=look(&(source|image|styles)=([a-z0-9,-]|%2C)*){1,3}|(ideas|boards|ai\/designs)\/[0-9a-f-]{36}|boards\/[0-9a-f-]{36}(\/quotes|\?do=(project|compare))|canvases\/[0-9a-f-]{36}\?do=plan|notifications|approvals|ai\/designer|home-projects(\/[0-9a-f-]{36})?|record\/[0-9a-f-]{36}(\/(milestones|issues|estimate)\/[0-9a-f-]{1,36}|\/(milestones|issues|handover|activity))?)$/.test(
     path,
   );
 }

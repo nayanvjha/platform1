@@ -60,7 +60,7 @@ export default async function AiMetricsPage({
       <form
         method="get"
         action="/ai/metrics"
-        className={styles.region}
+        className={styles.filters}
         aria-label="Metrics filters"
       >
         <label className={styles.ctl}>

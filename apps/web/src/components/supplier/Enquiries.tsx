@@ -1,8 +1,13 @@
 'use client';
 
-import type { SupplierEnquiryList, SupplierEnquiryThread } from '@tatva/contracts';
+import {
+  SHOP_COPY,
+  type SupplierEnquiryList,
+  type SupplierEnquiryPicture,
+  type SupplierEnquiryThread,
+} from '@tatva/contracts';
 import Link from 'next/link';
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { TextAreaField } from '@/components/ui/Field';
 import type { MemberResult } from '@/lib/member-api';
@@ -20,6 +25,7 @@ import {
   supplierClose,
   supplierEnquiries,
   supplierEnquiry,
+  supplierEnquiryPicture,
   supplierError,
   supplierReply,
 } from './supplier-client';
@@ -98,6 +104,32 @@ export function EnquiryListView({ side }: { side: EnquirySide }) {
   );
 }
 
+/** AI-09: the one Tatva AI picture the member chose to share, while it may still be opened. */
+function SharedPicture({ id }: { id: string }) {
+  const [picture, setPicture] = useState<SupplierEnquiryPicture | null>(null);
+  useEffect(() => {
+    let live = true;
+    void supplierEnquiryPicture(id).then((r) => {
+      if (live && r.ok) setPicture(r.data);
+    });
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  if (!picture) return null;
+  return (
+    <figure className={styles.section} data-shared-picture="">
+      <h2 className="t-title-3">{SHOP_COPY.makerTitle}</h2>
+      {/* A short private link; never next/image, which would keep a copy. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className={styles.sharedPicture} src={picture.url} alt={SHOP_COPY.makerTitle} />
+      <figcaption className={styles.help}>
+        {SHOP_COPY.makerNote.replace('{date}', when(picture.expires_at))}
+      </figcaption>
+    </figure>
+  );
+}
+
 export function EnquiryThreadView({ side, id }: { side: EnquirySide; id: string }) {
   const s = SIDE[side];
   const read = useCallback(() => s.one(id), [s, id]);
@@ -144,6 +176,7 @@ export function EnquiryThreadView({ side, id }: { side: EnquirySide; id: string 
               </p>
               {side === 'supplier' ? <p className={styles.help}>{C.enquiries.noPrices}</p> : null}
             </header>
+            {side === 'supplier' ? <SharedPicture id={id} /> : null}
             <ol className={styles.thread}>
               {t.messages.map((m) => {
                 const mine = m.from === side;

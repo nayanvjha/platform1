@@ -5,9 +5,11 @@ import { Button } from './Button';
 import { Checkbox, ChoiceCard, Switch } from './Choice';
 import { Avatar, Badge, STATUS, StatusPill } from './Display';
 import { Dialog, ToastProvider, useToast } from './Overlays';
+import { ENQUIRY } from './messaging/copy';
 import { Select } from './Select';
 import { ErrorState, OfflineBanner, Skeleton } from './States';
 import { TextField } from './TextField';
+import { color } from '@/theme';
 
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -107,6 +109,17 @@ describe('display', () => {
     const s = STATUS['verification.needs_more']!;
     render(<StatusPill tone={s.tone} icon={s.icon} label={s.label} />);
     expect(screen.getByText('Needs more from you')).toBeTruthy();
+  });
+
+  it('draws the Verified mark in bronze wherever a status pill carries it', () => {
+    const s = STATUS['verification.verified']!;
+    render(<StatusPill tone={s.tone} icon={s.icon} label={s.label} />);
+    expect(screen.getByText('Verified')).toHaveStyle({ color: color.verifiedText });
+  });
+
+  it('names a trade in lower case inside a sentence, and keeps initials', () => {
+    expect(ENQUIRY.to('Kavya', 'Interior Designer')).toBe('To Kavya, interior designer');
+    expect(ENQUIRY.to('Ravi', 'MEP Consultant')).toBe('To Ravi, MEP consultant');
   });
 
   it('Badge caps at 99+, is hidden from screen readers, and renders nothing for zero', () => {
@@ -216,10 +229,12 @@ describe('states', () => {
 
   it('OfflineBanner appears when the internet is unreachable', () => {
     wrap(<OfflineBanner />);
-    expect(screen.queryByText("You're offline")).toBeNull();
+    // UX-03: the kit's one offline line.
+    const line = 'You are offline. Showing what was saved on this phone.';
+    expect(screen.queryByText(line)).toBeNull();
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const netinfo = require('@react-native-community/netinfo') as { __emit: (s: object) => void };
     act(() => netinfo.__emit({ isConnected: true, isInternetReachable: false }));
-    expect(screen.getByText("You're offline")).toBeTruthy();
+    expect(screen.getByText(line)).toBeTruthy();
   });
 });

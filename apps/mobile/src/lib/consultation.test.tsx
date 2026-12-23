@@ -1,0 +1,581 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type React from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ConsultationCard } from '@/components/messaging/ConsultationCard';
+import { ConsultationScreen } from '@/components/messaging/ConsultationScreen';
+import { ToastProvider } from '@/components/Overlays';
+import { ApiError } from '@/lib/api';
+import type * as ApiModule from '@/lib/api';
+import {
+  answerProblem,
+  CONSULT_ANSWER,
+  consultationDrafts,
+  consultationIssues,
+  dayOptions,
+  EMPTY_DRAFT,
+  pincodeOk,
+  readDraft,
+  windowLabel,
+} from '@/lib/consultation';
+import { forgetProjectContext } from '@/lib/project-context';
+import { isReturnPath, signInFlow } from '@/lib/sign-in-flow';
+
+// HZ-09: the consultation request on the phone. The form says what is missing in words, sends one
+// request with one key, and opens the conversation.
+type RequestOpts = { method?: string; body?: unknown; idempotencyKey?: string };
+const mockRequest = jest.fn<Promise<unknown>, [string, RequestOpts?]>();
+jest.mock('@/lib/api', () => {
+  const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
+  return {
+    ...actual,
+    api: { request: (path: string, opts?: RequestOpts) => mockRequest(path, opts) },
+  };
+});
+const mockReplace = jest.fn<void, unknown[]>();
+const mockPush = jest.fn<void, unknown[]>();
+jest.mock('expo-router', () => ({
+  useFocusEffect: (run: () => void | (() => void)) => {
+    const { useEffect } = jest.requireActual<typeof React>('react');
+    useEffect(run, [run]);
+  },
+  router: {
+    push: (...a: unknown[]) => {
+      mockPush(...a);
+    },
+    replace: (...a: unknown[]) => {
+      mockReplace(...a);
+    },
+    back: jest.fn(),
+    canGoBack: () => true,
+  },
+}));
+let mockShareOn = false;
+let mockContextOn = false;
+const MOCK_SHARE_FLAGS = ['enquiry_project_share', 'project_spine', 'ai_redesign', 'sharing'];
+jest.mock('@/lib/features', () => ({
+  useFeatures: () => ({}),
+  currentFeatures: () => ({}),
+  featureOn: (_f: unknown, id: string) => id === 'mvx_consultation',
+  featureState: (_f: unknown, id: string) =>
+    (mockShareOn && MOCK_SHARE_FLAGS.includes(id)) ||
+    (mockContextOn && id === 'mvx_project_context')
+      ? 'on'
+      : 'off',
+}));
+const mockHomeowner = { id: 'u1', roles: ['homeowner'], active_role: 'homeowner' };
+let mockAuth: { state: { kind: string; me?: unknown } };
+jest.mock('@/lib/auth', () => ({ useAuth: () => mockAuth }));
+jest.mock('@/components/RoleSwitchSheet', () => ({ RoleSwitchSheet: () => null }));
+// The kept answers live in files; here, in a map.
+const mockFiles = new Map<string, string>();
+jest.mock('expo-file-system', () => ({
+  Paths: { cache: {}, document: {} },
+  File: class {
+    name: string;
+    constructor(_dir: unknown, name: string) {
+      this.name = name;
+    }
+    get exists() {
+      return mockFiles.has(this.name);
+    }
+    create() {
+      mockFiles.set(this.name, '');
+    }
+    write(t: string) {
+      mockFiles.set(this.name, t);
+    }
+    text() {
+      return Promise.resolve(mockFiles.get(this.name) ?? '');
+    }
+    delete() {
+      mockFiles.delete(this.name);
+    }
+  },
+}));
+const MOCK_AREA = '55555555-5555-4555-8555-555555555555';
+const mockProfile = {
+  id: '11111111-1111-4111-8111-111111111111',
+  slug: 'asha-rao',
+  display_name: 'Asha Rao',
+  first_reply_median_s: 3 * 3600,
+};
+/** The profile read, when a test needs it to have failed. */
+let mockRead: { data: null; status: string; retry: () => void } | null = null;
+jest.mock('@/lib/discovery', () => ({
+  cacheFileName: (key: string) => `discovery-${key}.json`,
+  discoveryApi: { profile: jest.fn() },
+  useLocalities: () => ({ value: [{ id: MOCK_AREA, name: 'Sector 56' }], failed: false }),
+  usePublicRead: () => mockRead ?? { data: mockProfile, status: 'ready', fromCache: false },
+}));
+
+const metrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+const show = async (ui: React.ReactElement) => {
+  render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <ToastProvider>{ui}</ToastProvider>
+    </SafeAreaProvider>,
+  );
+  await act(async () => {
+    await Promise.resolve();
+  });
+};
+beforeEach(() => {
+  mockRead = null;
+  mockRequest.mockReset();
+  mockReplace.mockReset();
+  mockRequest.mockResolvedValue({ data: [] });
+  mockPush.mockReset();
+  mockFiles.clear();
+  consultationDrafts.clear('asha-rao');
+  mockShareOn = false;
+  mockContextOn = false;
+  forgetProjectContext('p-1');
+  mockAuth = { state: { kind: 'signed_in', me: mockHomeowner } };
+});
+
+describe('consultationIssues', () => {
+  const ok = { room: 'kitchen', budget: '5_to_15l', timeline: 'exploring', area: '', pincode: '' };
+  it('is empty when the required answers are there', () => {
+    expect(consultationIssues(ok)).toEqual([]);
+  });
+  it('names each missing answer and a bad pincode or area', () => {
+    expect(consultationIssues({ ...ok, room: null, budget: null, timeline: null })).toHaveLength(3);
+    expect(consultationIssues({ ...ok, pincode: '012345' })).toEqual([
+      'A pincode is six digits and does not start with 0.',
+    ]);
+    expect(consultationIssues({ ...ok, area: '5' })).toEqual([
+      'Area is a number from 20 to 100000.',
+    ]);
+    expect(pincodeOk('122011')).toBe(true);
+  });
+});
+
+describe('time windows', () => {
+  it('offers Today, Tomorrow and then the weekday, and labels a window in words', () => {
+    const from = new Date(2026, 11, 19); // Saturday 19 Dec 2026
+    const days = dayOptions(from);
+    expect(days.map((d) => d.label).slice(0, 3)).toEqual(['Today', 'Tomorrow', 'Monday 21']);
+    expect(days[0]!.value).toBe('2026-12-19');
+    expect(windowLabel({ date: '2026-12-20', part: 'evening' }, from)).toBe('Tomorrow, evening');
+  });
+});
+
+describe('ConsultationScreen', () => {
+  it('shows the reply time before sending and says what is missing instead of sending', async () => {
+    await show(<ConsultationScreen slug="asha-rao" projectId="p-1" />);
+    expect(screen.getByTestId('consultation-reply').props.children).toBe(
+      'Usually replies in 3 hours',
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('consultation-send'));
+      await Promise.resolve();
+    });
+    expect(screen.getByText('Choose a room.')).toBeTruthy();
+    expect(screen.getByText('Choose a budget range.')).toBeTruthy();
+    expect(mockRequest.mock.calls.some(([path]) => path === '/conversations/consultation')).toBe(
+      false,
+    );
+  });
+});
+
+const FILLED = {
+  ...EMPTY_DRAFT,
+  room: 'kitchen',
+  budget: '5_to_15l',
+  timeline: 'exploring',
+  message: 'An L-shaped kitchen.',
+};
+const press = async (testID: string) => {
+  await act(async () => {
+    fireEvent.press(screen.getByTestId(testID));
+    await Promise.resolve();
+  });
+};
+const sent = () => mockRequest.mock.calls.filter(([p]) => p === '/conversations/consultation');
+
+describe('a link to someone who is not there', () => {
+  it('says so with a way on, and offers nothing to send', async () => {
+    mockRead = { data: null, status: 'not_found', retry: jest.fn() };
+    await show(<ConsultationScreen slug="nobody-here" />);
+    expect(screen.getByText('This professional is no longer available')).toBeTruthy();
+    expect(screen.queryByTestId('consultation-send')).toBeNull();
+    fireEvent.press(screen.getByText('Back to professionals'));
+    expect(mockReplace).toHaveBeenCalled();
+  });
+
+  it('offers Try again when the profile could not be read', async () => {
+    const retry = jest.fn();
+    mockRead = { data: null, status: 'failed', retry };
+    await show(<ConsultationScreen slug="asha-rao" />);
+    expect(screen.getByText("We couldn't load this profile")).toBeTruthy();
+    expect(screen.queryByTestId('consultation-send')).toBeNull();
+    fireEvent.press(screen.getByText('Try again'));
+    expect(retry).toHaveBeenCalled();
+  });
+});
+
+describe('kept answers', () => {
+  it('brings back known answers only, without a day that has gone by', () => {
+    const future = dayOptions()[3]!.value;
+    const d = readDraft(
+      JSON.stringify({
+        ...FILLED,
+        budget: 'rich',
+        windows: [
+          { date: '2020-01-01', part: 'morning' },
+          { date: future, part: 'evening' },
+        ],
+      }),
+    );
+    expect(d).toMatchObject({ room: 'kitchen', budget: null });
+    expect(d!.windows).toEqual([{ date: future, part: 'evening' }]);
+    expect(readDraft('not json')).toBeNull();
+  });
+
+  it('shows the answers again after the screen is closed, and clears them once sent', async () => {
+    consultationDrafts.write('asha-rao', FILLED);
+    await show(<ConsultationScreen slug="asha-rao" />);
+    expect(screen.getByDisplayValue('An L-shaped kitchen.')).toBeTruthy();
+    mockRequest.mockResolvedValue({ conversation: { id: 'c1' } });
+    await press('consultation-send');
+    expect(sent()).toHaveLength(1);
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it('keeps the answers when the send fails', async () => {
+    consultationDrafts.write('asha-rao', FILLED);
+    await show(<ConsultationScreen slug="asha-rao" />);
+    mockRequest.mockRejectedValue(new Error('no answer'));
+    await press('consultation-send');
+    expect(screen.getByText('Could not send. Your answers are kept. Try again.')).toBeTruthy();
+    expect(mockFiles.size).toBe(1);
+  });
+
+  it('sends a guest to sign in and back to the same answers', async () => {
+    mockAuth = { state: { kind: 'signed_out' } };
+    consultationDrafts.holdForSignIn('asha-rao', FILLED);
+    await show(<ConsultationScreen slug="asha-rao" />);
+    await press('consultation-send');
+    expect(sent()).toHaveLength(0);
+    expect(mockPush).toHaveBeenCalledWith('/sign-in');
+    expect(isReturnPath('/messages/consultation/asha-rao')).toBe(true);
+    expect(signInFlow.get().returnTo).toBe('/messages/consultation/asha-rao');
+    expect(await consultationDrafts.read('asha-rao')).toMatchObject({ room: 'kitchen' });
+  });
+});
+
+describe('before sending', () => {
+  it('asks first when the message holds a phone number', async () => {
+    consultationDrafts.write('asha-rao', { ...FILLED, message: 'Call 9876543210' });
+    await show(<ConsultationScreen slug="asha-rao" />);
+    await press('consultation-send');
+    expect(sent()).toHaveLength(0);
+  });
+
+  it('asks a professional to switch to their homeowner profile', async () => {
+    mockAuth = {
+      state: { kind: 'signed_in', me: { ...mockHomeowner, active_role: 'professional' } },
+    };
+    consultationDrafts.write('asha-rao', FILLED);
+    await show(<ConsultationScreen slug="asha-rao" />);
+    await press('consultation-send');
+    expect(sent()).toHaveLength(0);
+    expect(screen.getByText('This needs your homeowner profile')).toBeTruthy();
+  });
+
+  it('starts with nothing ticked, and shares only what is ticked', async () => {
+    mockShareOn = true;
+    const project = { id: 'p-1', name: 'Rao home', role: 'owner', invite_id: null };
+    mockRequest.mockImplementation((path) => {
+      if (path.startsWith('/me/projects')) return Promise.resolve({ data: [project] });
+      if (path.includes('/assets'))
+        return Promise.resolve({
+          data: ['Warm oak', 'Blue tiles'].map((title, i) => ({
+            kind: 'board',
+            available: true,
+            ref_id: `b-${i}`,
+            title,
+          })),
+        });
+      if (path.startsWith('/home-projects/'))
+        return Promise.resolve({ name: 'Rao home', brief: null, requirements: null, plans: [] });
+      return Promise.resolve({ conversation: { id: 'c1' } });
+    });
+    consultationDrafts.write('asha-rao', FILLED);
+    await show(<ConsultationScreen slug="asha-rao" />);
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(/Share a project, optional/));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      fireEvent.press(await screen.findByLabelText('Rao home'));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText('Tick at least one thing to share.')).toBeTruthy();
+    fireEvent.press(screen.getByText('Warm oak'));
+    fireEvent.press(screen.getByText('Done'));
+    await press('consultation-send');
+    expect(sent()[0]![1]!.body).toMatchObject({
+      project_share: { project_id: 'p-1', brief: false, board_ids: ['b-0'], plan_ids: [] },
+    });
+  });
+});
+
+describe('the project behind the request', () => {
+  const project = { id: 'p-1', name: 'Rao home', role: 'owner', invite_id: null };
+  const answer = (create: () => Promise<unknown>) =>
+    mockRequest.mockImplementation((path) => {
+      if (path.startsWith('/me/projects')) return Promise.resolve({ data: [project] });
+      if (path.includes('kind=redesign_version'))
+        return Promise.resolve({
+          data: ['Warm study', 'Blue study'].map((title, i) => ({
+            kind: 'redesign_version',
+            made_with_ai: true,
+            available: true,
+            ref_id: `v-${i}`,
+            title,
+          })),
+        });
+      if (path.includes('/assets')) return Promise.resolve({ data: [] });
+      if (path.startsWith('/home-projects/'))
+        return Promise.resolve({ name: 'Rao home', brief: null, requirements: null, plans: [] });
+      return create();
+    });
+  const ok = () => Promise.resolve({ conversation: { id: 'c1' } });
+
+  it('leaves the project alone until "Update my project too" is ticked', async () => {
+    answer(ok);
+    consultationDrafts.write('asha-rao', FILLED);
+    await show(<ConsultationScreen slug="asha-rao" />);
+    const tick = await screen.findByLabelText('Update my project too');
+    expect(tick.props.accessibilityState).toMatchObject({ checked: false });
+    await press('consultation-send');
+    expect(sent()[0]![1]!.body).toMatchObject({ home_project_id: 'p-1' });
+    expect(sent()[0]![1]!.body).not.toHaveProperty('update_project');
+    fireEvent.press(tick);
+    await press('consultation-send');
+    expect(sent()[1]![1]!.body).toMatchObject({ home_project_id: 'p-1', update_project: true });
+    // Different answers are a different request.
+    expect(sent()[1]![1]!.idempotencyKey).not.toBe(sent()[0]![1]!.idempotencyKey);
+  });
+
+  describe('what the project already knows', () => {
+    const brief = {
+      room_focus: 'kitchen',
+      area_sqft: 120,
+      budget_band: '5_to_15l',
+      timeline: 'exploring',
+      locality_id: MOCK_AREA,
+      pincode: '122011',
+    };
+    const answerWith = (create: () => Promise<unknown>) =>
+      mockRequest.mockImplementation((path) => {
+        if (path.startsWith('/me/projects')) return Promise.resolve({ data: [project] });
+        if (path.endsWith('/context'))
+          return Promise.resolve({
+            context_version: 1,
+            project: { name: 'Rao home', kind: 'project' },
+            request_brief: brief,
+          });
+        return create();
+      });
+
+    it('fills every field, marks it, and sends it without a word typed', async () => {
+      mockContextOn = true;
+      answerWith(ok);
+      await show(<ConsultationScreen slug="asha-rao" />);
+      expect(await screen.findAllByText('From your project')).toHaveLength(6);
+      expect(screen.getByDisplayValue('120')).toBeTruthy();
+      // What came from the project is not written to the kept answers.
+      expect(await consultationDrafts.read('asha-rao')).toBeNull();
+      await press('consultation-send');
+      expect(sent()[0]![1]!.body).toMatchObject({
+        room_type: 'kitchen',
+        area_sqft: 120,
+        budget_band: '5_to_15l',
+        timeline: 'exploring',
+        locality_id: MOCK_AREA,
+        pincode: '122011',
+      });
+      expect(sent()[0]![1]!.body).not.toHaveProperty('update_project');
+    });
+
+    it('keeps what was typed here over the project, and an emptied field stays empty', async () => {
+      mockContextOn = true;
+      answerWith(ok);
+      await show(<ConsultationScreen slug="asha-rao" />);
+      await screen.findAllByText('From your project');
+      fireEvent.changeText(screen.getByDisplayValue('120'), '90');
+      fireEvent.changeText(screen.getByDisplayValue('122011'), '');
+      expect(screen.getAllByText('From your project')).toHaveLength(4);
+      await press('consultation-send');
+      expect(sent()[0]![1]!.body).toMatchObject({ area_sqft: 90, room_type: 'kitchen' });
+      expect(sent()[0]![1]!.body).not.toHaveProperty('pincode');
+    });
+
+    it('asks for nothing while the project context switch is off', async () => {
+      answerWith(ok);
+      await show(<ConsultationScreen slug="asha-rao" />);
+      expect(mockRequest.mock.calls.some(([p]) => p.endsWith('/context'))).toBe(false);
+      expect(screen.queryByText('From your project')).toBeNull();
+    });
+  });
+
+  it('starts every tick again when the project behind the request changes', async () => {
+    mockShareOn = true;
+    const projects = [project, { ...project, id: 'p-2', name: 'Sen home' }];
+    mockRequest.mockImplementation((path) => {
+      if (path.startsWith('/me/projects')) return Promise.resolve({ data: projects });
+      if (path.includes('kind=board'))
+        return Promise.resolve({
+          data: [{ kind: 'board', available: true, ref_id: 'b-0', title: 'Warm oak' }],
+        });
+      if (path.includes('/assets')) return Promise.resolve({ data: [] });
+      if (path.startsWith('/home-projects/'))
+        return Promise.resolve({ name: 'x', brief: null, requirements: null, plans: [] });
+      return ok();
+    });
+    const updateTick = () => screen.getByLabelText('Update my project too');
+    const choose = async (opener: () => ReturnType<typeof screen.getByText>, name: string) => {
+      await act(async () => {
+        fireEvent.press(opener());
+        await Promise.resolve();
+      });
+      await act(async () => {
+        fireEvent.press(await screen.findByLabelText(name));
+        await Promise.resolve();
+      });
+      // No tick carried over from the project before.
+      expect(await screen.findByText('Tick at least one thing to share.')).toBeTruthy();
+      fireEvent.press(screen.getByText('Warm oak'));
+      fireEvent.press(screen.getByText('Done'));
+    };
+    consultationDrafts.write('asha-rao', FILLED);
+    await show(<ConsultationScreen slug="asha-rao" />);
+    await screen.findByLabelText('Update my project too');
+    fireEvent.press(updateTick());
+    expect(updateTick().props.accessibilityState).toMatchObject({ checked: true });
+    await choose(() => screen.getByLabelText(/Share a project, optional/), 'Sen home');
+    expect(updateTick().props.accessibilityState).toMatchObject({ checked: false });
+    await press('consultation-send');
+    expect(sent()[0]![1]!.body).toMatchObject({ home_project_id: 'p-2' });
+    expect(sent()[0]![1]!.body).not.toHaveProperty('update_project');
+    // Back to the first project: still not ticked.
+    await choose(() => screen.getAllByText('Change')[0]!, 'Rao home');
+    expect(updateTick().props.accessibilityState).toMatchObject({ checked: false });
+  });
+
+  it('shares only the ticked concept, and says so when it is still being checked', async () => {
+    mockShareOn = true;
+    answer(() => Promise.reject(new ApiError('AI_OUTPUT_UNDER_REVIEW', 409, 'req')));
+    consultationDrafts.write('asha-rao', FILLED);
+    await show(<ConsultationScreen slug="asha-rao" />);
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(/Share a project, optional/));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      fireEvent.press(await screen.findByLabelText('Rao home'));
+      await Promise.resolve();
+    });
+    fireEvent.press(await screen.findByLabelText('Warm study'));
+    fireEvent.press(screen.getByText('Done'));
+    expect(screen.getByText('• Tatva AI concept, Warm study')).toBeTruthy();
+    await press('consultation-send');
+    const body = sent()[0]![1]!.body;
+    expect(body).toMatchObject({ home_project_id: 'p-1', concept_version_ids: ['v-0'] });
+    expect(body).not.toHaveProperty('project_share');
+    expect(screen.getByText(/still being checked/)).toBeTruthy();
+  });
+});
+
+describe('the request on the conversation', () => {
+  const day = dayOptions()[2]!.value;
+  const request = {
+    id: 'r-1',
+    status: 'requested',
+    accepted_window: null,
+    windows: [
+      { date: '2020-01-01', part: 'morning' },
+      { date: day, part: 'evening' },
+    ],
+  };
+  const card = (over: object = {}) => (
+    <ConsultationCard
+      conversationId="c1"
+      pro
+      canAnswer
+      offline={false}
+      version="1"
+      onAnswered={jest.fn()}
+      {...over}
+    />
+  );
+
+  it('lets the professional accept a time that is still ahead', async () => {
+    mockRequest.mockImplementation((_p, o) =>
+      Promise.resolve(
+        o?.method === 'POST'
+          ? { ...request, status: 'accepted', accepted_window: request.windows[1] }
+          : request,
+      ),
+    );
+    await show(card());
+    await press('consultation-answer');
+    await press('consultation-accept-0');
+    expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false);
+    await press('consultation-accept-1');
+    expect(mockRequest).toHaveBeenCalledWith(
+      '/conversations/c1/consultation/respond',
+      expect.objectContaining({ body: { action: 'accept', request_id: 'r-1', window_index: 1 } }),
+    );
+    expect(screen.getByTestId('consultation-status').props.children).toMatch(/^You accepted/);
+    expect(screen.queryByTestId('consultation-answer')).toBeNull();
+  });
+
+  it('shows the newer request, in words, when the answer was for an older one', async () => {
+    const newer = { ...request, id: 'r-2', windows: [{ date: day, part: 'afternoon' }] };
+    let now: object = request;
+    mockRequest.mockImplementation((_p, o) => {
+      if (o?.method !== 'POST') return Promise.resolve(now);
+      now = newer;
+      return Promise.reject(new ApiError('INVALID_STATE', 409, 'req', { reason: 'newer_request' }));
+    });
+    await show(card());
+    await press('consultation-answer');
+    await press('consultation-accept-1');
+    expect(screen.getByText(CONSULT_ANSWER.newer)).toBeTruthy();
+    // The times on the sheet are the newer request's, and the next answer names it.
+    expect(screen.queryByTestId('consultation-accept-1')).toBeNull();
+    await press('consultation-accept-0');
+    expect(mockRequest).toHaveBeenCalledWith(
+      '/conversations/c1/consultation/respond',
+      expect.objectContaining({ body: { action: 'accept', request_id: 'r-2', window_index: 0 } }),
+    );
+  });
+
+  it('says a newer request came only when the server gives that reason', () => {
+    const refused = (details?: Record<string, unknown>) =>
+      answerProblem(new ApiError('INVALID_STATE', 409, 'req', details));
+    expect(refused({ reason: 'newer_request' })).toBe(CONSULT_ANSWER.newer);
+    expect(refused({ reason: 'something_else' })).toBe(CONSULT_ANSWER.failed);
+    expect(refused()).toBe(CONSULT_ANSWER.failed);
+    expect(answerProblem(new Error('no answer'))).toBe(CONSULT_ANSWER.failed);
+  });
+
+  it('gives the homeowner the status and no answer button', async () => {
+    mockRequest.mockResolvedValue(request);
+    await show(card({ pro: false }));
+    expect(screen.getByText('Waiting for their answer')).toBeTruthy();
+    expect(screen.queryByTestId('consultation-answer')).toBeNull();
+  });
+
+  it('draws nothing when the conversation holds no request', async () => {
+    mockRequest.mockRejectedValue(new Error('404'));
+    await show(card());
+    expect(screen.queryByTestId('consultation-card')).toBeNull();
+  });
+});

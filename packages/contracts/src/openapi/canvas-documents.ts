@@ -13,8 +13,10 @@ import {
 import { BoardCheckBody, BoardCheckResult } from '../board-check';
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import {
+  CanvasCandidateSource,
   CanvasFileVariant,
   CanvasImportList,
+  CanvasImportSearch,
   CanvasImportTab,
   CanvasDocument,
   CanvasDocumentCreate,
@@ -25,9 +27,12 @@ import {
   CanvasOpBatch,
   CanvasOpResult,
 } from '../canvas-documents';
+import { MoodboardNotesSummary } from '../moodboard-notes';
 import {
   MoodboardAssistApplyBody,
   MoodboardAssistBody,
+  MoodboardAssistLatest,
+  MoodboardAssistPreview,
   MoodboardAssistStarted,
   MoodboardAssistState,
 } from '../moodboard-assist';
@@ -38,6 +43,9 @@ import {
   MoodboardFromBoardResult,
   MoodboardList,
   MoodboardListInclude,
+  MoodboardPalette,
+  MoodboardPalettes,
+  MoodboardPalettesQuery,
 } from '../moodboards';
 import { z } from '../zod';
 
@@ -99,6 +107,36 @@ export function registerCanvasDocuments(
     },
   });
   registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/assist',
+    operationId: 'latestCanvasAssist',
+    summary: 'The caller’s last Suggest with Tatva AI run here, kept a day (MB-08)',
+    tags,
+    security,
+    request: { params: one },
+    responses: {
+      200: ok(
+        'The run, or none',
+        registry.register('MoodboardAssistLatest', MoodboardAssistLatest),
+      ),
+      404: missing,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/assist/{runId}/preview/{direction}',
+    operationId: 'previewCanvasAssist',
+    summary: 'What a suggested direction would add; nothing is written (MB-08)',
+    tags,
+    security,
+    request: { params: runParams.extend({ direction: z.enum(['0', '1', '2']) }) },
+    responses: {
+      200: ok('The items', registry.register('MoodboardAssistPreview', MoodboardAssistPreview)),
+      400: error('VALIDATION_FAILED'),
+      404: missing,
+    },
+  });
+  registry.registerPath({
     method: 'post',
     path: '/canvas/documents/{id}/assist/{runId}/apply',
     operationId: 'applyCanvasAssist',
@@ -148,6 +186,19 @@ export function registerCanvasDocuments(
   });
   registry.registerPath({
     method: 'get',
+    path: '/canvas/documents/{id}/notes-summary',
+    operationId: 'canvasNotesSummary',
+    summary: 'Sticky notes and open comments in reading order, for the professional (MB-07)',
+    tags,
+    security,
+    request: { params: one },
+    responses: {
+      200: ok('The lines', registry.register('MoodboardNotesSummary', MoodboardNotesSummary)),
+      404: missing,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
     path: '/canvas/documents',
     operationId: 'listCanvasDocuments',
     summary: 'The member’s canvases and those in their projects (G-13)',
@@ -162,6 +213,34 @@ export function registerCanvasDocuments(
     },
   });
   registry.register('MoodboardList', MoodboardList);
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/palettes',
+    operationId: 'canvasPalettes',
+    summary: 'Ready palettes for a moodboard, from the style library (MB-05)',
+    tags,
+    security,
+    request: { query: MoodboardPalettesQuery },
+    responses: {
+      200: ok('The palettes', registry.register('MoodboardPalettes', MoodboardPalettes)),
+      404: error('FEATURE_OFF'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/canvas/documents/{id}/elements/{elementId}/palette',
+    operationId: 'canvasElementPalette',
+    summary: 'Up to five colours of one picture on the moodboard, measured by code (MB-05)',
+    tags,
+    security,
+    request: { params: z.object({ id: z.uuid(), elementId: z.uuid() }) },
+    responses: {
+      200: ok('The colours', registry.register('MoodboardPalette', MoodboardPalette)),
+      404: error('FEATURE_OFF, NOT_FOUND (not a picture, or not readable by the caller)'),
+      400: error('VALIDATION_FAILED (the picture could not be read)'),
+      429: error('RATE_LIMITED'),
+    },
+  });
   registry.registerPath({
     method: 'post',
     path: '/canvas/documents/from-board',
@@ -284,8 +363,25 @@ export function registerCanvasDocuments(
     summary: 'One tab of the import panel (G-14)',
     tags,
     security,
-    request: { params: one, query: z.object({ tab: CanvasImportTab }) },
+    request: { params: one, query: z.object({ tab: CanvasImportTab, q: CanvasImportSearch }) },
     responses: { 200: ok('Candidates', CanvasImportList), 404: missing },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/import-candidates/{source}/{itemId}/thumb',
+    operationId: 'canvasImportCandidateThumb',
+    summary:
+      'The small picture of something that could be added, under the rights an add needs (MB-03)',
+    tags,
+    security,
+    request: {
+      params: z.object({
+        id: z.string().uuid(),
+        source: CanvasCandidateSource,
+        itemId: z.string().uuid(),
+      }),
+    },
+    responses: { 302: { description: 'Redirect to a short-lived link' }, 404: missing },
   });
   registry.registerPath({
     method: 'get',

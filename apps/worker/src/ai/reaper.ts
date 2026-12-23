@@ -1,5 +1,6 @@
+import { runUses } from '@tatva/contracts';
 import type { Sql } from 'postgres';
-import { aiSettings, usagePeriodStart } from './settings';
+import { aiSettings, jsonValue, usagePeriodStart } from './settings';
 
 /** J-42 stuck-run reaper (ARD 03A, D-ARD-05): every 5 minutes on the maintenance queue. */
 export const AI_REAPER_JOB = 'j42-ai-reaper';
@@ -94,18 +95,20 @@ export async function runAiReaper(
       continue;
     }
     const outcome = await sql.begin(async (tx) => {
-      const [ended] = await tx<{ started_at: Date | null; returned: string | null }[]>`
+      const [ended] = await tx<
+        { started_at: Date | null; returned: string | null; params: unknown }[]
+      >`
         UPDATE ai_runs SET status = 'failed', error_code = 'STALE_RUN', finished_at = now(),
                reserved_paise = 0,
                progress = ${JSON.stringify({ stage: 'storing' })}::jsonb
          WHERE id = ${run.id} AND status IN ('queued', 'running', 'partial')
-        RETURNING started_at, output->>'usage_returned' AS returned`;
+        RETURNING started_at, output->>'usage_returned' AS returned, params`;
       if (!ended) return null;
       let returned = false;
       if (ended.started_at && ended.returned === null) {
         const periodDays = limits?.[run.capability as keyof typeof limits]?.period_days ?? 30;
         await tx`
-          UPDATE ai_usage SET count = greatest(count - 1, 0)
+          UPDATE ai_usage SET count = greatest(count - ${runUses(run.capability, jsonValue(ended.params))}::int, 0)
            WHERE user_id = ${run.user_id} AND capability = ${run.capability}::ai_capability
              AND period_start = ${usagePeriodStart(new Date(ended.started_at), periodDays)}::date`;
         await tx`

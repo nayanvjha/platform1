@@ -23,7 +23,8 @@ import {
 } from '@/lib/verification';
 import { space } from '@/theme';
 import { Button } from '../Button';
-import { StatusPill } from '../Display';
+import { ListRow, StatusPill } from '../Display';
+import { featureOn, useFeatures } from '@/lib/features';
 import { EmptyState } from '../EmptyState';
 import { Bone, Bones } from '../pro/parts';
 import { ProScreen } from '../pro/ProScreen';
@@ -204,6 +205,7 @@ export function VerificationStatusScreen() {
   const roleMismatch =
     role.mismatch || status.errorCode === 'ROLE_REQUIRED' || status.errorCode === 'ROLE_NOT_HELD';
   const writesOff = offline || stale;
+  const claimsOn = featureOn(useFeatures(), 'mvx_pro_claims');
 
   const toDocuments = (resubmit: boolean) =>
     router.push(
@@ -258,6 +260,17 @@ export function VerificationStatusScreen() {
         </Text>
       ) : null}
       {body}
+      {/* HZ-03: each claim (COA, GSTIN, qualifications, experience, awards) with its own state. */}
+      {claimsOn && view && !roleMismatch ? (
+        <View style={styles.claims}>
+          <ListRow
+            title="Your claims"
+            supporting="What Tatva checked, and what clients see as self-declared"
+            icon="verified"
+            onPress={() => router.push('/pro/claims')}
+          />
+        </View>
+      ) : null}
     </ProScreen>
   );
 }
@@ -659,4 +672,5 @@ const styles = StyleSheet.create({
   action: { gap: space[8] },
   change: { gap: space[8], alignItems: 'flex-start' },
   noteWrap: { marginTop: -space[4] },
+  claims: { marginTop: space[16] },
 });

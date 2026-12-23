@@ -16,6 +16,26 @@ const LABEL = process.env.PLAN_BEHAVIOUR_LABEL ?? 'after';
 const OUT = process.env.PLAN_BEHAVIOUR_OUT ?? 'test-results/plan-behaviour';
 const ID = 'fixture-blank';
 
+/** The saved plan as JSON text, from IndexedDB `tatva-plans` (BF-080), or null. */
+function savedPlan(page: Page) {
+  return page.evaluate(
+    (id) =>
+      new Promise<string | null>((resolve, reject) => {
+        const req = indexedDB.open('tatva-plans', 1);
+        req.onsuccess = () => {
+          const get = req.result.transaction('plans', 'readonly').objectStore('plans').get(id);
+          get.onsuccess = () => {
+            resolve(get.result === undefined ? null : JSON.stringify(get.result));
+            req.result.close();
+          };
+          get.onerror = () => reject(new Error(String(get.error)));
+        };
+        req.onerror = () => reject(new Error(String(req.error)));
+      }),
+    ID,
+  );
+}
+
 async function at(page: Page, x: number, y: number) {
   return page.evaluate(
     ([px, py]) => {
@@ -83,10 +103,7 @@ test.describe('Plan canvas behaviour (DS-027)', () => {
     await click(page, 4_000, 3_000);
     // The editor saves 500 ms after the last change.
     await page.waitForTimeout(1_000);
-    const json = await page.evaluate(
-      (id) => window.localStorage.getItem(`tatva.plans.plan.v1.${id}`),
-      ID,
-    );
+    const json = await savedPlan(page);
     expect(json).not.toBeNull();
     const pretty = `${JSON.stringify(JSON.parse(json!), null, 2)}\n`;
     mkdirSync(OUT, { recursive: true });
@@ -105,10 +122,7 @@ test.describe('Plan canvas behaviour (DS-027)', () => {
 
 async function stored(page: Page): Promise<Plan> {
   await page.waitForTimeout(800);
-  const json = await page.evaluate(
-    (id) => window.localStorage.getItem(`tatva.plans.plan.v1.${id}`),
-    ID,
-  );
+  const json = await savedPlan(page);
   expect(json).not.toBeNull();
   return JSON.parse(json!) as Plan;
 }
@@ -150,8 +164,9 @@ test.describe('Plan selection and direct manipulation (DS-028)', () => {
     // Box selection both ways.
     await drag(page, [-500, -500], [3_200, 4_500]);
     await expect(inspector).toContainText('1 room, 4 walls');
-    await drag(page, [3_500, 2_000], [2_500, 1_000]);
-    await expect(inspector).toContainText('2 rooms, 1 wall');
+    // A box starts on empty space: a press on a room picks that room (the hint says so).
+    await drag(page, [3_500, -500], [2_500, 1_000]);
+    await expect(inspector).toContainText('2 rooms, 3 walls');
 
     // Shift-click two walls and drag one: a group move.
     await click(page, 3_000, 2_000);
@@ -295,7 +310,7 @@ test.describe('Dimensions, notes, layers and shortcuts (DS-029)', () => {
     expect(p.annotations).toHaveLength(1);
     // The fixture page always starts a fresh plan, so reopen the stored one from the plan list.
     await page.goto(`${BASE}/studio/plan`, { waitUntil: 'load' });
-    await page.getByText('Test plan, blank').first().click();
+    await page.getByRole('button', { name: 'Open', exact: true }).first().click();
     await expect(page.locator('svg[role="application"]')).toBeVisible();
     const after = await stored(page);
     expect(after.dimensions).toEqual(p.dimensions);

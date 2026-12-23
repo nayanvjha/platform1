@@ -28,6 +28,7 @@ import { Banner, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { STUDIO } from '@/components/studio/copy';
 import { designItem } from '@/components/studio/DesignTile';
+import { LooksEntry } from '@/components/ai-workspace/LooksScreen';
 import { StudioEntry } from '@/components/studio/StudioEntry';
 import { CanvasHero } from '@/components/canvas/CanvasHero';
 import { FilterChips } from '@/components/canvas/FilterChips';
@@ -67,6 +68,7 @@ import { useTaste } from '@/lib/taste';
 import { feedWhyApi, SEE_FEWER_UNDO_MS } from '@/lib/feed-why';
 import { featureOn, useFeatures } from '@/lib/features';
 import { ApiError, NetworkError } from '@/lib/api';
+import { useOnReconnect } from '@/lib/connection';
 import { canvasApi, loadCanvasFirstPage, splitCanvasPage } from '@/lib/canvas-feed';
 import { studioApi, useStudioStatus } from '@/lib/studio';
 import {
@@ -342,6 +344,8 @@ export function IdeasFeed({
     setStuck(false);
     setReloadKey((k) => k + 1);
   }, []);
+  // A saved page reads again by itself when the connection returns; the tiles stay meanwhile.
+  useOnReconnect(offline, () => setReloadKey((k) => k + 1));
 
   const { wantsFirstRun, markFirstRun } = taste;
   useEffect(() => {
@@ -879,6 +883,8 @@ export function IdeasFeed({
       {hero && !compact ? <CanvasHero offline={off} /> : null}
       {/* The Design Studio entry rides under the hero on the Canvas tab only (28-DESIGN-STUDIO). */}
       {hero && !compact ? <StudioEntry /> : null}
+      {/* AI-03 (FR-1): the looks gallery, only while its switch is on. */}
+      {hero && !search ? <LooksEntry /> : null}
       {/* EC-007 (EC-I-01): Recently viewed and Trending, on the plain feed only. */}
       {hero &&
       !compact &&
@@ -979,6 +985,7 @@ export function IdeasFeed({
     <View style={styles_.feed}>
       {/* The header stays in the list in every state, so the hero and chips never remount. */}
       <MasonryGrid
+        thin
         items={grid}
         // PT-03: tiles with a source or "Sample" label carry one more row under the photo.
         captionReserve={

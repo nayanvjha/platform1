@@ -53,7 +53,11 @@ export function SpatialCaptureConfirm({
             return (
               <li key={r.key} className={styles.compactPillar} data-testid="si-capture-req">
                 <span className={styles.where} data-testid="si-scale-row">
-                  {r.met ? 'Scale set from a length you typed' : 'Not scaled yet'}
+                  {!r.met
+                    ? 'Not scaled yet'
+                    : scene.levels.some((l) => l.underlay)
+                      ? 'Scale set from a length you typed'
+                      : 'Drawn to size, no picture to scale'}
                 </span>
                 {!r.met && onSetScale ? (
                   <button type="button" className={styles.showBtn} onClick={onSetScale}>

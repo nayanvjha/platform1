@@ -144,10 +144,11 @@ describe('route table', () => {
       .routes()
       .filter(
         (r) =>
-          /^\/api\/v1\/home-projects\/:id\/(assets|members|cover|jobs|people|steps|approvals|brain|activity|progress|shortlist)/.test(
+          // Every route under one project: a new one without a row fails here.
+          r.path.startsWith('/api/v1/home-projects/:id/') ||
+          /^\/api\/v1\/me\/(project-invites|projects|library|approvals|ai-selections)/.test(
             r.path,
           ) ||
-          /^\/api\/v1\/me\/(project-invites|projects|library|approvals)/.test(r.path) ||
           r.path === '/api/v1/collections/items/:id/save-to-project',
       )
       .map((r) => `${r.method} ${r.path.replace('/api/v1', '')}`)

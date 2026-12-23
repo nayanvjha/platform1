@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
+import { featureOn, useFeatures } from '@/lib/features';
 import { planUnits, roomRows } from '@/lib/plan-view-model';
 import { plansApi } from '@/lib/plans';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
@@ -44,9 +45,11 @@ export function SiteCaptureRooms({ planId }: { planId: string }) {
   );
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const scaleGate = featureOn(useFeatures(), 'mvx_plan_scale_gate');
   const rows = useMemo(
-    () => (plan.data ? roomRows(plan.data.scene, planUnits(plan.data.scene), []) : []),
-    [plan.data],
+    () =>
+      plan.data ? roomRows(plan.data.scene, planUnits(plan.data.scene), [], { scaleGate }) : [],
+    [scaleGate, plan.data],
   );
 
   if (!data) {

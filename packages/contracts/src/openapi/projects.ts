@@ -5,6 +5,9 @@ import {
   LibrarySearchQuery,
   ProjectAsset,
   ProjectAssetCreate,
+  HomeProjectFromBoards,
+  HomeProjectFromBoardsResult,
+  ProjectSavedNotes,
   ProjectAssetList,
   ProjectAssetListQuery,
   ProjectAssetPatch,
@@ -22,9 +25,16 @@ import { HomeProjectJobList } from '../project-record';
 import { Approval, ApprovalCreate, ApprovalList } from '../approvals';
 import { ApprovalInbox } from '../approval-inbox';
 import { MeHomeMore } from '../home';
+import {
+  OnboardingHomeownerRequest,
+  OnboardingHomeownerResult,
+  OnboardingHomeownerState,
+} from '../onboarding-homeowner';
 import { HomeProjectActivity, HomeProjectActivityQuery } from '../home-project-activity';
 import { ProjectBrain } from '../project-brain';
+import { ProjectContext, ProjectContextQuery } from '../project-context';
 import { ProjectProgress } from '../project-progress';
+import { ResolvedProject } from '../project-words';
 import { z } from '../zod';
 
 interface Helpers {
@@ -119,6 +129,32 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
       404: missing,
       409: error('PROJECT_ARCHIVED, IDEMPOTENCY_IN_PROGRESS'),
       422: error('ASSET_KIND_MISMATCH'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/home-projects/from-boards',
+    operationId: 'createHomeProjectFromBoards',
+    summary:
+      'Link the member’s own boards to a new project, or to one they can edit; nothing is copied; idempotent; behind smc_journey (UX-06)',
+    tags,
+    security,
+    request: { body: json(HomeProjectFromBoards) },
+    responses: {
+      200: ok(
+        'Every board was already in the project',
+        registry.register('HomeProjectFromBoardsResult', HomeProjectFromBoardsResult),
+      ),
+      201: ok(
+        'Linked',
+        registry.register('HomeProjectFromBoardsResult', HomeProjectFromBoardsResult),
+      ),
+      400: error('IDEMPOTENCY_KEY_REQUIRED, VALIDATION_FAILED (no board, more than 20, a repeat)'),
+      403: error('FORBIDDEN (a board is not the caller’s own live board)'),
+      404: missing,
+      409: error('PROJECT_ARCHIVED, IDEMPOTENCY_IN_PROGRESS'),
+      422: error('DESIGN_LIMIT_REACHED'),
       429: limited,
     },
   });
@@ -255,6 +291,21 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
   });
   registry.registerPath({
     method: 'get',
+    path: '/home-projects/{id}/saved-notes',
+    operationId: 'readProjectSavedNotes',
+    summary:
+      'UX-06: the caller’s own notes on the saves of their boards linked to this project, newest first, at most 20; read from the boards, never copied; other people’s notes are left out',
+    tags,
+    security,
+    request: { params: project },
+    responses: {
+      200: ok('Saved notes', registry.register('ProjectSavedNotes', ProjectSavedNotes)),
+      404: error('FEATURE_OFF, PROJECT_NOT_FOUND'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
     path: '/home-projects/{id}/brain',
     operationId: 'readProjectBrain',
     summary:
@@ -264,6 +315,65 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     request: { params: project },
     responses: {
       200: ok('Project Brain', registry.register('ProjectBrain', ProjectBrain)),
+      404: error('NOT_FOUND'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/me/onboarding/homeowner',
+    operationId: 'readHomeownerOnboarding',
+    summary:
+      'UX-05: whether to ask this homeowner what they want to do, and the answers kept. 404 while mvx_onboarding_intent is off',
+    tags,
+    security,
+    responses: {
+      200: ok(
+        'Onboarding state',
+        registry.register('OnboardingHomeownerState', OnboardingHomeownerState),
+      ),
+      403: error('ROLE_NOT_HELD'),
+      404: error('NOT_FOUND'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/me/onboarding/homeowner',
+    operationId: 'finishHomeownerOnboarding',
+    summary:
+      'UX-05: keep the intent and answers and make the first project. Sending again keeps one project; a field left out is unchanged, null clears it. 404 while mvx_onboarding_intent is off',
+    tags,
+    security,
+    request: {
+      body: {
+        required: true,
+        content: { 'application/json': { schema: OnboardingHomeownerRequest } },
+      },
+    },
+    responses: {
+      200: ok(
+        'The project and the screen to open',
+        registry.register('OnboardingHomeownerResult', OnboardingHomeownerResult),
+      ),
+      400: error('VALIDATION_FAILED'),
+      403: error('ROLE_NOT_HELD'),
+      404: error('NOT_FOUND'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/home-projects/{id}/context',
+    operationId: 'readProjectContext',
+    summary:
+      'INT-01: what the project already knows, for the tools that would otherwise ask again. `for=self` (default): any member (view). `for=tatva_ai`: the owner or an editor, with no names, contact details, address, pincode or ids. Unknown fields must be ignored; an absent field means not known. Carries an ETag; If-None-Match answers 304. A stranger, or a role that may not read that audience, gets 404 NOT_FOUND',
+    tags,
+    security,
+    request: { params: project, query: ProjectContextQuery },
+    responses: {
+      200: ok('Project context', registry.register('ProjectContext', ProjectContext)),
+      304: { description: 'Not changed since the ETag sent in If-None-Match' },
       404: error('NOT_FOUND'),
       429: limited,
     },
@@ -317,6 +427,21 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     request: { params: project },
     responses: {
       200: ok('Jobs', registry.register('HomeProjectJobList', HomeProjectJobList)),
+      404: missing,
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/resolve/project/{id}',
+    operationId: 'resolveProject',
+    summary:
+      'Which record a project id is for this member: project, job or portfolio work; 404 for anything they may not open (UX-07)',
+    tags,
+    security,
+    request: { params: project },
+    responses: {
+      200: ok('The kind and its web path', registry.register('ResolvedProject', ResolvedProject)),
       404: missing,
       429: limited,
     },

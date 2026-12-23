@@ -6,6 +6,7 @@ export interface UnsentWork {
   photos: number;
   messages: number;
   visits: number;
+  quotes: number;
 }
 
 interface Kept {
@@ -54,17 +55,23 @@ const KEPT: readonly Kept[] = [
     kind: 'visits',
     unsent: (text) => (Object.keys(JSON.parse(text) as object).length ? 1 : 0),
   },
+  {
+    // `quote-draft-store.ts`: removed once Tatva has the quote.
+    starts: ['tatva-quotedraft-'],
+    kind: 'quotes',
+    unsent: () => 1,
+  },
 ];
 
 const keptAs = (name: string) => KEPT.find((k) => k.starts.some((s) => name.startsWith(s)));
 
 /**
  * What a sign-out would lose: canvases and boards with unsaved changes, photos not uploaded, messages written but not
- * sent, and site visits not sent. A file that cannot be read is not counted: it cannot be opened
+ * sent, site visits not sent, and quotes not saved. A file that cannot be read is not counted: it cannot be opened
  * either.
  */
 export async function countUnsentWork(): Promise<UnsentWork> {
-  const n: UnsentWork = { canvases: 0, photos: 0, messages: 0, visits: 0 };
+  const n: UnsentWork = { canvases: 0, photos: 0, messages: 0, visits: 0, quotes: 0 };
   try {
     for (const entry of new Directory(Paths.document).list()) {
       const kept = entry instanceof File ? keptAs(entry.name) : undefined;

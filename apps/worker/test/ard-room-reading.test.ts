@@ -161,6 +161,75 @@ describe('J-30 v3 reading on the fake adapter (acceptance 3)', () => {
   });
 });
 
+describe('a built-in sample room is read once for everyone', () => {
+  const SAMPLE = '5d5da3cba2e593165307c47809d650654a585c1c4a5bc09b6bde704dbdf4e266';
+  class CountingFake extends FakeAdapter {
+    calls = 0;
+    override analyseImage(req: Parameters<FakeAdapter['analyseImage']>[0]) {
+      this.calls += 1;
+      return super.analyseImage(req);
+    }
+  }
+  const adapter = new CountingFake();
+  async function read(user: string, shas: string[], prompt = 'p3') {
+    const ids: string[] = [];
+    for (const sha256 of shas) {
+      const id = crypto.randomUUID();
+      ids.push(id);
+      await temp.sql`
+        INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height,
+                           sha256, variants, scan_status, moderation_status, exif_stripped, upload_completed_at,
+                           source_kind)
+        VALUES (${id}, ${user}, 'ai_input', 'private', ${`files/${id}/display.png`}, 'image/png', 100, 16, 16,
+                ${sha256}, ${JSON.stringify({ display: `files/${id}/display.png` })}::jsonb, 'clean',
+                'pending', true, now(), 'user_upload')`;
+    }
+    const runId = await newRun(temp.sql, user, 'room_analysis', { inputs: ids });
+    await temp.sql`UPDATE ai_runs SET prompt_version = ${prompt} WHERE id = ${runId}`;
+    const deps: RunDeps = {
+      sql: temp.sql,
+      storage: new MemoryStorage().asStorage(),
+      registry: new AiRegistry([adapter]),
+      log,
+      sleep: () => Promise.resolve(),
+      allowTestHooks: true,
+    };
+    const before = adapter.calls;
+    expect(await runAiJob(deps, runId)).toMatchObject({ status: 'done' });
+    const [row] = await temp.sql<{ output: unknown; cost: number; analysis: unknown }[]>`
+      SELECT r.output, r.cost_paise::int AS cost, f.analysis
+        FROM ai_runs r JOIN room_findings f ON f.run_id = r.id WHERE r.id = ${runId}`;
+    return { ...row!, calls: adapter.calls - before };
+  }
+
+  it('gives the next member the same reading with no call and no cost', async () => {
+    const next = await newUser(temp.sql, '+919800006102');
+    const first = await read(owner, [SAMPLE]);
+    expect(first.calls).toBe(1);
+    const again = await read(next, [SAMPLE]);
+    expect(again.calls).toBe(0);
+    expect(again.cost).toBe(0);
+    expect(again.output).toEqual(first.output);
+    expect(RoomReadingV3.parse(again.analysis)).toEqual(first.analysis);
+  });
+
+  it('reads again for another prompt or model, or with more photos', async () => {
+    expect((await read(owner, [SAMPLE], 'p2')).calls).toBe(1);
+    expect((await read(owner, [SAMPLE, ok.sha256])).calls).toBe(1);
+    await setting(temp.sql, 'ai.routes', {
+      room_analysis: { primary: 'fake', model_id: 'fake-vision-2', region: 'local' },
+    });
+    expect((await read(owner, [SAMPLE])).calls).toBe(1);
+  });
+
+  it("never keeps the reading of a member's own photo", async () => {
+    for (let i = 0; i < 2; i += 1) expect((await read(owner, [ok.sha256])).calls).toBe(1);
+    expect(
+      await temp.sql`SELECT 1 FROM sample_room_readings WHERE sha256 <> ${SAMPLE}`,
+    ).toHaveLength(0);
+  });
+});
+
 describe('AIA-1 (W1): a reading that counted wall vents as openings is stored, not blocked', () => {
   /** The model's v2 list counts two high wall vents the v3 lists do not hold. */
   class VentCountingFake extends FakeAdapter {

@@ -8,6 +8,7 @@ import { track } from '@/lib/analytics';
 import { NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
+import { useOnReconnect } from '@/lib/connection';
 import { HIDE_TOAST_MS, hideItem, useCanHide } from '@/lib/member-controls';
 import { formatTime } from '@/lib/dates';
 import { ideasApi, tileUri } from '@/lib/ideas';
@@ -97,6 +98,8 @@ export function StudioFeed() {
     setItems([]);
     setCursor(null);
   }, []);
+  // A saved page reads again by itself when the connection returns; the tiles stay meanwhile.
+  useOnReconnect(offline, () => setReloadKey((k) => k + 1));
   const retryFirst = () => {
     restart();
     setReloadKey((k) => k + 1);
@@ -301,7 +304,7 @@ export function StudioFeed() {
           </Text>
         </Pressable>
         {filterCount > 0 ? (
-          <Pressable accessibilityRole="button" onPress={clearFilters} hitSlop={space[12]}>
+          <Pressable accessibilityRole="button" onPress={clearFilters} style={s.clear}>
             <Text variant="label" tone="link">
               {STUDIO.clear}
             </Text>
@@ -360,7 +363,9 @@ export function StudioFeed() {
         footer={<Button label={STUDIO.apply} onPress={applySheet} />}
       >
         <View style={s.sheet}>
-          <Text variant="title3">{STUDIO.rooms}</Text>
+          <Text variant="title2" accessibilityRole="header">
+            {STUDIO.rooms}
+          </Text>
           <FilterChips
             variant="room"
             wrap
@@ -370,7 +375,9 @@ export function StudioFeed() {
           />
           {styles.length > 0 ? (
             <>
-              <Text variant="title3">{STUDIO.styles}</Text>
+              <Text variant="title2" accessibilityRole="header">
+                {STUDIO.styles}
+              </Text>
               <FilterChips
                 variant="style"
                 wrap
@@ -417,5 +424,6 @@ const s = StyleSheet.create({
     backgroundColor: color.surfaceRaised,
   },
   pressed: { backgroundColor: color.bgSubtle },
+  clear: { minHeight: size.target, minWidth: size.target, justifyContent: 'center' },
   sheet: { gap: space[12] },
 });

@@ -16,6 +16,7 @@ const mock = {
 const mockSetParams = jest.fn<void, unknown[]>();
 const mockPush = jest.fn<void, unknown[]>();
 const mockRedirect = jest.fn();
+const mockNew = jest.fn();
 jest.mock('expo-router', () => ({
   router: {
     setParams: (...a: unknown[]) => mockSetParams(...a),
@@ -77,11 +78,21 @@ jest.mock('@/components/boards/MyBoards', () => ({
     return <T>My boards list</T>;
   },
 }));
+jest.mock('@/components/projects/SavedProfessionals', () => ({
+  SavedProfessionals: ({ showEmpty }: { showEmpty?: boolean }) => {
+    const T = mockText;
+    return <T>{`Saved list, ${showEmpty ? 'empty shown' : 'empty hidden'}`}</T>;
+  },
+}));
 jest.mock('@/components/studio/StudioEntry', () => ({ StudioEntry: () => null }));
 jest.mock('@/components/projects/SpineScreens', () => ({
-  SpineProjectsScreen: ({ frame }: { frame: (p: { body: ReactNode }) => ReactNode }) => {
+  SpineProjectsScreen: ({
+    frame,
+  }: {
+    frame: (p: { body: ReactNode; onNew?: () => void }) => ReactNode;
+  }) => {
     const T = mockText;
-    return frame({ body: <T>Homes list</T> });
+    return frame({ body: <T>Homes list</T>, onNew: mockNew });
   },
 }));
 
@@ -99,6 +110,9 @@ const show = async (ui: ReactNode) => {
   render(<>{ui}</>);
   await act(async () => {});
 };
+
+const bones = () =>
+  screen.queryAllByTestId('community-project-bone', { includeHiddenElements: true });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -151,6 +165,21 @@ describe('Community', () => {
     expect(mockPush).toHaveBeenCalledWith('/professionals/studio-aangan/work/p2');
   });
 
+  it('Projects: while loading, photo shapes with their words, held back so they never flash', () => {
+    jest.useFakeTimers();
+    try {
+      mock.segment = 'projects';
+      mockList.mockReturnValue(new Promise(() => undefined));
+      render(<CommunityScreen />);
+      expect(bones()).toHaveLength(0);
+      act(() => jest.advanceTimersByTime(300));
+      expect(bones()).toHaveLength(2);
+      expect(screen.getByLabelText('Loading projects')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('Projects: says when nothing is published, and offers a retry when it fails', async () => {
     mock.segment = 'projects';
     mockList.mockResolvedValue({ data: [] });
@@ -170,12 +199,34 @@ describe('Projects tab', () => {
     await show(<ProjectsTabScreen />);
     expect(screen.getByText('My boards list')).toBeTruthy();
   });
+  it('HZ-08: Professionals only while the shortlist is on', async () => {
+    mock.segment = 'professionals';
+    await show(<ProjectsTabScreen />);
+    expect(screen.queryByLabelText(/^Professionals/)).toBeNull();
+    mock.features = { smc_nav_v3: on, project_spine: on, mvx_shortlist: on };
+    await show(<ProjectsTabScreen />);
+    expect(screen.getByLabelText('Professionals, 3 of 3')).toBeTruthy();
+    expect(screen.getByText('Saved list, empty shown')).toBeTruthy();
+  });
   it('one switch on: its list alone, with no segments', async () => {
     mock.features = { smc_nav_v3: on };
     mock.segment = 'homes';
     await show(<ProjectsTabScreen />);
     expect(screen.getByText('My boards list')).toBeTruthy();
     expect(screen.queryByRole('tab')).toBeNull();
+  });
+  it('offline, New project is off with the reason beside it (UX-03, never silently)', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const netinfo = require('@react-native-community/netinfo') as { __emit: (s: object) => void };
+    await show(<ProjectsTabScreen />);
+    act(() => netinfo.__emit({ isConnected: false, isInternetReachable: false }));
+    const button = screen.getByRole('button', { name: 'New project' });
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByText("You're offline. Connect to start a project.")).toBeTruthy();
+    fireEvent.press(button);
+    expect(mockNew).not.toHaveBeenCalled();
+    act(() => netinfo.__emit({ isConnected: true, isInternetReachable: true }));
+    expect(screen.queryByText("You're offline. Connect to start a project.")).toBeNull();
   });
   it('a guest, or nothing switched on, goes back to the first tab', async () => {
     mock.signedIn = false;

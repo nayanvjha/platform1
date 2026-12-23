@@ -1,4 +1,4 @@
--- 0290 moderation appeals, server half (PT-10 part 3, 22 Dec 2026).
+-- 0400 moderation appeals, server half (PT-10 part 3, 22 Dec 2026).
 -- Nothing here is read or written by a request while `features.mvx_moderation_appeals` is off.
 --
 -- * `removal_requests.restore_snapshot`: what a removal was about to change (each file's moderation

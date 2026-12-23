@@ -34,6 +34,7 @@ export default async function SignedInLayout({ children }: { children: ReactNode
       me={me}
       counts={counts}
       collectionsOn={features?.flags.design_collections_admin?.state === 'on'}
+      projectWordsOn={features?.flags.mvx_project_words?.state === 'on'}
       maintenance={
         dashboard.ok ? dashboard.data.maintenance_enabled : (status?.maintenance.enabled ?? false)
       }

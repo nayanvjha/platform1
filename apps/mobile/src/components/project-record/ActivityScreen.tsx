@@ -1,6 +1,6 @@
 import type { ProjectActivityGroup, ProjectActivityItem } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -23,6 +23,8 @@ import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { color, size, space } from '@/theme';
 import { ACTIVITY, ACTIVITY_ICON, activityText } from './activity-copy';
 import { HOME_SCREEN } from './copy';
+import { useRecordCopy } from './job-words-copy';
+import { jobHref } from '@/lib/project-routes';
 
 type Filter = 'all' | ProjectActivityGroup;
 const FILTERS: Filter[] = ['all', 'estimate', 'milestone', 'issue', 'handover', 'project'];
@@ -49,6 +51,7 @@ function byDay(items: readonly ProjectActivityItem[]) {
  * joining belong to the home project and have no events on a job (ACTIVITY.md, "Not covered yet").
  */
 export function ActivityScreen({ id }: { id: string }) {
+  const copy = useRecordCopy();
   const offline = useIsOffline();
   // Coming back online reads again; going offline falls back to the saved copy.
   const { data, error, reload, setData } = useLoad(
@@ -57,7 +60,7 @@ export function ActivityScreen({ id }: { id: string }) {
   );
   const [filter, setFilter] = useState<Filter>('all');
   const [more, setMore] = useState<'idle' | 'loading' | 'failed'>('idle');
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id)));
 
   const cursor = data?.value.page.next_cursor ?? null;
   const loadMore = useCallback(async () => {
@@ -111,7 +114,7 @@ export function ActivityScreen({ id }: { id: string }) {
                 body={ACTIVITY.nothingLoadedBody}
                 action={
                   <Button
-                    label={ACTIVITY.backToProject}
+                    label={copy.ACTIVITY.backToProject}
                     variant="secondary"
                     fullWidth={false}
                     onPress={back}
@@ -183,7 +186,7 @@ export function ActivityScreen({ id }: { id: string }) {
           <Tabs
             tabs={FILTERS.map((key) => ({
               key,
-              label: key === 'all' ? ACTIVITY.filterAll : ACTIVITY.filters[key],
+              label: key === 'all' ? ACTIVITY.filterAll : copy.ACTIVITY.filters[key],
             }))}
             value={filter}
             onChange={setFilter}
@@ -205,7 +208,13 @@ export function ActivityScreen({ id }: { id: string }) {
               </Text>
               <View style={styles.group}>
                 {day.items.map((item, i) => (
-                  <ActivityRow key={item.id} item={item} first={i === 0} />
+                  <ActivityRow
+                    jobs={copy.jobs}
+                    quotes={copy.quotes}
+                    key={item.id}
+                    item={item}
+                    first={i === 0}
+                  />
                 ))}
               </View>
             </View>
@@ -235,8 +244,20 @@ export function ActivityScreen({ id }: { id: string }) {
   );
 }
 
-function ActivityRow({ item, first }: { item: ProjectActivityItem; first: boolean }) {
-  const text = activityText(item);
+function ActivityRow({
+  item,
+  first,
+  jobs,
+  quotes,
+}: {
+  item: ProjectActivityItem;
+  first: boolean;
+  /** UX-07: read once by the screen, not once per row. */
+  jobs: boolean;
+  /** INT-05: the document is a quote in every sentence. */
+  quotes: boolean;
+}) {
+  const text = activityText(item, jobs, quotes);
   const time = formatTime(item.created_at);
   return (
     <View
@@ -268,7 +289,6 @@ const styles = StyleSheet.create({
   scroll: { paddingBottom: space[32] },
   day: { paddingHorizontal: size.gutter, paddingTop: space[24], paddingBottom: space[8] },
   group: {
-    backgroundColor: color.surfaceCard,
     borderTopWidth: size.hairline,
     borderBottomWidth: size.hairline,
     borderColor: color.borderSubtle,

@@ -119,6 +119,12 @@ export function WorkspaceSheet({
       scrollRef.current?.scrollToEnd({ animated: false });
     }
   }, [followEnd, snap]);
+  // The conversation gave way to a panel: that is read from its title, not from where the chat was.
+  const followed = useRef(followEnd);
+  useEffect(() => {
+    if (followed.current && !followEnd) scrollRef.current?.scrollTo({ y: 0, animated: false });
+    followed.current = followEnd;
+  }, [followEnd]);
   const insets = useSafeAreaInsets();
   const [footerH, setFooterH] = useState(0);
   const peek = footerH > 0 ? size.target + footerH : SHEET_PEEK;
@@ -236,7 +242,14 @@ export function WorkspaceSheet({
         </View>
       </GestureDetector>
       <GestureDetector gesture={bodyDrag}>
-        <View style={[s.bodyWrap, bodyLift > 0 && { marginBottom: bodyLift }]}>
+        <View
+          style={[s.bodyWrap, bodyLift > 0 && { marginBottom: bodyLift }]}
+          // At rest none of this is on the screen, so a screen reader must not reach it either: an
+          // unseen "Make it" starts a paid design. The handle above opens it.
+          accessibilityElementsHidden={snap === 'peek'}
+          importantForAccessibility={snap === 'peek' ? 'no-hide-descendants' : 'auto'}
+          testID="ws-sheet-body"
+        >
           <GestureDetector gesture={scroll}>
             <ScrollView
               ref={scrollRef}
@@ -307,13 +320,13 @@ const s = StyleSheet.create({
     backgroundColor: c.borderDefault,
   },
   bodyWrap: { flex: 1 },
-  body: { paddingHorizontal: space[16], paddingBottom: space[80] + space[64] },
+  body: { paddingHorizontal: size.gutter, paddingBottom: space[80] + space[64] },
   footer: {
     position: 'absolute',
     left: 0,
     right: 0,
     paddingTop: space[12],
-    paddingHorizontal: space[16],
+    paddingHorizontal: size.gutter,
     backgroundColor: c.bgSubtle,
     borderTopWidth: size.hairline,
     borderColor: c.borderSubtle,

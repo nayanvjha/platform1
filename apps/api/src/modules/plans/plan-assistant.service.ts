@@ -54,7 +54,8 @@ export class PlanAssistantService {
         'Say the change in a few words. Phone numbers and email addresses are removed before reading.',
       );
 
-    const base = { text: said, plan, selection: body.selection };
+    const scaleGate = await this.plans.scaleGateOn();
+    const base = { text: said, plan, selection: body.selection, scaleGate };
     const off = (offReason: PlanAssistantFallbackReason) =>
       planAssistantTurn({ ...base, call: null, offReason });
     const status = await this.planAi.status(actor);

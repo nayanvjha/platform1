@@ -32,6 +32,7 @@ import {
   type AiRunOutput,
   type AiAllowance,
   type AiStatus,
+  type AiMemberUsage,
   type Message,
   type RoomPhotoCheck,
 } from '@tatva/contracts';
@@ -41,6 +42,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { DesignBriefService } from './capabilities/design-brief';
 import { MoodboardService } from './capabilities/moodboard';
 import { RoomAnalysisService } from './capabilities/room-analysis';
@@ -93,6 +95,7 @@ export class AiController {
     private readonly roomAnalysis: RoomAnalysisService,
     private readonly briefs: DesignBriefService,
     private readonly moodboards: MoodboardService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   @Get('status')
@@ -110,6 +113,16 @@ export class AiController {
   @Header('Cache-Control', 'no-store')
   allowance(@CurrentUser() actor: UserActor): Promise<AiAllowance> {
     return this.gateway.allowance(actor);
+  }
+
+  /** AI-10: recent runs with what each used, and how long a picture usually takes. */
+  @Get('usage')
+  @Access(SESSION)
+  @RateLimit(AI_READ)
+  @Header('Cache-Control', 'no-store')
+  async usage(@CurrentUser() actor: UserActor): Promise<AiMemberUsage> {
+    await this.features.assertOn('mvx_ai_allowance');
+    return this.runs.usage(actor);
   }
 
   @Get('runs')

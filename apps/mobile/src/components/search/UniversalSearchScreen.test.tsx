@@ -235,7 +235,7 @@ describe('universal search (dp-search, C-05)', () => {
     expect(screen.getByText("That didn't load")).toBeTruthy();
   });
 
-  it('an empty group says so without failing', async () => {
+  it('when nothing matches it says so once, with the words searched, and no empty groups', async () => {
     mockRequest.mockImplementation((path: string) => {
       if (path === '/professionals/search') return Promise.resolve({ data: [], next_cursor: null });
       if (path.startsWith('/home-projects'))
@@ -259,10 +259,52 @@ describe('universal search (dp-search, C-05)', () => {
     render(<UniversalSearchScreen />);
     await type('zz');
 
-    await waitFor(() => expect(screen.getByText('No boards matched your search.')).toBeTruthy());
-    expect(screen.getByText('No professionals matched your search.')).toBeTruthy();
-    expect(screen.getByText('No ideas matched your search.')).toBeTruthy();
-    expect(screen.getByText('No projects matched your search.')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('Nothing matched “zz”')).toBeTruthy());
+    expect(screen.getByText('Check the spelling, or try fewer words.')).toBeTruthy();
+    expect(screen.queryByTestId(/^search-section-/)).toBeNull();
+  });
+
+  it('groups with no match are named in one line, only after every group has answered', async () => {
+    okAll();
+    const real = mockRequest.getMockImplementation()!;
+    let answer: (v: unknown) => void = () => {};
+    mockRequest.mockImplementation((path, opts) => {
+      if (path.startsWith('/home-projects'))
+        return Promise.resolve({ items: [], next_cursor: null });
+      if (path.startsWith('/boards')) return Promise.resolve({ data: [], next_cursor: null });
+      if (path === '/professionals/search') return new Promise((done) => (answer = done));
+      return real(path, opts);
+    });
+    render(<UniversalSearchScreen />);
+    await type('juhu');
+    await waitFor(() => expect(screen.getByText('Idea by Meera Shah')).toBeTruthy());
+    expect(screen.queryByTestId('search-section-projects')).toBeNull();
+    expect(screen.queryByTestId('search-no-matches')).toBeNull();
+
+    await act(() => {
+      answer({ data: [pro], next_cursor: null });
+      return Promise.resolve();
+    });
+    expect(screen.getByText('No matches in your projects or boards.')).toBeTruthy();
+    expect(screen.queryByText(/^Nothing matched/)).toBeNull();
+  });
+
+  it('typing on keeps what was found, with one placeholder; other words start clean', async () => {
+    okAll();
+    render(<UniversalSearchScreen />);
+    fireEvent.changeText(screen.getByLabelText('Search Tatva'), 'ju');
+    expect(screen.getAllByTestId('search-loading')).toHaveLength(1);
+    expect(screen.queryByTestId(/^search-section-/)).toBeNull();
+    await type('juhu');
+    await waitFor(() => expect(screen.getByText('Idea by Meera Shah')).toBeTruthy());
+    expect(screen.queryByTestId('search-loading')).toBeNull();
+
+    // Keyboards put in a capital by themselves.
+    fireEvent.changeText(screen.getByLabelText('Search Tatva'), 'Juhu f');
+    expect(screen.getByText('Idea by Meera Shah')).toBeTruthy();
+    expect(screen.getByTestId('search-loading')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Search Tatva'), 'kitchen');
+    expect(screen.queryByText('Idea by Meera Shah')).toBeNull();
   });
 
   it('offline (040): says why, asks nothing, and Try again checks the connection', () => {
@@ -330,6 +372,8 @@ describe('universal search (dp-search, C-05)', () => {
     await waitFor(() =>
       expect(screen.getByLabelText('Meera Shah, Interior design, Sample')).toBeTruthy(),
     );
+    expect(screen.getByText('Sample · Interior design')).toBeTruthy();
+    expect(screen.queryByText('Verified')).toBeNull();
   });
 
   it('Recent (038) lists what was opened, newest first, once each, and opens it again', async () => {
@@ -592,9 +636,7 @@ describe('universal search (dp-search, C-05)', () => {
     );
     render(<UniversalSearchScreen />);
     await type('juhu');
-    await waitFor(() =>
-      expect(screen.getByText('No items in your projects matched your search.')).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByText('No matches in project items.')).toBeTruthy());
     expect(screen.queryByText('See all')).toBeNull();
   });
 

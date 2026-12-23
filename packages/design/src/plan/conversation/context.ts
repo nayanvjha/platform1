@@ -13,6 +13,7 @@ import {
   PlanId,
   type PlanScene,
 } from '@tatva/contracts';
+import { isUnscaled } from '../model';
 import { emptyRequirements } from '../requirements';
 import { PLAN_DATA_CLOSE, PLAN_DATA_OPEN, PLAN_SUMMARY_MAX_CHARS, summarisePlan } from '../summary';
 
@@ -54,6 +55,8 @@ export interface DesignContextInput {
   /** Selected element ids (kinds are read from the plan). */
   selection?: readonly string[];
   turns?: readonly PlanConversationTurn[];
+  /** PS-02 (`mvx_plan_scale_gate`): no size or area for a room on a level never scaled. */
+  scaleGate?: boolean;
 }
 
 function kindOf(plan: PlanScene | null, id: string): DesignSelectionKind {
@@ -90,6 +93,7 @@ function turnOf(t: PlanConversationTurn): DesignContextTurn {
 function summaryOf(
   plan: PlanScene | null,
   units: DesignContext['units'],
+  scaleGate: boolean,
 ): { summary: DesignPlanSummary | null; summary_error: string | null } {
   if (!plan) return { summary: null, summary_error: 'No plan yet.' };
   try {
@@ -100,6 +104,7 @@ function summaryOf(
         rooms: s.rooms.map((r) => ({
           ...r,
           name: redactPersonal(r.name).slice(0, DESIGN_CONTEXT_NAME_MAX),
+          ...(scaleGate && isUnscaled(plan, r.level_id) ? { size: null, area: null } : {}),
         })),
         levels: s.levels.map((l) => ({
           ...l,
@@ -130,7 +135,7 @@ export function buildDesignContext(input: DesignContextInput): DesignContext {
     .filter(validId)
     .slice(0, 50)
     .map((id) => ({ id, kind: kindOf(input.plan, id) }));
-  const { summary, summary_error } = summaryOf(input.plan, units);
+  const { summary, summary_error } = summaryOf(input.plan, units, input.scaleGate === true);
   let ctx: DesignContext = {
     project_id: validId(input.project_id) ? input.project_id : null,
     requirements,

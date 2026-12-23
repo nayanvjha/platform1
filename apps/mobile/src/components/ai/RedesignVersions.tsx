@@ -14,6 +14,7 @@ import { TaskScreen } from '@/components/TaskScreen';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { ApiError } from '@/lib/api';
+import { featureOn, useFeatures } from '@/lib/features';
 import { versionsApi } from '@/lib/redesign';
 import { isVersionConflict, versionDisplayName } from '@/lib/version-history';
 import { color, radius, space } from '@/theme';
@@ -66,6 +67,7 @@ export function RedesignVersions({
   const [sharingVersion, setSharingVersion] = useState<RedesignVersion | null>(null);
   const offline = useOffline();
   const keep = useAttachToProject();
+  const lookOn = featureOn(useFeatures(), 'mvx_look_search');
 
   const show = useCallback((next: RedesignVersionList, select?: string | null) => {
     setList(next);
@@ -345,6 +347,18 @@ export function RedesignVersions({
             disabled={busy}
             onPress={() => void duplicate()}
           />
+          {lookOn && selected.made_with_ai ? (
+            <Button
+              label={REDESIGN.findPros}
+              variant="tertiary"
+              onPress={() =>
+                router.push({
+                  pathname: '/discover/look',
+                  params: { concept: selected.id, picture: selected.file_id },
+                })
+              }
+            />
+          ) : null}
           <View style={s.actions}>
             <Text variant="label">{SPINE_COPY.projectHeading}</Text>
             <Button

@@ -36,7 +36,17 @@ export interface ScrubbableEvent {
   extra?: Record<string, unknown>;
 }
 
-const TOKEN_PREFIXES = ['/shared/room/', '/shared/design/', '/studio/plan/shared/'];
+const TOKEN_PREFIXES = [
+  '/shared/room/',
+  '/shared/design/',
+  // INT-05: quote links, page and API.
+  '/shared/quote/',
+  '/api/v1/quote-links/',
+  '/studio/plan/shared/',
+  // HZ-05: review links (32 characters, under the free-text token length below), page and API.
+  '/reviews/',
+  '/api/v1/review-requests/',
+];
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 /** A raw path or URL as its route template: no origin, query, fragment, token, id or slug. */
@@ -66,6 +76,8 @@ export function scrubText(text: string): string {
       // Every URL becomes its route template (drops origin, query and signed parameters).
       .replace(/https?:\/\/[^\s"'<>)]+/gi, (u) => `[url ${routeTemplate(u)}]`)
       .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]')
+      // HZ-05 review tokens in a path with no origin.
+      .replace(/(\/(?:reviews|review-requests)\/)[A-Za-z0-9_-]{20,}/g, '$1[token]')
       // Share tokens: 43 base64url characters (randomBytes(32)).
       .replace(/[A-Za-z0-9_-]{40,}/g, '[token]')
       .replace(UUID, '[id]')

@@ -12,7 +12,7 @@ import {
   type Project,
 } from '@tatva/contracts';
 import { screenText } from '@tatva/core';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -42,11 +42,13 @@ import {
 } from '@/lib/project-record';
 import { color, radius, size, space } from '@/theme';
 import { EDITOR, ESTIMATE, HEAD, HOME_SCREEN } from './copy';
+import { useRecordCopy } from './job-words-copy';
 import { LineSheet } from './LineSheet';
 import { asMilestoneInput, byDate, todayIst } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
 import { MilestoneSheet, MilestoneTermRow } from './MilestoneParts';
 import { dayOf, ProjectHead, RoomGroups, TotalsBand } from './parts';
+import { jobHref } from '@/lib/project-routes';
 
 /** The draft as the editor holds it. `saved` is whether the server already has this draft version. */
 export interface WorkingDraft {
@@ -123,6 +125,7 @@ const SAVE_AFTER_MS = 800;
  * under the field it came from.
  */
 export function EstimateEditorScreen({ id }: { id: string }) {
+  const copy = useRecordCopy();
   const offline = useIsOffline();
   const toast = useToast();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -285,7 +288,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
     timer.current = setTimeout(() => void saveNow(), SAVE_AFTER_MS);
   };
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`/record/${id}` as Href));
+  const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id)));
 
   if (load.kind !== 'ready' || !draft) {
     return (
@@ -296,12 +299,12 @@ export function EstimateEditorScreen({ id }: { id: string }) {
             load.problem.kind === 'not_found' ? (
               <ErrorState
                 variant="not-available"
-                title={HOME_SCREEN.notFoundTitle}
+                title={copy.HOME_SCREEN.notFoundTitle}
                 message={HOME_SCREEN.notFoundBody}
               />
             ) : (
               <ErrorState
-                title={HOME_SCREEN.failedTitle}
+                title={copy.HOME_SCREEN.failedTitle}
                 message={HOME_SCREEN.failedBody}
                 onRetry={() => setAttempt((a) => a + 1)}
               />
@@ -330,7 +333,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
       <SafeAreaView style={styles.safe}>
         <AppBar variant="back" title={EDITOR.title} onBack={back} />
         <View style={styles.pad}>
-          <Banner tone="neutral" title={EDITOR.readOnlyTitle} message={EDITOR.readOnlyBody} />
+          <Banner tone="neutral" title={EDITOR.readOnlyTitle} message={copy.EDITOR.readOnlyBody} />
         </View>
       </SafeAreaView>
     );
@@ -353,7 +356,13 @@ export function EstimateEditorScreen({ id }: { id: string }) {
       toast(EDITOR.fillAdded(Math.max(0, e.lines.length - before)));
     } catch (err) {
       const prob = recordProblemOf(err);
-      toast(prob.kind === 'not_found' ? notFound : EDITOR.fillFailed);
+      toast(
+        prob.kind === 'not_found'
+          ? notFound
+          : prob.kind === 'plan_not_scaled'
+            ? EDITOR.fillPlanUnscaled
+            : EDITOR.fillFailed,
+      );
     } finally {
       setBusy(false);
     }
@@ -408,7 +417,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
       await projectRecordApi.send(id, change ? r : undefined);
       setSheet(null);
       toast(EDITOR.sentToast(first));
-      router.replace(`/record/${id}` as Href);
+      router.replace(jobHref(id));
     } catch (err) {
       const prob = recordProblemOf(err);
       if (prob.kind === 'incomplete' && prob.reason === 'unpriced') {
@@ -891,7 +900,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
         visible={menu}
         title={EDITOR.more}
         onClose={() => setMenu(false)}
-        items={[{ label: EDITOR.openProject, onPress: () => router.push(`/record/${id}` as Href) }]}
+        items={[{ label: copy.EDITOR.openProject, onPress: () => router.push(jobHref(id)) }]}
       />
       <BottomSheet
         visible={sheet?.kind === 'remove-unpriced'}
@@ -947,11 +956,9 @@ const styles = StyleSheet.create({
   form: { gap: space[16], marginTop: space[20] },
   milestones: { gap: space[8], marginTop: space[20] },
   milestoneCard: {
-    backgroundColor: color.surfaceCard,
-    borderWidth: size.hairline,
+    borderTopWidth: size.hairline,
+    borderBottomWidth: size.hairline,
     borderColor: color.borderSubtle,
-    borderRadius: radius.card,
-    overflow: 'hidden',
   },
   footer: {
     gap: space[8],

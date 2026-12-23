@@ -24,7 +24,7 @@ import {
   spineQuery,
   type SpineFilters,
 } from '@/lib/project-spine';
-import { space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { FilterChip, ListRow } from '../Display';
 import { EmptyState } from '../EmptyState';
@@ -35,13 +35,18 @@ import { Dialog } from '../Overlays';
 import { InvitePerson } from './InvitePerson';
 import { JOURNEY_APP, JourneyCard } from './JourneyCard';
 import { useNewProject } from './NewProjectSheet';
+import { ProjectLead, ProjectRow } from './ProjectEntry';
+import { isPicture, ProjectPictures } from './ProjectPictures';
 import { ProjectCover, useToken } from './ProjectThumb';
 import { ProjectMenuButton, useProjectActions } from './ProjectActions';
 
 type Load<T> =
   { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'gone' } | { kind: 'failed' };
 
-/** Asset rows: the kind's icon, the title, and where it came from or "Made with Tatva AI". No placeholder action. */
+/**
+ * What is saved: pictures as pictures, and under them plans, boards and the rest as rows with the
+ * kind's icon. Each says where it came from or "Made with Tatva AI". No placeholder action.
+ */
 function AssetRows({
   assets,
   toPlan = false,
@@ -50,37 +55,43 @@ function AssetRows({
   /** SMC-26: a canvas row also offers "Convert to plan" (the canvas's own "Plan this" panel). */
   toPlan?: boolean;
 }) {
+  const pictures = assets.filter(isPicture);
   return (
-    <View testID="asset-rows">
-      {assets.map((a) => {
-        const to = assetRoute(a);
-        const canvas = toPlan && a.kind === 'canvas_document' && a.available ? a.ref_id : null;
-        const row = (
-          <ListRow
-            key={a.id}
-            icon={KIND_ICON[a.kind]}
-            title={a.title}
-            supporting={assetMeta(a)}
-            onPress={to ? () => router.push(to) : undefined}
-            testID={`asset-${a.id}`}
-          />
-        );
-        if (!canvas) return row;
-        return (
-          <View key={a.id}>
-            {row}
-            <Button
-              label={JOURNEY_APP.toPlan}
-              accessibilityLabel={`${JOURNEY_APP.toPlan}: ${a.title}`}
-              variant="tertiary"
-              size="md"
-              fullWidth={false}
-              onPress={() => router.push(JOURNEY_PATHS.canvasToPlan(canvas))}
-              testID={`to-plan-${a.id}`}
-            />
-          </View>
-        );
-      })}
+    <View style={styles.assets} testID="asset-rows">
+      {pictures.length ? <ProjectPictures assets={pictures} idPrefix="asset-" /> : null}
+      <View>
+        {assets
+          .filter((a) => !isPicture(a))
+          .map((a) => {
+            const to = assetRoute(a);
+            const canvas = toPlan && a.kind === 'canvas_document' && a.available ? a.ref_id : null;
+            const row = (
+              <ListRow
+                key={a.id}
+                icon={KIND_ICON[a.kind]}
+                title={a.title}
+                supporting={assetMeta(a)}
+                onPress={to ? () => router.push(to) : undefined}
+                testID={`asset-${a.id}`}
+              />
+            );
+            if (!canvas) return row;
+            return (
+              <View key={a.id}>
+                {row}
+                <Button
+                  label={JOURNEY_APP.toPlan}
+                  accessibilityLabel={`${JOURNEY_APP.toPlan}: ${a.title}`}
+                  variant="tertiary"
+                  size="md"
+                  fullWidth={false}
+                  onPress={() => router.push(JOURNEY_PATHS.canvasToPlan(canvas))}
+                  testID={`to-plan-${a.id}`}
+                />
+              </View>
+            );
+          })}
+      </View>
     </View>
   );
 }
@@ -165,7 +176,9 @@ export function SpineProjectsScreen({
 } = {}) {
   const [state, setState] = useState<Load<SpineProject[]>>({ kind: 'loading' });
   const [tick, setTick] = useState(0);
-  const canCreate = planCreateOn(useFeatureSnapshot());
+  const features = useFeatureSnapshot();
+  const token = useToken();
+  const canCreate = planCreateOn(features);
   const newProject = useNewProject(() => setTick((n) => n + 1));
   // 018/021 (P2.2): the member's own projects with plan counts, archived included. The routes are
   // owner only and behind the same switch as "New project", so nothing is fetched while it is off;
@@ -191,6 +204,20 @@ export function SpineProjectsScreen({
   // With the switch off nothing was fetched, so a list from before it went off is not shown.
   const own = canCreate ? ownLoaded : null;
   const archived = own ? [...own.values()].filter((p) => p.archived) : [];
+  const invites = state.kind === 'ready' ? state.data.filter((p) => p.invite_id) : [];
+  // The home last worked on leads; the rest follow, newest first.
+  const homes =
+    state.kind === 'ready'
+      ? state.data
+          .filter((p) => !p.invite_id)
+          .sort((a, b) => b.last_activity_at.localeCompare(a.last_activity_at))
+      : [];
+  const menuFor = (p: SpineProject) => {
+    const mine = p.role === 'owner' ? own?.get(p.id) : undefined;
+    return mine ? (
+      <ProjectMenuButton name={mine.name} onPress={() => actions.openMenu(mine)} />
+    ) : undefined;
+  };
   const answer = (id: string, accept: boolean) =>
     spineApi.answer(id, accept).then(
       () => setTick((n) => n + 1),
@@ -224,45 +251,51 @@ export function SpineProjectsScreen({
           }
         />
       ) : null}
-      {state.kind === 'ready'
-        ? state.data.map((p) =>
-            p.invite_id ? (
-              <View key={p.id} style={styles.invite} testID="project-invite">
-                <Text variant="body">{SPINE_COPY.invited(p.owner_first_name)}</Text>
-                <Text variant="small" tone="secondary">
-                  {ROLE_LABEL[p.role]}
-                </Text>
-                <View style={styles.chips}>
-                  <Button
-                    label={SPINE_COPY.accept}
-                    size="md"
-                    onPress={() => void answer(p.invite_id!, true)}
-                  />
-                  <Button
-                    label={SPINE_COPY.decline}
-                    size="md"
-                    variant="secondary"
-                    onPress={() => void answer(p.invite_id!, false)}
-                  />
-                </View>
-              </View>
-            ) : (
-              <ManagedRow
-                key={p.id}
-                mine={p.role === 'owner' ? own?.get(p.id) : undefined}
-                onMenu={actions.openMenu}
-              >
-                <ListRow
-                  icon="project"
-                  title={p.name}
-                  supporting={`${p.asset_count} ${p.asset_count === 1 ? 'item' : 'items'}${p.role === 'owner' ? '' : ` · ${ROLE_LABEL[p.role]}`}`}
-                  onPress={() => router.push(`/home-projects/${p.id}` as never)}
-                  testID="project-row"
-                />
-              </ManagedRow>
-            ),
-          )
-        : null}
+      {invites.map((p, i) => (
+        <View key={p.id} style={styles.invite} testID="project-invite">
+          <Text variant="title2" accessibilityRole="header">
+            {SPINE_COPY.invited(p.owner_first_name)}
+          </Text>
+          <Text variant="small" tone="secondary">
+            {ROLE_LABEL[p.role]}
+          </Text>
+          <View style={styles.chips}>
+            <Button
+              label={SPINE_COPY.accept}
+              size="md"
+              variant={i === 0 ? 'primary' : 'secondary'}
+              onPress={() => void answer(p.invite_id!, true)}
+            />
+            <Button
+              label={SPINE_COPY.decline}
+              size="md"
+              variant="tertiary"
+              onPress={() => void answer(p.invite_id!, false)}
+            />
+          </View>
+        </View>
+      ))}
+      {homes[0] ? (
+        <ProjectLead
+          key={homes[0].id}
+          project={homes[0]}
+          token={token}
+          menu={menuFor(homes[0])}
+          nextOn={featureOn(features, 'mvx_home_next_step')}
+          quiet={invites.length > 0}
+          stamp={`${tick}:${refreshKey}`}
+        />
+      ) : null}
+      {homes.length > 1 ? (
+        <View testID="more-projects">
+          <Text variant="title2" accessibilityRole="header" style={styles.more}>
+            {SPINE_COPY.moreProjects}
+          </Text>
+          {homes.slice(1).map((p) => (
+            <ProjectRow key={p.id} project={p} token={token} menu={menuFor(p)} />
+          ))}
+        </View>
+      ) : null}
       {state.kind === 'ready' && archived.length ? (
         <View testID="archived-projects">
           <ListRow
@@ -316,7 +349,14 @@ export function SpineProjectsScreen({
 }
 
 /** HP-02: one project, its assets by kind, and the People section (replacing the older people view). */
-export function SpineProjectScreen({ id }: { id: string }) {
+export function SpineProjectScreen({
+  id,
+  peopleFirst = false,
+}: {
+  id: string;
+  /** Opened to invite someone: the people come before the files, not under all of them. */
+  peopleFirst?: boolean;
+}) {
   const features = useFeatureSnapshot();
   const token = useToken();
   const [head, setHead] = useState<Load<SpineProject>>({ kind: 'loading' });
@@ -430,9 +470,70 @@ export function SpineProjectScreen({ id }: { id: string }) {
     (
       ['smc_journey', 'canvas_phone', 'smc_phone_boards', 'board_brief', 'plan_generation'] as const
     ).every((k) => featureOn(features, k));
+  const peopleSection = (
+    <View style={styles.section} testID="people">
+      <Text variant="title2" accessibilityRole="header">
+        {SPINE_COPY.people}
+      </Text>
+      <ListRow title={people?.owner_first_name ?? ROLE_LABEL.owner} value={ROLE_LABEL.owner} />
+      {(people?.data ?? []).map((m) => (
+        <View key={m.id}>
+          <ListRow
+            title={
+              m.first_name ??
+              (m.phone_last4 ? SPINE_COPY.numberEnding(m.phone_last4) : SPINE_COPY.invitedNotJoined)
+            }
+            supporting={m.status === 'invited' ? SPINE_COPY.invitedNotJoined : undefined}
+            value={ROLE_LABEL[m.role]}
+          />
+          {p.role === 'owner' ? (
+            <View style={styles.personAction}>
+              <Button
+                label={m.status === 'invited' ? SPINE_COPY.inviteCancel : SPINE_COPY.remove}
+                accessibilityLabel={
+                  m.status === 'invited' ? undefined : SPINE_COPY.removeA11y(m.first_name ?? '')
+                }
+                variant="tertiary"
+                size="md"
+                fullWidth={false}
+                onPress={() =>
+                  m.status === 'invited'
+                    ? takeOff(m.id)
+                    : setRemoving({ id: m.id, name: m.first_name ?? SPINE_COPY.people })
+                }
+              />
+            </View>
+          ) : null}
+        </View>
+      ))}
+      {offError ? (
+        <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
+          {offError}
+        </Text>
+      ) : null}
+      <Dialog
+        visible={removing !== null}
+        title={SPINE_COPY.removeTitle(removing?.name ?? '')}
+        body={SPINE_COPY.removeBody}
+        confirmLabel={SPINE_COPY.remove}
+        destructive
+        submitting={takingOff}
+        submittingLabel={SPINE_COPY.removing}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => removing && takeOff(removing.id)}
+      />
+      {p.role === 'owner' && people ? (
+        <InvitePerson projectId={id} onInvited={() => setTick((n) => n + 1)} />
+      ) : null}
+      {people?.viewer_member_id ? (
+        <Button label={SPINE_COPY.leave} variant="secondary" onPress={leave} />
+      ) : null}
+    </View>
+  );
   return (
     <PushedScreen title={p.name}>
       <ProjectCover id={id} hasCover={p.cover_file_id !== null} token={token} />
+      {peopleFirst ? peopleSection : null}
       {featureOn(features, 'smc_journey') ? (
         <JourneyCard
           id={id}
@@ -452,66 +553,7 @@ export function SpineProjectScreen({ id }: { id: string }) {
       ) : (
         <AssetRows assets={assets} toPlan={toPlan} />
       )}
-      <View style={styles.section} testID="people">
-        <Text variant="title3" accessibilityRole="header">
-          {SPINE_COPY.people}
-        </Text>
-        <ListRow title={people?.owner_first_name ?? ROLE_LABEL.owner} value={ROLE_LABEL.owner} />
-        {(people?.data ?? []).map((m) => (
-          <View key={m.id}>
-            <ListRow
-              title={
-                m.first_name ??
-                (m.phone_last4
-                  ? SPINE_COPY.numberEnding(m.phone_last4)
-                  : SPINE_COPY.invitedNotJoined)
-              }
-              supporting={m.status === 'invited' ? SPINE_COPY.invitedNotJoined : undefined}
-              value={ROLE_LABEL[m.role]}
-            />
-            {p.role === 'owner' ? (
-              <View style={styles.personAction}>
-                <Button
-                  label={m.status === 'invited' ? SPINE_COPY.inviteCancel : SPINE_COPY.remove}
-                  accessibilityLabel={
-                    m.status === 'invited' ? undefined : SPINE_COPY.removeA11y(m.first_name ?? '')
-                  }
-                  variant="tertiary"
-                  size="md"
-                  fullWidth={false}
-                  onPress={() =>
-                    m.status === 'invited'
-                      ? takeOff(m.id)
-                      : setRemoving({ id: m.id, name: m.first_name ?? SPINE_COPY.people })
-                  }
-                />
-              </View>
-            ) : null}
-          </View>
-        ))}
-        {offError ? (
-          <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
-            {offError}
-          </Text>
-        ) : null}
-        <Dialog
-          visible={removing !== null}
-          title={SPINE_COPY.removeTitle(removing?.name ?? '')}
-          body={SPINE_COPY.removeBody}
-          confirmLabel={SPINE_COPY.remove}
-          destructive
-          submitting={takingOff}
-          submittingLabel={SPINE_COPY.removing}
-          onCancel={() => setRemoving(null)}
-          onConfirm={() => removing && takeOff(removing.id)}
-        />
-        {p.role === 'owner' && people ? (
-          <InvitePerson projectId={id} onInvited={() => setTick((n) => n + 1)} />
-        ) : null}
-        {people?.viewer_member_id ? (
-          <Button label={SPINE_COPY.leave} variant="secondary" onPress={leave} />
-        ) : null}
-      </View>
+      {peopleFirst ? null : peopleSection}
     </PushedScreen>
   );
 }
@@ -583,7 +625,14 @@ const styles = StyleSheet.create({
   personAction: { alignItems: 'flex-start' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], paddingVertical: space[8] },
   section: { gap: space[8], marginTop: space[24] },
-  invite: { gap: space[8], paddingVertical: space[12] },
+  assets: { gap: space[16] },
+  more: { paddingBottom: space[12] },
+  invite: {
+    gap: space[8],
+    paddingBottom: space[16],
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.borderSubtle,
+  },
   managed: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   flex: { flex: 1 },
 });

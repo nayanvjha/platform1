@@ -26,6 +26,15 @@ export function longDateIst(date: Date): string {
   });
 }
 
+/** What the member did with the content, for the NTF-33 title. */
+const HIDDEN_VERB = {
+  message: 'sent',
+  board: 'shared',
+  'Tatva AI design': 'made',
+  question: 'asked',
+  'photo answer': 'gave',
+} as const;
+
 /**
  * In-app copy from 11 §2 (NTF catalogue). Wording of NTF-37 and NTF-38 is a placeholder until
  * counsel approves it (MVP-D-032). Each later phase adds the events it emits here.
@@ -100,14 +109,14 @@ export const NTF = {
    * portfolio photos the P6 copy in `@tatva/core`. Codes are worded, never shown (12 §5.5).
    */
   contentHidden: (
-    kind: 'message' | 'board' | 'Tatva AI design',
+    kind: 'message' | 'board' | 'Tatva AI design' | 'question' | 'photo answer',
     reasonCode: string,
     deepLink: string | null,
   ): InAppCopy => ({
     code: 'NTF-33',
     group: 'verification',
     priority: 'critical',
-    title: `A ${kind} you ${kind === 'message' ? 'sent' : kind === 'board' ? 'shared' : 'made'} was hidden. Reason: ${reasonText(reasonCode)}.`,
+    title: `A ${kind} you ${HIDDEN_VERB[kind]} was hidden. Reason: ${reasonText(reasonCode)}.`,
     body: null,
     deepLink,
   }),
@@ -161,11 +170,17 @@ export const NTF = {
    * quiet hours and the Messages preference apply. Names and the project title only; never an amount, and
    * never anything that says money moves through Tatva (D-PR1-23). Each opens the project, `/record/{id}`.
    */
-  projectProposed: (proName: string, title: string, projectId: string): InAppCopy => ({
+  projectProposed: (
+    proName: string,
+    title: string,
+    projectId: string,
+    /** UX-07: `mvx_project_words` is on, so the engagement is called a job. */
+    jobs = false,
+  ): InAppCopy => ({
     code: 'NTF-71',
     group: 'messages',
     priority: 'high',
-    title: `${proName} proposed a project: ${title}`,
+    title: `${proName} proposed a ${jobs ? 'job' : 'project'}: ${title}`,
     body: 'Open it to review the estimate.',
     deepLink: `/record/${projectId}`,
   }),
@@ -208,11 +223,11 @@ export const NTF = {
     body: 'Open it to edit the estimate.',
     deepLink: `/record/${projectId}`,
   }),
-  projectCancelled: (title: string, projectId: string): InAppCopy => ({
+  projectCancelled: (title: string, projectId: string, jobs = false): InAppCopy => ({
     code: 'NTF-75',
     group: 'messages',
     priority: 'normal',
-    title: `Project cancelled: ${title}`,
+    title: `${jobs ? 'Job' : 'Project'} cancelled: ${title}`,
     body: null,
     deepLink: `/record/${projectId}`,
   }),
@@ -368,12 +383,29 @@ export const NTF = {
     priority: 'normal',
     title:
       kind === 'mention'
-        ? `${authorFirstName} mentioned you in a comment on a canvas`
+        ? `${authorFirstName} mentioned you in a comment on a moodboard`
         : kind === 'reply'
-          ? `${authorFirstName} replied to a comment on a canvas`
-          : `${authorFirstName} commented on your canvas`,
+          ? `${authorFirstName} replied to a comment on a moodboard`
+          : `${authorFirstName} commented on your moodboard`,
     body: null,
     deepLink: `/canvas/${documentId}?thread=${threadId}`,
+  }),
+  /** NTF-42 (MB-07): a homeowner asked the professional to look at one moodboard. */
+  canvasInvite: (
+    ownerFirstName: string,
+    title: string,
+    role: 'viewer' | 'commenter',
+    documentId: string,
+  ): InAppCopy => ({
+    code: 'NTF-42',
+    group: 'messages',
+    priority: 'normal',
+    title: `${ownerFirstName} shared a moodboard with you`,
+    body:
+      role === 'commenter'
+        ? `${title}. You can read it and comment.`
+        : `${title}. You can read it.`,
+    deepLink: `/canvas/${documentId}`,
   }),
   /**
    * W0.02 (I16, register 5): the owner tried to accept a quote made for an older plan version. In-app
@@ -540,6 +572,54 @@ export const NTF = {
     priority: 'normal',
     title: `${homeownerName} accepted handover. ${projectTitle} is closed.`,
     body: 'The record and the handover pack stay in Tatva for you both.',
+    deepLink: `/record/${projectId}`,
+  }),
+  /** NTF-60 (HZ-05): a homeowner reviewed the job; to the professional. States the fact, never the words. */
+  reviewReceived: (projectTitle: string, projectId: string): InAppCopy => ({
+    code: 'NTF-60',
+    group: 'messages',
+    priority: 'normal',
+    title: `You have a new review for ${projectTitle}.`,
+    body: 'Open it to read it and reply.',
+    deepLink: `/record/${projectId}`,
+  }),
+  /** NTF-61 (HZ-05): staff removed, hid or restored the member's own review; to its author. The staff note stays private. */
+  reviewDecided: (
+    decision: 'publish' | 'hold' | 'remove',
+    projectTitle: string,
+    projectId: string,
+  ): InAppCopy => ({
+    code: 'NTF-61',
+    group: 'safety',
+    priority: 'high',
+    title: {
+      remove: `Your review of ${projectTitle} was removed.`,
+      hold: `Your review of ${projectTitle} is hidden for now.`,
+      publish: `Your review of ${projectTitle} is shown again.`,
+    }[decision],
+    body: {
+      remove: 'It did not follow our review rules.',
+      hold: 'Tatva is checking it.',
+      publish: 'Tatva checked it. Nothing was changed.',
+    }[decision],
+    deepLink: `/record/${projectId}`,
+  }),
+  /** NTF-62 (HZ-05): staff decided a dispute the professional raised; to the professional. */
+  reviewDisputeDecided: (
+    decision: 'publish' | 'hold' | 'remove',
+    projectTitle: string,
+    projectId: string,
+  ): InAppCopy => ({
+    code: 'NTF-62',
+    group: 'messages',
+    priority: 'normal',
+    title: `Your dispute about the review of ${projectTitle} was decided.`,
+    body:
+      decision === 'publish'
+        ? 'The review stays on your profile.'
+        : decision === 'hold'
+          ? 'The review is hidden while we keep checking.'
+          : 'The review was taken off your profile.',
     deepLink: `/record/${projectId}`,
   }),
 };

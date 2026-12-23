@@ -111,7 +111,7 @@ describe('canonical geometry against plain arithmetic (PS-04 FR-7)', () => {
   });
 
   it('every PS-01 benchmark plan gives whole-millimetre elements with unique ids and known kinds', () => {
-    const kinds = new Set(['wall_piece', 'floor', 'furniture', 'stair', 'column']);
+    const kinds = new Set(['wall_piece', 'opening', 'floor', 'furniture', 'stair', 'column']);
     let total = 0;
     for (const { name, scene } of goldenPlanFixtures()) {
       const g = canonicalGeometry(scene);

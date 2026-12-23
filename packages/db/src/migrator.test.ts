@@ -245,6 +245,8 @@ describe('migrations', () => {
       '0220',
       '0227',
       '0228',
+      // PS-03: a site reading's basis and room.
+      '0230',
       // UX-04: the Home next-step card's "Not now" (0240 to 0244 are reserved for the UX stream).
       '0240',
       // MB-09: moodboard export footer.
@@ -257,6 +259,12 @@ describe('migrations', () => {
       '0260',
       // HZ-08: the project shortlist.
       '0270',
+      // HZ-09: consultation requests.
+      '0271',
+      // HZ-10: the leads pipeline.
+      '0272',
+      // HZ-05: a review can be reported (`review` on the report and moderation target enums).
+      '0275',
       // HZ-02 gate and the staff listing hide in the Ideas view.
       '0280',
       // PT-07 part 2: file_embeddings, created only where pgvector is installed.
@@ -269,8 +277,53 @@ describe('migrations', () => {
       '0284',
       // PT-10 part 2: rights notices from the public, counter-notices and appeals.
       '0285',
+      // HZ-10 part 2: stored response figures, and the worker's grants for erasure.
+      '0302',
+      '0303',
+      // HZ-11: trust badges.
+      '0304',
+      // INT-04: the GSTIN on quote details.
+      '0305',
+      '0306',
+      // HZ-04: portfolio job facts, the source job and its consent guard.
+      '0310',
+      // HZ-03 and HZ-05: account deletion reaches claims and reviews; claim resubmission count.
+      '0311',
+      // HZ-06: directory v2 filter indexes.
+      '0330',
+      // HZ-06: saved directory searches.
+      '0331',
+      // HZ-06: the worker may erase a member's saved searches.
+      '0332',
+      // INT-03: the look sent with an enquiry.
+      '0333',
+      // HZ-08: saved professionals before a project exists.
+      '0334',
+      // HZ-08: who wrote a shortlist note.
+      '0335',
+      // UX-05: the homeowner's intent and when onboarding finished.
+      '0350',
+      '0360',
+      '0361',
+      // MB-09: whether a share link shows the owner's own photos.
+      '0365',
+      // AI-09: products shown for a concept, a picture sent to a maker, the notify choice.
+      '0370',
+      '0371',
+      // INT-05, INT-06, INT-07: job start, decline reason, journey skips, budget answers.
+      '0385',
+      // INT-02: Tatva AI pictures and products chosen for a home project.
+      '0395',
+      // AI-07: workspace_references.source (nullable).
+      '0396',
+      // Tatva AI's own reading of the built-in sample rooms.
+      '0397',
+      // MVP: when the homeowner confirmed a job's milestone dates.
+      '0398',
+      // PT-09: follows, private questions on a photo, and the answer figures.
+      '0399',
       // PT-10 part 3: what a removal changed, and fingerprints from a report hide.
-      '0290',
+      '0400',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -418,6 +471,16 @@ describe('seeds', () => {
     const live = await temp.sql<{ version: string }[]>`
       SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
     expect(live.map((r) => r.version)).not.toContain('c16');
+  });
+
+  it('seed 390: room_redesign c17 inactive, nothing activated', async () => {
+    await seed(temp.sql);
+    const [c17] = await temp.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c17'`;
+    expect(c17).toEqual({ active: false });
+    const live = await temp.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    expect(live.map((r) => r.version)).not.toContain('c17');
   });
 
   it('AHS-P08.2 seed 165: features.phone_plan_edit stored off', async () => {
@@ -2997,8 +3060,16 @@ describe('0030 and 0031 content library (TC3.1, D-TC-37 to D-TC-41, D-TC-47, D-T
     expect(refs.length).toBeGreaterThan(0);
     for (const r of refs) {
       if (r.tbl === 'files') continue; // library files made by the tests below are the holder's
+      // MB-02 seed 272: starter templates belong to the library author by rule (0210
+      // canvas_documents_template_ck); any other canvas row pointing at the holder still counts.
+      const notTemplate =
+        r.tbl === 'canvas_documents'
+          ? ` AND kind <> 'template'`
+          : r.tbl === 'canvas_elements'
+            ? ` AND document_id NOT IN (SELECT id FROM canvas_documents WHERE kind = 'template')`
+            : '';
       const [row] = await temp.sql.unsafe<{ n: number }[]>(
-        `SELECT count(*)::int AS n FROM ${r.tbl} WHERE "${r.col}" = $1`,
+        `SELECT count(*)::int AS n FROM ${r.tbl} WHERE "${r.col}" = $1${notTemplate}`,
         [HOLDER],
       );
       expect({ ref: `${r.tbl}.${r.col}`, n: row!.n }).toEqual({ ref: `${r.tbl}.${r.col}`, n: 0 });
@@ -3841,18 +3912,52 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
   });
 
   it('appends library_design to the report, moderation and board item enums', async () => {
-    // BF-140 (0053) appends `plan_comment` after it, and W4.01 (0118) `project`.
-    expect((await values('report_target')).slice(-3)).toEqual([
+    // BF-140 (0053) appends `plan_comment` after it, W4.01 (0118) `project`, HZ-05 (0275) `review`,
+    // PT-09 (0399) `photo_question` and `photo_answer`.
+    expect((await values('report_target')).slice(-6)).toEqual([
       'library_design',
       'plan_comment',
       'project',
+      'review',
+      'photo_question',
+      'photo_answer',
     ]);
-    expect((await values('moderation_target')).slice(-3)).toEqual([
+    expect((await values('moderation_target')).slice(-6)).toEqual([
       'library_design',
       'plan_comment',
       'project',
+      'review',
+      'photo_question',
+      'photo_answer',
     ]);
     expect((await values('board_item_kind')).slice(-2)).toEqual(['post', 'library_design']);
+  });
+
+  it('PT-09 (0399): a deleted photo takes its questions, and an answer is public only by its own date', async () => {
+    const asker = await member();
+    const owner = await member();
+    const [pro] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+      SELECT ${owner}, 'pt09-check', 'PT09 Check', id FROM categories LIMIT 1 RETURNING id`;
+    const [file] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${owner}, 'portfolio', 'pt09/check', 'image/jpeg', 10) RETURNING id`;
+    const [project] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_projects (professional_id, title, category_id)
+      SELECT ${pro!.id}, 'PT09 home', id FROM categories LIMIT 1 RETURNING id`;
+    const [image] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_images (project_id, file_id) VALUES (${project!.id}, ${file!.id}) RETURNING id`;
+    const [q] = await temp.sql<{ id: string }[]>`
+      INSERT INTO photo_questions (portfolio_image_id, asker_user_id, professional_id, body, expires_at)
+      VALUES (${image!.id}, ${asker}, ${pro!.id}, 'Which paint?', now() + interval '72 hours') RETURNING id`;
+    await expect(
+      temp.sql`UPDATE photo_questions SET answer_published_at = now() WHERE id = ${q!.id}`,
+    ).rejects.toThrow(/photo_questions_published_ck/);
+    await expect(
+      temp.sql`UPDATE photo_questions SET status = 'answered', closed_at = now() WHERE id = ${q!.id}`,
+    ).rejects.toThrow(/photo_questions_answer_ck/);
+    await temp.sql`DELETE FROM portfolio_images WHERE id = ${image!.id}`;
+    expect(await temp.sql`SELECT 1 FROM photo_questions WHERE id = ${q!.id}`).toHaveLength(0);
   });
 
   it('keeps a note on any item to 1..280 and a design source on library items only', async () => {

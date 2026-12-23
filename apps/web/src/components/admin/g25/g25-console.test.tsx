@@ -49,7 +49,7 @@ describe('G-25 console', () => {
     expect(host.textContent).toContain('Provisional');
     expect(host.querySelector('input[type="number"]')).toBeNull();
     act(() => root.render(<CreditsConsole prices={prices} superAdmin />));
-    expect(host.querySelector('input[aria-label="Credits for room_redesign"]')).not.toBeNull();
+    expect(host.querySelector('input[aria-label="Credits for Room redesign"]')).not.toBeNull();
     expect(host.textContent).toContain('Payments are not set up yet');
   });
 });

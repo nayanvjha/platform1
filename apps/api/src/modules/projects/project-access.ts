@@ -97,6 +97,13 @@ export const PROJECT_ROUTE_NEEDS: Record<
   'GET /home-projects/:id/shortlist/compare': 'view',
   'PUT /home-projects/:id/shortlist/:professionalId': 'edit',
   'DELETE /home-projects/:id/shortlist/:professionalId': 'edit',
+  // INT-02: Tatva AI choices, the household's own (the service turns the professional role away).
+  'GET /home-projects/:id/ai-selections': 'view',
+  'POST /home-projects/:id/ai-selections': 'edit',
+  'PATCH /home-projects/:id/ai-selections/:selectionId': 'edit',
+  'DELETE /home-projects/:id/ai-selections/:selectionId': 'edit',
+  'POST /home-projects/:id/ai-selections/:selectionId/undo': 'edit',
+  'GET /me/ai-selections/target': 'member',
   // W0.03: the jobs linked to the project, the one People list and the checklist (GET
   // /home-projects/:id, the brief, is `view` too; its writes stay `owner`).
   'GET /home-projects/:id/jobs': 'view',
@@ -106,11 +113,33 @@ export const PROJECT_ROUTE_NEEDS: Record<
   'POST /home-projects/:id/approvals': 'view',
   // P2.3: the Project Brain, a read-only synthesis for every member (the brief's need).
   'GET /home-projects/:id/brain': 'view',
+  // INT-01: the project context for a member's tools (`for=tatva_ai` needs the owner or an editor).
+  'GET /home-projects/:id/context': 'view',
   // 026: what happened on the project, for every member.
   'GET /home-projects/:id/activity': 'view',
   // SMC-26: the counts behind the journey card, for every member.
   'GET /home-projects/:id/progress': 'view',
   'GET /home-projects/:id/people': 'view',
+  // INT-07: the journey and the Brain panel, for every member; each reader gets their own share.
+  'GET /home-projects/:id/journey': 'view',
+  'POST /home-projects/:id/journey/stages/:key/skip': 'edit',
+  'POST /home-projects/:id/journey/stages/:key/unskip': 'edit',
+  'GET /home-projects/:id/brain-panel': 'view',
+  'POST /home-projects/:id/brain-panel/resolve': 'owner',
+  // UX-06: the caller's own notes on the boards linked to the project.
+  'GET /home-projects/:id/saved-notes': 'view',
+  // The next step, and the requirements with their confirmations: every member; the service
+  // narrows who may confirm or remove.
+  'GET /home-projects/:id/next-step': 'view',
+  'POST /home-projects/:id/next-step/dismiss': 'view',
+  'GET /home-projects/:id/requirements': 'view',
+  'POST /home-projects/:id/requirements/confirmations': 'view',
+  'DELETE /home-projects/:id/requirements/confirmations/:key': 'view',
+  // INT-04: the caller's own jobs in the project; the service answers 404 for any other person's.
+  'GET /home-projects/:id/quotes/compare': 'owner',
+  'POST /home-projects/:id/duplicate': 'owner',
+  'POST /home-projects/:id/archive': 'owner',
+  'POST /home-projects/:id/restore': 'owner',
   'GET /home-projects/:id/steps': 'view',
   'POST /home-projects/:id/steps': 'job',
   'PATCH /home-projects/:id/steps/:stepId': 'job',

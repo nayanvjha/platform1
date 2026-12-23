@@ -23,6 +23,7 @@ import {
   outerExtentsOf,
   roomSides,
   setRoomFinishCommands,
+  wallLengths,
   type PlanCommand,
 } from '@tatva/design';
 import type * as ReactModule from 'react';
@@ -44,7 +45,7 @@ import { defaultStep, offsetRoomCommand } from '@/lib/plan-edit';
 import { AT, homeDetail, homePlan, PLAN_ID } from '@/lib/plan-test-fixtures';
 import { planUnits, roomRows } from '@/lib/plan-view-model';
 import { show } from '@/lib/testing/fixtures';
-import { PLAN_EDIT } from './copy';
+import { PLAN_EDIT, PLAN_SCALE } from './copy';
 import { DRAWING_POLL_MS, DrawingsScreen } from './DrawingsScreen';
 import { PlanEditScreen } from './PlanEditScreen';
 
@@ -1653,5 +1654,115 @@ describe('furnish a room and add a piece on the phone', () => {
     await openRoom(false);
     expect(screen.queryByTestId('plan-edit-furnish')).toBeNull();
     expect(screen.queryByTestId('plan-edit-add-piece')).toBeNull();
+  });
+});
+
+/**
+ * PS-02 (FR-1, FR-3, FR-5): a plan traced over a picture never scaled. `mvx_plan_scale_gate` on:
+ * no size anywhere, "Not scaled yet" and the scale set from one measured wall. Off: as before.
+ */
+describe('PS-02: the scale of a traced plan', () => {
+  jest.setTimeout(240_000);
+  const PICTURE = {
+    file_name: 'plan.png',
+    width_px: 1_000,
+    height_px: 800,
+    mm_per_px: 10,
+    calibrated: false,
+    opacity: 0.5,
+  };
+  const corners = [
+    { x: 0, y: 0 },
+    { x: 4_000, y: 0 },
+    { x: 4_000, y: 3_000 },
+    { x: 0, y: 3_000 },
+  ];
+  const traced = applyPlanCommands(createBlankPlan('Traced'), [
+    { type: 'set_underlay', underlay: PICTURE },
+    ...corners.map((a, i): PlanCommand => ({
+      type: 'add_wall',
+      a,
+      b: corners[(i + 1) % 4]!,
+      source: 'ai_estimate',
+    })),
+  ]);
+  const TOP = traced.walls[0]!.id;
+  const gate = (state: 'on' | 'off') =>
+    ok({ flags: { mvx_plan_scale_gate: { state, missing: [] } } });
+  const open = async (state: 'on' | 'off', plan = traced) => {
+    resetFeatures();
+    serve({
+      detail: homeDetail(plan),
+      extra: {
+        [`GET /app/features`]: gate(state),
+        [`PUT /plans/${PLAN_ID}`]: (b) => ok(nextDetail((b as SavePlan).scene as PlanScene))(),
+      },
+    });
+    await openEditor();
+    await flush();
+  };
+  afterEach(() => resetFeatures());
+
+  it('switch off: no scale panel, sizes as before', async () => {
+    await open('off');
+    expect(screen.queryByTestId('plan-scale')).toBeNull();
+    await press(screen.getByTestId(`plan-wall-${TOP}`));
+    expect(
+      within(screen.getByTestId('plan-edit-status')).queryByText(PLAN_APP.notScaled),
+    ).toBeNull();
+  });
+
+  it('picks a wall, says what was picked and typed, sets the scale, undoes and saves', async () => {
+    await open('on');
+    expect(screen.getByLabelText(PLAN_SCALE.a11yNotSet)).toBeTruthy();
+    await press(screen.getByTestId('plan-scale-open'));
+    expect(screen.getByText(PLAN_SCALE.pickWall)).toBeTruthy();
+    await press(screen.getByTestId(`plan-wall-${TOP}`));
+    expect(screen.getByText(PLAN_SCALE.picked('400'))).toBeTruthy();
+    await press(screen.getByTestId('plan-scale-unit-mm'));
+
+    // Each refusal in words, and nothing changes.
+    await press(screen.getByTestId('plan-scale-set'));
+    expect(screen.getByText(PLAN_SCALE.typeLength)).toBeTruthy();
+    const field = screen.getByTestId('plan-scale-length');
+    await act(async () => {
+      fireEvent.changeText(field, '50');
+      await Promise.resolve();
+    });
+    await press(screen.getByTestId('plan-scale-set'));
+    expect(screen.getByText(PLAN_SCALE.outOfRange)).toBeTruthy();
+    expect(screen.getByTestId('plan-edit-saved')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.changeText(field, '3000');
+      await Promise.resolve();
+    });
+    expect(screen.getByText('You picked 400 px, you typed 3,000 mm.')).toBeTruthy();
+    await press(screen.getByTestId('plan-scale-set'));
+    expect(screen.queryByTestId('plan-scale')).toBeNull();
+    expect(screen.getByText(PLAN_SCALE.done)).toBeTruthy();
+
+    await press(screen.getByTestId('plan-edit-undo'));
+    expect(screen.getByTestId('plan-scale')).toBeTruthy();
+    await press(screen.getByTestId('plan-edit-redo'));
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    const sent = saved().scene as PlanScene;
+    expect(sent.levels[0]!.underlay!.calibrated).toBe(true);
+    // Measured inside the room: the drawn wall is longer by its two half joins.
+    expect(Math.round(wallLengths(sent, TOP)!.inside_face)).toBe(3_000);
+    expect(sent.walls.every((w) => w.length.source === 'calibrated')).toBe(true);
+  });
+
+  it('says what to do when the picture or the walls are missing', async () => {
+    await open('on', applyPlanCommand(traced, { type: 'set_underlay', underlay: null }));
+    expect(screen.getByText(PLAN_SCALE.noPicture)).toBeTruthy();
+    expect(screen.queryByTestId('plan-scale-open')).toBeNull();
+    screen.unmount();
+    await open(
+      'on',
+      applyPlanCommand(createBlankPlan('Empty'), { type: 'set_underlay', underlay: PICTURE }),
+    );
+    expect(screen.getByText(PLAN_SCALE.noWalls)).toBeTruthy();
   });
 });

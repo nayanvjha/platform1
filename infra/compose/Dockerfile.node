@@ -17,6 +17,11 @@ ARG APP
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /out /app
+# Fonts for pictures drawn on the server (moodboard PNG and JPG); the base image has none.
+COPY apps/web/public/fonts/pack/*.ttf /usr/share/fonts/tatva/
+COPY infra/compose/fonts/fonts.conf /etc/fonts/fonts.conf
+COPY infra/compose/fonts/check-letters.js /app/check-letters.js
 USER node
+RUN node check-letters.js
 EXPOSE 4000
 CMD ["node", "dist/main.js"]

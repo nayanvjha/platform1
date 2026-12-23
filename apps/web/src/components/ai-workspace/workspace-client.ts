@@ -1,9 +1,11 @@
 import {
   ProjectMemoryList,
   ApproximateSceneResult,
+  CLIENT_FEATURE,
   HEADER,
   RedesignExport,
   RedesignShareCreated,
+  RedesignSharesRevoked,
   RedesignSharing,
   RedesignVersion,
   RedesignVersionList,
@@ -11,10 +13,19 @@ import {
   SpineProjectList,
   StartEditResponse,
   StartSegmentsResponse,
+  SurfaceEditsResponse,
+  IdeaReferenceRights,
+  ShopPreferences,
+  ShopTheLook,
+  CatalogueFinishList,
+  type SurfaceEditsRequest,
   WorkspaceProject,
   WorkspaceProjectList,
   WorkspaceReading,
+  WorkspacePresets,
+  WorkspaceRoomOptions,
   WorkspaceRoomTypeList,
+  type UpdateWorkspaceRoomOptions,
   WorkspaceRun,
   WorkspaceStyleList,
   CreateTurnResponse,
@@ -40,12 +51,13 @@ import {
   type PromptAssistRequest,
   type StartWorkspaceReading,
   type RedesignShareExpiry,
+  type SaveShareDays,
   type UpdateWorkspaceSettings,
   EngineeringCheckLatest,
   EngineeringCheckRun,
   type ValidateProjectRequest,
 } from '@tatva/contracts';
-import { memberFetch } from '@/lib/member-api';
+import { memberFetch as plainFetch } from '@/lib/member-api';
 import { PreviewProject } from './approximate-room-model';
 
 /**
@@ -56,6 +68,21 @@ import { PreviewProject } from './approximate-room-model';
  */
 type Fetcher = typeof fetch;
 type Opts = { signal?: AbortSignal; f?: Fetcher };
+
+/** AI-04: this page reads the job fields on a project, a run and a reading, and says so. */
+const memberFetch: typeof plainFetch = (path, schema, init = {}, f) =>
+  plainFetch(
+    path,
+    schema,
+    {
+      ...init,
+      headers: {
+        ...init.headers,
+        [HEADER.clientFeatures]: `${CLIENT_FEATURE.aiJobs},${CLIENT_FEATURE.aiSurfaces},${CLIENT_FEATURE.aiResults},${CLIENT_FEATURE.aiReferences}`,
+      },
+    },
+    f,
+  );
 
 const enc = encodeURIComponent;
 export const newKey = () => crypto.randomUUID();
@@ -157,6 +184,24 @@ export const addReference = (id: string, body: AddWorkspaceReference, o: Opts = 
     o.f,
   );
 
+/** AI-07: up to three of a moodboard's largest pictures as references. */
+export const addMoodboardReferences = (id: string, documentId: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/references/from-moodboard`,
+    WorkspaceProject,
+    { method: 'POST', body: { document_id: documentId }, signal: o.signal },
+    o.f,
+  );
+
+/** AI-07: whether an idea's picture may be used as a reference. */
+export const ideaReferenceRights = (ideaId: string, o: Opts = {}) =>
+  memberFetch(
+    `/ideas/${enc(ideaId)}/reference-rights`,
+    IdeaReferenceRights,
+    { signal: o.signal },
+    o.f,
+  );
+
 /** Change the role (no new reading) or read a failed picture again (`{ retry: true }`). */
 export const patchReference = (
   id: string,
@@ -214,6 +259,18 @@ export const startEdit = (id: string, body: EditRegionRequest, o: Opts = {}) =>
     o.f,
   );
 
+/** AI-06: up to three surface and light changes, one run. The nonce works as for `startEdit`. */
+export const startSurfaceEdits = (id: string, body: SurfaceEditsRequest, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/surface-edits`,
+    SurfaceEditsResponse,
+    { method: 'POST', body, signal: o.signal },
+    o.f,
+  );
+/** AI-06: the named finishes that can go with a wall or floor choice. */
+export const readFinishes = (o: Opts = {}) =>
+  memberFetch('/catalogue/finishes', CatalogueFinishList, { signal: o.signal }, o.f);
+
 /** Find the tap-to-select objects of a version (202 `{ run_id }`); progress comes with the project. */
 export const startSegments = (id: string, body: StartSegmentsRequest, o: Opts = {}) =>
   memberFetch(
@@ -226,6 +283,24 @@ export const startSegments = (id: string, body: StartSegmentsRequest, o: Opts = 
 /** Public (D-ARD-14): a guest reads these too. */
 export const readStyles = (o: Opts = {}) =>
   memberFetch('/workspace/styles', WorkspaceStyleList, { signal: o.signal }, o.f);
+/** AI-03: the room presets and the looks tested so far. */
+export const readPresets = (o: Opts = {}) =>
+  memberFetch('/workspace/presets', WorkspacePresets, { signal: o.signal }, o.f);
+/** The budget feel, the wall's direction and the guidance for that wall (RR-8). */
+export const readRoomOptions = (id: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/room-options`,
+    WorkspaceRoomOptions,
+    { signal: o.signal },
+    o.f,
+  );
+export const saveRoomOptions = (id: string, body: UpdateWorkspaceRoomOptions, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/room-options`,
+    WorkspaceRoomOptions,
+    { method: 'PATCH', body, signal: o.signal },
+    o.f,
+  );
 export const readRoomTypes = (o: Opts = {}) =>
   memberFetch('/workspace/room-types', WorkspaceRoomTypeList, { signal: o.signal }, o.f);
 
@@ -329,11 +404,28 @@ export const readSharing = (projectId: string, o: Opts = {}) =>
     o.f,
   );
 
-export const createShare = (versionId: string, expiry: RedesignShareExpiry, o: Opts = {}) =>
+export const createShare = (
+  versionId: string,
+  life: RedesignShareExpiry | SaveShareDays,
+  o: Opts = {},
+) =>
   memberFetch(
     `/rooms/versions/${enc(versionId)}/shares`,
     RedesignShareCreated,
-    { method: 'POST', body: { expiry }, signal: o.signal },
+    {
+      method: 'POST',
+      body: typeof life === 'number' ? { expires_in_days: life } : { expiry: life },
+      signal: o.signal,
+    },
+    o.f,
+  );
+
+/** AI-12: every open link and send of one version at once. */
+export const revokeAllShares = (versionId: string, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}/shares/revoke-all`,
+    RedesignSharesRevoked,
+    { method: 'POST', signal: o.signal },
     o.f,
   );
 
@@ -395,6 +487,19 @@ export const readConceptProducts = (id: string, outputId: string, o: Opts = {}) 
     { signal: o.signal },
     o.f,
   );
+
+/** AI-09: the items the concept names, each with similar listed products. */
+export const readShopTheLook = (id: string, outputId: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/concepts/${enc(outputId)}/shop-the-look`,
+    ShopTheLook,
+    { signal: o.signal },
+    o.f,
+  );
+export const readShopPreferences = (o: Opts = {}) =>
+  memberFetch('/workspace/shop-preferences', ShopPreferences, { signal: o.signal }, o.f);
+export const saveShopPreferences = (body: ShopPreferences, o: Opts = {}) =>
+  memberFetch('/workspace/shop-preferences', ShopPreferences, { method: 'PUT', body }, o.f);
 
 // ---- AI3-08: the design specification ------------------------------------------------------------
 

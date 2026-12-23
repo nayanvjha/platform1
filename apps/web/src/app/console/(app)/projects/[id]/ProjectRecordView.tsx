@@ -9,6 +9,7 @@ import {
   MiniTable,
   Panel,
 } from '@/components/admin/Operations';
+import { useJobWords } from '@/components/admin/job-words';
 import styles from '@/components/admin/operations.module.css';
 import { Banner, StatusPill } from '@/components/ui/Status';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
@@ -32,7 +33,7 @@ import {
   linesCheckedText,
   outstandingText,
   overdueText,
-  PROJECT_ADMIN_COPY as COPY,
+  recordCopy,
   PROJECT_STATUS_LABEL,
   quantityText,
   sideLabel,
@@ -164,6 +165,7 @@ const MILESTONE_COLUMNS = [
 
 /** The agreed timeline with each date history, read only. Photos stay with the two people. */
 export function MilestonesSection({ milestones }: { milestones: AdminMilestone[] }) {
+  const COPY = recordCopy(useJobWords());
   const list = [...milestones].sort((a, b) => a.seq - b.seq);
   const moved = list.filter((m) => m.date_changes.length > 0);
   return (
@@ -174,10 +176,10 @@ export function MilestonesSection({ milestones }: { milestones: AdminMilestone[]
       </div>
       <div className={styles.regionBody}>
         {list.length === 0 ? (
-          <p className={styles.small}>No milestones on this project.</p>
+          <p className={styles.small}>{COPY.noMilestones}</p>
         ) : (
           <div className={styles.stack}>
-            <Panel title={`Timeline (${list.length})`} table>
+            <Panel level={3} title={`Timeline (${list.length})`} table>
               <MiniTable
                 caption="Agreed milestones"
                 columns={MILESTONE_COLUMNS}
@@ -186,7 +188,7 @@ export function MilestonesSection({ milestones }: { milestones: AdminMilestone[]
               />
             </Panel>
             {moved.map((m) => (
-              <Panel key={m.id} title={`Date history: ${m.title}`}>
+              <Panel key={m.id} level={3} title={`Date history: ${m.title}`}>
                 <ul className={styles.small}>
                   {m.date_changes.map((c) => (
                     <li key={c.created_at}>
@@ -259,6 +261,7 @@ const ISSUE_COLUMNS = [
 
 /** Every snag and issue with its status history, read only. Photos are not shown to staff. */
 export function IssuesSection({ issues }: { issues: AdminIssue[] }) {
+  const COPY = recordCopy(useJobWords());
   return (
     <section className={styles.region} aria-label="Snags and issues" data-section="issues">
       <div className={styles.regionHead}>
@@ -267,19 +270,19 @@ export function IssuesSection({ issues }: { issues: AdminIssue[] }) {
       </div>
       <div className={styles.regionBody}>
         {issues.length === 0 ? (
-          <p className={styles.small}>No snags or issues on this project.</p>
+          <p className={styles.small}>{COPY.noIssues}</p>
         ) : (
           <div className={styles.stack}>
-            <Panel title={`Snags and issues (${issues.length})`} table>
+            <Panel level={3} title={`Snags and issues (${issues.length})`} table>
               <MiniTable
-                caption="Snags and issues on this project"
+                caption={COPY.issuesCaption}
                 columns={ISSUE_COLUMNS}
                 rows={issues}
                 rowKey={(i) => i.id}
               />
             </Panel>
             {issues.map((i) => (
-              <Panel key={i.id} title={`Status history: ${i.title}`}>
+              <Panel key={i.id} level={3} title={`Status history: ${i.title}`}>
                 {i.history.length === 0 ? (
                   <p className={styles.small}>Nothing recorded yet.</p>
                 ) : (
@@ -334,6 +337,7 @@ const HANDOVER_COLUMNS = [
 
 /** When handover was asked for, the line checks, what is outstanding and the latest pack status. */
 export function HandoverSection({ handover }: { handover: AdminProjectRecord['handover'] }) {
+  const COPY = recordCopy(useJobWords());
   return (
     <section className={styles.region} aria-label="Handover" data-section="handover">
       <div className={styles.regionHead}>
@@ -344,7 +348,7 @@ export function HandoverSection({ handover }: { handover: AdminProjectRecord['ha
       </div>
       <div className={styles.regionBody}>
         {handover === null ? (
-          <p className={styles.small}>Handover has not been asked for on this project.</p>
+          <p className={styles.small}>{COPY.noHandover}</p>
         ) : (
           <div className={styles.stack}>
             <KeyValues
@@ -361,7 +365,7 @@ export function HandoverSection({ handover }: { handover: AdminProjectRecord['ha
               ]}
             />
             {handover.lines.length > 0 ? (
-              <Panel title={`Line check (${handover.lines.length})`} table>
+              <Panel level={3} title={`Line check (${handover.lines.length})`} table>
                 <MiniTable
                   caption="Handover line check"
                   columns={HANDOVER_COLUMNS}
@@ -383,6 +387,11 @@ export function HandoverSection({ handover }: { handover: AdminProjectRecord['ha
 type AdminClosure = NonNullable<AdminProjectRecord['closure']>;
 type AdminClosureItem = AdminClosure['items'][number];
 
+const sentence = (code: string) => {
+  const words = code.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 const CLOSURE_COLUMNS = [
   {
     key: 'kind',
@@ -395,7 +404,7 @@ const CLOSURE_COLUMNS = [
     key: 'status',
     label: 'State',
     end: true,
-    render: (i: AdminClosureItem) => (i.status ? i.status.replace(/_/g, ' ') : 'None'),
+    render: (i: AdminClosureItem) => (i.status ? sentence(i.status) : 'None'),
   },
 ];
 
@@ -433,7 +442,7 @@ export function ClosureSection({
                 ['Lines marked not done', notDoneText(closure.not_done_count)],
               ]}
             />
-            <Panel title={`Closure list (${closure.items.length})`} table>
+            <Panel level={3} title={`Closure list (${closure.items.length})`} table>
               <MiniTable
                 caption="Closure list"
                 columns={CLOSURE_COLUMNS}
@@ -450,6 +459,7 @@ export function ClosureSection({
 
 /** One version, read only: status, dates, change reason, lines, totals with GST, payment terms. */
 export function EstimateVersion({ estimate: e }: { estimate: Estimate }) {
+  const COPY = recordCopy(useJobWords());
   const facts: [string, string][] = [
     ['Status', ESTIMATE_STATUS_LABEL[e.status]],
     ['Sent', e.sent_at ? dateTime(e.sent_at) : 'Not sent'],
@@ -457,15 +467,15 @@ export function EstimateVersion({ estimate: e }: { estimate: Estimate }) {
   if (e.decided_at) facts.push(['Decided', dateTime(e.decided_at)]);
   return (
     <div className={styles.stack} data-version={e.version}>
-      <Panel title={versionLabel(e)}>
+      <Panel level={3} title={versionLabel(e)}>
         <KeyValues rows={facts} />
       </Panel>
       {e.change_reason ? (
-        <Panel title={COPY.changeReason}>
+        <Panel level={3} title={COPY.changeReason}>
           <p className={styles.small}>{e.change_reason}</p>
         </Panel>
       ) : null}
-      <Panel title={`${COPY.lines} (${e.lines.length})`} table>
+      <Panel level={3} title={`${COPY.lines} (${e.lines.length})`} table>
         <MiniTable
           caption={`Lines of version ${e.version}`}
           columns={LINE_COLUMNS}
@@ -474,7 +484,7 @@ export function EstimateVersion({ estimate: e }: { estimate: Estimate }) {
         />
       </Panel>
       <div className={styles.cols}>
-        <Panel title={COPY.totals}>
+        <Panel level={3} title={COPY.totals}>
           <KeyValues rows={totalsRows(e)} />
           {totalsMatch(e) ? null : (
             <p className={styles.caption}>
@@ -482,7 +492,7 @@ export function EstimateVersion({ estimate: e }: { estimate: Estimate }) {
             </p>
           )}
         </Panel>
-        <Panel title={COPY.terms}>
+        <Panel level={3} title={COPY.terms}>
           <p className={styles.small} style={{ whiteSpace: 'pre-wrap' }}>
             {e.payment_terms.trim() ? e.payment_terms : COPY.noTerms}
           </p>
@@ -507,6 +517,8 @@ export function ProjectRecordView({
   onVersion: (v: number) => void;
   reason: string | null;
 }) {
+  const jobs = useJobWords();
+  const COPY = recordCopy(jobs);
   const shown = r.estimates.find((e) => e.version === version) ?? r.estimates.at(-1) ?? null;
   const header: [string, ReactNode][] = [
     ['Homeowner', personLink(r.homeowner)],
@@ -542,7 +554,9 @@ export function ProjectRecordView({
               icon={STATUS_ICON[r.status]}
               label={PROJECT_STATUS_LABEL[r.status]}
             />
-            <span className={styles.small}>project ID {shortId(r.id)}</span>
+            <span className={styles.small}>
+              {COPY.idLabel} {shortId(r.id)}
+            </span>
             <Tag>
               <Icon name="locked" px={12} /> Read only
             </Tag>
@@ -556,7 +570,7 @@ export function ProjectRecordView({
         <p className={styles.caption}>
           {COPY.readOnly} {COPY.noMoney}
         </p>
-        <Panel title="Project">
+        <Panel title={COPY.panel}>
           <KeyValues rows={header} />
         </Panel>
 
@@ -603,7 +617,7 @@ export function ProjectRecordView({
         <HistoryPanel
           title={COPY.history}
           caption={COPY.historyCaption}
-          rows={r.events.map(eventLine)}
+          rows={r.events.map((e) => eventLine(e, jobs))}
           empty={COPY.noHistory}
         />
       </div>

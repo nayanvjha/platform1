@@ -121,3 +121,16 @@
 .facts dd {
   margin: 0;
 }
+
+/* AI-09: the one Tatva AI picture a member shares with a question. */
+.sharedThumb {
+  width: calc(var(--tv-space-48) * 2);
+  border-radius: var(--tv-radius-img);
+}
+
+.sharedPicture {
+  display: block;
+  width: 100%;
+  max-width: 30rem;
+  border-radius: var(--tv-radius-img);
+}

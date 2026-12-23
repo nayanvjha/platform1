@@ -20,6 +20,7 @@ import { Divider, ListRow } from '../Display';
 import { Button } from '../Button';
 import { FilterChips } from '../canvas/FilterChips';
 import { Dialog, useToast } from '../Overlays';
+import { ProjectChip } from '../projects/ProjectChip';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
@@ -260,6 +261,7 @@ export function BoardEditor({
       }
     >
       <View style={styles.body}>
+        {editing ? null : <ProjectChip projectId={projectId ?? null} />}
         {offline ? (
           <>
             <OwnsOfflineNotice />

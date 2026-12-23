@@ -17,13 +17,13 @@ import { AT, homeDetail, homePlan, PLAN_ID, PROJECT_ID } from '@/lib/plan-test-f
 type Reply = { status: number; body?: unknown };
 type Route = (body: unknown) => Reply;
 const mockRoutes: Record<string, Route> = {};
-const mockCalls: { method: string; path: string; body: unknown }[] = [];
+const mockCalls: { method: string; path: string; search: string; body: unknown }[] = [];
 jest.mock('@/lib/api', () => {
   global.fetch = ((input: string, init?: { method?: string; body?: string }) => {
     const path = new URL(input).pathname.replace('/api/v1', '');
     const method = init?.method ?? 'GET';
     const body: unknown = init?.body ? JSON.parse(init.body) : undefined;
-    mockCalls.push({ method, path, body });
+    mockCalls.push({ method, path, search: new URL(input).search, body });
     const r = mockRoutes[`${method} ${path}`];
     if (!r) return new Promise(() => undefined);
     const out = r(body);
@@ -54,6 +54,7 @@ jest.mock('expo-router', () => {
 // AHS-P08.2 (D-AHS-17): the edit and drawings entries need `phone_plan_edit` on.
 let mockPhoneEdit = true;
 let mockCapture = false;
+let mockUpload = false;
 jest.mock('@/lib/features', () => {
   const actual = jest.requireActual<Record<string, unknown>>('@/lib/features');
   return {
@@ -61,6 +62,7 @@ jest.mock('@/lib/features', () => {
     useFeatures: () => ({
       ...(mockPhoneEdit ? { phone_plan_edit: { state: 'on' } } : {}),
       ...(mockCapture ? { plan_site_visit: { state: 'on' } } : {}),
+      ...(mockUpload ? { mvx_plan_upload_in_project: { state: 'on' } } : {}),
     }),
     useFeaturesLoaded: () => true,
   };
@@ -203,6 +205,23 @@ describe('Rooms in the project hub (P2.9)', () => {
       expect(screen.getByText(n)).toBeTruthy();
     expect(screen.getByTestId('rooms-add')).toBeTruthy();
     expect(screen.queryByTestId('rooms-view-only')).toBeNull();
+  });
+
+  it('PS-06: asks for the plan label only with the upload switch on, and shows it', async () => {
+    mockUpload = true;
+    const plans = [{ ...hubPlan, plan_label: 'Level 2: Sizes not measured' }];
+    const route = `GET /home-projects/${HP}`;
+    serve();
+    const hub = mockRoutes[route]!(undefined).body as object;
+    mockRoutes[route] = ok({ ...hub, plans });
+    await openRooms();
+    expect(screen.getByTestId('rooms-plan-label').props.children).toBe(
+      'Level 2: Sizes not measured',
+    );
+    expect(mockCalls.find((c) => c.path === `/home-projects/${HP}`)?.search).toBe(
+      '?include=plan_label',
+    );
+    mockUpload = false;
   });
 
   it('a project with no plan shows a real empty state', async () => {

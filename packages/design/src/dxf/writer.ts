@@ -24,6 +24,8 @@ import { DXF_LINETYPES, type DxfLayerDef, type DxfLinetypeDef } from './layers';
 export type DxfVersion = 'R2000' | 'R12';
 export const DXF_VERSIONS: readonly DxfVersion[] = ['R2000', 'R12'];
 export const DEFAULT_DXF_VERSION: DxfVersion = 'R2000';
+/** PS-04: the registered application name of the element-id extended data. */
+export const DXF_APP_ID = 'TATVA';
 
 /** Handle counter shared by the sections of one R2000 file (hex, upper case, from 0x10). */
 class Handles {
@@ -66,6 +68,8 @@ export class DxfWriter {
   /** R2000 only: the handle counter and the block record that owns the entities written now. */
   private readonly handles: Handles | null;
   owner = '0';
+  /** PS-04 (FR-4): the plan element the entities written now belong to; see `tagged`. */
+  private elementId: string | null = null;
   constructor(
     readonly version: DxfVersion = 'R12',
     handles?: Handles,
@@ -94,6 +98,26 @@ export class DxfWriter {
     if (linetype) this.pair(6, linetype);
     if (this.handles) this.pair(100, subclass);
   }
+  /**
+   * PS-04 (FR-4): entities written by `draw` carry the plan element's id as extended data (group
+   * 1001 application `TATVA`, group 1000 the id), so a reader can match a drawn line to the
+   * element it came from. R2000 only: R12 has no APPID table to register the application in, so it
+   * writes none and its bytes are unchanged.
+   */
+  tagged(id: string, draw: () => void) {
+    const before = this.elementId;
+    this.elementId = this.handles ? ascii(id) : null;
+    try {
+      draw();
+    } finally {
+      this.elementId = before;
+    }
+  }
+  private extended() {
+    if (this.elementId === null) return;
+    this.pair(1001, DXF_APP_ID);
+    this.pair(1000, this.elementId);
+  }
   line(layer: string, a: Point, b: Point, linetype?: string) {
     this.head('LINE', layer, 'AcDbLine', linetype);
     this.pair(10, a.x);
@@ -102,6 +126,7 @@ export class DxfWriter {
     this.pair(11, b.x);
     this.pair(21, b.y);
     this.pair(31, 0);
+    this.extended();
   }
   polygon(layer: string, poly: Polygon, linetype?: string) {
     poly.forEach((a, i) => this.line(layer, a, poly[(i + 1) % poly.length]!, linetype));
@@ -151,6 +176,7 @@ export class DxfWriter {
       this.pair(43, scale);
     }
     if (rotation) this.pair(50, rotation);
+    this.extended();
   }
   /** A BLOCK definition (for the BLOCKS section): base point at the origin, entities drawn by
    * `draw` in the block's own frame, on `layer`. For R2000, `record` is the block's
@@ -206,6 +232,9 @@ export interface DxfDocumentInput {
   entities: (w: DxfWriter) => void;
   /** W1.05: `R2000` (the default) or `R12` (today's bytes). */
   version?: DxfVersion;
+  /** PS-04: lines written as group-999 comments before the first section, which every reader
+   * ignores. Absent: the bytes are what they were before. */
+  comments?: readonly string[];
 }
 
 /** A whole DXF file in `input.version` (R2000 by default; see the file comment). */
@@ -223,6 +252,7 @@ function r12Document(input: DxfDocumentInput): string {
   const w = new DxfWriter();
   const linetypes = input.linetypes ?? DXF_LINETYPES;
 
+  for (const c of input.comments ?? []) w.pair(999, ascii(c));
   w.pair(0, 'SECTION');
   w.pair(2, 'HEADER');
   w.pair(9, '$ACADVER');
@@ -444,6 +474,13 @@ function r2000Document(input: DxfDocumentInput): string {
         t.pair(70, 0);
       },
     },
+    {
+      subclass: 'AcDbRegAppTableRecord',
+      fields: (t) => {
+        t.pair(2, DXF_APP_ID);
+        t.pair(70, 0);
+      },
+    },
   ]);
   table(w, 'DIMSTYLE', [
     {
@@ -516,6 +553,7 @@ function r2000Document(input: DxfDocumentInput): string {
 
   // The header comes first in the file but is written last, once `$HANDSEED` is known.
   const h = new DxfWriter('R12');
+  for (const c of input.comments ?? []) h.pair(999, ascii(c));
   h.pair(0, 'SECTION');
   h.pair(2, 'HEADER');
   h.pair(9, '$ACADVER');

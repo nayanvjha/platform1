@@ -1,24 +1,22 @@
-import { createHash } from 'node:crypto';
+import {
+  type PortfolioConsentContent,
+  portfolioJobFactsLine,
+  type PortfolioScope,
+  type ProBudgetBand,
+} from '@tatva/contracts';
+import { type ConsentContentFacts, consentContentSha256 } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
+import type { LatestConsent } from './import-rules';
 import type { LoadedProject, Runner } from './portfolio-views';
+
+export { type ConsentContentFacts, consentContentSha256 };
 
 /**
  * P2.6 design parity (screens 092 and 093): the rules shared by the consent routes and the publish
  * path. A request freezes what was asked as a hash of the words and the photos; the portfolio
  * project still matches the request while the hash of its current state is the same.
  */
-
-/** The parts of a portfolio project a homeowner agrees to: the words and the photos. */
-export interface ConsentContentFacts {
-  title: string;
-  description: string | null;
-  roomType: string | null;
-  year: number | null;
-  localityId: string | null;
-  aiEdited: boolean;
-  images: { id: string; caption: string | null }[];
-}
 
 /** The facts of a loaded portfolio project that a request freezes. */
 export function contentFactsOf(lp: LoadedProject): ConsentContentFacts {
@@ -30,24 +28,45 @@ export function contentFactsOf(lp: LoadedProject): ConsentContentFacts {
     localityId: lp.project.localityId,
     aiEdited: lp.project.aiEdited,
     images: lp.images.map((li) => ({ id: li.image.id, caption: li.image.caption })),
+    areaSqft: lp.project.areaSqft,
+    budgetBand: lp.project.jobBudgetBand,
+    scope: lp.project.scope,
   };
 }
 
-/** sha256 over a stable JSON of the facts; image order does not count, captions do. */
-export function consentContentSha256(f: ConsentContentFacts): string {
-  const images = [...f.images]
-    .map((i) => [i.id, i.caption ?? null] as const)
-    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-  const stable = JSON.stringify({
-    t: f.title,
-    d: f.description ?? null,
-    r: f.roomType ?? null,
-    y: f.year ?? null,
-    l: f.localityId ?? null,
-    a: f.aiEdited,
-    i: images,
-  });
-  return createHash('sha256').update(stable).digest('hex');
+/** The longest description an app built before the job facts reads (its schema is strict). */
+const OLD_DESCRIPTION_MAX = 600;
+
+type JobFactFields = Pick<PortfolioConsentContent, 'area_sqft' | 'budget_band' | 'scope'>;
+
+/**
+ * The job facts a request shows, in the shape this client reads. A client that lists
+ * `consent_facts` gets the fields. An installed app from before them parses the answer strictly, so
+ * it gets the same facts in words as the last line of the description: the homeowner always reads
+ * everything they are asked to agree to. `complete` is false when that line does not fit, and then
+ * this client may not be used to agree.
+ */
+export function consentFactsFor(
+  readsFields: boolean,
+  p: {
+    description: string | null;
+    areaSqft: number | null;
+    jobBudgetBand: string | null;
+    scope: readonly string[];
+  },
+): { description: string | null; fields: JobFactFields; complete: boolean } {
+  const fields: JobFactFields = {
+    ...(p.areaSqft !== null ? { area_sqft: p.areaSqft } : {}),
+    ...(p.jobBudgetBand !== null ? { budget_band: p.jobBudgetBand as ProBudgetBand } : {}),
+    ...(p.scope.length > 0 ? { scope: p.scope as PortfolioScope[] } : {}),
+  };
+  if (readsFields) return { description: p.description, fields, complete: true };
+  const line = portfolioJobFactsLine(fields);
+  if (line === null) return { description: p.description, fields: {}, complete: true };
+  const words = p.description ? `${p.description}\n\n${line}` : line;
+  return words.length <= OLD_DESCRIPTION_MAX
+    ? { description: words, fields: {}, complete: true }
+    : { description: p.description, fields: {}, complete: false };
 }
 
 /** Why a publish is refused because of a consent request, or null when nothing stands in the way. */
@@ -98,4 +117,29 @@ export async function refuseDriftFromAgreement(runner: Runner, lp: LoadedProject
   if (latest?.status !== 'granted') return;
   if (latest.content_sha256 === consentContentSha256(contentFactsOf(lp))) return;
   throw new ApiError('INVALID_STATE', { rule: 'portfolio_consent_changed' });
+}
+
+/** HZ-04: The latest consent request on a portfolio project that was not taken back. */
+export async function latestConsent(
+  runner: Runner,
+  portfolioProjectId: string,
+): Promise<LatestConsent | null> {
+  const [row] = (await runner.execute(sql`
+    SELECT status, project_id, content_sha256, declined_at FROM portfolio_consents
+     WHERE portfolio_project_id = ${portfolioProjectId} AND status <> 'cancelled'
+     ORDER BY requested_at DESC, id DESC
+     LIMIT 1`)) as unknown as {
+    status: LatestConsent['status'];
+    project_id: string | null;
+    content_sha256: string;
+    declined_at: string | Date | null;
+  }[];
+  return row
+    ? {
+        status: row.status,
+        projectId: row.project_id,
+        contentSha256: row.content_sha256,
+        declinedAt: row.declined_at ? new Date(row.declined_at) : null,
+      }
+    : null;
 }

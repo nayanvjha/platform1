@@ -11,14 +11,23 @@ export type AdminRead<T> =
  * Never cached: console data is always current. A failed or malformed answer is reported to
  * the page as a status so it can draw its error or permission state instead of guessing.
  */
-export async function adminGet<T>(path: string, schema: ZodType<T>): Promise<AdminRead<T>> {
+export async function adminGet<T>(
+  path: string,
+  schema: ZodType<T>,
+  /** Newer answer fields the page reads (`x-tatva-client-features`). */
+  features?: string,
+): Promise<AdminRead<T>> {
   const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
   const base = process.env.API_INTERNAL_URL;
   if (!token || !base) return { ok: false, status: 401, ended: null };
   let res: Response;
   try {
     res = await fetch(`${base}/api/v1/admin${path}`, {
-      headers: { cookie: `${ADMIN_SESSION_COOKIE}=${token}`, accept: 'application/json' },
+      headers: {
+        cookie: `${ADMIN_SESSION_COOKIE}=${token}`,
+        accept: 'application/json',
+        ...(features ? { [HEADER.clientFeatures]: features } : {}),
+      },
       cache: 'no-store',
     });
   } catch {

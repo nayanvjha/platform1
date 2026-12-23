@@ -13,6 +13,7 @@ import { Button } from '../Button';
 import { ListRow } from '../Display';
 import { EmptyState } from '../EmptyState';
 import { homeProjectApi } from '../plans/HomeProjectScreen';
+import { ProjectChip } from '../projects/ProjectChip';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 
@@ -111,6 +112,7 @@ export function CanvasListScreen({ projectId }: { projectId: string }) {
         ) : undefined
       }
     >
+      <ProjectChip projectId={projectId || null} />
       {problem ? <Banner tone="danger" title={problem} /> : null}
       {list.error && !list.data ? (
         <View style={styles.block}>

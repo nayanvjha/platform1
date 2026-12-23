@@ -17,7 +17,10 @@
 import { Icon } from '@tatva/icons/web';
 import {
   REFERENCE_ROLE_ORDER,
+  REFERENCE_COPY,
   colourName,
+  freeReferenceRole,
+  referenceRuleLine,
   type AddWorkspaceReference,
   type PatchWorkspaceReference,
   type ReferenceRole,
@@ -36,6 +39,7 @@ import {
 } from './reference-upload';
 import { RadioGroup } from './RadioGroup';
 import { REFERENCE_TOOLS_COPY } from './reference-tools-copy';
+import { ReferenceWords } from './ReferenceTools';
 import { t, type WsKey } from './workspace-copy';
 import { errorLine, slugWords } from './workspace-model';
 import styles from './workspace.module.css';
@@ -52,6 +56,8 @@ export interface ReferenceControl {
   add: (body: AddWorkspaceReference) => Promise<MemberResult<WorkspaceProject>>;
   patch: (refId: string, body: PatchWorkspaceReference) => Promise<MemberResult<WorkspaceProject>>;
   remove: (refId: string) => Promise<MemberResult<unknown>>;
+  /** AI-07 (`mvx_ai_references`): a free part for each new picture, and words that can change. */
+  tools07?: boolean;
   /** Test seam: the upload steps (defaults to the real file pipeline). */
   upload?: UploadReference;
 }
@@ -112,6 +118,8 @@ export function addErrorLine(
   r: { code: string; details: Record<string, unknown> },
   max: number,
 ): string {
+  const plain = referenceRuleLine(r);
+  if (plain) return plain;
   if (r.code === 'VALIDATION_FAILED') {
     const rule = failedRule(r.details);
     if (rule === 'reference_limit') return t('ws.refs.full', { max });
@@ -228,7 +236,12 @@ export function ReferenceSlots({
         discardFile(up.fileId);
         return drop();
       }
-      const r = await control.add({ file_id: up.fileId, role: DEFAULT_ROLE });
+      const r = await control.add({
+        file_id: up.fileId,
+        role: control.tools07
+          ? (freeReferenceRole(control.items.map((x) => x.role)) ?? DEFAULT_ROLE)
+          : DEFAULT_ROLE,
+      });
       drop();
       if (!alive.current || r.ok) return;
       // The picture was not attached: it is not left behind.
@@ -248,14 +261,17 @@ export function ReferenceSlots({
     setBusy((b) => [...b, refId]);
     setError(null);
     const r = await run();
-    if (!alive.current) return;
+    if (!alive.current) return false;
     setBusy((b) => b.filter((x) => x !== refId));
-    if (!r.ok && r.status !== 404) setError(errorLine(r));
+    if (!r.ok && r.status !== 404) setError(referenceRuleLine(r) ?? errorLine(r));
+    return r.ok;
   };
 
   return (
     <div className={styles.refs} data-refs={state}>
-      <p className={styles.help}>{t('ws.refs.help', { max })}</p>
+      <p className={styles.help}>
+        {control.tools07 && used === 0 ? REFERENCE_COPY.empty : t('ws.refs.help', { max })}
+      </p>
       {!noteSeen && !notSetUp ? (
         <div className={styles.refNote} data-note="refs">
           <p>{t('ws.refs.note')}</p>
@@ -279,6 +295,12 @@ export function ReferenceSlots({
                 onRole={(role) => void act(ref.id, () => control.patch(ref.id, { role }))}
                 onRetry={() => void act(ref.id, () => control.patch(ref.id, { retry: true }))}
                 onRemove={() => void act(ref.id, () => control.remove(ref.id))}
+                {...(control.tools07
+                  ? {
+                      onWords: (words: string[]) =>
+                        act(ref.id, () => control.patch(ref.id, { words })),
+                    }
+                  : {})}
               />
             </li>
           ))}
@@ -360,6 +382,7 @@ function ReferenceRow({
   onRole,
   onRetry,
   onRemove,
+  onWords,
   chips = false,
 }: {
   refItem: WorkspaceReference;
@@ -370,6 +393,7 @@ function ReferenceRow({
   onRole: (role: ReferenceRole) => void;
   onRetry: () => void;
   onRemove: () => void;
+  onWords?: (words: string[]) => Promise<boolean>;
 }) {
   const id = useId();
   const alt = t('ws.refs.alt', { n });
@@ -422,7 +446,10 @@ function ReferenceRow({
             ))}
           </span>
         ) : null}
-        {words.length > 0 ? (
+        {refused && onWords ? <p className={styles.meta}>{REFERENCE_COPY.refused}</p> : null}
+        {onWords && ref.status === 'ready' && ref.analysis ? (
+          <ReferenceWords refItem={ref} disabled={off} onSave={onWords} />
+        ) : words.length > 0 ? (
           <p className={styles.meta} data-words="">
             {words.join(', ')}
           </p>

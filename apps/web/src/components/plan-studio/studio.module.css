@@ -178,7 +178,9 @@
   font-size: var(--tv-type-body-size);
 }
 
-.active {
+/* Also while the pointer is still on it: the hover fill under the selected text could not be read. */
+.active,
+.btn.active:hover {
   background: var(--tv-action-selected-bg);
   color: var(--tv-action-selected-text);
 }
@@ -832,6 +834,11 @@
   pointer-events: auto;
 }
 
+/* Words only: a press on a hint goes to the plan under it. */
+.hud > .hint {
+  pointer-events: none;
+}
+
 .hint {
   padding: var(--tv-space-8) var(--tv-space-12);
   border-radius: var(--tv-radius-field);
@@ -999,6 +1006,12 @@
   aspect-ratio: 4 / 3;
   background: var(--tv-bg-subtle);
   border-radius: var(--tv-radius-img);
+}
+
+/* The picture that opens a saved plan: as tall as the picture, not as a button. */
+.cardThumb {
+  height: auto;
+  padding: 0;
 }
 
 .thumbRoom {
@@ -1695,6 +1708,13 @@
   border-radius: var(--tv-radius-card);
   background: var(--tv-surface-card);
   box-shadow: var(--tv-shadow-soft);
+}
+
+/* One row while it fits: a second row would cover more of the plan. */
+.levelBarBottom {
+  top: auto;
+  width: max-content;
+  bottom: var(--tv-space-12);
 }
 
 .levelToggle {
@@ -2558,13 +2578,20 @@
   min-height: 0;
 }
 
-/* int-7: on a phone "Show me other designs" and its designs sit in the conversation sheet, under
-   the input, and scroll there (the plan's lower edge is under the sheet). */
+/* int-7: "Show me other designs" and its designs sit in the conversation, under the input, and
+   scroll there. */
 .wsSheetRegen {
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+/* Beside the plan the last messages stay readable above the designs. */
+@media (min-width: 48rem) {
+  .wsSheetRegen {
+    max-height: 50dvh;
+  }
 }
 
 /* The pill and the empty-plan note sit over the plan's top-left corner, above the hints. */

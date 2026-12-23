@@ -15,10 +15,17 @@ const SHOWS_LEVEL = /OutputLevelBadge|OUTPUT_LEVEL_LABELS|AI_PICTURE_LEVEL/;
 
 const NO_PICTURE_HERE: Readonly<Record<string, string>> = {
   'web/src/components/plan-studio/QuotesReceived.tsx': 'a quote document, text only',
+  'web/src/components/member/SavedPage.tsx': 'reads the filter from the address; no picture',
   'web/src/components/member/SpineLibrary.tsx': 'the "Made with Tatva AI" filter chip',
   'web/src/components/member/AssetGrid.tsx': 'alt text only; the asset opens in a covered viewer',
   'web/src/components/canvas/ImportPanel.tsx': 'a pick list; the picture shows on the canvas',
+  'web/src/components/consultation/ProjectPart.tsx': 'names with a tick to share, no picture',
+  'mobile/src/components/canvas/AddSheet.tsx': 'a pick list; the picture shows on the canvas',
   'web/src/components/ai-workspace/WorkspacePages.tsx': 'passes the flag to DesignCanvas',
+  'web/src/components/ai-workspace/ObjectEdit.tsx':
+    'marks an object in the picture; the canvas shows the preview with its level',
+  'web/src/components/ai-workspace/SurfaceEdit.tsx':
+    'marks a part of the picture; the result shows its level',
   'mobile/src/components/home/ProBoardsBlock.tsx': 'board tile; the board screen shows the level',
   'mobile/src/components/home/ContinueList.tsx': 'board tile; the board screen shows the level',
   'mobile/src/components/boards/MyBoards.tsx': 'board tile; the board screen shows the level',

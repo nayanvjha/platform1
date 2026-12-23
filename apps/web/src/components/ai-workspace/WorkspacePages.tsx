@@ -9,12 +9,14 @@
  */
 
 import {
+  AI_SELECTION_COPY,
   workspaceReadingState,
   type AiCapabilityStatus,
   type AppFeatures,
   type EditKind,
   type EditKeepSurface,
   type EditRegionRequest,
+  SURFACE_COPY,
   type RedesignVersion,
   type ReferencePlacement,
   type SpineProject,
@@ -22,6 +24,13 @@ import {
   type WorkspaceProject,
   type WorkspaceSettings,
   type WorkspaceUses,
+  jobCaption,
+  AI_FAILURE_COPY,
+  AI_USAGE_COPY,
+  answerLost,
+  REFERENCE_COPY,
+  limitLine,
+  runFailureLine,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
 import {
@@ -35,6 +44,7 @@ import {
 } from 'react';
 import type { AiContext } from '@/components/ai-helpers/AiFrame';
 import { featureState, needsConsent } from '@/components/ai-helpers/ai-model';
+import { UseInProject } from '@/components/member/UseInProject';
 import { signInHref } from '@/components/sharing/return-path';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Status';
@@ -46,6 +56,9 @@ import { CompareSlider } from '@/components/wall-studio/CompareSlider';
 import { SAMPLES } from '@/components/wall-studio/copy';
 import { fileSrc, wallSampleSrc } from '@/components/wall-studio/paths';
 import { ChatPanel } from './ChatPanel';
+import { DesignerDoor, designerOn } from './DesignerPages';
+import { looksOn, useLooks, useRoomOptions } from './Looks';
+import { LooksDoor } from './LooksPage';
 import { useProjectMemory } from './MemoryPanel';
 import { SpecPanel, useDesignSpec } from './SpecPanel';
 import { ChecksPanel } from './ChecksPanel';
@@ -53,6 +66,8 @@ import { FurniturePanel } from './FurniturePanel';
 import { ApproximateRoomPanel } from './ApproximateRoomSheet';
 import { ContextPanel, type ContextTab, type SelectionDetails } from './ContextPanel';
 import { ProjectSteps, SpineSection } from './ProjectSpine';
+import { SaveShareDialog } from './SaveShareDialog';
+import { ShopTheLook, shopPicture } from './ShopTheLook';
 import { SimilarProducts } from './SimilarProducts';
 import { StudioStart } from './StudioStart';
 import {
@@ -66,6 +81,7 @@ import {
 } from './studio-ux';
 import { VersionList, type VersionActions } from './VersionList';
 import Link from 'next/link';
+import { buttonClass } from '@/components/ui/button-class';
 import { newBriefFromReading } from '@/components/ai-helpers/paths';
 import { useDesignStatuses } from './DesignStatusChip';
 import { ConceptStrip } from './ConceptStrip';
@@ -73,6 +89,8 @@ import { StudioTools } from './StudioTools';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
 import { EditBar, editBarState } from './EditBar';
 import { MaskEditor } from './MaskEditor';
+import { useObjectEdit } from './ObjectEdit';
+import { useSurfaceEdit } from './SurfaceEdit';
 import {
   editActive,
   editFailureLines,
@@ -99,6 +117,8 @@ import {
   isTwoPass,
   type FlowStep,
 } from './PhotoFlows';
+import { proposalCost } from './chat-model';
+import { AnotherLook, ResultFeedback } from './ResultExtras';
 import { SettingsPanel, type ImproveControl } from './SettingsPanel';
 import { ShareDialog } from './ShareDialog';
 import { StageIndicator } from './StageIndicator';
@@ -110,11 +130,14 @@ import {
   useWorkspaceData,
   writeStoredDraft,
 } from './useWorkspaceData';
-import { WORKSPACE_PATH, workspacePath, workspaceSamplePath } from './paths';
+import { BasedOn } from './ReferenceTools';
+import { useDesignAllowance, withAllowance } from './ai-usage';
+import { USAGE_PATH, WORKSPACE_PATH, workspacePath, workspaceSamplePath } from './paths';
 import { WorkspaceFrame, type WorkspaceCtx } from './WorkspaceFrame';
 import { IdeaEntry } from './IdeaStudio';
 import { GuestHome, WorkspaceHome } from './WorkspaceHome';
 import { NARROW_QUERY, WorkspaceShell, useMedia } from './WorkspaceShell';
+import { ProjectContextChip } from '../member/ProjectContextChip';
 import { HomeProjectPicker, newProjectBody, pickableProjects } from './HomeProjectPicker';
 import {
   createProject,
@@ -190,6 +213,21 @@ const notSetUpPanel = (
 
 // ---- entry pages -------------------------------------------------------------------------------
 
+/** The ways in at the top of the page, each only while its switch is on. */
+function Doors({ features, guest }: { features: AppFeatures; guest: boolean }) {
+  return (
+    <>
+      {designerOn(features) ? <DesignerDoor guest={guest} /> : null}
+      {looksOn(features) ? <LooksDoor /> : null}
+      {switchOn(features, 'mvx_ai_allowance') ? (
+        <p>
+          <Link href={USAGE_PATH}>{AI_USAGE_COPY.title}</Link>
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export function WorkspaceHomePage({
   sample,
   fresh,
@@ -220,7 +258,7 @@ export function WorkspaceHomePage({
           return valid || fresh ? (
             <GuestWorkspace features={ctx.features} sample={valid} />
           ) : (
-            <GuestHome />
+            <GuestHome designer={<Doors features={ctx.features} guest />} />
           );
         if (valid || fresh)
           return (
@@ -234,6 +272,7 @@ export function WorkspaceHomePage({
         // AI3-14: with the Studio layout, "Start a design" lists the starts that exist.
         return (
           <WorkspaceHome
+            designer={<Doors features={ctx.features} guest={false} />}
             idea={<IdeaEntry features={ctx.features} />}
             start={
               studioUxOn(ctx.features) ? (
@@ -272,6 +311,7 @@ export function GuestWorkspace({
 }) {
   const router = useRouter();
   const { roomTypes, styleLoad, retryStyles } = useWorkspaceData();
+  const looks = useLooks(looksOn(features));
   const [chosen, setChosen] = useState<string | null>(sample);
   const [draft, setDraft] = useState<WorkspaceSettings>(() => {
     const stored = readStoredDraft();
@@ -303,6 +343,7 @@ export function GuestWorkspace({
       title={<span className={styles.titleStatic}>{t('ws.home.title')}</span>}
       settings={
         <SettingsPanel
+          looks={looks}
           draft={draft}
           onChange={setDraft}
           roomTypes={roomTypes}
@@ -366,6 +407,7 @@ export function StartWorkspace({
   const router = useRouter();
   const online = useOnline();
   const { roomTypes, styleLoad, retryStyles } = useWorkspaceData();
+  const looks = useLooks(looksOn(features));
   const stored = useMemo(() => readStoredDraft(), []);
   const [draft, setDraft] = useState<WorkspaceSettings>(() => ({
     ...(stored?.settings ?? {}),
@@ -459,6 +501,7 @@ export function StartWorkspace({
       title={<span className={styles.titleStatic}>{t('ws.home.untitled')}</span>}
       settings={
         <SettingsPanel
+          looks={looks}
           draft={draft}
           onChange={setDraft}
           // AHS-P06.6: the flow a Start link chose (only passed while the switch is on).
@@ -509,6 +552,9 @@ export function StartWorkspace({
                   onChange={setHomeProject}
                   disabled={!online || busy}
                 />
+              ) : null}
+              {studio && featureState(features, 'mvx_project_context') === 'on' ? (
+                <ProjectContextChip projectId={homeProject} />
               ) : null}
             </>
           }
@@ -594,6 +640,17 @@ export function ProjectWorkspace({
   );
   const reading = useReadingControls(ws, features, online);
   const { roomTypes, styleLoad, retryStyles } = useWorkspaceData();
+  const looks = useLooks(looksOn(features));
+  // AI-03: the budget feel and the wall's direction, read again when what they depend on is saved.
+  const roomOptions = useRoomOptions(
+    id,
+    [
+      ws.project?.settings.vastu ?? 'off',
+      ws.project?.settings.room_type ?? 'auto',
+      (ws.project?.vastu?.lines ?? []).join('|'),
+    ].join('#'),
+    looks !== null && online,
+  );
   // AI3-02: the honest status of each made concept, loaded again when the made concepts change.
   const loadStatuses = useCallback((signal: AbortSignal) => readDesignStatus(id, { signal }), [id]);
   const statuses = useDesignStatuses(
@@ -614,10 +671,13 @@ export function ProjectWorkspace({
   const [versionBusy, setVersionBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [sharing, setSharing] = useState<RedesignVersion | null>(null);
+  const [saveShare, setSaveShare] = useState<RedesignVersion | null>(null);
   const [exporting, setExporting] = useState<RedesignVersion | null>(null);
   const [title, setTitle] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
   const [watched, setWatched] = useState<string[]>([]);
+  /** The key of a press whose answer was lost, and the newest run on the screen when it was made. */
+  const lostPress = useRef<{ key: string; seen: string | null } | null>(null);
   const [openedRunning, setOpenedRunning] = useState<string | null | undefined>(undefined);
   // AI3-14: the Studio layout's right panel tab, and a counter that opens the panel when a project
   // step or a result action asks for a tab (on narrow screens the panel is a drawer).
@@ -643,6 +703,35 @@ export function ProjectWorkspace({
   const [watchEdit, setWatchEdit] = useState<string | null>(null);
   const [shownEdit, setShownEdit] = useState<string | null>(null);
   const editNonce = useRef<{ key: string; body: string } | null>(null);
+  // AI-06: "Surfaces and light" on the picture shown.
+  const surfaceEdit = useSurfaceEdit({
+    ws,
+    online,
+    withConsent: ai.withConsent,
+    reloadAi: ai.reloadStatus,
+    onCompare: setCompare,
+    styleSlug: styleLoad.items.find((x) => x.id === ws.project?.settings.style_id)?.slug ?? null,
+  });
+  const openEdit = (baseId: string) => {
+    if (maskBase !== baseId) {
+      maskDispatch({ type: 'reset' });
+      setMaskBase(baseId);
+      setSegmentsFailed(false);
+    }
+    setEditRefusal(null);
+    setCompare(false);
+    setCompareTwo(false);
+    setEditing({ baseId });
+  };
+  // AI-05: "Edit one object" on the picture shown.
+  const objectEdit = useObjectEdit({
+    ws,
+    online,
+    withConsent: ai.withConsent,
+    reloadAi: ai.reloadStatus,
+    onCompare: setCompare,
+    onMore: (v) => openEdit(v.id),
+  });
   const watchedEdit = ws.project?.edits?.find((e) => e.id === watchEdit) ?? null;
   // A finished edit of this visit becomes the shown version, unless the current version moved.
   if (
@@ -656,6 +745,15 @@ export function ProjectWorkspace({
   }
 
   const p = ws.project;
+  // AI-10: what is left and what a press costs, read again when a run or an edit changes state.
+  const allowanceOn = switchOn(features, 'mvx_ai_allowance');
+  const allowance = useDesignAllowance(
+    allowanceOn && p !== null,
+    [
+      ...(p?.runs ?? []).map((r) => `${r.run_id}:${r.status}`),
+      ...(p?.edits ?? []).map((e) => `${e.id}:${e.status}`),
+    ].join(','),
+  );
   const active = p ? activeRunOf(p) : null;
   const newest = p ? newestRunOf(p) : null;
   // Runs seen working on this visit (their end is announced) and the run working at open.
@@ -702,20 +800,28 @@ export function ProjectWorkspace({
   const paused = !!ai.status && (ai.status.paused || !ai.status.enabled);
   const limitRefusal = refusal?.kind === 'limit' ? { resetAt: refusal.resetAt } : null;
   const lastFailed = !!newest && !isActiveRun(newest) && runView(newest) === 'failure';
-  const gen = generateState({
-    guest: false,
-    hasPhoto: p.source_file_id !== null,
-    online,
-    running: active !== null,
-    sending,
-    notSetUp,
-    paused: paused || refusal?.kind === 'paused',
-    runElsewhere: refusal?.kind === 'run_in_progress',
-    limit: limitRefusal,
-    consentNeeded: needsConsent(ai.status) || refusal?.kind === 'consent',
-    lastFailed,
-    uses: p.uses,
-  });
+  const gen = withAllowance(
+    generateState({
+      guest: false,
+      notARoom:
+        featureState(features, 'mvx_ai_modes') === 'on' &&
+        ws.draft.photo_flow !== 'exterior_redesign' &&
+        p.reading?.refusal === 'not_a_room',
+      hasPhoto: p.source_file_id !== null,
+      online,
+      running: active !== null,
+      sending,
+      notSetUp,
+      paused: paused || refusal?.kind === 'paused',
+      runElsewhere: refusal?.kind === 'run_in_progress',
+      limit: limitRefusal,
+      consentNeeded: needsConsent(ai.status) || refusal?.kind === 'consent',
+      lastFailed,
+      uses: p.uses,
+    }),
+    allowanceOn,
+    allowance.entry,
+  );
 
   // AHS-P06.6: the guided flow of this design, only while the photo tools switch is on.
   const photoFlow: WorkspacePhotoFlow | null =
@@ -725,8 +831,10 @@ export function ProjectWorkspace({
     if (!p || sending) return;
     setSending(true);
     setRefusal(null);
-    // One key per press, held until the answer; the button stays busy until then.
-    const key = newKey();
+    // One key per press. A press whose answer was lost keeps its key, so pressing again gets the same
+    // run and never pays for a second one; once a newer run is on the screen, a press is a new press.
+    const seen = newest?.run_id ?? null;
+    const key = lostPress.current?.seen === seen ? lostPress.current.key : newKey();
     // AHS-P06.6: Generate in a two-pass flow is the first pass; Continue and Skip are the design pass.
     const flowStep =
       step ??
@@ -739,6 +847,7 @@ export function ProjectWorkspace({
       flowStep,
     );
     const r = await ws.generate(body, key);
+    lostPress.current = !r.ok && (r.status === 0 || r.status >= 500) ? { key, seen } : null;
     setSending(false);
     if (r.ok) {
       setCompare(false);
@@ -769,6 +878,10 @@ export function ProjectWorkspace({
   const sharingOn = featureState(features, 'sharing') === 'on';
   const photoTools = featureState(features, 'ahs_photo_tools') === 'on';
   const exportsOn = featureState(features, 'design_exports') === 'on';
+  // INT-03: professionals for the style this design was made in.
+  const saveShareOn = switchOn(features, 'mvx_ai_save_share');
+  const recordsOn = switchOn(features, 'mvx_ai_project_records');
+  const lookOn = featureState(features, 'mvx_look_search') === 'on';
   // AI3-14: the Studio layout and the tabs and actions it may show (each behind its own switch).
   const studioUx = studioUxOn(features);
   const checksOn = studioUx && switchOn(features, 'validation_records');
@@ -779,14 +892,25 @@ export function ProjectWorkspace({
     setCtxRequest((n) => n + 1);
   };
 
+  const plainFailure = newest?.copied_reference
+    ? REFERENCE_COPY.notCopied
+    : allowanceOn && newest
+      ? runFailureLine(newest)
+      : null;
   const failedPanel =
     newest && !isActiveRun(newest) && runView(newest) === 'failure' && ws.selected === null ? (
       <div className={styles.stagePanel} role="status" data-stage="failure">
-        <p>{t('ws.state.failure_concepts')}</p>
-        {newest.use_returned ? (
-          <p className={styles.meta}>{t('ws.state.failure_returned')}</p>
-        ) : null}
-        <p className={styles.meta}>{runErrorLine(newest)}</p>
+        {plainFailure ? (
+          <p>{plainFailure}</p>
+        ) : (
+          <>
+            <p>{t('ws.state.failure_concepts')}</p>
+            {newest.use_returned ? (
+              <p className={styles.meta}>{t('ws.state.failure_returned')}</p>
+            ) : null}
+            <p className={styles.meta}>{runErrorLine(newest)}</p>
+          </>
+        )}
       </div>
     ) : null;
   const finishedHere =
@@ -797,6 +921,14 @@ export function ProjectWorkspace({
   const overlay = active ? (
     <StageIndicator
       run={active}
+      {...(allowanceOn
+        ? {
+            progress: {
+              typicalSeconds: allowance.typicalSeconds,
+              onCancel: () => ws.cancelGeneration(active.run_id).then((r) => r.ok),
+            },
+          }
+        : {})}
       note={openedRunning === active.run_id ? t('ws.state.reopened_running') : null}
     />
   ) : failedPanel ? (
@@ -853,6 +985,9 @@ export function ProjectWorkspace({
       ? (p.versions.find((v) => v.id === conceptSelected.versionId) ?? null)
       : null) ??
     (sel.kind === 'original' ? (p.versions.find((v) => v.kind === 'original') ?? null) : null);
+  // One of the two focused editors at a time; both fill the same places of the page.
+  const surfacesOpen = surfaceEdit.nodes(p);
+  const surfaces = surfacesOpen.open ? surfacesOpen : objectEdit.nodes(p);
   const editBase = editing ? (p.versions.find((v) => v.id === editing.baseId) ?? null) : null;
   const segRunId =
     p.segments?.state === 'ready' && p.segments.version_id === editing?.baseId
@@ -890,18 +1025,6 @@ export function ProjectWorkspace({
       ? opsToSelection(mask.present, maskSegRun)
       : null;
 
-  const openEdit = (baseId: string) => {
-    if (maskBase !== baseId) {
-      maskDispatch({ type: 'reset' });
-      setMaskBase(baseId);
-      setSegmentsFailed(false);
-    }
-    setEditRefusal(null);
-    setCompare(false);
-    setCompareTwo(false);
-    setEditing({ baseId });
-  };
-
   async function sendEdit() {
     if (!editing || editSending) return;
     const selection = opsToSelection(mask.present, segRunId);
@@ -932,7 +1055,7 @@ export function ProjectWorkspace({
       setEditing(null);
       return;
     }
-    if (r.status !== 0) editNonce.current = null;
+    if (!answerLost(r)) editNonce.current = null;
     const why = editRefusalOf(r);
     setEditRefusal(why);
     if (why.kind === 'consent') ai.reloadStatus();
@@ -1074,17 +1197,41 @@ export function ProjectWorkspace({
     );
   })();
 
+  const surfacesOn = editsOn && switchOn(features, 'mvx_ai_surfaces');
   const editAction =
-    editsOn && baseVersion && !editing ? (
-      <button
-        type="button"
-        className={styles.iconButton}
-        data-edit-action="edit-region"
-        disabled={!online}
-        onClick={() => openEdit(baseVersion.id)}
-      >
-        {t('ws.canvas.edit_region')}
-      </button>
+    editsOn && baseVersion && !editing && !surfaces.open ? (
+      <>
+        {surfacesOn && (baseVersion.made_with_ai || baseVersion.kind === 'ai_edit') ? (
+          <button
+            type="button"
+            className={styles.iconButton}
+            data-edit-action="surfaces"
+            disabled={!online}
+            onClick={() => {
+              setCompare(false);
+              setCompareTwo(false);
+              surfaceEdit.start(baseVersion);
+            }}
+          >
+            {SURFACE_COPY.open}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className={styles.iconButton}
+          data-edit-action="edit-region"
+          disabled={!online}
+          onClick={() => {
+            if (switchOn(features, 'mvx_ai_object_edit') && baseVersion.made_with_ai) {
+              setCompare(false);
+              setCompareTwo(false);
+              objectEdit.start(baseVersion);
+            } else openEdit(baseVersion.id);
+          }}
+        >
+          {t('ws.canvas.edit_region')}
+        </button>
+      </>
     ) : null;
 
   async function keep(outputId = conceptSelected?.outputId) {
@@ -1095,6 +1242,8 @@ export function ProjectWorkspace({
 
   // AHS-P06.4: Save, Continue from this, Redo with changes under a Tatva AI picture (photo tools
   // switch). They call the existing Keep, "Change one part" and the description; nothing new.
+  // AI-12: the made picture "Save and share" is about; null while its switch is off.
+  const saveShareVersion = saveShareOn && baseVersion?.made_with_ai ? baseVersion : null;
   const saveOutput = conceptSelected
     ? conceptSelected.outputId
     : shownVersion
@@ -1122,6 +1271,11 @@ export function ProjectWorkspace({
           field?.scrollIntoView?.({ block: 'center' });
           field?.focus();
         };
+  // AI-08: looks named A, B, C, Another look, feedback and the words each version came from.
+  const resultsOn = switchOn(features, 'mvx_ai_results');
+  const conceptRun = conceptSelected
+    ? p.runs.find((r) => r.concepts.some((x) => x.output_id === conceptSelected.outputId))
+    : undefined;
   const resultActions =
     photoTools && sel.image?.ai ? (
       <ResultActions
@@ -1178,6 +1332,15 @@ export function ProjectWorkspace({
           </Button>
         )
       ) : null}
+      {recordsOn && baseVersion?.made_with_ai && review !== 'held' ? (
+        <UseInProject
+          key={baseVersion.id}
+          versionId={baseVersion.id}
+          disabledReason={
+            !online ? AI_SELECTION_COPY.offline : review ? AI_SELECTION_COPY.checking : null
+          }
+        />
+      ) : null}
       {sel.image?.ai && before ? (
         <button
           type="button"
@@ -1188,7 +1351,17 @@ export function ProjectWorkspace({
           {t('ws.canvas.compare')}
         </button>
       ) : null}
-      {shownVersion && sharingOn && shownVersion.kind !== 'original' ? (
+      {saveShareVersion && review !== 'held' ? (
+        <button
+          type="button"
+          className={styles.iconButton}
+          data-studio-action="save-share"
+          onClick={() => setSaveShare(saveShareVersion)}
+        >
+          {t('ws.saveshare.title')}
+        </button>
+      ) : null}
+      {!saveShareVersion && shownVersion && sharingOn && shownVersion.kind !== 'original' ? (
         <button
           type="button"
           className={styles.iconButton}
@@ -1198,7 +1371,7 @@ export function ProjectWorkspace({
           {t('ws.canvas.share')}
         </button>
       ) : null}
-      {shownVersion && exportsOn && shownVersion.made_with_ai ? (
+      {!saveShareVersion && shownVersion && exportsOn && shownVersion.made_with_ai ? (
         <button
           type="button"
           className={styles.iconButton}
@@ -1207,6 +1380,15 @@ export function ProjectWorkspace({
         >
           {t('ws.canvas.export')}
         </button>
+      ) : null}
+      {!saveShareVersion && lookOn && baseVersion?.made_with_ai ? (
+        <Link
+          className={styles.iconButton}
+          href={`/professionals/look?concept=${baseVersion.id}`}
+          data-studio-action="find-professionals"
+        >
+          {t('ws.canvas.find_pros')}
+        </Link>
       ) : null}
       {furnitureOn && sel.image ? (
         <button
@@ -1274,6 +1456,8 @@ export function ProjectWorkspace({
 
   const settingsPanel = (
     <SettingsPanel
+      looks={looks}
+      roomOptions={roomOptions}
       // AHS-P06.6: the guided photo flow, same switch.
       photoFlow={
         photoFlow
@@ -1287,6 +1471,12 @@ export function ProjectWorkspace({
               firstPass,
               onFirstPass: setFirstPass,
             }
+          : null
+      }
+      // AI-04: the job cards, only while `mvx_ai_modes` is on.
+      jobs={
+        featureState(features, 'mvx_ai_modes') === 'on'
+          ? { reading: p.reading, photoTools: featureState(features, 'ahs_photo_tools') === 'on' }
           : null
       }
       // AHS-P06.1: the room state step, only while the photo tools switch is on.
@@ -1318,6 +1508,7 @@ export function ProjectWorkspace({
               add: ws.addReference,
               patch: ws.patchReference,
               remove: ws.removeReference,
+              tools07: switchOn(features, 'mvx_ai_references'),
             }
       }
       cap={cap}
@@ -1529,9 +1720,11 @@ export function ProjectWorkspace({
         before={before}
         compare={compare}
         beforeAfter={photoTools}
-        overlay={editStagePanel ?? overlay}
+        overlay={surfaces.overlay ?? editStagePanel ?? overlay}
         editor={
-          editing && editBase && collageOn && collage && collageRef ? (
+          surfaces.editor ? (
+            surfaces.editor
+          ) : editing && editBase && collageOn && collage && collageRef ? (
             <CollagePlacer
               src={fileSrc(editBase.file_id)}
               alt={versionName(editBase)}
@@ -1589,7 +1782,38 @@ export function ProjectWorkspace({
                 onChanged={ws.reload}
               />
             ) : null}
+            {conceptSelected && switchOn(features, 'mvx_ai_references') ? (
+              <BasedOn project={p} run={conceptRun} />
+            ) : null}
+            {resultsOn && conceptSelected ? (
+              <>
+                {conceptSelected.versionId &&
+                featureState(features, 'redesign_variations') === 'on' ? (
+                  <AnotherLook
+                    key={`look-${conceptSelected.outputId}`}
+                    projectId={p.id}
+                    versionId={conceptSelected.versionId}
+                    cost={proposalCost('generate', p.uses)}
+                    disabled={!online || active !== null}
+                    withConsent={ai.withConsent}
+                    onStarted={() => {
+                      ai.reloadStatus();
+                      ws.reload();
+                    }}
+                  />
+                ) : null}
+                {conceptRun ? (
+                  <ResultFeedback
+                    key={`feedback-${conceptSelected.outputId}`}
+                    runId={conceptRun.run_id}
+                    outputId={conceptSelected.outputId}
+                    disabled={!online}
+                  />
+                ) : null}
+              </>
+            ) : null}
             <ConceptStrip
+              looks={resultsOn}
               project={p}
               selectedOutputId={conceptSelected?.outputId ?? null}
               onSelect={(item) => {
@@ -1630,11 +1854,14 @@ export function ProjectWorkspace({
           </>
         }
         saved={savedLine}
-        modeKey={editing ? 'edit' : 'design'}
+        modeKey={surfaces.open ? 'surfaces' : editing ? 'edit' : 'design'}
+        settingsFor={surfaces.open ? surfaces.settingsFor : null}
         settingsLabel={studioUx ? UX_COPY.project : undefined}
         contextRequest={ctxRequest}
         settings={
-          editing ? (
+          surfaces.open ? (
+            surfaces.settings
+          ) : editing ? (
             narrowScreen ? (
               <p className={styles.help}>{t('ws.edit.help')}</p>
             ) : (
@@ -1655,7 +1882,8 @@ export function ProjectWorkspace({
                   readOnly={!online}
                   actions={versionActions}
                   keptOf={(v) => versionKept(p, v)}
-                  history={featureState(features, 'studio_workspace_v2') === 'on'}
+                  history={featureState(features, 'studio_workspace_v2') === 'on' || resultsOn}
+                  stay={resultsOn}
                 />
               </SpineSection>
               <SpineSection title={UX_COPY.designSettings}>{settingsPanel}</SpineSection>
@@ -1665,7 +1893,9 @@ export function ProjectWorkspace({
           )
         }
         generate={
-          editing ? null : (
+          surfaces.open ? (
+            surfaces.footer
+          ) : editing ? null : (
             <GenerateBar
               state={gen}
               onPress={press}
@@ -1684,8 +1914,8 @@ export function ProjectWorkspace({
                 <Banner
                   key="paused"
                   tone="neutral"
-                  title={t('ws.state.paused')}
-                  message={t('ws.state.paused_body')}
+                  title={allowanceOn ? AI_FAILURE_COPY.paused : t('ws.state.paused')}
+                  {...(allowanceOn ? {} : { message: t('ws.state.paused_body') })}
                 />
               ),
               limitAt !== undefined && !active && (
@@ -1693,11 +1923,22 @@ export function ProjectWorkspace({
                   key="limit"
                   tone="neutral"
                   title={
-                    limitAt
-                      ? t('ws.state.limit', { date: shortDate(limitAt) })
-                      : t('ws.err.ai_limit_reached_no_date')
+                    limitAt && allowanceOn && allowance.entry
+                      ? limitLine(allowance.entry, shortDate(limitAt))
+                      : limitAt
+                        ? t('ws.state.limit', { date: shortDate(limitAt) })
+                        : t('ws.err.ai_limit_reached_no_date')
                   }
                   message={t('ws.state.limit_body')}
+                  {...(allowanceOn
+                    ? {
+                        action: (
+                          <Link className={buttonClass('secondary')} href={USAGE_PATH}>
+                            {AI_USAGE_COPY.open}
+                          </Link>
+                        ),
+                      }
+                    : {})}
                 />
               ),
               refusal?.kind === 'run_in_progress' && (
@@ -1731,7 +1972,8 @@ export function ProjectWorkspace({
             why={conceptSelected?.why ?? null}
             designStatus={conceptSelected ? (statuses.get(conceptSelected.outputId) ?? null) : null}
             keptOf={(v) => versionKept(p, v)}
-            history={featureState(features, 'studio_workspace_v2') === 'on'}
+            history={featureState(features, 'studio_workspace_v2') === 'on' || resultsOn}
+            stay={resultsOn}
             editAction={editAction}
             spec={studioUx ? studioSpecNode : specNode}
             checks={studioUx && checksOn ? checksNode : null}
@@ -1743,24 +1985,65 @@ export function ProjectWorkspace({
             tab={studioUx ? ctxTab : undefined}
             onTab={studioUx ? setCtxTab : undefined}
             inspector={
-              studioUx && conceptSelected && switchOn(features, 'product_matching') ? (
+              conceptSelected && switchOn(features, 'mvx_ai_shop_look') ? (
+                <ShopTheLook
+                  key={conceptSelected.outputId}
+                  projectId={p.id}
+                  outputId={conceptSelected.outputId}
+                  online={online}
+                  spine={switchOn(features, 'project_spine')}
+                  picture={shopPicture(p, conceptSelected.outputId)}
+                />
+              ) : studioUx && conceptSelected && switchOn(features, 'product_matching') ? (
                 <SimilarProducts projectId={p.id} outputId={conceptSelected.outputId} />
               ) : null
             }
           />
         }
       />
+      {saveShare ? (
+        <SaveShareDialog
+          key={saveShare.id}
+          projectId={p.id}
+          version={saveShare}
+          outputId={saveOutput}
+          kept={conceptSelected ? conceptSelected.kept : (versionKept(p, saveShare) ?? true)}
+          online={online}
+          checking={review !== undefined}
+          records={recordsOn}
+          onKeep={saveOutput ? () => void keep(saveOutput) : null}
+          onShare={
+            sharingOn
+              ? () => {
+                  setSaveShare(null);
+                  setSharing(saveShare);
+                }
+              : null
+          }
+          onDownload={
+            exportsOn
+              ? () => {
+                  setSaveShare(null);
+                  setExporting(saveShare);
+                }
+              : null
+          }
+          askHref={lookOn ? `/professionals/look?concept=${saveShare.id}` : null}
+          onClose={() => setSaveShare(null)}
+        />
+      ) : null}
       {sharingOn ? (
         <ShareDialog
-          key={sharing?.id ?? 'closed'}
+          key={`share-${sharing?.id ?? 'closed'}`}
           projectId={p.id}
           version={sharing}
           onClose={() => setSharing(null)}
+          shortLinks={saveShareOn}
         />
       ) : null}
       {exportsOn ? (
         <ExportDialog
-          key={exporting?.id ?? 'closed'}
+          key={`export-${exporting?.id ?? 'closed'}`}
           version={exporting}
           onClose={() => setExporting(null)}
         />
@@ -1833,7 +2116,10 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
       const c = outputId ? made.find((x) => x.output_id === outputId) : made[0];
       if (c?.file_id) {
         const n = run.concepts.indexOf(c) + 1;
-        const label = conceptName(c.concept_label, n);
+        // AI-04: the result says which job made it.
+        const caption = jobCaption(run.job);
+        const name = conceptName(c.concept_label, n);
+        const label = caption ? `${name}, ${caption}` : name;
         return {
           kind: 'concept',
           image: {

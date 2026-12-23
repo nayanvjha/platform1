@@ -124,6 +124,9 @@ describe('GenerationSpec v1', () => {
           // AHS-P06.6: and the guided flow and its first pass.
           'photo_flow',
           'photo_pass',
+          // AI-04: and the job and its furniture choice.
+          'job',
+          'keep_furniture',
         ].includes(k),
     );
     expect(content.sort()).toEqual(

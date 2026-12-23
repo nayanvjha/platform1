@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EMAIL_CODES, SMS_CODES } from '../notification-channels';
 import { isPushCode } from '../push';
-import { hideReasonText, ntf62AppealDecided, removalReasonText } from './appeals';
+import { hideReasonText, ntf66AppealDecided, removalReasonText } from './appeals';
 
 describe('appeal words (PT-10 part 3)', () => {
   it('gives every decision a whole plain sentence and never a code', () => {
@@ -14,12 +14,12 @@ describe('appeal words (PT-10 part 3)', () => {
   });
 
   it('says what really happened, and stays in the app', () => {
-    expect(ntf62AppealDecided('photo', 'hidden', null).body).toContain('stays hidden');
-    expect(ntf62AppealDecided('photo', 'restoring', null).body).toContain('a few minutes');
-    expect(ntf62AppealDecided('project', 'restored_not_public', null).body).toContain(
+    expect(ntf66AppealDecided('photo', 'hidden', null).body).toContain('stays hidden');
+    expect(ntf66AppealDecided('photo', 'restoring', null).body).toContain('a few minutes');
+    expect(ntf66AppealDecided('project', 'restored_not_public', null).body).toContain(
       'not public yet',
     );
-    expect(isPushCode('NTF-62')).toBe(false);
-    expect(Object.keys({ ...EMAIL_CODES, ...SMS_CODES })).not.toContain('NTF-62');
+    expect(isPushCode('NTF-66')).toBe(false);
+    expect(Object.keys({ ...EMAIL_CODES, ...SMS_CODES })).not.toContain('NTF-66');
   });
 });

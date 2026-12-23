@@ -279,6 +279,19 @@ describe('EditBar', () => {
     expect(isDisabled(screen.getByTestId('ws-edit-apply'))).toBe(true);
     expect(screen.getByTestId('ws-edit-line')).toHaveTextContent(t('ws.edit.select_first'));
   });
+
+  it('once a part is marked, what is asked next opens the panel with its box', () => {
+    const write = jest.fn();
+    render(
+      <EditApplyBar
+        state={editBarState(input({ hasSelection: true, instruction: '' }))}
+        onPress={jest.fn()}
+        onWrite={write}
+      />,
+    );
+    fireEvent.press(screen.getByTestId('ws-edit-write'));
+    expect(write).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('Change one part on the version strip', () => {
@@ -352,7 +365,7 @@ function Flow({
       {pc.open ? <View testID="edit-open" /> : null}
       {pc.canvas}
       {pc.settings()}
-      {pc.footer}
+      {pc.footer()}
       {pc.overlay}
     </View>
   );
@@ -439,6 +452,20 @@ describe('region edit flow', () => {
     expect(ws.startEdit.mock.calls[1]![0].nonce).toBe(first.nonce);
     // Edit mode closes once the server took the edit.
     expect(screen.queryByTestId('edit-open')).toBeNull();
+  });
+
+  it('AI-05: a server fault keeps the key; marking another area makes a new press', async () => {
+    const { ws } = setup();
+    paint();
+    fireEvent.changeText(screen.getByTestId('ws-edit-instruction'), 'make the sofa deep olive');
+    ws.startEdit.mockResolvedValue({ ok: false, status: 502, code: 'UNKNOWN', details: {} });
+    await apply();
+    await apply();
+    const [first, second] = ws.startEdit.mock.calls.map((c) => c[0]);
+    expect(second).toEqual(first);
+    paint();
+    await apply();
+    expect(ws.startEdit.mock.calls[2]![0].nonce).not.toBe(first!.nonce);
   });
 
   it('only Lighting says the whole picture changes, before anything is marked', () => {

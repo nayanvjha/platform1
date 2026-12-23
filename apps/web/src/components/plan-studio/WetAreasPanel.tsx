@@ -7,7 +7,7 @@ import {
   type PlanAnalysis,
   sourceRef,
 } from '@tatva/design';
-import { len, type Units } from './format';
+import { len, type ShownUnits } from './format';
 import styles from './studio.module.css';
 
 /**
@@ -58,7 +58,7 @@ export function KitchenLayoutCards({
   plan: PlanScene;
   analysis: PlanAnalysis;
   roomId: string;
-  units: Units;
+  units: ShownUnits;
   pick: KitchenLayoutKind | null;
   onPick: (kind: KitchenLayoutKind | null) => void;
 }) {
@@ -103,7 +103,7 @@ export function KitchenLayoutCards({
                         <span className={styles.caption}>{` (${RUN_GUIDE})`}</span>
                         <br />
                         {tri
-                          ? `Work triangle ${len(tri.total_mm, units)}${tri.within ? ', inside the guide' : ', outside the guide'}`
+                          ? `Work triangle ${len(tri.total_mm, units)}${units === 'unscaled' ? '' : tri.within ? ', inside the guide' : ', outside the guide'}`
                           : 'No work triangle'}
                         <br />
                         <span className={styles.caption}>{`Source: ${NKBA}`}</span>

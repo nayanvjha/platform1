@@ -1,3 +1,5 @@
+import { planGateRefusalOf, type PlanGateRefusal } from '@tatva/contracts';
+import { GateNotice } from '@/components/plans/GateNotice';
 import type { PlanCommentAnchor, PlanDetail, PlanThread } from '@tatva/contracts';
 import { designApprovalWording } from '@tatva/core';
 import type { Point } from '@tatva/design';
@@ -9,6 +11,7 @@ import { Dialog } from '@/components/Overlays';
 import { PushedScreen } from '@/components/PushedScreen';
 import { Banner, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
+import { PlanLabel } from '@/components/plans/PlanLabel';
 import { PlanView2D } from '@/components/plans/PlanView2D';
 import { ApiError, NetworkError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
@@ -95,7 +98,8 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
   const features = useFeatures();
   const levels = useMemo(() => [...scene.levels].sort((a, b) => a.order - b.order), [scene]);
   const [levelId, setLevelId] = useState(levels[0]!.id);
-  const rows = useMemo(() => roomRows(scene, units), [scene, units]);
+  const scaleGate = featureOn(features, 'mvx_plan_scale_gate');
+  const rows = useMemo(() => roomRows(scene, units, [], { scaleGate }), [scene, units, scaleGate]);
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
 
   const canComment = detail.my_role !== undefined && detail.my_role !== 'viewer';
@@ -132,6 +136,7 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
   const [deciding, setDeciding] = useState<'approve' | 'changes' | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<PlanGateRefusal | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** This session recorded a decision on the version: the buttons go (a second is a conflict). */
   const [decided, setDecided] = useState(false);
@@ -186,6 +191,7 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
     if (!projectId) return;
     setBusy(true);
     setProblem(null);
+    setRefusal(null);
     try {
       await planReviewApi.decide(projectId, planId, version, true);
       setDecided(true);
@@ -194,7 +200,10 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
       approvals.reload();
     } catch (e) {
       setDeciding(null);
-      setProblem(decisionProblem(e));
+      // PS-05: a refused version says what to fix and leads to it.
+      const gate = e instanceof ApiError ? planGateRefusalOf(e.details) : null;
+      setRefusal(gate);
+      setProblem(gate ? null : decisionProblem(e));
     } finally {
       setBusy(false);
     }
@@ -277,6 +286,7 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
       <Text variant="title1" accessibilityRole="header">
         {PLAN_REVIEW.heading(version)}
       </Text>
+      <PlanLabel detail={detail} />
       {summary ? (
         summary.note ? (
           <View style={styles.quote} testID="review-note">
@@ -292,6 +302,7 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
         )
       ) : null}
       {notice ? <Banner tone="success" title={notice} /> : null}
+      {refusal ? <GateNotice refusal={refusal} planId={planId} /> : null}
       {problem ? (
         <View style={styles.block}>
           <Banner tone={stale ? 'warning' : 'danger'} title={problem} />

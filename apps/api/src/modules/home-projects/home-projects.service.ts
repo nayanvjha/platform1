@@ -2,6 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   HomeProjectDesign,
   HomeRequirements,
+  outputLevel,
+  outputLevelLabel,
   PlanBrief,
   type CreateHomeProject,
   type DuplicateHomeProject,
@@ -13,7 +15,7 @@ import {
   type PlanStatusStep,
   type UpdateHomeProject,
 } from '@tatva/contracts';
-import { redactPersonal } from '@tatva/design';
+import { redactPersonal, scaleKnown } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -21,10 +23,12 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { escapeLike } from '../../common/database/like';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
 import { projectAccess, type ProjectNeed } from '../projects/project-access';
+import { takeSavedProfessionals } from '../projects/shortlist.service';
 import { insertVersionRow, preparePlan, readStoredPlan } from '../plans/plan-store';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -52,6 +56,22 @@ function decode(token: string): z.infer<typeof Cursor> {
     return Cursor.parse(JSON.parse(Buffer.from(token, 'base64url').toString('utf8')));
   } catch {
     throw new ApiError('INVALID_CURSOR');
+  }
+}
+
+/**
+ * PS-05's words for a plan: never "Measured layout" over a picture whose scale was not set, with or
+ * without PS-02's gate (PS-06 FR-2 and FR-7). Approval is not read, as in the editor, so the words
+ * can only understate. A stored scene that no longer parses has no label: the hub still opens.
+ */
+function planLabel(id: string, status: PlanStatusStep, scene: unknown): { plan_label?: string } {
+  try {
+    const known = scaleKnown(readStoredPlan(id, scene));
+    return {
+      plan_label: outputLevelLabel(outputLevel({ planStatus: status, scaleKnown: known })),
+    };
+  } catch {
+    return {};
   }
 }
 
@@ -97,6 +117,7 @@ export class HomeProjectsService {
     @Inject(DB) private readonly handle: DbHandle,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
+    private readonly flags: FeatureFlagsService,
   ) {}
 
   private get db() {
@@ -149,11 +170,16 @@ export class HomeProjectsService {
     };
   }
 
-  private async plans(runner: Runner, me: string, projectId: string): Promise<HomeProjectPlan[]> {
+  private async plans(
+    runner: Runner,
+    me: string,
+    projectId: string,
+    labels = false,
+  ): Promise<HomeProjectPlan[]> {
     const rows = (await runner.execute(sql`
       SELECT p.id, p.title, p.current_version, p.updated_at, p.project_id,
              p.based_on_plan_id,
-             v.errors, v.warnings, v.status
+             v.errors, v.warnings, v.status${labels ? sql`, v.scene` : sql``}
         FROM home_plans p
         JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
        WHERE p.project_id = ${projectId} AND p.owner_user_id = ${me} AND p.deleted_at IS NULL
@@ -167,6 +193,7 @@ export class HomeProjectsService {
       errors: number;
       warnings: number;
       status: PlanStatusStep;
+      scene?: unknown;
     }[];
     return rows.map((r) => ({
       id: r.id,
@@ -178,6 +205,7 @@ export class HomeProjectsService {
       updated_at: iso(r.updated_at),
       project_id: r.project_id,
       based_on_plan_id: r.based_on_plan_id ?? null,
+      ...(labels ? planLabel(r.id, r.status, r.scene) : {}),
     }));
   }
 
@@ -190,6 +218,7 @@ export class HomeProjectsService {
     me: string,
     id: string,
     need: ProjectNeed = 'owner',
+    labels = false,
   ): Promise<HomeProjectDetail> {
     const r = await this.row(runner, me, id, false, need);
     return {
@@ -197,7 +226,7 @@ export class HomeProjectsService {
       brief: readJson(PlanBrief, r.brief),
       requirements: readJson(HomeRequirements, r.requirements),
       design: readJson(HomeProjectDesign, designOnly(r.design)),
-      plans: await this.plans(runner, r.owner_user_id, id),
+      plans: await this.plans(runner, r.owner_user_id, id, labels),
     };
   }
 
@@ -231,9 +260,10 @@ export class HomeProjectsService {
     };
   }
 
-  async get(actor: UserActor, id: string): Promise<HomeProjectDetail> {
+  async get(actor: UserActor, id: string, labels = false): Promise<HomeProjectDetail> {
     await this.assertOn();
-    return this.detail(this.db, actor.userId, id, 'view');
+    const on = labels && (await this.flags.isOn('mvx_plan_upload_in_project'));
+    return this.detail(this.db, actor.userId, id, 'view', on);
   }
 
   /** Counts the member's projects (archived included) under a lock on the user row. */
@@ -249,12 +279,14 @@ export class HomeProjectsService {
 
   /**
    * Inserts a project inside the caller's transaction (also used by `POST /plans` without a
-   * project, which makes one named after the plan).
+   * project, which makes one named after the plan). HZ-08: it takes the professionals its owner
+   * saved without a project; a copy of a project does not.
    */
   async insertProject(
     tx: Tx,
     me: string,
     input: Pick<CreateHomeProject, 'name' | 'brief' | 'requirements' | 'design'>,
+    { copy = false }: { copy?: boolean } = {},
   ): Promise<string> {
     await this.assertRoomForProjects(tx, me, 1);
     const [row] = (await tx.execute(sql`
@@ -264,7 +296,14 @@ export class HomeProjectsService {
               ${input.requirements ? JSON.stringify(input.requirements) : null}::jsonb,
               ${input.design ? JSON.stringify(redactDesign(input.design)) : null}::jsonb)
       RETURNING id`)) as unknown as { id: string }[];
-    return row!.id;
+    const id = row!.id;
+    if (
+      !copy &&
+      (await this.flags.isOn('mvx_shortlist')) &&
+      (await this.flags.isOn('project_spine'))
+    )
+      await takeSavedProfessionals(tx, me, id);
+    return id;
   }
 
   async create(actor: UserActor, body: CreateHomeProject): Promise<HomeProjectDetail> {
@@ -338,12 +377,17 @@ export class HomeProjectsService {
         scene: unknown;
       }[];
       const name = body.name ?? `Copy of ${src.name}`.slice(0, 80);
-      const newId = await this.insertProject(tx, me, {
-        name,
-        brief: readJson(PlanBrief, src.brief) ?? undefined,
-        requirements: readJson(HomeRequirements, src.requirements) ?? undefined,
-        design: readJson(HomeProjectDesign, designOnly(src.design)) ?? undefined,
-      });
+      const newId = await this.insertProject(
+        tx,
+        me,
+        {
+          name,
+          brief: readJson(PlanBrief, src.brief) ?? undefined,
+          requirements: readJson(HomeRequirements, src.requirements) ?? undefined,
+          design: readJson(HomeProjectDesign, designOnly(src.design)) ?? undefined,
+        },
+        { copy: true },
+      );
       const [count] = (await tx.execute(sql`
         SELECT count(*)::int AS n FROM home_plans WHERE owner_user_id = ${me} AND deleted_at IS NULL`)) as unknown as {
         n: number;

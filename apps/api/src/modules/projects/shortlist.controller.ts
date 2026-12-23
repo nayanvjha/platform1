@@ -82,3 +82,38 @@ export class ShortlistController {
     return this.shortlist.remove(actor, id, professionalId);
   }
 }
+
+/** HZ-08 FR-1: saved outside a project, the member's own. Behind the same switch. */
+@Controller('me/saved-professionals')
+@WebSession()
+export class SavedProfessionalsController {
+  constructor(private readonly shortlist: ShortlistService) {}
+
+  @Get()
+  @Access(MEMBER_READ)
+  @RateLimit(L_READ)
+  list(@CurrentUser() actor: UserActor): Promise<ShortlistList> {
+    return this.shortlist.saved(actor);
+  }
+
+  @Put(':professionalId')
+  @Access(MEMBER_WRITE)
+  @RateLimit(L_WRITE)
+  save(
+    @CurrentUser() actor: UserActor,
+    @Param('professionalId', proUuid) professionalId: string,
+  ): Promise<ShortlistList> {
+    return this.shortlist.save(actor, professionalId);
+  }
+
+  @Delete(':professionalId')
+  @HttpCode(204)
+  @Access(MEMBER_WRITE)
+  @RateLimit(L_WRITE)
+  async unsave(
+    @CurrentUser() actor: UserActor,
+    @Param('professionalId', proUuid) professionalId: string,
+  ): Promise<void> {
+    await this.shortlist.unsave(actor, professionalId);
+  }
+}

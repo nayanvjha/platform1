@@ -49,9 +49,11 @@ import { CreditsModule } from './modules/credits/credits.module';
 import { AdminConsoleModule } from './modules/admin-console/admin-console.module';
 import { EventsModule } from './modules/events/events.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { TrustBadgesModule } from './modules/trust-badges/trust-badges.module';
 import { ProfessionalsModule } from './modules/professionals/professionals.module';
 import { TaxonomyModule } from './modules/taxonomy/taxonomy.module';
 import { MeModule } from './modules/me/me.module';
+import { OnboardingHomeownerModule } from './modules/me/onboarding-homeowner.module';
 import { PlatformModule } from './modules/platform/platform.module';
 import { PortfolioModule } from './modules/portfolio/portfolio.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
@@ -65,11 +67,13 @@ import { AdminVerificationModule } from './modules/admin-verification/admin-veri
 export const FEATURE_MODULES: Type[] = [
   PlatformModule,
   MeModule,
+  OnboardingHomeownerModule,
   AuthModule,
   DeletionModule,
   NotificationsModule,
   EventsModule,
   TaxonomyModule,
+  TrustBadgesModule,
   ProfessionalsModule,
   PortfolioModule,
   ReviewsModule,

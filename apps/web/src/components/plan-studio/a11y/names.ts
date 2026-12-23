@@ -1,6 +1,6 @@
 import type { PlanScene } from '@tatva/contracts';
 import { type PlanAnalysis, type RoomGeom, roomSizeLines } from '@tatva/design';
-import { len, ROOM_TYPE_LABEL, SOURCE_LABEL, type Units } from '../format';
+import { len, ROOM_TYPE_LABEL, SOURCE_LABEL, type ShownUnits } from '../format';
 
 /**
  * Accessible names for what is drawn on the plan canvas (DS-030). They are plain strings built
@@ -24,8 +24,9 @@ export function roomSize(
  * rectangle. */
 export function sizePhrase(
   size: { width_mm: number; depth_mm: number; overall: boolean },
-  units: Units,
+  units: ShownUnits,
 ): string {
+  if (units === 'unscaled') return 'size not scaled';
   const body =
     units === 'metric'
       ? `${(size.width_mm / 1_000).toFixed(1)} by ${(size.depth_mm / 1_000).toFixed(1)} metres`
@@ -34,13 +35,14 @@ export function sizePhrase(
 }
 
 /** "8.1 square metres" or "87 square feet". */
-export function areaPhrase(mm2: number, units: Units): string {
+export function areaPhrase(mm2: number, units: ShownUnits): string {
+  if (units === 'unscaled') return 'area not scaled';
   if (units === 'metric') return `${(mm2 / 1_000_000).toFixed(1)} square metres`;
   return `${Math.round(mm2 / 92_903.04)} square feet`;
 }
 
 /** "Kitchen, 3.0 by 2.7 metres, 8.1 square metres". */
-export function roomLabel(an: PlanAnalysis, r: RoomGeom, units: Units): string {
+export function roomLabel(an: PlanAnalysis, r: RoomGeom, units: ShownUnits): string {
   const size = roomSize(an, r.room.id);
   const parts = [r.room.name || ROOM_TYPE_LABEL[r.room.type]];
   if (size) parts.push(sizePhrase(size, units));
@@ -86,7 +88,7 @@ export function wallLabel(
   plan: PlanScene,
   an: PlanAnalysis,
   wallId: string,
-  units: Units,
+  units: ShownUnits,
   sides?: Map<string, (string | null)[]>,
 ): string {
   const w = plan.walls.find((x) => x.id === wallId);
@@ -116,7 +118,7 @@ export function openingLabel(
   plan: PlanScene,
   an: PlanAnalysis,
   openingId: string,
-  units: Units,
+  units: ShownUnits,
 ): string {
   const o = an.openings.find((x) => x.opening.id === openingId);
   if (!o) return 'Opening';

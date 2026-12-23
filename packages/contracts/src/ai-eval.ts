@@ -126,10 +126,13 @@ export type OutputQualityChecks = z.infer<typeof OutputQualityChecks>;
  */
 export function withoutQuality(checks: unknown): unknown {
   if (!checks || typeof checks !== 'object' || Array.isArray(checks)) return checks;
-  if (!('quality' in checks) && !('preservation' in checks)) return checks;
+  if (!('quality' in checks) && !('preservation' in checks) && !('surface_colour' in checks))
+    return checks;
   const {
     quality: _quality,
     preservation: _preservation,
+    // AI-06: the measured colours; a member reads only the swatches (`editSurfaces`).
+    surface_colour: _surfaceColour,
     ...rest
   } = checks as Record<string, unknown>;
   return rest;

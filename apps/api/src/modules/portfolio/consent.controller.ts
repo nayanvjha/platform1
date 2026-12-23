@@ -7,7 +7,7 @@ import {
   type PortfolioConsentOwn,
   type PortfolioConsentOwnList,
 } from '@tatva/contracts';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { ZodPipe } from '../../common/validation/zod.pipe';
@@ -61,6 +61,8 @@ export class PortfolioConsentRequestsController {
   }
 
   @Post(':id/consent-requests')
+  // HZ-04: the web import page asks with the web session cookie.
+  @WebSession()
   @Access(PRO_WRITE)
   @HttpCode(201)
   request(
@@ -83,7 +85,8 @@ export class PortfolioConsentRequestsController {
   }
 }
 
-/** P2.6: the homeowner's portfolio requests (Privacy, "Portfolio requests"; screens 092, 093). */
+/** P2.6: the homeowner's portfolio requests (Privacy, "Portfolio requests"; phone and web). */
+@WebSession()
 @Controller('me/portfolio-consents')
 export class MyPortfolioConsentsController {
   constructor(private readonly consents: PortfolioConsentService) {}

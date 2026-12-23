@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_OUTPUT_CHECKS,
   LOCKED_MIN_PIXEL_CHANGE,
+  pixelBaseOf,
   checkOutput,
   perceptualHash,
   pixelChange,
@@ -81,5 +82,22 @@ describe('output checks for locked runs (T2 lock elements)', () => {
     expect((await plain(resent)).checks.unchanged).toBe(false);
     expect((await plain(original)).checks.unchanged).toBe(true);
     expect(DEFAULT_OUTPUT_CHECKS.min_change_hamming).toBe(3);
+  });
+
+  it('AI-04: a furnish run must change the pixels of its own photo, other jobs keep the hash check', async () => {
+    const empty = await png('living_box', 9);
+    const resent = await sharp(empty).jpeg({ quality: 75 }).toBuffer();
+    const furnished = await png('bedroom_box', 4);
+    // The photo's hash could not be made, so only the pixels can tell that nothing was added.
+    const run = (out: Buffer, job: string) =>
+      checkOutput(
+        out,
+        { width: 1024, height: 768, phash: null, lockedBase: pixelBaseOf(null, job, empty) },
+        'strict',
+      );
+    expect((await run(resent, 'furnish')).ok).toBe(false);
+    expect((await run(furnished, 'furnish')).checks.unchanged).toBe(true);
+    expect((await run(resent, 'redesign')).checks.unchanged).toBe(true);
+    expect(pixelBaseOf(furnished, 'furnish', empty)).toBe(furnished);
   });
 });

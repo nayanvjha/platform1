@@ -12,6 +12,7 @@ import { Wordmark } from '../Wordmark';
 import { Button } from '../ui/Button';
 import { Banner } from '../ui/Status';
 import { ToastProvider } from '../ui/Toast';
+import { JobWordsProvider } from './job-words';
 import styles from './admin-shell.module.css';
 import { ADMIN_NAV, navFor, type AdminNavItem } from './nav';
 import { IdleWarning } from './IdleWarning';
@@ -87,6 +88,7 @@ export function AdminShell({
   counts = {},
   maintenance = false,
   collectionsOn = false,
+  projectWordsOn = false,
   children,
 }: {
   me: AdminMe;
@@ -94,6 +96,8 @@ export function AdminShell({
   maintenance?: boolean;
   /** G-06: `design_collections_admin` is on, so the Collections group shows. */
   collectionsOn?: boolean;
+  /** UX-07 FR-5: `mvx_project_words` is on, so the job oversight list is called Jobs. */
+  projectWordsOn?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -101,6 +105,7 @@ export function AdminShell({
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const firstLink = useRef<HTMLAnchorElement>(null);
+  const rail = useRef<HTMLElement>(null);
   const returnFocus = useRef(false);
 
   const close = useCallback(() => {
@@ -123,6 +128,13 @@ export function AdminShell({
     return () => document.removeEventListener('keydown', onKey);
   }, [open, close]);
 
+  // The rail is longer than the window: the page's own item starts in view.
+  useEffect(() => {
+    rail.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
+  }, [pathname]);
+
   // 8 hours absolute (08 §4.1.2): no extension, no countdown dialog; ADM-01 says why.
   useEffect(() => {
     const left = Date.parse(me.session_expires_at) - Date.now();
@@ -137,7 +149,7 @@ export function AdminShell({
     return () => clearTimeout(timer);
   }, [me.session_expires_at]);
 
-  const nav = navFor(me.role, { collections: collectionsOn });
+  const nav = navFor(me.role, { collections: collectionsOn, projectWords: projectWordsOn });
   const firstHref = nav[0]?.items[0]?.href;
   const [signingOut, setSigningOut] = useState(false);
 
@@ -166,7 +178,7 @@ export function AdminShell({
           <Wordmark width={112} />
           <span className="t-eyebrow t-tertiary">Operations</span>
         </div>
-        <nav className={styles.nav} aria-label="Admin">
+        <nav ref={rail} className={styles.nav} aria-label="Admin">
           {nav.map((group) => (
             <div key={group.label} className={styles.group}>
               <h2 className={`${styles.groupLabel} t-eyebrow`}>{group.label}</h2>
@@ -252,7 +264,9 @@ export function AdminShell({
           <IdleWarning idleExpiresAt={me.idle_expires_at} />
         </div>
         <main id="content" className={styles.content} tabIndex={-1}>
-          <ToastProvider>{children}</ToastProvider>
+          <JobWordsProvider on={projectWordsOn}>
+            <ToastProvider>{children}</ToastProvider>
+          </JobWordsProvider>
         </main>
       </div>
     </div>

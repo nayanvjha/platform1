@@ -55,6 +55,7 @@ export const EnvSchema = z
     DATABASE_URL: postgresUrl,
     // The pooler gives each login 15 connections (session mode, EMAXCONNSESSION beyond that). During
     // a release the old and the new api run together, so two of these have to fit: 2 x 7.
+    // The settings connection is one of the seven (`mainPoolSize`).
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(7),
     VALKEY_URL: valkeyUrl,
     LOG_LEVEL: z

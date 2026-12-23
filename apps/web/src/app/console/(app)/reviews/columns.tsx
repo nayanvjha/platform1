@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import content from '@/components/admin/content.module.css';
 import type { Column } from '@/components/ui/DataTable';
 import { StatusPill } from '@/components/ui/Status';
+import { longDate } from '@/lib/admin-list';
 import { dueText } from '@/lib/content-model';
 
 /** Why the professional disputed a review, in staff words. */
@@ -35,6 +36,42 @@ export function ReviewStatusPill({ review }: { review: AdminJobReview }) {
   return <StatusPill tone="neutral" icon="status-success" label="Published" />;
 }
 
+const MILESTONE_WORD: Record<string, string> = {
+  planned: 'Planned',
+  in_progress: 'In progress',
+  submitted: 'Waiting for the homeowner',
+  confirmed: 'Confirmed',
+  issue_raised: 'Issue raised',
+};
+
+/** The job's title, and its dates and milestones as the record holds them, to weigh a dispute. */
+function JobCell({ review: { project_title, job } }: { review: AdminJobReview }) {
+  if (!job) return <>{project_title}</>;
+  return (
+    <span className={content.stack}>
+      <span>{project_title}</span>
+      <details>
+        <summary>Job record</summary>
+        {job.accepted_at ? <p>Agreed {longDate(job.accepted_at)}</p> : null}
+        <p>{job.closed_at ? `Closed ${longDate(job.closed_at)}` : 'Not closed yet'}</p>
+        {job.milestones.length === 0 ? (
+          <p>No milestones on this job.</p>
+        ) : (
+          <ol>
+            {job.milestones.map((m, i) => (
+              <li key={i}>
+                {m.title}: {MILESTONE_WORD[m.status] ?? m.status}, due{' '}
+                {longDate(`${m.due_date}T06:30:00Z`)}
+                {m.confirmed_at ? `, confirmed ${longDate(m.confirmed_at)}` : ''}
+              </li>
+            ))}
+          </ol>
+        )}
+      </details>
+    </span>
+  );
+}
+
 /**
  * HZ-05 review moderation columns (SCR-82): the job, the rating and the words (with how many times
  * they were edited), why it is here (the dispute reason or the hold reason), when, and status.
@@ -43,7 +80,7 @@ export function reviewColumns(
   actions: ((r: AdminJobReview) => ReactNode) | null,
 ): Column<AdminJobReview>[] {
   return [
-    { key: 'job', label: 'Job', wrap: true, render: (r) => r.project_title },
+    { key: 'job', label: 'Job', wrap: true, render: (r) => <JobCell review={r} /> },
     {
       key: 'review',
       label: 'Review',
@@ -55,7 +92,17 @@ export function reviewColumns(
           </span>
           <span>{r.body}</span>
           {r.edits.length > 0 ? (
-            <span>Edited {r.edits.length === 1 ? 'once' : `${r.edits.length} times`}</span>
+            <details>
+              <summary>Edited {r.edits.length === 1 ? 'once' : `${r.edits.length} times`}</summary>
+              <ol>
+                {r.edits.map((e) => (
+                  <li key={e.edited_at}>
+                    Before {longDate(e.edited_at)}: {e.previous_rating} of 5
+                    {e.previous_title ? `, ${e.previous_title}` : ''}. {e.previous_body}
+                  </li>
+                ))}
+              </ol>
+            </details>
           ) : null}
         </span>
       ),

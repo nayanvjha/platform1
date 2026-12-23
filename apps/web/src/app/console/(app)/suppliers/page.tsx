@@ -39,8 +39,8 @@ export default async function SuppliersPage() {
         <>
           <Link href={supplierAdminPath(s.id)}>{s.name}</Link>
           {s.legal_name ? <span className={styles.help}> ({s.legal_name})</span> : null}
+          <br />
           <span className={styles.help}>
-            {' '}
             {s.member_count === 1 ? '1 member' : `${s.member_count} members`}
             {s.profile_waiting ? ', profile change waiting' : ''}
           </span>
@@ -58,18 +58,22 @@ export default async function SuppliersPage() {
     {
       key: 'status',
       label: 'Status',
+      wrap: true,
       render: (s) =>
         `${SUPPLIER_STATUS_LABEL[s.status]}${s.verified_at ? `, verified ${shortDate(s.verified_at)}` : ''}`,
     },
     {
       key: 'counts',
       label: 'Sources and products',
+      wrap: true,
       render: (s) => (
         <>
-          <Link href={CATALOGUE_SOURCES_PATH}>{s.source_count} sources</Link>
+          <Link href={CATALOGUE_SOURCES_PATH}>
+            {s.source_count === 1 ? '1 source' : `${s.source_count} sources`}
+          </Link>
           {', '}
           <Link href={hrefWith(CATALOGUE_REVIEW_PATH, { supplier_id: s.id, review: 'approved' })}>
-            {s.product_count} products
+            {s.product_count === 1 ? '1 product' : `${s.product_count} products`}
           </Link>
         </>
       ),
@@ -98,7 +102,6 @@ export default async function SuppliersPage() {
             method="PATCH"
             path={`/studio/catalogue/suppliers/${s.id}`}
             response="supplier"
-            variant="primary"
             fixed={{ status: 'active' }}
           />
         ),

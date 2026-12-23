@@ -1,0 +1,98 @@
+/* UX-08 Home: titled blocks of hairline rows. Tokens only, no boxes. */
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-32);
+  margin: var(--tv-space-32) 0;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-2);
+  padding: var(--tv-space-8) 0;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.rows a,
+.block p a {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--tv-target-min);
+  color: var(--tv-text-primary);
+}
+
+.block p {
+  margin: 0;
+}
+
+/* Covers in a row of the page's width: two on a phone, three and four as it widens. */
+@media (min-width: 768px) {
+  .block ul[data-testid='home-projects'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.muted {
+  color: var(--tv-text-secondary);
+}
+
+.retry {
+  min-height: var(--tv-target-min);
+  font: inherit;
+  color: var(--tv-text-primary);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* The homeowner's live choices: hairline rows, not cards. */
+.choices {
+  margin: var(--tv-space-32) 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-16);
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-12) 0;
+  color: var(--tv-text-primary);
+  text-decoration: none;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.choice:hover {
+  background: var(--tv-surface-card);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-2);
+}
+
+.body {
+  color: var(--tv-text-secondary);
+}
+
+.rows a + * {
+  margin-top: calc(-1 * var(--tv-space-8));
+}

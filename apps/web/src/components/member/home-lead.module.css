@@ -1,0 +1,54 @@
+/* The Home lead: photo and words side by side from 1024 px, as a project's cover is; else stacked. */
+.lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-24);
+  align-items: center;
+}
+
+.photo {
+  display: grid;
+  gap: var(--tv-space-4);
+  margin: 0;
+}
+
+.photo img {
+  border-radius: var(--tv-radius-img);
+}
+
+.range {
+  accent-color: var(--tv-action-primary-bg);
+}
+
+.caption {
+  display: grid;
+  gap: var(--tv-space-4);
+}
+
+.sides {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tv-space-16);
+  min-width: 0;
+}
+
+.muted {
+  margin: 0;
+  color: var(--tv-text-secondary);
+}
+
+@media (min-width: 1024px) {
+  .lead {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--tv-space-48);
+  }
+}

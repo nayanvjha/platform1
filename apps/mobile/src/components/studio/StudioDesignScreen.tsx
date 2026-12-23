@@ -2,15 +2,18 @@ import { ProfessionalProfile, type StudioDesign, StudioDesignDetail } from '@tat
 import { istMonth, ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { z } from 'zod';
 import { Image, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { track } from '@/lib/analytics';
 import { ApiError, NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useOnReconnect } from '@/lib/connection';
 import { useAppFlags } from '@/lib/boards';
 import { discoveryApi, lastOrderingText, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
 import { dropCache, readCache, writeCache } from '@/lib/offline-cache';
 import { makerVerifiedNow, tileUri } from '@/lib/ideas';
+import { useProjectWords } from '@/lib/project-words';
 import { studioApi, useStudioPart } from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
 import { DeclaredAiChip } from '../ai/DeclaredAiChip';
@@ -71,6 +74,17 @@ export function StudioDesignScreen({ id }: { id: string }) {
     setAttempt((n) => n + 1);
   };
 
+  /** Counts reconnects, so the parts beside the detail read again too. */
+  const [reconnects, setReconnects] = useState(0);
+  // The saved copy stays on screen while the page reads again; an offline error does the same.
+  useOnReconnect(
+    (load.kind === 'ready' && load.cached === true) || (load.kind === 'error' && load.offline),
+    () => {
+      setAttempt((n) => n + 1);
+      setReconnects((n) => n + 1);
+    },
+  );
+
   useEffect(() => {
     const mine = ++seq.current;
     studioApi.detail(id).then(
@@ -99,11 +113,31 @@ export function StudioDesignScreen({ id }: { id: string }) {
 
   // TC-5b (D-TC-78, D-TC-82, D-TC-86): read beside the detail, never waited on; each part is left
   // out (and logged) if its read fails.
-  const attr = useStudioPart(`attribution:${id}`, 'attribution', () => studioApi.attribution(id));
-  const community = useStudioPart(`community:${id}`, 'community', () => studioApi.community(id));
-  const sameMaker = useStudioPart(`same-maker:${id}`, 'same_maker', () => studioApi.sameMaker(id));
+  const attr = useStudioPart(`attribution:${id}:${reconnects}`, 'attribution', () =>
+    studioApi.attribution(id),
+  );
+  const community = useStudioPart(`community:${id}:${reconnects}`, 'community', () =>
+    studioApi.community(id),
+  );
+  const sameMaker = useStudioPart(`same-maker:${id}:${reconnects}`, 'same_maker', () =>
+    studioApi.sameMaker(id),
+  );
   /** Once the save sheet has opened, the saver knows (it reads saved-in itself), so it wins. */
   const [saveOpened, setSaveOpened] = useState(false);
+  // The saved state is kept with the offline copy (per account, a day), so a design on a board does
+  // not read "Save" without a connection.
+  const [savedCopy, setSavedCopy] = useState(false);
+  const copyShown = load.kind === 'ready' && load.cached === true;
+  useEffect(() => {
+    if (!copyShown) return;
+    let active = true;
+    void readCache(`studio-design-saved:${id}`, z.boolean()).then((c) => {
+      if (active) setSavedCopy(c?.value === true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [copyShown, id]);
 
   const design = load.kind === 'ready' ? load.design : null;
   const pro = design?.idea.professional ?? null;
@@ -123,8 +157,19 @@ export function StudioDesignScreen({ id }: { id: string }) {
     viewer: prof ? prof.viewer : undefined,
     designId: id,
   });
+  const projectWords = useProjectWords();
   const saveOpen = saver.open;
   const saved = saver.saved;
+  const imageId = load.kind === 'ready' ? load.design.idea.id : null;
+  const liveSaved =
+    imageId === null
+      ? undefined
+      : saveOpened || saved.has(imageId)
+        ? saved.has(imageId)
+        : community?.saved;
+  useEffect(() => {
+    if (liveSaved !== undefined) writeCache(`studio-design-saved:${id}`, liveSaved);
+  }, [id, liveSaved]);
   const tiles = useCallback(
     (list: readonly StudioDesign[]): MasonryItem[] =>
       list.map((r: StudioDesign) =>
@@ -178,6 +223,9 @@ export function StudioDesignScreen({ id }: { id: string }) {
         <View
           style={[styles.photo, { width: width - size.gutter * 2, height: width * 0.75 }]}
           testID="studio-design-loading"
+          accessible
+          accessibilityLabel="Loading"
+          accessibilityState={{ busy: true }}
         />
       </PushedScreen>
     );
@@ -215,7 +263,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
     d.idea.room_type ? ROOM_LABEL[d.idea.room_type] : null,
     ...d.idea.styles.map((st) => st.name),
   ].filter((v): v is string => Boolean(v));
-  const isSaved = saved.has(d.idea.id) || (!saveOpened && community?.saved === true);
+  const isSaved = liveSaved ?? (copyShown && savedCopy);
   const seed = d.is_seed || d.idea.is_sample;
   // An AI concept is never credited to a person (D-TC-79): no maker card, no message, its own line.
   const ai = attr?.content_kind === 'ai_concept';
@@ -248,7 +296,8 @@ export function StudioDesignScreen({ id }: { id: string }) {
           ) : null}
           <View style={styles.wide}>
             <Button
-              label={STUDIO.seeProject}
+              label={projectWords ? STUDIO.portfolioWork : STUDIO.seeProject}
+              accessibilityLabel={projectWords ? STUDIO.seePortfolioWork : undefined}
               variant="secondary"
               onPress={() =>
                 router.push(`/professionals/${d.idea.professional.slug}/work/${d.idea.project_id}`)
@@ -273,11 +322,6 @@ export function StudioDesignScreen({ id }: { id: string }) {
             accessibilityLabel={img.alt}
             accessibilityIgnoresInvertColors
           />
-          {photoTag === 'ai_concept' ? (
-            <View style={styles.sample} pointerEvents="none">
-              <KindTag tag="ai_concept" onImage />
-            </View>
-          ) : null}
         </View>
         <ProjectPhotos
           projectId={d.idea.project_id}
@@ -288,13 +332,14 @@ export function StudioDesignScreen({ id }: { id: string }) {
           {load.cached ? <Banner tone="info" title={IDEAS.savedCopy} /> : null}
           {/* PT-03: the same source label as the Ideas tile and the idea page (one server rule),
               with "Sample" beside it, under the photo (21 Dec 2026: no words over photographs). */}
-          {source || photoTag === 'sample' || lineTag ? (
+          {source || photoTag || lineTag ? (
             <View style={styles.kindLine} testID="kind-line">
               {source ? (
                 <View testID="studio-source">
                   <Tag label={source.label} />
                 </View>
               ) : null}
+              {photoTag === 'ai_concept' ? <KindTag tag="ai_concept" /> : null}
               {photoTag === 'sample' ? <SampleTag /> : null}
               {lineTag && !source ? <KindTag tag={lineTag} /> : null}
             </View>
@@ -327,6 +372,8 @@ export function StudioDesignScreen({ id }: { id: string }) {
         {d.colours.length > 0 ? (
           <View style={styles.section} accessibilityLabel={STUDIO.colours}>
             <PaletteStrip
+              title={STUDIO.colours}
+              flush
               colours={d.colours.map((c) => ({
                 hex: c.hex,
                 weight: c.weight,
@@ -372,27 +419,31 @@ export function StudioDesignScreen({ id }: { id: string }) {
         {related.length > 0 ? (
           <View style={styles.related}>
             <MoreInHeader name={d.category.name} slug={d.category.slug} />
-            <MasonryGrid
-              items={related}
-              status="end"
-              nested
-              width={width - size.gutter * 2}
-              listLabel={STUDIO.moreIn(d.category.name)}
-            />
+            <View style={styles.bleed}>
+              <MasonryGrid
+                items={related}
+                status="end"
+                nested
+                width={width}
+                listLabel={STUDIO.moreIn(d.category.name)}
+              />
+            </View>
           </View>
         ) : null}
         {!ai && fromMaker.length > 0 ? (
           <View style={styles.related} testID="studio-same-maker">
-            <Text variant="title3" accessibilityRole="header">
+            <Text variant="title2" accessibilityRole="header">
               {STUDIO.fromMaker(first)}
             </Text>
-            <MasonryGrid
-              items={fromMaker}
-              status="end"
-              nested
-              width={width - size.gutter * 2}
-              listLabel={STUDIO.fromMaker(first)}
-            />
+            <View style={styles.bleed}>
+              <MasonryGrid
+                items={fromMaker}
+                status="end"
+                nested
+                width={width}
+                listLabel={STUDIO.fromMaker(first)}
+              />
+            </View>
           </View>
         ) : null}
       </View>
@@ -424,6 +475,8 @@ export function StudioDesignScreen({ id }: { id: string }) {
 }
 
 const styles = StyleSheet.create({
+  /** The grid brings its own page gutter. */
+  bleed: { marginHorizontal: -size.gutter },
   flex: { flex: 1 },
   // "See the project" on one line beside Save and the Share icon (RMX3782, 19 Dec).
   wide: { flex: 1.6 },
@@ -431,11 +484,10 @@ const styles = StyleSheet.create({
   photo: {
     alignSelf: 'center',
     backgroundColor: color.bgSunken,
-    borderRadius: radius.card,
+    borderRadius: radius.img,
     overflow: 'hidden',
   },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  sample: { position: 'absolute', top: space[8], left: space[8] },
   texts: { gap: space[8] },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
   kindLine: { flexDirection: 'row', flexWrap: 'wrap', gap: space[4] },

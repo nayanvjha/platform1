@@ -34,7 +34,7 @@ import {
 import { builtUpArea, RERA_CARPET_FORMULA, reraCarpetArea } from './areas';
 import { BUILT_UP_DEFINITION, RERA_CARPET_CITATION, VENTILATOR } from './india';
 import { levelsByElevation } from './levels';
-import { levelView, levelWallHeight, stateOfSource } from './model';
+import { isUnscaled, levelView, levelWallHeight, stateOfSource } from './model';
 import { ceilingFeatureGeoms } from './ceiling';
 import { MODULE_LIBRARY } from '../modules/library';
 import { runParts, sheetCounts } from '../modules/parts';
@@ -70,6 +70,12 @@ export interface PlanBoqOptions {
   analyses?: ReadonlyMap<string, PlanAnalysis>;
   /** Called when one room cannot be measured (the room is listed under "Could not measure"). */
   onRoomError?: (roomId: string, error: unknown) => void;
+  /**
+   * PS-02 (FR-5, `mvx_plan_scale_gate`): a level whose scale was never set gives no length and no
+   * area. Its rooms are listed under "Could not measure" with the reason, and the whole-home sizes
+   * are left out (a part sum would read as the home's). Counts stay.
+   */
+  scaleGate?: boolean;
 }
 
 export const BOQ_CATEGORY_ORDER: readonly BoqCategory[] = [
@@ -99,6 +105,11 @@ export const BOQ_NOTE_DOORS =
 export const BOQ_NOTE_VENTILATORS = `A window whose sill is ${VENTILATOR.sill_mm.toLocaleString('en-IN')} mm or higher is listed as a ventilator.`;
 export const BOQ_NOT_CLOSED_REASON =
   'The walls round this room do not close, so it has no area yet. Close the walls to measure it.';
+/** PS-02 (FR-5): why a room on a level whose scale was never set has no figures. */
+export const BOQ_NOT_SCALED_REASON =
+  'Not scaled yet. Set the scale from one length you know, then the sizes appear.';
+export const BOQ_NOTE_NOT_SCALED =
+  'Lengths and areas are left out: the scale of the plan picture was never set.';
 export const BOQ_FAILED_REASON = 'This room could not be measured. Check its walls and try again.';
 
 const round2 = (x: number) => Math.round(Math.max(0, x) * 100) / 100;
@@ -647,6 +658,8 @@ export function planBoq(scene: PlanScene, opts: PlanBoqOptions): PlanBoq {
 
   const rooms: { order: number; room: BoqRoom }[] = [];
   const looseFurniture: PlanFurniture[] = [];
+  /** Pieces in rooms that give no sizes (`scaleGate`): still counted, for the whole home. */
+  const unscaledFurniture: PlanFurniture[] = [];
   // Whole-home sums (millimetres) and the sources behind them.
   let carpet = 0;
   let carpetFloors = 0;
@@ -670,8 +683,10 @@ export function planBoq(scene: PlanScene, opts: PlanBoqOptions): PlanBoq {
   ]);
 
   const allPanels = scene.panel_designs?.length ? panelsView('', 1, scene).designs : [];
+  const unscaledFloors = opts.scaleGate ? levels.filter((l) => isUnscaled(scene, l.id)) : [];
   levels.forEach((level, order) => {
     const plan = levelView(scene, level.id);
+    const unscaled = unscaledFloors.includes(level);
     const an = opts.analyses?.get(level.id) ?? analysePlan(scene, level.id);
     const height = levelWallHeight(scene, level.id);
     const faceOfRoom = new Map<string, PlanFace>();
@@ -716,6 +731,14 @@ export function planBoq(scene: PlanScene, opts: PlanBoqOptions): PlanBoq {
       const face = an.faces[r.face]!;
       const inRoom = levelFurniture.filter((f) => pointInFace({ x: f.x_mm, y: f.y_mm }, face));
       for (const f of inRoom) placed.add(f.id);
+      if (unscaled) {
+        unscaledFurniture.push(...inRoom);
+        rooms.push({
+          order,
+          room: { ...head, status: 'failed', reason: BOQ_NOT_SCALED_REASON, lines: [] },
+        });
+        continue;
+      }
       try {
         rooms.push({
           order,
@@ -785,7 +808,12 @@ export function planBoq(scene: PlanScene, opts: PlanBoqOptions): PlanBoq {
   const floors = levels.length;
   const sumNote = (f: string) => (multi ? `Sum over ${floors} floors: ${f}` : f);
   const home: BoqLine[] = [];
-  if (carpetFloors > 0)
+  const sized = unscaledFloors.length === 0;
+  if (!sized)
+    notes.push(
+      `${BOQ_NOTE_NOT_SCALED}${multi ? ` Not scaled: ${unscaledFloors.map((l) => l.name).join(', ')}.` : ''}`,
+    );
+  if (sized && carpetFloors > 0)
     home.push(
       makeLine(
         'home:carpet',
@@ -798,11 +826,11 @@ export function planBoq(scene: PlanScene, opts: PlanBoqOptions): PlanBoq {
         units,
       ),
     );
-  if (missingCarpet.length)
+  if (sized && missingCarpet.length)
     notes.push(
       `Carpet and built-up areas need a closed outer wall${multi ? `; missing on: ${missingCarpet.join(', ')}` : ''}.`,
     );
-  if (builtFloors > 0)
+  if (sized && builtFloors > 0)
     home.push(
       makeLine(
         'home:built_up',
@@ -815,38 +843,39 @@ export function planBoq(scene: PlanScene, opts: PlanBoqOptions): PlanBoq {
         units,
       ),
     );
-  home.push(
-    makeLine(
-      'home:ext_wall_area',
-      'walls',
-      'External wall face area, net of openings (one face, centre line)',
-      'area',
-      extArea,
-      sumNote('External wall length × floor height − openings in external walls'),
-      [...extSources, ...heightSources, ...extOpeningSources],
-      units,
-    ),
-    makeLine(
-      'home:int_wall',
-      'walls',
-      'Internal wall length (centre line)',
-      'length',
-      intLen,
-      sumNote(`${intSources.length} internal walls`),
-      intSources,
-      units,
-    ),
-    makeLine(
-      'home:masonry',
-      'walls',
-      'Wall face area for masonry, net of openings (one face)',
-      'area',
-      masonryArea,
-      sumNote('(external + internal length) × floor height − openings'),
-      [...extSources, ...intSources, ...heightSources, ...masonryOpeningSources],
-      units,
-    ),
-  );
+  if (sized)
+    home.push(
+      makeLine(
+        'home:ext_wall_area',
+        'walls',
+        'External wall face area, net of openings (one face, centre line)',
+        'area',
+        extArea,
+        sumNote('External wall length × floor height − openings in external walls'),
+        [...extSources, ...heightSources, ...extOpeningSources],
+        units,
+      ),
+      makeLine(
+        'home:int_wall',
+        'walls',
+        'Internal wall length (centre line)',
+        'length',
+        intLen,
+        sumNote(`${intSources.length} internal walls`),
+        intSources,
+        units,
+      ),
+      makeLine(
+        'home:masonry',
+        'walls',
+        'Wall face area for masonry, net of openings (one face)',
+        'area',
+        masonryArea,
+        sumNote('(external + internal length) × floor height − openings'),
+        [...extSources, ...intSources, ...heightSources, ...masonryOpeningSources],
+        units,
+      ),
+    );
   const scheduleLine = (
     key: 'doors' | 'windows' | 'ventilators' | 'passages',
     item: string,
@@ -865,9 +894,11 @@ export function planBoq(scene: PlanScene, opts: PlanBoqOptions): PlanBoq {
     if (l) home.push(l);
   if (looseFurniture.length)
     home.push(...furnitureLines('home:furniture', looseFurniture, units).map(notInRoom));
+  if (unscaledFurniture.length)
+    home.push(...furnitureLines('home:furniture:unscaled', unscaledFurniture, units));
   home.push(...cabinetLines(scene, units));
 
-  if (carpetFloors > 0) notes.push(`Carpet area method: ${RERA_CARPET_CITATION}.`);
+  if (sized && carpetFloors > 0) notes.push(`Carpet area method: ${RERA_CARPET_CITATION}.`);
   notes.push(BOQ_NOTE_CEILING, BOQ_NOTE_DOORS, BOQ_NOTE_VENTILATORS, BOQ_NOTE_NO_ELECTRICAL);
   if (scene.furniture.length === 0) notes.push(BOQ_NOTE_NO_FURNITURE);
 

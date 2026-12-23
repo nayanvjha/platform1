@@ -8,6 +8,12 @@ const colours = ['#EFE6D6', '#7D5D2E', '#1E1D1A', '#6F7358', '#F9F6EE'].map((hex
 }));
 
 describe('PaletteStrip', () => {
+  it('names itself for the page it is on', () => {
+    wrap(<PaletteStrip colours={colours} title="Colours in this design" flush />);
+    expect(screen.getByText('Colours in this design')).toBeTruthy();
+    expect(screen.queryByText('Colours on this board')).toBeNull();
+  });
+
   it('shows the label and one swatch per colour, each named in text', () => {
     wrap(<PaletteStrip colours={colours} onPress={jest.fn()} />);
     expect(screen.getByText('Colours on this board')).toBeTruthy();

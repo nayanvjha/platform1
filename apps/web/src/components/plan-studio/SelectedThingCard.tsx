@@ -15,6 +15,7 @@ import {
   type VastuRequirements,
   vastuRoomLine,
   type PlacementConfig,
+  scaleKnown,
 } from '@tatva/design';
 import {
   type KeyboardEvent,
@@ -28,7 +29,7 @@ import {
 import { ChangePreview, keptThing } from './ChangePreview';
 import type { Units } from './format';
 import { FurniturePicker } from './FurniturePicker';
-import { useFurnitureOn, useFurniturePlacement } from './furniture-flag';
+import { useFurnitureOn, useFurniturePlacement, useScaleGateOn } from './furniture-flag';
 import { useCatalogueFinishes } from './real-products';
 import { HONESTY_LABELS } from './honesty';
 import {
@@ -220,9 +221,10 @@ export function SelectedThingCard({
   const cardRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ s: 'idle' });
+  const scaleGate = useScaleGateOn();
   const focusBody = useRef(false);
   const seq = useRef(0);
-  const heading = thingHeading(plan, item, units);
+  const heading = thingHeading(plan, item, units, scaleGate);
   // BF-090 (D-BF-0906): "Add furniture" shows only while PLAN_STUDIO_FURNITURE is on.
   const furnitureOn = useFurnitureOn();
   const placementRules = useFurniturePlacement();
@@ -370,7 +372,7 @@ export function SelectedThingCard({
   const pick = (step: ActionStep) => {
     if (step.id === 'room.furniture' && item.kind === 'room') return go({ s: 'furniture' });
     if (step.explain && item.kind === 'room') {
-      const e = explainRoom(doc, item.id, units);
+      const e = explainRoom(doc, item.id, units, undefined, { scaleGate });
       let line: string | null = null;
       try {
         line = vastu ? vastuRoomLine(doc, item.id, vastu) : null;
@@ -563,6 +565,7 @@ export function SelectedThingCard({
             proposal={view.proposal}
             summary={view.summary}
             units={units}
+            sizesHidden={scaleGate && !scaleKnown(doc)}
             canApply={
               !view.proposal?.apply_blocked &&
               (view.commands.length > 0 || view.lockChanges.length > 0)

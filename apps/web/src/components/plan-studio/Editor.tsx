@@ -1,6 +1,6 @@
 'use client';
 
-import { outputLevel, outputLevelHint, outputLevelLabel, type PlanScene } from '@tatva/contracts';
+import { planLabel, type PlanScene } from '@tatva/contracts';
 import {
   addToSelection,
   toggleSelection,
@@ -50,6 +50,7 @@ import {
   singleItem,
   pieceOf,
   statusLadder,
+  findingsShown,
   validatePlan,
   defaultLevel,
   focusLevel,
@@ -84,6 +85,7 @@ import {
   withoutCamera,
   calibrationFromReference,
   scaleKnown,
+  isUnscaled,
 } from '@tatva/design';
 import { Icon, type IconName } from '@tatva/icons/web';
 import {
@@ -133,7 +135,15 @@ import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
 import { ExportDialog } from './ExportDialog';
 import { GetDrawingsDialog } from './GetDrawingsDialog';
-import { len, lenBoth, STEP_LABEL, type Units } from './format';
+import {
+  CALIB_BASIS,
+  calibReadout,
+  len,
+  lenBoth,
+  shownUnits,
+  STEP_LABEL,
+  type Units,
+} from './format';
 import { TapeExtrasLines } from './TapeExtrasLines';
 import { Inspector } from './Inspector';
 import { LevelBar } from './LevelBar';
@@ -187,6 +197,7 @@ import {
 } from './spatial-overlay';
 import type { SpatialSimLayer } from './SpatialSimulationPanel';
 import { initialCaptureState, planNeedsCapture } from './spatial-capture';
+import { keepsDrawingPicture } from './account/UploadToProject';
 import { useServerCapture } from './spatial-capture-client';
 import { explainSpatialFindingRemote } from './spatial-explain-client';
 import { VastuSection } from './VastuSection';
@@ -197,6 +208,7 @@ import type { ProjectMenuEntry } from './ProjectMenu';
 import { REQUIREMENT_CHIP, requirementListHref } from './requirement-chip';
 import { CommentsPanel, COMMENT_COPY, useCommentCount } from './share/CommentsPanel';
 import { ShareDialog } from './share/ShareDialog';
+import { GateLinksProvider } from './review/GateRefusal';
 import { AskReviewDialog, OpenRequests, ReviewLine, useReviews } from './review/ReviewPieces';
 import { ReportDialog } from './review/ReportDialog';
 import { SitePanel } from './review/SitePanel';
@@ -688,7 +700,7 @@ export function Editor({
     () =>
       editor3d
         ? {
-            units,
+            units: shownUnits(plan, spatial.scaleGate === true, units),
             clearance: clearance3d,
             zonesToggle: !simple,
             // A tag selects its piece and brings its checks (the finding's words) into view.
@@ -698,7 +710,7 @@ export function Editor({
             },
           }
         : null,
-    [editor3d, units, clearance3d, simple, pick3dSelect],
+    [editor3d, plan, units, clearance3d, simple, pick3dSelect, spatial.scaleGate],
   );
   // BF-100 (section 7 item 12): "See my home in 3D" and the top bar's 3D open "From above".
   const open3d = useCallback(() => {
@@ -708,10 +720,14 @@ export function Editor({
   // DS-015: checks and the ladder are for the whole home; the canvas gets the active floor's.
   const findings = useMemo(
     () =>
-      validatePlan(doc, activeLevel === defaultLevel(doc).id ? analysis : undefined, {
-        vastuEngine,
-      }),
-    [doc, activeLevel, analysis, vastuEngine],
+      findingsShown(
+        doc,
+        validatePlan(doc, activeLevel === defaultLevel(doc).id ? analysis : undefined, {
+          vastuEngine,
+        }),
+        spatial.scaleGate === true,
+      ),
+    [doc, activeLevel, analysis, vastuEngine, spatial.scaleGate],
   );
   const canvasFindings = useMemo(
     () =>
@@ -781,13 +797,12 @@ export function Editor({
     [activeLevel],
   );
   const status = currentStatus(ladder);
-  // PS-05 (FR-7): with the scale gate on (PS-02), a plan over an uncalibrated picture never reads
-  // "Measured layout"; off, the label is as before.
-  const planRead = outputLevel({
+  // PS-05 (FR-7): a plan over an uncalibrated picture never reads "Measured layout", whatever the
+  // PS-02 scale gate switch says.
+  const planRead = planLabel({
     planStatus: status,
-    ...(spatial.scaleGate ? { scaleKnown: scaleKnown(history.present.plan) } : {}),
+    scaleKnown: scaleKnown(history.present.plan),
   });
-  const planLevel = planRead.output_level;
   // The same array until the lines or the threshold change, so the canvas can skip work.
   const shownDetected = useMemo(
     () => detected?.filter((d) => d.confidence >= minConfidence) ?? null,
@@ -954,23 +969,43 @@ export function Editor({
     if (prev.plan === plan) return;
     const act = lastAction.current;
     lastAction.current = null;
-    const msg = describeChange(prev.plan, plan, prev.analysis, analysis, units);
+    const msg = describeChange(
+      prev.plan,
+      plan,
+      prev.analysis,
+      analysis,
+      shownUnits(plan, spatial.scaleGate === true, units),
+    );
     if (msg)
       announcer.say(act === 'undo' ? `Undone: ${msg}` : act === 'redo' ? `Redone: ${msg}` : msg);
-  }, [plan, analysis, units, announcer]);
+  }, [plan, analysis, units, announcer, spatial.scaleGate]);
 
   /** The accessible name of a canvas element, for keyboard focus (DS-030). */
   const describeItem = useCallback(
     (it: { kind: string; id: string }) => {
       if (it.kind === 'room') {
         const g = analysis.rooms.find((r) => r.room.id === it.id);
-        return g ? roomLabel(analysis, g, units) : 'Room';
+        return g
+          ? roomLabel(analysis, g, shownUnits(plan, spatial.scaleGate === true, units))
+          : 'Room';
       }
-      if (it.kind === 'wall') return wallLabel(plan, analysis, it.id, units);
-      if (it.kind === 'opening') return openingLabel(plan, analysis, it.id, units);
+      if (it.kind === 'wall')
+        return wallLabel(
+          plan,
+          analysis,
+          it.id,
+          shownUnits(plan, spatial.scaleGate === true, units),
+        );
+      if (it.kind === 'opening')
+        return openingLabel(
+          plan,
+          analysis,
+          it.id,
+          shownUnits(plan, spatial.scaleGate === true, units),
+        );
       return it.kind;
     },
-    [plan, analysis, units],
+    [plan, analysis, units, spatial.scaleGate],
   );
 
   // Autosave through BF-073's save queue (one save in flight, the latest queued behind it).
@@ -1049,6 +1084,13 @@ export function Editor({
         });
         return { ...h, past: h.past.map(add), present: add(h.present), future: h.future.map(add) };
       }),
+    // PS-06: "Save to my project" for an uploaded plan; "Set the scale" opens the calibrate tool.
+    upload: {
+      on: spatial.uploadInProject === true,
+      onSetScale: () => setTool('calibrate'),
+      // The same condition `useSpatialCapture` uploads the underlay under.
+      keepsPicture: keepsDrawingPicture(Boolean(spatial.capture), doc),
+    },
   });
   // AHS-P05.10 (doc 23 section 5.9): the furniture library, for a person who may edit, with the
   // furniture switch on. Opened by "+ Add", the empty-room line or Shift+A; closing it gives focus
@@ -1363,6 +1405,11 @@ export function Editor({
     openLibrary,
   ]);
 
+  /** PS-02: how far apart the two picked points are on the picture itself. */
+  const calibPx =
+    calib && underlay
+      ? Math.hypot(calib.b.x - calib.a.x, calib.b.y - calib.a.y) / underlay.mm_per_px
+      : 0;
   const applyCalibration = () => {
     if (!calib || !underlay) return;
     const v = parseLength(calibText);
@@ -1864,6 +1911,7 @@ export function Editor({
           menuKey={menuKey}
           roomSizes={roomSizes}
           runningDims={spatial.runningDims === true && wallDims}
+          scaleGate={spatial.scaleGate === true}
           // BF-060 (D-BF-0604): Simple labels every room with its size in the person's units,
           // without writing the per-plan room size choice (Advanced keeps the person's own).
           roomLabelSizes={simple ? personUnits : undefined}
@@ -1975,6 +2023,7 @@ export function Editor({
           run={run}
           showGhost={showGhost}
           onShowGhost={setShowGhost}
+          atBottom={!simple}
         />
       ) : null}
     </>
@@ -1997,12 +2046,22 @@ export function Editor({
       {view2d && shownTool === 'measure' && measurePts.length >= 2 ? (
         <div className={styles.measurePanel} role="status" aria-label="Measurement">
           <span>
-            {measureText(measurePts[measurePts.length - 2]!, measurePts[measurePts.length - 1]!)}
+            {measureText(
+              measurePts[measurePts.length - 2]!,
+              measurePts[measurePts.length - 1]!,
+              spatial.scaleGate === true && isUnscaled(plan),
+            )}
           </span>
           {measurePts.length > 2 ? (
-            <strong>{`Total ${lenBoth(measureTotal(measurePts))}`}</strong>
+            <strong>{`Total ${lenBoth(measureTotal(measurePts), spatial.scaleGate === true && isUnscaled(plan))}`}</strong>
           ) : null}
-          {spatial.runningDims ? <TapeExtrasLines analysis={analysis} points={measurePts} /> : null}
+          {spatial.runningDims ? (
+            <TapeExtrasLines
+              analysis={analysis}
+              points={measurePts}
+              hidden={spatial.scaleGate === true && isUnscaled(plan)}
+            />
+          ) : null}
           <div className={styles.row}>
             <button type="button" className={styles.btn} onClick={keepMeasure}>
               Keep as dimension
@@ -2147,6 +2206,7 @@ export function Editor({
         pro={{
           ifc: spatial.exportIfc === true,
           xlsx: spatial.exportXlsx === true,
+          exportHash: spatial.exportHash === true,
           confirmed:
             doc.origin.kind !== 'uploaded' ||
             !doc.walls.some((w) => w.length.source === 'extracted'),
@@ -2168,9 +2228,17 @@ export function Editor({
         onOpenProject={simple ? undefined : onOpenProject}
       />
       <Modal open={calib !== null} onClose={() => setCalib(null)} title="Set the scale">
-        <p
-          className={styles.muted}
-        >{`You picked two points ${len(calib ? Math.hypot(calib.b.x - calib.a.x, calib.b.y - calib.a.y) : 0, units)} apart at the current scale. What is the real length between them, as printed on the plan?`}</p>
+        <p className={styles.muted}>
+          {spatial.scaleGate === true ? (
+            // PS-02 (FR-7): pixels, because a plan not yet scaled has no millimetres to show.
+            <span role="status" data-testid="calib-readout">
+              {calibReadout(calibPx, calibText)}
+            </span>
+          ) : (
+            `You picked two points ${len(calib ? Math.hypot(calib.b.x - calib.a.x, calib.b.y - calib.a.y) : 0, units)} apart at the current scale. What is the real length between them, as printed on the plan?`
+          )}
+        </p>
+        {spatial.scaleGate === true ? <p className={styles.caption}>{CALIB_BASIS}</p> : null}
         <form
           className={styles.field}
           onSubmit={(e) => {
@@ -2205,6 +2273,7 @@ export function Editor({
       {simple ? (
         <Modal open={listOpen} onClose={() => setListOpen(false)} title="Read my plan as a list">
           <PlanOutline
+            scaleGate={spatial.scaleGate === true}
             plan={plan}
             analysis={analysis}
             findings={findings}
@@ -2603,12 +2672,33 @@ export function Editor({
   // `display: contents`, so it adds no box.
   // AHS-P05.8: the dialogs (export, saved versions, shortcuts) sit outside the hidden 2D layout
   // while the workspace shows, so Export and Saved versions open from 3D too. One copy each.
+  /** PS-05: a refused step over the editor leads to its element, or to the Checks list. */
+  const openChecks = () => {
+    setReviewOpen(false);
+    setShareOpen(false);
+    setLeftTab('checks');
+  };
   const allDialogs = (
-    <>
+    <GateLinksProvider
+      value={{
+        show: (ids) => {
+          const level = doc.levels.find(
+            (l) => selectionFromIds(focusLevel(doc, l.id), ids).items.length > 0,
+          )?.id;
+          if (level && level !== activeLevel) goToLevel(level);
+          const sel = selectionFromIds(multi && level ? focusLevel(doc, level) : plan, ids);
+          openChecks();
+          // The refused version may be older than the plan on screen: then the list says it all.
+          if (sel.items.length) setSelection(sel);
+          setView('2d');
+        },
+        checks: openChecks,
+      }}
+    >
       {dialogs}
       {account.dialogs}
       {shareDialogs}
-    </>
+    </GateLinksProvider>
   );
   const dialogsIn2d = shellOn ? null : allDialogs;
   const keep2d = (layout: ReactNode) =>
@@ -2818,10 +2908,10 @@ export function Editor({
         {/* W1.01: the plan's own level. Without the approval record here it is never shown above 3. */}
         <span
           className={styles.badge}
-          data-output-level={planLevel}
-          title={outputLevelHint(planRead)}
+          data-output-level={planRead.output_level}
+          title={[planRead.hint, planRead.sizes, planRead.notChecked].filter(Boolean).join(' ')}
         >
-          {outputLevelLabel(planRead)}
+          {planRead.label}
         </span>
         {account.projectId ? (
           // MVP-T18: the project's requirement list (Met, Open, Conflict), not the plan's brief.
@@ -2998,6 +3088,7 @@ export function Editor({
           onKeyDown={(e) => drawerKey(e, 'left')}
         >
           <LeftPanel
+            scaleGate={spatial.scaleGate === true}
             tab={leftTab}
             onTab={setLeftTab}
             plan={plan}
@@ -3255,7 +3346,12 @@ export function Editor({
           </select>
         </label>
         {view2d && tool === 'wall' ? (
-          <TypedEntry units={units} chain={chainInfo} onPlace={placeTypedCorner} />
+          <TypedEntry
+            units={units}
+            chain={chainInfo}
+            onPlace={placeTypedCorner}
+            nameBasis={spatial.scaleGate === true}
+          />
         ) : null}
         {view2d && tool === 'column' ? (
           <ColumnSizeEntry value={columnText} units={units} onChange={setColumnText} />

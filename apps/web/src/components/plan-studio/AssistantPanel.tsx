@@ -17,9 +17,12 @@ import {
   singleItem,
   validatePlan,
   WHY_NOT_FOUND_REPLY,
+  findingsShown,
+  scaleKnown,
 } from '@tatva/design';
 import { useId, useRef, useState } from 'react';
 import { ChangePreview } from './ChangePreview';
+import { useScaleGateOn } from './furniture-flag';
 import type { Units } from './format';
 import { MODEL_PATH_COPY } from '@/lib/plan-interpreter';
 import { HONESTY_LABELS } from './honesty';
@@ -131,6 +134,7 @@ export function AssistantPanel({
   const say = (m: Omit<Message, 'id'>) =>
     setMessages((list) => [...list, { ...m, id: seq.current++ }]);
 
+  const scaleGate = useScaleGateOn();
   const showCard = (next: Card | null) => {
     setCard(next);
     if (!onPreview) return;
@@ -153,7 +157,7 @@ export function AssistantPanel({
     say({ me: true, text: t });
     // DS-046 (sub-task 10): a "why" question that names a room with a check is explained from
     // the rule table in the browser; any other "why" gets the fixed answer. No model is asked.
-    const why = findingForWhyQuestion(t, plan, validatePlan(plan));
+    const why = findingForWhyQuestion(t, plan, findingsShown(plan, validatePlan(plan), scaleGate));
     if (why) {
       if (why.finding)
         say({
@@ -280,6 +284,7 @@ export function AssistantPanel({
             proposal={card.proposal}
             summary={card.proposal.summary}
             units={units}
+            sizesHidden={scaleGate && !scaleKnown(plan)}
             canApply={!card.proposal.apply_blocked}
             onApply={apply}
             onCancel={discard}

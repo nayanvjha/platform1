@@ -87,7 +87,9 @@ export class AppealsService {
         UNION ALL
         SELECT ma.report_id, 'report',
                CASE ma.target_type::text WHEN 'portfolio_image' THEN 'photo' WHEN 'board' THEN 'board'
-                 WHEN 'message' THEN 'message' WHEN 'ai_output' THEN 'ai_design' ELSE 'project' END,
+                 WHEN 'message' THEN 'message' WHEN 'ai_output' THEN 'ai_design'
+                 WHEN 'photo_question' THEN 'photo_question'
+                 WHEN 'photo_answer' THEN 'photo_answer' ELSE 'project' END,
                CASE ma.target_type::text
                  WHEN 'board' THEN (SELECT name FROM boards WHERE id = ma.target_id)
                  WHEN 'portfolio_project' THEN
@@ -109,6 +111,10 @@ export class AppealsService {
                    WHERE pi.id = ma.target_id AND pi.moderation_hidden_at IS NOT NULL)
                  WHEN 'board' THEN EXISTS (SELECT 1 FROM boards
                    WHERE id = ma.target_id AND deleted_at IS NULL)
+                 WHEN 'photo_question' THEN EXISTS (SELECT 1 FROM photo_questions
+                   WHERE id = ma.target_id AND question_hidden_at IS NOT NULL)
+                 WHEN 'photo_answer' THEN EXISTS (SELECT 1 FROM photo_questions
+                   WHERE id = ma.target_id AND answer_hidden_at IS NOT NULL)
                  ELSE EXISTS (SELECT 1 FROM ai_run_outputs o JOIN files f ON f.id = o.file_id
                    WHERE o.id = ma.target_id AND f.deleted_at IS NULL
                      AND f.moderation_status = 'removed')
@@ -118,7 +124,8 @@ export class AppealsService {
           LEFT JOIN moderation_appeals a ON a.report_id = ma.report_id
          WHERE ma.action = 'hide' AND ma.source = 'staff' AND ma.report_id IS NOT NULL
            AND ma.target_type::text IN
-               ('message', 'portfolio_project', 'portfolio_image', 'board', 'ai_output')
+               ('message', 'portfolio_project', 'portfolio_image', 'board', 'ai_output',
+                'photo_question', 'photo_answer')
            AND ma.subject_user_id = ${userId} ${only(sql`ma.report_id`)}
       ) d
       CROSS JOIN LATERAL (SELECT CASE WHEN d.appeal_id IS NULL THEN NULL

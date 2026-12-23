@@ -13,6 +13,7 @@ import type * as Zod from 'zod';
 import WorkspaceProjectRoute from '@/app/ai/workspace/[projectId]';
 import { lookLabel } from '@/components/ai-workspace/ConceptStrip';
 import type * as ApiModule from '@/lib/api';
+import { NetworkError } from '@/lib/api';
 import { resetFeatures } from '@/lib/features';
 import { emitConnection, show } from '@/lib/testing/fixtures';
 import {
@@ -177,10 +178,16 @@ const done = () =>
   });
 const ON = { ai: 'on', ai_workspace: 'on', ai_redesign: 'on', mvx_ai_results: 'on' } as const;
 const OFF = { ai: 'on', ai_workspace: 'on', ai_redesign: 'on' } as const;
+/** The sheet rests closed and keeps its contents from a screen reader: open it, as a person would. */
+const openSettings = async () => {
+  const handle = screen.queryByTestId('ws-sheet-handle');
+  if (handle) await press(handle);
+};
 const open = async () => {
   mockParams = { projectId: WS_PROJECT };
   show(<WorkspaceProjectRoute />);
   await flush();
+  await openSettings();
 };
 
 beforeEach(() => {
@@ -201,7 +208,9 @@ describe('AI-08 looks', () => {
   it('the strip says Look A and Look B while on, and the old names while off', async () => {
     serve({ flags: ON, project: wsProject({ runs: [done()] }) });
     await open();
-    expect(screen.getAllByText('Look A, Warm Japandi').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /^Look A, Warm Japandi/ })).toBeTruthy();
+    expect(screen.getAllByText('Look A').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Warm Japandi').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Look B').length).toBeGreaterThan(0);
   });
 
@@ -217,7 +226,7 @@ describe('AI-08 looks', () => {
     });
     serve({ flags: ON, project: wsProject({ runs: [second, done()] }) });
     await open();
-    for (const name of ['Look A, Warm Japandi', 'Look B', 'Look C', 'Look D'])
+    for (const name of ['Look A', 'Look B', 'Look C', 'Look D'])
       expect(screen.getAllByText(name)).toHaveLength(1);
   });
 
@@ -311,6 +320,40 @@ describe('AI-08 Another look', () => {
     await flush();
   });
 
+  it('a retry after a lost answer is the same request, so it is never counted twice', async () => {
+    let n = 0;
+    serve(
+      { flags: VARIATIONS, project },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/variations`]: () => {
+          n += 1;
+          return n === 1
+            ? Promise.reject(new NetworkError('r1', true, false))
+            : Promise.resolve({
+                run_id: wsId(30),
+                capability: 'room_redesign',
+                status: 'queued',
+                outputs: [],
+              });
+        },
+      },
+    );
+    await open();
+    for (let i = 0; i < 3; i += 1) {
+      await press(screen.getByTestId('ws-another-look'));
+      await press(screen.getByTestId('ws-another-look-make'));
+      await flush();
+    }
+    const keys = calls('POST', `/workspace/projects/${WS_PROJECT}/variations`).map(
+      (c) => (c[1] as { idempotencyKey?: string }).idempotencyKey,
+    );
+    expect(keys).toHaveLength(3);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    // The next press is a new pair of looks, asked for and paid for on its own.
+    expect(keys[2]).not.toBe(keys[1]);
+  });
+
   it('the designs left are read again once a run changes (no stuck "20 of 20")', async () => {
     let runs: ReturnType<typeof wsRun>[] = [];
     let left = 20;
@@ -359,6 +402,42 @@ describe('AI-08 Another look', () => {
     await flush();
     // The run started (the project read shows it), so the allowance is read again.
     expect(calls('GET', '/ai/allowance').length).toBeGreaterThan(reads);
+  });
+
+  it('says so when the run fails with the picture still chosen (fault 25)', async () => {
+    let runs: ReturnType<typeof wsRun>[] = [];
+    serve(
+      {
+        flags: VARIATIONS,
+        project: () => wsProject({ versions: [v], current_version_id: v.id, runs }),
+      },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/variations`]: () => {
+          runs = [
+            wsRun({
+              run_id: wsId(30),
+              status: 'failed',
+              stage: 'failed',
+              error_code: 'NO_ADAPTER',
+            }),
+          ];
+          return Promise.resolve({
+            run_id: wsId(30),
+            capability: 'room_redesign',
+            status: 'queued',
+            outputs: [],
+          });
+        },
+      },
+    );
+    await open();
+    expect(screen.queryByTestId('ws-another-look-failed')).toBeNull();
+    await press(screen.getByTestId('ws-another-look'));
+    await press(screen.getByTestId('ws-another-look-make'));
+    await flush();
+    expect(screen.getByTestId('ws-another-look-failed')).toHaveTextContent(/\S/);
+    // It can be asked for again.
+    expect(screen.getByTestId('ws-another-look')).toBeTruthy();
   });
 
   it('is absent without redesign_variations', async () => {

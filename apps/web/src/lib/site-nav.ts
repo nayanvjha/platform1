@@ -66,6 +66,18 @@ export function navItems(f: SiteFeatures): NavItem[] {
 }
 
 /**
+ * UX-08 member Home, as on the phone: the redesign choice leads with its photo, the rest are quiet
+ * rows. With Tatva AI off there is no lead.
+ */
+export function homeLead(f: SiteFeatures): { lead: HomeChoice | null; rows: HomeChoice[] } {
+  const all = homeChoices(f);
+  return {
+    lead: all.find((c) => c.key === 'redesign') ?? null,
+    rows: all.filter((c) => c.key !== 'redesign'),
+  };
+}
+
+/**
  * SMC-16 (doc 19 section 3a.8): the V3 header, only while `smc_nav_v3` is on. Ideas, Studio, Plan,
  * Products, Community; Help becomes a "?" icon, and Collections, Professionals and Pricing move to
  * the footer (their pages are unchanged). Each item is still data-driven, so an off one is absent.
@@ -161,76 +173,116 @@ export function homeChoices(f: SiteFeatures): HomeChoice[] {
   return all.filter((x): x is HomeChoice => Boolean(x));
 }
 
-/** The member shell's own places (06_APPLICATION section 3.1). */
-export const MEMBER_ITEMS: readonly (NavItem & { icon: IconName })[] = [
-  { key: 'home', label: 'Home', href: '/home', icon: 'home' },
-  { key: 'projects', label: 'Projects', href: '/projects', icon: 'project' },
-  { key: 'library', label: 'Library', href: '/library', icon: 'library' },
-  { key: 'notifications', label: 'Notifications', href: '/notifications', icon: 'notifications' },
-  { key: 'account', label: 'Account', href: '/account', icon: 'account' },
-];
-
-/** Module launchers in the member rail: only live ones. */
-export function memberModules(f: SiteFeatures): (NavItem & { icon: IconName })[] {
-  const all: ((NavItem & { icon: IconName }) | false)[] = [
-    f.ideas && { key: 'ideas', label: 'Ideas', href: '/ideas', icon: 'gallery' },
-    f.products && { key: 'products', label: 'Products', href: '/products', icon: 'shop' },
-    f.redesign && {
-      key: 'redesign',
-      label: 'Tatva AI Redesign',
-      href: '/studio/ai/workspace',
-      icon: 'ai',
-    },
-    f.plan && { key: 'plan_studio', label: 'Plans', href: '/studio/plan', icon: 'plan-view' },
-    f.boardCollab === true && { key: 'boards', label: 'Boards', href: '/boards', icon: 'saved' },
-  ];
-  return all.filter((x): x is NavItem & { icon: IconName } => Boolean(x));
-}
+/** A Create menu tile: a home choice, or PS-06's upload, which is no navigation place. */
+export type CreateItem = Omit<HomeChoice, 'key'> & { key: NavKey | 'upload_plan' };
 
 /**
  * SMC-16 (doc 19 section 3a.5): the web Create menu for signed-in members, built from the home
  * choices. An item whose flow is off, or has no web page yet (boards, templates, design questions,
  * search with a photo), is absent: the menu never shows a dead item.
  */
-export function createItems(f: SiteFeatures): HomeChoice[] {
+export function createItems(f: SiteFeatures): CreateItem[] {
   const byKey = new Map(homeChoices(f).map((c) => [c.key, c]));
   const pros = byKey.get('professionals');
-  const all: (HomeChoice | undefined)[] = [
+  const all: (CreateItem | undefined)[] = [
     byKey.get('redesign'),
     byKey.get('plan_studio'),
+    // PS-06 (FR-1, `mvx_plan_upload_in_project`): a builder's or architect's plan, one tap away.
+    f.plan && f.uploadPlan
+      ? {
+          key: 'upload_plan',
+          label: 'Upload a plan',
+          body: 'Bring a plan from your builder or architect.',
+          href: '/studio/plan?upload=1',
+          icon: 'file-upload',
+        }
+      : undefined,
     pros && { ...pros, href: `${COMMUNITY_PATH}?segment=professionals` },
   ];
-  return all.filter((x): x is HomeChoice => Boolean(x));
+  return all.filter((x): x is CreateItem => Boolean(x));
+}
+
+export type MemberRole = 'homeowner' | 'professional';
+
+/** UX-08: the inbox a professional's Leads entry opens: the enquiries waiting on them. */
+export const LEADS_HREF = '/inbox?filter=needs_reply';
+
+export interface ShellItem {
+  /** `create` is a menu button, not a link. */
+  key: 'home' | 'ideas' | 'leads' | 'create' | 'projects' | 'community';
+  label: string;
+  /** The `site_nav_clicked` item (events.ts has no `leads`; Leads opens the inbox). */
+  event: NavKey;
+  href: string;
+  icon: IconName;
 }
 
 /**
- * SMC-16 (doc 19 section 3a.8): the V3 member rail, only while `smc_nav_v3` is on. Home, Projects,
- * Ideas, Community, Products, Plans, then Library; Notifications and Account live in the header.
- * Studio joins when the member studio hub exists (UXP-17).
+ * UX-08 FR-1: the member rail (and, below 768 px, the bottom bar) in the V3 order. Homeowner: Home,
+ * Ideas, Create, Projects, Community. Professional: Home, Leads, Create, Portfolio, Community.
+ * Portfolio has no web page yet, so it is absent; an item whose flow is off is absent too.
  */
-export function memberRailV3(f: SiteFeatures): (NavItem & { icon: IconName })[] {
-  const place = (k: NavKey) => MEMBER_ITEMS.find((i) => i.key === k)!;
-  const all: ((NavItem & { icon: IconName }) | false)[] = [
-    place('home'),
-    place('projects'),
-    f.ideas && { key: 'ideas', label: 'Ideas', href: '/ideas', icon: 'gallery' },
-    { key: 'community', label: 'Community', href: COMMUNITY_PATH, icon: 'people' },
-    f.products && { key: 'products', label: 'Products', href: '/products', icon: 'shop' },
-    f.plan && { key: 'plan_studio', label: 'Plans', href: '/studio/plan', icon: 'plan-view' },
-    place('library'),
-  ];
-  return all.filter((x): x is NavItem & { icon: IconName } => Boolean(x));
+export function shellItems(f: SiteFeatures, role: MemberRole): ShellItem[] {
+  const home: ShellItem = {
+    key: 'home',
+    label: 'Home',
+    event: 'home',
+    href: '/home',
+    icon: 'home',
+  };
+  const create: ShellItem = {
+    key: 'create',
+    label: 'Create',
+    event: 'create',
+    href: '/home',
+    icon: 'add',
+  };
+  const community: ShellItem | false = f.navV3 === true && {
+    key: 'community',
+    label: 'Community',
+    event: 'community',
+    href: COMMUNITY_PATH,
+    icon: 'people',
+  };
+  const all: (ShellItem | false)[] =
+    role === 'professional'
+      ? [
+          home,
+          { key: 'leads', label: 'Leads', event: 'notifications', href: LEADS_HREF, icon: 'inbox' },
+          create,
+          community,
+        ]
+      : [
+          home,
+          f.ideas && {
+            key: 'ideas',
+            label: 'Ideas',
+            event: 'ideas',
+            href: '/ideas',
+            icon: 'gallery',
+          },
+          create,
+          {
+            key: 'projects',
+            label: 'Projects',
+            event: 'projects',
+            href: '/projects',
+            icon: 'project',
+          },
+          community,
+        ];
+  return all.filter((x): x is ShellItem => Boolean(x));
 }
 
-/** SMC-16: the V3 compact member bar (below 768), mirroring the phone: Home, Ideas, Create, Projects, Community. */
-export function memberBarV3(f: SiteFeatures): (NavItem & { icon: IconName })[] {
-  const place = (k: NavKey) => MEMBER_ITEMS.find((i) => i.key === k)!;
-  const all: ((NavItem & { icon: IconName }) | false)[] = [
-    place('home'),
-    f.ideas && { key: 'ideas', label: 'Ideas', href: '/ideas', icon: 'gallery' },
-    { key: 'create', label: 'Create', href: START_DESIGNING.href, icon: 'add' },
-    place('projects'),
-    { key: 'community', label: 'Community', href: COMMUNITY_PATH, icon: 'people' },
-  ];
-  return all.filter((x): x is NavItem & { icon: IconName } => Boolean(x));
+/**
+ * UX-08 FR-1: the Create menu, the six intents in the phone's order (UX-02). "Design a room from
+ * scratch" has no web page, and a switched-off one is absent. Professionals are a Community segment
+ * while that page exists, else the public directory.
+ */
+export function createIntents(f: SiteFeatures): HomeChoice[] {
+  return homeChoices(f).map((c) =>
+    c.key === 'professionals' && f.navV3 === true
+      ? { ...c, href: `${COMMUNITY_PATH}?segment=professionals` }
+      : c,
+  );
 }

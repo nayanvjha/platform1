@@ -12,11 +12,18 @@ import {
   statusLadder,
   validatePlan,
 } from '../index';
+import {
+  allCrossingPlan,
+  angledHundredPlan,
+  loop,
+  planFrom,
+  rotatedRect,
+} from '../fixtures/angled-plans';
 import { goldenPlanFixtures } from './plan-fixtures';
 
 /**
- * PS-01: the Plan Studio regression baseline. One deterministic report over the benchmark home
- * and the golden plan set: per plan the counts, the room areas in whole square millimetres, the
+ * PS-01: the Plan Studio regression baseline. One deterministic report over the benchmark home,
+ * the golden plan set and the angled plans: per plan the counts, the room areas in whole square millimetres, the
  * findings by severity and rule, the status ladder, the geometry fingerprint, and the byte length
  * and SHA-256 of each export (GLB, IFC, DXF, SVG). No model, network, clock or random input: two
  * runs on the same commit give byte-identical JSON (`stableJson`). Not exported from the package
@@ -46,7 +53,7 @@ export interface PlanBaseline {
 
 export interface BaselineReport {
   rules_version: string;
-  inputs: 'benchmark home and golden plans; no model, network, clock or random input';
+  inputs: 'benchmark home, golden and angled plans; no model, network, clock or random input';
   plans: PlanBaseline[];
 }
 
@@ -85,14 +92,29 @@ export function planBaseline(
   };
 }
 
+/** FR-1: plans whose walls do not follow the axes, where rounding and joins are hardest. */
+export function angledPlanFixtures(): { name: string; scene: PlanScene; version: null }[] {
+  return [
+    { name: 'angled-hundred', scene: angledHundredPlan(), version: null },
+    { name: 'angled-crossing-8', scene: allCrossingPlan(8), version: null },
+    {
+      name: 'angled-room-31',
+      scene: planFrom(loop(rotatedRect([0, 0], 4_000, 3_000, 31))),
+      version: null,
+    },
+  ];
+}
+
 export function runBaseline(): BaselineReport {
   const plans = [
     planBaseline('benchmark-home', BENCHMARK_HOME, null),
-    ...goldenPlanFixtures().map((f) => planBaseline(f.name, f.scene, f.version)),
+    ...[...goldenPlanFixtures(), ...angledPlanFixtures()].map((f) =>
+      planBaseline(f.name, f.scene, f.version),
+    ),
   ].sort((a, b) => (a.plan_id < b.plan_id ? -1 : a.plan_id > b.plan_id ? 1 : 0));
   return {
     rules_version: PLAN_RULES_VERSION,
-    inputs: 'benchmark home and golden plans; no model, network, clock or random input',
+    inputs: 'benchmark home, golden and angled plans; no model, network, clock or random input',
     plans,
   };
 }

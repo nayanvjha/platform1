@@ -115,6 +115,9 @@ function consent(over: Partial<PortfolioConsentDetail> = {}): PortfolioConsentDe
       locality: null,
       description: 'Oak veneer and lime plaster, with a puja room niche.',
       ai_edited: true,
+      area_sqft: 1200,
+      budget_band: '5_to_15l',
+      scope: ['renovation'],
       images: [
         {
           id: uid(10),
@@ -176,6 +179,7 @@ describe('092 Portfolio request (asked)', () => {
     expect(screen.getByLabelText('Kitchen')).toBeTruthy();
     expect(screen.getByText(CONSENT.digital)).toBeTruthy();
 
+    expect(screen.getByText(/1,200 sq ft/)).toBeTruthy();
     fireEvent.press(screen.getByTestId('consent-allow'));
     await flush();
     expect(mockRequest).toHaveBeenCalledWith(`/me/portfolio-consents/${ID}/decision`, {

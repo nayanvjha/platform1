@@ -21,6 +21,7 @@ export const VASTU_RULES_COPY = {
   inUse: 'In use',
   proposed: 'Proposed, not in use',
   none: 'None',
+  sources: (n: number) => (n === 1 ? '1 source' : `${n} sources`),
 } as const;
 
 const PRIORITY_WORDS: Record<VastuCatalogueEntry['priority'], string> = {
@@ -87,24 +88,17 @@ export function vastuRuleColumns(): Column<VastuCatalogueEntry>[] {
       render: (r) => (
         <>
           <span>{r.tradition_id}</span>
-          {r.source_lines.map((s) => (
-            <span key={s} className="t-small">
-              <br />
-              {s}
-            </span>
-          ))}
-          {r.notes.map((n) => (
-            <span key={n} className="t-small">
-              <br />
-              {n}
-            </span>
-          ))}
-          {r.review_reason ? (
-            <span className="t-small">
-              <br />
-              {r.review_reason}
-            </span>
-          ) : null}
+          <details>
+            <summary className="t-small">{VASTU_RULES_COPY.sources(r.source_lines.length)}</summary>
+            {[...r.source_lines, ...r.notes, ...(r.review_reason ? [r.review_reason] : [])].map(
+              (line) => (
+                <span key={line} className="t-small">
+                  {line}
+                  <br />
+                </span>
+              ),
+            )}
+          </details>
         </>
       ),
     },

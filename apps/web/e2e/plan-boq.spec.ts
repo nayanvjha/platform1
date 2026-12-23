@@ -30,7 +30,8 @@ test.describe('Bill of quantities walk (DS-056)', () => {
       .getByRole('button', { name: /Generate/ })
       .first()
       .click();
-    await next(page);
+    // DS-044: "Describe your home", then Home, before Rooms.
+    await next(page, 2);
     await page.getByRole('button', { name: '3BHK' }).click();
     await next(page, 3);
     await page.getByRole('button', { name: 'Generate layouts' }).click();

@@ -1377,6 +1377,8 @@ export const EstimateSummary = z
     line_count: z.number().int().min(0).max(ESTIMATE_LINES_MAX),
     sent_at: isoInstant.nullable(),
     decided_at: isoInstant.nullable(),
+    /** INT-05: fee options beside this total, which leaves them out. Only for `quote_fees` clients. */
+    fee_options: z.number().int().min(1).optional(),
   })
   .strict();
 export type EstimateSummary = z.infer<typeof EstimateSummary>;
@@ -1388,12 +1390,14 @@ export type EstimateList = z.infer<typeof EstimateList>;
  * Accept or decline: the version and its total as the homeowner saw them. The server refuses with
  * ESTIMATE_STALE unless it is the newest `sent` version with that total (D-PR1-12).
  */
-export const AcceptEstimateBody = z
-  .object({ version: z.number().int().min(1), total_paise: z.number().int().min(0) })
-  .strict();
+const answered = { version: z.number().int().min(1), total_paise: z.number().int().min(0) };
+/** INT-04: `fee_option_id` records the fee alternative chosen with the acceptance. */
+export const AcceptEstimateBody = z.object({ ...answered, fee_option_id: id.optional() }).strict();
 export type AcceptEstimateBody = z.infer<typeof AcceptEstimateBody>;
-export const DeclineEstimateBody = AcceptEstimateBody;
-export type DeclineEstimateBody = AcceptEstimateBody;
+export const DeclineEstimateBody = z
+  .object({ ...answered, reason: z.string().trim().min(1).max(300).optional() })
+  .strict();
+export type DeclineEstimateBody = z.infer<typeof DeclineEstimateBody>;
 
 /** Fill from design reads only the version the homeowner linked; there is nothing to choose (D-PR1-10). */
 export const FillFromDesignBody = z.object({}).strict();
@@ -1452,6 +1456,11 @@ export const Project = z
     waiting_count: z.number().int().min(0).optional(),
     /** Design-parity R-01: the linked home project's name, homeowner only ("Rao residence"). */
     home_project_name: z.string().max(80).nullable().optional(),
+    /** INT-06: on the answer to an acceptance, for clients that list `job_started`. */
+    job_started: z
+      .object({ milestones: z.number().int().min(0), chosen_option: id.optional() })
+      .strict()
+      .optional(),
   })
   .strict();
 export type Project = z.infer<typeof Project>;
@@ -1542,6 +1551,8 @@ export const ProjectActivityItem = z
     from_date: isoDate.nullable(),
     to_date: isoDate.nullable(),
     cancel_code: ProjectCancelCode.nullable(),
+    /** INT-06: the weekly update in words. Only for clients that list `job_weekly`. */
+    summary: z.string().max(120).optional(),
     created_at: isoInstant,
   })
   .strict();
@@ -1616,6 +1627,10 @@ export const ProjectEventCardPayload = z
     /** W4.01: the issue an issue card is about, and its title. */
     issue_id: id.optional(),
     issue_title: z.string().max(ISSUE_TITLE_MAX).optional(),
+    /** INT-06: the option accepted. Read from the job's history, only for `card_option` clients. */
+    fee_option_title: z.string().optional(),
+    /** INT-05: fee options beside this total, which leaves them out. Only for `quote_fees` clients. */
+    fee_options: z.number().int().min(1).optional(),
   })
   .strict();
 export type ProjectEventCardPayload = z.infer<typeof ProjectEventCardPayload>;
@@ -1629,18 +1644,20 @@ export const FORMER_PROFESSIONAL_NAME = 'Former member';
  */
 export function projectEventFallbackText(
   kind: ProjectEventKind,
-  names: { actor: string; title: string },
+  /** `jobWords`: UX-07, `mvx_project_words` is on, so the engagement is called a job. */
+  names: { actor: string; title: string; jobWords?: boolean; option?: string },
 ): string {
   const { actor, title } = names;
   const tail = 'Update Tatva to open it.';
+  const chosen = names.option ? `, ${names.option}` : '';
   const line = (() => {
     switch (kind) {
       case 'project_proposed':
-        return `${actor} started a project: ${title}.`;
+        return `${actor} started a ${names.jobWords ? 'job' : 'project'}: ${title}.`;
       case 'estimate_sent':
         return `${actor} sent an estimate for ${title}.`;
       case 'estimate_accepted':
-        return `${actor} accepted the estimate for ${title}.`;
+        return `${actor} accepted the estimate for ${title}${chosen}.`;
       case 'estimate_declined':
         return `${actor} declined the estimate for ${title}.`;
       case 'change_sent':

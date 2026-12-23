@@ -5,7 +5,7 @@ import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, radius, size, space } from '@/theme';
 import { IconButton } from '../IconButton';
 import { Text } from '../Text';
-import { AITagCorner } from './AITag';
+import { AITag } from './AITag';
 import { COPY, fmt } from './copy';
 import { clampAspect } from './masonry-layout';
 import { decodeThumbhashToDataUri } from './placeholder';
@@ -27,10 +27,11 @@ const COPY_MORE = 'More options';
 /**
  * IdeaTile (component 69.12, prompt 60.1, resolutions R1, R6, R12): one published portfolio
  * photograph at its own aspect clamped to 3:4 to 4:3, centre-cropped, the caption under the tile
- * in Plex 13 (room, then maker; with a `title`, 032, that title in the room's place), a save control at the top-end corner in a 44 target. The photo
+ * in Plex 13 (room, then maker; with a `title`, 032, that title in the room's place), with the one
+ * save control at the end of that caption in a 44 target. Nothing is drawn over the photo. The photo
  * stands on sunken ground at its final size, then the thumbhash blur, then the image: no layout
- * shift, no flat colour, no shimmer. A failed image shows "Tap to try again". `aiTag` draws the
- * AITag in the bottom-start corner and is always false until MB-8; AI images never use the feed.
+ * shift, no flat colour, no shimmer. A failed image shows "Tap to try again". `aiTag` puts the
+ * AITag first in the caption; Tatva AI images never use the feed.
  * Pure presentation: no network, no logging.
  */
 export function IdeaTile({
@@ -154,32 +155,21 @@ export function IdeaTile({
               onError={() => setFailed(true)}
             />
           )}
-          {aiTag ? <AITagCorner /> : null}
         </View>
-        <View style={styles.caption}>
+        <View style={[styles.caption, onSave ? styles.beside : null]} testID="idea-caption">
+          {aiTag ? <AITag /> : null}
           {/* Prototype 8 (05c): no words over the photograph; where it came from sits here. */}
           {sample || source ? (
-            // One quiet line, as in the prototype: "Licensed photograph · Sample".
-            <View style={styles.sample} pointerEvents="none" testID="idea-source-corner">
-              {source ? (
-                <Text variant="caption" tone="tertiary" numberOfLines={1}>
-                  {source}
-                </Text>
-              ) : null}
-              {source && sample ? (
-                <Text variant="caption" tone="tertiary" numberOfLines={1}>
-                  ·
-                </Text>
-              ) : null}
-              {sample ? (
-                <Text variant="caption" tone="tertiary" numberOfLines={1}>
-                  Sample
-                </Text>
-              ) : null}
+            // "Sample" leads so it is never the part cut; two lines hold both labels at normal text.
+            <View pointerEvents="none" testID="idea-source-corner">
+              <Text variant="caption" tone="tertiary" numberOfLines={2}>
+                {[sample ? 'Sample' : null, source].filter(Boolean).join(' · ')}
+              </Text>
             </View>
           ) : tag ? (
+            // Two lines, so "Made with Tatva AI" is whole at large text.
             <View style={styles.sample} pointerEvents="none">
-              <Text variant="caption" tone="tertiary" numberOfLines={1}>
+              <Text variant="caption" tone="tertiary" numberOfLines={2}>
                 {tag}
               </Text>
             </View>
@@ -207,10 +197,12 @@ export function IdeaTile({
         </View>
       </Pressable>
       {onSave ? (
-        <View style={styles.save} pointerEvents="box-none">
+        // Beside the caption, under the photo's edge; a sibling of the tile, so it is its own button.
+        <View style={[styles.save, { top: height }]} pointerEvents="box-none" testID="idea-save">
           <IconButton
             icon={saved ? 'saved' : 'save'}
-            variant="on-image"
+            iconSize={size.iconMd}
+            touch={space[48]}
             label={fmt.saveLabel(room, saved)}
             selected={saved}
             loading={saving}
@@ -242,6 +234,8 @@ const styles = StyleSheet.create({
     gap: space[4],
     backgroundColor: color.bgSunken,
   },
-  caption: { paddingTop: space[8], gap: space[2] },
-  save: { position: 'absolute', top: space[8], right: space[8] },
+  // The end padding keeps two captions apart across a thin gutter.
+  caption: { paddingTop: space[8], paddingRight: space[8], gap: space[2] },
+  beside: { paddingRight: space[48], minHeight: space[48] },
+  save: { position: 'absolute', right: 0 },
 });

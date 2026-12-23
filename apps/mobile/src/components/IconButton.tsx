@@ -24,6 +24,7 @@ export function IconButton({
   disabled = false,
   badge,
   badgeCap,
+  touch,
   ref,
 }: {
   icon: IconName;
@@ -37,6 +38,8 @@ export function IconButton({
   badge?: number;
   /** Above this the badge reads "{cap}+" (cart: 9, D-70-6). */
   badgeCap?: number;
+  /** A larger target for one place (48 dp on an Ideas tile). The icon keeps its size. */
+  touch?: number;
   ref?: Ref<View>;
 }) {
   const filled = variant === 'filled';
@@ -58,6 +61,7 @@ export function IconButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
+        touch ? { width: touch, height: touch } : null,
         variant === 'on-image' && styles.onImage,
         filled && styles.filled,
         variant === 'outline' && styles.outline,

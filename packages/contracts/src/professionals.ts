@@ -382,6 +382,22 @@ export type ProfileCompleteness = z.infer<typeof ProfileCompleteness>;
  */
 export const ClaimKind = z.enum(['coa', 'gstin', 'qualification', 'experience_years', 'award']);
 export type ClaimKind = z.infer<typeof ClaimKind>;
+
+/**
+ * Setting `verification.mandatory_claims` (HZ-03, D-MVX-04 not decided): the claims shown as required,
+ * for trades that need a registration and for every trade. While the row is absent the proposal stands.
+ */
+export const MandatoryClaimsSetting = z
+  .object({
+    registration_trades: z.array(ClaimKind).max(5),
+    all_trades: z.array(ClaimKind).max(5),
+  })
+  .strict();
+export type MandatoryClaimsSetting = z.infer<typeof MandatoryClaimsSetting>;
+export const MANDATORY_CLAIMS_PROPOSED: MandatoryClaimsSetting = {
+  registration_trades: ['coa'],
+  all_trades: [],
+};
 export const ClaimState = z.enum(['self_declared', 'submitted', 'verified', 'rejected']);
 export type ClaimState = z.infer<typeof ClaimState>;
 /** One value per professional for these kinds; qualifications and awards can be several. */
@@ -495,3 +511,20 @@ export function claimPublicLabel(kind: ClaimKind, value: string): string {
 /** The line under a verified claim: what was checked, by whom and when (P8, FR-6). */
 export const CLAIM_VERIFIED_PREFIX = 'Checked by Tatva staff on';
 export const CLAIM_SELF_DECLARED = 'Self-declared by the professional';
+
+/**
+ * HZ-03 part 3: the reasons staff pick for "Needs more" or "Reject", with the plain words the
+ * professional reads (FR-5). Staff may send another code; the phone then shows `other`.
+ */
+export const CLAIM_REASONS = {
+  document_unreadable: 'The document could not be read. Upload a clearer copy.',
+  number_mismatch: 'The number does not match the document.',
+  name_mismatch: 'The name on the document does not match your profile.',
+  not_in_register: 'Tatva could not find this number in the official register.',
+  expired: 'The document has expired. Upload a current one.',
+  evidence_missing: 'Tatva needs a document that shows this. Upload one in Verification.',
+  other: 'Tatva could not confirm this. Check the details and send it again.',
+} as const;
+export type ClaimReasonCode = keyof typeof CLAIM_REASONS;
+export const claimReasonText = (code: string | null): string =>
+  (code && (CLAIM_REASONS as Record<string, string>)[code]) || CLAIM_REASONS.other;

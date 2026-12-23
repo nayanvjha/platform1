@@ -174,27 +174,33 @@ export function PreferencesScreen() {
     body = (
       <>
         <PushStatusRow status={status} onTurnOn={() => offerPushPrompt(side, 'a19')} />
-        <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
-          {A19.youChoose}
-        </Text>
-        <ChoiceRow
-          side={side}
-          enabled={messages?.enabled ?? true}
-          onChange={(v) => void change(v)}
-          saving={saving}
-          saved={saved}
-          error={error}
-          disabled={disabled}
-        />
-        <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
-          {A19.alwaysOn}
-        </Text>
-        {alwaysOnLabels(roles).map((l) => (
-          <AlwaysOnRow key={l} label={l} onPress={() => toast(A19.lockedToast)} />
-        ))}
-        <Text variant="small" tone="secondary">
-          {A19.lockedReason(side)}
-        </Text>
+        <View style={styles.section}>
+          <Text variant="title2" accessibilityRole="header">
+            {A19.youChoose}
+          </Text>
+          <ChoiceRow
+            side={side}
+            enabled={messages?.enabled ?? true}
+            onChange={(v) => void change(v)}
+            saving={saving}
+            saved={saved}
+            error={error}
+            disabled={disabled}
+          />
+        </View>
+        <View style={styles.section}>
+          <Text variant="title2" accessibilityRole="header">
+            {A19.alwaysOn}
+          </Text>
+          <View style={styles.rows}>
+            {alwaysOnLabels(roles).map((l) => (
+              <AlwaysOnRow key={l} label={l} onPress={() => toast(A19.lockedToast)} />
+            ))}
+          </View>
+          <Text variant="small" tone="tertiary">
+            {A19.lockedReason(side)}
+          </Text>
+        </View>
         <EmailSection
           prefs={prefs}
           blocked={me?.status === 'suspended' || offline}
@@ -211,7 +217,7 @@ export function PreferencesScreen() {
           saving={smsSaving}
           onToggle={(g, v) => void changeChannel('sms', g, v)}
         />
-        <Text variant="small" tone="secondary" style={styles.closing}>
+        <Text variant="small" tone="tertiary">
           {A19.closing}
         </Text>
       </>
@@ -231,6 +237,7 @@ export function PreferencesScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.bgPage },
   scroll: { flexGrow: 1, paddingHorizontal: size.gutter, paddingVertical: space[16] },
-  column: { gap: space[12] },
-  closing: { marginTop: space[16] },
+  column: { gap: space[32] },
+  section: { gap: space[12] },
+  rows: { borderBottomWidth: size.hairline, borderColor: color.borderSubtle },
 });

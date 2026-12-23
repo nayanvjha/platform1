@@ -142,14 +142,32 @@ describe('the phone copies of canvases and boards', () => {
 
   it('are counted before they go, when they hold changes Tatva has not received', async () => {
     setCacheScope(baseMe.id);
-    expect(await countUnsentWork()).toEqual({ canvases: 0, photos: 0, messages: 0, visits: 0 });
+    expect(await countUnsentWork()).toEqual({
+      canvases: 0,
+      photos: 0,
+      messages: 0,
+      visits: 0,
+      quotes: 0,
+    });
     keep(); // a canvas that is saved, and a board that is not
     mockFiles.set('document/tatva-canvas-broken.json', 'not json');
     mockFiles.set('document/tatva-canvasupload-1.json', '[{},{}]');
-    expect(await countUnsentWork()).toEqual({ canvases: 1, photos: 2, messages: 1, visits: 1 });
+    expect(await countUnsentWork()).toEqual({
+      canvases: 1,
+      photos: 2,
+      messages: 1,
+      visits: 1,
+      quotes: 0,
+    });
     const op = { op: 'delete' as const, id: '00000000-0000-4000-8000-000000000001' };
     writeKeptDoc('d1', { version: 1, elements: [], pending: [op] });
-    expect(await countUnsentWork()).toEqual({ canvases: 2, photos: 2, messages: 1, visits: 1 });
+    expect(await countUnsentWork()).toEqual({
+      canvases: 2,
+      photos: 2,
+      messages: 1,
+      visits: 1,
+      quotes: 0,
+    });
   });
 
   it('an unsent message is never shown to another account on the same phone', async () => {
@@ -182,7 +200,13 @@ describe('the phone copies of canvases and boards', () => {
 
   it('a message kept by an earlier build, without an account, is never shown and is removed', async () => {
     mockFiles.set('document/draft-enquiry-kavya.txt', 'From before');
-    expect(await countUnsentWork()).toEqual({ canvases: 0, photos: 0, messages: 0, visits: 0 });
+    expect(await countUnsentWork()).toEqual({
+      canvases: 0,
+      photos: 0,
+      messages: 0,
+      visits: 0,
+      quotes: 0,
+    });
     setCacheScope(baseMe.id);
     expect(await drafts.read('enquiry-kavya')).toBeNull();
     expect(mockFiles.has('document/draft-enquiry-kavya.txt')).toBe(false);

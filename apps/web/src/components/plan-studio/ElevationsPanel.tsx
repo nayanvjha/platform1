@@ -1,7 +1,8 @@
 'use client';
 
 import type { PlanScene } from '@tatva/contracts';
-import { elevationOf, elevationSvg, elevationWallIds } from '@tatva/design';
+import { elevationOf, elevationSvg, elevationWallIds, isUnscaled } from '@tatva/design';
+import { useScaleGateOn } from './furniture-flag';
 import { useMemo, useState } from 'react';
 import type { PlanCommand } from '@tatva/design';
 import { PanelTool } from './PanelTool';
@@ -30,6 +31,7 @@ export function ElevationsPanel({
     () => (room && wall ? elevationOf(plan, room.id, wall) : null),
     [plan, room, wall],
   );
+  const unscaled = useScaleGateOn() && isUnscaled(plan, room?.level_id);
   if (!room) return <p className={styles.muted}>Draw a room to see its wall elevations.</p>;
   return (
     <div className={styles.panel} data-testid="elevations">
@@ -65,7 +67,7 @@ export function ElevationsPanel({
           {/* A data URL drawn here from the scene; next/image cannot load it. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(elevationSvg(drawing))}`}
+            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(elevationSvg(drawing, { unscaled }))}`}
             alt={`Elevation of ${drawing.room_name}, wall ${walls.indexOf(drawing.wall_id) + 1}, seen from the room: ${drawing.width_mm} mm wide, ${drawing.height_mm} mm high, ${drawing.openings.length} openings`}
             style={{ width: '100%', height: 'auto' }}
             data-testid="elev-drawing"

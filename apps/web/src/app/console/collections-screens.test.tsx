@@ -180,6 +180,8 @@ describe('Collections screens in each state', () => {
     };
     adminGet.mockReturnValueOnce(ok(queue));
     const html = renderToStaticMarkup(await TaggingPage());
+    // The confirm dialog must not sit inside a paragraph: that breaks the page's first draw.
+    expect(html).not.toMatch(/<p[^>]*>(?:(?!<\/p>).)*<dialog/);
     expect(html).toContain('Suggestions not set up yet.');
     expect(html).toContain('Suggestion for countertop: Quartz');
     expect(html).toContain('Confirm countertop');

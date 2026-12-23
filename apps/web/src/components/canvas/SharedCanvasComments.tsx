@@ -3,6 +3,7 @@
 import { CanvasThread } from '@tatva/contracts';
 import { useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
+import { COMMENT_MAX, LettersLeft } from './LettersLeft';
 import styles from '@/components/sharing/design-share.module.css';
 
 /** Runs an async handler from a JSX event attribute without returning its promise. */
@@ -61,9 +62,10 @@ export function SharedCanvasComments({
         <textarea
           id="shared-comment"
           value={draft}
-          maxLength={2000}
+          maxLength={COMMENT_MAX}
           onChange={(e) => setDraft(e.target.value)}
         />
+        <LettersLeft text={draft} />
         <button type="submit" disabled={!draft.trim()}>
           Post
         </button>

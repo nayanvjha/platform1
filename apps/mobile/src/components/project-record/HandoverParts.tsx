@@ -295,6 +295,7 @@ export function PackPanel({
           </Text>
           <Button
             label={HANDOVER.packOpen}
+            variant="secondary"
             icon="download"
             loading={busy === 'open'}
             loadingLabel={HANDOVER.packOpening}
@@ -339,11 +340,9 @@ export function PackPanel({
 const styles = StyleSheet.create({
   line: {
     gap: space[4],
-    padding: space[16],
-    borderRadius: radius.card,
-    borderWidth: size.hairline,
-    borderColor: color.borderSubtle,
-    backgroundColor: color.surfaceCard,
+    paddingVertical: space[12],
+    borderTopWidth: size.hairline,
+    borderTopColor: color.borderSubtle,
   },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], marginVertical: space[4] },
   link: { minHeight: size.target, justifyContent: 'center', alignSelf: 'flex-start' },
@@ -351,11 +350,9 @@ const styles = StyleSheet.create({
   sheet: { gap: space[16] },
   pack: {
     gap: space[8],
-    padding: space[16],
-    borderRadius: radius.card,
-    borderWidth: size.hairline,
-    borderColor: color.borderSubtle,
-    backgroundColor: color.surfaceCard,
+    paddingTop: space[16],
+    borderTopWidth: size.hairline,
+    borderTopColor: color.borderSubtle,
   },
   packState: { gap: space[4], marginTop: space[8] },
   track: {
