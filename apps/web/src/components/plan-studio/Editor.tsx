@@ -963,7 +963,7 @@ export function Editor({
     );
     if (msg)
       announcer.say(act === 'undo' ? `Undone: ${msg}` : act === 'redo' ? `Redone: ${msg}` : msg);
-  }, [plan, analysis, units, announcer]);
+  }, [plan, analysis, units, announcer, spatial.scaleGate]);
 
   /** The accessible name of a canvas element, for keyboard focus (DS-030). */
   const describeItem = useCallback(
@@ -990,7 +990,7 @@ export function Editor({
         );
       return it.kind;
     },
-    [plan, analysis, units],
+    [plan, analysis, units, spatial.scaleGate],
   );
 
   // Autosave through BF-073's save queue (one save in flight, the latest queued behind it).

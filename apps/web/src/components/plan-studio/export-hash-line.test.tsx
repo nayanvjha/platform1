@@ -70,10 +70,16 @@ describe('export match line (PS-04)', () => {
   it('switch on: IFC and DXF carry the hash and say they match the plan on screen', async () => {
     const hash = await sceneGeometryHash(plan);
     render(true);
-    await act(async () => button('IFC4 model')!.click());
+    await act(async () => {
+      button('IFC4 model')!.click();
+      await Promise.resolve();
+    });
     await waitFor(() => expect(line()).toContain(EXPORT_LINE_COPY.match(lineDate())));
     expect(downloads[0]!.data as string).toContain(`Tatva geometry_hash ${hash}`);
-    await act(async () => button('DXF')!.click());
+    await act(async () => {
+      button('DXF')!.click();
+      await Promise.resolve();
+    });
     await waitFor(() => expect(downloads).toHaveLength(2));
     await waitFor(() => expect(line()).toContain('DXF downloaded'));
     expect(line()).toContain(EXPORT_LINE_COPY.match(lineDate()));
@@ -82,8 +88,14 @@ describe('export match line (PS-04)', () => {
 
   it('switch off: no hash in the files and no match line', async () => {
     render(false);
-    await act(async () => button('IFC4 model')!.click());
-    await act(async () => button('DXF')!.click());
+    await act(async () => {
+      button('IFC4 model')!.click();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      button('DXF')!.click();
+      await Promise.resolve();
+    });
     expect(downloads).toHaveLength(2);
     expect(line()).not.toContain('Matches the plan');
     for (const d of downloads) expect(d.data as string).not.toContain('geometry_hash');

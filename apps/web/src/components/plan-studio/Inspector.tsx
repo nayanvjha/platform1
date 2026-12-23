@@ -10,6 +10,7 @@ import {
 import {
   simpleFinishes,
   type PlanAnalysis,
+  isUnscaled,
   isUnscaledEstimate,
   levelUnderlay,
   type PlanCommand,

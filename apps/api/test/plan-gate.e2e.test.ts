@@ -7,7 +7,6 @@ import {
   PlanReviewSummary,
   SiteVisitDetail,
   SiteVisitSummary,
-  type PlanScene,
 } from '@tatva/contracts';
 import { DESIGN_APPROVAL_WORDING_VERSION } from '@tatva/core';
 import { applyPlanCommand, createBlankPlan } from '@tatva/design';
@@ -60,7 +59,7 @@ async function withError<T>(planId: string, version: number, run: () => Promise<
        WHERE plan_id = ${planId} AND version = ${version}`;
     await h.db.sql`ALTER TABLE home_plan_versions ENABLE TRIGGER home_plan_versions_frozen_trg`;
   };
-  await put(broken as PlanScene);
+  await put(broken);
   try {
     return await run();
   } finally {

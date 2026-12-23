@@ -18,7 +18,9 @@ const NOW = '2026-12-19T00:00:00Z';
 function glbJson(glb: Uint8Array): { asset: { extras?: Record<string, unknown> } } {
   const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
   const len = dv.getUint32(12, true);
-  return JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + len)));
+  return JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + len))) as {
+    asset: { extras?: Record<string, unknown> };
+  };
 }
 
 describe('geometry_hash in the exports (PS-04 part 6)', () => {
