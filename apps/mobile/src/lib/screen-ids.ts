@@ -94,6 +94,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'canvases/templates': 'B-04',
   'boards/new': 'B-03',
   'boards/shared/[id]': 'B-06',
+  // The MB-01 address of a moodboard: it sends on to `canvases/[id]`.
+  'canvas/[id]': null,
   'canvas/search': 'C-03',
   // G-17: a canvas document by id draws the same canvas screen as boards/[id]/canvas.
   'canvases/[id]': 'B-04',
@@ -241,7 +243,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // Scenario 2 W4.02: structured handover, both seats.
   'record/[id]/handover': 'PR-06',
   'pro/quotes/details': null,
-  'pro/quotes/index': null,
+  'pro/quotes': null,
   'pro/quotes/rates': null,
   'pro/records': 'PR-13',
   record: 'PR-14',
