@@ -1,5 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import type { IconName } from '@tatva/icons/native';
+import type { ScrollView } from 'react-native';
+import { useTabTop } from '@/lib/tab-top';
 import { FloatingTabBar, TabIcon, tabBarHeight } from './TabBar';
 
 function setup(index = 0) {
@@ -52,10 +54,18 @@ describe('bottom tab bar (05c)', () => {
   });
 
   it('re-pressing the current tab emits tabPress without navigating (scroll to top)', () => {
+    const { result } = renderHook(() => useTabTop('index'));
+    const { result: other } = renderHook(() => useTabTop('home'));
+    const scrollTo = jest.fn();
+    const stay = jest.fn();
+    result.current.current = { scrollTo } as unknown as ScrollView;
+    other.current.current = { scrollTo: stay } as unknown as ScrollView;
     const { emit, navigate } = setup(1);
     fireEvent.press(screen.getByRole('tab', { name: 'Discover' }));
     expect(emit).toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 0 }));
+    expect(stay).not.toHaveBeenCalled();
   });
 
   it('sits above the home indicator and keeps a floor on phones without one', () => {

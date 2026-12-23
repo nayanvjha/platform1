@@ -12,6 +12,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import type { EdgeInsets } from 'react-native-safe-area-context';
+import { tabPressedAgain } from '@/lib/tab-top';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, FONT, motion, radius, size, space, TAB_LABEL_MAX_SCALE, typography } from '@/theme';
 import { Badge } from './Display';
@@ -155,7 +156,9 @@ export function FloatingTabBar({ state, descriptors, navigation, insets }: BarPr
               target: route.key,
               canPreventDefault: true,
             });
-            if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+            if (event.defaultPrevented) return;
+            if (focused) tabPressedAgain(route.name);
+            else navigation.navigate(route.name, route.params);
           };
           const onLongPress = () => navigation.emit({ type: 'tabLongPress', target: route.key });
           return (

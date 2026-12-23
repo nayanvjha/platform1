@@ -2,6 +2,7 @@ import type { BoardInvitations, SharedWithMe } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useAuth } from '@/lib/auth';
 import { boardsApi } from '@/lib/boards';
 import { featureOn, useFeatures } from '@/lib/features';
 import { space } from '@/theme';
@@ -22,6 +23,9 @@ export const SHARED = {
   sharedWithYou: 'Shared with you',
   from: (owner: string, role: string) => `From ${owner}. You ${role.toLowerCase()}.`,
   accept: 'Accept',
+  decline: 'Decline',
+  declined: (name: string) => `You declined ${name}.`,
+  answerFailed: "Couldn't send your answer. Try again.",
   accepted: (name: string) => `You joined ${name}.`,
   none: 'No invitations or shared boards yet. When family invites you to a board, it shows here.',
   failed: "Couldn't load your shared boards.",
@@ -34,12 +38,14 @@ export const SHARED = {
 } as const;
 
 /**
- * PT-05 (`mvx_board_collab`): the invited member's screen. Invitations waiting with Accept, then
+ * PT-05 (`mvx_board_collab`): the invited member's screen. Invitations waiting with Accept and Decline, then
  * the boards shared with them (owner, their role in words, item count). TODO(UX-03): states kit.
  */
 export function BoardInvitationsScreen() {
   const offline = useOffline();
   const toast = useToast();
+  const { state } = useAuth();
+  const me = state.kind === 'signed_in' ? state.me.id : null;
   const [tick, setTick] = useState(0);
   const [data, setData] = useState<{ inv: BoardInvitations; shared: SharedWithMe } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -62,14 +68,16 @@ export function BoardInvitationsScreen() {
     };
   }, [tick]);
 
-  async function accept(boardId: string, name: string) {
+  async function answer(boardId: string, name: string, yes: boolean) {
+    if (!yes && !me) return;
     setBusy(boardId);
     try {
-      await boardsApi.acceptInvitation(boardId);
-      toast(SHARED.accepted(name));
+      if (yes) await boardsApi.acceptInvitation(boardId);
+      else await boardsApi.leaveBoard(boardId, me!);
+      toast(yes ? SHARED.accepted(name) : SHARED.declined(name));
       setTick((t) => t + 1);
     } catch {
-      toast(SHARED.failed);
+      toast(SHARED.answerFailed);
     } finally {
       setBusy(null);
     }
@@ -99,22 +107,33 @@ export function BoardInvitationsScreen() {
                   {SHARED.invitations}
                 </Text>
                 {data.inv.data.map((i) => (
-                  <ListRow
-                    key={i.board_id}
-                    title={i.board_name}
-                    supporting={SHARED.from(i.owner_name, PEOPLE.role[i.role])}
-                    trailing={
+                  <View key={i.board_id}>
+                    <ListRow
+                      title={i.board_name}
+                      supporting={SHARED.from(i.owner_name, PEOPLE.role[i.role])}
+                      testID={`board-invitation-${i.board_id}`}
+                    />
+                    <View style={styles.answers}>
                       <Button
                         label={SHARED.accept}
+                        accessibilityLabel={`${SHARED.accept} ${i.board_name}`}
                         size="sm"
                         fullWidth={false}
                         loading={busy === i.board_id}
                         disabled={offline}
-                        onPress={() => void accept(i.board_id, i.board_name)}
+                        onPress={() => void answer(i.board_id, i.board_name, true)}
                       />
-                    }
-                    testID={`board-invitation-${i.board_id}`}
-                  />
+                      <Button
+                        label={SHARED.decline}
+                        accessibilityLabel={`${SHARED.decline} ${i.board_name}`}
+                        variant="tertiary"
+                        size="sm"
+                        fullWidth={false}
+                        disabled={offline || busy === i.board_id}
+                        onPress={() => void answer(i.board_id, i.board_name, false)}
+                      />
+                    </View>
+                  </View>
                 ))}
               </View>
             ) : null}
@@ -178,4 +197,5 @@ export function SharedBoardsEntry() {
 const styles = StyleSheet.create({
   body: { gap: space[16] },
   section: { gap: space[8] },
+  answers: { flexDirection: 'row', gap: space[8] },
 });

@@ -4,6 +4,7 @@ import {
   BoardInvitations,
   BoardList,
   BoardMembers,
+  Me,
   SharedWithMe,
   type BoardCard,
 } from '@tatva/contracts';
@@ -15,13 +16,15 @@ import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import { ROLE_WORDS } from '@/lib/board-collab';
 import cards from './projects.module.css';
+import extra from './board-collab.module.css';
 import styles from './spine.module.css';
 
 type Data = { mine: BoardCard[]; inv: BoardInvitations['data']; shared: SharedWithMe['data'] };
 
 /**
  * PT-05 (`mvx_board_collab`): `/boards` on the web. My boards, the invitations waiting with
- * Accept, and the boards shared with me. Opening a board goes to `/boards/{id}`. TODO(UX-03).
+ * Accept or Decline, and the boards shared with me. Opening a board goes to `/boards/{id}`.
+ * TODO(UX-03).
  */
 export function BoardsHome({ embedded = false }: { embedded?: boolean } = {}) {
   const [data, setData] = useState<Data | null>(null);
@@ -51,6 +54,17 @@ export function BoardsHome({ embedded = false }: { embedded?: boolean } = {}) {
       active = false;
     };
   }, [tick]);
+
+  async function decline(boardId: string, name: string) {
+    setBusy(boardId);
+    const who = await memberFetch('/me', Me);
+    const r = who.ok
+      ? await memberFetch(`/boards/${boardId}/members/${who.data.id}`, null, { method: 'DELETE' })
+      : who;
+    setBusy(null);
+    setSaid(r.ok ? `You declined ${name}.` : "Couldn't decline the invitation. Try again.");
+    if (r.ok) load();
+  }
 
   async function accept(boardId: string, name: string) {
     setBusy(boardId);
@@ -94,14 +108,26 @@ export function BoardsHome({ embedded = false }: { embedded?: boolean } = {}) {
                         From {i.owner_name}. You {ROLE_WORDS[i.role].toLowerCase()}.
                       </span>
                     </span>
-                    <button
-                      type="button"
-                      className={buttonClass('primary')}
-                      disabled={busy === i.board_id}
-                      onClick={() => void accept(i.board_id, i.board_name)}
-                    >
-                      Accept
-                    </button>
+                    <span className={extra.row}>
+                      <button
+                        type="button"
+                        className={buttonClass('primary')}
+                        aria-label={`Accept ${i.board_name}`}
+                        disabled={busy === i.board_id}
+                        onClick={() => void accept(i.board_id, i.board_name)}
+                      >
+                        Accept
+                      </button>
+                      <button
+                        type="button"
+                        className={buttonClass('tertiary')}
+                        aria-label={`Decline ${i.board_name}`}
+                        disabled={busy === i.board_id}
+                        onClick={() => void decline(i.board_id, i.board_name)}
+                      >
+                        Decline
+                      </button>
+                    </span>
                   </li>
                 ))}
               </ul>

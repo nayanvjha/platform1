@@ -57,7 +57,7 @@ export function CommunityScreen() {
   );
   if (segment === 'professionals') return <DiscoverView title={COMMUNITY.title} header={tabs} />;
   return (
-    <Screen title={COMMUNITY.title} appBar={rootBar}>
+    <Screen tab="community" title={COMMUNITY.title} appBar={rootBar}>
       {tabs}
       {segment === 'homes' ? (
         <HomesList />

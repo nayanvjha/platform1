@@ -8,7 +8,8 @@ import type { BoardActivity, BoardMemberRole, BoardPrivacy } from '@tatva/contra
 export const ROLE_WORDS: Record<BoardMemberRole | 'owner', string> = {
   owner: 'Owner',
   editor: 'Can edit',
-  commenter: 'Can comment',
+  // Read only until boards have comments, so it says what it does today.
+  commenter: 'Can view',
   viewer: 'Can view',
 };
 
@@ -25,17 +26,11 @@ export const PRIVACY_WORDS: Record<BoardPrivacy, { label: string; hint: string }
 export const roleLine = (owner: string, role: BoardMemberRole | 'owner'): string =>
   role === 'owner'
     ? 'This is your board.'
-    : `${owner}'s board. ${
-        role === 'editor'
-          ? 'You can add notes.'
-          : role === 'commenter'
-            ? 'You can look and comment.'
-            : 'You can view this board.'
-      }`;
+    : `${owner}'s board. ${role === 'editor' ? 'You can add notes.' : 'You can view this board.'}`;
 
 const ROLE_VERB: Record<BoardMemberRole, string> = {
   editor: 'can edit',
-  commenter: 'can comment',
+  commenter: 'can view',
   viewer: 'can view',
 };
 

@@ -1,6 +1,7 @@
 import type { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { tabPressedAgain } from '@/lib/tab-top';
 import { color, radius, size, space } from '@/theme';
 import { AccountButton } from '../AccountAvatar';
 import { isTabHidden, TabLabel } from '../TabBar';
@@ -59,8 +60,9 @@ export function NavRail({
                   target: route.key,
                   canPreventDefault: true,
                 });
-                if (!focused && !event.defaultPrevented)
-                  navigation.navigate(route.name, route.params);
+                if (event.defaultPrevented) return;
+                if (focused) tabPressedAgain(route.name);
+                else navigation.navigate(route.name, route.params);
               }}
               style={({ pressed }) => [
                 styles.item,
