@@ -388,7 +388,7 @@ describe('Job started (INT-06 FR-3)', () => {
     expect(screen.getByText('₹5,000 is not in any stage yet.')).toBeTruthy();
     expect(screen.getByText('1 of 4')).toBeTruthy();
     fireEvent.press(screen.getByTestId('start-invite_family'));
-    expect(router.push).toHaveBeenCalledWith(`/home-projects/${HOME}?view=files`);
+    expect(router.push).toHaveBeenCalledWith(`/home-projects/${HOME}?view=people`);
     fireEvent.press(screen.getByTestId('start-set_reminders'));
     await flush();
     expect(mockPermission).toHaveBeenCalledTimes(1);

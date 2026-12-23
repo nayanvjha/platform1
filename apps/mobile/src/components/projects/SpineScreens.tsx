@@ -349,7 +349,14 @@ export function SpineProjectsScreen({
 }
 
 /** HP-02: one project, its assets by kind, and the People section (replacing the older people view). */
-export function SpineProjectScreen({ id }: { id: string }) {
+export function SpineProjectScreen({
+  id,
+  peopleFirst = false,
+}: {
+  id: string;
+  /** Opened to invite someone: the people come before the files, not under all of them. */
+  peopleFirst?: boolean;
+}) {
   const features = useFeatureSnapshot();
   const token = useToken();
   const [head, setHead] = useState<Load<SpineProject>>({ kind: 'loading' });
@@ -463,9 +470,70 @@ export function SpineProjectScreen({ id }: { id: string }) {
     (
       ['smc_journey', 'canvas_phone', 'smc_phone_boards', 'board_brief', 'plan_generation'] as const
     ).every((k) => featureOn(features, k));
+  const peopleSection = (
+    <View style={styles.section} testID="people">
+      <Text variant="title2" accessibilityRole="header">
+        {SPINE_COPY.people}
+      </Text>
+      <ListRow title={people?.owner_first_name ?? ROLE_LABEL.owner} value={ROLE_LABEL.owner} />
+      {(people?.data ?? []).map((m) => (
+        <View key={m.id}>
+          <ListRow
+            title={
+              m.first_name ??
+              (m.phone_last4 ? SPINE_COPY.numberEnding(m.phone_last4) : SPINE_COPY.invitedNotJoined)
+            }
+            supporting={m.status === 'invited' ? SPINE_COPY.invitedNotJoined : undefined}
+            value={ROLE_LABEL[m.role]}
+          />
+          {p.role === 'owner' ? (
+            <View style={styles.personAction}>
+              <Button
+                label={m.status === 'invited' ? SPINE_COPY.inviteCancel : SPINE_COPY.remove}
+                accessibilityLabel={
+                  m.status === 'invited' ? undefined : SPINE_COPY.removeA11y(m.first_name ?? '')
+                }
+                variant="tertiary"
+                size="md"
+                fullWidth={false}
+                onPress={() =>
+                  m.status === 'invited'
+                    ? takeOff(m.id)
+                    : setRemoving({ id: m.id, name: m.first_name ?? SPINE_COPY.people })
+                }
+              />
+            </View>
+          ) : null}
+        </View>
+      ))}
+      {offError ? (
+        <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
+          {offError}
+        </Text>
+      ) : null}
+      <Dialog
+        visible={removing !== null}
+        title={SPINE_COPY.removeTitle(removing?.name ?? '')}
+        body={SPINE_COPY.removeBody}
+        confirmLabel={SPINE_COPY.remove}
+        destructive
+        submitting={takingOff}
+        submittingLabel={SPINE_COPY.removing}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => removing && takeOff(removing.id)}
+      />
+      {p.role === 'owner' && people ? (
+        <InvitePerson projectId={id} onInvited={() => setTick((n) => n + 1)} />
+      ) : null}
+      {people?.viewer_member_id ? (
+        <Button label={SPINE_COPY.leave} variant="secondary" onPress={leave} />
+      ) : null}
+    </View>
+  );
   return (
     <PushedScreen title={p.name}>
       <ProjectCover id={id} hasCover={p.cover_file_id !== null} token={token} />
+      {peopleFirst ? peopleSection : null}
       {featureOn(features, 'smc_journey') ? (
         <JourneyCard
           id={id}
@@ -485,66 +553,7 @@ export function SpineProjectScreen({ id }: { id: string }) {
       ) : (
         <AssetRows assets={assets} toPlan={toPlan} />
       )}
-      <View style={styles.section} testID="people">
-        <Text variant="title2" accessibilityRole="header">
-          {SPINE_COPY.people}
-        </Text>
-        <ListRow title={people?.owner_first_name ?? ROLE_LABEL.owner} value={ROLE_LABEL.owner} />
-        {(people?.data ?? []).map((m) => (
-          <View key={m.id}>
-            <ListRow
-              title={
-                m.first_name ??
-                (m.phone_last4
-                  ? SPINE_COPY.numberEnding(m.phone_last4)
-                  : SPINE_COPY.invitedNotJoined)
-              }
-              supporting={m.status === 'invited' ? SPINE_COPY.invitedNotJoined : undefined}
-              value={ROLE_LABEL[m.role]}
-            />
-            {p.role === 'owner' ? (
-              <View style={styles.personAction}>
-                <Button
-                  label={m.status === 'invited' ? SPINE_COPY.inviteCancel : SPINE_COPY.remove}
-                  accessibilityLabel={
-                    m.status === 'invited' ? undefined : SPINE_COPY.removeA11y(m.first_name ?? '')
-                  }
-                  variant="tertiary"
-                  size="md"
-                  fullWidth={false}
-                  onPress={() =>
-                    m.status === 'invited'
-                      ? takeOff(m.id)
-                      : setRemoving({ id: m.id, name: m.first_name ?? SPINE_COPY.people })
-                  }
-                />
-              </View>
-            ) : null}
-          </View>
-        ))}
-        {offError ? (
-          <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
-            {offError}
-          </Text>
-        ) : null}
-        <Dialog
-          visible={removing !== null}
-          title={SPINE_COPY.removeTitle(removing?.name ?? '')}
-          body={SPINE_COPY.removeBody}
-          confirmLabel={SPINE_COPY.remove}
-          destructive
-          submitting={takingOff}
-          submittingLabel={SPINE_COPY.removing}
-          onCancel={() => setRemoving(null)}
-          onConfirm={() => removing && takeOff(removing.id)}
-        />
-        {p.role === 'owner' && people ? (
-          <InvitePerson projectId={id} onInvited={() => setTick((n) => n + 1)} />
-        ) : null}
-        {people?.viewer_member_id ? (
-          <Button label={SPINE_COPY.leave} variant="secondary" onPress={leave} />
-        ) : null}
-      </View>
+      {peopleFirst ? null : peopleSection}
     </PushedScreen>
   );
 }

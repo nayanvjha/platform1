@@ -195,7 +195,7 @@ function Checklist({
       case 'site_visit_note':
         return home ? setNote('') : setSheet('link');
       case 'invite_family':
-        return home ? router.push(projectHref(home, { view: 'files' })) : setSheet('link');
+        return home ? router.push(projectHref(home, { view: 'people' })) : setSheet('link');
       case 'set_reminders':
         return void run(
           async () => {

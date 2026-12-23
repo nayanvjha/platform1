@@ -247,6 +247,15 @@ describe('HP-02 a project', () => {
     expect(screen.queryByText(/Open in Studio|Send to Canvas|Animate/)).toBeNull();
   });
 
+  it('opened to invite someone, the people come before the saved items', async () => {
+    routes();
+    wrap(<SpineProjectScreen id={PID} peopleFirst />);
+    await flush();
+    const seen = JSON.stringify(screen.toJSON());
+    expect(seen.indexOf('Ravi')).toBeGreaterThan(0);
+    expect(seen.indexOf('Ravi')).toBeLessThan(seen.indexOf('Sage L-shaped kitchen'));
+  });
+
   it('coming back to it reads the saved items again', async () => {
     routes();
     wrap(<SpineProjectScreen id={PID} />);

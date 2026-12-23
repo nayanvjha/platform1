@@ -381,7 +381,7 @@ function LinkProject({
             <option value="">{J.linkChoose}</option>
             {items.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name}
+                {`${p.name} (${J.linkOption(p.plan_count, dayText(p.updated_at))})`}
               </option>
             ))}
             <option value="new">{J.linkNew}</option>
