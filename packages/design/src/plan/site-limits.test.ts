@@ -5,7 +5,14 @@ import { generatePlansV2 } from './generate-v2';
 import { isHardSiteFinding } from './hard-checks';
 import { DEFAULT_BRIEF } from './language';
 import { provenance } from './model';
-import { buildableEnvelope, nationalRuleSet, rectSite, resolveSiteRules, siteArea } from './site';
+import {
+  buildableEnvelope,
+  makeSite,
+  nationalRuleSet,
+  rectSite,
+  resolveSiteRules,
+  siteArea,
+} from './site';
 import { allowedFootprint, openSpaceOf } from './site-limits';
 import { siteFindings } from './site-checks';
 import { NATIONAL_MBBL_2016_ROWS } from './site-rules';
@@ -116,6 +123,29 @@ describe('allowedFootprint (BF-042)', () => {
     const fp = allowedFootprint(site, null, 1);
     expect(fp.limiting).toBe('envelope');
     expect(fp.not_checked).toEqual(['coverage', 'far']);
+  });
+});
+
+describe('an L-shaped plot with no setback on one side', () => {
+  const corners = [
+    [0, 0],
+    [15_000, 0],
+    [15_000, 11_000],
+    [9_000, 11_000],
+    [9_000, 18_000],
+    [0, 18_000],
+  ].map(([x_mm, y_mm]) => ({ x_mm: x_mm!, y_mm: y_mm! }));
+  it('has a buildable area that reaches that side', () => {
+    const site: PlanSite = {
+      ...makeSite(corners, 'user'),
+      road_edges: [road(0)],
+      entrance_edge: 0,
+      rule_set: nationalRuleSet({ front: 3_000, rear: 0, side: 1_000 }),
+    };
+    const env = buildableEnvelope(site);
+    if (!env.ok) throw new Error(env.reason);
+    expect(Math.max(...env.polygon.map((p) => p.y))).toBe(18_000);
+    expect(Math.min(...env.polygon.map((p) => p.y))).toBe(3_000);
   });
 });
 

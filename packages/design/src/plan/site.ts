@@ -720,7 +720,8 @@ export function buildableEnvelope(site: PlanSite, rules?: ResolvedSiteRules): Si
     if (poly.length < 3 || ringArea(poly) <= 0) return collapsed();
     const valid =
       isSimpleRing(xy) &&
-      poly.every((p) => pointInPolygon(p, pts)) &&
+      // A side with no setback leaves corners on the plot's own boundary.
+      poly.every((p) => insideWithSlack(p, pts, 1)) &&
       poly.every((p) =>
         edges.every(
           (e, j) => segDistance(p, pts[j]!, pts[(j + 1) % pts.length]!) >= e.setback_mm - 1,
