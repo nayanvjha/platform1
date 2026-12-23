@@ -18,6 +18,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
 import { planAccess } from './plan-access';
+import { PlanGateService } from './plan-gate.service';
 
 /**
  * Scenario 2 W1.09: formal drawing issues. The plan owner issues one saved version as the next
@@ -55,6 +56,7 @@ export class DrawingIssuesService {
     @Inject(STORAGE) private readonly storage: Storage,
     @Inject(EXPORT_JOBS) private readonly jobs: Queue,
     private readonly audit: AuditService,
+    private readonly gate: PlanGateService,
   ) {}
 
   private get db() {
@@ -121,6 +123,9 @@ export class DrawingIssuesService {
       if (!stored) throw new ApiError('PLAN_VERSION_NOT_FOUND');
       if (body.purpose === 'construction' && !CONSTRUCTION_STATUSES.includes(stored.status))
         throw new ApiError('ISSUE_PURPOSE_NOT_ALLOWED', { status: stored.status });
+      // PS-05: "for construction" only for a version with no error, recomputed (switch on).
+      if (body.purpose === 'construction')
+        await this.gate.assertPlanMayAdvance(tx, me, planId, version, 'construction_issue');
       const [last] = (await tx.execute(sql`
         SELECT coalesce(max(sequence), 0)::int AS n FROM drawing_issues WHERE plan_id = ${planId}`)) as unknown as {
         n: number;

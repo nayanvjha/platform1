@@ -1,3 +1,4 @@
+import { PLAN_NOT_CHECKED } from '@tatva/contracts';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type {
   Approval,
@@ -412,6 +413,9 @@ describe('076 and 077: review a plan version on the phone', () => {
     await open();
     expect(screen.getByText(PLAN_REVIEW.heading(3))).toBeTruthy();
     expect(screen.getByText(version3.note!)).toBeTruthy();
+    // PS-05 (FR-8): the label of the version under review, with what was not checked.
+    expect(screen.getByTestId('plan-label')).toBeTruthy();
+    expect(screen.getByText(new RegExp(PLAN_NOT_CHECKED))).toBeTruthy();
     expect(screen.getByTestId(`plan-pin-${T1}`)).toBeTruthy();
     // The whole-plan comment has no pin, but it is in the list.
     expect(screen.queryByTestId(`plan-pin-${T2}`)).toBeNull();

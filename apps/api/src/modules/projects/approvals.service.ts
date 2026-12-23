@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { PlanGateService } from '../plans/plan-gate.service';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   APPROVAL_INBOX_NAME_MAX,
@@ -134,6 +135,7 @@ export class ApprovalsService {
     @Inject(EXPORT_JOBS) private readonly exportJobs: Queue,
     private readonly settings: SettingsService,
     private readonly notifications: NotificationService,
+    private readonly gate: PlanGateService,
   ) {}
 
   /**
@@ -539,7 +541,8 @@ export class ApprovalsService {
       const [subject] = (await tx.execute(
         body.subject_kind === 'drawing_issue'
           ? sql`
-            SELECT i.id, 'Drawings revision ' || i.revision AS title, i.version AS current_version
+            SELECT i.id, 'Drawings revision ' || i.revision AS title, i.version AS current_version,
+                   i.plan_id
               FROM drawing_issues i JOIN home_plans p ON p.id = i.plan_id AND p.deleted_at IS NULL
              WHERE i.id = ${body.subject_id} AND p.project_id = ${projectId} AND i.render_status = 'ready'
              FOR UPDATE OF i`
@@ -552,10 +555,26 @@ export class ApprovalsService {
             SELECT id, title, current_version FROM design_projects
              WHERE id = ${body.subject_id} AND home_project_id = ${projectId} AND deleted_at IS NULL
              FOR UPDATE`,
-      )) as unknown as { id: string; title: string; current_version: number }[];
+      )) as unknown as {
+        id: string;
+        title: string;
+        current_version: number;
+        plan_id?: string;
+      }[];
       if (!subject) throw new ApiError('NOT_FOUND');
       if (Number(subject.current_version) !== body.version)
         throw new ApiError('APPROVAL_STALE', { current_version: Number(subject.current_version) });
+      // PS-05: approving a plan version or its drawings needs no error; declining is never gated.
+      if (body.decision === 'approved' && body.subject_kind === 'plan_version')
+        await this.gate.assertPlanMayAdvance(tx, me, subject.id, body.version, 'version_approval');
+      if (body.decision === 'approved' && body.subject_kind === 'drawing_issue')
+        await this.gate.assertPlanMayAdvance(
+          tx,
+          me,
+          subject.plan_id!,
+          body.version,
+          'drawing_approval',
+        );
       const scope = scoped ? await this.scopedApproval(tx, me, role, subject.id, body) : null;
       const id = await this.record(tx, {
         homeProjectId: projectId,

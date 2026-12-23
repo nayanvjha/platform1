@@ -122,7 +122,12 @@ export function GetDrawingsDialog({
       return;
     }
     const level = planLevel(plan, levelId);
-    const svg = planSvg(plan, { title: true, status: STEP_LABEL[status], levelId: level.id });
+    const svg = planSvg(plan, {
+      title: true,
+      status: STEP_LABEL[status],
+      planStatus: status,
+      levelId: level.id,
+    });
     w.document.title = plan.levels.length > 1 ? `${plan.name}, ${level.name}` : plan.name;
     w.document.body.innerHTML = svg.replace('<svg ', '<svg preserveAspectRatio="xMidYMin meet" ');
     const el = w.document.body.querySelector('svg');

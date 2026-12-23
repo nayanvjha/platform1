@@ -4,7 +4,10 @@ import {
   type PlanScene,
   type PlanWall,
   type WallKind,
+  planLabel,
+  planLabelLines,
 } from '@tatva/contracts';
+import { scaleKnown } from '../capture/confirm';
 import type { Point } from '../geometry';
 import { weakestState } from '../validate';
 import { analysePlan, interiorPoint, type PlanAnalysis, pointAt } from './analyse';
@@ -414,9 +417,19 @@ const esc = (s: string) =>
 /** A self-contained SVG drawing of the plan (mm units), for download, PNG and the PDF sheet. */
 export function planSvg(
   scene: PlanScene,
-  options: { title?: boolean; status?: string; levelId?: string | null } = {},
+  options: {
+    title?: boolean;
+    status?: string;
+    levelId?: string | null;
+    /** PS-05: the version's status, for its level words; unsaid reads as a user's edit. */
+    planStatus?: string;
+  } = {},
 ): string {
   const plan = levelView(scene, options.levelId);
+  // PS-05 (FR-8): every drawing says how far to trust it, so no caller can leave it off.
+  const honest = planLabelLines(
+    planLabel({ planStatus: options.planStatus ?? 'user_edited', scaleKnown: scaleKnown(scene) }),
+  );
   const an = analysePlan(scene, options.levelId);
   const levelId = planLevel(scene, options.levelId).id;
   // W1.04: the member's stored dimension lines, drawn as the DXF draws them; the frame grows
@@ -425,7 +438,8 @@ export function planSvg(
   const b = withPoints(planBounds(plan, 1_500), storedDimensionPoints(stored), 600);
   const w = b.maxX - b.minX;
   // G-23: a third title line carries the precision sentence.
-  const h = b.maxY - b.minY + (options.title ? 1_800 : 0);
+  const labelTop = b.maxY + (options.title ? 1_800 : 0);
+  const h = labelTop - b.minY + honest.length * 260 + 200;
   const parts: string[] = [];
   parts.push(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.minX} ${b.minY} ${w} ${h}" width="${Math.round(w / 10)}" height="${Math.round(h / 10)}" font-family="Helvetica, Arial, sans-serif">`,
@@ -550,6 +564,11 @@ export function planSvg(
       `<text x="${b.minX + 300}" y="${y + 1100}" font-size="160" fill="#5C5A54">${esc(PLAN_PRECISION_SENTENCE)}</text>`,
     );
   }
+  honest.forEach((line, i) =>
+    parts.push(
+      `<text class="plan-label" x="${b.minX + 300}" y="${labelTop + 260 * (i + 1)}" font-size="180" fill="#1E1D1A">${esc(line)}</text>`,
+    ),
+  );
   // G-23: the precision sentence also travels as the drawing's description, title or not.
   parts.splice(1, 0, `<desc>${esc(PLAN_PRECISION_SENTENCE)}</desc>`);
   parts.push('</svg>');

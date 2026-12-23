@@ -1,4 +1,11 @@
-import { outputLevel, type OutputLevelResult } from '@tatva/contracts';
+import {
+  outputLevel,
+  outputLevelHint,
+  unscaledNote,
+  type OutputLevelResult,
+  type PlanScene,
+} from '@tatva/contracts';
+import { scaleKnown } from '@tatva/design';
 import type { Sql } from 'postgres';
 
 /**
@@ -11,6 +18,7 @@ export async function planVersionLevel(
   planId: string,
   version: number,
   status: string | null,
+  scene: PlanScene,
 ): Promise<OutputLevelResult> {
   const [row] = await sql<{ ok: boolean }[]>`
     SELECT EXISTS (
@@ -20,5 +28,15 @@ export async function planVersionLevel(
          AND a.decision = 'approved'
          AND NOT EXISTS (SELECT 1 FROM approvals b WHERE b.supersedes_id = a.id)
     ) AS ok`;
-  return outputLevel({ planStatus: status, hasApproval: row?.ok === true });
+  return outputLevel({
+    planStatus: status,
+    hasApproval: row?.ok === true,
+    scaleKnown: scaleKnown(scene),
+  });
+}
+
+/** PS-05 (FR-8): the one line under the level words; above level 2 it also says "not measured". */
+export function planHint(level: OutputLevelResult, scene: PlanScene): string {
+  const note = unscaledNote(level, scaleKnown(scene));
+  return note ? `${note}. ${outputLevelHint(level)}` : outputLevelHint(level);
 }

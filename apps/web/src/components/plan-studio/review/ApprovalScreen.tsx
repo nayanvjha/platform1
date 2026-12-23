@@ -4,11 +4,19 @@ import {
   EXECUTION_APPROVAL_BUTTON,
   ExecutionApprovalState,
   type ExecutionApprovalState as ApprovalState,
+  planGateRefusalOf,
+  PLAN_NOT_CHECKED,
+  type PlanGateRefusal,
+  PlanReviewDetail,
+  PlanVersionDetailWithLocks,
+  type PlanScene,
 } from '@tatva/contracts';
 import { REVIEW_COPY, reviewDate } from '@tatva/design';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
+import { PlanLabel } from '../PlanLabel';
 import styles from '../studio.module.css';
+import { GateRefusal } from './GateRefusal';
 
 /**
  * BF-141 item 8 (DS-055 item 11, SD-11 option B): approval for execution is a separate full screen,
@@ -31,6 +39,7 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(false);
   const [said, setSaid] = useState('');
+  const [refusal, setRefusal] = useState<PlanGateRefusal | null>(null);
   const load = useCallback(() => {
     void memberFetch(base(party), ExecutionApprovalState, {}).then((r) => {
       if (r.ok) setState(r.data);
@@ -38,6 +47,34 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
     });
   }, [party]);
   useEffect(load, [load]);
+  // PS-05 (FR-8): the label of the very version being approved, from its own stored scene.
+  const [plan, setPlan] = useState<{ scene: PlanScene; status: string } | null>(null);
+  const [planFailed, setPlanFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const version = state?.version;
+  useEffect(() => {
+    if (!version) return;
+    let live = true;
+    const read =
+      party.kind === 'owner'
+        ? memberFetch(
+            `/plans/${party.planId}/versions/${version}`,
+            PlanVersionDetailWithLocks,
+          ).then((r) => (r.ok ? { scene: r.data.scene, status: r.data.status } : null))
+        : memberFetch(`/plan-reviews/${party.reviewId}`, PlanReviewDetail).then((r) =>
+            r.ok && r.data.review.version === version
+              ? { scene: r.data.scene, status: r.data.report.status }
+              : null,
+          );
+    void read.then((found) => {
+      if (!live) return;
+      setPlan(found);
+      setPlanFailed(!found);
+    });
+    return () => {
+      live = false;
+    };
+  }, [party, version, attempt]);
 
   if (failed)
     return (
@@ -53,6 +90,7 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
       body:
         what === 'approve' ? { version: state.version, confirm: true } : { version: state.version },
     });
+    setRefusal(res.ok ? null : planGateRefusalOf(res.details));
     if (res.ok) {
       setState(res.data);
       setSaid(
@@ -62,7 +100,7 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
             ? 'Both of you approved this version.'
             : 'Your approval is recorded. The other person still needs to approve.',
       );
-    } else setSaid('This could not be sent. Try again.');
+    } else setSaid(planGateRefusalOf(res.details) ? '' : 'This could not be sent. Try again.');
   };
   const line = (who: string, p: ApprovalState['owner'] | null) =>
     p
@@ -79,6 +117,18 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
         Approve version {state.version} for execution
       </h1>
       <p className={styles.muted}>{REVIEW_COPY.whatItIs}</p>
+      {plan ? (
+        <PlanLabel
+          scene={plan.scene}
+          status={plan.status}
+          version={state.version}
+          {...(party.kind === 'owner' ? { planId: party.planId } : {})}
+        />
+      ) : (
+        <p className={styles.caption}>
+          Plan version {state.version}. {PLAN_NOT_CHECKED}
+        </p>
+      )}
       <ul>
         <li>{line('Homeowner', state.owner)}</li>
         <li>
@@ -100,6 +150,22 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
         <button type="button" className={styles.btn} onClick={() => void act('withdraw')}>
           Withdraw my approval
         </button>
+      ) : !plan ? (
+        // PS-05: nothing is approved without its label on screen.
+        planFailed ? (
+          <p role="alert" className={styles.notice}>
+            This version could not be read, so it cannot be approved yet.{' '}
+            <button
+              type="button"
+              className={styles.linkBtn}
+              onClick={() => setAttempt((n) => n + 1)}
+            >
+              Try again
+            </button>
+          </p>
+        ) : (
+          <p role="status">Reading the version</p>
+        )
       ) : (
         <>
           <label className={styles.shareChoice}>
@@ -117,6 +183,7 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
           </button>
         </>
       )}
+      {refusal ? <GateRefusal refusal={refusal} /> : null}
       <p role="status">{said}</p>
     </article>
   );

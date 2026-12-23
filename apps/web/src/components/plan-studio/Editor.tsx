@@ -1,6 +1,6 @@
 'use client';
 
-import { outputLevel, outputLevelHint, outputLevelLabel, type PlanScene } from '@tatva/contracts';
+import { planLabel, type PlanScene } from '@tatva/contracts';
 import {
   addToSelection,
   toggleSelection,
@@ -781,13 +781,12 @@ export function Editor({
     [activeLevel],
   );
   const status = currentStatus(ladder);
-  // PS-05 (FR-7): with the scale gate on (PS-02), a plan over an uncalibrated picture never reads
-  // "Measured layout"; off, the label is as before.
-  const planRead = outputLevel({
+  // PS-05 (FR-7): a plan over an uncalibrated picture never reads "Measured layout", whatever the
+  // PS-02 scale gate switch says.
+  const planRead = planLabel({
     planStatus: status,
-    ...(spatial.scaleGate ? { scaleKnown: scaleKnown(history.present.plan) } : {}),
+    scaleKnown: scaleKnown(history.present.plan),
   });
-  const planLevel = planRead.output_level;
   // The same array until the lines or the threshold change, so the canvas can skip work.
   const shownDetected = useMemo(
     () => detected?.filter((d) => d.confidence >= minConfidence) ?? null,
@@ -2818,10 +2817,10 @@ export function Editor({
         {/* W1.01: the plan's own level. Without the approval record here it is never shown above 3. */}
         <span
           className={styles.badge}
-          data-output-level={planLevel}
-          title={outputLevelHint(planRead)}
+          data-output-level={planRead.output_level}
+          title={[planRead.hint, planRead.sizes, planRead.notChecked].filter(Boolean).join(' ')}
         >
-          {outputLevelLabel(planRead)}
+          {planRead.label}
         </span>
         {account.projectId ? (
           // MVP-T18: the project's requirement list (Met, Open, Conflict), not the plan's brief.

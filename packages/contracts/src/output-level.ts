@@ -44,6 +44,7 @@ export const OUTPUT_LEVEL_REASONS = {
   estimated: 'Sizes are estimates or not checked',
   checked: 'Tatva checks passed',
   noApproval: 'No professional approval recorded',
+  approvalUnread: 'Professional approval not shown here',
   approved: 'Professional approval recorded',
   /** PS-05 (FR-7): a plan drawn over a picture whose scale was never set from a typed length. */
   notScaled: 'Sizes not measured: scale not set',
@@ -71,6 +72,9 @@ export function outputLevelHint(r: OutputLevelResult): string {
     ? OUTPUT_LEVEL_NOT_SCALED_HINT
     : OUTPUT_LEVEL_HINTS[r.output_level];
 }
+
+/** PS-05 (FR-8): what no Tatva check looks at, said beside every plan label. */
+export const PLAN_NOT_CHECKED = 'Tatva checks do not cover structure, plumbing or electrical.';
 
 /** `home_plan_versions.status` (0039_home_plans.sql). */
 export const PlanVersionStatus = z.enum([
@@ -177,3 +181,54 @@ export const OutputLevelFields = {
 
 /** "Made with Tatva AI. Level 1: Visual idea only": the footer words of exports. */
 export const AI_PICTURE_FOOTER = `Made with Tatva AI. ${OUTPUT_LEVEL_LABELS[1]}`;
+
+/** Above level 2 the level's own words say nothing about an unset scale, so this line does. */
+export function unscaledNote(read: OutputLevelResult, scaleKnown: boolean): string | null {
+  return !scaleKnown && read.output_level !== 2 ? OUTPUT_LEVEL_REASONS.notScaled : null;
+}
+
+/** PS-05: the hint where the caller did not read the approvals, so it says neither yes nor no. */
+export const APPROVAL_UNREAD_HINT =
+  'Tatva checks passed on the model. A professional approval, if one is recorded, is not shown here.';
+
+export interface PlanLabel extends OutputLevelResult {
+  label: string;
+  hint: string;
+  /** Said above level 2, where the level's own words do not mention an unset scale. */
+  sizes: string | null;
+  /** "Plan version 7." when the plan is a saved version. */
+  version: string | null;
+  notChecked: string;
+}
+
+/**
+ * PS-05 (FR-7, FR-8): the words every plan surface prints for one version, from stored facts only.
+ * `scaleKnown` is PS-02's reading of the scene, whatever the scale gate switch says.
+ */
+export function planLabel(input: {
+  planStatus: string;
+  scaleKnown: boolean;
+  version?: number | null;
+  /** Absent when this surface cannot read approvals; the label then claims neither way. */
+  hasApproval?: boolean | null;
+}): PlanLabel {
+  let read = outputLevel(input);
+  const unread =
+    input.hasApproval == null && read.output_level_reason === OUTPUT_LEVEL_REASONS.noApproval;
+  if (unread) read = result(3, OUTPUT_LEVEL_REASONS.approvalUnread);
+  return {
+    ...read,
+    label: outputLevelLabel(read),
+    hint: unread ? APPROVAL_UNREAD_HINT : outputLevelHint(read),
+    sizes: unscaledNote(read, input.scaleKnown),
+    version: input.version ? `Plan version ${input.version}.` : null,
+    notChecked: PLAN_NOT_CHECKED,
+  };
+}
+
+/** The same words as lines, for drawings and files. */
+export function planLabelLines(l: PlanLabel): string[] {
+  return [`${l.label}.`, l.hint, l.sizes && `${l.sizes}.`, l.version, l.notChecked].filter(
+    (x): x is string => Boolean(x),
+  );
+}

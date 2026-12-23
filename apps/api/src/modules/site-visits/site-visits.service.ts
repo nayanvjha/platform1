@@ -39,6 +39,7 @@ import { reviewEntriesFor } from '../plan-reviews/review-entries';
 import { planAccess } from '../plans/plan-access';
 import { ApprovalsService } from '../projects/approvals.service';
 import { insertVersionRow, lockBreaches, preparePlan } from '../plans/plan-store';
+import { PlanGateService } from '../plans/plan-gate.service';
 import { PlansService } from '../plans/plans.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -113,6 +114,7 @@ export class SiteVisitsService {
     private readonly events: ServerEventsService,
     private readonly idempotency: IdempotencyService,
     private readonly approvals: ApprovalsService,
+    private readonly gate: PlanGateService,
   ) {}
 
   /**
@@ -837,6 +839,9 @@ export class SiteVisitsService {
         if (r.current !== body.version)
           throw new ApiError('PLAN_APPROVAL_NOT_READY', { reason: 'not_current_version' });
       }
+      // PS-05: execution approval only for a version with no error, recomputed (switch on). Before
+      // readiness, so a version with an error is told which error.
+      await this.gate.assertPlanMayAdvance(tx, me, planId, body.version, 'execution_approval');
       const { ready, review } = await this.readiness(tx, planId, body.version);
       if (!ready || !review || !review.reviewer_user_id)
         throw new ApiError('PLAN_APPROVAL_NOT_READY', { reason: 'not_site_verified' });

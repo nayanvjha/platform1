@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { PlanGateService } from './plan-gate.service';
 import { type ConversationPlan, type Message, type SendPlanToConversation } from '@tatva/contracts';
 import { screenText } from '@tatva/core';
 import { reraCarpetArea } from '@tatva/design';
@@ -37,6 +38,7 @@ export class PlanSendService {
     private readonly conversations: ConversationsService,
     private readonly audit: AuditService,
     private readonly events: ServerEventsService,
+    private readonly gate: PlanGateService,
   ) {}
 
   private get db() {
@@ -61,6 +63,14 @@ export class PlanSendService {
         planId,
         async (tx, info) => {
           const { plan } = await planAccess(tx, me, planId, 'owner', true);
+          // PS-05 (FR-1): sending to a professional is a transition too.
+          await this.gate.assertPlanMayAdvance(
+            tx,
+            me,
+            planId,
+            plan.current_version,
+            'professional_send',
+          );
           const detail = this.plans.toDetail(plan);
           const [live] = (await tx.execute(sql`
             SELECT id FROM plan_shares

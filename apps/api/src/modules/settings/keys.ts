@@ -704,4 +704,9 @@ export const SETTING = {
     key: 'features.mvx_moodboard_cutout',
     schema: FeatureSwitchSetting,
   },
+  /** PS-05: the plan approval gate (seed 256). */
+  mvxPlanApprovalGateFeatures: {
+    key: 'features.mvx_plan_approval_gate',
+    schema: FeatureSwitchSetting,
+  },
 } as const;

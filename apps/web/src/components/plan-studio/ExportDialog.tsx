@@ -1,6 +1,12 @@
 'use client';
 
-import { PLAN_PRECISION_SENTENCE, type PlanScene, type PlanStatusStep } from '@tatva/contracts';
+import {
+  PLAN_PRECISION_SENTENCE,
+  planLabel,
+  planLabelLines,
+  type PlanScene,
+  type PlanStatusStep,
+} from '@tatva/contracts';
 import {
   boqCsv,
   boqXlsx,
@@ -13,6 +19,7 @@ import {
   planDxfByLevel,
   planLevel,
   planSvg,
+  scaleKnown,
 } from '@tatva/design';
 import { useState } from 'react';
 import { printBoq } from './boq-print';
@@ -139,7 +146,13 @@ export function ExportDialog({
   const base = safeFileName(multi ? `${plan.name} ${level.name}` : plan.name);
   const fileBase = safeFileName(plan.name);
   const v = fileVersion ? `-v${fileVersion}` : '';
-  const svg = () => planSvg(plan, { title: true, status: STEP_LABEL[status], levelId: level.id });
+  const svg = () =>
+    planSvg(plan, {
+      title: true,
+      status: STEP_LABEL[status],
+      planStatus: status,
+      levelId: level.id,
+    });
   const levelHasWalls = (id: string) =>
     plan.walls.some((w) => plan.nodes.find((n) => n.id === w.a)?.level_id === id);
 
@@ -164,6 +177,8 @@ export function ExportDialog({
     try {
       const files = planDxfByLevel(plan, {
         status: STEP_LABEL[status],
+        // No version number: the drawing is the plan on screen, which may hold unsaved edits.
+        label: planLabelLines(planLabel({ planStatus: status, scaleKnown: scaleKnown(plan) })),
         version: dxfVersion,
         ...(pro.runningDims ? { runningDims: true } : {}),
       }).filter((f) => !only || f.level_id === only);

@@ -1,5 +1,5 @@
-import type { PlanStatusStep } from '@tatva/contracts';
-import { levelsByElevation, planDxf, planSvg } from '@tatva/design';
+import { planLabel, planLabelLines, type PlanStatusStep } from '@tatva/contracts';
+import { levelsByElevation, planDxf, planSvg, scaleKnown } from '@tatva/design';
 import { safeFileName, STEP_LABEL } from '../format';
 import { fillCopy, PACK_COPY } from './copy';
 import { packReadme, README_NAME, type ReadmeFloor } from './readme';
@@ -91,6 +91,12 @@ export async function buildArchitectPack(input: ArchitectPackInput): Promise<Arc
 
   say(PACK_COPY['progress.summary']);
   const summary = packSummary({ ...input, date, today: packDay(when) });
+  // PS-05 (FR-8): the honest label of the plan, in the summary and in every CAD file.
+  const honest = planLabelLines(planLabel({ planStatus: status, scaleKnown: scaleKnown(plan) }));
+  summary.sections.unshift({
+    heading: 'How far to trust the sizes',
+    lines: honest.map((text) => ({ text })),
+  });
   const pdf = await summaryWithFallback(summary, input.fonts ?? null);
   const summaryPath = `${name}-summary.pdf`;
 
@@ -107,7 +113,12 @@ export async function buildArchitectPack(input: ArchitectPackInput): Promise<Arc
     floors[i]!.hasWalls = hasWalls;
     if (!hasWalls) continue;
     say(fillCopy(PACK_COPY['progress.drawings'], { floor: level.name }));
-    const svg = planSvg(plan, { title: true, status: label, levelId: level.id });
+    const svg = planSvg(plan, {
+      title: true,
+      status: label,
+      planStatus: status,
+      levelId: level.id,
+    });
     const base = `drawings/${name}-${parts[i]}`;
     drawings.push({ path: `${base}.svg`, data: svg });
     if (input.rasterize) {
@@ -125,7 +136,10 @@ export async function buildArchitectPack(input: ArchitectPackInput): Promise<Arc
     try {
       cad.push({
         path: `cad/${name}-${parts[i]}.dxf`,
-        data: planDxf(plan, level.id, { status: label }),
+        data: planDxf(plan, level.id, {
+          status: label,
+          label: honest,
+        }),
       });
     } catch {
       floors[i]!.cad = false;

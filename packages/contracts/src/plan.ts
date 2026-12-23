@@ -18,6 +18,7 @@ import {
 } from './part-profiles';
 import { RoomType } from './portfolio';
 import { z } from './zod';
+import { PLAN_NOT_CHECKED } from './output-level';
 
 /**
  * Plan Studio (PS-1, TATVA-DOCS/32-AI-DESIGN-STUDIO/03 §6, D-PS-03). A whole-home floor plan as
@@ -1974,6 +1975,36 @@ export const PlanSummary = z
   })
   .strict();
 export type PlanSummary = z.infer<typeof PlanSummary>;
+
+/**
+ * PS-05 (FR-5): the details of a 409 `PLAN_APPROVAL_NOT_READY` refused by the approval gate
+ * (`reason: "plan_has_errors"`). Read leniently: a refusal for another reason does not match.
+ */
+export const PlanGateRefusal = z.object({
+  reason: z.literal('plan_has_errors'),
+  transition: z.string(),
+  version: z.number().int(),
+  rule_ids: z.array(z.string()),
+  blockers: z.array(
+    z.object({ rule_id: z.string(), message: z.string(), element_ids: z.array(z.string()) }),
+  ),
+  more: z.number().int().min(0),
+});
+export type PlanGateRefusal = z.infer<typeof PlanGateRefusal>;
+
+/** PS-05: the refusal's details when the gate refused, else null. */
+export function planGateRefusalOf(details: unknown): PlanGateRefusal | null {
+  const r = PlanGateRefusal.safeParse(details);
+  return r.success ? r.data : null;
+}
+
+export const PLAN_GATE_COPY = {
+  title: 'Fix these first',
+  intro: (v: number) => `Version ${v} has an error, so it cannot move forward yet.`,
+  more: (n: number) => `And ${n} more.`,
+  next: 'Open Checks in the Plan Studio, fix it, save, then try again.',
+  scope: PLAN_NOT_CHECKED,
+} as const;
 
 export const PlanList = z.object({ items: z.array(PlanSummary) }).strict();
 

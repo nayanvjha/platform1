@@ -1,3 +1,4 @@
+import { planGateRefusalOf } from '@tatva/contracts';
 import type { PlanCommentAnchor, PlanDetail, PlanThread } from '@tatva/contracts';
 import { designApprovalWording } from '@tatva/core';
 import type { Point } from '@tatva/design';
@@ -9,6 +10,7 @@ import { Dialog } from '@/components/Overlays';
 import { PushedScreen } from '@/components/PushedScreen';
 import { Banner, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
+import { PlanLabel } from '@/components/plans/PlanLabel';
 import { PlanView2D } from '@/components/plans/PlanView2D';
 import { ApiError, NetworkError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
@@ -39,6 +41,8 @@ import {
 export function decisionProblem(e: unknown): string {
   if (e instanceof NetworkError) return PLAN_REVIEW.offline;
   if (e instanceof ApiError) {
+    // PS-05: the gate's own member words say which error to fix.
+    if (planGateRefusalOf(e.details)) return e.message;
     if (e.code === 'APPROVAL_CONFLICT') return PLAN_REVIEW.decideConflict;
     if (e.code === 'APPROVAL_STALE') return PLAN_REVIEW.decideStale;
     if (e.status === 404) return PLAN_REVIEW.decideNotAllowed;
@@ -277,6 +281,7 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
       <Text variant="title1" accessibilityRole="header">
         {PLAN_REVIEW.heading(version)}
       </Text>
+      <PlanLabel detail={detail} />
       {summary ? (
         summary.note ? (
           <View style={styles.quote} testID="review-note">
