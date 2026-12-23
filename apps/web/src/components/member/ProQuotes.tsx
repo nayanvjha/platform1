@@ -86,6 +86,7 @@ export function ProQuotes() {
                 </span>
                 <span>
                   {q.total.display}. {B.status[q.status]}
+                  {q.fee_options ? <span className={styles.small}>{Q.plusFee}</span> : null}
                 </span>
               </li>
             ))}

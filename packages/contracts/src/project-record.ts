@@ -1377,6 +1377,8 @@ export const EstimateSummary = z
     line_count: z.number().int().min(0).max(ESTIMATE_LINES_MAX),
     sent_at: isoInstant.nullable(),
     decided_at: isoInstant.nullable(),
+    /** INT-05: fee options beside this total, which leaves them out. Only for `quote_fees` clients. */
+    fee_options: z.number().int().min(1).optional(),
   })
   .strict();
 export type EstimateSummary = z.infer<typeof EstimateSummary>;
@@ -1627,6 +1629,8 @@ export const ProjectEventCardPayload = z
     issue_title: z.string().max(ISSUE_TITLE_MAX).optional(),
     /** INT-06: the option accepted. Read from the job's history, only for `card_option` clients. */
     fee_option_title: z.string().optional(),
+    /** INT-05: fee options beside this total, which leaves them out. Only for `quote_fees` clients. */
+    fee_options: z.number().int().min(1).optional(),
   })
   .strict();
 export type ProjectEventCardPayload = z.infer<typeof ProjectEventCardPayload>;

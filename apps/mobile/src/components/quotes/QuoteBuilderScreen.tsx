@@ -2,12 +2,13 @@ import {
   overOptions,
   blankDraftLine,
   draftSaver,
-  GST_STATES,
+  GST_STATE_CHOICES,
   lineTaxFrom,
   lineTaxValue,
   QUOTE_BUILDER_WORDS as B,
   QUOTE_WORDS as Q,
   sendProblems,
+  storeProblems,
   withMethod,
   type DraftFeeOption,
   type DraftSaveState,
@@ -20,7 +21,7 @@ import {
 import { uuidV4 } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Pressable, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { useIsOffline } from '@/lib/connection';
 import { jobHref } from '@/lib/project-routes';
@@ -29,7 +30,7 @@ import { quoteDraftStore, sameBase, type KeptQuote } from '@/lib/quote-draft-sto
 import { proQuoteApi } from '@/lib/quotes';
 import { color, space } from '@/theme';
 import { Button } from '../Button';
-import { BottomSheet, useToast } from '../Overlays';
+import { BottomSheet, Dialog, useToast } from '../Overlays';
 import { todayIst } from '../project-record/milestone-api';
 import { dateInWords } from '../project-record/milestone-copy';
 import { DateField } from '../project-record/MilestoneParts';
@@ -165,6 +166,15 @@ function Builder({
   const [reason, setReason] = useState('');
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  /** Raised by a press whose answer is at the top of the page. */
+  const [top, setTop] = useState(0);
+  // A screen reader follows to the list too, not only the eye.
+  const issuesHead = useRef<View>(null);
+  useEffect(() => {
+    const node = top > 0 && issuesHead.current ? findNodeHandle(issuesHead.current) : null;
+    if (node) AccessibilityInfo.setAccessibilityFocus(node);
+  }, [top]);
   const [error, setError] = useState<string | null>(null);
   const [rates, setRates] = useState<RateLibrary | null>(null);
   /** The part open in the sheet: `line:<key>`, `fee:<n>`, `stage:<n>`, `details` or `add`. */
@@ -209,16 +219,20 @@ function Builder({
     };
   }, []);
 
-  // Back from the business details: the send stops asking for them.
+  // Back from the business details: the send stops asking for them, and GST follows the GSTIN.
   const [ready, setReady] = useState(draft.business_ready);
+  const [registered, setRegistered] = useState(draft.gst_registered);
   useFocusEffect(
     useCallback(() => {
-      if (ready) return;
+      if (ready && registered) return;
       proQuoteApi.draft(id).then(
-        (d) => setReady(d.business_ready),
+        (d) => {
+          setReady(d.business_ready);
+          setRegistered(d.gst_registered);
+        },
         () => undefined,
       );
-    }, [id, ready]),
+    }, [id, ready, registered]),
   );
 
   const change = (next: Partial<QuoteDraftBody>, nextFees = fees) => {
@@ -250,29 +264,36 @@ function Builder({
 
   const today = todayIst();
   const unsaved = state === 'unsaved' || state === 'saving' || state === 'failed';
-  const problems = sendProblems(
-    { ...draft, business_ready: ready },
-    body,
-    fees,
-    doc,
-    reason,
-    today,
-  );
+  const problemsWith = (d: QuoteDocument | null) =>
+    sendProblems({ ...draft, business_ready: ready }, body, fees, d, reason, today);
+  const problems = problemsWith(doc);
+  // What keeps the draft from being stored. The connection has no part in it.
+  const missing = unsaved ? storeProblems(body, fees)[0] : undefined;
   const rooms = [...new Set(body.lines.map((l) => l.room))];
   const amounts = new Map(
     (doc?.rooms ?? []).flatMap((r) => r.lines.map((l) => [l.line_id, l.amount.display] as const)),
   );
   const close = () => setPart(null);
+  // With no GSTIN a rate changes nothing. One already chosen stays in reach, to be taken off.
+  const asksGst = (rate: number | null) => registered || !ready || (rate ?? 0) > 0;
 
-  const send = async () => {
+  /** Checks, finishes the save the client's figures come from, then asks before anything is sent. */
+  const ask = async () => {
     if (busy) return;
     setChecked(true);
     setError(null);
-    if (problems.length > 0) return;
+    if (problems.length > 0) return setTop((n) => n + 1);
+    setBusy(true);
+    const stored = await saver.flush();
+    setBusy(false);
+    if (stored && problemsWith(saver.document() ?? doc).length === 0) setConfirming(true);
+    else setTop((n) => n + 1);
+  };
+  const send = async () => {
+    if (busy) return;
     setBusy(true);
     try {
-      // The figures the client will see come from the last save, so it is finished first.
-      if (!(await saver.flush())) return;
+      if (!(await saver.flush())) return setTop((n) => n + 1);
       const sent = await projectRecordApi.send(id, draft.needs_reason ? reason.trim() : undefined);
       quoteDraftStore.clear(id);
       toast(B.sent(null));
@@ -292,8 +313,10 @@ function Builder({
                   ? 'You have sent many quotes this hour. Try again later.'
                   : 'The quote was not sent. Try again.',
       );
+      setTop((n) => n + 1);
     } finally {
       setBusy(false);
+      setConfirming(false);
     }
   };
   const goTo = (at: string) => {
@@ -327,18 +350,21 @@ function Builder({
       title={B.title}
       subtitle={`${draft.client_name}, ${draft.job_title}`}
       onBack={onBack}
+      topOn={top}
       banner={
         <View style={styles.state} accessibilityLiveRegion="polite" testID="save-state">
           <Text variant="small" tone="secondary">
-            {state === 'saving' && !offline
-              ? B.saving
-              : unsaved
-                ? onPhone
-                  ? `${B.notSaved}. ${B.notSavedHelp}`
-                  : `${B.notSaved}. This phone could not keep a copy, so do not close this page.`
-                : state === 'saved'
-                  ? B.saved
-                  : Q.number(null, draft.version)}
+            {missing
+              ? B.notSavedMissing(missing.text)
+              : state === 'saving' && !offline
+                ? B.saving
+                : unsaved
+                  ? onPhone
+                    ? `${B.notSaved}. ${B.notSavedHelp}`
+                    : `${B.notSaved}. This phone could not keep a copy, so do not close this page.`
+                  : state === 'saved'
+                    ? B.saved
+                    : Q.number(null, draft.version)}
           </Text>
         </View>
       }
@@ -348,7 +374,7 @@ function Builder({
           loading={busy}
           disabled={offline}
           reason={offline ? 'You are offline. Your changes are kept.' : undefined}
-          onPress={() => void send()}
+          onPress={() => void ask()}
         />
       }
     >
@@ -364,9 +390,14 @@ function Builder({
       )}
       {checked && problems.length > 0 ? (
         <View style={styles.section} accessibilityLiveRegion="polite" testID="quote-issues">
-          <Text variant="title3" accessibilityRole="header">
-            {B.sendCheck}
-          </Text>
+          <View
+            ref={issuesHead}
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel={B.sendCheck}
+          >
+            <Text variant="title3">{B.sendCheck}</Text>
+          </View>
           {problems.map((p) => (
             <View key={`${p.at}-${p.text}`} style={styles.issue}>
               <Text variant="body">{p.text}</Text>
@@ -514,6 +545,11 @@ function Builder({
               />
             ))}
             <AmountRow label={Q.total} value={doc.totals.total.display} strong />
+            {fees.length > 0 ? (
+              <Text variant="small" tone="secondary">
+                {Q.plusFee}
+              </Text>
+            ) : null}
           </>
         ) : (
           <Text variant="small" tone="secondary">
@@ -524,6 +560,23 @@ function Builder({
           {Q.record}
         </Text>
       </View>
+
+      <Dialog
+        visible={confirming}
+        title={B.sendTitle(draft.client_name)}
+        body={B.sendBody(
+          draft.client_name,
+          draft.version,
+          doc?.totals.total.display ?? '',
+          (doc?.fee_options ?? []).map((f) => `${f.title} ${f.total.display}`),
+        )}
+        confirmLabel={B.send}
+        cancelLabel={B.keepEditing}
+        submittingLabel="Sending"
+        submitting={busy}
+        onConfirm={() => void send()}
+        onCancel={() => setConfirming(false)}
+      />
 
       {/* One sheet for every part: two could not change places on iOS while one is closing. */}
       <BottomSheet
@@ -625,10 +678,12 @@ function Builder({
               onChange={(rate_paise) => setLine(line.line_key!, { ...line, rate_paise })}
               testID="line-rate"
             />
-            <TaxSelect
-              value={lineTaxValue(line)}
-              onChange={(v) => setLine(line.line_key!, { ...line, ...lineTaxFrom(v) })}
-            />
+            {asksGst(line.tax_rate_percent) ? (
+              <TaxSelect
+                value={lineTaxValue(line)}
+                onChange={(v) => setLine(line.line_key!, { ...line, ...lineTaxFrom(v) })}
+              />
+            ) : null}
             <DiscountFields
               label={Q.discount}
               value={line.discount}
@@ -653,19 +708,21 @@ function Builder({
               onChangeText={(title) => setFee(feeAt, { ...fee, title })}
             />
             <FeeFields value={fee.basis} onChange={(basis) => setFee(feeAt, { ...fee, basis })} />
-            <TaxSelect
-              value={lineTaxValue({
-                tax_treatment: fee.tax.treatment,
-                tax_rate_percent: fee.tax.rate_percent,
-              })}
-              onChange={(v) => {
-                const t = lineTaxFrom(v);
-                setFee(feeAt, {
-                  ...fee,
-                  tax: { treatment: t.tax_treatment, rate_percent: t.tax_rate_percent },
-                });
-              }}
-            />
+            {asksGst(fee.tax.rate_percent) ? (
+              <TaxSelect
+                value={lineTaxValue({
+                  tax_treatment: fee.tax.treatment,
+                  tax_rate_percent: fee.tax.rate_percent,
+                })}
+                onChange={(v) => {
+                  const t = lineTaxFrom(v);
+                  setFee(feeAt, {
+                    ...fee,
+                    tax: { treatment: t.tax_treatment, rate_percent: t.tax_rate_percent },
+                  });
+                }}
+              />
+            ) : null}
             {(
               [
                 ['scope', Q.scope],
@@ -737,22 +794,26 @@ function Builder({
         ) : null}
         {part === 'details' ? (
           <View style={styles.sheet}>
-            <Select
-              label="Prices"
-              value={body.gst_mode ?? 'none'}
-              options={[
-                { value: 'exclusive', label: 'Before GST' },
-                { value: 'inclusive', label: 'Including GST' },
-                { value: 'none', label: 'No GST on this quote' },
-              ]}
-              onChange={(v) =>
-                change({ gst_mode: v === 'exclusive' || v === 'inclusive' ? v : null })
-              }
-            />
+            {registered || !ready ? (
+              <Select
+                label="Prices"
+                value={body.gst_mode ?? 'none'}
+                options={[
+                  { value: 'exclusive', label: 'Before GST' },
+                  { value: 'inclusive', label: 'Including GST' },
+                  { value: 'none', label: 'No GST on this quote' },
+                ]}
+                onChange={(v) =>
+                  change({ gst_mode: v === 'exclusive' || v === 'inclusive' ? v : null })
+                }
+              />
+            ) : (
+              <Text variant="body">{B.noGstin}</Text>
+            )}
             <Select
               label={B.place}
               value={body.place_of_supply_state_code}
-              options={Object.entries(GST_STATES).map(([value, label]) => ({ value, label }))}
+              options={[...GST_STATE_CHOICES]}
               onChange={(place_of_supply_state_code) => change({ place_of_supply_state_code })}
             />
             <DiscountFields

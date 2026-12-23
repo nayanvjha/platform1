@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   agreedPreview,
   CLIENT_FEATURE,
+  EstimateList,
   FEE_OPTION_REQUIRED,
   HEADER,
   JobQuoteCompare,
@@ -200,6 +201,29 @@ describe('accepting a quote starts the job once (INT-06)', () => {
       expect(o.stages!.reduce((t, s) => t + s.paise, 0)).toBe(500_000 + o.total.paise);
     expect(doc.professional_verified).toBe(true);
     expect(doc.milestones[0]!.planned_date).toBe(later(10));
+
+    // The total leaves the two options out. Only a client that names `quote_fees` is told, in the
+    // professional's list, the job's list and the card; the older strict shapes stay as they were.
+    const sentReads = async (features = '') => {
+      const [chat] = await h.db.sql<{ id: string }[]>`
+        SELECT conversation_id AS id FROM projects WHERE id = ${id}`;
+      const mine = await as(pro.token, features).get('/pro/quotes').expect(200);
+      const list = await as(owner.token, features).get(`/projects/${id}/estimates`).expect(200);
+      const page = await as(owner.token, features)
+        .get(`/conversations/${chat!.id}/messages`)
+        .expect(200);
+      const card = (page.body as { data: { project_event?: { kind: string } }[] }).data
+        .map((m) => m.project_event)
+        .find((c) => c?.kind === 'estimate_sent');
+      return [
+        ProQuoteList.parse(mine.body).items.find((q) => q.job_id === id)!,
+        EstimateList.parse(list.body).data[0]!,
+        ProjectEventCardPayload.parse(card),
+      ];
+    };
+    for (const read of await sentReads()) expect(read).not.toHaveProperty('fee_options');
+    for (const read of await sentReads(CLIENT_FEATURE.quoteFees))
+      expect(read).toHaveProperty('fee_options', 2);
 
     const answer = { version: 1, total_paise: 500_000, fee_option_id: b!.fee_option_id };
     // Without an option the server says which rule it broke, and nothing is agreed.

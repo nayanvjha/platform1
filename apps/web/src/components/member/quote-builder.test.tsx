@@ -11,6 +11,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** INT-05 FR-3 to FR-5, the professional's side on the web. Every figure is a TEST FIXTURE. */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// jsdom has no modal dialogs.
+Object.assign(HTMLDialogElement.prototype, {
+  showModal(this: HTMLDialogElement) {
+    this.open = true;
+  },
+  close(this: HTMLDialogElement) {
+    this.open = false;
+  },
+});
 type Init = { method?: string; body?: unknown };
 const memberFetch = vi.fn<(path: string, schema: unknown, init?: Init) => Promise<unknown>>();
 vi.mock('@/lib/member-api', () => ({
@@ -115,6 +124,12 @@ const press = async (name: string) => {
   act(() => button(name)!.click());
   await settle();
 };
+/** The sending button inside the question, which the page asks before anything goes out. */
+const confirmSend = async () => {
+  const ask = host.querySelector('dialog[open]')!;
+  act(() => [...ask.querySelectorAll('button')].find((b) => b.textContent === B.send)!.click());
+  await settle();
+};
 const draw = async (node: React.ReactNode) => {
   act(() => root.render(node));
   await settle();
@@ -180,12 +195,15 @@ describe('the quote builder', () => {
     );
     await draw(<QuoteBuilder jobId={JOB} />);
     await press(B.send);
+    await confirmSend();
     expect(host.textContent).toContain('more than "Lite" and "Basic"');
   });
 
   it('sends, then shows the number, the link and WhatsApp', async () => {
     await draw(<QuoteBuilder jobId={JOB} />);
     await press(B.send);
+    expect(calls('POST')).toEqual([]);
+    await confirmSend();
     expect(calls('POST')[0]![0]).toBe(`/projects/${JOB}/estimates/draft/send`);
     expect(host.textContent).toContain(B.sent('QT/2026-27/0004'));
     expect(button(B.copyLink)).toBeDefined();

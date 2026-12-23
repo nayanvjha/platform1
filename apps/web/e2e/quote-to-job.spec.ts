@@ -482,6 +482,9 @@ test('the professional fixes what is open and sends the quote', async ({ page },
   await expectReadable(page);
   await noSideScroll(page);
   await page.getByRole('button', { name: B.send }).click();
+  const sure = page.getByRole('dialog');
+  await expect(sure).toContainText('cannot be changed');
+  await sure.getByRole('button', { name: B.send }).click();
   await expect(page.getByTestId('quote-sent')).toContainText('QT/2026-27/0004');
   await expect(page.getByRole('button', { name: B.whatsapp })).toBeVisible();
 });

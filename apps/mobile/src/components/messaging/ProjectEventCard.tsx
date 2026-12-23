@@ -1,4 +1,4 @@
-import type { ProjectEventCardPayload } from '@tatva/contracts';
+import { QUOTE_WORDS, type ProjectEventCardPayload } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { RecordPill, type PillKind } from '@/components/project-record/parts';
@@ -46,6 +46,8 @@ export function projectCardView(
   const v = card.version ?? 1;
   const total = card.total_paise ?? null;
   const home = viewer === 'homeowner';
+  // The total of a sent quote leaves its fee options out, so the card says so.
+  const plusFee = card.fee_options ? [QUOTE_WORDS.plusFee] : [];
   const who = counterpartFirst;
   switch (card.kind) {
     case 'project_proposed':
@@ -61,7 +63,7 @@ export function projectCardView(
     case 'estimate_sent':
       return {
         title: mine ? words.sentMine : words.sent(who),
-        line: `${words.version(v)}. ${card.title}`,
+        line: [`${words.version(v)}. ${card.title}`, ...plusFee].join('. '),
         amount: total,
         amountLabel: total === null ? null : words.totalLabel,
         pill: null,
@@ -83,7 +85,10 @@ export function projectCardView(
     case 'change_sent':
       return {
         title: mine ? words.changeMine : words.change(who),
-        line: card.reason ? words.versionReason(v, card.reason.slice(0, 60)) : words.version(v),
+        line: [
+          card.reason ? words.versionReason(v, card.reason.slice(0, 60)) : words.version(v),
+          ...plusFee,
+        ].join('. '),
         amount: total,
         amountLabel: total === null ? null : words.newTotalLabel,
         pill: null,

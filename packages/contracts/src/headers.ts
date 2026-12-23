@@ -100,6 +100,11 @@ export const CLIENT_FEATURE = {
   /** INT-06: the card of an acceptance may carry `fee_option_title`. Older builds parse a card strictly. */
   cardOption: 'card_option',
   /**
+   * INT-05: a sent card, an estimate in a job's list and a row of the professional's quotes may carry
+   * `fee_options`, how many options wait beside the total. Older builds parse all three strictly.
+   */
+  quoteFees: 'quote_fees',
+  /**
    * AI-07: a workspace reference may carry `source` (the idea or moodboard item it came from).
    * Installed builds parse a reference strictly, and do not know the one-per-part rule.
    */

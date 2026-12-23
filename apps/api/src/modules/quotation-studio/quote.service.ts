@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   amountInWords,
+  CLIENT_FEATURE,
   PRICING_ISSUE_TEXT,
   priceFeeOption,
   priceQuotation,
@@ -34,6 +35,7 @@ import type { Queue } from 'bullmq';
 import { sql, type SQL } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
 import {
   confirmedAmounts,
@@ -926,6 +928,7 @@ export class QuoteService {
       last_viewed_at: string | Date | null;
       indicated_option: string | null;
       decline_reason: string | null;
+      fee_options: number;
     }>(
       this.db.db,
       sql`SELECT p.id AS job_id, p.title AS job_title,
@@ -934,6 +937,8 @@ export class QuoteService {
                    ELSE 'Former member' END AS client_name,
                  e.version, e.quote_number, e.status, e.total_paise,
                  e.valid_until::text AS valid_until, e.decline_reason,
+                 (SELECT count(*)::int FROM project_estimate_fee_options fo
+                   WHERE fo.project_id = p.id AND fo.version = e.version) AS fee_options,
                  coalesce(s.views, 0)::int AS view_count, s.last_viewed_at,
                  (SELECT o.title FROM project_estimate_fee_choices c
                     JOIN project_estimate_fee_options o
@@ -984,6 +989,9 @@ export class QuoteService {
         last_viewed_at: r.last_viewed_at === null ? null : iso(r.last_viewed_at),
         indicated_option: r.indicated_option,
         decline_reason: r.decline_reason,
+        ...(r.fee_options > 0 && clientHasFeature(CLIENT_FEATURE.quoteFees)
+          ? { fee_options: r.fee_options }
+          : {}),
       })),
     };
   }

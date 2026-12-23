@@ -8,7 +8,7 @@ import { journeyApi } from '@/lib/quotes';
  * the hub then keeps the shorter stage row it always had.
  */
 export function useProjectJourney(id: string, on: boolean) {
-  const { data, reload, setData } = useLoad<ProjectJourney | null>(
+  const { data, error, reload, setData } = useLoad<ProjectJourney | null>(
     () => (on ? journeyApi.read(id) : Promise.resolve(null)),
     `hp-journey:${id}:${on}`,
   );
@@ -26,5 +26,7 @@ export function useProjectJourney(id: string, on: boolean) {
       setBusy(false);
     }
   };
-  return { data: on ? data : null, reload, busy, failed, mark };
+  // Known to be on its way: the hub waits for it rather than drawing the shorter row first.
+  const loading = on && !data && !error;
+  return { data: on ? data : null, loading, reload, busy, failed, mark };
 }

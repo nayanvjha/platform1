@@ -1,4 +1,5 @@
 import {
+  CLIENT_FEATURE,
   FORMER_PROFESSIONAL_NAME,
   type Estimate,
   type EstimateLine,
@@ -13,6 +14,7 @@ import {
 } from '@tatva/contracts';
 import { blockedBetweenSql } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
+import { clientHasFeature } from '../../common/request-context';
 import type { Runner } from '../conversations/conversation-views';
 import { isoSql } from '../discovery/cards';
 
@@ -184,6 +186,7 @@ export interface EstimateRow {
   gst_paise: string | number | null;
   total_paise: string | number;
   line_count: number;
+  fee_options: number;
   sent_at: string | null;
   decided_at: string | null;
   /** 075 D2: the recorded approval of this version, when there is one. */
@@ -216,6 +219,8 @@ const ESTIMATE_COLUMNS = sql`
   e.subtotal_paise, e.gst_paise, e.total_paise,
   (SELECT count(*)::int FROM project_estimate_lines l
     WHERE l.project_id = e.project_id AND l.version = e.version) AS line_count,
+  (SELECT count(*)::int FROM project_estimate_fee_options fo
+    WHERE fo.project_id = e.project_id AND fo.version = e.version) AS fee_options,
   ${iso('e.sent_at')} AS sent_at, ${iso('e.decided_at')} AS decided_at,
   -- 075 D2: the approval as it was recorded (who, which role, which scope, when), so the stamp
   -- names the person the record names instead of the app guessing from who is reading. An
@@ -295,6 +300,9 @@ export function toSummary(e: EstimateRow): EstimateSummary {
     line_count: Number(e.line_count),
     sent_at: isoOrNull(e.sent_at),
     decided_at: isoOrNull(e.decided_at),
+    ...(e.fee_options > 0 && clientHasFeature(CLIENT_FEATURE.quoteFees)
+      ? { fee_options: e.fee_options }
+      : {}),
   };
 }
 

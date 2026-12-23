@@ -34,6 +34,8 @@ export const QUOTE_WORDS = Object.freeze({
   optionsHelp: 'Choose one before you accept. Its fee is added to the total above.',
   /** Where options are only read, or listed beside a total that leaves them out. */
   optionsAdded: 'The fee you choose is added to the total.',
+  /** Beside a total that leaves the fee options out. */
+  plusFee: 'Plus the fee option chosen',
   optionsExtra: 'Fee options, added to the total',
   optionLine: (fee: string, tax: string) => `Fee ${fee}, GST ${tax}`,
   scope: 'Scope',

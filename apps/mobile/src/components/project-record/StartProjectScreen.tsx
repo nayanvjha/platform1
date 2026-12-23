@@ -125,7 +125,7 @@ export function StartProjectScreen({ conversationId }: { conversationId: string 
       onBack={back}
       footer={
         <Button
-          label={START.create}
+          label={copy.START.create}
           loading={busy}
           loadingLabel={START.creating}
           disabled={!active || offline || !trimmed || !!nameError}
@@ -137,7 +137,7 @@ export function StartProjectScreen({ conversationId }: { conversationId: string 
       {!active ? <Banner tone="neutral" title={copy.START.notActive} /> : null}
       {banner ? <Banner tone="warning" title={banner} /> : null}
       <Text variant="small" tone="secondary">
-        {START.intro(client)}
+        {copy.START.intro(client)}
       </Text>
       <View style={styles.form}>
         <TextField

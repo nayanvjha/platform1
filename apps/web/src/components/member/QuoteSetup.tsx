@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  GST_STATES,
+  GST_STATE_CHOICES,
   lineTaxFrom,
   lineTaxValue,
   LINE_TAX_CHOICES,
@@ -170,7 +170,7 @@ export function QuoteDetails() {
             onChange={(e) => set('state_code', e.target.value, true)}
           >
             <option value="">Choose the state</option>
-            {Object.entries(GST_STATES).map(([code, name]) => (
+            {GST_STATE_CHOICES.map(({ value: code, label: name }) => (
               <option key={code} value={code}>
                 {name}
               </option>

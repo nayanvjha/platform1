@@ -781,7 +781,7 @@ export function HomeProjectScreen({
   return (
     <PushedScreen
       // The page says the project's name itself, large, under its photo.
-      title={detail.data ? TEAM_APP.projectTitle : (projectName ?? TEAM_APP.title)}
+      title={detail.data ? TEAM_APP.projectTitle : (projectName ?? TEAM_APP.projectTitle)}
       banner={offlineLine}
       footer={modeBar}
       footerEdge
@@ -870,6 +870,8 @@ export function HomeProjectScreen({
                 onOpen={openRef}
                 onMark={(s, needed) => void journey.mark(s.key, needed)}
               />
+            ) : journey.loading ? (
+              <Skeleton preset="row" />
             ) : stages.length ? (
               <ProjectStages steps={stages} testID="hub-stages" />
             ) : null
