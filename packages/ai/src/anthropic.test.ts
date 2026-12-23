@@ -1,7 +1,13 @@
 import { AiProviderError, type StructuredRequest } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { aiAdapterNames, aiAdapters, createAiRegistry } from './adapters';
-import { AnthropicAdapter, parseJsonReply } from './anthropic';
+import {
+  AnthropicAdapter,
+  anthropicBilledPaise,
+  anthropicPaise,
+  parseJsonReply,
+} from './anthropic';
+import { answeredCallPaise } from './cost';
 import type { FetchLike } from './http';
 
 const KEY = 'test-key-not-real';
@@ -202,5 +208,80 @@ describe('Claude registration (EC-009a)', () => {
     expect(createAiRegistry('production', { ANTHROPIC_API_KEY: KEY }).names()).toEqual([
       'anthropic',
     ]);
+  });
+});
+
+describe('what an answered call cost (fault 46)', () => {
+  const structured: StructuredRequest = {
+    capability: 'design_spec',
+    model_id: 'claude-sonnet-5-5',
+    prompt_version: 'p1',
+    system: 's',
+    user_text: 'u',
+    images: [],
+    schema: {},
+    max_output_tokens: 1500,
+  };
+
+  it('prices the tokens the API reported, far below the allowance', async () => {
+    const adapter = new AnthropicAdapter(
+      KEY,
+      stub(200, {
+        ...message('{"a":1}'),
+        model: 'claude-sonnet-5-5',
+        usage: { input_tokens: 2000, output_tokens: 1000 },
+      }),
+    );
+    const res = await adapter.generateText(structured);
+    expect(res.billed_paise).toBe(anthropicPaise('claude-sonnet-5-5', 2000, 1000));
+    const cap = adapter.estimate('generateText', structured).paise;
+    expect(res.billed_paise!).toBeLessThan(cap / 5);
+    expect(answeredCallPaise(adapter, 'generateText', structured, res)).toBe(res.billed_paise);
+    const { billed_paise: _, ...silent } = res;
+    expect(answeredCallPaise(adapter, 'generateText', structured, silent)).toBe(cap);
+  });
+
+  it('adds the declined attempt when a backup model answered, each at its own price', () => {
+    const paise = anthropicBilledPaise('claude-sonnet-5-5', 'claude-opus-5-5', {
+      input_tokens: 1000,
+      output_tokens: 1000,
+      iterations: [
+        { model: 'claude-sonnet-5-5', input_tokens: 100_000, output_tokens: 0 },
+        { model: 'claude-opus-5-5', input_tokens: 1000, output_tokens: 1000 },
+      ],
+    })!;
+    const parts =
+      anthropicPaise('claude-sonnet-5-5', 100_000, 0) +
+      anthropicPaise('claude-opus-5-5', 1000, 1000);
+    expect(paise).toBeGreaterThanOrEqual(parts - 1);
+    expect(paise).toBeLessThanOrEqual(parts);
+  });
+
+  it('counts one ordinary attempt once, and cached input too', () => {
+    const one = { input_tokens: 5000, output_tokens: 500 };
+    expect(
+      anthropicBilledPaise('claude-sonnet-5-5', 'claude-sonnet-5-5', {
+        ...one,
+        iterations: [{ ...one, model: null }],
+      }),
+    ).toBe(anthropicPaise('claude-sonnet-5-5', 5000, 500));
+    expect(
+      anthropicBilledPaise('claude-sonnet-5-5', 'claude-sonnet-5-5', {
+        ...one,
+        cache_read_input_tokens: 5000,
+      }),
+    ).toBe(anthropicPaise('claude-sonnet-5-5', 10_000, 500));
+  });
+
+  it('reads a dated model name at its own line, and says nothing when no use came back', () => {
+    expect(anthropicPaise('claude-sonnet-5-5-20261101', 9000, 900)).toBe(
+      anthropicPaise('claude-sonnet-5-5', 9000, 900),
+    );
+    expect(
+      anthropicBilledPaise('claude-sonnet-5-5', 'claude-sonnet-5-5', {
+        input_tokens: 0,
+        output_tokens: 0,
+      }),
+    ).toBeUndefined();
   });
 });

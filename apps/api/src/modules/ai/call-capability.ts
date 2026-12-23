@@ -1,4 +1,4 @@
-import { dataLeavesIndia, type ResolvedRoute } from '@tatva/ai';
+import { answeredCallPaise, dataLeavesIndia, type ResolvedRoute } from '@tatva/ai';
 import {
   AiProviderError,
   type AiCapability,
@@ -94,8 +94,8 @@ export interface CapabilityAnswer<T> {
   raw: unknown;
   usage: { tokens_in: number; tokens_out: number };
   /**
-   * The adapter estimate of every attempt that may be billed: the answer, plus any earlier attempt
-   * that timed out, came back malformed, failed `validate` or was refused (PR #26 review).
+   * What the answer cost (from the provider's token counts where it reports them, else the adapter
+   * estimate), plus the adapter estimate of any earlier attempt that may be billed: one that timed out, came back malformed, failed `validate` or was refused (PR #26 review).
    */
   cost_paise: number;
   provider: string;
@@ -187,7 +187,7 @@ export async function callCapability<T = unknown>(
         if (FAIL_OVER.has(err.kind)) break;
         throw fail(err);
       }
-      spent += Math.max(0, route.adapter.estimate(input.op, req).paise);
+      spent += answeredCallPaise(route.adapter, input.op, req, res);
       const answered = {
         usage: { tokens_in: res.usage.tokens_in, tokens_out: res.usage.tokens_out },
         cost_paise: spent,

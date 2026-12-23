@@ -4,7 +4,7 @@ import {
   MONEY_RE,
   PART_PLACE_METHOD,
   PART_PLACE_WIDTH,
-  anthropicPaise,
+  answeredCallPaise,
   partPlaces,
   rgbToGrey,
   type PartPlace,
@@ -229,11 +229,8 @@ async function ask<T>(
       );
       o.spent.tokensIn += result.usage.tokens_in;
       o.spent.tokensOut += result.usage.tokens_out;
-      // The tokens it used, not the most it could have used, where the price list is known.
-      o.spent.cost +=
-        provider.name === 'anthropic'
-          ? anthropicPaise(route.modelId, result.usage.tokens_in, result.usage.tokens_out)
-          : provider.estimate('generateText', req).paise;
+      // The tokens it used, not the most it could have used, where the provider reports them.
+      o.spent.cost += answeredCallPaise(provider, 'generateText', req, result);
       const value = o.parse(result.output);
       if (value) return value;
     } catch (err) {

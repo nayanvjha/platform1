@@ -21,6 +21,7 @@ import {
   type PlanPictureChecks,
 } from '@tatva/contracts';
 import {
+  answeredCallPaise,
   appendWorkflowContext,
   buildWorkflowContext,
   OUTPUT_COPIES,
@@ -1255,7 +1256,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         sha256: r.sha256,
       })),
     });
-    let cost = provider.estimate(op, withImages(base)).paise + malformedCost;
+    let cost = answeredCallPaise(provider, op, withImages(base), result) + malformedCost;
     let tokensIn = result.usage.tokens_in;
     let tokensOut = result.usage.tokens_out;
     await progress({ stage: 'validating' });
@@ -1304,7 +1305,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     if (!verdict.ok) {
       const stricter = { ...base, system: `${base.system}${STRICTER}` };
       ({ result, provider } = await call(stricter));
-      cost += provider.estimate(op, withImages(stricter)).paise;
+      cost += answeredCallPaise(provider, op, withImages(stricter), result);
       tokensIn += result.usage.tokens_in;
       tokensOut += result.usage.tokens_out;
       const revalidateAt = Date.now();

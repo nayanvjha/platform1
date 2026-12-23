@@ -11,6 +11,7 @@ import {
   type StructuredResult,
 } from '@tatva/contracts';
 import {
+  answeredCallPaise,
   copyReferenceAnalysis,
   certificationIssues,
   referenceAnalysisIssues,
@@ -201,6 +202,18 @@ async function analyseRound(ctx: ReferenceRunContext, rows: Row[], round: number
         };
       }),
     );
+  /** The request as the price estimate reads it: sizes, no links. */
+  const priced = (req: StructuredRequest): StructuredRequest => ({
+    ...req,
+    images: files.map((f) => ({
+      file_id: f.id,
+      url: '',
+      mime: displayKey(f).mime,
+      width: Number(f.width),
+      height: Number(f.height),
+      sha256: f.sha256,
+    })),
+  });
   const call = async (req: StructuredRequest) => {
     const r = await ctx.attempt<StructuredResult>(`provider_text:${round}`, async (p) =>
       p.analyseImage({ ...req, model_id: ctx.modelFor(p), images: await sign() }),
@@ -209,17 +222,7 @@ async function analyseRound(ctx: ReferenceRunContext, rows: Row[], round: number
     out.model = r.result.model_id;
     out.tokensIn += r.result.usage.tokens_in;
     out.tokensOut += r.result.usage.tokens_out;
-    out.cost += r.provider.estimate('analyseImage', {
-      ...req,
-      images: files.map((f) => ({
-        file_id: f.id,
-        url: '',
-        mime: displayKey(f).mime,
-        width: Number(f.width),
-        height: Number(f.height),
-        sha256: f.sha256,
-      })),
-    }).paise;
+    out.cost += answeredCallPaise(r.provider, 'analyseImage', priced(req), r.result);
     return r.result;
   };
 
@@ -230,6 +233,8 @@ async function analyseRound(ctx: ReferenceRunContext, rows: Row[], round: number
     } catch (err) {
       const reason = malformedReason(err);
       if (!reason) throw err;
+      // The unusable answer was spent too; no counts came back, so it is priced as an estimate.
+      out.cost += ctx.route.primary.estimate('analyseImage', priced(base)).paise;
       result = await call({ ...base, system: `${base.system}${JSON_ONLY}` });
     }
   } catch (err) {

@@ -878,6 +878,11 @@ export const StructuredResult = z
     model_id: z.string(),
     region: z.string(),
     latency_ms: z.number().int().min(0),
+    /**
+     * What the call cost in paise from the tokens the provider reported, every billed attempt
+     * included. Left out when the provider reports no use; the caller then records the estimate.
+     */
+    billed_paise: z.number().int().min(0).optional(),
   })
   .strict();
 export type StructuredResult = z.infer<typeof StructuredResult>;
