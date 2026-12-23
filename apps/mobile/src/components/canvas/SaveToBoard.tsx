@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { conceptHintDue, conceptHintShown } from '@/lib/concept-hint';
 import { featureOn, useFeatureSnapshot } from '@/lib/features';
 import { spineApi, spineOn } from '@/lib/project-spine';
 import {
@@ -157,6 +158,8 @@ export function useSaveToBoard(
   );
   const [sectionOn, setSectionOn] = useState(true);
   const sectionRead = useRef(0);
+  // PT-04 FR-9: the board just saved to whose "Ready to turn these into a concept?" is due.
+  const conceptFor = useRef<string | null>(null);
 
   const bump = (boardId: string, by: 1 | -1) =>
     setBoards((bs) =>
@@ -188,7 +191,8 @@ export function useSaveToBoard(
   const busy = (boardId: string, on: boolean) =>
     setPending((s) => (on ? new Set(s).add(boardId) : without(s, boardId)));
 
-  async function saveTo(t: SaveTarget, boardId: string) {
+  /** `held`: the board's count before this save, when the caller's list is newer than this render's. */
+  async function saveTo(t: SaveTarget, boardId: string, held?: number) {
     const action = `save:${keyOf(t)}:${boardId}`;
     busy(boardId, true);
     try {
@@ -213,6 +217,12 @@ export function useSaveToBoard(
           { idea_id: keyOf(t), board_was_suggested: boardId === suggested },
           'C-04',
         );
+      }
+      if (!r.already_present && saveV2) {
+        const count = (held ?? boards.find((b) => b.id === boardId)?.item_count ?? 0) + 1;
+        void conceptHintDue(snapshot, boardId, count).then((due) => {
+          if (due) conceptFor.current = boardId;
+        });
       }
       if (!r.already_present && saveV2 && t.roomType && !t.productId) {
         void proposeSection(boardId, t.roomType);
@@ -365,6 +375,7 @@ export function useSaveToBoard(
       toast(COPY['C04.connectToSave']);
       return;
     }
+    conceptFor.current = null;
     setTarget(t);
     setResult(null);
     setLastBoard(null);
@@ -437,7 +448,7 @@ export function useSaveToBoard(
         const pick = list.value.data.find((b) => b.id === suggestion.board_id);
         const pickFull = !!known.items && !!pick && pick.item_count >= known.items;
         if (!forProject && suggestion.board_id && where.board_ids.length === 0 && !pickFull) {
-          await saveTo(t, suggestion.board_id);
+          await saveTo(t, suggestion.board_id, pick?.item_count);
         }
       } catch (err) {
         setLoading(false);
@@ -500,6 +511,16 @@ export function useSaveToBoard(
       // C-04 "Created inline": the new board is named even when another board holds it too.
       if (created && savedIn.has(created.id)) {
         toast(fmt.createdAndSaved(created.name));
+        return;
+      }
+      const ready = conceptFor.current;
+      if (ready && savedIn.has(ready)) {
+        // The board itself holds the step: its Tatva AI moodboard row starts from these items.
+        void conceptHintShown(ready);
+        toast(fmt.readyForConcept(fmt.savedTo(names)), {
+          label: COPY['C04.seeBoard'],
+          onPress: () => router.push(`/boards/${ready}`),
+        });
         return;
       }
       const first = ordered[0]!;
