@@ -82,6 +82,7 @@ let closedJob: string;
 let activeJob: string;
 let otherJob: string;
 let photos: string[];
+let aiPhotos: string[];
 let aiPhoto: string;
 const server = () => h.app.getHttpServer();
 const codeOf = (body: unknown) => ErrorEnvelope.parse(body).error.code;
@@ -193,6 +194,14 @@ beforeAll(async () => {
   aiPhoto = await evidence(closedJob, pro.userId);
   await h.db
     .sql`INSERT INTO file_provenance (file_id, digital_source_type) VALUES (${aiPhoto}, 'trained_algorithmic')`;
+  // AC-6: three Tatva AI pictures on the job, none of which may be offered.
+  aiPhotos = [aiPhoto];
+  for (const type of ['trained_algorithmic', 'composite_trained_algorithmic']) {
+    const id = await evidence(closedJob, pro.userId);
+    await h.db
+      .sql`INSERT INTO file_provenance (file_id, digital_source_type) VALUES (${id}, ${type})`;
+    aiPhotos.push(id);
+  }
   await finish(closedJob, 'closed');
 });
 
@@ -263,10 +272,13 @@ describe('importable jobs and photos', () => {
   });
 
   it('refuses an AI picture, a raw id and an unfinished job on import', async () => {
-    const ai = await importJob(pro.token, { job_id: closedJob, image_file_ids: [aiPhoto] }).expect(
-      400,
-    );
-    expect(codeOf(ai.body)).toBe('VALIDATION_FAILED');
+    expect(aiPhotos).toHaveLength(3);
+    for (const file of aiPhotos) {
+      const ai = await importJob(pro.token, { job_id: closedJob, image_file_ids: [file] }).expect(
+        400,
+      );
+      expect(codeOf(ai.body)).toBe('VALIDATION_FAILED');
+    }
     const own = await k.kit.files.portfolioFile(pro.token);
     await importJob(pro.token, { job_id: closedJob, image_file_ids: [own] }).expect(400);
     expect(
@@ -353,6 +365,11 @@ describe('import, consent and publish (FR-2 to FR-5)', () => {
     const text = JSON.stringify(pub.body) + JSON.stringify(proof);
     expect(text).not.toContain('Ritu');
     expect(text).not.toContain(ho.userId);
+    const [person] = await h.db.sql<{ phone: string; email: string | null; name: string }[]>`
+      SELECT phone, email, name FROM users WHERE id = ${ho.userId}`;
+    for (const part of [person!.phone, person!.phone.slice(-10), person!.email, 'Menon'])
+      if (part) expect(text).not.toContain(part);
+    expect(text).not.toMatch(/"[a-z_]*(homeowner|client|address|phone|email|pincode)[a-z_]*":/i);
 
     // A block hides the proof from both sides of it, and from nobody else.
     const proofAs = (token: string, status: number) =>
@@ -438,6 +455,44 @@ describe('job facts are part of what the client agrees to', () => {
         .set(HEADER.clientFeatures, features)
         .expect(200)
     ).body as { content: Record<string, unknown> | null };
+
+  it('refuses to publish after each of five kinds of edit, until it reads as agreed (AC-2)', async () => {
+    const { id, asked, answer } = await freshImport('Leela Nair');
+    const agreed = { area_sqft: 900, budget_band: '5_to_15l', scope: ['renovation'] };
+    await patchFacts(id, agreed).expect(200);
+    const words = { title: 'Leela kitchen', description: 'Oak fronts and a stone top.' };
+    await k.kit.patch(pro.token, id, words).expect(200);
+    await answer((await asked()).id, 'grant').expect(200);
+    expect((await facts(id)).consent_stage).toBe('ready');
+    const edits: [() => PromiseLike<unknown>, () => PromiseLike<unknown>][] = [
+      [
+        () => k.kit.patch(pro.token, id, { title: 'Another name' }).expect(200),
+        () => k.kit.patch(pro.token, id, { title: words.title }).expect(200),
+      ],
+      [
+        () => k.kit.patch(pro.token, id, { description: 'Other words.' }).expect(200),
+        () => k.kit.patch(pro.token, id, { description: words.description }).expect(200),
+      ],
+      [() => patchFacts(id, { area_sqft: 950 }).expect(200), () => patchFacts(id, agreed)],
+      [
+        () => patchFacts(id, { budget_band: 'under_5l' }).expect(200),
+        () => patchFacts(id, agreed).expect(200),
+      ],
+      [
+        () => patchFacts(id, { scope: ['new_build'] }).expect(200),
+        () => patchFacts(id, agreed).expect(200),
+      ],
+    ];
+    for (const [change, back] of edits) {
+      await change();
+      expect((await facts(id)).consent_stage).toBe('stale');
+      expect(
+        ruleOf((await k.kit.patch(pro.token, id, { status: 'published' }).expect(409)).body),
+      ).toBe('portfolio_consent_changed');
+      await back();
+      expect((await facts(id)).consent_stage).toBe('ready');
+    }
+  });
 
   it('shows them to the client, asks again after a change and keeps them back until agreed', async () => {
     const { owner, id, asked: askNow, answer } = await freshImport('Meera Iyer');

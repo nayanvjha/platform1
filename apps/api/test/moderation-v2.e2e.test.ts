@@ -100,6 +100,20 @@ describe('privacy reports (PT-10)', () => {
     expect(r).toEqual({ severity: 'high', reason: 'privacy' });
   });
 
+  it('holds the item at once for every one of five privacy reports (AC-2)', async () => {
+    await overrides({ mvx_moderation_v2: true });
+    for (const [i, title] of ['Den', 'Balcony', 'Study', 'Foyer', 'Pooja room'].entries()) {
+      const project = await publishedProject(title);
+      expect(await statusOf(project.id)).toBe('published');
+      await report((i % 2 ? asha : bharat).token, {
+        target_type: 'portfolio_project',
+        target_id: project.id,
+        reason: 'privacy',
+      }).expect(201);
+      expect(await statusOf(project.id)).toBe('held_for_review');
+    }
+  });
+
   it('with the switch on, other reasons still wait for the threshold', async () => {
     await overrides({ mvx_moderation_v2: true });
     const project = await publishedProject('Kitchen in oak');
