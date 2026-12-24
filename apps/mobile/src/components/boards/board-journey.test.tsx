@@ -483,8 +483,14 @@ describe('with the switch off', () => {
     expect(screen.queryByTestId('board-compare')).toBeNull();
     expect(screen.queryByTestId('board-quotes')).toBeNull();
     await menu();
+    // UX-06 AC-7: this older row (MVP-T15) attaches the board to a project the member already has.
+    // It is not the conversion, which `smc_journey` hides with its chips.
     expect(screen.getByText('Add to a home project')).toBeTruthy();
     expect(screen.queryByText('Use in project')).toBeNull();
+    expect(screen.queryByText('Turn these into a project')).toBeNull();
+    expect(screen.queryByText('Add to project')).toBeNull();
+    expect(screen.queryByTestId('saved-convert')).toBeNull();
+    expect(calls('POST', '/home-projects/from-boards')).toEqual([]);
   });
   it('the quotes page is not available', async () => {
     mockParams = { id: B };
