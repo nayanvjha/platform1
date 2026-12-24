@@ -4,6 +4,7 @@ import {
   quoteUnstagedLine,
   QUOTE_WORDS as Q,
   shoppingList,
+  agreedOf,
   agreedPreview,
   stageAmountsFor,
   stagesOpen,
@@ -37,13 +38,16 @@ export function QuoteView({
   const late = doc.expired && doc.status === 'sent';
   const option = doc.chosen_fee_option_id ?? chosen;
   const agreed = agreedPreview(doc, chosen);
+  const settled = agreedOf(doc);
   return (
     <div className={styles.stack} data-testid="quote-view">
       <div className={styles.summary}>
         <span className={styles.small}>{Q.number(doc.quote_number, doc.version)}</span>
         <p>
-          {Q.total} <span className={styles.figure}>{doc.totals.total.display}</span>
+          {settled ? Q.agreedTotal : Q.total}{' '}
+          <span className={styles.figure}>{(settled?.amount ?? doc.totals.total).display}</span>
         </p>
+        {settled ? <p className={styles.muted}>{settled.parts}</p> : null}
         {late ? (
           <p role="status">{Q.expiredAsk(name)}</p>
         ) : doc.valid_until ? (
@@ -205,7 +209,7 @@ function Options({
   return (
     <fieldset className={styles.options}>
       <legend className="t-title-3">{Q.options}</legend>
-      <p className={styles.muted}>{onChoose ? Q.optionsHelp : Q.optionsAdded}</p>
+      {settled ? null : <p className={styles.muted}>{onChoose ? Q.optionsHelp : Q.optionsAdded}</p>}
       {doc.fee_options.map((o) => {
         const words = (
           <span className={styles.tight}>

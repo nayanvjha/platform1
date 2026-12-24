@@ -56,7 +56,8 @@ export const QUOTE_WORDS = Object.freeze({
   scope: 'Scope',
   deliverables: 'What you get',
   exclusions: 'Not included',
-  chosen: 'Chosen when you accepted',
+  /** Read by the homeowner, the professional and anyone with the link, so it names nobody. */
+  chosen: 'Chosen when the quote was accepted',
   milestones: 'Milestones',
   milestonesFor: (option: string) => `Amounts for ${option}`,
   stagesDepend: 'Stage amounts depend on the fee option chosen.',
@@ -267,6 +268,10 @@ export function agreedPreview(
     over: amounts.reduce((a, s) => a + s.paise, 0) > option.agreed.paise,
   };
 }
+
+/** What an accepted quote was agreed at, its fee option included. Null when no option was chosen. */
+export const agreedOf = (doc: StagedQuote & { chosen_fee_option_id?: string | null }) =>
+  doc.status === 'accepted' ? agreedPreview(doc, doc.chosen_fee_option_id ?? null) : null;
 
 /** True while fee options exist and none is chosen: a share of the total has no amount yet. */
 export const stagesOpen = (doc: StagedQuote, optionId: string | null): boolean =>

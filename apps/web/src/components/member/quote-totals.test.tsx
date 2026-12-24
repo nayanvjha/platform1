@@ -148,4 +148,24 @@ describe('the quote figures on the web (INT-05 AC-4)', () => {
       host.remove();
     },
   );
+
+  it('an accepted quote is headed by what was agreed, its fee option included', async () => {
+    const sent = fixture(1);
+    const option = sent.fee_options[0]!;
+    const doc = {
+      ...sent,
+      status: 'accepted' as const,
+      chosen_fee_option_id: option.fee_option_id,
+    };
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    await act(() =>
+      Promise.resolve(root.render(<QuoteView doc={doc} name="Meera" chosen={null} />)),
+    );
+    expect(host.textContent).toContain(`${Q.agreedTotal} ${option.agreed!.display}`);
+    expect(host.textContent).not.toContain(Q.optionsAdded);
+    expect(host.textContent).toContain('Chosen when the quote was accepted');
+    act(() => root.unmount());
+    host.remove();
+  });
 });
