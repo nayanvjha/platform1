@@ -216,6 +216,32 @@ describe('shortlist', () => {
     expect(codeOf((await list(pros[1]!.token)).body)).toBe('PROJECT_NOT_FOUND');
   });
 
+  it('AC-8: nothing a shortlisted professional can read names the homeowner', async () => {
+    await add(owner.token, 1, { note: 'Project people only' }).expect(200);
+    const [me] = await h.db.sql<{ phone: string }[]>`
+      SELECT phone FROM users WHERE id = ${owner.userId}`;
+    const identity = [owner.userId, me!.phone.slice(-10), 'Asha', 'Our flat', projectId];
+    let answered = 0;
+    for (const path of [
+      '/me',
+      '/professionals/me',
+      '/professionals/me/dashboard',
+      '/professionals/me/pipeline',
+      '/professionals/me/metrics',
+      '/me/notifications',
+      '/me/inbox-summary',
+      '/conversations',
+      '/me/projects',
+    ]) {
+      const res = await as(pros[1]!.token).get(path);
+      expect([200, 404]).toContain(res.status);
+      if (res.status === 200) answered += 1;
+      const text = JSON.stringify(res.body);
+      for (const word of identity) expect(text).not.toContain(word);
+    }
+    expect(answered).toBeGreaterThanOrEqual(5);
+  });
+
   it('answers a member with the professional role as it answers a stranger, on every route', async () => {
     await add(owner.token, 1, { note: 'Project people only' }).expect(200);
     await h.db.sql`UPDATE project_members SET role = 'professional'
