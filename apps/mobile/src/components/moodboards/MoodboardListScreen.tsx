@@ -95,7 +95,10 @@ export function MoodboardListScreen({
     <PushedScreen
       title={MOODBOARD.title}
       banner={
-        list.data?.cachedAt ? <Banner tone="neutral" title={MOODBOARD.offlineCopy} /> : undefined
+        // Offline, the bar's own strip already says so; this is for a list that did not refresh.
+        list.data?.cachedAt && !offline ? (
+          <Banner tone="neutral" title={MOODBOARD.keptCopy} />
+        ) : undefined
       }
       footer={
         <Button

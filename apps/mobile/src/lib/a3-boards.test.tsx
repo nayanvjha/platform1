@@ -1299,34 +1299,36 @@ const canvasView = (placements: number): BoardCanvasView => ({
 });
 
 describe('A4 entry points (phase 11.4)', () => {
-  it('B-02 / Default, first view: with no canvas the sticky bar and the action row read Arrange on canvas and open B-04', async () => {
+  it('B-02 / Default, first view: with no canvas the sticky bar and the action row read Arrange as a moodboard and open B-04', async () => {
     routes[`GET /boards/${B1}`] = () => detail();
     routes[`GET /boards/${B1}/canvas`] = () => canvasView(0);
     await show(<BoardDetailScreen id={B1} />);
     expect(screen.getByTestId('canvas-sticky')).toBeTruthy();
-    expect(screen.getAllByText('Arrange on canvas')).toHaveLength(2);
-    fireEvent.press(within(screen.getByTestId('canvas-sticky')).getByText('Arrange on canvas'));
+    expect(screen.getAllByText('Arrange as a moodboard')).toHaveLength(2);
+    fireEvent.press(
+      within(screen.getByTestId('canvas-sticky')).getByText('Arrange as a moodboard'),
+    );
     expect(mockPush).toHaveBeenCalledWith(`/boards/${B1}/canvas`);
   });
 
-  it('B-02 / Canvas arrangement exists: the bar reads Open canvas, the thumbnail shows and the overflow Present opens B-07', async () => {
+  it('B-02 / Canvas arrangement exists: the bar reads Open moodboard, the thumbnail shows and the overflow Present opens B-07', async () => {
     routes[`GET /boards/${B1}`] = () => detail();
     routes[`GET /boards/${B1}/canvas`] = () => canvasView(2);
     await show(<BoardDetailScreen id={B1} />);
-    expect(screen.getAllByText('Open canvas')).toHaveLength(2);
+    expect(screen.getAllByText('Open moodboard')).toHaveLength(2);
     expect(screen.getByTestId('canvas-thumbnail')).toBeTruthy();
     openBarMenu();
     fireEvent.press(screen.getByText('Present'));
     expect(mockPush).toHaveBeenCalledWith(`/boards/${B1}/present`);
   });
 
-  it('B-02 / Board overflow: Present is disabled with Arrange the board on canvas first until a canvas exists', async () => {
+  it('B-02 / Board overflow: Present is disabled with Arrange the board as a moodboard first until a canvas exists', async () => {
     routes[`GET /boards/${B1}`] = () => detail();
     routes[`GET /boards/${B1}/canvas`] = () => canvasView(0);
     await show(<BoardDetailScreen id={B1} />);
     openBarMenu();
     expect(screen.getByText('Present')).toBeTruthy();
-    expect(screen.getByText('Arrange the board on canvas first')).toBeTruthy();
+    expect(screen.getByText('Arrange the board as a moodboard first')).toBeTruthy();
     fireEvent.press(screen.getByText('Present'));
     expect(mockPush).not.toHaveBeenCalledWith(`/boards/${B1}/present`);
   });
@@ -1336,7 +1338,7 @@ describe('A4 entry points (phase 11.4)', () => {
     routes[`GET /boards/${B1}/canvas`] = () => canvasView(0);
     const r = await show(<BoardDetailScreen id={B1} />);
     expect(
-      screen.getByText('Arrange on canvas lays your board out freely, ready to present.'),
+      screen.getByText('A moodboard lays your board out freely, ready to present.'),
     ).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Dismiss tip'));
     expect(screen.queryByTestId('coach-line')).toBeNull();
@@ -1352,7 +1354,7 @@ describe('A4 entry points (phase 11.4)', () => {
     await show(<BoardEditor boardId={B1} />);
     fireEvent.press(screen.getByLabelText('Delete board'));
     expect(
-      screen.getByText(/notes, swatches and canvas layout\. Ideas stay where they came from\./),
+      screen.getByText(/notes, swatches and moodboard layout\. Ideas stay where they came from\./),
     ).toBeTruthy();
   });
 

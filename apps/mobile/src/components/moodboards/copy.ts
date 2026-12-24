@@ -42,7 +42,7 @@ export const MOODBOARD = {
   failed: 'We could not load your moodboards. Try again.',
   tryAgain: 'Try again',
   offlineCreate: 'Connect to the internet to start a moodboard',
-  offlineCopy: 'You are offline. These are the moodboards from your last visit.',
+  keptCopy: 'The list did not refresh. These are the moodboards from your last visit.',
   oldBoard: 'Board',
   sharedTag: 'Shared',
   items: (n: number) => `${n} item${n === 1 ? '' : 's'}`,

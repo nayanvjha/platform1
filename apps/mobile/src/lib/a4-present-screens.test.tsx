@@ -311,11 +311,11 @@ describe('B-07 Present board (A4 11.5)', () => {
     });
   });
 
-  it('B-07 / Nothing arranged: a stale link shows the empty state and Arrange on canvas opens B-04', async () => {
+  it('B-07 / Nothing arranged: a stale link shows the empty state and Arrange as a moodboard opens B-04', async () => {
     routes[`GET /boards/${ID}/canvas`] = () => sampleView({}, { ...SAMPLE_DOC, placements: [] });
     await open();
     expect(screen.getByText("There's nothing arranged on this board yet.")).toBeTruthy();
-    fireEvent.press(screen.getByText('Arrange on canvas'));
+    fireEvent.press(screen.getByText('Arrange as a moodboard'));
     expect(mockReplace).toHaveBeenCalledWith(`/boards/${ID}/canvas`);
   });
 
