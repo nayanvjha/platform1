@@ -41,6 +41,28 @@ describe('EC-I-10 web Ideas (EC-007)', () => {
     expect(out).not.toMatch(/₹|\bRs\b|price|buy/i);
   });
 
+  it('PT-03 AC-7: every one of 20 sampled cards has image alt text and its caption', () => {
+    const rooms = ['living', 'kitchen', 'bedroom', 'dining'] as const;
+    const sample: Idea[] = Array.from({ length: 20 }, (_, n) => ({
+      ...idea,
+      id: `00000000-0000-4000-8000-0000000002${String(n).padStart(2, '0')}`,
+      project_title: `Fixture home ${n}`,
+      room_type: rooms[n % rooms.length]!,
+      // As the server writes it: the room, then the maker.
+      image: { ...idea.image, alt: `${rooms[n % rooms.length]} ${n} by Meera Shah` },
+      is_sample: n % 2 === 0,
+    }));
+    const cards = renderToStaticMarkup(<IdeasGrid ideas={sample} />)
+      .split('<li')
+      .slice(1);
+    expect(cards).toHaveLength(20);
+    cards.forEach((card, n) => {
+      expect(card, `card ${n}`).toContain(`alt="${sample[n]!.image.alt}"`);
+      expect(card, `card ${n}`).toContain(`>Fixture home ${n}<`);
+      expect(card, `card ${n}`).toContain('By Meera Shah');
+    });
+  });
+
   it('reads only known tags from the address and builds the API path', () => {
     expect(bandsFrom({ home_type: '2bhk', budget: 'cheap', room_size: ['a', 'b'] })).toEqual({
       home_type: '2bhk',
