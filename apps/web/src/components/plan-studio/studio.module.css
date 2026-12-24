@@ -4441,7 +4441,7 @@
 @media print {
   .reportHash {
     display: block;
-    font-size: 8px;
+    font-size: var(--tv-type-caption-size);
     overflow-wrap: anywhere;
   }
 
