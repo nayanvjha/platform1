@@ -1,4 +1,5 @@
 import { GstMode } from './pro-tools';
+import { RUPEES_PREFIX } from './smc-format';
 import { z } from './zod';
 
 /**
@@ -667,7 +668,10 @@ export function groupIndian(whole: bigint): string {
   return `${rest},${last3}`;
 }
 
-/** Rupees from paise in Indian format: 1234567890 -> "₹1,23,45,678.90". */
+/**
+ * Rupees from paise in Indian format: 1234567890 -> "Rs 1,23,45,678.90", after `RUPEES_PREFIX`
+ * (R-07-money, `smc-format.ts`).
+ */
 export function formatInr(
   paise: number,
   opts: { symbol?: boolean; decimals?: boolean } = {},
@@ -679,7 +683,7 @@ export function formatInr(
   const body = decimals
     ? `${groupIndian(abs / 100n)}.${String(abs % 100n).padStart(2, '0')}`
     : groupIndian(divRoundBig(abs, 100n));
-  return `${neg ? '-' : ''}${symbol ? '₹' : ''}${body}`;
+  return `${neg ? '-' : ''}${symbol ? RUPEES_PREFIX : ''}${body}`;
 }
 
 const ONES = [

@@ -77,7 +77,8 @@ function cutPoints(word: string): number[] {
  * for each line, whatever the length of the word. One cluster is always taken, even if too wide.
  */
 export function wrapText(text: string, max: number, width: (s: string) => number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
+  // A no-break space is part of its word: "Rs" never ends a line apart from its figure.
+  const words = text.split(/[^\S\u00a0]+/).filter(Boolean);
   const lines: string[] = [];
   let line = '';
   for (const word of words) {

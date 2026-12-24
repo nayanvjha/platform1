@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import fontkit from '@pdf-lib/fontkit';
 import { formatInr, QuoteDocument } from '@tatva/contracts';
 import { connectAs, createTempDatabase } from '@tatva/db/testing';
+import { printableText } from '@tatva/pdf/text';
+import { PDFDocument } from 'pdf-lib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import sharp from 'sharp';
 import { renderEstimatePdf } from '../src/exports/estimate-pdf';
@@ -17,8 +20,8 @@ let userId: string;
 let proUserId: string;
 
 const money = (paise: number, display: string) => ({ paise, display });
-const nil = money(0, '₹0.00');
-const total = money(236_000, '₹2,360.00');
+const nil = money(0, 'Rs\u00a00.00');
+const total = money(236_000, 'Rs\u00a02,360.00');
 const doc = QuoteDocument.parse({
   title: 'Estimate',
   version: 1,
@@ -31,9 +34,9 @@ const doc = QuoteDocument.parse({
   business_note: 'Business details removed',
   rooms: [],
   totals: {
-    subtotal: money(200_000, '₹2,000.00'),
+    subtotal: money(200_000, 'Rs\u00a02,000.00'),
     discount: nil,
-    tax: money(36_000, '₹360.00'),
+    tax: money(36_000, 'Rs\u00a0360.00'),
     round_off: nil,
     total,
   },
@@ -97,7 +100,7 @@ describe('estimate-export', () => {
     };
     expect(await runEstimateExport(deps, id)).toBe('ready');
     expect(texts[0]).toBe('Estimate');
-    expect(texts).toContain('Total ₹2,360.00');
+    expect(texts).toContain('Total Rs\u00a02,360.00');
     expect(texts).toContain('Business details removed');
     const [row] = await temp.sql<
       { status: string; document: unknown; purpose: string; owner: string }[]
@@ -156,6 +159,18 @@ describe('estimate-export', () => {
     expect(await drawn()).toBe(false);
   });
 
+  it('R-07-money: both Latin PDF fonts draw the no-break space after "Rs"', async () => {
+    const fonts = estimateFonts();
+    const pdf = await PDFDocument.create();
+    pdf.registerFontkit(fontkit);
+    // Money is Latin, so it is only ever drawn with these two (the Devanagari pair takes Hindi runs).
+    for (const bytes of [fonts.plex, fonts.plexMedium]) {
+      const font = await pdf.embedFont(bytes, { subset: true });
+      const drawn = printableText(formatInr(100), new Set(font.getCharacterSet()));
+      expect(drawn).toBe('Rs\u00a01.00');
+    }
+  });
+
   it('draws Hindi, long names and many rows without losing a line', async () => {
     const line = (n: number) => ({
       line_id: randomUUID(),
@@ -165,9 +180,9 @@ describe('estimate-export', () => {
       quantity: 12.5,
       length: 5,
       width: 2.5,
-      rate: money(99_99_99_999_00, '₹99,99,99,999.00'),
+      rate: money(99_99_99_999_00, 'Rs\u00a099,99,99,999.00'),
       discount: nil,
-      amount: money(100, '₹12,49,99,99,987.50'),
+      amount: money(100, 'Rs\u00a012,49,99,99,987.50'),
       tax_treatment: 'taxable',
       tax_rate_percent: 18,
     });
@@ -177,7 +192,7 @@ describe('estimate-export', () => {
         {
           room: 'रसोई',
           lines: Array.from({ length: 40 }, (_, i) => line(i + 1)),
-          total: money(4_000, '₹40.00'),
+          total: money(4_000, 'Rs\u00a040.00'),
         },
       ],
       milestones: [{ title: 'Advance', amount: total, percent: 40 }],
@@ -187,7 +202,7 @@ describe('estimate-export', () => {
     expect(r.texts).toContain('रसोई');
     for (let n = 1; n <= 40; n += 1)
       expect(r.texts.some((t) => t.startsWith(`${n}. रसोई की अलमारी 12.5 sq ft`))).toBe(true);
-    expect(r.texts).toContain('Advance ₹2,360.00');
+    expect(r.texts).toContain('Advance Rs\u00a02,360.00');
     expect(r.texts).toContain('40% of the total');
   });
 
