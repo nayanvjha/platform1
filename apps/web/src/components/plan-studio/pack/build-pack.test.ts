@@ -1,4 +1,5 @@
 import { CLIENT_EVENT_PROPS } from '@tatva/contracts';
+import { geometryHashLine, sceneGeometryHash } from '@tatva/design';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as Design from '@tatva/design';
 import { packEventProps } from '../GetDrawingsDialog';
@@ -28,8 +29,58 @@ afterEach(() => {
 const WHEN = new Date(2026, 10, 16, 10, 0, 0);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
 const rasterize = () => Promise.resolve(PNG);
+/** A 1 by 1 PNG (test fixture). */
+const REAL_PNG = new Uint8Array(
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+  ),
+);
 const SHEETS = new TextEncoder().encode('%PDF-1.7 sheets');
 const dec = (b: Uint8Array) => new TextDecoder().decode(b);
+
+describe('the pack names the geometry it shows (PS-04, mvx_plan_export_hash)', () => {
+  const make = (exportHash?: boolean) =>
+    buildArchitectPack({
+      plan: onePlan(),
+      status: 'user_edited',
+      requirements: someRequirements(),
+      units: 'imperial',
+      when: WHEN,
+      rasterize: () => Promise.resolve(REAL_PNG),
+      sheets: () => Promise.resolve(SHEETS),
+      ...(exportHash === undefined ? {} : { exportHash }),
+    });
+  const text = (b: Uint8Array) => dec(b);
+
+  it('switch on: summary, drawing, picture, CAD file and read-me carry the plan hash', async () => {
+    const line = geometryHashLine(await sceneGeometryHash(onePlan()));
+    const files = new Map(readZip((await make(true)).bytes).map((e) => [e.path, e.data]));
+    const { PDFDocument } = await import('pdf-lib');
+    const summary = await PDFDocument.load(files.get('Our-house-summary.pdf')!);
+    expect(summary.getSubject()).toBe(line);
+    for (const path of [
+      '00-READ-ME-FIRST.txt',
+      'drawings/Our-house-ground-floor.svg',
+      'drawings/Our-house-ground-floor.png',
+      'cad/Our-house-ground-floor.dxf',
+    ])
+      expect(text(files.get(path)!), path).toContain(line);
+    // The project file is the geometry itself and the server's sheets arrive already marked.
+    expect(text(files.get('project/Our-house.tatva-plan.json')!)).not.toContain('geometry_hash');
+    expect(files.get('sheets/Our-house-drawing-sheets.pdf')).toEqual(SHEETS);
+  });
+
+  it('switch off: no file mentions it, and every byte but the PDF clock is as before', async () => {
+    const off = readZip((await make(false)).bytes);
+    const absent = readZip((await make()).bytes);
+    for (const [i, e] of off.entries()) {
+      expect(text(e.data), e.path).not.toContain('geometry_hash');
+      if (!e.path.endsWith('.pdf')) expect(e.data).toEqual(absent[i]!.data);
+    }
+    expect(off.find((e) => e.path.endsWith('.png'))!.data).toEqual(REAL_PNG);
+  });
+});
 
 describe('buildArchitectPack (BF-160 item 4)', () => {
   it('holds exactly the files for a one-floor plan', async () => {

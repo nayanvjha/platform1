@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import { applyPlanCommand, createBlankPlan, sceneGeometryHash } from '@tatva/design';
+import {
+  applyPlanCommand,
+  createBlankPlan,
+  geometryHashLine,
+  sceneGeometryHash,
+} from '@tatva/design';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -66,7 +71,78 @@ const button = (t: string) =>
 const line = () =>
   [...document.querySelectorAll('[role="status"]')].map((e) => e.textContent).join(' ');
 
+/** A 1 by 1 PNG (test fixture): jsdom draws nothing, so the canvas hands this back. */
+const PNG_BYTES = Uint8Array.from(
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  ),
+  (c) => c.charCodeAt(0),
+);
+
+/** jsdom's Blob has no `arrayBuffer`; browsers do. */
+const readBlob = (b: Blob) =>
+  new Promise<ArrayBuffer>((resolve) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result as ArrayBuffer);
+    r.readAsArrayBuffer(b);
+  });
+if (!('arrayBuffer' in Blob.prototype))
+  Object.assign(Blob.prototype, {
+    arrayBuffer(this: Blob) {
+      return readBlob(this);
+    },
+  });
+const bytesOf = async (d: BlobPart) =>
+  d instanceof Uint8Array ? d : new Uint8Array(await readBlob(d as Blob));
+
 describe('export match line (PS-04)', () => {
+  it('SVG and PNG carry the hash only while the switch is on', async () => {
+    vi.stubGlobal(
+      'Image',
+      class {
+        naturalWidth = 10;
+        naturalHeight = 10;
+        src = '';
+        decode = () => Promise.resolve();
+      },
+    );
+    URL.createObjectURL = () => 'blob:test';
+    URL.revokeObjectURL = () => {};
+    const ctx = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue({ drawImage: () => {} } as unknown as CanvasRenderingContext2D);
+    const toBlob = vi
+      .spyOn(HTMLCanvasElement.prototype, 'toBlob')
+      .mockImplementation((done) => done(new Blob([PNG_BYTES])));
+    const line = geometryHashLine(await sceneGeometryHash(plan));
+    for (const on of [false, true]) {
+      downloads.length = 0;
+      render(on);
+      await act(async () => {
+        button('SVG drawing')!.click();
+        await Promise.resolve();
+      });
+      await waitFor(() => expect(downloads).toHaveLength(1));
+      await act(async () => {
+        button('PNG image')!.click();
+        await Promise.resolve();
+      });
+      await waitFor(() => expect(downloads).toHaveLength(2));
+      const svg = downloads[0]!.data as string;
+      const png = new TextDecoder().decode(await bytesOf(downloads[1]!.data));
+      if (on) {
+        expect(svg).toContain(`<!-- ${line} -->`);
+        expect(png).toContain(`tEXtComment\0${line}`);
+      } else {
+        expect(svg + png).not.toContain('geometry_hash');
+        expect(await bytesOf(downloads[1]!.data)).toEqual(PNG_BYTES);
+      }
+    }
+    ctx.mockRestore();
+    toBlob.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
   it('switch on: IFC and DXF carry the hash and say they match the plan on screen', async () => {
     const hash = await sceneGeometryHash(plan);
     render(true);

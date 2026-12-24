@@ -47,6 +47,7 @@ export function GetDrawingsDialog({
   units,
   vastuEngine,
   sheets = null,
+  exportHash = false,
   onMore,
 }: {
   open: boolean;
@@ -62,6 +63,8 @@ export function GetDrawingsDialog({
   vastuEngine?: VastuEngineVersion;
   /** DS-063 server sheets: present only when signed in with the design saved to the account. */
   sheets?: SheetsAccount | null;
+  /** PS-04 (`features.mvx_plan_export_hash`): the pack's files name the plan's geometry hash. */
+  exportHash?: boolean;
   /** "More file types": the export dialog. */
   onMore: () => void;
 }) {
@@ -95,6 +98,7 @@ export function GetDrawingsDialog({
         units,
         vastuEngine,
         scaleGate,
+        exportHash,
         when: new Date(),
         chosen: browser.chosenDesign(planId, units === 'metric' ? 'metric' : 'imperial'),
         fonts: await browser.loadPackFonts(),

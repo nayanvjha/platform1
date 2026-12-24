@@ -29,6 +29,8 @@ export interface ReadmeInput {
   notes: readonly string[];
   /** True when the PNG pictures were made (a browser that cannot make them leaves them out). */
   pictures: boolean;
+  /** PS-04: names the plan's geometry, so a file can be told from an earlier one. */
+  geometryLine?: string;
 }
 
 export const README_NAME = '00-READ-ME-FIRST.txt';
@@ -76,6 +78,7 @@ export function packReadme(r: ReadmeInput): string {
     lines.push(`- ${f.name}: ${parts.join('; ')}`);
   }
   if (r.notes.length) lines.push('', 'Please note', '', ...r.notes.map((n) => `- ${n}`));
+  if (r.geometryLine) lines.push('', 'Which plan these files show', '', r.geometryLine);
   lines.push('', CHECKS_SCREENING_LINE, SUMMARY_COPY.architect_line, SUMMARY_COPY.concept, '');
   return lines.join('\r\n');
 }

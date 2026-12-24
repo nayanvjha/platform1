@@ -19,6 +19,7 @@ import {
   planBoq,
   planDxfByLevel,
   planLevel,
+  geometryHashLine,
   planSvg,
   scaleKnown,
 } from '@tatva/design';
@@ -31,6 +32,7 @@ import { download, safeFileName, STEP_LABEL } from './format';
 import { Modal } from './Modal';
 import { type ExportPiece, PartExportCard } from './PartExportCard';
 import { PICTURE_STAMP_FAILED, pictureNote, stampPicture } from './picture-stamp';
+import { pngWithText } from './pack/png-text';
 import { type OpenedProject, ProjectFileActions } from './ProjectFileActions';
 import styles from './studio.module.css';
 
@@ -156,8 +158,9 @@ export function ExportDialog({
   const base = safeFileName(multi ? `${plan.name} ${level.name}` : plan.name);
   const fileBase = safeFileName(plan.name);
   const v = fileVersion ? `-v${fileVersion}` : '';
-  const svg = () =>
+  const svg = (geometry_hash?: string) =>
     planSvg(plan, {
+      ...(geometry_hash ? { geometry_hash } : {}),
       title: true,
       status: STEP_LABEL[status],
       planStatus: status,
@@ -238,6 +241,21 @@ export function ExportDialog({
     }
   };
 
+  /** PS-04: a picture's bytes with the plan's geometry hash in a text chunk. */
+  const hashedPng = async (blob: Blob, hash: string | undefined): Promise<Blob | Uint8Array> =>
+    hash
+      ? pngWithText(new Uint8Array(await blob.arrayBuffer()), 'Comment', geometryHashLine(hash))
+      : blob;
+
+  const hashNow = async () => (pro.exportHash ? await exportHashFor(plan) : undefined);
+
+  const saveSvg = (hash?: string) => {
+    download(`${base}${v}.svg`, 'image/svg+xml', svg(hash));
+    setMsg(hash ? `SVG downloaded. ${EXPORT_LINE_COPY.match(lineDate())}` : 'SVG downloaded.');
+  };
+  // With the switch off the file is saved in the press itself, as before.
+  const downloadSvg = () => (pro.exportHash ? void hashNow().then(saveSvg) : saveSvg());
+
   const png = async () => {
     setMsg('Drawing the picture');
     const url = URL.createObjectURL(new Blob([svg()], { type: 'image/svg+xml' }));
@@ -252,8 +270,9 @@ export function ExportDialog({
       c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
       const blob: Blob | null = await new Promise((r) => c.toBlob(r, 'image/png'));
       if (!blob) throw new Error('png');
-      download(`${base}${v}.png`, 'image/png', blob);
-      setMsg('PNG downloaded.');
+      const hash = await hashNow();
+      download(`${base}${v}.png`, 'image/png', (await hashedPng(blob, hash)) as BlobPart);
+      setMsg(hash ? `PNG downloaded. ${EXPORT_LINE_COPY.match(lineDate())}` : 'PNG downloaded.');
     } catch {
       setMsg('This browser could not make the PNG. Use SVG instead.');
     } finally {
@@ -307,10 +326,16 @@ export function ExportDialog({
       return;
     }
     stamped.toBlob((b) => {
-      if (b) {
-        download(`${base}${v}-3d.png`, 'image/png', b);
+      if (!b) {
+        setMsg(PICTURE_STAMP_FAILED);
+        return;
+      }
+      const save = (bytes: BlobPart) => {
+        download(`${base}${v}-3d.png`, 'image/png', bytes);
         setMsg('3D picture downloaded.');
-      } else setMsg(PICTURE_STAMP_FAILED);
+      };
+      if (!pro.exportHash) save(b);
+      else void hashNow().then(async (h) => save((await hashedPng(b, h)) as BlobPart));
     }, 'image/png');
   };
 
@@ -379,14 +404,7 @@ export function ExportDialog({
           <span className={styles.cardTitle}>PNG image</span>
           <span className={styles.caption}>A picture of the plan drawing.</span>
         </button>
-        <button
-          type="button"
-          className={styles.card}
-          onClick={() => {
-            download(`${base}${v}.svg`, 'image/svg+xml', svg());
-            setMsg('SVG downloaded.');
-          }}
-        >
+        <button type="button" className={styles.card} onClick={downloadSvg}>
           <span className={styles.cardTitle}>SVG drawing</span>
           <span className={styles.caption}>
             Sharp at any size; opens in browsers and design tools.

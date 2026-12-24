@@ -238,6 +238,37 @@ describe('redesign versions (EC-011)', () => {
     expect((await versions(ho.token, d.projectId)).current_version_id).toBe(v1!.id);
   });
 
+  it('AI-05 AC-5: undo makes the earlier version the head and deletes 0 versions, redo restores it, 10 of 10', async () => {
+    const d = await made(ho.token);
+    await keep(ho.token, d.runId, d.outputs[0]!);
+    await keep(ho.token, d.runId, d.outputs[1]!);
+    const before = (await versions(ho.token, d.projectId)).items;
+    const [, earlier, head] = before;
+    const rows = async () =>
+      h.db.sql<{ id: string; file_id: string }[]>`
+        SELECT id, file_id FROM redesign_versions WHERE project_id = ${d.projectId} ORDER BY number`;
+    const stored = await rows();
+    const move = async (to: string, from: string) =>
+      RedesignVersionList.parse(
+        (
+          await api('post', `/rooms/versions/${to}/restore`, ho.token)
+            .send({ expected_current_version_id: from })
+            .expect(200)
+        ).body,
+      );
+    for (let trial = 1; trial <= 10; trial++) {
+      // Twenty presses in a second: the request limiter is not what this measures.
+      const limited = await h.valkey.keys('rl:*');
+      if (limited.length) await h.valkey.del(...limited);
+      const undone = await move(earlier!.id, head!.id);
+      expect(undone.current_version_id, `undo ${trial}`).toBe(earlier!.id);
+      expect(await rows(), `undo ${trial}`).toEqual(stored);
+      const redone = await move(head!.id, earlier!.id);
+      expect(redone.current_version_id, `redo ${trial}`).toBe(head!.id);
+      expect(redone.items.map((v) => v.id)).toEqual(before.map((v) => v.id));
+    }
+  });
+
   it('a note is set, trimmed and cleared; markup and long notes are refused', async () => {
     const d = await made(ho.token);
     const [v1] = (await versions(ho.token, d.projectId)).items;

@@ -4,6 +4,7 @@ import {
   RoomReadingV3,
   deriveRoomFindings,
   type ImageEditRequest,
+  AI_USAGE_COPY,
 } from '@tatva/contracts';
 import { createTempDatabase } from '@tatva/db/testing';
 import sharp from 'sharp';
@@ -162,6 +163,21 @@ beforeEach(async () => {
   });
   await setting(temp.sql, 'ai.concurrency', { room_redesign: 4 });
   await temp.sql`UPDATE ai_runs SET status = 'done' WHERE status IN ('queued', 'running', 'partial')`;
+});
+
+// AI-08 AC-8: the cost line said before a press against the uses the run actually counted. The
+// same line stands on Generate and on "Another look" (two takes): one design whatever the takes.
+describe('AI-08 AC-8: the design cost line is what a run uses', () => {
+  it.each([1, 2, 3, 4, 2, 1, 2, 3, 4, 2].map((takes, i) => [i + 1, takes]))(
+    'run %i of 10, %i takes',
+    async (_n, takes) => {
+      const said = Number(/uses (\d+) design/.exec(AI_USAGE_COPY.costGenerate)![1]);
+      const { id } = await workspaceRun({}, { concepts: takes });
+      const before = await usage();
+      expect((await runAiJob(deps(), id)).status).toBe('done');
+      expect((await usage()) - before).toBe(said);
+    },
+  );
 });
 
 describe('a fake workspace run with three concepts (ARD 06)', () => {
