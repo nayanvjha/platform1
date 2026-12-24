@@ -13,6 +13,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const DIRS = ['apps/web/src', 'apps/mobile/src', 'packages/ui-web/src'];
@@ -24,18 +25,23 @@ export const RULES = [
   ['rupee-figure', /(₹|\bRs\.? ?)\s?\d/],
 ];
 
-/** String literals of one source text: '...', "..." and template text outside ${...}. */
+const parse = (source, name = 'x.tsx') =>
+  ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+
+const templateText = (n) =>
+  ts.isTemplateExpression(n)
+    ? [n.head.text, ...n.templateSpans.map((t) => t.literal.text)].join(' ')
+    : n.text;
+
+/** The words of one source text: string literals, template text and JSX text. Never comments. */
 export function literals(source) {
   const out = [];
-  const re = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g;
-  let m;
-  while ((m = re.exec(source))) {
-    let s = m[1] ?? m[2] ?? m[3] ?? '';
-    if (m[3] !== undefined) s = s.replace(/\$\{[^}]*\}/g, ' ');
-    // JSX text between tags is a person-read literal too, but imports and keys are not copy.
-    out.push(s);
-  }
-  for (const t of source.matchAll(/>([^<>{}\n]*[A-Za-z][^<>{}\n]*)</g)) out.push(t[1]);
+  const visit = (n) => {
+    if (ts.isStringLiteralLike(n) || ts.isTemplateExpression(n)) out.push(templateText(n));
+    else if (ts.isJsxText(n) && n.text.trim()) out.push(n.text.trim());
+    ts.forEachChild(n, visit);
+  };
+  visit(parse(source));
   return out;
 }
 
@@ -72,6 +78,142 @@ export function collect(root = ROOT) {
   return hits;
 }
 
+// ---- UX-09 AC-1: the catalogue itself, held at zero (no baseline) -------------------------------
+
+/**
+ * Words that say "AI" and are right to: another company's or an unnamed tool's AI, never Tatva's
+ * assistant, and legal text about AI in general. Exact strings only, so a reworded one fails again.
+ */
+export const BARE_AI_ALLOWED = new Set([
+  // D-P8-42 and D-P8-85: the professional declares how their own photo was made, with any tool.
+  'AI-edited',
+  'Edited or created with AI',
+  'AI से एडिट किया या बनाया गया',
+  'Edited or created with AI, as declared by the professional',
+  // A third party's AI, and the provider behind it.
+  'Your photos and words may be processed outside India by an outside AI service chosen by Tatva.',
+  'An outside AI service chosen by Tatva. Legal text is being finalised; this is a test version.',
+  // Preview builds only: the state gallery's trigger names a missing third-party key.
+  'On, but no AI provider key (D-EC-02)',
+  // A component id from the design sheets (69.20), not words anyone reads.
+  'AI.tag',
+]);
+
+const CATALOGUE_DIRS = ['apps/web/src', 'apps/mobile/src', 'packages/contracts/src'];
+const isCatalogue = (rel, source) =>
+  !/\/console\/|\/openapi\//.test(rel) &&
+  (/(^|\/|-)copy\.tsx?$|Copy\.tsx?$/.test(rel) ||
+    /^packages\/contracts\/src\/(labels|ai-label|project-words|quote-words)\.ts$/.test(rel) ||
+    /\blocalised\(/.test(source));
+
+const bare = (node) => {
+  let n = node;
+  while (
+    n &&
+    (ts.isAsExpression(n) || ts.isSatisfiesExpression(n) || ts.isParenthesizedExpression(n))
+  )
+    n = n.expression;
+  return n;
+};
+
+/** What one entry asks to be filled in: `{name}` words, or the arguments a function uses. */
+function placeholders(node) {
+  if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
+    const used = new Set();
+    const visit = (n) => {
+      if (ts.isIdentifier(n)) used.add(n.text);
+      ts.forEachChild(n, visit);
+    };
+    visit(node.body);
+    return node.parameters
+      .map((p, i) => (used.has(p.name.getText()) ? `argument ${i + 1}` : null))
+      .filter(Boolean)
+      .join(', ');
+  }
+  if (!ts.isStringLiteralLike(node)) return null;
+  return [...node.text.matchAll(/\{\w+\}/g)]
+    .map((m) => m[0])
+    .sort()
+    .join(', ');
+}
+
+/**
+ * English and Hindi side by side: every `localised({ en, hi })` call and every `X` with `X_HI` in
+ * one file. Returns how many pairs were compared and those whose placeholders differ.
+ */
+export function placeholderCheck(source, name = 'x.tsx') {
+  const file = parse(source, name);
+  const consts = new Map();
+  const tables = [];
+  const visit = (n) => {
+    if (ts.isVariableDeclaration(n) && n.initializer)
+      consts.set(n.name.getText(), bare(n.initializer));
+    if (ts.isCallExpression(n) && n.expression.getText() === 'localised') {
+      const table = n.arguments[0];
+      const get = (k) =>
+        table?.properties?.find((p) => p.name?.getText() === k && p.initializer)?.initializer;
+      if (get('en') && get('hi')) tables.push([get('en'), get('hi')]);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(file);
+  for (const [key, value] of consts)
+    if (key.endsWith('_HI') && consts.has(key.slice(0, -3)))
+      tables.push([consts.get(key.slice(0, -3)), value]);
+
+  let compared = 0;
+  const mismatched = [];
+  const resolve = (n) => {
+    const b = bare(n);
+    return b && ts.isIdentifier(b) ? (consts.get(b.text) ?? b) : b;
+  };
+  const walkPair = (enNode, hiNode, path) => {
+    const en = resolve(enNode);
+    const hi = resolve(hiNode);
+    if (!en || !hi) return;
+    if (ts.isObjectLiteralExpression(en) && ts.isObjectLiteralExpression(hi)) {
+      for (const p of hi.properties) {
+        if (!p.name) continue; // a spread is compared where it is defined
+        const twin = en.properties.find((q) => q.name?.getText() === p.name.getText());
+        if (twin?.initializer)
+          walkPair(twin.initializer, p.initializer, `${path}.${p.name.getText()}`);
+      }
+      return;
+    }
+    const a = placeholders(en);
+    const b = placeholders(hi);
+    if (a === null || b === null) return;
+    compared += 1;
+    if (a !== b) mismatched.push({ key: path.slice(1), en: a, hi: b });
+  };
+  for (const [en, hi] of tables) walkPair(en, hi, '');
+  return { compared, mismatched };
+}
+
+export function catalogue(root = ROOT) {
+  const out = { files: 0, compared: 0, problems: [] };
+  for (const d of CATALOGUE_DIRS) {
+    for (const file of walk(join(root, d))) {
+      const rel = relative(root, file);
+      if (SKIP.some((re) => re.test(rel))) continue;
+      const source = readFileSync(file, 'utf8');
+      if (!isCatalogue(rel, source)) continue;
+      out.files += 1;
+      for (const lit of literals(source)) {
+        if (/^(@|\.{0,2}\/|[a-z0-9_.-]+$)/.test(lit)) continue;
+        if (RULES[0][1].test(lit) && !BARE_AI_ALLOWED.has(lit.trim()))
+          out.problems.push(`${rel} [bare-ai] ${lit}`);
+        if (RULES[1][1].test(lit)) out.problems.push(`${rel} [dash] ${lit}`);
+      }
+      const { compared, mismatched } = placeholderCheck(source, rel);
+      out.compared += compared;
+      for (const m of mismatched)
+        out.problems.push(`${rel} [placeholder] ${m.key}: en {${m.en}} hi {${m.hi}}`);
+    }
+  }
+  return out;
+}
+
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
   const baselinePath = join(ROOT, 'scripts', 'lint-copy-baseline.json');
@@ -94,6 +236,9 @@ if (isMain) {
     } else if (n < allowed) lower += 1;
   }
   for (const key of Object.keys(baseline)) if (!(key in hits)) lower += 1;
+  const entries = catalogue();
+  for (const p of entries.problems) console.error(p);
+  problems += entries.problems.length;
   if (problems) {
     console.error(
       `\n${problems} copy lint problem(s): say "Tatva AI", no em or en dashes, and no rupee figure typed into copy (render VerifiedPrice or a band instead).`,

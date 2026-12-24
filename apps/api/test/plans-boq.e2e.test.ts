@@ -134,6 +134,20 @@ describe('plan bill of quantities API (DS-056)', () => {
     expect(v1.text).toContain('sq ft');
   });
 
+  it('PS-04: names the geometry hash while the switch is on, and not while off', async () => {
+    await setFlag('features.mvx_plan_export_hash', false);
+    const off = (await get(ho.token, `${BASE}/${planId}/boq.csv`).expect(200)).text;
+    expect(off).not.toContain('geometry_hash');
+    await setFlag('features.mvx_plan_export_hash', true);
+    try {
+      const on = (await get(ho.token, `${BASE}/${planId}/boq.csv`).expect(200)).text;
+      expect(on.startsWith(off)).toBe(true);
+      expect(on.slice(off.length)).toMatch(/^Tatva geometry_hash [0-9a-f]{64} rules \S+\r\n$/);
+    } finally {
+      await setFlag('features.mvx_plan_export_hash', false);
+    }
+  });
+
   it('4. another member, a deleted plan and a bad id get 404; no session gets 401', async () => {
     expect((await get(other.token, `${BASE}/${planId}/boq`)).status).toBe(404);
     expect((await get(other.token, `${BASE}/${planId}/boq.csv`)).status).toBe(404);

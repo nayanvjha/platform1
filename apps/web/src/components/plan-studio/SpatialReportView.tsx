@@ -6,6 +6,10 @@ import { renderSpatialSnapshotPdf } from '@tatva/pdf';
 import { useState } from 'react';
 import { download, safeFileName } from './format';
 import styles from './spatial-index.module.css';
+import type { PlanScene } from '@tatva/contracts';
+import { geometryHashLine } from '@tatva/design';
+import { exportHashFor } from './export-hash-line';
+import { useExportHashOn } from './furniture-flag';
 
 /**
  * SI-006: the read-only, on-screen Spatial Snapshot. It shows the one-page content the engine
@@ -16,12 +20,24 @@ import styles from './spatial-index.module.css';
  * PDF reuses the export pipeline and is a later step, so there is no download button here yet.
  */
 
-export function SpatialReportView({ report }: { report: SpatialSnapshotReport }) {
+export function SpatialReportView({
+  report,
+  scene,
+}: {
+  report: SpatialSnapshotReport;
+  /** The plan the report was worked from (PS-04: its hash goes into the PDF's properties). */
+  scene: PlanScene;
+}) {
+  const hashOn = useExportHashOn();
   const [busy, setBusy] = useState(false);
   const onDownload = async () => {
     setBusy(true);
     try {
-      const bytes = await renderSpatialSnapshotPdf(report);
+      const hash = hashOn ? await exportHashFor(scene) : undefined;
+      const bytes = await renderSpatialSnapshotPdf(
+        report,
+        hash ? { subject: geometryHashLine(hash) } : {},
+      );
       // Copy into a plain ArrayBuffer so it is a valid BlobPart regardless of the backing buffer.
       const buf = new ArrayBuffer(bytes.byteLength);
       new Uint8Array(buf).set(bytes);

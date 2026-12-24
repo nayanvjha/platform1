@@ -72,6 +72,16 @@ export function usePictureFromViewOn(): boolean {
 }
 
 /**
+ * PS-04 (`features.mvx_plan_export_hash`): files made on this computer carry the plan's geometry
+ * hash. Read on the server by the page and provided here; off, every file is as before.
+ */
+export const ExportHashFlag = createContext(false);
+
+export function useExportHashOn(): boolean {
+  return useContext(ExportHashFlag);
+}
+
+/**
  * PS-02 (`features.mvx_plan_scale_gate`): a level whose picture was never scaled shows no size in
  * any list, drawing, file or estimate. Read on the server by the page and provided here.
  */

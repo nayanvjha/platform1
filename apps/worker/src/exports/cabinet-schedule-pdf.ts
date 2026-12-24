@@ -1,3 +1,4 @@
+import { geometryHashLine } from '@tatva/design';
 import fontkit from '@pdf-lib/fontkit';
 import {
   OUTPUT_LEVEL_LABELS,
@@ -17,6 +18,8 @@ import { wrap, type PdfFonts } from './board-pdf';
  */
 
 export interface CabinetSchedulePdfInput {
+  /** PS-04 (`mvx_plan_export_hash`): written in the file's properties; no page changes. */
+  geometryHash?: string;
   title: string;
   version: number;
   /** "3 Dec 2026". */
@@ -57,6 +60,7 @@ export async function renderCabinetSchedulePdf(
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   pdf.setTitle(`${input.title}, cabinet schedule v${input.version}`);
+  if (input.geometryHash) pdf.setSubject(geometryHashLine(input.geometryHash));
   pdf.setCreator('Tatva');
   pdf.setProducer('Tatva');
   const spectral = await pdf.embedFont(fonts.spectral, { subset: true });

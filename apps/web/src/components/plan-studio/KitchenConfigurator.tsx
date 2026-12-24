@@ -37,6 +37,8 @@ import { FindingCard } from './FindingCard';
 import { usePartModelOn } from './furniture-flag';
 import { len, type Units } from './format';
 import styles from './studio.module.css';
+import { csvWithHash, withExportHash } from './export-hash-line';
+import { useExportHashOn } from './furniture-flag';
 
 /**
  * Scenario 2 W3.03: the modular kitchen configurator under the kitchen layout cards. A professional
@@ -159,6 +161,9 @@ export function KitchenConfigurator({
   const mine = all.filter((r) => r.id.startsWith(`${prefix}-`));
   const others = all.filter((r) => !r.id.startsWith(`${prefix}-`));
   const check = useMemo(() => checkCabinets(plan), [plan]);
+  const hashOn = useExportHashOn();
+  const save = (name: string, csv: string) =>
+    withExportHash(hashOn, plan, (hash) => download(name, csvWithHash(csv, hash)));
   const [selected, setSelected] = useState<{ run: string; module: string } | null>(null);
   const [message, setMessage] = useState('');
   const levelId = plan.rooms.find((r) => r.id === roomId)?.level_id ?? plan.levels[0]!.id;
@@ -413,14 +418,14 @@ export function KitchenConfigurator({
             <button
               type="button"
               className={styles.btn}
-              onClick={() => download('cabinet-schedule.csv', scheduleCsv(cabinetSchedule(mine)))}
+              onClick={() => save('cabinet-schedule.csv', scheduleCsv(cabinetSchedule(mine)))}
             >
               {CABINET_COPY.schedule}
             </button>
             <button
               type="button"
               className={styles.btn}
-              onClick={() => download('cut-list.csv', cutListCsv(parts))}
+              onClick={() => save('cut-list.csv', cutListCsv(parts))}
             >
               {CABINET_COPY.cutList}
             </button>
@@ -428,9 +433,7 @@ export function KitchenConfigurator({
               <button
                 type="button"
                 className={styles.btn}
-                onClick={() =>
-                  download('cut-list-with-pieces.csv', planCutListCsv(all, pieces, 'all'))
-                }
+                onClick={() => save('cut-list-with-pieces.csv', planCutListCsv(all, pieces, 'all'))}
               >
                 {CABINET_COPY.cutListPieces}
               </button>
@@ -438,7 +441,7 @@ export function KitchenConfigurator({
             <button
               type="button"
               className={styles.btn}
-              onClick={() => download('hardware.csv', hardwareCsv(cabinetHardware(mine)))}
+              onClick={() => save('hardware.csv', hardwareCsv(cabinetHardware(mine)))}
             >
               {CABINET_COPY.hardwareCsv}
             </button>

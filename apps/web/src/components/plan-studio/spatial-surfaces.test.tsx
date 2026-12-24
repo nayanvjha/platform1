@@ -3,12 +3,16 @@ import type { SpatialIndex, SpatialRescore } from '@tatva/contracts';
 import {
   assembleSnapshotReport,
   createBlankPlan,
+  geometryHashLine,
   recommendationsForIndex,
+  sceneGeometryHash,
   selectFindings,
 } from '@tatva/design';
+import { PDFDocument } from 'pdf-lib';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ExportHashFlag } from './furniture-flag';
 import { SpatialFindingsPanel } from './SpatialFindingsPanel';
 import { SpatialRecommendationsPanel } from './SpatialRecommendationsPanel';
 import { SpatialReportView } from './SpatialReportView';
@@ -179,12 +183,46 @@ describe('SpatialRecommendationsPanel (SI-005)', () => {
 
 describe('SpatialReportView (SI-006)', () => {
   it('shows the overall, the limitations note, and a Download PDF button', () => {
-    const el = render(<SpatialReportView report={report} />);
+    const el = render(<SpatialReportView report={report} scene={createBlankPlan('Home')} />);
     expect(el.querySelector('[data-testid="si-report-overall"]')?.textContent).toBe('4.2');
     expect(el.textContent).toContain('not a professional assessment');
     expect(
       [...el.querySelectorAll('button')].some((b) => b.textContent?.includes('Download PDF')),
     ).toBe(true);
+  });
+
+  it('PS-04: the PDF names the geometry hash while the switch is on, and not while off', async () => {
+    for (const on of [true, false]) {
+      const blobs: Blob[] = [];
+      URL.createObjectURL = (b) => {
+        blobs.push(b as Blob);
+        return 'blob:x';
+      };
+      URL.revokeObjectURL = () => {};
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      const scene = createBlankPlan('Home');
+      const el = render(
+        <ExportHashFlag.Provider value={on}>
+          <SpatialReportView report={report} scene={scene} />
+        </ExportHashFlag.Provider>,
+      );
+      act(() => {
+        [...el.querySelectorAll('button')]
+          .find((b) => b.textContent?.includes('Download PDF'))!
+          .click();
+      });
+      await vi.waitFor(() => expect(blobs).toHaveLength(1));
+      const bytes = await new Promise<ArrayBuffer>((done) => {
+        const reader = new FileReader();
+        reader.onload = () => done(reader.result as ArrayBuffer);
+        reader.readAsArrayBuffer(blobs[0]!);
+      });
+      const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+      expect(pdf.getSubject()).toBe(
+        on ? geometryHashLine(await sceneGeometryHash(scene)) : undefined,
+      );
+      vi.restoreAllMocks();
+    }
   });
 });
 

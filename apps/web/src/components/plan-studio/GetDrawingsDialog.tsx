@@ -11,6 +11,7 @@ import { Modal } from './Modal';
 import type { ArchitectPack } from './pack/build-pack';
 import { PACK_COPY as C } from './pack/copy';
 import styles from './studio.module.css';
+import { printHashLine, withExportHash } from './export-hash-line';
 
 /**
  * BF-160 item 8: the Simple "Get drawings" dialog. First "Download the pack for my architect" (one
@@ -129,23 +130,27 @@ export function GetDrawingsDialog({
       return;
     }
     const level = planLevel(plan, levelId);
-    const svg = planSvg(plan, {
-      title: true,
-      status: STEP_LABEL[status],
-      planStatus: status,
-      levelId: level.id,
-      scaleGate,
+    withExportHash(exportHash, plan, (hash) => {
+      const svg = planSvg(plan, {
+        ...(hash ? { geometry_hash: hash } : {}),
+        title: true,
+        status: STEP_LABEL[status],
+        planStatus: status,
+        levelId: level.id,
+        scaleGate,
+      });
+      w.document.title = plan.levels.length > 1 ? `${plan.name}, ${level.name}` : plan.name;
+      w.document.body.innerHTML = svg.replace('<svg ', '<svg preserveAspectRatio="xMidYMin meet" ');
+      const el = w.document.body.querySelector('svg');
+      if (el) {
+        el.setAttribute('width', '100%');
+        el.removeAttribute('height');
+      }
+      printHashLine(w.document, hash);
+      w.focus();
+      w.print();
+      setPrintMsg(C['pack.print_opened']);
     });
-    w.document.title = plan.levels.length > 1 ? `${plan.name}, ${level.name}` : plan.name;
-    w.document.body.innerHTML = svg.replace('<svg ', '<svg preserveAspectRatio="xMidYMin meet" ');
-    const el = w.document.body.querySelector('svg');
-    if (el) {
-      el.setAttribute('width', '100%');
-      el.removeAttribute('height');
-    }
-    w.focus();
-    w.print();
-    setPrintMsg(C['pack.print_opened']);
   };
 
   const message =

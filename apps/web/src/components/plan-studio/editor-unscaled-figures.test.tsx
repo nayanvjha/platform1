@@ -74,7 +74,10 @@ function said(): string[] {
   return out;
 }
 
-async function walk(scaleGate: boolean): Promise<{ figures: Set<string>; clicked: number }> {
+async function walk(
+  scaleGate: boolean,
+  initial = traced(),
+): Promise<{ figures: Set<string>; clicked: number }> {
   installDom();
   window.localStorage.clear();
   await openFreshStore();
@@ -87,7 +90,7 @@ async function walk(scaleGate: boolean): Promise<{ figures: Set<string>; clicked
       <ScaleGateFlag.Provider value={scaleGate}>
         <Editor
           planId="6f1c2f9e-6c5b-4e8a-9a51-3a1d1b2c4d5f"
-          initial={traced()}
+          initial={initial}
           underlayUrl={null}
           onExit={() => undefined}
           spatial={{
@@ -130,33 +133,30 @@ async function walk(scaleGate: boolean): Promise<{ figures: Set<string>; clicked
   return { figures, clicked };
 }
 
-/**
- * What still shows a unit with the gate on. None is read from the picture: the floor's own level,
- * the grid steps of the drawing tool, and the assumed floor height inside three quantity formulas.
- * The list is exact, so any other figure fails.
- */
-const NOT_FROM_THE_PICTURE = [
-  '0 m | Ground floor, 0 m',
-  '100 mm | 100 mm',
-  '250 mm | 250 mm',
-  '3000 mm | (external + internal length) × 3000 mm − openings',
-  '3000 mm | Both face lengths of external and internal walls, as drawn with their corners, × 3000 mm − openings on each face',
-  '3000 mm | Glass wall length × 3000 mm − openings',
-  '50 mm | 50 mm',
-  '500 mm | 500 mm',
-];
-
 describe('PS-02 AC-2: the editor on a plan never scaled', () => {
   it('gate off: the walk finds figures (so it can fail)', async () => {
     const off = await walk(false);
     expect(off.clicked).toBeGreaterThan(5);
-    const picture = [...off.figures].filter((f) => !NOT_FROM_THE_PICTURE.includes(f));
-    expect(picture.length).toBeGreaterThan(0);
+    const figures = [...off.figures];
+    // Each kind the gate takes away: the floor's level, a grid step and a quantity's working.
+    for (const shown of ['Ground floor, 0 m', '100 mm | ', '× 3000 mm'])
+      expect(figures.join('\n'), shown).toContain(shown);
   });
 
-  it('gate on: no figure read from the picture, in the text or the accessible names', async () => {
+  it('gate on: no millimetre, metre or area figure, in the text or the accessible names', async () => {
     const on = await walk(true);
     expect(on.clicked).toBeGreaterThan(5);
-    expect([...on.figures].sort()).toEqual([...NOT_FROM_THE_PICTURE].sort());
+    expect([...on.figures]).toEqual([]);
+  });
+
+  it('two floors: the never-scaled floor is named without its height, in every panel', async () => {
+    const two = () =>
+      applyPlanCommand(traced(), { type: 'add_level', name: 'First floor', height_mm: 3_000 });
+    const off = await walk(false, two());
+    expect([...off.figures].join('\n')).toContain('| Ground floor, 0 m');
+    act(() => root?.unmount());
+    host?.remove();
+    const on = await walk(true, two());
+    expect([...on.figures].filter((f) => f.includes('Ground floor'))).toEqual([]);
   });
 });

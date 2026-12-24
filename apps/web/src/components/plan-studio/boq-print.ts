@@ -8,6 +8,7 @@ import {
 import { boqQuantityText } from '@tatva/design';
 import { tokens } from '@tatva/tokens';
 import { STATE_LABEL } from './format';
+import { printHashLine } from './export-hash-line';
 
 /**
  * DS-056: the BOQ as a printable A4 sheet (browser print, as PS-1's PDF sheet; no server PDF,
@@ -106,12 +107,19 @@ export function boqSheetHtml(boq: PlanBoq): string {
 }
 
 /** Opens the print window. Returns false when the browser blocked it. */
-export function printBoq(boq: PlanBoq): boolean {
+export function printBoq(
+  boq: PlanBoq,
+  // PS-04: the window opens in the press (a later one is blocked); the page waits for the hash.
+  withHash: (fill: (hash?: string) => void) => void = (fill) => fill(),
+): boolean {
   const w = window.open('', '_blank');
   if (!w) return false;
-  w.document.title = `${boq.title}, bill of quantities`;
-  w.document.body.innerHTML = boqSheetHtml(boq);
-  w.focus();
-  w.print();
+  withHash((hash) => {
+    w.document.title = `${boq.title}, bill of quantities`;
+    w.document.body.innerHTML = boqSheetHtml(boq);
+    printHashLine(w.document, hash);
+    w.focus();
+    w.print();
+  });
   return true;
 }

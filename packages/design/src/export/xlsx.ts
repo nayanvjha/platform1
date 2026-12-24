@@ -69,7 +69,11 @@ function sheetXml(sheet: XlsxSheet): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols}<sheetData>${rows}</sheetData></worksheet>`;
 }
 
-export function writeXlsx(sheets: readonly XlsxSheet[]): Uint8Array<ArrayBuffer> {
+export function writeXlsx(
+  sheets: readonly XlsxSheet[],
+  /** The workbook's description property (File, Properties); nothing on any sheet. */
+  meta: { description?: string } = {},
+): Uint8Array<ArrayBuffer> {
   const taken = new Set<string>();
   const names = sheets.map((s) => sheetName(s.name, taken));
   const files: [string, string][] = [
@@ -103,6 +107,26 @@ export function writeXlsx(sheets: readonly XlsxSheet[]): Uint8Array<ArrayBuffer>
     ],
     ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s)] as [string, string]),
   ];
+  if (meta.description) {
+    const add = (name: string, before: string, extra: string) => {
+      const f = files.find(([n]) => n === name)!;
+      f[1] = f[1].replace(before, `${extra}${before}`);
+    };
+    add(
+      '[Content_Types].xml',
+      '</Types>',
+      '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>',
+    );
+    add(
+      '_rels/.rels',
+      '</Relationships>',
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>',
+    );
+    files.push([
+      'docProps/core.xml',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:description>${esc(meta.description)}</dc:description></cp:coreProperties>`,
+    ]);
+  }
   return zipStored(files.map(([n, t]) => [n, enc.encode(t)]));
 }
 

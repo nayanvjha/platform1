@@ -9,6 +9,7 @@ import {
   isLayerVisible,
   layerOfId,
   SYSTEM_LAYER_NAME,
+  isUnscaled,
   levelLabel,
   levelsByElevation,
   planQuantities,
@@ -281,6 +282,7 @@ export function Checks({
   activeLevel?: string;
   onLevelFinding?: (levelId: string, elementIds: string[]) => void;
 }) {
+  const scaleGate = useScaleGateOn();
   // DS-015: on a plan with floors, findings are grouped by floor, with a floor filter.
   const levels = levelsByElevation(doc);
   const multi = levels.length > 1;
@@ -328,7 +330,7 @@ export function Checks({
     ? [
         ...levels.map((l) => ({
           key: l.id,
-          title: levelLabel(l),
+          title: scaleGate && isUnscaled(doc, l.id) ? l.name : levelLabel(l),
           list: sorted.filter((f) => f.level_id === l.id),
         })),
         { key: 'plan', title: 'Whole plan', list: sorted.filter((f) => !f.level_id) },

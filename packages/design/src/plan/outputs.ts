@@ -94,6 +94,8 @@ export function planQuantities(
           : {
               ...l,
               quantity: 0,
+              // Nor the assumed wall height in the working: no millimetres on this level.
+              formula: l.formula.replace(/× \d+ mm/, '× wall height'),
               depends_on_state: null,
               unavailable: QUANTITY_NOT_SCALED,
             },
