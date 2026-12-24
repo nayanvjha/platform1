@@ -55,6 +55,8 @@ describe('the photo', () => {
     const line = within(screen.getByTestId('ws-canvas-line'));
     expect(line.getByLabelText('Made with Tatva AI')).toBeTruthy();
     expect(line.getByText('Tatva AI image')).toBeTruthy();
+    // AI-Q10 (AI-06 AC-9, AI-08 AC-7): every result and version carries the honesty label.
+    expect(line.getByText('Tatva AI concept, not measured')).toBeTruthy();
     expect(line.getByRole('button', { name: 'Level 1: Visual idea only' })).toBeTruthy();
     expect(line.getByText('Compare')).toBeTruthy();
   });
@@ -70,6 +72,7 @@ describe('the photo', () => {
     );
     const line = within(screen.getByTestId('ws-canvas-line'));
     expect(line.getByText('Tatva AI edit')).toBeTruthy();
+    expect(line.getByText('Tatva AI concept, not measured')).toBeTruthy();
     expect(line.getByText('Close compare')).toBeTruthy();
     // UX-03: Before and After are the buttons under the photo, never words on it.
     const photo = within(screen.getByTestId('before-after-frame'));
@@ -83,6 +86,7 @@ describe('the photo', () => {
     wrap(<DesignCanvas image={{ ...image, ai: false }} beforeFileId={null} compare={false} />);
     expect(screen.queryByTestId('ws-canvas-line')).toBeNull();
     expect(screen.queryByText('Tatva AI image')).toBeNull();
+    expect(screen.queryByText('Tatva AI concept, not measured')).toBeNull();
   });
 });
 

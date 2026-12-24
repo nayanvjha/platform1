@@ -194,6 +194,68 @@ describe('project journey (INT-07)', () => {
     expect(row).toEqual({ band: '5_to_15l', pin: '122011', n: 1 });
   });
 
+  it('agrees with the Home card, names every source and keeps to each reader, over 24 projects', async () => {
+    // AC-2: at least 20 projects. AC-3: at least 50 facts. AC-4: ten seen by a viewer, a professional, a stranger.
+    const home = await k.homeowner('Farah Khan', 'homeowner');
+    const bands = ['under_5l', '5_to_15l', '15_to_40l', '40l_plus'];
+    const steps = new Set<string>();
+    let facts = 0;
+    for (let i = 0; i < 24; i++) {
+      await h.valkey.flushdb();
+      const brief = {
+        ...(i % 2 ? { room_focus: 'kitchen' } : {}),
+        ...(i % 3 ? { budget_band: bands[i % 4] } : {}),
+        ...(i % 4 ? { pincode: `1229${10 + i}` } : {}),
+      };
+      const [p] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO home_projects (owner_user_id, name, request_brief, brief)
+        VALUES (${home.userId}, ${`Sample ${i}`}, ${JSON.stringify(brief)}::jsonb,
+                ${i % 5 > 1 ? '{"rooms":1}' : null}::jsonb) RETURNING id`;
+      for (let a = 0; a < (i % 4) * 2; a++)
+        await h.db.sql`
+          INSERT INTO project_assets (project_id, kind, title, source_kind, provenance, added_by)
+          VALUES (${p!.id}, ${a ? 'library_asset' : 'studio_design'}, ${`Private idea ${i}`}, 'upload',
+                  '{}'::jsonb, ${home.userId})`;
+      const at = `/home-projects/${p!.id}`;
+      const read = async (who: Member) => ({
+        journey: ProjectJourney.parse((await as(who.token).get(`${at}/journey`).expect(200)).body),
+        panel: BrainPanel.parse((await as(who.token).get(`${at}/brain-panel`).expect(200)).body),
+      });
+      const mine = await read(home);
+      const card = HomeNextStepResponse.parse(
+        (await as(home.token).get(`${at}/next-step`).expect(200)).body,
+      ).step;
+      expect(mine.journey.next_step, `project ${i}`).toEqual(card);
+      steps.add(card?.id ?? 'none');
+      const sourced = (p: BrainPanel) => {
+        for (const f of p.sections.flatMap((s) => s.items)) {
+          facts += 1;
+          expect(f.source.label.trim(), f.text).not.toBe('');
+          expect(f.evidence, f.text).toBeTruthy();
+        }
+      };
+      sourced(mine.panel);
+      if (i % 2 === 0) continue;
+      for (const [role, who] of [
+        ['viewer', people.viewer!],
+        ['professional', pro],
+      ] as const)
+        await h.db.sql`INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+                       VALUES (${p!.id}, ${who.userId}, ${role}, 'active', ${home.userId})`;
+      const looks = await read(people.viewer!);
+      expect([looks.journey.next_step, looks.journey.can_skip]).toEqual([null, false]);
+      sourced(looks.panel);
+      const theirs = JSON.stringify(await read(pro));
+      for (const hidden of ['Private idea', 'lakh', '1229', 'Farah'])
+        expect(theirs, `project ${i}`).not.toContain(hidden);
+      for (const path of ['journey', 'brain-panel'])
+        await as(stranger.token).get(`${at}/${path}`).expect(404);
+    }
+    expect(facts).toBeGreaterThanOrEqual(50);
+    // The sample is not one answer over and over.
+    expect(steps.size).toBeGreaterThan(2);
+  }, 60_000);
+
   it('leaves the older Brain read as it was, and is 404 while off', async () => {
     ProjectBrain.parse((await as(owner.token).get(`/home-projects/${id}/brain`).expect(200)).body);
     await setting('mvx_brain_panel', false);

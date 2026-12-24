@@ -136,6 +136,34 @@ describe('screens', () => {
     expect(calls[0]!.url).toBe(`/api/v1/rooms/shared/${'a'.repeat(43)}`);
   });
 
+  // AI-12 AC-1: ten pictures shared by link and ten sent to a person, each with its own date.
+  it('carries the label on twenty of twenty shared and sent pictures', async () => {
+    for (let i = 0; i < 20; i += 1) {
+      const day = String(i + 1).padStart(2, '0');
+      answer = () =>
+        json(200, {
+          ...design,
+          version_number: i + 1,
+          created_at: `2026-11-${day}T10:00:00.000Z`,
+          ...(i < 10 ? {} : { homeowner_first_name: 'Meera', sent_at: design.created_at }),
+        });
+      const source =
+        i < 10
+          ? { kind: 'token' as const, token: 'a'.repeat(42) + String(i) }
+          : {
+              kind: 'conversation' as const,
+              conversationId: '0190a000-0000-7000-8000-000000000001',
+              shareId: `0190a000-0000-7000-8000-0000000000${day}`,
+            };
+      await step(() => root.render(<RoomShareView key={i} source={source} />));
+      await step(() => undefined);
+      expect(host.textContent).toContain(`Version ${i + 1}`);
+      expect(host.querySelector('[data-testid="room-share-label"]')!.textContent).toBe(
+        `Tatva AI concept, not measured. Not to scale. ${i + 1} Nov 2026`,
+      );
+    }
+  });
+
   it('says the same words for a missing, ended or stopped link', async () => {
     for (const r of [fail(404, 'NOT_FOUND'), fail(429, 'RATE_LIMITED')]) {
       answer = () => r.clone();

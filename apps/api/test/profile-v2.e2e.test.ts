@@ -116,5 +116,21 @@ describe('HZ-07 profile page facts', () => {
     await h.db.sql`UPDATE professionals SET verification_status = 'verified', verified_at = now()
                     WHERE id = ${proId}`;
     await page().expect(200);
+    // Below the published minimum (this fixture has no published work), and hidden by Tatva staff.
+    await setting('features.mvx_pro_gate', { enabled: true });
+    expect((await page().expect(404)).body).toEqual(same404(unknown));
+    await setting('features.mvx_pro_gate', { enabled: false });
+    await page().expect(200);
+    const [staff] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO staff (email, name, role) VALUES ('profile-v2@example.test', 'Ops', 'ops')
+      RETURNING id`;
+    await h.db.sql`UPDATE professionals
+                      SET listing_hidden_at = now(), listing_hidden_by_staff_id = ${staff!.id}
+                    WHERE id = ${proId}`;
+    expect((await page().expect(404)).body).toEqual(same404(unknown));
+    await h.db
+      .sql`UPDATE professionals SET listing_hidden_at = NULL, listing_hidden_by_staff_id = NULL
+                    WHERE id = ${proId}`;
+    await page().expect(200);
   });
 });

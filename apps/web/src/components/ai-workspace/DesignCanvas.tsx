@@ -10,7 +10,7 @@
  * "Show original", "Show idea" and the "Tatva AI visual idea" label; without it nothing changes.
  */
 
-import { AI_PICTURE_LEVEL } from '@tatva/contracts';
+import { AI_CONCEPT_LABEL, AI_PICTURE_LEVEL } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import { OutputLevelBadge } from '@tatva/ui-web';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -103,8 +103,12 @@ export function DesignCanvas({
         {overlay}
       </div>
       {image.ai ? (
-        // W1.01: every Tatva AI picture in the workspace viewer is level 1.
-        <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
+        // W1.01: every Tatva AI picture in the workspace viewer is level 1. AI-Q10: and it carries
+        // the one honesty label, on every version and result.
+        <>
+          <p className={styles.help}>{AI_CONCEPT_LABEL}</p>
+          <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
+        </>
       ) : null}
       <div>{below}</div>
     </>

@@ -327,6 +327,22 @@ describe('consent (A-18, MVP-D-050)', () => {
 });
 
 describe('name and roles (A-05, A-06, A-07)', () => {
+  it('keeps the language choice on the account across sign-ins, and no other value (UX-09 AC-5)', async () => {
+    const { phone, result } = await signIn();
+    const patch = (token: string, locale: string) =>
+      request(server()).patch('/api/v1/me').set(auth(token)).send({ locale });
+    await giveConsent(result.session.token);
+    await patch(result.session.token, 'hi-IN').expect(200);
+    // A new install signs in again and reads the same choice.
+    await h.valkey.flushdb(); // past the wait between two codes
+    const again = (await signIn(phone)).result;
+    expect(again.user.locale).toBe('hi-IN');
+    await patch(again.session.token, 'fr-FR').expect(400);
+    expect((await patch(again.session.token, 'en-IN').expect(200)).body).toMatchObject({
+      locale: 'en-IN',
+    });
+  });
+
   async function activeUser() {
     const { result } = await signIn();
     await giveConsent(result.session.token).then((r) => expect(r.status).toBe(201));

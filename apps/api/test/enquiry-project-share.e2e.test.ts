@@ -279,6 +279,24 @@ describe('sharing a project with an enquiry (083 to 087)', () => {
     );
   });
 
+  it('closes each of ten board shares on the very next call (INT-01 AC-3)', async () => {
+    await h.valkey.flushdb();
+    for (let i = 0; i < 10; i += 1) {
+      const [b] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO boards (owner_user_id, name) VALUES (${ho.userId}, ${`Trial ${i}`}) RETURNING id`;
+      const [s] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO board_shares (board_id, kind, conversation_id, created_by)
+        VALUES (${b!.id}, 'conversation', ${conversationId}, ${ho.userId}) RETURNING id`;
+      const path = `/shared-boards/by-conversation/${conversationId}/${b!.id}`;
+      await get(pro.token, path).expect(200);
+      await request(server())
+        .delete(`/api/v1/boards/${b!.id}/shares/${s!.id}`)
+        .set(bearer(ho.token))
+        .expect(204);
+      await get(pro.token, path).expect(404);
+    }
+  });
+
   it('refuses items that are not on the project, and anyone else`s project, without starting an enquiry', async () => {
     const loose = await newBoard(ho.token, 'Not on any project');
     const [before] = await h.db.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM conversations`;

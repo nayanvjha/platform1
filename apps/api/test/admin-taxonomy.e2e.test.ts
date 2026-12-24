@@ -59,6 +59,31 @@ async function auditRows(action: string, entityId: string) {
 }
 
 describe('ADM-14 categories', () => {
+  it('holds each of the fourteen listed trades (HZ-01 AC-1)', async () => {
+    const list = AdminCategoryList.parse(
+      (await as('super_admin').get('/taxonomy/categories').expect(200)).body,
+    );
+    const slugs = list.data.map((c) => c.slug);
+    const trades = [
+      'architects',
+      'interior-designers',
+      'modular',
+      'full-home-interiors',
+      'false-ceiling',
+      'carpenters',
+      'electricians',
+      'plumbers',
+      'waterproofing',
+      'painters',
+      'flooring',
+      'landscape',
+      'vastu-consultants',
+      'contractors',
+    ];
+    expect(trades.filter((t) => !slugs.includes(t))).toEqual([]);
+    expect(new Set(trades).size).toBe(14);
+  });
+
   it('lists every status with counts; support sees no targets', async () => {
     // No seeded trade is inactive since D-PM-11: switch one off for this test.
     await h.db.sql`UPDATE categories SET status = 'inactive' WHERE slug = 'furniture'`;

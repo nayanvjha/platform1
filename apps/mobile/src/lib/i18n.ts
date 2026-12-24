@@ -14,8 +14,8 @@ import { useSyncExternalStore } from 'react';
  * Convention: `packages/core/src/i18n/README.md`.
  *
  * The active locale is the person's own choice on this phone when they have made one, else the
- * phone's language when that locale's words are reviewed (`REVIEWED_LOCALES`), else English. It is kept on the device only: `PATCH /me` accepts `locale: 'en-IN'` and
- * nothing else today (SC-32 gates Hindi there), so a server-side preference waits for P3.1.
+ * phone's language when that locale's words are reviewed (`REVIEWED_LOCALES`), else English. It is kept on the device, and on the
+ * account by `account-locale.ts` (UX-09).
  */
 
 export const LOCALE_OVERRIDE_KEY = 'tatva.locale.override.v1';

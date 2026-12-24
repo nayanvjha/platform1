@@ -2,6 +2,7 @@ import type { FeatureFlagId } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { featureOn, useFeatures, useFeaturesLoaded } from '@/lib/features';
+import { localised } from '@/lib/i18n';
 import { Button } from './Button';
 import { StatusScreen } from './StatusScreen';
 
@@ -9,11 +10,18 @@ import { StatusScreen } from './StatusScreen';
  * EC-X-04 (spec 7.6, EC-003): a link to a part of Tatva that is switched off. One copy set for
  * every area; it names no feature that is not public, and offers only "Go home".
  */
-export const NOT_AVAILABLE = {
-  title: "This part of Tatva isn't available yet.",
-  body: 'Everything else on Tatva works as usual.',
-  action: 'Go home',
-} as const;
+export const NOT_AVAILABLE = localised({
+  en: {
+    title: "This part of Tatva isn't available yet.",
+    body: 'Everything else on Tatva works as usual.',
+    action: 'Go home',
+  },
+  hi: {
+    title: 'Tatva का यह हिस्सा अभी उपलब्ध नहीं है।',
+    body: 'Tatva पर बाकी सब कुछ हमेशा की तरह चल रहा है।',
+    action: 'होम पर जाएँ',
+  },
+});
 
 export function NotAvailableScreen() {
   return (

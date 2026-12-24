@@ -1,3 +1,4 @@
+import { LABELS_HI_REVIEW } from '@tatva/contracts';
 import * as SecureStore from 'expo-secure-store';
 import {
   activeLocale,
@@ -41,6 +42,8 @@ describe('active locale', () => {
     expect(deviceLocale()).toBe('hi');
     // Hindi awaits a native speaker's review, so a Hindi phone still opens in English.
     expect(REVIEWED_LOCALES).not.toContain('hi');
+    // UX-09 AC-3: Hindi follows the phone only once the review record names its reviewer.
+    expect(REVIEWED_LOCALES.includes('hi')).toBe(LABELS_HI_REVIEW.state === 'reviewed');
     expect(activeLocale()).toBe('en');
     expect(localeOverride()).toBeNull();
   });

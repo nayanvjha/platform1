@@ -86,6 +86,23 @@ describe('shapes and the image footer', () => {
     expect(pdfSizePoints('4_3')).toEqual([842, 632]);
     expect(pdfSizePoints('9_16')).toEqual([474, 842]);
   });
+  // MB-09 AC-3 (AI-Q10): ten exports holding a Tatva AI item, at the widths of every page shape.
+  it('the label is whole in the footer of ten of ten exports with a Tatva AI item', () => {
+    const titles = ['Living room', 'A & B', '', 'x'.repeat(60), 'घर का कमरा'];
+    for (let i = 0; i < 10; i += 1) {
+      const { w, h, band } = sizedPage((['4_3', 'a4', '9_16'] as const)[i % 3]!, 800, 600, {
+        footer: true,
+        scale: 1,
+      });
+      expect(band).toBeLessThan(h);
+      const words = footerWords({
+        title: titles[i % titles.length]!,
+        date: new Date(Date.UTC(2026, 11, i + 1)),
+        hasAi: true,
+      });
+      expect(footerSvg(w, band, words), `export ${i + 1}`).toContain(AI_LABEL);
+    }
+  });
   it('the footer strip carries the words, escaped, and cuts a long title before the label', () => {
     const svg = footerSvg(800, 56, {
       left: 'A & B, 19 Dec 2026',

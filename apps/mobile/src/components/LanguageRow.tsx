@@ -5,12 +5,12 @@ import { ValueChevron } from '@/components/AccountParts';
 import { Radio } from '@/components/Choice';
 import { ListRow } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
+import { saveAccountLocale } from '@/lib/account-locale';
 import { hindiPreview, localeOverride, localised, setLocaleOverride, useLocale } from '@/lib/i18n';
 
 /**
- * P3.1 (design parity 114 to 119): the Language row in Account's Preferences. The choice is kept on this phone
- * only (`setLocaleOverride`); `PATCH /me` accepts `locale: 'en-IN'` alone until SC-32 is settled,
- * so nothing is sent to the server. Hindi covers six screens (Home, the project hub's modes, Rooms
+ * P3.1 (design parity 114 to 119): the Language row in Account's Preferences. The choice is kept on
+ * this phone (`setLocaleOverride`) and on the account (`account-locale.ts`, UX-09). Hindi covers six screens (Home, the project hub's modes, Rooms
  * and Project Brain, Messages, a professional's profile); every other screen stays English.
  *
  * The Hindi words await a native speaker's review, so the row shows only in preview builds
@@ -24,14 +24,14 @@ export const LANGUAGE_COPY = localised({
     hindi: 'हिन्दी (Hindi)',
     hindiNote: 'Preview. Some screens stay in English.',
     sheetTitle: 'Choose a language',
-    kept: 'Kept on this phone only.',
+    kept: 'Kept with your account.',
   } as const,
   hi: {
     title: 'भाषा',
     phone: 'फ़ोन जैसी',
     hindiNote: 'झलक। कुछ स्क्रीन अंग्रेज़ी में ही रहेंगी।',
     sheetTitle: 'भाषा चुनें',
-    kept: 'सिर्फ़ इसी फ़ोन पर रखा जाता है।',
+    kept: 'आपके खाते के साथ रखा जाता है।',
   },
 });
 
@@ -50,7 +50,7 @@ export function LanguageRow({ dense }: { dense?: boolean }) {
   const current: Choice = localeOverride() ?? 'phone';
   const choose = (next: Choice) => {
     setOpen(false);
-    void setLocaleOverride(next === 'phone' ? null : next);
+    void setLocaleOverride(next === 'phone' ? null : next).then(saveAccountLocale);
   };
   return (
     <>

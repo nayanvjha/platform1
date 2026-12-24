@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { HomeNextStepResponse, HomeProjectDetail } from '@tatva/contracts';
+import { HomeNextStepResponse, HomeProjectDetail, OtpVerifyResult } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { DevLogSmsSender } from '../src/modules/auth/sms/dev-log.sender';
+import { SMS_SENDER } from '../src/modules/auth/sms/sms-sender';
 import { conversationKit } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
@@ -164,6 +166,42 @@ describe('Home next step (UX-04)', () => {
     // Expired dismissals no longer hide the step.
     await h.db.sql`UPDATE home_project_step_dismissals SET until = now() - interval '1 minute'`;
     expect((await step())?.id).toBe('see_progress');
+  });
+
+  it('"Not now" on the phone holds on the website too, until the day is over (AC-6)', async () => {
+    // The same person signs in again, as a browser does: a second session of its own.
+    await h.valkey.flushdb();
+    const phone = '9431200000';
+    await as('').post('/auth/otp/request', { phone }).expect(202);
+    const web = OtpVerifyResult.parse(
+      (
+        await as('')
+          .post('/auth/otp/verify', {
+            phone,
+            code: h.app.get<DevLogSmsSender>(SMS_SENDER).sent.at(-1)!.code,
+          })
+          .expect(200)
+      ).body,
+    ).session.token;
+    const site: Member = { token: web, userId: owner.userId };
+    expect(web).not.toBe(owner.token);
+    const shown = (await step())!;
+    expect((await step(site))?.id).toBe(shown.id);
+    await as(owner.token)
+      .post(`/home-projects/${projectId}/next-step/dismiss`, { step_id: shown.id })
+      .expect(200);
+    const next = await step(site);
+    expect(next?.id).not.toBe(shown.id);
+    expect(next).toEqual(await step());
+    // One minute before the end it still holds; after it, both show the step again.
+    const until = (minutes: number) => h.db.sql`
+      UPDATE home_project_step_dismissals SET until = now() + ${`${minutes} minutes`}::interval
+       WHERE home_project_id = ${projectId} AND user_id = ${owner.userId}`;
+    await until(1);
+    expect((await step(site))?.id).toBe(next?.id);
+    await until(-1);
+    expect((await step(site))?.id).toBe(shown.id);
+    expect((await step())?.id).toBe(shown.id);
   });
 
   it('refuses a step name it does not know', async () => {

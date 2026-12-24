@@ -191,6 +191,38 @@ describe('POST /home-projects/from-boards (UX-06)', () => {
     expect(ProjectSavedNotes.parse((await read(me.token).expect(200)).body).notes).toEqual([]);
   });
 
+  it('carries ten different notes into the project exactly as they were written (AC-6)', async () => {
+    const notes = [
+      'Arch over the door',
+      'लकड़ी का फ़र्श पसंद है',
+      'Budget: keep it under what we said',
+      '"Quotes" & <tags> stay as typed',
+      'Two lines\nof thought',
+      '100% cotton curtains; no velvet',
+      "Mother's room needs a low bed",
+      'emoji 🌿 by the window',
+      'x'.repeat(280),
+      'Pooja corner faces east?',
+    ];
+    const b = await boardOf(me, 'Ten notes', notes.length);
+    const items = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM board_items WHERE board_id = ${b} ORDER BY id`;
+    for (const [i, it] of items.entries())
+      await h.db.sql`UPDATE board_items SET item_note = ${notes[i]!} WHERE id = ${it.id}`;
+    const made = HomeProjectFromBoardsResult.parse(
+      (await post(me.token, { board_ids: [b] }).expect(201)).body,
+    );
+    const read = ProjectSavedNotes.parse(
+      (
+        await request(server())
+          .get(`${API}/home-projects/${made.project_id}/saved-notes`)
+          .set(bearer(me.token))
+          .expect(200)
+      ).body,
+    );
+    expect(read.notes.map((n) => n.note).sort()).toEqual([...notes].sort());
+  });
+
   it('is 404 while smc_journey is off', async () => {
     await setting('features.smc_journey', { enabled: false });
     await h.valkey.flushdb();

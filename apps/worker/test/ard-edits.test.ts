@@ -450,9 +450,11 @@ describe('room_edit e7 (doors and small wall items, AIA-7)', () => {
   });
 });
 
+// AI-05 AC-7: ten injected failures over the three kinds, each on a picture of its own.
 describe('room_edit failures leave the base untouched and return the use', () => {
-  for (const fail of ['policy', '5xx', 'timeout'] as const) {
-    it(`fail ${fail}`, async () => {
+  const kinds = ['policy', '5xx', 'timeout'] as const;
+  for (const [i, fail] of Array.from({ length: 10 }, (_, n) => kinds[n % 3]!).entries()) {
+    it(`failure ${i + 1} of 10: ${fail}`, async () => {
       const base = await photoVersion();
       const baseBytes = Buffer.from(storage.objects.get(base.originalKey)!);
       const { editId, runId } = await edit(base, { test: { fail } });

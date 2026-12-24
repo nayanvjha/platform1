@@ -164,6 +164,31 @@ describe('share links for one redesign version (spec 6.11, D-EC-1802)', () => {
       expect(text).not.toContain(secret);
   });
 
+  it('shows five receivers no settings, no reference and no other version (AI-12 AC-6)', async () => {
+    const opens: string[] = [];
+    const hidden: string[] = ['settings', 'reference', 'prompt', 'note', 'sun-bleached teak'];
+    for (let i = 0; i < 5; i += 1) {
+      const p = await project(ho.userId, `Room ${i}`);
+      // A later version and a private note on the shared one must not travel with it.
+      const later = await file(ho.userId, 'ai_output');
+      const [v3] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id,
+                                       made_with_ai, note)
+        VALUES (${p.id}, ${ho.userId}, 3, 'ai_redesign', ${later}, ${later}, true, 'later try')
+        RETURNING id`;
+      await h.db.sql`UPDATE redesign_versions SET note = 'sun-bleached teak' WHERE id = ${p.v2}`;
+      hidden.push(p.v1, v3!.id, later, p.id, ho.userId);
+      const link = await makeLink(ho.token, p.v2, i % 2 ? '7_days' : '30_days');
+      const res = await api('get', `/rooms/shared/${link.token}`).expect(200);
+      SharedRedesign.parse(res.body);
+      opens.push(JSON.stringify(res.body));
+    }
+    expect(opens).toHaveLength(5);
+    for (const text of opens)
+      for (const h of [...hidden, 'later try'])
+        expect(text.toLowerCase(), h).not.toContain(h.toLowerCase());
+  });
+
   it('a 7-day link ends after 7 days and says only that it ended; a wrong link is a 404', async () => {
     const p = await project(ho.userId);
     const link = await makeLink(ho.token, p.v2, '7_days');

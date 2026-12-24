@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { api, ApiError, NetworkError } from './api';
+import { syncAccountLocale } from './account-locale';
 import { dropKeptWork } from './kept-work';
 import { unregisterDevice } from './push';
 import { forgetJobHeaders } from '@/components/project-record/job-header-cache';
@@ -125,6 +126,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     writeLaunch('me', me);
     setState({ kind: 'signed_in', me });
   }, []);
+
+  // UX-09: the language chosen on the account comes back on a new install.
+  const signedIn = state.kind === 'signed_in' ? state.me : null;
+  useEffect(() => {
+    if (signedIn) void syncAccountLocale(signedIn);
+  }, [signedIn]);
 
   const current = useRef(state);
   useEffect(() => {

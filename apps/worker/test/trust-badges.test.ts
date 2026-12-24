@@ -68,4 +68,28 @@ describe('HZ-11 badge job', () => {
     await temp.sql`UPDATE professional_badges SET held_until = now() - interval '1 day'`;
     expect(await runTrustBadges(worker)).toEqual({ granted: 1, removed: 0 });
   });
+
+  // AC-7: a new database, ten thousand verified professionals, one run that grants and one that
+  // finds nothing to change. The target is 60 seconds.
+  it('runs over ten thousand professionals inside a minute, first run and second', async () => {
+    await temp.sql`
+      INSERT INTO users (id, phone, name, status, active_role)
+      SELECT md5('bulk-user' || g)::uuid, '+9170' || lpad(g::text, 8, '0'), 'Bulk ' || g,
+             'active', 'homeowner'
+        FROM generate_series(1, 10000) g`;
+    await temp.sql`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id,
+                                 verification_status, verified_at)
+      SELECT md5('bulk-user' || g)::uuid, 'bulk-pro-' || g, 'Bulk Pro ' || g,
+             (SELECT id FROM categories WHERE slug = 'painters'), 'verified', now()
+        FROM generate_series(1, 10000) g`;
+    const run = async () => {
+      const at = performance.now();
+      const result = await runTrustBadges(worker);
+      expect(performance.now() - at).toBeLessThanOrEqual(60_000);
+      return result;
+    };
+    expect(await run()).toEqual({ granted: 10_000, removed: 0 });
+    expect(await run()).toEqual({ granted: 0, removed: 0 });
+  }, 150_000);
 });
