@@ -61,6 +61,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { KeptView } from './canvas/kept-view';
 import { ActiveLayer, type LiveWarning, type MovePreview } from './canvas/ActiveLayer';
 import { AnnotationLayer, type RoomSizes } from './canvas/AnnotationLayer';
 import {
@@ -144,6 +145,8 @@ export interface CanvasProps {
   /** PS-02: canvas lengths name their basis; an unscaled plan shows no figure. */
   scaleGate?: boolean;
   fitKey: number;
+  /** Where the view was when the canvas was last on screen; the host keeps it across 2D and 3D. */
+  keptView?: KeptView;
   /** "Undo moves that cut off a room" (on this device). */
   snapBack: boolean;
   /** DS-018: draw the Site layer (plot polygon, roads, envelope, setbacks) when the plan has one. */
@@ -424,7 +427,19 @@ export function Canvas2D(props: CanvasProps) {
   const [kbFocus, setKbFocus] = useState<SelectionItem | null>(null);
   const [kbCursor, setKbCursor] = useState<Pt | null>(null);
   const spaceSelect = useRef(false);
-  const [view, setView] = useState<View>({ x: -2_000, y: -2_000, w: 16_000, h: 12_000 });
+  // PS-06 (AC-6): the canvas is unmounted while 3D shows, so it comes back where it was left
+  // unless a fit was asked for meanwhile (`fitKey` moved on).
+  const { keptView } = props;
+  const [left] = useState(() => {
+    const kept = keptView?.get();
+    return kept && kept.fitKey === props.fitKey ? kept : null;
+  });
+  const [view, setView] = useState<View>(
+    left?.view ?? { x: -2_000, y: -2_000, w: 16_000, h: 12_000 },
+  );
+  useEffect(() => {
+    keptView?.set({ fitKey: props.fitKey, view });
+  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cursor, setCursor] = useState<Pt | null>(null);
   const [chain, setChain] = useState<Pt | null>(null);
   // DS-013: a typed corner was placed by the editor; carry the chain on from it.
@@ -508,6 +523,7 @@ export function Canvas2D(props: CanvasProps) {
 
   // Fit the plan into view when asked (load, new plan, "Fit").
   useEffect(() => {
+    if (left?.fitKey === props.fitKey) return;
     const xs = plan.nodes.map((n) => n.x_mm);
     const ys = plan.nodes.map((n) => n.y_mm);
     if (plan.plot) {

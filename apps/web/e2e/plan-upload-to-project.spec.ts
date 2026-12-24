@@ -175,7 +175,7 @@ async function stubAccount(page: Page) {
 }
 
 test.describe('Upload a plan into a project (PS-06)', () => {
-  test('upload, set the scale, save, open from the hub, 2D to 3D keeps the selection', async ({
+  test('upload, set the scale, save, open from the hub, 2D to 3D keeps the selection, floor, pan and zoom', async ({
     page,
     context,
   }) => {
@@ -252,7 +252,32 @@ test.describe('Upload a plan into a project (PS-06)', () => {
     const inspector = page.getByRole('complementary', { name: 'Inspector' });
     const wall = inspector.getByRole('heading', { name: 'Wall', exact: true });
     await expect(wall).toHaveCount(0);
+    // PS-06 AC-6: a floor that is not the first, so "the same level" can be told apart.
+    await page.getByRole('button', { name: 'Add floor', exact: true }).click();
+    const addFloor = page.getByRole('dialog', { name: 'Add a floor' });
+    await addFloor.getByLabel('Start with').selectOption('all');
+    await addFloor.getByRole('button', { name: 'Add floor', exact: true }).click();
+    const floors = page.getByRole('group', { name: 'Floors' }).getByRole('button');
+    await expect(floors).toHaveCount(2);
+    const floor = floors.and(page.locator('[aria-pressed="true"]'));
+    const floorName = await floor.innerText();
+    await expect(floors.last()).not.toHaveText(floorName);
     await tap(0, 40);
+    await expect(wall).toBeVisible();
+    // Zoom at the wall and drag the drawing aside, so a fitted view would differ.
+    const fitted = await canvas.getAttribute('viewBox');
+    const at = await point(0, 40);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.wheel(0, -240);
+    await expect(canvas).not.toHaveAttribute('viewBox', fitted!);
+    const zoomed = await canvas.getAttribute('viewBox');
+    await page.keyboard.down('Space');
+    await page.mouse.down();
+    await page.mouse.move(at.x + 90, at.y + 50, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.up('Space');
+    await expect(canvas).not.toHaveAttribute('viewBox', zoomed!);
+    const left = await canvas.getAttribute('viewBox');
     await expect(wall).toBeVisible();
     await page
       .getByRole('group', { name: 'View' })
@@ -263,5 +288,7 @@ test.describe('Upload a plan into a project (PS-06)', () => {
     await shell.getByRole('button', { name: 'Back to plan' }).first().click();
     await expect(shell).toBeHidden();
     await expect(wall).toBeVisible();
+    await expect(floor).toHaveText(floorName);
+    await expect(canvas).toHaveAttribute('viewBox', left!);
   });
 });
