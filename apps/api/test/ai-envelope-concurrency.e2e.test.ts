@@ -80,41 +80,45 @@ afterAll(async () => {
 });
 
 describe('A19 (register 6) the envelope under one global lock', () => {
-  it('A19 (register 6) two users at the cap, only one passes', async () => {
-    const spy = await priceText();
-    try {
-      // Room for one priced run and not two.
-      const spent = await gateway.monthSpend();
-      await setting('ai.envelope_paise_month', spent + ESTIMATE + ESTIMATE / 2);
-      const results = await Promise.allSettled(
-        [a, b].map((who) =>
-          gateway.createRun(actor(who.userId), {
-            capability: 'design_brief',
-            inputFileIds: [],
-            userText: 'A calm two bedroom flat',
-            params: { race: randomUUID() },
-          }),
-        ),
-      );
-      const made = results.filter((r) => r.status === 'fulfilled');
-      const refused = results.filter((r) => r.status === 'rejected');
-      expect(made).toHaveLength(1);
-      expect(refused).toHaveLength(1);
-      expect((refused[0] as PromiseRejectedResult).reason).toMatchObject({
-        code: 'AI_DISABLED',
-        details: { reason: 'paused' },
-      });
-      const [n] = await h.db.sql<{ n: number }[]>`
+  it.each([1, 2, 3, 4, 5])(
+    'A19 (register 6) two users at the cap, only one passes (try %i)',
+    async () => {
+      const spy = await priceText();
+      try {
+        // Room for one priced run and not two.
+        const spent = await gateway.monthSpend();
+        await setting('ai.envelope_paise_month', spent + ESTIMATE + ESTIMATE / 2);
+        const results = await Promise.allSettled(
+          [a, b].map((who) =>
+            gateway.createRun(actor(who.userId), {
+              capability: 'design_brief',
+              inputFileIds: [],
+              userText: 'A calm two bedroom flat',
+              params: { race: randomUUID() },
+            }),
+          ),
+        );
+        const made = results.filter((r) => r.status === 'fulfilled');
+        const refused = results.filter((r) => r.status === 'rejected');
+        expect(made).toHaveLength(1);
+        expect(refused).toHaveLength(1);
+        expect((refused[0] as PromiseRejectedResult).reason).toMatchObject({
+          code: 'AI_DISABLED',
+          details: { reason: 'paused' },
+        });
+        const [n] = await h.db.sql<{ n: number }[]>`
         SELECT count(*)::int AS n FROM ai_runs
-         WHERE user_id IN (${a.userId}, ${b.userId}) AND capability = 'design_brief'`;
-      expect(n!.n).toBe(1);
-    } finally {
-      spy.mockRestore();
-      await h.db
-        .sql`UPDATE ai_runs SET status = 'cancelled', reserved_paise = 0, finished_at = now()
+         WHERE user_id IN (${a.userId}, ${b.userId}) AND capability = 'design_brief'
+           AND status = 'queued'`;
+        expect(n!.n).toBe(1);
+      } finally {
+        spy.mockRestore();
+        await h.db
+          .sql`UPDATE ai_runs SET status = 'cancelled', reserved_paise = 0, finished_at = now()
                       WHERE user_id IN (${a.userId}, ${b.userId}) AND status = 'queued'`;
-    }
-  });
+      }
+    },
+  );
 
   it('AC-10: a text run with a non-zero estimate holds exactly the estimate in reserved_paise', async () => {
     const spy = await priceText();

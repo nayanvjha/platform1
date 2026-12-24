@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   AdminJobReviewList,
   CLIENT_FEATURE,
@@ -136,6 +137,24 @@ describe('writing a review (FR-1 to FR-4, AC-1)', () => {
     expect(ruleOf((await write(pro.token, done, GOOD).expect(403)).body)).toBe('not_job_homeowner');
     await write(homeowners[4]!.token, done, { rating: 6, body: GOOD.body }).expect(400);
     await write(homeowners[4]!.token, done, { rating: 4, body: 'Too short' }).expect(400);
+    // AC-1: 10 of 10 tries without a handed-over job of one's own leave no review behind.
+    const count = async () =>
+      (await h.db.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM professional_reviews`)[0]!.n;
+    const before = await count();
+    const tries: [string, string, number][] = [
+      [homeowners[3]!.token, running, 409],
+      [homeowners[4]!.token, running, 404],
+      [other.token, running, 404],
+      [pro.token, running, 403],
+      [homeowners[3]!.token, done, 404],
+      [other.token, done, 404],
+      [pro.token, done, 403],
+      [homeowners[3]!.token, randomUUID(), 404],
+      [homeowners[4]!.token, randomUUID(), 404],
+      [other.token, randomUUID(), 404],
+    ];
+    for (const [token, id, status] of tries) await write(token, id, GOOD).expect(status);
+    expect(await count()).toBe(before);
   });
 
   it('opens a link once, only for the job homeowner, and allows one review per job', async () => {
@@ -187,12 +206,18 @@ describe('writing a review (FR-1 to FR-4, AC-1)', () => {
       request_token: link2.token,
     }).expect(201);
     const j3 = await job(homeowners[2]!);
-    expect(
-      ruleOf(
-        (await write(homeowners[2]!.token, j3, { ...GOOD, request_token: link2.token }).expect(409))
-          .body,
-      ),
-    ).toBe('link_expired');
+    // AC-8: a spent link is refused in 5 of 5 tries.
+    for (let i = 0; i < 5; i++)
+      expect(
+        ruleOf(
+          (
+            await write(homeowners[2]!.token, j3, {
+              ...GOOD,
+              request_token: link2.token,
+            }).expect(409)
+          ).body,
+        ),
+      ).toBe('link_expired');
 
     const state = JobReviewState.parse(
       (
