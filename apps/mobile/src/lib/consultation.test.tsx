@@ -279,6 +279,24 @@ describe('kept answers', () => {
     expect(signInFlow.get().returnTo).toBe('/messages/consultation/asha-rao');
     expect(await consultationDrafts.read('asha-rao')).toMatchObject({ room: 'kitchen' });
   });
+
+  // HZ-07 AC-7: signing in brings back the chosen action, the consultation request, every time.
+  it.each([1, 2, 3, 4, 5])('run %i: a guest comes back to the request they began', async (n) => {
+    const message = `Kitchen run ${n}`;
+    mockAuth = { state: { kind: 'signed_out' } };
+    consultationDrafts.holdForSignIn('asha-rao', { ...FILLED, message });
+    await show(<ConsultationScreen slug="asha-rao" />);
+    await press('consultation-send');
+    const back = signInFlow.get().returnTo;
+    expect(back).toBe('/messages/consultation/asha-rao');
+    screen.unmount();
+    mockAuth = { state: { kind: 'signed_in', me: mockHomeowner } };
+    await show(<ConsultationScreen slug="asha-rao" />);
+    expect(screen.getByDisplayValue(message)).toBeTruthy();
+    mockRequest.mockResolvedValue({ conversation: { id: 'c1' } });
+    await press('consultation-send');
+    expect(sent()).toHaveLength(1);
+  });
 });
 
 describe('before sending', () => {

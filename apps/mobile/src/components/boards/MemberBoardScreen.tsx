@@ -9,6 +9,7 @@ import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { boardProblemOf, boardsApi } from '@/lib/boards';
 import { formatDay } from '@/lib/dates';
+import { useQuietRefresh } from '@/lib/use-quiet-refresh';
 import { color, size, space } from '@/theme';
 import { AppBar } from '../AppBar';
 import { Button } from '../Button';
@@ -33,6 +34,21 @@ type Load =
   | { kind: 'gone' }
   | { kind: 'failed' };
 
+async function readShared(boardId: string) {
+  const [board, members, by] = await Promise.all([
+    boardsApi.asMember(boardId),
+    boardsApi.members(boardId),
+    boardsApi.addedBy(boardId).catch(() => ({ board_id: boardId, items: [] })),
+  ]);
+  const load: Load = {
+    kind: 'ready',
+    board,
+    role: members.viewer_role,
+    owner: members.members.find((m) => m.role === 'owner')?.name ?? 'The owner',
+  };
+  return { load, added: by.items };
+}
+
 /**
  * PT-05 (`mvx_board_collab`): the contents of a board shared with me. The board's items in the
  * masonry, each non-owner item with "Added by {name}"; an editor may add a note and remove only
@@ -56,24 +72,18 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
   const [busy, setBusy] = useState(false);
   const keys = useRef(new IdempotencyKeys());
   const [tick, setTick] = useState(0);
+  // Each read has a turn: an answer that is no longer the newest one asked for is dropped.
+  const turn = useRef(0);
   const reload = () => setTick((t) => t + 1);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      boardsApi.asMember(boardId),
-      boardsApi.members(boardId),
-      boardsApi.addedBy(boardId).catch(() => ({ board_id: boardId, items: [] })),
-    ]).then(
-      ([board, members, by]) => {
+    turn.current += 1;
+    readShared(boardId).then(
+      (next) => {
         if (!active) return;
-        setAdded(by.items);
-        setLoad({
-          kind: 'ready',
-          board,
-          role: members.viewer_role,
-          owner: members.members.find((m) => m.role === 'owner')?.name ?? 'The owner',
-        });
+        setAdded(next.added);
+        setLoad(next.load);
       },
       (err: unknown) => {
         if (!active) return;
@@ -84,6 +94,23 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
       active = false;
     };
   }, [boardId, tick]);
+
+  // PT-05: what the others add shows without leaving. Being taken off the board shows too; any
+  // other failure changes nothing.
+  useQuietRefresh(load.kind === 'ready' && !offline && !busy, () => {
+    const mine = turn.current;
+    readShared(boardId).then(
+      (next) => {
+        if (mine !== turn.current) return;
+        setAdded(next.added);
+        setLoad(next.load);
+      },
+      (err: unknown) => {
+        if (mine === turn.current && boardProblemOf(err).kind === 'not_found')
+          setLoad({ kind: 'gone' });
+      },
+    );
+  });
 
   useEffect(() => {
     if (tab !== 'recent') return;

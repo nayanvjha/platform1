@@ -23,6 +23,7 @@ import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { boardsApi } from '@/lib/boards';
 import { useIsOffline } from '@/lib/connection';
+import { featureOn, useFeatures } from '@/lib/features';
 import { designApi } from '@/lib/design';
 import {
   firstOf,
@@ -46,6 +47,7 @@ import { dayOf, LinesCard, ProjectHead, projectPill, VersionRow } from './parts'
 import { useRememberOpened } from '@/lib/latest-project';
 import { jobHref, projectHref } from '@/lib/project-routes';
 import { jobWords, useJobProject, useProjectWords } from '@/lib/project-words';
+import { LinkProjectSheet } from '@/components/quotes/JobStartSheets';
 import { JobBreadcrumb } from './JobBreadcrumb';
 
 type Load =
@@ -93,12 +95,13 @@ export function ProjectHomeScreen({
 }) {
   const copy = useRecordCopy();
   const offline = useIsOffline();
+  const features = useFeatures();
   const toast = useToast();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [tab, setTab] = useState<'estimate' | 'files'>(initialTab);
   const [menu, setMenu] = useState(false);
-  const [sheet, setSheet] = useState<null | 'cancel' | 'design'>(null);
+  const [sheet, setSheet] = useState<null | 'cancel' | 'design' | 'link'>(null);
   const [designs, setDesigns] = useState<DesignProjectSummary[] | null>(null);
   const [boardName, setBoardName] = useState<string | null>(null);
   const [snagToCheck, setSnagToCheck] = useState(false);
@@ -201,7 +204,13 @@ export function ProjectHomeScreen({
   }, [id, confirms, attempt]);
 
   const words = useProjectWords();
-  const homeId = useJobProject(id, words && load.kind === 'ready');
+  // Asked only once the job is on a project, so one linked from this page is looked up then.
+  const homeId = useJobProject(
+    id,
+    words &&
+      load.kind === 'ready' &&
+      (load.project.my_side === 'professional' || load.project.home_project_name !== null),
+  );
   const barTitle = words ? jobWords().title : HOME_SCREEN.title;
   // UX-07: a Job opened from a push goes back to its Project, then to the Projects tab.
   const back = () =>
@@ -255,6 +264,14 @@ export function ProjectHomeScreen({
   const open = p.status === 'proposed' || p.status === 'active';
   const writable = open && !p.frozen;
   const pro = p.my_side === 'professional';
+  // The server links a job once its quote is accepted (INT-06), and only while it is still running.
+  const linkable =
+    !pro &&
+    !p.frozen &&
+    !offline &&
+    featureOn(features, 'mvx_job_start') &&
+    p.accepted_estimate_version !== null &&
+    (p.status === 'active' || p.status === 'handover');
   /**
    * Adopt a project a sheet just changed. The header goes with it: these sites used to replace the
    * project without refreshing the cache, so a tab opened afterwards could show a waiting count
@@ -474,6 +491,7 @@ export function ProjectHomeScreen({
             projectName={p.home_project_name}
             projectId={homeId}
             counterpart={name}
+            onLink={linkable ? () => setSheet('link') : undefined}
           />
         ) : null}
         <ProjectHead
@@ -668,6 +686,17 @@ export function ProjectHomeScreen({
           reload();
         }}
       />
+      {sheet === 'link' ? (
+        <LinkProjectSheet
+          jobId={id}
+          offline={offline}
+          onClose={() => setSheet(null)}
+          onLinked={() => {
+            setSheet(null);
+            reload();
+          }}
+        />
+      ) : null}
       {!pro ? (
         <DesignSheet
           visible={sheet === 'design'}

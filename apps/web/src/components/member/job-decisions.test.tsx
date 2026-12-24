@@ -74,3 +74,33 @@ it('a job that could not be loaded can be tried again', async () => {
   await settle();
   expect(host.querySelector('h1')?.textContent).toBe('Kitchen and living room');
 });
+
+it('shows what the other person did while the page is open, and leaves an open decision alone', async () => {
+  // jsdom has no dialog: opening one only has to mark it open.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  vi.useFakeTimers();
+  try {
+    let status = 'in_progress';
+    const usual = memberFetch.getMockImplementation()!;
+    memberFetch.mockImplementation((path) =>
+      path.endsWith('/milestones')
+        ? Promise.resolve({ ok: true, status: 200, data: { data: [{ ...milestone, status }] } })
+        : usual(path),
+    );
+    const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    act(() => root.render(<JobDecisions projectId="p" jobId={JOB} />));
+    await pass(0);
+    expect(host.querySelector('[data-testid=decision-milestone]')).toBeNull();
+    status = 'submitted';
+    await pass(5_000);
+    expect(host.querySelector('[data-testid=decision-milestone]')).not.toBeNull();
+    act(() => button('Confirm milestone', '[data-testid=decision-milestone]').click());
+    const reads = memberFetch.mock.calls.length;
+    await pass(20_000);
+    expect(memberFetch.mock.calls.length).toBe(reads);
+  } finally {
+    vi.useRealTimers();
+  }
+});

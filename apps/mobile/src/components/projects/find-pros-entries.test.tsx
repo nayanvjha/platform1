@@ -292,6 +292,32 @@ describe('Add to shortlist', () => {
     expect(added()).toBe(1);
   });
 
+  // HZ-07 AC-7: five runs, each with someone new, so no run leans on the one before it.
+  it.each([1, 2, 3, 4, 5])(
+    'run %i: the shortlist add a guest chose survives sign-in',
+    async (n) => {
+      const who = id(20 + n);
+      const added = () =>
+        mockRequest.mock.calls.filter(([, o]) => o?.method === 'PUT').map(([path]) => path);
+      mockRequest.mockImplementation((p) =>
+        Promise.resolve(
+          p === '/me/projects' ? { data: [home] } : { entries: [], limit: 10, can_edit: true },
+        ),
+      );
+      mockMe = null;
+      const el = <ProfileShortlist professionalId={who} own={false} returnTo={BACK} />;
+      const view = render(el);
+      fireEvent.press(screen.getByTestId('add-to-shortlist'));
+      expect(mockStartGated).toHaveBeenCalledWith(expect.any(String), BACK);
+      view.unmount();
+      mockMe = { id: id(1) };
+      render(el);
+      await flush();
+      await flush();
+      expect(added()).toEqual([`/home-projects/${id(5)}/shortlist/${who}`]);
+    },
+  );
+
   it('is not on their own profile, or while the switch is off', () => {
     const view = render(<ProfileShortlist professionalId={id(9)} own returnTo={BACK} />);
     expect(screen.queryByTestId('add-to-shortlist')).toBeNull();

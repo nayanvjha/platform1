@@ -77,6 +77,21 @@ export const milestoneApi = {
     }),
 };
 
+/** INT-06 AC-4: what the other person does shows within 5 seconds while the page is open. */
+export const STAGE_REFRESH_MS = 4_000;
+
+/**
+ * Whether two reads show the same thing. A photo's signed path differs on every read, so only
+ * whether there is one counts; without this an open page would load its photos again and again.
+ */
+export function sameStages(a: unknown, b: unknown): boolean {
+  const plain = (v: unknown) =>
+    JSON.stringify(v, (k, x: unknown) =>
+      k === 'thumb_path' || k === 'display_path' ? x !== null : x,
+    );
+  return plain(a) === plain(b);
+}
+
 /** What a failed milestone write means on screen. `reload` when the page should read again. */
 export function milestoneProblem(err: unknown): { message: string; reload: boolean } {
   const p = recordProblemOf(err);

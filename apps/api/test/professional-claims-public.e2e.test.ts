@@ -1,6 +1,7 @@
 import { ProfessionalClaimList, PublicClaims, StaffClaimList } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { RouteCatalogue } from '../src/common/access/route-catalogue';
 import { indiaDate } from '../src/modules/professionals/claims-store';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
@@ -159,6 +160,56 @@ describe('HZ-03 part 2, public and staff claim reads', () => {
     }
     expect(answered).toBeGreaterThanOrEqual(4);
   });
+
+  it('AC-6: the same holds on every route open without a session, with their switches on', async () => {
+    const files = await h.db.sql<{ id: string; storage_key: string; sha256: string | null }[]>`
+      SELECT f.id, f.storage_key, f.sha256 FROM files f
+        JOIN verification_documents d ON f.id IN (d.file_id, d.back_file_id)
+        JOIN verification_cases c ON c.id = d.case_id
+       WHERE c.professional_id = ${pro.proId}`;
+    const secrets = files.flatMap((f) => [f.id, f.storage_key, ...(f.sha256 ? [f.sha256] : [])]);
+    expect(secrets.length).toBeGreaterThan(1);
+    const before = await h.db.sql<{ key: string; value: unknown }[]>`
+      SELECT key, value FROM settings WHERE key LIKE 'features.%'`;
+    const routes = h.app
+      .get(RouteCatalogue)
+      .routes()
+      .filter((r) => r.method === 'GET')
+      .filter((r) => r.access?.auth !== 'session' && r.access?.auth !== 'staff');
+    expect(routes.length).toBeGreaterThan(40);
+    const leaks: string[] = [];
+    let answered = 0;
+    let named = 0;
+    // Once as the suite has them, once with every other switch on (the completeness gate would
+    // hide this unfinished profile, so it alone stays off).
+    for (const everySwitch of [false, true]) {
+      if (everySwitch)
+        await h.db.sql`UPDATE settings SET value = '{"enabled": true}'::jsonb
+                      WHERE key LIKE 'features.%' AND value ? 'enabled' AND key <> 'features.mvx_pro_gate'`;
+      for (const r of routes) {
+        // A route's one address may be the professional's slug or id: ask both.
+        for (const fill of [slug, pro.proId]) {
+          await h.valkey.flushdb();
+          // The card badges are asked for by id; the other routes ignore the extra question.
+          const ask = r.path.endsWith('/badges/cards') ? `?ids=${pro.proId}` : '';
+          const res = await request(server()).get(`${r.path.replace(/:\w+/g, fill)}${ask}`);
+          const text = `${res.text ?? JSON.stringify(res.body)} ${res.headers.location ?? ''}`;
+          if (res.status === 200) answered += 1;
+          if (res.status === 200 && (text.includes(slug) || text.includes(pro.proId))) named += 1;
+          for (const secret of [...secrets, 'verification/', 'X-Amz-'])
+            if (text.includes(secret)) leaks.push(`${r.path} ${secret.slice(0, 20)}`);
+          if (!r.path.includes(':')) break;
+        }
+      }
+    }
+    for (const row of before)
+      await h.db.sql`UPDATE settings SET value = ${JSON.stringify(row.value)}::jsonb
+                      WHERE key = ${row.key}`;
+    expect(leaks).toEqual([]);
+    // The scan reached real answers, including ones about this professional.
+    expect(answered).toBeGreaterThan(20);
+    expect(named).toBeGreaterThanOrEqual(4);
+  }, 120_000);
 
   it('a COA number changed in Edit profile takes the badge down until staff check again (FR-7)', async () => {
     // An unverified profile applies the edit at once; a verified one waits for re-review, whose

@@ -19,8 +19,9 @@ import {
   recordProblemOf,
   type RecordProblem,
 } from '@/lib/project-record';
+import { useQuietRefresh } from '@/lib/use-quiet-refresh';
 import { color, radius, size, space } from '@/theme';
-import { milestoneApi, statusText } from './milestone-api';
+import { milestoneApi, sameStages, STAGE_REFRESH_MS, statusText } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
 import { FIXED_LINE } from './copy';
 import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
@@ -79,6 +80,20 @@ export function MilestonesScreen({ id }: { id: string }) {
     };
   }, [id, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  // `peek`, not `list`: reading again by itself is not another visit to the timeline.
+  useQuietRefresh(
+    load.kind === 'ready' && !offline,
+    () => {
+      if (load.kind !== 'ready') return;
+      milestoneApi.peek(id).then(
+        (next) => {
+          if (!sameStages(load.milestones, next.data)) reload();
+        },
+        () => undefined,
+      );
+    },
+    STAGE_REFRESH_MS,
+  );
   // 104 D1: the header this session already saw, so the bar and tabs are not empty while loading.
   const cached = jobHeader(id);
 

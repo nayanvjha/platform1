@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { PLAN_NOT_CHECKED, type PlanScene } from '@tatva/contracts';
+import { OUTPUT_LEVEL_NOT_SCALED_LABEL, PLAN_NOT_CHECKED, type PlanScene } from '@tatva/contracts';
 import { applyPlanCommand, createBlankPlan } from '@tatva/design';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -116,6 +116,27 @@ describe('Export dialog DXF (DS-062)', () => {
     expect(downloads[0]!.data).toContain('Level 2: Measured layout.');
     expect(downloads[0]!.data).toContain(PLAN_NOT_CHECKED);
     expect(status()).toBe('DXF downloaded.');
+  });
+
+  // PS-05 AC-7: the drawing's title block never claims a measured layout over an unscaled picture.
+  it('a plan over an uncalibrated picture says its sizes were not measured', () => {
+    open(
+      applyPlanCommand(ground(), {
+        type: 'set_underlay',
+        underlay: {
+          file_name: 'plan.png',
+          width_px: 1_000,
+          height_px: 800,
+          mm_per_px: 10,
+          calibrated: false,
+          opacity: 0.6,
+        },
+      }),
+    );
+    click(button('DXF for CAD'));
+    expect(downloads).toHaveLength(1);
+    expect(downloads[0]!.data).toContain(OUTPUT_LEVEL_NOT_SCALED_LABEL);
+    expect(downloads[0]!.data).not.toContain('Measured layout');
   });
 
   it('a three-floor plan downloads one file per floor and says so', () => {

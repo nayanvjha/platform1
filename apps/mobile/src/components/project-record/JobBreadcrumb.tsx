@@ -16,12 +16,15 @@ export function JobBreadcrumb({
   projectName,
   projectId,
   counterpart,
+  onLink,
 }: {
   owner: boolean;
   projectName: string | null | undefined;
   /** Null while unknown, or when the member may not open it: the name shows but is not a link. */
   projectId: string | null;
   counterpart: string;
+  /** The homeowner may put this job on a project; absent while they may not. */
+  onLink?: () => void;
 }) {
   const words = jobWords();
   const job = words.with(counterpart);
@@ -54,6 +57,18 @@ export function JobBreadcrumb({
       <Text variant="small" tone="secondary" style={styles.job}>
         {job}
       </Text>
+      {owner && projectName === null && onLink ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onLink}
+          style={[styles.link, styles.add]}
+          testID="job-link-project"
+        >
+          <Text variant="small" style={styles.linkText}>
+            {words.link}
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -68,6 +83,7 @@ const styles = StyleSheet.create({
     marginBottom: space[8],
   },
   link: { minHeight: size.target, justifyContent: 'center', flexShrink: 1 },
+  add: { marginStart: space[8] },
   linkText: { textDecorationLine: 'underline' },
   job: { flexShrink: 1 },
 });

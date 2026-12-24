@@ -117,10 +117,12 @@ import { VersionHistory, VersionList } from './VersionList';
 import { RESULT_CANVAS_SHARE, WorkspaceShell, WorkspaceTopBar } from './WorkspaceShell';
 import { t } from './workspace-copy';
 import {
-  askedConcepts,
+  type Refusal,
   activeRunOf,
+  askedConcepts,
   conceptCap,
   effectiveConcepts,
+  errorLine,
   generateRequest,
   generateState,
   isActiveRun,
@@ -135,7 +137,6 @@ import {
   shortDate,
   successShown,
   versionTitle,
-  type Refusal,
 } from './workspace-model';
 import { WsButton, WsNote, WsSegmented, WsText } from './ws-kit';
 
@@ -606,6 +607,21 @@ export function WorkspaceNotFound() {
   );
 }
 
+/** A professional's side of the account may not use the workspace: said before a photo is chosen. */
+export function WorkspaceHomeownerOnly() {
+  return (
+    <WsScreen testID="ws-homeowner-only">
+      <WorkspaceTopBar
+        title={<WsText variant="title3">{t('ws.home.title')}</WsText>}
+        onBack={leave}
+      />
+      <View style={st.missing}>
+        <WsNote title={t('ws.err.needs_homeowner')} />
+      </View>
+    </WsScreen>
+  );
+}
+
 /** Screen 2 for one project id (a non-uuid id is the not-found state without a request). */
 export function WorkspaceProjectRoute({ projectId }: { projectId: string | undefined }) {
   if (!isUuid(projectId)) return <WorkspaceNotFound />;
@@ -871,7 +887,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         <View style={st.missing}>
           <WsNote
             tone="danger"
-            title={t('ws.err.network')}
+            title={ws.failure ? errorLine(ws.failure) : t('ws.err.unknown')}
             action={
               <WsButton
                 label={t('ws.state.refresh_resume')}
