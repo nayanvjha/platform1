@@ -459,7 +459,7 @@ export function PlanView2D({
       ? [outer.width_mm, outer.depth_mm].map((mm) => `${say(mm)}${unmeasured ? ' est.' : ''}`)
       : null;
   const label = [
-    `Plan of ${plan.name}, ${rows.length} rooms.`,
+    `Plan of ${plan.name}, ${rows.length} ${rows.length === 1 ? 'room' : 'rooms'}.`,
     overall ? PLAN_APP.overall(overall[0]!, overall[1]!) : null,
     `${PLAN_APP.roomList} has every room in words.`,
   ]

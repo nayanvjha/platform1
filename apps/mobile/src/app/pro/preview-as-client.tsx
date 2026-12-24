@@ -11,6 +11,7 @@ import { VerificationRow } from '@/components/discovery/VerificationRow';
 import { useToast } from '@/components/Overlays';
 import { Bone, Bones } from '@/components/pro/parts';
 import { Banner, ErrorState, useOffline } from '@/components/States';
+import { professionalOnly } from '@/components/pro/professionalOnly';
 import { Text } from '@/components/Text';
 import { usePublicRead } from '@/lib/discovery';
 import { formatDay } from '@/lib/dates';
@@ -26,7 +27,7 @@ import { color, space } from '@/theme';
  * shared, messaged or counted as a view. Offline it shows the last copy, labelled "Saved copy".
  */
 // TODO(HZ-07): when the profile page v2 renderer lands, render the profile body with it here.
-export default function PreviewAsClient() {
+function PreviewAsClient() {
   const on = completenessOn(useFeatures());
   const offline = useOffline();
   const toast = useToast();
@@ -194,3 +195,5 @@ const styles = StyleSheet.create({
   about: { gap: space[4], marginTop: space[8] },
   footnote: { marginTop: space[16] },
 });
+
+export default professionalOnly('Preview', completenessOn, PreviewAsClient);
