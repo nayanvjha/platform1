@@ -117,12 +117,12 @@ describe('Create sheet', () => {
     expect(mood({ mvx_moodboard_entry: on, canvas_phone: on }, true)).toMatchObject({
       route: '/moodboards?start=1',
     });
-    // A professional keeps New board and gains the moodboard row only with the switch on.
+    // A professional has New board with the switch off, and the moodboard row in its place with it on.
     const pro = (f: object) => createChoices(f as never, true, 'professional').map((c) => c.id);
     expect(pro({})).not.toContain('moodboard');
-    expect(pro({ mvx_moodboard_entry: on, canvas_phone: on })).toEqual(
-      expect.arrayContaining(['board', 'moodboard']),
-    );
+    expect(pro({})).toContain('board');
+    expect(pro({ mvx_moodboard_entry: on, canvas_phone: on })).toContain('moodboard');
+    expect(pro({ mvx_moodboard_entry: on, canvas_phone: on })).not.toContain('board');
   });
 });
 
