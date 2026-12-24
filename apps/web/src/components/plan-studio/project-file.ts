@@ -7,13 +7,14 @@ import {
   PlanProjectFile,
   type PlanScene,
 } from '@tatva/contracts';
-import { normalisePlanProvenance } from '@tatva/design';
+import { normalisePlanProvenance, PLAN_RULES_VERSION, upgradePlan } from '@tatva/design';
 import {
   readPlanConversation,
   readPlanLocks,
   writePlanConversation,
   writePlanLocks,
 } from './conversation/draft-store';
+import { exportHashFor } from './export-hash-line';
 import { download, safeFileName } from './format';
 import {
   listUnderlayImages,
@@ -119,9 +120,22 @@ export async function buildProjectFile(
   };
 }
 
+/** PS-04: the names a saved file carries beside its plan; the reader leaves them out again. */
+export const fileHashFields = (hash: string | undefined) =>
+  hash ? { geometry_hash: hash, rules_version: PLAN_RULES_VERSION } : {};
+
 /** Saves `<name>.tatva-project.json` to the person's downloads. */
-export async function downloadProject(planId: string, current?: PlanScene): Promise<void> {
-  const file = await buildProjectFile(planId, current);
+export async function downloadProject(
+  planId: string,
+  current?: PlanScene,
+  /** `mvx_plan_export_hash`: a hash that cannot be worked out is left out, never a lost file. */
+  hashOn = false,
+): Promise<void> {
+  const built = await buildProjectFile(planId, current);
+  const file = {
+    ...built,
+    ...fileHashFields(hashOn ? await exportHashFor(upgradePlan(built.plan)) : undefined),
+  };
   download(projectFileName(file.plan.name), 'application/json', JSON.stringify(file));
 }
 

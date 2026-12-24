@@ -41,6 +41,7 @@ import { Modal } from './Modal';
 import { type ExportPiece, PartExportCard } from './PartExportCard';
 import { PICTURE_STAMP_FAILED, pictureNote, stampPicture } from './picture-stamp';
 import { pngWithText } from './pack/png-text';
+import { fileHashFields } from './project-file';
 import { type OpenedProject, ProjectFileActions } from './ProjectFileActions';
 import styles from './studio.module.css';
 
@@ -506,12 +507,14 @@ export function ExportDialog({
           type="button"
           className={styles.card}
           onClick={() => {
-            download(
-              `${fileBase}.tatva-plan.json`,
-              'application/json',
-              JSON.stringify(plan, null, 2),
-            );
-            setMsg('Plan file downloaded.');
+            withExportHash(pro.exportHash === true, plan, (hash) => {
+              download(
+                `${fileBase}.tatva-plan.json`,
+                'application/json',
+                JSON.stringify({ ...plan, ...fileHashFields(hash) }, null, 2),
+              );
+              setMsg(withLine('Plan file downloaded.', hash));
+            });
           }}
         >
           <span className={styles.cardTitle}>Tatva plan file</span>

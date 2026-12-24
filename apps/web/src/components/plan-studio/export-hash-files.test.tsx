@@ -10,6 +10,7 @@ import {
   elevationWallIds,
   estimateView,
   geometryHashLine,
+  PLAN_RULES_VERSION,
   planBoq,
   sceneGeometryHash,
   type PlanCommand,
@@ -25,6 +26,7 @@ import { KitchenConfigurator, CABINET_COPY } from './KitchenConfigurator';
 import { PACK_COPY } from './pack/copy';
 import { PANEL_COPY, PanelTool } from './PanelTool';
 import { PlanStudio } from './PlanStudioClient';
+import { parseProjectFile } from './project-file';
 import { WardrobeConfigurator, WARDROBE_COPY } from './WardrobeConfigurator';
 
 /** PS-04 AC-8: the files and printed pages this computer makes besides SVG, PNG, IFC and DXF. */
@@ -134,6 +136,45 @@ describe('export hash in the other files (PS-04)', () => {
     expect(host.querySelector('[data-testid="flag"]')!.textContent).toBe('true');
     act(() => root.render(<PlanStudio />));
     expect(host.querySelector('[data-testid="flag"]')!.textContent).toBe('false');
+  });
+
+  it('the plan file and the project file name it, and open again as the same plan', async () => {
+    const hash = await sceneGeometryHash(living);
+    const make = async (on: boolean) => {
+      show(
+        on,
+        <ExportDialog
+          open
+          onClose={() => {}}
+          plan={living}
+          planId="p1"
+          status="user_edited"
+          has3d={false}
+          pro={{ ifc: false, xlsx: false, confirmed: true, exportHash: on }}
+        />,
+      );
+      const out: unknown[] = [];
+      for (const name of ['Tatva plan file', 'Download my project']) {
+        const before = blobs.length;
+        press(name);
+        await vi.waitFor(() => expect(blobs.length, name).toBe(before + 1));
+        out.push(JSON.parse(await textOf(blobs.at(-1)!)));
+      }
+      return out;
+    };
+    const off = await make(false);
+    const on = await make(true);
+    expect(JSON.stringify(off)).not.toContain('geometry_hash');
+    off.forEach((file, i) => {
+      expect(on[i]).toEqual({
+        ...(file as object),
+        geometry_hash: hash,
+        rules_version: PLAN_RULES_VERSION,
+      });
+      const plain = parseProjectFile(file);
+      expect(plain.ok).toBe(true);
+      expect(parseProjectFile(on[i])).toEqual(plain);
+    });
   });
 
   it('Export dialog: BOQ CSV and XLSX, the BOQ sheet and Quick print', async () => {

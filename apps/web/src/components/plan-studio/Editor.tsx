@@ -1847,7 +1847,7 @@ export function Editor({
       {saveNotice}
       <StorageNotice
         problem={storageFull ? 'quota' : privateMode ? 'private' : null}
-        onDownload={() => void downloadProject(planId, doc)}
+        onDownload={() => void downloadProject(planId, doc, spatial.exportHash === true)}
         onSeeDesigns={onExit}
       />
       {notes.map((n) => (
@@ -2756,7 +2756,7 @@ export function Editor({
         id: 'download',
         label: SAVE_COPY['menu.download'],
         onSelect: () =>
-          void downloadProject(planId, doc).then(
+          void downloadProject(planId, doc, spatial.exportHash === true).then(
             () => setToast('Project file downloaded.'),
             () => fail('The project file could not be made. Try again.'),
           ),
