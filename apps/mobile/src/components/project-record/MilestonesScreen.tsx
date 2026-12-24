@@ -458,12 +458,13 @@ const styles = StyleSheet.create({
     backgroundColor: color.bgPage,
   },
   dotDone: { backgroundColor: color.actionPrimary },
-  dotActive: { borderWidth: space[4], width: space[16], height: space[16], marginTop: space[16] },
+  // Its space above is on the halo, so the halo stays round and centred on the dot.
+  dotActive: { borderWidth: space[4], width: space[16], height: space[16], marginTop: 0 },
   halo: {
     borderRadius: radius.round,
     backgroundColor: color.surfaceRaised,
     padding: space[4],
-    marginTop: -space[4],
+    marginTop: space[12],
   },
   line: { flex: 1, width: size.hairline * 2, backgroundColor: color.borderSubtle },
   boneRule: {

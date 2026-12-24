@@ -1,7 +1,14 @@
 import type { Project } from '@tatva/contracts';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { AppBar } from '@/components/AppBar';
 import { OverflowMenu } from '@/components/safety/OverflowMenu';
 import { Banner, claimOfflineBanner } from '@/components/States';
@@ -113,9 +120,18 @@ export function JobTabs({
   // strip with no badge rather than asserting that nothing waits on the viewer.
   const count = project ? (project.waiting_count ?? project.needs_me.length) : waiting;
   const hasBadge = count !== undefined && count > 0;
+  // The strip is drawn afresh on every tab, so a chosen tab past the edge is brought into view.
+  const row = useRef<ScrollView>(null);
+  const { width } = useWindowDimensions();
+  const showChosen = (e: LayoutChangeEvent) => {
+    const { x, width: w } = e.nativeEvent.layout;
+    const past = x + w + size.gutter - width;
+    if (past > 0) row.current?.scrollTo({ x: past, animated: false });
+  };
   return (
     <View style={styles.strip}>
       <ScrollView
+        ref={row}
         horizontal
         showsHorizontalScrollIndicator={false}
         accessibilityRole="tablist"
@@ -135,6 +151,7 @@ export function JobTabs({
               onPress={() => {
                 if (!active) router.replace(jobTabHref(projectId, key));
               }}
+              onLayout={active ? showChosen : undefined}
               style={styles.tab}
               testID={`job-tab-${key}`}
             >
