@@ -19,7 +19,7 @@ export const ProjectProgress = z
     /** Canvases filed under the project. */
     canvases: count,
     plans: count.nullable(),
-    /** Estimates sent on the project's jobs where the caller holds a seat. Drafts are not counted. */
+    /** Jobs with a quote sent, where the caller holds a seat. Its versions and drafts are not counted. */
     estimates: count.nullable(),
     /** Null until a quotation screen for a home project exists (Decorics DQ). */
     quotations: count.nullable(),
@@ -53,9 +53,9 @@ export const JOURNEY_STEPS: readonly {
 const WORDS: Record<JourneyCountKey, readonly [one: string, many: string]> = {
   designs: ['saved design', 'saved designs'],
   boards: ['board', 'boards'],
-  canvases: ['canvas', 'canvases'],
+  canvases: ['moodboard', 'moodboards'],
   plans: ['plan', 'plans'],
-  estimates: ['estimate', 'estimates'],
+  estimates: ['quote', 'quotes'],
   quotations: ['quotation', 'quotations'],
   approvals: ['decision recorded', 'decisions recorded'],
 };

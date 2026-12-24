@@ -17,7 +17,7 @@ export const JOURNEY_WEB = {
   none: 'Nothing yet',
   start: {
     discover: 'Start with ideas',
-    create: 'Make a canvas',
+    create: 'Make a moodboard',
     design: 'Draw a plan',
     specify: 'Find a professional',
     execute: null,

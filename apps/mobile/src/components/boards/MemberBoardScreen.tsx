@@ -9,6 +9,7 @@ import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { boardProblemOf, boardsApi } from '@/lib/boards';
 import { formatDay } from '@/lib/dates';
+import { refreshFeatures } from '@/lib/features';
 import { useQuietRefresh } from '@/lib/use-quiet-refresh';
 import { color, size, space } from '@/theme';
 import { AppBar } from '../AppBar';
@@ -32,6 +33,7 @@ type Load =
   | { kind: 'loading' }
   | { kind: 'ready'; board: BoardDetail; role: BoardViewerRole; owner: string }
   | { kind: 'gone' }
+  | { kind: 'paused' }
   | { kind: 'failed' };
 
 async function readShared(boardId: string) {
@@ -47,6 +49,16 @@ async function readShared(boardId: string) {
     owner: members.members.find((m) => m.role === 'owner')?.name ?? 'The owner',
   };
   return { load, added: by.items };
+}
+
+/**
+ * A board that answers 404: the person was taken off it, or shared boards are switched off for
+ * everyone. The switches are read again first, so the screen never blames the owner for the second.
+ */
+async function goneOrPaused(): Promise<Load> {
+  const features = await refreshFeatures();
+  // Only when the server says so: an answer without this switch decides nothing.
+  return { kind: features.mvx_board_collab?.state === 'off' ? 'paused' : 'gone' };
 }
 
 /**
@@ -87,7 +99,8 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
       },
       (err: unknown) => {
         if (!active) return;
-        setLoad(boardProblemOf(err).kind === 'not_found' ? { kind: 'gone' } : { kind: 'failed' });
+        if (boardProblemOf(err).kind !== 'not_found') return setLoad({ kind: 'failed' });
+        void goneOrPaused().then((l) => active && setLoad(l));
       },
     );
     return () => {
@@ -106,8 +119,8 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
         setLoad(next.load);
       },
       (err: unknown) => {
-        if (mine === turn.current && boardProblemOf(err).kind === 'not_found')
-          setLoad({ kind: 'gone' });
+        if (mine !== turn.current || boardProblemOf(err).kind !== 'not_found') return;
+        void goneOrPaused().then((l) => mine === turn.current && setLoad(l));
       },
     );
   });
@@ -128,6 +141,17 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
     };
   }, [tab, boardId]);
 
+  if (load.kind === 'paused') {
+    return (
+      <StatusScreen
+        title={MEMBER_BOARD.paused}
+        body={MEMBER_BOARD.pausedBody}
+        action={
+          <Button label={MEMBER_BOARD.backToBoards} onPress={() => router.replace('/boards')} />
+        }
+      />
+    );
+  }
   if (load.kind === 'gone') {
     return (
       <StatusScreen
@@ -384,7 +408,7 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
                 about={about}
                 onAbout={setAbout}
                 offline={offline}
-                onGone={() => setLoad({ kind: 'gone' })}
+                onGone={() => void goneOrPaused().then(setLoad)}
               />
             ) : tab === 'recent' ? (
               activity === 'failed' ? (

@@ -58,7 +58,7 @@ export class ProjectProgressService {
           WHERE h.project_id = ${id} AND h.deleted_at IS NULL
           ORDER BY h.updated_at DESC, h.id DESC LIMIT 1) AS plan_id,
         (SELECT count(*) FROM seat)::int AS seats,
-        (SELECT coalesce(sum(sent), 0) FROM seat)::int AS estimates,
+        (SELECT count(*) FROM seat WHERE sent > 0)::int AS estimates,
         (SELECT id FROM seat WHERE sent > 0 ORDER BY updated_at DESC, id DESC LIMIT 1) AS job_id,
         (SELECT count(*) FROM approvals a WHERE a.home_project_id = ${id})::int AS approvals`)) as unknown as {
       designs: number;

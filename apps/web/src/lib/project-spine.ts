@@ -20,7 +20,7 @@ export const KIND_LABEL: Record<ProjectAssetKind, string> = {
   redesign_version: 'Room versions',
   ai_output: 'Tatva AI images',
   plan_version: 'Plans',
-  canvas_document: 'Canvases',
+  canvas_document: 'Moodboards',
   video_job: 'Videos',
   board: 'Boards',
   product: 'Products',
@@ -45,7 +45,7 @@ export const SOURCE_LABEL: Record<ProjectAssetSource, string> = {
   upload: 'Uploaded',
   collection: 'From Collections',
   studio: 'From the Studio',
-  canvas: 'From a canvas',
+  canvas: 'From a moodboard',
   plan: 'From a plan',
   video: 'From a video',
   catalogue: 'From the catalogue',
@@ -62,7 +62,7 @@ export const ROLE_LABEL: Record<ProjectRole, string> = {
 
 /** W0.03: the one line the invite sheet shows under the Professional choice. */
 export const PROFESSIONAL_ROLE_HINT =
-  'Professional: reads the brief, opens plans and canvases, edits items and ticks steps. Cannot add people, rename, archive or delete.';
+  'Professional: reads the brief, opens plans and moodboards, edits items and ticks steps. Cannot add people, rename, archive or delete.';
 
 /** W0.04: the Approvals history in words (the phone's `TEAM_APP.kind` reads the same). */
 export const APPROVAL_KIND_LABEL: Record<Approval['subject_kind'], string> = {
@@ -136,6 +136,7 @@ export function coverImageSrc(projectId: string, variant: 'thumb' | 'display'): 
 export function assetHref(a: ProjectAsset): string | null {
   if (!a.available || !a.ref_id) return null;
   if (a.kind === 'plan_version') return `/studio/plan?plan=${a.ref_id}`;
+  if (a.kind === 'canvas_document') return `/canvas/${encodeURIComponent(a.ref_id)}`;
   return null;
 }
 

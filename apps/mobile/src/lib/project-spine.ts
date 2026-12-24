@@ -283,7 +283,7 @@ export const SPINE_COPY = {
    * question and names the project, so the body does not ask it again.
    */
   deleteConfirm: () =>
-    'Its plans, canvases and saved items will no longer open for you or the people on it. Jobs with professionals keep their own record.',
+    'Its plans, moodboards and saved items will no longer open for you or the people on it. Jobs with professionals keep their own record.',
   /** 021: said on its own line, in bold, above the type-the-name field. */
   deleteUndo: 'You cannot undo this here.',
   deleteTypeLabel: 'Type the project name to confirm',
@@ -307,7 +307,7 @@ export const KIND_LABEL: Record<ProjectAssetKind, string> = {
   redesign_version: 'Room versions',
   ai_output: 'Tatva AI images',
   plan_version: 'Plans',
-  canvas_document: 'Canvases',
+  canvas_document: 'Moodboards',
   video_job: 'Videos',
   board: 'Boards',
   product: 'Products',
@@ -322,7 +322,7 @@ export const KIND_ONE: Record<ProjectAssetKind, string> = {
   redesign_version: 'Room version',
   ai_output: 'Picture',
   plan_version: 'Plan',
-  canvas_document: 'Canvas',
+  canvas_document: 'Moodboard',
   video_job: 'Video',
   board: 'Board',
   product: 'Product',
@@ -347,7 +347,7 @@ export const SOURCE_LABEL: Record<ProjectAssetSource, string> = {
   upload: 'Uploaded',
   collection: 'From Collections',
   studio: 'From the Studio',
-  canvas: 'From a canvas',
+  canvas: 'From a moodboard',
   plan: 'From a plan',
   video: 'From a video',
   catalogue: 'From the catalogue',
@@ -376,6 +376,7 @@ export function assetRoute(a: ProjectAsset): string | undefined {
   if (!a.available || !a.ref_id) return undefined;
   if (a.kind === 'board') return `/boards/${a.ref_id}`;
   if (a.kind === 'plan_version') return `/plans/${a.ref_id}`;
+  if (a.kind === 'canvas_document') return `/canvases/${a.ref_id}`;
   if (a.kind === 'product') return `/products/${a.ref_id}`;
   if (pictureOfAsset(a)) return projectItemHref(a.id, a.project_id);
   return undefined;

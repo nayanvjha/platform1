@@ -134,9 +134,9 @@ describe('the home journey card', () => {
     expect(links()).toEqual([
       ['4 saved designs', '#assets-title'],
       ['2 boards', '#assets-title'],
-      ['1 canvas', '#assets-title'],
+      ['1 moodboard', '#assets-title'],
       ['1 plan', `/studio/plan?plan=${PLAN}`],
-      ['2 estimates', `/projects/${PID}/jobs/${JOB}`],
+      ['2 quotes', `/projects/${PID}/jobs/${JOB}`],
       ['3 decisions recorded', '#approvals-title'],
     ]);
     // No percentage, no stage and no price (AC-02, S-17).
@@ -150,7 +150,7 @@ describe('the home journey card', () => {
     const press = (name: string) =>
       act(() => [...host.querySelectorAll('a')].find((a) => a.textContent === name)!.click());
     press('2 boards');
-    press('1 canvas');
+    press('1 moodboard');
     press('4 saved designs');
     expect(onShow.mock.calls).toEqual([['board'], ['canvas_document'], [undefined]]);
   });
@@ -168,7 +168,7 @@ describe('the home journey card', () => {
     await render(card());
     expect(links()).toEqual([
       ['Start with ideas', '/ideas'],
-      ['Make a canvas', `/canvas?project=${PID}`],
+      ['Make a moodboard', `/canvas?project=${PID}`],
       ['Draw a plan', '/studio/plan/projects'],
       ['Find a professional', '/professionals'],
     ]);
