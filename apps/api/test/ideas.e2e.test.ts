@@ -296,6 +296,16 @@ describe('ideas (MB-4)', () => {
     const bedrooms = await feedAll(`${IDEAS}?room=bedroom`);
     expect(bedrooms.map((i) => i.id)).toEqual([eligible.images[1]]);
     expect(bedrooms[0]!.room_type).toBe('bedroom');
+    // Bedroom finds a master bedroom too; Master bedroom stays exact.
+    await h.db
+      .sql`UPDATE portfolio_images SET room_type = 'master_bedroom' WHERE id = ${eligible.images[1]!}`;
+    expect((await feedAll(`${IDEAS}?room=bedroom`)).map((i) => i.id)).toEqual(
+      bedrooms.map((i) => i.id),
+    );
+    expect(await feedAll(`${IDEAS}?room=kids_bedroom`)).toEqual([]);
+    await h.db
+      .sql`UPDATE portfolio_images SET room_type = 'bedroom' WHERE id = ${eligible.images[1]!}`;
+    expect(await feedAll(`${IDEAS}?room=master_bedroom`)).toEqual([]);
     // Styles: draft styles never match; an active style tagged on the project does.
     await h.db.sql`UPDATE styles SET status = 'active' WHERE slug = 'japandi'`;
     const [style] = await h.db.sql<{ id: string }[]>`SELECT id FROM styles WHERE slug = 'japandi'`;

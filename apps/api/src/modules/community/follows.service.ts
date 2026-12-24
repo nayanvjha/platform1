@@ -27,6 +27,7 @@ import { isoSql } from '../discovery/cards';
 import { publicImage, type PublicFile } from '../discovery/images';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { CommunityLimitsService } from './community-limits.service';
+import { roomsFound } from '../ideas/ideas.query';
 
 type Runner = Pick<Tx, 'execute'>;
 
@@ -95,7 +96,13 @@ export class FollowsService {
     await this.assertOn();
     const where: SQL[] = [];
     if (query.city) where.push(sql`l.city_slug = ${query.city}`);
-    if (query.room) where.push(sql`pp.room_type::text = ${query.room}`);
+    if (query.room)
+      where.push(
+        sql`pp.room_type::text IN (${sql.join(
+          roomsFound([query.room]).map((r) => sql`${r}`),
+          sql`, `,
+        )})`,
+      );
     if (query.style) {
       where.push(sql`EXISTS (SELECT 1 FROM portfolio_project_styles ps
                        JOIN styles st ON st.id = ps.style_id AND st.status = 'active'
