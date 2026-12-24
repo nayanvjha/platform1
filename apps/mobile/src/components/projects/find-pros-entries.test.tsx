@@ -271,6 +271,27 @@ describe('Add to shortlist', () => {
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
+  it('adds the person a guest chose once they are signed in, and only once', async () => {
+    const added = () => mockRequest.mock.calls.filter(([, o]) => o?.method === 'PUT').length;
+    const me = mockMe ?? { id: id(1) };
+    mockMe = null;
+    const el = <ProfileShortlist professionalId={id(9)} own={false} returnTo={BACK} />;
+    const view = render(el);
+    await flush();
+    fireEvent.press(screen.getByTestId('add-to-shortlist'));
+    expect(added()).toBe(0);
+    view.unmount();
+    mockMe = me;
+    const back = render(el);
+    await flush();
+    await flush();
+    expect(added()).toBe(1);
+    back.unmount();
+    render(el);
+    await flush();
+    expect(added()).toBe(1);
+  });
+
   it('is not on their own profile, or while the switch is off', () => {
     const view = render(<ProfileShortlist professionalId={id(9)} own returnTo={BACK} />);
     expect(screen.queryByTestId('add-to-shortlist')).toBeNull();
