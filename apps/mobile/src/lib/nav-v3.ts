@@ -91,7 +91,7 @@ export function latestJobFrom(
  * A homeowner gets six intents in this order: Redesign my room with Tatva AI, Find inspiration,
  * Create a moodboard, Find an architect or interior designer, Plan my home or upload a plan, and
  * Continue my project (or "Start a project" while there is none). A professional gets Add a
- * project, New board, Plan a home, and Continue a job when they have one. Every item opens a flow that works on this phone today: one
+ * project, New board (or Create a moodboard), Plan a home, and Continue a job when they have one. Every item opens a flow that works on this phone today: one
  * whose switch is off is absent, never greyed. Words come from `SHELL` (UX-09: English, Hindi draft).
  */
 export function createChoices(
@@ -131,7 +131,8 @@ export function createChoices(
       body: SHELL.choices.portfolio.body,
       route: '/portfolio?add=1',
     });
-    if (boards)
+    // One of the two: an old board opens as a moodboard, so both would lead to the same place.
+    if (boards && !moodboardEntry)
       add({
         id: 'board',
         icon: 'dashboard',

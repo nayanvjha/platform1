@@ -99,6 +99,12 @@ describe('Create choices (3a.5, UX-02 FR-3)', () => {
     expect(ids(ALL, true, 'professional')).toEqual(['portfolio', 'board', 'plan']);
     expect(ids(V3, false, 'professional')).toEqual(['portfolio']);
   });
+  it('gives a professional one moodboard row, never a board row beside it', () => {
+    const f = { ...ALL, mvx_moodboard_entry: on, canvas_phone: on };
+    expect(ids(f, true, 'professional')).toEqual(['portfolio', 'moodboard', 'plan']);
+    // The entry without the phone editor opens nothing, so the board row stays.
+    expect(ids({ ...f, canvas_phone: undefined }, true, 'professional')).toContain('board');
+  });
   it('"Find an architect or interior designer" opens Community', () => {
     expect(createChoices(V3, false, 'homeowner').find((c) => c.id === 'professional')!.route).toBe(
       '/community?segment=professionals',
