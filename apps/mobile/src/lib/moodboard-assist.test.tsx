@@ -98,7 +98,7 @@ const flush = () =>
   act(async () => {
     for (let i = 0; i < 6; i++) await Promise.resolve();
   });
-const open = async (o: { offline?: boolean; pending?: object[] } = {}) => {
+const open = async (o: { offline?: boolean; pending?: object[]; version?: number } = {}) => {
   wrap(
     <BoardHub
       id={uuid(80)}
@@ -109,7 +109,7 @@ const open = async (o: { offline?: boolean; pending?: object[] } = {}) => {
           doc: {
             scene: new Map(),
             files: new Map(),
-            version: 5,
+            version: o.version ?? 5,
             pending: o.pending ?? [],
             sending: [],
           },
@@ -143,6 +143,9 @@ beforeEach(() => {
     },
     [`POST ${AT}`]: { run_id: uuid(7) },
     [`${AT}/${uuid(7)}`]: state(),
+    [`${AT}/${uuid(7)}/preview/0`]: {
+      items: [{ x: 0, y: 0, w: 160, h: 200, name: 'Sand', hex: '#c8b89a', picture_url: null }],
+    },
     [`${AT}/${uuid(7)}/preview/1`]: {
       items: [{ x: 0, y: 0, w: 160, h: 200, name: 'Olive', hex: '#55604a', picture_url: null }],
     },
@@ -195,23 +198,29 @@ it('asks with the brief and six saves, waits honestly, then shows the directions
   ).toBeOnTheScreen();
 });
 
-it('the last run is here without a new one; preview writes nothing; Apply is one step', async () => {
-  answers[AT] = { run: state() };
-  await open();
-  expect(screen.getByText(W.recent)).toBeOnTheScreen();
-  await press(`${W.preview} Olive and cane`);
-  expect(screen.getByText(W.previewNote)).toBeOnTheScreen();
-  await press(W.discard);
-  expect(writes()).toHaveLength(0);
-  expect(mockFilled).not.toHaveBeenCalled();
-  await press(`${W.preview} Olive and cane`);
-  await press(W.apply);
-  expect(writes()[0]![1].body).toEqual({ direction: 1, base_version: 5 });
-  expect(mockFilled).toHaveBeenCalledTimes(1);
-  expect(mockFilled).toHaveBeenCalledWith([], made);
-  await press(W.undo);
-  expect(mockUndo).toHaveBeenCalledTimes(1);
-});
+// MB-08 AC-6: ten trials over both directions and different document versions.
+it.each(Array.from({ length: 10 }, (_, i) => [i + 1, i % 2, 5 + i * 3]))(
+  'the last run is here without a new one; preview writes nothing; Apply is one step (trial %i)',
+  async (_trial, direction_, version) => {
+    const name = ['Sand and oak', 'Olive and cane'][direction_]!;
+    answers[AT] = { run: state() };
+    await open({ version });
+    expect(screen.getByText(W.recent)).toBeOnTheScreen();
+    await press(`${W.preview} ${name}`);
+    expect(screen.getByText(W.previewNote)).toBeOnTheScreen();
+    await press(W.discard);
+    expect(writes()).toHaveLength(0);
+    expect(mockFilled).not.toHaveBeenCalled();
+    await press(`${W.preview} ${name}`);
+    await press(W.apply);
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0]![1].body).toEqual({ direction: direction_, base_version: version });
+    expect(mockFilled).toHaveBeenCalledTimes(1);
+    expect(mockFilled).toHaveBeenCalledWith([], made);
+    await press(W.undo);
+    expect(mockUndo).toHaveBeenCalledTimes(1);
+  },
+);
 
 it('waits for unsaved changes before laying picks on the moodboard', async () => {
   answers[AT] = { run: state() };

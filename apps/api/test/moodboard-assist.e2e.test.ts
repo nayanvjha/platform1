@@ -347,6 +347,69 @@ describe('Suggest with Tatva AI on a moodboard', () => {
     expect(s.message).toContain('nothing was used');
   });
 
+  // MB-08 AC-5: fifty runs, each answer with one word from outside the vocabulary in a different
+  // place. None is offered, and none can be applied.
+  it('applies no slug outside the vocabulary in 50 fixture runs', async () => {
+    const tags = await h.db.sql<{ kind: string; slug: string }[]>`
+      SELECT kind::text AS kind, slug::text AS slug FROM tags
+       WHERE kind IN ('material', 'furniture') AND status = 'active'`;
+    const of = (kind: string) => tags.filter((t) => t.kind === kind).map((t) => t.slug);
+    const plain = (await plainOutput()) as { materials: string[]; furniture_direction: string[] };
+    const invented = [
+      'gold-leaf',
+      'unobtanium',
+      'velvet-chrome',
+      'moon-rock',
+      'liquid-glass',
+      'fake-wood',
+      'diamond-tile',
+      'hover-chair',
+      'zebra-hide',
+      'mystery-item',
+    ];
+    const bad = [
+      ...invented,
+      // Real words in the wrong list are outside that list's vocabulary too.
+      ...of('furniture').slice(0, 8),
+      ...of('material').slice(0, 7),
+    ];
+    const elements = async () =>
+      (
+        await h.db.sql<{ n: number }[]>`
+          SELECT count(*)::int AS n FROM canvas_elements
+           WHERE document_id = ${doc} AND deleted_at IS NULL`
+      )[0]!.n;
+    const before = await elements();
+    let refused = 0;
+    for (let i = 0; i < 50; i += 1) {
+      const rl = await h.valkey.keys('rl:*');
+      if (rl.length) await h.valkey.del(...rl);
+      await h.db.sql`DELETE FROM ai_usage WHERE user_id = ${ho.userId}`;
+      const list = i % 2 === 0 ? ('materials' as const) : ('furniture_direction' as const);
+      const outside = `${bad[i % bad.length]!}`;
+      const word = of(list === 'materials' ? 'material' : 'furniture').includes(outside)
+        ? `invented-${i}`
+        : outside;
+      const answer = { ...plain, [list]: [...plain[list]] };
+      answer[list][i % answer[list].length] = word;
+      const id = (await start(ho.token).expect(202)).body.run_id as string;
+      const [row] = await h.db.sql<
+        { ai_run_id: string }[]
+      >`SELECT ai_run_id FROM canvas_assist_runs WHERE id = ${id}`;
+      expect(await finishAsJ30(row!.ai_run_id, answer), `${i}: ${word}`).toBe('blocked_policy');
+      const s = MoodboardAssistState.parse((await state(ho.token, id).expect(200)).body);
+      expect(s.directions, `${i}: ${word}`).toEqual([]);
+      const res = await postJson(`/canvas/documents/${doc}/assist/${id}/apply`, ho.token, {
+        direction: 0,
+        base_version: 1,
+      });
+      expect(res.status, `${i}: ${word}`).toBeGreaterThanOrEqual(400);
+      refused += 1;
+    }
+    expect(refused).toBe(50);
+    expect(await elements()).toBe(before);
+  }, 180_000);
+
   it('drops a colour the person asked to avoid, by code', async () => {
     const ask = async (avoid: string[]) => {
       const id = (

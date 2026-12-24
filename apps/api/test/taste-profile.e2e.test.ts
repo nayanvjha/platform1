@@ -116,14 +116,39 @@ describe('PT-01 taste profile', () => {
     expect((await view(home.token)).taste.styles).toEqual(['japandi', 'minimal']);
   });
 
-  it('is private: another member reads only their own empty taste (AC-5)', async () => {
-    for (let i = 0; i < 5; i++) {
-      const v = await view(other.token);
-      expect(v.taste.rooms).toEqual([]);
-      expect(v.taste.styles).toEqual([]);
-      expect(v.taste.city_slug).toBeNull();
-    }
+  it('is private: five ways for someone else to reach a member’s taste all fail (AC-5)', async () => {
+    const mine = () => view(home.token).then((v) => v.taste);
+    const before = await mine();
+    expect(before.styles).toEqual(['japandi', 'minimal']);
+    // 1. Another member's read shows their own empty taste.
+    expect((await view(other.token)).taste).toMatchObject({
+      rooms: [],
+      styles: [],
+      city_slug: null,
+      budget_band: null,
+    });
+    // 2. A request that names the owner is refused.
+    await request(server())
+      .get(`/api/v1/studio/preferences/taste?user_id=${home.userId}`)
+      .set(bearer(other.token))
+      .expect((r) => {
+        if (r.status === 200) expect(TasteView.parse(r.body).taste.styles).toEqual([]);
+        else expect(r.status).toBe(400);
+      });
+    await put(other.token, { user_id: home.userId, styles: ['japandi'] }).expect(400);
+    // 3. Another member's write changes only their own rows.
+    await put(other.token, { rooms: ['bathroom', 'study'], styles: ['contemporary'] }).expect(200);
+    expect(await mine()).toEqual(before);
+    // 4. Another member's reset removes only their own rows.
+    await reset(other.token).expect((r) => expect(r.status).toBeLessThan(300));
+    expect(await mine()).toEqual(before);
+    expect(await chosen(home.userId)).toBe(3);
+    expect(await chosen(other.userId)).toBe(0);
+    // 5. Signed out: nothing can be read, written or reset.
     await request(server()).get('/api/v1/studio/preferences/taste').expect(401);
+    await request(server()).put('/api/v1/studio/preferences/taste').send({}).expect(401);
+    await request(server()).delete('/api/v1/studio/preferences/taste').expect(401);
+    expect(await mine()).toEqual(before);
   });
 
   it('a skip stores no picks and brings the weekly card; dismiss hides it for good (FR-7)', async () => {

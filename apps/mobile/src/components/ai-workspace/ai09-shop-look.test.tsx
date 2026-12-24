@@ -147,6 +147,73 @@ describe('AI-09 Shop the look sheet', () => {
     expect(JSON.stringify(screen.toJSON())).not.toMatch(/₹|\bRs\.? ?\d|add to cart/i);
   });
 
+  // AI-09 AC-4: ten sheets with one to three matches of different furniture each.
+  const KINDS = ['bed', 'sofa', 'side_table', 'rug', 'coffee_table', 'tv_unit'];
+  it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
+    'screen %i of 10: every match carries the similar tag, and the note is shown',
+    async (screenNo) => {
+      const count = 1 + (screenNo % 3);
+      const items = Array.from({ length: count }, (_, i) => {
+        const category = KINDS[(screenNo + i) % KINDS.length]!;
+        return {
+          category,
+          label: `Group ${i}`,
+          products: [hit(screenNo * 10 + i, category, `Group ${i}`)],
+        };
+      });
+      wrap(
+        <ShopTheLookSheet
+          load={() => Promise.resolve(ok(data(items)))}
+          onOpenProduct={jest.fn()}
+          onClose={jest.fn()}
+        />,
+      );
+      await flush();
+      expect(screen.getAllByText(t('ws.details.similar_label'))).toHaveLength(count);
+      expect(screen.getByTestId('ws-shop-note')).toHaveTextContent(SHOP_COPY.note);
+    },
+  );
+
+  // AI-09 AC-7: twenty cards. Only a `verified` card (every size confirmed by the maker) says one.
+  it.each(
+    Array.from(
+      { length: 20 },
+      (_, i) =>
+        [
+          i + 1,
+          (['verified', 'indicative', 'unverified', 'unavailable'] as const)[i % 4]!,
+        ] as const,
+    ),
+  )('card %i (%s): a size only when the maker confirmed it', async (n, dataState) => {
+    const one = data([
+      {
+        category: 'bed',
+        label: 'Beds',
+        products: [
+          {
+            ...hit(n, 'bed', 'Beds'),
+            product: { ...card(n, 'bed'), data_state: dataState },
+          },
+        ],
+      },
+    ]);
+    wrap(
+      <ShopTheLookSheet
+        load={() => Promise.resolve(ok(one))}
+        onOpenProduct={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+    await flush();
+    const row = screen.getByTestId(`ws-shop-product-${wsId(600 + n)}`);
+    if (dataState === 'verified') {
+      expect(row.props.accessibilityLabel).toMatch(/160 x D 200 x H 40 cm/);
+    } else {
+      expect(row.props.accessibilityLabel).toContain(SHOP_COPY.sizeUnknown);
+      expect(row.props.accessibilityLabel).not.toMatch(/160|200 x/);
+    }
+  });
+
   it('opens the product page on a tap', async () => {
     const open = jest.fn();
     wrap(

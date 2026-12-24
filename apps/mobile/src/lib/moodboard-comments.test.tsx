@@ -243,17 +243,22 @@ describe('comments', () => {
     expect(screen.queryByText('Comment 1')).toBeNull();
   });
 
-  it('closing the panel marks them read, and the dot goes', async () => {
-    threads(thread(1, { unread: true }));
-    await open();
-    fireEvent.press(await screen.findByLabelText(W.commentsNew));
-    await screen.findByTestId(`thread-${id(301)}`);
-    expect(spies.read).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByLabelText('Close'));
-    expect(spies.read).toHaveBeenCalledWith(id(99));
-    expect(screen.queryByTestId('bar-dot')).toBeNull();
-    expect(screen.queryByTestId('pin-dot')).toBeNull();
-  });
+  // MB-07 AC-7: five trials, with one to five unread threads.
+  it.each([1, 2, 3, 4, 5])(
+    'closing the panel marks them read, and the dot goes (trial %i)',
+    async (n) => {
+      threads(...Array.from({ length: n }, (_, i) => thread(i + 1, { unread: true })));
+      await open();
+      fireEvent.press(await screen.findByLabelText(W.commentsNew));
+      await screen.findByTestId(`thread-${id(301)}`);
+      expect(spies.read).not.toHaveBeenCalled();
+      fireEvent.press(screen.getByLabelText('Close'));
+      expect(spies.read).toHaveBeenCalledTimes(1);
+      expect(spies.read).toHaveBeenCalledWith(id(99));
+      expect(screen.queryByTestId('bar-dot')).toBeNull();
+      expect(screen.queryByTestId('pin-dot')).toBeNull();
+    },
+  );
 
   it('the item under a finger, or an empty spot held, starts a comment there', async () => {
     spies.start.mockResolvedValue(thread(5));

@@ -161,6 +161,28 @@ describe('PT-02 personalised feed', () => {
     await why(member.token, '00000000-0000-4000-8000-000000000009').expect(404);
   });
 
+  it('gives a Why line for every one of 20 sampled tiles (PT-02 AC-7)', async () => {
+    const page = await firstPage(member.token, 20);
+    expect(page.data).toHaveLength(20);
+    for (const item of page.data) {
+      const w = FeedWhy.parse((await why(member.token, photoOf(item)).expect(200)).body);
+      expect(w.reasons.length, photoOf(item)).toBeGreaterThan(0);
+      for (const reason of w.reasons) expect(reason.label.trim(), photoOf(item)).not.toBe('');
+    }
+  });
+
+  it('shows a guest the same order as before personalisation existed (PT-02 AC-9)', async () => {
+    await flag('features.mvx_feed_personalise', false);
+    let before: string[];
+    try {
+      before = await walk(`${FEED}?limit=50`);
+    } finally {
+      await flag('features.mvx_feed_personalise', true);
+    }
+    expect(before.length).toBeGreaterThanOrEqual(32);
+    expect(await walk(`${FEED}?limit=50`)).toEqual(before);
+  });
+
   it('See fewer: Not my style leaves 0 Japandi tiles in the next 50, even on an old cursor (CM-2)', async () => {
     const before = await firstPage(member.token, 5);
     expect(before.next_cursor).not.toBeNull();

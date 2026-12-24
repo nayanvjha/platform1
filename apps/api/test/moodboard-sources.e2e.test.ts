@@ -175,6 +175,28 @@ describe('when the source is deleted', () => {
   });
 });
 
+// MB-03 AC-7: three saved pictures, each removed after it was placed: the picture stays and is served.
+describe('the picture outlives its save (AC-7)', () => {
+  it.each([1, 2, 3])(
+    'keeps and serves the image after the save is removed (%i of 3)',
+    async (n) => {
+      const file = await photo(owner.userId);
+      const save = await saved({ file, label: `Fixture save ${n}` });
+      const element = await place({ source: 'board_item', item_id: save });
+      expect(element.props.file_id).toBe(file);
+      await h.db.sql`DELETE FROM board_items WHERE id = ${save}`;
+      const full = CanvasDocumentFull.parse(
+        (await get(owner.token, `/canvas/documents/${doc}`).expect(200)).body,
+      );
+      expect(full.elements.find((e) => e.id === element.id)!.props.file_id).toBe(file);
+      await get(owner.token, `/canvas/documents/${doc}/files/${file}?variant=display`).expect(302);
+      const [row] = await h.db.sql<{ deleted: boolean }[]>`
+      SELECT deleted_at IS NOT NULL AS deleted FROM files WHERE id = ${file}`;
+      expect(row!.deleted).toBe(false);
+    },
+  );
+});
+
 describe('searching what can be added', () => {
   it("looks in names and boards, takes % and _ as written, and never in someone else's saves", async () => {
     const teal = await saved({ label: 'Teal 50% wash' });

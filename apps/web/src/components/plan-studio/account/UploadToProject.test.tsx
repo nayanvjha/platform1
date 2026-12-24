@@ -216,6 +216,56 @@ describe('PS-06 upload to project, the panel', () => {
     expect(onSetScale).toHaveBeenCalledTimes(1);
   });
 
+  // PS-06 AC-2: ten uploaded drawings with rooms on them and no typed length.
+  it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
+    'uploaded drawing %i without a scale says so and shows no area figure',
+    async (n) => {
+      const plan = applyPlanCommand(uploaded(), {
+        type: 'add_rect_room',
+        x_mm: 0,
+        y_mm: 0,
+        w_mm: 2_000 + n * 450,
+        h_mm: 2_500 + n * 300,
+        name: `TEST room ${n}`,
+        room_type: n % 2 === 0 ? 'bedroom' : 'living',
+      });
+      await render(
+        <UploadToProject
+          scene={plan}
+          userId={USER}
+          onSignIn={() => {}}
+          onSetScale={() => {}}
+          onSaved={() => {}}
+        />,
+      );
+      expect(host.textContent).toContain(UPLOAD_PROJECT_COPY.notScaled);
+      expect(host.textContent).not.toMatch(/m²|sq ?[fm]|\d+(\.\d+)? ?(m|mm|cm|ft)\b/);
+    },
+  );
+
+  // PS-06 AC-3: five saves, then one with the network gone.
+  it.each([1, 2, 3, 4, 5])('save to my project succeeds (attempt %i of 5)', async (n) => {
+    const onSaved = vi.fn();
+    const plan = { ...uploaded(), name: `TEST upload ${n}` };
+    await render(
+      <UploadToProject
+        scene={plan}
+        userId={USER}
+        onSignIn={() => {}}
+        onSetScale={() => {}}
+        onSaved={onSaved}
+      />,
+    );
+    act(() => {
+      button(UPLOAD_PROJECT_COPY.save)!.click();
+    });
+    await flush();
+    const posts = calls.list.filter((c) => c.path === '/plans' && c.method === 'POST');
+    expect(posts).toHaveLength(1);
+    expect((posts[0]!.body as { scene: { name: string } }).scene.name).toBe(`TEST upload ${n}`);
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
   it('scaled from a typed length: says so and hides Set the scale', async () => {
     await render(
       <UploadToProject

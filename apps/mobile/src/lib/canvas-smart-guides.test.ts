@@ -32,6 +32,19 @@ describe('smartSnap', () => {
     expect(s.guides).toContainEqual(expect.objectContaining({ axis: 'x', at: 100 }));
   });
 
+  // MB-04 AC-5: ten trials from every side within 6 points; 7 points away never snaps.
+  it.each([-6, -5, -4, -2, -1, 1, 2, 4, 5, 6])(
+    'snaps an edge %i points from its neighbour (trial)',
+    (away) => {
+      const s = smartSnap(board, ['b'], away - 200, 40, 1);
+      expect(s.dx).toBe(-200);
+      expect(s.guides).toContainEqual(expect.objectContaining({ axis: 'x', at: 100 }));
+      expect(smartSnap(board, ['b'], (away < 0 ? -7 : 7) - 200, 40, 1).dx).toBe(
+        (away < 0 ? -7 : 7) - 200,
+      );
+    },
+  );
+
   it('snaps centres too, and nothing beyond the tolerance', () => {
     const near = smartSnap(board, ['b'], 0, 4, 1);
     expect(near.dy).toBe(0);
