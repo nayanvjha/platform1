@@ -1,9 +1,10 @@
 import { DirectoryList, ProfessionalCount } from '@tatva/contracts';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error a plain script with no types; the staging run uses the same judgement.
-import { judge, unmet } from '../../../scripts/qa/search-relevance.mjs';
+import * as script from '../../../scripts/qa/search-relevance.mjs';
 import { createHarness, type Harness } from './harness';
 import { portfolioKit } from './portfolio';
 
@@ -24,11 +25,17 @@ interface Query {
   };
 }
 const QUERIES = JSON.parse(
-  readFileSync(
-    new URL('../../../scripts/qa/fixtures/search-queries.json', import.meta.url),
-    'utf8',
-  ),
+  readFileSync(join(__dirname, '../../../scripts/qa/fixtures/search-queries.json'), 'utf8'),
 ) as Query[];
+
+const { judge, unmet } = script as {
+  unmet: (profile: object, body: object) => string[];
+  judge: (
+    query: Query,
+    cards: object[],
+    all: object[],
+  ) => { bad: string[]; hard: number; place: number };
+};
 
 let h: Harness;
 let profiles: ({ id: string } & Record<string, unknown>)[] = [];

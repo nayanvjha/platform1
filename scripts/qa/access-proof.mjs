@@ -11,8 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const pattern = (path) =>
-  new RegExp(`^${path.replace(/:[A-Za-z]+/g, '[^/]+')}$`);
+const pattern = (path) => new RegExp(`^${path.replace(/:[A-Za-z]+/g, '[^/]+')}$`);
 
 /** One row for each route: refused, same bytes for all, another 200, or never read by a member. */
 export function prove(routes, log) {
@@ -23,7 +22,12 @@ export function prove(routes, log) {
     // A fixed path wins over a pattern with an id in the same place (/boards/invitations).
     const reads = log.filter((h) => {
       const path = h.u.split('?')[0];
-      return h.m === route.method && h.s === 200 && re.test(path) && (own || !fixed.has(path));
+      return (
+        h.m === route.method &&
+        (h.s === 200 || h.s === 302) &&
+        re.test(path) &&
+        (own || !fixed.has(path))
+      );
     });
     const refused = (o) => o.s === 403 || o.s === 404;
     let state = 'never read';
