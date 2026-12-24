@@ -731,4 +731,79 @@ describe('comments on a shared board (PT-05, "Can comment")', () => {
     expect(bodies(two)).toEqual(['c3', 'c2', 'c1']);
     expect(two.next_before).toBeNull();
   });
+
+  it('answers each role on each route as the role table says (AC-1, 40 cells)', async () => {
+    const b = await board('Role table');
+    const editor = await k.homeowner('Esha Iyer', 'homeowner');
+    const commenter = await k.homeowner('Charu Iyer', 'homeowner');
+    for (const [who, role] of [
+      [editor, 'editor'],
+      [commenter, 'commenter'],
+      [family, 'viewer'],
+    ] as const)
+      await h.db.sql`
+        INSERT INTO board_members (board_id, user_id, role, status, invited_by, accepted_at)
+        VALUES (${b}, ${who.userId}, ${role}, 'active', ${owner.userId}, now())`;
+    const add = (who: Member) =>
+      call('post', `/${b}/member-items`, who)
+        .set('Idempotency-Key', randomUUID())
+        .send({ kind: 'note', note_text: 'Warm lamp' });
+    const seed = (await add(owner).expect(201)).body as { item: { id: string } };
+    const itemId = seed.item.id;
+    const phone = '+919000011133';
+    const routes: [string, (who: Member) => PromiseLike<{ status: number }>, string][] = [
+      ['see the board', (w) => call('get', `/${b}/as-member`, w), 'oecv'],
+      ['see the members', (w) => call('get', `/${b}/members`, w), 'oecv'],
+      ['see the activity', (w) => call('get', `/${b}/activity`, w), 'oecv'],
+      ['read comments', (w) => call('get', `/${b}/comments`, w), 'oecv'],
+      [
+        'comment',
+        (w) => call('post', `/${b}/comments`, w).send({ item_id: itemId, body: 'A note' }),
+        'oec',
+      ],
+      ['add an item', (w) => add(w), 'oe'],
+      ['invite', (w) => invite(b, { phone, role: 'viewer' }, w), 'o'],
+      [
+        'change a role',
+        (w) => call('patch', `/${b}/members/${family.userId}`, w).send({ role: 'viewer' }),
+        'o',
+      ],
+      ['make a link', (w) => call('post', `/${b}/invite-link`, w), 'o'],
+      [
+        'change privacy',
+        (w) => call('put', `/${b}/privacy`, w).send({ privacy: 'collaborative' }),
+        'o',
+      ],
+    ];
+    const people = [
+      ['o', owner],
+      ['e', editor],
+      ['c', commenter],
+      ['v', family],
+    ] as const;
+    const wrong: string[] = [];
+    let cells = 0;
+    for (const [name, go, may] of routes)
+      for (const [role, who] of people) {
+        const { status } = await go(who);
+        cells += 1;
+        const ok = may.includes(role) ? status < 300 : status === 403 || status === 404;
+        if (!ok) wrong.push(`${name} as ${role}: ${status}`);
+      }
+    expect(cells).toBe(40);
+    expect(wrong).toEqual([]);
+  });
+
+  it('a removed member is out on the very next request, in 5 of 5 removals (AC-3)', async () => {
+    const b = await board('Removals');
+    for (let i = 0; i < 5; i++) {
+      await h.db.sql`DELETE FROM board_members WHERE board_id = ${b}`;
+      await h.db.sql`
+        INSERT INTO board_members (board_id, user_id, role, status, invited_by, accepted_at)
+        VALUES (${b}, ${family.userId}, 'editor', 'active', ${owner.userId}, now())`;
+      await call('get', `/${b}/as-member`, family).expect(200);
+      await call('delete', `/${b}/members/${family.userId}`).expect(204);
+      await call('get', `/${b}/as-member`, family).expect(404);
+    }
+  });
 });
