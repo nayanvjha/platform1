@@ -301,8 +301,11 @@ function useToastOverSheet(visible: boolean): ReactNode {
   return visible ? (layer?.current ?? null) : null;
 }
 
+/** A toast that offers Undo stays a little longer, so there is time to press it (HZ-07). */
+const ACTION_TOAST_MS = 5000;
+
 /**
- * Toast (06 §12.34): one at a time, queued, 4 s, announced politely. Confirms what just happened;
+ * Toast (06 §12.34): one at a time, queued, 4 s (5 s with an action), announced politely. Confirms what just happened;
  * never the only record of an outcome and never used for errors that need action. While a sheet is
  * open the sheet draws it, above itself, so it is never hidden behind one.
  */
@@ -331,13 +334,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       duration: fade.current,
       useNativeDriver: true,
     }).start();
-    const t = setTimeout(() => {
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: fade.current,
-        useNativeDriver: true,
-      }).start(() => setQueue((q) => q.slice(1)));
-    }, current.durationMs ?? motion.toast);
+    const t = setTimeout(
+      () => {
+        Animated.timing(opacity, {
+          toValue: 0,
+          duration: fade.current,
+          useNativeDriver: true,
+        }).start(() => setQueue((q) => q.slice(1)));
+      },
+      current.durationMs ?? (current.action ? ACTION_TOAST_MS : motion.toast),
+    );
     return () => clearTimeout(t);
   }, [current, opacity]);
 

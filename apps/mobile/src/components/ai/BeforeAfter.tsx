@@ -298,6 +298,8 @@ function CaptionButton({
       accessibilityRole="button"
       accessibilityLabel={name}
       onPress={onPress}
+      // Drawn at 44, touched at 48.
+      hitSlop={space[2]}
       style={({ pressed }) => [s.caption, end && s.captionEnd, pressed && s.pressed]}
     >
       <Text variant="small" tone="secondary" style={end && s.captionEndText}>
