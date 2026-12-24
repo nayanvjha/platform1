@@ -74,7 +74,10 @@ function said(): string[] {
   return out;
 }
 
-async function walk(scaleGate: boolean): Promise<{ figures: Set<string>; clicked: number }> {
+async function walk(
+  scaleGate: boolean,
+  initial = traced(),
+): Promise<{ figures: Set<string>; clicked: number }> {
   installDom();
   window.localStorage.clear();
   await openFreshStore();
@@ -87,7 +90,7 @@ async function walk(scaleGate: boolean): Promise<{ figures: Set<string>; clicked
       <ScaleGateFlag.Provider value={scaleGate}>
         <Editor
           planId="6f1c2f9e-6c5b-4e8a-9a51-3a1d1b2c4d5f"
-          initial={traced()}
+          initial={initial}
           underlayUrl={null}
           onExit={() => undefined}
           spatial={{
@@ -144,5 +147,16 @@ describe('PS-02 AC-2: the editor on a plan never scaled', () => {
     const on = await walk(true);
     expect(on.clicked).toBeGreaterThan(5);
     expect([...on.figures]).toEqual([]);
+  });
+
+  it('two floors: the never-scaled floor is named without its height, in every panel', async () => {
+    const two = () =>
+      applyPlanCommand(traced(), { type: 'add_level', name: 'First floor', height_mm: 3_000 });
+    const off = await walk(false, two());
+    expect([...off.figures].join('\n')).toContain('| Ground floor, 0 m');
+    act(() => root?.unmount());
+    host?.remove();
+    const on = await walk(true, two());
+    expect([...on.figures].filter((f) => f.includes('Ground floor'))).toEqual([]);
   });
 });
