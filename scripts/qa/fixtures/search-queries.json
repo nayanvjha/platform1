@@ -1,0 +1,144 @@
+[
+  {
+    "say": "interior designer in DLF Phase 4",
+    "body": {
+      "category": "interior-designers",
+      "locality": ["dlf-phase-4"]
+    }
+  },
+  {
+    "say": "interior designer in Sector 56",
+    "body": {
+      "category": "interior-designers",
+      "locality": ["sector-56"]
+    }
+  },
+  {
+    "say": "interior designer, 5 to 15 lakh",
+    "body": {
+      "category": "interior-designers",
+      "budget_band": "5_to_15l"
+    }
+  },
+  {
+    "say": "interior designer under 5 lakh in Sector 56",
+    "body": {
+      "category": "interior-designers",
+      "locality": ["sector-56"],
+      "budget_band": "under_5l"
+    }
+  },
+  {
+    "say": "interior designer who speaks Hindi",
+    "body": {
+      "category": "interior-designers",
+      "languages": ["hi"]
+    }
+  },
+  {
+    "say": "architect in Gurugram",
+    "body": {
+      "category": "architects"
+    }
+  },
+  {
+    "say": "architect, 5 to 15 lakh, English",
+    "body": {
+      "category": "architects",
+      "budget_band": "5_to_15l",
+      "languages": ["en"]
+    }
+  },
+  {
+    "say": "contractor in DLF Phase 4",
+    "body": {
+      "category": "contractors",
+      "locality": ["dlf-phase-4"]
+    }
+  },
+  {
+    "say": "contractor with 10 or more years",
+    "body": {
+      "category": "contractors",
+      "years_min": 10
+    }
+  },
+  {
+    "say": "contractor on Golf Course Road, 5 to 15 lakh",
+    "body": {
+      "category": "contractors",
+      "locality": ["golf-course-road"],
+      "budget_band": "5_to_15l"
+    }
+  },
+  {
+    "say": "painter in South City",
+    "body": {
+      "category": "painters",
+      "locality": ["south-city"]
+    }
+  },
+  {
+    "say": "painter under 5 lakh",
+    "body": {
+      "category": "painters",
+      "budget_band": "under_5l"
+    }
+  },
+  {
+    "say": "electrician in Sector 57",
+    "body": {
+      "category": "electricians",
+      "locality": ["sector-57"]
+    }
+  },
+  {
+    "say": "electrician who speaks Hindi in Sector 56 or DLF Phase 4",
+    "body": {
+      "category": "electricians",
+      "locality": ["sector-56", "dlf-phase-4"],
+      "languages": ["hi"]
+    }
+  },
+  {
+    "say": "carpenter on Sohna Road",
+    "body": {
+      "category": "carpenters",
+      "locality": ["sohna-road"]
+    }
+  },
+  {
+    "say": "carpenter under 5 lakh in DLF Phase 4",
+    "body": {
+      "category": "carpenters",
+      "locality": ["dlf-phase-4"],
+      "budget_band": "under_5l"
+    }
+  },
+  {
+    "say": "plumber in Sushant Lok",
+    "body": {
+      "category": "plumbers",
+      "locality": ["sushant-lok"]
+    }
+  },
+  {
+    "say": "modular kitchen specialist",
+    "body": {
+      "category": "modular"
+    }
+  },
+  {
+    "say": "anyone in Sector 65, 5 to 15 lakh",
+    "body": {
+      "locality": ["sector-65"],
+      "budget_band": "5_to_15l"
+    }
+  },
+  {
+    "say": "anyone, 15 to 40 lakh",
+    "body": {
+      "budget_band": "15_to_40l"
+    }
+  }
+]

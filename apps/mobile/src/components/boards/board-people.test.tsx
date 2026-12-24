@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import type * as ApiModule from '@/lib/api';
 import { ToastProvider } from '../Overlays';
 import { wrap } from '../canvas/test-utils';
-import { BoardPeople } from './BoardPeople';
+import { BoardPeople, PEOPLE } from './BoardPeople';
 
 type RequestOpts = { method?: string; body?: unknown };
 const mockRequest = jest.fn<Promise<unknown>, [string, RequestOpts?]>();
@@ -102,13 +102,21 @@ describe('BoardPeople (PT-05)', () => {
     expect(screen.queryByText('Remove Ravi Iyer')).toBeNull();
   });
 
-  it('the owner removes a person', async () => {
+  it('the owner is asked before a person is removed', async () => {
     mockRequest.mockImplementation((_path, opts) =>
       Promise.resolve(opts?.method === 'DELETE' ? undefined : members('owner', [OWNER, RAVI])),
     );
     await show();
+    const deletes = () => mockRequest.mock.calls.filter(([, o]) => o?.method === 'DELETE');
     fireEvent.press(screen.getByText('Remove Ravi Iyer'));
+    expect(screen.getByText(PEOPLE.removeTitle('Ravi Iyer'))).toBeOnTheScreen();
+    fireEvent.press(screen.getByText('Cancel'));
     await flush();
+    expect(deletes()).toHaveLength(0);
+    fireEvent.press(screen.getByText('Remove Ravi Iyer'));
+    fireEvent.press(screen.getAllByText('Remove Ravi Iyer').at(-1)!);
+    await flush();
+    expect(deletes()).toHaveLength(1);
     expect(mockRequest).toHaveBeenCalledWith(
       `/boards/${BOARD}/members/${RAVI.user_id}`,
       expect.objectContaining({ method: 'DELETE' }),

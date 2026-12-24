@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
-import { IdeasSearchResult, SearchParseResult } from '@tatva/contracts';
+import { IdeasSearchResult, ideasSearchOf, SearchParseResult } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { conversationKit, errorOf } from './conversations';
@@ -336,5 +336,36 @@ describe('POST /ideas/search with the filters a sentence gives', () => {
     ])
       expect(errorOf((await search(body).expect(400)).body).code).toBe('VALIDATION_FAILED');
     await search({ q: 'rooms', filters: { room: ['kitchen'] } }).expect(200);
+  });
+
+  it('still returns results for 10 sentences while Tatva AI is unavailable (PT-06 AC-5)', async () => {
+    const pro = await k.verifiedPro('Unavailable Pro');
+    const rooms = ['kitchen', 'living', 'bedroom', 'dining'] as const;
+    const project = await k.kit.published(pro.token, rooms.length, 'Rooms of one home');
+    for (const [i, image] of project.images.entries())
+      await h.db.sql`UPDATE portfolio_images SET room_type = ${rooms[i]!} WHERE id = ${image.id}`;
+    // Each sentence has a word the lists do not know, so Tatva AI would have been asked.
+    const sentences = [
+      'calm kitchen',
+      'calm kitchen for my family',
+      'calm living room',
+      'calm ideas for the living room',
+      'calm bedroom',
+      'calm bedroom for us',
+      'calm dining room',
+      'calm dining room ideas',
+      'kitchen with zzyzx',
+      'calm bedroom and kitchen',
+    ];
+    await set('ai.kill_switch', true);
+    for (const said of sentences) {
+      const read1 = await read(said, member.token);
+      expect([read1.mode, read1.reason], said).toEqual(['words_only', 'ai_off']);
+      // The same body the app sends on "Show results".
+      const { q, filters } = ideasSearchOf(read1.chips, said);
+      const found = await ids({ ...(q ? { q } : {}), filters });
+      expect(found.length, said).toBeGreaterThan(0);
+    }
+    expect(await runs()).toHaveLength(0);
   });
 });

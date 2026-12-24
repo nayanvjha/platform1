@@ -6,6 +6,7 @@ import { ConsultationScreen } from '@/components/messaging/ConsultationScreen';
 import { ToastProvider } from '@/components/Overlays';
 import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
+import type * as ConsultationModule from '@/lib/consultation';
 import {
   answerProblem,
   CONSULT_ANSWER,
@@ -245,6 +246,19 @@ describe('kept answers', () => {
     expect(mockFiles.size).toBe(0);
   });
 
+  // AC-7: an app kill loses everything in memory; only the file on the phone is left.
+  it.each([1, 2, 3])('try %i: the draft survives an app kill', async (n) => {
+    const slug = `asha-kill-${n}`;
+    consultationDrafts.write(slug, { ...FILLED, message: `Kitchen ${n}` });
+    let fresh: typeof consultationDrafts | undefined;
+    jest.isolateModules(() => {
+      fresh =
+        jest.requireActual<typeof ConsultationModule>('@/lib/consultation').consultationDrafts;
+    });
+    expect(fresh).not.toBe(consultationDrafts);
+    expect(await fresh!.read(slug)).toEqual({ ...FILLED, message: `Kitchen ${n}` });
+  });
+
   it('keeps the answers when the send fails', async () => {
     consultationDrafts.write('asha-rao', FILLED);
     await show(<ConsultationScreen slug="asha-rao" />);
@@ -401,6 +415,58 @@ describe('the project behind the request', () => {
         pincode: '122011',
       });
       expect(sent()[0]![1]!.body).not.toHaveProperty('update_project');
+    });
+
+    it('waits for the project before Send can be pressed, so an early tap is not lost', async () => {
+      mockContextOn = true;
+      let arrive: () => void = () => undefined;
+      mockRequest.mockImplementation((path) => {
+        if (path.startsWith('/me/projects')) return Promise.resolve({ data: [project] });
+        if (path.endsWith('/context'))
+          return new Promise((done) => {
+            arrive = () =>
+              done({
+                context_version: 1,
+                project: { name: 'Rao home', kind: 'project' },
+                request_brief: brief,
+              });
+          });
+        return ok();
+      });
+      await show(<ConsultationScreen slug="asha-rao" />);
+      const state = () =>
+        screen.getByTestId('consultation-send').props.accessibilityState as { busy?: boolean };
+      expect(state()).toMatchObject({ busy: true });
+      await press('consultation-send');
+      expect(sent()).toHaveLength(0);
+      await act(async () => {
+        arrive();
+        await Promise.resolve();
+      });
+      expect(state()).toMatchObject({ busy: false });
+      await press('consultation-send');
+      expect(sent()).toHaveLength(1);
+    });
+
+    it('does not hold a finished form, or one whose project could not be read', async () => {
+      mockContextOn = true;
+      mockRequest.mockImplementation((path) =>
+        path.startsWith('/me/projects') ? new Promise(() => undefined) : ok(),
+      );
+      consultationDrafts.write('asha-rao', FILLED);
+      await show(<ConsultationScreen slug="asha-rao" />);
+      expect(screen.getByTestId('consultation-send').props.accessibilityState).toMatchObject({
+        busy: false,
+      });
+      screen.unmount();
+      consultationDrafts.clear('asha-rao');
+      mockRequest.mockImplementation((path) =>
+        path.startsWith('/me/projects') ? Promise.reject(new Error('down')) : ok(),
+      );
+      await show(<ConsultationScreen slug="asha-rao" />);
+      expect(screen.getByTestId('consultation-send').props.accessibilityState).toMatchObject({
+        busy: false,
+      });
     });
 
     it('keeps what was typed here over the project, and an emptied field stays empty', async () => {

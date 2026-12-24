@@ -269,6 +269,13 @@ function PlanViewer({
   // stays the Isometric view it has always been.
   const phone3dOn = featureOn(features, 'phone_3d');
   const [tab, setTab] = useState<Tab>(start?.tab ?? 'plan');
+  // A link followed while this plan is already open changes only what it asks for.
+  const asked = start ? (start.tab === 'estimate' ? `estimate:${start.by}` : start.tab) : 'plan';
+  const [followed, setFollowed] = useState(asked);
+  if (followed !== asked) {
+    setFollowed(asked);
+    setTab(start?.tab ?? 'plan');
+  }
   const [sheet, setSheet] = useState(ask);
   const [selected, setSelected] = useState<string | null>(null);
   const [detent, setDetent] = useState<Detent>('peek');
@@ -496,6 +503,7 @@ function PlanViewer({
       {tab === 'checks' ? <PlanChecks plan={plan} findings={detail.findings} /> : null}
       {tab === 'estimate' ? (
         <PlanEstimate
+          key={asked}
           plan={plan}
           version={detail.current_version}
           by={start?.tab === 'estimate' ? start.by : undefined}

@@ -13,7 +13,7 @@ import {
 } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ReactModule from 'react';
-import { Linking } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import { EstimateScreen } from '../project-record/EstimateScreen';
@@ -179,13 +179,32 @@ const show = async () => {
 };
 
 describe('the quote (INT-05 FR-6, FR-8)', () => {
+  it('leads to the options while one must be chosen, from the shopping list too', async () => {
+    const proto = View.prototype as { measureLayout: unknown };
+    const before = proto.measureLayout;
+    proto.measureLayout = (_to: unknown, done: (x: number, y: number) => void) => done(0, 640);
+    const scrollTo = jest
+      .spyOn(ScrollView.prototype, 'scrollTo')
+      .mockImplementation(() => undefined);
+    await show();
+    fireEvent.press(screen.getByText(QUOTE_WORDS.tabs.shopping));
+    expect(screen.queryByRole('radio', { name: 'Design only, ₹50,000' })).toBeNull();
+    fireEvent.press(screen.getByTestId('see-options'));
+    expect(screen.getByRole('radio', { name: 'Design only, ₹50,000' })).toBeTruthy();
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 624 }));
+    fireEvent.press(screen.getByRole('radio', { name: 'Design only, ₹50,000' }));
+    expect(screen.queryByTestId('see-options')).toBeNull();
+    scrollTo.mockRestore();
+    proto.measureLayout = before;
+  });
+
   it('reads as the document, with the amounts of the option chosen', async () => {
     await show();
     expect(screen.getByLabelText('Living room, total ₹1,24,000')).toBeTruthy();
     expect(screen.getByText(QUOTE_WORDS.record)).toBeTruthy();
     expect(screen.getByText(QUOTE_WORDS.verified)).toBeTruthy();
     const accept = () => screen.getByRole('button', { name: 'Accept this quote' });
-    expect(isDisabled(accept())).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Accept this quote' })).toBeNull();
     expect(screen.getByText(QUOTE_WORDS.chooseOption)).toBeTruthy();
     // No stage amount is shown as settled before an option is chosen.
     expect(screen.getByLabelText('Start, 40%')).toBeTruthy();

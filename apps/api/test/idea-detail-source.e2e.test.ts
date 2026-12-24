@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   CanvasFeedList,
   CLIENT_FEATURE,
@@ -14,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
 import { saidByFile, setLabels } from './declared-ai-kit';
 import { createHarness, type Harness } from './harness';
+import { bearer } from './member';
 
 /**
  * PT-03: source labels and place on ideas, and the related rail saying when it widened. Only while
@@ -222,5 +224,106 @@ describe('idea source labels (PT-03)', () => {
   it('an unavailable idea is the same 404', async () => {
     await on(true);
     await guest(`${IDEAS}/00000000-0000-4000-8000-000000000000`).expect(404);
+  });
+});
+
+/**
+ * PT-02 AC-8, PT-03 AC-1, PT-08 AC-4: a feed of more than 100 tiles, read one tile a page, with
+ * published Tatva AI pictures (generated files and AI-edited projects) beside them. TEST FIXTURES.
+ */
+describe('a hundred pages of the default feed', () => {
+  const concepts: string[] = [];
+  let pages: { id: string; source: string | undefined }[] = [];
+  const professionals: { token: string; projectId: string }[] = [];
+
+  async function walk() {
+    const seen: { id: string; source: string | undefined }[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 130; page += 1) {
+      if (page % 25 === 0) await h.valkey.flushdb();
+      const res = await guest(
+        `${IDEAS}?limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+      ).expect(200);
+      const list = IdeaList.parse(res.body);
+      for (const idea of list.data) seen.push({ id: idea.id, source: idea.source?.code });
+      cursor = list.next_cursor;
+      if (!cursor) break;
+    }
+    return seen;
+  }
+
+  beforeAll(async () => {
+    await on(true);
+    await setLabels(h, true);
+    for (let p = 0; p < 12; p += 1) {
+      const pro = await k.verifiedPro(`Hundred Pro ${'ABCDEFGHIJKL'[p]}`);
+      const project = await k.kit.published(pro.token, 10, `Hundred room ${'ABCDEFGHIJKL'[p]}`);
+      professionals.push({ token: pro.token, projectId: project.id });
+      const ids = project.images.map((i) => i.id);
+      // Projects 0 and 1 are AI-edited; projects 2 and 3 hold one generated picture each.
+      if (p < 2) {
+        await h.db.sql`UPDATE portfolio_projects SET ai_edited = true WHERE id = ${project.id}`;
+        concepts.push(...ids);
+      } else if (p < 4) {
+        const [copy] = await h.db.sql<{ id: string }[]>`
+          INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status,
+                             moderation_status, exif_stripped, variants, source_kind, rights)
+          SELECT owner_user_id, purpose, storage_key || '-generated', mime, size_bytes, scan_status,
+                 moderation_status, exif_stripped, variants, 'ai_output',
+                 '{"licence_id":"tatva"}'::jsonb
+            FROM files WHERE id = ${await fileOf(ids[0]!)} RETURNING id`;
+        await h.db.sql`UPDATE portfolio_images SET file_id = ${copy!.id} WHERE id = ${ids[0]!}`;
+        concepts.push(ids[0]!);
+      } else if (p === 4) {
+        // Another tool made these, and said so: they stay, under their own label.
+        for (const id of ids.slice(0, 3))
+          await saidByFile(h, await fileOf(id), 'trained_algorithmic');
+      }
+    }
+    pages = await walk();
+  }, 600_000);
+  afterAll(async () => {
+    await setLabels(h, false);
+  });
+
+  it('holds no Tatva AI concept in 100 pages (PT-02 AC-8, PT-08 AC-4)', () => {
+    expect(pages.length).toBeGreaterThanOrEqual(100);
+    expect(concepts).toHaveLength(22);
+    expect(new Set(pages.map((p) => p.id)).size).toBe(pages.length);
+    expect(pages.filter((p) => concepts.includes(p.id) || p.source === 'tatva_ai')).toEqual([]);
+  });
+
+  it('gives each of 100 tiles one source label (PT-03 AC-1)', () => {
+    const sample = pages.slice(0, 100);
+    expect(sample).toHaveLength(100);
+    for (const tile of sample)
+      expect(['real_project', 'other_tool'], tile.id).toContain(tile.source);
+    expect(pages.filter((p) => p.source === 'other_tool')).toHaveLength(3);
+  });
+
+  it('takes no Tatva AI picture into a professional portfolio (PT-08 AC-4)', async () => {
+    let refused = 0;
+    for (const [i, pro] of professionals.entries()) {
+      await h.valkey.flushdb();
+      // A finished generated picture of the professional's own, offered to their own project.
+      const own = await k.kit.files.portfolioFile(pro.token);
+      const [made] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status,
+                           moderation_status, exif_stripped, upload_completed_at, variants,
+                           source_kind, rights)
+        SELECT owner_user_id, 'ai_output', storage_key || '-concept', mime, size_bytes, scan_status,
+               moderation_status, exif_stripped, upload_completed_at, variants, 'ai_output',
+               '{"licence_id":"tatva"}'::jsonb
+          FROM files WHERE id = ${own} RETURNING id`;
+      const res = await request(k.server())
+        .post(`/api/v1/professionals/me/portfolio-projects/${pro.projectId}/images`)
+        .set(bearer(pro.token))
+        .set('Idempotency-Key', randomUUID())
+        .send({ file_id: made!.id });
+      expect(res.status, `professional ${i}`).toBe(422);
+      expect(JSON.stringify(res.body), `professional ${i}`).toContain('wrong_purpose');
+      refused += 1;
+    }
+    expect(refused).toBe(12);
   });
 });

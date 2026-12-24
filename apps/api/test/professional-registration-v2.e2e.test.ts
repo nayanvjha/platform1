@@ -1,6 +1,8 @@
-import { ErrorEnvelope, RegistrationState } from '@tatva/contracts';
+import { ErrorEnvelope, OtpVerifyResult, RegistrationState } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { DevLogSmsSender } from '../src/modules/auth/sms/dev-log.sender';
+import { SMS_SENDER } from '../src/modules/auth/sms/sms-sender';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -190,6 +192,75 @@ describe('HZ-01 registration v2', () => {
     const [draft] = await h.db.sql<{ id: string }[]>`
       SELECT id FROM styles WHERE status <> 'active' LIMIT 1`;
     if (draft) expect(await bad({ ...ok, style_ids: [draft.id] })).toBe('VALIDATION_FAILED');
+  });
+
+  // AC-2: the phone and the website are two sessions of one account reading one draft.
+  it.each([1, 2, 3, 4, 5])(
+    'run %i: a draft saved on one surface resumes on the other',
+    async (n) => {
+      const phone = await pro(`Two Surfaces ${'ABCDE'[n - 1]}`);
+      const [user] = await h.db.sql<{ phone: string }[]>`
+      SELECT phone FROM users WHERE id = ${phone.userId}`;
+      const number = user!.phone.slice(-10);
+      // A second sign-in of the same number, past the resend cooldown.
+      await h.valkey.flushdb();
+      await request(server()).post('/api/v1/auth/otp/request').send({ phone: number }).expect(202);
+      const sms = h.app.get<DevLogSmsSender>(SMS_SENDER);
+      const web = OtpVerifyResult.parse(
+        (
+          await request(server())
+            .post('/api/v1/auth/otp/verify')
+            .send({ phone: number, code: sms.sent.at(-1)!.code })
+            .expect(200)
+        ).body,
+      ).session.token;
+      expect(web).not.toBe(phone.token);
+      // Odd runs start on the phone, even runs on the website.
+      const [first, second] = n % 2 ? [phone.token, web] : [web, phone.token];
+      await areas(first, {
+        locality_ids: [],
+        pincodes: ['122002'],
+        travel_limit_km: 10,
+        remote_ok: true,
+      }).expect(200);
+      const resumed = await state(second);
+      expect(resumed).toMatchObject({
+        status: 'draft',
+        next_step: 'budget',
+        pincodes: ['122002'],
+        travel_limit_km: 10,
+        remote_ok: true,
+      });
+      await prefs(second, { budget_bands: ['under_5l'], languages: ['en'], style_ids: [] }).expect(
+        200,
+      );
+      expect((await state(first)).missing).toEqual([]);
+    },
+  );
+
+  // AC-7: what an app from before HZ-01 sends, with the switch on.
+  it('takes an older app payload without the new fields, and keeps the new facts', async () => {
+    const m = await pro('Older App');
+    await areas(m.token, {
+      locality_ids: [],
+      pincodes: ['122002'],
+      travel_limit_km: 5,
+      remote_ok: false,
+    }).expect(200);
+    const patch = await request(server())
+      .patch('/api/v1/professionals/me')
+      .set(bearer(m.token))
+      .send({ business_name: 'TEST Older App Studio' });
+    expect(patch.status).toBe(200);
+    await request(server())
+      .put('/api/v1/professionals/me/localities')
+      .set(bearer(m.token))
+      .send({ all_gurugram: true })
+      .expect(200);
+    await request(server()).get('/api/v1/professionals/me').set(bearer(m.token)).expect(200);
+    const kept = await state(m.token);
+    expect(kept.pincodes).toEqual(['122002']);
+    expect(kept.travel_limit_km).toBe(5);
   });
 
   it('flags a trade that needs a registration number (COA for architects)', async () => {

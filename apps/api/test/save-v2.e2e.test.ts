@@ -88,6 +88,32 @@ describe('save flow v2 (PT-04)', () => {
     expect(view.sections[0]!.room_type).toBe('kitchen');
   });
 
+  // PT-04 AC-4: ten rooms; the proposed section is the idea's own room every time.
+  it.each([
+    'kitchen',
+    'living',
+    'dining',
+    'bedroom',
+    'master_bedroom',
+    'kids_bedroom',
+    'bathroom',
+    'balcony',
+    'pooja',
+    'study',
+  ] as const)('proposes and files into the %s section', async (room) => {
+    await overrides(ON);
+    const b = await board(`Fixture ${room}`);
+    const proposed = await suggest(b, room);
+    expect(proposed.section).toBeNull();
+    const filed = FiledItem.parse(
+      (await file(b, { item_id: await note(b, 'Fixture idea'), room_type: room }).expect(200)).body,
+    );
+    expect(filed.section.name).toBe(proposed.create_name);
+    const view = BoardSections.parse((await call('get', `/${b}/sections`).expect(200)).body);
+    expect(view.sections.map((x) => [x.name, x.room_type])).toEqual([[proposed.create_name, room]]);
+    expect(await suggest(b, room)).toEqual({ section: filed.section, create_name: null });
+  });
+
   it('matches a section the member named as the room, whatever its case', async () => {
     await overrides(ON);
     const b = await board('Named board');

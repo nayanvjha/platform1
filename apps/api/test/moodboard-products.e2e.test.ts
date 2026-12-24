@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  CanvasDocumentFull,
   ErrorEnvelope,
   HomeProjectDetail,
   MoodboardProductList,
@@ -8,6 +9,7 @@ import {
   SIZE_LABELS,
   type SizeProvenance,
 } from '@tatva/contracts';
+import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
@@ -170,5 +172,105 @@ describe('a size variant change', () => {
     await change(owner.token, el, foreign, await version()).expect(400);
     await change(stranger.token, el, small, await version()).expect(404);
     await change(owner.token, randomUUID(), small, await version()).expect(404);
+  });
+});
+
+/**
+ * MB-06 AC-3, AC-5 and AC-6 at their stated counts, each on a moodboard of its own. TEST FIXTURES.
+ */
+describe('products at the stated counts', () => {
+  const newBoard = async (title: string) => {
+    const projectId = HomeProjectDetail.parse(
+      (
+        await request(server())
+          .post('/api/v1/home-projects')
+          .set(bearer(owner.token))
+          .send({ name: title })
+          .expect(201)
+      ).body,
+    ).id;
+    return (
+      await request(server())
+        .post('/api/v1/canvas/documents')
+        .set(bearer(owner.token))
+        .set('Idempotency-Key', randomUUID())
+        .send({ title, home_project_id: projectId })
+        .expect(201)
+    ).body.id as string;
+  };
+
+  it('labels 20 of 20 products by their size provenance, and lists all 30 of a 30-item board', async () => {
+    doc = await newBoard('Thirty things');
+    const kinds: SizeProvenance[] = ['demo_template', 'manufacturer_confirmed', 'supplier_stated'];
+    const wanted = new Map<string, SizeProvenance>();
+    for (let i = 0; i < 30; i += 1) {
+      const p = await product(`fixture-${i}`);
+      const prov = kinds[i % kinds.length]!;
+      await p.variant('a', prov);
+      wanted.set(await place({ product_id: p.id, name: `Sofa fixture-${i}` }), prov);
+    }
+    const items = MoodboardProductList.parse((await list(owner.token).expect(200)).body).items;
+    expect(items).toHaveLength(30);
+    expect(new Set(items.map((i) => i.element_id))).toEqual(new Set(wanted.keys()));
+    for (const item of items.slice(0, 30)) {
+      const prov = wanted.get(item.element_id)!;
+      expect(item.size_provenance, item.name).toBe(prov);
+      expect(item.size_label, item.name).toBe(SIZE_LABELS[prov]);
+    }
+  });
+
+  it('keeps the picture of a retired product, 3 of 3', async () => {
+    await setFlag('features.canvas_interior_tools', true);
+    h.settings.invalidate();
+    doc = await newBoard('Retired things');
+    const [sup] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO catalogue_suppliers (slug, name, status, verified_at)
+      VALUES ('mb06-fixture-supplier', 'TEST FIXTURE supplier', 'active', now()) RETURNING id`;
+    const [src] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO catalogue_sources (kind, name, supplier_id)
+      VALUES ('supplier_sheet', 'TEST FIXTURE sheet', ${sup!.id}) RETURNING id`;
+    const [perm] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO catalogue_source_permissions (source_id, granted_by_name, granted_on, evidence_ref,
+        allow_display, allow_download, allow_transform, allow_commercial)
+      VALUES (${src!.id}, 'TEST FIXTURE owner', '2026-01-01', 'TEST FIXTURE letter', true, false,
+              false, true) RETURNING id`;
+    for (let i = 0; i < 3; i += 1) {
+      const p = await product(`pictured-${i}`);
+      await p.variant('a', 'manufacturer_confirmed');
+      const key = `test-mb06-${i}`;
+      const [f] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status,
+                           moderation_status, exif_stripped, width, height, variants)
+        VALUES (${LIBRARY_HOLDER_USER_ID}, 'library_asset'::file_purpose, ${key}, 'image/jpeg', 1000,
+                'clean'::scan_status, 'approved'::moderation_status, true, 800, 600,
+                ${JSON.stringify({ original: `${key}/o`, display: `${key}/d`, thumb: `${key}/t` })}::jsonb)
+        RETURNING id`;
+      await h.db.sql`
+        INSERT INTO catalogue_product_images (product_id, file_id, permission_id, alt_text, position)
+        VALUES (${p.id}, ${f!.id}, ${perm!.id}, 'TEST sofa from the front', 0)`;
+      await request(server())
+        .post(`/api/v1/canvas/documents/${doc}/import`)
+        .set(bearer(owner.token))
+        .set('Idempotency-Key', randomUUID())
+        .send({ source: 'catalogue_product', product_id: p.id, x: i * 260, y: 0 })
+        .expect(201);
+      await h.db.sql`UPDATE catalogue_products SET status = 'retired' WHERE id = ${p.id}`;
+
+      const full = CanvasDocumentFull.parse(
+        (
+          await request(server())
+            .get(`/api/v1/canvas/documents/${doc}`)
+            .set(bearer(owner.token))
+            .expect(200)
+        ).body,
+      );
+      const card = full.elements.find((e) => e.props.product_id === p.id)!;
+      expect(card.props.file_id, `product ${i}`).toBe(f!.id);
+      expect(full.notices).toContainEqual({ element_id: card.id, reason: 'product_retired' });
+      await request(server())
+        .get(`/api/v1/canvas/documents/${doc}/files/${f!.id}?variant=display`)
+        .set(bearer(owner.token))
+        .expect(302);
+    }
   });
 });

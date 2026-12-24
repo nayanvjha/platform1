@@ -444,4 +444,64 @@ describe('INT-03 professionals for a look', () => {
     expect(sampled.filter((s) => bad.has(s))).toEqual([]);
     for (const s of good) expect(sampled).toContain(s);
   }, 60_000);
+
+  it('puts city and trade matches first in 20 scripted looks, styled work among them (AC-2)', async () => {
+    const make = memberFactory(h, '92363');
+    const [area] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO localities (city_slug, slug, name) VALUES ('testlook-second', 'testlook-b', 'TEST Area B')
+      ON CONFLICT (city_slug, slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`;
+    const [otherStyle] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM styles WHERE id <> ${styleId} ORDER BY slug LIMIT 1`;
+    const trades = await h.db.sql<{ id: string; slug: string }[]>`
+      SELECT id, slug FROM categories WHERE slug IN ('carpenters', 'painters')`;
+    const trade = (s: string) => trades.find((t) => t.slug === s)!.id;
+    const inScope = new Set<string>();
+    const styled = new Set<string>();
+    // Fourteen carpenters in the city, eleven with work in the style, and three painters with work
+    // in the same style who must never show for a carpenter look.
+    for (let i = 0; i < 17; i++) {
+      await h.valkey.flushdb();
+      const m = await make('TEST Look City');
+      const category = trade(i < 14 ? 'carpenters' : 'painters');
+      await request(server())
+        .post('/api/v1/professionals/me')
+        .set(bearer(m.token))
+        .send({ primary_category_id: category })
+        .expect(201);
+      const [row] = await h.db.sql<{ id: string; slug: string }[]>`
+        SELECT id, slug FROM professionals WHERE user_id = ${m.userId}`;
+      await h.db.sql`UPDATE professionals SET verification_status = 'verified', verified_at = now()
+                      WHERE id = ${row!.id}`;
+      await h.db.sql`INSERT INTO professional_localities (professional_id, locality_id)
+                     VALUES (${row!.id}, ${area!.id})`;
+      if (i < 14) inScope.add(row!.slug);
+      if (i >= 11 && i < 14) continue;
+      const [work] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO portfolio_projects (professional_id, title, category_id, status,
+                                        rights_confirmed_at, published_at)
+        VALUES (${row!.id}, 'City work', ${category}, 'published', now(), now()) RETURNING id`;
+      await h.db.sql`INSERT INTO portfolio_project_styles (project_id, style_id)
+                     VALUES (${work!.id}, ${styleId})`;
+      if (i < 14) styled.add(row!.slug);
+    }
+    expect([inScope.size, styled.size]).toEqual([14, 11]);
+    const city = { trade: 'carpenters', city: 'testlook-second' };
+    const bands = [undefined, 'under_5l', '5_to_15l', '15_to_40l', '40l_plus'];
+    const styles = [[styleId], [styleId, otherStyle!.id], [otherStyle!.id, styleId], [styleId]];
+    let looks = 0;
+    for (const budget_band of bands) {
+      for (const [i, style_ids] of styles.entries()) {
+        const res = await read(
+          { ...city, style_ids, limit: 10, ...(budget_band ? { budget_band } : {}) },
+          i % 2 ? viewer.token : undefined,
+        );
+        const top = order(res);
+        expect(top).toHaveLength(10);
+        expect(top.filter((slug) => inScope.has(slug))).toHaveLength(10);
+        expect(top.filter((slug) => styled.has(slug)).length).toBeGreaterThanOrEqual(8);
+        looks += 1;
+      }
+    }
+    expect(looks).toBe(20);
+  }, 60_000);
 });

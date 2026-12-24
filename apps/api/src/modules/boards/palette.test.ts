@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { buildPalette, deltaE, familyName, hexToLab, type ColourFamily } from './palette';
 
@@ -83,5 +84,28 @@ describe('board palette (MB-3-T08)', () => {
         mergeDistance: 12,
       }),
     ).toEqual([]);
+  });
+
+  // MB-05 AC-7 (FR-6): the B-02 strip for 20 boards, against the bytes this function gave before
+  // MB-05 (boards/palette.ts has not changed since 6 Nov 2026, MB-05 landed on 19 Dec 2026).
+  it('gives byte-identical strips for 20 fixture boards', () => {
+    let seed = 7;
+    const next = () => (seed = (seed * 48_271) % 2_147_483_647);
+    const hex = () => `#${(next() % 0xffffff).toString(16).padStart(6, '0')}`;
+    const strips = Array.from({ length: 20 }, (_, board) =>
+      buildPalette({
+        swatches: Array.from({ length: board % 4 }, (_, i) => ({ hex: hex(), name: `S${i}` })),
+        imageColours: Array.from({ length: 1 + (board % 5) }, () =>
+          Array.from({ length: 3 }, () => ({ hex: hex(), weight: (next() % 100) / 100 })),
+        ),
+        families,
+        max: 8,
+        mergeDistance: 12,
+      }),
+    );
+    expect(strips.every((s) => s.length > 0)).toBe(true);
+    expect(createHash('sha256').update(JSON.stringify(strips)).digest('hex')).toBe(
+      '82fc32161190907bb9c589a1f1e103969f4716b66a54c3076136a143c7640d40',
+    );
   });
 });

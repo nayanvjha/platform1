@@ -65,6 +65,8 @@ export function FilterChips({
         accessibilityState={{ selected: on, disabled }}
         disabled={disabled}
         onPress={() => onToggle(chip.id)}
+        // Drawn at 44; the 8 px gap leaves room for a 48 touch area.
+        hitSlop={space[2]}
         style={({ pressed }) => [
           styles.chip,
           on && styles.on,

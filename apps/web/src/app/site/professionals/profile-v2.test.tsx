@@ -117,6 +117,21 @@ describe('HZ-07 structured data (FR-6 against D-P8-43)', () => {
     expect(jsonLdProblems(g)).toEqual([]);
     expect(JSON.stringify(g)).not.toContain('aggregateRating');
   });
+
+  // AC-4: the two cases below three reviews, each with the rating data beside the profile.
+  it.each([
+    ['no reviews', 0, null],
+    ['two reviews', 2, null],
+  ])('with %s the data validates and carries no rating', (_name, count, avg) => {
+    const summary = reviewsOf(count, avg).summary;
+    const g = profileGraph('https://app.tatva.example', {
+      ...SAMPLE_PROFILE,
+      review_summary: summary,
+    } as typeof SAMPLE_PROFILE);
+    expect(jsonLdProblems(g)).toEqual([]);
+    expect(JSON.stringify(g)).not.toMatch(/aggregateRating|ratingValue|reviewCount/);
+    expect(ratingLine(summary)).toBe(`New on Tatva · ${count} reviews`);
+  });
 });
 
 describe('HZ-07 Checked by Tatva claims (HZ-03 seam)', () => {

@@ -63,17 +63,33 @@ export function FollowButton({
     }
   };
   return (
-    <Button
-      label={on ? HOMES.followingState : HOMES.follow}
-      accessibilityLabel={(on ? HOMES.unfollowName : HOMES.followName)(professional.display_name)}
-      variant={on ? 'secondary' : 'primary'}
-      size="md"
-      fullWidth={false}
-      icon={on ? 'check' : undefined}
-      disabled={offline}
-      onPress={() => void press()}
-      testID="follow-button"
-    />
+    <View style={styles.button}>
+      {/* Holds the width of the longer word, so nothing beside it moves under a second tap. */}
+      <View
+        style={styles.widest}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        pointerEvents="none"
+      >
+        <Button
+          label={HOMES.followingState}
+          size="md"
+          fullWidth={false}
+          icon="check"
+          onPress={() => undefined}
+        />
+      </View>
+      <Button
+        label={on ? HOMES.followingState : HOMES.follow}
+        accessibilityLabel={(on ? HOMES.unfollowName : HOMES.followName)(professional.display_name)}
+        variant={on ? 'secondary' : 'primary'}
+        size="md"
+        icon={on ? 'check' : undefined}
+        disabled={offline}
+        onPress={() => void press()}
+        testID="follow-button"
+      />
+    </View>
   );
 }
 
@@ -117,6 +133,8 @@ export function FollowRow({
 }
 
 const styles = StyleSheet.create({
+  button: { alignSelf: 'flex-start' },
+  widest: { height: 0, overflow: 'hidden' },
   // Wraps, so with large text the button goes under the name instead of squeezing it.
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
   name: {

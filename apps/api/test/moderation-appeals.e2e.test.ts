@@ -1014,3 +1014,28 @@ describe('GET /admin/moderation-queue (FR-7, FR-9, AC-8)', () => {
     expect(seen).toEqual(all);
   });
 });
+
+// PT-10 AC-5 and AC-6 at their stated count: three separate removals of three separate photographs.
+describe('three appeal cases', () => {
+  it.each([1, 2, 3])(
+    'case %i: the same staff member is refused, another decides, and the re-upload is held',
+    async (n) => {
+      const bytes = await picture();
+      const p = await published(pro, [bytes, await picture()], `Appeal case ${n}`);
+      const caseId = await removal('ops', {
+        target_kind: 'file',
+        target_id: p.images[0]!.fileId,
+        kind: 'other',
+      });
+      await purge(caseId, [p.images[0]!.fileId]);
+      expect(await fileState(await photoFile(pro.token, bytes))).toBe('flagged');
+      await appeal(pro, caseId).expect(statusWithBody(200));
+      const seen = await appealOf('ops', caseId);
+      const same = await decideAppeal('ops', seen.id, 'overturned').expect(403);
+      expect(codeOf(same.body)).toBe('APPEAL_SAME_STAFF');
+      await decideAppeal('ops2', seen.id, 'upheld').expect(statusWithBody(200));
+      // The removal stands, so the same photograph is still held.
+      expect(await fileState(await photoFile(pro.token, bytes))).toBe('flagged');
+    },
+  );
+});

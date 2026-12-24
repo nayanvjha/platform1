@@ -125,6 +125,18 @@ export function quietUntil(now: Date): Date | null {
   return new Date(morning + QUIET_UNTIL_HOUR * HOUR_MS - IST_OFFSET_MS);
 }
 
+/**
+ * INT-08: one alert in place of several that waited for the morning. A phone that is offline at
+ * 08:00 keeps only the newest alert of an app, so sending each would lose the rest.
+ */
+export function heldPushSummary(count: number): PushCopy {
+  return {
+    title: `${count} updates on your jobs`,
+    body: 'These came in overnight. Open Tatva to see them all.',
+  };
+}
+export const HELD_SUMMARY_LINK = '/notifications';
+
 /** Groups the member may turn off (C-5): only messages. Everything else keeps the account safe. */
 export const OFFABLE_GROUPS: ReadonlySet<PushGroup> = new Set(['messages']);
 

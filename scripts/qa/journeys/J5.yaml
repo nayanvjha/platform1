@@ -1,0 +1,64 @@
+id: J5
+title: From an enquiry to an accepted quote and one job
+role: professional
+preconditions:
+  switches: [quotation_studio, mvx_quote_compare, mvx_job_start]
+  account: staging test professional and staging test homeowner
+  network: wifi
+steps:
+  - n: 1
+    do: Start a quote from the lead
+    screen: SCR-70
+    expect: The client and the room are already filled
+    kind: observe
+    evidence: quote started
+    criteria: [QX-1]
+  - n: 2
+    do: Add the twenty lines of the test quote
+    screen: SCR-70
+    expect: Totals follow every line
+    kind: founder
+    evidence: twenty lines
+    criteria: [QX-1, QX-2]
+  - n: 3
+    do: Send the quote
+    screen: SCR-70
+    expect: It says who it went to
+    kind: founder
+    evidence: quote sent
+    criteria: [QX-1]
+  - n: 4
+    do: As the homeowner, open the quote
+    screen: SCR-71
+    expect: Total and GST equal the hand-checked figures
+    kind: observe
+    evidence: quote totals
+    criteria: [QX-2]
+  - n: 5
+    do: Compare it with the second quote
+    screen: SCR-71
+    expect: Differences are in words and none is called best
+    kind: observe
+    evidence: quotes compared
+    criteria: [QX-3]
+  - n: 6
+    do: Accept one quote
+    screen: SCR-71
+    expect: One job starts with its stages
+    kind: founder
+    evidence: accepted
+    criteria: [QX-3, QX-4]
+  - n: 7
+    do: Turn the network off, accept again, then turn it on
+    screen: SCR-71
+    expect: There is still one job
+    kind: founder
+    evidence: no second job
+    criteria: [QX-4]
+  - n: 8
+    do: Look through the job
+    screen: SCR-72
+    expect: Stages, decisions and issues show and nothing asks for money
+    kind: observe
+    evidence: job without money controls
+    criteria: [QX-5]

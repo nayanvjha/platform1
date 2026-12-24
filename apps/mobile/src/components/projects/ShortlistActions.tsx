@@ -1,6 +1,6 @@
 import type { Approval } from '@tatva/contracts';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ListRow } from '@/components/Display';
 import { Button } from '@/components/Button';
@@ -20,6 +20,19 @@ const currentProject = async () =>
   (await spineApi.projects()).data.find(
     (p) => p.invite_id === null && (p.role === 'owner' || p.role === 'editor'),
   );
+
+/**
+ * Someone a guest asked to add, kept in memory while they sign in, so they need not press again.
+ * It is used once, and forgotten after ten minutes so a much later sign-in adds nobody.
+ */
+let waiting: { id: string; at: number } | null = null;
+const WAIT_MS = 10 * 60_000;
+const takeWaiting = (id: string) => {
+  if (waiting?.id !== id) return false;
+  const fresh = Date.now() - waiting.at < WAIT_MS;
+  waiting = null;
+  return fresh;
+};
 
 /** The list "Add to shortlist" adds to: a project's id, or '' for the saved list, and who is on it. */
 export interface MyShortlist {
@@ -62,7 +75,7 @@ export function ProfileShortlist(p: { professionalId: string; own: boolean; retu
  * HZ-08 FR-1: "Add to shortlist" on a professional's profile. It adds to the member's current
  * project (the most recently active one they can edit). A member with no project is told to start
  * one; there is no second list. Someone already on that project's shortlist is shown as such, and a
- * guest signs in first and comes back. Renders nothing while `mvx_shortlist` is off, or for the
+ * guest signs in first, comes back, and the person they chose is added. Renders nothing while `mvx_shortlist` is off, or for the
  * professional's own profile.
  */
 export function AddToShortlist({
@@ -85,12 +98,23 @@ export function AddToShortlist({
   /** The project it went to, or '' for the member's saved list. Null until added. */
   const [done, setDone] = useState<string | null>(null);
   const signedIn = useAuth().state.kind === 'signed_in';
+  const latest = useRef<() => Promise<void>>(() => Promise.resolve());
+  // Only once this page is in front again: sign-in and its consent steps come first.
+  useFocusEffect(
+    useCallback(() => {
+      if (signedIn && on && !own && takeWaiting(professionalId))
+        void Promise.resolve().then(() => latest.current());
+    }, [signedIn, on, own, professionalId]),
+  );
+  useEffect(() => {
+    latest.current = add;
+  });
   if (!on || own) return null;
   const openList = (project: string) =>
     router.push({ pathname: '/home-projects/shortlist', params: { project } });
 
   // The project is passed in: the toast's Undo is pressed after this render.
-  const undo = async (from: string) => {
+  async function undo(from: string) {
     if (busy) return;
     setBusy(true);
     try {
@@ -102,11 +126,12 @@ export function AddToShortlist({
     } finally {
       setBusy(false);
     }
-  };
+  }
 
-  const add = async () => {
+  async function add() {
     if (busy) return;
     if (!signedIn) {
+      waiting = { id: professionalId, at: Date.now() };
       signInFlow.startGated(C.signIn, returnTo);
       router.push('/sign-in');
       return;
@@ -132,7 +157,7 @@ export function AddToShortlist({
     } finally {
       setBusy(false);
     }
-  };
+  }
 
   if (mine?.ids.has(professionalId) && done === null)
     return (

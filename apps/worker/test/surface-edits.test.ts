@@ -152,7 +152,7 @@ beforeEach(async () => {
   });
   await setting(temp.sql, 'ai.providers', { fake: { enabled: true } });
   await setting(temp.sql, 'ai.capabilities', { room_edit: true });
-  await setting(temp.sql, 'ai.limits', { room_edit: { count: 50, period_days: 7, warn_at: 48 } });
+  await setting(temp.sql, 'ai.limits', { room_edit: { count: 500, period_days: 7, warn_at: 480 } });
   await setting(temp.sql, 'ai.concurrency', { room_edit: 4 });
   await temp.sql`UPDATE ai_runs SET status = 'done' WHERE status IN ('queued', 'running', 'partial')`;
 });
@@ -185,6 +185,29 @@ describe('AI-06 surface edits: money', () => {
     expect(await current(base.projectId)).toBe(base.versionId);
     expect([...storage.objects.keys()].filter((k) => k.startsWith('ai-runs/'))).toEqual([]);
   });
+
+  // AI-06 AC-7: ten applies that work use exactly 3 each; ten that fail use nothing.
+  it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
+    'uses exactly 3 on success and 0 on failure (trial %i of 10)',
+    async (n) => {
+      const wall = { ...WALLS, selection: box(0.05 + n * 0.02, 0.1, 0.4, 0.3) };
+      const ok = await photo();
+      const before = await usage();
+      expect(
+        (await runAiJob(deps(), (await surfaceRun(ok, [wall, FLOOR], LIGHT)).runId)).status,
+      ).toBe('done');
+      expect(await usage()).toBe(before + 3);
+      const bad = await photo();
+      fake.seen = [];
+      fake.failFrom = 1 + (n % 3);
+      fake.failWith = new Error(`fixture failure ${n}`);
+      expect(
+        (await runAiJob(deps(), (await surfaceRun(bad, [wall, FLOOR], LIGHT)).runId)).status,
+      ).toBe('failed');
+      expect(await usage()).toBe(before + 3);
+      expect(await versions(bad.projectId)).toBe(1);
+    },
+  );
 
   it('a run started again after a crash does not ask for a finished step twice', async () => {
     const base = await photo();

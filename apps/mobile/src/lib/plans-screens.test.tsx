@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   OUTPUT_LEVEL_NOT_SCALED_LABEL,
@@ -260,6 +261,30 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
         Promise.resolve({ items: [link(detail.scene.rooms[0]!.id)] }),
       ...routes,
     });
+
+  it('follows a link to the estimate while the plan is already open', async () => {
+    viewer();
+    let follow: () => void = () => undefined;
+    function Host() {
+      const [linked, setLinked] = useState(false);
+      follow = () => setLinked(true);
+      return (
+        <PlanViewerScreen
+          id={PLAN_ID}
+          start={linked ? { tab: 'estimate', by: 'room' } : undefined}
+        />
+      );
+    }
+    show(<Host />);
+    await flush();
+    expect(screen.getByTestId('plan-2d')).toBeTruthy();
+    act(() => follow());
+    await flush();
+    expect(screen.queryByTestId('plan-2d')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'By room' }).props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+  });
 
   it('says "Opening your plan" while it loads', () => {
     serve({});

@@ -35,6 +35,7 @@ import {
   useAppFlags,
   type Cached,
 } from '@/lib/boards';
+import { useQuietRefresh } from '@/lib/use-quiet-refresh';
 import { boardDetailsApi, useBoardDescription } from '@/lib/member-controls';
 import { formatTime } from '@/lib/dates';
 import { readCache } from '@/lib/offline-cache';
@@ -297,6 +298,23 @@ export function BoardDetailScreen({
     );
   }, [id, refreshProducts, saveV2, sectionsOn, collab]);
   useFocusEffect(reload);
+
+  /** The items and who added them, with no loading state: a failed or saved copy changes nothing. */
+  const refreshShared = useCallback(() => {
+    const mine = seq.current;
+    void Promise.all([loadBoard(id), boardsApi.addedBy(id)]).then(
+      ([next, by]) => {
+        if (mine !== seq.current || next.fromCache) return;
+        setLoad({ kind: 'ready', board: next });
+        setAddedBy(new Map(by.items.filter((a) => !a.mine).map((a) => [a.item_id, a.name])));
+      },
+      () => undefined,
+    );
+  }, [id]);
+  useQuietRefresh(
+    collab && load.kind === 'ready' && privacy !== null && privacy !== 'private',
+    refreshShared,
+  );
 
   const board = load.kind === 'ready' ? load.board.value : null;
   // SMC-26: what a link asked this board to open, once the board (and its products) are here.
