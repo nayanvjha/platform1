@@ -114,10 +114,13 @@ describe('publishing with rights (PT-08)', () => {
     const b = await boardWith(3);
     const key = randomUUID();
     const first = Publication.parse((await publish(b.id, b.items, {}, key).expect(201)).body);
-    const again = await publish(b.id, b.items, {}, key);
-    expect(again.status).toBe(201);
-    expect(again.headers['idempotent-replayed']).toBe('true');
-    expect(Publication.parse(again.body).id).toBe(first.id);
+    // PT-08 AC-7: five replays, one publication.
+    for (let i = 0; i < 5; i++) {
+      const again = await publish(b.id, b.items, {}, key);
+      expect(again.status).toBe(201);
+      expect(again.headers['idempotent-replayed']).toBe('true');
+      expect(Publication.parse(again.body).id).toBe(first.id);
+    }
     const [row] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM publications WHERE item_id = ${b.id}`;
     expect(row?.n).toBe(1);

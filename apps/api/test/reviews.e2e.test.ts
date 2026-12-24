@@ -43,15 +43,16 @@ const setFlag = (enabled: boolean) =>
 async function job(
   homeowner: { token: string; userId: string },
   status: 'active' | 'handover' | 'closed' = 'closed',
+  by: { proId: string; userId: string } = pro,
 ) {
-  const conversation = await k.enquire(homeowner.token, pro.proId);
+  const conversation = await k.enquire(homeowner.token, by.proId);
   const [row] = await h.db.sql<{ id: string }[]>`
     INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, status,
                           accepted_estimate_version, accepted_at, closed_at, handover_requested_at,
                           created_by_user_id)
-    VALUES (${conversation.conversation.id}, ${homeowner.userId}, ${pro.proId}, 'Kitchen', ${status},
+    VALUES (${conversation.conversation.id}, ${homeowner.userId}, ${by.proId}, 'Kitchen', ${status},
             1, now(), ${status === 'closed' ? new Date().toISOString() : null},
-            ${status === 'handover' ? new Date().toISOString() : null}, ${pro.userId})
+            ${status === 'handover' ? new Date().toISOString() : null}, ${by.userId})
     RETURNING id`;
   return row!.id;
 }
@@ -97,6 +98,17 @@ beforeAll(async () => {
   slug = p!.slug;
   await h.valkey.flushdb();
 });
+
+/** AC-2: every professional's stored numbers against their rows, not only the one under test. */
+async function allStatsMatchRows() {
+  const rows = await h.db.sql<{ n: number; avg: string | null; sn: number; savg: string | null }[]>`
+    SELECT r.n, r.avg, s.review_count AS sn, s.rating_avg::text AS savg
+      FROM (SELECT professional_id, count(*)::int AS n, round(avg(rating), 2)::text AS avg
+              FROM professional_reviews WHERE status = 'published' GROUP BY 1) r
+      LEFT JOIN professional_review_stats s USING (professional_id)`;
+  for (const r of rows) expect([r.sn, r.savg]).toEqual([r.n, r.avg]);
+  return rows.length;
+}
 
 beforeEach(async () => {
   await setFlag(true);
@@ -335,6 +347,27 @@ describe('numbers, edits, replies, disputes and staff (FR-4 to FR-8)', () => {
     expect(d!.status).toBe('decided');
     expect(d!.staff).not.toBeNull();
   });
+
+  it('keeps the stored numbers of 20 professionals equal to their rows (AC-2)', async () => {
+    let reviewers: Awaited<ReturnType<typeof k.homeowner>>[] = [];
+    for (let i = 0; i < 20; i++) {
+      await h.valkey.flushdb();
+      // A member may send ten enquiries a day, so new reviewers come in every ten professionals.
+      if (i % 10 === 0)
+        reviewers = [
+          await k.homeowner('Uma Rao', 'homeowner'),
+          await k.homeowner('Vir Sen', 'homeowner'),
+          await k.homeowner('Zoya Ali', 'homeowner'),
+        ];
+      const one = await k.verifiedPro(`Studio ${'ABCDEFGHIJKLMNOPQRST'[i]!}`);
+      // One, two or three reviews each, over every star value.
+      for (const [n, who] of reviewers.slice(0, (i % 3) + 1).entries()) {
+        const id = await job(who, 'closed', one);
+        await write(who.token, id, { ...GOOD, rating: ((i + n * 2) % 5) + 1 }).expect(201);
+      }
+    }
+    expect(await allStatsMatchRows()).toBeGreaterThanOrEqual(20);
+  }, 60_000);
 
   it('gives staff the job record behind a review, only to a console that reads it (FR-5)', async () => {
     // Milestones are written while a job runs; then it is handed over and reviewed.
