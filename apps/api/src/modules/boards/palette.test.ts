@@ -24,6 +24,18 @@ describe('board palette (MB-3-T08)', () => {
     expect(familyName(hexToLab('#fafafa'), [])).toBe('Colour');
   });
 
+  it('never calls a wood tone by a green name, and still names a real sage', () => {
+    const seed: ColourFamily[] = [
+      { name: 'Beige', lab: [83.5, 1.9, 16.0] },
+      { name: 'Brown', lab: [35.8, 8.9, 22.2] },
+      { name: 'Sage', lab: [69.6, -8.8, 18.6] },
+    ];
+    for (const wood of ['#ab9578', '#a88868'])
+      expect(['Beige', 'Brown']).toContain(familyName(hexToLab(wood), seed));
+    expect(familyName(hexToLab('#9caf88'), seed)).toBe('Sage');
+    expect(familyName(hexToLab('#ab9578'), [seed[2]!])).toBe('Sage');
+  });
+
   it('puts the owner swatches first, then image colours by total weight', () => {
     const palette = buildPalette({
       swatches: [{ hex: '#2f5d9e', name: 'Indigo wall' }],
@@ -105,7 +117,7 @@ describe('board palette (MB-3-T08)', () => {
     );
     expect(strips.every((s) => s.length > 0)).toBe(true);
     expect(createHash('sha256').update(JSON.stringify(strips)).digest('hex')).toBe(
-      '82fc32161190907bb9c589a1f1e103969f4716b66a54c3076136a143c7640d40',
+      '84b2e4672ee84df6f05f93e30178aafd29a4df3369bd76f4d5f4dbd50222412b',
     );
   });
 });

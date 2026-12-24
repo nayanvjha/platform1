@@ -42,9 +42,16 @@ export function nearestFamily<F extends ColourFamily>(lab: Lab, families: readon
   return best;
 }
 
-/** The nearest family name, or "Colour" when the vocabulary is empty. */
+/** A family centred this far to the green side (CIELAB a) is a green, such as Sage or Olive. */
+const GREEN = -5;
+
+/**
+ * The nearest family name, or "Colour" when the vocabulary is empty. A colour on the red side is
+ * never given a green's name, however near: a wood tone read "Sage" beside its own swatch.
+ */
 export function familyName(lab: Lab, families: readonly ColourFamily[]): string {
-  return nearestFamily(lab, families)?.name ?? 'Colour';
+  const fits = lab[1] > 0 ? families.filter((f) => f.lab[1] > GREEN) : families;
+  return nearestFamily(lab, fits.length ? fits : families)?.name ?? 'Colour';
 }
 
 /**

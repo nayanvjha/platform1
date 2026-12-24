@@ -17,9 +17,9 @@ export const TABS = localised({
   hi: {
     home: 'होम',
     discover: 'खोज',
-    ideas: 'विचार',
+    ideas: 'आइडिया',
     create: 'बनाएँ',
-    projects: 'परियोजनाएँ',
+    projects: 'प्रोजेक्ट',
     community: 'समुदाय',
     messages: 'संदेश',
     portfolio: 'पोर्टफ़ोलियो',

@@ -848,6 +848,35 @@ describe('feedback', () => {
     });
   });
 
+  it('a toast with Undo stays 5 seconds, a plain one 4 (HZ-07)', () => {
+    jest.useFakeTimers();
+    function Trigger({ undo }: { undo: boolean }) {
+      const toast = useToast();
+      const action = undo ? { label: 'Undo', onPress: jest.fn() } : undefined;
+      return (
+        <Text accessibilityRole="button" onPress={() => toast('Project hidden', action)}>
+          go
+        </Text>
+      );
+    }
+    const shownAfter = (undo: boolean, ms: number) => {
+      const view = wrap(
+        <ToastProvider>
+          <Trigger undo={undo} />
+        </ToastProvider>,
+      );
+      fireEvent.press(screen.getByRole('button', { name: 'go' }));
+      act(() => void jest.advanceTimersByTime(ms));
+      const shown = screen.queryByText('Project hidden') !== null;
+      view.unmount();
+      return shown;
+    };
+    expect(shownAfter(true, 4900)).toBe(true);
+    expect(shownAfter(true, 5600)).toBe(false);
+    expect(shownAfter(false, 4600)).toBe(false);
+    jest.useRealTimers();
+  });
+
   it('Dialog: banner slot, error as a danger banner, submitting label', () => {
     render(
       <Dialog

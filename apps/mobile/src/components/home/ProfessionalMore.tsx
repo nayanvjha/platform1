@@ -48,10 +48,10 @@ export const HOME_MORE_COPY = localised({
     sharedBrief: (who: string | null, project: string) =>
       `${who ?? 'एक घर मालिक'} ने अपनी ज़रूरतें भेजीं: ${project}`,
     sharedProject: (who: string | null, project: string) =>
-      `${who ?? 'एक घर मालिक'} ने एक परियोजना भेजी: ${project}`,
+      `${who ?? 'एक घर मालिक'} ने एक प्रोजेक्ट भेजा: ${project}`,
     sharedOn: (day: string) => `${day} को भेजा`,
     people: 'प्रोफ़ेशनल के साथ काम करें',
-    peopleLine: 'आपकी परियोजनाओं के प्रोफ़ेशनल।',
+    peopleLine: 'आपके प्रोजेक्ट के प्रोफ़ेशनल।',
     verified: 'सत्यापित प्रोफ़ेशनल',
     verifiedLabel: 'सत्यापित प्रोफ़ेशनल। देखें कि क्या जाँचा गया',
   },
