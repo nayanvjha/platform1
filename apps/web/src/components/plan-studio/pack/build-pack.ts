@@ -1,7 +1,9 @@
 import { planLabel, planLabelLines, type PlanStatusStep } from '@tatva/contracts';
-import { levelsByElevation, planDxf, planSvg, scaleKnown } from '@tatva/design';
+import { geometryHashLine, levelsByElevation, planDxf, planSvg, scaleKnown } from '@tatva/design';
+import { exportHashFor } from '../export-hash-line';
 import { safeFileName, STEP_LABEL } from '../format';
 import { fillCopy, PACK_COPY } from './copy';
+import { pngWithText } from './png-text';
 import { packReadme, README_NAME, type ReadmeFloor } from './readme';
 import { packDate, packDay, packSummary, type PackSummary, type SummaryInput } from './summary';
 import { summaryPdf, type SummaryFonts } from './summary-pdf';
@@ -33,6 +35,11 @@ export interface ArchitectPackInput extends Omit<SummaryInput, 'date' | 'today'>
   sheets?: (() => Promise<Uint8Array | null>) | null;
   /** The progress in words ("Adding drawings for Ground floor"). */
   onProgress?: (text: string) => void;
+  /**
+   * PS-04 (`features.mvx_plan_export_hash`): the summary, drawings, pictures, CAD files and read-me
+   * name the plan's geometry hash. The project file is the geometry itself and is left as it is.
+   */
+  exportHash?: boolean;
 }
 
 export interface ArchitectPack {
@@ -97,6 +104,9 @@ export async function buildArchitectPack(input: ArchitectPackInput): Promise<Arc
     heading: 'How far to trust the sizes',
     lines: honest.map((text) => ({ text })),
   });
+  const geometry_hash = input.exportHash ? await exportHashFor(plan) : undefined;
+  if (geometry_hash) summary.geometry_line = geometryHashLine(geometry_hash);
+  const hashed = geometry_hash ? { geometry_hash } : {};
   const pdf = await summaryWithFallback(summary, input.fonts ?? null);
   const summaryPath = `${name}-summary.pdf`;
 
@@ -119,12 +129,17 @@ export async function buildArchitectPack(input: ArchitectPackInput): Promise<Arc
       planStatus: status,
       levelId: level.id,
       scaleGate: input.scaleGate === true,
+      ...hashed,
     });
     const base = `drawings/${name}-${parts[i]}`;
     drawings.push({ path: `${base}.svg`, data: svg });
     if (input.rasterize) {
       const png = await input.rasterize(svg).catch(() => null);
-      if (png) drawings.push({ path: `${base}.png`, data: png });
+      if (png)
+        drawings.push({
+          path: `${base}.png`,
+          data: geometry_hash ? pngWithText(png, 'Comment', geometryHashLine(geometry_hash)) : png,
+        });
       else pictures = false;
     }
   }
@@ -141,6 +156,7 @@ export async function buildArchitectPack(input: ArchitectPackInput): Promise<Arc
           status: label,
           label: honest,
           scaleGate: input.scaleGate === true,
+          ...hashed,
         }),
       });
     } catch {
@@ -170,6 +186,7 @@ export async function buildArchitectPack(input: ArchitectPackInput): Promise<Arc
     floors,
     notes,
     pictures,
+    geometryLine: summary.geometry_line,
   });
   const entries: ZipEntry[] = [
     { path: README_NAME, data: readme },

@@ -2,7 +2,14 @@ import { PLAN_NOT_CHECKED } from '@tatva/contracts';
 import type { PlanFurniture, PlanScene } from '@tatva/contracts';
 import { PlanScene as PlanSceneSchema } from '@tatva/contracts';
 import { createTempDatabase } from '@tatva/db/testing';
-import { applyPlanCommand, applyPlanCommands, createBlankPlan } from '@tatva/design';
+import {
+  applyPlanCommand,
+  applyPlanCommands,
+  createBlankPlan,
+  geometryHashLine,
+  sceneGeometryHash,
+  upgradePlan,
+} from '@tatva/design';
 import { Storage } from '@tatva/storage';
 import { PDFDocument } from 'pdf-lib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -631,5 +638,28 @@ describe('runPlanSheets (J-39)', () => {
       VALUES (${planId}, 1, ${other!.id}, '{"paper":"A4"}') RETURNING id`;
     expect(await runPlanSheets({ sql: temp.sql, storage }, e!.id)).toBe('failed');
     expect(await rowOf(e!.id)).toMatchObject({ failure_reason: 'plan_gone' });
+  });
+});
+
+const hashSwitch = (on: boolean) =>
+  temp.sql`INSERT INTO settings (key, value, description)
+           VALUES ('features.mvx_plan_export_hash', ${JSON.stringify({ enabled: on })}::jsonb, 'test')
+           ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+
+describe('PS-04: the sheet PDF names the geometry it shows (mvx_plan_export_hash)', () => {
+  it('writes the plan version hash in the file properties only while the switch is on', async () => {
+    const planId = await savedPlan(twoLevels());
+    const subjectOf = async () => {
+      const id = await exportFor(planId);
+      expect(await runPlanSheets({ sql: temp.sql, storage }, id)).toBe('ready');
+      const bytes = await storage.read(`exports/plans/${id}.pdf`, 20_000_000);
+      return (await PDFDocument.load(bytes)).getSubject();
+    };
+    await hashSwitch(false);
+    expect(await subjectOf()).toBeUndefined();
+    await hashSwitch(true);
+    const hash = await sceneGeometryHash(upgradePlan(twoLevels()));
+    expect(await subjectOf()).toBe(geometryHashLine(hash));
+    await hashSwitch(false);
   });
 });

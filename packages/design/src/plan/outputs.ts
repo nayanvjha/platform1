@@ -10,7 +10,7 @@ import {
 import { scaleKnown } from '../capture/confirm';
 import type { Point } from '../geometry';
 import { weakestState } from '../validate';
-import { wholeOutline } from './canonical-geometry';
+import { geometryHashLine, wholeOutline } from './canonical-geometry';
 import { analysePlan, interiorPoint, type PlanAnalysis, pointAt } from './analyse';
 import {
   builtUpArea,
@@ -462,6 +462,8 @@ export function planSvg(
     planStatus?: string;
     /** PS-02 (`mvx_plan_scale_gate`): a level never scaled prints "not scaled", never a size. */
     scaleGate?: boolean;
+    /** PS-04 (`mvx_plan_export_hash`): written as a comment, which every viewer ignores. */
+    geometry_hash?: string;
   } = {},
 ): string {
   const plan = levelView(scene, options.levelId);
@@ -485,6 +487,7 @@ export function planSvg(
   parts.push(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.minX} ${b.minY} ${w} ${h}" width="${Math.round(w / 10)}" height="${Math.round(h / 10)}" font-family="Helvetica, Arial, sans-serif">`,
   );
+  if (options.geometry_hash) parts.push(`<!-- ${esc(geometryHashLine(options.geometry_hash))} -->`);
   parts.push(`<rect x="${b.minX}" y="${b.minY}" width="${w}" height="${h}" fill="#FCFAF7"/>`);
   for (const r of an.rooms) {
     if (!r.polygon) continue;

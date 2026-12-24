@@ -28,6 +28,7 @@ import {
   type Point,
   isUnscaled,
   NOT_SCALED_WORDS,
+  geometryHashLine,
 } from '@tatva/design';
 import { tokens } from '@tatva/tokens';
 import { degrees, PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from 'pdf-lib';
@@ -98,6 +99,8 @@ export interface PlanSheetsSpec {
   analyses?: ReadonlyMap<string, PlanAnalysis>;
   /** PS-02 (`mvx_plan_scale_gate`): a level never scaled prints no size, no area and no scale. */
   scaleGate?: boolean;
+  /** PS-04 (`mvx_plan_export_hash`): written in the file's properties; no page changes. */
+  geometryHash?: string;
 }
 
 export interface PlanSheetFonts {
@@ -1119,6 +1122,7 @@ export async function renderPlanSheets(
   pdf.setTitle(spec.planName);
   pdf.setCreator('Tatva');
   pdf.setProducer('Tatva');
+  if (spec.geometryHash) pdf.setSubject(geometryHashLine(spec.geometryHash));
   const fonts = await embedSheetFonts(pdf, fontBytes);
 
   const levels = sheetLevels(scene, spec.levelIds);

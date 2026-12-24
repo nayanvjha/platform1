@@ -8,6 +8,7 @@ import {
 } from '@tatva/contracts';
 import { planHint, planVersionLevel } from '../exports/output-level';
 import { upgradePlan } from '@tatva/design';
+import { exportGeometryHash } from '../exports/geometry-hash';
 import type { DrawingIssueData, Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import { renderPlanSheets, type PlanSheetsResult } from '../exports/plan-sheets-pdf';
@@ -128,6 +129,7 @@ export async function runDrawingIssue(
         outputLevelLabel: outputLevelLabel(level),
         outputLevelHint: planHint(level, scene),
         scaleGate: await switchOn(sql, 'mvx_plan_scale_gate'),
+        ...(await exportGeometryHash(sql, scene)),
         planName: issue.title,
         statusLabel:
           PLAN_STATUS_LABEL[issue.status_at_issue as PlanStatusStep] ?? issue.status_at_issue,

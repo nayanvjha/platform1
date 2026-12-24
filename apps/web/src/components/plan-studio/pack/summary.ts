@@ -53,6 +53,8 @@ export interface PackSummary {
   date: string;
   made_with: string;
   sections: SummarySection[];
+  /** PS-04: the plan's geometry hash line, kept in the PDF's properties (no page shows it). */
+  geometry_line?: string;
 }
 
 export interface ChosenDesign {

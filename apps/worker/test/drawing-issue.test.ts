@@ -1,6 +1,13 @@
-import { applyPlanCommand, createBlankPlan } from '@tatva/design';
+import {
+  applyPlanCommand,
+  createBlankPlan,
+  geometryHashLine,
+  sceneGeometryHash,
+  upgradePlan,
+} from '@tatva/design';
 import { createTempDatabase } from '@tatva/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PDFDocument } from 'pdf-lib';
 import type { PlanSheetsResult } from '../src/exports/plan-sheets-pdf';
 import { runDrawingIssue } from '../src/jobs/drawing-issue';
 import { MemoryStorage } from './ard-helpers';
@@ -125,5 +132,28 @@ describe('drawing issue render (W1.09)', () => {
     const [row] = await temp.sql<{ revision: string; render_status: string }[]>`
       SELECT revision, render_status FROM drawing_issues WHERE id = ${c}`;
     expect(row).toEqual({ revision: 'C', render_status: 'ready' });
+  });
+});
+
+const hashSwitch = (on: boolean) =>
+  temp.sql`INSERT INTO settings (key, value, description)
+           VALUES ('features.mvx_plan_export_hash', ${JSON.stringify({ enabled: on })}::jsonb, 'test')
+           ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+
+describe('PS-04: an issued drawing names the geometry it shows (mvx_plan_export_hash)', () => {
+  it('writes the plan version hash in the issued file only while the switch is on', async () => {
+    const subjectOf = async (sequence: number, revision: string) => {
+      const id = await issue(sequence, revision);
+      expect(await runDrawingIssue({ sql: temp.sql, storage }, { issue_id: id })).toBe('ready');
+      const bytes = storage.objects.get(`exports/issues/${id}/issued.pdf`)!;
+      return (await PDFDocument.load(bytes)).getSubject();
+    };
+    await hashSwitch(false);
+    expect(await subjectOf(11, 'K')).toBeUndefined();
+    await hashSwitch(true);
+    expect(await subjectOf(12, 'L')).toBe(
+      geometryHashLine(await sceneGeometryHash(upgradePlan(scene))),
+    );
+    await hashSwitch(false);
   });
 });

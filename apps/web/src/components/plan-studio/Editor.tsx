@@ -2196,6 +2196,7 @@ export function Editor({
           units={personUnits}
           vastuEngine={vastuEngine}
           sheets={account.sheets}
+          exportHash={spatial.exportHash === true}
           onMore={() => {
             setDrawingsOpen(false);
             setExportOpen(true);

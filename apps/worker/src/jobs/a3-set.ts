@@ -7,6 +7,7 @@ import {
   type PlanStatusStep,
 } from '@tatva/contracts';
 import { upgradePlan } from '@tatva/design';
+import { exportGeometryHash } from '../exports/geometry-hash';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import { renderA3Set, type A3SetInclude, type A3SetResult } from '../exports/a3-set-pdf';
@@ -173,6 +174,7 @@ export async function runA3Set(
         outputLevelLabel: outputLevelLabel(level),
         outputLevelHint: planHint(level, scene),
         scaleGate: await switchOn(sql, 'mvx_plan_scale_gate'),
+        ...(await exportGeometryHash(sql, scene)),
         revision: issue?.revision ?? null,
         purposeLabel: issue ? DRAWING_ISSUE_PURPOSE_LABELS[issue.purpose] : null,
         approvalLine,
