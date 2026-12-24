@@ -305,6 +305,46 @@ describe('redesign versions (EC-011)', () => {
     await api('get', `/rooms/projects/${d.projectId}/versions`, ho.token).expect(404);
   });
 
+  it('AI-08 AC-3: a kept version is unchanged after 10 of 10 branch, restore and refine trials', async () => {
+    await setting('ai.limits', { room_redesign: { count: 100, period_days: 7, warn_at: 99 } });
+    const d = await made(ho.token);
+    await keep(ho.token, d.runId, d.outputs[0]!);
+    const opened = await versions(ho.token, d.projectId);
+    const [first, kept] = opened.items;
+    const row = async () =>
+      (
+        await h.db.sql`SELECT v.*, f.storage_key, f.sha256, f.deleted_at AS file_deleted_at
+                         FROM redesign_versions v JOIN files f ON f.id = v.file_id
+                        WHERE v.id = ${kept!.id}`
+      )[0];
+    const before = await row();
+    expect(before).toBeDefined();
+    for (let trial = 1; trial <= 10; trial++) {
+      await h.valkey.flushdb();
+      // Branch: a new project from the kept version.
+      await api('post', `/rooms/versions/${kept!.id}/duplicate`, ho.token).send({}).expect(201);
+      // Refine: a revision of the kept picture, kept as a further version.
+      const child = RoomRedesign.parse(
+        (
+          await api('post', `/rooms/redesigns/${d.runId}/revise`, ho.token)
+            .send({ from_file_id: d.outputs[0], description: `warmer, trial ${trial}` })
+            .expect(202)
+        ).body,
+      );
+      const [out] = await finish(ho.token, child.run.id, 1);
+      await keep(ho.token, child.run.id, out!);
+      // Restore: back to the first photo, then to the kept design.
+      for (const to of [first!.id, kept!.id]) {
+        const now = await versions(ho.token, d.projectId);
+        await api('post', `/rooms/versions/${to}/restore`, ho.token)
+          .send({ expected_current_version_id: now.current_version_id })
+          .expect(200);
+      }
+      expect(await row(), `trial ${trial}`).toEqual(before);
+      expect((await versions(ho.token, d.projectId)).items).toHaveLength(2 + trial);
+    }
+  }, 120_000);
+
   it('versions work without a provider key: nothing here calls the AI', async () => {
     const d = await made(ho.token);
     await keep(ho.token, d.runId, d.outputs[0]!);

@@ -89,6 +89,33 @@ describe('IdeaTile', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
+  it('PT-03 AC-7: each of 20 sampled tiles names its picture and its caption aloud', () => {
+    for (let n = 0; n < 20; n++) {
+      const room = `Room ${n}`;
+      const maker = `Maker ${n}`;
+      const source = n % 2 ? 'Real project' : undefined;
+      const place = n % 3 ? `Sector ${n}` : null;
+      const title = n % 5 === 0 ? `Fixture home ${n}` : undefined;
+      const { unmount } = wrap(
+        <IdeaTile
+          {...base}
+          room={room}
+          professional={maker}
+          source={source}
+          place={place}
+          title={title}
+        />,
+      );
+      const by = place ? `${maker}, ${place}` : maker;
+      // The photo sits inside the tile's button, so the button's name is its text alternative.
+      const name = `${source ? `${source}. ` : ''}${title ? `${title}, ` : ''}${room}, by ${by}, not saved`;
+      expect(within(screen.getByRole('button', { name })).getByTestId('idea-photo')).toBeTruthy();
+      expect(screen.getByText(title ?? room)).toBeTruthy();
+      expect(screen.getByText(by)).toBeTruthy();
+      unmount();
+    }
+  });
+
   it('reserves its exact height from the stored size before the image loads', () => {
     wrap(<IdeaTile {...base} />);
     const photo = styleOf(screen.getByTestId('idea-photo'));

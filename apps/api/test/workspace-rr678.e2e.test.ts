@@ -494,6 +494,132 @@ describe('RR-7 similar products', () => {
     ).expect(404);
   });
 
+  it('AI-09 AC-3: of 60 fixtures, only approved, listed products with a permitted photo are shown', async () => {
+    // Each way a product may fail the rule, and the one way it passes: 12 kinds, 5 of each.
+    const KINDS = [
+      'good',
+      'in_review',
+      'rejected',
+      'retired',
+      'maker_paused',
+      'permission_revoked',
+      'permission_expired',
+      'permission_not_started',
+      'display_not_allowed',
+      'source_paused',
+      'supplier_paused',
+      'photo_permission_revoked',
+    ] as const;
+    const before = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM catalogue_products WHERE status = 'active'`;
+    const others = before.map((r) => r.id);
+    await h.db.sql`UPDATE catalogue_products SET status = 'retired'`;
+    const c = await concept({ style_slug: 'japandi', materials: ['concrete', 'plaster'] });
+
+    const rows = new Map<string, { maker: string; source: string; permission: string }>();
+    const supplierOf = new Map<string, string>();
+    for (const kind of KINDS) {
+      const slug = `test-ac3-${kind.replaceAll('_', '-')}`;
+      const [sup] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO catalogue_suppliers (slug, name, status, verified_at)
+        VALUES (${slug}, ${`TEST FIXTURE ${kind}`}, 'active', now()) RETURNING id`;
+      const [src] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO catalogue_sources (kind, name, supplier_id)
+        VALUES ('supplier_sheet', ${`TEST FIXTURE ${kind} sheet`}, ${sup!.id}) RETURNING id`;
+      const permission = async (over: { on?: string; ends?: string; display?: boolean }) =>
+        (
+          await h.db.sql<{ id: string }[]>`
+            INSERT INTO catalogue_source_permissions (source_id, granted_by_name, granted_on,
+              evidence_ref, allow_display, allow_download, allow_transform, allow_commercial,
+              expires_on)
+            VALUES (${src!.id}, 'TEST FIXTURE owner', ${over.on ?? '2026-01-01'},
+              'TEST FIXTURE letter', ${over.display ?? true}, false, false, true,
+              ${over.ends ?? null}) RETURNING id`
+        )[0]!.id;
+      const perm = await permission(
+        kind === 'permission_expired'
+          ? { ends: '2026-01-02' }
+          : kind === 'permission_not_started'
+            ? { on: '2099-01-01' }
+            : { display: kind !== 'display_not_allowed' },
+      );
+      const [maker] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO catalogue_makers (slug, name) VALUES (${slug}, ${`TEST ${kind}`}) RETURNING id`;
+      rows.set(kind, { maker: maker!.id, source: src!.id, permission: perm });
+      supplierOf.set(kind, sup!.id);
+    }
+
+    const shown: string[] = [];
+    const [spare] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO catalogue_source_permissions (source_id, granted_by_name, granted_on, evidence_ref,
+        allow_display, allow_download, allow_transform, allow_commercial)
+      VALUES (${rows.get('photo_permission_revoked')!.source}, 'TEST FIXTURE other', '2026-01-01',
+        'TEST FIXTURE second letter', true, false, false, true) RETURNING id`;
+    await setting('features.flags', { overrides: { mvx_ai_shop_look: true } });
+    for (let n = 0; n < 60; n++) {
+      await h.valkey.flushdb();
+      const kind = KINDS[n % KINDS.length]!;
+      const at = rows.get(kind)!;
+      const key = `test-ac3-fixture-${n}`;
+      await product({
+        ...at,
+        permission: kind === 'photo_permission_revoked' ? spare!.id : at.permission,
+        key,
+        name: `TEST fixture ${n} ${kind}`,
+        category: 'bed',
+        styles: ['japandi'],
+      });
+      const id = productIds[key]!;
+      await h.db.sql`UPDATE catalogue_products SET supplier_id = ${supplierOf.get(kind)!}
+                      WHERE id = ${id}`;
+      if (kind === 'in_review' || kind === 'rejected')
+        await h.db.sql`UPDATE catalogue_products SET review_state = ${kind},
+                          review_note = 'TEST FIXTURE note' WHERE id = ${id}`;
+      if (kind === 'retired')
+        await h.db.sql`UPDATE catalogue_products SET status = 'retired' WHERE id = ${id}`;
+      // The states shared by a whole kind are set with its first fixture.
+      if (n < KINDS.length) {
+        if (kind === 'maker_paused')
+          await h.db.sql`UPDATE catalogue_makers SET status = 'paused' WHERE id = ${at.maker}`;
+        if (kind === 'source_paused')
+          await h.db.sql`UPDATE catalogue_sources SET status = 'paused' WHERE id = ${at.source}`;
+        if (kind === 'supplier_paused')
+          await h.db.sql`UPDATE catalogue_suppliers SET status = 'paused'
+                          WHERE id = ${supplierOf.get(kind)!}`;
+        if (kind === 'permission_revoked')
+          await h.db.sql`UPDATE catalogue_source_permissions
+                            SET revoked_at = now(), revoked_reason = 'TEST FIXTURE'
+                          WHERE id = ${at.permission}`;
+      }
+      if (n === KINDS.indexOf('photo_permission_revoked'))
+        await h.db.sql`UPDATE catalogue_source_permissions
+                          SET revoked_at = now(), revoked_reason = 'TEST FIXTURE'
+                        WHERE id = ${spare!.id}`;
+
+      const listed = (await similar(c)).products.map((x) => x.product.id);
+      const look = ShopTheLook.parse(
+        (
+          await api(
+            'get',
+            `/workspace/projects/${c.projectId}/concepts/${c.outputId}/shop-the-look`,
+            ho.token,
+          ).expect(200)
+        ).body,
+      );
+      const offered = look.items.flatMap((i) => i.products.map((p) => p.product.id));
+      const expected = kind === 'good' ? [id] : [];
+      expect(listed, `fixture ${n} ${kind}`).toEqual(expected);
+      expect([...new Set(offered)], `fixture ${n} ${kind}`).toEqual(expected);
+      shown.push(...listed);
+      // One fixture on the shelf at a time, so the cap on matches cannot hide a bad one.
+      await h.db.sql`UPDATE catalogue_products SET status = 'retired' WHERE id = ${id}`;
+    }
+    expect(shown).toHaveLength(5);
+    await setting('features.flags', { overrides: {} });
+    await h.db.sql`UPDATE catalogue_products SET status = 'active'
+                    WHERE id = ANY(${others}::uuid[])`;
+  }, 180_000);
+
   // AI-09: the same match, grouped by the items the concept names, on a new route behind a switch.
   it('AI-09 shop the look: items with similar products, no price, off by default, narrowed by category', async () => {
     const c = await concept({ style_slug: 'japandi', materials: ['teak', 'linen'] });

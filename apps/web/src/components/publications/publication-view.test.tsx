@@ -2,8 +2,9 @@
 import { PublicPublication } from '@tatva/contracts';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { isNeverIndexed } from '@/proxy';
+import { NextRequest } from 'next/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isNeverIndexed, proxy } from '@/proxy';
 import { PUBLICATION_COPY as C } from './publication-copy';
 import { PublicationView } from './PublicationView';
 
@@ -70,5 +71,24 @@ describe('PT-08 public publication page', () => {
   it('never lets search engines list a member page', () => {
     expect(isNeverIndexed('/p/00000000-0000-4000-8000-00000000a801')).toBe(true);
     expect(isNeverIndexed('/products')).toBe(false);
+  });
+
+  it('sends noindex in the header of every published page, even with indexing on (AC-8)', () => {
+    vi.stubEnv('PUBLIC_HOST', 'www.example.test');
+    vi.stubEnv('ADMIN_HOST', 'console.example.test');
+    vi.stubEnv('PUBLIC_INDEXING', 'on');
+    const robots = (path: string) =>
+      proxy(
+        new NextRequest(`https://www.example.test${path}`, {
+          headers: { host: 'www.example.test' },
+        }),
+      ).headers.get('x-robots-tag');
+    for (let n = 0; n < 20; n++)
+      expect(robots(`/p/00000000-0000-4000-8000-0000000a8${String(n).padStart(3, '0')}`)).toBe(
+        'noindex, nofollow',
+      );
+    // The check can tell the difference: a public list page is indexed with the same settings.
+    expect(robots('/products')).toBe('index, follow');
+    vi.unstubAllEnvs();
   });
 });
