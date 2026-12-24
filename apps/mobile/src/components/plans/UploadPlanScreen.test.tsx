@@ -35,6 +35,17 @@ it('is on the Create sheet for both roles only while the switch and the viewer a
   }
 });
 
+it('the plan row above it no longer says "or upload a plan"', () => {
+  const plan = (ids: string[]) =>
+    createChoices(
+      features(['plan_generation', 'plan_app_viewer', ...ids]),
+      false,
+      'homeowner',
+    ).find((c) => c.id === 'plan')?.title;
+  expect(plan([])).toBe('Plan my home or upload a plan');
+  expect(plan(['mvx_plan_upload_in_project', 'plan_app_viewer'])).toBe('Plan my home');
+});
+
 it('says the upload is done on a computer and copies the upload link', async () => {
   show(<UploadPlanScreen />);
   expect(screen.getByText(UPLOAD_PLAN_COPY.where)).toBeTruthy();
