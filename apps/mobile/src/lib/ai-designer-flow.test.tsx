@@ -1,3 +1,4 @@
+import * as Chip from '@/components/projects/ProjectChip';
 import type * as ReactModule from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
@@ -64,6 +65,7 @@ jest.mock('@/lib/auth', () => {
 });
 const mockCache = new Map<string, unknown>();
 jest.mock('@/lib/offline-cache', () => ({
+  cacheScope: () => 'member-1',
   readLaunch: () => Promise.resolve(null),
   writeLaunch: () => undefined,
   readCache: (key: string) =>
@@ -378,5 +380,51 @@ describe('AI-01 DesignerFlow with ?brief= (UX-04)', () => {
     expect(briefFromParam('x'.repeat(DESIGNER_SENTENCE_MAX + 50))).toHaveLength(
       DESIGNER_SENTENCE_MAX,
     );
+  });
+});
+
+/** The tree as drawn. React's generated field ids differ between two renders, so they are levelled. */
+const tree = () => JSON.stringify(screen.toJSON()).replace(/_r_[0-9a-z]+_/g, '_id_');
+
+describe('INT-01 AC-4 and AC-7: the project chip on the Tatva AI start', () => {
+  const HOME = '11111111-1111-4111-8111-111111111111';
+  const flags: Flags = {
+    ai: 'on',
+    ai_workspace: 'on',
+    ai_redesign: 'on',
+    mvx_ai_designer_entry: 'on',
+    studio_workspace_v2: 'on',
+    mvx_project_context: 'on',
+  };
+  const context = {
+    context_version: 1,
+    project: { id: HOME, name: 'My home', kind: 'project' },
+    place: { city: 'Indore' },
+  };
+  const start = async (state: 'on' | 'off') => {
+    mockParams = { home_project: HOME };
+    serve(
+      { flags: { ...flags, mvx_project_context: state } },
+      { [`GET /home-projects/${HOME}/context`]: () => Promise.resolve(context) },
+    );
+    show(<DesignerRoute />);
+    await flush();
+  };
+
+  it('names the project the new design is filed under', async () => {
+    await start('on');
+    expect(screen.getByText('My home, Indore')).toBeTruthy();
+  });
+
+  it('with the switch off the screen is as it was without the chip, and nothing is read', async () => {
+    await start('off');
+    expect(calls('GET', `/home-projects/${HOME}`)).toHaveLength(0);
+    const off = tree();
+    screen.unmount();
+    const without = jest.spyOn(Chip, 'ProjectChip').mockImplementation(() => null);
+    resetFeatures();
+    await start('off');
+    expect(tree()).toBe(off);
+    without.mockRestore();
   });
 });
