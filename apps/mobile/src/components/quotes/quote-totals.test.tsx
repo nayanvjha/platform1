@@ -85,7 +85,9 @@ function fixture(i: number): QuoteDocument {
       agreed: m(total + fee + 7_200),
       stages: [m(total + fee + 7_200)],
     })),
-    milestones: [{ title: 'TEST stage', amount: m(total - 9), percent: 100, planned_date: '2027-01-04' }],
+    milestones: [
+      { title: 'TEST stage', amount: m(total - 9), percent: 100, planned_date: '2027-01-04' },
+    ],
     amount_in_words: '',
     payment_terms: '',
     terms: '',

@@ -109,7 +109,9 @@ describe('the quote figures on the web (INT-05 AC-4)', () => {
       const doc = fixture(i);
       const host = document.body.appendChild(document.createElement('div'));
       const root = createRoot(host);
-      await act(async () => root.render(<QuoteView doc={doc} name="Meera" chosen={null} />));
+      await act(() =>
+        Promise.resolve(root.render(<QuoteView doc={doc} name="Meera" chosen={null} />)),
+      );
       for (const [n, r] of doc.rooms.entries()) {
         const table = host.querySelector(`[aria-labelledby="quote-room-${n}"]`);
         expect(said(host.querySelector(`#quote-room-${n}`))).toBe(

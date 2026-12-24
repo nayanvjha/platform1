@@ -285,7 +285,9 @@ describe('PS-05 approval gate on every transition', () => {
     const other = await newPlan();
     const r2 = PlanReviewSummary.parse((await ask(other.id, 1).expect(201)).body);
     await withError(other.id, 1, () =>
-      as(pro.token).post(`/api/v1/plan-reviews/${r2.id}/decline`, { reason: 'no_time' }).expect(200),
+      as(pro.token)
+        .post(`/api/v1/plan-reviews/${r2.id}/decline`, { reason: 'no_time' })
+        .expect(200),
     );
   });
 });
