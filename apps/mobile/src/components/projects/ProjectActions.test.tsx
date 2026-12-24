@@ -201,7 +201,9 @@ it('deletes only after the confirm sheet, with the web wording, and the project 
   expect(screen.getByText('Delete Our flat?')).toBeTruthy();
   // 021 V3: the title asks the question and names the project, so the body goes straight to what
   // is lost rather than asking again.
-  expect(screen.getByText(/^Its plans, canvases and saved items will no longer open/)).toBeTruthy();
+  expect(
+    screen.getByText(/^Its plans, moodboards and saved items will no longer open/),
+  ).toBeTruthy();
   expect(screen.getByText('You cannot undo this here.')).toBeTruthy();
   // 021: the name must be typed before the delete turns on.
   fireEvent.press(screen.getByTestId('project-delete-confirm'));

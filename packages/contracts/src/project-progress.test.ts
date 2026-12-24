@@ -49,9 +49,9 @@ describe('project progress (SMC-26)', () => {
     expect(steps.map((s) => s.key)).toEqual(['discover', 'create', 'specify', 'execute']);
     expect(steps[1]!.counts).toEqual([
       { key: 'boards', label: '1 board' },
-      { key: 'canvases', label: '2 canvases' },
+      { key: 'canvases', label: '2 moodboards' },
     ]);
     expect(steps[3]!.counts[0]!.label).toBe('3 decisions recorded');
-    expect(journeyCount('estimates', 1)).toBe('1 estimate');
+    expect(journeyCount('estimates', 1)).toBe('1 quote');
   });
 });

@@ -147,6 +147,17 @@ describe('home project progress (SMC-26)', () => {
     });
   });
 
+  it('a quote sent again as a new version is still one quote', async () => {
+    const { sql } = h.db;
+    const set = (one: string, two: string) => sql`
+      UPDATE project_estimates SET status = (CASE version WHEN 1 THEN ${one} ELSE ${two} END)::project_estimate_status,
+             sent_at = CASE WHEN version = 2 AND ${two} = 'draft' THEN NULL ELSE coalesce(sent_at, now()) END
+       WHERE project_id = ${jobId}`;
+    await set('superseded', 'sent');
+    expect((await progress(owner)).estimates).toBe(1);
+    await set('sent', 'draft');
+  });
+
   it('agrees with the project list it links to', async () => {
     const list = ProjectAssetList.parse(
       (await as(owner.token).get(`/home-projects/${projectId}/assets`).expect(200)).body,
