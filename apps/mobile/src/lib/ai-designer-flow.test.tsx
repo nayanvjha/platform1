@@ -217,6 +217,87 @@ describe('AI-01 DesignerFlow', () => {
     expect(screen.getByText('13 of 200')).toBeTruthy();
   });
 
+  // AC-5: a kill keeps only what reached the phone (the step and job) and the server (the choices).
+  it.each([
+    [1, 2, 'redesign', ''],
+    [2, 3, 'furnish', ''],
+    [3, 4, 'furnish', 'warm and calm'],
+    [4, 5, 'redesign', 'cane and light wood'],
+    [5, 5, 'furnish', 'a quiet reading corner'],
+  ] as const)(
+    'AC-5 trial %i: closed at step %i, the draft comes back',
+    async (_n, stopAt, job, words) => {
+      let server = wsProject();
+      serve(
+        { project: () => server },
+        {
+          [`PATCH /workspace/projects/${WS_PROJECT}`]: (opts) => {
+            const body = opts!.body as { settings?: WorkspaceProject['settings'] };
+            server = { ...server, ...(body.settings ? { settings: body.settings } : {}) };
+            return Promise.resolve(server);
+          },
+        },
+      );
+      // Longer than the save delay, so the choices have left the phone.
+      const saved = () => act(() => new Promise<void>((r) => setTimeout(r, 900)));
+      mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'room', job: 'redesign' });
+      const first = show(<DesignerRoute />);
+      await flush();
+      if (stopAt >= 3) await press(screen.getByTestId('designer-next'));
+      if (stopAt >= 3) await press(screen.getByText(DESIGNER_COPY.jobs[job].name));
+      if (stopAt >= 4) await press(screen.getByTestId('designer-next'));
+      if (words) {
+        act(() => {
+          fireEvent.changeText(screen.getByTestId('designer-sentence'), words);
+        });
+      }
+      if (stopAt >= 5) await press(screen.getByTestId('designer-next'));
+      await saved();
+      first.unmount();
+      show(<DesignerRoute />);
+      await flush();
+      expect(screen.getByText(`Step ${stopAt} of 5`)).toBeTruthy();
+      if (stopAt === 4) expect(screen.getByTestId('designer-sentence').props.value).toBe(words);
+      if (stopAt === 5) expect(screen.getByText(words)).toBeTruthy();
+      // The job chosen is still the one kept (step 3 reads it from the phone's draft).
+      if (stopAt >= 3)
+        expect(mockCache.get(DESIGNER_DRAFT_KEY)).toMatchObject({ job, project_id: WS_PROJECT });
+    },
+    15_000,
+  );
+
+  // AI-04 AC-7: the cost of a two-step job is on the screen before Go, every time.
+  it.each([
+    [1, 'renovate'],
+    [2, 'renew'],
+    [3, 'renovate'],
+    [4, 'renew'],
+    [5, 'renovate'],
+  ] as const)('AI-04 AC-7 trial %i: %s says it uses 2 designs before Go', async (_n, job) => {
+    serve({
+      flags: {
+        ai: 'on',
+        ai_workspace: 'on',
+        ai_redesign: 'on',
+        mvx_ai_designer_entry: 'on',
+        mvx_ai_modes: 'on',
+        ahs_photo_tools: 'on',
+      },
+    });
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'room', job: 'redesign' });
+    show(<DesignerRoute />);
+    await flush();
+    await press(screen.getByTestId('designer-next'));
+    await press(screen.getByText(DESIGNER_COPY.moreWays));
+    await press(screen.getByText(DESIGNER_COPY.jobs[job].name));
+    await press(screen.getByTestId('designer-next'));
+    await press(screen.getByTestId('designer-next'));
+    expect(screen.getByText('Step 5 of 5')).toBeTruthy();
+    expect(screen.getByTestId('designer-two-steps')).toHaveTextContent(/This uses 2 designs/);
+    expect(screen.getByTestId('designer-go')).toBeTruthy();
+    expect(calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)).toHaveLength(0);
+  });
+
   it('a kept draft whose design is gone drops the draft and starts from the photo', async () => {
     mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'look', job: 'redesign' });
     serve(
