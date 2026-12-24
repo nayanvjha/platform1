@@ -70,7 +70,7 @@ const MODE_COPY_EN = {
     board: 'Board',
     brief: 'Brief',
     plan: 'Plan',
-    estimate: 'Estimate',
+    estimate: 'Quote',
     files: 'Files',
     execution: 'Milestones',
   },

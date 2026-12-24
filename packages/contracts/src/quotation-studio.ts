@@ -212,7 +212,7 @@ export const PRICING_ISSUE_TEXT: Readonly<Record<PricingIssueCode, string>> = Ob
   line_zero_quantity: 'The quantity cannot be zero.',
   line_discount_over_amount: 'The discount is more than the line amount.',
   line_tax_rate_missing: 'Choose the GST rate.',
-  document_discount_over_amount: 'The discount is more than the estimate.',
+  document_discount_over_amount: 'The discount is more than the quote.',
   gst_mode_missing: 'Choose whether prices include GST.',
   place_of_supply_missing: 'Choose the state where the work is done.',
   tax_on_unregistered_supplier: 'Add your GSTIN before charging GST.',

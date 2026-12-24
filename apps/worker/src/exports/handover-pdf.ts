@@ -119,7 +119,7 @@ export async function renderHandoverPdf(
   text(`Between ${r.homeowner_name} and ${r.professional_name}.`, plex, 11);
   if (r.accepted_estimate_version !== null)
     text(
-      `Estimate version ${r.accepted_estimate_version} is the one agreed${r.accepted_at ? ` (last agreed on ${day(r.accepted_at)})` : ''}.`,
+      `Quote version ${r.accepted_estimate_version} is the one agreed${r.accepted_at ? ` (last agreed on ${day(r.accepted_at)})` : ''}.`,
       plex,
       10,
       ink3,
@@ -168,7 +168,7 @@ export async function renderHandoverPdf(
   for (const a of r.approvals) {
     const what =
       a.subject === 'estimate'
-        ? `Estimate version ${a.version}`
+        ? `Quote version ${a.version}`
         : `Milestone "${a.milestone_title ?? 'milestone'}"`;
     text(
       `${what}: ${words(a.decision)} by ${a.approver_name} (${a.approver_role}) on ${day(a.decided_at)}.`,

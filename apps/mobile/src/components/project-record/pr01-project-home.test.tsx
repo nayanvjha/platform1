@@ -101,20 +101,20 @@ describe('PR-01 project home (homeowner)', () => {
     expect(router.push).toHaveBeenCalledWith(`/record/${PID}/activity`);
   });
 
-  it('Proposed: pill, the Needs you strip opening the estimate, tabs Estimate and Files only', async () => {
+  it('Proposed: pill, the Needs you strip opening the quote, tabs Quote and Files only', async () => {
     await show();
     expect(screen.getByText('Kitchen and living room')).toBeTruthy();
     expect(screen.getByText('With Ankit Mehra')).toBeTruthy();
-    expect(screen.getAllByText('Estimate to review').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Quote to review').length).toBeGreaterThan(0);
     expect(screen.getByText('Proposed 6 Nov')).toBeTruthy();
     expect(screen.getByText('Version 1 from Ankit, sent 6 Nov.')).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Estimate' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Quote' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Files' })).toBeTruthy();
     expect(screen.queryByRole('tab', { name: 'Milestones' })).toBeNull();
     expect(screen.queryByRole('tab', { name: 'Issues' })).toBeNull();
     expect(screen.getByText('Sent 6 Nov. 6 lines')).toBeTruthy();
     expect(screen.getByText('Link one of your designs')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Review estimate' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Review quote' }));
     expect(router.push).toHaveBeenCalledWith(`/record/${PID}/estimate/1`);
   });
 
@@ -209,7 +209,7 @@ describe('PR-01 project home (homeowner)', () => {
       [summaryOf(v1), summaryOf(v2)],
     );
     await show();
-    expect(screen.getByText('Ankit changed the estimate')).toBeTruthy();
+    expect(screen.getByText('Ankit changed the quote')).toBeTruthy();
     expect(
       screen.getByText('New total Rs 1,29,824. Nothing changes until you accept.'),
     ).toBeTruthy();
@@ -235,7 +235,7 @@ describe('PR-01 project home (homeowner)', () => {
     fireEvent.press(screen.getByText('Cancel project'));
     expect(screen.getByText('Cancel this project?')).toBeTruthy();
     expect(
-      screen.getByText('Ankit will be told. The project and its estimates stay in your records.'),
+      screen.getByText('Ankit will be told. The project and its quotes stay in your records.'),
     ).toBeTruthy();
     fireEvent.press(screen.getByTestId('cancel-confirm'));
     await flush();
@@ -317,7 +317,7 @@ describe('PR-01 project home (homeowner)', () => {
 });
 
 describe('PR-01 project home (professional)', () => {
-  it('a new project: "Write the estimate" opens the editor', async () => {
+  it('a new project: "Write the quote" opens the editor', async () => {
     const d = estimate({ status: 'draft', sent_at: null, lines: [] });
     serve(
       project({
@@ -331,8 +331,8 @@ describe('PR-01 project home (professional)', () => {
     await show();
     expect(screen.getByText('For Priya Sharma')).toBeTruthy();
     expect(screen.getByText('Draft')).toBeTruthy();
-    expect(screen.getAllByText('Write the estimate').length).toBeGreaterThan(0);
-    fireEvent.press(screen.getAllByRole('button', { name: 'Write estimate' })[0]!);
+    expect(screen.getAllByText('Write the quote').length).toBeGreaterThan(0);
+    fireEvent.press(screen.getAllByRole('button', { name: 'Write quote' })[0]!);
     expect(router.push).toHaveBeenCalledWith(`/record/${PID}/edit`);
   });
 

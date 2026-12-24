@@ -127,7 +127,7 @@ describe('project modes (data)', () => {
     expect(keys(resolveModes(ctx({ planIds: [] })).bar)).toContain('rooms');
   });
 
-  it('with the spine, boards and an accepted job: Board in the bar, Estimate, Files, Milestones in More', () => {
+  it('with the spine, boards and an accepted job: Board in the bar, Quote, Files, Milestones in More', () => {
     const { bar, more } = resolveModes(
       ctx({
         spine: true,
@@ -147,7 +147,7 @@ describe('project modes (data)', () => {
     ]);
   });
 
-  it('Milestones needs an accepted estimate; Estimate does not', () => {
+  it('Milestones needs an accepted quote; Quote does not', () => {
     const { more } = resolveModes(ctx({ jobs: [job({})] }));
     expect(keys(more)).toEqual(['estimate', 'approvals', 'brain']);
   });
@@ -169,7 +169,7 @@ describe('project modes (data)', () => {
     expect(materials(null)).toEqual([]);
   });
 
-  it('the Estimate mode opens the live job first, then the most recently changed', () => {
+  it('the Quote mode opens the live job first, then the most recently changed', () => {
     const jobs = [
       job({ id: JOB_A, status: 'closed', updated_at: '2026-12-05T06:00:00.000Z' }),
       job({ id: JOB_B, status: 'active', updated_at: '2026-11-01T06:00:00.000Z' }),
@@ -730,7 +730,7 @@ describe('HomeProjectScreen mode bar', () => {
     expect(mockPush).toHaveBeenCalledWith(`/plans/${PLAN}`);
   });
 
-  it('More lists Estimate and Milestones for the job, opening the existing record screens', async () => {
+  it('More lists Quote and Milestones for the job, opening the existing record screens', async () => {
     serve(routes());
     show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
     await flush();
@@ -745,7 +745,7 @@ describe('HomeProjectScreen mode bar', () => {
     expect(mockPush).toHaveBeenCalledWith(`/record/${JOB_A}/milestones`);
   });
 
-  it('no job: More holds only the Project Brain (no Estimate or Milestones to open)', async () => {
+  it('no job: More holds only the Project Brain (no Quote or Milestones to open)', async () => {
     serve(routes({ [`/home-projects/${HP}/jobs`]: () => Promise.resolve({ data: [] }) }));
     show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
     await flush();
@@ -818,7 +818,7 @@ describe('Hindi (P3.1, screen 115): the hub mode bar', () => {
     expect(screen.getByText('यह प्रोजेक्ट क्या जानता है, और हर बात कहाँ से आई')).toBeTruthy();
   });
 
-  it('the Estimate line puts the name before "से" in Hindi', () => {
+  it('the Quote line puts the name before "से" in Hindi', () => {
     // Read through the real mode list, as the More sheet does.
     const estimate = PROJECT_MODES.find((m) => m.key === 'estimate')!;
     const jobsCtx = { ...ctx(), jobs: [job({ professional_name: 'Meera Nair' })] };
@@ -826,7 +826,7 @@ describe('Hindi (P3.1, screen 115): the hub mode bar', () => {
     expect(estimate.label).toBe('अनुमान');
     expect(estimate.sub(jobsCtx)).toBe('Meera Nair से');
     void setLocaleOverride('en');
-    expect(estimate.label).toBe('Estimate');
+    expect(estimate.label).toBe('Quote');
     expect(estimate.sub(jobsCtx)).toBe('From Meera Nair');
     // 007: the agreed total where the server gives one; null (not a party, nothing agreed) does not.
     const at = (agreed_total_paise: number | null) => ({

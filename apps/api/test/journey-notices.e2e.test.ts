@@ -162,8 +162,8 @@ describe('the notices of one job (INT-08)', () => {
       ['NTF-17', 'homeowner', 'Meera Shah sent you a message.', `/messages/${chat}`, 1],
       ['NTF-71', 'homeowner', 'Meera Shah proposed a project: Kitchen', job, 1],
       // Opening an estimate is worth knowing, not worth a push.
-      ['NTF-26', 'professional', 'Asha Rao opened the estimate for Kitchen', job, 0],
-      ['NTF-73', 'professional', 'Asha Rao accepted the estimate for Kitchen', job, 1],
+      ['NTF-26', 'professional', 'Asha Rao opened the quote for Kitchen', job, 0],
+      ['NTF-73', 'professional', 'Asha Rao accepted the quote for Kitchen', job, 1],
       ['NTF-93', 'homeowner', 'Meera Shah submitted Carcass for confirmation', stage, 1],
       ['NTF-94', 'professional', 'Asha Rao confirmed Carcass', stage, 1],
     ]);

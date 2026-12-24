@@ -89,7 +89,7 @@ describe('PR-10 Tools menu', () => {
   it('shows "Start a project" while the switch is on and the conversation is active', () => {
     const onStart = jest.fn();
     menu({ openTitle: null }, onStart);
-    expect(screen.getByText('An estimate Priya can accept, kept with this chat')).toBeTruthy();
+    expect(screen.getByText('A quote Priya can accept, kept with this chat')).toBeTruthy();
     fireEvent.press(screen.getByTestId('tools-start-project'));
     expect(onStart).toHaveBeenCalled();
   });
@@ -114,15 +114,13 @@ describe('PR-10 form', () => {
   it('Form: the name with its counter, a board shared here, the design row; creates and opens PR-11', async () => {
     await show();
     expect(
-      screen.getByText('For Priya Sharma. Nothing is shown until you send the first estimate.'),
+      screen.getByText('For Priya Sharma. Nothing is shown until you send the first quote.'),
     ).toBeTruthy();
     expect(
       screen.getByText('Only Priya can link a design. Ask in the chat if you need sizes.'),
     ).toBeTruthy();
     expect(screen.getByText('Boards Priya shared in this chat.')).toBeTruthy();
-    expect(isDisabled(screen.getByRole('button', { name: 'Create and write estimate' }))).toBe(
-      true,
-    );
+    expect(isDisabled(screen.getByRole('button', { name: 'Create and write quote' }))).toBe(true);
     fireEvent.changeText(screen.getByTestId('start-name'), 'Kitchen and living room');
     fireEvent.press(screen.getByTestId('start-create'));
     await flush();
@@ -158,9 +156,7 @@ describe('PR-10 form', () => {
     conv = detail('new');
     await show();
     expect(screen.getByText('A project can start once the conversation is active.')).toBeTruthy();
-    expect(isDisabled(screen.getByRole('button', { name: 'Create and write estimate' }))).toBe(
-      true,
-    );
+    expect(isDisabled(screen.getByRole('button', { name: 'Create and write quote' }))).toBe(true);
   });
 });
 

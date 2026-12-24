@@ -203,7 +203,7 @@ describe('buildBrain', () => {
       { key: 'city', text: 'City: Gurugram', detail: null, evidence: 'project_provided' },
       {
         key: `estimate:${JOB}`,
-        text: 'Estimate version 2 accepted',
+        text: 'Quote version 2 accepted',
         detail: 'Sharma Interiors. Kitchen and living',
         evidence: 'project_provided',
       },

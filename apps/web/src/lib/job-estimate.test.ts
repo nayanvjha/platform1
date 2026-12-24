@@ -16,7 +16,7 @@ const estimate = (o: Partial<Estimate> = {}) =>
     ...o,
   }) as Estimate;
 
-describe('MVP-T28 web estimate helpers', () => {
+describe('MVP-T28 web quote helpers', () => {
   it('groups lines by room in first-seen order, with no room under "Whole job"', () => {
     const g = roomsOf([
       line('Kitchen', 'a'),
@@ -43,7 +43,7 @@ describe('MVP-T28 web estimate helpers', () => {
     expect(totalsOf(estimate(), 'Ankit')).toEqual([
       ['Subtotal', 'Rs 1,00,000'],
       ['GST', 'Not added'],
-      ['Estimate total', 'Rs 1,00,000'],
+      ['Quote total', 'Rs 1,00,000'],
     ]);
     const withGst = estimate({
       status: 'accepted',

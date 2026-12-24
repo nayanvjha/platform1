@@ -18,7 +18,7 @@ export const ACTIVITY = {
   openSub: 'Everything that has happened on this project',
   filterAll: 'All',
   filters: {
-    estimate: 'Estimate',
+    estimate: 'Quote',
     milestone: 'Milestones',
     issue: 'Snags',
     handover: 'Handover',
@@ -28,7 +28,7 @@ export const ACTIVITY = {
   moreFailed: 'More activity could not load. Try again.',
   moreOffline: 'Connect to load more.',
   empty: 'Nothing has happened here yet.',
-  emptyBody: 'Estimates, milestones, snags and handover appear here as they happen.',
+  emptyBody: 'Quotes, milestones, snags and handover appear here as they happen.',
   emptyFilter: 'Nothing of this kind in what has loaded.',
   offlineTitle: "You're offline.",
   cachedTitle: "Couldn't refresh.",
@@ -85,8 +85,8 @@ const PROJECT_FIELD: Record<string, string> = {
   title: 'renamed the project',
   board: 'changed the project board',
   design: 'linked a design',
-  estimate_filled_from_plan: 'filled the draft estimate from the plan',
-  estimate_recalculated_from_plan: 'updated the draft estimate from the plan',
+  estimate_filled_from_plan: 'filled the draft quote from the plan',
+  estimate_recalculated_from_plan: 'updated the draft quote from the plan',
 };
 
 /** Who did it: "You", the first name, or "Someone" (the system or a person no longer on the job). */
@@ -111,12 +111,12 @@ function projectUpdated(i: ProjectActivityItem): string {
 /** What happened, after the actor ("accepted estimate, version 2"). */
 const WHAT: Record<ProjectEventKind, (i: ProjectActivityItem) => string> = {
   project_updated: projectUpdated,
-  project_proposed: (i) => `sent the first estimate${versionOf(i)}`,
-  estimate_sent: (i) => `sent a new estimate${versionOf(i)}`,
-  change_sent: (i) => `sent a change to the agreed estimate${versionOf(i)}`,
-  estimate_accepted: (i) => `accepted the estimate${versionOf(i)}`,
+  project_proposed: (i) => `sent the first quote${versionOf(i)}`,
+  estimate_sent: (i) => `sent a new quote${versionOf(i)}`,
+  change_sent: (i) => `sent a change to the agreed quote${versionOf(i)}`,
+  estimate_accepted: (i) => `accepted the quote${versionOf(i)}`,
   change_accepted: (i) => `accepted the change${versionOf(i)}`,
-  estimate_declined: (i) => `declined the estimate${versionOf(i)}`,
+  estimate_declined: (i) => `declined the quote${versionOf(i)}`,
   project_cancelled: () => 'cancelled the project',
   milestone_started: (i) => `started ${milestoneOf(i)}`,
   milestone_submitted: (i) => `marked ${milestoneOf(i)} as done`,

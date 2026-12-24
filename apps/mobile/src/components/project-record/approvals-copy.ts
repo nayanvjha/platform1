@@ -15,7 +15,7 @@ export const APPROVALS = localised({
         ? 'Across all your projects, as homeowner'
         : 'Across all your jobs, as professional',
     moneyLine:
-      "Estimate totals are the professional's own figures, shown as sent. Tatva does not collect, hold or release money.",
+      "Quote totals are the professional's own figures, shown as sent. Tatva does not collect, hold or release money.",
     waiting: 'Waiting for you',
     open: 'Open requests',
     history: 'History',
@@ -27,7 +27,7 @@ export const APPROVALS = localised({
     pillWaiting: 'Waiting for you',
     pillWaitingOn: (first: string) => `Waiting for ${first}`,
     estimateTitle: (job: string, v: number, change: boolean) =>
-      change ? `Changed estimate for ${job}, version ${v}` : `Estimate for ${job}, version ${v}`,
+      change ? `Changed quote for ${job}, version ${v}` : `Quote for ${job}, version ${v}`,
     milestoneTitle: (milestone: string, job: string) => `${milestone}, ${job}`,
     estimateSub: (name: string, day: string, mine: boolean) =>
       mine ? `Sent to ${name} ${day}` : `${name}, sent ${day}`,
@@ -36,15 +36,14 @@ export const APPROVALS = localised({
     handoverTitle: (job: string) => `Handover of ${job}`,
     handoverSub: (name: string, day: string, mine: boolean) =>
       mine ? `Asked ${name} to accept ${day}` : `${name} asks you to accept, ${day}`,
-    total: (amount: string) => `Estimate total ${amount}`,
+    total: (amount: string) => `Quote total ${amount}`,
     decided: (word: string, name: string, role: string, day: string) =>
       `${word} by ${name}, ${role}, ${day}`,
     role: { homeowner: 'homeowner', professional: 'professional' },
     emptyTitle: 'Nothing to approve',
     emptyBody:
-      'When a professional sends you an estimate or asks you to confirm a milestone or accept a handover, it shows here.',
-    emptyBodyPro:
-      'Estimates you send and milestones you submit show here until your client answers.',
+      'When a professional sends you a quote or asks you to confirm a milestone or accept a handover, it shows here.',
+    emptyBodyPro: 'Quotes you send and milestones you submit show here until your client answers.',
     offTitle: 'Approvals are not available yet',
     offBody: 'This part of Tatva is not switched on for your account yet.',
     failedTitle: 'Approvals could not load',
@@ -74,7 +73,7 @@ export const DECISION_WORD = localised({
 /** What a recorded decision was about, from its kind, version and name. */
 export const HISTORY_SUBJECT = localised({
   en: {
-    estimate: (v: number) => `Estimate version ${v}`,
+    estimate: (v: number) => `Quote version ${v}`,
     milestone: (title: string | null) => (title ? `Milestone: ${title}` : 'Milestone'),
     handover: () => 'Handover',
     plan_version: (v: number, title: string | null) =>

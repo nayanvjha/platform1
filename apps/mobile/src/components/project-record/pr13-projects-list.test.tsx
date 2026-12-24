@@ -101,14 +101,12 @@ describe('PR-13 projects list', () => {
     );
     const needs = screen.getByTestId('group-needs');
     expect(within(needs).getByText('Bedroom wardrobes')).toBeTruthy();
-    expect(within(needs).getByText('Rahul Verma. Send the estimate')).toBeTruthy();
+    expect(within(needs).getByText('Rahul Verma. Send the quote')).toBeTruthy();
     const waiting = screen.getByTestId('group-waiting');
     expect(within(waiting).getByText('Priya Sharma. Version 2 sent')).toBeTruthy();
     expect(within(waiting).getByText('Waiting for Priya')).toBeTruthy();
     expect(
-      within(screen.getByTestId('group-active')).getByText(
-        'Sanjana Iyer. Estimate total Rs 6,40,000',
-      ),
+      within(screen.getByTestId('group-active')).getByText('Sanjana Iyer. Quote total Rs 6,40,000'),
     ).toBeTruthy();
     expect(
       within(screen.getByTestId('group-cancelled')).getByText('Meera Pillai. Cancelled 2 Oct'),

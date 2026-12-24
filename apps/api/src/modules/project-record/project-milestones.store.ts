@@ -432,7 +432,7 @@ async function moveTo(
   if (!m || m.due_date === to) return;
   await tx.execute(sql`
     INSERT INTO project_milestone_date_changes (milestone_id, from_date, to_date, reason, changed_by_user_id)
-    VALUES (${milestoneId}, ${m.due_date}, ${to}, ${reason ?? 'Changed in the accepted estimate'},
+    VALUES (${milestoneId}, ${m.due_date}, ${to}, ${reason ?? 'Changed in the accepted quote'},
             ${actorUserId})`);
   await tx.execute(sql`UPDATE project_milestones SET due_date = ${to} WHERE id = ${milestoneId}`);
 }

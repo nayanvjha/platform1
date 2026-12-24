@@ -60,7 +60,7 @@ const show = async (width = 390) => {
   await flush();
 };
 
-describe('PR-02 estimate', () => {
+describe('PR-02 quote', () => {
   it('W3.07: a plan change since the fill shows the change list and holds Accept', async () => {
     planReport = {
       stale: true,
@@ -85,7 +85,7 @@ describe('PR-02 estimate', () => {
     };
     await show();
     expect(screen.getByTestId('plan-stale')).toBeTruthy();
-    expect(screen.getByText('Plan changed since this estimate')).toBeTruthy();
+    expect(screen.getByText('Plan changed since this quote')).toBeTruthy();
     expect(screen.getByText('Floor finish area: 11.36 sq_m before, 9.9 sq_m now')).toBeTruthy();
   });
 
@@ -104,16 +104,16 @@ describe('PR-02 estimate', () => {
     expect(within(totals).getByText('Rs 1,07,100')).toBeTruthy();
     expect(within(totals).getByText('GST at 18%, added by Ankit')).toBeTruthy();
     expect(within(totals).getByText('Rs 19,278')).toBeTruthy();
-    expect(within(totals).getByText('Estimate total')).toBeTruthy();
+    expect(within(totals).getByText('Quote total')).toBeTruthy();
     expect(within(totals).getByText('Rs 1,26,378')).toBeTruthy();
     expect(screen.getByText('Payment terms, written by Ankit Mehra')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Accept estimate' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Accept quote' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ask for changes' })).toBeTruthy();
   });
 
   it('Accept sheet: the fixed line verbatim, then accept with the version and total seen', async () => {
     await show();
-    fireEvent.press(screen.getByRole('button', { name: 'Accept estimate' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Accept quote' }));
     const sheet = screen.getByTestId('accept-sheet');
     expect(within(sheet).getByText('You are agreeing to version 1 with Ankit Mehra.')).toBeTruthy();
     expect(
@@ -124,7 +124,7 @@ describe('PR-02 estimate', () => {
     // W0.04: the shared approval facts name what, the version, the scope and who approves.
     const facts = within(sheet).getByTestId('approval-facts');
     expect(facts.props.accessibilityLabel).toMatch(
-      /^What you approve: Estimate for .+\. Version: 1\. Covers: Price and terms\. Approved by: /,
+      /^What you approve: Quote for .+\. Version: 1\. Covers: Price and terms\. Approved by: /,
     );
     fireEvent.press(screen.getByTestId('accept-confirm'));
     await flush();
@@ -136,7 +136,7 @@ describe('PR-02 estimate', () => {
 
   it('Accepted: the success banner, no actions', async () => {
     await show();
-    fireEvent.press(screen.getByRole('button', { name: 'Accept estimate' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Accept quote' }));
     e = estimate({ status: 'accepted', decided_at: LATER });
     p = project({
       status: 'active',
@@ -146,7 +146,7 @@ describe('PR-02 estimate', () => {
     });
     fireEvent.press(screen.getByTestId('accept-confirm'));
     await flush();
-    expect(screen.getAllByText('Estimate accepted').length).toBe(2); // banner and toast
+    expect(screen.getAllByText('Quote accepted').length).toBe(2); // banner and toast
     expect(
       screen.getByText('This is now the agreed amount. A card was posted in your chat with Ankit.'),
     ).toBeTruthy();
@@ -187,7 +187,7 @@ describe('PR-02 estimate', () => {
     // 075: the stamp says the scope, and the Record section repeats it as the register holds it.
     expect(within(stamp).getByTestId('estimate-stamp-scope')).toHaveTextContent('Commercial');
     const record = screen.getByTestId('approval-record');
-    expect(within(record).getByText('Estimate version 1, Commercial')).toBeTruthy();
+    expect(within(record).getByText('Quote version 1, Commercial')).toBeTruthy();
     expect(
       within(record).getByText('Accepted by Priya Sharma, homeowner, 7 Nov 2026'),
     ).toBeTruthy();
@@ -208,8 +208,8 @@ describe('PR-02 estimate', () => {
     p = project({ status: 'active', needs_me: [], accepted_estimate_version: 1 });
     await show();
     // The bar and the approval record agree.
-    expect(screen.getAllByText('Estimate version 1, Execution')).toHaveLength(2);
-    expect(screen.queryByText('Estimate version 1, Commercial')).toBeNull();
+    expect(screen.getAllByText('Quote version 1, Execution')).toHaveLength(2);
+    expect(screen.queryByText('Quote version 1, Commercial')).toBeNull();
   });
 
   it('075 D2: the stamp follows the approvals record, not who is reading', async () => {
@@ -272,24 +272,24 @@ describe('PR-02 estimate', () => {
     });
     await show();
     expect(screen.getByText('Version 2 replaced this one')).toBeTruthy();
-    expect(screen.queryByText('A newer estimate arrived')).toBeNull();
+    expect(screen.queryByText('A newer quote arrived')).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'See version 2' }));
     expect(router.replace).toHaveBeenCalledWith(`/record/${PID}/estimate/2`);
   });
 
-  it('Stale: ESTIMATE_STALE shows "A newer estimate arrived", nothing accepted, the bar disabled', async () => {
+  it('Stale: ESTIMATE_STALE shows "A newer quote arrived", nothing accepted, the bar disabled', async () => {
     accept = () => Promise.reject(new ApiError('ESTIMATE_STALE', 409, 'r'));
     await show();
-    fireEvent.press(screen.getByRole('button', { name: 'Accept estimate' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Accept quote' }));
     p = project({ current_estimate: summaryOf(estimate({ version: 2 })) });
     fireEvent.press(screen.getByTestId('accept-confirm'));
     await flush();
-    expect(screen.getByText('A newer estimate arrived')).toBeTruthy();
+    expect(screen.getByText('A newer quote arrived')).toBeTruthy();
     expect(
       screen.getByText('Ankit sent version 2 while you were reading. Nothing was accepted.'),
     ).toBeTruthy();
     const bar = screen.getByTestId('accept-bar');
-    expect(isDisabled(within(bar).getByRole('button', { name: 'Accept estimate' }))).toBe(true);
+    expect(isDisabled(within(bar).getByRole('button', { name: 'Accept quote' }))).toBe(true);
     fireEvent.press(screen.getByRole('button', { name: 'See the changes' }));
     expect(router.replace).toHaveBeenCalledWith(`/record/${PID}/estimate/2`);
   });
@@ -318,11 +318,11 @@ describe('PR-02 estimate', () => {
     expect(screen.queryByTestId('accept-bar')).toBeNull();
   });
 
-  it('Ask for changes: opens the chat composer with "About the estimate: ", declines nothing', async () => {
+  it('Ask for changes: opens the chat composer with "About the quote: ", declines nothing', async () => {
     await show();
     fireEvent.press(screen.getByRole('button', { name: 'Ask for changes' }));
     expect(router.push).toHaveBeenCalledWith(`/messages/${CONV}`);
-    expect(takeComposerText(CONV)).toBe('About the estimate: ');
+    expect(takeComposerText(CONV)).toBe('About the quote: ');
     expect(mockRequest).not.toHaveBeenCalledWith(
       `/projects/${PID}/estimates/1/decline`,
       expect.anything(),
@@ -337,7 +337,7 @@ describe('PR-02 estimate', () => {
     act(() => netinfo.__emit({ isConnected: false, isInternetReachable: false }));
     await flush();
     expect(screen.getByText('Base cabinet, BWP ply with laminate')).toBeTruthy();
-    expect(isDisabled(screen.getByRole('button', { name: 'Accept estimate' }))).toBe(true);
+    expect(isDisabled(screen.getByRole('button', { name: 'Accept quote' }))).toBe(true);
     act(() => netinfo.__emit({ isConnected: true, isInternetReachable: true }));
   });
 

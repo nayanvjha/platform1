@@ -263,7 +263,7 @@ describe('a quote on the job page (INT-05)', () => {
     await draw({});
     expect(memberFetch.mock.calls.some(([p]) => p.endsWith('/document'))).toBe(false);
     expect(host.querySelector('[data-testid=quote-view]')).toBeNull();
-    expect(button('Accept estimate')!.disabled).toBe(false);
+    expect(button('Accept quote')!.disabled).toBe(false);
   });
 
   it('compares in words and never names a best one', () => {

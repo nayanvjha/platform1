@@ -301,7 +301,7 @@ describe('the card and the message kind (D-PR1-05)', () => {
       expect(text, kind).not.toMatch(/—/);
     }
     expect(projectEventFallbackText('estimate_sent', { actor: 'Ankit', title: 'Kitchen' })).toBe(
-      'Ankit sent an estimate for Kitchen. Update Tatva to open it.',
+      'Ankit sent a quote for Kitchen. Update Tatva to open it.',
     );
   });
 });
