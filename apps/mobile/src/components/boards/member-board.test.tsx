@@ -177,6 +177,28 @@ describe('MemberBoardScreen (PT-05)', () => {
     expect(screen.getByText('This is your board.')).toBeTruthy();
   });
 
+  const gone = (state: 'on' | 'off') =>
+    mockRequest.mockImplementation((path) =>
+      path.startsWith('/app/features')
+        ? Promise.resolve({ flags: { mvx_board_collab: { state, missing: [] } } })
+        : Promise.reject(new ApiError('BOARD_NOT_FOUND', 404, 'req-1')),
+    );
+
+  it('with shared boards switched off, says so and does not blame the owner', async () => {
+    gone('off');
+    await show();
+    expect(screen.getByText('Shared boards are not available right now')).toBeTruthy();
+    expect(screen.queryByText('This board is no longer shared with you')).toBeNull();
+    fireEvent.press(screen.getByText('Back to boards'));
+    expect(mockReplace).toHaveBeenCalledWith('/boards');
+  });
+
+  it('with shared boards on, a board that is gone is no longer shared', async () => {
+    gone('on');
+    await show();
+    expect(screen.getByText('This board is no longer shared with you')).toBeTruthy();
+  });
+
   it('a removed member reads a neutral line with no board name', async () => {
     mockRequest.mockRejectedValue(new ApiError('BOARD_NOT_FOUND', 404, 'req-1'));
     await show();
