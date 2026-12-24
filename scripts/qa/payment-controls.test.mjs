@@ -18,6 +18,12 @@ const files = [
   ...source('apps/mobile/src/components/quotes/'),
   ...source('apps/mobile/src/components/project-record/'),
   ...source(WEB).filter((f) => /\/(Job|Quote|ProQuotes|PublicQuote|quote)/.test(f)),
+  // The other screens of journeys J4 to J6 (QA-05 AC-7): look, directory, profile, messages,
+  // consultation, shortlist, project hub and Home.
+  ...source('apps/mobile/src/components/discovery/'),
+  ...source('apps/mobile/src/components/messaging/'),
+  ...source('apps/mobile/src/components/projects/'),
+  ...source('apps/mobile/src/components/home/'),
 ];
 
 export const PAYMENT =
@@ -38,6 +44,9 @@ export function words(file, text) {
 
 /** Sentences and record labels that name payment without offering one. */
 const SAID = [
+  // The ranking promise on the directory.
+  'Professionals who match your trade and area come first. Then those with recent work. No one pays to appear higher.',
+  'Everyone you see on Tatva is verified. No one pays to appear higher.',
   // The professional's own words on how they are paid, printed on the quote.
   'How your client pays you, outside Tatva',
   'Payment terms',
