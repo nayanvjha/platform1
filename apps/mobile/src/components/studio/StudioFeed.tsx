@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { peekIdea } from '@/lib/idea-peek';
 import { track } from '@/lib/analytics';
 import { NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -212,6 +213,7 @@ export function StudioFeed() {
         return feedItem(item, {
           onPress: () => {
             track('studio_design_opened', { design_id: d.id, from: 'feed' }, 'ST-01');
+            if (idea) peekIdea(d.id, tileUri(idea.image), idea.image);
             router.push(studioItemHref(item));
           },
           onSave:

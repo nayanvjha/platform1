@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { peekIdea } from '@/lib/idea-peek';
 import { NetworkError } from '@/lib/api';
 import { useAppFlags } from '@/lib/boards';
 import { ideaSourceProps, ideasApi, tileUri } from '@/lib/ideas';
@@ -90,6 +91,7 @@ export function RelatedRail({
         width={width}
         onPress={() => {
           track('idea_opened', { idea_id: idea.id, from: 'related' }, 'C-02');
+          peekIdea(idea.id, tileUri(idea.image), idea.image);
           router.push(`/ideas/${idea.id}?depth=${depth + 1}`);
         }}
         onSave={

@@ -26,6 +26,7 @@ import { useAuth } from '@/lib/auth';
 import { boardsApi, useAppFlags } from '@/lib/boards';
 import { featureOn, useFeatures } from '@/lib/features';
 import { formatDay } from '@/lib/dates';
+import { ideaPeek } from '@/lib/idea-peek';
 import { discoveryApi, lastOrderingText, usePublicRead } from '@/lib/discovery';
 import { ideasApi, makerVerifiedNow, tileUri } from '@/lib/ideas';
 import { siteUrl } from '@/lib/links';
@@ -345,14 +346,29 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
 
   if (!idea || !pro) {
     // C-02 Loading: the photo's place, title, tags and maker as skeletons, and the action bar
-    // already in place with both actions waiting (the feed hands over nothing to draw sooner).
+    // already in place with both actions waiting. The picture tapped in the feed fills its place.
+    const peek = ideaPeek(id);
     return (
       <View style={styles.safe}>
         <SafeAreaView edges={['top', 'left', 'right']}>
           <AppBar variant="back" title="" onBack={back} />
         </SafeAreaView>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-          <View style={[styles.hero, { height: width / clampAspect(4, 3) }]} />
+          <View
+            style={[
+              styles.hero,
+              { height: width / clampAspect(peek?.width ?? 4, peek?.height ?? 3) },
+            ]}
+          >
+            {peek ? (
+              <Image
+                source={{ uri: peek.uri }}
+                style={StyleSheet.absoluteFill}
+                accessible={false}
+                testID="idea-peek"
+              />
+            ) : null}
+          </View>
           <View style={styles.column} testID="idea-loading">
             <Skeleton lines={2} />
             <Skeleton preset="row" />
@@ -793,6 +809,7 @@ function Hero({
     [idea.image.placeholder_hash],
   );
   const uri = other ? other.url : tileUri(idea.image, { tablet: true });
+  const peek = ideaPeek(idea.id);
   const base = other
     ? (other.caption ?? other.alt)
     : side
@@ -824,6 +841,10 @@ function Hero({
         <>
           {blur && !other ? (
             <Image source={{ uri: blur }} style={StyleSheet.absoluteFill} accessible={false} />
+          ) : null}
+          {peek && !other ? (
+            // Already on the phone: stays under the large one, so the photo never blinks away.
+            <Image source={{ uri: peek.uri }} style={StyleSheet.absoluteFill} accessible={false} />
           ) : null}
           <Image
             key={`${uri}#${attempt}`}
