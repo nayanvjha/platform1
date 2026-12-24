@@ -128,7 +128,34 @@ describe('Leads pipeline', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText('Jobs won in the last 90 days: 0')).toBeTruthy();
+    expect(screen.getByText('Requests in the last 30 days: 3')).toBeTruthy();
     expect(screen.getByText(/Reply due/)).toBeTruthy();
+  });
+
+  it('AC-8: with enough requests, every number states its window and its sample', async () => {
+    mockRequest.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.endsWith('/metrics')
+          ? {
+              ...metrics,
+              median_first_reply_s: 7200,
+              reply_sample: 12,
+              reply_rate_percent: 80,
+              reply_rate_sample: 15,
+              requests_received_30d: 15,
+              jobs_won_90d: 4,
+            }
+          : { counts, leads: [lead(1)], reply_due: 0, review_requests_due: 0 },
+      ),
+    );
+    await show();
+    const tiles = screen.getAllByText(/last \d+ days/);
+    expect(tiles.map((t) => String(t.props.children))).toEqual([
+      `Typical first reply, last 90 days: ${replyWords(7200)}, from 12 replies`,
+      'Replied within 48 hours, last 30 days: 80% of 15 requests',
+      'Requests in the last 30 days: 15',
+      'Jobs won in the last 90 days: 4',
+    ]);
   });
 
   it('moves a lead by hand and saves a private note', async () => {

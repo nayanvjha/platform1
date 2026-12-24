@@ -129,6 +129,37 @@ describe('HZ-03 part 2, public and staff claim reads', () => {
       expect(text).not.toContain(secret);
   });
 
+  it('AC-6: no public response about the professional carries a document URL, id or key', async () => {
+    const files = await h.db.sql<Record<string, unknown>[]>`
+      SELECT f.* FROM files f
+        JOIN verification_documents d ON f.id IN (d.file_id, d.back_file_id)
+        JOIN verification_cases c ON c.id = d.case_id
+       WHERE c.professional_id = ${pro.proId}`;
+    expect(files.length).toBeGreaterThan(0);
+    // Every identifying string of each uploaded document: its id and its storage keys.
+    const secrets = files.flatMap((row) =>
+      Object.values(row).filter(
+        (v): v is string => typeof v === 'string' && (v === row.id || v.includes('/')),
+      ),
+    );
+    expect(secrets.length).toBeGreaterThan(files.length);
+    const open = [
+      '',
+      `/${slug}`,
+      ...['claims', 'extras', 'page', 'badges', 'reviews'].map((p) => `/${slug}/${p}`),
+    ];
+    let answered = 0;
+    for (const path of open) {
+      const res = await request(server()).get(`/api/v1/professionals${path}`);
+      expect([200, 404]).toContain(res.status);
+      if (res.status === 200) answered += 1;
+      const text = JSON.stringify(res.body);
+      for (const secret of [...secrets, 'verification/', 'X-Amz-'])
+        expect(text).not.toContain(secret);
+    }
+    expect(answered).toBeGreaterThanOrEqual(4);
+  });
+
   it('a COA number changed in Edit profile takes the badge down until staff check again (FR-7)', async () => {
     // An unverified profile applies the edit at once; a verified one waits for re-review, whose
     // approval runs the same reset. Here the case is still open, so the edit applies.

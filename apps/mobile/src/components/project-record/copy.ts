@@ -142,6 +142,7 @@ export const HOME_SCREEN = {
  */
 export const HOME_SCREEN_JOB: typeof HOME_SCREEN = {
   ...HOME_SCREEN,
+  title: 'Job',
   cancelTitle: 'Cancel this job?',
   cancelBodyHome: (first: string) =>
     `${first} will be told. The job and its estimates stay in your records.`,

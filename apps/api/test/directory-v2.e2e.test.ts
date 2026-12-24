@@ -350,3 +350,149 @@ describe('HZ-06 directory v2', () => {
     expect(paged).toEqual(matched.data.map((c) => c.slug));
   });
 });
+
+/**
+ * HZ-06 AC-1 (MK-4): twenty scripted queries over a fixture of 24 carpenters in Gurugram. What a
+ * result must satisfy is read from the fixture below, not from the API's own filter. TEST FIXTURES.
+ */
+describe('HZ-06 AC-1: twenty scripted queries', () => {
+  interface Fact {
+    bands: string[];
+    languages: string[];
+    pincode: boolean;
+    style: boolean;
+    fast: boolean;
+    years: number;
+  }
+  const BANDS = ['under_5l', '5_to_15l', '15_to_40l', '40l_plus'];
+  const facts = new Map<string, Fact>();
+  let styleId: string;
+  let locality: string;
+
+  beforeAll(async () => {
+    await setting('features.mvx_directory_v2', { enabled: true });
+    const member = memberFactory(h, '97793');
+    const [style] = await h.db.sql<{ id: string }[]>`
+      UPDATE styles SET status = 'active'
+       WHERE id = (SELECT id FROM styles ORDER BY slug LIMIT 1) RETURNING id`;
+    styleId = style!.id;
+    locality = (
+      await h.db.sql<{ slug: string }[]>`
+        SELECT slug FROM localities WHERE active ORDER BY slug LIMIT 1`
+    )[0]!.slug;
+    for (let i = 0; i < 24; i += 1) {
+      if (i % 4 === 0) await h.valkey.flushdb();
+      const m = await member(`TEST Query Pro ${String.fromCharCode(65 + i)}`);
+      await request(server())
+        .post('/api/v1/professionals/me')
+        .set(bearer(m.token))
+        .send({ primary_category_id: categoryId })
+        .expect(201);
+      await request(server())
+        .put('/api/v1/professionals/me/localities')
+        .set(bearer(m.token))
+        .send({ all_gurugram: true })
+        .expect(200);
+      const fact: Fact = {
+        bands: BANDS.filter((_b, n) => n !== i % 4),
+        languages: ['en', ...(i % 4 === 0 ? [] : ['hi']), ...(i % 3 === 0 ? [] : ['ta'])],
+        pincode: i % 4 !== 1,
+        style: i % 5 !== 0,
+        fast: i % 4 !== 2,
+        years: (i % 10) + 1,
+      };
+      const [row] = await h.db.sql<{ id: string; slug: string }[]>`
+        UPDATE professionals
+           SET verification_status = 'verified', verified_at = now(),
+               budget_bands = ${`{${fact.bands.join(',')}}`}::text[],
+               languages = ${`{${fact.languages.join(',')}}`}::text[],
+               years_experience = ${fact.years},
+               first_reply_median_s = ${fact.fast ? 7200 : null},
+               first_reply_sample_size = ${fact.fast ? 12 : 3}
+         WHERE user_id = ${m.userId} RETURNING id, slug`;
+      if (fact.pincode)
+        await h.db.sql`INSERT INTO professional_pincodes (professional_id, pincode)
+                       VALUES (${row!.id}, '122002')`;
+      if (fact.style)
+        await h.db.sql`INSERT INTO professional_styles (professional_id, style_id)
+                       VALUES (${row!.id}, ${styleId})`;
+      facts.set(row!.slug, fact);
+    }
+  }, 180_000);
+
+  const QUERIES: [string, () => object, (f: Fact) => boolean][] = [
+    ['city and trade only', () => ({}), () => true],
+    ['under 5 lakh', () => ({ budget_band: 'under_5l' }), (f) => f.bands.includes('under_5l')],
+    ['5 to 15 lakh', () => ({ budget_band: '5_to_15l' }), (f) => f.bands.includes('5_to_15l')],
+    ['15 to 40 lakh', () => ({ budget_band: '15_to_40l' }), (f) => f.bands.includes('15_to_40l')],
+    ['40 lakh and up', () => ({ budget_band: '40l_plus' }), (f) => f.bands.includes('40l_plus')],
+    ['Hindi', () => ({ languages: ['hi'] }), (f) => f.languages.includes('hi')],
+    ['Tamil', () => ({ languages: ['ta'] }), (f) => f.languages.includes('ta')],
+    ['English', () => ({ languages: ['en'] }), (f) => f.languages.includes('en')],
+    ['pincode', () => ({ pincode: '122002' }), (f) => f.pincode],
+    ['style', () => ({ style_ids: [styleId] }), (f) => f.style],
+    ['replies within 24 hours', () => ({ responds_within: 24 }), (f) => f.fast],
+    ['replies within 48 hours', () => ({ responds_within: 48 }), (f) => f.fast],
+    ['3 years or more', () => ({ years_min: 3 }), (f) => f.years >= 3],
+    [
+      'budget and Hindi',
+      () => ({ budget_band: '5_to_15l', languages: ['hi'] }),
+      (f) => f.bands.includes('5_to_15l') && f.languages.includes('hi'),
+    ],
+    [
+      'budget and pincode',
+      () => ({ budget_band: '15_to_40l', pincode: '122002' }),
+      (f) => f.bands.includes('15_to_40l') && f.pincode,
+    ],
+    [
+      'Hindi and style',
+      () => ({ languages: ['hi'], style_ids: [styleId] }),
+      (f) => f.languages.includes('hi') && f.style,
+    ],
+    [
+      'pincode and fast reply',
+      () => ({ pincode: '122002', responds_within: 24 }),
+      (f) => f.pincode && f.fast,
+    ],
+    [
+      'Tamil and 3 years',
+      () => ({ languages: ['ta'], years_min: 3 }),
+      (f) => f.languages.includes('ta') && f.years >= 3,
+    ],
+    [
+      'budget and style',
+      () => ({ budget_band: 'under_5l', style_ids: [styleId] }),
+      (f) => f.bands.includes('under_5l') && f.style,
+    ],
+    [
+      'fast reply and 3 years',
+      () => ({ responds_within: 48, years_min: 3 }),
+      (f) => f.fast && f.years >= 3,
+    ],
+  ];
+
+  it('has twenty queries, each with at least ten true matches in the fixture', () => {
+    expect(QUERIES).toHaveLength(20);
+    for (const [name, , match] of QUERIES)
+      expect([name, [...facts.values()].filter(match).length >= 10]).toEqual([name, true]);
+  });
+
+  it.each(QUERIES)(
+    '%s: the top ten match the filters, city and trade',
+    async (_n, query, match) => {
+      await h.valkey.flushdb();
+      const res = await dir({
+        category: 'carpenters',
+        locality: [locality],
+        ...query(),
+        limit: 10,
+      }).expect(200);
+      const top = DirectoryList.parse(res.body).data;
+      expect(top).toHaveLength(10);
+      // City and trade, 10 of 10: every card is one of the Gurugram carpenters of this fixture.
+      expect(top.filter((c) => facts.has(c.slug))).toHaveLength(10);
+      // Hard filters, at least 8 of 10.
+      expect(top.filter((c) => match(facts.get(c.slug)!)).length).toBeGreaterThanOrEqual(8);
+    },
+  );
+});

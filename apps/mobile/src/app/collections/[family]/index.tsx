@@ -15,6 +15,7 @@ export default function FamilyRoute() {
   const kind = TaxonomyKind.safeParse(family);
   const [nodes, setNodes] = useState<TaxonomyNode[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!kind.success) return;
     loadTree().then(
@@ -24,13 +25,20 @@ export default function FamilyRoute() {
       },
       () => setFailed(true),
     );
-  }, [family]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [family, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
   const title = kind.success ? FAMILY_TITLES[kind.data] : '';
   return (
     <CollectionsGate title={title}>
       <ScrollView contentContainerStyle={styles.body}>
         {failed ? (
-          <ErrorState title="Something went wrong" message="We couldn't load this." />
+          <ErrorState
+            title="Something went wrong"
+            message="We couldn't load this."
+            onRetry={() => {
+              setFailed(false);
+              setAttempt((n) => n + 1);
+            }}
+          />
         ) : null}
         {!failed && !nodes ? <Skeleton preset="row" /> : null}
         {(nodes ?? []).map((n) => (

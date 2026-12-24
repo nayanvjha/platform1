@@ -14,6 +14,7 @@ export default function NamedCollectionRoute() {
   const { slug = '' } = useLocalSearchParams<{ slug: string }>();
   const [c, setC] = useState<CollectionSummary | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'gone' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     namedCollection(slug).then(
       (hit) => {
@@ -24,13 +25,20 @@ export default function NamedCollectionRoute() {
       },
       () => setState('error'),
     );
-  }, [slug]);
+  }, [slug, attempt]);
   return (
     <CollectionsGate title={c?.title ?? COLLECTIONS.title}>
       {state === 'loading' ? <Skeleton preset="card" /> : null}
       {state === 'gone' ? <Text>{COLLECTIONS.noLonger}</Text> : null}
       {state === 'error' ? (
-        <ErrorState title="Something went wrong" message="We couldn't load this." />
+        <ErrorState
+          title="Something went wrong"
+          message="We couldn't load this."
+          onRetry={() => {
+            setState('loading');
+            setAttempt((n) => n + 1);
+          }}
+        />
       ) : null}
       {state === 'ready' && c ? (
         <CollectionList
