@@ -22,7 +22,7 @@ import type {
   WorkspaceReading,
   WorkspaceSettings,
 } from '@tatva/contracts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MemberResult } from '@/lib/member-api';
 import {
   addMoodboardReferences,
@@ -54,6 +54,7 @@ import {
   pollBusy,
   pollSignature,
   sameDraft,
+  withSeenNumbers,
   withoutPreferences,
 } from './workspace-model';
 
@@ -708,6 +709,9 @@ export function useWorkspaceProject(
     [projectId, f, write, reload],
   );
 
+  /** RR-6: every part of the workspace reads the numbers members see. */
+  const seen = useMemo(() => project && withSeenNumbers(project), [project]);
+
   return {
     sendTurn,
     decideTurn,
@@ -721,7 +725,7 @@ export function useWorkspaceProject(
     removeReference,
     editPreferences,
     status,
-    project,
+    project: seen,
     draft,
     refresh,
     save,
