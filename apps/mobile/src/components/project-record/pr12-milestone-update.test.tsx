@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import type * as ReactModule from 'react';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type { MilestoneDetail, Project } from '@tatva/contracts';
 import { MILESTONE_CONFIRM_WORDING_VERSION, milestoneConfirmWording } from '@tatva/core';
 import type * as ApiModule from '@/lib/api';
@@ -21,6 +22,8 @@ jest.mock('@/lib/api', () => {
   return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
 });
 jest.mock('expo-router', () => ({
+  useFocusEffect: (cb: () => void | (() => void)) =>
+    jest.requireActual<typeof ReactModule>('react').useEffect(cb, [cb]),
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
 const mockPick = jest.fn<Promise<unknown>, unknown[]>();
@@ -131,6 +134,31 @@ describe('PR-04a milestone (homeowner)', () => {
     // W4.01: the homeowner may now raise an issue on a submitted milestone.
     expect(screen.getByTestId('milestone-raise-issue')).toBeTruthy();
     expect(screen.queryByTestId('milestone-update')).toBeNull();
+  });
+
+  it('shows what the other person did within 5 seconds, and does not redraw for a new photo path', async () => {
+    jest.useFakeTimers();
+    try {
+      wrap(<MilestoneDetailScreen id={PID} mid={M1} />, 360);
+      await act(() => jest.advanceTimersByTimeAsync(0));
+      const whole = () => mockRequest.mock.calls.filter(([path]) => path === `/projects/${PID}`);
+      expect(whole()).toHaveLength(1);
+      m = {
+        ...m,
+        evidence: m.evidence.map((e) => ({
+          ...e,
+          thumb_path: e.thumb_path && '/files/x/thumb?sig=2',
+          display_path: e.display_path && '/files/x/display?sig=2',
+        })),
+      };
+      await act(() => jest.advanceTimersByTimeAsync(5_000));
+      expect(whole()).toHaveLength(1);
+      m = { ...m, status: 'confirmed', confirmed_at: LATER };
+      await act(() => jest.advanceTimersByTimeAsync(5_000));
+      expect(screen.queryByText('Waiting for you to confirm')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('opens the confirm sheet at once when the Milestones card asked for it (095)', async () => {

@@ -94,6 +94,9 @@ export function JobBreadcrumb({
   );
 }
 
+/** INT-06 AC-4: what the other person does shows within 5 seconds while the page is open. */
+const STAGE_POLL_MS = 4_000;
+
 export function JobDecisions({
   projectId,
   jobId,
@@ -169,6 +172,29 @@ export function JobDecisions({
       live = false;
     };
   }, [fetchJob]);
+
+  // Only the milestones are read again; the whole job is read when one of them moved. A decision
+  // that is open is left alone, and a failed read changes nothing.
+  const shown = state.kind === 'ready' && !state.milestonesFailed ? state.milestones : null;
+  const deciding = sheet !== null || busy;
+  useEffect(() => {
+    if (!shown || deciding) return;
+    let live = true;
+    const read = async () => {
+      if (window.document.visibilityState !== 'visible') return;
+      const r = await memberFetch(`${base}/milestones`, MilestoneList);
+      if (!live || !r.ok || JSON.stringify(r.data.data) === JSON.stringify(shown)) return;
+      const next = await fetchJob();
+      if (!live || next?.kind !== 'ready') return;
+      setState(next);
+      setRefresh((n) => n + 1);
+    };
+    const timer = window.setInterval(() => void read(), STAGE_POLL_MS);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [shown, deciding, base, fetchJob]);
 
   const close = () => {
     setSheet(null);

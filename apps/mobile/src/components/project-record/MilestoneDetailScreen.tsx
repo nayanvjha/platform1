@@ -19,11 +19,19 @@ import {
   recordProblemOf,
   type RecordProblem,
 } from '@/lib/project-record';
+import { useQuietRefresh } from '@/lib/use-quiet-refresh';
 import { color, radius, size, space } from '@/theme';
 import { AddSnagSheet } from './AddSnagSheet';
 import { issueApi } from './issue-api';
 import { ISSUE } from './issue-copy';
-import { milestoneApi, milestoneProblem, photoSource, statusText } from './milestone-api';
+import {
+  milestoneApi,
+  milestoneProblem,
+  photoSource,
+  sameStages,
+  STAGE_REFRESH_MS,
+  statusText,
+} from './milestone-api';
 import { MILESTONE } from './milestone-copy';
 import { MilestonePill } from './MilestoneParts';
 import { readOnlyOf } from './MilestonesScreen';
@@ -110,6 +118,22 @@ export function MilestoneDetailScreen({
     };
   }, [id, mid, attempt, act]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  // A quiet read that left before the person's own change is older than what the page now shows.
+  const turn = useRef(0);
+  useQuietRefresh(
+    load.kind === 'ready' && !offline,
+    () => {
+      if (load.kind !== 'ready') return;
+      const at = turn.current;
+      milestoneApi.get(id, mid).then(
+        (next) => {
+          if (at === turn.current && !sameStages(load.milestone, next)) reload();
+        },
+        () => undefined,
+      );
+    },
+    STAGE_REFRESH_MS,
+  );
 
   const back = () =>
     router.canGoBack() ? router.back() : router.replace(jobHref(id, ['milestones']));
@@ -150,6 +174,7 @@ export function MilestoneDetailScreen({
   const project = p;
 
   const outcome = (next: MilestoneDetail | null, message?: string, again?: boolean) => {
+    turn.current += 1;
     setNotice(message ?? null);
     if (next) setLoad({ kind: 'ready', project, milestone: next });
     if (again) reload();
