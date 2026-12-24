@@ -36,7 +36,7 @@ const list = jest.spyOn(moodboardsApi, 'list');
 
 it('offline: leaves the notice to the bar, and says why a new one cannot be started', async () => {
   mockOffline = true;
-  render(<MoodboardListScreen />);
+  render(<MoodboardListScreen projectId={null} />);
   expect(await screen.findByText(MOODBOARD.offlineCreate)).toBeTruthy();
   expect(await screen.findByText(MOODBOARD.emptyTitle)).toBeTruthy();
   expect(screen.queryByText(MOODBOARD.keptCopy)).toBeNull();
@@ -45,7 +45,7 @@ it('offline: leaves the notice to the bar, and says why a new one cannot be star
 
 it('online, when the list fails to load: says it is from the last visit', async () => {
   mockOffline = false;
-  list.mockRejectedValue(new ApiError('INTERNAL', 500, 'req-1'));
-  render(<MoodboardListScreen />);
+  list.mockRejectedValue(new ApiError('UNEXPECTED_RESPONSE', 500, 'req-1'));
+  render(<MoodboardListScreen projectId={null} />);
   expect(await screen.findByText(MOODBOARD.keptCopy)).toBeTruthy();
 });
