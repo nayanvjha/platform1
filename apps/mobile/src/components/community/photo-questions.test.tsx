@@ -7,6 +7,8 @@ import { resetDiscoveryCache } from '@/lib/discovery';
 import { planTap } from '@/lib/push';
 import { baseMe, proMe, show as renderUi } from '@/lib/testing/fixtures';
 import { ProjectScreen } from '../discovery/ProjectScreen';
+import { PROJECT } from '../discovery/copy';
+import { ASK_PHOTO } from '../ImageViewer';
 import { ProQuestionsEntry } from './ProQuestionsEntry';
 import { ProQuestionsScreen } from './ProQuestionsScreen';
 import { forPro, id, image, mine, page, PRO } from './pt09-fixtures';
@@ -396,5 +398,23 @@ describe('a tapped notice opens its list', () => {
     mock.on = [FOLLOWS];
     for (const code of ['NTF-25', 'NTF-29', 'NTF-44'])
       expect(tap(code, 'professional').at(-1)).toBe('/notifications');
+  });
+});
+
+describe('INT-03 AC-7: the portfolio photo', () => {
+  const openViewer = async (on: string[]) => {
+    mock.on = on;
+    await openStory();
+    await press(PROJECT.photoAlt(1, 2, 'Home 1'));
+    expect(screen.getByRole('button', { name: 'Next photo' })).toBeTruthy();
+  };
+
+  it('has no way to ask with the look switch off', async () => {
+    await openViewer([]);
+    expect(screen.queryByRole('button', { name: ASK_PHOTO })).toBeNull();
+  });
+  it('has it with the switch on', async () => {
+    await openViewer(['mvx_look_search']);
+    expect(screen.getByRole('button', { name: ASK_PHOTO })).toBeTruthy();
   });
 });

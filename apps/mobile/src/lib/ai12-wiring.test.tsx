@@ -206,3 +206,38 @@ describe('AI-12 Save and share wiring', () => {
     expect(screen.queryByTestId('ws-save-share-open')).toBeNull();
   });
 });
+
+describe('INT-03 AC-7: the Tatva AI concept', () => {
+  const concept = () => {
+    const v = wsVersion(1);
+    return wsProject({
+      runs: [{ ...done(), concepts: [wsConcept(1, true, { version_id: v.id })] }],
+      versions: [v],
+    });
+  };
+  const more = async (flags: Flags) => {
+    serve({ flags, project: concept() });
+    await open();
+    await press(screen.getByTestId('ws-more'));
+  };
+
+  it('offers no professionals search with the look switch off', async () => {
+    await more(OFF);
+    expect(screen.queryByTestId('ws-find-pros')).toBeNull();
+  });
+  it('nor does Save and share', async () => {
+    await more(ON);
+    await press(screen.getByTestId('ws-save-share-open'));
+    expect(screen.getByTestId('ws-saveshare-sheet')).toBeTruthy();
+    expect(screen.queryByTestId('ws-saveshare-ask')).toBeNull();
+  });
+  it('both are there with it on', async () => {
+    await more({ ...OFF, mvx_look_search: 'on' });
+    expect(screen.getByTestId('ws-find-pros')).toBeTruthy();
+    screen.unmount();
+    resetFeatures();
+    await more({ ...ON, mvx_look_search: 'on' });
+    await press(screen.getByTestId('ws-save-share-open'));
+    expect(screen.getByTestId('ws-saveshare-ask')).toBeTruthy();
+  });
+});
