@@ -221,11 +221,14 @@ export function StudioDesignScreen({ id }: { id: string }) {
 
   // The picture tapped in the feed fills its place while the design is read (PT-03 AC-4).
   const peek = ideaPeek(id);
+  // The same shape the photo will have, so nothing moves when it arrives.
+  const placeWidth = width - size.gutter * 2;
+  const placeAspect = clampAspect(peek?.width ?? 4, peek?.height ?? 3);
   if (load.kind === 'loading') {
     return (
       <PushedScreen title={STUDIO.title}>
         <View
-          style={[styles.photo, { width: width - size.gutter * 2, height: width * 0.75 }]}
+          style={[styles.photo, { width: placeWidth, height: placeWidth / placeAspect }]}
           testID="studio-design-loading"
           accessible
           accessibilityLabel="Loading"
