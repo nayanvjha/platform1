@@ -136,6 +136,7 @@ export function coverImageSrc(projectId: string, variant: 'thumb' | 'display'): 
 export function assetHref(a: ProjectAsset): string | null {
   if (!a.available || !a.ref_id) return null;
   if (a.kind === 'plan_version') return `/studio/plan?plan=${a.ref_id}`;
+  if (a.kind === 'canvas_document') return `/canvas/${encodeURIComponent(a.ref_id)}`;
   return null;
 }
 

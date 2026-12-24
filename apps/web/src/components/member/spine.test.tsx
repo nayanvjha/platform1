@@ -139,6 +139,9 @@ describe('helpers', () => {
     expect(lib.assetHref(asset({ kind: 'plan_version' }))).toBe(
       '/studio/plan?plan=00000000-0000-4000-8000-0000000000d1',
     );
+    const canvas = asset({ kind: 'canvas_document' });
+    expect(lib.assetHref(canvas)).toBe(`/canvas/${canvas.ref_id}`);
+    expect(lib.assetHref({ ...canvas, available: false })).toBeNull();
     expect(lib.assetHref(asset())).toBeNull();
     expect(lib.assetMeta(asset({ made_with_ai: true, credit: null }))).toEqual([
       'From Collections',

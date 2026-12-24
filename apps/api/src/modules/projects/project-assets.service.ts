@@ -134,6 +134,7 @@ const SELECT_ASSETS = sql`
            WHEN 'redesign_version' THEN rv.id IS NOT NULL AND dp.deleted_at IS NULL
            WHEN 'ai_output' THEN o.id IS NOT NULL AND o.file_id IS NOT NULL
            WHEN 'plan_version' THEN p.id IS NOT NULL AND p.deleted_at IS NULL
+           WHEN 'canvas_document' THEN cd.id IS NOT NULL AND cd.deleted_at IS NULL
            WHEN 'board' THEN b.id IS NOT NULL AND b.deleted_at IS NULL
            WHEN 'product' THEN cp.id IS NOT NULL AND cp.status = 'active'
            WHEN 'design_version' THEN sdp.id IS NOT NULL AND sdp.deleted_at IS NULL
@@ -150,6 +151,7 @@ const SELECT_ASSETS = sql`
     LEFT JOIN design_projects dp ON dp.id = rv.project_id
     LEFT JOIN ai_run_outputs o ON o.id = a.ai_run_output_id
     LEFT JOIN home_plans p ON p.id = a.plan_id
+    LEFT JOIN canvas_documents cd ON cd.id = a.canvas_document_id
     LEFT JOIN boards b ON b.id = a.board_id
     LEFT JOIN catalogue_products cp ON cp.id = a.catalogue_product_id
     LEFT JOIN design_projects sdp ON sdp.id = a.design_project_id`;
