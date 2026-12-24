@@ -281,4 +281,41 @@ describe('HZ-03 professional claims', () => {
       await worker.end();
     }
   });
+
+  it('a changed value loses its check for all five kinds, and all 12 decisions keep who and why (AC-2, AC-4)', async () => {
+    const since = (await h.db.sql<{ at: string }[]>`SELECT now()::text AS at`)[0]!.at;
+    const kinds: [string, string, string][] = [
+      ['coa', 'CA/2021/11111', 'CA/2021/22222'],
+      ['gstin', '29AAPFU0939F1ZR', '27AAPFU0939F1ZV'],
+      ['qualification', 'TEST Degree one', 'TEST Degree two'],
+      ['experience_years', '7', '8'],
+      ['award', 'TEST Award one', 'TEST Award two'],
+    ];
+    const byValue = async (kind: string, value: string) =>
+      ProfessionalClaimList.parse((await mine().expect(200)).body).claims.find(
+        (c) => c.kind === kind && c.value === value,
+      )!;
+    let decisions = 0;
+    const settle = async (id: string, body: object) => {
+      await decide(id, body).expect(200);
+      decisions += 1;
+    };
+    for (const [i, [kind, first, second]] of kinds.entries()) {
+      await put({ kind, value: first, submit: true }).expect(200);
+      const { id } = await byValue(kind, first);
+      await settle(id, { decision: 'verified', value_seen: first });
+      await put({ kind, id, value: second, submit: true }).expect(200);
+      const changed = await byValue(kind, second);
+      expect(changed).toMatchObject({ id, state: 'submitted', decided_on: null });
+      const reason_code = 'evidence_missing';
+      await settle(id, { decision: 'rejected', reason_code, value_seen: second });
+      if (i < 2) await settle(id, { decision: 'verified', value_seen: second });
+    }
+    expect(decisions).toBe(12);
+    const events = await h.db.sql<{ reason_code: string | null; staff: string | null }[]>`
+      SELECT reason_code, staff_id::text AS staff FROM verification_events
+       WHERE case_id = ${caseId} AND reason_code LIKE 'claim\\_%' AND created_at >= ${since}`;
+    expect(events).toHaveLength(12);
+    expect(events.every((e) => e.staff && e.reason_code)).toBe(true);
+  });
 });

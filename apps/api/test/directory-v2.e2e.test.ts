@@ -135,6 +135,49 @@ describe('HZ-06 directory v2', () => {
     for (const c of body.data) expect(c.why.length).toBeGreaterThan(0);
   });
 
+  it.each([
+    [{ budget_band: '5_to_15l' }, ['Budget: 5 to 15 lakh rupees']],
+    [{ languages: ['hi'] }, ['Speaks: Hindi']],
+    [{ pincode: '560034' }, ['Serves pincode 560034']],
+    [{ responds_within: 24 }, ['Replies within 24 hours, measured over 10 or more enquiries']],
+    [
+      { budget_band: '5_to_15l', languages: ['hi'] },
+      ['Budget: 5 to 15 lakh rupees', 'Speaks: Hindi'],
+    ],
+  ])('says exactly the filters in use, and every card says why: %j', async (filter, lines) => {
+    await setting('features.mvx_directory_v2', { enabled: true });
+    const list = DirectoryList.parse(
+      (await dir({ category: 'carpenters', limit: 50, ...filter }).expect(200)).body,
+    );
+    expect(list.meta!.filter_lines).toEqual([
+      'Trade: Carpenter',
+      ...lines,
+      'Filters only narrow the list; they never change the order.',
+    ]);
+    expect(list.data.length).toBeGreaterThan(0);
+    for (const c of list.data) {
+      expect(c.why.length).toBeGreaterThan(0);
+      expect(c.why.length).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('never lists a professional who is not verified, in any other state (AC-3)', async () => {
+    await setting('features.mvx_directory_v2', { enabled: true });
+    const states = await h.db.sql<{ s: string }[]>`
+      SELECT unnest(enum_range(NULL::verification_status))::text AS s`;
+    const shown: string[] = [];
+    for (const { s } of states) {
+      await h.db.sql`UPDATE professionals SET verification_status = ${s}::verification_status,
+                            verified_at = ${s === 'verified' ? new Date().toISOString() : null}
+                      WHERE id = ${pros.b.id}`;
+      const found = slugs((await dir({ category: 'carpenters', limit: 50 }).expect(200)).body);
+      if (found.includes(pros.b.slug)) shown.push(s);
+    }
+    await h.db.sql`UPDATE professionals SET verification_status = 'verified', verified_at = now()
+                    WHERE id = ${pros.b.id}`;
+    expect(shown).toEqual(['verified']);
+  });
+
   it('HZ-10: the reply filter, figure and reason follow `mvx_pro_pipeline`', async () => {
     await setting('features.mvx_directory_v2', { enabled: true });
     await h.db.sql`INSERT INTO professional_metrics
