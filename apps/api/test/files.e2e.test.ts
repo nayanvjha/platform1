@@ -1,4 +1,4 @@
-import { ErrorEnvelope, FileStatus, ProfessionalUpdateResult } from '@tatva/contracts';
+import { ErrorEnvelope, FilePurpose, FileStatus, ProfessionalUpdateResult } from '@tatva/contracts';
 import { keys, MEDIA_QUEUE, type Storage } from '@tatva/storage';
 import { Queue } from 'bullmq';
 import request from 'supertest';
@@ -379,5 +379,59 @@ describe('ai_input upload gate (ARD 03C, debt 11)', () => {
       moodboard: false,
     });
     await createFile(ho.token, photo).expect(201);
+  });
+});
+
+describe('private documents and photos (QA-08 AC-2)', () => {
+  // Every purpose but the three that are public once published (cover, portfolio, library_asset).
+  const PURPOSES = FilePurpose.options.filter(
+    (p) => !['cover', 'portfolio', 'library_asset'].includes(p),
+  );
+
+  it('reads 404 to another member and to a signed-out caller, 3 of 3 attempts each', async () => {
+    const owner = await member('TEST Owner');
+    const other = await member('TEST Other', 'homeowner');
+    const seen: string[] = [];
+    let denied = 0;
+    for (const purpose of PURPOSES) {
+      // Many refused reads from one address would meet the rate limit, which proves nothing.
+      const limits = await h.valkey.keys('rl:*');
+      if (limits.length) await h.valkey.del(...limits);
+      // A data export is refused to everyone before anything about it is looked up (step-up).
+      const refusal = purpose === 'data_export' ? 403 : 404;
+      const [file] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status,
+                           moderation_status, exif_stripped, upload_completed_at, source_kind)
+        VALUES (${owner.userId}, ${purpose}, ${`test/${purpose}`}, 'image/jpeg', ${JPEG.length},
+                'clean', 'approved', true, now(),
+                ${purpose === 'ai_output' ? 'ai_output' : 'user_upload'})
+        RETURNING id`;
+      const display = keys.variant(file!.id, 'display');
+      await storage.write(display, JPEG, 'image/jpeg');
+      await h.db.sql`UPDATE files SET variants = ${JSON.stringify({ display })}::jsonb
+                      WHERE id = ${file!.id}`;
+      const url = `/api/v1/files/${file!.id}`;
+      for (const path of [url, `${url}/link`, `${url}/link?variant=original`, `${url}/status`]) {
+        for (let i = 0; i < 3; i++) {
+          const stranger = await request(server()).get(path).set(bearer(other.token));
+          if (![404, refusal].includes(stranger.status))
+            seen.push(`${purpose} ${path} other ${stranger.status}`);
+          const guest = await request(server()).get(path);
+          if (![401, 404, refusal].includes(guest.status))
+            seen.push(`${purpose} ${path} signed out ${guest.status}`);
+          denied += 2;
+        }
+      }
+    }
+    expect(seen).toEqual([]);
+    expect(denied).toBe(PURPOSES.length * 4 * 3 * 2);
+    // The rows are real: the owner is served their own room photo, so the refusals above are about
+    // who is asking.
+    const [mine] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM files WHERE owner_user_id = ${owner.userId} AND purpose = 'site_photo'`;
+    await request(server())
+      .get(`/api/v1/files/${mine!.id}/link`)
+      .set(bearer(owner.token))
+      .expect(200);
   });
 });

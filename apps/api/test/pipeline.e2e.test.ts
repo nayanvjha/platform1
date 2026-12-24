@@ -153,6 +153,10 @@ describe('pipeline', () => {
     expect(m.requests_received_30d).toBeGreaterThanOrEqual(2);
     expect(m.jobs_won_90d).toBe(1);
     expect(m.note).toMatch(/replying sooner/);
+    // QA-08: the figures are the caller's own; a homeowner has none to read.
+    expect((await get(ho.token, '/metrics')).status).toBeGreaterThanOrEqual(400);
+    const theirs = ProMetrics.parse((await get(other.token, '/metrics').expect(200)).body);
+    expect(theirs.jobs_won_90d).toBe(0);
   });
 });
 
