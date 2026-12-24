@@ -92,7 +92,8 @@ export function Button({
   const textColor = disabled ? color.textDisabled : fill.text;
   const labelStyle =
     sz === 'lg'
-      ? { ...typography.label, fontSize: typography.bodyLg.fontSize }
+      ? // The label's own 20 px line cuts the tails of g and p at this size, more so with large text.
+        { ...typography.label, fontSize: typography.bodyLg.fontSize, lineHeight: space[24] }
       : sz === 'sm'
         ? { ...typography.label, fontSize: typography.small.fontSize }
         : typography.label;

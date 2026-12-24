@@ -1,7 +1,7 @@
 import { Icon, type IconName, type IconSize } from '@tatva/icons/native';
 import type { Ref } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { color, elevation, radius, size } from '@/theme';
+import { color, elevation, radius, size, space } from '@/theme';
 import { Badge } from './Display';
 
 export type IconButtonVariant = 'plain' | 'on-image' | 'filled' | 'outline';
@@ -59,6 +59,8 @@ export function IconButton({
       accessibilityState={{ disabled: disabled || loading, busy: loading, selected }}
       disabled={disabled || loading}
       onPress={onPress}
+      // Drawn at 44; touches are taken over 48 unless the place asked for its own size.
+      hitSlop={touch ? undefined : space[2]}
       style={({ pressed }) => [
         styles.base,
         touch ? { width: touch, height: touch } : null,

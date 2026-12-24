@@ -483,6 +483,8 @@ export function FilterChip({
       {...(disabled ? { disabled } : {})}
       accessibilityLabel={label}
       onPress={onPress}
+      // Drawn at 44; the gap between chips leaves room for a 48 touch area.
+      hitSlop={space[2]}
       style={({ pressed }) => [
         styles.chip,
         selected && styles.chipOn,

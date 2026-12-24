@@ -16,8 +16,8 @@ export interface PaletteColour {
 const MAX_COLOURS = 8;
 const MIN_COLOURS = 3;
 const SWATCH = space[32];
-/** A swatch is 32 square; the hit area is lifted to the 44 target without moving the layout. */
-const SLOP = (size.target - SWATCH) / 2;
+/** A swatch is 32 square; the gap between two gives each its own 48 touch area. */
+const SLOP = space[8];
 
 /**
  * PaletteStrip (prompt 61 B-02): up to 8 approximate colours taken from the photos and swatches
@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   flush: { paddingHorizontal: 0 },
   head: { flexDirection: 'row', alignItems: 'center', minHeight: size.target },
   flex: { flex: 1 },
-  row: { flexDirection: 'row', gap: space[4], flexWrap: 'wrap' },
+  row: { flexDirection: 'row', gap: SLOP * 2, flexWrap: 'wrap' },
   swatch: {
     width: SWATCH,
     height: SWATCH,

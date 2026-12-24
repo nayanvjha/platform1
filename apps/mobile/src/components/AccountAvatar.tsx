@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useContext, type ReactNode } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { useAuth } from '@/lib/auth';
-import { size } from '@/theme';
+import { size, space } from '@/theme';
 import type { AppBarAction, AppBarProps } from './AppBar';
 import { Avatar } from './Display';
 import { RootBarContext } from './nav/RootBarContext';
@@ -27,6 +27,7 @@ export function AccountButton({ name }: { name: string }) {
       accessibilityRole="button"
       accessibilityLabel="Account"
       onPress={() => router.push('/account')}
+      hitSlop={space[2]}
       style={({ pressed }) => [styles.target, pressed && styles.pressed]}
     >
       <Avatar name={name} size="sm" />
