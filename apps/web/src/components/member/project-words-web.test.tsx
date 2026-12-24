@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { PROJECT_WORDS } from '@tatva/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { JOB_OVERSIGHT_HREF, navFor } from '@/components/admin/nav';
 import {
@@ -89,4 +92,88 @@ describe('UX-07: the refused acceptance line', () => {
     expect(ESTIMATE_COPY.notVerified('Ankit')).toContain("isn't taking new projects right now");
     expect(ESTIMATE_COPY.notVerified('Ankit', true)).toContain("isn't taking new jobs right now");
   });
+});
+
+/** Every screen a Job is shown or worked on in, on the member web. */
+const JOB_SCREENS = [
+  ...[
+    'JobDecisions',
+    'JobEstimate',
+    'JobHub',
+    'ProQuotes',
+    'PublicQuote',
+    'QuoteBuilder',
+    'QuoteCompare',
+    'QuoteSetup',
+    'QuoteView',
+  ].map((n) => `components/member/${n}.tsx`),
+  'app/site/(member)/projects/[id]/jobs/[jobId]/page.tsx',
+  'app/site/(member)/pro/quotes/page.tsx',
+  'app/site/(member)/pro/quotes/[jobId]/page.tsx',
+];
+
+/** The word sets those screens read. */
+const JOB_WORDS = [
+  'lib/job-decisions.ts',
+  '../../../packages/contracts/src/quote-words.ts',
+  '../../../packages/contracts/src/quote-draft.ts',
+];
+
+/** The words written in a screen's source: text, labels and template parts (not import paths). */
+function written(file: string): string[] {
+  const path = join(__dirname, '../..', file);
+  const source = ts.createSourceFile(
+    path,
+    readFileSync(path, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  const out: string[] = [];
+  const walk = (node: ts.Node) => {
+    if (ts.isImportDeclaration(node)) return;
+    if (ts.isStringLiteralLike(node) || ts.isJsxText(node) || ts.isTemplateLiteralToken(node)) {
+      const text = node.text.replace(/\s+/g, ' ').trim();
+      if (/[A-Za-z] [A-Za-z]|^[A-Z]/.test(text)) out.push(text);
+    }
+    ts.forEachChild(node, walk);
+  };
+  walk(source);
+  return out;
+}
+
+it('UX-07 AC-1: no web job screen calls a Job a project', () => {
+  const all = [...JOB_SCREENS, ...JOB_WORDS].flatMap(written);
+  expect(all.length).toBeGreaterThanOrEqual(40);
+  // Read and judged one by one (24 Dec 2026): each names the home Project the job sits in, or a
+  // kind of work on the rate card. None is another name for the Job. A new one fails here.
+  const allowed = new Set([
+    'A second quote for this project is needed before you can compare.',
+    'Add a project type',
+    'Back to the project',
+    'Choose a project',
+    'Choose two or three quotes for this project.',
+    'Create the project',
+    "Everyone on the project will see this job and its professional's name.",
+    'Everyone on this project can read it. Leave out phone numbers.',
+    'Loading your projects',
+    'Nothing here yet. Add your brief, and what this project knows shows here.',
+    'Project Brain',
+    'Project name',
+    'Project type',
+    'Put the job on this project',
+    'Putting the job on the project',
+    'Start a project for this job',
+    'The Project Brain could not be loaded. Try again.',
+    'The job cannot be moved to another project later.',
+    'The job could not be put on the project. Try again.',
+    'The project could not be created. Try again.',
+    'The visit note and family stay on the project, so the job needs one.',
+    'This shares nothing from the project with your professional. What you shared in the chat stays shared.',
+    'To do. Choose a project first',
+    'Where this project is',
+    'Which project is this job on?',
+    'You have no projects yet.',
+  ]);
+  expect(all.filter((s) => /\bprojects?\b/i.test(s) && !allowed.has(s))).toEqual([]);
 });
