@@ -1,5 +1,5 @@
 import type * as ReactModule from 'react';
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type { Project, ProjectIssue, RaiseIssueBody } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
@@ -428,5 +428,21 @@ describe('PR-01 entry points', () => {
     wrap(<ProjectHomeScreen id={PID} />);
     await flush();
     expect(screen.queryByTestId('needs-snag')).toBeNull();
+  });
+});
+
+describe('an open page follows what the other person does', () => {
+  it('shows a snag added meanwhile', async () => {
+    jest.useFakeTimers();
+    try {
+      wrap(<IssuesScreen id={PID} />, 360);
+      await act(() => jest.advanceTimersByTimeAsync(0));
+      expect(screen.queryByText('Tap drips')).toBeNull();
+      byFilter.open = [...byFilter.open!, issue({ id: PID, title: 'Tap drips' })];
+      await act(() => jest.advanceTimersByTimeAsync(21_000));
+      expect(screen.getByText('Tap drips')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

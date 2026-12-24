@@ -49,7 +49,7 @@ import {
   uploadPicks,
   type PhotoPick,
 } from './IssueParts';
-import { photoSource, todayIst } from './milestone-api';
+import { photoSource, todayIst, useKeepCurrent } from './milestone-api';
 import { DateField } from './MilestoneParts';
 import { counterpartOf } from './ProjectHomeScreen';
 import { jobHref } from '@/lib/project-routes';
@@ -99,6 +99,11 @@ export function IssueDetailScreen({ id, issueId }: { id: string; issueId: string
     };
   }, [id, issueId, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  useKeepCurrent(
+    load.kind === 'ready' && !offline && !busy && !sheet ? load.issue : null,
+    () => issueApi.get(id, issueId),
+    reload,
+  );
 
   const back = () => (router.canGoBack() ? router.back() : router.replace(jobHref(id, ['issues'])));
 

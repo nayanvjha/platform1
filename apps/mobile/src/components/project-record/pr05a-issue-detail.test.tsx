@@ -1,5 +1,5 @@
 import type * as ReactModule from 'react';
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type { IssueDetail, MilestoneDetail, Project } from '@tatva/contracts';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
@@ -353,5 +353,32 @@ describe('PR-04a raise an issue on a milestone', () => {
     expect(screen.getByText(ISSUE.milestoneOpenIssue)).toBeTruthy();
     expect(screen.queryByTestId('milestone-confirm')).toBeNull();
     expect(screen.queryByTestId('milestone-raise-issue')).toBeNull();
+  });
+});
+
+describe('an open page follows what the other person does', () => {
+  it('reads a reopened snag again by itself, and not while a sheet is open', async () => {
+    jest.useFakeTimers();
+    try {
+      wrap(<IssueDetailScreen id={PID} issueId={I1} />, 360);
+      await act(() => jest.advanceTimersByTimeAsync(0));
+      const whole = () => mockRequest.mock.calls.filter(([path]) => path === `/projects/${PID}`);
+      i = { ...i, photos: i.photos.map((x) => ({ ...x, thumb_path: '/files/x/thumb?sig=2' })) };
+      await act(() => jest.advanceTimersByTimeAsync(21_000));
+      expect(whole()).toHaveLength(1);
+      i = { ...i, status: 'reopened' };
+      await act(() => jest.advanceTimersByTimeAsync(21_000));
+      expect(whole()).toHaveLength(2);
+      expect(screen.getByText('Reopened')).toBeTruthy();
+      i = { ...i, status: 'in_progress' };
+      await act(() => jest.advanceTimersByTimeAsync(21_000));
+      expect(whole()).toHaveLength(3);
+      fireEvent.press(screen.getByTestId('issue-fix'));
+      i = { ...i, status: 'accepted' };
+      await act(() => jest.advanceTimersByTimeAsync(21_000));
+      expect(whole()).toHaveLength(3);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
