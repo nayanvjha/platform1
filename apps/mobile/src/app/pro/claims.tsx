@@ -6,6 +6,7 @@ import { Button } from '@/components/Button';
 import { StatusPill } from '@/components/Display';
 import { BottomSheet, useToast } from '@/components/Overlays';
 import { Bone, Bones } from '@/components/pro/parts';
+import { professionalOnly } from '@/components/pro/professionalOnly';
 import { ProScreen } from '@/components/pro/ProScreen';
 import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -43,7 +44,7 @@ const ICON = {
  * Behind `mvx_pro_claims`.
  */
 // TODO(UX-03): replace the local states with the shared states kit once it lands.
-export default function ClaimsScreen() {
+function ClaimsScreen() {
   const on = claimsOn(useFeatures());
   const offline = useOffline();
   const toast = useToast();
@@ -349,3 +350,5 @@ const styles = StyleSheet.create({
   sheet: { gap: space[12] },
   sheetActions: { gap: space[8] },
 });
+
+export default professionalOnly('Your claims', claimsOn, ClaimsScreen);

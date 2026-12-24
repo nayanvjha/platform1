@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Bone, Bones } from '@/components/pro/parts';
+import { professionalOnly } from '@/components/pro/professionalOnly';
 import { ProScreen } from '@/components/pro/ProScreen';
 import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -28,7 +29,7 @@ import { color, radius, size, space } from '@/theme';
  * it is off, which this screen shows as not available.
  */
 // TODO(UX-03): replace the local states with the shared states kit once it lands.
-export default function ProfileChecklist() {
+function ProfileChecklist() {
   const on = completenessOn(useFeatures());
   const offline = useOffline();
   const [data, setData] = useState<ProfileCompleteness | null>(null);
@@ -181,3 +182,5 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: color.surfaceSelected },
   flex: { flex: 1 },
 });
+
+export default professionalOnly('Profile checklist', completenessOn, ProfileChecklist);

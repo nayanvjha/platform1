@@ -39,6 +39,12 @@ jest.mock('@/lib/upload', () => ({
   failureMessage: () => 'The upload stopped. Check your connection and try again.',
 }));
 let mockOn = true;
+jest.mock('@/lib/auth', () => ({
+  useAuth: () => ({
+    state: { kind: 'signed_in', me: { active_role: 'professional' } },
+    setMe: jest.fn(),
+  }),
+}));
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
   featureOn: (_f: unknown, id: string) => mockOn && id === 'mvx_pro_claims',
