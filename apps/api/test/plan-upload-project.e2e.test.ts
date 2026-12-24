@@ -6,6 +6,7 @@ import {
   PlanVersionList,
 } from '@tatva/contracts';
 import { applyPlanCommand, createBlankPlan } from '@tatva/design';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
@@ -125,6 +126,31 @@ describe('PS-06 upload a plan into a home project', () => {
     expect(mine.status).toBe(201);
     const read = await request(server()).get(`/api/v1/plans/${mine.body.id}`).set(bearer(stranger));
     expect([403, 404]).toContain(read.status);
+  });
+
+  it('a non-member cannot read the plan or the original file, 2 of 2 (AC-4)', async () => {
+    await flags(true);
+    const pid = await project(owner, 'TEST Flat 4G');
+    const made = await create(owner, { scene: uploaded(), project_id: pid, source: 'upload' });
+    expect(made.status).toBe(201);
+    const [me] = await h.db.sql<{ id: string }[]>`
+      SELECT owner_user_id AS id FROM home_projects WHERE id = ${pid}`;
+    const fileId = randomUUID();
+    await h.db.sql`
+      INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, scan_status,
+                         moderation_status, exif_stripped, upload_completed_at, variants)
+      VALUES (${fileId}, ${me!.id}, 'plan_input', ${`files/${fileId}/d.jpg`}, 'image/jpeg', 10,
+              'clean', 'not_applicable', true, now(),
+              ${JSON.stringify({ display: `files/${fileId}/d.jpg`, thumb: `files/${fileId}/d.jpg` })}::jsonb)`;
+    const get = (token: string, path: string) =>
+      request(server()).get(`/api/v1${path}`).set(bearer(token));
+    // The owner can read both, so the refusals below are about who is asking.
+    await get(owner, `/plans/${made.body.id}`).expect(200);
+    await get(owner, `/files/${fileId}/link?variant=display`).expect(200);
+    // 404, not 403: a stranger is not told that the thing exists.
+    await get(stranger, `/plans/${made.body.id}`).expect(404);
+    await get(stranger, `/files/${fileId}`).expect(404);
+    await get(stranger, `/files/${fileId}/link?variant=display`).expect(404);
   });
 
   it('labels a plan only when asked, and says when its sizes are not measured (PS-05)', async () => {
