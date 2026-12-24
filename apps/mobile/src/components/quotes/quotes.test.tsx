@@ -327,15 +327,15 @@ const compared = JobQuoteCompare.parse({
     tax: m(0),
     total: m(200_000 - i * 41_000),
     fee_options: [],
-    difference: i === 0 ? null : `Rs ${i === 1 ? '41,000' : '82,000'} lower`,
+    difference: i === 0 ? null : `₹${i === 1 ? '41,000' : '82,000'} lower`,
   })),
-  rooms: [{ room: 'Kitchen', totals: [m(9), null, m(8)], differences: [null, null, 'Rs 1 lower'] }],
+  rooms: [{ room: 'Kitchen', totals: [m(9), null, m(8)], differences: [null, null, '₹1 lower'] }],
 });
 
 describe('comparing (INT-05 FR-7)', () => {
   it('writes each difference in words and never says which is best', () => {
     wrap(<CompareTable data={compared} />);
-    expect(screen.getByLabelText('Total, ₹1,59,000, Rs 41,000 lower')).toBeTruthy();
+    expect(screen.getByLabelText('Total, ₹1,59,000, ₹41,000 lower')).toBeTruthy();
     expect(screen.getByLabelText('Bina Studio, Not in this quote')).toBeTruthy();
     expect(screen.queryByText(/best|recommend/i)).toBeNull();
   });

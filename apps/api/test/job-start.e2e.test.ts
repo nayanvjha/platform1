@@ -589,8 +589,8 @@ describe('comparing, declining and the professional’s list (INT-05)', () => {
       .get(`/home-projects/${homeId}/quotes/compare?job_ids=${one},${two}`)
       .expect(200);
     const seen = JobQuoteCompare.parse(res.body);
-    expect(seen.jobs.map((j) => j.difference)).toEqual([null, 'Rs 41,000 lower']);
-    expect(seen.rooms[0]!.differences).toEqual([null, 'Rs 41,000 lower']);
+    expect(seen.jobs.map((j) => j.difference)).toEqual([null, '₹41,000 lower']);
+    expect(seen.rooms[0]!.differences).toEqual([null, '₹41,000 lower']);
     expect(JSON.stringify(res.body)).not.toMatch(/best|recommend/i);
 
     const declined = await as(owner.token)

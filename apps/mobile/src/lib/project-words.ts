@@ -29,8 +29,16 @@ export function useJobProject(jobId: string, enabled: boolean): string | null {
 }
 
 const COPY = {
-  en: { unlinked: 'Not linked to a project', open: (n: string) => `Open project ${n}` },
-  hi: { unlinked: 'किसी प्रोजेक्ट से नहीं जुड़ा', open: (n: string) => `प्रोजेक्ट ${n} खोलें` },
+  en: {
+    unlinked: 'Not linked to a project',
+    link: 'Link to a project',
+    open: (n: string) => `Open project ${n}`,
+  },
+  hi: {
+    unlinked: 'किसी प्रोजेक्ट से नहीं जुड़ा',
+    link: 'प्रोजेक्ट से जोड़ें',
+    open: (n: string) => `प्रोजेक्ट ${n} खोलें`,
+  },
 };
 
 export const jobWords = () => {
@@ -40,6 +48,7 @@ export const jobWords = () => {
     project: projectWord('project', l).singular,
     with: (name: string) => jobTitle(name, l),
     unlinked: COPY[l].unlinked,
+    link: COPY[l].link,
     openProject: COPY[l].open,
   };
 };

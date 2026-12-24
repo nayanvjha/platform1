@@ -22,9 +22,13 @@ jest.mock('expo-router', () => ({
 }));
 
 let mockWords = false;
+let mockJobStart = false;
 jest.mock('@/lib/features', () => ({
   ...jest.requireActual<Record<string, unknown>>('@/lib/features'),
-  useFeatures: () => (mockWords ? { mvx_project_words: { state: 'on', missing: [] } } : {}),
+  useFeatures: () => ({
+    ...(mockWords ? { mvx_project_words: { state: 'on', missing: [] } } : {}),
+    ...(mockJobStart ? { mvx_job_start: { state: 'on', missing: [] } } : {}),
+  }),
 }));
 const HOME_ID = '00000000-0000-4000-8000-0000000000aa';
 let current: Project;
@@ -37,6 +41,7 @@ function serve(p: Project, list: EstimateSummary[] = [summaryOf(estimate())]) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockWords = false;
+  mockJobStart = false;
   serve(project());
   mockRequest.mockImplementation((path, opts) => {
     if (path === `/projects/${PID}` && !opts?.method) return Promise.resolve(current);
@@ -415,6 +420,30 @@ describe('UX-07: a Job is never taken for its Project', () => {
     await show();
     expect(screen.getByTestId('job-unlinked')).toBeTruthy();
     expect(screen.queryByTestId('job-breadcrumb-project')).toBeNull();
+  });
+
+  it('opens the linking step for the homeowner of a running job, and for nobody else', async () => {
+    mockWords = true;
+    mockJobStart = true;
+    const running = {
+      ...project(),
+      status: 'active' as const,
+      accepted_estimate_version: 1,
+      home_project_name: null,
+    };
+    serve(running);
+    await show();
+    fireEvent.press(screen.getByTestId('job-link-project'));
+    expect(screen.getByTestId('link-project')).toBeTruthy();
+    screen.unmount();
+    // Before a quote is accepted the server refuses the link, so it is not offered.
+    serve({ ...running, status: 'proposed', accepted_estimate_version: null });
+    await show();
+    expect(screen.queryByTestId('job-link-project')).toBeNull();
+    screen.unmount();
+    serve({ ...running, my_side: 'professional' });
+    await show();
+    expect(screen.queryByTestId('job-link-project')).toBeNull();
   });
 
   it('tells the professional nothing about the Project', async () => {

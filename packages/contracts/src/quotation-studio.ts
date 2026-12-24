@@ -387,7 +387,7 @@ export const JobQuoteCompare = z
           tax: Money,
           total: Money,
           fee_options: z.array(z.object({ title: z.string(), total: Money }).strict()),
-          /** Against the first quote chosen, in words ("Rs 41,000 lower"); null for the first. */
+          /** Against the first quote chosen, in words ("₹41,000 lower"); null for the first. */
           difference: z.string().nullable(),
           /**
            * The quote is agreed: `total` and `tax` hold what was agreed, the chosen option's fee
@@ -412,12 +412,12 @@ export const JobQuoteCompare = z
   .strict();
 export type JobQuoteCompare = z.infer<typeof JobQuoteCompare>;
 
-/** "Rs 41,000 lower": a fact about two totals, never advice. */
+/** "₹41,000 lower": a fact about two totals, never advice. */
 export function quoteDifference(paise: number, againstPaise: number): string {
   const d = paise - againstPaise;
   if (d === 0) return 'Same amount';
-  const amount = formatInr(Math.abs(d), { symbol: false, decimals: d % 100 !== 0 });
-  return `Rs ${amount} ${d < 0 ? 'lower' : 'higher'}`;
+  const amount = formatInr(Math.abs(d), { decimals: d % 100 !== 0 });
+  return `${amount} ${d < 0 ? 'lower' : 'higher'}`;
 }
 
 // -- the professional's quotes (INT-05 FR-5) ---------------------------------------------------
