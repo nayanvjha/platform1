@@ -19,6 +19,7 @@ export default function NodeRoute() {
   const node = params.node ?? '';
   const [found, setFound] = useState<{ collection: CollectionSummary; title: string } | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'gone' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
   const query = Object.entries(params)
     .filter(([k]) => k !== 'family' && k !== 'node')
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
@@ -39,13 +40,20 @@ export default function NodeRoute() {
     return () => {
       live = false;
     };
-  }, [family, node]);
+  }, [family, node, attempt]);
   return (
     <CollectionsGate title={found?.title ?? COLLECTIONS.title}>
       {state === 'loading' ? <Skeleton preset="card" /> : null}
       {state === 'gone' ? <Text>{COLLECTIONS.noLonger}</Text> : null}
       {state === 'error' ? (
-        <ErrorState title="Something went wrong" message="We couldn't load this." />
+        <ErrorState
+          title="Something went wrong"
+          message="We couldn't load this."
+          onRetry={() => {
+            setState('loading');
+            setAttempt((n) => n + 1);
+          }}
+        />
       ) : null}
       {state === 'ready' && found ? (
         <CollectionList
