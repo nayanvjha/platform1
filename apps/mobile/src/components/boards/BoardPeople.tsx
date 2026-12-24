@@ -8,7 +8,7 @@ import { publicUrl, shareLink } from '@/lib/share';
 import { space } from '@/theme';
 import { Button } from '../Button';
 import { Avatar, FilterChip, ListRow } from '../Display';
-import { useToast } from '../Overlays';
+import { Dialog, useToast } from '../Overlays';
 import { Banner } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
@@ -35,6 +35,9 @@ export const PEOPLE = {
   failed: "Couldn't load the people on this board.",
   retry: 'Try again',
   remove: (name: string) => `Remove ${name}`,
+  removeTitle: (name: string) => `Remove ${name} from this board?`,
+  removeBody: 'They can no longer open it. What they added stays. You can invite them again.',
+  removing: 'Removing',
   removed: (name: string) => `${name} was removed from this board.`,
   offline: 'Connect to invite or change who can see this board.',
   addDesigner: 'Add your designer',
@@ -88,6 +91,8 @@ export function BoardPeople({
   const [designer, setDesigner] = useState<string | null>(null);
   const [designerRole, setDesignerRole] = useState<'commenter' | 'editor'>('commenter');
   const [linking, setLinking] = useState(false);
+  const [leaving, setLeaving] = useState<{ userId: string; name: string } | null>(null);
+  const [removing, setRemoving] = useState(false);
   const [privacyTick, setPrivacyTick] = useState(0);
 
   // Each read is asked for by bumping `tick`; the effect only sets state once the read answers.
@@ -176,12 +181,16 @@ export function BoardPeople({
   }
 
   async function remove(userId: string, name: string) {
+    setRemoving(true);
     try {
       await boardsApi.removeMember(boardId, userId);
       toast(PEOPLE.removed(name));
       load();
     } catch {
       toast(PEOPLE.failed);
+    } finally {
+      setRemoving(false);
+      setLeaving(null);
     }
   }
 
@@ -236,7 +245,7 @@ export function BoardPeople({
                     size="sm"
                     fullWidth={false}
                     disabled={offline}
-                    onPress={() => void remove(m.user_id, m.name)}
+                    onPress={() => setLeaving({ userId: m.user_id, name: m.name })}
                   />
                 ) : undefined
               }
@@ -260,6 +269,19 @@ export function BoardPeople({
           </View>
         );
       })}
+      <Dialog
+        visible={leaving !== null}
+        title={leaving ? PEOPLE.removeTitle(leaving.name) : ''}
+        body={PEOPLE.removeBody}
+        confirmLabel={leaving ? PEOPLE.remove(leaving.name) : ''}
+        submittingLabel={PEOPLE.removing}
+        submitting={removing}
+        destructive
+        onCancel={() => setLeaving(null)}
+        onConfirm={() => {
+          if (leaving) void remove(leaving.userId, leaving.name);
+        }}
+      />
       {owner && data.members.length > 1 ? (
         <ListRow
           title={PEOPLE.seeAdded}
