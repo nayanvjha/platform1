@@ -1,4 +1,4 @@
-import { ErrorEnvelope, FileStatus, ProfessionalUpdateResult } from '@tatva/contracts';
+import { ErrorEnvelope, FilePurpose, FileStatus, ProfessionalUpdateResult } from '@tatva/contracts';
 import { keys, MEDIA_QUEUE, type Storage } from '@tatva/storage';
 import { Queue } from 'bullmq';
 import request from 'supertest';
@@ -383,7 +383,10 @@ describe('ai_input upload gate (ARD 03C, debt 11)', () => {
 });
 
 describe('private documents and photos (QA-08 AC-2)', () => {
-  const PURPOSES = ['verification', 'message', 'site_photo', 'ai_input', 'ai_output'];
+  // Every purpose but the three that are public once published (cover, portfolio, library_asset).
+  const PURPOSES = FilePurpose.options.filter(
+    (p) => !['cover', 'portfolio', 'library_asset'].includes(p),
+  );
 
   it('reads 404 to another member and to a signed-out caller, 3 of 3 attempts each', async () => {
     const owner = await member('TEST Owner');
@@ -391,6 +394,11 @@ describe('private documents and photos (QA-08 AC-2)', () => {
     const seen: string[] = [];
     let denied = 0;
     for (const purpose of PURPOSES) {
+      // Many refused reads from one address would meet the rate limit, which proves nothing.
+      const limits = await h.valkey.keys('rl:*');
+      if (limits.length) await h.valkey.del(...limits);
+      // A data export is refused to everyone before anything about it is looked up (step-up).
+      const refusal = purpose === 'data_export' ? 403 : 404;
       const [file] = await h.db.sql<{ id: string }[]>`
         INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status,
                            moderation_status, exif_stripped, upload_completed_at, source_kind)
@@ -406,9 +414,10 @@ describe('private documents and photos (QA-08 AC-2)', () => {
       for (const path of [url, `${url}/link`, `${url}/link?variant=original`, `${url}/status`]) {
         for (let i = 0; i < 3; i++) {
           const stranger = await request(server()).get(path).set(bearer(other.token));
-          if (stranger.status !== 404) seen.push(`${purpose} ${path} other ${stranger.status}`);
+          if (![404, refusal].includes(stranger.status))
+            seen.push(`${purpose} ${path} other ${stranger.status}`);
           const guest = await request(server()).get(path);
-          if (![401, 404].includes(guest.status))
+          if (![401, 404, refusal].includes(guest.status))
             seen.push(`${purpose} ${path} signed out ${guest.status}`);
           denied += 2;
         }
