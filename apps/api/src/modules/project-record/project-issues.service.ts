@@ -560,7 +560,7 @@ export class ProjectIssuesService {
         row,
         other,
         me,
-        NTF.issueRaised(this.nameOf(row, side), body.title, row.id, iid),
+        NTF.issueRaised(this.nameOf(row, side), body.kind, body.title, row.id, iid),
         `ntf96:${eventId}`,
       );
       await this.events.write(tx, { userId: me, role: side }, 'issue_raised', {

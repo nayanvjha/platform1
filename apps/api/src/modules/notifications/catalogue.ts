@@ -493,6 +493,7 @@ export const NTF = {
   /** NTF-96 (W4.01): the other side added a snag or an issue to the job. Never the snag's detail. */
   issueRaised: (
     actorName: string,
+    kind: 'snag' | 'issue',
     issueTitle: string,
     projectId: string,
     issueId: string,
@@ -500,7 +501,7 @@ export const NTF = {
     code: 'NTF-96',
     group: 'messages',
     priority: 'high',
-    title: `${actorName} added a snag: ${issueTitle}`,
+    title: `${actorName} added ${kind === 'issue' ? 'an issue' : 'a snag'}: ${issueTitle}`,
     body: 'Open it to see the photos, the owner and the due date.',
     deepLink: `/record/${projectId}/issues/${issueId}`,
   }),
