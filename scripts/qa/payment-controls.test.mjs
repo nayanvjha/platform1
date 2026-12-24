@@ -5,9 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { sources as tree, words } from './source-words.mjs';
 
-const ts = createRequire(import.meta.url)('typescript');
 const root = new URL('../../', import.meta.url);
 const WEB = 'apps/web/src/components/member/';
 const source = (dir) =>
@@ -24,29 +23,27 @@ const files = [
   ...source('apps/mobile/src/components/messaging/'),
   ...source('apps/mobile/src/components/projects/'),
   ...source('apps/mobile/src/components/home/'),
-];
+  // The same journeys on the web: the directory, a public profile, consultation, the signed-out and
+  // signed-in pages under /professionals, and the signed-in member area.
+  ...[
+    'apps/web/src/components/directory/',
+    'apps/web/src/components/public/',
+    'apps/web/src/components/consultation/',
+    'apps/web/src/app/site/professionals/',
+    'apps/web/src/app/site/(member)/',
+    WEB,
+  ].flatMap((d) => tree(d).map((f) => f.path)),
+].filter((f, i, all) => all.indexOf(f) === i);
 
 export const PAYMENT =
   /\b(pay|pays|paid|paying|payments?|payable|checkout|wallet|upi|razorpay|net ?banking|card number|buy)\b/i;
-
-export function words(file, text) {
-  const out = [];
-  const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const visit = (n) => {
-    if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) return;
-    if (ts.isStringLiteralLike(n) || ts.isJsxText(n) || ts.isTemplateLiteralToken(n))
-      out.push(n.text.replace(/\s+/g, ' ').trim());
-    ts.forEachChild(n, visit);
-  };
-  visit(src);
-  return out;
-}
 
 /** Sentences and record labels that name payment without offering one. */
 const SAID = [
   // The ranking promise on the directory.
   'Professionals who match your trade and area come first. Then those with recent work. No one pays to appear higher.',
   'Everyone you see on Tatva is verified. No one pays to appear higher.',
+  'In the app, the order of results follows a published rule. No one can pay to appear higher.',
   // The professional's own words on how they are paid, printed on the quote.
   'How your client pays you, outside Tatva',
   'Payment terms',
@@ -81,7 +78,14 @@ test('the scan reads the eight quote screens and the eight job screens', () => {
       files.some((f) => f.endsWith(`/${screen}.tsx`)),
       screen,
     );
-  assert.ok(files.filter((f) => f.startsWith(WEB)).length >= 8);
+  assert.ok(files.filter((f) => f.startsWith(WEB)).length >= 30);
+  for (const dir of ['components/directory/', 'components/public/', 'site/professionals/'])
+    assert.ok(
+      files.some((f) => f.includes(dir)),
+      dir,
+    );
+  // QA-05 AC-7 asks for the list: `QA_LIST=1 node --test <this file>` prints it.
+  if (process.env.QA_LIST) for (const f of files) console.log(`SCREEN ${f}`);
 });
 
 test('a button that takes money would be caught', () => {
@@ -89,7 +93,7 @@ test('a button that takes money would be caught', () => {
   assert.equal(found.filter((w) => PAYMENT.test(w) && !SAID.includes(w)).length, 2);
 });
 
-test('0 payment controls on the quote and job screens', () => {
+test('0 payment controls on the J4 to J6 screens, phone and web', () => {
   const hits = files.flatMap((f) =>
     words(f, readFileSync(new URL(f, root), 'utf8'))
       .filter((w) => PAYMENT.test(w) && !SAID.includes(w))
