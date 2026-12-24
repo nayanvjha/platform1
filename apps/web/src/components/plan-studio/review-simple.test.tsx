@@ -15,7 +15,9 @@ import {
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
+import { exportHashFor } from './export-hash-line';
 import { FindingCard } from './FindingCard';
+import { ExportHashFlag } from './furniture-flag';
 import { ReviewLine } from './review/ReviewPieces';
 import { findingsOfReport, ValidationReport } from './review/ValidationReport';
 import { checksView, planElementNames } from '@tatva/design';
@@ -136,5 +138,24 @@ describe('BF-141 item 6 and DS-053 report', () => {
       'Download the check report',
     );
     expect(el.textContent).toContain('This is a screening check, not a building approval.');
+  });
+
+  it('PS-04: the printed report names the geometry hash while the switch is on', async () => {
+    const p = passage();
+    const report = deviceReport(p, '2026-11-16T10:00:00.000Z');
+    const show = async (on: boolean) => {
+      const el = render(
+        <ExportHashFlag.Provider value={on}>
+          <ValidationReport report={report} scene={p} />
+        </ExportHashFlag.Provider>,
+      );
+      await act(async () => {
+        await exportHashFor(p);
+        await new Promise((done) => setTimeout(done, 20));
+      });
+      return el.textContent;
+    };
+    expect(await show(false)).not.toContain('geometry_hash');
+    expect(await show(true)).toContain(`geometry_hash ${await exportHashFor(p)}`);
   });
 });

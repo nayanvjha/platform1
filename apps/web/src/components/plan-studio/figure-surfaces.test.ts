@@ -26,7 +26,7 @@ const KNOWN: Record<string, number> = {
   'web/src/components/plan-studio/Canvas2D.tsx': 4,
   'web/src/components/plan-studio/CeilingHeightField.tsx': 1,
   'web/src/components/plan-studio/ChangePreview.tsx': 5,
-  'web/src/components/plan-studio/Editor.tsx': 6,
+  'web/src/components/plan-studio/Editor.tsx': 3,
   'web/src/components/plan-studio/ExampleHomes.tsx': 1,
   'web/src/components/plan-studio/FurniturePanels.tsx': 4,
   'web/src/components/plan-studio/FurniturePicker.tsx': 2,

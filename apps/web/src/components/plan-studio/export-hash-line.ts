@@ -1,5 +1,5 @@
 import type { PlanScene } from '@tatva/contracts';
-import { sceneGeometryHash } from '@tatva/design';
+import { geometryHashLine, sceneGeometryHash } from '@tatva/design';
 import { useEffect, useState } from 'react';
 
 /**
@@ -25,6 +25,28 @@ export async function exportHashFor(plan: PlanScene): Promise<string | undefined
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Runs `make` with the hash while the switch is on. Off, it runs at once with none, so the file is
+ * saved in the press itself, as before.
+ */
+export function withExportHash(on: boolean, plan: PlanScene, make: (hash?: string) => void): void {
+  if (on) void exportHashFor(plan).then(make);
+  else make();
+}
+
+/** CSV has no hidden place: the hash is one last line of its own, after every row and column. */
+export const csvWithHash = (csv: string, hash: string | undefined): string =>
+  hash ? `${csv}${geometryHashLine(hash)}\r\n` : csv;
+
+/** Paper has no hidden place either: a printed page says it in one small line at the end. */
+export function printHashLine(doc: Document, hash: string | undefined): void {
+  if (!hash) return;
+  const p = doc.createElement('p');
+  p.textContent = geometryHashLine(hash);
+  p.style.fontSize = '8px';
+  doc.body.append(p);
 }
 
 /** The line for a server file: its hash against the plan on screen. Null when the server sent none. */

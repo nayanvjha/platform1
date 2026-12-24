@@ -1,6 +1,7 @@
 import { planLabel, planLabelLines, type PlanStatusStep } from '@tatva/contracts';
 import { geometryHashLine, levelsByElevation, planDxf, planSvg, scaleKnown } from '@tatva/design';
 import { exportHashFor } from '../export-hash-line';
+import { fileHashFields } from '../project-file';
 import { safeFileName, STEP_LABEL } from '../format';
 import { fillCopy, PACK_COPY } from './copy';
 import { pngWithText } from './png-text';
@@ -166,7 +167,10 @@ export async function buildArchitectPack(input: ArchitectPackInput): Promise<Arc
   }
 
   const projectPath = `project/${name}.tatva-plan.json`;
-  const project: ZipEntry = { path: projectPath, data: JSON.stringify(plan, null, 2) };
+  const project: ZipEntry = {
+    path: projectPath,
+    data: JSON.stringify({ ...plan, ...fileHashFields(geometry_hash) }, null, 2),
+  };
 
   let sheets: ZipEntry | null = null;
   if (input.sheets) {

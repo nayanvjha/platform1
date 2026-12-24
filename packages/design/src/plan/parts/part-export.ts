@@ -3,6 +3,7 @@ import { PART_EXPORT_LABELS } from '@tatva/contracts';
 import { parseGlb } from '../glb-merge';
 import { checkGlb, GlbRefused } from './glb-guard';
 import { worldMeshNodes, type Vec3m } from './winding';
+import { PLAN_RULES_VERSION } from '../validate';
 
 /**
  * AHS-P03.5: the files of one piece export, made from the piece's built and checked 3D preview
@@ -82,9 +83,12 @@ export function withAssetExtras(glb: Uint8Array, extras: Record<string, string>)
 /** The `part_glb` file: the checked preview with its label in `asset.extras`. */
 export function labelPartGlb(
   glb: Uint8Array,
-  ids: { object_id: string; spec_hash: string },
+  ids: { object_id: string; spec_hash: string; geometry_hash?: string },
 ): Uint8Array {
   return withAssetExtras(glb, {
+    ...(ids.geometry_hash
+      ? { geometry_hash: ids.geometry_hash, rules_version: PLAN_RULES_VERSION }
+      : {}),
     tatva_label: PART_EXPORT_LABELS.part_glb,
     tatva_object_id: ids.object_id,
     tatva_spec_hash: ids.spec_hash,

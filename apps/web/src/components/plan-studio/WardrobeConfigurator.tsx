@@ -20,6 +20,8 @@ import { FindingCard } from './FindingCard';
 import { len, type Units } from './format';
 import { CABINET_COPY, card, download } from './KitchenConfigurator';
 import styles from './studio.module.css';
+import { csvWithHash, withExportHash } from './export-hash-line';
+import { useExportHashOn } from './furniture-flag';
 
 /**
  * Scenario 2 W3.04: wardrobes on a room wall, on the W3.03 module engine (one engine). A
@@ -75,6 +77,9 @@ export function WardrobeConfigurator({
   const mine = all.filter((r) => r.id.startsWith(`${prefix}-`));
   const others = all.filter((r) => !r.id.startsWith(`${prefix}-`));
   const check = useMemo(() => checkCabinets(plan), [plan]);
+  const hashOn = useExportHashOn();
+  const save = (name: string, csv: string) =>
+    withExportHash(hashOn, plan, (hash) => download(name, csvWithHash(csv, hash)));
   const walls = roomWallIds(analysis, roomId)
     .map((id) => analysis.walls.get(id))
     .filter((w) => w !== undefined);
@@ -365,14 +370,14 @@ export function WardrobeConfigurator({
           <button
             type="button"
             className={styles.btn}
-            onClick={() => download('wardrobe-cut-list.csv', cutListCsv(parts))}
+            onClick={() => save('wardrobe-cut-list.csv', cutListCsv(parts))}
           >
             {WARDROBE_COPY.cutList}
           </button>
           <button
             type="button"
             className={styles.btn}
-            onClick={() => download('wardrobe-hardware.csv', hardwareCsv(cabinetHardware(mine)))}
+            onClick={() => save('wardrobe-hardware.csv', hardwareCsv(cabinetHardware(mine)))}
           >
             {WARDROBE_COPY.hardwareCsv}
           </button>

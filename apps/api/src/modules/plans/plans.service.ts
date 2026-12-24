@@ -28,6 +28,7 @@ import {
   type SpatialCaptureRecord,
   type SpatialIndex,
   SPATIAL_DEFAULT_WEIGHTS,
+  type PlanScene,
 } from '@tatva/contracts';
 import {
   assembleSpatialIndex,
@@ -52,6 +53,8 @@ import {
   validatePlan,
   scaleKnown,
   findingsShown,
+  geometryHashLine,
+  sceneGeometryHash,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
@@ -368,7 +371,7 @@ export class PlansService {
     actor: UserActor,
     id: string,
     query: PlanBoqQuery,
-  ): Promise<{ boq: PlanBoq | PlanMaterialBoq; filename: string }> {
+  ): Promise<{ boq: PlanBoq | PlanMaterialBoq; filename: string; scene: PlanScene }> {
     await this.assertOn();
     const { plan } = await this.access(this.db, actor.userId, id, 'read');
     if (query.version !== undefined && query.version !== plan.current_version)
@@ -389,7 +392,7 @@ export class PlansService {
       query.group === 'material'
         ? materialBoq(scene, { ...opts, finishes: await this.finishList() })
         : planBoq(scene, opts);
-    return { boq, filename: PlansService.boqFilename(row.title, row.version) };
+    return { boq, filename: PlansService.boqFilename(row.title, row.version), scene };
   }
 
   /** DS-056: the CSV text of `boq` (UTF-8, RFC 4180, formula cells written as text). */
@@ -398,9 +401,14 @@ export class PlansService {
     id: string,
     query: PlanBoqQuery,
   ): Promise<{ csv: string; filename: string }> {
-    const { boq, filename } = await this.boqGrouped(actor, id, query);
+    const { boq, filename, scene } = await this.boqGrouped(actor, id, query);
+    const csv = boq.schema === 'boq-material-1' ? materialBoqCsv(boq) : boqCsv(boq);
+    // PS-04: the file names the geometry it was counted from; a hash that fails never stops it.
+    const hash = (await this.flags.isOn('mvx_plan_export_hash'))
+      ? await sceneGeometryHash(scene).catch(() => undefined)
+      : undefined;
     return {
-      csv: boq.schema === 'boq-material-1' ? materialBoqCsv(boq) : boqCsv(boq),
+      csv: hash ? `${csv}${geometryHashLine(hash)}\r\n` : csv,
       filename:
         boq.schema === 'boq-material-1'
           ? filename.replace(/-boq\.csv$/, '-boq-by-material.csv')

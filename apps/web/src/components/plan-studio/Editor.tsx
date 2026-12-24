@@ -221,6 +221,14 @@ import { type PresetChoice, VIEW3D_COPY, View3DPresets } from './View3DPresets';
 type ViewMode = '2d' | Mode3D;
 
 /** The toolbar. Labels and keys come from the shortcut registry (DS-029, D-DS-080). */
+/** The drawing grid's steps, with the word each is called when the plan has no scale. */
+const GRID_STEPS = [
+  [50, 'Fine'],
+  [100, 'Medium'],
+  [250, 'Coarse'],
+  [500, 'Very coarse'],
+] as const;
+
 const TOOLS: { id: Tool; shortcut: string; icon: IconName; more?: string }[] = [
   {
     id: 'select',
@@ -1839,7 +1847,7 @@ export function Editor({
       {saveNotice}
       <StorageNotice
         problem={storageFull ? 'quota' : privateMode ? 'private' : null}
-        onDownload={() => void downloadProject(planId, doc)}
+        onDownload={() => void downloadProject(planId, doc, spatial.exportHash === true)}
         onSeeDesigns={onExit}
       />
       {notes.map((n) => (
@@ -2748,7 +2756,7 @@ export function Editor({
         id: 'download',
         label: SAVE_COPY['menu.download'],
         onSelect: () =>
-          void downloadProject(planId, doc).then(
+          void downloadProject(planId, doc, spatial.exportHash === true).then(
             () => setToast('Project file downloaded.'),
             () => fail('The project file could not be made. Try again.'),
           ),
@@ -3328,10 +3336,12 @@ export function Editor({
             onChange={(e) => setGridMm(Number(e.target.value))}
             aria-label="Grid step"
           >
-            <option value={50}>{len(50, units)}</option>
-            <option value={100}>{len(100, units)}</option>
-            <option value={250}>{len(250, units)}</option>
-            <option value={500}>{len(500, units)}</option>
+            {/* PS-02: with no scale a step has no length to name, only an order. */}
+            {GRID_STEPS.map(([mm, word]) => (
+              <option key={mm} value={mm}>
+                {spatial.scaleGate === true && isUnscaled(plan) ? word : len(mm, units)}
+              </option>
+            ))}
           </select>
         </label>
         <label className={styles.row}>

@@ -18,6 +18,9 @@ import { printBoq } from './boq-print';
 import { download, safeFileName } from './format';
 import { QuotesReceived } from './QuotesReceived';
 import styles from './studio.module.css';
+import { csvWithHash, withExportHash } from './export-hash-line';
+import { useExportHashOn } from './furniture-flag';
+import type { PlanScene } from '@tatva/contracts';
 
 /**
  * BF-130 (D-BF-1304, REVIEW): "What it takes to build your home", the honest estimate view of the
@@ -138,6 +141,7 @@ function LinesList({ caption, lines }: { caption: string; lines: EstimateLine[] 
 
 export function EstimateView({
   view,
+  plan,
   title,
   phone = false,
   onBudget,
@@ -150,6 +154,8 @@ export function EstimateView({
   quotes?: QuotesState;
   onQuotesRetry?: () => void;
   view: EstimateViewData;
+  /** The plan the figures were worked from (PS-04: its hash goes into the files). */
+  plan: PlanScene;
   /** BF-131: the rate card bands (`viewBands`); off keeps the BF-130 view exactly. */
   bands?: ViewBands;
   /** The plan's name, for the downloaded file's name. */
@@ -162,6 +168,7 @@ export function EstimateView({
 }) {
   const [changing, setChanging] = useState(false);
   const [fileError, setFileError] = useState(false);
+  const hashOn = useExportHashOn();
   const name = useId();
   const Lines = phone ? LinesList : LinesTable;
 
@@ -182,7 +189,10 @@ export function EstimateView({
 
   const csv = () => {
     try {
-      download(`${safeFileName(title)}-quantities.csv`, 'text/csv;charset=utf-8', boqCsv(view.boq));
+      withExportHash(hashOn, plan, (hash) => {
+        const text = csvWithHash(boqCsv(view.boq), hash);
+        download(`${safeFileName(title)}-quantities.csv`, 'text/csv;charset=utf-8', text);
+      });
       setFileError(false);
     } catch {
       setFileError(true);
@@ -190,7 +200,7 @@ export function EstimateView({
   };
   const sheet = () => {
     try {
-      setFileError(!printBoq(view.boq));
+      setFileError(!printBoq(view.boq, (fill) => withExportHash(hashOn, plan, fill)));
     } catch {
       setFileError(true);
     }

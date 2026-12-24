@@ -483,8 +483,25 @@ describe('with the switch off', () => {
     expect(screen.queryByTestId('board-compare')).toBeNull();
     expect(screen.queryByTestId('board-quotes')).toBeNull();
     await menu();
-    expect(screen.getByText('Add to a home project')).toBeTruthy();
     expect(screen.queryByText('Use in project')).toBeNull();
+    // UX-06 AC-7: the older row (MVP-T15) is not the conversion. It attaches this one board to a
+    // project the member already has, through the project's own assets, and offers no new one.
+    routes['GET /me/projects'] = () => ({ data: [project] });
+    routes[`GET /home-projects/${P}/assets`] = () => ({ data: [], next_cursor: null });
+    routes[`POST /home-projects/${P}/assets`] = () => ({});
+    await act(async () => {
+      fireEvent.press(screen.getByText('Add to a home project'));
+      await Promise.resolve();
+    });
+    await flush();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(`board-project-${P}`));
+      await Promise.resolve();
+    });
+    await flush();
+    const posts = mockRequest.mock.calls.filter(([, o]) => o?.method === 'POST').map(([p]) => p);
+    expect(posts.filter((p) => p !== '/events')).toEqual([`/home-projects/${P}/assets`]);
+    expect(screen.queryByTestId('board-start-project')).toBeNull();
   });
   it('the quotes page is not available', async () => {
     mockParams = { id: B };

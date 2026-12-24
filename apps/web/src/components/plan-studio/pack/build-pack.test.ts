@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as Design from '@tatva/design';
 import { packEventProps } from '../GetDrawingsDialog';
 import { buildArchitectPack, floorParts, packFileName } from './build-pack';
+import { parseProjectFile } from '../project-file';
 import { PACK_COPY } from './copy';
 import { pdfText } from './pdf-text';
 import { README_NAME } from './readme';
@@ -66,8 +67,11 @@ describe('the pack names the geometry it shows (PS-04, mvx_plan_export_hash)', (
       'cad/Our-house-ground-floor.dxf',
     ])
       expect(text(files.get(path)!), path).toContain(line);
-    // The project file is the geometry itself and the server's sheets arrive already marked.
-    expect(text(files.get('project/Our-house.tatva-plan.json')!)).not.toContain('geometry_hash');
+    // The plan file names it in a field of its own, and opens again as the same plan.
+    const saved = JSON.parse(text(files.get('project/Our-house.tatva-plan.json')!)) as unknown;
+    expect(saved).toMatchObject({ geometry_hash: await sceneGeometryHash(onePlan()) });
+    expect(parseProjectFile(saved)).toEqual(parseProjectFile(onePlan()));
+    // The server's sheets arrive already marked.
     expect(files.get('sheets/Our-house-drawing-sheets.pdf')).toEqual(SHEETS);
   });
 

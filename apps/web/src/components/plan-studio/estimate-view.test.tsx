@@ -124,6 +124,7 @@ function Panel({
   return (
     <EstimateView
       view={estimateView(scene, { budget: band }, { units: 'imperial' })}
+      plan={scene}
       title="Our home"
       phone={phone}
       onBudget={(b, label) => {

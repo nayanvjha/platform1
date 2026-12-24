@@ -13,6 +13,7 @@ import { analysePlan, type PlanAnalysis } from '../plan/analyse';
 import { roomAt } from '../plan/furniture/clearance';
 import { levelWallHeight } from '../plan/model';
 import { roomClearHeight } from '../plan/surfaces';
+import { geometryHashLine } from '../plan/canonical-geometry';
 
 /**
  * Scenario 2 W3.05: wall panel designs (fluted, slatted, shaker, wainscot, stone-look, PU or WPC,
@@ -263,7 +264,7 @@ export function panelSchedule(v: PanelDesignView): PanelScheduleRow[] {
  * from the region start, y up from the floor) on PANEL-LAYOUT, and the section of three modules
  * with their joints under it on PANEL-SECTION. Lines and closed polylines only.
  */
-export function panelDxf(v: PanelDesignView): string {
+export function panelDxf(v: PanelDesignView, geometry_hash?: string): string {
   const d = v.design;
   const pitch = d.module_mm + d.spacing_mm;
   const sectionY = d.bottom_mm - 300 - d.depth_mm;
@@ -274,6 +275,7 @@ export function panelDxf(v: PanelDesignView): string {
     { x, y: y + h },
   ];
   return dxfDocument({
+    ...(geometry_hash ? { comments: [geometryHashLine(geometry_hash)] } : {}),
     extents: {
       min: { x: 0, y: Math.min(0, sectionY) },
       max: { x: d.length_mm, y: d.bottom_mm + d.height_mm },

@@ -27,12 +27,21 @@ import { useState } from 'react';
 import { printBoq } from './boq-print';
 import { DrawingSetCard } from './DrawingSetCard';
 import { DrawingSheetsCard, type SheetsAccount } from './DrawingSheetsCard';
-import { EXPORT_LINE_COPY, exportHashFor, lineDate, serverFileLine } from './export-hash-line';
+import {
+  csvWithHash,
+  EXPORT_LINE_COPY,
+  exportHashFor,
+  lineDate,
+  printHashLine,
+  serverFileLine,
+  withExportHash,
+} from './export-hash-line';
 import { download, safeFileName, STEP_LABEL } from './format';
 import { Modal } from './Modal';
 import { type ExportPiece, PartExportCard } from './PartExportCard';
 import { PICTURE_STAMP_FAILED, pictureNote, stampPicture } from './picture-stamp';
 import { pngWithText } from './pack/png-text';
+import { fileHashFields } from './project-file';
 import { type OpenedProject, ProjectFileActions } from './ProjectFileActions';
 import styles from './studio.module.css';
 
@@ -249,6 +258,10 @@ export function ExportDialog({
 
   const hashNow = async () => (pro.exportHash ? await exportHashFor(plan) : undefined);
 
+  /** The result line, with "Matches the plan on screen" when the file carries the hash. */
+  const withLine = (done: string, hash: string | undefined) =>
+    hash ? `${done} ${EXPORT_LINE_COPY.match(lineDate())}` : done;
+
   const saveSvg = (hash?: string) => {
     download(`${base}${v}.svg`, 'image/svg+xml', svg(hash));
     setMsg(hash ? `SVG downloaded. ${EXPORT_LINE_COPY.match(lineDate())}` : 'SVG downloaded.');
@@ -286,16 +299,22 @@ export function ExportDialog({
       setMsg('The browser blocked the print window. Allow pop-ups for this page and try again.');
       return;
     }
-    w.document.title = multi ? `${plan.name}, ${level.name}` : plan.name;
-    w.document.body.innerHTML = svg().replace('<svg ', '<svg preserveAspectRatio="xMidYMin meet" ');
-    const el = w.document.body.querySelector('svg');
-    if (el) {
-      el.setAttribute('width', '100%');
-      el.removeAttribute('height');
-    }
-    w.focus();
-    w.print();
-    setMsg('Print window opened. Choose "Save as PDF" as the printer.');
+    withExportHash(pro.exportHash === true, plan, (hash) => {
+      w.document.title = multi ? `${plan.name}, ${level.name}` : plan.name;
+      w.document.body.innerHTML = svg(hash).replace(
+        '<svg ',
+        '<svg preserveAspectRatio="xMidYMin meet" ',
+      );
+      const el = w.document.body.querySelector('svg');
+      if (el) {
+        el.setAttribute('width', '100%');
+        el.removeAttribute('height');
+      }
+      printHashLine(w.document, hash);
+      w.focus();
+      w.print();
+      setMsg('Print window opened. Choose "Save as PDF" as the printer.');
+    });
   };
 
   // DS-056: the bill of quantities of the whole plan (every floor), in the plan's display units.
@@ -306,7 +325,7 @@ export function ExportDialog({
       scaleGate,
     });
   const boqSheet = () => {
-    if (!printBoq(boq())) {
+    if (!printBoq(boq(), (fill) => withExportHash(pro.exportHash === true, plan, fill))) {
       setMsg('The browser blocked the print window. Allow pop-ups for this page and try again.');
       return;
     }
@@ -414,8 +433,11 @@ export function ExportDialog({
           type="button"
           className={styles.card}
           onClick={() => {
-            download(`${fileBase}${v}-boq.csv`, 'text/csv;charset=utf-8', boqCsv(boq()));
-            setMsg('BOQ (CSV) downloaded.');
+            withExportHash(pro.exportHash === true, plan, (hash) => {
+              const csv = csvWithHash(boqCsv(boq()), hash);
+              download(`${fileBase}${v}-boq.csv`, 'text/csv;charset=utf-8', csv);
+              setMsg(withLine('BOQ (CSV) downloaded.', hash));
+            });
           }}
         >
           <span className={styles.cardTitle}>BOQ (CSV)</span>
@@ -429,12 +451,14 @@ export function ExportDialog({
             type="button"
             className={styles.card}
             onClick={() => {
-              download(
-                `${fileBase}${v}-boq.xlsx`,
-                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                boqXlsx(boq()),
-              );
-              setMsg('BOQ spreadsheet downloaded.');
+              withExportHash(pro.exportHash === true, plan, (hash) => {
+                download(
+                  `${fileBase}${v}-boq.xlsx`,
+                  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                  boqXlsx(boq(), hash ? { geometry_hash: hash } : {}),
+                );
+                setMsg(withLine('BOQ spreadsheet downloaded.', hash));
+              });
             }}
           >
             <span className={styles.cardTitle}>BOQ spreadsheet (XLSX)</span>
@@ -483,12 +507,14 @@ export function ExportDialog({
           type="button"
           className={styles.card}
           onClick={() => {
-            download(
-              `${fileBase}.tatva-plan.json`,
-              'application/json',
-              JSON.stringify(plan, null, 2),
-            );
-            setMsg('Plan file downloaded.');
+            withExportHash(pro.exportHash === true, plan, (hash) => {
+              download(
+                `${fileBase}.tatva-plan.json`,
+                'application/json',
+                JSON.stringify({ ...plan, ...fileHashFields(hash) }, null, 2),
+              );
+              setMsg(withLine('Plan file downloaded.', hash));
+            });
           }}
         >
           <span className={styles.cardTitle}>Tatva plan file</span>

@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { expect, type BrowserContext, type Page, test } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page, test } from '@playwright/test';
 
 /**
  * UX-08: the signed-in website with stubbed data (TEST FIXTURES only). MEMBER_E2E=on runs the
@@ -490,6 +490,120 @@ test.describe('UX-08 member pages', () => {
       }
     });
   }
+
+  /**
+   * UX-08 AC-5 and AC-6: signed out, by keyboard only. The code and the member are stubbed; the
+   * redirect to sign-in and the way back are the website's own.
+   */
+  async function signedOut(page: Page, context: BrowserContext) {
+    const stub = await stubApi(page);
+    await page.route('**/api/v1/auth/**', async (route) => {
+      const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
+      if (path === '/auth/otp/request')
+        return route.fulfill({ status: 202, json: { resend_after_s: 30, expires_in_s: 300 } });
+      if (path === '/auth/web/verify') {
+        await signIn(context);
+        return route.fulfill({
+          json: {
+            user: memberJson('homeowner'),
+            is_new: false,
+            next: 'home',
+            session: { expires_at: '2027-01-22T09:30:00.000Z' },
+          },
+        });
+      }
+      if (path === '/auth/web/logout') {
+        await context.clearCookies();
+        return route.fulfill({ status: 204 });
+      }
+      return route.fallback();
+    });
+    // Any mouse or touch press on any page of this context is counted.
+    await context.addInitScript(() => {
+      for (const type of ['pointerdown', 'mousedown', 'touchstart'])
+        addEventListener(
+          type,
+          () => sessionStorage.setItem('pointer', `${Number(sessionStorage.pointer ?? 0) + 1}`),
+          true,
+        );
+    });
+    return stub;
+  }
+
+  /** Presses Tab until `target` has the focus; fails when the keyboard cannot reach it. */
+  async function tabTo(page: Page, target: Locator) {
+    await expect(target).toBeVisible();
+    for (let i = 0; i < 80; i += 1) {
+      if (await target.evaluate((el) => el === document.activeElement)) return;
+      await page.keyboard.press('Tab');
+    }
+    await expect(target, 'not reachable with Tab').toBeFocused();
+  }
+
+  async function signInByKeyboard(page: Page) {
+    const phone = page.getByLabel('Mobile number');
+    await tabTo(page, phone);
+    await page.keyboard.type('9876543210');
+    await page.keyboard.press('Enter');
+    const code = page.getByLabel('6 digit code');
+    await tabTo(page, code);
+    await page.keyboard.type('123456');
+    await page.keyboard.press('Enter');
+  }
+
+  for (let trial = 1; trial <= 5; trial += 1)
+    test(`signed out at /inbox: sign-in, then back to /inbox (trial ${trial} of 5)`, async ({
+      page,
+      context,
+    }) => {
+      await signedOut(page, context);
+      await page.goto(`${BASE}/inbox`);
+      await expect(page).toHaveURL(`${BASE}/sign-in?next=%2Finbox`);
+      await signInByKeyboard(page);
+      await expect(page).toHaveURL(`${BASE}/inbox`);
+      await expect(page.getByText('Rohit Bansal Interiors')).toBeVisible();
+    });
+
+  test('keyboard only: sign in, reply, Create and sign out', async ({ page, context }) => {
+    const { sent } = await signedOut(page, context);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${BASE}/inbox?c=${THREAD}`);
+    await signInByKeyboard(page);
+    await expect(page.getByText('Attachments and voice notes')).toBeVisible();
+
+    await tabTo(page, page.getByLabel('Your reply'));
+    await page.keyboard.type('Saturday at ten works for us.');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => sent.map((m) => m.body)).toEqual(['Saturday at ten works for us.']);
+
+    const inbox = page.url();
+    const create = page.getByTestId('member-rail').getByRole('button', { name: 'Create' });
+    await page.keyboard.press('Shift+Tab');
+    for (let i = 0; i < 80; i += 1) {
+      if (await create.evaluate((el) => el === document.activeElement)) break;
+      await page.keyboard.press('Shift+Tab');
+    }
+    await expect(create).toBeFocused();
+    await page.keyboard.press('Enter');
+    const first = page.getByRole('menuitem').first();
+    await expect(first).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).not.toHaveURL(inbox);
+    expect(await page.evaluate(() => sessionStorage.getItem('pointer'))).toBeNull();
+
+    await page.goto(`${BASE}/home`);
+    await tabTo(page, page.getByRole('button', { name: 'Account menu' }));
+    await page.keyboard.press('Enter');
+    const out = page.getByRole('menuitem', { name: 'Sign out' });
+    await expect(page.getByRole('menuitem').first()).toBeFocused();
+    for (let i = 0; i < 6 && !(await out.evaluate((el) => el === document.activeElement)); i += 1)
+      await page.keyboard.press('ArrowDown');
+    await expect(out).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(`${BASE}/`);
+    expect((await context.cookies()).map((c) => c.name)).not.toContain('__Host-tatva_member');
+    expect(await page.evaluate(() => sessionStorage.getItem('pointer'))).toBeNull();
+  });
 
   const labels = async (page: Page, testId: string) =>
     (await page.getByTestId(testId).locator('li').allInnerTexts()).map((t) => t.trim());

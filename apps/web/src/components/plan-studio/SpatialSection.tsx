@@ -193,7 +193,7 @@ export function SpatialSection({
           sunAvailable={sim.sunAvailable}
         />
       )}
-      {flags.report && report && <SpatialReportView report={report} />}
+      {flags.report && report && <SpatialReportView report={report} scene={scene} />}
     </div>
   );
 }

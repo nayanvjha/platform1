@@ -1,5 +1,12 @@
-import { applyPlanCommand, createBlankPlan } from '@tatva/design';
+import {
+  applyPlanCommand,
+  createBlankPlan,
+  geometryHashLine,
+  sceneGeometryHash,
+  upgradePlan,
+} from '@tatva/design';
 import type { Storage } from '@tatva/storage';
+import { PDFDocument } from 'pdf-lib';
 import type { Sql } from 'postgres';
 import { describe, expect, it, vi } from 'vitest';
 import { runSpatialSnapshot } from './spatial-snapshot';
@@ -41,6 +48,24 @@ function fakeStorage() {
 const claimed = { id: 'e1', plan_id: 'p1', version: 1, requested_by_user_id: 'u1' };
 
 describe('runSpatialSnapshot (SI-006 server)', () => {
+  it('PS-04: names the geometry in the file properties only while the switch is on', async () => {
+    const line = geometryHashLine(await sceneGeometryHash(upgradePlan(scene)));
+    for (const on of [false, true]) {
+      const { sql } = fakeSql((q) => {
+        if (q.includes("SET status = 'preparing'")) return [claimed];
+        if (q.includes('FROM home_plans p')) return [{ title: 'Test home', scene, city: null }];
+        if (q.includes('AS on')) return [{ on }];
+        if (q.includes('INSERT INTO files')) return [{ id: 'f1' }];
+        if (q.includes("SET status = 'ready'")) return [{ id: 'e1' }];
+        return [];
+      });
+      const { storage, write } = fakeStorage();
+      expect(await runSpatialSnapshot({ sql, storage }, 'e1')).toBe('ready');
+      const pdf = await PDFDocument.load(write.mock.calls[0]![1]);
+      expect(pdf.getSubject()).toBe(on ? line : undefined);
+    }
+  });
+
   it('renders the Snapshot PDF, stores it privately and marks the export ready', async () => {
     const { sql } = fakeSql((q) => {
       if (q.includes("SET status = 'preparing'")) return [claimed];
