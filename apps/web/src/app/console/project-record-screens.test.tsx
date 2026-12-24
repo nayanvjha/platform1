@@ -356,7 +356,7 @@ describe('ADM-PR-01 project view (PR1.4)', () => {
     expect(two).toContain('data-version="2"');
     expect(two).toContain('TV unit');
     expect(two).toContain(model.quantityText({ quantity: 1, unit: 'nos' }));
-    expect(two).toContain('Estimate total');
+    expect(two).toContain('Quote total');
     expect(two).toContain('GST 18%, added to the prices');
     expect(two).toContain(model.inr(v2.gst_paise!));
     expect(two).toContain(model.inr(v2.total_paise));
@@ -370,9 +370,9 @@ describe('ADM-PR-01 project view (PR1.4)', () => {
     const out = view(null);
     const lines = [
       'Sharma Woodworks (professional): Started the project',
-      'Sharma Woodworks (professional): Sent the estimate, version 1',
-      'Priya Kapoor (homeowner): Accepted the estimate, version 1',
-      'Sharma Woodworks (professional): Sent a change to the estimate, version 2',
+      'Sharma Woodworks (professional): Sent the quote, version 1',
+      'Priya Kapoor (homeowner): Accepted the quote, version 1',
+      'Sharma Woodworks (professional): Sent a change to the quote, version 2',
       'Priya Kapoor (homeowner): Changed the linked design',
     ];
     let at = 0;

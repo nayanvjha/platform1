@@ -171,7 +171,7 @@ export const TEAM_APP = localised({
     approvalsEmpty:
       'No approvals yet. Every sign-off on this project is listed here, newest first.',
     kind: {
-      estimate: 'Estimate',
+      estimate: 'Quote',
       plan_quote: 'Quote',
       execution: 'Plan ready to build',
       redesign: 'Room design',
@@ -189,7 +189,7 @@ export const TEAM_APP = localised({
     jobs: 'Jobs',
     jobsEmpty: 'No jobs yet. When a professional starts a job for this project, it shows here.',
     professionalFallback: 'Professional',
-    accepted: (v: number) => `Estimate version ${v} accepted`,
+    accepted: (v: number) => `Quote version ${v} accepted`,
     status: {
       proposed: 'Proposed',
       active: 'In progress',

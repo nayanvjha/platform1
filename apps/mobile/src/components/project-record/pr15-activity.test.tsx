@@ -175,9 +175,9 @@ describe('P2.4 Activity feed (screen 026)', () => {
     expect(paths()).toContain(`/projects/${PID}`);
     expect(screen.getByText('Rao residence')).toBeTruthy();
     const texts = [
-      'You accepted the estimate, version 2',
+      'You accepted the quote, version 2',
       'You raised Hinge loose',
-      'Ankit sent a new estimate, version 2',
+      'Ankit sent a new quote, version 2',
     ];
     texts.forEach((t) => expect(screen.getByText(t)).toBeTruthy());
     const order = screen
@@ -203,7 +203,7 @@ describe('P2.4 Activity feed (screen 026)', () => {
     await show();
     fireEvent.press(screen.getByText('Snags'));
     expect(screen.getByText('You raised Hinge loose')).toBeTruthy();
-    expect(screen.queryByText('You accepted the estimate, version 2')).toBeNull();
+    expect(screen.queryByText('You accepted the quote, version 2')).toBeNull();
     expect(screen.queryByText('Comments')).toBeNull();
     expect(screen.queryByText('People')).toBeNull();
   });
@@ -230,7 +230,7 @@ describe('P2.4 Activity offline (screen 028)', () => {
     await flush();
     await waitFor(() => expect(screen.getByTestId('activity-stale')).toBeTruthy());
     expect(screen.getByText(/^Last updated \d{1,2}:\d{2} (am|pm)$/)).toBeTruthy();
-    expect(screen.getByText('You accepted the estimate, version 2')).toBeTruthy();
+    expect(screen.getByText('You accepted the quote, version 2')).toBeTruthy();
     expect(isDisabled(screen.getByTestId('activity-more'))).toBe(true);
   });
 
@@ -274,7 +274,7 @@ describe('P2.4 row wording', () => {
       'Ankit removed the linked design',
     );
     expect(activityText(item(8, { fields: ['estimate_filled_from_plan'] }))).toBe(
-      'Ankit filled the draft estimate from the plan',
+      'Ankit filled the draft quote from the plan',
     );
     expect(activityText(item(9, { fields: ['title', 'board'] }))).toBe(
       'Ankit renamed the project and changed its board',

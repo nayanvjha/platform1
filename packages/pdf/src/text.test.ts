@@ -70,4 +70,12 @@ describe('wrapText', () => {
     ]);
     expect(wrapText('abc', 0, (s) => s.length)).toEqual(['a', 'b', 'c']);
   });
+
+  it('R-07-money: never breaks a line between "Rs" and its figure', () => {
+    expect(wrapText('Total Rs\u00a01,000 due', 9, (s) => s.length)).toEqual([
+      'Total',
+      'Rs\u00a01,000',
+      'due',
+    ]);
+  });
 });

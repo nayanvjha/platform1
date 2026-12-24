@@ -568,7 +568,7 @@ describe('/projects/[id]', () => {
     });
     await render(<SpineProject id={PID} />);
     const list = host.querySelector('[data-testid="approvals"]')!.textContent;
-    expect(list).toContain('Estimate, version 2. Replaced by a newer approval');
+    expect(list).toContain('Quote, version 2. Replaced by a newer approval');
     expect(list).toContain('Asha Rao, Homeowner');
     act(() => root.unmount());
     root = createRoot(host);
@@ -595,7 +595,7 @@ describe('/projects/[id]', () => {
     await render(<SpineProject id={PID} />);
     const jobs = host.querySelector('[data-testid="jobs"]')!.textContent;
     expect(jobs).toContain('Kitchen and living');
-    expect(jobs).toContain('Sharma Interiors · In progress · estimate version 2 accepted');
+    expect(jobs).toContain('Sharma Interiors · In progress · quote version 2 accepted');
     act(() => root.unmount());
     root = createRoot(host);
     routes();

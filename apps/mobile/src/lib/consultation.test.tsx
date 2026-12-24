@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import * as Chip from '@/components/projects/ProjectChip';
 import { ConsultationCard } from '@/components/messaging/ConsultationCard';
 import { ConsultationScreen } from '@/components/messaging/ConsultationScreen';
 import { ToastProvider } from '@/components/Overlays';
@@ -661,5 +662,56 @@ describe('the request on the conversation', () => {
     mockRequest.mockRejectedValue(new Error('404'));
     await show(card());
     expect(screen.queryByTestId('consultation-card')).toBeNull();
+  });
+});
+
+/** The tree as drawn. React's generated field ids differ between two renders, so they are levelled. */
+const tree = () => JSON.stringify(screen.toJSON()).replace(/_r_[0-9a-z]+_/g, '_id_');
+
+describe('INT-01 AC-4 and AC-7: the project chip on the enquiry', () => {
+  const HOME = '11111111-1111-4111-8111-111111111112';
+  const context = {
+    context_version: 1,
+    project: { id: HOME, name: 'Rao home', kind: 'project' },
+    place: { city: 'Indore' },
+  };
+  const serve = () =>
+    mockRequest.mockImplementation((path) => {
+      if (path.startsWith('/me/projects'))
+        return Promise.resolve({
+          data: [{ id: HOME, name: 'Rao home', role: 'owner', invite_id: null }],
+        });
+      if (path.startsWith(`/home-projects/${HOME}/context`)) return Promise.resolve(context);
+      return Promise.resolve({ data: [] });
+    });
+  const open = async () => {
+    serve();
+    await show(<ConsultationScreen slug="asha-rao" />);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  };
+  afterEach(() => {
+    mockContextOn = false;
+  });
+
+  it('names the project the request is linked to', async () => {
+    mockAuth = { state: { kind: 'signed_in', me: mockHomeowner } };
+    mockContextOn = true;
+    forgetProjectContext(HOME);
+    await open();
+    expect(await screen.findByText('Rao home, Indore')).toBeTruthy();
+  });
+
+  it('with the switch off the screen is as it was without the chip', async () => {
+    mockAuth = { state: { kind: 'signed_in', me: mockHomeowner } };
+    await open();
+    expect(screen.queryByTestId(/^project-chip/)).toBeNull();
+    const off = tree();
+    screen.unmount();
+    const without = jest.spyOn(Chip, 'ProjectChip').mockImplementation(() => null);
+    await open();
+    expect(tree()).toBe(off);
+    without.mockRestore();
   });
 });

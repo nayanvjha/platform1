@@ -182,7 +182,7 @@ export const NTF = {
     group: 'messages',
     priority: 'high',
     title: `${proName} proposed a ${jobs ? 'job' : 'project'}: ${title}`,
-    body: 'Open it to review the estimate.',
+    body: 'Open it to review the quote.',
     deepLink: `/record/${projectId}`,
   }),
   /** A later version to review: a change to an agreed estimate, or a new estimate after changes were asked. */
@@ -196,9 +196,9 @@ export const NTF = {
     group: 'messages',
     priority: 'high',
     title: change
-      ? `${proName} changed the estimate for ${title}`
-      : `${proName} sent a new estimate for ${title}`,
-    body: change ? 'Open it to see the changes.' : 'Open it to review the estimate.',
+      ? `${proName} changed the quote for ${title}`
+      : `${proName} sent a new quote for ${title}`,
+    body: change ? 'Open it to see the changes.' : 'Open it to review the quote.',
     deepLink: `/record/${projectId}`,
   }),
   estimateAccepted: (
@@ -212,7 +212,7 @@ export const NTF = {
     priority: 'normal',
     title: change
       ? `${homeownerName} accepted the changes for ${title}`
-      : `${homeownerName} accepted the estimate for ${title}`,
+      : `${homeownerName} accepted the quote for ${title}`,
     body: null,
     deepLink: `/record/${projectId}`,
   }),
@@ -220,8 +220,8 @@ export const NTF = {
     code: 'NTF-74',
     group: 'messages',
     priority: 'normal',
-    title: `${homeownerName} asked for changes to the estimate for ${title}`,
-    body: 'Open it to edit the estimate.',
+    title: `${homeownerName} asked for changes to the quote for ${title}`,
+    body: 'Open it to edit the quote.',
     deepLink: `/record/${projectId}`,
   }),
   projectCancelled: (title: string, projectId: string, jobs = false): InAppCopy => ({
@@ -236,7 +236,7 @@ export const NTF = {
     code: 'NTF-76',
     group: 'messages',
     priority: 'normal',
-    title: `${proName} is waiting for your reply on the estimate for ${title}`,
+    title: `${proName} is waiting for your reply on the quote for ${title}`,
     body: null,
     deepLink: `/record/${projectId}`,
   }) /**

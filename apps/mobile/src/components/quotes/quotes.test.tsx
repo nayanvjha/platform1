@@ -62,7 +62,7 @@ const m = (rupees: number): Money => ({
 const e = estimate();
 const doc = (over: Partial<QuoteDocument> = {}): QuoteDocument =>
   QuoteDocument.parse({
-    title: 'Estimate',
+    title: 'Quote',
     version: 1,
     status: 'sent',
     quote_number: 'QT/2026-27/0004',
@@ -306,7 +306,7 @@ describe('the quote (INT-05 FR-6, FR-8)', () => {
     await show();
     expect(screen.queryByTestId('quote-document')).toBeNull();
     expect(mockRequest.mock.calls.some(([p]) => p.endsWith('/document'))).toBe(false);
-    expect(isDisabled(screen.getByRole('button', { name: 'Accept estimate' }))).toBe(false);
+    expect(isDisabled(screen.getByRole('button', { name: 'Accept quote' }))).toBe(false);
   });
 
   it('shares without a phone, email or address', () => {

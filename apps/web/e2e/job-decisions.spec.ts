@@ -136,7 +136,7 @@ test.beforeEach(async ({ context }) => {
   ]);
 });
 
-test('the homeowner accepts the estimate, confirms a milestone and reopens a snag on the web', async ({
+test('the homeowner accepts the quote, confirms a milestone and reopens a snag on the web', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'desktop', 'one run');
@@ -150,18 +150,18 @@ test('the homeowner accepts the estimate, confirms a milestone and reopens a sna
   await expect(
     page.getByRole('heading', { level: 1, name: 'Kitchen and living room' }),
   ).toBeVisible();
-  await expect(page.getByTestId('decision-estimate')).toContainText('Estimate, version 1');
+  await expect(page.getByTestId('decision-estimate')).toContainText('Quote, version 1');
 
   // Accept the estimate through the approval sheet (cancel first: nothing is sent).
-  await page.getByRole('button', { name: 'Accept estimate' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Accept this estimate?' });
-  await expect(sheet).toContainText('Estimate for Kitchen and living room, version 1.');
+  await page.getByRole('button', { name: 'Accept quote' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Accept this quote?' });
+  await expect(sheet).toContainText('Quote for Kitchen and living room, version 1.');
   await expect(sheet).toContainText('Priya Kapoor');
   await sheet.getByRole('button', { name: 'Cancel' }).click();
   expect(w.s.calls).toEqual([]);
-  await page.getByRole('button', { name: 'Accept estimate' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Accept estimate' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Estimate accepted' })).toBeVisible();
+  await page.getByRole('button', { name: 'Accept quote' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Accept quote' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Quote accepted' })).toBeVisible();
   await expect(page.getByTestId('decision-estimate')).toHaveCount(0);
   expect(w.s.calls[0]).toBe(
     `/projects/${JOB}/estimates/1/accept {"version":1,"total_paise":12637800}`,
@@ -197,9 +197,9 @@ test('the project and job pages pass axe (MVP-T51)', async ({ page }, info) => {
   await expect(page.getByRole('link', { name: 'Kitchen and living room' })).toBeVisible();
   await expectNoSeriousAxe(page);
   await page.getByRole('link', { name: 'Kitchen and living room' }).click();
-  await expect(page.getByTestId('decision-estimate')).toContainText('Estimate, version 1');
+  await expect(page.getByTestId('decision-estimate')).toContainText('Quote, version 1');
   await expectNoSeriousAxe(page);
-  await page.getByRole('button', { name: 'Accept estimate' }).click();
-  await expect(page.getByRole('dialog', { name: 'Accept this estimate?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Accept quote' }).click();
+  await expect(page.getByRole('dialog', { name: 'Accept this quote?' })).toBeVisible();
   await expectNoSeriousAxe(page);
 });

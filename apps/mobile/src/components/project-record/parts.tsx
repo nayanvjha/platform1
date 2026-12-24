@@ -321,7 +321,7 @@ export function TotalsBand({
 }) {
   const set = gst.gst_mode !== null && gst.gst_rate_percent !== null && totals.gst_paise !== null;
   return (
-    <View style={styles.totals} accessibilityLabel="Estimate totals" testID="totals">
+    <View style={styles.totals} accessibilityLabel="Quote totals" testID="totals">
       <TotalsRow label={ESTIMATE.subtotal} value={inr(totals.subtotal_paise)} />
       {set ? (
         <TotalsRow

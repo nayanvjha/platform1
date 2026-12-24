@@ -196,7 +196,7 @@ test.beforeEach(async ({ context }) => {
 
 const jobUrl = `http://localhost:3000/projects/${PID}/jobs/${JOB}`;
 
-test('the homeowner reads the estimate by room with GST and terms, then accepts it', async ({
+test('the homeowner reads the quote by room with GST and terms, then accepts it', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'desktop', 'one run');
@@ -218,7 +218,7 @@ test('the homeowner reads the estimate by room with GST and terms, then accepts 
   const totals = page.getByTestId('totals');
   await expect(totals).toContainText('SubtotalRs 1,00,000');
   await expect(totals).toContainText('GST at 18%, added by AnkitRs 18,000');
-  await expect(totals).toContainText('Estimate totalRs 1,18,000');
+  await expect(totals).toContainText('Quote totalRs 1,18,000');
   const terms = page.getByTestId('terms');
   await expect(terms).toContainText('Payment terms, written by Ankit Sharma Interiors');
   await expect(terms).toContainText('40% on signing');
@@ -230,14 +230,14 @@ test('the homeowner reads the estimate by room with GST and terms, then accepts 
   await expect(est).toHaveAttribute('data-version', '1');
   await expect(est).toContainText('You asked for changes');
   await expect(totals).toContainText('GSTNot added');
-  await expect(totals).toContainText('Estimate totalRs 54,000');
+  await expect(totals).toContainText('Quote totalRs 54,000');
   await versions.getByRole('button', { name: 'Version 2, newest' }).click();
   await expect(est).toHaveAttribute('data-version', '2');
 
   // Accept through the approval sheet: the version and total seen are sent.
-  await page.getByRole('button', { name: 'Accept estimate' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Accept estimate' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Estimate accepted' })).toBeVisible();
+  await page.getByRole('button', { name: 'Accept quote' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Accept quote' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Quote accepted' })).toBeVisible();
   expect(w.s.calls).toEqual([
     `/projects/${JOB}/estimates/2/accept {"version":2,"total_paise":11800000}`,
   ]);
@@ -246,7 +246,7 @@ test('the homeowner reads the estimate by room with GST and terms, then accepts 
   await expect(totals).toContainText('Agreed amountRs 1,18,000');
 });
 
-test('the homeowner declines the estimate on the web', async ({ page }, info) => {
+test('the homeowner declines the quote on the web', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'one run');
   const w = world();
   await route(page, w);
@@ -256,7 +256,7 @@ test('the homeowner declines the estimate on the web', async ({ page }, info) =>
   const d = page.getByRole('alertdialog', { name: 'Decline version 2?' });
   await expect(d).toContainText('Ankit will be told you asked for changes.');
   await d.getByRole('button', { name: 'Decline' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Estimate declined' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Quote declined' })).toBeVisible();
   expect(w.s.calls).toEqual([
     `/projects/${JOB}/estimates/2/decline {"version":2,"total_paise":11800000}`,
   ]);
@@ -271,12 +271,12 @@ test('a version whose plan changed cannot be accepted', async ({ page }, info) =
   await route(page, w);
   await page.goto(jobUrl);
 
-  await expect(page.getByRole('button', { name: 'Accept estimate' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Accept quote' })).toBeDisabled();
   await expect(page.getByTestId('decision-plan-stale')).toContainText(
     'Ankit needs to recalculate and send it again',
   );
   const stale = page.getByTestId('plan-stale');
-  await expect(stale).toContainText('Plan changed since this estimate');
+  await expect(stale).toContainText('Plan changed since this quote');
   await expect(stale).toContainText('Base cabinets: 12 rft before, 14 rft now');
   // As on the phone, neither accept nor decline is offered until a new version is sent.
   await expect(page.getByRole('button', { name: 'Decline this version' })).toBeDisabled();
@@ -284,7 +284,7 @@ test('a version whose plan changed cannot be accepted', async ({ page }, info) =
 });
 
 // MVP-T51: the estimate on the job page passes axe.
-test('the estimate page passes axe (MVP-T51)', async ({ page }, info) => {
+test('the quote page passes axe (MVP-T51)', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'one run');
   const w = world();
   await route(page, w);

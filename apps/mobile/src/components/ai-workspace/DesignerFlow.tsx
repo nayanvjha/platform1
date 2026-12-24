@@ -23,6 +23,7 @@ import { View } from 'react-native';
 import { AIConsentSheet } from '@/components/ai/AIConsentSheet';
 import { useAiAllowance } from '@/lib/ai';
 import { useAuth } from '@/lib/auth';
+import { ProjectChip } from '@/components/projects/ProjectChip';
 import { useIsOffline } from '@/lib/connection';
 import { featureOn, useFeatures } from '@/lib/features';
 import { ideasApi } from '@/lib/ideas';
@@ -237,6 +238,7 @@ function PhotoStep({
   const useKept = useRef(false);
   const offline = useIsOffline();
   const features = useFeatures();
+  const signedIn = useAuth().state.kind === 'signed_in';
   const ai = useWorkspaceAi();
   const intake = usePhotoIntake(
     async (setId, sample) => {
@@ -281,6 +283,10 @@ function PhotoStep({
         }
       >
         {offline ? <WsNote title={COPY.offline} testID="designer-offline" /> : null}
+        {/* INT-01 FR-5: only where the new design is really filed under the project named. */}
+        {signedIn && featureOn(features, 'studio_workspace_v2') ? (
+          <ProjectChip projectId={homeProject} param="home_project" />
+        ) : null}
         <IdeaNote idea={idea} />
         {guest && intake.state.k === 'idle' ? (
           <WsNote

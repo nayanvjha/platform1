@@ -94,7 +94,7 @@ describe('Brain panel (INT-07)', () => {
   it('asks the owner about a quote over the band, until they answer', () => {
     const p = buildPanel(input);
     expect(p.conflicts).toHaveLength(1);
-    expect(p.conflicts[0]!.b.text).toBe('The quote: Rs 19,00,000');
+    expect(p.conflicts[0]!.b.text).toBe('The quote: Rs\u00a019,00,000');
     const key = p.conflicts[0]!.key;
     const decided = { key, keep: 'a' as const, text: 'Budget kept.', at: AT };
     expect(buildPanel({ ...input, budgetDecisions: [decided] }).conflicts).toEqual([]);

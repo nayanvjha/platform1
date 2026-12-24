@@ -47,15 +47,24 @@ export const chipName = (name: string): string => {
     : name;
 };
 
-export function ProjectChip({ projectId }: { projectId: string | null }) {
+/** `param` is the route parameter the screen reads its project from. */
+export function ProjectChip({
+  projectId,
+  param = 'project',
+}: {
+  projectId: string | null;
+  param?: 'project' | 'home_project';
+}) {
   // Off means nothing runs: the screens are exactly as they were.
-  return projectContextOn(useFeatures()) ? <ProjectChipOn projectId={projectId} /> : null;
+  return projectContextOn(useFeatures()) ? (
+    <ProjectChipOn projectId={projectId} param={param} />
+  ) : null;
 }
 
-function ProjectChipOn({ projectId }: { projectId: string | null }) {
+function ProjectChipOn({ projectId, param }: { projectId: string | null; param: string }) {
   const load = useProjectContext(projectId);
   const [picking, setPicking] = useState(false);
-  const pick = (id: string) => router.setParams({ project: id });
+  const pick = (id: string) => router.setParams({ [param]: id });
   const created = useNewProject((p) => {
     pick(p.id);
     // Stay on this tool; the sheet's own default would open the new project.

@@ -589,8 +589,8 @@ describe('comparing, declining and the professional’s list (INT-05)', () => {
       .get(`/home-projects/${homeId}/quotes/compare?job_ids=${one},${two}`)
       .expect(200);
     const seen = JobQuoteCompare.parse(res.body);
-    expect(seen.jobs.map((j) => j.difference)).toEqual([null, 'Rs 41,000 lower']);
-    expect(seen.rooms[0]!.differences).toEqual([null, 'Rs 41,000 lower']);
+    expect(seen.jobs.map((j) => j.difference)).toEqual([null, 'Rs\u00a041,000 lower']);
+    expect(seen.rooms[0]!.differences).toEqual([null, 'Rs\u00a041,000 lower']);
     expect(JSON.stringify(res.body)).not.toMatch(/best|recommend/i);
 
     const declined = await as(owner.token)
@@ -613,7 +613,7 @@ describe('comparing, declining and the professional’s list (INT-05)', () => {
     await as(owner.token).get('/pro/quotes').expect(403);
   });
 
-  it('INT-08: the professional hears once per version that the homeowner opened the estimate', async () => {
+  it('INT-08: the professional hears once per version that the homeowner opened the quote', async () => {
     const told = async (id: string) =>
       (
         await h.db.sql<{ user_id: string; title: string }[]>`
@@ -639,7 +639,7 @@ describe('comparing, declining and the professional’s list (INT-05)', () => {
       await as(owner.token).get(`/projects/${id}/estimates/1`).expect(200);
       await document(id);
       expect(await told(id)).toEqual([
-        { user_id: proUser!.id, title: 'Asha Rao opened the estimate for Kitchen' },
+        { user_id: proUser!.id, title: 'Asha Rao opened the quote for Kitchen' },
       ]);
     } finally {
       await setFlag('mvx_journey_notices', false);

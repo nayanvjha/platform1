@@ -1,3 +1,4 @@
+import { ProjectChip } from '@/components/projects/ProjectChip';
 import {
   DIRECTORY_BUDGET_LABEL,
   type LookQuery,
@@ -181,6 +182,8 @@ export default function LookScreen() {
           />
         ) : (
           <>
+            {/* INT-01 FR-5: the project whose city and budget these matches start from. */}
+            {fit.on ? <ProjectChip projectId={fit.projectId} /> : null}
             {data.look_image ? (
               <Image
                 source={{ uri: data.look_image.image.url }}

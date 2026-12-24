@@ -8,15 +8,15 @@ import { inr } from '@/lib/project-record-admin';
  * the homeowner saw, and a version whose plan changed).
  */
 export const ESTIMATE_COPY = {
-  heading: 'Estimate',
+  heading: 'Quote',
   versions: 'Versions',
   version: (v: number) => `Version ${v}`,
   current: 'newest',
   sent: (day: string) => `sent ${day}`,
   acceptedOn: (v: number, day: string) => `Version ${v}, accepted ${day}`,
-  loading: 'Loading the estimate',
-  failed: 'The estimate could not be loaded. Try again later.',
-  none: 'No estimate has been sent yet.',
+  loading: 'Loading the quote',
+  failed: 'The quote could not be loaded. Try again later.',
+  none: 'No quote has been sent yet.',
   wholeJob: 'Whole job',
   lines: (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`,
   item: 'Item',
@@ -29,14 +29,14 @@ export const ESTIMATE_COPY = {
   gstIncluded: (rate: string, by: string) => `GST at ${rate}%, included by ${by}`,
   gstNone: 'GST',
   gstNotAdded: 'Not added',
-  total: 'Estimate total',
+  total: 'Quote total',
   agreedTotal: 'Agreed amount',
   termsBy: (name: string) => `Payment terms, written by ${name}`,
   termsNone: 'No payment terms were written.',
   milestones: 'Milestones in this version',
   milestoneLine: (title: string, day: string) => `${title}, planned for ${day}`,
   changeReason: (first: string) => `Reason from ${first}`,
-  readIt: 'Read the estimate',
+  readIt: 'Read the quote',
   status: {
     sent: 'Waiting for you',
     accepted: 'Accepted',
@@ -46,7 +46,7 @@ export const ESTIMATE_COPY = {
     draft: 'Not sent',
   } as Readonly<Record<Estimate['status'], string>>,
   declinedBody: (first: string) => `${first} can send a new version. This one stays in the record.`,
-  planChangedTitle: 'Plan changed since this estimate',
+  planChangedTitle: 'Plan changed since this quote',
   planChangedBody: (first: string) =>
     `Some measured quantities or codes changed. ${first} needs to recalculate and send it again before it can be accepted.`,
   planLineChange: (label: string, from: number | null, to: number | null, unit: string) =>
@@ -55,7 +55,7 @@ export const ESTIMATE_COPY = {
     `${label}: code ${from ?? 'none'} before, ${to ?? 'none'} now`,
   /** `jobs`: UX-07, `mvx_project_words` is on. */
   notVerified: (first: string, jobs = false) =>
-    `${first} isn't taking new ${jobs ? 'jobs' : 'projects'} right now, so this estimate cannot be accepted. You can still decline it or keep talking in the chat.`,
+    `${first} isn't taking new ${jobs ? 'jobs' : 'projects'} right now, so this quote cannot be accepted. You can still decline it or keep talking in the chat.`,
 } as const;
 
 /** "8 Dec 2026", as the phone writes a day. */

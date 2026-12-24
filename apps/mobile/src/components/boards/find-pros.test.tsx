@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import LookScreen from '@/app/discover/look';
+import * as Chip from '@/components/projects/ProjectChip';
+import type * as ReactModule from 'react';
 import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 
@@ -20,6 +22,10 @@ let mockParams: Record<string, string> = { board: mockBoard };
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true, replace: jest.fn() },
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (cb: () => void) => {
+    const React = jest.requireActual<typeof ReactModule>('react');
+    React.useEffect(cb, [cb]);
+  },
 }));
 // HZ-11 badges have their own route and tests.
 jest.mock('@/components/ai/PrivateImage', () => ({
@@ -29,18 +35,24 @@ jest.mock('@/components/ai/PrivateImage', () => ({
     return <Text>{`${p.label} ${p.fileId}`}</Text>;
   },
 }));
+let mockFit: { city: null; budget: null; on?: boolean; projectId?: string | null } = {
+  city: null,
+  budget: null,
+};
 jest.mock('@/lib/project-city', () => ({
-  useProjectFit: () => ({ city: null, budget: null }),
+  useProjectFit: () => mockFit,
   useListedTrades: () => [],
 }));
 jest.mock('@/lib/trust-badges', () => ({ useCardBadges: () => ({}) }));
 jest.mock('@/components/discovery/MessageAction', () => ({
   useMessageAction: () => ({ onMessage: jest.fn(), dialogs: null }),
 }));
+let mockContext: 'on' | 'off' = 'off';
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
   currentFeatures: () => ({}),
   featureOn: () => true,
+  featureState: () => mockContext,
 }));
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -190,4 +202,55 @@ it('shows the concept it was opened from, and says when that concept has no styl
   expect(screen.getByText(/no style recorded/)).toBeTruthy();
   // The picture is only shown: the search is asked with the concept alone.
   expect(JSON.stringify(mockRequest.mock.calls)).not.toContain(file);
+});
+
+/** The tree as drawn. React's generated field ids differ between two renders, so they are levelled. */
+const tree = () => JSON.stringify(screen.toJSON()).replace(/_r_[0-9a-z]+_/g, '_id_');
+
+describe('INT-01 AC-4 and AC-7: the project chip on the professionals found for a look', () => {
+  const open = async () => {
+    mockRequest.mockReset();
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(
+        path.startsWith(`/home-projects/${id(8)}/context`)
+          ? {
+              context_version: 1,
+              project: { id: id(8), name: 'My home', kind: 'project' },
+              place: { city: 'Indore' },
+            }
+          : look([], [result]),
+      ),
+    );
+    render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <LookScreen />
+      </SafeAreaProvider>,
+    );
+    await settle();
+  };
+  beforeEach(() => {
+    mockFit = { city: null, budget: null, on: true, projectId: id(8) };
+  });
+  afterEach(() => {
+    mockFit = { city: null, budget: null };
+    mockContext = 'off';
+  });
+
+  it('names the project the matches start from', async () => {
+    mockContext = 'on';
+    await open();
+    expect(screen.getByText('My home, Indore')).toBeTruthy();
+  });
+
+  it('with the switch off the screen is as it was without the chip', async () => {
+    mockFit = { city: null, budget: null, on: false, projectId: null };
+    await open();
+    expect(screen.queryByTestId(/^project-chip/)).toBeNull();
+    const off = tree();
+    screen.unmount();
+    const without = jest.spyOn(Chip, 'ProjectChip').mockImplementation(() => null);
+    await open();
+    expect(tree()).toBe(off);
+    without.mockRestore();
+  });
 });

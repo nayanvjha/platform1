@@ -190,6 +190,21 @@ describe('GET /me/badges', () => {
 });
 
 describe('stale rows (NOTIF-010)', () => {
+  it('lists a notice stored before the word changed exactly as it was written', async () => {
+    const ho = await k.homeowner('Nisha Rao', 'homeowner');
+    const old = 'Ankit sent a new estimate for Kitchen';
+    await h.db.sql`
+      INSERT INTO notifications (user_id, event_code, event_group, title, body, entity_type, entity_id)
+      VALUES (${ho.userId}, 'NTF-72', 'messages', ${old}, 'Open it to review the estimate.', 'project', ${randomUUID()})`;
+    const list = NotificationList.parse(
+      (await request(server()).get('/api/v1/notifications').set(bearer(ho.token)).expect(200)).body,
+    );
+    expect(list.data.map((n) => [n.title, n.body])).toContainEqual([
+      old,
+      'Open it to review the estimate.',
+    ]);
+  });
+
   it('marks a row stale when its target is gone or no longer the reader’s', async () => {
     const pro = await k.verifiedPro('Bala Iyer');
     const ho = await k.homeowner('Asha Rao', 'homeowner');
@@ -306,7 +321,7 @@ describe('email notices while EMAIL_PROVIDER is disabled (W4.05, the default)', 
           code: 'NTF-72',
           group: 'messages',
           priority: 'high',
-          title: 'Ankit sent a new estimate for Kitchen',
+          title: 'Ankit sent a new quote for Kitchen',
           body: null,
           deepLink: `/record/${projectId}`,
         },

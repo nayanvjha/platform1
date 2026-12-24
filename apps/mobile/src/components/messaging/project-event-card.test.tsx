@@ -38,7 +38,7 @@ const message = (c: ProjectEventCardPayload | null, sender: Message['sender'] = 
     id: '00000000-0000-4000-8000-0000000000c9',
     kind: 'project_event',
     sender,
-    body: 'Ankit sent an estimate for Kitchen and living room. Update Tatva to open it.',
+    body: 'Ankit sent a quote for Kitchen and living room. Update Tatva to open it.',
     call_link: null,
     system_event: null,
     attachments: [],
@@ -63,11 +63,11 @@ describe('project cards', () => {
     expect(projectCardView(card('project_proposed'), 'homeowner', false, 'Ankit')).toMatchObject({
       title: 'Ankit proposed a project',
       line: 'Kitchen and living room',
-      amountLabel: 'Estimate total',
-      action: 'Review estimate',
+      amountLabel: 'Quote total',
+      action: 'Review quote',
     });
     expect(projectCardView(card('estimate_accepted'), 'homeowner', true, 'Ankit')).toMatchObject({
-      title: 'You accepted the estimate',
+      title: 'You accepted the quote',
       line: 'Version 1',
       amountLabel: 'Agreed amount',
       pill: 'accepted',
@@ -84,7 +84,7 @@ describe('project cards', () => {
       'Ankit',
     );
     expect(change).toMatchObject({
-      title: 'Ankit changed the estimate',
+      title: 'Ankit changed the quote',
       line: 'Version 2. Client asked for a tall unit.',
       amountLabel: 'New total',
       action: 'See the changes',
@@ -105,7 +105,7 @@ describe('project cards', () => {
       title: 'Priya asked for changes',
       line: 'Version 1 declined',
       pill: 'changesAsked',
-      action: 'Edit estimate',
+      action: 'Edit quote',
       amount: null,
     });
     expect(projectCardHref(declined.target)).toBe(`/record/${PID}/edit`);
@@ -220,11 +220,11 @@ describe('project cards', () => {
     });
   });
 
-  it('estimate sent after a decline reads as a new estimate', () => {
+  it('quote sent after a decline reads as a new quote', () => {
     expect(
       projectCardView(card('estimate_sent', { version: 2 }), 'homeowner', false, 'Ankit'),
     ).toMatchObject({
-      title: 'Ankit sent a new estimate',
+      title: 'Ankit sent a new quote',
       line: 'Version 2. Kitchen and living room',
     });
   });
@@ -251,9 +251,7 @@ describe('project cards', () => {
     screen.unmount();
     render(<>{renderMessage(message(null), ctx('homeowner'))}</>);
     expect(
-      screen.getByText(
-        'Ankit sent an estimate for Kitchen and living room. Update Tatva to open it.',
-      ),
+      screen.getByText('Ankit sent a quote for Kitchen and living room. Update Tatva to open it.'),
     ).toBeTruthy();
   });
 

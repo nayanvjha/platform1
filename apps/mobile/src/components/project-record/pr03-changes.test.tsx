@@ -255,13 +255,13 @@ describe('PR-03 changes to accept', () => {
     expect(router.replace).toHaveBeenCalledWith(`/record/${PID}`);
   });
 
-  it('Stale on accept: the newer estimate banner', async () => {
+  it('Stale on accept: the newer quote banner', async () => {
     accept = () => Promise.reject(new ApiError('ESTIMATE_STALE', 409, 'r'));
     await show();
     fireEvent.press(screen.getByRole('button', { name: 'Accept changes' }));
     fireEvent.press(screen.getByTestId('accept-confirm'));
     await flush();
-    expect(screen.getByText('A newer estimate arrived')).toBeTruthy();
+    expect(screen.getByText('A newer quote arrived')).toBeTruthy();
     expect(screen.queryByTestId('changes-bar')).toBeNull();
   });
 

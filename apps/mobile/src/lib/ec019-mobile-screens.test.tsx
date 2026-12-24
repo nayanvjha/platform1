@@ -743,7 +743,7 @@ describe('EC-J-06 a home project on the phone', () => {
     expect(screen.getByText(/Read only: the owner keeps the brief up to date/)).toBeTruthy();
     expect(screen.getByText('TEST Kitchen')).toBeTruthy();
     expect(
-      screen.getByText('Sharma Interiors. In progress. Estimate version 2 accepted'),
+      screen.getByText('Sharma Interiors. In progress. Quote version 2 accepted'),
     ).toBeTruthy();
     expect(screen.getByLabelText(/^You\. Professional/)).toBeTruthy();
     await press(screen.getByTestId('step-open'));

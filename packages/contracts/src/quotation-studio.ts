@@ -18,6 +18,7 @@ import {
   TaxTreatment,
 } from './quotation-engine';
 import { z } from './zod';
+import { RUPEES_PREFIX } from './smc-format';
 
 /**
  * INT-04: the quotation studio on the job estimate. Behind `quotation_studio` (404 while off).
@@ -211,7 +212,7 @@ export const PRICING_ISSUE_TEXT: Readonly<Record<PricingIssueCode, string>> = Ob
   line_zero_quantity: 'The quantity cannot be zero.',
   line_discount_over_amount: 'The discount is more than the line amount.',
   line_tax_rate_missing: 'Choose the GST rate.',
-  document_discount_over_amount: 'The discount is more than the estimate.',
+  document_discount_over_amount: 'The discount is more than the quote.',
   gst_mode_missing: 'Choose whether prices include GST.',
   place_of_supply_missing: 'Choose the state where the work is done.',
   tax_on_unregistered_supplier: 'Add your GSTIN before charging GST.',
@@ -417,7 +418,7 @@ export function quoteDifference(paise: number, againstPaise: number): string {
   const d = paise - againstPaise;
   if (d === 0) return 'Same amount';
   const amount = formatInr(Math.abs(d), { symbol: false, decimals: d % 100 !== 0 });
-  return `Rs ${amount} ${d < 0 ? 'lower' : 'higher'}`;
+  return `${RUPEES_PREFIX}${amount} ${d < 0 ? 'lower' : 'higher'}`;
 }
 
 // -- the professional's quotes (INT-05 FR-5) ---------------------------------------------------

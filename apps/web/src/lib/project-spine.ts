@@ -66,7 +66,7 @@ export const PROFESSIONAL_ROLE_HINT =
 
 /** W0.04: the Approvals history in words (the phone's `TEAM_APP.kind` reads the same). */
 export const APPROVAL_KIND_LABEL: Record<Approval['subject_kind'], string> = {
-  estimate: 'Estimate',
+  estimate: 'Quote',
   plan_quote: 'Quote',
   execution: 'Plan ready to build',
   redesign: 'Room design',

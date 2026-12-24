@@ -21,8 +21,8 @@ import { SectionHead } from './HomeBlocks';
 export const HOME_MORE_COPY = localised({
   en: {
     sent: 'Waiting on the client',
-    estimate: (v: number) => `Estimate version ${v}`,
-    change: (v: number) => `Changed estimate, version ${v}`,
+    estimate: (v: number) => `Quote version ${v}`,
+    change: (v: number) => `Changed quote, version ${v}`,
     milestone: (title: string | null) => (title ? `Milestone: ${title}` : 'Milestone'),
     handover: 'Handover',
     sentOn: (job: string, day: string) => `${job}, sent ${day}`,

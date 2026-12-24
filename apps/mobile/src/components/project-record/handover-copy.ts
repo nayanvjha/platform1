@@ -30,7 +30,7 @@ export const HANDOVER = {
   notFoundTitle: 'This handover is not available',
   notFoundBody: 'It may have been removed, or it belongs to someone else.',
   notYetTitle: 'Handover opens once the job is under way',
-  notYetBody: 'It starts after an estimate is accepted and the work is done.',
+  notYetBody: 'It starts after a quote is accepted and the work is done.',
   offline: "You're offline. Connect to make changes.",
   frozen: 'You can no longer make changes here',
   frozenBody: 'The handover stays readable.',
@@ -59,7 +59,7 @@ export const HANDOVER = {
   request: 'Ask for handover',
   requestTitle: 'Ask for handover?',
   requestBody: (first: string) =>
-    `${first} is told the work is done. You then check each line of the agreed estimate.`,
+    `${first} is told the work is done. You then check each line of the agreed quote.`,
   noteField: 'Care and warranty notes (optional)',
   noteHint: 'For example, wipe the shutters with a dry cloth. Hinges carry a 5 year warranty.',
   noteHelp: 'These go on the handover pack. No phone numbers or links.',
@@ -69,13 +69,13 @@ export const HANDOVER = {
   notReadyBody: 'Sort these out first, then ask again.',
   blocking: {
     not_active: 'The job is not in progress, so handover cannot be asked for.',
-    no_accepted_estimate: 'No estimate has been accepted yet.',
-    change_waiting: 'A change to the estimate is waiting for an answer.',
+    no_accepted_estimate: 'No quote has been accepted yet.',
+    change_waiting: 'A change to the quote is waiting for an answer.',
     open_issue: 'A snag or issue is not accepted yet.',
   } as Record<HandoverBlockingReason, string>,
   blockingSnag: (title: string) => `Snag not accepted yet: ${title}`,
   blockingOpen: {
-    no_accepted_estimate: 'Open the estimate',
+    no_accepted_estimate: 'Open the quote',
     change_waiting: 'Open the change',
     open_issue: 'Open the snag',
   } as Partial<Record<HandoverBlockingReason, string>>,
@@ -89,7 +89,7 @@ export const HANDOVER = {
   keep: 'Keep it',
   // Lines
   linesTitle: 'What was agreed',
-  linesSub: (v: number) => `Each line of the accepted estimate, version ${v}.`,
+  linesSub: (v: number) => `Each line of the accepted quote, version ${v}.`,
   linesNone: 'The lines show here once handover is asked for.',
   checkedCount: (done: number, all: number) => `${done} of ${all} lines checked`,
   wholeJob: 'Whole job',
@@ -139,7 +139,7 @@ export const HANDOVER = {
   // Record sections
   approvalsTitle: 'Approvals',
   approvalsNone: 'No approvals recorded.',
-  approvalEstimate: (v: number) => `Estimate version ${v}`,
+  approvalEstimate: (v: number) => `Quote version ${v}`,
   approvalMilestone: (title: string) => `Milestone: ${title}`,
   decision: {
     approved: 'approved',
@@ -207,7 +207,7 @@ export const HANDOVER = {
   closeBlockedBody: 'Something changed meanwhile. Sort these out first, then accept again.',
   closing: {
     handover_requested: 'Handover not asked for yet',
-    estimate_accepted: 'No estimate accepted yet',
+    estimate_accepted: 'No quote accepted yet',
     line_checked: 'Line not checked yet',
     issue_accepted: 'Snag not accepted yet',
     milestone_confirmed: 'Milestone not confirmed yet',

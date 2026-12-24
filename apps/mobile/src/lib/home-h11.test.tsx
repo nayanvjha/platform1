@@ -584,7 +584,7 @@ describe('R-05-home: the Home blocks from GET /me/home (015, 017)', () => {
     expect(screen.getByText('Three things are waiting for you.')).toBeTruthy();
     expect(screen.getByText('Your projects')).toBeTruthy();
     expect(screen.getByText('3 waiting')).toBeTruthy();
-    expect(screen.getByText('Estimate to review')).toBeTruthy();
+    expect(screen.getByText('Quote to review')).toBeTruthy();
     expect(screen.queryByText('Pick up where you left off')).toBeNull();
     expect(screen.getByLabelText('Search')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy();

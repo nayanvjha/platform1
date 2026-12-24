@@ -1002,7 +1002,7 @@ describe('R-05-home: the professional Home blocks from GET /me/home (016)', () =
       'home-people',
     ]);
     expect(within(screen.getByTestId('home-sent')).queryByText('See all')).toBeNull();
-    await press('Estimate version 3, Kitchen and living room, sent 14 Dec 2026');
+    await press('Quote version 3, Kitchen and living room, sent 14 Dec 2026');
     expect(mockPush).toHaveBeenLastCalledWith(`/record/${JOB}/estimate/3`);
     expect(screen.getByText('Vikram shared a project: Mehta residence')).toBeTruthy();
     // The thread, so reading the brief is what clears it from this list.
@@ -1032,7 +1032,7 @@ describe('R-05-home: the professional Home blocks from GET /me/home (016)', () =
         ],
       },
     });
-    expect(screen.getByText('Changed estimate, version 3')).toBeTruthy();
+    expect(screen.getByText('Changed quote, version 3')).toBeTruthy();
     expect(screen.getByText('Milestone: Base units')).toBeTruthy();
     expect(within(screen.getByTestId('home-sent')).getByText('Handover')).toBeTruthy();
     await act(async () => {

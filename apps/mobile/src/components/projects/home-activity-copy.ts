@@ -58,7 +58,7 @@ export const ACTIVITY_COPY = localised({
       professional: 'professional',
     } satisfies Record<ProjectMemberRole, string>,
     subject: {
-      estimate: 'the estimate',
+      estimate: 'the quote',
       plan_quote: 'the quote',
       execution: 'the plan for building',
       redesign: 'a room design',
