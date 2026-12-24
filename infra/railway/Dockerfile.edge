@@ -1,3 +1,6 @@
 # Edge router image for Railway (D-RW-02): Caddy with the Tatva routing file, no TLS.
 FROM caddy:2.10
 COPY infra/railway/Caddyfile /etc/caddy/Caddyfile
+# A routing file with a mistake fails the build here, so the running router stays as it was.
+RUN PORT=8080 API_UPSTREAM=127.0.0.1:4000 WEB_UPSTREAM=127.0.0.1:3000 \
+  caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile

@@ -27,6 +27,15 @@
 	}
 	log {
 		output stdout
-		format json
+		# What follows "?" can be the words a person typed (search suggestions as they type) or a
+		# signed link, so the log keeps the address without it. The page a request came from can hold
+		# the same, so it is left out.
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp \?.* ""
+				request>headers>Referer delete
+			}
+		}
 	}
 }
