@@ -145,6 +145,8 @@ function Chip({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={spoken}
+      // Drawn at 44, touched at 48.
+      hitSlop={space[2]}
       style={styles.target}
       testID={testID}
     >
