@@ -41,6 +41,14 @@ const version: RedesignVersion = {
   is_current: true,
   created_at: '2026-11-21T06:00:00.000Z',
 };
+const photo: RedesignVersion = {
+  ...version,
+  id: '00000000-0000-4000-8000-000000001801',
+  number: 1,
+  kind: 'original',
+  made_with_ai: false,
+  is_current: false,
+};
 const conversation = {
   id: CONV,
   status: 'active',
@@ -147,6 +155,7 @@ const render = async (shortLinks?: boolean) => {
       projectId={PROJECT}
       projectTitle="TEST FIXTURE bedroom"
       version={version}
+      versions={[photo, version]}
       onClose={jest.fn()}
       shortLinks={shortLinks}
     />,
@@ -172,6 +181,8 @@ describe('EC-018 share this version', () => {
     await press(SHARE.approve);
     expect(calls('POST', `/rooms/versions/${V2}/approve`)).toHaveLength(0);
     expect(screen.getByText(SHARE.approveBody)).toBeTruthy();
+    // The photo is stored as number 1; members call the first design Version 1 (RR-6).
+    expect(screen.getByTestId('approval-facts').props.accessibilityLabel).toContain('Version: 1.');
     await press(SHARE.approveConfirm);
     expect(calls('POST', `/rooms/versions/${V2}/approve`)[0]![1]!.body).toEqual({ confirm: true });
     expect(screen.getByText(/Version 2 has your approval, given on/)).toBeTruthy();

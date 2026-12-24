@@ -731,8 +731,8 @@ describe('versions and concepts call the right routes', () => {
       );
     }
     expect(host.querySelector('[data-view="compare-two"]')).not.toBeNull();
-    expect(text()).toContain('Left: Version 1');
-    expect(text()).toContain('Compare Version 1 with Version 2');
+    expect(text()).toContain('Left: Photo');
+    expect(text()).toContain('Compare Photo with Version 1');
   });
 });
 
