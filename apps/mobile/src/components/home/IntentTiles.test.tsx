@@ -15,7 +15,11 @@ jest.mock('@/lib/features', () => ({
   currentFeatures: () => mock.features,
 }));
 jest.mock('@/lib/latest-project', () => ({
-  useLatestProjectLoad: () => ({ latest: mock.latest, loaded: true }),
+  // As the real read: nothing while the project record is off.
+  useLatestProjectLoad: (active: boolean) => ({
+    latest: active ? mock.latest : null,
+    loaded: true,
+  }),
 }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 
@@ -89,5 +93,31 @@ describe('Home intent tiles (UX-04 FR-1, FR-6)', () => {
     render(<IntentTiles boards role="homeowner" />);
     expect(screen.getByLabelText('Start a project')).toBeTruthy();
     expect(screen.queryByLabelText('Continue my project')).toBeNull();
+  });
+
+  // UX-04 AC-5: five switch combinations, each rendering exactly the flows that are on.
+  const PRO = 'Find an architect or interior designer';
+  it.each([
+    ['every flow off', {}, false, [PRO]],
+    ['room upload only', { room_upload: on }, false, [PRO, 'Redesign my room with Tatva AI']],
+    [
+      'ideas and boards',
+      { collections: on },
+      true,
+      ['Find inspiration', PRO, 'Create a moodboard'],
+    ],
+    ['planning without its viewer', { plan_generation: on }, false, [PRO]],
+    [
+      'planning and projects',
+      { plan_generation: on, plan_app_viewer: on, project_spine: on },
+      false,
+      [PRO, 'Plan my home or upload a plan', 'Continue my project'],
+    ],
+  ])('%s: no tile whose flow is off', (_name, flags, boards, expected) => {
+    mock.features = { smc_nav_v3: on, ...flags };
+    render(<IntentTiles boards={boards} role="homeowner" />);
+    expect(screen.getAllByRole('button').map((b) => String(b.props.accessibilityLabel))).toEqual(
+      expected,
+    );
   });
 });

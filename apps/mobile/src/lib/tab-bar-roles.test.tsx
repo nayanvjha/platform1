@@ -177,3 +177,20 @@ describe('Portfolio tab is professional only (screen 125, 70.4)', () => {
     expect(titles({ boards: true })).toEqual(['Home', 'Discover', 'Ideas', 'Messages', 'Account']);
   });
 });
+
+/** UX-02 AC-7: with `smc_nav_v3` off, every registered tab id and its visibility is as before. */
+describe('tab ids with smc_nav_v3 off equal the pre-change snapshot', () => {
+  // The order the bar registered before UX-02 and SMC-16; "-" marks a route kept off the bar.
+  const SNAPSHOT = {
+    guest: '-home index -canvas -create -projects -community -messages -portfolio account',
+    homeowner: 'home index -canvas -create -projects -community messages -portfolio account',
+    professional: 'home index -canvas -create -projects -community messages portfolio -account',
+  };
+  const ids = () => mockScreens.map((s) => (s.hidden ? `-${s.name}` : s.name)).join(' ');
+
+  it.each(['guest', 'homeowner', 'professional'] as const)('%s: 0 differences', (who) => {
+    mock.state = who === 'guest' ? { kind: 'signed_out' } : member(who);
+    visible();
+    expect(ids()).toBe(SNAPSHOT[who]);
+  });
+});

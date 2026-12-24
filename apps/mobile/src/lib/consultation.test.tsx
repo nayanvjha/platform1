@@ -6,6 +6,7 @@ import { ConsultationScreen } from '@/components/messaging/ConsultationScreen';
 import { ToastProvider } from '@/components/Overlays';
 import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
+import type * as ConsultationModule from '@/lib/consultation';
 import {
   answerProblem,
   CONSULT_ANSWER,
@@ -243,6 +244,19 @@ describe('kept answers', () => {
     await press('consultation-send');
     expect(sent()).toHaveLength(1);
     expect(mockFiles.size).toBe(0);
+  });
+
+  // AC-7: an app kill loses everything in memory; only the file on the phone is left.
+  it.each([1, 2, 3])('try %i: the draft survives an app kill', async (n) => {
+    const slug = `asha-kill-${n}`;
+    consultationDrafts.write(slug, { ...FILLED, message: `Kitchen ${n}` });
+    let fresh: typeof consultationDrafts | undefined;
+    jest.isolateModules(() => {
+      fresh =
+        jest.requireActual<typeof ConsultationModule>('@/lib/consultation').consultationDrafts;
+    });
+    expect(fresh).not.toBe(consultationDrafts);
+    expect(await fresh!.read(slug)).toEqual({ ...FILLED, message: `Kitchen ${n}` });
   });
 
   it('keeps the answers when the send fails', async () => {

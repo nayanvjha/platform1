@@ -112,4 +112,20 @@ describe('an old /projects/<id> link (UX-07 FR-3)', () => {
     });
     expect(screen.getByText(`to /home-projects/${ID}`)).toBeTruthy();
   });
+
+  // UX-07 AC-3: ten legacy links, five to projects and five to portfolio work. TEST FIXTURES.
+  it.each(
+    Array.from({ length: 10 }, (_, i) => ({
+      id: `00000000-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`,
+      kind: i < 5 ? 'project' : 'portfolio_work',
+    })),
+  )('legacy link to a $kind, $id, opens the correct screen', async ({ id, kind }) => {
+    mockParams = { id };
+    mockRequest.mockResolvedValue({ kind, id, project_id: null, href_hint: null });
+    await open();
+    expect(mockRequest).toHaveBeenCalledWith(`/resolve/project/${id}`);
+    expect(
+      screen.getByText(kind === 'project' ? `to /home-projects/${id}` : `portfolio ${id}`),
+    ).toBeTruthy();
+  });
 });
