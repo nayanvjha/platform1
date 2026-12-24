@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { peekIdea } from '@/lib/idea-peek';
 import { resetFeatures } from '@/lib/features';
 import type { IdeaDetail, IdeaList, Me } from '@tatva/contracts';
 import type * as ReactModule from 'react';
@@ -367,6 +368,19 @@ describe('C-02 states (T-D01 to T-D03)', () => {
     await flush();
     expect(screen.queryByText('Warm kitchen, Sector 56')).toBeNull();
     expect(screen.getByText("We couldn't load this idea.")).toBeTruthy();
+  });
+
+  it("opens with the picture just tapped, and never with another idea's (PT-03 AC-4)", async () => {
+    routes[`GET /ideas/${D.id}`] = () => deferred<IdeaDetail>().promise;
+    peekIdea(D.id, 'https://img.test/tapped.webp', { width: 900, height: 1200 });
+    await show(<IdeaScreen id={D.id} />);
+    expect(screen.getByTestId('idea-peek', { includeHiddenElements: true }).props.source).toEqual({
+      uri: 'https://img.test/tapped.webp',
+    });
+    screen.unmount();
+    peekIdea('another-idea', 'https://img.test/other.webp', {});
+    await show(<IdeaScreen id={D.id} />);
+    expect(screen.queryByTestId('idea-peek', { includeHiddenElements: true })).toBeNull();
   });
 
   it('C-02 / Loading / 390: the action bar is there at once; Message waits for the maker', async () => {

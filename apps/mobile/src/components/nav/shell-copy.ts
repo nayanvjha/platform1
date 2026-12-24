@@ -37,6 +37,7 @@ export const SHELL = localised({
       },
       plan: {
         title: 'Plan my home or upload a plan',
+        alone: 'Plan my home',
         body: 'Rooms, floors and a layout for your plot.',
       },
       uploadPlan: {

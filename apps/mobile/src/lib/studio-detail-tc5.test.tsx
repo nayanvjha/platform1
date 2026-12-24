@@ -9,7 +9,15 @@ import {
   type StudioDesignDetail,
 } from '@tatva/contracts';
 import type * as ReactModule from 'react';
-import { AccessibilityInfo, Image, Modal, ScrollView, Share } from 'react-native';
+import {
+  AccessibilityInfo,
+  Image,
+  Modal,
+  ScrollView,
+  Share,
+  StyleSheet,
+  type ViewStyle,
+} from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import StudioCategoryRoute from '@/app/studio/category/[slug]';
 import { ToastProvider } from '@/components/Overlays';
@@ -17,6 +25,7 @@ import { CategoryPage } from '@/components/studio/CategoryPage';
 import { FactBadges } from '@/components/studio/FactBadges';
 import { LibraryDesignScreen } from '@/components/studio/LibraryDesignScreen';
 import { StudioDesignScreen } from '@/components/studio/StudioDesignScreen';
+import { peekIdea } from '@/lib/idea-peek';
 import type * as ApiModule from '@/lib/api';
 import type * as ShareModule from '@/lib/share';
 import type * as OfflineCacheModule from '@/lib/offline-cache';
@@ -349,6 +358,18 @@ const libraryAttribution = (over: Partial<StudioDesignAttribution> = {}) =>
   });
 
 describe('ST-02 idea design: kind, credit and rights line (D-TC-77, D-TC-79, D-TC-80)', () => {
+  it('opens with the picture just tapped, in the shape the photo will have (PT-03 AC-4)', async () => {
+    peekIdea(D.id, 'https://img.test/tapped.webp', { width: 900, height: 1200 });
+    routes[`GET /studio/designs/${D.id}`] = () => new Promise(() => undefined);
+    routes[`GET /studio/designs/${D.id}/attribution`] = () => attribution();
+    await show(<StudioDesignScreen id={D.id} />);
+    const props = (id: string) =>
+      screen.getByTestId(id).props as { style: ViewStyle; source: { uri: string } };
+    const place = StyleSheet.flatten(props('studio-design-loading').style);
+    expect(Number(place.width) / Number(place.height)).toBeCloseTo(3 / 4);
+    expect(props('studio-design-peek').source.uri).toContain('tapped');
+  });
+
   it('a completed project has no kind tag and credits "Photo by {name}", a 44 pt link to the profile', async () => {
     routes[`GET /studio/designs/${D.id}`] = () => D;
     routes[`GET /studio/designs/${D.id}/attribution`] = () => attribution();

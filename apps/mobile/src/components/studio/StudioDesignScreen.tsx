@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 import { Image, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ideaPeek, peekIdea } from '@/lib/idea-peek';
 import { track } from '@/lib/analytics';
 import { ApiError, NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -176,6 +177,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
         designItem(r, {
           onPress: () => {
             track('studio_design_opened', { design_id: r.id, from: 'related' }, 'ST-02');
+            peekIdea(r.id, tileUri(r.idea.image), r.idea.image);
             router.push(`/studio/${r.id}`);
           },
           onSave: flags.boards
@@ -217,16 +219,30 @@ export function StudioDesignScreen({ id }: { id: string }) {
     retry,
   );
 
+  // The picture tapped in the feed fills its place while the design is read (PT-03 AC-4).
+  const peek = ideaPeek(id);
+  // The same shape the photo will have, so nothing moves when it arrives.
+  const placeWidth = width - size.gutter * 2;
+  const placeAspect = clampAspect(peek?.width ?? 4, peek?.height ?? 3);
   if (load.kind === 'loading') {
     return (
       <PushedScreen title={STUDIO.title}>
         <View
-          style={[styles.photo, { width: width - size.gutter * 2, height: width * 0.75 }]}
+          style={[styles.photo, { width: placeWidth, height: placeWidth / placeAspect }]}
           testID="studio-design-loading"
           accessible
           accessibilityLabel="Loading"
           accessibilityState={{ busy: true }}
-        />
+        >
+          {peek ? (
+            <Image
+              source={{ uri: peek.uri }}
+              style={styles.fill}
+              resizeMode="cover"
+              testID="studio-design-peek"
+            />
+          ) : null}
+        </View>
       </PushedScreen>
     );
   }
@@ -315,6 +331,9 @@ export function StudioDesignScreen({ id }: { id: string }) {
           testID="studio-design-photo"
         >
           {blur ? <Image source={{ uri: blur }} style={styles.fill} resizeMode="cover" /> : null}
+          {peek ? (
+            <Image source={{ uri: peek.uri }} style={styles.fill} resizeMode="cover" />
+          ) : null}
           <Image
             source={{ uri: tileUri(img, { tablet: true }) }}
             style={styles.fill}
