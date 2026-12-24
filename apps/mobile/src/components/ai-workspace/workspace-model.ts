@@ -179,6 +179,7 @@ const API_ERROR_KEYS: Record<string, WsKey> = {
   NOT_FOUND: 'ws.err.not_found',
   RATE_LIMITED: 'ws.err.rate_limited',
   NETWORK: 'ws.err.network',
+  ROLE_REQUIRED: 'ws.err.needs_homeowner',
 };
 
 /** Plain words for any error answer (`ws.err.*`). */

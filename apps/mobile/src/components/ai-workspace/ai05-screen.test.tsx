@@ -95,3 +95,40 @@ describe('AI-05 on the design screen', () => {
     expect(there('ws-edit-apply')).toBe(true);
   });
 });
+
+describe('a design that cannot be opened', () => {
+  const cannot = (code: string, status: number) => {
+    mockFlags = { ai_workspace: { state: 'on' } };
+    mockProject = null;
+    Object.assign(mockWs, {
+      status: 'failed',
+      cachedAt: null,
+      failure: { ok: false, status, code, details: {} },
+    });
+    render(
+      <GestureHandlerRootView>
+        <SafeAreaProvider
+          initialMetrics={{
+            frame: { x: 0, y: 0, width: 390, height: 844 },
+            insets: { top: 0, left: 0, right: 0, bottom: 0 },
+          }}
+        >
+          <ToastProvider>
+            <WorkspaceProjectScreen projectId={made.project_id} />
+          </ToastProvider>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>,
+    );
+  };
+
+  it('tells a professional that it is for the homeowner side, not that the connection failed', () => {
+    cannot('ROLE_REQUIRED', 403);
+    expect(screen.getByText(/Switch to homeowner from your account/)).toBeTruthy();
+    expect(screen.queryByText(/Check your connection/)).toBeNull();
+  });
+
+  it('says so when Tatva could not be reached', () => {
+    cannot('NETWORK', 0);
+    expect(screen.getByText(/Check your connection/)).toBeTruthy();
+  });
+});

@@ -922,6 +922,8 @@ export type Selection =
 
 export interface WorkspaceProjectHook {
   status: LoadStatus;
+  /** Why it could not be opened, while `status` is `failed`; the words come from it. */
+  failure: WsFailure | null;
   project: WorkspaceProject | null;
   /** When the project on screen is the offline copy: when it was saved (read-only). */
   cachedAt: string | null;
@@ -1024,6 +1026,7 @@ const asleep = (s: AppStateStatus) => s === 'background' || s === 'inactive';
 export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
   const offline = useIsOffline();
   const [status, setStatus] = useState<LoadStatus>('loading');
+  const [failure, setFailure] = useState<WsFailure | null>(null);
   const [project, setProject] = useState<WorkspaceProject | null>(null);
   const [cachedAt, setCachedAt] = useState<string | null>(null);
   const [draft, setDraftState] = useState<WorkspaceSettings>({});
@@ -1146,6 +1149,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
       }
       failures.current += 1;
       if (failures.current >= POLL_MAX_FAILURES) {
+        setFailure(r);
         if (!projectRef.current) setStatus('failed');
         setRefreshBoth('stopped');
         return;
@@ -1153,6 +1157,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
       schedule();
       return;
     }
+    setFailure(r);
     if (!projectRef.current) setStatus('failed');
     setRefreshBoth('stopped');
   }, [projectId, apply, schedule]);
@@ -1672,6 +1677,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     setPreferences,
     status,
     project,
+    failure,
     cachedAt,
     draft,
     refresh,

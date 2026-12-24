@@ -117,10 +117,12 @@ import { VersionHistory, VersionList } from './VersionList';
 import { RESULT_CANVAS_SHARE, WorkspaceShell, WorkspaceTopBar } from './WorkspaceShell';
 import { t } from './workspace-copy';
 import {
-  askedConcepts,
+  type Refusal,
   activeRunOf,
+  askedConcepts,
   conceptCap,
   effectiveConcepts,
+  errorLine,
   generateRequest,
   generateState,
   isActiveRun,
@@ -135,7 +137,6 @@ import {
   shortDate,
   successShown,
   versionTitle,
-  type Refusal,
 } from './workspace-model';
 import { WsButton, WsNote, WsSegmented, WsText } from './ws-kit';
 
@@ -871,7 +872,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         <View style={st.missing}>
           <WsNote
             tone="danger"
-            title={t('ws.err.network')}
+            title={ws.failure ? errorLine(ws.failure) : t('ws.err.unknown')}
             action={
               <WsButton
                 label={t('ws.state.refresh_resume')}
