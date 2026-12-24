@@ -86,6 +86,74 @@ const row = async (id: string) =>
         FROM notification_deliveries WHERE id = ${id}`
   )[0]!;
 
+describe('alerts held to the morning (INT-08)', () => {
+  const NIGHT = '2026-12-23T17:00:00Z'; // 22:30 in India
+  const EIGHT = '2026-12-24T02:30:00Z'; // 08:00 in India
+  const code = 'NTF-91';
+  async function held(user: string, phone: string, opts: { actor?: string } = {}) {
+    const q = await queued(user, phone, { code, group: 'messages', ...opts });
+    await temp.sql`UPDATE notification_deliveries SET created_at = ${NIGHT}, next_attempt_at = ${EIGHT}
+                    WHERE id = ${q.deliveryId}`;
+    return q.deliveryId;
+  }
+
+  it('sends five held alerts as one, even when their jobs run at once', async () => {
+    const user = await member();
+    const phone = await device(user, 'android', 'ExponentPushToken[held-five]');
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i += 1) ids.push(await held(user, phone));
+    const fake = new FakePushProvider();
+    const results = await Promise.all(ids.map((id) => runPushDelivery(temp.sql, fake, id)));
+    expect(results.map((r) => r.outcome).sort()).toEqual([
+      'sent',
+      'skipped',
+      'skipped',
+      'skipped',
+      'skipped',
+    ]);
+    expect(fake.sent).toHaveLength(1);
+    expect(fake.sent[0]).toMatchObject({
+      title: '5 updates on your jobs',
+      data: { link: '/notifications', code },
+    });
+    const rows = await Promise.all(ids.map(row));
+    expect(rows.filter((r) => r.status === 'sent')).toHaveLength(1);
+    expect(rows.filter((r) => r.reason_code === 'summarised')).toHaveLength(4);
+  });
+
+  it('keeps one held alert as it was written, and never joins one sent in the day', async () => {
+    const user = await member();
+    const phone = await device(user, 'android', 'ExponentPushToken[held-one]');
+    const id = await held(user, phone);
+    const day = await queued(user, phone, { code, group: 'messages' });
+    const fake = new FakePushProvider();
+    await runPushDelivery(temp.sql, fake, id);
+    await runPushDelivery(temp.sql, fake, day.deliveryId);
+    expect(fake.sent.map((m) => m.title)).toEqual(['You are verified', 'You are verified']);
+  });
+
+  it('counts only alerts that may still go: a blocked sender is left out', async () => {
+    const user = await member();
+    const blocked = await member('Blocked Person');
+    const phone = await device(user, 'ios', 'ExponentPushToken[held-block]');
+    const ids = [await held(user, phone), await held(user, phone)];
+    const no = await held(user, phone, { actor: blocked });
+    await temp.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${user}, ${blocked})`;
+    const fake = new FakePushProvider();
+    for (const id of [...ids, no]) await runPushDelivery(temp.sql, fake, id);
+    expect(fake.sent.map((m) => m.title)).toEqual(['2 updates on your jobs']);
+    expect((await row(no)).reason_code).toBe('blocked');
+  });
+
+  it('leaves the others waiting when the send fails', async () => {
+    const user = await member();
+    const phone = await device(user, 'android', 'ExponentPushToken[held-busy]');
+    const ids = [await held(user, phone), await held(user, phone)];
+    await expect(runPushDelivery(temp.sql, new FakePushProvider(), ids[0]!)).rejects.toThrow();
+    expect((await row(ids[1]!)).status).toBe('queued');
+  });
+});
+
 describe('payload (D-P11-24)', () => {
   const input = {
     token: 'ExponentPushToken[test-payload]',

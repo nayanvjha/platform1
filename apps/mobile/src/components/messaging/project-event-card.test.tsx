@@ -190,7 +190,7 @@ describe('project cards', () => {
       title: 'Priya added a snag or issue: Shutter hinge loose',
       line: 'Kitchen and living room',
       amount: null,
-      action: 'Open snag',
+      action: 'Open snag or issue',
     });
     expect(projectCardHref(raised.target)).toBe(`/record/${PID}/issues/${iid}`);
     const accepted = projectCardView(

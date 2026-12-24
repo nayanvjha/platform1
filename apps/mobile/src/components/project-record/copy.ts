@@ -544,7 +544,7 @@ export const CARD = {
     title ? `${who} accepted the fix: ${title}` : `${who} accepted a fix`,
   issueAcceptedMine: (title: string | null) =>
     title ? `You accepted the fix: ${title}` : 'You accepted a fix',
-  issueOpen: 'Open snag',
+  issueOpen: 'Open snag or issue',
   // Scenario 2 W4.02 handover cards.
   handoverRequested: (who: string) => `${who} asked for handover`,
   handoverRequestedMine: 'You asked for handover',

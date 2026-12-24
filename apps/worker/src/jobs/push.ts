@@ -6,7 +6,15 @@
  * Logs carry the code, delivery id, platform, status, attempt and provider error code only: never
  * a title, body, token or name (P11.2-8).
  */
-import { PUSH_CODES, pushCopy, pushDecision } from '@tatva/core';
+import {
+  HELD_SUMMARY_LINK,
+  heldPushSummary,
+  JOURNEY_PUSH_CODES,
+  PUSH_CODES,
+  pushCopy,
+  pushDecision,
+  quietUntil,
+} from '@tatva/core';
 import { SERVER_EVENT_PROPS } from '@tatva/contracts';
 import { conversationRead, pushFacts, leadsToNudge, pipelineSwitchOn } from '@tatva/db';
 import { UnrecoverableError, type Queue } from 'bullmq';
@@ -48,6 +56,8 @@ interface DeliveryRow {
   attempts: number;
   push_title: string;
   push_body: string;
+  created_at: Date | string;
+  next_attempt_at: Date | string | null;
   device_id: string;
   notification_id: string;
   user_id: string;
@@ -60,6 +70,48 @@ interface DeliveryRow {
   platform: 'android' | 'ios' | null;
   push_token: string | null;
   os_permission: string | null;
+}
+
+/** INT-08: written at night and still waiting for that morning's 08:00 (`pushSendAt`). */
+const heldToMorning = (d: Pick<DeliveryRow, 'event_code' | 'created_at' | 'next_attempt_at'>) =>
+  JOURNEY_PUSH_CODES.has(d.event_code) &&
+  d.next_attempt_at !== null &&
+  quietUntil(new Date(d.created_at))?.getTime() === new Date(d.next_attempt_at).getTime();
+
+/**
+ * The other alerts held to the same morning for this device that may still go. Each is checked as
+ * if it went alone; one that may not go is left for its own job, which records why.
+ */
+async function heldWith(tx: TransactionSql, d: DeliveryRow): Promise<DeliveryRow[]> {
+  const rows = await tx<DeliveryRow[]>`
+    SELECT d.id, d.status::text AS status, d.attempts, d.created_at, d.next_attempt_at,
+           d.device_id, n.id AS notification_id, n.user_id, n.actor_user_id, n.event_code,
+           ${d.platform}::text AS platform
+      FROM notification_deliveries d
+      JOIN notifications n ON n.id = d.notification_id
+     WHERE d.device_id = ${d.device_id} AND d.channel = 'push' AND d.status = 'queued'
+       AND d.id <> ${d.id} AND n.user_id = ${d.user_id}
+       AND d.next_attempt_at = ${new Date(d.next_attempt_at!).toISOString()}::timestamptz
+     ORDER BY d.created_at, d.id
+       FOR UPDATE OF d SKIP LOCKED`;
+  const run = runnerOf(tx);
+  const out: DeliveryRow[] = [];
+  for (const r of rows) {
+    const entry = PUSH_CODES[r.event_code];
+    if (!entry || !heldToMorning(r)) continue;
+    const facts = await pushFacts(run, r.user_id, r.actor_user_id, entry.group);
+    if (!facts) continue;
+    const decision = pushDecision({
+      code: r.event_code,
+      recipientState: facts.state,
+      blocked: facts.blocked,
+      groupEnabled: facts.groupEnabled,
+      consented: facts.consented,
+      deviceReady: true,
+    });
+    if (decision === 'send') out.push(r);
+  }
+  return out;
 }
 
 async function sentEvent(
@@ -98,8 +150,14 @@ export async function runPushDelivery(
   deliveryId: string,
 ): Promise<PushResult> {
   const result = await sql.begin(async (tx): Promise<PushResult> => {
+    // Alerts held to the same morning go as one, so their jobs take turns per device.
+    await tx`
+      SELECT pg_advisory_xact_lock(hashtextextended(device_id::text, 0))
+        FROM notification_deliveries
+       WHERE id = ${deliveryId} AND status = 'queued' AND device_id IS NOT NULL
+         AND next_attempt_at > created_at`;
     const [d] = await tx<DeliveryRow[]>`
-      SELECT d.id, d.status::text AS status, d.attempts, d.push_title, d.push_body, d.device_id,
+      SELECT d.id, d.status::text AS status, d.attempts, d.created_at, d.next_attempt_at, d.push_title, d.push_body, d.device_id,
              n.id AS notification_id, n.user_id, n.actor_user_id, n.event_code, n.deep_link,
              n.priority::text AS priority, n.entity_type, n.entity_id,
              dv.platform::text AS platform, dv.push_token, dv.os_permission::text AS os_permission
@@ -182,14 +240,16 @@ export async function runPushDelivery(
            AND (mk.id IS NULL OR (m.created_at, m.id) > (mk.created_at, mk.id))`;
       body = pushCopy({ code: 'NTF-17', senderLabel: d.push_title, unread: u?.n ?? 1 })!.body;
     }
+    const others = heldToMorning(d) ? await heldWith(tx, d) : [];
+    const summary = others.length > 0 ? heldPushSummary(others.length + 1) : null;
     const message = buildPushMessage({
       token: d.push_token!,
       platform: d.platform!,
       code: d.event_code,
       notificationId: d.notification_id,
-      title: d.push_title,
-      body,
-      link: d.deep_link,
+      title: summary?.title ?? d.push_title,
+      body: summary?.body ?? body,
+      link: summary ? HELD_SUMMARY_LINK : d.deep_link,
       priority: d.priority,
     });
     let ticket: PushTicket;
@@ -202,6 +262,13 @@ export async function runPushDelivery(
     }
     if (ticket.ok) {
       await end('sent', null, ticket.id);
+      for (const o of others) {
+        await tx`
+          UPDATE notification_deliveries
+             SET status = 'suppressed', reason_code = 'summarised', next_attempt_at = NULL
+           WHERE id = ${o.id}`;
+        await sentEvent(tx, o, 'suppressed', o.attempts + 1);
+      }
       return { ...base, outcome: 'sent' };
     }
     if (ticket.error === 'DeviceNotRegistered') {
