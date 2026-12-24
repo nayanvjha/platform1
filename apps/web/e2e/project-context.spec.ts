@@ -81,8 +81,14 @@ test('Tatva AI start: names a project only once the member picks it', async ({ p
   await picker.selectOption(PROJECT);
   // Below 1024 px the picker, and the name under it, are in the Settings drawer.
   await namesTheProject(page, 'tatva-ai-start', async () => {
+    if ((page.viewportSize()?.width ?? 1440) >= 1024) return;
     const settings = page.getByRole('button', { name: 'Settings', exact: true });
-    if ((page.viewportSize()?.width ?? 1440) < 1024 && !(await chip(page).isVisible()))
-      await settings.click();
+    // Until it is a dialog the panel is still on its way into the drawer: after a resize it shows
+    // for a moment before it closes, so being visible does not yet mean it is open.
+    await expect(async () => {
+      if ((await page.locator('#ws-settings').getAttribute('role')) !== 'dialog')
+        await settings.click({ timeout: 1_000 });
+      await expect(page.locator('#ws-settings')).toHaveRole('dialog', { timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
   });
 });
