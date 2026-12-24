@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   AI_FAILURE_COPY,
@@ -61,5 +63,35 @@ describe('AI-10 allowance words', () => {
       );
       expect(w).not.toMatch(/(?<!Tatva )\bAI\b|\u2014/);
     }
+  });
+});
+
+// AI-10 AC-8: the screens that show the allowance, progress, failures, history and staff spend
+// (SCR-32, SCR-37, the usage chip on SCR-31 and SCR-08, SCR-83). Read as source, so a word typed
+// straight into a screen is caught too. "Plan" alone is a floor plan here, so it is matched only as
+// something bought.
+describe('AI-10 changed screens', () => {
+  const SCREENS = [
+    'mobile/src/app/ai/usage.tsx',
+    'mobile/src/components/ai/AiUsageScreen.tsx',
+    'mobile/src/components/ai/UsageMeter.tsx',
+    'mobile/src/components/ai/GenerationProgress.tsx',
+    'mobile/src/components/ai/AIStatePanel.tsx',
+    'mobile/src/components/ai-workspace/StageIndicator.tsx',
+    'web/src/app/site/studio/ai/usage/page.tsx',
+    'web/src/components/ai-workspace/ai-usage.tsx',
+    'web/src/components/ai-workspace/StageIndicator.tsx',
+    'web/src/app/console/(app)/ai/metrics/page.tsx',
+    'web/src/components/admin/ai/MetricsTables.tsx',
+  ];
+  const PAY =
+    /₹|\bprice|\bpay(ment|wall)?\b|\bbuy\b|\bpurchase|upgrade|subscri|top.?up|\bpacks?\b|\bcredits?\b|\b(your|free|paid|pro|monthly) plan\b/i;
+
+  it.each(SCREENS)('%s has no payment, plan or credit-pack words', (file) => {
+    const source = readFileSync(join(__dirname, '..', '..', '..', 'apps', file), 'utf8')
+      // Comments are not on the screen.
+      .replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
+    expect(source.length).toBeGreaterThan(100);
+    expect(source.split('\n').filter((line) => PAY.test(line))).toEqual([]);
   });
 });
