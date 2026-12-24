@@ -777,4 +777,86 @@ describe('quotation studio', () => {
       .get(`${API}/quote-links/${'a'.repeat(43)}`)
       .expect(404);
   });
+
+  it('shuts all 23 routes with the switch off, each of which answers with it on (AC-7)', async () => {
+    const job = jobs[0]!;
+    await setFlag('features.quotation_studio', true);
+    const lib = RateLibrary.parse((await as(pro.token).get('/pro/rate-library').expect(200)).body);
+    const type = lib.project_types[0]!;
+    const room = type.rooms[0]!;
+    const item = {
+      room_id: room.id,
+      category: '',
+      name: 'Shelf',
+      description: '',
+      pricing_method: 'unit',
+      unit: 'nos',
+      rate_paise: 50_000,
+      tax_treatment: 'taxable',
+      tax_rate_percent: 18,
+      material_spec: '',
+      labour_spec: '',
+      sort_order: 1,
+    };
+    const { id: itemId } = (await as(pro.token).post('/pro/rate-library/items', item).expect(201))
+      .body as { id: string };
+    const share = QuoteShareCreated.parse(
+      (await as(pro.token).post(`/projects/${job}/estimates/1/shares`).expect(201)).body,
+    );
+    const pdf = EstimateExport.parse(
+      (await as(pro.token).post(`/projects/${job}/estimates/1/exports`).expect(202)).body,
+    );
+    const [home] = await h.db.sql<{ id: string }[]>`
+      SELECT home_project_id AS id FROM projects WHERE id = ${job}`;
+    const est = `/projects/${job}/estimates`;
+    const fee = QuoteDocument.parse(
+      (await as(client.token).get(`${est}/1/document`).expect(200)).body,
+    ).fee_options[0]!.fee_option_id;
+    type Method = 'get' | 'put' | 'post' | 'patch' | 'delete';
+    const routes: [Method, string, object?, string?][] = [
+      ['get', '/pro/quote-profile'],
+      ['put', '/pro/quote-profile', profile],
+      ['get', '/pro/quotes'],
+      ['get', '/pro/rate-library'],
+      ['post', '/pro/rate-library/types', { name: 'Office' }],
+      ['patch', `/pro/rate-library/types/${type.id}`, { name: 'Home' }],
+      ['post', '/pro/rate-library/rooms', { project_type_id: type.id, name: 'Study' }],
+      ['patch', `/pro/rate-library/rooms/${room.id}`, { name: 'Kitchen' }],
+      ['post', '/pro/rate-library/items', { ...item, name: 'Rail' }],
+      ['patch', `/pro/rate-library/items/${itemId}`, { name: 'Shelf two' }],
+      ['put', `${est}/draft/priced`, draft],
+      ['get', `${est}/draft/priced`],
+      ['post', `${est}/draft/add-library-items`, { items: [{ item_id: itemId }] }],
+      ['put', `${est}/draft/fee-options`, { options: [] }],
+      ['post', `${est}/1/exports`, {}],
+      ['get', `${est}/1/exports/${pdf.id}`],
+      ['get', `${est}/1/document`],
+      ['get', `${est}/1/shares`],
+      ['post', `${est}/1/shares`, {}],
+      ['get', `/quote-links/${share.token}`],
+      ['post', `/quote-links/${share.token}/indicate`, { fee_option_id: fee }],
+      ['get', `/home-projects/${home!.id}/quotes/compare?job_ids=${job}`, undefined, client.token],
+      ['delete', `${est}/1/shares/${share.share.id}`],
+    ];
+    expect(routes).toHaveLength(23);
+    const statuses = async () => {
+      const out: string[] = [];
+      for (const [m, path, body, token] of routes) {
+        const agent = request(server());
+        const r = agent[m](`${API}${path}`).set(bearer(token ?? pro.token));
+        const { status } = await (body ? r.send(body) : r);
+        out.push(`${m} ${path.replace(/[0-9a-f-]{36}|[\w-]{43}/g, ':id')} ${status}`);
+      }
+      return out;
+    };
+    await setFlag('features.quotation_studio', false);
+    expect((await statuses()).filter((s) => !s.endsWith(' 404'))).toEqual([]);
+    await setFlag('features.quotation_studio', true);
+    // Version 1 is accepted by now, so its link takes no more choices; the test above shows the same
+    // route answering 200 while the quote was open.
+    expect((await statuses()).filter((s) => / (404|5\d\d)$/.test(s))).toEqual([
+      'post /quote-links/:id/indicate 404',
+    ]);
+    await setFlag('features.quotation_studio', false);
+  });
 });

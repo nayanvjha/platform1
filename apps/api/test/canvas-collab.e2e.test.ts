@@ -467,6 +467,11 @@ describe('share links', () => {
     const thread = SharedCanvas.parse(
       (await anon.get(`/shared/canvas/${c.token}`).expect(200)).body,
     ).threads!.find((t) => t.comments.some((m) => m.body !== null))!;
+    // MB-07 AC-3: a view-only link writes nothing: no thread, no reply, no reply signed out.
+    const reply = `/shared/canvas/${link.token}/threads/${thread.id}/comments`;
+    await as(stranger.token).post(reply, { body: 'Hi' }).expect(403);
+    await as(editor.token).post(reply, { body: 'Hi' }).expect(403);
+    await request(server()).post(`/api/v1${reply}`).send({ body: 'Hi' }).expect(401);
     const answered = await as(stranger.token)
       .post(`/shared/canvas/${c.token}/threads/${thread.id}/comments`, { body: 'Thank you' })
       .expect(201);
