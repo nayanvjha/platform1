@@ -4433,7 +4433,18 @@
   background: var(--tv-bg-subtle);
 }
 
+/* PS-04: on paper only; a person on the page has no use for it. */
+.reportHash {
+  display: none;
+}
+
 @media print {
+  .reportHash {
+    display: block;
+    font-size: var(--tv-type-caption-size);
+    overflow-wrap: anywhere;
+  }
+
   .reportPrint {
     display: none;
   }

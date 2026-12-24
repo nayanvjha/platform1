@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { ReviewerWorkspace } from '@/components/plan-studio/review/ReviewerWorkspace';
+import { readAppFeatures } from '@/lib/site-features';
 import { webFlagOn } from '@/lib/web-features';
 import styles from '@/components/plan-studio/studio.module.css';
 
@@ -26,7 +27,10 @@ export default async function ReviewRoute({ params }: { params: Promise<{ review
   if (!z.uuid().safeParse(reviewId).success) notFound();
   return (
     <div className={styles.sharedPage}>
-      <ReviewerWorkspace reviewId={reviewId} />
+      <ReviewerWorkspace
+        reviewId={reviewId}
+        exportHash={(await readAppFeatures())?.flags.mvx_plan_export_hash?.state === 'on'}
+      />
     </div>
   );
 }

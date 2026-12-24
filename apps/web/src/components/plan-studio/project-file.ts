@@ -137,8 +137,22 @@ export interface ImportedProject {
 export type ReadProjectResult =
   { ok: true; project: ImportedProject; notes: string[] } | { ok: false; reason: string };
 
+/**
+ * PS-04: a plan or project file may name its geometry hash and the rules it was checked with. They
+ * are for people and tools comparing files; the plan is read without them. This reader ships before
+ * any file is written with them, so a page from the release before the writer still opens the file.
+ */
+function withoutHash(file: unknown): unknown {
+  if (typeof file !== 'object' || file === null || Array.isArray(file)) return file;
+  const rest: Record<string, unknown> = { ...file };
+  delete rest['geometry_hash'];
+  delete rest['rules_version'];
+  return rest;
+}
+
 /** A parsed file (project or older plan file), checked with the contracts before use. */
-export function parseProjectFile(raw: unknown): ReadProjectResult {
+export function parseProjectFile(file: unknown): ReadProjectResult {
+  const raw = withoutHash(file);
   const schema = (raw as { schema?: unknown } | null)?.schema;
   const m = typeof schema === 'string' ? /^tatva-project-(\d+)$/.exec(schema) : null;
   if (m) {
