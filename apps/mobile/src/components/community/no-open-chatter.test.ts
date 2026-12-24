@@ -9,7 +9,9 @@ import path from 'node:path';
 const ROOT = path.join(__dirname, '..');
 const DIRS = ['community', 'ideas'];
 const WORDS =
-  /['"`>][^'"`<\n]*\b(add a comment|write a comment|comments|leave a comment|react to|reactions?|likes?|group chat|chat room|join the chat)\b/i;
+  /['"`>][^'"`<\n]*\b(add a comment|write a comment|comments|leave a comment|react to|reactions?|likes|group chat|chat room|join the chat)\b/i;
+/** "Like" as a whole label or a count; "what you like" in a sentence is not a button. */
+const LIKE = /['"`>]\s*(like|liked|unlike|\{[^}]*\}\s*likes?)\s*['"`<]/i;
 const PARTS = /\b(CommentBox|CommentList|CommentThread|ReactionBar|LikeButton|ChatRoom)\b/;
 
 const files = (dir: string): string[] =>
@@ -29,8 +31,23 @@ it('has no comment, reaction or chat surface', () => {
   expect(all.length).toBeGreaterThan(30);
   const found = all.flatMap((f) => {
     const s = code(fs.readFileSync(f, 'utf8'));
-    const hit = PARTS.exec(s) ?? WORDS.exec(s);
+    const hit = PARTS.exec(s) ?? LIKE.exec(s) ?? WORDS.exec(s);
     return hit ? [`${path.relative(ROOT, f)}: ${hit[0].trim()}`] : [];
   });
   expect(found).toEqual([]);
+});
+
+it('would notice one', () => {
+  const seen = (s: string) => LIKE.test(s) || WORDS.test(s) || PARTS.test(s);
+  for (const s of [
+    `<Button label="Like" />`,
+    `<T>Liked</T>`,
+    '`{n} likes`',
+    `'12 likes'`,
+    `'Add a comment'`,
+    `<LikeButton />`,
+  ])
+    expect([s, seen(s)]).toEqual([s, true]);
+  for (const s of [`'Save what you like'`, `'Pick rooms and styles you like'`])
+    expect([s, seen(s)]).toEqual([s, false]);
 });
