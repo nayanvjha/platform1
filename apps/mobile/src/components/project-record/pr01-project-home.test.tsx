@@ -1,6 +1,7 @@
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { QUOTE_WORDS, type EstimateSummary, type Project } from '@tatva/contracts';
 import { router } from 'expo-router';
+import type * as ReactModule from 'react';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import { inr } from '@/lib/project-record';
@@ -18,6 +19,8 @@ jest.mock('@/lib/api', () => {
   return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
 });
 jest.mock('expo-router', () => ({
+  useFocusEffect: (cb: () => void | (() => void)) =>
+    jest.requireActual<typeof ReactModule>('react').useEffect(cb, [cb]),
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
 
@@ -460,5 +463,26 @@ describe('UX-07: a Job is never taken for its Project', () => {
     expect(screen.queryByTestId('job-breadcrumb')).toBeNull();
     expect(screen.getByText('With Ankit Mehra')).toBeTruthy();
     expect(mockRequest).not.toHaveBeenCalledWith(`/resolve/project/${PID}`, undefined);
+  });
+});
+
+describe('an open page follows what the other person does', () => {
+  it('reads the job again when it has moved on, and not when nothing changed', async () => {
+    jest.useFakeTimers();
+    try {
+      wrap(<ProjectHomeScreen id={PID} />);
+      await act(() => jest.advanceTimersByTimeAsync(0));
+      const lists = () =>
+        mockRequest.mock.calls.filter(([path]) => path === `/projects/${PID}/estimates`);
+      expect(lists()).toHaveLength(1);
+      await act(() => jest.advanceTimersByTimeAsync(21_000));
+      expect(lists()).toHaveLength(1);
+      current = { ...current, title: 'Kitchen, second phase' };
+      await act(() => jest.advanceTimersByTimeAsync(21_000));
+      expect(lists()).toHaveLength(2);
+      expect(screen.getAllByText('Kitchen, second phase').length).toBeGreaterThan(0);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

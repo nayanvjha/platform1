@@ -35,6 +35,8 @@ const base = (id: string) => `/projects/${enc(id)}/handover`;
 export const handoverApi = {
   get: (id: string) =>
     api.request(base(id), { schema: HandoverSummary, screenId: HANDOVER_SCREEN }),
+  /** The same read when the page reads again by itself, which is not another visit. */
+  peek: (id: string) => api.request(base(id), { schema: HandoverSummary }),
   request: (id: string, body: RequestHandoverBody) =>
     api.request(`${base(id)}/request`, {
       method: 'POST',

@@ -48,7 +48,7 @@ import { IssueStatusPill } from './IssueParts';
 import { MILESTONE } from './milestone-copy';
 import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
 import { JOB } from './job-copy';
-import { milestoneApi, photoSource } from './milestone-api';
+import { milestoneApi, photoSource, useKeepCurrent } from './milestone-api';
 import { jobHeader, rememberJobHeader } from './job-header-cache';
 import { counterpartOf } from './ProjectHomeScreen';
 import { AcceptScreen } from './AcceptScreen';
@@ -118,6 +118,11 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
     };
   }, [id, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  useKeepCurrent(
+    load.kind === 'ready' && !offline && !busy && !sheet ? load.summary : null,
+    () => handoverApi.peek(id),
+    reload,
+  );
   // 104 D1: the header this session already saw, read before the early returns so the hook order
   // never changes.
   const cachedHeader = jobHeader(id);

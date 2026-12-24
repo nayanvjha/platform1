@@ -41,7 +41,7 @@ import { HANDOVER } from './handover-copy';
 import { issueApi } from './issue-api';
 import { rememberJobHeader } from './job-header-cache';
 import { ISSUE } from './issue-copy';
-import { milestoneApi } from './milestone-api';
+import { milestoneApi, useKeepCurrent } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
 import { dayOf, LinesCard, ProjectHead, projectPill, VersionRow } from './parts';
 import { useRememberOpened } from '@/lib/latest-project';
@@ -130,6 +130,11 @@ export function ProjectHomeScreen({
     };
   }, [id, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  useKeepCurrent(
+    load.kind === 'ready' && !offline && !sheet ? load.project : null,
+    () => projectRecordApi.get(id),
+    reload,
+  );
 
   const project = load.kind === 'ready' ? load.project : null;
   const seat = project?.my_side ?? 'homeowner';
