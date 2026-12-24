@@ -130,6 +130,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
   // The request is linked to the member's own project (the one asked for, else the most recently
   // active one they can edit).
   const [linked, setLinked] = useState<SpineProject | null>(null);
+  const [looked, setLooked] = useState(false);
   const signedIn = me !== null;
   useEffect(() => {
     if (!on || !signedIn) return;
@@ -145,7 +146,10 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
         );
         if (live && own) setLinked(own);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (live) setLooked(true);
+      });
     return () => {
       live = false;
     };
@@ -193,6 +197,14 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
   const place = places.value?.find((l) => l.id === filled('locality')) ?? null;
   const anyFilled = (['room', 'area', 'budget', 'timeline', 'pincode'] as const).some(fromProject);
   const issues = consultationIssues({ room, budget, timeline, area, pincode });
+  // The project's answers are still on their way: Send waits for them, unless nothing is missing.
+  const filling =
+    issues.length > 0 &&
+    on &&
+    signedIn &&
+    !offline &&
+    projectContextOn(features) &&
+    (!looked || context.status === 'loading');
 
   const send = async (skipNotice = false) => {
     setTried(true);
@@ -271,7 +283,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
         !on || (!p && read.status !== 'loading') ? undefined : (
           <Button
             label={C.send}
-            loading={sending}
+            loading={sending || filling}
             disabled={offline || !p}
             reason={offline ? C.offline : undefined}
             onPress={() => void send()}
