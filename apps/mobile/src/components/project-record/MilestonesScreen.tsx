@@ -311,7 +311,7 @@ function MilestoneRow({
           testID={`milestone-open-${m.seq}`}
         >
           <View style={styles.rowTop}>
-            <Text variant="label" style={styles.flex}>
+            <Text variant="label" style={styles.stageTitle}>
               {m.title}
             </Text>
             <MilestonePill status={m.status} label={pill} />
@@ -485,7 +485,9 @@ const styles = StyleSheet.create({
     paddingTop: space[16],
   },
   pressed: { backgroundColor: color.bgSunken },
-  rowTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
+  // A long state pill goes under the title, so large text never squeezes the title to letters.
+  rowTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: space[8] },
+  stageTitle: { flexGrow: 1, flexShrink: 1, minWidth: '40%' },
   moved: {
     flexDirection: 'row',
     gap: space[8],

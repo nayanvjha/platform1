@@ -50,7 +50,7 @@ export const QUOTE_WORDS = Object.freeze({
   gstChanged: 'GST changed',
   chooseToAccept: 'Open the quote to choose and accept',
   /** Beside a total that leaves the fee options out. */
-  plusFee: 'Plus the fee option you choose',
+  plusFee: 'Plus the fee option, once chosen',
   optionsExtra: 'Fee options, added to the total',
   optionLine: (fee: string, tax: string) => `Fee ${fee}, GST ${tax}`,
   scope: 'Scope',

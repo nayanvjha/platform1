@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   lineOn: { backgroundColor: color.actionPrimary },
   badge: {
     minWidth: space[20],
-    height: space[20],
+    minHeight: space[20],
     paddingHorizontal: space[4],
     borderRadius: radius.round,
     backgroundColor: color.surfaceInverse,
