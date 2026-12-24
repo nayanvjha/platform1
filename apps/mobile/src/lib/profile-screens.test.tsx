@@ -464,6 +464,21 @@ describe('H-32 profile', () => {
     expect(avatarUri()).toBeNull();
   });
 
+  it("the list's small cover stays under the large one while it loads, silent to a screen reader", async () => {
+    const pic = (n: number, url: string) => ({ ...img(n), url });
+    peekCard({ ...PROFILE, cover: pic(801, 'https://img.test/small.jpg') } as never);
+    onProfile = () => ({
+      ...PROFILE,
+      cover: pic(801, 'https://img.test/large.jpg'),
+      viewer: VIEWER,
+    });
+    show(<ProfileScreen />);
+    await flush();
+    const small = screen.getByTestId('cover-small', { includeHiddenElements: true });
+    expect(small.props.source).toEqual({ uri: 'https://img.test/small.jpg' });
+    expect(small.props.accessible).toBe(false);
+  });
+
   it('a project opens at the web path with the source screen', async () => {
     show(<ProfileScreen />);
     await flush();
