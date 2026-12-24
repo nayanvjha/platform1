@@ -76,7 +76,7 @@ export const HOME_BLOCKS_COPY = localised({
   },
   hi: {
     continue: 'जारी रखें',
-    projects: 'आपकी परियोजनाएँ',
+    projects: 'आपके प्रोजेक्ट',
     // 114 V7.
     waiting: 'आपके लिए रुके काम',
     seeAll: 'सभी देखें',
@@ -105,7 +105,7 @@ export const HOME_BLOCKS_COPY = localised({
       n > 1 ? `जाँचने के लिए ${n} ठीक की गई कमियाँ` : 'जाँचने के लिए ठीक की गई कमी',
     acceptHandover: 'स्वीकार करने के लिए हैंडओवर',
     invite: (who: string | null) =>
-      who ? `${who} ने आपको एक परियोजना में बुलाया` : 'आपको एक परियोजना में बुलाया गया है',
+      who ? `${who} ने आपको एक प्रोजेक्ट में बुलाया` : 'आपको एक प्रोजेक्ट में बुलाया गया है',
     planReview: (who: string | null) =>
       who ? `${who} ने आपसे एक नक्शा देखने को कहा` : 'एक नक्शा आपके देखने के लिए रुका है',
     siteVisit: (who: string | null) =>

@@ -438,7 +438,7 @@ export const P10_ENQUIRIES = localised({
     pillNew: 'नई',
     pillWaiting: 'जवाब बाकी',
     age: (age: string) => `इंतज़ार: ${age}`,
-    sharedProject: 'एक परियोजना साझा की',
+    sharedProject: 'एक प्रोजेक्ट साझा किया',
     order: 'जो पूछताछ सबसे ज़्यादा समय से रुकी है, वह सबसे ऊपर है।',
     emptyNew: 'अभी कोई नई पूछताछ नहीं है।',
     emptyWaiting: 'अभी किसी को आपके जवाब का इंतज़ार नहीं है।',
