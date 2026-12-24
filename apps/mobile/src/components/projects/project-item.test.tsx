@@ -83,6 +83,10 @@ describe('one picture saved in a project (024)', () => {
     expect(pictureOfAsset(asset({ kind: 'library_asset' }))).toBe('public');
     expect(assetRoute(asset({ available: false }))).toBeUndefined();
     expect(assetRoute(asset({ kind: 'video_job' }))).toBeUndefined();
+    expect(assetRoute(asset({ kind: 'canvas_document', ref_id: ITEM }))).toBe(`/canvases/${ITEM}`);
+    expect(
+      assetRoute(asset({ kind: 'canvas_document', ref_id: ITEM, available: false })),
+    ).toBeUndefined();
     expect(assetRoute(asset({ kind: 'product', ref_id: ITEM }))).toBe(`/products/${ITEM}`);
   });
 

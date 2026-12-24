@@ -116,6 +116,14 @@ describe('switch and CRUD', () => {
       { kind: string }[]
     >`SELECT kind FROM project_assets WHERE canvas_document_id = ${d.id}`;
     expect(a!.kind).toBe('canvas_document');
+    // The project's own list says the canvas is there while it is, so it can be opened and planned.
+    const asset = async () =>
+      (
+        (await as(viewer.token).get(`/home-projects/${projectId}/assets`).expect(200)).body as {
+          data: { ref_id: string | null; available: boolean }[];
+        }
+      ).data.find((x) => x.ref_id === d.id);
+    expect(await asset()).toMatchObject({ available: true });
     const list = (await as(viewer.token).get('/canvas/documents').expect(200)).body as {
       data: CanvasDocument[];
     };
@@ -130,6 +138,7 @@ describe('switch and CRUD', () => {
     await as(editor.token).del(`/canvas/documents/${d.id}`).expect(404);
     await as(owner.token).del(`/canvas/documents/${d.id}`).expect(204);
     await as(owner.token).get(`/canvas/documents/${d.id}`).expect(404);
+    expect((await asset())?.available ?? false).toBe(false);
   });
 });
 

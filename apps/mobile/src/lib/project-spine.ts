@@ -376,6 +376,7 @@ export function assetRoute(a: ProjectAsset): string | undefined {
   if (!a.available || !a.ref_id) return undefined;
   if (a.kind === 'board') return `/boards/${a.ref_id}`;
   if (a.kind === 'plan_version') return `/plans/${a.ref_id}`;
+  if (a.kind === 'canvas_document') return `/canvases/${a.ref_id}`;
   if (a.kind === 'product') return `/products/${a.ref_id}`;
   if (pictureOfAsset(a)) return projectItemHref(a.id, a.project_id);
   return undefined;
