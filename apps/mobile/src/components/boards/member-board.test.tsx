@@ -1,3 +1,4 @@
+import type * as ReactModule from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import type * as ApiModule from '@/lib/api';
@@ -28,7 +29,8 @@ jest.mock('expo-router', () => ({
     canGoBack: () => true,
   },
   useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
-  useFocusEffect: jest.fn(),
+  useFocusEffect: (cb: () => void | (() => void)) =>
+    jest.requireActual<typeof ReactModule>('react').useEffect(cb, [cb]),
 }));
 jest.mock('@/lib/auth', () => ({
   useAuth: () => ({
@@ -420,5 +422,51 @@ describe('BoardPrivacyControl (PT-05)', () => {
     await show();
     expect(screen.getByText('Your note')).toBeTruthy();
     expect(screen.queryByText("Asha Iyer's note")).toBeNull();
+  });
+});
+
+describe('while the shared board stays open', () => {
+  const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+  beforeEach(() => void jest.useFakeTimers());
+  afterEach(() => void jest.useRealTimers());
+  const open = async () => {
+    wrap(
+      <ToastProvider>
+        <MemberBoardScreen boardId={BOARD} />
+      </ToastProvider>,
+    );
+    await pass(0);
+  };
+
+  it('shows what someone else added, and keeps the page when a read fails', async () => {
+    let more = false;
+    let down = false;
+    route('editor', (path) => {
+      if (!path.endsWith('/as-member')) return undefined;
+      if (down) return Promise.reject(new ApiError('UNEXPECTED_RESPONSE', 500, 'req-5'));
+      return more ? { ...detail, items: [...detail.items, note(3, 'Oak shelf')] } : undefined;
+    });
+    await open();
+    expect(screen.queryByText('Oak shelf')).toBeNull();
+    more = true;
+    await pass(21_000);
+    expect(screen.getByText('Oak shelf')).toBeTruthy();
+    down = true;
+    await pass(21_000);
+    expect(screen.getByText('Oak shelf')).toBeTruthy();
+  });
+
+  it('says so when the person is taken off the board', async () => {
+    let off = false;
+    route('editor', (path) =>
+      off && path.endsWith('/as-member')
+        ? Promise.reject(new ApiError('BOARD_NOT_FOUND', 404, 'req-6'))
+        : undefined,
+    );
+    await open();
+    off = true;
+    await pass(21_000);
+    expect(screen.queryByText('Our flat')).toBeNull();
+    expect(screen.queryByText('Warm lamp')).toBeNull();
   });
 });
