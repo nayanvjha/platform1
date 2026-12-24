@@ -508,6 +508,13 @@ export interface SummaryRow extends ProjectRow {
 
 export function toProjectSummary(row: SummaryRow, me: string): ProjectSummary {
   const side = sideOfProject(row, me);
+  // The accepted version reads as agreed, the chosen fee included, as the job page does.
+  const agreed =
+    row.current &&
+    row.accepted_estimate_version !== null &&
+    Number(row.current.version) === Number(row.accepted_estimate_version)
+      ? (row.accepted_total_paise ?? null)
+      : null;
   return {
     id: row.id,
     conversation_id: row.conversation_id,
@@ -516,7 +523,7 @@ export function toProjectSummary(row: SummaryRow, me: string): ProjectSummary {
     my_side: side,
     counterpart_name: side === 'homeowner' ? proNameOf(row) : homeownerNameOf(row).name,
     current_version: row.current ? Number(row.current.version) : null,
-    current_total_paise: row.current ? Number(row.current.total_paise) : null,
+    current_total_paise: row.current ? Number(agreed ?? row.current.total_paise) : null,
     needs_me: needsOf(
       row.status,
       side,
