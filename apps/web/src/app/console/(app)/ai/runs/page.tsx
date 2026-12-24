@@ -113,7 +113,7 @@ export default async function AiRunsPage({
         method="get"
         action="/ai/runs"
         className={styles.filters}
-        aria-label="Narrow AI runs"
+        aria-label="Narrow Tatva AI runs"
         data-testid="run-filters"
       >
         {status ? <input type="hidden" name="status" value={status} /> : null}

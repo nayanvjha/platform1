@@ -6,6 +6,7 @@ import {
   ReferenceAnalysis,
   RoomPhotoSet,
   WorkspaceProject,
+  WorkspaceRun,
 } from '@tatva/contracts';
 import { type Storage } from '@tatva/storage';
 import request from 'supertest';
@@ -339,6 +340,41 @@ describe('AI-07 from a moodboard', () => {
       expect(again.references).toHaveLength(3);
       expect(await refRuns(ho.userId)).toHaveLength(before + 1);
       await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE user_id = ${ho.userId}`;
+    }
+  });
+
+  it('carries exactly the taken references into the redesign run, in 3 of 3 runs (QA-03 AC-4)', async () => {
+    for (let i = 0; i < 3; i += 1) {
+      const mine = await Promise.all([1, 2, 3, 4].map(() => file(ho.userId)));
+      const theirs = await file(other.userId);
+      const doc = await moodboard(ho.userId, [
+        { file: mine[0]!, w: 100, h: 100 },
+        { file: theirs, w: 900, h: 900 },
+        { file: mine[1]!, w: 400, h: 300 },
+        { file: mine[2]!, w: 300, h: 300 },
+        { file: mine[3]!, w: 200, h: 200 },
+      ]);
+      const p = await newProject(ho);
+      const taken = WorkspaceProject.parse((await board(ho.token, p.id, doc.id).expect(201)).body);
+      expect(taken.references.map((r) => r.source?.id)).toEqual(doc.items.slice(2));
+      // What the worker leaves after reading each picture.
+      await h.db.sql`UPDATE workspace_references SET analysis_status = 'ready',
+                     analysis = ${JSON.stringify(reading)}::text::jsonb WHERE project_id = ${p.id}`;
+      const res = await api('post', `/workspace/projects/${p.id}/generations`, ho.token)
+        .send({ settings: { preservation: 'flexible' }, concepts: 1 })
+        .expect(202);
+      const [run] = await h.db.sql<
+        { params: { controls: { references: { reference_id: string; file_id: string }[] } } }[]
+      >`SELECT params FROM ai_runs WHERE id = ${WorkspaceRun.parse(res.body).run_id}`;
+      const sent = run!.params.controls.references;
+      expect(sent.map((r) => r.reference_id).sort()).toEqual(
+        taken.references.map((r) => r.id).sort(),
+      );
+      expect(sent.map((r) => r.file_id).sort()).toEqual(
+        taken.references.map((r) => r.file_id).sort(),
+      );
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE user_id = ${ho.userId}`;
+      await h.valkey.flushdb();
     }
   });
 

@@ -184,6 +184,7 @@ describe('publishing with rights (PT-08)', () => {
   it('only the owner lists and reads a publication', async () => {
     const b = await boardWith(3);
     const pub = Publication.parse((await publish(b.id, b.items).expect(201)).body);
+    await as('get', `/publications/${pub.id}`).expect(200);
     await as('get', `/publications/${pub.id}`, other).expect(404);
     const mine = (await as('get', '/publications').expect(200)).body as { data: { id: string }[] };
     expect(mine.data.map((p) => p.id)).toContain(pub.id);
