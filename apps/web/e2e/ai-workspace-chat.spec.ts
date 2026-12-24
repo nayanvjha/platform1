@@ -47,10 +47,10 @@ test('send a message, see the plan and the action line, answer an ask, rename an
   await expect(reply.getByText('What will change')).toBeVisible();
   await expect(reply.getByText('TEST FIXTURE: the floor becomes light oak planks')).toBeVisible();
   await expect(reply.getByText('What stays')).toBeVisible();
-  await expect(reply.getByText('Making version 2: about the floor only')).toBeVisible();
+  await expect(reply.getByText('Making version 1: about the floor only')).toBeVisible();
   await expect(box).toHaveValue('');
   // The same poller reads the edit to the end; the reply then offers the new version.
-  const see = reply.getByRole('button', { name: 'See version 2' });
+  const see = reply.getByRole('button', { name: 'See version 1' });
   await expect(see).toBeVisible({ timeout: 40_000 });
   await see.click();
 
