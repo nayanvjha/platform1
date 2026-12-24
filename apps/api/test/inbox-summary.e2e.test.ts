@@ -116,3 +116,30 @@ describe('the web Account routes with the member cookie (FR-5)', () => {
     await webWrite(h, web, 'put', '/api/v1/me/email').send({ email: 'a@example.com' }).expect(401);
   });
 });
+
+// Last, so its ten conversations are not in the lists the cases above read.
+describe('GET /me/inbox-summary over ten samples', () => {
+  // UX-08 AC-8: the number behind the bell against the badge counts, ten times.
+  it('equals the badge counts in 10 of 10 samples as messages arrive', async () => {
+    const pro = await k.verifiedPro('Sampled Studio');
+    const seen: number[] = [];
+    for (let i = 0; i < 10; i += 1) {
+      await h.valkey.flushdb();
+      const owner = await k.homeowner(`Sample Owner ${'ABCDEFGHIJ'[i]}`, 'homeowner');
+      await k.enquire(owner.token, pro.proId);
+      const body = InboxSummary.parse(
+        (await request(server()).get(PATH).set(bearer(pro.token)).expect(200)).body,
+      );
+      const badges = await request(server())
+        .get('/api/v1/me/badges')
+        .set(bearer(pro.token))
+        .expect(200);
+      expect(body).toEqual({
+        unread_messages: badges.body.messages,
+        unread_updates: badges.body.notifications,
+      });
+      seen.push(body.unread_messages);
+    }
+    expect(seen).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+});

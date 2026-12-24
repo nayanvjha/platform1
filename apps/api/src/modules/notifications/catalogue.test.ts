@@ -225,3 +225,25 @@ describe('INT-08: every notice link opens a screen on the phone', () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe('UX-07 AC-1: notices about a job never call it a project', () => {
+  it('holds for every notice that opens a job, with the job words on', () => {
+    // Every argument is truthy, so the `jobs` flag of the two notices that take it is on.
+    const notices = Object.values(NTF).flatMap((make) => {
+      try {
+        const copy = (make as (...a: unknown[]) => InAppCopy)(
+          'Asha',
+          'Kitchen',
+          'Kitchen',
+          'publish',
+        );
+        return copy?.deepLink?.startsWith('/record/') ? [copy] : [];
+      } catch {
+        return []; // Notices that take a date; the count below guards the job ones.
+      }
+    });
+    expect(notices.length).toBeGreaterThanOrEqual(15);
+    const words = notices.flatMap((n) => [n.title, n.body]).filter((s) => typeof s === 'string');
+    expect(words.filter((s) => /\bprojects?\b/i.test(s))).toEqual([]);
+  });
+});
