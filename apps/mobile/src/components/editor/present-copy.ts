@@ -9,7 +9,7 @@ export const PRESENT = {
   toggleControls: 'Tap to show or hide controls',
   firstHint: 'Tap to show controls. Swipe or use Board and Sources to change page.',
   nothingArranged: "There's nothing arranged on this board yet.",
-  arrange: 'Arrange on canvas',
+  arrange: 'Arrange as a moodboard',
   openFailed: "We couldn't open the arrangement.",
   openFailedBody: 'Check your connection and try again.',
   note: 'Note',
