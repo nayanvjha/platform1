@@ -195,4 +195,65 @@ describe('SaveIdea (web save sheet)', () => {
     expect(calls).toContainEqual(['/boards', 'POST', { name: C.firstBoard, room_type: 'living' }]);
     expect(document.body.textContent).toContain(C.savedTo(C.firstBoard));
   });
+
+  // PT-04 AC-6: the board's count is held as the server would hold it, over five boards.
+  it.each([0, 1, 4, 12, 30])(
+    'Undo puts a board with %i items back to that count (5 of 5)',
+    async (start) => {
+      const board = new Set(Array.from({ length: start }, (_, i) => ID(100 + i)));
+      routes((p, i) => {
+        if (p === `/boards/${BOARD}/items` && i?.method === 'POST') {
+          board.add(ITEM);
+          return ok({ item: { id: ITEM }, suggested: true, already_present: false }, 201);
+        }
+        if (p === `/boards/${BOARD}/items/${ITEM}` && i?.method === 'DELETE') {
+          board.delete(ITEM);
+          return ok(undefined, 204);
+        }
+        return undefined;
+      });
+      mount();
+      await click(byText(C.save));
+      act(() => {
+        document.querySelector('form')!.requestSubmit();
+      });
+      await flush();
+      expect(board.size).toBe(start + 1);
+      await click(byText(C.undo));
+      expect(board.size).toBe(start);
+      expect(document.body.textContent).toContain(C.undone);
+    },
+  );
+
+  // PT-04 AC-7: signed out, sent to sign in, back on the idea, saved. Five runs.
+  it.each([1, 2, 3, 4, 5])('completes the save after the sign-in return (run %i)', async (run) => {
+    let signedIn = false;
+    routes((p) => (p === '/boards?limit=50' && !signedIn ? fail(401) : undefined));
+    const assign = vi.fn();
+    Object.defineProperty(window, 'location', {
+      value: { ...window.location, assign },
+      configurable: true,
+    });
+    mount(run % 2 === 0);
+    await click(byText(C.save));
+    expect(assign).toHaveBeenCalledWith(`/sign-in?next=${encodeURIComponent(`/ideas/${IDEA}`)}`);
+    expect(memberFetch.mock.calls.some(([, , i]) => i?.method === 'POST')).toBe(false);
+    // Back from sign-in: the page is loaded afresh on the same idea.
+    signedIn = true;
+    act(() => root.unmount());
+    root = createRoot(host);
+    mount(run % 2 === 0);
+    await click(byText(C.save));
+    act(() => {
+      document.querySelector('form')!.requestSubmit();
+    });
+    await flush();
+    const posts = memberFetch.mock.calls.filter(
+      ([p, , i]) => p === `/boards/${BOARD}/items` && i?.method === 'POST',
+    );
+    expect(posts).toHaveLength(1);
+    expect(posts[0]![2]!.body).toEqual({ kind: 'idea', portfolio_image_id: IDEA });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.body.textContent).toContain(C.undo);
+  });
 });

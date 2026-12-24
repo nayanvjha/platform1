@@ -132,6 +132,41 @@ describe('J-12 processing', () => {
     expect(await processFile(deps(), id)).toEqual({ result: 'skipped' });
   });
 
+  // MB-03 AC-3: ten camera photographs uploaded to a moodboard, each with its own place and turn.
+  it('leaves no GPS tag in any stored copy of 10 camera uploads for a canvas', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      const photo = await sharp({
+        create: {
+          width: 900 + i * 40,
+          height: 700,
+          channels: 3,
+          background: { r: 20 * i, g: 90, b: 200 - 15 * i },
+        },
+      })
+        .jpeg()
+        .withExif({
+          IFD0: { Make: 'TestPhone', Model: `Camera ${i}` },
+          IFD3: {
+            GPSLatitudeRef: 'N',
+            GPSLatitude: `${10 + i}/1 ${i}/1 0/1`,
+            GPSLongitudeRef: 'E',
+            GPSLongitude: `${70 + i}/1 2/1 0/1`,
+          },
+        })
+        .withMetadata({ orientation: (i % 8) + 1 })
+        .toBuffer();
+      expect((await sharp(photo).metadata()).exif, `photo ${i}`).toBeDefined();
+      const id = await uploaded(photo, { purpose: 'canvas_asset' });
+      expect((await processFile(deps(), id)).result, `photo ${i}`).toBe('processed');
+      for (const variant of ['original', 'display', 'thumb'] as const) {
+        const out = await storage.read(keys.variant(id, variant), 20_000_000);
+        const meta = await sharp(out).metadata();
+        expect([meta.exif, meta.xmp], `photo ${i} ${variant}`).toEqual([undefined, undefined]);
+        expect(out.includes(Buffer.from('TestPhone')), `photo ${i} ${variant}`).toBe(false);
+      }
+    }
+  }, 180_000);
+
   it('SMC-07: keeps what the file said about AI, beside the file and as one statement in each copy', async () => {
     const CV = 'http://cv.iptc.org/newscodes/digitalsourcetype/';
     const said = (code: string, more = '') =>

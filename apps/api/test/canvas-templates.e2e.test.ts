@@ -760,3 +760,50 @@ describe('the switch', () => {
     }
   });
 });
+
+describe('filtering templates (MB-02 AC-4)', () => {
+  it('returns exactly the templates of the chosen room and style, in 20 queries', async () => {
+    await h.db.sql`UPDATE styles SET status = 'active' WHERE slug IN ('minimal', 'contemporary')`;
+    const made: [string, string, string][] = [
+      ['kitchen', 'japandi', 'kitchen'],
+      ['kitchen', 'minimal', 'kitchen'],
+      ['living', 'minimal', 'living'],
+      ['living', 'industrial', 'living'],
+      ['bedroom', 'japandi', 'bedroom'],
+      ['bedroom', 'contemporary', 'bedroom'],
+    ];
+    for (const [category, style, room] of made) {
+      const t = await importDoc(draftDoc, {
+        title: `${style} ${room}`,
+        category,
+        style_slugs: [style],
+        room_types: [room],
+      });
+      await admin(ops).post(`/${t.id}/publish`).expect(200);
+    }
+    const all = await listed();
+    expect(all.length).toBeGreaterThanOrEqual(made.length);
+    const styles = ['japandi', 'minimal', 'industrial', 'contemporary'];
+    const rooms = ['living', 'kitchen', 'bedroom'];
+    const queries: { style?: string; room?: string }[] = [
+      ...rooms.map((room) => ({ room })),
+      ...styles.map((style) => ({ style })),
+      ...rooms.flatMap((room) => styles.map((style) => ({ room, style }))),
+      { room: 'dining' },
+    ];
+    expect(queries).toHaveLength(20);
+    let matched = 0;
+    for (const { style, room } of queries) {
+      const q = new URLSearchParams({ ...(room ? { room } : {}), ...(style ? { style } : {}) });
+      const got = await listed(`?${q.toString()}`);
+      const want = all.filter(
+        (t) =>
+          (!room || (t.room_types as string[]).includes(room)) &&
+          (!style || t.styles.some((s) => s.slug === style)),
+      );
+      expect(got.map((t) => t.id).sort(), q.toString()).toEqual(want.map((t) => t.id).sort());
+      matched += got.length;
+    }
+    expect(matched).toBeGreaterThan(0);
+  });
+});

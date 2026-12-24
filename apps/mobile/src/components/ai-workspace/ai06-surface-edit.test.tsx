@@ -152,38 +152,51 @@ describe('AI-06 surfaces and light: the cost comes first', () => {
     expect(ws.startSurfaceEdits).not.toHaveBeenCalled();
   });
 
-  it('names three uses for three changes, and a fourth is not taken', async () => {
-    const { ws } = await open();
-    green();
-    radio(SURFACE_COPY.surfaces.floor);
-    radio(SURFACE_COPY.floors.wood);
-    expect(screen.queryByRole('radio', { name: 'Kota stone' })).toBeNull();
-    radio('Teak');
-    radio(SURFACE_COPY.tabLight);
-    radio(SURFACE_COPY.times.evening);
-    expect(screen.getByTestId('surface-line')).toHaveTextContent(/^This uses 3 edits\./);
-    radio(SURFACE_COPY.tabSurfaces);
-    radio(SURFACE_COPY.surfaces.ceiling);
-    radio(SURFACE_COPY.ceilingLighter);
-    expect(screen.getByTestId('surface-note')).toHaveTextContent(SURFACE_COPY.tooMany);
-    ws.startSurfaceEdits.mockResolvedValue({
-      ok: true,
-      data: { edit_id: wsId(200), run_id: wsId(201), uses: 3 },
-    });
-    press('surface-preview');
-    press('surface-make');
-    await flush();
-    const body = ws.startSurfaceEdits.mock.calls[0]![0];
-    expect(body).toMatchObject({
-      base_version_id: base.id,
-      confirmed_uses: 3,
-      surfaces: [
-        { label: 'walls', colour_hex: GREEN },
-        { label: 'floor', floor: 'wood', finish: 'teak' },
-      ],
-      light: { time_of_day: 'evening', fixtures: 'auto' },
-    });
-  });
+  // AI-06 AC-7: ten trials over the times of day.
+  it.each(
+    (
+      [
+        ['morning', 'daylight', 'golden_hour', 'evening', 'night'] as const,
+        ['morning', 'daylight', 'golden_hour', 'evening', 'night'] as const,
+      ] as const
+    )
+      .flat()
+      .map((time, i) => [i + 1, time] as const),
+  )(
+    'names three uses for three changes, and a fourth is not taken (trial %i, %s)',
+    async (_n, time) => {
+      const { ws } = await open();
+      green();
+      radio(SURFACE_COPY.surfaces.floor);
+      radio(SURFACE_COPY.floors.wood);
+      expect(screen.queryByRole('radio', { name: 'Kota stone' })).toBeNull();
+      radio('Teak');
+      radio(SURFACE_COPY.tabLight);
+      radio(SURFACE_COPY.times[time]);
+      expect(screen.getByTestId('surface-line')).toHaveTextContent(/^This uses 3 edits\./);
+      radio(SURFACE_COPY.tabSurfaces);
+      radio(SURFACE_COPY.surfaces.ceiling);
+      radio(SURFACE_COPY.ceilingLighter);
+      expect(screen.getByTestId('surface-note')).toHaveTextContent(SURFACE_COPY.tooMany);
+      ws.startSurfaceEdits.mockResolvedValue({
+        ok: true,
+        data: { edit_id: wsId(200), run_id: wsId(201), uses: 3 },
+      });
+      press('surface-preview');
+      press('surface-make');
+      await flush();
+      const body = ws.startSurfaceEdits.mock.calls[0]![0];
+      expect(body).toMatchObject({
+        base_version_id: base.id,
+        confirmed_uses: 3,
+        surfaces: [
+          { label: 'walls', colour_hex: GREEN },
+          { label: 'floor', floor: 'wood', finish: 'teak' },
+        ],
+        light: { time_of_day: time, fixtures: 'auto' },
+      });
+    },
+  );
 
   it('a double tap is one request', async () => {
     const { ws } = await open();

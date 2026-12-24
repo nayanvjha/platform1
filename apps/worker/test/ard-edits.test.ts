@@ -260,6 +260,23 @@ describe('room_edit success (ARD 09)', () => {
     expect(c.current_moved).toBe(true);
   });
 
+  // AI-05 AC-6: ten edits of the member's current (kept) version, as previews and as ordinary
+  // edits: its row and its picture never change.
+  it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
+    'AI-05: an edit never changes the kept version it starts from (trial %i of 10)',
+    async (n) => {
+      const base = await photoVersion();
+      const bytes = storage.objects.get(base.originalKey)!.toString('base64');
+      const row = async () =>
+        (await temp.sql`SELECT * FROM redesign_versions WHERE id = ${base.versionId}`)[0];
+      const kept = await row();
+      const { runId } = await edit(base, { preview: n % 2 === 0 });
+      expect((await runAiJob(deps(), runId)).status).toBe('done');
+      expect(await row()).toEqual(kept);
+      expect(storage.objects.get(base.originalKey)!.toString('base64')).toBe(bytes);
+    },
+  );
+
   it('AI-05: a preview is a new version that is not current, and the base is untouched', async () => {
     const base = await photoVersion();
     const before = storage.objects.get(base.originalKey)!.toString('base64');

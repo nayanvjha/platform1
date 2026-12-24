@@ -328,7 +328,7 @@ describe('AI-07 from a moodboard', () => {
       { file: mine[3]!, w: 200, h: 200 },
     ]);
     const want = [doc.items[2], doc.items[3], doc.items[4]];
-    for (let i = 0; i < 2; i += 1) {
+    for (let i = 0; i < 5; i += 1) {
       const p = await newProject(ho);
       const before = (await refRuns(ho.userId)).length;
       const got = WorkspaceProject.parse((await board(ho.token, p.id, doc.id).expect(201)).body);

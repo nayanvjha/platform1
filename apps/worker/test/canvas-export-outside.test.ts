@@ -149,6 +149,52 @@ describe('an export for other people (MB-09)', () => {
     expect(Buffer.compare(await rows(clean, 0, 1755), await rows(messy, 0, 1755))).toBe(0);
   });
 
+  // MB-02 AC-6 and MB-09 AC-4: ten exports, each with its own empty places, a hidden item, a note
+  // and a comment pinned on the board. None of them changes a pixel.
+  it('leaves empty places, hidden items, notes and comment pins out of 10 of 10 exports', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      const kept: El = {
+        type: 'text',
+        inside: 0,
+        x: 30 + i * 8,
+        y: 30 + i * 5,
+        w: 400,
+        props: { text: `Oak ${i}` },
+      };
+      const clean = await run(await board([kept]));
+      const doc = await board([
+        kept,
+        {
+          type: 'frame',
+          inside: 0,
+          x: 40 + i * 30,
+          y: 200 + i * 10,
+          props: { name: 'Add a photo', fill: 'sand', slot: { kind_hint: 'image', order: 0 } },
+        },
+        {
+          type: 'shape',
+          inside: 0,
+          x: 500 - i * 20,
+          y: 100,
+          hidden: true,
+          props: { shape: 'rectangle' },
+        },
+        { type: 'sticky', inside: 0, x: 300, y: 250, props: { text: `Private note ${i}` } },
+      ]);
+      const [thread] = await temp.sql<{ id: string }[]>`
+        INSERT INTO canvas_threads (document_id, made_on_version, anchor_kind, x, y, created_by)
+        VALUES (${doc}, 1, 'point', ${100 + i * 50}, ${100 + i * 30}, ${owner}) RETURNING id`;
+      await temp.sql`
+        INSERT INTO canvas_comments (thread_id, author_user_id, body)
+        VALUES (${thread!.id}, ${owner}, ${`Private comment ${i}`})`;
+      const messy = await run(doc);
+      expect(
+        Buffer.compare(await rows(clean, 0, 1755), await rows(messy, 0, 1755)),
+        `export ${i}`,
+      ).toBe(0);
+    }
+  }, 120_000);
+
   it('carries the Tatva AI label on every export with a Tatva AI item, and only then (AC-3)', async () => {
     const own = await file('canvas_asset');
     const ai = await file('ai_output');

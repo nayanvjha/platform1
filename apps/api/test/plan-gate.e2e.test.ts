@@ -266,4 +266,26 @@ describe('PS-05 approval gate on every transition', () => {
     const second = await made();
     await withError(plan.id, 1, () => decide('drawing_issue', second, 1, 'rejected').expect(201));
   });
+
+  it('never refuses withdraw, save or a reviewer’s decline on a plan with errors (AC-4)', async () => {
+    const plan = await newPlan();
+    const r = PlanReviewSummary.parse((await ask(plan.id, 1).expect(201)).body);
+    // Withdraw while the stored plan has an error.
+    await withError(plan.id, 1, () =>
+      as(ho.token).post(`/api/v1/plans/${plan.id}/reviews/${r.id}/withdraw`).expect(200),
+    );
+    // Save a version that has the error: work is never lost to the gate.
+    const saved = await as(ho.token).put(`/api/v1/plans/${plan.id}`, {
+      base_version: 1,
+      scene: broken,
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(PlanDetail.parse(saved.body).current_version).toBe(2);
+    // The reviewer may always say no.
+    const other = await newPlan();
+    const r2 = PlanReviewSummary.parse((await ask(other.id, 1).expect(201)).body);
+    await withError(other.id, 1, () =>
+      as(pro.token).post(`/api/v1/plan-reviews/${r2.id}/decline`, { reason: 'no_time' }).expect(200),
+    );
+  });
 });

@@ -163,38 +163,44 @@ it('lists what is on the board by room, says what is withdrawn, and shows no pri
   noPrice();
 });
 
-it('a size and finish are previewed, then applied as one change with the honest size words', async () => {
-  hub({ selected: [uuid(10)] });
-  fireEvent.press(screen.getByTestId('hub-product'));
-  await screen.findByTestId('product-detail');
-  expect(screen.getByText('Sample size, not confirmed by the maker')).toBeOnTheScreen();
-  fireEvent.press(screen.getByLabelText('Size 2'));
-  fireEvent.press(screen.getByLabelText('Oak'));
-  expect(screen.getByText('Size confirmed by the maker')).toBeOnTheScreen();
-  expect(screen.getByText(W.preview)).toBeOnTheScreen();
-  expect(mockApply).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByText(W.reset));
-  expect(screen.getByText('Sample size, not confirmed by the maker')).toBeOnTheScreen();
-  fireEvent.press(screen.getByLabelText('Size 2'));
-  fireEvent.press(screen.getByLabelText('Oak'));
-  fireEvent.press(screen.getByText(W.apply));
-  expect(mockApply).toHaveBeenCalledTimes(1);
-  expect(mockApply.mock.calls[0]![0]).toEqual([
-    {
-      op: 'update',
-      id: uuid(10),
-      fields: {
-        props: {
-          ...el.props,
-          variant_id: uuid(2),
-          size_line: '120 x 90 x 80 cm · From the maker',
-          finish: 'Oak',
+// MB-06 AC-4: ten trials, with a different number of previews thrown away before applying.
+it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
+  'a size and finish are previewed, then applied as one change with the honest size words (trial %i)',
+  async (trial) => {
+    hub({ selected: [uuid(10)] });
+    fireEvent.press(screen.getByTestId('hub-product'));
+    await screen.findByTestId('product-detail');
+    expect(screen.getByText('Sample size, not confirmed by the maker')).toBeOnTheScreen();
+    fireEvent.press(screen.getByLabelText('Size 2'));
+    fireEvent.press(screen.getByLabelText('Oak'));
+    expect(screen.getByText('Size confirmed by the maker')).toBeOnTheScreen();
+    expect(screen.getByText(W.preview)).toBeOnTheScreen();
+    expect(mockApply).not.toHaveBeenCalled();
+    for (let again = 0; again < ((trial - 1) % 3) + 1; again += 1) {
+      fireEvent.press(screen.getByText(W.reset));
+      expect(screen.getByText('Sample size, not confirmed by the maker')).toBeOnTheScreen();
+      fireEvent.press(screen.getByLabelText('Size 2'));
+      fireEvent.press(screen.getByLabelText('Oak'));
+    }
+    fireEvent.press(screen.getByText(W.apply));
+    expect(mockApply).toHaveBeenCalledTimes(1);
+    expect(mockApply.mock.calls[0]![0]).toEqual([
+      {
+        op: 'update',
+        id: uuid(10),
+        fields: {
+          props: {
+            ...el.props,
+            variant_id: uuid(2),
+            size_line: '120 x 90 x 80 cm · From the maker',
+            finish: 'Oak',
+          },
         },
       },
-    },
-  ]);
-  noPrice();
-});
+    ]);
+    noPrice();
+  },
+);
 
 it('the picker filters by room, and says so when nothing fits', async () => {
   hub();

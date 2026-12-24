@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { dominantHex, measuredPalette, mergeColours } from './palette';
@@ -79,6 +80,35 @@ describe('extracted palette (MB-05)', () => {
     );
     expect(mergeColours(many)).toHaveLength(5);
   });
+
+  // MB-05 AC-1: seven bands of clearly different colour, in five different pictures.
+  it.each([0, 1, 2, 3, 4])(
+    'returns exactly 5 colours, the same three times (picture %i)',
+    async (n) => {
+      const bands = ['#c0392b', '#27ae60', '#2980b9', '#f1c40f', '#8e44ad', '#111111', '#f5f5f5'];
+      const picture = await sharp({
+        create: { width: 700, height: 200, channels: 3, background: '#111111' },
+      })
+        .composite(
+          bands.map((_, i) => ({
+            input: {
+              create: { width: 100, height: 200, channels: 3, background: bands[(i + n) % 7]! },
+            },
+            left: i * 100,
+            top: 0,
+          })),
+        )
+        .png()
+        .toBuffer();
+      const hashes = [];
+      for (let repeat = 0; repeat < 3; repeat += 1) {
+        const p = (await measuredPalette(picture))!;
+        expect(p).toHaveLength(5);
+        hashes.push(createHash('sha256').update(JSON.stringify(p)).digest('hex'));
+      }
+      expect(new Set(hashes).size).toBe(1);
+    },
+  );
 
   it('answers null for bytes that are not a picture', async () => {
     expect(await measuredPalette(Buffer.from('nope'))).toBeNull();

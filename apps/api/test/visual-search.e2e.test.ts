@@ -145,7 +145,7 @@ describe('Find this look (PT-07)', () => {
     expect(await counts()).toEqual(before);
   });
 
-  it('stops the 7th search in a minute (FR-7)', async () => {
+  it.each([1, 2, 3, 4, 5])('stops the 7th search in a minute (FR-7, run %i of 5)', async () => {
     await perMinute(6);
     for (let i = 0; i < 6; i += 1) await search(member).expect(503);
     const res = await search(member).expect(429);
