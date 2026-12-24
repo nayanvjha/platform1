@@ -3,6 +3,7 @@
 import type { PlanScene } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import { type RefObject, useId, useRef, useState } from 'react';
+import { useExportHashOn } from './furniture-flag';
 import { importProject, downloadProject, readProjectFile } from './project-file';
 import { SAVE_COPY } from './SaveNotice';
 import styles from './studio.module.css';
@@ -110,13 +111,14 @@ export function ProjectFileActions({
   onOpened?: (p: OpenedProject) => void;
 }) {
   const [msg, setMsg] = useState<string | null>(null);
+  const hashOn = useExportHashOn();
   return (
     <div className={styles.row} role="group" aria-label="Your project">
       <button
         type="button"
         className={styles.btn}
         onClick={() =>
-          void downloadProject(planId, plan).then(
+          void downloadProject(planId, plan, hashOn).then(
             () => setMsg('Project file downloaded.'),
             () => setMsg('The project file could not be made. Try again.'),
           )
