@@ -10,6 +10,7 @@ import { BoardEditor } from '../boards/BoardEditor';
 import { CanvasListScreen } from '../canvas/CanvasListScreen';
 import { TemplatesScreen } from '../canvas/TemplatesScreen';
 import { wrap as render } from '../project-record/testing';
+import * as Chip from './ProjectChip';
 import { chipName, ProjectChip } from './ProjectChip';
 
 /** INT-01: the project chip, and the read behind it (60 second memory, offline copy, 404). */
@@ -177,7 +178,18 @@ describe('ProjectChip', () => {
   });
 });
 
-/** FR-9: each tool that shows the chip, with the project it saves into. */
+/** The tree as drawn. React's generated field ids differ between two renders, so they are levelled. */
+const tree = () => JSON.stringify(screen.toJSON()).replace(/_r_[0-9a-z]+_/g, '_id_');
+
+/**
+ * FR-9, the adoption table (phone). Each screen, its file, and the test that proves its chip.
+ * Moodboards, New plan, New board, Canvases, Canvas templates: below.
+ * Tatva AI start (`ai-workspace/DesignerFlow.tsx`): `lib/ai-designer-flow.test.tsx`.
+ * Enquiry (`messaging/ConsultationScreen.tsx`): `lib/consultation.test.tsx`.
+ * Professionals for a look (`app/discover/look.tsx`): `boards/find-pros.test.tsx`.
+ * Not adopted: Tatva AI results (the workspace project answer names no home project) and Wall
+ * Studio (not on the phone, and it has no project to save into).
+ */
 describe('the tools that name their project', () => {
   const tools: [string, (id: string | null) => React.ReactElement][] = [
     ['Moodboards', (id) => <MoodboardListScreen projectId={id} />],
@@ -200,5 +212,13 @@ describe('the tools that name their project', () => {
     await act(async () => Promise.resolve());
     expect(screen.queryByTestId(/^project-chip/)).toBeNull();
     expect(read).not.toHaveBeenCalled();
+    // AC-7: the tree is the one the screen drew before it had a chip.
+    const off = tree();
+    screen.unmount();
+    const without = jest.spyOn(Chip, 'ProjectChip').mockImplementation(() => null);
+    render(tool(ID));
+    await act(async () => Promise.resolve());
+    expect(tree()).toBe(off);
+    without.mockRestore();
   });
 });

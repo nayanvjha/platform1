@@ -205,7 +205,7 @@ const withLines = () => {
   p = { ...p, current_estimate: summaryOf(draft) };
 };
 
-describe('PR-11 estimate editor', () => {
+describe('PR-11 quote editor', () => {
   it('Empty draft: the first-line empty state, Add line, Send disabled with the reason', async () => {
     await show();
     expect(screen.getByText('Add the first line')).toBeTruthy();
@@ -379,11 +379,11 @@ describe('PR-11 estimate editor', () => {
     );
   });
 
-  it('Send, version 1: one confirm, then the estimate is sent and the project opens', async () => {
+  it('Send, version 1: one confirm, then the quote is sent and the project opens', async () => {
     withLines();
     await show();
     fireEvent.press(screen.getByTestId('send'));
-    expect(screen.getByText('Send estimate to Priya?')).toBeTruthy();
+    expect(screen.getByText('Send quote to Priya?')).toBeTruthy();
     expect(
       screen.getByText(
         'Priya will see version 1 with a total of Rs 1,26,378. Once sent, this version cannot be edited. Changes later make version 2.',

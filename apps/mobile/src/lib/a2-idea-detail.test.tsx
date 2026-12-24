@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { resetFeatures } from '@/lib/features';
 import type { IdeaDetail, IdeaList, Me } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import { useWindowDimensions } from 'react-native';
@@ -707,5 +708,28 @@ describe('C-02 proof frames (T-D11)', () => {
     expect(screen.getByText('Saved to Our bedroom')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('See board'));
     expect(mockPush).toHaveBeenCalledWith(`/boards/${BOARD}`);
+  });
+});
+
+describe('INT-03 AC-7: the idea page', () => {
+  const openIdea = async (state: 'on' | 'off') => {
+    routes[`GET /ideas/${D.id}`] = () => D;
+    routes[`GET /portfolio-projects/${D.project_id}`] = () => project();
+    routes['GET /app/features'] = () => ({
+      flags: { mvx_look_search: { state, missing: [] } },
+    });
+    await show(<IdeaScreen id={D.id} />);
+  };
+  beforeEach(() => resetFeatures());
+  afterAll(() => resetFeatures());
+
+  it('offers no professionals for this look with the switch off', async () => {
+    await openIdea('off');
+    expect(screen.getAllByText('Kavya Rao').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Find professionals for this look')).toBeNull();
+  });
+  it('offers it with the switch on', async () => {
+    await openIdea('on');
+    expect(screen.getByText('Find professionals for this look')).toBeTruthy();
   });
 });

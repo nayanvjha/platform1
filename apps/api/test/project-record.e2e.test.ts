@@ -935,7 +935,7 @@ describe('accept and decline (D-PR1-12)', () => {
       total_paise: v1.total_paise,
     });
     expect((await notices(pro.userId, 'NTF-73', project.id))[0]?.title).toBe(
-      'Priya Kapoor accepted the estimate for Kitchen and living room',
+      'Priya Kapoor accepted the quote for Kitchen and living room',
     );
     expect(await analytics('estimate_accepted', project.id)).toHaveLength(1);
 
@@ -1155,7 +1155,7 @@ describe('a professional who is not verified now (MVP brief 7.4, MVP-D-132)', ()
     });
   };
 
-  it('refuses a new project, a sent estimate and an acceptance, and keeps the rest', async () => {
+  it('refuses a new project, a sent quote and an acceptance, and keeps the rest', async () => {
     try {
       // Start: refused while revoked, allowed again once verified.
       await setStatus('suspended');
@@ -1184,7 +1184,7 @@ describe('a professional who is not verified now (MVP brief 7.4, MVP-D-132)', ()
     }
   });
 
-  it('lets an active project carry on: a change estimate is sent and accepted (MVP-D-056)', async () => {
+  it('lets an active project carry on: a change quote is sent and accepted (MVP-D-056)', async () => {
     try {
       const { project, v1 } = await sentProject();
       await accept(project.id, 1, v1.total_paise).expect(200);
@@ -1326,7 +1326,7 @@ describe('POST /projects/{id}/nudge', () => {
     expect((await messages(ho.token)).length).toBe(before);
     const n = await notices(ho.userId, 'NTF-76', project.id);
     expect(n.map((x) => x.title)).toEqual([
-      'Ankit Sharma is waiting for your reply on the estimate for Kitchen and living room',
+      'Ankit Sharma is waiting for your reply on the quote for Kitchen and living room',
     ]);
     expect(
       err(await call('post', `/projects/${project.id}/nudge`, pro.token).expect(429)).code,
@@ -1542,7 +1542,7 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
   });
 });
 
-describe('estimate staleness after a plan change (Scenario 2 W3.07)', () => {
+describe('quote staleness after a plan change (Scenario 2 W3.07)', () => {
   const fillPlan = (id: string, token = pro.token) =>
     call('post', `/projects/${id}/estimates/draft/fill-from-plan`, token, {});
   const report = (id: string, v: number, token = ho.token) =>
@@ -1594,7 +1594,7 @@ describe('estimate staleness after a plan change (Scenario 2 W3.07)', () => {
   const saveScene = (planId: string, base: number, scene: PlanScene) =>
     call('put', `/plans/${planId}`, ho.token, { base_version: base, scene }).expect(200);
 
-  it('AC-02: a plan change that touches no filled line leaves the estimate current', async () => {
+  it('AC-02: a plan change that touches no filled line leaves the quote current', async () => {
     const s = await sentFromPlan();
     await saveScene(s.planId, 1, { ...s.scene, name: 'Stale flat renamed' });
     const r = EstimateStaleness.parse((await report(s.id, 1).expect(200)).body);
@@ -1602,7 +1602,7 @@ describe('estimate staleness after a plan change (Scenario 2 W3.07)', () => {
     expect(r.to_plan_version).toBe(2);
   });
 
-  it('AC-01, AC-03: a smaller room makes the estimate stale and blocks accepting it', async () => {
+  it('AC-01, AC-03: a smaller room makes the quote stale and blocks accepting it', async () => {
     const s = await sentFromPlan();
     const shrunk = {
       ...s.scene,
@@ -1651,7 +1651,7 @@ describe('estimate staleness after a plan change (Scenario 2 W3.07)', () => {
     expect(JSON.stringify(acc.body)).toMatch(/newer_version/);
   });
 
-  it('AC-08: a deleted plan gives plan_unavailable and leaves the estimate untouched', async () => {
+  it('AC-08: a deleted plan gives plan_unavailable and leaves the quote untouched', async () => {
     const s = await sentFromPlan();
     // The comparison follows the pair state. (In this test so the suite makes no more plans.)
     const read = async (token: string) =>
@@ -1672,7 +1672,7 @@ describe('estimate staleness after a plan change (Scenario 2 W3.07)', () => {
   });
 });
 
-describe('MVP-T16: the homeowner decides an estimate from the web session', () => {
+describe('MVP-T16: the homeowner decides a quote from the web session', () => {
   it('reads and accepts with the cookie and the CSRF header; the phone sees it accepted', async () => {
     await setWebSignin(h, true);
     const { project, v1 } = await sentProject();
@@ -1771,7 +1771,7 @@ describe('MVP-T16: the homeowner decides an estimate from the web session', () =
   });
 });
 
-describe('MVP-T28: the homeowner reads the estimate on the web', () => {
+describe('MVP-T28: the homeowner reads the quote on the web', () => {
   it('reads every version and its plan staleness with the cookie; others are refused', async () => {
     await setWebSignin(h, true);
     const { project } = await sentProject();
@@ -1825,7 +1825,7 @@ describe('design parity R-01b reads', () => {
     expect(afterNewer.accepted_total_paise).toBe(v1.total_paise);
   });
 
-  it('075 D2: the accepted estimate carries the approval record, and an undecided one carries none', async () => {
+  it('075 D2: the accepted quote carries the approval record, and an undecided one carries none', async () => {
     const { project, v1 } = await sentProject();
     const before = Estimate.parse(
       (await call('get', `/projects/${project.id}/estimates/1`, ho.token).expect(200)).body,

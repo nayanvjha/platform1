@@ -18,7 +18,7 @@ export const FIXED_LINE = (professional: string) =>
   `Tatva records what you and ${professional} agreed. Tatva does not collect, hold or release money.`;
 
 export const PILL = {
-  toReview: 'Estimate to review',
+  toReview: 'Quote to review',
   quoteToReview: 'Quote to review',
   active: 'Active',
   change: 'Change to review',
@@ -51,27 +51,27 @@ export const HEAD = {
 export const HOME_SCREEN = {
   title: 'Project',
   more: 'More options',
-  tabs: { estimate: 'Estimate', files: 'Files' },
-  needsEstimateTitle: 'Estimate to review',
+  tabs: { estimate: 'Quote', files: 'Files' },
+  needsEstimateTitle: 'Quote to review',
   needsEstimateBody: (v: number, first: string, day: string) =>
     `Version ${v} from ${first}, sent ${day}.`,
-  reviewEstimate: 'Review estimate',
-  needsChangeTitle: (first: string) => `${first} changed the estimate`,
+  reviewEstimate: 'Review quote',
+  needsChangeTitle: (first: string) => `${first} changed the quote`,
   needsChangeBody: (total: string) => `New total ${total}. Nothing changes until you accept.`,
   /** INT-05: the fee is still to be chosen, so the work alone is never called the new total. */
   needsChangeFeeBody: (total: string) =>
     `The work is ${total}, plus the fee option you choose. Nothing changes until you accept.`,
   seeChanges: 'See the changes',
-  needsSendTitle: 'Write the estimate',
+  needsSendTitle: 'Write the quote',
   needsSendBody: (first: string) => `${first} sees nothing until you send it.`,
   needsSendDeclinedTitle: (first: string) => `${first} asked for changes`,
-  needsSendDeclinedBody: 'Edit the estimate and send a new version.',
-  editEstimate: 'Edit estimate',
-  writeEstimate: 'Write estimate',
+  needsSendDeclinedBody: 'Edit the quote and send a new version.',
+  editEstimate: 'Edit quote',
+  writeEstimate: 'Write quote',
   remind: (first: string) => `Remind ${first}`,
   reminded: (first: string) => `${first} was reminded.`,
   remindLimit: 'You can remind once a day.',
-  estimateVersion: (v: number) => `Estimate, version ${v}`,
+  estimateVersion: (v: number) => `Quote, version ${v}`,
   sentLines: (day: string, lines: number, rooms: number) =>
     `Sent ${day}. ${lines} ${lines === 1 ? 'line' : 'lines'}${
       rooms > 0 ? ` in ${rooms} ${rooms === 1 ? 'room' : 'rooms'}` : ''
@@ -87,15 +87,14 @@ export const HOME_SCREEN = {
   withdrawn: 'Replaced by a newer version',
   draftNotSent: 'Draft, not sent',
   earlier: 'Earlier versions',
-  noEstimate: 'No estimate yet',
-  noEstimateBody: (first: string) => `${first} has not sent an estimate yet.`,
+  noEstimate: 'No quote yet',
+  noEstimateBody: (first: string) => `${first} has not sent a quote yet.`,
   designLinked: (title: string, v: number) => `Design: ${title}, version ${v}`,
   designLinkedSub: (first: string) => `Linked by you. ${first} can see this version`,
   designLinkedPro: (v: number) => `Design linked by your client, version ${v}`,
   designChange: 'Change',
   designLink: 'Link one of your designs',
-  designLinkSub: (first: string) =>
-    `${first} can then fill the estimate with its sizes and materials`,
+  designLinkSub: (first: string) => `${first} can then fill the quote with its sizes and materials`,
   designPick: 'Link a design',
   designPickBody: (first: string) =>
     `${first} can see the version you link, and only that one. Linking again picks the newest version.`,
@@ -110,7 +109,7 @@ export const HOME_SCREEN = {
   filesEmptyBody: 'Photos from site arrive here with milestones.',
   cancelTitle: 'Cancel this project?',
   cancelBodyHome: (first: string) =>
-    `${first} will be told. The project and its estimates stay in your records.`,
+    `${first} will be told. The project and its quotes stay in your records.`,
   cancelReason: 'Reason',
   cancelReasonHint: 'For example, we have decided to wait until March',
   cancelReasonHelp: 'Needed for an active project. No phone numbers or links.',
@@ -145,7 +144,7 @@ export const HOME_SCREEN_JOB: typeof HOME_SCREEN = {
   title: 'Job',
   cancelTitle: 'Cancel this job?',
   cancelBodyHome: (first: string) =>
-    `${first} will be told. The job and its estimates stay in your records.`,
+    `${first} will be told. The job and its quotes stay in your records.`,
   cancelReasonHelp: 'Needed for an active job. No phone numbers or links.',
   cancelReasonOptional: 'Optional for a proposed job. No phone numbers or links.',
   cancelConfirm: 'Cancel job',
@@ -158,14 +157,14 @@ export const HOME_SCREEN_JOB: typeof HOME_SCREEN = {
 };
 
 export const ESTIMATE = {
-  title: 'Estimate',
+  title: 'Quote',
   subtotal: 'Subtotal',
   gstAdded: (rate: string, by: string) => `GST at ${rate}%, added by ${by}`,
   gstIncluded: (rate: string, by: string) => `GST at ${rate}%, included by ${by}`,
   gstNone: 'GST',
   byYou: 'you',
   gstNotAdded: 'Not added',
-  total: 'Estimate total',
+  total: 'Quote total',
   agreedTotal: 'Agreed amount',
   noRate: 'No rate',
   at: (rate: string) => ` at ${rate}`,
@@ -173,26 +172,26 @@ export const ESTIMATE = {
   wholeJob: 'Whole job',
   termsBy: (name: string) => `Payment terms, written by ${name}`,
   termsNone: 'No payment terms were written.',
-  accept: 'Accept estimate',
+  accept: 'Accept quote',
   askChanges: 'Ask for changes',
-  askPrefill: 'About the estimate: ',
-  acceptTitle: 'Accept this estimate?',
+  askPrefill: 'About the quote: ',
+  acceptTitle: 'Accept this quote?',
   /** W0.04: the approval facts in the accept sheet. */
-  approvalSubject: (title: string) => `Estimate for ${title}`,
+  approvalSubject: (title: string) => `Quote for ${title}`,
   approvalDesignPin: (v: number) => `Linked design, version ${v}`,
   acceptBody: (v: number, name: string) => `You are agreeing to version ${v} with ${name}.`,
   notYet: 'Not yet',
   accepting: 'Accepting',
-  acceptedTitle: 'Estimate accepted',
+  acceptedTitle: 'Quote accepted',
   acceptedBody: (first: string) =>
     `This is now the agreed amount. A card was posted in your chat with ${first}.`,
-  acceptedToast: 'Estimate accepted',
+  acceptedToast: 'Quote accepted',
   /** The certificate-style stamp block shown once the estimate is accepted (sheet "stamp"). */
   stampApproved: 'Approved',
   /** 075: the scope the approval covers, said on the stamp and in the record. */
   scopeCommercial: 'Commercial',
   recordTitle: 'Record',
-  recordSubject: (version: number, scope: string) => `Estimate version ${version}, ${scope}`,
+  recordSubject: (version: number, scope: string) => `Quote version ${version}, ${scope}`,
   recordBy: (who: string, day: string) => `Accepted by ${who}, ${day}`,
   /** 075 V5: the record names the approver and their role. */
   recordWho: (name: string) => `${name}, homeowner`,
@@ -209,14 +208,14 @@ export const ESTIMATE = {
   stampA11y: (name: string, day: string, scope: string) =>
     `Approved by ${name}, homeowner, on ${day}, ${scope}`,
   /** 075 V1: the bar names the version and the scope it covers. */
-  barTitle: (version: number, scope: string) => `Estimate version ${version}, ${scope}`,
-  staleTitle: 'A newer estimate arrived',
+  barTitle: (version: number, scope: string) => `Quote version ${version}, ${scope}`,
+  staleTitle: 'A newer quote arrived',
   /** An old version opened from the history, once a later one is agreed: nothing is waiting. */
   replacedTitle: (v: number) => `Version ${v} replaced this one`,
   replacedBody: 'This version is kept for your records.',
   replacedAction: (v: number) => `See version ${v}`,
   // Scenario 2 W3.07: the plan changed after this estimate was filled from it.
-  planChangedTitle: 'Plan changed since this estimate',
+  planChangedTitle: 'Plan changed since this quote',
   planChangedBody: (first: string) =>
     `Some measured quantities or codes changed. ${first} needs to recalculate and send it again before it can be accepted.`,
   planChangedPro:
@@ -230,7 +229,7 @@ export const ESTIMATE = {
   staleBodyUnknown: (first: string) =>
     `${first} sent a newer version while you were reading. Nothing was accepted.`,
   seeChanges: 'See the changes',
-  seeNewest: 'See the newest estimate',
+  seeNewest: 'See the newest quote',
   declineMenu: 'Decline this version',
   declineTitle: (v: number) => `Decline version ${v}?`,
   declineBody: (first: string) =>
@@ -243,22 +242,22 @@ export const ESTIMATE = {
   withdrawnTitle: 'A newer version replaced this one',
   failed: 'That did not go through. Try again.',
   notVerified: (first: string) =>
-    `${first} isn't taking new projects right now, so this estimate cannot be accepted. You can still decline it or keep talking in the chat.`,
+    `${first} isn't taking new projects right now, so this quote cannot be accepted. You can still decline it or keep talking in the chat.`,
   offline: "You're offline. Connect to accept or decline.",
-  notFoundTitle: 'This estimate is not available',
+  notFoundTitle: 'This quote is not available',
 };
 
 export const ESTIMATE_JOB: typeof ESTIMATE = {
   ...ESTIMATE,
   notVerified: (first: string) =>
-    `${first} isn't taking new jobs right now, so this estimate cannot be accepted. You can still decline it or keep talking in the chat.`,
+    `${first} isn't taking new jobs right now, so this quote cannot be accepted. You can still decline it or keep talking in the chat.`,
 };
 
 export const CHANGES = {
-  title: 'Changes to the estimate',
+  title: 'Changes to the quote',
   reasonFrom: (first: string) => `Reason from ${first}`,
   agreedVersion: (v: number) => `Agreed amount, version ${v}`,
-  earlierVersion: (v: number) => `Estimate total, version ${v}`,
+  earlierVersion: (v: number) => `Quote total, version ${v}`,
   newVersion: (v: number) => `New total, version ${v}`,
   difference: 'Difference',
   totalLabel: 'Total',
@@ -292,10 +291,10 @@ export const CHANGES = {
 export const START = {
   title: 'Start a project',
   menuTitle: 'Start a project',
-  menuSub: (first: string) => `An estimate ${first} can accept, kept with this chat`,
+  menuSub: (first: string) => `A quote ${first} can accept, kept with this chat`,
   menuOpen: (first: string, title: string) =>
     `${first} already has an open project with you: ${title}`,
-  intro: (name: string) => `For ${name}. Nothing is shown until you send the first estimate.`,
+  intro: (name: string) => `For ${name}. Nothing is shown until you send the first quote.`,
   name: 'Project name',
   board: 'Link a board',
   boardHelp: (first: string) => `Boards ${first} shared in this chat.`,
@@ -303,7 +302,7 @@ export const START = {
   designTitle: 'Design',
   designSub: (first: string) =>
     `Only ${first} can link a design. Ask in the chat if you need sizes.`,
-  create: 'Create and write estimate',
+  create: 'Create and write quote',
   creating: 'Creating',
   blocked: 'Remove phone numbers and links. Share them in the chat instead.',
   nameNeeded: 'Give the project a name.',
@@ -337,13 +336,13 @@ export const START_JOB: typeof START = {
 };
 
 export const EDITOR = {
-  title: 'Estimate',
+  title: 'Quote',
   more: 'More options',
   openProject: 'Open project',
   removeUnpriced: 'Remove lines with no rate',
   removeUnpricedTitle: (n: number) => `Remove ${n} lines?`,
   removeUnpricedBody:
-    'Only lines with a rate stay in this estimate. You can fill from the plan or design again later.',
+    'Only lines with a rate stay in this quote. You can fill from the plan or design again later.',
   removeUnpricedKeep: 'Keep them',
   emptyTitle: 'Add the first line',
   emptyBody: (first: string) =>
@@ -370,7 +369,7 @@ export const EDITOR = {
   saving: 'Saving',
   saveFailed: 'Not saved. Your changes are kept on this screen. Try again.',
   retrySave: 'Try again',
-  send: 'Send estimate',
+  send: 'Send quote',
   sendChanges: 'Send changes',
   sendNeedsLine: 'Add at least one priced line to send',
   unpricedCount: (n: number) => `${n} ${n === 1 ? 'line has' : 'lines have'} no rate`,
@@ -379,7 +378,7 @@ export const EDITOR = {
   blockedLine: 'Remove phone numbers and links from this line.',
   blockedSave: 'Remove phone numbers and links, then it saves.',
   fixTerms: 'Fix the payment terms to send',
-  sendTitle: (first: string) => `Send estimate to ${first}?`,
+  sendTitle: (first: string) => `Send quote to ${first}?`,
   sendBody: (first: string, v: number, total: string) =>
     `${first} will see version ${v} with a total of ${total}. Once sent, this version cannot be edited. Changes later make version ${v + 1}.`,
   changeTitle: (first: string) => `Send changes to ${first}?`,
@@ -397,7 +396,7 @@ export const EDITOR = {
   sendFailed: 'Not sent. Your draft is kept. Try again.',
   notVerified: 'Not sent. Your verification is paused. Your draft is kept.',
   rateLimited: 'Too many sends in the last hour. Try again later.',
-  readOnlyTitle: 'This estimate cannot be edited now',
+  readOnlyTitle: 'This quote cannot be edited now',
   readOnlyBody: 'The project is cancelled or closed.',
   // Add line sheet
   lineLabel: 'What it is',
@@ -476,16 +475,16 @@ export const LIST = {
     cancelled: 'Cancelled',
   },
   sub: {
-    total: (name: string, total: string) => `${name}. Estimate total ${total}`,
-    noEstimate: (name: string) => `${name}. Estimate not sent yet`,
-    sendEstimate: (name: string) => `${name}. Send the estimate`,
+    total: (name: string, total: string) => `${name}. Quote total ${total}`,
+    noEstimate: (name: string) => `${name}. Quote not sent yet`,
+    sendEstimate: (name: string) => `${name}. Send the quote`,
     versionSent: (name: string, v: number) => `${name}. Version ${v} sent`,
     cancelled: (name: string, day: string) => `${name}. Cancelled ${day}`,
     closed: (name: string, day: string) => `${name}. Closed ${day}`,
   },
   emptyTitle: 'No projects yet',
   emptyBody: 'Start one from a conversation: open Tools and choose Start a project.',
-  emptyHomeBody: 'Projects appear here when a professional sends you an estimate.',
+  emptyHomeBody: 'Projects appear here when a professional sends you a quote.',
   loading: 'Loading projects',
   failedTitle: 'Projects could not load',
   failedBody: 'Check your connection and try again.',
@@ -500,7 +499,7 @@ export const LIST_JOB: typeof LIST = {
   seeAll: 'See all jobs',
   emptyTitle: 'No jobs yet',
   emptyBody: 'Start one from a conversation: open Tools and choose Start a job.',
-  emptyHomeBody: 'Jobs appear here when a professional sends you an estimate.',
+  emptyHomeBody: 'Jobs appear here when a professional sends you a quote.',
   loading: 'Loading jobs',
   failedTitle: 'Jobs could not load',
   offTitle: 'Jobs are not available yet',
@@ -509,17 +508,17 @@ export const LIST_JOB: typeof LIST = {
 export const CARD = {
   label: 'Project',
   open: 'Open project',
-  review: 'Review estimate',
+  review: 'Review quote',
   seeChanges: 'See the changes',
-  edit: 'Edit estimate',
+  edit: 'Edit quote',
   proposedMine: 'You proposed a project',
   proposed: (first: string) => `${first} proposed a project`,
-  sentMine: 'You sent a new estimate',
-  sent: (first: string) => `${first} sent a new estimate`,
-  acceptedMine: 'You accepted the estimate',
-  accepted: (first: string) => `${first} accepted the estimate`,
-  changeMine: 'You changed the estimate',
-  change: (first: string) => `${first} changed the estimate`,
+  sentMine: 'You sent a new quote',
+  sent: (first: string) => `${first} sent a new quote`,
+  acceptedMine: 'You accepted the quote',
+  accepted: (first: string) => `${first} accepted the quote`,
+  changeMine: 'You changed the quote',
+  change: (first: string) => `${first} changed the quote`,
   changeAcceptedMine: 'You accepted the changes',
   changeAccepted: (first: string) => `${first} accepted the changes`,
   declinedMine: 'You asked for changes',
@@ -566,7 +565,7 @@ export const CARD = {
   versionDeclined: (v: number) => `Version ${v} declined`,
   cancelledLine: (title: string, reason: string | null) =>
     reason ? `${title}. Reason: ${reason}` : title,
-  totalLabel: 'Estimate total',
+  totalLabel: 'Quote total',
   agreedLabel: 'Agreed amount',
   newTotalLabel: 'New total',
 };

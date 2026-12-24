@@ -121,7 +121,7 @@ describe('015 online', () => {
     expect(screen.getByText('2 waiting')).toBeTruthy();
     expect(screen.getByText('Waiting on you')).toBeTruthy();
     expect(screen.getByText('3')).toBeTruthy();
-    expect(screen.getByText('Estimate to review')).toBeTruthy();
+    expect(screen.getByText('Quote to review')).toBeTruthy();
     expect(screen.getByText(`Rao residence, ${inr(124_000_000)}`)).toBeTruthy();
     const ids = screen
       .getByTestId('home-blocks')
@@ -167,7 +167,7 @@ describe('015 online', () => {
 
   it('opens the job from Review, the plan from its card, the project from its row', () => {
     render(<HomeBlocks home={home()} offline={false} loadedAt={null} />);
-    fireEvent.press(screen.getByLabelText('Review: Estimate to review'));
+    fireEvent.press(screen.getByLabelText('Review: Quote to review'));
     expect(mockPush).toHaveBeenLastCalledWith(`/record/${J1}`);
     fireEvent.press(screen.getByLabelText('Kitchen plan, Edited 2 hours ago'));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/plans/[id]', params: { id: PLAN } });

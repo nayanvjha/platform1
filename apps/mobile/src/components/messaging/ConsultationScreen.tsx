@@ -35,6 +35,7 @@ import {
 import { conceptBody, enquiryShareOn, shareBody, willSeeLines } from '@/lib/enquiry-share';
 import type { ShareChoice, ShareOptions } from '@/lib/enquiry-share';
 import { enquiryProblem, phoneNotice } from '@/lib/messaging';
+import { ProjectChip } from '@/components/projects/ProjectChip';
 import { forgetProjectContext, projectContextOn, useProjectContext } from '@/lib/project-context';
 import { spineApi } from '@/lib/project-spine';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
@@ -322,6 +323,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
           <Text variant="small" tone="secondary" testID="consultation-reply">
             {replies ?? C.newToTatva}
           </Text>
+          {signedIn && looked ? <ProjectChip projectId={project?.id ?? null} /> : null}
           {restored ? (
             <Text variant="small" tone="secondary">
               {C.restored}

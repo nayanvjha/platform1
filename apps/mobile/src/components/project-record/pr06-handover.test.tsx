@@ -524,7 +524,7 @@ describe('PR-01 handover entry points', () => {
     expect(router.push).toHaveBeenCalledWith(`/record/${PID}/handover`);
   });
 
-  it('has no Handover row before an estimate is accepted', async () => {
+  it('has no Handover row before a quote is accepted', async () => {
     p = job({ status: 'proposed', accepted_estimate_version: null, accepted_at: null });
     home();
     wrap(<ProjectHomeScreen id={PID} />);
@@ -618,7 +618,7 @@ describe('W4.03 accept handover and the closed job', () => {
       {
         kind: 'estimate_accepted',
         id: null,
-        label: 'An estimate agreed',
+        label: 'A quote agreed',
         done: true,
         status: null,
       },
@@ -744,7 +744,7 @@ describe('W4.03 accept handover and the closed job', () => {
     expect(screen.queryByTestId('handover-accept-open')).toBeNull();
   });
 
-  it('reads close_blocked items and links only snags, milestones and the estimate', () => {
+  it('reads close_blocked items and links only snags, milestones and the quote', () => {
     const e = new ApiError('PROJECT_STATE', 409, 'x', {
       reason: 'close_blocked',
       items: [{ kind: 'line_checked', id: L1, status: null }],

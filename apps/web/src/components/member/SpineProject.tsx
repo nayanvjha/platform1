@@ -368,7 +368,7 @@ export function SpineProject({
                   <span className={styles.muted}>
                     {j.professional_name ?? 'Professional'} · {JOB_STATUS_LABEL[j.status]}
                     {j.accepted_estimate_version
-                      ? ` · estimate version ${j.accepted_estimate_version} accepted`
+                      ? ` · quote version ${j.accepted_estimate_version} accepted`
                       : ''}
                   </span>
                 </li>

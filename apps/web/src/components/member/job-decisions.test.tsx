@@ -57,7 +57,7 @@ const button = (name: string, within = '') =>
 it('fills only the first decision that waits', async () => {
   act(() => root.render(<JobDecisions projectId="p" jobId={JOB} />));
   await settle();
-  expect(button('Accept estimate', '[data-testid=decision-estimate]').className).toBe(
+  expect(button('Accept quote', '[data-testid=decision-estimate]').className).toBe(
     buttonClass('primary'),
   );
   expect(button('Confirm milestone', '[data-testid=decision-milestone]').className).toBe(

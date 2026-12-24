@@ -39,8 +39,8 @@ export const PROJECT_ADMIN_COPY = {
   goneLine: 'This project does not exist, or it was removed with the conversation it belonged to.',
   loadFailed: 'This project could not be loaded',
   loadFailedLine: 'Nothing was changed. Try again.',
-  versions: 'Estimate versions',
-  noVersions: 'The professional has not sent an estimate yet.',
+  versions: 'Quote versions',
+  noVersions: 'The professional has not sent a quote yet.',
   draftWaiting: 'The professional has a draft that has not been sent. Drafts are not shown.',
   lines: 'Lines',
   totals: 'Totals',
@@ -48,7 +48,7 @@ export const PROJECT_ADMIN_COPY = {
   noTerms: 'No payment terms were written.',
   changeReason: 'Reason for the change',
   history: 'History',
-  historyCaption: 'What happened on this project, oldest first. Reasons are shown on the estimate.',
+  historyCaption: 'What happened on this project, oldest first. Reasons are shown on the quote.',
   noHistory: 'Nothing recorded yet.',
   frozen: 'One of the two has blocked the other. The project can be read but not changed.',
   conversationProjects: 'Projects in this conversation',
@@ -74,7 +74,7 @@ export const JOB_ADMIN_COPY: Readonly<
   gone: 'Job not found',
   goneLine: 'This job does not exist, or it was removed with the conversation it belonged to.',
   loadFailed: 'This job could not be loaded',
-  historyCaption: 'What happened on this job, oldest first. Reasons are shown on the estimate.',
+  historyCaption: 'What happened on this job, oldest first. Reasons are shown on the quote.',
   frozen: 'One of the two has blocked the other. The job can be read but not changed.',
   conversationProjects: 'Jobs in this conversation',
   conversationProjectsNone: 'No jobs in this conversation.',
@@ -158,7 +158,7 @@ export function totalsRows(e: Estimate): [string, string][] {
   const rows: [string, string][] = [['Subtotal', inr(e.subtotal_paise)]];
   const gst = gstText(e);
   if (gst && e.gst_paise !== null) rows.push([gst, inr(e.gst_paise)]);
-  rows.push([e.status === 'accepted' ? 'Agreed amount' : 'Estimate total', inr(e.total_paise)]);
+  rows.push([e.status === 'accepted' ? 'Agreed amount' : 'Quote total', inr(e.total_paise)]);
   return rows;
 }
 
@@ -202,15 +202,15 @@ export function eventLine(e: AdminProjectEvent, jobs = false): { line: string; d
   const what = (() => {
     switch (e.kind) {
       case 'project_proposed':
-        return `Sent the estimate,${v}`;
+        return `Sent the quote,${v}`;
       case 'estimate_sent':
-        return `Sent the estimate,${v}`;
+        return `Sent the quote,${v}`;
       case 'estimate_accepted':
-        return `Accepted the estimate,${v}`;
+        return `Accepted the quote,${v}`;
       case 'estimate_declined':
-        return `Asked for changes to the estimate,${v}`;
+        return `Asked for changes to the quote,${v}`;
       case 'change_sent':
-        return `Sent a change to the estimate,${v}`;
+        return `Sent a change to the quote,${v}`;
       case 'change_accepted':
         return `Accepted the change,${v}`;
       case 'project_cancelled':
@@ -362,7 +362,7 @@ export const outstandingText = (n: number) =>
 
 export const CLOSURE_ITEM_LABEL: Readonly<Record<ClosureItemKind, string>> = {
   handover_requested: 'Handover asked for',
-  estimate_accepted: 'An estimate agreed',
+  estimate_accepted: 'A quote agreed',
   line_checked: 'Line checked',
   issue_accepted: 'Snag or issue accepted',
   milestone_confirmed: 'Milestone confirmed',

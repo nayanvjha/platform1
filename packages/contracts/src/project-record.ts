@@ -1272,7 +1272,7 @@ export function projectClosureItems(input: {
     {
       kind: 'estimate_accepted',
       id: null,
-      label: 'An estimate agreed',
+      label: 'A quote agreed',
       done: input.accepted_estimate_version !== null,
       status: null,
     },
@@ -1655,15 +1655,15 @@ export function projectEventFallbackText(
       case 'project_proposed':
         return `${actor} started a ${names.jobWords ? 'job' : 'project'}: ${title}.`;
       case 'estimate_sent':
-        return `${actor} sent an estimate for ${title}.`;
+        return `${actor} sent a quote for ${title}.`;
       case 'estimate_accepted':
-        return `${actor} accepted the estimate for ${title}${chosen}.`;
+        return `${actor} accepted the quote for ${title}${chosen}.`;
       case 'estimate_declined':
-        return `${actor} declined the estimate for ${title}.`;
+        return `${actor} declined the quote for ${title}.`;
       case 'change_sent':
-        return `${actor} sent a change to the estimate for ${title}.`;
+        return `${actor} sent a change to the quote for ${title}.`;
       case 'change_accepted':
-        return `${actor} accepted the change to the estimate for ${title}.`;
+        return `${actor} accepted the change to the quote for ${title}.`;
       case 'project_cancelled':
         return `${title} was cancelled.`;
       case 'project_updated':

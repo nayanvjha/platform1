@@ -32,8 +32,8 @@ describe('PR-14 Your projects', () => {
     await flush();
     expect(mockRequest).toHaveBeenCalledWith('/projects?limit=3', expect.anything());
     expect(screen.getByText('Your projects')).toBeTruthy();
-    expect(screen.getByText('Ankit Mehra. Estimate total Rs 1,26,378')).toBeTruthy();
-    expect(screen.getByText('Estimate to review')).toBeTruthy();
+    expect(screen.getByText('Ankit Mehra. Quote total Rs 1,26,378')).toBeTruthy();
+    expect(screen.getByText('Quote to review')).toBeTruthy();
     fireEvent.press(screen.getByTestId('project-row'));
     expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/record\//));
   });

@@ -25,9 +25,9 @@ const day = (iso: string) =>
   new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 
 const WAITING_WORDS: Record<MeHomeWaitingItem['kind'], string> = {
-  review_estimate: 'An estimate to review',
+  review_estimate: 'A quote to review',
   review_change: 'A change to review',
-  send_estimate: 'An estimate to send',
+  send_estimate: 'A quote to send',
   confirm_milestones: 'Milestones to confirm',
   check_snags: 'Snags to check',
   accept_handover: 'A handover to accept',

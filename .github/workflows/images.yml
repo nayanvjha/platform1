@@ -163,6 +163,22 @@ jobs:
           done
           curl -fsS -o /dev/null -H 'Host: localhost:3000' http://127.0.0.1:3000/
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: admin.localhost:3000' http://127.0.0.1:3000/)" = 307
+      # The front router is on the path of every request, and its log must never hold what a person
+      # typed or a signed link (both travel after "?"), so the real router runs here once.
+      - name: Router passes requests on and logs no query text
+        run: |
+          docker build -q -f infra/railway/Dockerfile.edge -t tatva-edge:ci .
+          docker run -d --name edge --network host -e PORT=8090 \
+            -e API_UPSTREAM=127.0.0.1:4000 -e WEB_UPSTREAM=127.0.0.1:3000 tatva-edge:ci
+          for _ in $(seq 1 15); do
+            if curl -fsS "http://127.0.0.1:8090/api/v1/health/ready?q=typedprobe"; then echo; break; fi
+            sleep 1
+          done
+          curl -fsS -o /dev/null -H 'Host: localhost:3000' \
+            -e 'http://localhost:3000/ideas?q=refererprobe' 'http://127.0.0.1:8090/?q=typedprobe'
+          docker logs edge > edge.log 2>&1
+          grep -q '"uri":"/api/v1/health/ready"' edge.log || { cat edge.log; exit 1; }
+          if grep -nE 'typedprobe|refererprobe' edge.log; then exit 1; fi
       # S5 (18 Dec 2026): the images that just passed every check above are published to the
       # GitHub container registry, tagged with the source tree they were built from. The deploy
       # workflow then deploys that exact image to staging and, once healthy, to production, so

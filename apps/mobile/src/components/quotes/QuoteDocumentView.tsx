@@ -3,6 +3,7 @@ import {
   quoteUnstagedLine,
   QUOTE_WORDS as Q,
   shoppingList,
+  agreedOf,
   agreedPreview,
   stageAmountsFor,
   stagesOpen,
@@ -50,12 +51,22 @@ export function AmountRow({
 
 /** The total, whether it can still be accepted, and what Tatva does and does not do with it. */
 export function QuoteSummary({ doc, name }: { doc: QuoteDocument; name: string }) {
+  const settled = agreedOf(doc);
   return (
     <View style={styles.summary} testID="quote-summary">
       <Text variant="small" tone="secondary">
         {Q.number(doc.quote_number, doc.version)}
       </Text>
-      <AmountRow label={Q.total} value={doc.totals.total.display} strong />
+      <AmountRow
+        label={settled ? Q.agreedTotal : Q.total}
+        value={(settled?.amount ?? doc.totals.total).display}
+        strong
+      />
+      {settled ? (
+        <Text variant="small" tone="secondary">
+          {settled.parts}
+        </Text>
+      ) : null}
       {doc.expired && doc.status === 'sent' ? (
         <StatusPill tone="warning" icon="status-attention" label={Q.expired} />
       ) : doc.valid_until ? (
@@ -184,9 +195,11 @@ export function FeeOptions({
       <Text variant="title3" accessibilityRole="header">
         {Q.options}
       </Text>
-      <Text variant="small" tone="secondary">
-        {onChoose ? Q.optionsHelp : Q.optionsAdded}
-      </Text>
+      {settled ? null : (
+        <Text variant="small" tone="secondary">
+          {onChoose ? Q.optionsHelp : Q.optionsAdded}
+        </Text>
+      )}
       {doc.fee_options.map((o) => (
         <View key={o.fee_option_id} style={styles.option} testID={`fee-${o.fee_option_id}`}>
           {onChoose ? (

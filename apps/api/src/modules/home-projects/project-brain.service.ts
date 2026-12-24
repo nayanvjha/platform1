@@ -142,7 +142,7 @@ export function constraintsOf(
     if (j.accepted_estimate_version === null) continue;
     out.push({
       key: `estimate:${j.id}`,
-      text: `Estimate version ${j.accepted_estimate_version} accepted`,
+      text: `Quote version ${j.accepted_estimate_version} accepted`,
       detail: cap(`${j.professional_name ?? 'Professional'}. ${j.title}`),
       evidence: 'project_provided',
     });

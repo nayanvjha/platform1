@@ -55,8 +55,7 @@ export interface PanelInput {
 }
 
 const cap = (s: string, n = 300) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
-const rupees = (paise: number) =>
-  `Rs ${formatInr(paise, { symbol: false, decimals: paise % 100 !== 0 })}`;
+const rupees = (paise: number) => formatInr(paise, { decimals: paise % 100 !== 0 });
 
 const fact = (
   key: string,

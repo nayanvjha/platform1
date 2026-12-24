@@ -35,10 +35,27 @@ const fileKey = (id: string) => `project-context-${id}`;
 /** Per account, so one member's project never shows for the next person on the phone. */
 const memoryKey = (id: string) => `${cacheScope() ?? 'anon'}:${id}`;
 const memory = new Map<string, { at: number; context: ProjectContext }>();
+/** A read on its way: the chip and the screen under it ask once between them. */
+const reading = new Map<string, Promise<ProjectContext>>();
+
+function readOnce(id: string, key: string): Promise<ProjectContext> {
+  let asked = reading.get(key);
+  if (!asked) {
+    const next = projectContextApi.read(id);
+    asked = next;
+    reading.set(key, next);
+    const done = () => {
+      if (reading.get(key) === next) reading.delete(key);
+    };
+    next.then(done, done);
+  }
+  return asked;
+}
 
 /** Call after changing a project (a new link, a decision), so the next tool reads it again. */
 export function forgetProjectContext(projectId: string): void {
   memory.delete(memoryKey(projectId));
+  reading.delete(memoryKey(projectId));
 }
 
 const freshCopy = (id: string) => {
@@ -62,7 +79,7 @@ export function useProjectContext(id: string | null): ProjectContextLoad {
         if (live) setGot({ id, load });
       };
       const key = memoryKey(id);
-      projectContextApi.read(id).then(
+      readOnce(id, key).then(
         (context) => {
           memory.set(key, { at: Date.now(), context });
           writeCache(fileKey(id), context);

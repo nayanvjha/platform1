@@ -429,7 +429,7 @@ describe('activity page (026)', () => {
           approval: { subject_kind: 'estimate', decision: 'rejected' },
         }),
       ),
-    ).toBe('Meera rejected the estimate, version 2');
+    ).toBe('Meera rejected the quote, version 2');
     expect(activityLine(row({ kind: 'comment_added', version: null }))).toBe(
       'Meera commented on TEST Ground floor',
     );

@@ -172,7 +172,7 @@ describe('project journey (INT-07)', () => {
     const [conflict] = (await panel()).conflicts;
     expect(conflict).toMatchObject({
       a: { text: 'Your budget: Up to 5 lakh rupees' },
-      b: { text: 'The quote: Rs 7,00,000' },
+      b: { text: 'The quote: Rs\u00a07,00,000' },
       job_id: jobId,
     });
     const path = `/home-projects/${id}/brain-panel/resolve`;
@@ -187,7 +187,7 @@ describe('project journey (INT-07)', () => {
     await as(owner.token).post(path, answer).expect(200);
     expect(after.conflicts).toEqual([]);
     const decisions = after.sections.find((s) => s.key === 'decisions')!.items.map((i) => i.text);
-    expect(decisions).toContain('Budget changed to fit the quote. The quote: Rs 7,00,000');
+    expect(decisions).toContain('Budget changed to fit the quote. The quote: Rs\u00a07,00,000');
     const [row] = await h.db.sql<{ band: string; pin: string; n: number }[]>`
       SELECT request_brief->>'budget_band' AS band, request_brief->>'pincode' AS pin,
              jsonb_array_length(budget_decisions) AS n FROM home_projects WHERE id = ${id}`;

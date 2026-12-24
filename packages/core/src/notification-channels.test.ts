@@ -94,7 +94,7 @@ describe('email copy', () => {
     for (const code of Object.keys(EMAIL_CODES)) {
       const copy = emailNoticeCopy({
         code,
-        title: 'Ankit Sharma sent a new estimate for Kitchen and living room',
+        title: 'Ankit Sharma sent a new quote for Kitchen and living room',
         deepLink: '/record/7f1c2b8e-6c1a-4c55-9a4b-0d7a1a2b3c4d',
       })!;
       expect(copy, code).toBeTruthy();
@@ -109,17 +109,17 @@ describe('email copy', () => {
   it('falls back to the fixed title when a title breaks a rule, and never mails the in-app body', () => {
     const copy = emailNoticeCopy({
       code: 'NTF-72',
-      title: 'Ankit changed the estimate for Flat 9876543210 ₹5,00,000',
+      title: 'Ankit changed the quote for Flat 9876543210 ₹5,00,000',
       deepLink: null,
     })!;
-    expect(copy.subject).toBe('An estimate was updated');
+    expect(copy.subject).toBe('A quote was updated');
     expect(emailCopyProblems(copy.text)).toEqual([]);
     const multi = emailNoticeCopy({
       code: 'NTF-73',
-      title: 'Asha\naccepted\t the estimate.',
+      title: 'Asha\naccepted\t the quote.',
       deepLink: null,
     })!;
-    expect(multi.subject).toBe('Asha accepted the estimate');
+    expect(multi.subject).toBe('Asha accepted the quote');
   });
 
   it('the checker catches amounts, numbers, addresses, web links, dashes and a bare AI', () => {

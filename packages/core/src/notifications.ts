@@ -176,7 +176,7 @@ export function ntf26EstimateViewed(
     code: 'NTF-26',
     group: 'messages',
     priority: 'low',
-    title: `${homeownerName} opened the estimate for ${title}`,
+    title: `${homeownerName} opened the quote for ${title}`,
     body: null,
     deepLink: `/record/${projectId}`,
   };

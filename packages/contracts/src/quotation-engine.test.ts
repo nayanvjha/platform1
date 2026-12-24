@@ -376,24 +376,24 @@ describe('numbers and words', () => {
   });
 
   it('formats rupees with Indian grouping', () => {
-    expect(formatInr(1_234_567_890)).toBe('₹1,23,45,678.90');
-    expect(formatInr(99_900)).toBe('₹999.00');
-    expect(formatInr(100_000, { decimals: false })).toBe('₹1,000');
-    expect(formatInr(-5)).toBe('-₹0.05');
+    expect(formatInr(1_234_567_890)).toBe('Rs\u00a01,23,45,678.90');
+    expect(formatInr(99_900)).toBe('Rs\u00a0999.00');
+    expect(formatInr(100_000, { decimals: false })).toBe('Rs\u00a01,000');
+    expect(formatInr(-5)).toBe('-Rs\u00a00.05');
   });
 
   // UX-09 AC-7: twenty sample renders, each written out by hand, through both money formatters.
   it.each([
-    [0, '₹0.00', '0'],
-    [100, '₹1.00', '1'],
-    [99_900, '₹999.00', '999'],
-    [100_000, '₹1,000.00', '1,000'],
-    [1_250_000, '₹12,500.00', '12,500'],
-    [9_999_900, '₹99,999.00', '99,999'],
-    [10_000_000, '₹1,00,000.00', '1,00,000'],
-    [124_000_000, '₹12,40,000.00', '12,40,000'],
-    [1_000_000_000, '₹1,00,00,000.00', '1,00,00,000'],
-    [12_345_678_900, '₹12,34,56,789.00', '12,34,56,789'],
+    [0, 'Rs\u00a00.00', '0'],
+    [100, 'Rs\u00a01.00', '1'],
+    [99_900, 'Rs\u00a0999.00', '999'],
+    [100_000, 'Rs\u00a01,000.00', '1,000'],
+    [1_250_000, 'Rs\u00a012,500.00', '12,500'],
+    [9_999_900, 'Rs\u00a099,999.00', '99,999'],
+    [10_000_000, 'Rs\u00a01,00,000.00', '1,00,000'],
+    [124_000_000, 'Rs\u00a012,40,000.00', '12,40,000'],
+    [1_000_000_000, 'Rs\u00a01,00,00,000.00', '1,00,00,000'],
+    [12_345_678_900, 'Rs\u00a012,34,56,789.00', '12,34,56,789'],
   ])('UX-09 AC-7: %i paise groups the Indian way', (paise, inr, rupees) => {
     expect(formatInr(paise)).toBe(inr);
     expect(formatRupees(paise)).toBe(`Rs\u00a0${rupees}`);

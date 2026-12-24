@@ -200,12 +200,12 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
     body: 'A new version is ready with fixes you need. Update from the store.',
   },
   // Project record PR-1 (D-PR1-29): fixed lines with no name, no title and never an amount.
-  'NTF-71': { title: 'A project estimate for you', body: 'Open Tatva to review it.' },
-  'NTF-72': { title: 'An estimate was updated', body: 'Open Tatva to review it.' },
-  'NTF-73': { title: 'Your estimate was accepted', body: 'Open Tatva to see the project.' },
-  'NTF-74': { title: 'Changes asked on your estimate', body: 'Open Tatva to see the project.' },
+  'NTF-71': { title: 'A project quote for you', body: 'Open Tatva to review it.' },
+  'NTF-72': { title: 'A quote was updated', body: 'Open Tatva to review it.' },
+  'NTF-73': { title: 'Your quote was accepted', body: 'Open Tatva to see the project.' },
+  'NTF-74': { title: 'Changes asked on your quote', body: 'Open Tatva to see the project.' },
   'NTF-75': { title: 'A project was cancelled', body: 'Open Tatva to see the project.' },
-  'NTF-76': { title: 'An estimate is waiting for you', body: 'Open Tatva to review it.' },
+  'NTF-76': { title: 'A quote is waiting for you', body: 'Open Tatva to review it.' },
   // W3.02: fixed lines with no name, no product and no photo.
   'NTF-91': {
     title: 'Sample ready for your approval',
@@ -234,9 +234,9 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
 
 /** UX-07: the fixed lines that say job while `mvx_project_words` is on. */
 const JOB_FIXED: Record<string, PushCopy> = {
-  'NTF-71': { title: 'A job estimate for you', body: 'Open Tatva to review it.' },
-  'NTF-73': { title: 'Your estimate was accepted', body: 'Open Tatva to see the job.' },
-  'NTF-74': { title: 'Changes asked on your estimate', body: 'Open Tatva to see the job.' },
+  'NTF-71': { title: 'A job quote for you', body: 'Open Tatva to review it.' },
+  'NTF-73': { title: 'Your quote was accepted', body: 'Open Tatva to see the job.' },
+  'NTF-74': { title: 'Changes asked on your quote', body: 'Open Tatva to see the job.' },
   'NTF-75': { title: 'A job was cancelled', body: 'Open Tatva to see the job.' },
 };
 

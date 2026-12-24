@@ -59,9 +59,9 @@ export const HOME_BLOCKS_COPY = localised({
     clientUnknown: 'Client',
     savedUntitled: 'Saved item',
     // What each "Waiting on you" row asks for.
-    reviewEstimate: 'Estimate to review',
+    reviewEstimate: 'Quote to review',
     reviewChange: 'Change to review',
-    sendEstimate: 'Estimate to send',
+    sendEstimate: 'Quote to send',
     confirmMilestones: (n: number) =>
       n > 1 ? `${n} milestones to confirm` : 'Milestone to confirm',
     checkSnags: (n: number) => (n > 1 ? `${n} fixed snags to check` : 'Fixed snag to check'),

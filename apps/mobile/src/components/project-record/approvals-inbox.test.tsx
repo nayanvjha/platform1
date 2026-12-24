@@ -192,9 +192,9 @@ describe('P2.17 approvals inbox (screen 073)', () => {
     expect(screen.getByTestId('approvals-money')).toBeTruthy();
     expect(screen.getByTestId('approvals-waiting')).toBeTruthy();
     expect(screen.getAllByText('Waiting for you')).toHaveLength(3);
-    expect(screen.getByText('Estimate for Kitchen and living room, version 3')).toBeTruthy();
+    expect(screen.getByText('Quote for Kitchen and living room, version 3')).toBeTruthy();
     expect(screen.getByText('Meera Nair, sent 14 Dec')).toBeTruthy();
-    expect(screen.getByText('Estimate total Rs 4,85,000')).toBeTruthy();
+    expect(screen.getByText('Quote total Rs 4,85,000')).toBeTruthy();
     expect(screen.getByText('Carcass installed, Kitchen and living room')).toBeTruthy();
     expect(screen.getByText('Meera Nair asks you to confirm, 13 Dec')).toBeTruthy();
     // The homeowner has no open requests of their own: the section is not drawn.
@@ -202,11 +202,9 @@ describe('P2.17 approvals inbox (screen 073)', () => {
     expect(screen.queryByText(/sign-off/i)).toBeNull();
   });
 
-  it('Review opens the estimate and Open opens the milestone on the job', async () => {
+  it('Review opens the quote and Open opens the milestone on the job', async () => {
     await show();
-    fireEvent.press(
-      screen.getByLabelText('Review: Estimate for Kitchen and living room, version 3'),
-    );
+    fireEvent.press(screen.getByLabelText('Review: Quote for Kitchen and living room, version 3'));
     expect(mockPush).toHaveBeenCalledWith(`/record/${JOB}/estimate/3`);
     fireEvent.press(screen.getByLabelText('Open: Carcass installed, Kitchen and living room'));
     expect(mockPush).toHaveBeenCalledWith(`/record/${JOB}/milestones/${MID}`);
@@ -244,7 +242,7 @@ describe('P2.17 approvals inbox (screen 073)', () => {
 
   it('the history says who decided what and when; only a job row opens', async () => {
     await show();
-    expect(screen.getByText('Estimate version 2')).toBeTruthy();
+    expect(screen.getByText('Quote version 2')).toBeTruthy();
     expect(screen.getByText('Accepted by Ananya Rao, homeowner, 2 Dec')).toBeTruthy();
     expect(screen.getByText('Plan Rao residence ground floor, version 7')).toBeTruthy();
     fireEvent.press(screen.getByTestId(`approvals-history-${ACCEPTED.id}`));
@@ -272,7 +270,7 @@ describe('P2.17 approvals inbox (screen 073)', () => {
     });
     await flush();
     expect(paths()).toEqual(['/me/approvals', '/me/approvals']);
-    expect(screen.queryByText('Estimate for Kitchen and living room, version 3')).toBeNull();
+    expect(screen.queryByText('Quote for Kitchen and living room, version 3')).toBeNull();
     expect(screen.getByText('Carcass installed, Kitchen and living room')).toBeTruthy();
   });
 
@@ -322,7 +320,7 @@ describe('P2.17 approvals inbox offline', () => {
     await flush();
     await waitFor(() => expect(screen.getByTestId('approvals-stale')).toBeTruthy());
     expect(screen.getByText(/^Last updated \d{1,2}:\d{2} (am|pm)$/)).toBeTruthy();
-    expect(screen.getByText('Estimate for Kitchen and living room, version 3')).toBeTruthy();
+    expect(screen.getByText('Quote for Kitchen and living room, version 3')).toBeTruthy();
   });
 
   it('offline with nothing saved: "Nothing has loaded yet"', async () => {
