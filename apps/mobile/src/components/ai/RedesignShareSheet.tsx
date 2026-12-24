@@ -15,6 +15,7 @@ import { inboxApi } from '@/lib/inbox';
 import { redesignShareApi } from '@/lib/redesign';
 import { publicUrl, shareLink } from '@/lib/share';
 import { space } from '@/theme';
+import { versionOrdinal } from '../ai-workspace/workspace-model';
 import { ApprovalFacts } from '../ApprovalFacts';
 import { Button } from '../Button';
 import { Radio } from '../Choice';
@@ -55,6 +56,7 @@ export function RedesignShareSheet({
   projectId,
   projectTitle,
   version,
+  versions,
   onClose,
   shortLinks = false,
 }: {
@@ -62,6 +64,8 @@ export function RedesignShareSheet({
   projectTitle: string;
   /** The version to share; null keeps the sheet closed. */
   version: RedesignVersion | null;
+  /** Every version of the project, so the approval names the number members see (RR-6). */
+  versions: readonly RedesignVersion[];
   onClose: () => void;
   /** AI-12 (`mvx_ai_save_share`): links of 1, 7 or 14 days, and one button that stops them all. */
   shortLinks?: boolean;
@@ -385,7 +389,7 @@ export function RedesignShareSheet({
         {version ? (
           <ApprovalFacts
             subject={SHARE.approvalSubject(projectTitle)}
-            version={version.number}
+            version={versionOrdinal(version, versions) ?? version.number}
             scope="design"
           />
         ) : null}
