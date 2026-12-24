@@ -29,6 +29,7 @@ jest.mock('@/lib/connection', () => ({
 jest.mock('@/lib/features', () => ({
   ...jest.requireActual<object>('@/lib/features'),
   useFeatures: () => mockFlags,
+  useFeaturesLoaded: () => true,
 }));
 jest.mock('@/lib/workspace', () => ({
   ...jest.requireActual<object>('@/lib/workspace'),
