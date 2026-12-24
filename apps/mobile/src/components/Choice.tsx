@@ -22,7 +22,7 @@ function Reason({ text }: { text?: string }) {
 }
 
 /**
- * Checkbox (06 §12.14, kit 40.8): 20 pt box; the whole row is the 44 pt target. Never pre-ticked
+ * Checkbox (06 §12.14, kit 40.8): 20 pt box; the whole row is the 48 pt target. Never pre-ticked
  * for consent. `checked="mixed"` is the indeterminate state (a minus); pressing it checks all.
  * Disabled draws the subtle box and disabled ink and says why with `reason`.
  */
@@ -320,7 +320,12 @@ export function Switch({
 
 const KNOB = size.control;
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[12], minHeight: size.target },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12], // Rows stack with no gap, so a wider touch area would overlap: 48 tall itself.
+    minHeight: size.target + space[4],
+  },
   rowTop: { alignItems: 'flex-start', paddingVertical: space[12] },
   rowTall: { minHeight: size.row },
   rowPressed: { backgroundColor: color.bgSubtle },
