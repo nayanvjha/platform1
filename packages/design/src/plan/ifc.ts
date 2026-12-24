@@ -13,8 +13,8 @@ import { PLAN_RULES_VERSION } from './validate';
 /**
  * G-23 task 2 (D-G-08, decided under 8.1): IFC4 from the plan, written as STEP text in TypeScript with
  * no runtime dependency, so it runs in the browser beside the DXF and SVG exports (the plan never has
- * to leave the device). `web-ifc` (MPL-2.0) reads the result back in the worker's tests; it is not
- * shipped. Entities:
+ * to leave the device). An MPL-2.0 IFC reader, a worker dev dependency, reads the result back in the
+ * worker's tests; it is not shipped, and `scripts/check-bundle-licences.mjs` checks the builds. Entities:
  * - IfcProject, IfcSite, IfcBuilding, one IfcBuildingStorey per floor at its elevation.
  * - IfcWall per wall, the floor's clear height. W1.06: its body is the joined wall outline the 2D
  *   drawings use (`wallFaces`, DS-014), one extruded solid per wall piece in the wall's own frame,

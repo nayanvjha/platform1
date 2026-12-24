@@ -66,6 +66,7 @@ export async function summaryPdf(
   pdf.setTitle(`${summary.title}: ${summary.kicker}`);
   pdf.setCreator(summary.made_with);
   pdf.setProducer(summary.made_with);
+  if (summary.geometry_line) pdf.setSubject(summary.geometry_line);
   let regular: PDFFont;
   let medium: PDFFont;
   let devaRegular: PDFFont | null = null;

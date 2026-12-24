@@ -6,6 +6,7 @@ import { furnitureBoxes } from './furniture/boxes';
 import { canonicalJson } from './generate-v2/rng';
 import { levelWallHeight } from './model';
 import { compareIds } from './robust';
+import { PLAN_RULES_VERSION } from './validate';
 import { stairSolids } from './stairs';
 
 /**
@@ -140,6 +141,9 @@ async function sha256Hex(text: string): Promise<string> {
 }
 
 /** SHA-256 of the canonical JSON of `canonicalGeometry(plan)` (FR-1). */
+export const geometryHashLine = (hash: string): string =>
+  `Tatva geometry_hash ${hash} rules ${PLAN_RULES_VERSION}`;
+
 export function sceneGeometryHash(plan: PlanScene): Promise<string> {
   return sha256Hex(canonicalJson(canonicalGeometry(plan)));
 }

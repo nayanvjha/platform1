@@ -1,6 +1,7 @@
 import { switchOn } from '../switch-on';
 import { outputLevelLabel, PlanSceneAny, type PlanStatusStep } from '@tatva/contracts';
 import { upgradePlan } from '@tatva/design';
+import { exportGeometryHash } from '../exports/geometry-hash';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import {
@@ -116,6 +117,7 @@ export async function runPlanSheets(
         outputLevelLabel: outputLevelLabel(level),
         outputLevelHint: planHint(level, scene),
         scaleGate: await switchOn(sql, 'mvx_plan_scale_gate'),
+        ...(await exportGeometryHash(sql, scene)),
         date: pdfDate((deps.now ?? (() => new Date()))()),
         paper: o.paper === 'A3' ? 'A3' : 'A4',
         levelIds: o.levels ?? null,

@@ -21,6 +21,7 @@ import {
   type SectionDrawing,
   isUnscaled,
   NOT_SCALED_WORDS,
+  geometryHashLine,
 } from '@tatva/design';
 import { PDFDocument } from 'pdf-lib';
 import {
@@ -111,6 +112,8 @@ export interface A3SetSpec {
   rcpOff?: boolean;
   /** PS-02 (`mvx_plan_scale_gate`): a level never scaled prints no size, no area and no scale. */
   scaleGate?: boolean;
+  /** PS-04 (`mvx_plan_export_hash`): added to the file's subject; no page changes. */
+  geometryHash?: string;
 }
 
 export type A3SheetKind = 'cover' | 'plan' | 'elevation' | 'section' | 'rcp' | 'schedules';
@@ -900,9 +903,8 @@ export async function renderA3Set(
   const planned = planA3Set(spec);
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${spec.planName}, drawing set`);
-  pdf.setSubject(
-    `Plan ${spec.planId}, version ${spec.version}, revision ${spec.revision ?? 'not issued'}`,
-  );
+  const about = `Plan ${spec.planId}, version ${spec.version}, revision ${spec.revision ?? 'not issued'}`;
+  pdf.setSubject(spec.geometryHash ? `${about}. ${geometryHashLine(spec.geometryHash)}` : about);
   pdf.setKeywords([
     `plan:${spec.planId}`,
     `version:${spec.version}`,

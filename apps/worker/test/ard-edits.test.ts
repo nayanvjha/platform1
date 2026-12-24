@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { AiRegistry, FAKE_FEATURES, FakeAdapter, resetFakeFailures } from '@tatva/ai';
-import type { ImageEditRequest } from '@tatva/contracts';
+import { OBJECT_EDIT_COPY, type ImageEditRequest } from '@tatva/contracts';
 import { createTempDatabase } from '@tatva/db/testing';
 import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -147,6 +147,18 @@ beforeEach(async () => {
   await setting(temp.sql, 'ai.limits', { room_edit: { count: 20, period_days: 7, warn_at: 18 } });
   await setting(temp.sql, 'ai.concurrency', { room_edit: 4, room_segment: 4 });
   await temp.sql`UPDATE ai_runs SET status = 'done' WHERE status IN ('queued', 'running', 'partial')`;
+});
+
+// AI-08 AC-8: the line said before one object edit against the uses the run actually counted.
+describe('AI-08 AC-8: the object edit cost line is what a run uses', () => {
+  it.each(Array.from({ length: 10 }, (_, i) => i + 1))('run %i of 10', async (n) => {
+    const said = Number(/uses (\d+) edit/.exec(OBJECT_EDIT_COPY.cost)![1]);
+    const base = await photoVersion();
+    const { runId } = await edit(base, { preview: n % 2 === 0 });
+    const before = await usage();
+    expect((await runAiJob(deps(), runId)).status).toBe('done');
+    expect((await usage()) - before).toBe(said);
+  });
 });
 
 describe('room_edit success (ARD 09)', () => {

@@ -1,6 +1,11 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { AiRegistry, FakeAdapter, resetFakeFailures } from '@tatva/ai';
-import { surfaceSteps, type ImageEditRequest, type SurfaceEditsRequest } from '@tatva/contracts';
+import {
+  surfaceSteps,
+  type ImageEditRequest,
+  type SurfaceEditsRequest,
+  surfaceUsesLine,
+} from '@tatva/contracts';
 import { createTempDatabase } from '@tatva/db/testing';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -155,6 +160,25 @@ beforeEach(async () => {
   await setting(temp.sql, 'ai.limits', { room_edit: { count: 500, period_days: 7, warn_at: 480 } });
   await setting(temp.sql, 'ai.concurrency', { room_edit: 4 });
   await temp.sql`UPDATE ai_runs SET status = 'done' WHERE status IN ('queued', 'running', 'partial')`;
+});
+
+// AI-08 AC-8: the edit cost line said before a press against the uses the run actually counted.
+describe('AI-08 AC-8: the edit cost line is what a run uses', () => {
+  it.each([1, 2, 3, 1, 2, 3, 1, 2, 3, 2].map((changes, i) => [i + 1, changes]))(
+    'run %i of 10, %i changes',
+    async (_n, changes) => {
+      const said = Number(/uses (\d+) edit/.exec(surfaceUsesLine(changes))![1]);
+      const base = await photo();
+      const { runId } = await surfaceRun(
+        base,
+        [WALLS, FLOOR].slice(0, Math.min(changes, 2)),
+        changes === 3 ? LIGHT : undefined,
+      );
+      const before = await usage();
+      expect((await runAiJob(deps(), runId)).status).toBe('done');
+      expect((await usage()) - before).toBe(said);
+    },
+  );
 });
 
 describe('AI-06 surface edits: money', () => {

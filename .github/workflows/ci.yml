@@ -181,6 +181,9 @@ jobs:
       - name: No raw colours or radii in added lines
         run: RAW_COLOUR_BASE=$(git rev-parse HEAD^1) pnpm --filter @tatva/tokens exec vitest run src/no-raw-colour.test.ts
       - run: pnpm turbo run build
+      # PS-04 AC-7: web-ifc is a test tool only; it must be in 0 built bundle files.
+      - name: No test-only reader in the built bundles
+        run: node scripts/check-bundle-licences.mjs
       # 22 Dec 2026: every file under apps/web/e2e must run in some job (Playwright's own --list with
       # each step's env). On every run, not only full ones: a new spec is a web-only change.
       - name: Every web spec runs in CI

@@ -1,6 +1,13 @@
 import type { PlanScene } from '@tatva/contracts';
 import { createTempDatabase } from '@tatva/db/testing';
-import { applyPlanCommands, BENCHMARK_HOME, planBounds } from '@tatva/design';
+import {
+  applyPlanCommands,
+  BENCHMARK_HOME,
+  planBounds,
+  geometryHashLine,
+  sceneGeometryHash,
+  upgradePlan,
+} from '@tatva/design';
 import { PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { A3SetResult } from '../src/exports/a3-set-pdf';
@@ -314,5 +321,28 @@ describe('runA3Set (W2.10)', () => {
         at: new Date('2026-11-30T10:00:00Z'),
       }),
     ).toBe('Approved by Asha Rao (homeowner), 30 Nov 2026');
+  });
+});
+
+const hashSwitch = (on: boolean) =>
+  temp.sql`INSERT INTO settings (key, value, description)
+           VALUES ('features.mvx_plan_export_hash', ${JSON.stringify({ enabled: on })}::jsonb, 'test')
+           ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+
+describe('PS-04: the A3 set names the geometry it shows (mvx_plan_export_hash)', () => {
+  it('adds the plan version hash to the subject only while the switch is on', async () => {
+    const planId = await savedPlan(BENCHMARK_HOME);
+    const subjectOf = async () => {
+      const id = await setExport(planId, null);
+      expect(await runA3Set({ sql: temp.sql, storage }, id)).toBe('ready');
+      return (await PDFDocument.load(stored.get(`exports/plans/${id}.pdf`)!)).getSubject();
+    };
+    await hashSwitch(false);
+    const plain = await subjectOf();
+    expect(plain).not.toContain('geometry_hash');
+    await hashSwitch(true);
+    const hash = await sceneGeometryHash(upgradePlan(BENCHMARK_HOME));
+    expect(await subjectOf()).toBe(`${plain}. ${geometryHashLine(hash)}`);
+    await hashSwitch(false);
   });
 });

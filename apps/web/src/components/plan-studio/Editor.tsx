@@ -99,6 +99,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createKeptView } from './canvas/kept-view';
 import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
 import {
   PartModelFlag,
@@ -388,6 +389,8 @@ export function Editor({
   const [undoToast, setUndoToast] = useState<{ key: number; summary: string } | null>(null);
   const [storageFull, setStorageFull] = useState(false);
   const [fitKey, setFitKey] = useState(0);
+  // PS-06 (AC-6): the 2D view's pan and zoom, kept while 3D is on screen.
+  const [keptView] = useState(createKeptView);
   // DS-030: the zoom buttons (a single-pointer way to zoom, SC 2.5.1).
   const [zoomRequest, setZoomRequest] = useState({ n: 0, factor: 1 });
   const [exportOpen, setExportOpen] = useState(false);
@@ -1868,6 +1871,7 @@ export function Editor({
           underlayUrl={underlayUrl}
           detected={shownDetected}
           fitKey={fitKey}
+          keptView={keptView}
           snapBack={snapBack}
           showSite={showSite}
           wetDrawing={wetDrawing(plan, analysis, wetOn, kitchenPick)}
@@ -2192,6 +2196,7 @@ export function Editor({
           units={personUnits}
           vastuEngine={vastuEngine}
           sheets={account.sheets}
+          exportHash={spatial.exportHash === true}
           onMore={() => {
             setDrawingsOpen(false);
             setExportOpen(true);
