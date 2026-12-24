@@ -26,7 +26,7 @@ import { IssueStatusPill, SeverityPill } from './IssueParts';
 import { jobHeader, rememberJobHeader } from './job-header-cache';
 import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
 import { JOB } from './job-copy';
-import { photoSource } from './milestone-api';
+import { photoSource, useKeepCurrent } from './milestone-api';
 import { counterpartOf } from './ProjectHomeScreen';
 import { jobHref } from '@/lib/project-routes';
 import { useProjectWords } from '@/lib/project-words';
@@ -45,6 +45,9 @@ type Load =
       rooms: IssueRoom[];
       cursor: string | null;
     };
+
+/** The server's page size (PAGE in project-issues.service.ts). */
+const FIRST_PAGE = 50;
 
 const FILTERS: IssueFilter[] = ['open', 'overdue', 'resolved'];
 
@@ -105,6 +108,19 @@ export function IssuesScreen({ id }: { id: string }) {
     };
   }, [id, filter, attempt]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  // Only while the first page is all there is: reading again would drop the pages loaded after it.
+  useKeepCurrent(
+    load.kind === 'ready' &&
+      load.filter === filter &&
+      !offline &&
+      !load.failed &&
+      !more &&
+      load.issues.length <= FIRST_PAGE
+      ? load.issues
+      : null,
+    () => issueApi.peek(id, filter).then((next) => next.data),
+    reload,
+  );
   // The viewer's own name, read before the early returns so the hook order never changes.
   const myName = useSignedInName();
   // 104 D1: the header this session already saw, so the bar and strip are not bare while loading.

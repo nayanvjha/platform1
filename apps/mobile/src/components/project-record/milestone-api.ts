@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { api } from '@/lib/api';
 import { API_BASE_URL } from '@/lib/config';
 import { recordProblemOf } from '@/lib/project-record';
+import { useQuietRefresh } from '@/lib/use-quiet-refresh';
 import { MILESTONE } from './milestone-copy';
 
 /**
@@ -87,9 +88,34 @@ export const STAGE_REFRESH_MS = 4_000;
 export function sameStages(a: unknown, b: unknown): boolean {
   const plain = (v: unknown) =>
     JSON.stringify(v, (k, x: unknown) =>
-      k === 'thumb_path' || k === 'display_path' ? x !== null : x,
+      k === 'thumb_path' || k === 'display_path'
+        ? x !== null
+        : k === 'report_thumb_paths' && Array.isArray(x)
+          ? x.length
+          : x,
     );
   return plain(a) === plain(b);
+}
+
+/**
+ * Keeps an open job page current: reads quietly every 20 seconds and when the app comes back, and
+ * calls `reload` only when what `shown` holds has changed. `shown` is null while there is nothing
+ * to compare (still loading, offline, or the person is in the middle of something).
+ */
+export function useKeepCurrent<T>(
+  shown: T | null,
+  read: () => Promise<T>,
+  reload: () => void,
+): void {
+  useQuietRefresh(shown !== null, () => {
+    if (shown === null) return;
+    read().then(
+      (next) => {
+        if (!sameStages(shown, next)) reload();
+      },
+      () => undefined,
+    );
+  });
 }
 
 /** What a failed milestone write means on screen. `reload` when the page should read again. */

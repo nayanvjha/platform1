@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   jobSideOf,
   toProject,
+  toProjectSummary,
   waitingCountOf,
   type ProjectRow,
+  type SummaryRow,
   type WaitingCountRow,
 } from './project-record.views';
 
@@ -195,5 +197,22 @@ describe('toProject reports the same count as the shared formula', () => {
     const row = projectRow();
     expect(toProject(row, HO, estimates).home_project_name).toBe('Rao residence');
     expect(toProject(row, PRO, estimates).home_project_name).toBeNull();
+  });
+
+  it('lists an accepted job at its agreed total, and a newer version at its own', () => {
+    const listed = (over: Partial<SummaryRow>) =>
+      toProjectSummary(
+        {
+          ...projectRow({ accepted_estimate_version: 6, accepted_total_paise: '1975100' }),
+          current: { version: 6, total_paise: '1075100' },
+          has_sent: false,
+          ...over,
+        } as SummaryRow,
+        HO,
+      ).current_total_paise;
+    expect(listed({})).toBe(1_975_100);
+    expect(listed({ current: { version: 7, total_paise: '1200000' } })).toBe(1_200_000);
+    expect(listed({ accepted_estimate_version: null, accepted_total_paise: null })).toBe(1_075_100);
+    expect(listed({ current: null })).toBeNull();
   });
 });

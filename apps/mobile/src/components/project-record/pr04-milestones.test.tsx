@@ -1,6 +1,6 @@
 import type * as ReactModule from 'react';
 import { fireEvent, screen, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import type { EstimateDraftBody, Milestone, Project } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ApiModule from '@/lib/api';
@@ -172,6 +172,17 @@ describe('PR-04 milestones timeline', () => {
     p = active({ waiting_count: 1 });
     await show();
     expect(screen.getByTestId('job-needs-count')).toHaveTextContent('1');
+    // A chosen tab past the edge is scrolled to; one that fits leaves the strip where it is.
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
+    const lay = (x: number) =>
+      fireEvent(screen.getByTestId('job-tab-milestones'), 'layout', {
+        nativeEvent: { layout: { x, y: 0, width: 80, height: 48 } },
+      });
+    lay(16);
+    expect(scrollTo).not.toHaveBeenCalled();
+    lay(5_000);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    scrollTo.mockRestore();
     fireEvent.press(screen.getByTestId('job-tab-issues'));
     expect(router.replace).toHaveBeenCalledWith(`/record/${PID}/issues`);
     fireEvent.press(screen.getByTestId('job-tab-files'));

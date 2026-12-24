@@ -311,7 +311,7 @@ function MilestoneRow({
           testID={`milestone-open-${m.seq}`}
         >
           <View style={styles.rowTop}>
-            <Text variant="label" style={styles.flex}>
+            <Text variant="label" style={styles.stageTitle}>
               {m.title}
             </Text>
             <MilestonePill status={m.status} label={pill} />
@@ -458,12 +458,13 @@ const styles = StyleSheet.create({
     backgroundColor: color.bgPage,
   },
   dotDone: { backgroundColor: color.actionPrimary },
-  dotActive: { borderWidth: space[4], width: space[16], height: space[16], marginTop: space[16] },
+  // Its space above is on the halo, so the halo stays round and centred on the dot.
+  dotActive: { borderWidth: space[4], width: space[16], height: space[16], marginTop: 0 },
   halo: {
     borderRadius: radius.round,
     backgroundColor: color.surfaceRaised,
     padding: space[4],
-    marginTop: -space[4],
+    marginTop: space[12],
   },
   line: { flex: 1, width: size.hairline * 2, backgroundColor: color.borderSubtle },
   boneRule: {
@@ -484,7 +485,9 @@ const styles = StyleSheet.create({
     paddingTop: space[16],
   },
   pressed: { backgroundColor: color.bgSunken },
-  rowTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
+  // A long state pill goes under the title, so large text never squeezes the title to letters.
+  rowTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: space[8] },
+  stageTitle: { flexGrow: 1, flexShrink: 1, minWidth: '40%' },
   moved: {
     flexDirection: 'row',
     gap: space[8],

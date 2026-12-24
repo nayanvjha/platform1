@@ -375,6 +375,12 @@ describe('fixed stages against the amount agreed', () => {
     expect(words).toContain('50.00 is not in any stage yet.');
     const job1 = Project.parse((await accept(a!.fee_option_id).expect(200)).body);
     expect(job1.accepted_total_paise).toBe(600_000);
+    // The jobs list says the same amount as the job page, the option included.
+    const list = await as(owner.token).get('/projects').expect(200);
+    expect(
+      (list.body.data as { id: string; current_total_paise: number }[]).find((j) => j.id === id)
+        ?.current_total_paise,
+    ).toBe(600_000);
     expect(await stagesOf(id)).toEqual([595_000]);
     const kept = await recorded(id);
     expect(kept.agreed).toMatchObject({ total_paise: 600_000, unstaged_paise: 5_000, note: words });

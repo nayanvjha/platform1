@@ -105,5 +105,6 @@ const styles = StyleSheet.create({
   toggled: { backgroundColor: color.surfaceSelected },
   pressed: { backgroundColor: color.bgSubtle },
   boxedDisabled: { backgroundColor: color.bgSubtle, borderColor: color.bgSubtle },
-  badge: { position: 'absolute', top: size.hairline * 2, right: 0 },
+  // Up and out from the corner, so the icon under a wide count ("9+") can still be recognised.
+  badge: { position: 'absolute', top: -space[4], right: -space[4] },
 });

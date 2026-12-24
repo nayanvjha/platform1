@@ -1,5 +1,5 @@
 import type * as ReactModule from 'react';
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type {
   CheckHandoverLineBody,
   CloseProjectBody,
@@ -834,5 +834,21 @@ describe('104 D1 and 095: the handover tab while its body loads', () => {
       within(screen.getByTestId('handover-loading-body')).queryByTestId('job-tabs'),
     ).toBeNull();
     await flush();
+  });
+});
+
+describe('an open page follows what the other person does', () => {
+  it('shows a handover note added meanwhile', async () => {
+    jest.useFakeTimers();
+    try {
+      wrap(<HandoverScreen id={PID} />, 360);
+      await act(() => jest.advanceTimersByTimeAsync(0));
+      expect(screen.queryByText('Oil the hinges yearly')).toBeNull();
+      s = { ...s, handover_note: 'Oil the hinges yearly' };
+      await act(() => jest.advanceTimersByTimeAsync(21_000));
+      expect(screen.getByText('Oil the hinges yearly')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
