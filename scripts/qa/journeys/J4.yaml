@@ -1,0 +1,60 @@
+# QA-05 draft journey J4. Walked on the phone by QA-05; not yet run on a device.
+id: J4
+title: Discovery to enquiry
+role: homeowner
+preconditions:
+  account: staging test fixture accounts
+  network: wifi
+steps:
+  - n: 1
+    do: Open find pros for this look from a saved board
+    screen: SCR-11
+    expect: Matching professionals are listed
+    kind: tap
+    target: Find pros for this look
+    evidence: j4 step 1
+    criteria: [AC-1]
+  - n: 2
+    do: Open a matching profile
+    screen: SCR-51
+    expect: The profile is showing
+    kind: tap
+    target: Profile
+    evidence: j4 step 2
+    criteria: [AC-1]
+  - n: 3
+    do: Shortlist two and compare them
+    screen: SCR-54
+    expect: Both are side by side
+    kind: tap
+    target: Compare
+    evidence: j4 step 3
+  - n: 4
+    do: Send the pre-filled consultation request without retyping
+    screen: SCR-55
+    expect: The request is sent
+    kind: tap
+    target: Send
+    evidence: j4 step 4
+    criteria: [AC-2]
+  - n: 5
+    do: Open the conversation
+    screen: SCR-56
+    expect: The first message and request are showing
+    kind: observe
+    evidence: j4 step 5
+    criteria: [AC-3]
+  - n: 6
+    do: The professional account opens its home
+    screen: SCR-64
+    expect: The new lead is listed
+    kind: founder
+    evidence: j4 step 6
+    criteria: [AC-3]
+  - n: 7
+    do: The professional opens the lead
+    screen: SCR-65
+    expect: The read state is correct
+    kind: founder
+    evidence: j4 step 7
+    criteria: [AC-3]

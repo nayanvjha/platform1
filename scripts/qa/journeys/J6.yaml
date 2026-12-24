@@ -1,0 +1,38 @@
+# QA-05 draft journey J6. Walked on the phone by QA-05; not yet run on a device.
+id: J6
+title: Come back and continue
+role: homeowner
+preconditions:
+  account: staging test fixture accounts
+  network: wifi
+steps:
+  - n: 1
+    do: After a forced app stop, look at Home
+    screen: SCR-05
+    expect: Continue my project names the next step
+    kind: observe
+    evidence: j6 step 1
+    criteria: [AC-8]
+  - n: 2
+    do: Tap Continue my project
+    screen: SCR-05
+    expect: The project hub opens
+    kind: tap
+    target: Continue my project
+    evidence: j6 step 2
+    criteria: [AC-8]
+  - n: 3
+    do: Look at the hub
+    screen: SCR-73
+    expect: The latest object and next step are showing
+    kind: observe
+    evidence: j6 step 3
+    criteria: [AC-8, AC-9]
+  - n: 4
+    do: Open one notification
+    screen: SCR-73
+    expect: It opens its own object in one tap
+    kind: tap
+    target: Notifications
+    evidence: j6 step 4
+    criteria: [AC-8, AC-7]

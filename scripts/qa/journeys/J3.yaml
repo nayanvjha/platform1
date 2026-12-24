@@ -1,0 +1,73 @@
+# QA-04 draft journey J3. Walked on the phone by QA-04; not yet run on a device.
+id: J3
+title: Professional registration to verified visibility
+role: professional
+preconditions:
+  account: staging test fixture accounts
+  network: wifi
+steps:
+  - n: 1
+    do: Founder signs the new professional in
+    screen: SCR-03
+    expect: Role choice is showing
+    kind: founder
+    evidence: j3 step 1
+  - n: 2
+    do: Choose the professional role
+    screen: SCR-03
+    expect: Registration opens
+    kind: tap
+    target: Professional
+    evidence: j3 step 2
+    criteria: [AC-1]
+  - n: 3
+    do: Fill category, services, areas, budget band and languages
+    screen: SCR-60
+    expect: The profile editor opens
+    kind: observe
+    evidence: j3 step 3
+    criteria: [AC-1]
+  - n: 4
+    do: Preview the profile as a client
+    screen: SCR-61
+    expect: The completeness meter names the next missing item
+    kind: tap
+    target: Preview as client
+    evidence: j3 step 4
+    criteria: [AC-2]
+  - n: 5
+    do: Submit test documents for verification
+    screen: SCR-62
+    expect: Submitted for verification is confirmed
+    kind: tap
+    target: Submit
+    evidence: j3 step 5
+    criteria: [AC-1]
+  - n: 6
+    do: Add one portfolio photo with consent
+    screen: SCR-63
+    expect: The photo is listed
+    kind: tap
+    target: Add photo
+    evidence: j3 step 6
+  - n: 7
+    do: Staff decide the case on the web console with a reason
+    screen: SCR-80
+    expect: The decision and reason are recorded
+    kind: founder
+    evidence: j3 step 7
+    criteria: [AC-3]
+  - n: 8
+    do: A homeowner account searches by city and category
+    screen: SCR-50
+    expect: The verified professional is listed
+    kind: founder
+    evidence: j3 step 8
+    criteria: [AC-4]
+  - n: 9
+    do: Open the professional profile
+    screen: SCR-51
+    expect: The verified badge shows with its date
+    kind: observe
+    evidence: j3 step 9
+    criteria: [AC-5]

@@ -1,0 +1,98 @@
+# QA-03 draft journey J2. Walked on the phone by QA-03; not yet run on a device.
+id: J2
+title: Saves to moodboard to Tatva AI redesign
+role: homeowner
+preconditions:
+  account: staging test fixture accounts
+  network: wifi
+steps:
+  - n: 1
+    do: Open the Ideas feed
+    screen: SCR-10
+    expect: Ideas are listed
+    kind: tap
+    target: Ideas
+    evidence: j2 step 1
+  - n: 2
+    do: Save one idea
+    screen: SCR-14
+    expect: Saved is confirmed
+    kind: tap
+    target: Save
+    evidence: j2 step 2
+    criteria: [AC-1]
+  - n: 3
+    do: Open saved boards
+    screen: SCR-15
+    expect: The board holds the saved item
+    kind: tap
+    target: Saved
+    evidence: j2 step 3
+    criteria: [AC-5]
+  - n: 4
+    do: Start a moodboard from the board
+    screen: SCR-20
+    expect: The moodboard opens with the items
+    kind: tap
+    target: Moodboard
+    evidence: j2 step 4
+    criteria: [AC-5, AC-6]
+  - n: 5
+    do: Add an item
+    screen: SCR-22
+    expect: The item is on the board
+    kind: tap
+    target: Add
+    evidence: j2 step 5
+  - n: 6
+    do: Choose a palette
+    screen: SCR-23
+    expect: The palette colours show
+    kind: tap
+    target: Palette
+    evidence: j2 step 6
+    criteria: [AC-4]
+  - n: 7
+    do: Drag and pinch the items
+    screen: SCR-21
+    expect: The board follows the fingers
+    kind: observe
+    evidence: j2 step 7
+    criteria: [AC-2]
+  - n: 8
+    do: Undo once
+    screen: SCR-24
+    expect: The last change is reversed
+    kind: tap
+    target: Undo
+    evidence: j2 step 8
+    criteria: [AC-2]
+  - n: 9
+    do: Ask to redesign my room from this board
+    screen: SCR-26
+    expect: The references are listed
+    kind: tap
+    target: Redesign my room from this
+    evidence: j2 step 9
+    criteria: [AC-4]
+  - n: 10
+    do: Wait for the result
+    screen: SCR-32
+    expect: Progress is shown
+    kind: wait
+    evidence: j2 step 10
+  - n: 11
+    do: Look at the results
+    screen: SCR-33
+    expect: Results carry the Tatva AI label
+    kind: observe
+    evidence: j2 step 11
+    criteria: [AC-7]
+  - n: 12
+    do: Use the concept in my project
+    screen: SCR-36
+    expect: The project shows the concept
+    kind: tap
+    target: Use in my project
+    evidence: j2 step 12
+    criteria: [AC-7, AC-9]

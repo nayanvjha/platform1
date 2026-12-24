@@ -1,0 +1,87 @@
+# QA-02 draft journey J1. Walked on the phone by QA-02; not yet run on a device.
+id: J1
+title: New homeowner to the first Tatva AI redesign
+role: homeowner
+preconditions:
+  account: staging test fixture accounts
+  network: wifi
+steps:
+  - n: 1
+    do: Founder signs the tester in with their own number
+    screen: SCR-03
+    expect: Role choice is showing
+    kind: founder
+    evidence: j1 step 1
+  - n: 2
+    do: Choose the homeowner role
+    screen: SCR-03
+    expect: The intent questions open
+    kind: tap
+    target: Homeowner
+    evidence: j1 step 2
+    criteria: [AC-3]
+  - n: 3
+    do: Pick what you want to do
+    screen: SCR-04
+    expect: Home opens
+    kind: tap
+    target: Redesign my room
+    evidence: j1 step 3
+    criteria: [AC-3]
+  - n: 4
+    do: Look at Home
+    screen: SCR-05
+    expect: Redesign my room is visible
+    kind: observe
+    evidence: j1 step 4
+    criteria: [AC-3]
+  - n: 5
+    do: Open the Create sheet
+    screen: SCR-06
+    expect: The create choices are listed
+    kind: tap
+    target: Create
+    evidence: j1 step 5
+  - n: 6
+    do: Start the room designer with a sample room
+    screen: SCR-30
+    expect: The sample room is loaded
+    kind: tap
+    target: Sample room
+    evidence: j1 step 6
+    criteria: [AC-3]
+  - n: 7
+    do: Choose a style and generate
+    screen: SCR-31
+    expect: The progress state starts
+    kind: tap
+    target: Generate
+    evidence: j1 step 7
+  - n: 8
+    do: Wait for the result
+    screen: SCR-32
+    expect: The wait text names the expected time
+    kind: wait
+    evidence: j1 step 8
+  - n: 9
+    do: Compare before and after
+    screen: SCR-33
+    expect: Results carry the Tatva AI label
+    kind: observe
+    evidence: j1 step 9
+    criteria: [AC-3]
+  - n: 10
+    do: Make one edit
+    screen: SCR-34
+    expect: The edited result appears
+    kind: tap
+    target: Edit
+    evidence: j1 step 10
+  - n: 11
+    do: Use the concept in my project
+    screen: SCR-36
+    expect: The project shows the concept
+    kind: tap
+    target: Use in my project
+    evidence: j1 step 11
+    criteria: [AC-3]

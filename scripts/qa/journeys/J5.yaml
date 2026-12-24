@@ -1,0 +1,37 @@
+# QA-05 draft journey J5. Walked on the phone by QA-05; not yet run on a device.
+id: J5
+title: Quote to accepted job
+role: homeowner
+preconditions:
+  account: staging test fixture accounts
+  network: wifi
+steps:
+  - n: 1
+    do: The professional prepares and sends a 20 line quote
+    screen: SCR-70
+    expect: The quote is sent
+    kind: founder
+    evidence: j5 step 1
+    criteria: [AC-4, AC-7]
+  - n: 2
+    do: Open the quote and compare two
+    screen: SCR-71
+    expect: Both totals and the difference are showing
+    kind: observe
+    evidence: j5 step 2
+    criteria: [AC-4, AC-5, AC-7]
+  - n: 3
+    do: Accept one quote
+    screen: SCR-71
+    expect: One job is created
+    kind: tap
+    target: Accept
+    evidence: j5 step 3
+    criteria: [AC-5, AC-6, AC-7]
+  - n: 4
+    do: Open the job hub
+    screen: SCR-72
+    expect: Milestones are listed and no payment control shows
+    kind: observe
+    evidence: j5 step 4
+    criteria: [AC-6, AC-7]
