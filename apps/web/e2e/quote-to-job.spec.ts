@@ -280,7 +280,7 @@ async function route(page: Page) {
               job_id: JOB2,
               professional_name: 'Meera Iyer',
               total: m(105_320),
-              difference: '₹41,000 lower',
+              difference: 'Rs 41,000 lower',
             },
           ].map((x) => ({
             ...x,
@@ -295,7 +295,7 @@ async function route(page: Page) {
             {
               room: 'Kitchen',
               totals: [m(62_000), m(41_000)],
-              differences: [null, '₹21,000 lower'],
+              differences: [null, 'Rs 21,000 lower'],
             },
             { room: 'Bath', totals: [null, m(20_000)], differences: [null, null] },
           ],
@@ -486,7 +486,7 @@ test('two quotes are compared in words, with none called best', async ({ page },
   await page.goto(`${BASE}/projects/${PID}/quotes?job=${JOB}`);
   await page.getByRole('checkbox', { name: /Meera Iyer/ }).check();
   const table = page.getByTestId('quote-compare');
-  await expect(table).toContainText('₹41,000 lower');
+  await expect(table).toContainText('Rs 41,000 lower');
   await expect(table).toContainText(Q.noRoomInQuote);
   await expect(page.locator('main')).not.toContainText(/\bbest\b|recommend/i);
   await expectReadable(page);

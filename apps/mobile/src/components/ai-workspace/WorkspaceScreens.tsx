@@ -607,6 +607,21 @@ export function WorkspaceNotFound() {
   );
 }
 
+/** A professional's side of the account may not use the workspace: said before a photo is chosen. */
+export function WorkspaceHomeownerOnly() {
+  return (
+    <WsScreen testID="ws-homeowner-only">
+      <WorkspaceTopBar
+        title={<WsText variant="title3">{t('ws.home.title')}</WsText>}
+        onBack={leave}
+      />
+      <View style={st.missing}>
+        <WsNote title={t('ws.err.needs_homeowner')} />
+      </View>
+    </WsScreen>
+  );
+}
+
 /** Screen 2 for one project id (a non-uuid id is the not-found state without a request). */
 export function WorkspaceProjectRoute({ projectId }: { projectId: string | undefined }) {
   if (!isUuid(projectId)) return <WorkspaceNotFound />;

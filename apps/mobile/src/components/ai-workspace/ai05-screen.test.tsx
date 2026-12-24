@@ -8,17 +8,19 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/Overlays';
 import { wsProject, wsVersion } from '@/lib/testing/workspace-fixtures';
+import WorkspaceHomeRoute from '@/app/ai/workspace/index';
 import { WorkspaceProjectScreen } from './WorkspaceScreens';
 
 let mockFlags: Record<string, { state: 'on' | 'off' }> = {};
 let mockProject: unknown = null;
+let mockRole = 'homeowner';
 const mockWs: Record<string, unknown> = {};
 
 jest.mock('@/lib/session/store', () => ({ sessionStore: { get: () => Promise.resolve('token') } }));
 jest.mock('@/components/ai/PrivateImage', () => ({ PrivateImage: () => null }));
 jest.mock('@/lib/auth', () => ({
   ...jest.requireActual<object>('@/lib/auth'),
-  useAuth: () => ({ state: { kind: 'signed_in', me: { id: 'me' } } }),
+  useAuth: () => ({ state: { kind: 'signed_in', me: { id: 'me', active_role: mockRole } } }),
 }));
 jest.mock('@/lib/connection', () => ({
   ...jest.requireActual<object>('@/lib/connection'),
@@ -130,5 +132,23 @@ describe('a design that cannot be opened', () => {
   it('says so when Tatva could not be reached', () => {
     cannot('NETWORK', 0);
     expect(screen.getByText(/Check your connection/)).toBeTruthy();
+  });
+
+  it('a professional is told before choosing a photo, and is offered no upload', () => {
+    mockRole = 'professional';
+    mockFlags = { ai_workspace: { state: 'on' } };
+    render(
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, width: 390, height: 844 },
+          insets: { top: 0, left: 0, right: 0, bottom: 0 },
+        }}
+      >
+        <WorkspaceHomeRoute />
+      </SafeAreaProvider>,
+    );
+    mockRole = 'homeowner';
+    expect(screen.getByText(/Switch to homeowner from your account/)).toBeTruthy();
+    expect(screen.queryByText('Upload room photo')).toBeNull();
   });
 });

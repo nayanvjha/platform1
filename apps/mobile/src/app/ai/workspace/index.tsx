@@ -1,7 +1,12 @@
 import { useLocalSearchParams } from 'expo-router';
 import { FeatureGate } from '@/components/NotAvailable';
 import { flowFromParam } from '@/components/ai-workspace/PhotoFlows';
-import { WorkspaceHome, WorkspaceStart } from '@/components/ai-workspace/WorkspaceScreens';
+import {
+  WorkspaceHome,
+  WorkspaceHomeownerOnly,
+  WorkspaceStart,
+} from '@/components/ai-workspace/WorkspaceScreens';
+import { useAuth } from '@/lib/auth';
 
 /**
  * ARD 04B AI Redesign home (D-ARD-01, 02-SCREEN-SPECS section 1): the member's designs and the
@@ -18,9 +23,13 @@ export default function WorkspaceHomeRoute() {
     sample?: string;
     flow?: string;
   }>();
+  const { state } = useAuth();
+  const professional = state.kind === 'signed_in' && state.me.active_role === 'professional';
   return (
     <FeatureGate ids={['ai_workspace']}>
-      {fresh || sample ? (
+      {professional ? (
+        <WorkspaceHomeownerOnly />
+      ) : fresh || sample ? (
         <WorkspaceStart sample={sample ?? null} flow={flowFromParam(flow)} />
       ) : (
         <WorkspaceHome />
