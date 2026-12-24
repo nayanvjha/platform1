@@ -124,10 +124,12 @@ export function ChosenItem({
 export function EmptyPage() {
   return (
     <View style={styles.empty} pointerEvents="none" testID="moodboard-empty">
-      <Text variant="title3" accessibilityRole="header">
+      <Text variant="title3" accessibilityRole="header" style={styles.emptyText}>
         {W.emptyTitle}
       </Text>
-      <Text tone="secondary">{W.emptyBody}</Text>
+      <Text tone="secondary" style={styles.emptyText}>
+        {W.emptyBody}
+      </Text>
     </View>
   );
 }
@@ -151,8 +153,9 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     top: '40%',
-    alignItems: 'center',
     gap: space[8],
     paddingHorizontal: space[24],
   },
+  // Full width: hugging its text, Android measured the title a hair short and cut off "empty".
+  emptyText: { alignSelf: 'stretch', textAlign: 'center' },
 });
