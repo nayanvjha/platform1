@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seriousViolations } from '@/components/plan-studio/a11y/axe-check';
 import { VersionList, type VersionActions } from './VersionList';
 import { WS } from './workspace-copy';
-import { versionName, versionTree } from './workspace-model';
+import { versionName, versionTree, withSeenNumbers } from './workspace-model';
 
 /**
  * ARD 10 (prompt 10 I.5, J.5): version history as a tree. Every version is a TEST FIXTURE shaped
@@ -128,9 +128,21 @@ describe('versionTree', () => {
     ).toEqual([1, 2]);
   });
 
-  it('a name is the label, else "Version N"', () => {
+  it('a name is the label, else "Photo" or "Version N"', () => {
     expect(versionName(VERSIONS[3]!)).toBe('My branch');
-    expect(versionName(VERSIONS[0]!)).toBe('Version 1');
+    expect(versionName(VERSIONS[0]!)).toBe('Photo');
+  });
+
+  it('RR-6: numbers start at the first design, as on the phone', () => {
+    const seen = withSeenNumbers({ versions: VERSIONS }).versions;
+    expect(seen.map((x) => x.number)).toEqual([0, 1, 2, 3, 4]);
+    expect(seen.map(versionName)).toEqual([
+      'Photo',
+      'Version 1',
+      'Version 2',
+      'My branch',
+      'Version 4',
+    ]);
   });
 });
 
@@ -158,7 +170,7 @@ describe('VersionList', () => {
     expect(line()).toBe(WS['ws.versions.compare_pick']);
     click(own(1, WS['ws.versions.compare']));
     click(own(5, WS['ws.versions.compare']));
-    expect(line()).toBe('Compare Version 1 with Version 5');
+    expect(line()).toBe('Compare Photo with Version 5');
     expect(own(5, WS['ws.versions.compare'])?.getAttribute('aria-pressed')).toBe('true');
     click(own(3, WS['ws.versions.compare']));
     expect(line()).toBe('Compare Version 5 with Version 3');

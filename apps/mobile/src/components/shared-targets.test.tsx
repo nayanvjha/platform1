@@ -1,0 +1,64 @@
+import { render, screen } from '@testing-library/react-native';
+import { StyleSheet, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Button } from './Button';
+import { FilterChips } from './canvas/FilterChips';
+import { PaletteStrip } from './canvas/PaletteStrip';
+import { FilterChip } from './Display';
+import { IconButton } from './IconButton';
+
+/** OX-8: the shared controls take touches over 48 dp, and a large button keeps its letters whole. */
+const noop = () => undefined;
+const flat = (s: unknown) => StyleSheet.flatten(s as StyleProp<ViewStyle & TextStyle>) ?? {};
+
+describe('shared controls', () => {
+  it('an icon button is drawn at 44 and touched over 48', () => {
+    render(<IconButton icon="close" label="Close" onPress={noop} />);
+    const b = screen.getByRole('button', { name: 'Close' });
+    expect(Number(flat(b.props.style).height) + 2 * b.props.hitSlop).toBe(48);
+  });
+
+  it('chips are touched over 48', () => {
+    render(<FilterChip label="Private" selected={false} onPress={noop} />);
+    const c = screen.getByLabelText('Private');
+    expect(Number(flat(c.props.style).minHeight) + 2 * c.props.hitSlop).toBe(48);
+    render(
+      <FilterChips
+        variant="room"
+        chips={[{ id: 'all', label: 'All' }]}
+        selected={[]}
+        onToggle={noop}
+      />,
+    );
+    const f = screen.getByRole('button', { name: 'All' });
+    expect(Number(flat(f.props.style).minHeight) + 2 * f.props.hitSlop).toBe(48);
+  });
+
+  it('each colour has its own 48 touch area, and none share one', () => {
+    render(
+      <PaletteStrip
+        colours={['#111111', '#222222', '#333333'].map((hex) => ({ hex, weight: 0.3 }))}
+        onPress={noop}
+      />,
+    );
+    const s = screen.getByLabelText(/#111111/);
+    expect(Number(flat(s.props.style).width) + 2 * s.props.hitSlop).toBe(48);
+    const gaps: number[] = [];
+    const walk = (n: unknown) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) return n.forEach(walk);
+      const node = n as { props?: { style?: unknown }; children?: unknown };
+      const style = flat(node.props?.style);
+      if (style.flexWrap === 'wrap') gaps.push(Number(style.gap));
+      walk(node.children);
+    };
+    walk(screen.toJSON());
+    expect(gaps).toEqual([2 * s.props.hitSlop]);
+  });
+
+  it('a large button gives its text a line taller than the letters need', () => {
+    render(<Button label="See progress" size="lg" onPress={noop} />);
+    const t = flat(screen.getByText('See progress').props.style);
+    // IBM Plex Sans needs 1.3 times its size from the top of a letter to the tail of a g.
+    expect(Number(t.lineHeight)).toBeGreaterThanOrEqual(Number(t.fontSize) * 1.3);
+  });
+});

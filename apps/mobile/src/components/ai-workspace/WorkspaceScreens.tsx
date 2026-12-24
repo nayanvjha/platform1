@@ -1949,6 +1949,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           projectId={p.id}
           projectTitle={p.title}
           version={sharing}
+          versions={p.versions}
           onClose={() => setSharing(null)}
           shortLinks={saveShareOn}
         />

@@ -575,9 +575,26 @@ export function generateState(i: GenInput): GenState {
 
 // ---- versions --------------------------------------------------------------------------------------
 
-/** ARD 10: a version's name: the member's `label`, else "Version N" (never the note). */
-export function versionName(v: Pick<RedesignVersion, 'label' | 'number'>): string {
+/**
+ * RR-6: a project whose versions carry the number members see, as on the phone, a shared page and
+ * a file name. The stored `number` counts the photo; members' numbers start at the first design,
+ * and the photo reads 0 (it is named, never numbered).
+ */
+export function withSeenNumbers<P extends Pick<WorkspaceProject, 'versions'>>(p: P): P {
+  const made = p.versions
+    .filter((v) => v.kind !== 'original')
+    .sort((a, b) => a.number - b.number)
+    .map((v) => v.id);
+  return {
+    ...p,
+    versions: p.versions.map((v) => ({ ...v, number: made.indexOf(v.id) + 1 })),
+  };
+}
+
+/** ARD 10: a version's name: the member's `label`, else "Photo" or "Version N" (never the note). */
+export function versionName(v: Pick<RedesignVersion, 'label' | 'number' | 'kind'>): string {
   const label = v.label?.trim();
+  if (!label && v.kind === 'original') return t('ws.versions.kind_original');
   return label ? label : t('ws.versions.version_n', { number: v.number });
 }
 

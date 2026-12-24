@@ -452,6 +452,7 @@ export function RedesignVersions({
         projectId={list.project_id}
         projectTitle={list.project_title}
         version={sharingVersion}
+        versions={list.items}
         onClose={() => setSharingVersion(null)}
       />
       {keep.sheet}
