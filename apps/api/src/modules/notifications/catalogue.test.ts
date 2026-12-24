@@ -128,6 +128,13 @@ describe('UX-07 job words', () => {
   });
 });
 
+it('NTF-96 says snag for a snag and issue for an issue', () => {
+  const title = (kind: 'snag' | 'issue') =>
+    NTF.issueRaised('Priya Kapoor', kind, 'Hinge loose', 'p', 'i').title;
+  expect(title('snag')).toBe('Priya Kapoor added a snag: Hinge loose');
+  expect(title('issue')).toBe('Priya Kapoor added an issue: Hinge loose');
+});
+
 describe('email copy over the catalogue (Scenario 2 W4.05)', () => {
   const p = '7f1c2b8e-6c1a-4c55-9a4b-0d7a1a2b3c4d';
   const m = '0d7a1a2b-6c1a-4c55-9a4b-7f1c2b8e3c4d';
@@ -144,7 +151,8 @@ describe('email copy over the catalogue (Scenario 2 W4.05)', () => {
     NTF.milestoneSubmitted('Ankit Sharma', 'Kitchen carcass fitted', p, m),
     NTF.milestoneConfirmed('Priya Kapoor', 'Kitchen carcass fitted', p, m),
     NTF.milestoneDateMoved('Ankit Sharma', 'Kitchen carcass fitted', p, m),
-    NTF.issueRaised('Priya Kapoor', 'Hinge loose', p, m),
+    NTF.issueRaised('Priya Kapoor', 'snag', 'Hinge loose', p, m),
+    NTF.issueRaised('Priya Kapoor', 'issue', 'Choose grout colour', p, m),
     NTF.issueFixed('Ankit Sharma', 'Hinge loose', p, m),
     NTF.issueReopened('Priya Kapoor', 'Hinge loose', p, m),
     NTF.handoverRequested('Ankit Sharma', 'Kitchen and living room', p),

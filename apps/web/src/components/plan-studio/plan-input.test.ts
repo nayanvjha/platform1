@@ -32,6 +32,17 @@ describe('plan input upload (G-21)', () => {
     expect(off.ok).toBe(false);
   });
 
+  it('refuses a file over 20 MB before reading it (PS-06 AC-8)', async () => {
+    const big = file(['%PDF-1.7'], 'home.pdf');
+    Object.defineProperty(big, 'size', { value: 20 * 1024 * 1024 + 1 });
+    const stages: string[] = [];
+    expect(await loadPlanFile(big, (s) => stages.push(s), { planInput: true })).toEqual({
+      ok: false,
+      reason: 'That file is over 20 MB. Save a smaller copy and try again.',
+    });
+    expect(stages).toEqual([]);
+  });
+
   it('says DWG is not available yet, and a DXF with no walls asks to trace them', async () => {
     const dwg = await loadPlanFile(file(['AC1032 binary'], 'home.dwg'), () => {}, {
       planInput: true,

@@ -187,7 +187,7 @@ describe('project cards', () => {
       'Priya',
     );
     expect(raised).toMatchObject({
-      title: 'Priya added a snag: Shutter hinge loose',
+      title: 'Priya added a snag or issue: Shutter hinge loose',
       line: 'Kitchen and living room',
       amount: null,
       action: 'Open snag',
@@ -208,7 +208,7 @@ describe('project cards', () => {
         true,
         'Ankit',
       ).title,
-    ).toBe('You added a snag: Choose grout colour');
+    ).toBe('You added a snag or issue: Choose grout colour');
     const noId = projectCardView(card('issue_accepted'), 'homeowner', false, 'Ankit');
     expect(noId.title).toBe('Ankit accepted a fix');
     expect(projectCardHref(noId.target)).toBe(`/record/${PID}`);

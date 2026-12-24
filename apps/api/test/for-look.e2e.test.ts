@@ -388,4 +388,60 @@ describe('INT-03 professionals for a look', () => {
     // On the project but neither approved nor saved to it: still the owner's alone.
     await look({ ...base, concept_id: made }, other.token).expect(404);
   });
+
+  it('shows no unverified or suspended professional in 100 sampled results (AC-5)', async () => {
+    const make = memberFactory(h, '92362');
+    const states = ['not_started', 'pending', 'needs_more', 'rejected', 'suspended'] as const;
+    const [area] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM localities WHERE city_slug = 'testlook-city' AND slug = 'testlook-area'`;
+    const [cat] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM categories WHERE slug = 'carpenters'`;
+    const good = new Set<string>();
+    const bad = new Set<string>();
+    for (let i = 0; i < 36; i++) {
+      await h.valkey.flushdb();
+      const m = await make('TEST Look Sample');
+      await request(server())
+        .post('/api/v1/professionals/me')
+        .set(bearer(m.token))
+        .send({ primary_category_id: cat!.id })
+        .expect(201);
+      const [row] = await h.db.sql<{ id: string; slug: string }[]>`
+        SELECT id, slug FROM professionals WHERE user_id = ${m.userId}`;
+      await h.db.sql`INSERT INTO professional_localities (professional_id, locality_id)
+                     VALUES (${row!.id}, ${area!.id})`;
+      // Two in three are listed; the rest take each other state in turn, and one account is suspended.
+      if (i % 3 !== 0 || i === 33) {
+        await h.db
+          .sql`UPDATE professionals SET verification_status = 'verified', verified_at = now()
+                        WHERE id = ${row!.id}`;
+      } else {
+        await h.db.sql`UPDATE professionals
+                          SET verification_status = ${states[(i / 3) % 5]!}::verification_status
+                        WHERE id = ${row!.id}`;
+      }
+      if (i === 33)
+        await h.db.sql`UPDATE users SET status = 'suspended', suspended_at = now(),
+                              suspension_reason_code = 'spam' WHERE id = ${m.userId}`;
+      (i % 3 === 0 ? bad : good).add(row!.slug);
+    }
+    expect([good.size, bad.size]).toEqual([24, 12]);
+    const sampled: string[] = [];
+    for (const query of [
+      base,
+      { ...base, board_id: boardId },
+      { ...base, budget_band: '5_to_15l' },
+      { ...base, style_ids: [styleId] },
+      { ...base, board_id: boardId, budget_band: '5_to_15l' },
+    ]) {
+      for (let offset: number | null = 0; offset !== null;) {
+        const page: LookResults = await read({ ...query, offset }, viewer.token);
+        sampled.push(...order(page));
+        offset = page.next_offset;
+      }
+    }
+    expect(sampled.length).toBeGreaterThanOrEqual(100);
+    expect(sampled.filter((s) => bad.has(s))).toEqual([]);
+    for (const s of good) expect(sampled).toContain(s);
+  }, 60_000);
 });

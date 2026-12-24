@@ -118,6 +118,40 @@ describe('trust badges', () => {
     ]);
   });
 
+  it('keeps the same order on a card whatever order badges were given in (AC-6, five sets)', async () => {
+    const card = async () =>
+      (
+        CardBadges.parse(
+          (await request(server()).get(`/api/v1/professionals/badges/cards?ids=${pro.proId}`)).body,
+        ).items[0]?.badges ?? []
+      ).map((b) => b.code);
+    const sets: [string[], string[]][] = [
+      [
+        ['jobs_on_tatva', 'coa_checked', 'verified'],
+        ['verified', 'coa_checked', 'jobs_on_tatva'],
+      ],
+      [
+        ['jobs_on_tatva', 'responds_quickly', 'verified'],
+        ['verified', 'responds_quickly', 'jobs_on_tatva'],
+      ],
+      [
+        ['jobs_on_tatva', 'responds_quickly', 'coa_checked'],
+        ['coa_checked', 'responds_quickly', 'jobs_on_tatva'],
+      ],
+      [['jobs_on_tatva'], ['jobs_on_tatva']],
+      [
+        ['jobs_on_tatva', 'responds_quickly', 'coa_checked', 'verified'],
+        ['verified', 'coa_checked', 'responds_quickly'],
+      ],
+    ];
+    for (const [given, shown] of sets) {
+      await h.db.sql`DELETE FROM professional_badges WHERE professional_id = ${pro.proId}`;
+      for (const code of given) await grant(code);
+      expect(await card()).toEqual(shown);
+      expect(await card()).toEqual(shown);
+    }
+  });
+
   it('lets staff revoke with a reason and a hold, once, and never grant', async () => {
     await revoke('support', 'jobs_on_tatva').expect(403);
     await revoke('ops', 'top_rated').expect(400);

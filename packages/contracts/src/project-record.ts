@@ -1679,7 +1679,7 @@ export function projectEventFallbackText(
       case 'evidence_added':
         return `${actor} added photos to ${title}.`;
       case 'issue_raised':
-        return `${actor} added a snag to ${title}.`;
+        return `${actor} added a snag or issue to ${title}.`;
       case 'issue_updated':
         return `${actor} updated a snag of ${title}.`;
       case 'issue_fixed':

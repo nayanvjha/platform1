@@ -14,6 +14,11 @@ describe('stage amounts for an agreed total', () => {
     ['seven shares', 14_632_001, [14.28, 14.28, 14.28, 14.28, 14.28, 14.28, 14.32]],
     ['a large total', 9_999_999_999, [12.5, 37.5, 25, 25]],
     ['one stage', 1_180_003, [100]],
+    ['a fee option with tax', 1_180_000, [10, 40, 40, 10]],
+    ['a prime number of paise', 7_919, [20, 30, 50]],
+    ['one paisa over three stages', 1, [33.33, 33.33, 33.34]],
+    ['a quarter that ends in half a paisa', 90_002, [25, 25, 25, 25]],
+    ['a tiny last stage', 23_600_007, [49.99, 50, 0.01]],
   ] as const)('%s adds up to it exactly', (_name, total, percents) => {
     const { amounts_paise, issues } = stageAmounts(shares(...percents), total);
     expect(amounts_paise.reduce((a, b) => a + b, 0)).toBe(total);

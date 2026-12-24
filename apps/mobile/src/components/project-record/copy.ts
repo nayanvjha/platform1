@@ -537,9 +537,9 @@ export const CARD = {
   milestoneOpen: 'Open milestone',
   // Scenario 2 W4.01 snag cards.
   issueRaised: (who: string, title: string | null) =>
-    title ? `${who} added a snag: ${title}` : `${who} added a snag`,
+    title ? `${who} added a snag or issue: ${title}` : `${who} added a snag or issue`,
   issueRaisedMine: (title: string | null) =>
-    title ? `You added a snag: ${title}` : 'You added a snag',
+    title ? `You added a snag or issue: ${title}` : 'You added a snag or issue',
   issueAccepted: (who: string, title: string | null) =>
     title ? `${who} accepted the fix: ${title}` : `${who} accepted a fix`,
   issueAcceptedMine: (title: string | null) =>

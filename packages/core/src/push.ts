@@ -204,9 +204,9 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   'NTF-93': { title: 'A milestone is waiting for you', body: 'Open Tatva to confirm it.' },
   'NTF-94': { title: 'A milestone was confirmed', body: 'Open Tatva to see the timeline.' },
   'NTF-95': { title: 'A milestone date moved', body: 'Open Tatva to see the reason.' },
-  'NTF-96': { title: 'A snag was added to your job', body: 'Open Tatva to see it.' },
-  'NTF-97': { title: 'A snag was marked fixed', body: 'Open Tatva to check it.' },
-  'NTF-98': { title: 'A snag was reopened', body: 'Open Tatva to see why.' },
+  'NTF-96': { title: 'A snag or issue was added to your job', body: 'Open Tatva to see it.' },
+  'NTF-97': { title: 'A snag or issue was marked fixed', body: 'Open Tatva to check it.' },
+  'NTF-98': { title: 'A snag or issue was reopened', body: 'Open Tatva to see why.' },
   // W4.02: fixed lines; never a title, an amount or a note.
   'NTF-99': { title: 'Handover is ready for your review', body: 'Open Tatva to check each line.' },
   'NTF-40': { title: 'Your handover pack is ready', body: 'Open Tatva to download it.' },

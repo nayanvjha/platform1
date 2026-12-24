@@ -92,6 +92,44 @@ describe('convertLength and lengthWords (FR-5, FR-7, AC-4)', () => {
     });
   });
 
+  it('round-trips within 1 mm on 50 random walls with L, T and X joins (AC-4)', () => {
+    // A fixed seed, so a failure repeats: four rooms around one crossing, sizes and thicknesses vary.
+    let seed = 20261224;
+    const pick = (lo: number, hi: number) => {
+      seed = (seed * 48271) % 2147483647;
+      return lo + (seed % (hi - lo + 1));
+    };
+    const joins = new Set<number>();
+    let walls = 0;
+    let worst = 0;
+    for (let plan = 0; plan < 5; plan++) {
+      const side = () => pick(2100, 6300);
+      const [w1, w2, h1, h2] = [side(), side(), side(), side()] as const;
+      let q = room(createBlankPlan('X'), w1, h1);
+      q = room(q, w2, h1, w1);
+      q = room(q, w1, h2, 0, h1);
+      q = room(q, w2, h2, w1, h1);
+      for (const w of q.walls)
+        q = applyPlanCommand(q, { type: 'set_wall', id: w.id, thickness_mm: pick(75, 300) });
+      for (const n of q.nodes)
+        joins.add(q.walls.filter((w) => w.a === n.id || w.b === n.id).length);
+      for (const w of q.walls) {
+        walls += 1;
+        const mm = pick(900, 6000);
+        for (const from of ['centre_line', 'inside_face', 'outside_face'] as const)
+          for (const to of ['centre_line', 'inside_face', 'outside_face'] as const) {
+            const there = convertLength(q, w.id, from, mm, to)!;
+            const back = convertLength(q, w.id, to, there.value_mm, from)!;
+            worst = Math.max(worst, Math.abs(back.value_mm - mm));
+          }
+      }
+    }
+    expect(walls).toBeGreaterThanOrEqual(50);
+    // Two walls meet in an L, three in a T, four in an X.
+    expect([...joins].sort()).toEqual([2, 3, 4]);
+    expect(worst).toBeLessThanOrEqual(1);
+  });
+
   it('finished face answers the inside face and says the finish thickness is unknown', () => {
     const w = wallAt(p, [0, 0], [4000, 0]);
     expect(convertLength(p, w, 'centre_line', 4000, 'finished_face')).toEqual({
