@@ -300,6 +300,33 @@ describe('quotation studio', () => {
     expect(choices.map((c) => c.kind)).toEqual(['indicated', 'accepted']);
   });
 
+  it('carries nothing about the homeowner in ten shared quotes (AC-4)', async () => {
+    await as(rival.token).put('/pro/quote-profile', profile).expect(200);
+    const names = ['Zubaida Quraishi', 'Yamini Venkat', 'Xerxes Daruwala', 'Wahida Bano'];
+    names.push('Vikrant Solanki', 'Urvashi Phukan', 'Tejaswini Kulkarni', 'Shyamala Pillai');
+    names.push('Raghunath Bhosle', 'Qamar Siddiqui');
+    let scanned = 0;
+    for (const name of names) {
+      await h.valkey.flushdb();
+      const job = await newJob(rival, name);
+      const est = `/projects/${job.id}/estimates`;
+      await as(rival.token).put(`${est}/draft/priced`, draft).expect(200);
+      await as(rival.token).post(`${est}/draft/send`).expect(200);
+      const made = QuoteShareCreated.parse(
+        (await as(rival.token).post(`${est}/1/shares`).expect(201)).body,
+      );
+      const seen = await request(server()).get(`${API}/quote-links/${made.token}`).expect(200);
+      const text = JSON.stringify(seen.body);
+      const [person] = await h.db.sql<{ phone: string }[]>`
+        SELECT phone FROM users WHERE id = ${job.client.userId}`;
+      for (const part of [...name.split(' '), person!.phone.slice(-10), job.client.userId])
+        expect(text).not.toContain(part);
+      expect(text).not.toMatch(/\+91\d{10}/);
+      scanned += 1;
+    }
+    expect(scanned).toBe(10);
+  }, 60_000);
+
   it('keeps a sent version as it was, takes two-decimal sizes and copies library items', async () => {
     const job = jobs[0]!;
     const path = `/projects/${job}/estimates`;
