@@ -5,12 +5,13 @@ import { Spectral_500Medium } from '@expo-google-fonts/spectral';
 import * as Sentry from '@sentry/react-native';
 import { scrubReportBreadcrumb, scrubReportEvent } from '@tatva/core';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AccessibilitySync } from '@/lib/accessibility';
 import { useFlushOnBackground } from '@/lib/analytics';
+import { dropRepeatPushes } from '@/lib/one-push';
 import { useRouteScreenViews } from '@/lib/screen-ids';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -29,6 +30,7 @@ import { useLocale } from '@/lib/i18n';
 import { color, FONT } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync();
+dropRepeatPushes(router);
 
 const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
 if (dsn) {
