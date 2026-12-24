@@ -1,9 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import { Redirect, router, Tabs, usePathname } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { AccountButton } from '@/components/AccountAvatar';
-import { CreateSheet } from '@/components/nav/CreateSheet';
+import { CreateHost, type CreateHandle } from '@/components/nav/CreateHost';
 import { HeaderActions } from '@/components/nav/HeaderActions';
 import { NavRail } from '@/components/nav/NavRail';
 import { RootBarContext } from '@/components/nav/RootBarContext';
@@ -61,7 +61,7 @@ export default function TabsLayout() {
   // The bar's names follow the language as soon as it is chosen.
   useLocale();
   const rail = useWindowDimensions().width >= size.tabletMin && v3;
-  const [creating, setCreating] = useState(false);
+  const create = useRef<CreateHandle>(null);
   // A-02: the session check shows the wordmark only; signed out starts on Welcome until the guest
   // chooses "Browse without signing in".
   if (state.kind === 'loading') return <SessionCheck />;
@@ -138,7 +138,7 @@ export default function TabsLayout() {
             tabPress: (e) => {
               e.preventDefault();
               void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-              setCreating(true);
+              create.current?.open();
             },
           }}
         />
@@ -192,13 +192,7 @@ export default function TabsLayout() {
         />
       </Tabs>
       {v3 && role ? (
-        <CreateSheet
-          visible={creating}
-          onClose={() => setCreating(false)}
-          features={features}
-          boards={flags.boards}
-          role={role}
-        />
+        <CreateHost ref={create} features={features} boards={flags.boards} role={role} />
       ) : null}
     </RootBarContext.Provider>
   );
