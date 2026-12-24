@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { filesOf, JOURNEY_SCREENS, report, scanSource } from './copy-extract.mjs';
+import {
+  filesOf,
+  hindiCount,
+  hindiEntries,
+  JOURNEY_SCREENS,
+  report,
+  scanSource,
+} from './copy-extract.mjs';
 
 test('finds words a person reads and leaves ids, imports and styles alone', () => {
   const { outside } = scanSource(`
@@ -30,4 +37,10 @@ test('reports each of the twelve journey screens, and every route exists', () =>
   const rows = report();
   assert.equal(rows.length, 12);
   for (const r of rows) assert.ok(r.outside.length + r.english > 0, `${r.screen} has no words`);
+});
+
+test('counts at least 150 Hindi entries in the shared parts of the catalogue (AC-2)', () => {
+  assert.equal(hindiEntries("const a = { b: 'घर', c: (n) => `${n} कमरे`, d: 'Home' };"), 2);
+  const total = Object.values(hindiCount()).reduce((a, b) => a + b, 0);
+  assert.ok(total >= 150, `${total} Hindi entries`);
 });

@@ -130,4 +130,18 @@ describe('DesignCanvas with and without the photo tools switch', () => {
     );
     expect(host.querySelector('[data-before-after]')).toBeNull();
   });
+
+  // AI-Q10 (AI-05 AC-9, AI-06 AC-9, AI-08 AC-7): new pictures and edited versions, compared or not.
+  it('says "Tatva AI concept, not measured" on every made picture and never on a photo', () => {
+    const LABEL = 'Tatva AI concept, not measured';
+    for (const ai of ['ai_image', 'ai_edit', null] as const)
+      for (const compare of [false, true]) {
+        act(() =>
+          root.render(
+            <DesignCanvas image={{ ...image, ai }} before="/before.png" compare={compare} />,
+          ),
+        );
+        expect(host.textContent.includes(LABEL), `${ai} ${compare}`).toBe(ai !== null);
+      }
+  });
 });

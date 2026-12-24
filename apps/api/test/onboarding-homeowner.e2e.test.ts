@@ -101,6 +101,40 @@ describe('homeowner onboarding', () => {
     });
   });
 
+  it('shows the answers in the project the app reads, in ten of ten runs (AC-5)', async () => {
+    const rooms = ['living', 'bedroom', 'kitchen', 'bathroom', 'whole_home'];
+    const bands = ['under_5l', '5_to_15l', '15_to_40l', '40l_plus'];
+    const cities = ['Gurugram', 'Jaipur', 'Pune'];
+    for (let i = 0; i < 10; i++) {
+      await h.valkey.flushdb();
+      const m = await member();
+      const told = {
+        room: rooms[i % 5]!,
+        budget_band: bands[i % 4]!,
+        city: cities[i % 3]!,
+        pincode: `1220${10 + i}`,
+      };
+      const { project_id } = (await finish(m.token, { intent: 'plan', ...told }).expect(200))
+        .body as { project_id: string };
+      const context = ProjectContext.parse(
+        (
+          await request(k.server())
+            .get(`/api/v1/home-projects/${project_id}/context`)
+            .set(bearer(m.token))
+            .expect(200)
+        ).body,
+      );
+      expect(context.request_brief).toEqual({
+        // The whole home is no one room: the brief names no room, and the answer itself is kept.
+        ...(told.room === 'whole_home' ? {} : { room_focus: told.room }),
+        budget_band: told.budget_band,
+        pincode: told.pincode,
+      });
+      expect(context.place?.city).toBe(told.city);
+      expect((await state(m.token)).answers.room).toBe(told.room);
+    }
+  }, 30_000);
+
   it('gives the project context the typed city only while the switch is on', async () => {
     const m = await member();
     const { project_id } = (

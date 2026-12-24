@@ -141,11 +141,14 @@ export const PersonName = z
   .max(60)
   .regex(/^\p{L}[\p{L}\p{M}]*( [\p{L}\p{M}]+)*$/u, 'letters_and_spaces_only');
 
-/** PATCH /me (08 §2.2). Email is not accepted here; Hindi arrives only if SC-32 ships. */
+/**
+ * PATCH /me (08 §2.2). Email is not accepted here; `locale` keeps the person's language
+ * choice (UX-09 FR-5); Hindi words show only where the app offers them.
+ */
 export const UpdateMe = z
   .object({
     name: PersonName.optional(),
-    locale: z.literal('en-IN').optional(),
+    locale: z.enum(['en-IN', 'hi-IN']).optional(),
     contact_warning_seen: z.literal(true).optional(),
   })
   .strict()

@@ -87,6 +87,28 @@ describe('PNG drawing (D-EC-11A03)', () => {
     expect(await spread(out.bytes, 1200 - g.width - 2, 2, g.width, g.height)).toBeLessThan(12);
   });
 
+  // AI-12 AC-1: ten downloads of the design alone and ten before and after, in ten shapes.
+  it('draws the label on twenty of twenty downloads', async () => {
+    const before = await photo(800, 600, [90, 90, 90]);
+    for (let i = 0; i < 10; i += 1) {
+      const [w, h] = [900 + i * 60, 1300 - i * 60];
+      const design = await photo(w, h, [30, 60 + i * 8, 160]);
+      const alone = await renderRedesignPng(design, xmp, `2026-12-${10 + i}T10:00:00.000Z`);
+      const g = tagGeometry(alone.width, alone.height);
+      expect(
+        await spread(alone.bytes, g.left, labelTop(g, alone.height), g.width, g.height),
+        `design ${w} x ${h}`,
+      ).toBeGreaterThan(120);
+      const pair = await renderBeforeAfterPng(before, design, xmp);
+      const l = pairLayout({ width: 800, height: 600 }, { width: w, height: h });
+      expect(
+        await spread(pair.bytes, 0, l.h, Math.round(l.width / 3), l.footer),
+        `before and after ${w} x ${h}`,
+      ).toBeGreaterThan(120);
+    }
+    expect(PAIR_FOOTER_TEXT).toContain('Tatva AI concept, not measured');
+  }, 60_000);
+
   it('fits a large design inside the edge cap and never enlarges a small one', async () => {
     const big = await renderRedesignPng(await photo(4000, 3000, [200, 180, 150]), null);
     expect(Math.max(big.width, big.height)).toBe(REDESIGN_EXPORT_MAX_EDGE);

@@ -2,7 +2,7 @@
 // UX-09 FR-8: a progress report, never a failure. For the twelve journey screens on the phone it
 // lists the words a person reads that are still typed outside `localised({ en, hi })`, and counts
 // the English words inside it that have no Hindi yet. Reads source only.
-// usage: node scripts/copy-extract.mjs [--list] [--json]
+// usage: node scripts/copy-extract.mjs [--list | --json | --hindi]
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -97,6 +97,43 @@ export function scanSource(source, name = 'x.tsx') {
   return { outside, english, noHindi };
 }
 
+/** UX-09 FR-4: where the Hindi words of the five shared parts of the catalogue are kept. */
+export const HINDI_PARTS = {
+  'nav and create': ['components/nav/shell-copy.ts', 'components/nav/tab-words.ts'],
+  home: [
+    'components/home/DescribeRoomField.tsx',
+    'components/home/HomeBlocks.tsx',
+    'components/home/ProfessionalMore.tsx',
+    'components/home/StartChooser.tsx',
+  ],
+  states: [
+    'components/states/state-copy.ts',
+    'components/NotAvailable.tsx',
+    'components/NotSetUp.tsx',
+  ],
+  labels: ['../../../packages/contracts/src/labels.ts'],
+};
+
+/** Hindi entries in one source: every string or template written in Devanagari. */
+export function hindiEntries(source, name = 'x.tsx') {
+  const file = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let n = 0;
+  const visit = (node) => {
+    if (isText(node) && /[\u0900-\u097F]/.test(templateText(node))) n += 1;
+    else ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return n;
+}
+
+export const hindiCount = () =>
+  Object.fromEntries(
+    Object.entries(HINDI_PARTS).map(([part, files]) => [
+      part,
+      files.reduce((n, f) => n + hindiEntries(readFileSync(join(SRC, f), 'utf8'), f), 0),
+    ]),
+  );
+
 function resolve(from, spec) {
   const base = spec.startsWith('@/')
     ? join(SRC, spec.slice(2))
@@ -149,7 +186,8 @@ export function report() {
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
   const rows = report();
-  if (process.argv.includes('--json')) console.log(JSON.stringify(rows, null, 2));
+  if (process.argv.includes('--hindi')) console.log(hindiCount());
+  else if (process.argv.includes('--json')) console.log(JSON.stringify(rows, null, 2));
   else {
     console.log(
       '| Screen | Files | Words outside the catalogue | In it, English | In it, no Hindi |',

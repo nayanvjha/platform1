@@ -85,7 +85,12 @@ export const STATE_COPY = {
  * preview is on and `REVIEWED_LOCALES` stays English only. Product words people say in English
  * (Tatva AI, project, Verified) stay in English or Latin script where that is how they are said.
  */
-export const LABELS_HI_REVIEW: 'draft' | 'reviewed' = 'draft';
+export const LABELS_HI_REVIEW: CopyReview = { state: 'draft' };
+
+/** Words are reviewed only with the reviewer's name and the day (YYYY-MM-DD): never without both. */
+export type CopyReview =
+  | { state: 'draft' }
+  | { state: 'reviewed'; reviewed_by: string; reviewed_on: `${number}-${number}-${number}` };
 
 type Strings<T> = { [K in keyof T]: T[K] extends string ? string : Strings<T[K]> };
 

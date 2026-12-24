@@ -135,6 +135,34 @@ describe('use returned on a failure with nothing stored (D-ARD-12)', () => {
     expect((await row(id)).progress.use_returned).toBe(true);
   });
 
+  // AI-10 AC-3: ten faults, across the kinds a provider can fail in and a cancel before the first
+  // picture, each for one to three pictures.
+  it('gives the use back in ten of ten faults', async () => {
+    const faults = ['policy', '5xx', 'timeout', '429', 'cancel'] as const;
+    for (let i = 0; i < 10; i += 1) {
+      const fault = faults[i % faults.length]!;
+      const id = await newRun(temp.sql, owner, 'room_redesign', {
+        inputs: [await newFile(temp.sql, owner)],
+        params: {
+          concepts: 1 + (i % 3),
+          ...(fault === 'cancel' ? {} : { test: { fail: fault } }),
+        },
+      });
+      if (fault === 'cancel')
+        await temp.sql`UPDATE ai_runs SET cancel_requested_at = now() WHERE id = ${id}`;
+      await reserved(id, 400);
+      const before = await usage();
+      const out = await runAiJob(deps(), id);
+      const said = `fault ${i + 1}: ${fault}`;
+      expect(['failed', 'blocked_policy', 'cancelled'], said).toContain(out.status);
+      expect(out.error_code, said).toBeTruthy();
+      expect(await usage(), said).toBe(before);
+      const r = await row(id);
+      expect(r.progress.use_returned, said).toBe(true);
+      expect(r.reserved_paise, said).toBe(0);
+    }
+  });
+
   it('the count never goes below zero', async () => {
     const photo = await newFile(temp.sql, owner);
     const id = await newRun(temp.sql, owner, 'room_redesign', {

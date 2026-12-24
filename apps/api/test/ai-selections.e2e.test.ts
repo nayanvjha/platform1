@@ -160,6 +160,28 @@ describe('choosing', () => {
     expect(again.list.selections[0]!.note).toBe('Warm wood');
   });
 
+  it('holds a board, a moodboard and a concept side by side in one project (AC-4, CM-7)', async () => {
+    const version = await design(owner);
+    await choose({ redesign_version_id: version });
+    const [board] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${owner.userId}, 'Saved ideas') RETURNING id`;
+    const add = `/home-projects/${projectId}/assets`;
+    const keyed = (path: string, body: object) =>
+      api('post', path, owner).set('Idempotency-Key', randomUUID()).send(body).expect(201);
+    await keyed(add, { kind: 'board', board_id: board!.id });
+    // A moodboard joins its project when it is made there.
+    await setFlag('features.canvas_web', true);
+    const mood = (
+      await keyed('/canvas/documents', { title: 'Warm moodboard', home_project_id: projectId })
+    ).body as { id: string };
+    // The owner, and a family member who can only look, see all three.
+    for (const who of [owner, viewer]) {
+      const seen = ProjectAssetList.parse((await api('get', add, who).expect(200)).body).data;
+      const kinds = [version, board!.id, mood.id].map((id) => seen.find((a) => a.ref_id === id));
+      expect(kinds.map((a) => a?.kind)).toEqual(['redesign_version', 'board', 'canvas_document']);
+    }
+  });
+
   it("says where one press goes: the design's own project, the only one, or asks", async () => {
     const target = (v: string, who: Who = owner) =>
       api('get', `/me/ai-selections/target?redesign_version_id=${v}`, who);
@@ -228,6 +250,41 @@ describe('choosing', () => {
       (s) => s.room_key === 't:dining' && s.role === 'selected',
     );
     expect(chosen).toHaveLength(1);
+  });
+
+  it('leaves exactly one chosen per room after each of 20 replacements in a random order (AC-2)', async () => {
+    const versions = [await design(owner), await design(owner), await design(owner)];
+    const rooms = [null, 't:living', 't:kitchen_modular', 't:dining'];
+    // A fixed seed, so a failure can be run again.
+    let seed = 20261224;
+    const pick = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+    const last = new Map<string, string>();
+    for (let i = 0; i < 20; i += 1) {
+      const room = rooms[pick(97) % rooms.length]!;
+      const version = versions[pick(89) % versions.length]!;
+      const r = await api('post', base(), owner, {
+        redesign_version_id: version,
+        room_key: room,
+        replace: true,
+      });
+      expect(r.status).toBeLessThan(300);
+      last.set(room ?? '', version);
+      const rows = await h.db.sql<{ room: string; versions: string[] }[]>`
+        SELECT coalesce(s.room_key, '') AS room, array_agg(a.redesign_version_id::text) AS versions
+          FROM project_ai_selections s JOIN project_assets a ON a.id = s.asset_id
+         WHERE s.home_project_id = ${projectId} AND s.role = 'selected' AND s.removed_at IS NULL
+         GROUP BY 1`;
+      expect(new Map(rows.map((x) => [x.room, x.versions]))).toEqual(
+        new Map([...last].map(([k, v]) => [k, [v]])),
+      );
+    }
+    expect(last.size).toBeGreaterThan(1);
+    // AI-12 AC-1: every picture filed on the project, chosen or replaced since, keeps its label.
+    const [saved] = await h.db.sql<{ n: number; labelled: number }[]>`
+      SELECT count(*)::int AS n, count(*) FILTER (WHERE label_key = 'ai_concept')::int AS labelled
+        FROM project_ai_selections WHERE home_project_id = ${projectId}`;
+    expect(saved!.n).toBeGreaterThanOrEqual(10);
+    expect(saved!.labelled).toBe(saved!.n);
   });
 
   it('refuses a picture being checked, held, not Tatva AI, of another project or another person', async () => {
@@ -377,6 +434,21 @@ describe('who may read and write (AC-5)', () => {
       SELECT has_table_privilege('tatva_worker', 'project_ai_selections', 'INSERT') AS ins,
              has_table_privilege('tatva_worker', 'project_ai_selections', 'DELETE') AS del`;
     expect(grant).toEqual({ ins: false, del: true });
+    // Five real tries as the worker, each for a picture already filed on the project.
+    await choose({ redesign_version_id: await design(owner) });
+    const [filed] = await h.db.sql<{ id: string }[]>`
+      SELECT asset_id AS id FROM project_ai_selections WHERE home_project_id = ${projectId}`;
+    for (const room of ['t:kitchen_modular', 't:dining', 't:balcony', 't:utility', 't:pooja']) {
+      await expect(
+        h.db.sql.begin(async (tx) => {
+          await tx`SET LOCAL ROLE tatva_worker`;
+          await tx`INSERT INTO project_ai_selections
+                     (home_project_id, asset_id, room_key, room_name, role, label_key, created_by)
+                   VALUES (${projectId}, ${filed!.id}, ${room}, 'A room', 'selected', 'ai_concept',
+                           ${owner.userId})`;
+        }),
+      ).rejects.toThrow(/permission denied for table project_ai_selections/);
+    }
   });
 
   it('puts one generated line in the Brain for the household only, and no approval', async () => {

@@ -10,7 +10,7 @@
  * drawn over it. "Tatva AI image", its level and Compare sit in one line underneath.
  */
 
-import { AI_PICTURE_LEVEL } from '@tatva/contracts';
+import { AI_CONCEPT_LABEL, AI_PICTURE_LEVEL } from '@tatva/contracts';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Directions, Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -217,6 +217,8 @@ export function DesignCanvas({
                 <View accessible accessibilityLabel={t('ws.canvas.ai_mark')}>
                   <WsText variant="label">{image.chip ?? t('ws.canvas.ai_chip')}</WsText>
                 </View>
+                {/* AI-Q10: the one honesty label, on every version and result. */}
+                <WsText variant="caption">{AI_CONCEPT_LABEL}</WsText>
                 {/* W1.01: under the picture, never over the burned-in tag. */}
                 <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} quiet />
               </>

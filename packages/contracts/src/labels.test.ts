@@ -7,6 +7,7 @@ import {
   STATE_COPY,
   STATE_COPY_HI,
   offlineLine,
+  type CopyReview,
 } from './labels';
 
 function allStrings(v: unknown): string[] {
@@ -67,7 +68,23 @@ describe('Hindi draft of the labels and states (UX-09)', () => {
       expect(HONESTY_LABELS_HI[kind].text.trim()).not.toBe('');
       expect(HONESTY_LABELS_HI[kind].hint.trim()).not.toBe('');
     }
-    expect(LABELS_HI_REVIEW).toBe('draft');
+    expect(LABELS_HI_REVIEW).toEqual({ state: 'draft' });
+  });
+
+  it('cannot be marked reviewed without a name and a day (AC-3)', () => {
+    // @ts-expect-error a review with no reviewer and no day does not compile
+    const bare: CopyReview = { state: 'reviewed' };
+    // @ts-expect-error nor does one with no day
+    const noDay: CopyReview = { state: 'reviewed', reviewed_by: 'A reader' };
+    const whole: CopyReview = {
+      state: 'reviewed',
+      reviewed_by: 'A reader',
+      reviewed_on: '2027-01-05',
+    };
+    const complete = (r: CopyReview) =>
+      r.state === 'draft' || (!!r.reviewed_by?.trim() && !Number.isNaN(Date.parse(r.reviewed_on)));
+    expect([bare, noDay, whole].map(complete)).toEqual([false, false, true]);
+    expect(complete(LABELS_HI_REVIEW)).toBe(true);
   });
 
   it('keeps "Tatva AI", no bare AI, no dash, and the same honesty limits', () => {
