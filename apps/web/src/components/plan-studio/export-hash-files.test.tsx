@@ -181,7 +181,7 @@ describe('export hash in the other files (PS-04)', () => {
       await settle();
       expect(pages).toHaveLength(2);
       for (const page of pages)
-        expect(page.body.textContent!.includes(line), `switch ${on}`).toBe(on);
+        expect(page.body.textContent.includes(line), `switch ${on}`).toBe(on);
     }
     expect(printed).toHaveBeenCalledTimes(4);
   });
@@ -196,7 +196,7 @@ describe('export hash in the other files (PS-04)', () => {
       pages.length = 0;
       press(ESTIMATE_COPY.download_sheet);
       await settle();
-      expect(pages[0]!.body.textContent!.includes(line)).toBe(on);
+      expect(pages[0]!.body.textContent.includes(line)).toBe(on);
     }
     expectLineAdded(out[0]!, out[1]!, line);
   });
@@ -287,7 +287,7 @@ describe('export hash in the other files (PS-04)', () => {
       );
       press(PACK_COPY['pack.print']);
       await settle();
-      expect(pages[0]!.body.textContent!.includes(line)).toBe(on);
+      expect(pages[0]!.body.textContent.includes(line)).toBe(on);
     }
   });
 });

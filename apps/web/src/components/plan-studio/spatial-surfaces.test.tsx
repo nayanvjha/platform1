@@ -206,7 +206,7 @@ describe('SpatialReportView (SI-006)', () => {
           <SpatialReportView report={report} scene={scene} />
         </ExportHashFlag.Provider>,
       );
-      await act(async () => {
+      act(() => {
         [...el.querySelectorAll('button')]
           .find((b) => b.textContent?.includes('Download PDF'))!
           .click();
