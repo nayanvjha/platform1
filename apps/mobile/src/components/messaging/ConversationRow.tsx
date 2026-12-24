@@ -85,12 +85,14 @@ export function ConversationRow({
       />
       <View style={styles.body}>
         <View style={[styles.line, styles.nameLine]}>
-          <Text variant={unread > 0 ? 'label' : 'body'} numberOfLines={2} style={styles.name}>
-            {name}
-          </Text>
-          {verified ? <VerifiedBadge compact /> : null}
-          {tag ? <Tag label={ROW.newEnquiry} /> : null}
-          <Text variant="caption" tone="secondary" style={[styles.time, styles.tabular]}>
+          <View style={styles.who}>
+            <Text variant={unread > 0 ? 'label' : 'body'} numberOfLines={2} style={styles.name}>
+              {name}
+            </Text>
+            {verified ? <VerifiedBadge compact /> : null}
+            {tag ? <Tag label={ROW.newEnquiry} /> : null}
+          </View>
+          <Text variant="caption" tone="secondary" style={styles.tabular}>
             {time}
           </Text>
         </View>
@@ -143,8 +145,16 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   // A wrapped name keeps the time on its first line.
   nameLine: { alignItems: 'flex-start' },
+  // At large text the badge moves under the name; the name is never squeezed until a word breaks.
+  who: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: space[8],
+    rowGap: space[4],
+  },
   name: { flexShrink: 1 },
-  time: { marginLeft: 'auto' },
   tabular: { fontVariant: ['tabular-nums'] },
   preview: { flex: 1 },
 });

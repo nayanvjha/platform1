@@ -1,9 +1,10 @@
 import { BOARD_COMMENT_MAX, type BoardComment, type BoardItem } from '@tatva/contracts';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { ApiError, NetworkError } from '@/lib/api';
 import { boardProblemOf, boardsApi } from '@/lib/boards';
 import { formatDay } from '@/lib/dates';
+import { useQuietRefresh } from '@/lib/use-quiet-refresh';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { useToast } from '../Overlays';
@@ -97,6 +98,33 @@ export function BoardComments({
     // `onGone` is the screen's own reload: asked for once per read, never a reason to read again.
   }, [boardId, tick]);
 
+  // What the others write or delete shows without leaving, as the board's items do. An answer asked
+  // for before a change made here is dropped. Older comments already opened stay below the newest.
+  const changes = useRef(0);
+  useQuietRefresh(load.kind === 'ready' && !offline && !busy && !older, () => {
+    const mine = changes.current;
+    boardsApi.comments(boardId).then(
+      (r) => {
+        if (mine !== changes.current) return;
+        setLoad((l) => {
+          if (l.kind !== 'ready') return l;
+          const last = r.data[r.data.length - 1];
+          const at = last && r.next_before ? l.list.findIndex((c) => c.id === last.id) : -1;
+          const below = at < 0 ? [] : l.list.slice(at + 1);
+          return {
+            kind: 'ready',
+            list: [...r.data, ...below],
+            canComment: r.can_comment,
+            before: below.length ? l.before : r.next_before,
+          };
+        });
+      },
+      (err: unknown) => {
+        if (mine === changes.current && boardProblemOf(err).kind === 'not_found') onGone();
+      },
+    );
+  });
+
   if (load.kind === 'loading') return <Skeleton lines={3} />;
   if (load.kind === 'failed')
     return (
@@ -122,12 +150,14 @@ export function BoardComments({
     const item = items.find((i) => i.id === id);
     return item ? boardItemName(item) : COPY.anItem;
   };
-  const patch = (next: (list: BoardComment[]) => BoardComment[], before?: string | null) =>
+  const patch = (next: (list: BoardComment[]) => BoardComment[], before?: string | null) => {
+    changes.current += 1;
     setLoad((l) =>
       l.kind === 'ready'
         ? { ...l, list: next(l.list), before: before === undefined ? l.before : before }
         : l,
     );
+  };
 
   async function send() {
     const body = text.trim();
@@ -139,7 +169,7 @@ export function BoardComments({
         body,
         ...(about ? { item_id: about } : {}),
       });
-      patch((list) => [made, ...list]);
+      patch((list) => [made, ...list.filter((c) => c.id !== made.id)]);
       setText('');
       onAbout(null);
       toast(COPY.added);

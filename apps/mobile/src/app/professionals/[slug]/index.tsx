@@ -375,6 +375,16 @@ export default function ProfileScreen() {
           </View>
         ) : null}
         <View style={[styles.cover, { height: coverH }, !cover && styles.coverMark]}>
+          {/* The list's small copy stays underneath, so the picture never blanks while the large one loads. */}
+          {cover && peek?.cover && peek.cover.url !== cover.url ? (
+            <Image
+              testID="cover-small"
+              source={{ uri: peek.cover.url }}
+              style={StyleSheet.absoluteFill}
+              accessible={false}
+              accessibilityIgnoresInvertColors
+            />
+          ) : null}
           {cover ? (
             <Image
               source={{ uri: cover.url }}

@@ -96,7 +96,7 @@ type Load =
   | { kind: 'loading' }
   | { kind: 'ready'; board: Cached<BoardDetail> }
   | { kind: 'failed' }
-  | { kind: 'deleted' };
+  | { kind: 'gone' };
 
 /**
  * B-02 Board detail (prompt 61.2, MB-3 subset, tatva-boards B-02): cover (16:9, or the board name
@@ -291,8 +291,17 @@ export function BoardDetailScreen({
       },
       (err: unknown) => {
         if (mine !== seq.current) return;
-        setLoad(
-          boardProblemOf(err).kind === 'not_found' ? { kind: 'deleted' } : { kind: 'failed' },
+        if (boardProblemOf(err).kind !== 'not_found') return setLoad({ kind: 'failed' });
+        if (!collab) return setLoad({ kind: 'gone' });
+        // PT-05: this address is the owner's. Someone the board is shared with goes to theirs.
+        boardsApi.asMember(id).then(
+          () => {
+            if (mine === seq.current) router.replace(`/boards/member/${id}`);
+          },
+          (e: unknown) => {
+            if (mine !== seq.current) return;
+            setLoad({ kind: boardProblemOf(e).kind === 'not_found' ? 'gone' : 'failed' });
+          },
         );
       },
     );
@@ -618,11 +627,11 @@ export function BoardDetailScreen({
       );
   };
 
-  if (load.kind === 'deleted') {
+  if (load.kind === 'gone') {
     return (
       <StatusScreen
-        title={BOARDS.deletedTitle}
-        body={BOARDS.deletedBody}
+        title={BOARDS.goneTitle}
+        body={BOARDS.goneBody}
         action={<Button label={BOARDS.backToBoards} variant="secondary" onPress={onGone} />}
       />
     );

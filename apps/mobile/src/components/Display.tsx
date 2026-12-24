@@ -381,14 +381,39 @@ export function Avatar({
       />
     );
   }
+  const letters =
+    sz === 'xs' ? null : (
+      <Text
+        // Initials are a picture of the name, which the label reads out; they keep their size so
+        // they stay inside the circle at the largest text sizes (TC14.5).
+        allowFontScaling={false}
+        style={[
+          typography.label,
+          styles.avatarText,
+          { fontSize: INITIALS[sz], lineHeight: INITIALS[sz] + space[4] },
+        ]}
+      >
+        {initials}
+      </Text>
+    );
   if (uri && !failed) {
+    // The initials wait under the photo, so the circle is never blank while it loads.
     return (
-      <Image
-        source={{ uri }}
-        accessibilityLabel={name}
-        onError={() => setFailed(true)}
-        style={[frame, styles.avatarImg]}
-      />
+      <View style={frame}>
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[frame, styles.avatarInitials]}
+        >
+          {letters}
+        </View>
+        <Image
+          source={{ uri }}
+          accessibilityLabel={name}
+          onError={() => setFailed(true)}
+          style={[frame, StyleSheet.absoluteFill]}
+        />
+      </View>
     );
   }
   return (
@@ -397,20 +422,7 @@ export function Avatar({
       accessibilityRole="image"
       style={[frame, styles.avatarInitials]}
     >
-      {sz === 'xs' ? null : (
-        <Text
-          // Initials are a picture of the name, which the label reads out; they keep their size so
-          // they stay inside the circle at the largest text sizes (TC14.5).
-          allowFontScaling={false}
-          style={[
-            typography.label,
-            styles.avatarText,
-            { fontSize: INITIALS[sz], lineHeight: INITIALS[sz] + space[4] },
-          ]}
-        >
-          {initials}
-        </Text>
-      )}
+      {letters}
     </View>
   );
 }
@@ -626,7 +638,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pillText: { fontFamily: FONT.textMedium, fontVariant: ['tabular-nums'], flexShrink: 1 },
-  avatarImg: { backgroundColor: color.bgSunken },
   avatarLoading: { backgroundColor: color.bgSunken },
   avatarInitials: {
     backgroundColor: color.neutralBg,

@@ -505,8 +505,8 @@ describe('A3 B-02 Board detail (phase 10.2)', () => {
   it('B-02 / Board deleted elsewhere', async () => {
     routes[`GET /boards/${B1}`] = fail(new ApiError('BOARD_NOT_FOUND', 404, 'r'));
     await show(<BoardDetailScreen id={B1} />);
-    expect(screen.getByText('This board was deleted')).toBeTruthy();
-    expect(screen.getByText('It was deleted on another device.')).toBeTruthy();
+    expect(screen.getByText('This board is not available')).toBeTruthy();
+    expect(screen.getByText('It was deleted, or it is no longer shared with you.')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Back to boards'));
     expect(mockReplace).toHaveBeenCalledWith('/boards');
   });
