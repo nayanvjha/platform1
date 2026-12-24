@@ -100,4 +100,23 @@ describe('output checks for locked runs (T2 lock elements)', () => {
     expect((await run(resent, 'redesign')).checks.unchanged).toBe(true);
     expect(pixelBaseOf(furnished, 'furnish', empty)).toBe(furnished);
   });
+
+  // AI-04 AC-3: 20 empty rooms. What passes the check differs from its own photo by at least the
+  // minimum, and the photo sent back never passes.
+  it.each(Array.from({ length: 20 }, (_, n) => n + 1))(
+    'furnish fixture run %i: the delivered picture differs from the empty room',
+    async (seed) => {
+      const kind = seed % 2 ? 'living_box' : 'bedroom_box';
+      const empty = await png(kind, seed);
+      const resent = await sharp(empty).jpeg({ quality: 75 }).toBuffer();
+      const furnished = await png(kind === 'living_box' ? 'bedroom_box' : 'living_box', seed + 40);
+      const base = pixelBaseOf(null, 'furnish', empty)!;
+      const run = (out: Buffer) =>
+        checkOutput(out, { width: 1024, height: 768, phash: null, lockedBase: base }, 'strict');
+      expect((await run(resent)).ok).toBe(false);
+      const out = await run(furnished);
+      expect(out.checks.unchanged).toBe(true);
+      expect(await pixelChange(furnished, base)).toBeGreaterThanOrEqual(LOCKED_MIN_PIXEL_CHANGE);
+    },
+  );
 });
