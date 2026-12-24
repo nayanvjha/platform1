@@ -1,5 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import {
+  ROOM_PRESETS,
+  STYLE_SLUGS,
   workspaceRoomTypeList,
   type StyleSlug,
   type WorkspaceSettings,
@@ -210,6 +212,102 @@ describe('AI-03 presets in the settings (FR-4 to FR-6, AC-6)', () => {
     expect(screen.getAllByText(LOOKS_COPY.budgetTitle).length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Mid').props.accessibilityState).toMatchObject({ checked: true });
   });
+});
+
+describe('AI-03 every preset value in the full settings (AC-6)', () => {
+  const ALL = STYLE_SLUGS.map((slug, i) =>
+    style(slug, `00000000-0000-4000-8000-${String(100 + i).padStart(12, '0')}`),
+  );
+  const idOf = (slug: string) => ALL.find((s) => s.slug === slug)!.id;
+  /** The label of each choice a preset writes into the settings. */
+  const MOODS: Record<string, string> = {
+    warm_neutrals: 'Warm neutrals',
+    cool_neutrals: 'Cool neutrals',
+    earthy: 'Earthy',
+    light_airy: 'Light and airy',
+    deep_moody: 'Deep and moody',
+    bold_accents: 'Bold accents',
+  };
+  const FULLNESS = { empty: 'Empty', minimal: 'Minimal', moderate: 'Moderate', full: 'Full' };
+  const BANDS = { simple: 'Simple', mid: 'Mid', premium: 'Premium' };
+
+  it.each(ROOM_PRESETS.map((p) => [p.room_type, p] as const))(
+    '%s: each applied value shows as chosen and can be changed',
+    (_room, preset) => {
+      const draft = applyRoomPreset(base, preset.room_type, ALL);
+      const onChange = jest.fn<void, [WorkspaceSettings]>();
+      const band = jest.fn();
+      const view = show(
+        <SettingsPanel
+          draft={draft}
+          onChange={onChange}
+          roomTypes={workspaceRoomTypeList().items}
+          styleLoad={{ state: 'ready', items: ALL, auto: null }}
+          looks={{ tested: [...STYLE_SLUGS] }}
+          cap={4}
+          promptMax={1000}
+          seedShown={false}
+          disabled={false}
+          photo={null}
+          budget={{ value: preset.budget_band, onChange: band }}
+          startOpen
+        />,
+      );
+      fireEvent.press(screen.getByTestId('ws-fine-toggle'));
+      const last = () => onChange.mock.calls.at(-1)![0];
+      /** The group shows `value` as chosen; pressing each other choice reports a change. */
+      const editable = (group: string, value: string, other: string) => {
+        const row = within(screen.getByLabelText(group));
+        expect(row.getByLabelText(value).props.accessibilityState).toMatchObject({
+          checked: true,
+        });
+        fireEvent.press(row.getByLabelText(other));
+      };
+      const not = <T extends string>(labels: Record<T, string>, value: T) =>
+        (Object.keys(labels) as T[]).find((k) => k !== value)!;
+
+      const mood = not(MOODS, preset.colour_mood);
+      editable('Colour mood', MOODS[preset.colour_mood]!, MOODS[mood]!);
+      expect(last().colour_mood).toBe(mood);
+
+      const filled = draft.furnishing as keyof typeof FULLNESS;
+      expect(filled).toBe(preset.furnishing);
+      const fuller = not(FULLNESS, filled);
+      editable('Furnishing', FULLNESS[filled], FULLNESS[fuller]);
+      expect(last().furnishing).toBe(fuller);
+
+      const stays = draft.preservation === 'strict' ? 'Strict' : 'Flexible';
+      editable('What stays', stays, 'Conceptual');
+      expect(last().preservation).toBe('conceptual');
+
+      const spend = not(BANDS, preset.budget_band);
+      editable(LOOKS_COPY.budgetTitle, BANDS[preset.budget_band], BANDS[spend]);
+      expect(band).toHaveBeenLastCalledWith(spend);
+
+      const vastu = screen.getByTestId('ws-vastu-toggle');
+      expect(vastu.props.accessibilityState).toMatchObject({ checked: draft.vastu === 'on' });
+      expect(draft.vastu === 'on').toBe(preset.vastu_default);
+      fireEvent.press(vastu);
+      expect(last().vastu).toBe(preset.vastu_default ? 'off' : 'on');
+
+      // The room's three looks are all there to choose.
+      for (const slug of preset.default_styles) {
+        // With looks on, a card opens the look and "Use this look" chooses it. A look that is not
+        // in the short row is in "See all".
+        if (screen.queryByTestId(`ws-style-${slug}`))
+          fireEvent.press(screen.getByTestId(`ws-style-${slug}`));
+        else {
+          fireEvent.press(screen.getByTestId('ws-looks-see-all'));
+          fireEvent.press(
+            within(screen.getByTestId('ws-looks-all')).getByTestId(`ws-style-${slug}`),
+          );
+        }
+        fireEvent.press(screen.getByTestId('ws-look-action'));
+        expect(last().style_id).toBe(idOf(slug));
+      }
+      view.unmount();
+    },
+  );
 });
 
 describe('AI-03 a look over a religious item (FR-4)', () => {
