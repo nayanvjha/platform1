@@ -152,4 +152,31 @@ describe('HZ-03 part 2, public and staff claim reads', () => {
     expect(body.verified).toEqual([]);
     expect(body.self_declared.map((c) => c.kind)).toContain('coa');
   });
+
+  it('a GST number changed in Edit profile loses its verified claim at once too (FR-7)', async () => {
+    const before = (await mine()).find((c) => c.kind === 'gstin')!;
+    await h.db.sql`UPDATE professional_claims
+                      SET state = 'verified', decided_at = now(), reason_code = NULL,
+                          decided_by_staff_id = (SELECT id FROM staff ORDER BY created_at LIMIT 1)
+                    WHERE id = ${before.id}`;
+    await h.db
+      .sql`UPDATE professionals SET verification_status = 'pending' WHERE id = ${pro.proId}`;
+    await request(server())
+      .patch('/api/v1/professionals/me')
+      .set(bearer(pro.token))
+      .send({ gstin: '06ABCDE1234F1Z5' })
+      .expect(200);
+    const after = (await mine()).filter((c) => c.kind === 'gstin');
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({
+      id: before.id,
+      value: '06ABCDE1234F1Z5',
+      state: 'submitted',
+      decided_on: null,
+    });
+    const [row] = await h.db.sql<{ staff: string | null; at: string | null }[]>`
+      SELECT decided_by_staff_id AS staff, decided_at AS at
+        FROM professional_claims WHERE id = ${before.id}`;
+    expect(row).toEqual({ staff: null, at: null });
+  });
 });

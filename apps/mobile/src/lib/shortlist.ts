@@ -172,9 +172,10 @@ function valuesOf(c: ShortlistCompareColumn) {
       c.verified_claims.length > 0 ? c.verified_claims.join(', ') : SHORTLIST_COPY.nothingChecked,
     projects: String(c.published_projects),
     price: priceWords(c),
-    rating:
-      c.rating_avg === null || !c.review_count
-        ? SHORTLIST_COPY.noReviews
+    rating: !c.review_count
+      ? SHORTLIST_COPY.noReviews
+      : c.rating_avg === null
+        ? `${c.review_count} ${c.review_count === 1 ? 'review' : 'reviews'}, no rating yet`
         : `${c.rating_avg.toFixed(1)} from ${c.review_count} ${c.review_count === 1 ? 'review' : 'reviews'}`,
     done: c.completed_jobs > 0 ? String(c.completed_jobs) : SHORTLIST_COPY.noneYet,
     note: c.note ?? SHORTLIST_COPY.noNote,

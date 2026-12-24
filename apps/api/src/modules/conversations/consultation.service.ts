@@ -18,6 +18,7 @@ import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import { assertAiOutputReleasable } from '../ai/output-review';
 import { ownedVersion, shareVersionInConversation } from '../ai/redesign-card';
+import { choiceRemoved } from '../projects/choice-removed';
 import { projectAccess } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { projectFacts, requestText, responseText, windowsIssue } from './consultation-rules';
@@ -260,7 +261,8 @@ export class ConsultationService {
           JOIN design_projects p ON p.id = v.project_id
                                 AND p.owner_user_id = ${me} AND p.deleted_at IS NULL
          WHERE pa.project_id = ${projectId} AND pa.kind = 'redesign_version'
-           AND pa.redesign_version_id = ${versionId} AND pa.deleted_at IS NULL`)) as unknown as {
+           AND pa.redesign_version_id = ${versionId} AND pa.deleted_at IS NULL
+           AND NOT ${choiceRemoved('pa')}`)) as unknown as {
         id: string;
       }[];
       if (!onProject) throw refuse('concept_version_ids', 'not_on_project');

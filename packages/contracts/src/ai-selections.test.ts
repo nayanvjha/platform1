@@ -3,6 +3,7 @@ import {
   AI_CONCEPT_LABEL,
   AI_SELECTION_COPY,
   AI_SELECTION_TYPE_ROOMS,
+  AiSelection,
   AiSelectionCreate,
   AiSelectionPatch,
   AiSelectionRoomKey,
@@ -23,6 +24,33 @@ describe('AI selections (INT-02)', () => {
       role: 'selected',
       replace: false,
     });
+  });
+  it('a kept concept never carries an area, a cost or a scale (AI-12 AC-5)', () => {
+    const kept = {
+      id: A,
+      asset_id: A,
+      role: 'selected',
+      room_key: null,
+      room_name: 'Living room',
+      title: 'Warm modern',
+      label_key: 'ai_concept',
+      version_number: 1,
+      run_id: null,
+      redesign_version_id: A,
+      note: null,
+      available: true,
+      file_id: A,
+      created_at: '2026-12-24T00:00:00.000Z',
+    };
+    expect(AiSelection.safeParse(kept).success).toBe(true);
+    for (const extra of [
+      { area_sqft: 120 },
+      { net_area_mm2: 1 },
+      { cost_paise: 100 },
+      { price: 'about 2 lakh' },
+      { scale: '1:50' },
+    ])
+      expect(AiSelection.safeParse({ ...kept, ...extra }).success).toBe(false);
   });
   it('keeps a note to 140 characters and an empty one is no note', () => {
     expect(AiSelectionPatch.safeParse({ note: 'x'.repeat(141) }).success).toBe(false);

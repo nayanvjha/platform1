@@ -40,6 +40,11 @@ export function shownAverage(count: number, avg: number | null): number | null {
   return Math.round(avg * 10) / 10;
 }
 
+/** A card's stored average, unrounded, held back below the same threshold. */
+export function cardAverage(count: number | null | undefined, avg: number | null | undefined) {
+  return avg != null && (count ?? 0) >= REVIEW_RATING_MIN_COUNT ? avg : null;
+}
+
 export function summaryOf(s: StoredStats): ReviewSummary {
   return {
     review_count: s.reviewCount,

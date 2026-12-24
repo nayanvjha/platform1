@@ -1,4 +1,6 @@
 import {
+  COA_NUMBER_RE,
+  GSTIN_RE,
   CategoryList,
   ProfessionalSelf,
   ProfessionalUpdateResult,
@@ -43,12 +45,14 @@ import { trackProStep } from '@/lib/onboarding-events';
 import { space } from '@/theme';
 
 const MAX_ADDITIONAL = 3;
-const GSTIN = /^[0-9]{2}[A-Z0-9]{13}$/;
+const GSTIN = GSTIN_RE;
 const GSTIN_ERROR =
   "This GSTIN doesn't look right. A GSTIN has 15 characters. Check it or leave the field empty.";
 const COA_HELP =
   "The title 'Architect' appears on your profile only after we check this number with the Council of Architecture. This is required by the Architects Act, 1972.";
 const COA_ERROR = 'Enter your Council of Architecture registration number to continue.';
+const COA_FORMAT_ERROR =
+  'A registration number looks like CA/2019/12345. Check it on your certificate.';
 
 /** Lucide icons per category (pro-onboarding sheet); tiles without a fitting icon are text only. */
 const ICON: Record<string, IconName> = {
@@ -187,7 +191,7 @@ export default function CategoryStep() {
     const v = gstin.trim();
     setErrors((e) => {
       const next = { ...e };
-      if (v && !GSTIN.test(v)) next.gstin = GSTIN_ERROR;
+      if (v && !GSTIN.test(v.toUpperCase())) next.gstin = GSTIN_ERROR;
       else delete next.gstin;
       return next;
     });
@@ -199,7 +203,11 @@ export default function CategoryStep() {
       setErrors((e) => ({ ...e, coa: COA_ERROR }));
       return;
     }
-    if (gstin.trim() && !GSTIN.test(gstin.trim())) {
+    if (needsCoa && !COA_NUMBER_RE.test(coa.trim().toUpperCase())) {
+      setErrors((e) => ({ ...e, coa: COA_FORMAT_ERROR }));
+      return;
+    }
+    if (gstin.trim() && !GSTIN.test(gstin.trim().toUpperCase())) {
       setErrors((e) => ({ ...e, gstin: GSTIN_ERROR }));
       return;
     }
@@ -211,7 +219,7 @@ export default function CategoryStep() {
       team_size: team ?? undefined,
       business_name: business.trim() || undefined,
       gstin: gstin.trim().toUpperCase() || undefined,
-      coa_registration_no: needsCoa ? coa.trim() || undefined : undefined,
+      coa_registration_no: needsCoa ? coa.trim().toUpperCase() || undefined : undefined,
     };
     try {
       if (!pro) {

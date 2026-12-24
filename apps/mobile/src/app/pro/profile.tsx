@@ -1,4 +1,6 @@
 import {
+  COA_NUMBER_RE,
+  GSTIN_RE,
   PROFILE_BIO_CHARS,
   PROFILE_HEADLINE_CHARS,
   ProfessionalUpdateResult,
@@ -67,7 +69,7 @@ const KEYS: Key[] = [
 ];
 
 const BIO_MAX = 400;
-const GSTIN = /^[0-9]{2}[A-Z0-9]{13}$/;
+const GSTIN = GSTIN_RE;
 const MSG = {
   display_name: 'Enter a name of 2 to 80 characters.',
   business_name: 'Enter at least 2 characters, or leave this empty.',
@@ -80,6 +82,7 @@ const MSG = {
   coa_registration_no:
     "Enter your Council of Architecture registration number. It's required for the Architect category.",
 } as const;
+const COA_FORMAT = 'A registration number looks like CA/2019/12345. Check it on your certificate.';
 const ALL_LOCALITIES = 26;
 const PHOTO_BUSY: UploadPhase[] = ['preparing', 'uploading', 'checking'];
 
@@ -106,8 +109,10 @@ function validate(f: Form, needsCoa: boolean): Partial<Record<Key, string>> {
   if (f.years_experience !== null && (f.years_experience < 0 || f.years_experience > 70))
     e.years_experience = MSG.years_experience;
   if (f.team_size !== null && f.team_size < 1) e.team_size = MSG.team_size;
-  if (f.gstin.trim() && !GSTIN.test(f.gstin.trim())) e.gstin = MSG.gstin;
-  if (needsCoa && !f.coa_registration_no.trim()) e.coa_registration_no = MSG.coa_registration_no;
+  if (f.gstin.trim() && !GSTIN.test(f.gstin.trim().toUpperCase())) e.gstin = MSG.gstin;
+  const coa = f.coa_registration_no.trim().toUpperCase();
+  if (needsCoa && !coa) e.coa_registration_no = MSG.coa_registration_no;
+  else if (coa && !COA_NUMBER_RE.test(coa)) e.coa_registration_no = COA_FORMAT;
   return e;
 }
 
@@ -216,7 +221,7 @@ export default function EditProfile() {
     if (!form) return;
     const v = form.gstin.trim();
     setErrors(({ gstin: _g, ...rest }) =>
-      v && !GSTIN.test(v) ? { ...rest, gstin: MSG.gstin } : rest,
+      v && !GSTIN.test(v.toUpperCase()) ? { ...rest, gstin: MSG.gstin } : rest,
     );
   }
 
@@ -239,7 +244,12 @@ export default function EditProfile() {
     const body: Record<string, unknown> = {};
     for (const k of changed) {
       const v = form[k];
-      body[k] = typeof v === 'string' ? (k === 'gstin' ? orNull(v.toUpperCase()) : orNull(v)) : v;
+      body[k] =
+        typeof v === 'string'
+          ? k === 'gstin' || k === 'coa_registration_no'
+            ? orNull(v.toUpperCase())
+            : orNull(v)
+          : v;
     }
     try {
       await api.request('/professionals/me', {

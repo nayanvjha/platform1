@@ -52,6 +52,11 @@ describe('drawing sheets of an unscaled plan (PS-02)', () => {
     expect(off.drawn[0]!.texts.some((t) => AREA.test(t))).toBe(true);
     const scaled = await sheets(BENCHMARK_HOME, true);
     expect(scaled.drawn[0]!.texts.some((t) => AREA.test(t))).toBe(true);
+    // AC-8: the overall width and depth say they are taken outside; with the switch off they do not.
+    const outside = (r: typeof scaled) =>
+      r.drawn[0]!.texts.filter((t) => /^[\d,]{4,} outside( est\.)?$/.test(t));
+    expect(outside(scaled)).toHaveLength(2);
+    expect(outside(await sheets(BENCHMARK_HOME, false))).toEqual([]);
   }, 60_000);
 
   it('the A3 set: the index, plan and elevation sheets claim no scale or width', async () => {

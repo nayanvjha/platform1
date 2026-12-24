@@ -123,6 +123,8 @@ describe('resolve a project id (UX-07)', () => {
     // On the Project, but not one of the Job's two people.
     expect(await refused(viewer, jobId)).toEqual(never);
     expect(await refused(stranger, 'not-an-id')).toEqual(never);
+    // UX-07 AC-4: four more ids that never existed bring the refused lookups to ten.
+    for (let i = 0; i < 4; i++) expect(await refused(stranger, randomUUID())).toEqual(never);
     await h.db.sql`UPDATE project_members SET status = 'removed'
                     WHERE project_id = ${projectId} AND user_id = ${viewer.userId}`;
     expect(await refused(viewer, projectId)).toEqual(never);

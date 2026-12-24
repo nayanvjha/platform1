@@ -127,7 +127,8 @@ export function registerSharing(registry: OpenAPIRegistry, { error, requestIdHea
     request: { params: z.object({ token: z.string() }) },
     responses: {
       200: ok('The version with short-lived image links', shared),
-      404: error('NOT_FOUND (the same for a missing, ended or stopped link)'),
+      404: error('NOT_FOUND (no such link, or its design is gone)'),
+      410: error('LINK_EXPIRED (the link ended or was stopped)'),
       429: error('RATE_LIMITED'),
     },
   });

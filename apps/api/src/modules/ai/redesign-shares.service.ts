@@ -346,7 +346,10 @@ export class RedesignSharesService {
 
   // ---- what the other person sees ---------------------------------------------------------------
 
-  /** Anyone with the link: the one version, while the link is live. Every failure is the same 404. */
+  /**
+   * Anyone with the link: the one version, while the link is live. A link that ended or was stopped
+   * answers 410 with nothing about the design; everything else is the same 404.
+   */
   async shared(token: string): Promise<SharedRedesign> {
     if (!RedesignShareToken.safeParse(token).success) throw new ApiError('NOT_FOUND');
     await this.assertOn();
@@ -361,7 +364,13 @@ export class RedesignSharesService {
          AND s.expires_at > now()
        LIMIT 1`)) as unknown as ImageRow[];
     const row = rows[0];
-    if (!row) throw new ApiError('NOT_FOUND');
+    if (!row) {
+      const ended = (await this.db.execute(sql`
+        SELECT 1 FROM redesign_shares
+         WHERE token_hash = ${hashToken(token)} AND kind = 'link'
+           AND (revoked_at IS NOT NULL OR expires_at <= now())`)) as unknown as unknown[];
+      throw new ApiError(ended.length ? 'LINK_EXPIRED' : 'NOT_FOUND');
+    }
     return this.toShared(row);
   }
 

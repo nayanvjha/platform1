@@ -34,6 +34,7 @@ import {
 import { planBounds, type Bounds } from './outputs';
 import { stairGeometry } from './stairs';
 import { upgradePlan } from './upgrade';
+import { basisSuffix } from './dimension-semantics';
 import { runningDimensionLines } from './view3d-extras';
 import { PLAN_RULES_VERSION } from './validate';
 import { levelVoids } from './voids';
@@ -196,7 +197,12 @@ function levelFile(
   const skipped = view.walls.filter((w) => !an.walls.has(w.id)).length;
   const P = toDxfPoint(bounds);
   const sized: Sized =
-    options.scaleGate && isUnscaled(scene, level.id) ? () => NOT_SCALED_WORDS : (words) => words;
+    options.scaleGate && isUnscaled(scene, level.id)
+      ? () => NOT_SCALED_WORDS
+      : (words, basis) =>
+          basis
+            ? words.replace(/( est\.)?$/, (e) => basisSuffix(options.scaleGate === true, basis) + e)
+            : words;
   const furniture = furnitureBlocks(
     scene.furniture
       .filter((f) => f.level_id === level.id)
@@ -283,8 +289,11 @@ function document(
   });
 }
 
-/** A size in words, or "not scaled" on a level never scaled (PS-02). */
-type Sized = (words: string) => string;
+/**
+ * A size in words, or "not scaled" on a level never scaled (PS-02). With the scale gate on, a size
+ * not taken on the centre line says which face it is between.
+ */
+type Sized = (words: string, basis?: 'inside_face' | 'outside_face') => string;
 
 /** True when the length's provenance maps to the estimated state (D-DS-214). */
 const estimated = (source: Parameters<typeof stateOfSource>[0]) =>
@@ -387,7 +396,7 @@ function levelEntities(
       return g ? estimated(g.wall.length.source) : false;
     });
     for (const l of lines)
-      dimension(w, P(l.a), P(l.b), sized(`${mm(l.value_mm)}${est ? ' est.' : ''}`));
+      dimension(w, P(l.a), P(l.b), sized(`${mm(l.value_mm)}${est ? ' est.' : ''}`, 'inside_face'));
   }
   for (const g of storedDimensionLines(scene, view, an, level.id)) {
     w.line('DIMS', P(g.a), P(g.la));
@@ -420,7 +429,10 @@ function runningDimensionEntities(
       w,
       P(d.la),
       P(d.lb),
-      sized(`${mm(d.value_mm)}${est ? ' est.' : ''}`),
+      sized(
+        `${mm(d.value_mm)}${est ? ' est.' : ''}`,
+        d.kind === 'overall' ? 'outside_face' : undefined,
+      ),
       undefined,
       'DIMENSIONS',
     );

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   AdminJobReviewList,
   CLIENT_FEATURE,
@@ -42,15 +43,16 @@ const setFlag = (enabled: boolean) =>
 async function job(
   homeowner: { token: string; userId: string },
   status: 'active' | 'handover' | 'closed' = 'closed',
+  by: { proId: string; userId: string } = pro,
 ) {
-  const conversation = await k.enquire(homeowner.token, pro.proId);
+  const conversation = await k.enquire(homeowner.token, by.proId);
   const [row] = await h.db.sql<{ id: string }[]>`
     INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, status,
                           accepted_estimate_version, accepted_at, closed_at, handover_requested_at,
                           created_by_user_id)
-    VALUES (${conversation.conversation.id}, ${homeowner.userId}, ${pro.proId}, 'Kitchen', ${status},
+    VALUES (${conversation.conversation.id}, ${homeowner.userId}, ${by.proId}, 'Kitchen', ${status},
             1, now(), ${status === 'closed' ? new Date().toISOString() : null},
-            ${status === 'handover' ? new Date().toISOString() : null}, ${pro.userId})
+            ${status === 'handover' ? new Date().toISOString() : null}, ${by.userId})
     RETURNING id`;
   return row!.id;
 }
@@ -97,6 +99,17 @@ beforeAll(async () => {
   await h.valkey.flushdb();
 });
 
+/** AC-2: every professional's stored numbers against their rows, not only the one under test. */
+async function allStatsMatchRows() {
+  const rows = await h.db.sql<{ n: number; avg: string | null; sn: number; savg: string | null }[]>`
+    SELECT r.n, r.avg, s.review_count AS sn, s.rating_avg::text AS savg
+      FROM (SELECT professional_id, count(*)::int AS n, round(avg(rating), 2)::text AS avg
+              FROM professional_reviews WHERE status = 'published' GROUP BY 1) r
+      LEFT JOIN professional_review_stats s USING (professional_id)`;
+  for (const r of rows) expect([r.sn, r.savg]).toEqual([r.n, r.avg]);
+  return rows.length;
+}
+
 beforeEach(async () => {
   await setFlag(true);
 });
@@ -136,6 +149,24 @@ describe('writing a review (FR-1 to FR-4, AC-1)', () => {
     expect(ruleOf((await write(pro.token, done, GOOD).expect(403)).body)).toBe('not_job_homeowner');
     await write(homeowners[4]!.token, done, { rating: 6, body: GOOD.body }).expect(400);
     await write(homeowners[4]!.token, done, { rating: 4, body: 'Too short' }).expect(400);
+    // AC-1: 10 of 10 tries without a handed-over job of one's own leave no review behind.
+    const count = async () =>
+      (await h.db.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM professional_reviews`)[0]!.n;
+    const before = await count();
+    const tries: [string, string, number][] = [
+      [homeowners[3]!.token, running, 409],
+      [homeowners[4]!.token, running, 404],
+      [other.token, running, 404],
+      [pro.token, running, 403],
+      [homeowners[3]!.token, done, 404],
+      [other.token, done, 404],
+      [pro.token, done, 403],
+      [homeowners[3]!.token, randomUUID(), 404],
+      [homeowners[4]!.token, randomUUID(), 404],
+      [other.token, randomUUID(), 404],
+    ];
+    for (const [token, id, status] of tries) await write(token, id, GOOD).expect(status);
+    expect(await count()).toBe(before);
   });
 
   it('opens a link once, only for the job homeowner, and allows one review per job', async () => {
@@ -187,12 +218,18 @@ describe('writing a review (FR-1 to FR-4, AC-1)', () => {
       request_token: link2.token,
     }).expect(201);
     const j3 = await job(homeowners[2]!);
-    expect(
-      ruleOf(
-        (await write(homeowners[2]!.token, j3, { ...GOOD, request_token: link2.token }).expect(409))
-          .body,
-      ),
-    ).toBe('link_expired');
+    // AC-8: a spent link is refused in 5 of 5 tries.
+    for (let i = 0; i < 5; i++)
+      expect(
+        ruleOf(
+          (
+            await write(homeowners[2]!.token, j3, {
+              ...GOOD,
+              request_token: link2.token,
+            }).expect(409)
+          ).body,
+        ),
+      ).toBe('link_expired');
 
     const state = JobReviewState.parse(
       (
@@ -310,6 +347,27 @@ describe('numbers, edits, replies, disputes and staff (FR-4 to FR-8)', () => {
     expect(d!.status).toBe('decided');
     expect(d!.staff).not.toBeNull();
   });
+
+  it('keeps the stored numbers of 20 professionals equal to their rows (AC-2)', async () => {
+    let reviewers: Awaited<ReturnType<typeof k.homeowner>>[] = [];
+    for (let i = 0; i < 20; i++) {
+      await h.valkey.flushdb();
+      // A member may send ten enquiries a day, so new reviewers come in every ten professionals.
+      if (i % 10 === 0)
+        reviewers = [
+          await k.homeowner('Uma Rao', 'homeowner'),
+          await k.homeowner('Vir Sen', 'homeowner'),
+          await k.homeowner('Zoya Ali', 'homeowner'),
+        ];
+      const one = await k.verifiedPro(`Studio ${'ABCDEFGHIJKLMNOPQRST'[i]!}`);
+      // One, two or three reviews each, over every star value.
+      for (const [n, who] of reviewers.slice(0, (i % 3) + 1).entries()) {
+        const id = await job(who, 'closed', one);
+        await write(who.token, id, { ...GOOD, rating: ((i + n * 2) % 5) + 1 }).expect(201);
+      }
+    }
+    expect(await allStatsMatchRows()).toBeGreaterThanOrEqual(20);
+  }, 60_000);
 
   it('gives staff the job record behind a review, only to a console that reads it (FR-5)', async () => {
     // Milestones are written while a job runs; then it is handed over and reviewed.

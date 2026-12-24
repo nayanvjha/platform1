@@ -978,6 +978,7 @@ export async function renderA3Set(
             planned.frame,
             s.scale!,
             s.unscaled,
+            spec.scaleGate === true,
           );
           bar(sheet, s, k);
           if (north.bearing !== null) northArrow(sheet, north.bearing);

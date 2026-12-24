@@ -178,6 +178,18 @@ describe('quotation studio', () => {
     expect(doc.totals.total.paise).toBe(236_000);
     expect(doc.tax_rows[0]).toMatchObject({ cgst: { paise: 18_000 }, sgst: { paise: 18_000 } });
     expect(doc.rooms[0]!.lines[0]!.amount.paise).toBe(200_000);
+    // AC-2: 10 of 10 tampered bodies come back with the server's own figures.
+    for (let i = 1; i <= 10; i++) {
+      const forged = {
+        ...draft,
+        total_paise: i * 7_777,
+        lines: draft.lines.map((l) => ({ ...l, amount_paise: i * 999 })),
+      };
+      const r = await as(pro.token)
+        .put(`/projects/${jobs[0]}/estimates/draft/priced`, forged)
+        .expect(200);
+      expect(QuoteDocument.parse(r.body).totals).toEqual(doc.totals);
+    }
   });
 
   it('opens the builder on what is stored, and reading it makes no draft', async () => {
@@ -255,10 +267,27 @@ describe('quotation studio', () => {
       SELECT status FROM project_estimates WHERE project_id = ${job} AND version = 1`;
     expect(still!.status).toBe('sent');
     await as(pro.token).del(`/projects/${job}/estimates/1/shares/${made.share.id}`).expect(204);
-    await request(server()).get(link).expect(404);
+    // AC-4: a stopped link is gone in 5 of 5 tries, and one past its date in 5 of 5.
+    for (let i = 0; i < 5; i++) await request(server()).get(link).expect(404);
+    const second = QuoteShareCreated.parse(
+      (await as(pro.token).post(`/projects/${job}/estimates/1/shares`).expect(201)).body,
+    );
+    const late = `${API}/quote-links/${second.token}`;
+    await request(server()).get(late).expect(200);
+    await h.db.sql`UPDATE project_estimate_shares
+                      SET created_at = now() - interval '31 days', expires_at = now() - interval '1 minute'
+                    WHERE id = ${second.share.id}`;
+    for (let i = 0; i < 5; i++) await request(server()).get(late).expect(404);
 
     const answer = { version: 1, total_paise: 236_000, fee_option_id: option.fee_option_id };
-    await as(pro.token).post(`/projects/${job}/estimates/1/accept`, answer).expect(403);
+    // AC-5: only the signed-in client accepts: 5 tries signed out, 5 by the professional.
+    for (let i = 0; i < 5; i++) {
+      await request(server())
+        .post(`${API}/projects/${job}/estimates/1/accept`)
+        .send(answer)
+        .expect(401);
+      await as(pro.token).post(`/projects/${job}/estimates/1/accept`, answer).expect(403);
+    }
     await h.db.sql`UPDATE users SET active_role = 'homeowner' WHERE id = ${client.userId}`;
     // Installed apps read these strictly: a priced version must still parse on the plain routes.
     Estimate.parse((await as(client.token).get(`/projects/${job}/estimates/1`).expect(200)).body);

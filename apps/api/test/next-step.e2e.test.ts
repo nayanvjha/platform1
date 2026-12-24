@@ -72,7 +72,17 @@ describe('Home next step (UX-04)', () => {
 
   it('a stranger gets 404, never a hint that the project exists', async () => {
     await as(stranger.token).get(`/home-projects/${projectId}/next-step`).expect(404);
-    await as(stranger.token).get(`/home-projects/${randomUUID()}/next-step`).expect(404);
+    // AC-7: 10 of 10 ids, read and dismissed, answer the same whether or not the project exists.
+    const said = new Set<string>();
+    for (const id of [projectId, ...Array.from({ length: 9 }, () => randomUUID())]) {
+      const read = await as(stranger.token).get(`/home-projects/${id}/next-step`).expect(404);
+      const { code, message } = (read.body as { error: { code: string; message: string } }).error;
+      said.add(`${code} ${message}`);
+      await as(stranger.token)
+        .post(`/home-projects/${id}/next-step/dismiss`, { step_id: 'add_brief' })
+        .expect(404);
+    }
+    expect(said.size).toBe(1);
   });
 
   it('counts the room and budget kept from a consultation, for those who may edit only', async () => {
