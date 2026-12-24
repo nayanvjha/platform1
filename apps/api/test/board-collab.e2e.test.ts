@@ -438,6 +438,19 @@ describe('collaborative boards, part 2 (PT-05)', () => {
       .expect(404);
   });
 
+  it('a stranger reads 404 on the link, the privacy words and the member items (QA-08)', async () => {
+    const b = await withMember('editor');
+    const res = await addAsMember(b, { kind: 'note', note_text: 'Warm lamp' }, family).expect(201);
+    const itemId = (res.body as { item: { id: string } }).item.id;
+    await call('post', `/${b}/invite-link`, stranger).expect(404);
+    await call('delete', `/${b}/invite-link`, stranger).expect(404);
+    await call('get', `/${b}/privacy`, stranger).expect(404);
+    await call('put', `/${b}/privacy`, stranger).send({ privacy: 'private' }).expect(404);
+    await call('get', `/${b}/added-by`, stranger).expect(404);
+    await call('delete', `/${b}/member-items/${itemId}`, stranger).expect(404);
+    await call('delete', `/${b}/member-items/${itemId}`, family).expect(204);
+  });
+
   it('public is refused before PT-08; private stops the link', async () => {
     const b = await board('Privacy board');
     await call('put', `/${b}/privacy`).send({ privacy: 'public' }).expect(422);

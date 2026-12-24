@@ -358,6 +358,10 @@ describe('quotation studio', () => {
       .flatMap((t) => t.rooms)
       .flatMap((r) => r.items)
       .find((i) => i.name === 'Loft')!;
+    // QA-08: another professional adds nothing to this quote.
+    await as(rival.token)
+      .post(`${path}/draft/add-library-items`, { items: [{ item_id: loft.id }] })
+      .expect(404);
     const added = QuoteDocument.parse(
       (
         await as(pro.token)
