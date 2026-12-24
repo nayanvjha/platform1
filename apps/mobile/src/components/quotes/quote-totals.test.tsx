@@ -136,4 +136,20 @@ describe('the quote figures (INT-05 AC-4)', () => {
       }
     },
   );
+
+  it('an accepted quote is headed by what was agreed, its fee option included', () => {
+    const sent = fixture(1);
+    const option = sent.fee_options[0]!;
+    const doc = {
+      ...sent,
+      status: 'accepted' as const,
+      chosen_fee_option_id: option.fee_option_id,
+    };
+    wrap(<QuoteDocumentView doc={doc} name="Meera" chosen={null} />);
+    const summary = within(screen.getByTestId('quote-summary'));
+    expect(summary.getByLabelText(row(Q.agreedTotal, option.agreed!))).toBeTruthy();
+    expect(summary.queryByLabelText(row(Q.total, doc.totals.total))).toBeNull();
+    expect(screen.queryByText(Q.optionsAdded)).toBeNull();
+    expect(screen.getByText('Chosen when the quote was accepted')).toBeTruthy();
+  });
 });
