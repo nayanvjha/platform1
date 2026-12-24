@@ -491,4 +491,42 @@ describe('while the shared board stays open', () => {
     expect(screen.queryByText('Our flat')).toBeNull();
     expect(screen.queryByText('Warm lamp')).toBeNull();
   });
+
+  it('Comments: a deleted one goes and a new one shows, older ones already opened stay', async () => {
+    const c = (n: number) => ({
+      id: uuid(400 + n),
+      item_id: null,
+      on_item: false,
+      author_name: 'Asha Iyer',
+      mine: false,
+      can_delete: false,
+      body: `Words ${n}`,
+      created_at: '2026-12-22T10:00:00.000Z',
+    });
+    const page = (data: object[], next_before: string | null) => ({
+      board_id: BOARD,
+      can_comment: true,
+      data,
+      next_before,
+    });
+    let newest = page([c(4), c(3), c(2)], '2026-12-22T10:00:00.000Z');
+    route('commenter', (path) => {
+      if (!path.includes('/comments')) return undefined;
+      return path.includes('before=') ? page([c(1)], null) : newest;
+    });
+    await open();
+    fireEvent.press(screen.getByTestId('member-board-tab-comments'));
+    await pass(0);
+    fireEvent.press(screen.getByLabelText('Show older comments'));
+    await pass(0);
+    expect(screen.getByText('Words 1')).toBeTruthy();
+    newest = page([c(5), c(4), c(2)], '2026-12-22T10:00:00.000Z');
+    await pass(21_000);
+    expect(screen.getByText('Words 5')).toBeTruthy();
+    expect(screen.queryByText('Words 3')).toBeNull();
+    expect(screen.getByText('Words 1')).toBeTruthy();
+    newest = page([], null);
+    await pass(21_000);
+    expect(screen.queryByText(/^Words /)).toBeNull();
+  });
 });

@@ -51,8 +51,9 @@ export const BOARDS = {
   // B-02
   openFailedTitle: "We couldn't open this board",
   openFailedBody: 'Check your connection and try again.',
-  deletedTitle: 'This board was deleted',
-  deletedBody: 'It was deleted on another device.',
+  /** The server gives one answer for deleted and not shared, so the words never claim either. */
+  goneTitle: 'This board is not available',
+  goneBody: 'It was deleted, or it is no longer shared with you.',
   suspendedBoard: 'Your account is suspended, so this board is read-only.',
   backToBoards: 'Back to boards',
   private: 'Private',

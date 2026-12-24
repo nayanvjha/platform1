@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type {
   BoardCard,
   BoardDetail,
@@ -620,7 +620,7 @@ describe('B-02 Board detail', () => {
   it('deleted elsewhere, and a failed load', async () => {
     routes[`GET /boards/${B1}`] = fail(new ApiError('BOARD_NOT_FOUND', 404, 'r'));
     const r = await show(<BoardDetailScreen id={B1} />);
-    expect(screen.getByText('This board was deleted')).toBeTruthy();
+    expect(screen.getByText('This board is not available')).toBeTruthy();
     r.unmount();
     routes[`GET /boards/${B1}`] = fail(new ApiError('UNEXPECTED_RESPONSE', 500, 'r'));
     await show(<BoardDetailScreen id={B1} />);
@@ -991,6 +991,25 @@ describe('B-05 Share a board', () => {
     await show(<BoardDetailScreen id={B1} />);
     expect(await screen.findByText("Ravi Iyer's note")).toBeTruthy();
     expect(screen.queryByText('Your note')).toBeNull();
+    resetFeatures();
+  });
+
+  it("PT-05: at the owner's address, a guest goes to the shared view; only a 404 there means gone", async () => {
+    resetFeatures();
+    routes['GET /app/features'] = () => ({
+      flags: { mvx_board_collab: { state: 'on', missing: [] } },
+    });
+    const none = fail(new ApiError('BOARD_NOT_FOUND', 404, 'r'));
+    routes[`GET /boards/${B1}`] = none;
+    routes[`GET /boards/${B1}/as-member`] = () => detail();
+    const r = await show(<BoardDetailScreen id={B1} />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(`/boards/member/${B1}`));
+    r.unmount();
+    mockReplace.mockReset();
+    routes[`GET /boards/${B1}/as-member`] = none;
+    await show(<BoardDetailScreen id={B1} />);
+    expect(await screen.findByText('This board is not available')).toBeTruthy();
+    expect(mockReplace).not.toHaveBeenCalled();
     resetFeatures();
   });
 
