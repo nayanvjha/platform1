@@ -4,6 +4,7 @@ import type { PlanScene } from '@tatva/contracts';
 import {
   levelDeletion,
   levelHeight,
+  isUnscaled,
   levelLabel,
   levelsByElevation,
   nextPlanId,
@@ -13,6 +14,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from './Modal';
 import styles from './studio.module.css';
+import { useScaleGateOn } from './furniture-flag';
 
 /**
  * DS-015 sub-tasks 12 to 14: the floor switcher above the canvas, with Add floor, Delete floor and
@@ -41,6 +43,7 @@ export function LevelBar({
   const [deleting, setDeleting] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const activeLevel = levels.find((l) => l.id === active) ?? levels[0]!;
+  const scaleGate = useScaleGateOn();
   return (
     <div className={`${styles.levelBar} ${atBottom ? styles.levelBarBottom : ''}`}>
       <span className={styles.seg} role="group" aria-label="Floors">
@@ -55,7 +58,8 @@ export function LevelBar({
             onClick={() => onActive(l.id)}
             title="Page Up and Page Down switch floors"
           >
-            {levelLabel(l)}
+            {/* PS-02: a level with no scale says its name only, no height in metres. */}
+            {scaleGate && isUnscaled(doc, l.id) ? l.name : levelLabel(l)}
           </button>
         ))}
       </span>
