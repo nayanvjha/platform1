@@ -4,6 +4,7 @@ import { IntentStep } from '@/components/onboarding/IntentStep';
 import { SettingUp } from '@/components/onboarding/SettingUp';
 import { OnboardingResume } from '@/components/onboarding/OnboardingResume';
 import RoleScreen from '@/app/onboarding/role';
+import IntentRoute from '@/app/onboarding/homeowner/intent';
 import InterestsRoute from '@/app/onboarding/homeowner/interests';
 import { OnboardingGoalsRow } from '@/components/onboarding/OnboardingGoalsRow';
 import type * as ReactModule from 'react';
@@ -13,6 +14,7 @@ import type * as CacheModule from '@/lib/offline-cache';
 import { NetworkError } from '@/lib/api';
 import { refreshFeatures, resetFeatures } from '@/lib/features';
 import { requestBody } from '@/lib/onboarding-intent';
+import { INTENT_COPY } from '@/components/onboarding-intent-copy';
 
 /** UX-05: the intent step, finishing and resuming. TEST FIXTURES only. */
 type Opts = { method?: string; body?: unknown };
@@ -34,13 +36,18 @@ jest.mock('expo-router', () => {
       canGoBack: () => true,
     },
     useFocusEffect: (cb: () => void | (() => void)) => useEffect(cb, [cb]),
+    useLocalSearchParams: () => ({}),
+    Redirect: ({ href }: { href: string }) => {
+      mockReplace(href);
+      return null;
+    },
   };
 });
 
 const USER = '00000000-0000-4000-8000-000000000001';
 const PROJECT = '00000000-0000-4000-8000-000000000002';
 const mockAuth = {
-  state: { kind: 'signed_in', me: { id: USER } },
+  state: { kind: 'signed_in', me: { id: USER } as { id: string; consent?: { required: boolean } } },
   signIn: jest.fn(),
   setMe: jest.fn(),
 };
@@ -157,6 +164,26 @@ describe('intent step', () => {
 });
 
 const held = { intent: null, city: '', pincode: '', room: null, budget_band: null };
+
+describe('consent comes before intent (AC-6)', () => {
+  afterEach(() => {
+    mockAuth.state.me = { id: USER };
+  });
+  it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
+    'run %i: the intent screen waits for consent',
+    async () => {
+      mockAuth.state.me = { id: USER, consent: { required: true } };
+      const view = show(<IntentRoute />);
+      await act(async () => {});
+      expect(mockReplace).toHaveBeenCalledWith('/onboarding/consent');
+      expect(screen.queryByText(INTENT_COPY.title)).toBeNull();
+      view.unmount();
+      mockAuth.state.me = { id: USER, consent: { required: false } };
+      show(<IntentRoute />);
+      expect(await screen.findByText(INTENT_COPY.title)).toBeTruthy();
+    },
+  );
+});
 
 describe('setting up', () => {
   it('sends once, forgets the answers and leaves Home under the landing screen', async () => {
