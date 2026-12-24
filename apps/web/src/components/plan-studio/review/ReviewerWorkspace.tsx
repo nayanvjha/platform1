@@ -10,6 +10,7 @@ import { REVIEW_COPY } from '@tatva/design';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { ReviewComment, PlanReviewSummary } from '@tatva/contracts';
+import { ExportHashFlag } from '../furniture-flag';
 import { Modal } from '../Modal';
 import styles from '../studio.module.css';
 import { reviewerDetail } from './review-client';
@@ -36,7 +37,14 @@ type Load =
   | { kind: 'refused'; text: string }
   | { kind: 'ready'; detail: PlanReviewDetail };
 
-export function ReviewerWorkspace({ reviewId }: { reviewId: string }) {
+export function ReviewerWorkspace({
+  reviewId,
+  exportHash = false,
+}: {
+  reviewId: string;
+  /** PS-04 (`mvx_plan_export_hash`): the printed report names the plan's geometry hash. */
+  exportHash?: boolean;
+}) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [status, setStatus] = useState('');
@@ -95,7 +103,9 @@ export function ReviewerWorkspace({ reviewId }: { reviewId: string }) {
         </p>
         <p role="status">{status}</p>
       </header>
-      <ValidationReport report={detail.report} scene={detail.scene} reviewNotes={notes} />
+      <ExportHashFlag.Provider value={exportHash}>
+        <ValidationReport report={detail.report} scene={detail.scene} reviewNotes={notes} />
+      </ExportHashFlag.Provider>
       {locked ? null : (
         <section aria-label="Comments on findings" className={styles.reviewComments}>
           <h2 className={styles.h3}>Your comments</h2>

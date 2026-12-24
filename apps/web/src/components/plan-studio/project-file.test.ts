@@ -149,6 +149,18 @@ describe('project file (BF-080)', () => {
     });
   });
 
+  it('PS-04: opens a project or plan file that names its geometry hash, and keeps neither', async () => {
+    await seedProject('p4');
+    const named = { geometry_hash: 'a'.repeat(64), rules_version: 'rules-1' };
+    const project = await buildProjectFile('p4');
+    const plain = parseProjectFile(project);
+    expect(plain.ok).toBe(true);
+    expect(parseProjectFile({ ...project, ...named })).toEqual(plain);
+    const plan = parseProjectFile(project.plan);
+    expect(plan.ok).toBe(true);
+    expect(parseProjectFile({ ...project.plan, ...named })).toEqual(plan);
+  });
+
   it('refuses a file with a mode field, and damaged JSON', async () => {
     await seedProject('p2');
     const file = { ...(await buildProjectFile('p2')), mode: 'simple' };

@@ -4,13 +4,16 @@ import type { PlanFinding, PlanScene, PlanValidationReport } from '@tatva/contra
 import {
   CHECKS_SCREENING_LINE,
   checksView,
+  geometryHashLine,
   isUnscaled,
   planElementNames,
   REVIEW_COPY,
 } from '@tatva/design';
 import { Icon } from '@tatva/icons/web';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChecksList } from '../ChecksList';
+import { exportHashFor } from '../export-hash-line';
+import { useExportHashOn } from '../furniture-flag';
 import styles from '../studio.module.css';
 
 /**
@@ -61,6 +64,21 @@ export function ValidationReport({
   const unscaledRooms = scene.rooms.some(
     (r) => isUnscaled(scene, r.level_id) && !report.light_air.some((l) => l.room_id === r.id),
   );
+  // PS-04: the printed report names the geometry it was checked on. Worked out before the press, as
+  // the browser prints what is already on the page; kept with its plan so it never names another.
+  const hashOn = useExportHashOn();
+  const [found, setFound] = useState<{ scene: PlanScene; hash: string | undefined }>();
+  useEffect(() => {
+    if (!hashOn) return;
+    let current = true;
+    void exportHashFor(scene).then((hash) => {
+      if (current) setFound({ scene, hash });
+    });
+    return () => {
+      current = false;
+    };
+  }, [hashOn, scene]);
+  const hash = hashOn && found?.scene === scene ? found.hash : undefined;
   const names = useMemo(() => planElementNames(scene), [scene]);
   const generated = new Date(report.generated_at).toLocaleString('en-IN', {
     dateStyle: 'long',
@@ -76,6 +94,7 @@ export function ValidationReport({
           Checked on {generated} with the rules {report.rules_version}.
         </p>
         <p className={styles.reportDisclaimer}>{report.disclaimer}</p>
+        {hash ? <p className={styles.reportHash}>{geometryHashLine(hash)}</p> : null}
         <button
           type="button"
           className={`${styles.btn} ${styles.reportPrint}`}
