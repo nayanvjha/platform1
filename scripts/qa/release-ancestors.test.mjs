@@ -51,3 +51,19 @@ test('finds GitHub and batch merges, preferring the one inside the candidate', (
     ],
   );
 });
+
+test('work that went in through a batch counts by its last commit, and only when that is inside', () => {
+  const rows = [{ id: 'HZ-02', prs: [312, 319] }];
+  const with319 = (head) =>
+    judge(rows, {
+      merges: new Map([[312, 'outside']]),
+      heads: new Map([
+        [312, 'in1'],
+        [319, head],
+      ]),
+      inside: (commit) => commit.startsWith('in'),
+      named: () => 0,
+    })[0];
+  assert.equal(with319('in2').state, 'all inside');
+  assert.deepEqual(with319('left-behind').missing, [319]);
+});

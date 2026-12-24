@@ -2,7 +2,9 @@
 // QA-09 AC-6 (FR-5): is each MVP prompt's merged work inside the candidate commit? For every prompt
 // row of the master tracker this looks up the merge commit of each pull request the row names, and
 // asks git whether it is an ancestor of the candidate. It reads only; it chooses no candidate.
-// usage: node scripts/qa/release-ancestors.mjs <17-MASTER-PROMPT-TRACKER.md> <candidate commit>
+// A pull request whose work went in through a batch has no merge commit of its own, so its last commit
+// counts too when the heads are given: gh pr list --state all --limit 500 --json number,headRefOid
+// usage: node scripts/qa/release-ancestors.mjs <17-MASTER-PROMPT-TRACKER.md> <candidate commit> [heads.json]
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -40,9 +42,11 @@ export function mergeCommits(logText, inside) {
  * `merges` maps a pull request number to its merge commit (every branch); `inside` says whether a
  * commit is an ancestor of the candidate; `named` counts the candidate's commits that name a prompt.
  */
-export function judge(rows, { merges, inside, named }) {
+export function judge(rows, { merges, heads = new Map(), inside, named }) {
   return rows.map(({ id, prs }) => {
-    const missing = prs.filter((n) => !merges.has(n) || !inside(merges.get(n)));
+    const missing = prs.filter(
+      (n) => ![merges.get(n), heads.get(n)].some((c) => c !== undefined && inside(c)),
+    );
     const state =
       prs.length === 0
         ? 'no pull request recorded'
@@ -54,7 +58,7 @@ export function judge(rows, { merges, inside, named }) {
 }
 
 export function main(argv, { log = console.log, cwd = process.cwd() } = {}) {
-  const [trackerFile, candidate] = argv;
+  const [trackerFile, candidate, headsFile] = argv;
   if (!trackerFile || !candidate) throw new Error('usage: <tracker.md> <candidate commit>');
   const git = (...args) =>
     execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -66,6 +70,11 @@ export function main(argv, { log = console.log, cwd = process.cwd() } = {}) {
   const messages = git('log', sha, '--format=%s %b%x00').split('\0');
   const rows = judge(prompts(readFileSync(trackerFile, 'utf8')), {
     merges,
+    heads: new Map(
+      headsFile
+        ? JSON.parse(readFileSync(headsFile, 'utf8')).map((p) => [p.number, p.headRefOid])
+        : [],
+    ),
     inside: (commit) => ancestors.has(commit),
     named: (id) => messages.filter((t) => new RegExp(`\\b${id}\\b`).test(t)).length,
   });
