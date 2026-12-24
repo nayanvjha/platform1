@@ -7,6 +7,7 @@ import {
   InspectionReport,
   type GeometryJobInput,
   type PartExportKind,
+  PlanSceneAny,
 } from '@tatva/contracts';
 import {
   checkGlb,
@@ -19,10 +20,12 @@ import {
   MAX_GLB_BYTES,
   specHash,
   stepDraftFromGlb,
+  upgradePlan,
 } from '@tatva/design';
 import { GeomExportData, type Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import { storedSpec } from '../geometry/geom-eval';
+import { exportGeometryHash } from './geometry-hash';
 import { planReachableBy } from '../jobs/plan-reach';
 
 /**
@@ -66,6 +69,8 @@ export interface PieceExportInput {
   object_id: string;
   version: number;
   spec_hash: string;
+  /** PS-04: the plan version's geometry hash, only while `mvx_plan_export_hash` is on. */
+  geometryHash?: string;
   /** The export's own time, written in the STEP header (no clock is read). */
   at: Date;
 }
@@ -80,7 +85,14 @@ export function pieceExportFile(i: PieceExportInput): { bytes: Uint8Array; mime:
     throw new ExportRefused('the GLB nodes are not the parts');
   const mime = PART_EXPORT_FILES[i.format].mime;
   if (i.format === 'part_glb')
-    return { bytes: labelPartGlb(i.glb, { object_id: i.object_id, spec_hash: i.spec_hash }), mime };
+    return {
+      bytes: labelPartGlb(i.glb, {
+        object_id: i.object_id,
+        spec_hash: i.spec_hash,
+        ...(i.geometryHash ? { geometry_hash: i.geometryHash } : {}),
+      }),
+      mime,
+    };
   // D-AHS-02 ("STEP is not offered"): the writer below is built but off until the founder decides.
   if (!MANIFOLD_CAPABILITIES.step) throw new ExportRefused('STEP is not offered (D-AHS-02)');
   const bytes = stepDraftFromGlb(i.glb, {
@@ -91,6 +103,12 @@ export function pieceExportFile(i: PieceExportInput): { bytes: Uint8Array; mime:
     maxBytes: DEFAULT_EXECUTOR_LIMITS.file_mb * 1024 * 1024,
   });
   return { bytes, mime };
+}
+
+/** A scene that does not parse gives no hash: the piece is read from it separately. */
+async function planHash(sql: Sql, stored: unknown): Promise<{ geometryHash?: string }> {
+  const parsed = PlanSceneAny.safeParse(stored);
+  return parsed.success ? exportGeometryHash(sql, upgradePlan(parsed.data)) : {};
 }
 
 export interface GeomExportDeps {
@@ -125,8 +143,8 @@ export async function runGeomExport(
   if (!row) return 'skipped';
   try {
     const me = row.requested_by_user_id;
-    const [plan] = await sql<{ ok: number }[]>`
-      SELECT 1 AS ok
+    const [plan] = await sql<{ scene: unknown }[]>`
+      SELECT v.scene
         FROM home_plans p
         JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = ${d.plan_version}
         LEFT JOIN home_projects hp ON hp.id = p.project_id AND hp.deleted_at IS NULL
@@ -165,6 +183,7 @@ export async function runGeomExport(
       object_id: d.object_id,
       version: d.plan_version,
       spec_hash: hash,
+      ...(await planHash(sql, plan.scene)),
       at: new Date(row.created_at),
     });
     await sql`UPDATE plan_exports SET stage = 'writing_file', updated_at = now()

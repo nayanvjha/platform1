@@ -38,8 +38,13 @@ function wrap(text: string, font: PDFFont, size: number, maxWidth: number): stri
   return lines;
 }
 
-export async function renderSpatialSnapshotPdf(report: SpatialSnapshotReport): Promise<Uint8Array> {
+export async function renderSpatialSnapshotPdf(
+  report: SpatialSnapshotReport,
+  /** PS-04: written in the file's properties; no page changes. */
+  meta: { subject?: string } = {},
+): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
+  if (meta.subject) pdf.setSubject(meta.subject);
   const page = pdf.addPage([A4.w, A4.h]);
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);

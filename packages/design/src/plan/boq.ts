@@ -46,6 +46,7 @@ import {
   resolveSurfaceFinish,
   type RoomSurface,
 } from './surfaces';
+import { geometryHashLine } from './canonical-geometry';
 
 /**
  * DS-056: a room-wise bill of quantities (BOQ) from a plan. Quantities only: no price, rate,
@@ -993,7 +994,11 @@ export function boqCsv(boq: PlanBoq): string {
  * got, and the caution when a length was estimated or read from an image), formula. No price, rate or
  * amount (D-EC-0601). A floor with no rooms says "No rooms".
  */
-export function boqXlsx(boq: PlanBoq): Uint8Array<ArrayBuffer> {
+export function boqXlsx(
+  boq: PlanBoq,
+  /** PS-04: kept in the workbook's properties, not on a sheet. */
+  options: { geometry_hash?: string } = {},
+): Uint8Array<ArrayBuffer> {
   const head = ['Item code', 'Description', 'Unit', 'Quantity', 'Room', 'Source', 'Formula'];
   const source = (l: BoqLine) => {
     const s = l.depends_on_state ? STATE_TEXT[l.depends_on_state] : 'Count';
@@ -1054,12 +1059,15 @@ export function boqXlsx(boq: PlanBoq): Uint8Array<ArrayBuffer> {
       : []),
   ];
   const widths = [28, 46, 10, 12, 22, 40, 60];
-  return writeXlsx([
-    { name: 'Summary', rows: summary, widths: [60, 12, 20] },
-    ...[...floors.entries()].map(([name, rows]) => ({
-      name,
-      rows: [[PLAN_PRECISION_SENTENCE], head, ...(rows.length ? rows : [['', 'No rooms']])],
-      widths,
-    })),
-  ]);
+  return writeXlsx(
+    [
+      { name: 'Summary', rows: summary, widths: [60, 12, 20] },
+      ...[...floors.entries()].map(([name, rows]) => ({
+        name,
+        rows: [[PLAN_PRECISION_SENTENCE], head, ...(rows.length ? rows : [['', 'No rooms']])],
+        widths,
+      })),
+    ],
+    options.geometry_hash ? { description: geometryHashLine(options.geometry_hash) } : {},
+  );
 }

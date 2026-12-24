@@ -1,6 +1,6 @@
 'use client';
 
-import { useScaleGateOn } from './furniture-flag';
+import { useExportHashOn, useScaleGateOn } from './furniture-flag';
 import type { PanelFamily, PlanPanelDesign, PlanScene } from '@tatva/contracts';
 import {
   PANEL_FAMILY_LABEL,
@@ -16,6 +16,7 @@ import { useMemo, useState } from 'react';
 import { FindingCard } from './FindingCard';
 import { card, download } from './KitchenConfigurator';
 import styles from './studio.module.css';
+import { csvWithHash, withExportHash } from './export-hash-line';
 
 /**
  * Scenario 2 W3.05: wall panels on the wall shown in the Elevations tab. The professional picks a
@@ -64,6 +65,7 @@ export function PanelTool({
   const levelId = room?.level_id ?? plan.levels[0]!.id;
   const hidden = useScaleGateOn() && isUnscaled(plan, levelId);
   const an = useMemo(() => analysePlan(plan, levelId), [plan, levelId]);
+  const hashOn = useExportHashOn();
   const wall = an.walls.get(wallId);
   const roomGeom = an.rooms.find((g) => g.room.id === roomId);
   const th = wall?.wall.thickness_mm ?? 0;
@@ -170,7 +172,11 @@ export function PanelTool({
               <button
                 type="button"
                 className={styles.btn}
-                onClick={() => download(`panel-${d.id}.dxf`, panelDxf(v))}
+                onClick={() =>
+                  withExportHash(hashOn, plan, (hash) =>
+                    download(`panel-${d.id}.dxf`, panelDxf(v, hash)),
+                  )
+                }
               >
                 {PANEL_COPY.dxf}
               </button>
@@ -178,25 +184,30 @@ export function PanelTool({
                 type="button"
                 className={styles.btn}
                 onClick={() =>
-                  download(
-                    `panel-${d.id}-schedule.csv`,
-                    [
-                      'family,width_mm,height_mm,depth_mm,count,area_m2,finish,fixing',
-                      ...view.schedule
-                        .filter((r) => r.design_id === d.id)
-                        .map((r) =>
-                          [
-                            r.family,
-                            r.width_mm,
-                            r.height_mm,
-                            r.depth_mm,
-                            r.count,
-                            r.area_m2,
-                            `"${(r.finish ?? '').replaceAll('"', '""')}"`,
-                            `"${r.fixing}"`,
-                          ].join(','),
-                        ),
-                    ].join('\r\n') + '\r\n',
+                  withExportHash(hashOn, plan, (hash) =>
+                    download(
+                      `panel-${d.id}-schedule.csv`,
+                      csvWithHash(
+                        [
+                          'family,width_mm,height_mm,depth_mm,count,area_m2,finish,fixing',
+                          ...view.schedule
+                            .filter((r) => r.design_id === d.id)
+                            .map((r) =>
+                              [
+                                r.family,
+                                r.width_mm,
+                                r.height_mm,
+                                r.depth_mm,
+                                r.count,
+                                r.area_m2,
+                                `"${(r.finish ?? '').replaceAll('"', '""')}"`,
+                                `"${r.fixing}"`,
+                              ].join(','),
+                            ),
+                        ].join('\r\n') + '\r\n',
+                        hash,
+                      ),
+                    ),
                   )
                 }
               >

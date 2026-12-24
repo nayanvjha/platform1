@@ -33,6 +33,7 @@ import {
 } from '../src/exports/plan-sheets-pdf';
 import { loadFonts } from '../src/jobs/board-export';
 import { planVersionLevel } from '../src/exports/output-level';
+import { runCabinetSchedule } from '../src/jobs/cabinet-schedule';
 import { runPlanSheets, runPlanSheetsSweep } from '../src/jobs/plan-sheets';
 import { analysePlan } from '@tatva/design';
 
@@ -653,6 +654,26 @@ describe('PS-04: the sheet PDF names the geometry it shows (mvx_plan_export_hash
       const id = await exportFor(planId);
       expect(await runPlanSheets({ sql: temp.sql, storage }, id)).toBe('ready');
       const bytes = await storage.read(`exports/plans/${id}.pdf`, 20_000_000);
+      return (await PDFDocument.load(bytes)).getSubject();
+    };
+    await hashSwitch(false);
+    expect(await subjectOf()).toBeUndefined();
+    await hashSwitch(true);
+    const hash = await sceneGeometryHash(upgradePlan(twoLevels()));
+    expect(await subjectOf()).toBe(geometryHashLine(hash));
+    await hashSwitch(false);
+  });
+});
+
+describe('PS-04: the cabinet schedule PDF names the geometry it shows', () => {
+  it('writes the hash in the file properties only while the switch is on', async () => {
+    const planId = await savedPlan(twoLevels());
+    const subjectOf = async () => {
+      const [e] = await temp.sql<{ id: string }[]>`
+        INSERT INTO plan_exports (plan_id, version, kind, requested_by_user_id, options)
+        VALUES (${planId}, 1, 'cabinet_schedule', ${owner}, '{}'::jsonb) RETURNING id`;
+      expect(await runCabinetSchedule({ sql: temp.sql, storage }, e!.id)).toBe('ready');
+      const bytes = await storage.read(`exports/plans/${e!.id}.pdf`, 20_000_000);
       return (await PDFDocument.load(bytes)).getSubject();
     };
     await hashSwitch(false);

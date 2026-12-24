@@ -6,6 +6,7 @@ import {
   renderCabinetSchedulePdf,
   type CabinetSchedulePdfResult,
 } from '../exports/cabinet-schedule-pdf';
+import { exportGeometryHash } from '../exports/geometry-hash';
 import { planHint, planVersionLevel } from '../exports/output-level';
 import { loadFonts, pdfDate } from './board-export';
 import { planReachableBy } from './plan-reach';
@@ -75,6 +76,7 @@ export async function runCabinetSchedule(
         levelLabel: outputLevelLabel(level),
         levelHint: planHint(level, scene),
         level: level.output_level,
+        ...(await exportGeometryHash(sql, scene)),
       },
       loadFonts(),
     );

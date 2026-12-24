@@ -179,7 +179,7 @@ describe('SpatialRecommendationsPanel (SI-005)', () => {
 
 describe('SpatialReportView (SI-006)', () => {
   it('shows the overall, the limitations note, and a Download PDF button', () => {
-    const el = render(<SpatialReportView report={report} />);
+    const el = render(<SpatialReportView report={report} scene={createBlankPlan('Home')} />);
     expect(el.querySelector('[data-testid="si-report-overall"]')?.textContent).toBe('4.2');
     expect(el.textContent).toContain('not a professional assessment');
     expect(

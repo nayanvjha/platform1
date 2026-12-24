@@ -873,6 +873,7 @@ export function SimpleWorkspace({
         {estimate ? (
           <EstimateView
             view={estimate}
+            plan={doc}
             bands={bands}
             title={doc.name}
             phone={phone}

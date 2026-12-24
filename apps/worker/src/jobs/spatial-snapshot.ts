@@ -1,8 +1,14 @@
 import { PlanSceneAny, SPATIAL_DEFAULT_WEIGHTS, SpatialWeightsSetting } from '@tatva/contracts';
-import { assembleSnapshotReport, assembleSpatialIndex, upgradePlan } from '@tatva/design';
+import {
+  assembleSnapshotReport,
+  assembleSpatialIndex,
+  geometryHashLine,
+  upgradePlan,
+} from '@tatva/design';
 import { renderSpatialSnapshotPdf } from '@tatva/pdf';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
+import { exportGeometryHash } from '../exports/geometry-hash';
 
 /**
  * SI-006 server path: one plan's Spatial Snapshot as a one-page PDF, modelled on J-39
@@ -83,7 +89,11 @@ export async function runSpatialSnapshot(
       planTitle: plan.title.trim() || 'Your plan',
       generatedAt: (deps.now ?? (() => new Date()))().toISOString(),
     });
-    const bytes = await renderSpatialSnapshotPdf(report);
+    const { geometryHash } = await exportGeometryHash(sql, scene);
+    const bytes = await renderSpatialSnapshotPdf(
+      report,
+      geometryHash ? { subject: geometryHashLine(geometryHash) } : {},
+    );
 
     await sql`UPDATE plan_exports SET stage = 'writing_file', progress_done = 1, updated_at = now()
                WHERE id = ${row.id} AND status = 'preparing'`;

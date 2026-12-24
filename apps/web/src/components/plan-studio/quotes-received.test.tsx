@@ -185,6 +185,7 @@ describe('QuotesReceived (EC-016)', () => {
     const v = mount(
       <EstimateView
         view={view}
+        plan={res.variants[0]!.scene}
         bands={bands}
         title="Our home"
         onBudget={() => undefined}
@@ -207,7 +208,14 @@ describe('QuotesReceived (EC-016)', () => {
     const res = generatePlans(DEFAULT_BRIEF);
     if (!res.ok) throw new Error('generator refused');
     const view = estimateView(res.variants[0]!.scene, null, { units: 'metric' });
-    const v = mount(<EstimateView view={view} title="Our home" onBudget={() => undefined} />);
+    const v = mount(
+      <EstimateView
+        view={view}
+        plan={res.variants[0]!.scene}
+        title="Our home"
+        onBudget={() => undefined}
+      />,
+    );
     expect(v.querySelector('[data-testid="quotes-received"]')).toBeNull();
   });
 });

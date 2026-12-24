@@ -66,6 +66,7 @@ function render(rates: RatesInput, phone = false) {
     root!.render(
       <EstimateView
         view={view}
+        plan={res.variants[0]!.scene}
         bands={viewBands(view, rates)}
         title="Our home"
         phone={phone}

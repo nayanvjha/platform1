@@ -12,7 +12,9 @@ import {
   COMPILER_VERSION,
   createBlankPlan,
   parseGlb,
+  sceneGeometryHash,
   specHash,
+  upgradePlan,
 } from '@tatva/design';
 import { Storage } from '@tatva/storage';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -175,6 +177,29 @@ async function stored(id: string) {
 }
 
 describe('geom-export (AHS-P03.5)', () => {
+  it('PS-04: the piece names the plan geometry only while mvx_plan_export_hash is on', async () => {
+    const s = scene(755);
+    const planId = await planWith(s);
+    await build(planId, s);
+    const extrasOf = async (on: boolean) => {
+      await temp.sql`INSERT INTO settings (key, value, description)
+                     VALUES ('features.mvx_plan_export_hash', ${JSON.stringify({ enabled: on })}::jsonb, 'test')
+                     ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+      const id = await exportRow(planId, 'part_glb');
+      expect(await runGeomExport({ sql: temp.sql, storage }, data(id, planId, 'part_glb'))).toBe(
+        'ready',
+      );
+      const r = await stored(id);
+      const bytes = new Uint8Array(await storage.read(r.storage_key!, 64 * 1024 * 1024));
+      checkGlb(bytes);
+      return (parseGlb(bytes) as unknown as { json: { asset: { extras: Record<string, string> } } })
+        .json.asset.extras;
+    };
+    expect(await extrasOf(false)).not.toHaveProperty('geometry_hash');
+    expect((await extrasOf(true)).geometry_hash).toBe(await sceneGeometryHash(upgradePlan(s)));
+    await extrasOf(false);
+  });
+
   it('part_glb: the cached preview, labelled, as a private plan_export file', async () => {
     const s = scene(745);
     const planId = await planWith(s);
