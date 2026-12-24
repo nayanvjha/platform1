@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import {
   quoteUnstagedLine,
   QUOTE_WORDS as Q,
@@ -162,16 +163,24 @@ export function FeeOptions({
   doc,
   chosen,
   onChoose,
+  at,
 }: {
   doc: QuoteDocument;
   chosen: string | null;
   /** Absent: the options are only read. */
   onChoose?: (id: string) => void;
+  /** For bringing the options into sight. */
+  at?: Ref<View>;
 }) {
   if (doc.fee_options.length === 0) return null;
   const settled = doc.chosen_fee_option_id ?? null;
   return (
-    <View style={styles.section} accessibilityRole={onChoose ? 'radiogroup' : undefined}>
+    <View
+      ref={at}
+      collapsable={false}
+      style={styles.section}
+      accessibilityRole={onChoose ? 'radiogroup' : undefined}
+    >
       <Text variant="title3" accessibilityRole="header">
         {Q.options}
       </Text>
@@ -295,11 +304,13 @@ export function QuoteDocumentView({
   name,
   chosen,
   onChoose,
+  optionsAt,
 }: {
   doc: QuoteDocument;
   name: string;
   chosen: string | null;
   onChoose?: (id: string) => void;
+  optionsAt?: Ref<View>;
 }) {
   const option = doc.chosen_fee_option_id ?? chosen;
   const agreed = agreedPreview(doc, chosen);
@@ -308,7 +319,7 @@ export function QuoteDocumentView({
       <QuoteSummary doc={doc} name={name} />
       <Rooms doc={doc} />
       <Totals doc={doc} />
-      <FeeOptions doc={doc} chosen={chosen} onChoose={onChoose} />
+      <FeeOptions doc={doc} chosen={chosen} onChoose={onChoose} at={optionsAt} />
       {onChoose && agreed ? (
         <View style={styles.section} accessibilityLiveRegion="polite">
           <Text variant="label">{Q.toAgree(agreed.amount.display)}</Text>

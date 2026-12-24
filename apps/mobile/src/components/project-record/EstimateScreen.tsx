@@ -7,7 +7,7 @@ import {
   type QuoteDocument,
 } from '@tatva/contracts';
 import { router, type Href } from 'expo-router';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBar } from '@/components/AppBar';
@@ -29,6 +29,7 @@ import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { useIsOffline } from '@/lib/connection';
 import { featureOn, useFeatures } from '@/lib/features';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
 import {
   firstOf,
   projectRecordApi,
@@ -103,6 +104,18 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
   const [docFailed, setDocFailed] = useState(false);
   const [option, setOption] = useState<string | null>(null);
   const [tab, setTab] = useState<'quote' | 'shopping'>('quote');
+  // The options sit below the items, so the button that waits for one leads to them.
+  const [seek, setSeek] = useState(0);
+  const page = useRef<ScrollView>(null);
+  const inner = useRef<View>(null);
+  const optionsAt = useRef<View>(null);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (seek === 0 || !inner.current) return;
+    optionsAt.current?.measureLayout(inner.current, (_x, y) =>
+      page.current?.scrollTo({ y: Math.max(0, y - space[16]), animated: !reduced }),
+    );
+  }, [seek, reduced]);
   const [reason, setReason] = useState('');
   const homeId = useJobProject(
     id,
@@ -227,13 +240,14 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
   const chosen = options.find((o) => o.fee_option_id === option) ?? null;
   // The words for a quote that cannot be accepted yet, shown beside the closed button.
   // A quote that could not be read may hold fee options, so it is not accepted unseen.
+  const needsOption = !expired && options.length > 0 && !chosen;
   const hold = expired
     ? QUOTE_WORDS.expiredAsk(first)
     : studio && !quote
       ? docFailed
         ? QUOTE_WORDS.loadFailed
         : 'Loading the quote'
-      : options.length > 0 && !chosen
+      : needsOption
         ? QUOTE_WORDS.chooseOption
         : null;
 
@@ -465,119 +479,122 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
           canAct ? [{ icon: 'more', label: HOME_SCREEN.more, onPress: () => setMenu(true) }] : []
         }
       />
-      <ScrollView contentContainerStyle={styles.scroll} testID="estimate-scroll">
-        <ProjectHead
-          title={p.title}
-          seat={p.my_side}
-          name={name}
-          first={first}
-          pill={accepted ? 'active' : versionPill(p, e.status)}
-          meta={meta}
-        />
-        {top ? <View style={styles.block}>{top}</View> : null}
-        {planStale?.stale ? (
-          <View style={styles.block} testID="plan-stale">
-            <Text variant="label">{copy.ESTIMATE.planChangedTitle}</Text>
-            <Text variant="body">
-              {homeowner ? ESTIMATE.planChangedBody(first) : ESTIMATE.planChangedPro}
-            </Text>
-            {[...planStale.changed, ...planStale.removed].map((c) => (
-              <Text key={c.boq_line_id} variant="caption" tone="secondary">
-                {ESTIMATE.planLineChange(c.label, c.old_quantity, c.new_quantity, c.unit)}
+      <ScrollView ref={page} testID="estimate-scroll">
+        <View ref={inner} collapsable={false} style={styles.scroll}>
+          <ProjectHead
+            title={p.title}
+            seat={p.my_side}
+            name={name}
+            first={first}
+            pill={accepted ? 'active' : versionPill(p, e.status)}
+            meta={meta}
+          />
+          {top ? <View style={styles.block}>{top}</View> : null}
+          {planStale?.stale ? (
+            <View style={styles.block} testID="plan-stale">
+              <Text variant="label">{copy.ESTIMATE.planChangedTitle}</Text>
+              <Text variant="body">
+                {homeowner ? ESTIMATE.planChangedBody(first) : ESTIMATE.planChangedPro}
               </Text>
-            ))}
-            {planStale.spec_changed.map((c) => (
-              <Text key={`spec-${c.boq_line_id}`} variant="caption" tone="secondary">
-                {ESTIMATE.planCodeChange(c.label, c.old_code, c.new_code)}
-              </Text>
-            ))}
-          </View>
-        ) : null}
-        {quote ? (
-          <>
-            <Tabs
-              tabs={[
-                { key: 'quote', label: QUOTE_WORDS.tabs.quote },
-                { key: 'shopping', label: QUOTE_WORDS.tabs.shopping },
-              ]}
-              value={tab}
-              onChange={setTab}
-              label={QUOTE_WORDS.tabsLabel}
-              testID="quote-tabs"
-            />
-            {tab === 'shopping' ? (
-              <ShoppingList doc={quote} />
-            ) : (
-              <QuoteDocumentView
-                doc={quote}
-                name={homeowner ? first : ESTIMATE.byYou}
-                chosen={option}
-                onChoose={canAct && !expired ? setOption : undefined}
+              {[...planStale.changed, ...planStale.removed].map((c) => (
+                <Text key={c.boq_line_id} variant="caption" tone="secondary">
+                  {ESTIMATE.planLineChange(c.label, c.old_quantity, c.new_quantity, c.unit)}
+                </Text>
+              ))}
+              {planStale.spec_changed.map((c) => (
+                <Text key={`spec-${c.boq_line_id}`} variant="caption" tone="secondary">
+                  {ESTIMATE.planCodeChange(c.label, c.old_code, c.new_code)}
+                </Text>
+              ))}
+            </View>
+          ) : null}
+          {quote ? (
+            <>
+              <Tabs
+                tabs={[
+                  { key: 'quote', label: QUOTE_WORDS.tabs.quote },
+                  { key: 'shopping', label: QUOTE_WORDS.tabs.shopping },
+                ]}
+                value={tab}
+                onChange={setTab}
+                label={QUOTE_WORDS.tabsLabel}
+                testID="quote-tabs"
               />
-            )}
-            {quote.status === 'draft' ? null : (
-              <View style={styles.block}>
-                <QuoteShareActions
-                  jobId={id}
-                  version={quote.version}
-                  quoteNumber={quote.quote_number}
-                  business={quote.business?.business_name ?? ''}
-                  validUntil={quote.valid_until}
-                  homeowner={homeowner}
+              {tab === 'shopping' ? (
+                <ShoppingList doc={quote} />
+              ) : (
+                <QuoteDocumentView
+                  doc={quote}
+                  name={homeowner ? first : ESTIMATE.byYou}
+                  chosen={option}
+                  onChoose={canAct && !expired ? setOption : undefined}
+                  optionsAt={optionsAt}
                 />
-              </View>
-            )}
-            {revisable ? (
-              <View style={styles.block}>
-                <Button
-                  label={QUOTE_BUILDER_WORDS.revise}
-                  variant="secondary"
-                  onPress={() => router.push(jobHref(id, ['edit']))}
-                />
-              </View>
-            ) : null}
-            {homeowner && homeId ? (
-              <View style={styles.block}>
-                <Button
-                  label={QUOTE_WORDS.compareOpen}
-                  variant="secondary"
-                  onPress={() => router.push(quotesHref(homeId, id))}
-                  testID="quote-compare-open"
-                />
-              </View>
-            ) : null}
-          </>
-        ) : (
-          <>
-            <RoomGroups lines={e.lines} />
-            <TotalsBand totals={totalsOf(e)} gst={e} by={homeowner ? first : ESTIMATE.byYou} />
-            <TermsBox terms={e.payment_terms} by={homeowner ? name : undefined} />
-            <MilestoneTerms milestones={e.milestones} />
-          </>
-        )}
-        {e.status === 'accepted' && e.decided_at ? (
-          // 075: the seal sits at the foot of the document it approves, then the record of the
-          // approval, then the fixed no-money line. The approver is named for both sides, because
-          // this block is read long afterwards as a record, not as a status for the person here.
-          <>
-            <EstimateStamp
-              by={stampBy}
-              day={recordDay(e.decided_at)}
-              scope={scopeLabel}
-              a11y={
-                approverName
-                  ? ESTIMATE.stampA11y(approverName, recordDay(e.decided_at), scopeLabel)
-                  : undefined
-              }
-            />
-            <ApprovalRecord
-              subject={copy.ESTIMATE.recordSubject(e.version, scopeLabel)}
-              by={ESTIMATE.recordBy(recordWho, recordDay(e.decided_at))}
-              state={ESTIMATE.recordAccepted}
-            />
-            <FixedLine professional={first} />
-          </>
-        ) : null}
+              )}
+              {quote.status === 'draft' ? null : (
+                <View style={styles.block}>
+                  <QuoteShareActions
+                    jobId={id}
+                    version={quote.version}
+                    quoteNumber={quote.quote_number}
+                    business={quote.business?.business_name ?? ''}
+                    validUntil={quote.valid_until}
+                    homeowner={homeowner}
+                  />
+                </View>
+              )}
+              {revisable ? (
+                <View style={styles.block}>
+                  <Button
+                    label={QUOTE_BUILDER_WORDS.revise}
+                    variant="secondary"
+                    onPress={() => router.push(jobHref(id, ['edit']))}
+                  />
+                </View>
+              ) : null}
+              {homeowner && homeId ? (
+                <View style={styles.block}>
+                  <Button
+                    label={QUOTE_WORDS.compareOpen}
+                    variant="secondary"
+                    onPress={() => router.push(quotesHref(homeId, id))}
+                    testID="quote-compare-open"
+                  />
+                </View>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <RoomGroups lines={e.lines} />
+              <TotalsBand totals={totalsOf(e)} gst={e} by={homeowner ? first : ESTIMATE.byYou} />
+              <TermsBox terms={e.payment_terms} by={homeowner ? name : undefined} />
+              <MilestoneTerms milestones={e.milestones} />
+            </>
+          )}
+          {e.status === 'accepted' && e.decided_at ? (
+            // 075: the seal sits at the foot of the document it approves, then the record of the
+            // approval, then the fixed no-money line. The approver is named for both sides, because
+            // this block is read long afterwards as a record, not as a status for the person here.
+            <>
+              <EstimateStamp
+                by={stampBy}
+                day={recordDay(e.decided_at)}
+                scope={scopeLabel}
+                a11y={
+                  approverName
+                    ? ESTIMATE.stampA11y(approverName, recordDay(e.decided_at), scopeLabel)
+                    : undefined
+                }
+              />
+              <ApprovalRecord
+                subject={copy.ESTIMATE.recordSubject(e.version, scopeLabel)}
+                by={ESTIMATE.recordBy(recordWho, recordDay(e.decided_at))}
+                state={ESTIMATE.recordAccepted}
+              />
+              <FixedLine professional={first} />
+            </>
+          ) : null}
+        </View>
       </ScrollView>
       {showBar ? (
         <View style={styles.footer} testID="accept-bar">
@@ -591,14 +608,25 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
               {hold}
             </Text>
           ) : null}
-          <Button
-            label={quote ? QUOTE_WORDS.accept : ESTIMATE.accept}
-            disabled={!canAct || offline || hold !== null}
-            onPress={() => {
-              setError(null);
-              setSheet('accept');
-            }}
-          />
+          {needsOption && canAct ? (
+            <Button
+              label="See the fee options"
+              onPress={() => {
+                setTab('quote');
+                setSeek((n) => n + 1);
+              }}
+              testID="see-options"
+            />
+          ) : (
+            <Button
+              label={quote ? QUOTE_WORDS.accept : ESTIMATE.accept}
+              disabled={!canAct || offline || hold !== null}
+              onPress={() => {
+                setError(null);
+                setSheet('accept');
+              }}
+            />
+          )}
           <Button
             label={ESTIMATE.askChanges}
             variant="secondary"
