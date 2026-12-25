@@ -28,6 +28,9 @@ type AuthState =
 /** How long to wait before asking about a kept session again, then every last one. */
 const RESTORE_RETRY_MS = [1_000, 3_000, 15_000] as const;
 
+/** How long the wordmark waits for the server before the account kept on this phone opens. */
+export const RESTORE_SLOW_MS = 300;
+
 interface AuthValue {
   state: AuthState;
   /** Store a new session token from OTP verify and adopt the returned account. */
@@ -55,11 +58,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const settle = (next: AuthState) => {
       if (!restoring.current) return;
       restoring.current = false;
+      clearTimeout(slow);
       setState(next);
     };
+    /** Opens as the account last seen on this phone; the question to the server still stands. */
+    const openKept = async () => {
+      const kept = await readLaunch('me', Me);
+      if (!kept || refused || !restoring.current) return false;
+      setCacheScope(kept.id);
+      setState((was) => (was.kind === 'signed_in' ? was : { kind: 'signed_in', me: kept }));
+      return true;
+    };
+    let slow: ReturnType<typeof setTimeout> | undefined;
+    // From the moment the session is refused, a kept copy still being read must not open.
+    let refused = false;
     const restore = async (attempt: number) => {
       const token = await sessionStore.get();
       if (!token) return settle({ kind: 'signed_out' });
+      if (!restoring.current) return;
+      // QA-06: on a slow connection this answer alone took over a second, all of it on the wordmark.
+      slow ??= setTimeout(() => void openKept(), RESTORE_SLOW_MS);
       try {
         const me = await api.request('/me', { schema: Me });
         if (!restoring.current) return;
@@ -73,6 +91,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           err instanceof ApiError &&
           (err.code === 'SESSION_EXPIRED' || err.code === 'UNAUTHENTICATED')
         ) {
+          refused = true;
+          clearTimeout(slow);
           await sessionStore.clear();
           // R-06: a refused session ends it just as sign-out does, and this path does NOT run
           // forget(), so the copies have to be dropped here too.
@@ -88,12 +108,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const last = RESTORE_RETRY_MS.length - 1;
         // No connection at all: open as the account last seen here, so what was kept can be read.
         // The session is still asked about below, and a refusal then signs out and wipes as usual.
-        const kept = err instanceof NetworkError ? await readLaunch('me', Me) : null;
+        const opened = err instanceof NetworkError && (await openKept());
         if (!restoring.current) return;
-        if (kept) {
-          setCacheScope(kept.id);
-          setState((was) => (was.kind === 'signed_in' ? was : { kind: 'signed_in', me: kept }));
-        } else if (attempt >= last) setState({ kind: 'signed_out', unreached: true });
+        if (!opened && attempt >= last) {
+          // Already open from the kept copy: a server in trouble must not throw the person out.
+          setState((was) =>
+            was.kind === 'signed_in' ? was : { kind: 'signed_out', unreached: true },
+          );
+        }
         timer = setTimeout(
           () => void restore(attempt + 1),
           RESTORE_RETRY_MS[Math.min(attempt, last)],
@@ -104,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       restoring.current = false;
       clearTimeout(timer);
+      clearTimeout(slow);
     };
   }, []);
 

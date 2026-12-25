@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { Text } from 'react-native';
 import { z } from 'zod';
 import { baseMe } from '@/lib/testing/fixtures';
-import { AuthProvider, useAuth } from './auth';
+import { AuthProvider, RESTORE_SLOW_MS, useAuth } from './auth';
 import { readCache, setCacheScope, writeCache, writeLaunch } from './offline-cache';
 
 /**
@@ -64,7 +64,12 @@ jest.mock('@/lib/session/store', () => ({
 
 jest.mock('@/lib/push', () => ({ unregisterDevice: () => Promise.resolve() }));
 
-const meResult = { fail: null as string | null, me: null as unknown };
+const meResult = {
+  fail: null as string | null,
+  me: null as unknown,
+  /** Held until the test lets the server answer. */
+  gate: null as Promise<void> | null,
+};
 /** jest allows a `mock`-prefixed name inside a factory; api.request is mocked, so this is unused. */
 const mockNoContent = { parse: () => undefined };
 jest.mock('@/lib/api', () => {
@@ -83,12 +88,12 @@ jest.mock('@/lib/api', () => {
     ApiError,
     NetworkError,
     api: {
-      request: () =>
-        meResult.fail === 'OFFLINE'
-          ? Promise.reject(new NetworkError())
-          : meResult.fail
-            ? Promise.reject(new ApiError(meResult.fail))
-            : Promise.resolve(meResult.me),
+      request: async () => {
+        await meResult.gate;
+        if (meResult.fail === 'OFFLINE') throw new NetworkError();
+        if (meResult.fail) throw new ApiError(meResult.fail);
+        return meResult.me;
+      },
     },
     NoContent: mockNoContent,
   };
@@ -122,6 +127,7 @@ beforeEach(() => {
   stored.token = null;
   meResult.fail = null;
   meResult.me = baseMe;
+  meResult.gate = null;
   setCacheScope(null);
 });
 
@@ -249,5 +255,75 @@ describe('a kept session that could not be checked at launch', () => {
     meResult.fail = null;
     await wait(60_000);
     expect(screen.getByText('signed_out')).toBeTruthy();
+  });
+});
+
+describe('a start while the server is slow to answer (QA-06)', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  const wait = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+  /** Starts the app with a kept session; the returned call lets the server answer. */
+  const start = (keep: boolean) => {
+    stored.token = 'tok';
+    if (keep) writeLaunch('me', baseMe);
+    let answer = () => {};
+    meResult.gate = new Promise((r) => (answer = r));
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+    return async () => {
+      answer();
+      await wait(0);
+    };
+  };
+
+  it('opens as the account last seen here, only after a short wait', async () => {
+    const answer = start(true);
+    await wait(RESTORE_SLOW_MS - 50);
+    expect(screen.getByText('loading')).toBeTruthy();
+    await wait(100);
+    expect(screen.getByText('signed_in')).toBeTruthy();
+    await answer();
+    expect(screen.getByText('signed_in')).toBeTruthy();
+  });
+
+  it('stays on the wordmark when nothing was kept', async () => {
+    start(false);
+    await wait(5000);
+    expect(screen.getByText('loading')).toBeTruthy();
+  });
+
+  it('a refusal that comes later still signs out and wipes', async () => {
+    const answer = start(true);
+    await wait(RESTORE_SLOW_MS + 50);
+    writeOneCopy(baseMe.id);
+    meResult.fail = 'SESSION_EXPIRED';
+    await answer();
+    expect(screen.getByText('signed_out')).toBeTruthy();
+    expect(stored.token).toBeNull();
+    expect(mockFiles.size).toBe(0);
+    // The scope is gone as well: nothing can be read for the account that was refused.
+    expect(await readCache(KEY, Snapshot)).toBeNull();
+  });
+
+  it('a refusal before the wait is over never opens the kept account', async () => {
+    const answer = start(true);
+    await wait(100);
+    meResult.fail = 'UNAUTHENTICATED';
+    await answer();
+    await wait(5000);
+    expect(screen.getByText('signed_out')).toBeTruthy();
+  });
+
+  it('a server in trouble does not throw out someone already in', async () => {
+    const answer = start(true);
+    await wait(RESTORE_SLOW_MS + 50);
+    meResult.fail = 'INTERNAL';
+    await answer();
+    await wait(30_000);
+    expect(screen.getByText('signed_in')).toBeTruthy();
   });
 });
