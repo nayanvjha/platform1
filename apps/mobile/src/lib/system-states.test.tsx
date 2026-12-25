@@ -9,6 +9,7 @@ import { ForceUpdateScreen, OfflineBanner } from '@/components/States';
 import { SystemNotices } from '@/components/SystemNotices';
 import type * as ClientModule from '@/lib/api/client';
 import { AppStatusProvider, STATUS_SLOW_MS } from '@/lib/app-status';
+import { currentFeatures, featureOn } from '@/lib/features';
 import { OFFLINE_REASON, useOfflineGate } from '@/lib/connection';
 import { formatDay, formatTime } from '@/lib/dates';
 import { emitConnection } from '@/lib/testing/fixtures';
@@ -237,6 +238,7 @@ describe('A-15 full screen at launch', () => {
     };
 
     it('opens on the last answer after a short wait, and maintenance still closes it', async () => {
+      mockKept.set('features', { flags: { collections: { state: 'on', missing: [] } } });
       mockKept.set('me', { id: 'me' });
       mockKept.set('status', status());
       const answer = start();
@@ -244,6 +246,7 @@ describe('A-15 full screen at launch', () => {
       expect(screen.queryByText('Draft kept 0')).toBeNull();
       await wait(100);
       expect(screen.getByText('Draft kept 0')).toBeTruthy();
+      expect(featureOn(currentFeatures(), 'collections')).toBe(true);
       await answer(status({ enabled: true }));
       expect(screen.getByText('Tatva is being updated.')).toBeTruthy();
     });
