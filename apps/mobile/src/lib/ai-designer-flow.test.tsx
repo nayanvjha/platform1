@@ -1,6 +1,6 @@
 import * as Chip from '@/components/projects/ProjectChip';
 import type * as ReactModule from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   AUTO_STYLE_CARD,
   workspaceRoomTypeList,
@@ -11,7 +11,7 @@ import {
 import type * as Zod from 'zod';
 import DesignerRoute from '@/app/ai/designer';
 import type * as ApiModule from '@/lib/api';
-import { ApiError } from '@/lib/api';
+import { ApiError, NetworkError } from '@/lib/api';
 import { resetFeatures } from '@/lib/features';
 import { emitConnection, show } from '@/lib/testing/fixtures';
 import { WS_PROJECT, wsId, wsProject, wsRun } from '@/lib/testing/workspace-fixtures';
@@ -313,6 +313,130 @@ describe('AI-01 DesignerFlow', () => {
     await flush();
     expect(screen.getByText('Step 1 of 5')).toBeTruthy();
     expect(mockCache.has(DESIGNER_DRAFT_KEY)).toBe(false);
+  });
+});
+
+// QA-02 AC-8 (OX-7): with the network failing, every read and send of the guided flow says so and can
+// be asked again where it failed; pressed once the network is back, the flow goes on.
+describe('AI-01 DesignerFlow, fault test', () => {
+  const flags: Flags = {
+    ai: 'on',
+    ai_workspace: 'on',
+    ai_redesign: 'on',
+    mvx_ai_designer_entry: 'on',
+    mvx_ai_allowance: 'on',
+  };
+  /** A handler that fails like a lost connection until `net.up` is true. */
+  const net = { up: false };
+  const down = (answer: () => unknown) => () =>
+    net.up ? Promise.resolve(answer()) : Promise.reject(new NetworkError('r', false));
+  beforeEach(() => {
+    net.up = false;
+  });
+  const retryIn = (testID: string) =>
+    within(screen.getByTestId(testID)).getByText(DESIGNER_COPY.tryAgain);
+
+  it('the design does not load: Try again opens it, and the photo is not asked for again', async () => {
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'room', job: 'redesign' });
+    serve({ flags }, { [`GET /workspace/projects/${WS_PROJECT}`]: down(() => wsProject()) });
+    show(<DesignerRoute />);
+    await flush();
+    const retry = retryIn('designer-load-failed');
+    expect(screen.getByText(DESIGNER_COPY.newPhoto)).toBeTruthy();
+    net.up = true;
+    await press(retry);
+    expect(screen.queryByTestId('designer-load-failed')).toBeNull();
+    expect(screen.getByText('Step 2 of 5')).toBeTruthy();
+  });
+
+  it('the styles do not load: the look step says so and reads them again', async () => {
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'look', job: 'redesign' });
+    serve(
+      { flags },
+      { 'GET /workspace/styles': down(() => ({ items: [], auto: { ...AUTO_STYLE_CARD } })) },
+    );
+    show(<DesignerRoute />);
+    await flush();
+    const before = calls('GET', '/workspace/styles').length;
+    net.up = true;
+    await press(screen.getByTestId('ws-style-retry'));
+    expect(calls('GET', '/workspace/styles').length).toBe(before + 1);
+    expect(screen.queryByTestId('ws-style-retry')).toBeNull();
+  });
+
+  it('the count of designs left does not load: said beside Go, and read again', async () => {
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'go', job: 'redesign' });
+    serve({ flags }, { 'GET /ai/allowance': down(() => ({ capabilities: [] })) });
+    show(<DesignerRoute />);
+    await flush();
+    const before = calls('GET', '/ai/allowance').length;
+    net.up = true;
+    await press(retryIn('designer-allowance-failed'));
+    expect(calls('GET', '/ai/allowance').length).toBe(before + 1);
+    expect(screen.queryByTestId('designer-allowance-failed')).toBeNull();
+  });
+
+  it('the design does not start: said, Go stays, and the same press is never charged twice', async () => {
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'go', job: 'redesign' });
+    const path = `POST /workspace/projects/${WS_PROJECT}/generations`;
+    serve({ flags }, { [path]: down(() => wsRun()) });
+    show(<DesignerRoute />);
+    await flush();
+    await press(screen.getByTestId('designer-go'));
+    expect(screen.getByTestId('designer-problem')).toBeTruthy();
+    net.up = true;
+    await press(screen.getByTestId('designer-go'));
+    const sent = calls('POST', `/workspace/projects/${WS_PROJECT}/generations`);
+    expect(sent).toHaveLength(2);
+    const key = (o: unknown) => (o as { idempotencyKey?: string }).idempotencyKey;
+    expect(key(sent[1]![1])).toBe(key(sent[0]![1]));
+    expect(key(sent[0]![1])).toBeTruthy();
+  });
+
+  it('a choice is not saved: said, and Try again sends the same choice', async () => {
+    jest.useFakeTimers();
+    try {
+      mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'look', job: 'redesign' });
+      serve({ flags }, { [`PATCH /workspace/projects/${WS_PROJECT}`]: down(() => wsProject()) });
+      show(<DesignerRoute />);
+      await flush();
+      await act(async () => {
+        fireEvent.changeText(screen.getByLabelText(DESIGNER_COPY.sentenceLabel), 'warm and calm');
+        await jest.advanceTimersByTimeAsync(1500);
+      });
+      await flush();
+      const retry = retryIn('designer-save-failed');
+      const first = calls('PATCH', '/workspace/projects/')[0]![1]?.body;
+      net.up = true;
+      await press(retry);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1500);
+      });
+      await flush();
+      expect(calls('PATCH', '/workspace/projects/').at(-1)![1]?.body).toEqual(first);
+      expect(screen.queryByTestId('designer-save-failed')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('the idea does not load: said on the photo step and read again; one that is gone is left out', async () => {
+    const id = wsId(77);
+    mockParams = { idea: id };
+    let gone = false;
+    serve(
+      { flags },
+      {
+        [`GET /ideas/${id}`]: () =>
+          Promise.reject(gone ? new ApiError('NOT_FOUND', 404, 'r') : new NetworkError('r', false)),
+      },
+    );
+    show(<DesignerRoute />);
+    await flush();
+    gone = true;
+    await press(retryIn('designer-idea-failed'));
+    expect(calls('GET', `/ideas/${id}`)).toHaveLength(2);
+    expect(screen.queryByTestId('designer-idea-failed')).toBeNull();
   });
 });
 

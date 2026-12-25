@@ -36,7 +36,8 @@ export type IntakeState =
   | { k: 'saving' }
   | { k: 'refused'; text: string }
   | { k: 'denied'; source: 'camera' | 'library' }
-  | { k: 'error'; text: string };
+  /** `again`: the same photo or save, tried once more (never a new pick). */
+  | { k: 'error'; text: string; again?: () => void };
 
 const WARN_KEYS: Partial<Record<PhotoResult, WsKey>> = {
   too_dark: 'ws.photo.warn_too_dark',
@@ -98,13 +99,28 @@ export function usePhotoIntake(
     ready.current = onReady;
   });
   useEffect(() => () => ctrl.current?.abort(), []);
+  const handOnAgain = useRef<(setId: string) => void>(() => undefined);
   const handOn = useCallback(
     async (setId: string) => {
       const problem = await ready.current(setId, lastSample.current);
-      if (problem) setState({ k: 'error', text: problem });
+      if (problem)
+        setState({
+          k: 'error',
+          text: problem,
+          again: () => {
+            setState({ k: 'saving' });
+            handOnAgain.current(setId);
+          },
+        });
       else if (idleAfterReady) setState({ k: 'idle' });
     },
     [idleAfterReady],
+  );
+  useEffect(() => {
+    handOnAgain.current = (setId) => void handOn(setId);
+  }, [handOn]);
+  const uploadAgain = useRef<(picked: PickedImage, sample?: WorkspaceSample) => void>(
+    () => undefined,
   );
 
   const upload = useCallback(
@@ -156,7 +172,11 @@ export function usePhotoIntake(
         case 'refused':
           return setState({ k: 'refused', text: refusalText(out.reason) });
         case 'failed':
-          return setState({ k: 'error', text: t('ws.err.network') });
+          return setState({
+            k: 'error',
+            text: t('ws.err.network'),
+            again: () => uploadAgain.current(picked, sample),
+          });
         case 'needs_homeowner':
           return setState({ k: 'error', text: t('ws.err.needs_homeowner') });
         case 'saved':
@@ -165,7 +185,11 @@ export function usePhotoIntake(
           setState({ k: 'saving' });
           return handOn(out.room.setId);
         case 'unavailable':
-          return setState({ k: 'error', text: t('ws.err.photo_check_down') });
+          return setState({
+            k: 'error',
+            text: t('ws.err.photo_check_down'),
+            again: () => uploadAgain.current(picked, sample),
+          });
         case 'checked':
           if (!out.room) return setState({ k: 'error', text: t('ws.err.unknown') });
           if (out.result !== 'good')
@@ -176,6 +200,9 @@ export function usePhotoIntake(
     },
     [handOn, photoTools, maxEdge],
   );
+  useEffect(() => {
+    uploadAgain.current = (picked, sample) => void upload(picked, sample);
+  }, [upload]);
 
   const start = useCallback(
     (picked: PickedImage, sample?: WorkspaceSample) => {
@@ -421,8 +448,25 @@ export function IntakeStatus({ intake }: { intake: Intake }) {
         </View>
       );
     case 'refused':
-    case 'error':
       return <WsNote tone="danger" title={st.text} testID="ws-intake-refused" />;
+    case 'error':
+      return (
+        <WsNote
+          tone="danger"
+          title={st.text}
+          testID="ws-intake-refused"
+          action={
+            st.again ? (
+              <WsButton
+                label={DESIGNER_COPY.tryAgain}
+                small
+                variant="secondary"
+                onPress={st.again}
+              />
+            ) : undefined
+          }
+        />
+      );
     case 'denied':
       // The room photo screen's own words for a refused permission (AI-02 copy).
       return (

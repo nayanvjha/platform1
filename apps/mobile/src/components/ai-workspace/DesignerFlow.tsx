@@ -21,6 +21,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { AIConsentSheet } from '@/components/ai/AIConsentSheet';
+import { ApiError } from '@/lib/api';
 import { useAiAllowance } from '@/lib/ai';
 import { useAuth } from '@/lib/auth';
 import { ProjectChip } from '@/components/projects/ProjectChip';
@@ -110,23 +111,29 @@ export function DesignerFlow(props: DesignerProps) {
   return <MemberDesigner {...props} />;
 }
 
-function useIdea(id: string | null): IdeaDetail | null {
+/** `retry` only while the idea could not be read; an idea that is gone is simply left out. */
+function useIdea(id: string | null): { idea: IdeaDetail | null; retry: (() => void) | null } {
   const [idea, setIdea] = useState<IdeaDetail | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!id) return;
     let live = true;
     ideasApi.detail(id).then(
       (i) => {
-        if (live) setIdea(i);
+        if (!live) return;
+        setIdea(i);
+        setFailed(false);
       },
-      // The idea is gone or could not be read: the flow goes on without it.
-      () => undefined,
+      (e: unknown) => {
+        if (live) setFailed(!(e instanceof ApiError && e.status === 404));
+      },
     );
     return () => {
       live = false;
     };
-  }, [id]);
-  return idea;
+  }, [id, attempt]);
+  return { idea, retry: failed ? () => setAttempt((n) => n + 1) : null };
 }
 
 function MemberDesigner({
@@ -137,7 +144,7 @@ function MemberDesigner({
   look = null,
   moodboardId = null,
 }: DesignerProps) {
-  const idea = useIdea(ideaId);
+  const { idea, retry: ideaRetry } = useIdea(ideaId);
   const [seed, setSeed] = useState<DesignerSeed | null>(null);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [start, setStart] = useState<{ step: DesignerStep; job: DesignerJob } | null>(null);
@@ -165,6 +172,7 @@ function MemberDesigner({
       <PhotoStep
         homeProject={homeProject}
         idea={idea}
+        ideaRetry={ideaRetry}
         moodboardId={moodboardId}
         onReady={(id, kept) => {
           // A guest who chose everything before signing in goes on at step 5, with those choices.
@@ -225,11 +233,13 @@ type GuestDesign = NonNullable<ReturnType<typeof keptGuestDesign>>;
 function PhotoStep({
   homeProject,
   idea,
+  ideaRetry,
   moodboardId,
   onReady,
 }: {
   homeProject: string | null;
   idea: IdeaDetail | null;
+  ideaRetry: (() => void) | null;
   moodboardId: string | null;
   /** `kept`: the photo was the sample room a guest chose, so their choices come with it. */
   onReady: (projectId: string, kept: GuestDesign | null) => void;
@@ -288,6 +298,15 @@ function PhotoStep({
           <ProjectChip projectId={homeProject} param="home_project" />
         ) : null}
         <IdeaNote idea={idea} />
+        {ideaRetry ? (
+          <WsNote
+            title={COPY.ideaFailed}
+            testID="designer-idea-failed"
+            action={
+              <WsButton label={COPY.tryAgain} small variant="secondary" onPress={ideaRetry} />
+            }
+          />
+        ) : null}
         {guest && intake.state.k === 'idle' ? (
           <WsNote
             title={COPY.guestKeptTitle}
@@ -347,7 +366,9 @@ function ProjectSteps({
   const { roomTypes, styleLoad } = useWorkspaceData();
   // AI-03: tested looks first while `mvx_ai_looks` is on (null leaves the picker as before).
   const looks = useLooks(featureOn(features, 'mvx_ai_looks'));
-  const allowanceLoad = useAiAllowance(featureOn(features, 'mvx_ai_allowance')).load;
+  const { load: allowanceLoad, reload: readAllowance } = useAiAllowance(
+    featureOn(features, 'mvx_ai_allowance'),
+  );
   const [step, setStep] = useState<DesignerStep>(initial.step);
   const [chosenJob, setJob] = useState<DesignerJob>(initial.job);
   // AI-04: an extra job kept from a draft counts as Redesign while the job cards are off.
@@ -498,6 +519,15 @@ function ProjectSteps({
             {allowanceLine(room)}
           </WsText>
         ) : null}
+        {allowanceLoad?.kind === 'failed' ? (
+          <WsNote
+            title={COPY.allowanceFailed}
+            testID="designer-allowance-failed"
+            action={
+              <WsButton label={COPY.tryAgain} small variant="secondary" onPress={readAllowance} />
+            }
+          />
+        ) : null}
         {modes && twoStepJob(job, photoTools) ? (
           <WsText variant="small" tone="secondary" testID="designer-two-steps">
             {COPY.twoStepCost}
@@ -532,14 +562,31 @@ function ProjectSteps({
     <>
       <Frame step={step} onBack={goBack} footer={footer}>
         {offline ? <WsNote title={COPY.offline} testID="designer-offline" /> : null}
-        {ws.save === 'failed' ? <WsNote title={COPY.saveFailed} tone="danger" /> : null}
+        {ws.save === 'failed' ? (
+          <WsNote
+            title={COPY.saveFailed}
+            tone="danger"
+            testID="designer-save-failed"
+            action={
+              <WsButton
+                label={COPY.tryAgain}
+                small
+                variant="secondary"
+                onPress={() => save(draft)}
+              />
+            }
+          />
+        ) : null}
         {ws.status === 'failed' && !p ? (
           <WsNote
             title={COPY.loadFailed}
             tone="danger"
             testID="designer-load-failed"
             action={
-              <WsButton label={COPY.newPhoto} small variant="secondary" onPress={onNewPhoto} />
+              <>
+                <WsButton label={COPY.tryAgain} small onPress={ws.reload} />
+                <WsButton label={COPY.newPhoto} small variant="secondary" onPress={onNewPhoto} />
+              </>
             }
           />
         ) : null}
