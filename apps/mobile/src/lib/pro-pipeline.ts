@@ -37,7 +37,7 @@ export const requestLine = (l: PipelineLead): string | null =>
     : null;
 
 /** "New 2, Contacted 1": the stages that have leads. */
-export const stageSummary = (p: Pipeline): string =>
+export const stageSummary = (p: Pick<Pipeline, 'counts'>): string =>
   PIPELINE_STAGES.filter((s) => p.counts[s] > 0)
     .map((s) => `${PIPELINE_STAGE_LABELS[s]} ${p.counts[s]}`)
     .join(', ');
