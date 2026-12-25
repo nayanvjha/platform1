@@ -46,8 +46,8 @@ interface Shown {
 
 /** How many of the picked things are sent at the same time. */
 const AT_ONCE = 4;
-/** Three rows of three: more than the sheet shows before it is made taller. */
-const FIRST_CELLS = 9;
+/** Two rows of three: as much as the sheet shows before it is made taller. */
+const FIRST_CELLS = 6;
 /** How long the sheet has to come up before the rest is drawn. */
 const SHOWN_FIRST = 250;
 
