@@ -8,7 +8,7 @@ import { ToastProvider } from '@/components/Overlays';
 import { ForceUpdateScreen, OfflineBanner } from '@/components/States';
 import { SystemNotices } from '@/components/SystemNotices';
 import type * as ClientModule from '@/lib/api/client';
-import { AppStatusProvider } from '@/lib/app-status';
+import { AppStatusProvider, STATUS_SLOW_MS } from '@/lib/app-status';
 import { OFFLINE_REASON, useOfflineGate } from '@/lib/connection';
 import { formatDay, formatTime } from '@/lib/dates';
 import { emitConnection } from '@/lib/testing/fixtures';
@@ -47,6 +47,18 @@ jest.mock('@/lib/offline-cache', () => ({
   ...jest.requireActual<object>('@/lib/offline-cache'),
   readLaunch: (key: string) => Promise.resolve(mockKept.get(key) ?? null),
   writeLaunch: (key: string, value: unknown) => void mockKept.set(key, value),
+}));
+
+/** The installed version, which a test run does not have by itself. */
+const mockInstalled: { version?: string } = {};
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  ...jest.requireActual<object>('expo-constants'),
+  default: {
+    get expoConfig() {
+      return mockInstalled;
+    },
+  },
 }));
 
 const status = (maintenance: Partial<AppStatus['maintenance']> = {}): AppStatus => ({
@@ -208,6 +220,61 @@ describe('A-15 full screen at launch', () => {
     act(() => emitConnection(false, false));
     expect(await screen.findByText('Tatva is being updated.')).toBeTruthy();
     expect(screen.queryByText('Draft kept 0')).toBeNull();
+  });
+
+  describe('while the server is slow to answer (QA-06)', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+    const wait = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+    const start = () => {
+      let answer: (v: AppStatus) => void = () => undefined;
+      mockRequest.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+      app();
+      return async (v: AppStatus) => {
+        answer(v);
+        await wait(0);
+      };
+    };
+
+    it('opens on the last answer after a short wait, and maintenance still closes it', async () => {
+      mockKept.set('me', { id: 'me' });
+      mockKept.set('status', status());
+      const answer = start();
+      await wait(STATUS_SLOW_MS - 50);
+      expect(screen.queryByText('Draft kept 0')).toBeNull();
+      await wait(100);
+      expect(screen.getByText('Draft kept 0')).toBeTruthy();
+      await answer(status({ enabled: true }));
+      expect(screen.getByText('Tatva is being updated.')).toBeTruthy();
+    });
+
+    it('an app below the last known minimum version stays closed', async () => {
+      mockInstalled.version = '0.4.0';
+      mockKept.set('me', { id: 'me' });
+      mockKept.set('status', {
+        ...status(),
+        min_supported_version: { android: '99.0.0', ios: '99.0.0' },
+      });
+      start();
+      await wait(5_000);
+      expect(screen.queryByText('Draft kept 0')).toBeNull();
+      delete mockInstalled.version;
+    });
+
+    it('waits when nobody is signed in here, and never shows an old maintenance notice', async () => {
+      mockKept.set('status', status());
+      start();
+      await wait(5_000);
+      expect(screen.queryByText('Draft kept 0')).toBeNull();
+      screen.unmount();
+      mockKept.set('me', { id: 'me' });
+      mockKept.set('status', status({ enabled: true }));
+      const answer = start();
+      await wait(5_000);
+      expect(screen.queryByText('Tatva is being updated.')).toBeNull();
+      await answer(status());
+      expect(screen.getByText('Draft kept 0')).toBeTruthy();
+    });
   });
 
   it('device online but Tatva not responding: variant C', async () => {
