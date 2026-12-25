@@ -7,7 +7,7 @@ import {
 import type { scene } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
 import * as Crypto from 'expo-crypto';
-import { useEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import {
   addTabs,
@@ -46,6 +46,10 @@ interface Shown {
 
 /** How many of the picked things are sent at the same time. */
 const AT_ONCE = 4;
+/** Three rows of three: more than the sheet shows before it is made taller. */
+const FIRST_CELLS = 9;
+/** How long the sheet has to come up before the rest is drawn. */
+const SHOWN_FIRST = 250;
 
 /**
  * MB-03 "Add" (`mvx_moodboard_imports`): saved ideas, products, the member's photos and the
@@ -140,6 +144,15 @@ export function AddSheet({
 
   const list = shown?.for === want ? shown.list : null;
   const items = Array.isArray(list) ? list : [];
+  // The sheet shows with its first rows and the rest follow: drawing every saved picture first kept
+  // the sheet itself waiting (MB-03 AC-1).
+  const [whole, setWhole] = useState(false);
+  if (whole && !visible) setWhole(false);
+  useEffect(() => {
+    if (!visible) return;
+    const t = setTimeout(() => startTransition(() => setWhole(true)), SHOWN_FIRST);
+    return () => clearTimeout(t);
+  }, [visible]);
   const still = busy || offline || !!shown?.old;
 
   const close = () => {
@@ -298,7 +311,7 @@ export function AddSheet({
               </Text>
             )}
             <View style={styles.grid}>
-              {items.map((c) => (
+              {(whole ? items : items.slice(0, FIRST_CELLS)).map((c) => (
                 <Cell
                   key={keyOf(c)}
                   c={c}
