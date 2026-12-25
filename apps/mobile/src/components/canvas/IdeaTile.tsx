@@ -1,6 +1,6 @@
 import { Icon } from '@tatva/icons/native';
 import { useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useFailedPhoto } from '@/lib/failed-photo';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, radius, size, space } from '@/theme';
@@ -100,6 +100,11 @@ export function IdeaTile({
   onProfessional?: () => void;
 }) {
   const reduce = useReducedMotion();
+  const { fontScale } = useWindowDimensions();
+  const beside = !!onSave;
+  const origin = !!(aiTag || sample || source || tag);
+  // At large text the title and maker go below the save button, over the tile's whole width.
+  const under = beside && origin && fontScale >= 1.2;
   const [failed, setFailed] = useFailedPhoto<boolean>(false);
   const [attempt, setAttempt] = useState(0);
   const aspect = clampAspect(image.width, image.height);
@@ -159,25 +164,29 @@ export function IdeaTile({
             />
           )}
         </View>
-        <View style={[styles.caption, onSave ? styles.beside : null]} testID="idea-caption">
-          {aiTag ? <AITag /> : null}
-          {/* Prototype 8 (05c): no words over the photograph; where it came from sits here. */}
-          {sample || source ? (
-            // "Sample" leads so it is never the part cut; two lines hold both labels at normal text.
-            <View pointerEvents="none" testID="idea-source-corner">
-              <Text variant="caption" tone="tertiary" numberOfLines={2}>
-                {[sample ? 'Sample' : null, source].filter(Boolean).join(' · ')}
-              </Text>
-            </View>
-          ) : tag ? (
-            // Two lines, so "Made with Tatva AI" is whole at large text.
-            <View style={styles.sample} pointerEvents="none">
-              <Text variant="caption" tone="tertiary" numberOfLines={2}>
-                {tag}
-              </Text>
+        <View style={[styles.caption, beside && !under && styles.beside]} testID="idea-caption">
+          {origin ? (
+            <View style={[styles.origin, under && styles.beside]} testID="idea-origin">
+              {aiTag ? <AITag /> : null}
+              {/* Prototype 8 (05c): no words over the photograph; where it came from sits here. */}
+              {sample || source ? (
+                // "Sample" leads so it is never the part cut; two lines hold both labels at normal text.
+                <View pointerEvents="none" testID="idea-source-corner">
+                  <Text variant="caption" tone="tertiary" numberOfLines={under ? 3 : 2}>
+                    {[sample ? 'Sample' : null, source].filter(Boolean).join(' · ')}
+                  </Text>
+                </View>
+              ) : tag ? (
+                // Two lines, so "Made with Tatva AI" is whole at large text.
+                <View style={styles.sample} pointerEvents="none">
+                  <Text variant="caption" tone="tertiary" numberOfLines={2}>
+                    {tag}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           ) : null}
-          <Text variant={title ? 'label' : 'caption'} numberOfLines={title ? 2 : 1}>
+          <Text variant={title ? 'label' : 'caption'} numberOfLines={title ? (under ? 3 : 2) : 1}>
             {title || room}
           </Text>
           {onProfessional ? (
@@ -188,12 +197,12 @@ export function IdeaTile({
               hitSlop={MAKER_SLOP}
               testID="idea-tile-maker"
             >
-              <Text variant="caption" tone="secondary" numberOfLines={1}>
+              <Text variant="caption" tone="secondary" numberOfLines={under ? 2 : 1}>
                 {place ? `${professional}, ${place}` : professional}
               </Text>
             </Pressable>
           ) : (
-            <Text variant="caption" tone="secondary" numberOfLines={1}>
+            <Text variant="caption" tone="secondary" numberOfLines={under ? 2 : 1}>
               {place ? `${professional}, ${place}` : professional}
             </Text>
           )}
@@ -239,6 +248,7 @@ const styles = StyleSheet.create({
   },
   // The end padding keeps two captions apart across a thin gutter.
   caption: { paddingTop: space[8], paddingRight: space[8], gap: space[2] },
+  origin: { gap: space[2] },
   beside: { paddingRight: space[48], minHeight: space[48] },
   save: { position: 'absolute', right: 0 },
 });
