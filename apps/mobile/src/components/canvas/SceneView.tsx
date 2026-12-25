@@ -35,6 +35,8 @@ export interface SceneViewProps {
   places?: boolean;
   /** Where `docId` lives: a canvas (the default) or a template. */
   from?: 'documents' | 'templates';
+  /** Moves everything on the page right and down, so it lies inside the box ScenePage gives it. */
+  origin?: number;
 }
 
 /** The label for a picture whose own file says AI was used; a Tatva AI picture keeps its own mark. */
@@ -72,6 +74,33 @@ export function describe(e: scene.SceneElement, parentName?: string, said = ''):
     parentName ? `in frame ${parentName}` : '',
   ];
   return parts.filter(Boolean).join(', ');
+}
+
+/** Half the side of the box behind a moving page. Things further from the start than this are drawn but not read. */
+const REACH = 20_000;
+
+/**
+ * A page that is moved and zoomed. Android leaves whatever lies outside its parent's box out of what
+ * a screen reader can reach, and a box holding only placed items has no height, so nothing on a
+ * moodboard was ever read. The box reaches past the drawing on every side; what is seen is the same.
+ */
+export function ScenePage({
+  at,
+  testID,
+  ...props
+}: SceneViewProps & { at: { x: number; y: number; scale: number }; testID?: string }) {
+  return (
+    <View
+      testID={testID}
+      pointerEvents="box-none"
+      style={[
+        styles.page,
+        { transform: [{ translateX: at.x }, { translateY: at.y }, { scale: at.scale }] },
+      ]}
+    >
+      <SceneView {...props} origin={REACH} />
+    </View>
+  );
 }
 
 export function SceneView(props: SceneViewProps) {
@@ -135,10 +164,11 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
     typeof parent?.props.name === 'string' ? parent.props.name : undefined,
     said,
   );
+  const from = e.parent_id ? 0 : (props.origin ?? 0);
   const box = {
     position: 'absolute' as const,
-    left: e.x,
-    top: e.y,
+    left: e.x + from,
+    top: e.y + from,
     width: Math.max(1, e.w),
     height: Math.max(1, e.h),
     transform: e.rotation ? [{ rotate: `${e.rotation}deg` }] : [],
@@ -404,6 +434,14 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
 }, sameNode);
 
 const styles = StyleSheet.create({
+  page: {
+    position: 'absolute',
+    left: -REACH,
+    top: -REACH,
+    width: 2 * REACH,
+    height: 2 * REACH,
+    transformOrigin: [REACH, REACH, 0],
+  },
   pad: { padding: space[8] },
   card: {
     backgroundColor: canvasColour('white', 'white'),

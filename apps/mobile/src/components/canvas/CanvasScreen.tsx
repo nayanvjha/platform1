@@ -99,7 +99,7 @@ import { NoteSheet, NotesSummarySheet } from './NoteSheets';
 import { PeopleSheet } from './PeopleSheet';
 import { PinnedSheets } from './PinnedSheet';
 import { PlanThisSheet } from './PlanThisSheet';
-import { SceneView } from './SceneView';
+import { ScenePage } from './SceneView';
 import {
   guideOnScreen,
   smartSnap,
@@ -1017,21 +1017,15 @@ export function CanvasScreen({
     return (
       <GestureDetector gesture={pan}>
         <View style={[styles.fill, { backgroundColor: PAPER }]}>
-          <View
-            style={{
-              transform: [{ translateX: pv.x }, { translateY: pv.y }, { scale: pv.scale }],
-              transformOrigin: 'top left',
-            }}
-          >
-            <SceneView
-              docId={id}
-              sc={sc}
-              files={c.doc.files}
-              selected={[]}
-              visible={visible}
-              declared={c.declared}
-            />
-          </View>
+          <ScenePage
+            at={pv}
+            docId={id}
+            sc={sc}
+            files={c.doc.files}
+            selected={[]}
+            visible={visible}
+            declared={c.declared}
+          />
           <View style={styles.presentBar}>
             <Text variant="body">
               Frame {present + 1} of {frames.length}
@@ -1277,24 +1271,18 @@ export function CanvasScreen({
   const canvas = (
     <GestureDetector gesture={gestures}>
       <View style={[styles.canvas, { backgroundColor: PAPER }]} collapsable={false}>
-        <View
+        <ScenePage
           testID="canvas-page"
-          style={{
-            transform: [{ translateX: v.x }, { translateY: v.y }, { scale: clampZoom(v.scale) }],
-            transformOrigin: 'top left',
-          }}
-        >
-          <SceneView
-            docId={id}
-            sc={shown}
-            files={c.doc.files}
-            selected={selected}
-            scale={v.scale}
-            visible={visible}
-            declared={c.declared}
-            places={edit && importsOn}
-          />
-        </View>
+          at={{ x: v.x, y: v.y, scale: clampZoom(v.scale) }}
+          docId={id}
+          sc={shown}
+          files={c.doc.files}
+          selected={selected}
+          scale={v.scale}
+          visible={visible}
+          declared={c.declared}
+          places={edit && importsOn}
+        />
         {spots
           ? (['resize', 'rotate'] as const).map((k) => (
               <View

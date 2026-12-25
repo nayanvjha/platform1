@@ -1,7 +1,8 @@
 import { PAGE, scene } from '@tatva/core';
 import { render, screen, waitFor } from '@testing-library/react-native';
 import { BoardCanvasSwitch } from '@/components/canvas/BoardCanvasSwitch';
-import { SceneView } from '@/components/canvas/SceneView';
+import { StyleSheet } from 'react-native';
+import { ScenePage, SceneView } from '@/components/canvas/SceneView';
 import {
   alignOps,
   beginSave,
@@ -170,6 +171,49 @@ describe('renderer', () => {
       <SceneView {...same} sc={board(counted('moving', { parent_id: 'page', z: 2, x: 40 }))} />,
     );
     expect(new Set(drawn)).toEqual(new Set(['moving']));
+  });
+
+  it('keeps every item inside the box behind the page, where a screen reader finds it, and in its place', () => {
+    const at = { x: 30, y: -40, scale: 0.5 };
+    render(
+      <ScenePage
+        testID="page"
+        at={at}
+        docId="d"
+        sc={scene.sceneFrom([
+          el('left', { x: -900, y: -700 }),
+          el('far', { x: 9000, y: 8000 }),
+          el('frame', { type: 'frame', w: 300, h: 300 }),
+          el('kid', { parent_id: 'frame', x: 12, y: 8 }),
+        ])}
+        files={new Map()}
+        selected={[]}
+        visible={new Set<string>()}
+        declared={new Map()}
+      />,
+    );
+    const flat = (id: string) =>
+      StyleSheet.flatten(screen.getByTestId(id).props.style as object) as Record<string, number> & {
+        transformOrigin: number[];
+      };
+    const box = flat('page');
+    const seen = (id: string) => {
+      const e = flat(id);
+      expect(e.left).toBeGreaterThanOrEqual(0);
+      expect(e.left! + e.width!).toBeLessThanOrEqual(box.width!);
+      expect(e.top).toBeGreaterThanOrEqual(0);
+      expect(e.top! + e.height!).toBeLessThanOrEqual(box.height!);
+      // Zoom works from the fixed point, so this is where the item is on the screen.
+      const [ox, oy] = box.transformOrigin as [number, number];
+      return [
+        box.left! + ox + at.x + (e.left! - ox) * at.scale,
+        box.top! + oy + at.y + (e.top! - oy) * at.scale,
+      ];
+    };
+    expect(seen('el-left')).toEqual([30 - 450, -40 - 350]);
+    expect(seen('el-far')).toEqual([30 + 4500, -40 + 4000]);
+    // What is on a page stays placed from the page's own corner.
+    expect([flat('el-kid').left, flat('el-kid').top]).toEqual([12, 8]);
   });
 
   it('draws siblings in z order, frames clip their children, and Tatva AI pictures keep their mark', () => {
