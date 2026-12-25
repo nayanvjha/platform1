@@ -1,7 +1,7 @@
 import { BOARD_MEMBERS_MAX, type BoardMemberRole, type BoardMembers } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { boardsApi } from '@/lib/boards';
 import { publicUrl, shareLink } from '@/lib/share';
@@ -82,6 +82,8 @@ export function BoardPeople({
   boardName?: string;
 }) {
   const toast = useToast();
+  // At large text the remove button goes under the choices, so the person's role is not squeezed.
+  const under = useWindowDimensions().fontScale >= 1.2;
   const [data, setData] = useState<BoardMembers | null>(null);
   const [failed, setFailed] = useState(false);
   const [phone, setPhone] = useState('');
@@ -230,6 +232,16 @@ export function BoardPeople({
           ...(m.is_professional ? [PEOPLE.professional] : []),
         ].join(', ');
         const editable = owner && m.role !== 'owner';
+        const removeButton = (
+          <Button
+            label={PEOPLE.remove(m.name)}
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            disabled={offline}
+            onPress={() => setLeaving({ userId: m.user_id, name: m.name })}
+          />
+        );
         return (
           <View key={m.user_id} style={styles.person}>
             <ListRow
@@ -237,18 +249,7 @@ export function BoardPeople({
               supporting={words}
               leading={<Avatar name={m.name} size="sm" />}
               accessibilityLabel={`${m.name}, ${words}`}
-              trailing={
-                editable ? (
-                  <Button
-                    label={PEOPLE.remove(m.name)}
-                    variant="tertiary"
-                    size="sm"
-                    fullWidth={false}
-                    disabled={offline}
-                    onPress={() => setLeaving({ userId: m.user_id, name: m.name })}
-                  />
-                ) : undefined
-              }
+              trailing={editable && !under ? removeButton : undefined}
               testID={`board-person-${m.user_id}`}
             />
             {editable ? (
@@ -266,6 +267,7 @@ export function BoardPeople({
                 })}
               </View>
             ) : null}
+            {editable && under ? removeButton : null}
           </View>
         );
       })}
