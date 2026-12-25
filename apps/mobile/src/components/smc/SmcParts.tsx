@@ -194,10 +194,7 @@ export function SuggestionCard({
   const p = usePalette(theme);
   if (state === 'dismissed') return null;
   return (
-    <View
-      accessibilityLabel={`Tatva AI suggestion: ${title}`}
-      style={[styles.card, { backgroundColor: p.surfaceCard, borderColor: p.borderSubtle }]}
-    >
+    <View style={[styles.card, { backgroundColor: p.surfaceCard, borderColor: p.borderSubtle }]}>
       <View style={styles.row}>
         <Icon name="ai" size={size.iconSm} color={p.textSecondary} />
         <Text variant="eyebrow" style={{ color: p.textSecondary }}>
@@ -382,10 +379,7 @@ export function QuestionCard({
 }) {
   const p = usePalette(theme);
   return (
-    <View
-      style={[styles.card, { backgroundColor: p.surfaceCard, borderColor: p.borderSubtle }]}
-      accessibilityLabel={`Design question from ${asker}: ${question}`}
-    >
+    <View style={[styles.card, { backgroundColor: p.surfaceCard, borderColor: p.borderSubtle }]}>
       <Text variant="small" style={{ color: p.textSecondary }}>
         {asker}
       </Text>
@@ -438,10 +432,7 @@ export function ExpertAnswerCard({
 }) {
   const p = usePalette(theme);
   return (
-    <View
-      style={[styles.card, { backgroundColor: p.surfaceCard, borderColor: p.borderSubtle }]}
-      accessibilityLabel={`Answer from ${professional}, verified professional`}
-    >
+    <View style={[styles.card, { backgroundColor: p.surfaceCard, borderColor: p.borderSubtle }]}>
       <View style={styles.row}>
         <Text variant="label" style={{ color: p.textPrimary }}>
           {professional}

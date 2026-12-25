@@ -108,7 +108,7 @@ function LineEditor({
   const [rate, setRate] = useState(line.rate_paise === null ? '' : String(line.rate_paise / 100));
   const amount = lineAmountPaise(line);
   return (
-    <View style={styles.line} accessibilityLabel={`Line ${index + 1}, ${line.description}`}>
+    <View style={styles.line}>
       <TextField
         testID={`line-desc-${index}`}
         label={QUOTE.lineName}

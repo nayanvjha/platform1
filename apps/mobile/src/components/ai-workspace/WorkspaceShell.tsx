@@ -127,7 +127,7 @@ export function WorkspaceShell({
       <View style={[s.root, { paddingTop: insets.top }]} testID="ws-shell-tablet">
         {topBar}
         <View style={s.columns}>
-          <View style={s.side} accessibilityLabel={t('ws.shell.settings')}>
+          <View style={s.side}>
             <ScrollView
               contentContainerStyle={s.sideBody}
               keyboardShouldPersistTaps="handled"

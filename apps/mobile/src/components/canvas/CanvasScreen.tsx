@@ -1016,10 +1016,7 @@ export function CanvasScreen({
     const pv = fitRect({ x: f.x, y: f.y, w: f.w, h: f.h }, win.width, win.height - 80, 16);
     return (
       <GestureDetector gesture={pan}>
-        <View
-          style={[styles.fill, { backgroundColor: PAPER }]}
-          accessibilityLabel={`Present, frame ${present + 1} of ${frames.length}`}
-        >
+        <View style={[styles.fill, { backgroundColor: PAPER }]}>
           <View
             style={{
               transform: [{ translateX: pv.x }, { translateY: pv.y }, { scale: pv.scale }],

@@ -74,7 +74,6 @@ function Row({
     <View
       testID={`ai-room-row-${label}`}
       accessibilityRole="none"
-      accessibilityLabel={label}
       style={[styles.row, stacked && styles.rowStacked]}
     >
       <Text variant="small" tone="secondary" style={stacked ? undefined : styles.rowLabel}>

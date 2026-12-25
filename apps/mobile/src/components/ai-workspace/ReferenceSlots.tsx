@@ -435,11 +435,7 @@ function FilledSlot({
   const words = ref.status === 'ready' ? referenceWords(ref.analysis) : [];
   const refusal = refused ? (ref.analysis?.refusal ?? 'not_an_interior') : null;
   return (
-    <View
-      style={s.slotCol}
-      testID={`ws-ref-${ref.id}`}
-      accessibilityLabel={t('ws.refs.alt', { n })}
-    >
+    <View style={s.slotCol} testID={`ws-ref-${ref.id}`}>
       <View style={[s.slot, refused && s.dimmed]}>
         <PrivateImage
           fileId={ref.file_id}

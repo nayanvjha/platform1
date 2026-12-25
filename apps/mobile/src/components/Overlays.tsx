@@ -123,7 +123,6 @@ export function BottomSheet({
             slide.panel,
           ]}
           accessibilityViewIsModal
-          accessibilityLabel={header ? title : undefined}
         >
           {above ? (
             <View style={styles.sheetNotice} pointerEvents="box-none">

@@ -69,7 +69,7 @@ export function CallLinkCard({
   const host = hostOf(url);
   return (
     <View style={[styles.wrap, mine ? styles.end : styles.start]}>
-      <View style={styles.card} accessibilityLabel={`${CARD.title}, ${host}`}>
+      <View style={styles.card}>
         <View style={styles.titleRow}>
           <Icon name="phone" size={size.iconSm} color={color.textSecondary} />
           <Text variant="label">{CARD.title}</Text>

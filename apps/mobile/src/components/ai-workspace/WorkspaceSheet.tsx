@@ -213,7 +213,6 @@ export function WorkspaceSheet({
     <Animated.View
       testID={testID}
       style={[s.sheet, { height: full, transform: [{ translateY: y }] }]}
-      accessibilityLabel={t('ws.shell.settings')}
     >
       <GestureDetector gesture={handleDrag}>
         <View style={s.handleArea}>

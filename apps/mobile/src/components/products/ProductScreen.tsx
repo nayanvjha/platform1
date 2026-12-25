@@ -109,7 +109,7 @@ function ProductPage({ page }: { page: CatalogueItemPage }) {
 
   return (
     <PushedScreen title={c.name} footer={<CompareControl id={c.id} name={c.name} />} footerEdge>
-      <View style={styles.galleryBox} accessibilityLabel={C.gallery}>
+      <View style={styles.galleryBox}>
         {p.gallery.length === 0 ? (
           <View style={[styles.photo, styles.noPhoto, { width: photo, height: photo * 0.75 }]}>
             <Text variant="small" tone="tertiary">

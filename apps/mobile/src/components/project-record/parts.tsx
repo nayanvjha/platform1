@@ -321,7 +321,7 @@ export function TotalsBand({
 }) {
   const set = gst.gst_mode !== null && gst.gst_rate_percent !== null && totals.gst_paise !== null;
   return (
-    <View style={styles.totals} accessibilityLabel="Quote totals" testID="totals">
+    <View style={styles.totals} testID="totals">
       <TotalsRow label={ESTIMATE.subtotal} value={inr(totals.subtotal_paise)} />
       {set ? (
         <TotalsRow
@@ -350,7 +350,12 @@ export function TotalsRow({
   total?: boolean;
 }) {
   return (
-    <View style={[styles.totalsRow, total && styles.totalsRowTotal]}>
+    // One stop for a screen reader: "Total, Rs 6,000", not a word and then a loose amount.
+    <View
+      accessible
+      accessibilityLabel={`${label}, ${value}`}
+      style={[styles.totalsRow, total && styles.totalsRowTotal]}
+    >
       <Text
         variant={total ? 'bodyLg' : 'small'}
         tone={total ? 'primary' : 'secondary'}

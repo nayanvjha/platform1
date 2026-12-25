@@ -74,7 +74,7 @@ export function PieceSheet({
   const { width_mm: w, depth_mm: d } = piece.size;
 
   return (
-    <View {...shown} style={styles.sheet} testID="piece-sheet" accessibilityLabel={name}>
+    <View {...shown} style={styles.sheet} testID="piece-sheet">
       <View style={styles.head}>
         <View style={styles.headText}>
           <Text variant="title3" accessibilityRole="header" testID="piece-sheet-name">

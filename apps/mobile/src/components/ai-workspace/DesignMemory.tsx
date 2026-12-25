@@ -152,12 +152,7 @@ export function VastuSection({
         </View>
       </Pressable>
       {on && vastu ? (
-        <View
-          style={k.panel}
-          accessibilityRole="summary"
-          accessibilityLabel={t('ws.vastu.title')}
-          testID="ws-vastu-panel"
-        >
+        <View style={k.panel} accessibilityRole="summary" testID="ws-vastu-panel">
           <WsText variant="eyebrow" tone="secondary" header>
             {t('ws.vastu.title')}
           </WsText>

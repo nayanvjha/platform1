@@ -139,7 +139,7 @@ export function ResultActionRow({
   // Held by the check: say why, and offer nothing that would use the picture.
   if (review === 'held')
     return (
-      <View style={s.wrap} accessibilityLabel={t('ws.result.label')} testID="ws-result-actions">
+      <View style={s.wrap} testID="ws-result-actions">
         <WsText variant="small" tone="secondary" live testID="ws-review-held">
           {t('ws.review.held')}
         </WsText>
@@ -161,7 +161,7 @@ export function ResultActionRow({
   };
 
   return (
-    <View style={s.wrap} accessibilityLabel={t('ws.result.label')} testID="ws-result-actions">
+    <View style={s.wrap} testID="ws-result-actions">
       {review === 'checking' ? (
         <WsText variant="caption" tone="secondary" testID="ws-review-checking">
           {t('ws.review.checking')}

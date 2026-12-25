@@ -52,11 +52,7 @@ export function HandoverLineCard({
 }) {
   const qty = quantityText(line);
   return (
-    <View
-      style={styles.line}
-      testID={`handover-line-${line.line_key}`}
-      accessibilityLabel={`${line.label}. ${qty}. ${HANDOVER.resultLabel(resultWords(line.result))}`}
-    >
+    <View style={styles.line} testID={`handover-line-${line.line_key}`}>
       <Text variant="label">{line.label}</Text>
       <Text variant="caption" tone="secondary">
         {qty}
