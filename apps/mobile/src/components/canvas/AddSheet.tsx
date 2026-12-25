@@ -7,7 +7,15 @@ import {
 import type { scene } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
 import * as Crypto from 'expo-crypto';
-import { startTransition, useEffect, useRef, useState } from 'react';
+import {
+  startTransition,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentProps,
+  type Ref,
+} from 'react';
 import { AccessibilityInfo, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import {
   addTabs,
@@ -57,6 +65,35 @@ const SHOWN_FIRST = 250;
  * starts picking (up to 12), and "Add 5" lays them out in a tidy three-column cluster. The server
  * checks the rights of each again and keeps where it came from (`props.source`).
  */
+export interface AddHandle {
+  open: () => void;
+}
+
+/**
+ * Opens the sheet at the press. The screen's own "which sheet is open" follows a moment later: it
+ * draws the whole moodboard again, and the sheet used to wait for that (MB-03 AC-1).
+ */
+export function AddHost({
+  ref,
+  visible,
+  onClose,
+  ...rest
+}: ComponentProps<typeof AddSheet> & { ref: Ref<AddHandle> }) {
+  const [early, setEarly] = useState(false);
+  useImperativeHandle(ref, () => ({ open: () => setEarly(true) }), []);
+  if (early && visible) setEarly(false);
+  return (
+    <AddSheet
+      {...rest}
+      visible={visible || early}
+      onClose={() => {
+        setEarly(false);
+        onClose();
+      }}
+    />
+  );
+}
+
 export function AddSheet({
   visible,
   onClose,
