@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import type { Me } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import type * as RN from 'react-native';
-import { Image, Share } from 'react-native';
+import { Image, Share, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ProfileScreen from '@/app/professionals/[slug]/index';
 import ProjectAtWebPathRoute from '@/app/professionals/[slug]/work/[projectId]';
@@ -725,6 +725,13 @@ describe('H-34 project', () => {
     expect(screen.getByText('Dining wall')).toBeTruthy();
     await press('Before', 'tab');
     expect(screen.queryByText('Dining wall')).toBeNull();
+    // The name has a line of its own: in a row with the marks it was squeezed to nothing on a phone.
+    const line = screen.getByTestId('project-strip-name');
+    expect(line).toHaveTextContent('Kavya Rao');
+    let around = line.parent;
+    while (around && (around.type as unknown) !== 'View') around = around.parent;
+    const box = StyleSheet.flatten(around?.props.style as StyleProp<ViewStyle>);
+    expect(box.flexDirection).not.toBe('row');
     await press('Kavya Rao, Interior Designer, verified. View profile', 'link');
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/professionals/[slug]',
