@@ -272,7 +272,7 @@ describe('SaveSheet for a guest and offline', () => {
 
   it('connection dropped while open: a banner, every row disabled with its reason', () => {
     wrap(<SaveSheet {...base} offline />);
-    expect(screen.getByText("You're offline. Changes will need a connection.")).toBeTruthy();
+    expect(screen.getByText('You need to be online to save. Your place is kept.')).toBeTruthy();
     expect(screen.queryByText('Saving needs a connection.')).toBeNull();
     fireEvent.press(row('Kitchen'));
     expect(base.onSave).not.toHaveBeenCalled();
