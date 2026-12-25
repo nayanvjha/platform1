@@ -1,7 +1,7 @@
 import type { CanvasElement } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { Share } from 'react-native';
+import { AccessibilityInfo, Share, StyleSheet } from 'react-native';
 import { BoardHub } from '@/components/canvas/board/BoardHub';
 import { PRESENT_WORDS, SHARE_WORDS as W } from '@/components/canvas/board/share-copy';
 import { hitArea, wrap } from '@/components/canvas/test-utils';
@@ -208,6 +208,30 @@ it('offline: sharing says why it waits, and presenting works', async () => {
   expect(mockAwake.activate).toHaveBeenCalledWith('tatva-present');
   fireEvent.press(screen.getByLabelText(PRESENT_WORDS.exit));
   await waitFor(() => expect(mockAwake.deactivate).toHaveBeenCalledWith('tatva-present'));
+});
+
+it('a screen reader finds what is on a presented page', async () => {
+  const reader = jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+  await openShare(true);
+  fireEvent.press(screen.getByTestId('share-present'));
+  const flat = (id: string) =>
+    StyleSheet.flatten(screen.getByTestId(id).props.style as object) as Record<string, number>;
+  const box = flat(`present-drawing-${uuid(1)}`);
+  const page = flat(`el-${uuid(1)}`);
+  // Android leaves out what lies outside this box.
+  for (const [at, size] of [
+    ['left', 'width'],
+    ['top', 'height'],
+  ] as const) {
+    expect(page[at]).toBeGreaterThanOrEqual(0);
+    expect(page[at]! + page[size]!).toBeLessThanOrEqual(box[size]!);
+  }
+  expect(screen.getByLabelText('Text, Warm oak, in frame Living').props.accessible).toBe(true);
+  // The page behind is no stop then: the controls stay, so there is nothing to show or hide.
+  await waitFor(() =>
+    expect(screen.getByTestId(`present-page-${uuid(1)}`).props.accessible).toBe(false),
+  );
+  reader.mockResolvedValue(false);
 });
 
 it('the label stays on a page with a Tatva AI picture, also with the controls hidden', async () => {

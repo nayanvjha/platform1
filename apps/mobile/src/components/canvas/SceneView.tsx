@@ -35,6 +35,10 @@ export interface SceneViewProps {
   places?: boolean;
   /** Where `docId` lives: a canvas (the default) or a template. */
   from?: 'documents' | 'templates';
+  /** Moves everything on the page right and down, so it lies inside the box ScenePage gives it. */
+  origin?: number;
+  /** A screen reader's double-tap on an item. Must keep its identity: a drawn item is not drawn again for it. */
+  onChoose?: (id: string) => void;
 }
 
 /** The label for a picture whose own file says AI was used; a Tatva AI picture keeps its own mark. */
@@ -74,6 +78,61 @@ export function describe(e: scene.SceneElement, parentName?: string, said = ''):
   return parts.filter(Boolean).join(', ');
 }
 
+/**
+ * What a screen reader says for an item. The item is one stop, so words drawn in it are not read by
+ * themselves: whatever is drawn is said here, a note to its end, and whose picture it is.
+ */
+export function spoken(e: scene.SceneElement, parentName?: string, said = ''): string {
+  const p = e.props;
+  const words = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const whole =
+    (e.type === 'text' || e.type === 'sticky') && words(p.text)
+      ? { ...e, props: { ...p, name: words(p.text) } }
+      : e.type === 'swatch' && !words(p.name)
+        ? { ...e, props: { ...p, name: words(p.hex) } }
+        : e;
+  return [
+    describe(whole, undefined, said),
+    e.type === 'swatch' && p.family !== p.name ? words(p.family) : '',
+    e.type === 'product' ? words(p.size_line) : '',
+    p.made_with_ai === true &&
+    (p.generated as { copied_reference?: boolean } | undefined)?.copied_reference
+      ? COPIED_WARNING
+      : '',
+    e.type === 'image' && words(p.credit) ? `by ${words(p.credit)}` : '',
+    parentName ? `in frame ${parentName}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** Half the side of the box behind a moving page. Things further from the start than this are drawn but not read. */
+const REACH = 20_000;
+
+/**
+ * A page that is moved and zoomed. Android leaves whatever lies outside its parent's box out of what
+ * a screen reader can reach, and a box holding only placed items has no height, so nothing on a
+ * moodboard was ever read. The box reaches past the drawing on every side; what is seen is the same.
+ */
+export function ScenePage({
+  at,
+  testID,
+  ...props
+}: SceneViewProps & { at: { x: number; y: number; scale: number }; testID?: string }) {
+  return (
+    <View
+      testID={testID}
+      pointerEvents="box-none"
+      style={[
+        styles.page,
+        { transform: [{ translateX: at.x }, { translateY: at.y }, { scale: at.scale }] },
+      ]}
+    >
+      <SceneView {...props} origin={REACH} />
+    </View>
+  );
+}
+
 export function SceneView(props: SceneViewProps) {
   return (
     <>
@@ -85,6 +144,8 @@ export function SceneView(props: SceneViewProps) {
 }
 
 type NodeProps = SceneViewProps & { e: scene.SceneElement };
+
+const ACTIVATE = [{ name: 'activate' }];
 
 /** Each parent's children, found once per scene rather than once per item. */
 const INDEX = new WeakMap<scene.Scene, Map<string, scene.SceneElement[]>>();
@@ -130,20 +191,41 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
   const children = scene.childrenOf(props.sc, e.id);
   const parent = e.parent_id ? props.sc.get(e.parent_id) : undefined;
   const said = declaredLabel(e, props.files.get(e.id), props.declared);
-  const label = describe(
+  const label = spoken(
     e,
     typeof parent?.props.name === 'string' ? parent.props.name : undefined,
     said,
   );
+  const from = e.parent_id ? 0 : (props.origin ?? 0);
   const box = {
     position: 'absolute' as const,
-    left: e.x,
-    top: e.y,
+    left: e.x + from,
+    top: e.y + from,
     width: Math.max(1, e.w),
     height: Math.max(1, e.h),
     transform: e.rotation ? [{ rotate: `${e.rotation}deg` }] : [],
   };
   const sel = props.selected.includes(e.id);
+  const { onChoose } = props;
+  /**
+   * One stop per item for a screen reader, with its name said once. What holds items is not a stop and
+   * has no name: it would take the stop from what is inside it, and each item says which page it is on.
+   */
+  const holds = children.some((c) => !c.hidden);
+  const stop = holds
+    ? { testID: `el-${e.id}` }
+    : {
+        accessible: true,
+        accessibilityLabel: label,
+        testID: `el-${e.id}`,
+        ...(onChoose
+          ? {
+              accessibilityState: { selected: sel },
+              accessibilityActions: ACTIVATE,
+              onAccessibilityAction: () => onChoose(e.id),
+            }
+          : null),
+      };
   const line = { borderWidth: 2 / (props.scale ?? 1) };
   const fileId = props.files.get(e.id) ?? (typeof p.file_id === 'string' ? p.file_id : null);
   let body: React.ReactNode = null;
@@ -162,8 +244,7 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
               ? { borderStyle: 'dashed', borderWidth: 2, borderColor: canvasColour('ink', 'ink') }
               : null,
           ]}
-          accessibilityLabel={label}
-          testID={`el-${e.id}`}
+          {...stop}
         >
           {p.generated ? (
             <View style={styles.badge}>
@@ -205,7 +286,7 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
       );
     case 'group':
       return (
-        <View style={box} accessibilityLabel={label} testID={`el-${e.id}`}>
+        <View style={box} {...stop}>
           {children.map((c) => (
             <Node key={c.id} e={c} {...props} />
           ))}
@@ -383,7 +464,7 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
       break;
   }
   return (
-    <View style={box} accessibilityLabel={label} testID={`el-${e.id}`}>
+    <View style={box} {...stop}>
       {body}
       {e.type === 'image' && typeof p.credit === 'string' && p.credit ? (
         scene.creditInside(props.sc, e.id) ? (
@@ -404,6 +485,14 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
 }, sameNode);
 
 const styles = StyleSheet.create({
+  page: {
+    position: 'absolute',
+    left: -REACH,
+    top: -REACH,
+    width: 2 * REACH,
+    height: 2 * REACH,
+    transformOrigin: [REACH, REACH, 0],
+  },
   pad: { padding: space[8] },
   card: {
     backgroundColor: canvasColour('white', 'white'),

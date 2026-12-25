@@ -51,6 +51,7 @@ import { featureOn, useFeatures } from '@/lib/features';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { SIDE_PANE, useTwoPane } from '@/lib/use-two-pane';
 import { EDGE_GUARD, HANDLE_TARGET, TAP_SLOP } from '@/lib/editor/gestures';
+import { useSteady } from '@/lib/use-steady';
 import { pickImage, uploadFile } from '@/lib/upload';
 import { color, radius, space } from '@/theme';
 import { Button } from '../Button';
@@ -99,7 +100,7 @@ import { NoteSheet, NotesSummarySheet } from './NoteSheets';
 import { PeopleSheet } from './PeopleSheet';
 import { PinnedSheets } from './PinnedSheet';
 import { PlanThisSheet } from './PlanThisSheet';
-import { SceneView } from './SceneView';
+import { ScenePage } from './SceneView';
 import {
   guideOnScreen,
   smartSnap,
@@ -404,6 +405,17 @@ export function CanvasScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offline]);
 
+  /** A screen reader's double-tap: chooses what a tap on the item chooses, wherever it lies. */
+  const choose = useSteady((itemId: string) => {
+    let e = sc?.get(itemId);
+    while (sc && e?.parent_id && sc.get(e.parent_id)?.type === 'group') e = sc.get(e.parent_id);
+    if (!sc || !e || present !== null) return;
+    const edit = c.canEdit && (ergonomics || !offline);
+    tapped.current = null;
+    if (edit && e.locked) setSaid({ text: EDITOR_WORDS.locked });
+    setSelected([e.id]);
+    if (edit && importsOn && scene.emptyPlace(sc, e.id)) setSheet('add');
+  });
   if (notesOn && c.load === 'missing')
     return (
       <PushedScreen title={EDITOR_WORDS.untitled}>
@@ -1017,21 +1029,15 @@ export function CanvasScreen({
     return (
       <GestureDetector gesture={pan}>
         <View style={[styles.fill, { backgroundColor: PAPER }]}>
-          <View
-            style={{
-              transform: [{ translateX: pv.x }, { translateY: pv.y }, { scale: pv.scale }],
-              transformOrigin: 'top left',
-            }}
-          >
-            <SceneView
-              docId={id}
-              sc={sc}
-              files={c.doc.files}
-              selected={[]}
-              visible={visible}
-              declared={c.declared}
-            />
-          </View>
+          <ScenePage
+            at={pv}
+            docId={id}
+            sc={sc}
+            files={c.doc.files}
+            selected={[]}
+            visible={visible}
+            declared={c.declared}
+          />
           <View style={styles.presentBar}>
             <Text variant="body">
               Frame {present + 1} of {frames.length}
@@ -1277,24 +1283,19 @@ export function CanvasScreen({
   const canvas = (
     <GestureDetector gesture={gestures}>
       <View style={[styles.canvas, { backgroundColor: PAPER }]} collapsable={false}>
-        <View
+        <ScenePage
           testID="canvas-page"
-          style={{
-            transform: [{ translateX: v.x }, { translateY: v.y }, { scale: clampZoom(v.scale) }],
-            transformOrigin: 'top left',
-          }}
-        >
-          <SceneView
-            docId={id}
-            sc={shown}
-            files={c.doc.files}
-            selected={selected}
-            scale={v.scale}
-            visible={visible}
-            declared={c.declared}
-            places={edit && importsOn}
-          />
-        </View>
+          at={{ x: v.x, y: v.y, scale: clampZoom(v.scale) }}
+          docId={id}
+          sc={shown}
+          files={c.doc.files}
+          selected={selected}
+          scale={v.scale}
+          visible={visible}
+          declared={c.declared}
+          places={edit && importsOn}
+          onChoose={choose}
+        />
         {spots
           ? (['resize', 'rotate'] as const).map((k) => (
               <View

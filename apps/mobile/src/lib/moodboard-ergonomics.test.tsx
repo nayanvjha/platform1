@@ -195,6 +195,37 @@ describe('fingers', () => {
     expect(chosen()).toBe('Living room, selected');
   });
 
+  it('a screen reader stops once at each item, and its double-tap chooses that item', async () => {
+    await open([
+      PAGE,
+      inPage(2),
+      inPage(3, { type: 'swatch', props: { name: 'Ivory', hex: '#F2EDE4' } }),
+      inPage(4, { type: 'group', props: { name: 'Palette' } }),
+      el(5, { parent_id: id(4) }),
+    ]);
+    const stop = (n: number) => screen.getByTestId(`el-${id(n)}`);
+    // The box says the name; the words drawn inside it are part of the same stop.
+    for (const n of [2, 3, 5]) expect(stop(n).props.accessible).toBe(true);
+    expect(stop(3).props.accessibilityLabel).toBe('Colour, Ivory, in frame Living room');
+    // What holds items is no stop and has no name: it would take the stop from what is inside it.
+    for (const n of [1, 4]) {
+      expect(stop(n).props.accessible).toBeUndefined();
+      expect(stop(n).props.accessibilityLabel).toBeUndefined();
+    }
+    const doubleTap = async (n: number) => {
+      fireEvent(stop(n), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
+      await settled();
+    };
+    // Item 2 lies under item 3: a finger could not reach it first.
+    await doubleTap(2);
+    expect(chosen()).toBe('Item 2, selected');
+    expect(stop(2).props.accessibilityState).toEqual({ selected: true });
+    expect(stop(3).props.accessibilityState).toEqual({ selected: false });
+    // Something in a group chooses the group, as a finger does.
+    await doubleTap(5);
+    expect(chosen()).toBe('Palette, selected');
+  });
+
   it('one drag chooses and moves the item under it, as one undo step that says so', async () => {
     await open([PAGE, inPage(2)]);
     await drag([50, 50], [57, 63]);
