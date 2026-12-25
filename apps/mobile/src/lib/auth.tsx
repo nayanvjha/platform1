@@ -51,6 +51,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /** True until the kept session is settled one way or the other, or the person signs in or out. */
   const restoring = useRef(true);
+  /** How often the account was replaced here, so an answer asked for before a change is not used. */
+  const changes = useRef(0);
 
   useEffect(() => {
     restoring.current = true;
@@ -78,9 +80,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!restoring.current) return;
       // QA-06: on a slow connection this answer alone took over a second, all of it on the wordmark.
       slow ??= setTimeout(() => void openKept(), RESTORE_SLOW_MS);
+      const before = changes.current;
       try {
         const me = await api.request('/me', { schema: Me });
         if (!restoring.current) return;
+        // Changed while this was on its way (a new name, say): the answer is older, so ask again.
+        if (changes.current !== before) return void restore(attempt);
         // R-06: the offline copies are keyed per account, so the scope is set before any read.
         setCacheScope(me.id);
         writeLaunch('me', me);
@@ -142,6 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setMe = useCallback((me: Me) => {
+    changes.current += 1;
     // R-06, belt and braces: every caller today refreshes the same account after a consent, name,
     // role, locality or privacy change, so the scope is already right. Setting it anyway means a
     // future caller that swaps accounts cannot leave the cache pointed at the previous one.
