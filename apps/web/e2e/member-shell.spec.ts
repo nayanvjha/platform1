@@ -192,7 +192,7 @@ async function stubApi(page: Page, opts: { pro?: boolean; failSends?: number } =
         public: true,
         public_reason: null,
         cover_image_url: n < 3 ? '/api/v1/test/cover/image' : null,
-        room_type: 'living_room',
+        room_type: 'living',
         locality: { id: uid(790), name: 'Sector 56' },
         year: 2026,
         image_count: 4,
