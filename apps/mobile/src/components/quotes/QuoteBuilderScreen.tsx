@@ -27,7 +27,7 @@ import { ApiError } from '@/lib/api';
 import { useIsOffline } from '@/lib/connection';
 import { jobHref } from '@/lib/project-routes';
 import { projectRecordApi } from '@/lib/project-record';
-import { quoteDraftStore, sameBase, type KeptQuote } from '@/lib/quote-draft-store';
+import { quoteDraftStore, quoteKeeper, sameBase, type KeptQuote } from '@/lib/quote-draft-store';
 import { proQuoteApi } from '@/lib/quotes';
 import { color, space } from '@/theme';
 import { Button } from '../Button';
@@ -182,14 +182,25 @@ function Builder({
   const [part, setPart] = useState<string | null>(null);
   const [room, setRoom] = useState('');
 
+  const [keeper] = useState(() => quoteKeeper(id, draft));
+  useEffect(() => keeper.enter(), [keeper]);
   const saver = useMemo(
     () =>
       draftSaver({
-        save: (b, f) => proQuoteApi.saveDraft(id, b, f),
+        save: async (b, f) => {
+          const stored = await proQuoteApi.saveDraft(id, b, f);
+          void proQuoteApi.draft(id).then(
+            (now) => keeper.reread(now),
+            () => undefined,
+          );
+          return stored;
+        },
         onState: (s, d, e) => {
           setState(s);
           if (d) setDoc(d);
-          if (s === 'saved') quoteDraftStore.clear(id);
+          if (s === 'saved') {
+            keeper.saved();
+          }
           setError(s === 'failed' ? saveWords(e) : null);
         },
         later: (fn) => {
@@ -197,15 +208,20 @@ function Builder({
           return () => clearTimeout(t);
         },
       }),
-    [id],
+    [id, keeper],
   );
   const waiting = useRef(kept);
   useEffect(() => {
     // What was kept on the phone goes to Tatva as soon as the builder opens.
-    if (waiting.current) saver.change(waiting.current.body, waiting.current.fees);
+    if (waiting.current) {
+      const { body: b, fees: f } = waiting.current;
+      // Kept against the copy it now goes over, so a choice already made is not asked again.
+      keeper.keep(b, f);
+      saver.change(b, f);
+    }
     waiting.current = null;
     return () => saver.stop();
-  }, [saver]);
+  }, [keeper, saver]);
   useEffect(() => {
     if (!offline) void saver.flush();
   }, [offline, saver]);
@@ -240,7 +256,7 @@ function Builder({
     const b = { ...body, ...next };
     setBody(b);
     setFees(nextFees);
-    setOnPhone(quoteDraftStore.write(id, { draft, body: b, fees: nextFees }));
+    setOnPhone(keeper.keep(b, nextFees));
     saver.change(b, nextFees);
   };
   const setLine = (key: string, next: PricedDraftLine | null) =>

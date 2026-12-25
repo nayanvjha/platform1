@@ -62,3 +62,37 @@ export const sameBase = (kept: KeptQuote, now: QuoteDraft): boolean =>
   kept.draft.version === now.version &&
   JSON.stringify([kept.draft.body, kept.draft.fee_options]) ===
     JSON.stringify([now.body, now.fee_options]);
+
+/**
+ * One visit's copy on the phone. It is always kept against Tatva's copy as last read, so work typed
+ * after a save is never taken for a change made somewhere else on the next visit.
+ */
+export function quoteKeeper(jobId: string, opened: QuoteDraft) {
+  let base = opened;
+  let typed: Omit<KeptQuote, 'draft'> | null = null;
+  let left = false;
+  return {
+    /** False when the phone could not keep it. */
+    keep(body: QuoteDraftBody, fees: DraftFeeOption[]): boolean {
+      typed = { body, fees };
+      return quoteDraftStore.write(jobId, { draft: base, ...typed });
+    },
+    /** Everything typed has reached Tatva. */
+    saved(): void {
+      typed = null;
+      quoteDraftStore.clear(jobId);
+    },
+    /** Tatva's copy, read again after a save. */
+    reread(now: QuoteDraft): void {
+      if (left) return;
+      base = now;
+      if (typed) quoteDraftStore.write(jobId, { draft: base, ...typed });
+    },
+    enter(): () => void {
+      left = false;
+      return () => {
+        left = true;
+      };
+    },
+  };
+}

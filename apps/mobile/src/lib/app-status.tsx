@@ -13,6 +13,9 @@ import { api, NetworkError, onApiError } from './api';
 import { offlineNow } from './connection';
 import { readLaunch, writeLaunch } from './offline-cache';
 
+/** How long a launch waits for the server before it opens on this phone's last answer. */
+export const STATUS_SLOW_MS = 300;
+
 export type AppStatusState =
   | { kind: 'loading' }
   /** `kept`: this phone's last answer, used because there is no connection. */
@@ -39,9 +42,12 @@ function fetchStatus(): Promise<AppStatusState> {
  */
 async function keptStatus(error: unknown): Promise<AppStatus | null> {
   if (!(error instanceof NetworkError) || !(await offlineNow())) return null;
-  if (!(await readLaunch('me', Me))) return null;
-  return readLaunch('status', AppStatus);
+  return lastStatus();
 }
+
+/** This phone's last answer, only for someone already signed in here. */
+const lastStatus = async (): Promise<AppStatus | null> =>
+  (await readLaunch('me', Me)) ? readLaunch('status', AppStatus) : null;
 
 interface AppStatusValue {
   state: AppStatusState;
@@ -73,6 +79,15 @@ export function AppStatusProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     active.current = true;
     void refresh();
+    // QA-06: on a slow connection this answer took over a second before anything opened. The app
+    // opens on the last one meanwhile; the answer on its way still closes it for an update or
+    // maintenance. An old maintenance notice is never shown before the server is heard.
+    const slow = setTimeout(() => {
+      void lastStatus().then((status) => {
+        if (!active.current || !status || status.maintenance.enabled) return;
+        setState((was) => (was.kind === 'loading' ? { kind: 'ready', status } : was));
+      });
+    }, STATUS_SLOW_MS);
     const sub = AppState.addEventListener('change', (appState) => {
       if (appState === 'active') void refresh();
     });
@@ -81,6 +96,7 @@ export function AppStatusProvider({ children }: { children: ReactNode }) {
     });
     return () => {
       active.current = false;
+      clearTimeout(slow);
       sub.remove();
       off();
     };
