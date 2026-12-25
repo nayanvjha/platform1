@@ -211,13 +211,20 @@ export function CanvasScreen({
   const [planOpened, setPlanOpened] = useState(false);
   const [notice, setNotice] = useState('');
   const [chosen, setSelected] = useState<string[]>([]);
+  /** Moves the view to what was just added; set further down, once the view is known. */
+  const bringIntoView = useRef<
+    (all: readonly scene.SceneElement[], roots: readonly scene.SceneElement[]) => void
+  >(() => undefined);
   /** MB-03: what the server placed becomes one undo step, is chosen, and can be taken back at once. */
   function showAdded(results: CanvasOpResult[], text: string) {
     const all = mergeResults(results);
     const step = all && c.added(all);
     if (!all || !step) return;
     const ids = new Set(all.elements.map((e) => e.id));
-    setSelected(all.elements.filter((e) => !ids.has(e.parent_id ?? '')).map((e) => e.id));
+    const roots = all.elements.filter((e) => !ids.has(e.parent_id ?? ''));
+    setSelected(roots.map((e) => e.id));
+    // What lands beside or below the screen is brought into view, or it looks as if nothing came.
+    bringIntoView.current(all.elements, roots);
     setSaid({
       text,
       ms: 3000,
@@ -357,6 +364,13 @@ export function CanvasScreen({
     const chosenAt = scene.unionRect(selected.flatMap((i) => scene.absoluteRect(sc, i) ?? []));
     return chosenAt ? keepInView(at, chosenAt, area.w, Math.max(1, area.h - covered)) : at;
   }, [view, sc, area.w, area.h, covered, selected]);
+  useEffect(() => {
+    bringIntoView.current = (all, roots) => {
+      const now = new Map([...(sc ?? []), ...all.map((e) => [e.id, e] as const)]);
+      const at = scene.unionRect(roots.flatMap((e) => scene.absoluteRect(now, e.id) ?? []));
+      if (at) setView(keepInView(v, at, area.w, area.h));
+    };
+  }, [sc, v, area.w, area.h]);
   const shown = useMemo(() => {
     if (!sc || !live.length) return sc;
     const m = new Map(sc);
@@ -1262,6 +1276,7 @@ export function CanvasScreen({
     <GestureDetector gesture={gestures}>
       <View style={[styles.canvas, { backgroundColor: PAPER }]} collapsable={false}>
         <View
+          testID="canvas-page"
           style={{
             transform: [{ translateX: v.x }, { translateY: v.y }, { scale: clampZoom(v.scale) }],
             transformOrigin: 'top left',
