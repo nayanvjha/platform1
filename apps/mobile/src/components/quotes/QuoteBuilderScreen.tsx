@@ -27,7 +27,13 @@ import { ApiError } from '@/lib/api';
 import { useIsOffline } from '@/lib/connection';
 import { jobHref } from '@/lib/project-routes';
 import { projectRecordApi } from '@/lib/project-record';
-import { quoteDraftStore, quoteKeeper, sameBase, type KeptQuote } from '@/lib/quote-draft-store';
+import {
+  quoteDraftStore,
+  quoteKeeper,
+  quoteReason,
+  sameBase,
+  type KeptQuote,
+} from '@/lib/quote-draft-store';
 import { proQuoteApi } from '@/lib/quotes';
 import { color, space } from '@/theme';
 import { Button } from '../Button';
@@ -165,6 +171,9 @@ function Builder({
   const [state, setState] = useState<DraftSaveState>(kept ? 'unsaved' : 'clean');
   const [onPhone, setOnPhone] = useState(true);
   const [reason, setReason] = useState('');
+  useEffect(() => {
+    void quoteReason.read(id, draft.version).then((was) => setReason((now) => now || was));
+  }, [id, draft.version]);
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -315,6 +324,7 @@ function Builder({
       if (!(await saver.flush())) return setTop((n) => n + 1);
       const sent = await projectRecordApi.send(id, draft.needs_reason ? reason.trim() : undefined);
       quoteDraftStore.clear(id);
+      quoteReason.clear(id, draft.version);
       toast(B.sent(null));
       router.replace(jobHref(id, ['estimate', sent.version]));
     } catch (e) {
@@ -446,7 +456,10 @@ function Builder({
             label={B.reason}
             value={reason}
             maxLength={280}
-            onChangeText={setReason}
+            onChangeText={(t) => {
+              setReason(t);
+              quoteReason.write(id, draft.version, t);
+            }}
             error={checked && !reason.trim() ? B.reasonNeeded : null}
           />
         </View>

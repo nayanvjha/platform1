@@ -189,7 +189,7 @@ const slots = () => {
   return seen;
 };
 const checklist = () =>
-  within(screen.getByLabelText('Finish your profile'))
+  within(screen.getByTestId('finish-list'))
     .getAllByRole('button')
     .map((b) => b.props.accessibilityLabel as string);
 
@@ -690,7 +690,7 @@ describe('P-10 professional home', () => {
 
   it('nothing missing: the checklist block is not rendered', async () => {
     await open(dash('pending'));
-    expect(screen.queryByLabelText('Finish your profile')).toBeNull();
+    expect(screen.queryByTestId('finish-list')).toBeNull();
   });
 
   it('a deactivated main category: the new-primary prompt, not a checklist row', async () => {

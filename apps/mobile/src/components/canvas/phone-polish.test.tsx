@@ -230,7 +230,7 @@ describe('with the switch on', () => {
     await open([FRAME]);
     fireEvent.press(screen.getByLabelText('More options'));
     fireEvent.press(screen.getByText('Present'));
-    expect(screen.getByLabelText('Present, frame 1 of 1')).toBeTruthy();
+    expect(screen.getByText(/^Frame 1 of 1$/)).toBeTruthy();
   });
 
   it('someone who may only view still reaches the layers, and gets no tools', async () => {

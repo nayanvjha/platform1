@@ -428,10 +428,10 @@ export function Avatar({
 }
 
 /** Tag (06 §12.17): static, neutral, never coloured. */
-export function Tag({ label }: { label: string }) {
+export function Tag({ label, lines = 1 }: { label: string; lines?: 1 | 2 }) {
   return (
     <View style={styles.tag}>
-      <Text variant="caption" tone="secondary" numberOfLines={1}>
+      <Text variant="caption" tone="secondary" numberOfLines={lines}>
         {label}
       </Text>
     </View>
@@ -562,6 +562,7 @@ export function Tabs<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(t.key)}
+            hitSlop={{ left: space[8], right: space[8] }}
             testID={testID ? `${testID}-${t.key}` : undefined}
             onLayout={(e) => {
               at.current[t.key] = e.nativeEvent.layout.x;
@@ -670,15 +671,18 @@ const styles = StyleSheet.create({
   },
   chipOn: { backgroundColor: color.selectedBg, borderColor: color.selectedBg },
   chipPressed: { borderColor: color.borderStrong },
+  // Never squeezed by the page: a scrolling row cannot pass touches on from outside itself.
   tabsRow: {
     flexGrow: 0,
+    flexShrink: 0,
     borderBottomWidth: size.hairline,
     borderBottomColor: color.borderSubtle,
   },
   tabs: { flexDirection: 'row', gap: space[24] },
   // Five or six tabs sit closer, so they fit a phone before they have to scroll.
   tabsMany: { gap: space[16] },
-  tab: { minHeight: space[48], justifyContent: 'center', gap: space[8] },
+  // With half of the smallest gap on each side, even "3D" is touched over 48.
+  tab: { minHeight: space[48], minWidth: space[32], justifyContent: 'center', gap: space[8] },
   tabLine: { height: size.indicator, backgroundColor: 'transparent' },
   tabLineOn: { backgroundColor: color.actionPrimary },
 });

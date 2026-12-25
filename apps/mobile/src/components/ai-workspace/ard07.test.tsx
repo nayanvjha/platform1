@@ -427,7 +427,8 @@ describe('Vastu guidance (E.18)', () => {
         disabled={false}
       />,
     );
-    const panel = screen.getByLabelText('Vastu guidance');
+    const panel = screen.getByTestId('ws-vastu-panel');
+    expect(within(panel).getByText('Vastu guidance')).toBeTruthy();
     expect(within(panel).getByText('Face east while praying.')).toBeTruthy();
     expect(within(panel).getByText('Keep the corner light and uncluttered.')).toBeTruthy();
     expect(within(panel).getByText(FOOTER)).toBeTruthy();

@@ -4,7 +4,7 @@ import { Alert } from 'react-native';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import { ToastProvider } from '../Overlays';
-import { wrap } from '../canvas/test-utils';
+import { styleOf, wrap } from '../canvas/test-utils';
 import { BoardPrivacyControl } from './BoardPrivacyControl';
 import { MemberBoardScreen } from './MemberBoardScreen';
 import { activityLine } from './member-board-copy';
@@ -262,6 +262,8 @@ describe('comments on a shared board (PT-05, "Can comment")', () => {
         : list(true, []);
     });
     await show();
+    // The wide side padding split "Comment" over two lines in half a screen at large text.
+    expect(styleOf(screen.getByLabelText('Comment on Warm lamp')).paddingHorizontal).toBe(12);
     fireEvent.press(screen.getByLabelText('Comment on Warm lamp'));
     await flush();
     expect(screen.getByText('No comments yet. Yours can be the first.')).toBeTruthy();

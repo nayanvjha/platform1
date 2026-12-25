@@ -233,7 +233,7 @@ export function BoardCard({
       <Text variant="label" numberOfLines={2} style={styles.name}>
         {name}
       </Text>
-      <Text variant="caption" tone="secondary" numberOfLines={1}>
+      <Text variant="caption" tone="secondary" numberOfLines={2}>
         {meta}
       </Text>
       {unavailableOffline ? null : (
@@ -251,12 +251,13 @@ export function BoardCard({
       )}
       {madeWithAi ? (
         <View style={styles.tag}>
-          <Tag label={COPY['B01.tag.ai']} />
+          {/* A label people must be able to read in full on a card half a screen wide. */}
+          <Tag label={COPY['B01.tag.ai']} lines={2} />
         </View>
       ) : null}
       {inProject ? (
         <View style={styles.tag}>
-          <Tag label={inProject} />
+          <Tag label={inProject} lines={2} />
         </View>
       ) : null}
     </Pressable>

@@ -120,7 +120,12 @@ export function ProfessionalCard({
                 </Text>
               ) : null}
               {areas ? (
-                <Text variant="caption" tone="tertiary" numberOfLines={1} style={styles.shrink}>
+                <Text
+                  variant="caption"
+                  tone="tertiary"
+                  numberOfLines={compact ? 1 : 2}
+                  style={styles.shrink}
+                >
                   {areas}
                 </Text>
               ) : null}
@@ -234,7 +239,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space[12] },
   stack: { gap: space[4] },
   text: { flex: 1, minWidth: 0, gap: space[2] },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
+  meta: { flexDirection: 'row', alignItems: 'flex-start', gap: space[4] },
   marks: { flexDirection: 'row', alignItems: 'center', gap: space[8], paddingTop: space[4] },
   shrink: { flexShrink: 1 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: space[4] },

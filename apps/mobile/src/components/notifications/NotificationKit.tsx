@@ -88,7 +88,7 @@ export function NotificationRow({
             <Text
               variant="body"
               // Beside the time a name alone can fill two lines, and then what happened is lost.
-              numberOfLines={4}
+              numberOfLines={6}
               style={[styles.flex, unread ? styles.unreadTitle : undefined]}
               tone={n.stale ? 'tertiary' : undefined}
             >

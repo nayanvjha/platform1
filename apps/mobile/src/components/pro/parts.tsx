@@ -304,7 +304,11 @@ export function FinishList({
   card?: boolean;
 }) {
   return (
-    <View accessibilityRole="list" style={[styles.finish, card && styles.finishCard]}>
+    <View
+      accessibilityRole="list"
+      testID="finish-list"
+      style={[styles.finish, card && styles.finishCard]}
+    >
       <View style={styles.finishHead}>
         <Text variant={eyebrow ? 'eyebrow' : 'label'} accessibilityRole="header">
           {title}

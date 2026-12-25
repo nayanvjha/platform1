@@ -85,8 +85,8 @@ it('lets a screen reader reach the words inside every named box', () => {
   expect(hiding).toEqual([]);
 });
 
-it("reads each of a quote's totals as one phrase, with nothing around them taking their place", async () => {
-  await render(
+it("reads each of a quote's totals as one phrase, with nothing around them taking their place", () => {
+  render(
     <TotalsBand
       by="Oakline"
       gst={{ gst_mode: null, gst_rate_percent: null }}
