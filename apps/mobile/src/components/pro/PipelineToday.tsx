@@ -14,16 +14,17 @@ import { space } from '@/theme';
  * consultations, the pipeline by stage and what the profile still needs. A read that fails leaves
  * the plain way into Leads; it never blanks Home.
  */
-export function PipelineToday() {
+export function PipelineToday({ held }: { held?: number }) {
   const checklist = completenessOn(useFeatures());
   const [data, setData] = useState<Pipeline | null>(null);
+  const [failed, setFailed] = useState(false);
   const [profile, setProfile] = useState<ProfileCompleteness | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       fetchPipeline()
         .then(setData)
-        .catch(() => undefined);
+        .catch(() => setFailed(true));
       if (checklist)
         fetchCompleteness()
           .then(setProfile)
@@ -39,7 +40,8 @@ export function PipelineToday() {
   const reviews = data?.review_requests_due ?? 0;
 
   return (
-    <View style={styles.column}>
+    // `held`: last visit's height, so the first answer does not push Home down (QA-06).
+    <View style={[styles.column, { minHeight: data || failed ? undefined : held }]}>
       <Text variant="label" accessibilityRole="header">
         Today
       </Text>

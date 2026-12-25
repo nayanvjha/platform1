@@ -24,12 +24,15 @@ type Load =
 export type ProBoardLoad = Load;
 
 /** Loads the board for the block; `null` while `features.boards` is off. */
-export function useProBoard(refreshKey = 0): { load: ProBoardLoad | null; retry: () => void } {
+export function useProBoard(
+  refreshKey = 0,
+  enabled = true,
+): { load: ProBoardLoad | null; retry: () => void } {
   const flags = useAppFlags();
   const [attempt, setAttempt] = useState(0);
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   useEffect(() => {
-    if (!flags.boards) return;
+    if (!flags.boards || !enabled) return;
     let active = true;
     loadBoardList().then(
       (list) => {
@@ -42,7 +45,7 @@ export function useProBoard(refreshKey = 0): { load: ProBoardLoad | null; retry:
     return () => {
       active = false;
     };
-  }, [flags.boards, attempt, refreshKey]);
+  }, [flags.boards, attempt, refreshKey, enabled]);
   return { load: flags.boards ? load : null, retry: () => setAttempt((a) => a + 1) };
 }
 

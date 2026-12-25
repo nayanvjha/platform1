@@ -34,6 +34,7 @@ import { usePortfolioWords } from '@/lib/portfolio-words';
 import { formatTime } from '@/lib/dates';
 import { supportMailto, websiteUrl } from '@/lib/links';
 import { usePhotoChecks } from '@/lib/photo-checks';
+import { useHomeShape } from '@/lib/home-shape';
 import { useProfessional } from '@/lib/professional';
 import { useTabTop } from '@/lib/tab-top';
 import { chipState, useVerificationDashboard, verificationDraft } from '@/lib/verification';
@@ -85,6 +86,11 @@ export function ProfessionalHome() {
   // P-10 enquiries (P9.13, design parity P2.11): everything waiting on the professional, oldest
   // wait first, one read for the All, New and Waiting on you tabs.
   const enquiries = useInbox(me ? `${me.id}|professional` : null, 'needs_reply');
+  // QA-06: on a slow connection every read shares one thin line, so what Home opens with goes
+  // first and the parts further down ask once those have answered or failed.
+  const answered = (!!dash || !!error) && enquiries.status !== 'loading';
+  const [calm, setCalm] = useState(answered);
+  if (answered && !calm) setCalm(true);
   // R-05-home (016): the same `GET /me/home` read as the homeowner Home, professional face.
   const home = useMeHome(!!me);
   const lastSync = useLastSync();
@@ -96,7 +102,7 @@ export function ProfessionalHome() {
     .sort((x, y) => y.getTime() - x.getTime())[0];
   const synced = lastSync ?? saved ?? null;
   const blocks = home.data?.face === 'professional' ? home.data : null;
-  const later = useMeHomeMore(!!me);
+  const later = useMeHomeMore(!!me, 0, calm);
   const features = useFeatures();
   const choices = startChoices(features);
   const [chooser, setChooser] = useState(false);
@@ -114,8 +120,8 @@ export function ProfessionalHome() {
   // Back from P-06, P-11, P-12 and the other tabs: read again without clearing the page.
   const first = useRef(true);
   const [boardsKey, setBoardsKey] = useState(0);
-  const proBoard = useProBoard(boardsKey);
-  const projects = useProjects(20, 'PR-13', boardsKey);
+  const proBoard = useProBoard(boardsKey, calm);
+  const projects = useProjects(20, 'PR-13', boardsKey, calm);
   useFocusEffect(
     useCallback(() => {
       if (first.current) {
@@ -150,9 +156,61 @@ export function ProfessionalHome() {
   // An older section gives way only when the block that replaces it draws (as the homeowner Home).
   const jobsDrawn = !!blocks && homeBlockDrawn(blocks, 'jobs', offline);
 
+  // QA-06: what this Home looked like last time holds the room above the saved blocks. Grey only:
+  // no banner or enquiry is shown from an old copy.
+  const shape = useHomeShape(owner);
+  const held = (key: string) => {
+    const height = shape.kept?.[key];
+    return height ? (
+      <Bones label={P10_COPY.loadingLabel} now>
+        <Bone height={height} />
+      </Bones>
+    ) : null;
+  };
+  const blocksNode = blocks ? (
+    <>
+      <View onLayout={(e) => shape.measure('today', e.nativeEvent.layout.height)}>
+        {pipelineOn(features) ? <PipelineToday held={shape.kept?.today} /> : null}
+      </View>
+      <ProQuestionsEntry />
+      <View onLayout={(e) => shape.measure('badges', e.nativeEvent.layout.height)}>
+        <MyTrustBadges held={shape.kept?.badges} />
+      </View>
+      <HomeBlocks
+        home={blocks}
+        offline={offline}
+        loadedAt={home.loadedAt}
+        stale={!offline && (home.fromCache || home.failed)}
+        afterJobs={later.data ? <ProfessionalWaits more={later.data} offline={offline} /> : null}
+      />
+      {later.data ? <WorkWithProfessionals more={later.data} /> : null}
+    </>
+  ) : null;
+  const early = !dash && !!blocks && !!shape.kept;
+  const enquiriesHeld = enquiries.status === 'loading' && !!shape.kept?.enquiries;
+  let above: string[] | null = null;
+
+  // One shape for the saved page and the answered one, so the blocks stay mounted between the two.
+  const page = (parts: { key: string; node: ReactNode }[], updated: ReactNode = null) => (
+    <>
+      {updated}
+      {parts
+        .filter((p) => !!p.node)
+        .map(({ key, node }) => (
+          <View
+            key={key}
+            testID={`p10-${key}`}
+            onLayout={(e) => shape.measure(key, e.nativeEvent.layout.height)}
+          >
+            {node}
+          </View>
+        ))}
+    </>
+  );
+
   let body: ReactNode;
   if (!dash && error) {
-    body = (
+    const failed = (
       <ErrorState
         title={P10_COPY.errorTitle}
         message={P10_COPY.errorBody}
@@ -160,6 +218,23 @@ export function ProfessionalHome() {
         onRetry={reload}
       />
     );
+    body = page([{ key: 'blocks', node: early ? blocksNode : null }], failed);
+  } else if (early) {
+    const banners = P10_SLOTS.slice(0, P10_SLOTS.indexOf('checklist'));
+    body = page([
+      ...banners.map((key) => ({ key, node: held(key) })),
+      {
+        key: 'enquiries',
+        node:
+          enquiries.rows.length > 0 ? (
+            <EnquiryBlock rows={enquiries.rows} more={enquiries.hasMore} offline={offline} />
+          ) : enquiriesHeld ? (
+            held('enquiries')
+          ) : null,
+      },
+      { key: 'checklist', node: held('checklist') },
+      { key: 'blocks', node: blocksNode },
+    ]);
   } else if (!dash) {
     // Header and greeting at once; after 300 ms the banner, three rows and two counts.
     body = (
@@ -258,7 +333,9 @@ export function ProfessionalHome() {
       // Enquiries with tabs and Reply (P9.13, P2.11); with none, verified shows the calm empty
       // block. A first read that failed says so instead of claiming there are none.
       enquiries: () =>
-        enquiries.rows.length > 0 ? (
+        enquiriesHeld ? (
+          held('enquiries')
+        ) : enquiries.rows.length > 0 ? (
           <EnquiryBlock rows={enquiries.rows} more={enquiries.hasMore} offline={offline} />
         ) : enquiries.status === 'failed' ? (
           <Text variant="small" tone="secondary">
@@ -311,53 +388,31 @@ export function ProfessionalHome() {
     };
     // 016: the new blocks follow the status banners. 088, 089: a client already waiting comes before
     // everything but the banners, so the enquiry is not under the profile list and "Continue".
-    const waiting = enquiries.rows.length > 0;
+    const waiting = enquiries.rows.length > 0 || enquiriesHeld;
     const sections = P10_SLOTS.flatMap((key): (P10Slot | 'blocks')[] => {
       if (key === 'checklist') return waiting ? ['enquiries', key] : [key];
       if (key === 'enquiries') return waiting ? ['blocks'] : ['blocks', key];
       return [key];
     });
-    body = (
-      <>
-        {(offline || error) && at ? (
-          <Text variant="caption" tone="tertiary">
-            {HOME_BLOCKS_COPY.lastUpdated(formatTime(new Date(at)))}
-          </Text>
-        ) : null}
-        {sections.map((key) => {
-          // 016: the blocks follow the status banners (verification stays for anyone not
-          // verified, G3) and come before the older P-10 sections, which stay below them.
-          const node =
-            key === 'blocks'
-              ? blocks && (
-                  <>
-                    {pipelineOn(features) ? <PipelineToday /> : null}
-                    <ProQuestionsEntry />
-                    <MyTrustBadges />
-                    <HomeBlocks
-                      home={blocks}
-                      offline={offline}
-                      loadedAt={home.loadedAt}
-                      stale={!offline && (home.fromCache || home.failed)}
-                      afterJobs={
-                        later.data ? (
-                          <ProfessionalWaits more={later.data} offline={offline} />
-                        ) : null
-                      }
-                    />
-                    {later.data ? <WorkWithProfessionals more={later.data} /> : null}
-                  </>
-                )
-              : slot[key]();
-          return node ? (
-            <View key={key} testID={`p10-${key}`}>
-              {node}
-            </View>
-          ) : null;
-        })}
-      </>
+    // 016: the blocks follow the status banners (verification stays for anyone not verified, G3)
+    // and come before the older P-10 sections, which stay below them.
+    const parts = sections
+      .map((key) => ({ key, node: key === 'blocks' ? blocksNode : slot[key]() }))
+      .filter((p) => !!p.node);
+    const cut = parts.findIndex((p) => p.key === 'blocks');
+    if (cut >= 0 && enquiries.status !== 'loading')
+      above = [...(verified ? ['line'] : []), ...parts.slice(0, cut).map((p) => p.key)];
+    body = page(
+      parts,
+      (offline || error) && at ? (
+        <Text variant="caption" tone="tertiary">
+          {HOME_BLOCKS_COPY.lastUpdated(formatTime(new Date(at)))}
+        </Text>
+      ) : null,
     );
   }
+
+  useEffect(() => shape.keep(above));
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
@@ -391,7 +446,16 @@ export function ProfessionalHome() {
               {/* 016 V2: "Hello, Meera" with no sub line where the blocks draw. */}
               {blocks ? HOME.hello(name?.trim().split(/\s+/)[0] ?? null) : greeting(name)}
             </Text>
-            {dash?.banner.state === 'verified' ? <VerifiedLine /> : null}
+            {dash?.banner.state === 'verified' ? (
+              <View
+                testID="verified-line"
+                onLayout={(e) => shape.measure('line', e.nativeEvent.layout.height)}
+              >
+                <VerifiedLine />
+              </View>
+            ) : early ? (
+              held('line')
+            ) : null}
           </View>
           {blocks && choices.length > 0 ? (
             <Button
