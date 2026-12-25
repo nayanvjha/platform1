@@ -101,7 +101,13 @@ export function isTabHidden(style: unknown): boolean {
  * bar takes its own space at the bottom of the layout, so no screen content sits behind it.
  * Routes, badges and hidden tabs come from the Tabs screens; this only draws them.
  */
-export function FloatingTabBar({ state, descriptors, navigation, insets }: BarProps) {
+export function FloatingTabBar({
+  state,
+  descriptors,
+  navigation,
+  insets,
+  onCreateTouch,
+}: BarProps & { onCreateTouch?: (down: boolean) => void }) {
   const reduce = useReducedMotion();
   const routes = state.routes.filter(
     (r) => !isTabHidden(descriptors[r.key]?.options.tabBarItemStyle),
@@ -170,6 +176,8 @@ export function FloatingTabBar({ state, descriptors, navigation, insets }: BarPr
               accessibilityValue={{ text: SHELL.position(i + 1, routes.length) }}
               testID={options.tabBarButtonTestID}
               onPress={onPress}
+              onPressIn={create ? () => onCreateTouch?.(true) : undefined}
+              onPressOut={create ? () => onCreateTouch?.(false) : undefined}
               onLongPress={onLongPress}
               style={({ pressed }) => [styles.item, pressed && styles.pressed]}
             >

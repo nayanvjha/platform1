@@ -47,6 +47,7 @@ export function BottomSheet({
   tabletPanel = false,
   header,
   quick = false,
+  armed = false,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -65,6 +66,8 @@ export function BottomSheet({
   header?: ReactNode;
   /** Up at the press, with a short rise in place of the window's full slide (Create, UX-02). */
   quick?: boolean;
+  /** With `quick`: get the window ready, showing nothing, before `visible` (finger still down). */
+  armed?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -72,7 +75,7 @@ export function BottomSheet({
   const toast = useToastOverSheet(visible);
   const above = notice ?? toast;
   const reduced = useReducedMotion();
-  const slide = useQuickSlide(quick, visible, reduced);
+  const slide = useQuickSlide(quick, visible, reduced, armed);
   const body = useRef<ScrollView>(null);
   const inner = useRef<View>(null);
   // A problem that appears below the fold is brought into view (see sheet-reveal).
