@@ -51,6 +51,7 @@ export function SearchResultRow({
   const under = [hit.sample ? 'Sample' : null, line].filter(Boolean).join(' · ');
   return (
     <Pressable
+      hitSlop={space[2]}
       accessibilityRole="button"
       accessibilityLabel={spoken.filter(Boolean).join(', ')}
       onPress={onPress}

@@ -160,6 +160,7 @@ export function DetentSheet({
               <View style={styles.row}>{words}</View>
             ) : (
               <Pressable
+                hitSlop={space[2]}
                 accessibilityRole="button"
                 accessibilityLabel={label ?? title}
                 accessibilityHint={COPY.more}

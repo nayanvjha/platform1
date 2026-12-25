@@ -19,6 +19,7 @@ export function ContinueDraftChip({ kind }: { kind: DraftKind }) {
   return (
     <View style={styles.row} testID="continue-draft">
       <Pressable
+        hitSlop={space[2]}
         accessibilityRole="button"
         accessibilityLabel={label}
         style={({ pressed }) => [styles.words, pressed && styles.pressed]}

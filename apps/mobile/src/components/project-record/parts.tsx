@@ -434,6 +434,7 @@ export function ProjectRow({
 }) {
   return (
     <Pressable
+      hitSlop={space[2]}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${sub}`}
       onPress={onPress}

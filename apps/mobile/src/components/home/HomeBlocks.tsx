@@ -328,6 +328,7 @@ function JobRow({ job, offline }: { job: MeHomeJob; offline: boolean }) {
   const next = jobNext(job) ?? HOME_BLOCKS_COPY.lastActivity(shortDate(job.updated_at));
   return (
     <Pressable
+      hitSlop={space[2]}
       style={styles.row}
       accessibilityRole="button"
       accessibilityLabel={[who, status, job.title, next].join(', ')}
@@ -485,6 +486,7 @@ export function HomeBlocks({
               return (
                 <View key={p.id}>
                   <Pressable
+                    hitSlop={space[2]}
                     style={styles.row}
                     accessibilityRole="button"
                     accessibilityLabel={`${p.name}, ${sub}${pill ? `, ${HOME_BLOCKS_COPY.waitingPill(p.waiting_count)}` : ''}`}

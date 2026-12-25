@@ -66,6 +66,7 @@ export function RunRow({ run }: { run: AiRunSummary }) {
   const date = runPlace(run);
   return (
     <Pressable
+      hitSlop={space[2]}
       style={styles.row}
       accessibilityRole="button"
       accessibilityLabel={[name, pill.label, date].join(', ')}

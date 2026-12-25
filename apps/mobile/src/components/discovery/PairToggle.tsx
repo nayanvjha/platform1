@@ -26,6 +26,7 @@ export function PairToggle({
         const on = side === value;
         return (
           <Pressable
+            hitSlop={space[2]}
             key={side}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}

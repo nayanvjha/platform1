@@ -27,6 +27,7 @@ export function MoodboardCard({
   const edited = editedAgo(card.updatedAt, now);
   return (
     <Pressable
+      hitSlop={space[2]}
       accessibilityRole="button"
       accessibilityLabel={MOODBOARD.cardLabel(card.title, room, edited, ai)}
       onPress={onPress}

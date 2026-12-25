@@ -63,6 +63,7 @@ export function AttributionFooter(
         </>
       ) : credit.kind === 'professional' ? (
         <Pressable
+          hitSlop={space[2]}
           accessibilityRole="link"
           accessibilityLabel={`${STUDIO.attribution}: ${STUDIO.photoBy(credit.name)}`}
           accessibilityHint={STUDIO.photoByHint}

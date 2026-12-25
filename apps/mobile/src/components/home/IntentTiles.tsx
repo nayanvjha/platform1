@@ -115,6 +115,7 @@ function PhotoIntent({
 function IntentRow({ choice, first }: { choice: CreateChoice; first: boolean }) {
   return (
     <Pressable
+      hitSlop={space[2]}
       accessibilityRole="button"
       accessibilityLabel={choice.title}
       accessibilityHint={choice.body}

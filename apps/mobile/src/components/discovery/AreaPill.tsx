@@ -21,6 +21,7 @@ export function AreaPill({
   const tint = disabled ? color.textDisabled : color.textPrimary;
   return (
     <Pressable
+      hitSlop={space[2]}
       accessibilityRole="button"
       accessibilityLabel={`Area: ${label}. Change area`}
       accessibilityState={{ disabled }}

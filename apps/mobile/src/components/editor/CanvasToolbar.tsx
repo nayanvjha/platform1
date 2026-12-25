@@ -35,6 +35,7 @@ export function CanvasToolbar({ tools }: { tools: Tool[] }) {
     const icon = t.icon;
     return (
       <Pressable
+        hitSlop={space[2]}
         key={t.key}
         testID={`tool-${t.key}`}
         accessibilityRole="button"

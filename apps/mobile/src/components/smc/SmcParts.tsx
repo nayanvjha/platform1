@@ -112,7 +112,12 @@ export function PriceChip({
         </Text>
       );
     return (
-      <Pressable accessibilityRole="button" onPress={onEnquire} style={styles.target}>
+      <Pressable
+        hitSlop={space[2]}
+        accessibilityRole="button"
+        onPress={onEnquire}
+        style={styles.target}
+      >
         <Text variant="small" style={{ color: p.textLink, textDecorationLine: 'underline' }}>
           Ask the supplier for a price
         </Text>
@@ -206,6 +211,7 @@ export function SuggestionCard({
       {why ? (
         <>
           <Pressable
+            hitSlop={space[2]}
             accessibilityRole="button"
             accessibilityState={{ expanded: open }}
             onPress={() => setOpen((v) => !v)}
@@ -457,7 +463,12 @@ export function ExpertAnswerCard({
       </Text>
       {media}
       {onOpen ? (
-        <Pressable accessibilityRole="button" onPress={onOpen} style={styles.target}>
+        <Pressable
+          hitSlop={space[2]}
+          accessibilityRole="button"
+          onPress={onOpen}
+          style={styles.target}
+        >
           <Text variant="small" style={{ color: p.textLink }}>
             View full answer
           </Text>

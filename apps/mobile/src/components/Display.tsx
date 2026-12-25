@@ -678,7 +678,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', gap: space[24] },
   // Five or six tabs sit closer, so they fit a phone before they have to scroll.
   tabsMany: { gap: space[16] },
-  tab: { minHeight: size.target, justifyContent: 'center', gap: space[8] },
+  tab: { minHeight: space[48], justifyContent: 'center', gap: space[8] },
   tabLine: { height: size.indicator, backgroundColor: 'transparent' },
   tabLineOn: { backgroundColor: color.actionPrimary },
 });

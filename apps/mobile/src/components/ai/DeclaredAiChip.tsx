@@ -17,6 +17,7 @@ export function DeclaredAiChip({ value }: { value: DeclaredAi | null | undefined
   return (
     <>
       <Pressable
+        hitSlop={space[2]}
         accessibilityRole="button"
         accessibilityLabel={copy.label}
         accessibilityHint="Says where this comes from"

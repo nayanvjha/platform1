@@ -224,6 +224,7 @@ function CornerButton({
 }) {
   return (
     <Pressable
+      hitSlop={space[2]}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}

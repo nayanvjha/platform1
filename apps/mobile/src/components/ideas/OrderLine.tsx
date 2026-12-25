@@ -65,6 +65,6 @@ const styles = StyleSheet.create({
     marginTop: -space[8],
     marginBottom: -space[12],
   },
-  link: { flexDirection: 'row', alignItems: 'center', gap: space[4], minHeight: size.target },
+  link: { flexDirection: 'row', alignItems: 'center', gap: space[4], minHeight: space[48] },
   pressed: { opacity: 0.7 },
 });

@@ -131,6 +131,7 @@ function ProfileChecklist() {
               }
               return (
                 <Pressable
+                  hitSlop={space[2]}
                   key={code}
                   accessibilityRole="button"
                   accessibilityLabel={`${item.label}. Missing. ${item.reason} Add`}
