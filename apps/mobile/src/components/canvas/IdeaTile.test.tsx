@@ -146,6 +146,18 @@ describe('IdeaTile', () => {
     expect(screen.getByRole('button', { name: 'Bedroom is saved. Change board' })).toBeTruthy();
   });
 
+  it("the maker's name takes touches over 48 dp and opens the maker, not the idea (OX-8)", () => {
+    const onProfessional = jest.fn();
+    wrap(<IdeaTile {...base} onProfessional={onProfessional} />);
+    const maker = screen.getByTestId('idea-tile-maker');
+    const words = StyleSheet.flatten(within(maker).getByText(/./).props.style as TextStyle);
+    const slop = maker.props.hitSlop as { top: number; bottom: number };
+    expect(Number(words.lineHeight) + slop.top + slop.bottom).toBeGreaterThanOrEqual(48);
+    fireEvent.press(maker);
+    expect(onProfessional).toHaveBeenCalledTimes(1);
+    expect(base.onPress).not.toHaveBeenCalled();
+  });
+
   it('Save stands beside the caption, not over the photo, and the words keep clear of it', () => {
     const { rerender } = wrap(<IdeaTile {...base} aiTag />);
     const photo = within(screen.getByTestId('idea-photo'));

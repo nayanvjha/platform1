@@ -3,7 +3,7 @@ import { StyleSheet, type StyleProp, type TextStyle, type ViewStyle } from 'reac
 import { Button } from './Button';
 import { FilterChips } from './canvas/FilterChips';
 import { PaletteStrip } from './canvas/PaletteStrip';
-import { FilterChip } from './Display';
+import { FilterChip, RemovableChip } from './Display';
 import { IconButton } from './IconButton';
 
 /** OX-8: the shared controls take touches over 48 dp, and a large button keeps its letters whole. */
@@ -31,6 +31,12 @@ describe('shared controls', () => {
     );
     const f = screen.getByRole('button', { name: 'All' });
     expect(Number(flat(f.props.style).minHeight) + 2 * f.props.hitSlop).toBe(48);
+  });
+
+  it('the cross of an applied filter is touched over 48', () => {
+    render(<RemovableChip label="Kitchen" onRemove={noop} />);
+    const x = screen.getByRole('button', { name: 'Remove filter: Kitchen' });
+    expect(16 + 2 * x.props.hitSlop).toBe(48);
   });
 
   it('each colour has its own 48 touch area, and none share one', () => {
