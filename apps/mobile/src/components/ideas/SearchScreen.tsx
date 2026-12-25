@@ -47,7 +47,7 @@ const ROOMS = Object.keys(ROOM_LABEL) as RoomType[];
  * a submit first shows the filters read in the words, and "Show results" searches with those kept.
  */
 export function SearchScreen() {
-  const searchHint = useSearchHint();
+  const searchHint = useSearchHint(true);
   const start = ideasSearchSession.get();
   const offline = useOffline();
   const [q, setQ] = useState(start?.q ?? '');
