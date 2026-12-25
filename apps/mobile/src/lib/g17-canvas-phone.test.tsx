@@ -148,6 +148,30 @@ describe('viewport and gesture rules', () => {
 });
 
 describe('renderer', () => {
+  it('moving one item on a page draws that item again, not the others on the page', () => {
+    // The angle is read only while an item is drawn, so reading it counts the drawings.
+    const drawn: string[] = [];
+    const counted = (id: string, o: Partial<scene.SceneElement>) =>
+      Object.defineProperty(el(id, o), 'rotation', { get: () => (drawn.push(id), 0) });
+    const still = counted('still', { parent_id: 'page', z: 1 });
+    const board = (moving: ReturnType<typeof el>) =>
+      new Map([el('page', { type: 'frame', w: 300, h: 300 }), still, moving].map((e) => [e.id, e]));
+    const same = {
+      docId: 'd',
+      files: new Map(),
+      selected: [],
+      visible: new Set<string>(),
+      declared: new Map(),
+    };
+    render(<SceneView {...same} sc={board(counted('moving', { parent_id: 'page', z: 2 }))} />);
+    expect(new Set(drawn)).toEqual(new Set(['still', 'moving']));
+    drawn.length = 0;
+    screen.rerender(
+      <SceneView {...same} sc={board(counted('moving', { parent_id: 'page', z: 2, x: 40 }))} />,
+    );
+    expect(new Set(drawn)).toEqual(new Set(['moving']));
+  });
+
   it('draws siblings in z order, frames clip their children, and Tatva AI pictures keep their mark', () => {
     const sc = scene.sceneFrom([
       el('top', { z: 5 }),
