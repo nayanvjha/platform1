@@ -11,6 +11,12 @@ jest.mock('expo-router', () => ({
   useFocusEffect: jest.fn(),
 }));
 
+let mockScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 360, height: 800, scale: 3, fontScale: mockScale }),
+}));
+
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
 const BOARD = uuid(1);
 const note = (n: number, text: string) =>
@@ -67,6 +73,33 @@ describe('groupBySection', () => {
   it('honours the filter: items not shown stay out of every section', () => {
     const g = groupBySection([items[1]!], sections([{ id: 1, name: 'Kitchen', items: [1, 2] }]));
     expect(g?.map((x) => [x.name, x.items.length])).toEqual([['Kitchen', 1]]);
+  });
+});
+
+describe('BoardItemTile at large text', () => {
+  const idea = {
+    ...note(5, ''),
+    kind: 'idea',
+    note_text: null,
+    snapshot: { placeholder_hash: null, title: 'Panelled living room, DLF Phase 4' },
+    idea: {
+      image: { url: 'https://x.test/a.jpg', width: 4, height: 3, alt: 'Room' },
+      professional: { display_name: 'Kavya Malhotra' },
+    },
+  } as unknown as BoardItem;
+  const lines = () => [
+    screen.getByText('Panelled living room, DLF Phase 4').props.numberOfLines as number,
+    screen.getByText('Kavya Malhotra').props.numberOfLines as number,
+  ];
+
+  it('gives the title and the maker more lines, and keeps two and one at the usual size', () => {
+    mockScale = 1.3;
+    const { unmount } = wrap(<BoardItemTile item={idea} width={160} />);
+    expect(lines()).toEqual([4, 2]);
+    unmount();
+    mockScale = 1;
+    wrap(<BoardItemTile item={idea} width={160} />);
+    expect(lines()).toEqual([2, 1]);
   });
 });
 
