@@ -40,6 +40,7 @@ import {
   outstandingHref,
   withLine,
 } from './handover-api';
+import { FIXED_LINE } from './copy';
 import { HANDOVER } from './handover-copy';
 import { CheckLineSheet, HandoverLineCard, PackPanel } from './HandoverParts';
 import { issueApi } from './issue-api';
@@ -196,6 +197,8 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
   const first = firstOf(name);
   const inHandover = s.status === 'handover';
   const writable = !p.frozen;
+  // A line marked not done stays on the list but does not stop the homeowner accepting.
+  const onlyNotDone = s.outstanding.every((o) => o.kind === 'line_not_done');
   const lines = s.rooms.flatMap((r) => r.lines);
   const sentVersion = p.current_estimate?.status === 'sent' ? p.current_estimate.version : null;
 
@@ -381,6 +384,8 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
                 disabled={offline}
                 onPress={() => {
                   setSheetError(null);
+                  // Asking again starts from the note already written: sent empty, it would be lost.
+                  setNote(s.handover_note ?? '');
                   setSheet({ kind: 'request' });
                 }}
                 testID="handover-request-open"
@@ -535,9 +540,9 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
                 })}
               </View>
             )}
-            {s.status !== 'active' ? (
+            {inHandover ? (
               <Text variant="label" style={styles.gapTop} testID="handover-ready">
-                {s.ready ? HANDOVER.ready : HANDOVER.notReady}
+                {s.ready ? HANDOVER.ready : onlyNotDone ? HANDOVER.readyNotDone : HANDOVER.notReady}
               </Text>
             ) : null}
           </Section>
@@ -703,7 +708,8 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
 
         <View style={styles.block}>
           <Text variant="caption" tone="secondary" testID="handover-no-money">
-            {s.no_money_line}
+            {/* The server's line is written for the homeowner: it names the professional. */}
+            {pro ? FIXED_LINE(name) : s.no_money_line}
           </Text>
         </View>
       </ScrollView>

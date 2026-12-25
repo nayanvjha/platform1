@@ -127,6 +127,7 @@ export const HANDOVER = {
   } as Record<HandoverOutstandingKind, string>,
   ready: 'Ready: nothing is outstanding.',
   notReady: 'Not ready: some items are still outstanding.',
+  readyNotDone: 'Ready, with work marked not done. It does not stop handover being accepted.',
   // The homeowner adds a snag
   snagTitle: 'Found something not right?',
   snagBody: (first: string) =>
@@ -198,7 +199,7 @@ export const HANDOVER = {
   acceptNotDone: (n: number) =>
     n === 0
       ? 'Every line is marked done.'
-      : `${linesInWords(n).replace(/^./, (c) => c.toUpperCase())} ${n === 1 ? 'is' : 'are'} marked not done. By accepting, you agree to close with ${n === 1 ? 'it' : 'them'} as they are.`,
+      : `${linesInWords(n).replace(/^./, (c) => c.toUpperCase())} ${n === 1 ? 'is' : 'are'} marked not done. By accepting, you agree to close with ${n === 1 ? 'it as it is' : 'them as they are'}.`,
   acceptSubject: (title: string) => `Handover of ${title}`,
   acceptPack: 'The handover pack you saw',
   accepting: 'Closing',
