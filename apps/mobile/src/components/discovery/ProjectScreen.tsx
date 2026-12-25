@@ -569,10 +569,11 @@ export function ProjectScreen({
               >
                 <Avatar name={name} size="md" />
                 <View style={styles.stripText}>
-                  <View style={styles.stripName}>
-                    <Text variant="label" numberOfLines={2} style={styles.flexShrink}>
-                      {name}
-                    </Text>
+                  {/* On its own line: beside the marks a name was squeezed to nothing. */}
+                  <Text variant="label" numberOfLines={2} testID="project-strip-name">
+                    {name}
+                  </Text>
+                  <View style={styles.stripMarks}>
                     <VerifiedBadge compact />
                     {p.is_sample ? <SampleTag /> : null}
                   </View>
@@ -730,6 +731,5 @@ const styles = StyleSheet.create({
   },
   stripPressed: { backgroundColor: color.bgSubtle },
   stripText: { flex: 1, gap: space[2] },
-  stripName: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
-  flexShrink: { flexShrink: 1 },
+  stripMarks: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
 });

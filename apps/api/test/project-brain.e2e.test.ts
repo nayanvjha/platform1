@@ -1,4 +1,5 @@
 import {
+  BrainPanel,
   ErrorEnvelope,
   HomeProjectDetail,
   PlanDetail,
@@ -132,6 +133,29 @@ describe('Project Brain (027)', () => {
     await brainOf(viewer.token, projectId);
     const res = await as(stranger.token).get(`/home-projects/${projectId}/brain`).expect(404);
     expect(ErrorEnvelope.parse(res.body).error.code).toBe('NOT_FOUND');
+  });
+
+  it('the Brain page names a product a moodboard linked without a title', async () => {
+    await setting('features.mvx_brain_panel', { enabled: true });
+    try {
+      const [m] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO catalogue_makers (slug, name) VALUES ('brain-maker', 'Brain Maker') RETURNING id`;
+      const [p] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO catalogue_products (maker_id, slug, name, category)
+        VALUES (${m!.id}, 'brain-cane-chair', 'Cane lounge chair', 'chair') RETURNING id`;
+      await h.db.sql`
+        INSERT INTO project_assets (project_id, kind, catalogue_product_id, source_kind, provenance, added_by)
+        VALUES (${projectId}, 'product', ${p!.id}, 'catalogue',
+                ${JSON.stringify({ origin: 'catalogue', linked_by: 'member' })}::jsonb, ${owner.userId})`;
+      const panel = BrainPanel.parse(
+        (await as(owner.token).get(`/home-projects/${projectId}/brain-panel`).expect(200)).body,
+      );
+      expect(
+        panel.sections.find((x) => x.key === 'selections')!.items.map((i) => [i.text, i.detail]),
+      ).toContainEqual(['Cane lounge chair', 'Product']);
+    } finally {
+      await setting('features.mvx_brain_panel', { enabled: false });
+    }
   });
 
   it('with the project spine off, approvals and estimates drop out instead of failing', async () => {
