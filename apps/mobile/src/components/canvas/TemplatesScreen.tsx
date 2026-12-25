@@ -136,13 +136,13 @@ function Card({ t, width, onPress }: { t: CanvasTemplate; width: number; onPress
       ) : (
         <View style={[styles.paper, { width, height }]} />
       )}
-      <Text variant="label" numberOfLines={2}>
+      <Text variant="label" numberOfLines={3}>
         {t.title}
       </Text>
       <Text variant="caption" tone="secondary" numberOfLines={2}>
         {match ?? scene.roomWords(t)}
       </Text>
-      <Text variant="caption" tone="secondary" numberOfLines={2}>
+      <Text variant="caption" tone="secondary" numberOfLines={3}>
         {cardFacts(t)}
       </Text>
     </Pressable>

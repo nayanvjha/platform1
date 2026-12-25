@@ -4,6 +4,11 @@ import { rgbaToThumbHash } from 'thumbhash';
 import { IdeaTile } from './IdeaTile';
 import { hitArea, pressedStyle, styleOf, TARGET, wrap } from './test-utils';
 
+let mockScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 360, height: 800, scale: 3, fontScale: mockScale }),
+}));
 const mockReduce = { value: false };
 jest.mock('@/lib/use-reduced-motion', () => ({ useReducedMotion: () => mockReduce.value }));
 
@@ -19,6 +24,7 @@ const base = {
 
 afterEach(() => {
   mockReduce.value = false;
+  mockScale = 1;
   jest.clearAllMocks();
 });
 
@@ -48,6 +54,20 @@ describe('IdeaTile', () => {
         StyleSheet.flatten(screen.getByText(words).props.style as TextStyle).fontFamily;
       expect(weight('Bedroom')).toBe(weight('Kavya R.'));
     }
+  });
+
+  it('at large text the title and maker get the whole width, below the save button', () => {
+    const caption = () => styleOf(screen.getByTestId('idea-caption')).paddingRight;
+    const tile = <IdeaTile {...base} title="Limewashed terrace" source="Licensed photo" />;
+    const { rerender } = wrap(tile);
+    expect(caption()).toBe(48);
+    mockScale = 1.3;
+    rerender(<IdeaTile {...base} title="Limewashed terrace" source="Licensed photo" room="Hall" />);
+    expect(caption()).toBe(8);
+    // The source keeps clear of the button and is as tall as it, so the title starts below it.
+    const origin = styleOf(screen.getByTestId('idea-origin'));
+    expect(origin).toMatchObject({ paddingRight: 48, minHeight: 48 });
+    expect(screen.getByText('Limewashed terrace').props.numberOfLines).toBe(3);
   });
 
   it('PT-03: says the source first, shows it under the photo, and the maker with the place', () => {

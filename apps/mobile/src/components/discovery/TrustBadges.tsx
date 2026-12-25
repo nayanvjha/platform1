@@ -41,18 +41,21 @@ export function ProfileBadges({ badges: held }: { badges: TrustBadge[] }) {
 }
 
 /** HZ-11 FR-4: on the professional Home, what is held and how to earn the rest. */
-export function MyTrustBadges() {
+export function MyTrustBadges({ held }: { held?: number }) {
   const on = useBadgesOn();
   const [data, setData] = useState<MyBadges | null>(null);
+  const [failed, setFailed] = useState(false);
   useFocusEffect(
     useCallback(() => {
       if (on)
         fetchMyBadges()
           .then(setData)
-          .catch(() => undefined);
+          .catch(() => setFailed(true));
     }, [on]),
   );
-  if (!on || !data) return null;
+  if (!on) return null;
+  // `held`: last visit's height, empty until the answer. No badge is shown from an old copy.
+  if (!data) return held && !failed ? <View style={{ height: held }} /> : null;
   return (
     <View style={styles.column}>
       <Text variant="label" accessibilityRole="header">

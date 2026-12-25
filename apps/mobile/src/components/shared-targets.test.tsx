@@ -1,5 +1,11 @@
 import { render, screen } from '@testing-library/react-native';
-import { StyleSheet, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import {
+  ScrollView,
+  StyleSheet,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 import { Button } from './Button';
 import { FilterChips } from './canvas/FilterChips';
 import { PaletteStrip } from './canvas/PaletteStrip';
@@ -31,6 +37,23 @@ describe('shared controls', () => {
     );
     const f = screen.getByRole('button', { name: 'All' });
     expect(Number(flat(f.props.style).minHeight) + 2 * f.props.hitSlop).toBe(48);
+  });
+
+  it('a scrolling row of chips has room for their whole touch area, and moves nothing', () => {
+    render(
+      <FilterChips
+        variant="room"
+        chips={[{ id: 'all', label: 'All' }]}
+        selected={[]}
+        onToggle={noop}
+      />,
+    );
+    const slop = Number(screen.getByRole('button', { name: 'All' }).props.hitSlop);
+    const row = screen.UNSAFE_getByType(ScrollView).props;
+    expect(flat(row.contentContainerStyle).paddingVertical).toBeGreaterThanOrEqual(slop);
+    expect(flat(row.style).marginVertical).toBe(
+      -Number(flat(row.contentContainerStyle).paddingVertical),
+    );
   });
 
   it('the cross of an applied filter is touched over 48', () => {

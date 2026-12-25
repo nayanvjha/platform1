@@ -97,6 +97,7 @@ export function FilterChips({
       horizontal
       showsHorizontalScrollIndicator={false}
       accessibilityLabel={groupLabel}
+      style={styles.scroll}
       contentContainerStyle={styles.row}
     >
       {chipViews}
@@ -105,7 +106,15 @@ export function FilterChips({
 }
 
 const styles = StyleSheet.create({
-  row: { gap: space[8], paddingHorizontal: size.gutter, alignItems: 'center' },
+  // A scrolling row cuts off touches outside itself, so it holds the chips' extra 2 above and below;
+  // the margin takes the same back, and nothing moves.
+  scroll: { flexGrow: 0, marginVertical: -space[2] },
+  row: {
+    gap: space[8],
+    paddingHorizontal: size.gutter,
+    paddingVertical: space[2],
+    alignItems: 'center',
+  },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   chip: {
     minHeight: size.chip,

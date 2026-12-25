@@ -19,7 +19,7 @@ import {
 } from '@tatva/contracts';
 import { buttonClass } from '@tatva/ui-web';
 import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
-import { Field } from '@tatva/ui-web/ui/Field';
+import { Field, SelectField, TextAreaField } from '@tatva/ui-web/ui/Field';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { MemberResult } from '@/lib/member-api';
@@ -131,10 +131,14 @@ export function QuoteDetails() {
     label: string,
     max: number,
   ) => (
-    <label className={styles.field}>
-      {label}
-      <textarea rows={3} maxLength={max} value={p[k]} onChange={(e) => set(k, e.target.value)} />
-    </label>
+    <TextAreaField
+      label={label}
+      rows={3}
+      maxLength={max}
+      value={p[k]}
+      error={wrong[k]}
+      onChange={(e) => set(k, e.target.value)}
+    />
   );
   const gstState = stateCodeFromGstin(p.gstin?.trim().toUpperCase());
   return (
@@ -162,22 +166,21 @@ export function QuoteDetails() {
           error={wrong.gstin}
           onChange={(e) => set('gstin', e.target.value, true)}
         />
-        <label className={styles.field}>
-          State
-          <select
-            value={gstState ?? p.state_code ?? ''}
-            disabled={gstState !== null}
-            onChange={(e) => set('state_code', e.target.value, true)}
-          >
-            <option value="">Choose the state</option>
-            {GST_STATE_CHOICES.map(({ value: code, label: name }) => (
-              <option key={code} value={code}>
-                {name}
-              </option>
-            ))}
-          </select>
-          {gstState ? <span className={styles.small}>Taken from your GSTIN.</span> : null}
-        </label>
+        <SelectField
+          label="State"
+          value={gstState ?? p.state_code ?? ''}
+          disabled={gstState !== null}
+          helper={gstState ? 'Taken from your GSTIN.' : undefined}
+          error={wrong.state_code}
+          onChange={(e) => set('state_code', e.target.value, true)}
+        >
+          <option value="">Choose the state</option>
+          {GST_STATE_CHOICES.map(({ value: code, label: name }) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
+        </SelectField>
         <Field
           label="Business phone (printed on the quote)"
           type="tel"
