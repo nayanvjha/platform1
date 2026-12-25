@@ -8,6 +8,7 @@ import DiscoverTab from '@/app/(tabs)/index';
 import { AppBar } from '@/components/AppBar';
 import { RootBarContext } from '@/components/nav/RootBarContext';
 import { messagesLabel } from '@/components/nav/HeaderActions';
+import { startedElsewhere } from './launch';
 import { boardsHref, createChoices, discoverHref, discoverTarget } from './nav-v3';
 
 /** SMC-16 (doc 19 sections 3a.5, 3a.7, 3a.9): links, Create choices and back with V3 on and off. */
@@ -131,6 +132,7 @@ describe('the old Discover root (real router)', () => {
 
   it('off: stays the Discover list', () => {
     mock.features = {};
+    startedElsewhere(); // The first page of a launch is Home: cold-tab-links.test.tsx.
     app('/');
     expect(screen.getByText('Discover list')).toBeTruthy();
   });

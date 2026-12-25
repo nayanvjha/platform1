@@ -10,7 +10,7 @@ import type { IconName } from '@tatva/icons';
 import { router } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -86,7 +86,7 @@ import { OpacitySheet } from './OpacitySheet';
 import { FillSheet } from './FillSheet';
 import { CANVAS_WORDS } from './phone-boards-copy';
 import { POLISH_WORDS } from './phone-polish-copy';
-import { AddSheet } from './AddSheet';
+import { AddHost, type AddHandle } from './AddSheet';
 import { useBoardHub } from './board/BoardHub';
 import { EDITING_WORDS, CUTOUT_WORDS, IMPORT_WORDS, PALETTE_WORDS } from './editing-copy';
 import { paletteApi, swatchRowOps } from '@/lib/canvas/palette-extract';
@@ -292,6 +292,7 @@ export function CanvasScreen({
     | null
   >(nameFirst ? 'rename' : thread ? 'comments' : null);
   const closeSheet = useCallback(() => setSheet(null), []);
+  const addHost = useRef<AddHandle>(null);
   // MB-07: the server says this person may no longer look: opening it again tells them so.
   const comments = useComments(
     id,
@@ -1208,7 +1209,11 @@ export function CanvasScreen({
     {
       label: EDITOR_WORDS.add,
       icon: 'add' as const,
-      onPress: () => setSheet(importsOn ? 'add' : 'elements'),
+      onPress: () => {
+        if (!importsOn) return setSheet('elements');
+        addHost.current?.open();
+        startTransition(() => setSheet('add'));
+      },
       on: sheet === 'add',
     },
     {
@@ -1742,7 +1747,8 @@ export function CanvasScreen({
             />
           ) : null}
           {importsOn && edit ? (
-            <AddSheet
+            <AddHost
+              ref={addHost}
               visible={sheet === 'add'}
               onClose={() => setSheet(null)}
               docId={id}
