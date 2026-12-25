@@ -82,5 +82,6 @@ export const MOODBOARD_BRIEF = {
   skip: 'Skip',
   next: 'Next',
   start: 'Start the moodboard',
+  startNow: 'Start now',
   back: 'Back',
 } as const;

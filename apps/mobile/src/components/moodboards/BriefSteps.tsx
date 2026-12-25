@@ -60,9 +60,22 @@ export function BriefSteps({
 
   return (
     <View style={styles.body} testID="moodboard-brief">
-      <Text variant="eyebrow" tone="secondary">
-        {B.step(step)}
-      </Text>
+      <View style={styles.head}>
+        <Text variant="eyebrow" tone="secondary" style={styles.flex}>
+          {B.step(step)}
+        </Text>
+        {/* AC-2: a first page in two taps. What was answered so far is kept. */}
+        {step < 3 ? (
+          <Button
+            label={forTemplate ? B.seeTemplates : B.startNow}
+            variant="tertiary"
+            loading={busy}
+            loadingLabel={B.start}
+            onPress={() => finish(true)}
+            testID="brief-now"
+          />
+        ) : null}
+      </View>
       {step === 1 ? (
         <>
           <Text variant="title3" accessibilityRole="header">
@@ -199,6 +212,7 @@ export function BriefSteps({
 
 const styles = StyleSheet.create({
   body: { gap: space[12] },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   swatches: { flexDirection: 'row', gap: space[8] },
   swatch: { flex: 1, aspectRatio: 1, borderRadius: radius.xs },
