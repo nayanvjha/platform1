@@ -21,6 +21,12 @@ describe('boardTag (at most one tag; "Shared" wins)', () => {
 });
 
 describe('BoardCard card variant', () => {
+  it('keeps the count and "Made with Tatva AI" whole on a narrow card', () => {
+    wrap(<BoardCard {...base} madeWithAi onPress={jest.fn()} />);
+    expect(screen.getByText('Living room · 9 items').props.numberOfLines).toBe(2);
+    expect(screen.getByText('Made with Tatva AI').props.numberOfLines).toBe(2);
+  });
+
   it('is named "{name}, {n} items, {privacy}" so privacy is always stated', () => {
     const onPress = jest.fn();
     wrap(<BoardCard {...base} onPress={onPress} />);
