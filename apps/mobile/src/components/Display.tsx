@@ -457,7 +457,7 @@ export function RemovableChip({ label, onRemove }: { label: string; onRemove: ()
         accessibilityRole="button"
         accessibilityLabel={`Remove filter: ${label}`}
         onPress={onRemove}
-        hitSlop={space[12]}
+        hitSlop={(space[48] - size.iconSm) / 2}
       >
         <Icon name="close" size={size.iconSm} color={color.textSecondary} />
       </Pressable>
