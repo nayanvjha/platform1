@@ -19,6 +19,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQuickSlide } from '@/lib/quick-slide';
 import { SheetReveal, type Revealed } from '@/lib/sheet-reveal';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, elevation, FONT, motion, radius, size, space } from '@/theme';
@@ -27,6 +28,8 @@ import { IconButton } from './IconButton';
 import { Banner } from './States';
 import { Text } from './Text';
 import { TurnModal } from './TurnModal';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /**
  * BottomSheet (06 §12.33): grab handle, title, close button (drag is never the only way out),
@@ -43,6 +46,7 @@ export function BottomSheet({
   notice,
   tabletPanel = false,
   header,
+  quick = false,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -59,6 +63,8 @@ export function BottomSheet({
    * "Done"). The head must still offer a way out; `title` stays the sheet's accessible name.
    */
   header?: ReactNode;
+  /** Up at the press, with a short rise in place of the window's full slide (Create, UX-02). */
+  quick?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -66,6 +72,7 @@ export function BottomSheet({
   const toast = useToastOverSheet(visible);
   const above = notice ?? toast;
   const reduced = useReducedMotion();
+  const slide = useQuickSlide(quick, visible, reduced);
   const body = useRef<ScrollView>(null);
   const inner = useRef<View>(null);
   // A problem that appears below the fold is brought into view (see sheet-reveal).
@@ -80,9 +87,9 @@ export function BottomSheet({
   );
   return (
     <TurnModal
-      visible={visible}
+      visible={slide.shown}
       transparent
-      animationType="slide"
+      animationType={quick ? 'none' : 'slide'}
       onRequestClose={() => dismissible && onClose()}
       statusBarTranslucent
     >
@@ -97,19 +104,20 @@ export function BottomSheet({
             TalkBack (where accessibilityViewIsModal has no effect) reaches the sheet's heading
             first; the sheet's own Close button and Back close it (UX-02, coordinator decision
             19 Dec 2026). */}
-        <Pressable
+        <AnimatedPressable
           accessible={false}
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
           testID="sheet-scrim"
-          style={styles.scrim}
+          style={[styles.scrim, slide.scrim]}
           onPress={() => dismissible && onClose()}
         />
-        <View
+        <Animated.View
           style={[
             styles.sheet,
             { paddingBottom: (panel ? 0 : insets.bottom) + space[16] },
             panel && styles.panel,
+            slide.panel,
           ]}
           accessibilityViewIsModal
           accessibilityLabel={header ? title : undefined}
@@ -138,7 +146,7 @@ export function BottomSheet({
             </View>
           </ScrollView>
           {footer ? <View style={styles.sheetFooter}>{footer}</View> : null}
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </TurnModal>
   );

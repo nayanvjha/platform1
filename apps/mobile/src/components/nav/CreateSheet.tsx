@@ -32,7 +32,7 @@ export function CreateSheet({
   // UX-02 FR-3: a professional's "Continue a job" reads the same Home read as Jobs in progress.
   const latestJob = latestJobFrom(useMeHome(visible && role === 'professional').data);
   return (
-    <BottomSheet visible={visible} onClose={onClose} title={SHELL.create} tabletPanel>
+    <BottomSheet visible={visible} onClose={onClose} title={SHELL.create} tabletPanel quick>
       <View testID="create-sheet">
         {createChoices(features, boards, role, { latestProject, projectsOn, latestJob }).map(
           (c) => (
