@@ -17,6 +17,11 @@ export interface PushMessage {
   priority: 'normal' | 'high';
   /** Android only (D-P11-23). */
   channelId?: 'messages' | 'account' | 'general';
+  /**
+   * Android only: names the alert on the phone. A newer one with the same tag takes its place, and
+   * the app finds it by this to clear it once read (apps/mobile/src/lib/alerts.ts).
+   */
+  tag?: string;
   /** iPhone only. */
   interruptionLevel?: 'active' | 'time-sensitive';
 }

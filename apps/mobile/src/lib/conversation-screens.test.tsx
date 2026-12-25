@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ConversationDetail, Me, Message } from '@tatva/contracts';
+import * as Notifications from 'expo-notifications';
 import type * as ReactModule from 'react';
 import { AppState, Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -291,6 +292,14 @@ describe('mergeMessages', () => {
 });
 
 describe('M-02 homeowner', () => {
+  it("reading the thread takes this chat's alert off the phone (fault 113)", async () => {
+    const presented = Notifications.getPresentedNotificationsAsync as jest.Mock;
+    presented.mockClear();
+    await open();
+    // Once when the chat opens, and again when its newest message is marked read.
+    expect(presented).toHaveBeenCalledTimes(2);
+  });
+
   it('default: header, thread, the enquiry-sent line, the read marker and conversation_opened', async () => {
     await open();
     expect(screen.getAllByText('Ananya Sethi').length).toBeGreaterThan(0);

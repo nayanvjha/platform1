@@ -1,6 +1,7 @@
 import type { ConversationDetail, DeclineEnquiry, Message } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { clearAlerts } from './alerts';
 import { ApiError, NetworkError } from './api';
 import { markConversationRead, refreshBadge } from './inbox';
 import { messagingApi } from './messaging';
@@ -309,7 +310,10 @@ export function useThread(id: string, { focused }: { focused: boolean }): Thread
       markConversationRead(id);
       messagingApi
         .markRead(id, messageId)
-        .then(() => refreshBadge())
+        .then(() => {
+          void clearAlerts({ chat: id });
+          return refreshBadge();
+        })
         .catch(() => {
           // The next visible message tries again.
           if (lastRead.current === messageId) lastRead.current = null;

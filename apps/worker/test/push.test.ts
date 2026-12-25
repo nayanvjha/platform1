@@ -175,6 +175,7 @@ describe('payload (D-P11-24)', () => {
       ttl: 86_400,
       priority: 'high',
       channelId: 'messages',
+      tag: input.link,
     });
     expect(buildPushMessage({ ...input, platform: 'ios' })).toEqual({
       to: input.token,
@@ -190,7 +191,12 @@ describe('payload (D-P11-24)', () => {
 
   it('puts account notices on the account channel at normal priority', () => {
     const m = buildPushMessage({ ...input, code: 'NTF-70', platform: 'android', priority: 'high' });
-    expect(m).toMatchObject({ channelId: 'account', priority: 'normal', ttl: 7 * 86_400 });
+    expect(m).toMatchObject({
+      channelId: 'account',
+      priority: 'normal',
+      ttl: 7 * 86_400,
+      tag: input.notificationId,
+    });
     expect(() => buildPushMessage({ ...input, code: 'NTF-37', platform: 'ios' })).toThrow();
   });
 });
