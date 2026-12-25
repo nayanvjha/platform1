@@ -511,7 +511,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     // Kept by its stored switch in local and staging too, so seed 140's false keeps it off
     // everywhere until the founder's gates pass (the same rule as a legal gate, used here for scope).
     testingDefault: false,
-    note: "AHS-P05.1 (conflict C9, option A, 12 Dec 2026): the web 3D editor workspace around Plan Studio's 3D view (toolbar, scene, inspector, dock and Tatva AI column; Simple and Professional modes). Web `EDITOR_3D`. Off everywhere (seed 140, features.editor_3d false) until selection, transforms, the inspector and measurements (AHS-P05.2 to P05.5) land; whole-house 3D viewing in Plan Studio does not use this switch. Phone 3D gets its own switch in AHS-P08.2.",
+    note: "AHS-P05.1 (conflict C9, option A, 12 Dec 2026): the web 3D editor workspace around Plan Studio's 3D view (toolbar, scene, inspector, dock and Tatva AI column; Simple and Professional modes). Web `EDITOR_3D`. Seeded off (seed 140); on in staging and production since its walk.2 to P05.5) land; whole-house 3D viewing in Plan Studio does not use this switch. Phone 3D gets its own switch in AHS-P08.2.",
   },
   {
     id: 'furniture_placement',
@@ -1436,7 +1436,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('plan_app_furniture')],
     requires: ['plan_app_viewer'],
     testingDefault: false,
-    note: 'P2.13 design parity (screen 066): the phone plan editor draws the furniture on each floor and lists the pieces of the selected room; "Replace" offers pieces of the same kind (generic pieces, and verified catalogue products while the catalogue is on), with "Fits here" and "Check fit" from the plan engine, and swaps the piece in place (remove_furniture then add_furniture, one undo step) through the same applyPlanCommand path and the one PUT /plans/{id} save. No new route. The web shows furniture only with PLAN_STUDIO_FURNITURE on (SD-28 decided A). Off everywhere (seed 145) until staff switch it on.',
+    note: 'P2.13 design parity (screen 066): the phone plan editor draws the furniture on each floor and lists the pieces of the selected room; "Replace" offers pieces of the same kind (generic pieces, and verified catalogue products while the catalogue is on), with "Fits here" and "Check fit" from the plan engine, and swaps the piece in place (remove_furniture then add_furniture, one undo step) through the same applyPlanCommand path and the one PUT /plans/{id} save. No new route. The web shows furniture only with PLAN_STUDIO_FURNITURE on (SD-28 decided A). Seeded off (seed 145); on in staging and production since its walk.',
   },
   // AHS-P07.1: the render leaves India as the base image of a plan_render edit, so the switch waits
   // for D-AHS-06 (counsel on images abroad) and the stored switch decides everywhere (seed 155, off).
@@ -1519,7 +1519,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_canvas_edit')],
     requires: ['canvas_web'],
     testingDefault: false,
-    note: 'SMC-04 (TATVA-DOCS/50): crop, flip and opacity on canvas items, a suggested crop worked out by code and applied only on a tap, and paste between canvases with every picture checked again by the server. The phone also needs canvas_phone. Off: the paste and focus routes answer 404, no control shows and no focus box is worked out; values already stored are still drawn. Off everywhere (seed 193) until the founder walk.',
+    note: 'SMC-04 (TATVA-DOCS/50): crop, flip and opacity on canvas items, a suggested crop worked out by code and applied only on a tap, and paste between canvases with every picture checked again by the server. The phone also needs canvas_phone. Off: the paste and focus routes answer 404, no control shows and no focus box is worked out; values already stored are still drawn. Seeded off (seed 193); on in staging and production since its walk.',
   },
   // SMC-01: sections in a board, and what else on Tatva shares the board's styles and rooms.
   {
@@ -1531,7 +1531,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_board_sections')],
     requires: ['collections'],
     testingDefault: false,
-    note: 'SMC-01 (TATVA-DOCS/50): named sections, one per room on a tap, search inside one board, the collage and board PDF sources grouped by section. Off: the section, move, search and facet routes answer 404 and the PDF is as before; sections already made are kept. Off everywhere (seed 194) until the founder walk.',
+    note: 'SMC-01 (TATVA-DOCS/50): named sections, one per room on a tap, search inside one board, the collage and board PDF sources grouped by section. Off: the section, move, search and facet routes answer 404 and the PDF is as before; sections already made are kept. Seeded off (seed 194); on in staging and production since its walk.',
   },
   {
     id: 'smc_board_discovery',
@@ -1553,7 +1553,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_templates')],
     requires: ['canvas_web'],
     testingDefault: false,
-    note: 'SMC-02 (TATVA-DOCS/50): published templates by category, style and room or closest to a board, an independent copy of one in a home project, named page sizes for a frame, and a board poured into the empty places, all by code. Off: every template and fill route answers 404 and a canvas keeps no page size or slot. The staff routes stay open so a first set can be prepared. Off everywhere (seed 220) until the founder walk.',
+    note: 'SMC-02 (TATVA-DOCS/50): published templates by category, style and room or closest to a board, an independent copy of one in a home project, named page sizes for a frame, and a board poured into the empty places, all by code. Off: every template and fill route answers 404 and a canvas keeps no page size or slot. The staff routes stay open so a first set can be prepared. Seeded off (seed 220); on in staging and production since its walk.',
   },
   {
     id: 'smc_phone_boards',
@@ -1599,7 +1599,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('smc_design_layer')],
     testingDefault: false,
-    note: 'SMC-17 (TATVA-DOCS/50): the shared components the Studio, moodboard and community screens use (label chips in words, verified price chip, estimate band chip, Tatva AI suggestion card, state blocks, skeletons, named motions with reduced motion). No route, table or API of its own; a screen switches to the layer only when its own flag and this flag are both on. Off everywhere (seed 168) until the founder walk.',
+    note: 'SMC-17 (TATVA-DOCS/50): the shared components the Studio, moodboard and community screens use (label chips in words, verified price chip, estimate band chip, Tatva AI suggestion card, state blocks, skeletons, named motions with reduced motion). No route, table or API of its own; a screen switches to the layer only when its own flag and this flag are both on. Seeded off (seed 168); on in staging and production since its walk.',
   },
   // SMC-16 Revision V4: the navigation V3 shell (TATVA-DOCS/50 doc 19 section 3a). With it off, the
   // web header, member rail and phone tab bars are exactly today's.
@@ -1611,7 +1611,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('smc_nav_v3')],
     testingDefault: false,
-    note: 'SMC-16 (TATVA-DOCS/50, doc 19 section 3a): the regrouped navigation. Web header Ideas, Studio, Plan, Products, Community with a Create menu for members and Help as a "?" icon; a public /community page (verified professionals and their projects from live data); member rail Home, Projects, Ideas, Community, Products, Plans, Library. Phone tab bars per role with a centre Create sheet and a Community tab follow in their own change. Off everywhere (seed 190) until the founder walk.',
+    note: 'SMC-16 (TATVA-DOCS/50, doc 19 section 3a): the regrouped navigation. Web header Ideas, Studio, Plan, Products, Community with a Create menu for members and Help as a "?" icon; a public /community page (verified professionals and their projects from live data); member rail Home, Projects, Ideas, Community, Products, Plans, Library. Phone tab bars per role with a centre Create sheet and a Community tab follow in their own change. Seeded off (seed 190); on in staging and production since its walk.',
   },
   {
     id: 'smc_board_check',
@@ -1622,7 +1622,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_board_check')],
     requires: ['canvas_web'],
     testingDefault: false,
-    note: 'SMC-09 (TATVA-DOCS/50): a panel on the web canvas and a sheet on the phone canvas that list named findings from code (colours, duplicate pictures, room essentials, credits, labels, catalogue). It reads the canvas and never changes it. The phone also needs canvas_phone. Off: POST /canvas/documents/{id}/check answers 404 and no control shows. Off everywhere (seed 192) until the founder walk.',
+    note: 'SMC-09 (TATVA-DOCS/50): a panel on the web canvas and a sheet on the phone canvas that list named findings from code (colours, duplicate pictures, room essentials, credits, labels, catalogue). It reads the canvas and never changes it. The phone also needs canvas_phone. Off: POST /canvas/documents/{id}/check answers 404 and no control shows. Seeded off (seed 192); on in staging and production since its walk.',
   },
   {
     id: 'smc_accessibility_settings',
@@ -1632,7 +1632,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('smc_accessibility_settings')],
     testingDefault: false,
-    note: "SMC-29 (TATVA-DOCS/50, S-26): a member's own text size, motion, contrast and vibration choices, one record per account. The web account page has the screen and the phone app applies the choices; the phone screen is built but not linked until its route lands. Off: the screens hide, `GET` and `PUT /me/accessibility-preferences` answer 404, the device's own settings apply and saved choices are kept. Off everywhere (seed 195) until the founder walk.",
+    note: "SMC-29 (TATVA-DOCS/50, S-26): a member's own text size, motion, contrast and vibration choices, one record per account. The web account page has the screen and the phone app applies the choices; the phone screen is built but not linked until its route lands. Off: the screens hide, `GET` and `PUT /me/accessibility-preferences` answer 404, the device's own settings apply and saved choices are kept. Seeded off (seed 195); on in staging and production since its walk.",
   },
   {
     id: 'room_visualise',
@@ -1657,7 +1657,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('quotation_studio')],
     requires: ['project_management'],
     testingDefault: false,
-    note: 'DQ-1 and DQ-2: a professional quotation on the project estimate: own rate library (project type, room, item), area, unit and lump-sum lines, line and document discounts, per-line GST with CGST + SGST or IGST by place of supply, design-fee alternatives, percentage milestones, financial-year numbers, expiring share links (a link never accepts). Server routes built (INT-04, without the PDF); screens are INT-05. Off everywhere (seed 142).',
+    note: 'DQ-1 and DQ-2: a professional quotation on the project estimate: own rate library (project type, room, item), area, unit and lump-sum lines, line and document discounts, per-line GST with CGST + SGST or IGST by place of supply, design-fee alternatives, percentage milestones, financial-year numbers, expiring share links (a link never accepts). Server routes built (INT-04, without the PDF); screens are INT-05. Seeded off (seed 142); on in staging and production since its walk.',
   },
   // SMC-07 A and B.
   {
@@ -1669,7 +1669,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('smc_search_suggest')],
     requires: ['inspiration_feed'],
     testingDefault: false,
-    note: 'SMC-07 (TATVA-DOCS/50): suggestions under the search box on the website (the existing word-list route, nothing typed is stored) and a city filter for Ideas on the website and the phone. While off, GET /taxonomy/cities answers an empty list, a city filter is refused and GET /locations refuses any city but Gurugram. The city group hides itself below two cities with Ideas. The letters being typed travel in the address of /studio/search/suggest: our own log leaves them out, and before this is switched on someone must check that the log of the service in front of it does too. Off everywhere (seed 222) until the founder walk.',
+    note: 'SMC-07 (TATVA-DOCS/50): suggestions under the search box on the website (the existing word-list route, nothing typed is stored) and a city filter for Ideas on the website and the phone. While off, GET /taxonomy/cities answers an empty list, a city filter is refused and GET /locations refuses any city but Gurugram. The city group hides itself below two cities with Ideas. The letters being typed travel in the address of /studio/search/suggest: our own log leaves them out, and before this is switched on someone must check that the log of the service in front of it does too. Seeded off (seed 222); on in staging and production since its walk.',
   },
   // SMC-07 C.
   {
@@ -1704,7 +1704,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_pro_registration_v2')],
     testingDefault: false,
-    note: 'HZ-01: registration steps for service areas by locality or pincode with a travel limit and remote consultation, budget bands, working languages and up to five styles (GET /professionals/me/registration, PUT /professionals/me/areas, PUT /professionals/me/preferences; 404 while off). Everything is self-declared and owner-only. GET /professionals/me and profile_missing_items are unchanged, so installed apps read the same answers. Off everywhere (seed 227) until the phone walk passes.',
+    note: 'HZ-01: registration steps for service areas by locality or pincode with a travel limit and remote consultation, budget bands, working languages and up to five styles (GET /professionals/me/registration, PUT /professionals/me/areas, PUT /professionals/me/preferences; 404 while off). Everything is self-declared and owner-only. GET /professionals/me and profile_missing_items are unchanged, so installed apps read the same answers. Seeded off (seed 227); on in staging and production since the phone walk.',
   },
   {
     id: 'mvx_pro_registration_web',
@@ -1715,7 +1715,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_pro_registration_web')],
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
-    note: 'HZ-01: the web registration route /professionals/register (PR 263), six saving screens over the registration v2 API; needs web sign-in and registration v2. Off everywhere (seed 227) until the staging web walk passes.',
+    note: 'HZ-01: the web registration route /professionals/register (PR 263), six saving screens over the registration v2 API; needs web sign-in and registration v2. Seeded off (seed 227); on in staging and production since its walk.',
   },
   {
     id: 'mvx_ai_allowance',
@@ -1725,7 +1725,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_ai_allowance')],
     testingDefault: false,
-    note: 'AI-10: the counter "X of N designs left" with its reset date (GET /ai/allowance), the cost line before Go, the usual time and Cancel while a design is made, a plain line for each kind of failure, and the page of recent runs with what each used or gave back (GET /ai/usage, 404 while off), on the phone and the web. Display only: the limits in ai.limits and the per-picture ceiling ai.run_ceiling_paise are enforced by the server whether this is on or off. Off everywhere (seed 228) until the phone walk passes.',
+    note: 'AI-10: the counter "X of N designs left" with its reset date (GET /ai/allowance), the cost line before Go, the usual time and Cancel while a design is made, a plain line for each kind of failure, and the page of recent runs with what each used or gave back (GET /ai/usage, 404 while off), on the phone and the web. Display only: the limits in ai.limits and the per-picture ceiling ai.run_ceiling_paise are enforced by the server whether this is on or off. Seeded off (seed 228); on in staging and production since the phone walk.',
   },
   {
     id: 'mvx_ai_looks',
@@ -1736,7 +1736,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_ai_looks')],
     requires: ['ai_workspace'],
     testingDefault: false,
-    note: 'AI-03: choosing a room fills its preset (colour mood, furnishing, Vastu, a first style; never loosens Strict) and says so; a pooja room says the mandir and idols stay as they are; tested looks first, the rest marked Early (GET /workspace/presets). The looks gallery (/ai/looks in the app, /studio/ai/looks on the web) and the detail sheet work with no connection. While on, the picture editor refuses a mask over a religious item it can see, and a pooja room keeps its mandir, idols and sacred symbols. Off everywhere (seed 229) until the phone walk passes.',
+    note: 'AI-03: choosing a room fills its preset (colour mood, furnishing, Vastu, a first style; never loosens Strict) and says so; a pooja room says the mandir and idols stay as they are; tested looks first, the rest marked Early (GET /workspace/presets). The looks gallery (/ai/looks in the app, /studio/ai/looks on the web) and the detail sheet work with no connection. While on, the picture editor refuses a mask over a religious item it can see, and a pooja room keeps its mandir, idols and sacred symbols. Seeded off (seed 229); on in staging and production since the phone walk.',
   },
   {
     id: 'mvx_plan_scale_gate',
@@ -1758,7 +1758,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_pro_completeness')],
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
-    note: 'HZ-02: GET /professionals/me/completeness lists what the profile still needs before the directory lists it (headline, bio, service area, budget band, language, a cover or logo, one published project with 3 photos), each with a reason and where to fix it, and whether it would be visible (verified and complete). Worked out on the fly: profile_missing_items and the directory are unchanged. Off everywhere (seed 231) until the phone checklist and its walk pass.',
+    note: 'HZ-02: GET /professionals/me/completeness lists what the profile still needs before the directory lists it (headline, bio, service area, budget band, language, a cover or logo, one published project with 3 photos), each with a reason and where to fix it, and whether it would be visible (verified and complete). Worked out on the fly: profile_missing_items and the directory are unchanged. Seeded off (seed 231); on in staging and production since its walk.',
   },
   {
     id: 'mvx_pro_claims',
@@ -1780,7 +1780,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_plan_approval_gate')],
     requires: [],
     testingDefault: false,
-    note: 'PS-05: a plan version with an error finding (recomputed on the server, never the stored count) cannot be sent for review or to a professional, marked professionally reviewed (a no or minor concerns review), issued for construction, approved (version or drawings) or given execution approval; the call answers 409 PLAN_APPROVAL_NOT_READY with reason plan_has_errors, the first blockers and the member words, and writes plan.transition_refused (rule ids only). Saving, withdrawing, declining and concerns reviews are never gated. No legal gate. Off everywhere (seed 256) until the refusal walks pass.',
+    note: 'PS-05: a plan version with an error finding (recomputed on the server, never the stored count) cannot be sent for review or to a professional, marked professionally reviewed (a no or minor concerns review), issued for construction, approved (version or drawings) or given execution approval; the call answers 409 PLAN_APPROVAL_NOT_READY with reason plan_has_errors, the first blockers and the member words, and writes plan.transition_refused (rule ids only). Saving, withdrawing, declining and concerns reviews are never gated. No legal gate. Seeded off (seed 256); on in staging and production since its walk.',
   },
   {
     id: 'mvx_profile_v2',
@@ -1791,7 +1791,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_profile_v2')],
     requires: ['mvx_pro_registration_v2'],
     testingDefault: false,
-    note: 'HZ-07: GET /professionals/{slug}/page adds the self-declared registration facts (budget bands, languages, styles, pincodes, travel limit, remote consultation) to the public profile, on its own route so the strict profile is unchanged for installed apps; the phone and web draw one ordered page from it plus the profile, extras, HZ-03 claims and HZ-05 reviews routes (each section hidden when its route answers 404). 404 while off, so both surfaces fall back to the old page. No legal gate of its own: reviews keep the mvx_reviews gate and claims the mvx_pro_claims switch. Off everywhere (seed 260) until the phone and web walks pass.',
+    note: 'HZ-07: GET /professionals/{slug}/page adds the self-declared registration facts (budget bands, languages, styles, pincodes, travel limit, remote consultation) to the public profile, on its own route so the strict profile is unchanged for installed apps; the phone and web draw one ordered page from it plus the profile, extras, HZ-03 claims and HZ-05 reviews routes (each section hidden when its route answers 404). 404 while off, so both surfaces fall back to the old page. No legal gate of its own: reviews keep the mvx_reviews gate and claims the mvx_pro_claims switch. Seeded off (seed 260); on in staging and production since its walk.',
   },
   {
     id: 'mvx_search_v2',
@@ -1812,7 +1812,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_taste_onboarding')],
     testingDefault: false,
-    note: 'PT-01: a first-run step where a member picks 3 to 8 rooms and styles (or trades, as a professional), a city and a budget feel, and a Your taste screen to see, change or reset them (GET, PUT and DELETE /studio/preferences/taste). Picks are user_interests rows (source chosen); the rest is member_discovery_prefs (0216). Private to the member, never shown to others, never used to train anything; reset is a hard delete. No legal gate: explicit choices only (implicit signals wait on OD-07). Off everywhere (seed 250) until the phone step and its walk pass.',
+    note: 'PT-01: a first-run step where a member picks 3 to 8 rooms and styles (or trades, as a professional), a city and a budget feel, and a Your taste screen to see, change or reset them (GET, PUT and DELETE /studio/preferences/taste). Picks are user_interests rows (source chosen); the rest is member_discovery_prefs (0216). Private to the member, never shown to others, never used to train anything; reset is a hard delete. No legal gate: explicit choices only (implicit signals wait on OD-07). Seeded off (seed 250); on in staging and production since its walk.',
   },
   {
     id: 'mvx_feed_personalise',
@@ -1823,7 +1823,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_feed_personalise')],
     requires: ['mvx_taste_onboarding'],
     testingDefault: false,
-    note: 'PT-02: for a signed-in member with picks (PT-01), the plain Canvas feed is ordered by deterministic rules over explicit choices only (room 3, style 2, city 1; follows inert until PT-09), with every 5th tile from outside the picks; a filtered feed, guests and members with no picks keep the published order. GET /canvas/feed/why/{ideaId} gives at most two reasons and the rule; POST and DELETE /ideas/{id}/see-fewer record or undo a See fewer (a style or room the member sees fewer of is left out of the feed; every answer hides the tile). No legal gate: saves, views and dwell time are never read (OD-07, counsel, stays open). Off everywhere (seed 251) until the phone menu and its walk pass.',
+    note: 'PT-02: for a signed-in member with picks (PT-01), the plain Canvas feed is ordered by deterministic rules over explicit choices only (room 3, style 2, city 1; follows inert until PT-09), with every 5th tile from outside the picks; a filtered feed, guests and members with no picks keep the published order. GET /canvas/feed/why/{ideaId} gives at most two reasons and the rule; POST and DELETE /ideas/{id}/see-fewer record or undo a See fewer (a style or room the member sees fewer of is left out of the feed; every answer hides the tile). No legal gate: saves, views and dwell time are never read (OD-07, counsel, stays open). Seeded off (seed 251); on in staging and production since its walk.',
   },
   {
     id: 'mvx_reviews',
@@ -1844,7 +1844,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_shortlist')],
     requires: ['project_spine'],
     testingDefault: false,
-    note: 'HZ-08: a project keeps up to 10 professionals on a shortlist with a private note for project members (GET /home-projects/{id}/shortlist, PUT and DELETE .../{professionalId}), and compares 2 or 3 side by side on stored facts only (GET .../shortlist/compare?ids=): trade, areas, budget bands, languages, experience, reply time, what Tatva staff checked, published projects, the note. No score and no winner. The professional is never told who shortlisted them; nothing here is returned to a professional. Off everywhere (seed 360) until the phone walk passes. No legal gate.',
+    note: 'HZ-08: a project keeps up to 10 professionals on a shortlist with a private note for project members (GET /home-projects/{id}/shortlist, PUT and DELETE .../{professionalId}), and compares 2 or 3 side by side on stored facts only (GET .../shortlist/compare?ids=): trade, areas, budget bands, languages, experience, reply time, what Tatva staff checked, published projects, the note. No score and no winner. The professional is never told who shortlisted them; nothing here is returned to a professional. Seeded off (seed 360); on in staging and production since the phone walk. No legal gate.',
   },
   {
     id: 'mvx_portfolio_import',
@@ -1865,7 +1865,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_idea_source_labels')],
     requires: ['inspiration_feed'],
     testingDefault: false,
-    note: 'PT-03: every idea tile and detail says where its picture came from (Real project, Licensed photograph, Made with Tatva AI, the SMC-07 other-tool words, Edited with AI, Source not stated), worked out by ideaSourceLabel from stored provenance only, with the project area in the caption; the related rail says when it widened past the same room. Only for clients listing idea_source. No legal gate of its own: the other-tool words still need smc_provenance_labels (counsel wording OD-15). Off everywhere (seed 240) until the phone walk passes.',
+    note: 'PT-03: every idea tile and detail says where its picture came from (Real project, Licensed photograph, Made with Tatva AI, the SMC-07 other-tool words, Edited with AI, Source not stated), worked out by ideaSourceLabel from stored provenance only, with the project area in the caption; the related rail says when it widened past the same room. Only for clients listing idea_source. No legal gate of its own: the other-tool words still need smc_provenance_labels (counsel wording OD-15). Seeded off (seed 240); on in staging and production since the phone walk.',
   },
   {
     id: 'mvx_save_v2',
@@ -1876,7 +1876,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_save_v2')],
     requires: ['smc_board_sections'],
     testingDefault: false,
-    note: "PT-04: the save sheet proposes the section for the idea's room on the chosen board (GET /boards/{id}/sections/suggest) and, when kept ticked, files the saved item there on close, making the room section first if the board has none (POST /boards/{id}/sections/file-item). The likes chips and note are the existing ones. Board detail (SCR-15) then groups items under section headers with counts and shows the liked aspects on each item. Web (FR-8): 'Save to a board' on /ideas/{id} with the same fields, behind web sign-in. Off: both routes 404, the sheet and board are as before and the web has no save. Needs smc_board_sections. No legal gate. Off everywhere (seed 241) until the phone walk passes.",
+    note: "PT-04: the save sheet proposes the section for the idea's room on the chosen board (GET /boards/{id}/sections/suggest) and, when kept ticked, files the saved item there on close, making the room section first if the board has none (POST /boards/{id}/sections/file-item). The likes chips and note are the existing ones. Board detail (SCR-15) then groups items under section headers with counts and shows the liked aspects on each item. Web (FR-8): 'Save to a board' on /ideas/{id} with the same fields, behind web sign-in. Off: both routes 404, the sheet and board are as before and the web has no save. Needs smc_board_sections. No legal gate. Seeded off (seed 241); on in staging and production since the phone walk.",
   },
   {
     id: 'mvx_board_collab',
@@ -1887,7 +1887,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_board_collab')],
     requires: ['collections'],
     testingDefault: false,
-    note: 'PT-05: the owner invites family by phone number and a chosen professional by id as viewer, commenter or editor (board_members, migration 0220); invited members accept, may leave, and see the board, its members and its activity (GET /boards/{id}/as-member, /members, /activity; /boards/invitations, /boards/shared-with-me). Collaborators never invite; at most 8 people; a stranger reads 404, a lower role 403; an invitation never says whether a number has an account. Part 2: editors add and remove their own items (POST /boards/{id}/member-items, Added by), 7-day view-only invite links (migration 0228), privacy in words with public refused until PT-08 (migration 0227), the invitations screen and Add your designer on the phone. Part 3: an invitation pushes NTF-65 to every ready Android and iPhone device (fixed text, no names), the contents screen of a shared board with Recent and People, Added by, editor notes and Leave, and the privacy control on the Share screen. Off: owner-only, member rows kept. No legal gate. Off everywhere (seed 242) until the phone walk passes.',
+    note: 'PT-05: the owner invites family by phone number and a chosen professional by id as viewer, commenter or editor (board_members, migration 0220); invited members accept, may leave, and see the board, its members and its activity (GET /boards/{id}/as-member, /members, /activity; /boards/invitations, /boards/shared-with-me). Collaborators never invite; at most 8 people; a stranger reads 404, a lower role 403; an invitation never says whether a number has an account. Part 2: editors add and remove their own items (POST /boards/{id}/member-items, Added by), 7-day view-only invite links (migration 0228), privacy in words with public refused until PT-08 (migration 0227), the invitations screen and Add your designer on the phone. Part 3: an invitation pushes NTF-65 to every ready Android and iPhone device (fixed text, no names), the contents screen of a shared board with Recent and People, Added by, editor notes and Leave, and the privacy control on the Share screen. Off: owner-only, member rows kept. No legal gate. Seeded off (seed 242); on in staging and, since 25 Dec 2026, in production after the phone walk.',
   },
   {
     id: 'mvx_plan_upload_in_project',
@@ -1909,7 +1909,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_moodboard_entry')],
     requires: ['canvas_web'],
     testingDefault: false,
-    note: "MB-01: one Moodboard list and start sheet on phone and web. GET /canvas/documents?include=boards adds board_stubs (old boards not yet moodboards; the plain list is unchanged), POST /canvas/documents/from-board turns the caller's board into its board_a4 moodboard once (idempotent; the board is only read) and names what could not be carried over. A member with no home project names one in the start sheet. An old link to a board's page says it is now a moodboard and opens it. Off: the separate Boards and Canvas entries as before; converted moodboards stay editable. No legal gate. Off everywhere (seed 271) until the phone walk passes.",
+    note: "MB-01: one Moodboard list and start sheet on phone and web. GET /canvas/documents?include=boards adds board_stubs (old boards not yet moodboards; the plain list is unchanged), POST /canvas/documents/from-board turns the caller's board into its board_a4 moodboard once (idempotent; the board is only read) and names what could not be carried over. A member with no home project names one in the start sheet. An old link to a board's page says it is now a moodboard and opens it. Off: the separate Boards and Canvas entries as before; converted moodboards stay editable. No legal gate. Seeded off (seed 271); on in staging and production since the phone walk.",
   },
   {
     id: 'mvx_ai_results',
@@ -1941,7 +1941,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_pro_gate')],
     testingDefault: false,
-    note: 'HZ-02 part 3: while on, GET /professionals, search, the counts, the home rail and a profile page (404) list only professionals who are verified and meet the published profile minimum (the same rule as the completeness checklist). Existing conversations, enquiries and project teams are unaffected. No legal gate. Hides live profiles: stays off in production until the count of listed profiles it would hide is reported to the founder (HZ-02 section 12; count query in EVIDENCE/HZ-02/hidden-count.sql). Off everywhere (seed 245).',
+    note: 'HZ-02 part 3: while on, GET /professionals, search, the counts, the home rail and a profile page (404) list only professionals who are verified and meet the published profile minimum (the same rule as the completeness checklist). Existing conversations, enquiries and project teams are unaffected. No legal gate. Hides live profiles: stays off in production until the count of listed profiles it would hide is reported to the founder (HZ-02 section 12; count query in EVIDENCE/HZ-02/hidden-count.sql). Seeded off (seed 245); on in staging and production since its walk.',
   },
   {
     id: 'mvx_publish_v2',
@@ -1985,7 +1985,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_moodboard_share')],
     requires: ['canvas_export'],
     testingDefault: false,
-    note: 'MB-09: a PDF export may carry a footer band under the content (moodboard title, date as DD MMM YYYY, "Made on Tatva", and "Tatva AI concept, not measured" when the moodboard holds a Tatva AI item) and a last page "What is on this moodboard" listing the products with maker, material, colour and the size chip, never a price. Two optional request fields (footer, item_list) on POST /canvas/documents/{id}/exports; ignored while off. PNG and JPG footers, the 4:3 and 9:16 sizes, the phone Share sheet and present mode are later parts. No legal gate. Off everywhere (seed 322) until the walk passes.',
+    note: 'MB-09: a PDF export may carry a footer band under the content (moodboard title, date as DD MMM YYYY, "Made on Tatva", and "Tatva AI concept, not measured" when the moodboard holds a Tatva AI item) and a last page "What is on this moodboard" listing the products with maker, material, colour and the size chip, never a price. Two optional request fields (footer, item_list) on POST /canvas/documents/{id}/exports; ignored while off. PNG and JPG footers, the 4:3 and 9:16 sizes, the phone Share sheet and present mode are later parts. No legal gate. Seeded off (seed 322); on in staging and production since its walk.',
   },
   {
     id: 'mvx_moodboard_products',
@@ -1996,7 +1996,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_moodboard_products')],
     requires: ['canvas_web'],
     testingDefault: false,
-    note: 'MB-06: GET /canvas/documents/{id}/products lists every product on a moodboard against the catalogue (maker, materials, colours, size variants, a status of active, retired or removed) with the words "Sample size, not confirmed by the maker" or "Size confirmed by the maker" by the size provenance, and the fixed note "Price not shown on Tatva yet"; no price is ever sent. POST /canvas/documents/{id}/elements/{elementId}/variant picks another size variant of the product as one undoable change. A retired product keeps its picture. Nothing is ordered. No legal gate. Off everywhere (seed 320) until the phone walk passes.',
+    note: 'MB-06: GET /canvas/documents/{id}/products lists every product on a moodboard against the catalogue (maker, materials, colours, size variants, a status of active, retired or removed) with the words "Sample size, not confirmed by the maker" or "Size confirmed by the maker" by the size provenance, and the fixed note "Price not shown on Tatva yet"; no price is ever sent. POST /canvas/documents/{id}/elements/{elementId}/variant picks another size variant of the product as one undoable change. A retired product keeps its picture. Nothing is ordered. No legal gate. Seeded off (seed 320); on in staging and production since the phone walk.',
   },
   {
     id: 'mvx_moodboard_notes',
@@ -2007,7 +2007,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_moodboard_notes')],
     requires: ['canvas_comments'],
     testingDefault: false,
-    note: 'MB-07: GET /canvas/documents/{id}/notes-summary lists the sticky notes and the open comment threads of a moodboard as one line each (item name, then the text), top to bottom then left to right, written by code from what people typed, never by Tatva AI; a reader of the moodboard may ask; nothing is written. Used later as the enquiry body draft. On the phone and the web: a note of up to 140 letters with a line to an item, made and undone as one step; on the phone also comment pins, their panel with unread and resolved, and who can open the moodboard (GET /canvas/documents/{id}/access), where the owner changes or removes a person with five seconds to take it back, makes a family link of up to 30 days, or asks a professional from the shortlist of the project to this one moodboard (POST /canvas/documents/{id}/invites, 10 a day; a notice inside Tatva, no SMS or email). A professional asked this way sees no other moodboard, project fact or hidden layer. No legal gate. Off everywhere (seed 321) until the phone walk passes.',
+    note: 'MB-07: GET /canvas/documents/{id}/notes-summary lists the sticky notes and the open comment threads of a moodboard as one line each (item name, then the text), top to bottom then left to right, written by code from what people typed, never by Tatva AI; a reader of the moodboard may ask; nothing is written. Used later as the enquiry body draft. On the phone and the web: a note of up to 140 letters with a line to an item, made and undone as one step; on the phone also comment pins, their panel with unread and resolved, and who can open the moodboard (GET /canvas/documents/{id}/access), where the owner changes or removes a person with five seconds to take it back, makes a family link of up to 30 days, or asks a professional from the shortlist of the project to this one moodboard (POST /canvas/documents/{id}/invites, 10 a day; a notice inside Tatva, no SMS or email). A professional asked this way sees no other moodboard, project fact or hidden layer. No legal gate. Seeded off (seed 321); on in staging and production since the phone walk.',
   },
   {
     id: 'mvx_visual_search',
@@ -2027,7 +2027,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_moderation_v2')],
     testingDefault: false,
-    note: 'PT-10 part 1: POST /reports accepts the reason privacy ("Shows my home or my details", migration 0284), which holds a holdable item (message, portfolio project or photo, plan comment) for staff review at once instead of waiting for the distinct-reporter threshold; a person, board, Tatva AI output, library design or job only has its reports raised to high. While off the API refuses privacy with 400 and reporting is unchanged. Appeals and the unified console queue build on this switch; the public notice form has its own switch, mvx_rights_notice. Off everywhere (seed 377) until the phone walk passes.',
+    note: 'PT-10 part 1: POST /reports accepts the reason privacy ("Shows my home or my details", migration 0284), which holds a holdable item (message, portfolio project or photo, plan comment) for staff review at once instead of waiting for the distinct-reporter threshold; a person, board, Tatva AI output, library design or job only has its reports raised to high. While off the API refuses privacy with 400 and reporting is unchanged. Appeals and the unified console queue build on this switch; the public notice form has its own switch, mvx_rights_notice. Seeded off (seed 377); on in staging and production since the phone walk.',
   },
   {
     id: 'mvx_rights_notice',
@@ -2058,7 +2058,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_home_next_step')],
     requires: ['smc_nav_v3'],
     testingDefault: false,
-    note: 'UX-04: Home shows one next step for the member\'s project, computed from records with no model call (GET /home-projects/{id}/next-step; POST .../next-step/dismiss hides a step for that member for 24 hours). Labelled "Suggested by your project". Gates only the card: the intent tiles and Home work without it. The phone card sits in the navigation V3 Home, so it shows only while smc_nav_v3 is also on (a founder gate in production); the server answer links to the V3 Community. No legal gate, no new spend. Off everywhere (seed 300) until the phone walk passes.',
+    note: 'UX-04: Home shows one next step for the member\'s project, computed from records with no model call (GET /home-projects/{id}/next-step; POST .../next-step/dismiss hides a step for that member for 24 hours). Labelled "Suggested by your project". Gates only the card: the intent tiles and Home work without it. The phone card sits in the navigation V3 Home, so it shows only while smc_nav_v3 is also on (a founder gate in production); the server answer links to the V3 Community. No legal gate, no new spend. Seeded off (seed 300); on in staging and production since the phone walk.',
   },
   {
     id: 'mvx_project_words',
@@ -2079,7 +2079,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_directory_v2')],
     testingDefault: false,
-    note: 'HZ-06: POST /professionals/directory (a new route; GET /professionals and search are unchanged) adds hard filters for budget band, working languages, styles, measured reply time (10 or more replies) and pincode, and each card says why it is shown, its lowest typical price, its reply time and the claims Tatva staff checked. Filters exclude, never rank; the published ordering text is unchanged and nobody pays to rank. Public read, no personal data, no legal gate. Off everywhere (seed 420) until the phone and web walks pass.',
+    note: 'HZ-06: POST /professionals/directory (a new route; GET /professionals and search are unchanged) adds hard filters for budget band, working languages, styles, measured reply time (10 or more replies) and pincode, and each card says why it is shown, its lowest typical price, its reply time and the claims Tatva staff checked. Filters exclude, never rank; the published ordering text is unchanged and nobody pays to rank. Public read, no personal data, no legal gate. Seeded off (seed 420); on in staging and production since its walk.',
   },
   {
     id: 'mvx_saved_searches',
@@ -2089,7 +2089,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_saved_searches')],
     testingDefault: false,
-    note: 'HZ-06: a signed-in member keeps up to 10 named directory searches (GET, POST, DELETE /me/saved-searches) holding the directory v2 filters, to run the same search again. Private to the member, never used to rank anyone, deleted with the account. Needs the directory v2 switch to be useful. Off everywhere (seed 421) until the phone walk passes. No legal gate.',
+    note: 'HZ-06: a signed-in member keeps up to 10 named directory searches (GET, POST, DELETE /me/saved-searches) holding the directory v2 filters, to run the same search again. Private to the member, never used to rank anyone, deleted with the account. Needs the directory v2 switch to be useful. Seeded off (seed 421); on in staging and production since the phone walk. No legal gate.',
   },
   {
     id: 'mvx_look_search',
@@ -2099,7 +2099,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_look_search')],
     testingDefault: false,
-    note: 'INT-03: POST /professionals/for-look turns a board or a public photo into plain filters (trade, city, styles, budget band) and lists public professionals with counted reasons. City and trade filter; style and budget only order; nobody pays to rank. Nothing is sent to anyone and nothing is stored. Off everywhere (seed 422) until the phone walk passes. No legal gate.',
+    note: 'INT-03: POST /professionals/for-look turns a board or a public photo into plain filters (trade, city, styles, budget band) and lists public professionals with counted reasons. City and trade filter; style and budget only order; nobody pays to rank. Nothing is sent to anyone and nothing is stored. Seeded off (seed 422); on in staging and production since the phone walk. No legal gate.',
   },
   {
     id: 'mvx_project_context',
@@ -2110,7 +2110,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_project_context')],
     requires: ['project_spine', 'plan_generation'],
     testingDefault: false,
-    note: 'INT-01: a tool opened for a project names it in a chip under the header and saves into it; with no project it offers "Choose a project". Gates only the chip and the prefill: GET /home-projects/{id}/context is there regardless and no older app calls it. Reads records only, no model call. No legal gate, no new spend. Off everywhere (seed 381) until the phone walk passes.',
+    note: 'INT-01: a tool opened for a project names it in a chip under the header and saves into it; with no project it offers "Choose a project". Gates only the chip and the prefill: GET /home-projects/{id}/context is there regardless and no older app calls it. Reads records only, no model call. No legal gate, no new spend. Seeded off (seed 381); on in staging and production since the phone walk.',
   },
   {
     id: 'mvx_consultation',
@@ -2130,7 +2130,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_pro_pipeline')],
     testingDefault: false,
-    note: 'HZ-10: a professional sees their enquiries and consultation requests in seven stages (New, Contacted, Site visit, Quote sent, Negotiating, Won, Lost) with Reply due after 24 hours (GET /professionals/me/pipeline), moves a lead by hand (PATCH /professionals/me/conversations/{id}/stage), keeps a private note of up to 500 characters (PUT .../note), and reads their own response numbers (GET /professionals/me/metrics): median first reply and reply rate in 90 and 30 day windows, hidden below 10 requests. The stage follows the facts (a reply, a sent estimate, an accepted job, a decline) unless moved by hand, and a newer fact moves it on; an accepted job is always Won. While on, the public card median covers 90 days, recomputed nightly (off restores the all-time figure at once), and the professional gets one reminder (NTF-28, copy PROPOSED) for a client waiting 48 hours. Only the owner reads it; the homeowner never sees notes. Off everywhere (seed 362) until the phone walk passes. No legal gate. Whether the reply time shows to homeowners before 10 requests exist is a founder question (default hidden, as the directory card already does).',
+    note: 'HZ-10: a professional sees their enquiries and consultation requests in seven stages (New, Contacted, Site visit, Quote sent, Negotiating, Won, Lost) with Reply due after 24 hours (GET /professionals/me/pipeline), moves a lead by hand (PATCH /professionals/me/conversations/{id}/stage), keeps a private note of up to 500 characters (PUT .../note), and reads their own response numbers (GET /professionals/me/metrics): median first reply and reply rate in 90 and 30 day windows, hidden below 10 requests. The stage follows the facts (a reply, a sent estimate, an accepted job, a decline) unless moved by hand, and a newer fact moves it on; an accepted job is always Won. While on, the public card median covers 90 days, recomputed nightly (off restores the all-time figure at once), and the professional gets one reminder (NTF-28, copy PROPOSED) for a client waiting 48 hours. Only the owner reads it; the homeowner never sees notes. Seeded off (seed 362); on in staging and production since the phone walk. No legal gate. Whether the reply time shows to homeowners before 10 requests exist is a founder question (default hidden, as the directory card already does).',
   },
   {
     id: 'mvx_community_follows',
@@ -2140,7 +2140,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_community_follows')],
     testingDefault: false,
-    note: "PT-09: Homes lists published projects of verified professionals, newest first, by city, room and style (GET /community/homes); a member follows up to 200 professionals (PUT and DELETE /follows/{kind}/{id}) and reads their new homes in Following. A follow is private: no route returns a follower list or count to anyone and the professional is never told. A followed professional's new home gives at most one in-app notice a day (NTF-44, no push) and counts as the follow signal in the personalised Ideas order. Boards can be followed only while mvx_member_publish is on. Off everywhere (seed 489) until the phone walk passes. No legal gate. The limit is a proposal in settings community.limits.",
+    note: "PT-09: Homes lists published projects of verified professionals, newest first, by city, room and style (GET /community/homes); a member follows up to 200 professionals (PUT and DELETE /follows/{kind}/{id}) and reads their new homes in Following. A follow is private: no route returns a follower list or count to anyone and the professional is never told. A followed professional's new home gives at most one in-app notice a day (NTF-44, no push) and counts as the follow signal in the personalised Ideas order. Boards can be followed only while mvx_member_publish is on. Seeded off (seed 489); on in staging and production since the phone walk. No legal gate. The limit is a proposal in settings community.limits.",
   },
   {
     id: 'mvx_photo_questions',
@@ -2204,7 +2204,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_moodboard_editing')],
     requires: ['canvas_phone'],
     testingDefault: false,
-    note: 'MB-04: on the phone editor, items being moved snap to the edges and centres of the items beside them and of their page within 6 screen points, with thin guide lines (Snap on or off in the item menu); two fingers tapped together fit everything to the screen; a tap on a locked item says how to unlock it. Add, Arrange, Layers and Colour are sheets the page stays visible above; Undo names what it takes back; edits made without a connection are kept on the phone and sent later. With it on, the server refuses to move or delete a locked item. Phone only, no server change. No legal gate. Off everywhere (seed 273) until the phone walk passes.',
+    note: 'MB-04: on the phone editor, items being moved snap to the edges and centres of the items beside them and of their page within 6 screen points, with thin guide lines (Snap on or off in the item menu); two fingers tapped together fit everything to the screen; a tap on a locked item says how to unlock it. Add, Arrange, Layers and Colour are sheets the page stays visible above; Undo names what it takes back; edits made without a connection are kept on the phone and sent later. With it on, the server refuses to move or delete a locked item. Phone only, no server change. No legal gate. Seeded off (seed 273); on in staging and production since the phone walk.',
   },
   {
     id: 'mvx_moodboard_imports',
@@ -2226,7 +2226,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_moodboard_palette')],
     requires: ['canvas_phone'],
     testingDefault: false,
-    note: 'MB-05: POST /canvas/documents/{id}/elements/{elementId}/palette answers up to five colours of one picture on the moodboard, heaviest first, near colours merged under delta E 8, each named after its colour family; from the stored measured colours, else a 64 px copy read now. Code only, never Tatva AI; nothing written. Editors only, 60 an hour, the picture rights checked as for showing it. The phone adds the colours as a row of swatches under the picture in one change. No legal gate. Off everywhere (seed 275) until the phone walk passes.',
+    note: 'MB-05: POST /canvas/documents/{id}/elements/{elementId}/palette answers up to five colours of one picture on the moodboard, heaviest first, near colours merged under delta E 8, each named after its colour family; from the stored measured colours, else a 64 px copy read now. Code only, never Tatva AI; nothing written. Editors only, 60 an hour, the picture rights checked as for showing it. The phone adds the colours as a row of swatches under the picture in one change. No legal gate. Seeded off (seed 275); on in staging and production since the phone walk.',
   },
   {
     id: 'mvx_ai_modes',
@@ -2281,7 +2281,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_plan_export_hash')],
     requires: ['plan_generation'],
     testingDefault: false,
-    note: 'PS-04: each export (GLB, IFC, DXF) carries the geometry hash of the plan version it was made from (GLB asset.extras, IFC header description, DXF group-999 comment) and the 3D model download answers it in the X-Tatva-Geometry-Hash header; the export dialog says "Matches the plan on screen" or "Made from an earlier version". Metadata only: no geometry changes. No legal gate. Off everywhere (seed 330) until the export walk passes.',
+    note: 'PS-04: each export (GLB, IFC, DXF) carries the geometry hash of the plan version it was made from (GLB asset.extras, IFC header description, DXF group-999 comment) and the 3D model download answers it in the X-Tatva-Geometry-Hash header; the export dialog says "Matches the plan on screen" or "Made from an earlier version". Metadata only: no geometry changes. No legal gate. Seeded off (seed 330); on in staging and production since its walk.',
   },
   {
     id: 'mvx_plan_site_inside_face',
@@ -2303,7 +2303,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_quote_compare')],
     requires: ['quotation_studio'],
     testingDefault: false,
-    note: 'INT-05: a homeowner sets up to three quotes of their own jobs in one project side by side: total, GST, discount, validity, fee options and room totals, with the difference worked out by the server ("Rs 41,000 lower"). Never names a best one. Off everywhere (seed 475) until the phone walk passes. No legal gate of its own.',
+    note: 'INT-05: a homeowner sets up to three quotes of their own jobs in one project side by side: total, GST, discount, validity, fee options and room totals, with the difference worked out by the server ("Rs 41,000 lower"). Never names a best one. Seeded off (seed 475); on in staging and production since the phone walk. No legal gate of its own.',
   },
   {
     id: 'mvx_job_start',
@@ -2314,7 +2314,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_job_start')],
     requires: ['project_management'],
     testingDefault: false,
-    note: 'INT-06: after a homeowner accepts, the Job started screen with four first actions read from records (GET /projects/{id}/start-checklist, POST .../dismiss), the web job hub, and one line of activity per running job every Monday 09:00 IST counted from milestones and issues. No model, no payment. Off everywhere (seed 476) until the phone walk passes. No legal gate.',
+    note: 'INT-06: after a homeowner accepts, the Job started screen with four first actions read from records (GET /projects/{id}/start-checklist, POST .../dismiss), the web job hub, and one line of activity per running job every Monday 09:00 IST counted from milestones and issues. No model, no payment. Seeded off (seed 476); on in staging and production since the phone walk. No legal gate.',
   },
   {
     id: 'mvx_brain_panel',
@@ -2325,7 +2325,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_brain_panel')],
     requires: ['project_spine'],
     testingDefault: false,
-    note: 'INT-07: the seven-step journey (GET /home-projects/{id}/journey, skip and unskip) and the panel of project facts, each with its source and evidence (GET /home-projects/{id}/brain-panel). A quote more than 20% above the budget band asks the owner to decide; nothing decides for them. Off, the hub keeps its present journey card and Brain sheet. Off everywhere (seed 477) until the phone walk passes. No legal gate.',
+    note: 'INT-07: the seven-step journey (GET /home-projects/{id}/journey, skip and unskip) and the panel of project facts, each with its source and evidence (GET /home-projects/{id}/brain-panel). A quote more than 20% above the budget band asks the owner to decide; nothing decides for them. Off, the hub keeps its present journey card and Brain sheet. Seeded off (seed 477); on in staging and production since the phone walk. No legal gate.',
   },
   {
     id: 'mvx_journey_notices',

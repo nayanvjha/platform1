@@ -7,7 +7,15 @@ import {
 import type { scene } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
 import * as Crypto from 'expo-crypto';
-import { useEffect, useRef, useState } from 'react';
+import {
+  startTransition,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentProps,
+  type Ref,
+} from 'react';
 import { AccessibilityInfo, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import {
   addTabs,
@@ -46,6 +54,10 @@ interface Shown {
 
 /** How many of the picked things are sent at the same time. */
 const AT_ONCE = 4;
+/** Two rows of three: as much as the sheet shows before it is made taller. */
+const FIRST_CELLS = 6;
+/** How long the sheet has to come up before the rest is drawn. */
+const SHOWN_FIRST = 250;
 
 /**
  * MB-03 "Add" (`mvx_moodboard_imports`): saved ideas, products, the member's photos and the
@@ -53,6 +65,35 @@ const AT_ONCE = 4;
  * starts picking (up to 12), and "Add 5" lays them out in a tidy three-column cluster. The server
  * checks the rights of each again and keeps where it came from (`props.source`).
  */
+export interface AddHandle {
+  open: () => void;
+}
+
+/**
+ * Opens the sheet at the press. The screen's own "which sheet is open" follows a moment later: it
+ * draws the whole moodboard again, and the sheet used to wait for that (MB-03 AC-1).
+ */
+export function AddHost({
+  ref,
+  visible,
+  onClose,
+  ...rest
+}: ComponentProps<typeof AddSheet> & { ref: Ref<AddHandle> }) {
+  const [early, setEarly] = useState(false);
+  useImperativeHandle(ref, () => ({ open: () => setEarly(true) }), []);
+  if (early && visible) setEarly(false);
+  return (
+    <AddSheet
+      {...rest}
+      visible={visible || early}
+      onClose={() => {
+        setEarly(false);
+        onClose();
+      }}
+    />
+  );
+}
+
 export function AddSheet({
   visible,
   onClose,
@@ -140,6 +181,15 @@ export function AddSheet({
 
   const list = shown?.for === want ? shown.list : null;
   const items = Array.isArray(list) ? list : [];
+  // The sheet shows with its first rows and the rest follow: drawing every saved picture first kept
+  // the sheet itself waiting (MB-03 AC-1).
+  const [whole, setWhole] = useState(false);
+  if (whole && !visible) setWhole(false);
+  useEffect(() => {
+    if (!visible) return;
+    const t = setTimeout(() => startTransition(() => setWhole(true)), SHOWN_FIRST);
+    return () => clearTimeout(t);
+  }, [visible]);
   const still = busy || offline || !!shown?.old;
 
   const close = () => {
@@ -298,7 +348,7 @@ export function AddSheet({
               </Text>
             )}
             <View style={styles.grid}>
-              {items.map((c) => (
+              {(whole ? items : items.slice(0, FIRST_CELLS)).map((c) => (
                 <Cell
                   key={keyOf(c)}
                   c={c}

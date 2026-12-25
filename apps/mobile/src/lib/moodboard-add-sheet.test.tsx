@@ -257,6 +257,15 @@ it('sends four at a time and keeps the order picked, whichever answers first', a
   expect(moved).toEqual([1, 2, 3, 4, 5].map((k) => id(k)));
 });
 
+it('comes up with its first rows, then shows the rest', async () => {
+  const many = Array.from({ length: 20 }, (_, n) => cand(n + 1));
+  candidates.mockReset().mockResolvedValue(list(...many));
+  await open();
+  await openAdd();
+  const cells = () => screen.queryAllByTestId(/^canvas-add-[0-9a-f]{8}-/).length;
+  await waitFor(() => expect(cells()).toBe(6));
+  await waitFor(() => expect(cells()).toBe(20), { timeout: 3000 });
+});
 it('says so when some of them could not be added', async () => {
   add.mockReset().mockResolvedValueOnce({ version: 5, merged: false, elements: [picture(1)] });
   add.mockRejectedValueOnce(new Error('gone'));
