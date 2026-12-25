@@ -183,6 +183,39 @@ async function stubApi(page: Page, opts: { pro?: boolean; failSends?: number } =
         reason_if_hidden: 'Your profile is not listed yet.',
         rule: 'x',
       });
+    if (path === '/professionals/me/portfolio-projects') {
+      const project = (n: number, title: string, over: Record<string, unknown> = {}) => ({
+        id: uid(700 + n),
+        title,
+        status: 'published',
+        moderation_hidden: false,
+        public: true,
+        public_reason: null,
+        cover_image_url: n < 3 ? '/api/v1/test/cover/image' : null,
+        room_type: 'living_room',
+        locality: { id: uid(790), name: 'Sector 56' },
+        year: 2026,
+        image_count: 4,
+        ready_image_count: 4,
+        held_image_count: 0,
+        checking_image_count: 0,
+        ai_edited: false,
+        rights_confirmed: true,
+        sort_order: n,
+        first_published_at: null,
+        published_at: null,
+        created_at: NOW,
+        updated_at: NOW,
+        ...over,
+      });
+      return ok({
+        data: [
+          project(1, 'A calm living room'),
+          project(2, 'Family room with a long window seat', { public: false }),
+          project(3, 'Kitchen', { status: 'draft', public: false, checking_image_count: 2 }),
+        ],
+      });
+    }
     if (path === '/conversations')
       return ok({
         data: [summary(0, 'Studio Aangan', 1), summary(1, 'Rohit Bansal Interiors', 0)],
@@ -629,10 +662,31 @@ test.describe('UX-08 member pages', () => {
     await stubApi(page, { pro: true });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE}/home`);
-    expect(await labels(page, 'member-rail')).toEqual(['Home', 'Leads', 'Create', 'Community']);
+    expect(await labels(page, 'member-rail')).toEqual([
+      'Home',
+      'Leads',
+      'Create',
+      'Portfolio',
+      'Community',
+    ]);
     for (const h of ['Waiting for your reply', 'Your profile', 'Next milestones'])
       await expect(page.getByRole('heading', { name: h })).toBeVisible();
     await noSerious(page, 'professional home');
+
+    await page.getByTestId('member-rail').getByRole('link', { name: 'Portfolio' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible();
+    await expect(page.getByTestId('portfolio-projects').locator('li')).toHaveCount(3);
+    await expect(page.getByRole('link', { name: /A calm living room/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Kitchen/ })).toHaveCount(0);
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      const over = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(over).toBe(0);
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, `portfolio-${width}.png`) });
+    }
+    await noSerious(page, 'professional portfolio');
   });
 
   test('keyboard: skip link, rail, Create menu and Escape', async ({ page, context }) => {

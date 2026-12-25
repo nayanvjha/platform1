@@ -205,11 +205,12 @@ describe('member shell navigation (UX-08)', () => {
     ]);
   });
 
-  it('professional: Home, Leads, Create, Community; no Portfolio while it has no web page', () => {
+  it('professional: Home, Leads, Create, Portfolio, Community, exactly', () => {
     expect(shellItems(V3, 'professional').map((i) => [i.label, i.href])).toEqual([
       ['Home', '/home'],
       ['Leads', '/inbox?filter=needs_reply'],
       ['Create', '/home'],
+      ['Portfolio', '/portfolio'],
       ['Community', '/community'],
     ]);
   });
