@@ -527,7 +527,6 @@ function Finishes({ hint, onChoose }: { hint: string | null; onChoose: (f: Finis
   );
 }
 
-/** The moodboard as it would look, drawn from the same scene; nothing changes until Apply. */
 /** What the moodboard becomes in these colours; null while nothing is previewed. */
 function useRecolour(sc: Map<string, scene.SceneElement> | undefined, palette: Palette | null) {
   return useMemo(() => {
@@ -548,6 +547,7 @@ function useRecolour(sc: Map<string, scene.SceneElement> | undefined, palette: P
   }, [sc, palette]);
 }
 
+/** The moodboard as it would look, drawn from the same scene; nothing changes until Apply. */
 function Preview({
   name,
   plan,
