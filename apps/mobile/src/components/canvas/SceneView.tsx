@@ -7,7 +7,7 @@ import {
   OUTPUT_LEVEL_LABELS,
 } from '@tatva/contracts';
 import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Svg, { Line, Polygon } from 'react-native-svg';
 import { BADGE_BG, BADGE_FG, canvasColour, MATCH_WORDS } from '@/lib/canvas/palette';
 import { radius, space } from '@/theme';
@@ -37,6 +37,8 @@ export interface SceneViewProps {
   from?: 'documents' | 'templates';
   /** Moves everything on the page right and down, so it lies inside the box ScenePage gives it. */
   origin?: number;
+  /** A screen reader's double-tap on an item. Must keep its identity: a drawn item is not drawn again for it. */
+  onChoose?: (id: string) => void;
 }
 
 /** The label for a picture whose own file says AI was used; a Tatva AI picture keeps its own mark. */
@@ -174,6 +176,23 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
     transform: e.rotation ? [{ rotate: `${e.rotation}deg` }] : [],
   };
   const sel = props.selected.includes(e.id);
+  const { onChoose } = props;
+  /**
+   * One stop per item for a screen reader, with its name said once. On an iPhone a stop hides what is
+   * inside it, so there a page or a group that holds items is not a stop itself.
+   */
+  const stop = {
+    accessible: Platform.OS === 'android' || children.length === 0,
+    accessibilityLabel: label,
+    testID: `el-${e.id}`,
+    ...(onChoose
+      ? {
+          accessibilityState: { selected: sel },
+          accessibilityActions: [{ name: 'activate' }],
+          onAccessibilityAction: () => onChoose(e.id),
+        }
+      : null),
+  };
   const line = { borderWidth: 2 / (props.scale ?? 1) };
   const fileId = props.files.get(e.id) ?? (typeof p.file_id === 'string' ? p.file_id : null);
   let body: React.ReactNode = null;
@@ -192,8 +211,7 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
               ? { borderStyle: 'dashed', borderWidth: 2, borderColor: canvasColour('ink', 'ink') }
               : null,
           ]}
-          accessibilityLabel={label}
-          testID={`el-${e.id}`}
+          {...stop}
         >
           {p.generated ? (
             <View style={styles.badge}>
@@ -235,7 +253,7 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
       );
     case 'group':
       return (
-        <View style={box} accessibilityLabel={label} testID={`el-${e.id}`}>
+        <View style={box} {...stop}>
           {children.map((c) => (
             <Node key={c.id} e={c} {...props} />
           ))}
@@ -413,7 +431,7 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
       break;
   }
   return (
-    <View style={box} accessibilityLabel={label} testID={`el-${e.id}`}>
+    <View style={box} {...stop}>
       {body}
       {e.type === 'image' && typeof p.credit === 'string' && p.credit ? (
         scene.creditInside(props.sc, e.id) ? (

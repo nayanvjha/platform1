@@ -51,6 +51,7 @@ import { featureOn, useFeatures } from '@/lib/features';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { SIDE_PANE, useTwoPane } from '@/lib/use-two-pane';
 import { EDGE_GUARD, HANDLE_TARGET, TAP_SLOP } from '@/lib/editor/gestures';
+import { useSteady } from '@/lib/use-steady';
 import { pickImage, uploadFile } from '@/lib/upload';
 import { color, radius, space } from '@/theme';
 import { Button } from '../Button';
@@ -404,6 +405,17 @@ export function CanvasScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offline]);
 
+  /** A screen reader's double-tap: chooses what a tap on the item chooses, wherever it lies. */
+  const choose = useSteady((itemId: string) => {
+    let e = sc?.get(itemId);
+    while (sc && e?.parent_id && sc.get(e.parent_id)?.type === 'group') e = sc.get(e.parent_id);
+    if (!sc || !e || present !== null) return;
+    const edit = c.canEdit && (ergonomics || !offline);
+    tapped.current = null;
+    if (edit && e.locked) setSaid({ text: EDITOR_WORDS.locked });
+    setSelected([e.id]);
+    if (edit && importsOn && scene.emptyPlace(sc, e.id)) setSheet('add');
+  });
   if (notesOn && c.load === 'missing')
     return (
       <PushedScreen title={EDITOR_WORDS.untitled}>
@@ -1282,6 +1294,7 @@ export function CanvasScreen({
           visible={visible}
           declared={c.declared}
           places={edit && importsOn}
+          onChoose={choose}
         />
         {spots
           ? (['resize', 'rotate'] as const).map((k) => (
