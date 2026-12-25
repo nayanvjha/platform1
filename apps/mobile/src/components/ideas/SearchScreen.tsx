@@ -27,6 +27,7 @@ import { SearchField } from '../SearchField';
 import { useOffline } from '../States';
 import { Text } from '../Text';
 import { Understood, useUnderstanding, type Understanding } from '../search/Understood';
+import { useSearchHint } from './search-hint';
 import { IDEAS } from './copy';
 import { track } from '@/lib/analytics';
 
@@ -46,6 +47,7 @@ const ROOMS = Object.keys(ROOM_LABEL) as RoomType[];
  * a submit first shows the filters read in the words, and "Show results" searches with those kept.
  */
 export function SearchScreen() {
+  const searchHint = useSearchHint();
   const start = ideasSearchSession.get();
   const offline = useOffline();
   const [q, setQ] = useState(start?.q ?? '');
@@ -181,7 +183,7 @@ export function SearchScreen() {
               sentence.clear();
             }}
             label={IDEAS.searchLabel}
-            placeholder={IDEAS.searchPlaceholder}
+            placeholder={searchHint}
             autoFocus
             maxLength={100}
             searching={submitting || sentence.reading}

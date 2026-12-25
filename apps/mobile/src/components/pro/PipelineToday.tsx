@@ -1,13 +1,17 @@
-import type { Pipeline, ProfileCompleteness } from '@tatva/contracts';
+import { Pipeline, type ProfileCompleteness } from '@tatva/contracts';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ListRow } from '@/components/Display';
 import { Text } from '@/components/Text';
 import { useFeatures } from '@/lib/features';
+import { useKeptCounts } from '@/lib/kept-counts';
 import { completenessOn, fetchCompleteness } from '@/lib/pro-completeness';
 import { consultationWords, fetchPipeline, stageSummary } from '@/lib/pro-pipeline';
 import { space } from '@/theme';
+
+/** Numbers only; who is waiting and what they wrote stay with the server. */
+const Counts = Pipeline.pick({ reply_due: true, counts: true });
 
 /**
  * HZ-10 FR-5: Today on the professional Home (behind `mvx_pro_pipeline`): replies due, upcoming
@@ -18,24 +22,30 @@ export function PipelineToday({ held }: { held?: number }) {
   const checklist = completenessOn(useFeatures());
   const [data, setData] = useState<Pipeline | null>(null);
   const [failed, setFailed] = useState(false);
+  const { kept, keep } = useKeptCounts('pro-lead-counts', Counts);
   const [profile, setProfile] = useState<ProfileCompleteness | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       fetchPipeline()
-        .then(setData)
+        .then((p) => {
+          setData(p);
+          keep({ reply_due: p.reply_due, counts: p.counts });
+        })
         .catch(() => setFailed(true));
       if (checklist)
         fetchCompleteness()
           .then(setProfile)
           .catch(() => undefined);
-    }, [checklist]),
+    }, [checklist, keep]),
   );
 
   const upcoming = (data?.leads ?? [])
     .filter((l) => l.consultation)
     .sort((a, b) => a.consultation!.date.localeCompare(b.consultation!.date))
     .slice(0, 3);
+  // A read that failed says nothing about today, so the kept numbers go too.
+  const counts = data ?? (failed ? null : kept);
   const missing = profile?.missing.length ?? 0;
   const reviews = data?.review_requests_due ?? 0;
 
@@ -48,16 +58,19 @@ export function PipelineToday({ held }: { held?: number }) {
       <ListRow
         title="Leads"
         supporting={
-          data
+          counts
             ? [
-                data.reply_due > 0
-                  ? `${data.reply_due} ${data.reply_due === 1 ? 'reply' : 'replies'} due`
+                counts.reply_due > 0
+                  ? `${counts.reply_due} ${counts.reply_due === 1 ? 'reply' : 'replies'} due`
                   : 'No replies due',
-                stageSummary(data),
+                stageSummary(counts),
               ]
                 .filter(Boolean)
                 .join('. ')
-            : 'Your requests by stage, with who is waiting for a reply.'
+            : // Blank for the moment the phone looks for last visit's numbers, so no line comes and goes.
+              kept === undefined && held && !failed
+              ? ' '
+              : 'Your requests by stage, with who is waiting for a reply.'
         }
         onPress={() => router.push('/pro/pipeline')}
       />

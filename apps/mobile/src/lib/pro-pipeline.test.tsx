@@ -6,7 +6,9 @@ import { PipelineScreen } from '@/components/pro/PipelineScreen';
 import { PipelineToday } from '@/components/pro/PipelineToday';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
+import { dropCache, readCache, setCacheScope } from '@/lib/offline-cache';
 import { replyWords } from '@/lib/pro-pipeline';
+import { z } from 'zod';
 
 // HZ-10 phone: stages, Reply due, hand moves, private note, metrics hidden below the sample.
 type RequestOpts = { method?: string; body?: unknown };
@@ -235,6 +237,36 @@ describe('Leads pipeline', () => {
     });
     expect(screen.getByText('New 1', { exact: false })).toBeTruthy();
     expect(room()).toBeUndefined();
+  });
+
+  it('Today opens with the numbers of the last visit, drops them when the read fails, and keeps no names', async () => {
+    const settle = () =>
+      act(async () => {
+        for (let i = 0; i < 12; i += 1) await Promise.resolve();
+      });
+    setCacheScope(id(900));
+    serve([lead(1, { reply_due: true, consultation: { date: '2026-12-30', part: 'evening' } })]);
+    render(<PipelineToday held={180} />);
+    await settle();
+    expect(screen.getByText('1 reply due. New 1')).toBeTruthy();
+    screen.unmount();
+
+    const raw = await readCache('pro-lead-counts', z.unknown());
+    expect(raw?.value).toEqual({ reply_due: 1, counts: expect.anything() as unknown });
+    expect(JSON.stringify(raw)).not.toContain('Client1');
+
+    let fail!: () => void;
+    mockRequest.mockImplementation(() => new Promise((_, no) => (fail = () => no(new Error('x')))));
+    render(<PipelineToday held={180} />);
+    await settle();
+    expect(screen.getByText('1 reply due. New 1')).toBeTruthy();
+    expect(screen.queryByText('Consultation with Client1')).toBeNull();
+    fail();
+    await settle();
+    expect(screen.queryByText('1 reply due. New 1')).toBeNull();
+    expect(screen.getByText(/^Your requests by stage/)).toBeTruthy();
+    dropCache('pro-lead-counts');
+    setCacheScope(null);
   });
 
   it('words a reply time without false precision', () => {

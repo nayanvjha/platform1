@@ -40,6 +40,7 @@ import { FEED_WHY } from '@/components/community/taste-copy';
 import { TasteCard } from '@/components/community/TasteCard';
 import { TileMenu } from '@/components/community/TileMenu';
 import { useToast } from '@/components/Overlays';
+import { useSearchHint } from './search-hint';
 import { BandFilters, bandCount, type Bands } from './BandFilters';
 import { InspirationRails } from './InspirationRails';
 import { MasonryGrid, type MasonryItem, type MasonryStatus } from '@/components/canvas/MasonryGrid';
@@ -49,6 +50,7 @@ import { PreferencePicker } from '@/components/canvas/PreferencePicker';
 import { useSaveToBoard } from '@/components/canvas/SaveToBoard';
 import { peekIdea } from '@/lib/idea-peek';
 import { track, useScreenViewed } from '@/lib/analytics';
+import { useScreenInFront } from '@/lib/screen-focus';
 import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import {
@@ -212,6 +214,8 @@ export function IdeasFeed({
   segments?: ReactNode;
   onStuckChange?: (stuck: boolean) => void;
 } = {}) {
+  const searchHint = useSearchHint();
+  const inFront = useScreenInFront();
   const flags = useAppFlags();
   const connOffline = useOffline();
   useScreenViewed('C-01');
@@ -689,7 +693,7 @@ export function IdeasFeed({
           value=""
           onChangeText={() => undefined}
           label={IDEAS.searchLabel}
-          placeholder={textSearch?.q || IDEAS.searchPlaceholder}
+          placeholder={textSearch?.q || searchHint}
           disabled={off}
           disabledReason={off ? IDEAS.searchOfflineShort : undefined}
           onPressLink={() => router.push('/canvas/search')}
@@ -1149,7 +1153,8 @@ export function IdeasFeed({
         }}
       />
       <PreferencePicker
-        visible={prefs.ask}
+        // Only over Ideas itself: a link can put another page in front before the answer comes.
+        visible={prefs.ask && inFront}
         initial={prefs.prefs}
         styles={prefStyles}
         stylesFailed={prefStylesFailed}
