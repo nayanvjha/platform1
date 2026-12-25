@@ -209,9 +209,9 @@ export const LEADS_HREF = '/inbox?filter=needs_reply';
 
 export interface ShellItem {
   /** `create` is a menu button, not a link. */
-  key: 'home' | 'ideas' | 'leads' | 'create' | 'projects' | 'community';
+  key: 'home' | 'ideas' | 'leads' | 'create' | 'portfolio' | 'projects' | 'community';
   label: string;
-  /** The `site_nav_clicked` item (events.ts has no `leads`; Leads opens the inbox). */
+  /** The `site_nav_clicked` item (events.ts has no `leads` or `portfolio`: `notifications` and `account`). */
   event: NavKey;
   href: string;
   icon: IconName;
@@ -220,7 +220,7 @@ export interface ShellItem {
 /**
  * UX-08 FR-1: the member rail (and, below 768 px, the bottom bar) in the V3 order. Homeowner: Home,
  * Ideas, Create, Projects, Community. Professional: Home, Leads, Create, Portfolio, Community.
- * Portfolio has no web page yet, so it is absent; an item whose flow is off is absent too.
+ * An item whose flow is off is absent.
  */
 export function shellItems(f: SiteFeatures, role: MemberRole): ShellItem[] {
   const home: ShellItem = {
@@ -250,6 +250,13 @@ export function shellItems(f: SiteFeatures, role: MemberRole): ShellItem[] {
           home,
           { key: 'leads', label: 'Leads', event: 'notifications', href: LEADS_HREF, icon: 'inbox' },
           create,
+          {
+            key: 'portfolio',
+            label: 'Portfolio',
+            event: 'account',
+            href: '/portfolio',
+            icon: 'gallery',
+          },
           community,
         ]
       : [

@@ -218,7 +218,9 @@ export function DesignCanvas({
                   <WsText variant="label">{image.chip ?? t('ws.canvas.ai_chip')}</WsText>
                 </View>
                 {/* AI-Q10: the one honesty label, on every version and result. */}
-                <WsText variant="caption">{AI_CONCEPT_LABEL}</WsText>
+                <WsText variant="caption" ownStop>
+                  {AI_CONCEPT_LABEL}
+                </WsText>
                 {/* W1.01: under the picture, never over the burned-in tag. */}
                 <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} quiet />
               </>
