@@ -13,6 +13,7 @@ import {
   type ProjectRole,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
+import { containsAddress } from '@tatva/core';
 import { areaAbout, redactPersonal, simpleUnits } from '@tatva/design';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -47,7 +48,7 @@ export interface ContextInput {
 const ADDRESS =
   /(?<!\d)[1-9]\d{2}\s?\d{3}(?!\d)|\b(?:flat|house|plot|door|shop|villa|h)\s*\.?\s*(?:(?:no|number)\b|#)|\b(?:street|road|marg|gali|lane|nagar|colony|sector|apartments?|society)\b/i;
 export function carriesContact(text: string): boolean {
-  return redactPersonal(text) !== text || ADDRESS.test(text);
+  return redactPersonal(text) !== text || ADDRESS.test(text) || containsAddress(text);
 }
 
 /**

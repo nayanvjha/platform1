@@ -2400,6 +2400,81 @@ describe('AHS-P06.6 guided photo designs on the phone', () => {
     expect(body(1)).not.toHaveProperty('photo_pass');
     expect(body(1)).not.toHaveProperty('base_version_id');
   });
+
+  // 2 two-step flows, both ways of going on, 3 ways the first step's pictures arrive: 12 trials.
+  const trials = (['room_renovation', 'old_home_renewal'] as const).flatMap((flow) =>
+    (['continue', 'skip'] as const).flatMap((choice) =>
+      (['at once', 'while watched', 'after leaving and coming back'] as const).map(
+        (arrives) => [flow, choice, arrives] as const,
+      ),
+    ),
+  );
+
+  it.each(trials)(
+    '%s, %s, pictures %s: step two waits for a press (AI-04 AC-5)',
+    async (flow, choice, arrives) => {
+      jest.useFakeTimers();
+      const done = wsRun({
+        status: 'done',
+        stage: 'done',
+        concepts: [wsConcept(1, false, { version_id: wsId(81) })],
+      });
+      let project = wsProject({ settings: { photo_flow: flow } });
+      let finished = arrives !== 'while watched';
+      const finish = () => {
+        project = { ...project, runs: [done], versions: [wsVersion(1)] };
+      };
+      serve(
+        {
+          flags,
+          project: () => {
+            // Once the pictures are made, the next read of the design has them.
+            if (finished && project.runs.length) finish();
+            return project;
+          },
+        },
+        {
+          [gens]: () => {
+            const run = finished ? done : wsRun();
+            project = { ...project, runs: [run], versions: finished ? [wsVersion(1)] : [] };
+            return Promise.resolve(run);
+          },
+        },
+      );
+      const sent = () => calls('POST', `/workspace/projects/${WS_PROJECT}/generations`).length;
+      const wait = async () => {
+        act(() => {
+          jest.advanceTimersByTime(60_000);
+        });
+        await flush();
+      };
+      mockParams = { projectId: WS_PROJECT };
+      const screenOne = show(<WorkspaceProjectRoute />);
+      await flush();
+      await openSettings();
+      await press(screen.getByTestId('ws-generate'));
+      expect(body(0)).toMatchObject({ photo_pass: 'clear' });
+      if (arrives === 'while watched') {
+        expect(screen.getByTestId('ws-pass-running')).toBeTruthy();
+        finished = true;
+      }
+      if (arrives === 'after leaving and coming back') {
+        screenOne.unmount();
+        await openProject();
+      }
+      await wait();
+      await wait();
+      // The first step's pictures are on screen with the choice, and nothing more has been asked.
+      expect(screen.getByTestId('ws-pass-bar')).toBeTruthy();
+      expect(sent()).toBe(1);
+      await press(screen.getByTestId(`ws-pass-${choice}`));
+      expect(sent()).toBe(2);
+      expect(body(1)).not.toHaveProperty('photo_pass');
+      if (choice === 'continue') expect(body(1)).toMatchObject({ base_version_id: wsId(81) });
+      else expect(body(1)).not.toHaveProperty('base_version_id');
+      jest.useRealTimers();
+    },
+  );
 });
 
 describe('050, 051: what a design changes, and one picture onto a board', () => {

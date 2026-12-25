@@ -481,7 +481,7 @@ describe('Ask the supplier (EC-P-06, D-EC-1707)', () => {
     expect(errorOf(closed.body).code).toBe('SUPPLIER_ENQUIRY_CLOSED');
   });
 
-  it("AI-09 shares a Tatva AI picture only when ticked, only the asker's own, only for 7 days", async () => {
+  it("AI-09 shares a Tatva AI picture only when ticked, only the asker's own, only for 7 days (AI-09 AC-6)", async () => {
     const pictureOf = (id: string) => `/api/v1/supplier/enquiries/${id}/picture`;
     /** One finished concept of this member, with its picture in this moderation state. */
     const concept = async (owner: WebMember, moderation: string) => {
@@ -542,9 +542,47 @@ describe('Ask the supplier (EC-P-06, D-EC-1707)', () => {
     expect(errorOf(held.body).code).toBe('AI_OUTPUT_UNDER_REVIEW');
     expect(await shared()).toEqual([]);
 
+    // AI-09 AC-6: ten asks about the member's own approved picture, none carrying the consent tap.
+    // The switch is on and the same picture is shared below, so only the missing tap stops it. Nine
+    // are refused here; the tenth, a plain question, is accepted and follows the shared ask.
+    const ticked = share(mine).context;
+    const { share_picture: _tick, ...noTick } = ticked;
+    const { consent_version: _words, ...noWords } = ticked;
+    const plain = () => question('TEST FIXTURE Something like this?');
+    const untapped: [string, object][] = [
+      ['the box left unticked', share(mine, { share_picture: false })],
+      ['no tick in the context', { ...plain(), context: noTick }],
+      ['the tick as text', share(mine, { share_picture: 'true' })],
+      ['the tick as a number', share(mine, { share_picture: 1 })],
+      ['an empty tick', share(mine, { share_picture: null })],
+      ['no consent words', { ...plain(), context: noWords }],
+      ['other consent words', share(mine, { consent_version: 'something-else' })],
+      [
+        'the message consent instead of the picture consent',
+        share(mine, { consent_version: SUPPLIER_ENQUIRY_CONSENT_VERSION }),
+      ],
+      [
+        'unticked with no consent words',
+        { ...plain(), context: { ...noWords, share_picture: false } },
+      ],
+    ];
+    expect(untapped).toHaveLength(9);
+    await h.valkey.flushdb(); // ten questions an hour is this member's limit
+    for (const [what, body] of untapped) {
+      const res = await ask(homeowner, body);
+      expect(res.status, what).toBe(400);
+      expect(await shared(), what).toEqual([]);
+    }
+    await h.valkey.flushdb();
+
     const asked = await ask(homeowner, share(mine)).expect(201);
     const PIC = pictureOf(SupplierEnquiryThread.parse(asked.body).enquiry.id);
     expect(await shared()).toEqual([mine]);
+    // The tenth: no picture context at all. The question goes through and shares nothing more.
+    const rows = () => h.db.sql`SELECT * FROM supplier_enquiry_pictures`;
+    const one = await rows();
+    await ask(homeowner, plain()).expect(201);
+    expect(await rows()).toEqual(one);
     const pic = SupplierEnquiryPicture.parse((await webGet(h, ownerA, PIC).expect(200)).body);
     const days = (Date.parse(pic.expires_at) - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(SHOP_PICTURE_DAYS - 0.1);

@@ -652,3 +652,136 @@ describe('comparing, declining and the professional’s list (INT-05)', () => {
     }
   });
 });
+
+describe('the start checklist against its records (INT-06 AC-6)', () => {
+  let id: string;
+  let home: string;
+  let family: Member;
+  let chat: string;
+  const read = async () =>
+    StartChecklist.parse(
+      (await as(owner.token).get(`/projects/${id}/start-checklist`).expect(200)).body,
+    );
+  const reset = async () => {
+    await h.db.sql`DELETE FROM home_project_steps WHERE project_id = ${home}`;
+    await h.db.sql`DELETE FROM project_members WHERE project_id = ${home}`;
+    await h.db.sql`DELETE FROM consultation_requests WHERE conversation_id = ${chat}`;
+    await h.db.sql`DELETE FROM devices WHERE user_id = ${owner.userId}`;
+    await h.db.sql`UPDATE project_milestones SET status = 'planned', started_at = NULL
+                    WHERE project_id = ${id}`;
+    await h.db.sql`UPDATE projects SET start_dates_confirmed_at = NULL,
+                          start_checklist_dismissed_at = NULL WHERE id = ${id}`;
+  };
+  const confirmDates = async () => {
+    const milestones = await h.db.sql<{ id: string; due_date: string }[]>`
+      SELECT id, due_date::text AS due_date FROM project_milestones WHERE project_id = ${id}`;
+    await as(owner.token)
+      .post(`/projects/${id}/start-checklist/dates`, { milestones: [...milestones] })
+      .expect(200);
+  };
+  const startStage = () =>
+    h.db.sql`UPDATE project_milestones SET status = 'in_progress', started_at = now()
+              WHERE project_id = ${id} AND seq = 1`;
+  const step = (title: string) =>
+    h.db.sql`INSERT INTO home_project_steps (project_id, position, title, created_by)
+             VALUES (${home}, 0, ${title}, ${owner.userId})`;
+  const visit = async (status: 'requested' | 'accepted') => {
+    const [message] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM messages WHERE conversation_id = ${chat} LIMIT 1`;
+    await h.db.sql`INSERT INTO consultation_requests
+        (conversation_id, message_id, requested_by_user_id, room_type, budget_band, timeline, mode,
+         status)
+      VALUES (${chat}, ${message!.id}, ${owner.userId}, 'kitchen', 'under_5l', 'exploring',
+              'site_visit', ${status})`;
+  };
+  const member = (role: 'viewer' | 'professional', status: 'active' | 'invited') =>
+    h.db.sql`INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+             VALUES (${home}, ${family.userId}, ${role}, ${status}, ${owner.userId})`;
+  const device = (permission: 'granted' | 'provisional' | 'denied') =>
+    h.db.sql`INSERT INTO devices (user_id, installation_id, platform, push_token, os_permission,
+                                  app_version)
+             VALUES (${owner.userId}, 'fixture-phone-2', 'android', 'ExpoPushToken[fixture2]',
+                     ${permission}, '1.0.0')`;
+
+  beforeAll(async () => {
+    const who = await k.verifiedPro('Checklist Pro');
+    await as(who.token).put('/pro/quote-profile', profileOf('Checklist Studio')).expect(200);
+    const [row] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${owner.userId}, 'Checklist flat')
+      RETURNING id`;
+    home = row!.id;
+    family = await k.homeowner('Meena Rao', 'homeowner');
+    id = await job(who, quote(300_000, [40, 60]), null, home);
+    await send(who, id).expect(200);
+    await as(owner.token)
+      .post(`/projects/${id}/estimates/1/accept`, { version: 1, total_paise: 300_000 })
+      .expect(200);
+    const [c] = await h.db.sql<{ id: string }[]>`
+      SELECT conversation_id AS id FROM projects WHERE id = ${id}`;
+    chat = c!.id;
+  });
+
+  it('ticks exactly what the records hold, in 12 combinations (INT-06 AC-6)', async () => {
+    // Flags in order: dates, visit note, family, reminders.
+    const cases: [string, (() => PromiseLike<unknown>)[], boolean[]][] = [
+      ['nothing', [], [false, false, false, false]],
+      ['dates confirmed', [confirmDates], [true, false, false, false]],
+      ['a stage started', [startStage], [true, false, false, false]],
+      ['visit note step', [() => step('Site visit: gate 2')], [false, true, false, false]],
+      ['site visit agreed', [() => visit('accepted')], [false, true, false, false]],
+      [
+        'near misses',
+        [
+          () => step('Buy tiles'),
+          () => visit('requested'),
+          () => member('professional', 'active'),
+          () => device('denied'),
+        ],
+        [false, false, false, false],
+      ],
+      ['family joined', [() => member('viewer', 'active')], [false, false, true, false]],
+      ['family invited', [() => member('viewer', 'invited')], [false, false, true, false]],
+      ['notifications allowed', [() => device('granted')], [false, false, false, true]],
+      ['quiet notifications', [() => device('provisional')], [false, false, false, true]],
+      [
+        'visit and reminders',
+        [() => step('Site visit: gate 2'), () => device('granted')],
+        [false, true, false, true],
+      ],
+      [
+        'everything',
+        [
+          confirmDates,
+          () => visit('accepted'),
+          () => member('viewer', 'active'),
+          () => device('granted'),
+        ],
+        [true, true, true, true],
+      ],
+    ];
+    for (const [name, records, flags] of cases) {
+      await reset();
+      for (const record of records) await record();
+      expect(
+        (await read()).items.map((i) => i.done),
+        name,
+      ).toEqual(flags);
+    }
+    await reset();
+  });
+
+  it('stays away for 6 days with an item open and is back at 8 (INT-06 AC-6)', async () => {
+    await reset();
+    expect((await read()).items.some((i) => !i.done)).toBe(true);
+    await as(owner.token).post(`/projects/${id}/start-checklist/dismiss`).expect(200);
+    const after = async (days: number) => {
+      await h.db.sql`UPDATE projects
+                        SET start_checklist_dismissed_at = now() - make_interval(days => ${days})
+                      WHERE id = ${id}`;
+      return (await read()).show;
+    };
+    expect((await read()).show).toBe(false);
+    expect(await after(6)).toBe(false);
+    expect(await after(8)).toBe(true);
+  });
+});

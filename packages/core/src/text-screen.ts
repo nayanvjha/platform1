@@ -1,3 +1,5 @@
+import { containsAddress } from './address-screen';
+
 import { containsPhoneNumber } from './phone-in-text';
 
 /**
@@ -56,4 +58,12 @@ export type ContactHit = TextScreenHit | 'email';
  */
 export function screenContact(text: string): ContactHit | null {
   return screenText(text) ?? (EMAIL.test(text) ? 'email' : null);
+}
+
+/**
+ * HZ-05 AC-6, PT-08 AC-5: `screenContact` plus postal addresses, for words anybody can read
+ * without signing in (a review, its answer, a published board).
+ */
+export function screenPublic(text: string): ContactHit | 'address' | null {
+  return screenContact(text) ?? (containsAddress(text) ? 'address' : null);
 }

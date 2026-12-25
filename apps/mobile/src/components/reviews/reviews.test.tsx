@@ -8,6 +8,7 @@ import { REVIEW_COPY } from '@/lib/reviews';
 import { flush, isDisabled, wrap } from '../project-record/testing';
 import { JobReviewCard } from './JobReviewCard';
 import { ProfileReviews } from './ProfileReviews';
+import { StarPicker, Stars } from './ReviewParts';
 
 /**
  * HZ-05: reviews from a real job on the phone. The real API client runs; only `fetch` is replaced
@@ -81,14 +82,21 @@ const review = (over: Partial<JobReview> = {}): JobReview => ({
 });
 
 function routes(
-  opts: { on?: boolean; state?: JobReviewState; page?: ProfessionalReviewPage } = {},
+  opts: {
+    on?: boolean;
+    state?: JobReviewState;
+    page?: ProfessionalReviewPage;
+    refuseWrite?: Error;
+  } = {},
 ) {
   const { on = true } = opts;
   mockRequest.mockImplementation((path, o) => {
     if (path === '/app/features')
       return Promise.resolve({ flags: { mvx_reviews: { state: on ? 'on' : 'off', missing: [] } } });
-    if (path === `/projects/${JOB}/review`)
+    if (path === `/projects/${JOB}/review`) {
+      if (o.method === 'POST' && opts.refuseWrite) return Promise.reject(opts.refuseWrite);
       return Promise.resolve(o.method === 'POST' ? review() : opts.state);
+    }
     if (path === `/projects/${JOB}/review-request`)
       return Promise.resolve({ token: 'tok_abcdefghijklmnopqrstuvwxyz', expires_at: NOW });
     if (path === `/reviews/${REVIEW}/reply`)
@@ -138,6 +146,31 @@ describe('HZ-05 the job review card', () => {
     });
     expect(screen.getByText(REVIEW_COPY.yours)).toBeTruthy();
     expect(screen.getByTestId('review-edit')).toBeTruthy();
+  });
+
+  it('shows why a review with private details is refused and keeps what was typed (HZ-05)', async () => {
+    routes({
+      state: { role: 'homeowner', eligible: true, review: null },
+      refuseWrite: httpError(422, 'BLOCKED_TEXT'),
+    });
+    await features();
+    wrap(<JobReviewCard projectId={JOB} jobTitle="Kitchen" offline={false} />);
+    await flush();
+    const typed = 'Call Asha on 98765 43210 for the same neat work.';
+    fireEvent.press(screen.getByTestId('star-4'));
+    fireEvent.changeText(screen.getByTestId('review-body'), typed);
+    fireEvent.press(screen.getByText('On time'));
+    fireEvent.press(screen.getByTestId('review-send'));
+    await flush();
+    expect(screen.getByText(REVIEW_COPY.blockedText)).toBeTruthy();
+    expect(screen.getByDisplayValue(typed)).toBeTruthy();
+    expect(screen.getByText('4 of 5, Very good')).toBeTruthy();
+    // Sending again carries the same words, stars and ticks: nothing was reset.
+    fireEvent.press(screen.getByTestId('review-send'));
+    await flush();
+    const posts = mockRequest.mock.calls.filter(([, o]) => o.method === 'POST');
+    expect(posts).toHaveLength(2);
+    expect(posts[1]).toEqual(posts[0]);
   });
 
   it('says when a job cannot be reviewed yet', async () => {
@@ -244,6 +277,26 @@ describe('HZ-05 reviews on the profile', () => {
     await flush();
     expect(screen.getByText('4.3 (3 reviews)')).toBeTruthy();
     expect(screen.getByLabelText('4 stars, 2')).toBeTruthy();
+  });
+});
+
+describe('HZ-05 stars have a spoken label in all 5 states (HZ-05 AC-9)', () => {
+  it.each([
+    [1, '1 of 5, Poor'],
+    [2, '2 of 5, Fair'],
+    [3, '3 of 5, Good'],
+    [4, '4 of 5, Very good'],
+    [5, '5 of 5, Excellent'],
+  ])('%i stars: shown stars and the picker both say "%s"', (value, label) => {
+    const shown = wrap(<Stars value={value} />);
+    expect(screen.getByLabelText(label)).toBeTruthy();
+    shown.unmount();
+    wrap(<StarPicker value={value} onChange={() => undefined} />);
+    // The pressable star carries the words, and is the checked one.
+    expect(screen.getByTestId(`star-${value}`).props.accessibilityLabel).toBe(label);
+    expect(screen.getByTestId(`star-${value}`).props.accessibilityState).toMatchObject({
+      checked: true,
+    });
   });
 });
 

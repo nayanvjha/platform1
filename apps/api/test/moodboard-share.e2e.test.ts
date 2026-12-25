@@ -146,6 +146,22 @@ describe('a shared moodboard (MB-09)', () => {
     await setFlag('features.mvx_moodboard_share', true);
   });
 
+  it.each([1, 2, 3])(
+    'a revoked link answers 404 within 5 s, run %i of 3 (MB-09 AC-5)',
+    async () => {
+      const l = await link({ role: 'viewer' });
+      await open(l.token);
+      const asked = Date.now();
+      await request(server())
+        .delete(`/api/v1/canvas/shares/${l.id}`)
+        .set(bearer(owner.token))
+        .expect(204);
+      const res = await get(`/shared/canvas/${l.token}`).expect(404);
+      expect(codeOf(res.body)).toBe('CANVAS_SHARE_REVOKED');
+      expect(Date.now() - asked).toBeLessThan(5_000);
+    },
+  );
+
   it('a stopped link and an expired link give nothing, on the page and on its files (AC-5)', async () => {
     for (const end of ['stop', 'expire'] as const) {
       const l = await link({ role: 'commenter' });

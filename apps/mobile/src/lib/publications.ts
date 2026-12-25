@@ -52,6 +52,7 @@ export type PublishProblem =
   | { kind: 'too_few' }
   | { kind: 'already' }
   | { kind: 'name' }
+  | { kind: 'title' }
   | { kind: 'statement' }
   | { kind: 'gone' }
   | { kind: 'ineligible'; items: { item_id: string; reason: IneligibleReason }[] };
@@ -76,6 +77,7 @@ export function publishProblemOf(err: unknown): PublishProblem {
       ? (err.details.fields as { path?: string }[])
       : [];
     if (fields.some((f) => f.path === 'display_name')) return { kind: 'name' };
+    if (fields.some((f) => f.path === 'title')) return { kind: 'title' };
     if (fields.some((f) => f.path === 'statement_version')) return { kind: 'statement' };
   }
   return { kind: 'failed' };

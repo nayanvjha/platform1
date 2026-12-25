@@ -10,6 +10,7 @@ export * from './rooms';
 export * from './places';
 export * from './conversations';
 export * from './phone-in-text';
+export * from './address-screen';
 export * from './text-screen';
 export * from './call-link';
 export * from './messaging-notifications';

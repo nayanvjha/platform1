@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type { Me } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ApiModule from '@/lib/api';
@@ -242,6 +242,43 @@ describe('PT-08 publish a board on the phone', () => {
     fireEvent.press(submit());
     await flush();
     expect(screen.getAllByText(PUBLISH.refused('not_yours')).length).toBeGreaterThan(0);
+  });
+
+  const publishThree = async () => {
+    await open();
+    for (const t of ['TEST keep the window wall clear', 'TEST low seating', 'TEST brass handles']) {
+      fireEvent.press(screen.getByText(t));
+    }
+    fireEvent.press(screen.getByText(PUBLISH.statement_tick));
+    await flush();
+    fireEvent.press(submit());
+    await flush();
+  };
+
+  it('says the board name must change when the title is refused (PT-08 AC-5)', async () => {
+    routes['POST /publications'] = () => {
+      throw new ApiError('VALIDATION_FAILED', 400, 'r', {
+        fields: [{ path: 'title', code: 'contact_detail' }],
+      });
+    };
+    await publishThree();
+    expect(screen.getByText(PUBLISH.title_problem)).toBeTruthy();
+    expect(screen.queryByTestId('publish-live')).toBeNull();
+  });
+
+  it('shows the contact detail refusal on its own item (PT-08 AC-5)', async () => {
+    routes['POST /publications'] = () => {
+      throw new ApiError('CANNOT_PUBLISH', 422, 'r', {
+        reason: 'ineligible',
+        items: [{ item_id: uuid(0x103), reason: 'contact_detail' }],
+      });
+    };
+    await publishThree();
+    const copy = 'Take out phone numbers, emails, links and addresses. Anyone can read this page.';
+    // Under the refused item's own tick box, and under no other one.
+    const row = (label: string) => screen.getByRole('checkbox', { name: new RegExp(label) });
+    expect(within(row('TEST low seating')).getByText(copy)).toBeTruthy();
+    expect(within(row('TEST brass handles')).queryByText(copy)).toBeNull();
   });
 
   it('a retry keeps its key; a changed choice gets a new one', async () => {

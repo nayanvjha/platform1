@@ -21,6 +21,7 @@ import {
   type ReviewRequestView,
   type WriteReview,
 } from '@tatva/contracts';
+import { screenPublic } from '@tatva/core';
 import { type DbHandle, professionalCompleteSql, professionalPublicSql } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { Actor } from '../../common/access/access.guard';
@@ -42,6 +43,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REVIEWABLE = new Set(['handover', 'closed']);
 const iso = (col: string) => `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
+
+/** AC-6: a review and its answer are public, so they may not say how to reach or find anybody. */
+function assertPublicWords(...texts: (string | null | undefined)[]): void {
+  for (const t of texts) if (t && screenPublic(t) !== null) throw new ApiError('BLOCKED_TEXT');
+}
 
 type Runner = DbHandle['db'] | Tx;
 
@@ -195,6 +201,7 @@ export class ReviewsService {
 
   async write(actor: UserActor, projectId: string, body: WriteReview): Promise<JobReview> {
     await this.assertOn();
+    assertPublicWords(body.title, body.body);
     return this.db.db.transaction(async (tx) => {
       const job = await this.jobFor(actor, projectId, tx, true);
       if (job.homeowner_user_id !== actor.userId) {
@@ -237,6 +244,7 @@ export class ReviewsService {
 
   async edit(actor: UserActor, reviewId: string, body: EditReview): Promise<JobReview> {
     await this.assertOn();
+    assertPublicWords(body.title, body.body);
     return this.db.db.transaction(async (tx) => {
       const r = await this.reviewById(reviewId, tx, true);
       if (!r || r.author_user_id !== actor.userId) throw new ApiError('NOT_FOUND');
@@ -269,6 +277,7 @@ export class ReviewsService {
 
   async reply(actor: UserActor, reviewId: string, body: ReplyReview): Promise<JobReview> {
     await this.assertOn();
+    assertPublicWords(body.body);
     return this.db.db.transaction(async (tx) => {
       const r = await this.ownReviewAsPro(actor, reviewId, tx);
       if (r.reply_body) throw invalid('already_replied');

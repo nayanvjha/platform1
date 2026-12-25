@@ -1,9 +1,11 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { AccessibilityInfo, Animated } from 'react-native';
 import {
+  Banner,
   DeniedPanel,
   EmptyPanel,
   ErrorPanel,
+  ErrorState,
   HonestyLabel,
   LoadingGrid,
   LoadingList,
@@ -11,6 +13,7 @@ import {
   OfflinePanel,
 } from './StateKit';
 import { resetLocale, setLocaleOverride } from '@/lib/i18n';
+import { hitArea } from '../canvas/test-utils';
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -124,6 +127,130 @@ describe('panels', () => {
     rerender(<DeniedPanel onBack={back} onRequestAccess={ask} />);
     fireEvent.press(screen.getByText('Request access'));
     expect(ask).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('every button of the panels (UX-03 AC-8)', () => {
+  const noop = () => undefined;
+  const actions = ['Add a photo', 'Start from a sample', 'Open Ideas'].map((label) => ({
+    label,
+    onPress: noop,
+  }));
+  it.each([
+    ['EmptyPanel, three actions', <EmptyPanel key="e" actions={actions} />, 3],
+    [
+      'EmptyPanel, a disabled action with its reason',
+      <EmptyPanel
+        key="d"
+        actions={[{ label: 'Upload', onPress: noop, disabled: true, reason: 'You are offline' }]}
+      />,
+      1,
+    ],
+    ['ErrorPanel', <ErrorPanel key="r" onRetry={noop} />, 1],
+    ['ErrorPanel while retrying', <ErrorPanel key="t" onRetry={noop} retrying />, 1],
+    ['OfflinePanel, which has no button', <OfflinePanel key="o" />, 0],
+    ['DeniedPanel, Back only', <DeniedPanel key="b" onBack={noop} />, 1],
+    ['DeniedPanel, ask and Back', <DeniedPanel key="a" onBack={noop} onRequestAccess={noop} />, 2],
+    [
+      'DeniedPanel, already asked',
+      <DeniedPanel key="q" onBack={noop} onRequestAccess={noop} requested />,
+      2,
+    ],
+  ])('%s: each has a spoken name and a 48 dp height', (_, panel, count) => {
+    render(panel);
+    const buttons = screen.queryAllByRole('button');
+    expect(buttons).toHaveLength(count);
+    for (const b of buttons) {
+      expect(b).toHaveAccessibleName(/\S/);
+      // The panel stretches its buttons across the screen, so only the height can be too small.
+      expect(hitArea(b).h).toBeGreaterThanOrEqual(48);
+    }
+  });
+});
+
+describe('what TalkBack is told (UX-03 AC-8)', () => {
+  it('LoadingGrid is one busy region named Loading, with its tiles hidden from the reader', () => {
+    render(<LoadingGrid />);
+    act(() => {
+      jest.advanceTimersByTime(200);
+    });
+    const region = screen.getByLabelText('Loading');
+    expect(region.props.accessibilityState).toEqual({ busy: true });
+    // Drawn, but not reachable by a reader.
+    expect(screen.getByTestId('loading-grid', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId('loading-grid')).toBeNull();
+    // Both platforms' ways of hiding sit on the wrapper around the tiles.
+    const hider = region.find(
+      (n) => typeof n.type === 'string' && n.props.accessibilityElementsHidden === true,
+    );
+    expect(hider.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(within(hider).getByTestId('loading-grid', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('OfflinePanel is a polite live region that holds its own words', () => {
+    render(<OfflinePanel />);
+    const live = screen
+      .getByTestId('offline-panel')
+      .find((n) => typeof n.type === 'string' && n.props.accessibilityLiveRegion === 'polite');
+    expect(
+      within(live).getByText('You are offline. Showing what was saved on this phone.', {
+        exact: false,
+      }),
+    ).toBeTruthy();
+  });
+
+  it('a disabled action is announced as disabled and speaks its reason', () => {
+    const press = jest.fn();
+    render(
+      <EmptyPanel
+        actions={[{ label: 'Upload', onPress: press, disabled: true, reason: 'You are offline' }]}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Upload' });
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(button.props.accessibilityHint).toBe('You are offline');
+    expect(screen.getByText('You are offline')).toBeTruthy();
+    fireEvent.press(button);
+    expect(press).not.toHaveBeenCalled();
+  });
+
+  // The native handle is stood in for; that TalkBack really moves is checked on the phone.
+  it('ErrorPanel asks for reader focus on its title when it appears', () => {
+    const handle = jest.fn((_: unknown) => 42);
+    // The module object itself: an `import * as` copy would not be the one the kit reads.
+    const rn = jest.requireActual<object>('react-native');
+    const original = Object.getOwnPropertyDescriptor(rn, 'findNodeHandle')!;
+    Object.defineProperty(rn, 'findNodeHandle', { configurable: true, get: () => handle });
+    const focus = jest.spyOn(AccessibilityInfo, 'setAccessibilityFocus').mockImplementation();
+    render(<ErrorPanel onRetry={() => undefined} />);
+    Object.defineProperty(rn, 'findNodeHandle', original);
+    expect(focus.mock.calls).toEqual([[42]]);
+    expect(handle).toHaveBeenCalledTimes(1);
+    const target = handle.mock.calls[0]![0] as { props: Record<string, unknown> };
+    expect(target.props).toMatchObject({
+      accessible: true,
+      accessibilityRole: 'header',
+      accessibilityLabel: 'Could not load this',
+    });
+  });
+
+  it.each(['region', 'page'] as const)(
+    'the re-exported ErrorState (%s): Try again reaches 48 dp',
+    (variant) => {
+      render(<ErrorState variant={variant} title="T" message="M" onRetry={() => undefined} />);
+      expect(hitArea(screen.getByRole('button', { name: 'Try again' })).h).toBeGreaterThanOrEqual(
+        48,
+      );
+    },
+  );
+
+  it('the re-exported Banner: Dismiss reaches 48 by 48 with its hit slop', () => {
+    render(<Banner tone="info" title="T" onDismiss={() => undefined} />);
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' });
+    expect(dismiss.props.hitSlop).toBeGreaterThan(0);
+    const area = hitArea(dismiss);
+    expect(area.w).toBeGreaterThanOrEqual(48);
+    expect(area.h).toBeGreaterThanOrEqual(48);
   });
 });
 

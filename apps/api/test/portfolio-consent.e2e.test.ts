@@ -209,6 +209,21 @@ describe('ask, read, agree, withdraw', () => {
     expect(await proofActions(asked.id)).toEqual(['requested', 'given', 'withdrawn']);
   });
 
+  it('closes the public project read within 60 s of a withdrawal (HZ-04 AC-3)', async () => {
+    const p = await draftPortfolio('Withdrawn from view');
+    const asked = PortfolioConsentOwn.parse((await ask(pro.token, p.id, jobId).expect(201)).body);
+    await decide(ho.token, asked.id, 'grant').expect(200);
+    await k.kit.patch(pro.token, p.id, { status: 'published' }).expect(200);
+    // Read it first: a wrong path would give the 404 below on its own.
+    const publicRead = () => request(server()).get(`/api/v1/portfolio-projects/${p.id}`);
+    await publicRead().expect(200);
+
+    const from = Date.now();
+    await decide(ho.token, asked.id, 'withdraw').expect(200);
+    await publicRead().expect(404);
+    expect(Date.now() - from).toBeLessThan(60_000);
+  });
+
   it('a decline hides the project and blocks publishing; the professional sees it', async () => {
     const p = await draftPortfolio('Decline room');
     const asked = PortfolioConsentOwn.parse((await ask(pro.token, p.id, jobId).expect(201)).body);

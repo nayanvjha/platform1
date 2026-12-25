@@ -279,6 +279,19 @@ describe('asking a professional to one moodboard', () => {
     await as(pro.token).get(`/canvas/documents/${doc}/threads`).expect(404);
   });
 
+  it('removing a person refuses their next reads of the board and comments within 5 s (MB-07 AC-5)', async () => {
+    const guest = await memberFactory(h, '97543')('Tara Sen', 'homeowner');
+    const [member] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+      VALUES (${projectId}, ${guest.userId}, 'editor', 'active', ${owner.userId}) RETURNING id`;
+    const reads = [`/canvas/documents/${doc}`, `/canvas/documents/${doc}/threads`];
+    for (const path of reads) await as(guest.token).get(path).expect(200);
+    const asked = Date.now();
+    await as(owner.token).del(`/home-projects/${projectId}/members/${member!.id}`).expect(204);
+    for (const path of reads) await as(guest.token).get(path).expect(404);
+    expect(Date.now() - asked).toBeLessThan(5_000);
+  });
+
   it('switched off, the invitation opens nothing and cannot be made', async () => {
     await ask(owner.token).expect(201);
     await setFlag('features.mvx_moodboard_notes', false);

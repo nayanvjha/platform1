@@ -163,13 +163,66 @@ describe('buildContext', () => {
     'Green Park Colony',
     'Sector 56 house',
     'Lotus Apartments, wing B',
+    '12 MG Road, Indore',
+    'Her home is 45 Station Street',
+    'Flat 12, Green Heights',
+    'B-204 Green Heights, Whitefield',
+    'A-14 Vasant Vihar, New Delhi',
+    '#45, 3rd Cross, Indiranagar, Bengaluru',
+    '2nd floor, 14/3 Residency Road, Bengaluru',
+    'Lives at 21, 4th Cross, Indiranagar 560038',
   ];
+  /** The planted words as the city too: from the plan requirements, or as typed at onboarding. */
+  const inCity = (words: string): [string, ContextInput][] => {
+    const b = full(words);
+    const reqs = (city: string | null) => ({ ...b.brain.requirements!, city });
+    return [
+      ['requirements.city', { ...b, brain: { ...b.brain, requirements: reqs(words) } }],
+      ['stated city', { ...b, statedCity: words, brain: { ...b.brain, requirements: reqs(null) } }],
+    ];
+  };
+  it.each(REACH)('tatva_ai never carries "%s" as the city (INT-01 AC-2)', (words) => {
+    for (const [from, input] of inCity(words)) {
+      // The owner reads it back, so it is there to leak.
+      expect(buildContext(input, 'self').place?.city, from).toBe(words);
+      const c = buildContext(input, 'tatva_ai');
+      expect(c.place?.city, from).toBeUndefined();
+      expect(JSON.stringify(c), from).not.toContain(words);
+    }
+  });
   it.each(REACH)('tatva_ai never carries "%s"', (words) => {
     const c = buildContext(full(words), 'tatva_ai');
     expect(carriesContact(words)).toBe(true);
     expect(JSON.stringify(c)).not.toContain(words);
     expect(c.decisions!.map((d) => d.text)).toEqual(['Keep the oak floor']);
   });
+
+  // Written apart from the product's own filter, so a gap in that one still shows here.
+  const SCANS = {
+    phone: /(?<!\d)[6-9]\d{4}[ -]?\d{5}(?!\d)/,
+    email: /[^\s"@]+@[^\s"@]+\.[a-z]{2,}/i,
+    pincode: /(?<!\d)[1-9]\d{2} ?\d{3}(?!\d)/,
+    home: /\b(?:flat|house|plot|door)\s*(?:no\b|number|#)|\bh\.\s?no\b/i,
+    street:
+      /\b(?:road|street|marg|gali|lane|nagar|colony|sector|apartments?|vihar|heights|residency|cross)\b/i,
+    number: /\b(?:flat|house|plot|door)\s*\d|(?<![\w-])[A-Z]-\d{1,4}\b|#\s?\d/i,
+  };
+  const hits = (text: string) =>
+    Object.entries(SCANS).flatMap(([kind, re]) => (re.test(text) ? [kind] : []));
+  it.each(REACH)(
+    'no phone, email or address anywhere in tatva_ai for "%s" (INT-01 AC-2)',
+    (words) => {
+      expect(hits(words)).not.toEqual([]);
+      for (const [from, input] of [['notes and plan', full(words)] as const, ...inCity(words)]) {
+        // Ids and times are digits that nobody typed.
+        const all = JSON.stringify(buildContext(input, 'tatva_ai'))
+          .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '')
+          .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, '');
+        expect(all, from).toContain('Keep the oak floor');
+        expect(hits(all), from).toEqual([]);
+      }
+    },
+  );
 
   it.each(['A 30 by 40 feet plot, 2 floors', 'Follow Vastu where practical', '3 bedrooms'])(
     'keeps the ordinary line "%s"',

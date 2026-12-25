@@ -1,4 +1,5 @@
 import { AiRegistry, FakeAdapter, resetFakeFailures } from '@tatva/ai';
+import type { StructuredRequest, StructuredResult } from '@tatva/contracts';
 import { createTempDatabase } from '@tatva/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runAiReaper } from '../src/ai/reaper';
@@ -46,10 +47,10 @@ async function row(id: string) {
   };
 }
 
-async function usage(): Promise<number> {
+async function usage(capability = 'room_redesign'): Promise<number> {
   const [u] = await temp.sql<{ n: number }[]>`
     SELECT coalesce(sum(count), 0)::int AS n FROM ai_usage
-     WHERE user_id = ${owner} AND capability = 'room_redesign'`;
+     WHERE user_id = ${owner} AND capability = ${capability}::ai_capability`;
   return Number(u!.n);
 }
 
@@ -174,6 +175,82 @@ describe('use returned on a failure with nothing stored (D-ARD-12)', () => {
     // starting from no row: the start writes 1, the return brings it back to 0.
     await runAiJob(deps(), id);
     expect(await usage()).toBe(0);
+  });
+});
+
+describe('a failed moodboard suggestion returns the allowance (MB-08 AC-4)', () => {
+  /** Ten kinds of fault on the text call of a moodboard run, all on the fake adapter. */
+  const FAULTS = [
+    'policy',
+    '5xx',
+    'timeout',
+    '429',
+    'malformed',
+    'oversize',
+    'bad_request',
+    'input_rejected',
+    'crash',
+    'wrong_shape',
+  ] as const;
+  /** Notes the use count while the call is out, so "unchanged" means returned, not never counted. */
+  class FaultyFake extends FakeAdapter {
+    during: number[] = [];
+    fault: string | null = null;
+    override async generateText(req: StructuredRequest): Promise<StructuredResult> {
+      this.during.push(await usage('moodboard'));
+      if (this.fault === 'crash') throw new Error('adapter crashed');
+      const res = await super.generateText(req);
+      return this.fault === 'wrong_shape' ? { ...res, output: { nothing: true } } : res;
+    }
+  }
+
+  beforeEach(async () => {
+    await setting(temp.sql, 'ai.routes', {
+      moodboard: { primary: 'fake', model_id: 'fake-text-1', region: 'local' },
+    });
+    await setting(temp.sql, 'ai.capabilities', { moodboard: true });
+    await setting(temp.sql, 'ai.limits', {
+      moodboard: { count: 30, period_days: 7, warn_at: 28 },
+    });
+    await setting(temp.sql, 'ai.concurrency', { moodboard: 4 });
+  });
+
+  async function suggest(fake: FaultyFake, test?: { fail: string }) {
+    const id = await newRun(temp.sql, owner, 'moodboard', {
+      params: {
+        room_type: 'living',
+        user_text: 'From a moodboard brief for: living room',
+        allowed_slugs: {
+          material: ['oak', 'cane', 'brass'],
+          furniture: ['sofa', 'armchair', 'coffee-table'],
+        },
+        ...(test ? { test } : {}),
+      },
+    });
+    // The prompt version real runs carry, so the answer is checked against the moodboard schema.
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'p1' WHERE id = ${id}`;
+    const out = await runAiJob({ ...deps(), registry: new AiRegistry([fake]) }, id);
+    return { id, out };
+  }
+
+  it('a suggestion that works counts one use (the control)', async () => {
+    const before = await usage('moodboard');
+    expect((await suggest(new FaultyFake())).out.status).toBe('done');
+    expect(await usage('moodboard')).toBe(before + 1);
+  });
+
+  it('ten of ten faults give the use back (MB-08 AC-4)', async () => {
+    for (const fault of FAULTS) {
+      const fake = new FaultyFake();
+      fake.fault = fault;
+      const before = await usage('moodboard');
+      const injected = fault === 'crash' || fault === 'wrong_shape' ? undefined : { fail: fault };
+      const { id, out } = await suggest(fake, injected);
+      expect(['failed', 'blocked_policy'], fault).toContain(out.status);
+      expect(fake.during[0], fault).toBe(before + 1);
+      expect(await usage('moodboard'), fault).toBe(before);
+      expect((await row(id)).progress.use_returned, fault).toBe(true);
+    }
   });
 });
 

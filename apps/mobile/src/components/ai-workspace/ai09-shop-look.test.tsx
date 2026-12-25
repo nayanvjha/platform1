@@ -5,6 +5,8 @@ import { Share } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { wsId } from '@/lib/testing/workspace-fixtures';
 import type { WsResult } from '@/lib/workspace';
+import { ASK_APP } from '@/components/products/copy';
+import { ApiError } from '@/lib/api';
 import { ShopTheLookSheet, itemsFor } from './ShopTheLook';
 import { WS, t } from './workspace-copy';
 
@@ -370,6 +372,196 @@ describe('AI-09 Shop the look sheet', () => {
       share_picture: true,
       consent_version: SHOP_PICTURE_CONSENT_VERSION,
     });
+  });
+
+  // AI-09 AC-6: ten trials in which the send happens with no tap that leaves the picture box
+  // ticked. Every trial counts the enquiries it sent, so none can pass on an earlier request.
+  describe('the picture is not shared without the consent tap (AI-09 AC-6)', () => {
+    const MAKER = ASK_APP.consent('TEST Woodline');
+    const ID2 = wsId(602);
+    const BOTH = data([
+      { category: 'bed', label: 'Beds', products: [hit(1, 'bed', 'Beds'), hit(2, 'bed', 'Beds')] },
+    ]);
+    const lost = () => Promise.reject(new Error('lost'));
+    const sent = () =>
+      (mockRequest.mock.calls as [string, { method: string; body: Record<string, unknown> }][]).map(
+        ([path, o]) => ({ path, method: o.method, body: o.body }),
+      );
+    beforeEach(() => {
+      mockItem.mockReset();
+      mockItem.mockResolvedValue({ supplier: { name: 'TEST Woodline', takes_enquiries: true } });
+      mockRequest.mockReset();
+      mockRequest.mockImplementation(lost);
+    });
+
+    const openAsk = async (id = ID1) => {
+      // A row already opened stays open when the question sheet closes.
+      if (!screen.queryByTestId(`ws-shop-ask-${id}`)) {
+        fireEvent.press(screen.getByTestId(`ws-shop-more-${id}`));
+      }
+      fireEvent.press(screen.getByTestId(`ws-shop-ask-${id}`));
+      await waitFor(() => screen.getByTestId('ask-text'));
+    };
+    const start = async (over: Partial<Parameters<typeof ShopTheLookSheet>[0]> = {}) => {
+      sheet({ load: () => Promise.resolve(ok(BOTH)), ...over });
+      await flush();
+      await openAsk();
+    };
+    const tick = (label: string) => fireEvent.press(screen.getByRole('checkbox', { name: label }));
+    const picture = () => tick(SHOP_COPY.sharePicture);
+    const maker = () => tick(MAKER);
+    const send = async () => {
+      fireEvent.press(screen.getByTestId('ask-send'));
+      await flush();
+    };
+    const close = async () => {
+      fireEvent.press(screen.getByLabelText('Close'));
+      await flush();
+      expect(screen.queryByTestId('ask-text')).toBeNull();
+    };
+    const expectNoPicture = (requests: number, from = 0) => {
+      const calls = sent().slice(from);
+      expect(calls).toHaveLength(requests);
+      for (const c of calls) {
+        expect(c.method).toBe('POST');
+        expect(c.path).toMatch(/\/enquiries$/);
+        expect(c.body).toHaveProperty('body', SHOP_COPY.askStart);
+        expect(c.body).not.toHaveProperty('context');
+        expect(JSON.stringify(c.body)).not.toContain(PICTURE.outputId);
+      }
+    };
+
+    const TRIALS: [string, () => Promise<void>][] = [
+      [
+        'the picture box is never ticked',
+        async () => {
+          await start();
+          maker();
+          await send();
+          expectNoPicture(1);
+        },
+      ],
+      [
+        'ticked then unticked',
+        async () => {
+          await start();
+          picture();
+          expect(screen.getByRole('checkbox', { name: SHOP_COPY.sharePicture })).toBeChecked();
+          picture();
+          maker();
+          await send();
+          expectNoPicture(1);
+        },
+      ],
+      [
+        'sent before the maker consent, then with only that consent ticked',
+        async () => {
+          await start();
+          await send();
+          expectNoPicture(0);
+          maker();
+          await send();
+          expectNoPicture(1);
+        },
+      ],
+      [
+        'the sheet is closed after ticking and opened again',
+        async () => {
+          await start();
+          picture();
+          expect(screen.getByRole('checkbox', { name: SHOP_COPY.sharePicture })).toBeChecked();
+          maker();
+          await close();
+          await openAsk();
+          maker();
+          await send();
+          expectNoPicture(1);
+        },
+      ],
+      [
+        'sent again after a failed send',
+        async () => {
+          await start();
+          maker();
+          await send();
+          await send();
+          expectNoPicture(2);
+        },
+      ],
+      [
+        'unticked after a failed send that had it ticked',
+        async () => {
+          await start();
+          picture();
+          maker();
+          await send();
+          expect(sent()[0]!.body).toHaveProperty('context');
+          picture();
+          await send();
+          expectNoPicture(1, 1);
+        },
+      ],
+      [
+        'sent again after the picture was held back',
+        async () => {
+          mockRequest.mockImplementationOnce(() =>
+            Promise.reject(new ApiError('AI_OUTPUT_UNDER_REVIEW', 409, 'r', { state: 'held' })),
+          );
+          await start();
+          picture();
+          maker();
+          await send();
+          expect(sent()[0]!.body).toHaveProperty('context');
+          expect(screen.getByText(SHOP_COPY.pictureHeld)).toBeTruthy();
+          await send();
+          expectNoPicture(1, 1);
+        },
+      ],
+      [
+        'a second question about another product after one that shared it',
+        async () => {
+          await start();
+          picture();
+          maker();
+          await send();
+          expect(sent()[0]!.body).toHaveProperty('context');
+          await close();
+          await openAsk(ID2);
+          maker();
+          await send();
+          expectNoPicture(1, 1);
+          expect(sent()[1]!.path).toContain(ID2);
+        },
+      ],
+      [
+        'asked again after a question that was sent with the picture',
+        async () => {
+          mockRequest.mockResolvedValueOnce({ enquiry: { id: wsId(700) } });
+          await start();
+          picture();
+          maker();
+          await send();
+          expect(sent()[0]!.body).toHaveProperty('context');
+          await close();
+          await openAsk();
+          maker();
+          await send();
+          expectNoPicture(1, 1);
+        },
+      ],
+      [
+        'a sheet with no picture to share',
+        async () => {
+          await start({ picture: null });
+          expect(screen.queryByRole('checkbox', { name: SHOP_COPY.sharePicture })).toBeNull();
+          maker();
+          await send();
+          expectNoPicture(1);
+        },
+      ],
+    ];
+    it('has ten trials', () => expect(TRIALS).toHaveLength(10));
+    it.each(TRIALS)('%s', (_, trial) => trial());
   });
 
   it('says so when the maker takes no questions', async () => {

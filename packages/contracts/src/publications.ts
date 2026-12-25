@@ -50,7 +50,13 @@ export const PublishBoard = z
   .strict();
 export type PublishBoard = z.infer<typeof PublishBoard>;
 
-export const IneligibleReason = z.enum(['not_yours', 'kind_not_supported', 'gone', 'not_on_board']);
+export const IneligibleReason = z.enum([
+  'not_yours',
+  'kind_not_supported',
+  'gone',
+  'not_on_board',
+  'contact_detail',
+]);
 export type IneligibleReason = z.infer<typeof IneligibleReason>;
 
 export const Publication = z
@@ -103,6 +109,7 @@ export type PublicPublication = z.infer<typeof PublicPublication>;
 /** Why an item cannot be published, for the 422 `CANNOT_PUBLISH` details. */
 export const PUBLISH_REFUSAL_COPY: Record<IneligibleReason, string> = {
   not_yours: 'Only items you added yourself can be published.',
+  contact_detail: 'Take out phone numbers, emails, links and addresses. Anyone can read this page.',
   kind_not_supported: 'Photos, ideas and products cannot be published yet. Notes and colours can.',
   gone: 'This item is no longer on the board.',
   not_on_board: 'This item is not on that board.',

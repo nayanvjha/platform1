@@ -117,6 +117,8 @@ export const REVIEW_COPY = {
     `${avg.toFixed(1)} (${n === 1 ? '1 review' : `${n} reviews`})`,
   empty: 'No reviews yet',
   loadFailed: "Reviews didn't load.",
+  blockedText:
+    'Reviews are public. Take out phone numbers, emails, links and addresses, then try again.',
   seeAll: (n: number) => `See all ${n} reviews`,
   linkNotYours: 'This link is for the homeowner of this job.',
   linkSpent: 'This link has been used or has expired. Ask for a new one.',
@@ -142,6 +144,7 @@ export const REVIEW_REFUSED: Record<string, string> = {
 
 export function reviewRefusal(err: unknown): string | null {
   if (!(err instanceof ApiError)) return null;
+  if (err.code === 'BLOCKED_TEXT') return REVIEW_COPY.blockedText;
   const rule = (err.details as { rule?: unknown } | undefined)?.rule;
   return typeof rule === 'string' ? (REVIEW_REFUSED[rule] ?? null) : null;
 }

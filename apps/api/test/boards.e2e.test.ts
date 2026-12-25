@@ -980,3 +980,72 @@ describe('board item likes and project scope (design parity P1.3, screens 036-03
     ]);
   });
 });
+
+describe('saving twice and screening the note (PT-04)', () => {
+  const extras = async (token: string, boardId: string) =>
+    (await get(token, `${BOARDS}/${boardId}/extras`).expect(200)).body.notes as unknown[];
+
+  it.each([
+    ['one key for both taps', true],
+    ['a new key for each tap', false],
+  ])('10 double taps sent at once leave 0 duplicates, %s (PT-04 AC-3)', async (_name, shared) => {
+    await h.valkey.flushdb();
+    const me = await k.homeowner(shared ? 'Nisha Sen' : 'Rohit Sen', 'homeowner');
+    const ten = (await k.kit.published(pro.token, 10, 'Double tap room')).images.map((i) => i.id);
+    const b = await board(me.token, 'Double taps');
+    for (const [tap, image] of ten.entries()) {
+      const body = { kind: 'idea', portfolio_image_id: image };
+      const key = randomUUID();
+      const both = await Promise.all(
+        [0, 1].map(() => add(me.token, b.id, body, shared ? key : randomUUID())),
+      );
+      const [won, second] = both.sort((x, y) => x.status - y.status);
+      expect(won!.status, `tap ${tap}`).toBe(201);
+      const saved = AddBoardItemResult.parse(won!.body).item.id;
+      // One key: the same answer again. Two keys: refused, naming the item already saved.
+      expect(second!.status, `tap ${tap}`).toBe(shared ? 201 : 409);
+      if (shared) expect(AddBoardItemResult.parse(second!.body).item.id, `tap ${tap}`).toBe(saved);
+      else {
+        expect(errorOf(second!.body).code, `tap ${tap}`).toBe('BOARD_ITEM_EXISTS');
+        expect(errorOf(second!.body).details, `tap ${tap}`).toMatchObject({ item: { id: saved } });
+      }
+    }
+    const detail = BoardDetail.parse((await get(me.token, `${BOARDS}/${b.id}`).expect(200)).body);
+    expect(detail.items).toHaveLength(10);
+    const [row] = await h.db.sql<{ n: number; images: number }[]>`
+      SELECT count(*)::int AS n, count(DISTINCT portfolio_image_id)::int AS images
+        FROM board_items WHERE board_id = ${b.id}`;
+    expect(row).toEqual({ n: 10, images: 10 });
+  });
+
+  // The save sheet writes its note with PATCH `item_note`, not the note item's `note_text`.
+  it('the save note refuses 3 phone and 3 link shapes and stays as it was (PT-04 AC-5)', async () => {
+    await h.valkey.flushdb();
+    const b = await board(ho.token, 'Screened save note');
+    const item = AddBoardItemResult.parse(
+      (await add(ho.token, b.id, { kind: 'idea', portfolio_image_id: images[0]! }).expect(201))
+        .body,
+    ).item.id;
+    const patch = (note: string) =>
+      request(server())
+        .patch(`${BOARDS}/${b.id}/items/${item}`)
+        .set(bearer(ho.token))
+        .send({ item_note: note });
+    await patch('Quartz counter').expect(200);
+    const kept = await extras(ho.token, b.id);
+    expect(JSON.stringify(kept)).toContain('Quartz counter');
+    for (const note of [
+      'Call 98765 43210',
+      'ring +91 98765-43210 please',
+      '09876543210',
+      'see https://example.com/board',
+      'www.example.in has more',
+      'my shop bit.ly/abc',
+    ]) {
+      const res = await patch(note);
+      expect(res.status, note).toBe(422);
+      expect(errorOf(res.body).code, note).toBe('BLOCKED_TEXT');
+      expect(await extras(ho.token, b.id), note).toEqual(kept);
+    }
+  });
+});

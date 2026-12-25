@@ -11,6 +11,7 @@ import {
   type PublicPublication,
   type PublishBoard,
 } from '@tatva/contracts';
+import { screenPublic } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -93,7 +94,7 @@ export class PublicationsService {
         fields: [{ path: 'statement_version', rule: 'statement_unknown' }],
       });
     }
-    if (displayNameProblem(body.display_name)) {
+    if (displayNameProblem(body.display_name) || screenPublic(body.display_name) !== null) {
       throw new ApiError('VALIDATION_FAILED', {
         fields: [{ path: 'display_name', rule: 'contact_detail' }],
       });
@@ -108,6 +109,12 @@ export class PublicationsService {
              WHERE id = ${body.board_id} AND owner_user_id = ${me} AND deleted_at IS NULL
              FOR UPDATE`)) as unknown as { id: string; name: string }[];
           if (!board) throw new ApiError('BOARD_NOT_FOUND');
+          // The board's name is the title of the public page.
+          if (screenPublic(board.name) !== null) {
+            throw new ApiError('VALIDATION_FAILED', {
+              fields: [{ path: 'title', rule: 'contact_detail' }],
+            });
+          }
           const rows = (await tx.execute(sql`
             SELECT id, kind::text AS kind, true AS state_ok, note_text, swatch, label_text,
                    added_by_user_id

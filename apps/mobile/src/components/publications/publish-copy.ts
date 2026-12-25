@@ -29,6 +29,8 @@ export const PUBLISH = {
   name_label: 'Shown as',
   name_helper: 'A first name and initial is enough. No phone number, email or link.',
   name_problem: 'Use a name only, with no phone number, email or link.',
+  title_problem:
+    'The name of this moodboard is the title of the page. Take out phone numbers, emails, links and addresses first.',
   visibility: 'Anyone with the link can see this. Search engines will not list it.',
   publish: 'Publish',
   publishing: 'Publishing',

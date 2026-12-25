@@ -269,6 +269,38 @@ describe('kept answers', () => {
     expect(mockFiles.size).toBe(1);
   });
 
+  it.each([1, 2, 3, 4, 5])(
+    'try %i: a double press on Send is one request (HZ-09 AC-4)',
+    async () => {
+      consultationDrafts.write('asha-rao', FILLED);
+      await show(<ConsultationScreen slug="asha-rao" />);
+      // No answer yet: the second press lands while the first is on its way.
+      let answer: (v: unknown) => void = () => undefined;
+      mockRequest.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      await act(async () => {
+        fireEvent.press(screen.getByTestId('consultation-send'));
+        fireEvent.press(screen.getByTestId('consultation-send'));
+        await Promise.resolve();
+      });
+      // Both may leave the phone; with one key and one message id the server keeps one.
+      expect(sent().length).toBeGreaterThan(0);
+      expect(sent()[0]![1]!.idempotencyKey).toBeTruthy();
+      expect((sent()[0]![1]!.body as { client_msg_id: string }).client_msg_id).toBeTruthy();
+      expect(new Set(sent().map(([, o]) => o!.idempotencyKey)).size).toBe(1);
+      expect(
+        new Set(sent().map(([, o]) => (o!.body as { client_msg_id: string }).client_msg_id)).size,
+      ).toBe(1);
+      await act(async () => {
+        answer({ conversation: { id: 'c1' } });
+        await Promise.resolve();
+      });
+    },
+  );
+
   it('sends a guest to sign in and back to the same answers', async () => {
     mockAuth = { state: { kind: 'signed_out' } };
     consultationDrafts.holdForSignIn('asha-rao', FILLED);
