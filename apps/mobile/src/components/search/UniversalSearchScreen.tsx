@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useLargeText } from '@/components/ideas/search-hint';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { Button } from '@/components/Button';
@@ -39,6 +40,8 @@ export const SEARCH_COPY = {
   label: 'Search Tatva',
   placeholder: 'Search projects, ideas, people, boards',
   placeholderShop: 'Search projects, ideas, people, products',
+  /** Large text: the long ones would be cut short. */
+  placeholderShort: 'Search',
   back: 'Back',
   tooShort: 'Type at least 2 characters.',
   offlineTitle: "You're offline.",
@@ -235,6 +238,7 @@ function Offline() {
 }
 
 export function UniversalSearchScreen() {
+  const large = useLargeText();
   // This page says why itself (design 040), so the app's own strip stays off it.
   const offline = useScreenOffline();
   const shop = productsSearchable(useFeatures());
@@ -258,7 +262,13 @@ export function UniversalSearchScreen() {
             value={q}
             onChangeText={setQ}
             label={SEARCH_COPY.label}
-            placeholder={shop ? SEARCH_COPY.placeholderShop : SEARCH_COPY.placeholder}
+            placeholder={
+              large
+                ? SEARCH_COPY.placeholderShort
+                : shop
+                  ? SEARCH_COPY.placeholderShop
+                  : SEARCH_COPY.placeholder
+            }
             autoFocus
             maxLength={100}
             disabled={offline}

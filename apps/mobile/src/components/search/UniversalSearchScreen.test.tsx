@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { Dimensions } from 'react-native';
 import type * as RN from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type * as ApiModule from '@/lib/api';
@@ -565,10 +566,23 @@ describe('universal search (dp-search, C-05)', () => {
     expect(productsSearchable({ product_search: on } as never)).toBe(false);
   });
 
+  it('large text: the hint is short enough to be read whole', () => {
+    const before = Dimensions.get('window');
+    okEverything();
+    Dimensions.set({ window: { ...before, fontScale: 1.3 } });
+    render(<UniversalSearchScreen />);
+    expect(screen.getByPlaceholderText('Search')).toBeTruthy();
+    Dimensions.set({ window: before });
+  });
+
   it('groups in the order of the design, and the box names products', async () => {
     okEverything();
+    // The test setup's own text size is 2.
+    const before = Dimensions.get('window');
+    Dimensions.set({ window: { ...before, fontScale: 1 } });
     render(<UniversalSearchScreen />);
     expect(screen.getByPlaceholderText('Search projects, ideas, people, products')).toBeTruthy();
+    Dimensions.set({ window: before });
     await type('juhu');
     await waitFor(() => expect(screen.getByText('Ground floor plan')).toBeTruthy());
     expect(screen.getAllByTestId(/^search-section-/).map((n) => n.props.testID as string)).toEqual(

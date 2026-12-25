@@ -81,6 +81,8 @@ export const IDEAS = {
   searchPlaceholder: 'Search rooms, styles or materials',
   /** Large text: the long hint would be cut short (UX-06 AC-8). */
   searchPlaceholderShort: 'Search ideas',
+  /** The same, where a Cancel button takes the room. */
+  searchPlaceholderShortest: 'Search',
   cancel: 'Cancel',
   filterTitle: 'Filter ideas',
   clearAll: 'Clear all',
