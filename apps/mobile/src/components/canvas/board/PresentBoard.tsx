@@ -113,7 +113,9 @@ function Pages({
           <Pressable
             style={{ width, height }}
             onPress={() => setBar((b) => !b)}
-            accessibilityLabel={W.controls}
+            // With a screen reader the controls never hide, and a stop here would cover the items.
+            accessible={!reader}
+            accessibilityLabel={reader ? undefined : W.controls}
             testID={`present-page-${item.id}`}
           >
             <Page {...{ page: item, turned, width, height, docId, files, declared }} />
@@ -211,6 +213,7 @@ function Page({
       }}
     >
       <ScenePage
+        testID={`present-drawing-${page.id}`}
         at={v}
         docId={docId}
         sc={page.sc}
