@@ -34,12 +34,19 @@ export const ISSUE = {
     'open' | 'overdue' | 'resolved',
     string
   >,
-  emptyTitle: 'No snags yet',
+  // Each names its own filter: the others may still hold snags.
+  emptyTitle: {
+    open: 'No open snags',
+    overdue: 'Nothing overdue',
+    resolved: 'Nothing resolved yet',
+  } as Record<'open' | 'overdue' | 'resolved', string>,
   emptyBody: {
     open: 'Add a snag when something needs fixing. Add a photo so the other person can see it.',
     overdue: 'Nothing is past its due date.',
     resolved: 'Snags show here once the fix is accepted.',
   } as Record<'open' | 'overdue' | 'resolved', string>,
+  /** Nobody can add one here, so nobody is asked to. */
+  emptyReadOnly: 'Snags whose fix was accepted are under Resolved.',
   loadMore: 'Load more',
   loadingMore: 'Loading',
   // Words for the facts

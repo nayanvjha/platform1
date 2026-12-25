@@ -177,6 +177,47 @@ it('asks which copy to go on with when the quote changed elsewhere', async () =>
   expect(calls('PUT')[0]![1]!.body).toMatchObject({ payment_terms: 'Mine' });
 });
 
+it('never takes its own earlier save for a change made somewhere else (fault 118)', async () => {
+  // Tatva hands back what it stored.
+  saving = () => {
+    const sent = [...calls('PUT')].reverse().find(([p]) => p.endsWith('/priced'))![1]!.body;
+    served = draft({ body: sent as QuoteDraft['body'] });
+    return Promise.resolve(doc());
+  };
+  const first = wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  typeName('Wardrobe');
+  await later(1_000);
+  expect(await quoteDraftStore.read(JOB)).toBeNull();
+  // Typed after that save, and the page is left before the next one.
+  fireEvent.changeText(screen.getByTestId('line-name'), 'Wardrobe, oak');
+  first.unmount();
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  expect(screen.queryByTestId('quote-two-copies')).toBeNull();
+  await later(1_000);
+  expect(JSON.stringify(calls('PUT').at(-2)![1]!.body)).toContain('Wardrobe, oak');
+});
+
+it('asks which copy only once', async () => {
+  quoteDraftStore.write(JOB, {
+    draft: draft(),
+    body: { ...draft().body, payment_terms: 'Mine' },
+    fees: [],
+  });
+  served = draft({ body: { ...draft().body, payment_terms: 'Theirs' } });
+  saving = () => Promise.reject(offlineError());
+  const first = wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  fireEvent.press(screen.getByText('Use the copy on this phone'));
+  await later(1_000);
+  first.unmount();
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  expect(screen.queryByTestId('quote-two-copies')).toBeNull();
+  expect((await quoteDraftStore.read(JOB))?.body.payment_terms).toBe('Mine');
+});
+
 it('lists what is open, opens the part to put right, and does not send', async () => {
   served = draft({
     document: doc([{ code: 'line_tax_rate_missing', line_id: K, message: 'Choose the GST rate.' }]),

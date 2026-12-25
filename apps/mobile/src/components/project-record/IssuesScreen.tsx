@@ -269,7 +269,15 @@ export function IssuesScreen({ id }: { id: string }) {
           </View>
         ) : ready.issues.length === 0 ? (
           <View style={styles.block}>
-            <EmptyState icon="repair" title={ISSUE.emptyTitle} body={ISSUE.emptyBody[filter]} />
+            <EmptyState
+              icon="repair"
+              title={ISSUE.emptyTitle[filter]}
+              body={
+                filter === 'open' && readOnly && !handoverAdd
+                  ? ISSUE.emptyReadOnly
+                  : ISSUE.emptyBody[filter]
+              }
+            />
           </View>
         ) : (
           <View style={styles.list} testID="issue-list">

@@ -184,14 +184,25 @@ describe('PR-05 snags and issues', () => {
     expect(screen.getByTestId(`issue-row-${I2}`)).toBeTruthy();
     fireEvent.press(screen.getByTestId('issue-filter-resolved'));
     await flush();
-    expect(screen.getByText(ISSUE.emptyTitle)).toBeTruthy();
+    expect(screen.getByText(ISSUE.emptyTitle.resolved)).toBeTruthy();
     expect(screen.getByText(ISSUE.emptyBody.resolved)).toBeTruthy();
   });
 
-  it('shows "No snags yet" when there are none', async () => {
+  it('an empty filter speaks for itself only (fault 117)', async () => {
     byFilter.open = [];
     await show();
-    expect(screen.getByText('No snags yet')).toBeTruthy();
+    expect(screen.getByText('No open snags')).toBeTruthy();
+    expect(screen.getByText(ISSUE.emptyBody.open)).toBeTruthy();
+    expect(screen.queryByText('No snags yet')).toBeNull();
+  });
+
+  it('a job nobody can add to points to Resolved instead of asking for a snag', async () => {
+    p = active({ status: 'closed' });
+    byFilter.open = [];
+    await show();
+    expect(screen.getByText('No open snags')).toBeTruthy();
+    expect(screen.getByText(ISSUE.emptyReadOnly)).toBeTruthy();
+    expect(screen.queryByText(ISSUE.emptyBody.open)).toBeNull();
   });
 
   it('opens a snag from its row', async () => {
