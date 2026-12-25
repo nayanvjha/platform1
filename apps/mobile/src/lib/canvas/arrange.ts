@@ -253,8 +253,8 @@ export const nextHit = (stack: readonly string[], current: string | undefined): 
 
 /**
  * What one finger that starts here moves. A chosen item under the finger comes first, even when
- * something lies over it; then the top item. A page is only moved once it is chosen, so a drag on
- * the empty part of a page moves the view.
+ * something lies over it; then the top item, a photo place on a page included. A page itself is only
+ * moved once it is chosen, so a drag on the empty part of a page moves the view.
  */
 export function grabbed(
   sc: scene.Scene,
@@ -265,5 +265,6 @@ export function grabbed(
   const movable = selected.filter((id) => sc.has(id) && !sc.get(id)!.locked);
   if (stack.some((id) => movable.includes(id))) return movable;
   const top = stack[0] ? sc.get(stack[0]) : undefined;
-  return top && !top.locked && top.type !== 'frame' ? [top.id] : [];
+  const page = top?.type === 'frame' && !top.parent_id;
+  return top && !top.locked && !page ? [top.id] : [];
 }
