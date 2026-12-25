@@ -11,6 +11,7 @@ import { badgeText } from '@tatva/core';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { z } from 'zod';
+import { clearAlerts } from './alerts';
 import { api } from './api';
 import { localised } from './i18n';
 
@@ -32,12 +33,14 @@ export const notificationsApi = {
     if (cursor) q.set('cursor', cursor);
     return api.request(`/notifications?${q.toString()}`, { schema: NotificationList });
   },
-  markRead: (ids: string[] | 'all') =>
-    api.request('/notifications/read', {
+  markRead: async (ids: string[] | 'all') => {
+    await api.request('/notifications/read', {
       method: 'POST',
       body: ids === 'all' ? { all: true } : { ids },
       schema: z.undefined(),
-    }),
+    });
+    void clearAlerts(ids === 'all' ? 'all' : { notices: ids });
+  },
   badges: () => api.request('/me/badges', { schema: Badges }),
   // W4.05 and W4.06: `channels=email,sms` asks for the email and SMS rows and their state. The
   // server ships before this build; its answer without SMS fields still parses.

@@ -97,7 +97,11 @@ export default function TabsLayout() {
       <Tabs
         screenOptions={rail ? { ...tabBarOptions(), tabBarPosition: 'left' } : tabBarOptions()}
         tabBar={(props) =>
-          rail ? <NavRail {...props} account={account} /> : <FloatingTabBar {...props} />
+          rail ? (
+            <NavRail {...props} account={account} />
+          ) : (
+            <FloatingTabBar {...props} onCreateTouch={(down) => create.current?.touch(down)} />
+          )
         }
         backBehavior="history"
       >

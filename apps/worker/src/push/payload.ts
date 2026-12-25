@@ -46,7 +46,10 @@ export function buildPushMessage(input: PayloadInput): PushMessage {
     ttl: TTL_SECONDS[input.priority],
     priority: entry.channel === 'messages' || HIGH.has(input.code) ? 'high' : 'normal',
   };
-  if (input.platform === 'android') message.channelId = entry.channel;
-  else message.interruptionLevel = 'active';
+  if (input.platform === 'android') {
+    message.channelId = entry.channel;
+    // One alert per chat, the newest; every other notice keeps its own.
+    message.tag = input.code === 'NTF-17' && input.link ? input.link : input.notificationId;
+  } else message.interruptionLevel = 'active';
   return message;
 }

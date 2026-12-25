@@ -295,6 +295,24 @@ describe('PR-06 handover, professional', () => {
     ).toBeTruthy();
   });
 
+  it('asking again keeps the care note already written (fault 116)', async () => {
+    p = job({ status: 'active' });
+    s = handoverSummary({ status: 'active', handover_note: 'Wipe dry' });
+    await show();
+    fireEvent.press(screen.getByTestId('handover-request-open'));
+    expect(screen.getByTestId('handover-note').props.value).toBe('Wipe dry');
+    fireEvent.press(screen.getByTestId('handover-request-go'));
+    await flush();
+    expect(requested).toEqual([{ handover_note: 'Wipe dry' }]);
+  });
+
+  it('names the other person in the closing line, not the reader (fault 114)', async () => {
+    await show();
+    expect(screen.getByTestId('handover-no-money')).toHaveTextContent(
+      'Tatva records what you and Priya Sharma agreed. Tatva does not collect, hold or release money.',
+    );
+  });
+
   it('keeps the page readable offline with the writes disabled', async () => {
     mockOffline.mockReturnValue(true);
     await show();
@@ -322,6 +340,24 @@ describe('PR-06 handover, homeowner', () => {
     expect(screen.getByTestId('handover-no-money')).toHaveTextContent(
       'Tatva records what you and Ankit Mehra agreed. Tatva does not collect, hold or release money.',
     );
+  });
+
+  it('does not say "not ready" when only work marked not done is left (fault 115)', async () => {
+    s = handoverSummary({ lines: LINES.map((l) => ({ ...l, result: 'not_done' as const })) });
+    await show();
+    expect(screen.getByTestId('handover-ready')).toHaveTextContent(HANDOVER.readyNotDone);
+    expect(screen.queryByText(HANDOVER.notReady)).toBeNull();
+  });
+
+  it('a closed job no longer says whether it is ready (fault 115)', async () => {
+    p = job({ my_side: 'homeowner', status: 'closed', closed_at: LATER });
+    s = handoverSummary({
+      status: 'closed',
+      lines: LINES.map((l) => ({ ...l, result: 'not_done' as const })),
+    });
+    await show();
+    expect(screen.getByTestId('handover-outstanding')).toBeTruthy();
+    expect(screen.queryByTestId('handover-ready')).toBeNull();
   });
 
   it('says ready when nothing is outstanding and links an open snag', async () => {

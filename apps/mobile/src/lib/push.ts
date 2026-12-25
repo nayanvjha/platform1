@@ -8,6 +8,7 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { z } from 'zod';
+import { clearAlerts } from './alerts';
 import { api } from './api';
 import { followsOn, questionsOn } from './community-follows';
 import { currentFeatures, featureOn } from './features';
@@ -210,9 +211,10 @@ export async function rememberA08(side: Side, notNow: boolean, now: Date = new D
 // Receiving: no banner for the thread the person is reading (P11.8-1); the bell refreshes.
 
 let openThread: string | null = null;
-/** M-02 calls this while a thread is on screen, and null when it leaves. */
+/** M-02 calls this while a thread is on screen, and null when it leaves. Its alert goes too. */
 export function setOpenThread(conversationId: string | null): void {
   openThread = conversationId;
+  if (conversationId) void clearAlerts({ chat: conversationId });
 }
 
 export function bannerFor(data: unknown): boolean {
