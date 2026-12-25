@@ -90,6 +90,19 @@ export function refreshFeatures(): Promise<Features> {
   return inflight;
 }
 
+/**
+ * The switches this phone last read, used from the start of a launch until the server answers. The
+ * app opens before that answer on a slow connection, and drew the areas of a phone with nothing on
+ * until it came. `loaded` stays false: a page that must know waits for the real answer.
+ */
+export async function openKeptFeatures(): Promise<void> {
+  if (loaded) return;
+  const last = await readLaunch('features', AppFeatures);
+  if (!last || loaded) return;
+  features = last.flags;
+  for (const l of listeners) l();
+}
+
 export function currentFeatures(): Features {
   return features;
 }

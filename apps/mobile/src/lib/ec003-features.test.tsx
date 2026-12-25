@@ -8,7 +8,16 @@ import { StartChooser } from '@/components/home/StartChooser';
 import { aiStateCopy, AI_STATE_NAMES, CONSENT } from '@/components/ai/copy';
 import { NetworkError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
-import { featureOn, featureState, refreshFeatures, resetFeatures, type Features } from './features';
+import {
+  currentFeatures,
+  featureOn,
+  featureState,
+  featuresLoaded,
+  openKeptFeatures,
+  refreshFeatures,
+  resetFeatures,
+  type Features,
+} from './features';
 import { startChoices } from './start-choices';
 import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -209,5 +218,35 @@ describe('Help (EC-X-05)', () => {
     expect(screen.getByText(ECOSYSTEM_HELP.ai.title)).toBeTruthy();
     for (const s of ECOSYSTEM_HELP.labels.sections)
       for (const t of s.terms) expect(screen.getByText(t.term)).toBeTruthy();
+  });
+});
+
+describe('while the server has not answered yet (QA-06)', () => {
+  it('uses the switches this phone kept, still counts as not loaded, and follows the answer', async () => {
+    mockKept.features = { flags: only(['collections']) };
+    await act(() => openKeptFeatures());
+    expect(featureOn(currentFeatures(), 'collections')).toBe(true);
+    expect(featuresLoaded()).toBe(false);
+    mockRequest.mockResolvedValueOnce({ flags: only(['collections'], off) });
+    await act(async () => void (await refreshFeatures()));
+    expect(featureOn(currentFeatures(), 'collections')).toBe(false);
+    expect(featuresLoaded()).toBe(true);
+  });
+
+  it('a kept copy read late never replaces the answer', async () => {
+    mockKept.features = { flags: only(['collections']) };
+    const late = openKeptFeatures();
+    mockRequest.mockResolvedValueOnce({ flags: only(['collections'], off) });
+    await act(async () => void (await refreshFeatures()));
+    mockKept.features = { flags: only(['collections']) };
+    await act(() => late);
+    await act(() => openKeptFeatures());
+    expect(featureOn(currentFeatures(), 'collections')).toBe(false);
+  });
+
+  it('with nothing kept, everything stays off', async () => {
+    mockKept.features = null;
+    await act(() => openKeptFeatures());
+    expect(currentFeatures()).toEqual({});
   });
 });
