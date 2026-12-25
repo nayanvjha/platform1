@@ -15,7 +15,6 @@ import type * as ZodModule from 'zod';
 import type * as ApiModule from '@/lib/api';
 import { ApiError, NetworkError } from '@/lib/api';
 import { resetAnalytics } from '@/lib/analytics';
-import { resetLaunch } from '@/lib/launch';
 import { countdown, homeFor, shortDate, signInFlow } from '@/lib/sign-in-flow';
 
 // Tests live outside src/app so expo-router never treats them as routes.
@@ -254,29 +253,6 @@ describe('entry routing (tabs layout)', () => {
     mockAuth.state = { kind: 'signed_in', me: baseMe };
     show(<TabsLayout />);
     expect(mockRedirect).toHaveBeenCalledWith('/onboarding/consent');
-  });
-
-  it('opening the app signed in starts on Home, once; Discover stays reachable after that', () => {
-    const me: Me = {
-      ...baseMe,
-      active_role: 'homeowner',
-      consent: { ...baseMe.consent, required: false },
-      onboarding: { ...baseMe.onboarding, name_done: true, role_done: true },
-    };
-    resetLaunch();
-    mockAuth.state = { kind: 'signed_in', me };
-    const first = show(<TabsLayout />);
-    expect(mockReplace.mock.calls).toEqual([['/home']]);
-    first.unmount();
-    show(<TabsLayout />);
-    expect(mockReplace).toHaveBeenCalledTimes(1);
-  });
-
-  it('a guest who browses starts on Discover', () => {
-    resetLaunch();
-    signInFlow.set({ browsing: true });
-    show(<TabsLayout />);
-    expect(mockReplace).not.toHaveBeenCalled();
   });
 });
 

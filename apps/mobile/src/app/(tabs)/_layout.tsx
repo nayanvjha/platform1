@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Redirect, router, Tabs, usePathname } from 'expo-router';
+import { Redirect, Tabs, usePathname } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { AccountButton } from '@/components/AccountAvatar';
@@ -14,7 +14,7 @@ import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { useBadgeRefresh, useUnreadBadge } from '@/lib/inbox';
 import { featureOn, useFeatures } from '@/lib/features';
-import { startsOnHome } from '@/lib/launch';
+import { startedElsewhere } from '@/lib/launch';
 import { useLocale } from '@/lib/i18n';
 import { navV3On } from '@/lib/nav-v3';
 import { useBellRefresh } from '@/lib/notifications';
@@ -55,8 +55,8 @@ export default function TabsLayout() {
   const products = featureOn(features, 'catalogue');
   const pathname = usePathname();
   useEffect(() => {
-    if (state.kind !== 'loading' && startsOnHome(pathname, role !== null)) router.replace('/home');
-  }, [state.kind, role, pathname]);
+    if (state.kind !== 'loading' && pathname !== '/') startedElsewhere();
+  }, [state.kind, pathname]);
   const v3 = navV3On(features);
   // The bar's names follow the language as soon as it is chosen.
   useLocale();
