@@ -24,7 +24,8 @@ import {
  * HZ-09 FR-6 (web): the one conversation thread. The consultation request sits at the top with where
  * it stands, then the messages, then the reply box. Call links open, plans open on the web, a board or
  * brief is named; anything else reads as its plain line. Read and reply only; other inbox features stay with UX-08. Refreshes
- * every 15 seconds while the tab is visible and backs off to 60 seconds after five empty refreshes.
+ * every 12 seconds while the tab is visible, every 60 once the page has been left alone (`refreshDelay`),
+ * and at once when the person comes back to it.
  */
 export function ThreadPage({
   conversationId,
@@ -44,7 +45,8 @@ export function ThreadPage({
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const empties = useRef(0);
+  /** When something last happened here: a new message, or the person touching the page. */
+  const active = useRef(0);
   const lastId = useRef<string | null>(null);
   const loadedOnce = useRef(false);
   // One id per text, so sending the same words again after a lost answer never posts them twice.
@@ -58,7 +60,7 @@ export function ThreadPage({
     }
     const newest = r.data.data.at(-1)?.id ?? null;
     const changed = newest !== lastId.current;
-    empties.current = changed ? 0 : empties.current + 1;
+    if (changed) active.current = Date.now();
     lastId.current = newest;
     setMsgs((m) => mergeMessages(Array.isArray(m) ? m : [], r.data.data));
     if (!loadedOnce.current) setEarlier(r.data.next_cursor);
@@ -77,22 +79,47 @@ export function ThreadPage({
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
+    let reading = false;
+    const quiet = () => Date.now() - active.current;
     const tick = async () => {
+      if (stopped || reading) return;
+      if (timer) clearTimeout(timer);
+      reading = true;
+      try {
+        if (document.visibilityState === 'visible') await load();
+      } finally {
+        reading = false;
+      }
       if (stopped) return;
-      if (document.visibilityState === 'visible') await load();
-      if (stopped) return;
-      timer = setTimeout(() => void tick(), refreshDelay(empties.current));
+      timer = setTimeout(() => void tick(), refreshDelay(quiet()));
     };
+    const touched = () => {
+      const slow = refreshDelay(quiet()) > refreshDelay(0);
+      active.current = Date.now();
+      if (slow) void tick();
+    };
+    const back = () => {
+      if (document.visibilityState !== 'visible') return;
+      active.current = Date.now();
+      void tick();
+    };
+    active.current = Date.now();
     void tick();
+    window.addEventListener('pointerdown', touched);
+    window.addEventListener('keydown', touched);
+    document.addEventListener('visibilitychange', back);
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);
+      window.removeEventListener('pointerdown', touched);
+      window.removeEventListener('keydown', touched);
+      document.removeEventListener('visibilitychange', back);
     };
   }, [load]);
 
   /** After a report or a block: the messages, and whether the thread still takes a reply. */
   async function refresh() {
-    empties.current = 0;
+    active.current = Date.now();
     await load();
     const d = await threadApi.detail(conversationId);
     if (d.ok) setDetail(d.data);
@@ -118,7 +145,7 @@ export function ThreadPage({
     if (r.ok) {
       sending.current = null;
       setText('');
-      empties.current = 0;
+      active.current = Date.now();
       await load();
     } else setError(replyRefusal(r.code));
   }
@@ -164,7 +191,7 @@ export function ThreadPage({
               onRequest={setRequest}
               onAnswered={(r) => {
                 setRequest(r);
-                empties.current = 0;
+                active.current = Date.now();
                 void load();
               }}
             />
@@ -210,7 +237,7 @@ export function ThreadPage({
         <ProTools
           detail={detail}
           onSent={() => {
-            empties.current = 0;
+            active.current = Date.now();
             void load();
           }}
           onDeclined={(d) => {
