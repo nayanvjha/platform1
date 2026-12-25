@@ -135,7 +135,9 @@ function Project({ project: p }: { project: PortfolioProjectOwn }) {
         <span className={`t-title-3 ${styles.name}`}>{p.title}</span>
         {meta.length > 0 ? <span className={styles.muted}>{meta.join(' · ')}</span> : null}
         <span className={styles.muted}>{photos(p)}</span>
-        <StatusPill {...PILL[kind]!} />
+        <span className={styles.status}>
+          <StatusPill {...PILL[kind]!} />
+        </span>
         {LINE[kind] ? <span className={styles.muted}>{LINE[kind]}</span> : null}
       </span>
     </>

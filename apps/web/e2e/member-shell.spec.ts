@@ -684,6 +684,21 @@ test.describe('UX-08 member pages', () => {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
       expect(over).toBe(0);
+      // A status tag stays inside its card.
+      const spills = await page
+        .getByTestId('portfolio-projects')
+        .locator('li')
+        .evaluateAll((cards) =>
+          cards.some((li) => {
+            const edge = li.getBoundingClientRect().right + 1;
+            return [...li.querySelectorAll('span')].some((el) =>
+              el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline'
+                ? true
+                : el.getBoundingClientRect().right > edge,
+            );
+          }),
+        );
+      expect(spills).toBe(false);
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `portfolio-${width}.png`) });
     }
     await noSerious(page, 'professional portfolio');

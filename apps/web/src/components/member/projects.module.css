@@ -56,6 +56,22 @@
   gap: var(--tv-space-16);
 }
 
+/* A status tag as wide as its words, which wrap on a narrow card instead of leaving it. */
+.status {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.status > span {
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+}
+
+.status svg {
+  flex: none;
+}
+
 .words {
   display: flex;
   flex-direction: column;
