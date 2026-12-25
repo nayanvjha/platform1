@@ -191,4 +191,12 @@ describe('what undo is called', () => {
       'Tatva AI picture',
     );
   });
+  it('a photo place on a page is taken like any item, and the page around it is not', () => {
+    const page = scene.sceneFrom([
+      el('page', 0, { type: 'frame', w: 500, h: 500 }),
+      el('place', 1, { type: 'frame', parent_id: 'page', x: 50, y: 50 }),
+    ]);
+    expect(grabbed(page, { x: 60, y: 60 }, [])).toEqual(['place']);
+    expect(grabbed(page, { x: 300, y: 300 }, [])).toEqual([]);
+  });
 });

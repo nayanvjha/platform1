@@ -3,8 +3,8 @@ import { scene } from '@tatva/core';
 import type { FinishInfo } from '@tatva/design';
 import * as Clipboard from 'expo-clipboard';
 import { randomUUID } from 'expo-crypto';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { shareSelection } from '@/lib/canvas/moodboard-share';
 import { CANVAS_COLOURS } from '@/lib/canvas/palette';
@@ -35,6 +35,8 @@ type Palette = { name: string; colours: { hex: string; family: string }[] };
 type Surface = keyof typeof W.surfaces;
 const SIDE = space[80] + space[16];
 const PREVIEW = 240;
+/** From this text size the two buttons no longer fit beside each other. */
+const STACK_SCALE = 1.3;
 const words = (v: unknown) => (typeof v === 'string' ? v : '');
 /** What the catalogue calls a finish family; paint and gypsum have no product material. */
 const MATERIAL: Partial<Record<FinishInfo['family'], CatalogueMaterial>> = {
@@ -145,20 +147,32 @@ function Body({
     good(W.finishAdded(f.label), beside);
   };
 
-  if (preview && canvas.doc)
+  // Closing or Android back leaves the preview first, as Cancel does.
+  const cancel = useCallback(() => setPreview(null), []);
+  const plan = useRecolour(sc, preview);
+  if (preview && plan && canvas.doc)
     return (
-      <CanvasSheet visible onClose={onClose} title={W.title}>
-        <Preview
-          palette={preview}
-          docId={docId}
-          canvas={canvas}
-          onCancel={() => setPreview(null)}
-          onApply={(ops) => {
-            canvas.apply(ops);
-            setPreview(null);
-            good(W.applied);
-          }}
-        />
+      <CanvasSheet
+        visible
+        onClose={cancel}
+        title={W.title}
+        footer={
+          <Pair>
+            <Button
+              label={W.apply}
+              disabled={!plan.ops.length}
+              onPress={() => {
+                canvas.apply(plan.ops);
+                setPreview(null);
+                good(W.applied);
+              }}
+              testID="recolour-apply"
+            />
+            <Button label={W.cancel} variant="secondary" onPress={cancel} />
+          </Pair>
+        }
+      >
+        <Preview name={preview.name} plan={plan} docId={docId} canvas={canvas} />
       </CanvasSheet>
     );
   // Below what scrolls, so the button and what it did are in sight however long the list is.
@@ -167,7 +181,7 @@ function Body({
       <View style={styles.group}>
         {said ? <Banner tone={said.tone} title={said.words} /> : null}
         {palette ? (
-          <>
+          <Pair>
             <Button label={W.add} onPress={() => add(palette.colours)} testID="palette-add" />
             <Button
               label={W.recolour}
@@ -175,7 +189,7 @@ function Body({
               onPress={() => setPreview(palette)}
               testID="palette-recolour"
             />
-          </>
+          </Pair>
         ) : null}
       </View>
     ) : null;
@@ -245,6 +259,18 @@ function Body({
   );
 }
 
+/** Two buttons beside each other, so the colours above them stay in sight; stacked at large text. */
+function Pair({ children }: { children: [ReactNode, ReactNode] }) {
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale >= STACK_SCALE;
+  return (
+    <View style={stacked ? styles.stack : styles.pair}>
+      <View style={!stacked && styles.grow}>{children[0]}</View>
+      <View style={!stacked && styles.grow}>{children[1]}</View>
+    </View>
+  );
+}
+
 function MaterialLink({
   finish,
   onProducts,
@@ -306,9 +332,17 @@ function FromPhoto({
   };
   return (
     <View style={styles.group}>
-      <View style={styles.thumb}>
-        <CanvasImage docId={docId} fileId={String(photo.props.file_id)} onScreen label={W.photo} />
-      </View>
+      {/* Once its colours are found they take its place: the photo is on the moodboard above. */}
+      {found && !busy ? null : (
+        <View style={styles.thumb}>
+          <CanvasImage
+            docId={docId}
+            fileId={String(photo.props.file_id)}
+            onScreen
+            label={W.photo}
+          />
+        </View>
+      )}
       {offline ? <Banner tone="warning" title={W.connect} /> : null}
       {failed && !offline ? <Banner tone="danger" title={failed} /> : null}
       {busy ? <Skeleton block={TAP} /> : null}
@@ -491,23 +525,11 @@ function Finishes({ hint, onChoose }: { hint: string | null; onChoose: (f: Finis
 }
 
 /** The moodboard as it would look, drawn from the same scene; nothing changes until Apply. */
-function Preview({
-  palette,
-  docId,
-  canvas,
-  onCancel,
-  onApply,
-}: {
-  palette: Palette;
-  docId: string;
-  canvas: ReturnType<typeof useCanvasDoc>;
-  onCancel: () => void;
-  onApply: (ops: scene.SceneOp[]) => void;
-}) {
-  const [width, setWidth] = useState(0);
-  const doc = canvas.doc!;
-  const plan = useMemo(() => {
-    const els = [...doc.scene.values()];
+/** What the moodboard becomes in these colours; null while nothing is previewed. */
+function useRecolour(sc: Map<string, scene.SceneElement> | undefined, palette: Palette | null) {
+  return useMemo(() => {
+    if (!sc || !palette) return null;
+    const els = [...sc.values()];
     const r = scene.recolour(
       els,
       palette.colours.map((c) => ({ hex: c.hex, name: c.family })),
@@ -516,16 +538,31 @@ function Preview({
     const props = new Map(
       r.ops.flatMap((o) => (o.op === 'update' && o.fields.props ? [[o.id, o.fields.props]] : [])),
     );
-    const sc = new Map(
+    const next = new Map(
       els.map((e) => [e.id, props.has(e.id) ? { ...e, props: props.get(e.id)! } : e]),
     );
-    return { ...r, sc, visible: new Set(sc.keys()) };
-  }, [doc.scene, palette]);
+    return { ...r, sc: next, visible: new Set(next.keys()) };
+  }, [sc, palette]);
+}
+
+function Preview({
+  name,
+  plan,
+  docId,
+  canvas,
+}: {
+  name: string;
+  plan: NonNullable<ReturnType<typeof useRecolour>>;
+  docId: string;
+  canvas: ReturnType<typeof useCanvasDoc>;
+}) {
+  const [width, setWidth] = useState(0);
+  const doc = canvas.doc!;
   const box = scene.unionRect(scene.childrenOf(plan.sc, null));
   const scale = box && width ? Math.min(width / box.w, PREVIEW / box.h) : 0;
   return (
     <View style={styles.body} testID="recolour-preview" accessibilityLiveRegion="polite">
-      <Banner tone="neutral" title={W.previewing(palette.name)} />
+      <Banner tone="neutral" title={W.previewing(name)} />
       <View
         style={styles.preview}
         pointerEvents="none"
@@ -563,13 +600,6 @@ function Preview({
       <Text variant="small" tone="secondary">
         {W.photosStay}
       </Text>
-      <Button
-        label={W.apply}
-        disabled={!plan.ops.length}
-        onPress={() => onApply(plan.ops)}
-        testID="recolour-apply"
-      />
-      <Button label={W.cancel} variant="secondary" onPress={onCancel} />
     </View>
   );
 }
@@ -577,6 +607,8 @@ function Preview({
 const styles = StyleSheet.create({
   body: { gap: space[12], paddingBottom: space[16] },
   group: { gap: space[12] },
+  stack: { gap: space[8] },
+  pair: { flexDirection: 'row', gap: space[8] },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
   grow: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[12] },
