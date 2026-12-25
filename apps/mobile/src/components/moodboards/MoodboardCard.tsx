@@ -43,7 +43,7 @@ export function MoodboardCard({
           </View>
         ) : null}
       </View>
-      <Text variant="label" numberOfLines={1}>
+      <Text variant="label" numberOfLines={2}>
         {card.title}
       </Text>
       <View style={styles.meta}>
@@ -54,7 +54,7 @@ export function MoodboardCard({
             </Text>
           </View>
         ) : null}
-        <Text variant="caption" tone="secondary" numberOfLines={1} style={styles.flex}>
+        <Text variant="caption" tone="secondary">
           {edited}
         </Text>
       </View>
@@ -140,12 +140,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.ctl,
     backgroundColor: color.surfaceCard,
   },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  // At large text the time goes under the chip instead of being cut.
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
   chip: {
     paddingHorizontal: space[8],
     paddingVertical: space[2],
     borderRadius: radius.ctl,
     backgroundColor: color.bgSubtle,
   },
-  flex: { flex: 1 },
 });
