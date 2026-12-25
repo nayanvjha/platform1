@@ -162,7 +162,7 @@ describe('DocumentSlot and its parts', () => {
         <AadhaarCaption />
       </DocumentSlot>,
     );
-    expect(screen.getByLabelText('Government photo ID')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Government photo ID' })).toBeTruthy();
     expect(screen.getByText('Confirms you are who you say you are.')).toBeTruthy();
     expect(screen.getByText('Not added')).toBeTruthy();
     expect(
@@ -337,7 +337,7 @@ describe('IdNumberField', () => {
 describe('ReferenceFields', () => {
   it('three fields under "Reference N" with the counsel helper on the mobile', () => {
     render(<ReferenceFields index={1} value={EMPTY_REFERENCE} onChange={noop} />);
-    expect(screen.getByLabelText('Reference 1')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Reference 1' })).toBeTruthy();
     expect(screen.getByText('Name')).toBeTruthy();
     expect(screen.getByText('How do they know your work?')).toBeTruthy();
     expect(screen.getByLabelText('Mobile number, India +91')).toBeTruthy();

@@ -41,6 +41,7 @@ export function ConversationHeader({
     <View style={styles.bar}>
       <IconButton icon="back" label="Back" onPress={onBack} />
       <Pressable
+        hitSlop={space[2]}
         accessibilityRole={professional && onOpenProfile ? 'link' : 'text'}
         accessibilityLabel={[name, professional ? 'verified' : null, line]
           .filter(Boolean)

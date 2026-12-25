@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     // The page's own padding gives the left edge; a second gutter here indented the line.
     marginBottom: space[8],
   },
-  link: { minHeight: size.target, justifyContent: 'center', flexShrink: 1 },
+  link: { minHeight: space[48], justifyContent: 'center', flexShrink: 1 },
   add: { marginStart: space[8] },
   linkText: { textDecorationLine: 'underline' },
   job: { flexShrink: 1 },

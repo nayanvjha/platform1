@@ -1,5 +1,12 @@
 import type { CanvasElement, CanvasTemplate } from '@tatva/contracts';
-import { act, fireEvent, render as mount, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render as mount,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactElement } from 'react';
 import { BackHandler, Image, StyleSheet, useWindowDimensions } from 'react-native';
@@ -602,7 +609,7 @@ describe('sheets beside the canvas on a tablet', () => {
         openPanel(name);
         await act(async () => Promise.resolve());
         expect(panel() !== null).toBe(beside);
-        if (beside) expect(panel()!.props.accessibilityLabel).toBe(name);
+        if (beside) expect(within(panel()!).getByRole('header', { name })).toBeTruthy();
       }
       screen.unmount();
     }

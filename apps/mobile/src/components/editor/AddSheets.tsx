@@ -246,6 +246,7 @@ export function ColourForm({
       >
         {NAMED_COLOURS.map((c) => (
           <Pressable
+            hitSlop={space[2]}
             key={c.name}
             accessibilityRole="radio"
             accessibilityLabel={`${c.name}, ${c.hex}`}

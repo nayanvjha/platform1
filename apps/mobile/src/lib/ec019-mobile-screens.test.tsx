@@ -464,8 +464,10 @@ describe('EC-P-06 an enquiry thread', () => {
     });
     show(<EnquiryThreadScreen id={ENQ} />);
     await flush();
-    expect(screen.getByLabelText('TEST FIXTURE supplier: Yes, made to order. TEST')).toBeTruthy();
-    expect(screen.getByLabelText('You: Does it come in teak? TEST')).toBeTruthy();
+    expect(
+      screen.getByLabelText(/^TEST FIXTURE supplier, .+: Yes, made to order\. TEST$/),
+    ).toBeTruthy();
+    expect(screen.getByLabelText(/^You, .+: Does it come in teak\? TEST$/)).toBeTruthy();
     fireEvent.changeText(screen.getByTestId('enquiry-reply'), 'Thank you. TEST');
     await press(screen.getByTestId('enquiry-send'));
     const post = mockRequest.mock.calls.find(([, o]) => o?.method === 'POST');

@@ -243,7 +243,7 @@ export function LibraryDesignScreen({ id }: { id: string }) {
           ) : null}
         </View>
         {d.colours.length > 0 ? (
-          <View style={styles.section} accessibilityLabel={STUDIO.colours}>
+          <View style={styles.section}>
             <PaletteStrip
               title={STUDIO.colours}
               flush

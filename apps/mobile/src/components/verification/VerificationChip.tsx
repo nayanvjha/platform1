@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
-import { size } from '@/theme';
+import { size, space } from '@/theme';
 import { StatusPill } from '../Display';
 import { OWNER_STATE, type OwnerState } from './copy';
 
@@ -30,6 +30,7 @@ export function VerificationChip({
   const spec = OWNER_STATE[state];
   return (
     <Pressable
+      hitSlop={space[2]}
       accessibilityRole="button"
       accessibilityLabel={chipName(state)}
       onPress={onPress}

@@ -358,8 +358,8 @@ describe('P-06 verification documents', () => {
     expect(
       screen.getByText('We may call your references to confirm your work. Please let them know.'),
     ).toBeTruthy();
-    expect(screen.getByLabelText('Reference 1')).toBeTruthy();
-    expect(screen.getByLabelText('Reference 2')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Reference 1' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Reference 2' })).toBeTruthy();
     expect(screen.getByText('Add both documents and 2 references to submit.')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Submit for review' }).props.accessibilityState,

@@ -375,7 +375,7 @@ export function ChatThread({
         </View>
       ) : null}
 
-      <View style={s.list} accessibilityLabel={t('ws.chat.title')}>
+      <View style={s.list}>
         {turns.map((turn) =>
           turn.role === 'member' ? (
             <MemberBubble key={turn.id} text={turn.text} />

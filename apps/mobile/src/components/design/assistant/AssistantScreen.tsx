@@ -325,7 +325,7 @@ export function AssistantScreen({ id }: { id: string }) {
         }}
       />
 
-      <View style={styles.chat} accessibilityLabel={DS.assistantTitle}>
+      <View style={styles.chat}>
         {s.turns.length === 0 ? (
           <Text variant="small" tone="tertiary" testID="assistant-empty">
             {DS.assistantEmpty}

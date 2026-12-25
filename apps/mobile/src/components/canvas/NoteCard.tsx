@@ -81,6 +81,7 @@ export function NoteCard({
       </Text>
       {long ? (
         <Pressable
+          hitSlop={space[2]}
           accessibilityRole="button"
           accessibilityLabel={open ? COPY['B02.note.less'] : COPY['B02.note.more']}
           accessibilityState={{ expanded: open }}

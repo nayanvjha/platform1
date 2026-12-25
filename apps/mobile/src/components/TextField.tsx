@@ -182,6 +182,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
         {affix(suffix)}
         {action ? (
           <Pressable
+            hitSlop={space[2]}
             accessibilityRole="button"
             accessibilityLabel={action.label}
             disabled={off}

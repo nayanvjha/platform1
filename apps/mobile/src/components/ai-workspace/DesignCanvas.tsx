@@ -132,7 +132,7 @@ export function DesignCanvas({
     setZoom((z) => bound(clampZoom(Math.round((z.scale + step) * 2) / 2), z.x, z.y));
 
   return (
-    <View style={s.canvas} accessibilityLabel={t('ws.canvas.label')} testID="ws-canvas">
+    <View style={s.canvas} testID="ws-canvas">
       {!image ? (
         <View style={s.empty}>{empty}</View>
       ) : compare && beforeFileId ? (

@@ -1703,7 +1703,7 @@ describe('ARD 07 design intelligence on the phone', () => {
     await press(toggle());
     await debounce();
     expect(patches()[0]).toEqual({ room_type: 'pooja', vastu: 'on' });
-    expect(screen.getByLabelText('Vastu guidance')).toBeTruthy();
+    expect(screen.getByTestId('ws-vastu-panel')).toBeTruthy();
     expect(screen.getByText('Keep the pooja corner in the north-east.')).toBeTruthy();
     expect(screen.getByText(FOOTER)).toBeTruthy();
 

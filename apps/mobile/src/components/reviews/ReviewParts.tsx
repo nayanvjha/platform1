@@ -46,6 +46,7 @@ export function StarPicker({ value, onChange }: { value: number; onChange: (r: R
       <Row gap={4} accessibilityRole="radiogroup">
         {STARS.map((s) => (
           <Pressable
+            hitSlop={space[2]}
             key={s}
             onPress={() => onChange(s)}
             accessibilityRole="radio"

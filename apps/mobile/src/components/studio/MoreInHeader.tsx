@@ -16,6 +16,7 @@ export function MoreInHeader({ name, slug }: { name: string; slug: string }) {
         {STUDIO.moreIn(name)}
       </Text>
       <Pressable
+        hitSlop={space[2]}
         accessibilityRole="link"
         accessibilityLabel={STUDIO.seeAllIn(name)}
         onPress={() => router.push(studioCategoryHref(slug, 'detail'))}

@@ -177,6 +177,7 @@ function RoomRow({
   const photos = CAPTURE.photos(room.photo_count);
   return (
     <Pressable
+      hitSlop={space[2]}
       accessibilityRole="button"
       accessibilityLabel={[roomWord(room.name), sized ?? CAPTURE.noSize, photos].join(', ')}
       onPress={onPress}

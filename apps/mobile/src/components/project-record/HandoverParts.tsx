@@ -52,11 +52,7 @@ export function HandoverLineCard({
 }) {
   const qty = quantityText(line);
   return (
-    <View
-      style={styles.line}
-      testID={`handover-line-${line.line_key}`}
-      accessibilityLabel={`${line.label}. ${qty}. ${HANDOVER.resultLabel(resultWords(line.result))}`}
-    >
+    <View style={styles.line} testID={`handover-line-${line.line_key}`}>
       <Text variant="label">{line.label}</Text>
       <Text variant="caption" tone="secondary">
         {qty}
@@ -345,7 +341,7 @@ const styles = StyleSheet.create({
     borderTopColor: color.borderSubtle,
   },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], marginVertical: space[4] },
-  link: { minHeight: size.target, justifyContent: 'center', alignSelf: 'flex-start' },
+  link: { minHeight: space[48], justifyContent: 'center', alignSelf: 'flex-start' },
   action: { marginTop: space[8] },
   sheet: { gap: space[16] },
   pack: {

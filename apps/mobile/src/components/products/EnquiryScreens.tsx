@@ -152,9 +152,10 @@ export function EnquiryThreadScreen({ id }: { id: string }) {
       <View style={styles.messages}>
         {data.messages.map((m) => (
           <View
+            accessible
+            accessibilityLabel={`${m.from === 'member' ? A.you : e.other_party}, ${formatDay(m.created_at)} ${formatTime(m.created_at)}: ${m.body}`}
             key={m.id}
             style={styles.message}
-            accessibilityLabel={`${m.from === 'member' ? A.you : e.other_party}: ${m.body}`}
           >
             <Text variant="caption" tone="secondary">
               {`${m.from === 'member' ? A.you : e.other_party}, ${formatDay(m.created_at)} ${formatTime(m.created_at)}`}

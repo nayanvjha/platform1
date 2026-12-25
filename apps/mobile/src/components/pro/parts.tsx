@@ -306,7 +306,7 @@ export function FinishList({
   return (
     <View
       accessibilityRole="list"
-      accessibilityLabel={title}
+      testID="finish-list"
       style={[styles.finish, card && styles.finishCard]}
     >
       <View style={styles.finishHead}>

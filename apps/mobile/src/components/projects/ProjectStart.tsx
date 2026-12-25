@@ -130,7 +130,7 @@ export function ProjectStart({
 const styles = StyleSheet.create({
   block: { gap: space[12] },
   row: {
-    minHeight: size.target,
+    minHeight: space[48],
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[12],

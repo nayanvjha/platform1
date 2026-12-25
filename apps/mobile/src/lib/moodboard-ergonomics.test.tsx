@@ -1,5 +1,12 @@
 import type { CanvasElement } from '@tatva/contracts';
-import { act, fireEvent, render as mount, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render as mount,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -165,11 +172,15 @@ describe('Share, Products and Colours', () => {
     fireEvent.press(screen.getByLabelText('Layers'));
     await settled();
     expect(screen.getAllByTestId('canvas-sheet')).toHaveLength(1);
-    expect(screen.getByTestId('canvas-sheet').props.accessibilityLabel).toBe('Layers');
+    expect(
+      within(screen.getByTestId('canvas-sheet')).getByRole('header', { name: 'Layers' }),
+    ).toBeTruthy();
     fireEvent.press(screen.getByTestId('hub-share'));
     await settled();
     expect(screen.getAllByTestId('canvas-sheet')).toHaveLength(1);
-    expect(screen.getByTestId('canvas-sheet').props.accessibilityLabel).not.toBe('Layers');
+    expect(
+      within(screen.getByTestId('canvas-sheet')).queryByRole('header', { name: 'Layers' }),
+    ).toBeNull();
   });
 });
 

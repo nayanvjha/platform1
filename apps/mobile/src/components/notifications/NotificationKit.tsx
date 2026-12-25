@@ -290,7 +290,7 @@ export function PushStatusRow({
         ? { tone: 'danger' as const, label: A19.blocked, icon: 'notifications-off' as const }
         : { tone: 'neutral' as const, label: A19.off, icon: 'notifications-off' as const };
   return (
-    <View style={styles.statusRow} accessibilityLabel={`${A19.statusLabel}, ${pill.label}`}>
+    <View style={styles.statusRow}>
       <View style={styles.titleLine}>
         <Text variant="body" style={styles.flex}>
           {A19.statusLabel}

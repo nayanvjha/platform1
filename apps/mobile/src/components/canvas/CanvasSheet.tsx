@@ -55,7 +55,7 @@ function Dock({ onClose, title, children, scrollable = true, head, footer }: Pro
     return () => sub.remove();
   }, [onClose]);
   return (
-    <View style={styles.dock} testID="canvas-dock" accessibilityLabel={title}>
+    <View style={styles.dock} testID="canvas-dock">
       <View style={styles.head}>
         <Text variant="title3" accessibilityRole="header" style={styles.title}>
           {title}

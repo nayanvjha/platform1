@@ -130,7 +130,6 @@ export function PinnedSheet({
     <KeyboardAvoidingView behavior="padding" style={styles.host} pointerEvents="box-none">
       <Animated.View
         testID="canvas-sheet"
-        accessibilityLabel={title}
         style={[
           styles.sheet,
           {

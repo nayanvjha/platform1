@@ -86,11 +86,7 @@ export function ReferenceFields({
 }) {
   const legend = `Reference ${index}`;
   return (
-    <View
-      accessibilityLabel={legend}
-      testID={`reference-${index}`}
-      style={[styles.set, missing && styles.missing]}
-    >
+    <View testID={`reference-${index}`} style={[styles.set, missing && styles.missing]}>
       <Text variant="label" accessibilityRole="header">
         {legend}
       </Text>

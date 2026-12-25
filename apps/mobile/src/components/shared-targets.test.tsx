@@ -6,11 +6,14 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Button } from './Button';
 import { FilterChips } from './canvas/FilterChips';
 import { PaletteStrip } from './canvas/PaletteStrip';
-import { FilterChip, RemovableChip } from './Display';
+import { AreaPill } from './discovery/AreaPill';
+import { FilterChip, RemovableChip, Tabs } from './Display';
 import { IconButton } from './IconButton';
+import { OrderLine } from './ideas/OrderLine';
 
 /** OX-8: the shared controls take touches over 48 dp, and a large button keeps its letters whole. */
 const noop = () => undefined;
@@ -37,6 +40,26 @@ describe('shared controls', () => {
     );
     const f = screen.getByRole('button', { name: 'All' });
     expect(Number(flat(f.props.style).minHeight) + 2 * f.props.hitSlop).toBe(48);
+  });
+
+  it('tabs in a scrolling row, a text link and an area pill reach 48', () => {
+    // The scrolling row cuts off anything outside it, so its tabs are drawn at 48.
+    render(<Tabs tabs={[{ key: 'a', label: 'Quote' }]} value="a" onChange={noop} />);
+    expect(flat(screen.getByRole('tab').props.style).minHeight).toBe(48);
+    render(
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, width: 360, height: 780 },
+          insets: { top: 0, left: 0, right: 0, bottom: 0 },
+        }}
+      >
+        <OrderLine />
+      </SafeAreaProvider>,
+    );
+    expect(flat(screen.getByRole('button').props.style).minHeight).toBe(48);
+    render(<AreaPill name="Sector 56" onPress={noop} />);
+    const a = screen.getByRole('button');
+    expect(Number(flat(a.props.style).minHeight) + 2 * a.props.hitSlop).toBe(48);
   });
 
   it('a scrolling row of chips has room for their whole touch area, and moves nothing', () => {

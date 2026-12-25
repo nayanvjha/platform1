@@ -61,6 +61,7 @@ export function ProjectLead({
       </Pressable>
       <View style={styles.row}>
         <Pressable
+          hitSlop={space[2]}
           accessibilityRole="button"
           accessibilityLabel={`${p.name}. ${line}`}
           onPress={() => open(p)}
@@ -95,6 +96,7 @@ export function ProjectRow({
   return (
     <View style={[styles.row, styles.ruled]}>
       <Pressable
+        hitSlop={space[2]}
         accessibilityRole="button"
         accessibilityLabel={`${p.name}. ${line}`}
         onPress={() => open(p)}

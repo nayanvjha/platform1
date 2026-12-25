@@ -36,7 +36,6 @@ export function DocumentSlot({
 }) {
   return (
     <View
-      accessibilityLabel={name}
       testID={`slot-${name}`}
       style={[styles.slot, missing && styles.missing, locked && styles.locked]}
     >

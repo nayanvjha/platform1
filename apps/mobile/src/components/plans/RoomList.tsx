@@ -60,7 +60,7 @@ export function RoomList({
       </Text>
     );
   return (
-    <View style={styles.list} accessibilityLabel={PLAN_APP.roomList} testID="room-list">
+    <View style={styles.list} testID="room-list">
       {rows.map((r) => {
         const selected = r.id === selectedRoomId;
         return (

@@ -29,6 +29,7 @@ export function RoomStartCard({
   const disabled = !!disabledReason;
   return (
     <Pressable
+      hitSlop={space[2]}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${disabledReason ?? sub}`}

@@ -81,7 +81,7 @@ export function PictureTools({
   };
 
   return (
-    <View style={s.wrap} accessibilityLabel="Picture tools" testID="ws-picture-tools">
+    <View style={s.wrap} testID="ws-picture-tools">
       <View style={s.row}>
         {tools.map((x) => (
           <WsButton
