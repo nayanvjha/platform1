@@ -354,8 +354,17 @@ export function Bone({
 }
 
 /** Holds skeleton bones back for 300 ms so fast loads never flash; labelled for readers. */
-export function Bones({ label = 'Loading', children }: { label?: string; children: ReactNode }) {
-  const [shown, setShown] = useState(false);
+export function Bones({
+  label = 'Loading',
+  now = false,
+  children,
+}: {
+  label?: string;
+  /** At once, where the grey holds the place of something and the page would jump without it. */
+  now?: boolean;
+  children: ReactNode;
+}) {
+  const [shown, setShown] = useState(now);
   useEffect(() => {
     const t = setTimeout(() => setShown(true), 300);
     return () => clearTimeout(t);

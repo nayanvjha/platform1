@@ -4,13 +4,14 @@ import type * as ReactModule from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { Linking, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { z } from 'zod';
 import HomeScreen from '@/app/(tabs)/home';
 import { ToastProvider } from '@/components/Overlays';
 import type { VerificationBannerInput } from '@/components/verification/VerificationBanner';
 import type * as ApiModule from '@/lib/api';
 import { bannerInput, bannerRoute, greeting, homeChecklist, P10_SLOTS } from '@/lib/dashboard';
 import { resetInbox } from '@/lib/inbox';
-import { dropCache } from '@/lib/offline-cache';
+import { dropCache, readCache, writeCache } from '@/lib/offline-cache';
 import { resetVerificationCache, verificationDraft } from '@/lib/verification';
 import { appStripShows } from '@/lib/testing/app-strip';
 
@@ -831,15 +832,25 @@ describe('R-05-home: the professional Home blocks from GET /me/home (016)', () =
       ],
     },
   };
-  async function openWith(d: ProfessionalDashboard, home: unknown = PRO_HOME, more?: unknown) {
-    serve(d, { ...PRO, verification_status: d.banner.state });
+  async function openWith(
+    d: ProfessionalDashboard,
+    home: unknown = PRO_HOME,
+    more?: unknown,
+    slow: (path: string) => Promise<void> = () => Promise.resolve(),
+  ) {
+    serve(async () => slow('/professionals/me/dashboard').then(() => d), {
+      ...PRO,
+      verification_status: d.banner.state,
+    });
     const base = mockRequest.getMockImplementation()!;
     mockRequest.mockImplementation((path, opts) =>
       path === '/me/home'
         ? Promise.resolve(home)
         : path === '/me/home/more' && more
           ? Promise.resolve(more)
-          : base(path, opts),
+          : path.startsWith('/conversations?')
+            ? slow(path).then(() => base(path, opts))
+            : base(path, opts),
     );
     show();
     await flush();
@@ -908,6 +919,91 @@ describe('R-05-home: the professional Home blocks from GET /me/home (016)', () =
     const order = slots();
     expect(order.indexOf('verification')).toBeGreaterThanOrEqual(0);
     expect(order.indexOf('verification')).toBeLessThan(order.indexOf('blocks'));
+  });
+
+  describe('on a slow connection (QA-06)', () => {
+    /** Answers held back until the test lets them through. */
+    const gate = () => {
+      let open!: () => void;
+      const wait = new Promise<void>((done) => (open = done));
+      return { wait, open };
+    };
+    const asked = () => mockRequest.mock.calls.map(([path]) => path);
+    const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
+    const waitingEnquiry = {
+      id: '00000000-0000-4000-8000-0000000000e1',
+      status: 'new',
+      origin: 'enquiry',
+      counterpart: { kind: 'homeowner', name: 'Ritu', is_former_member: false },
+      category: null,
+      locality: null,
+      last_message: { snippet: 'Hi', kind: 'text', sender_is_me: false, created_at: hourAgo },
+      last_message_at: hourAgo,
+      unread_count: 1,
+      can_send: true,
+      read_only_reason: null,
+      has_open_consultation: false,
+      created_at: hourAgo,
+      enquiry_at: hourAgo,
+    };
+    beforeEach(() => dropCache('pro-home-shape'));
+    afterEach(() => dropCache('pro-home-shape'));
+
+    it('opens on the saved blocks with room held above them, and keeps them mounted', async () => {
+      writeCache('pro-home-shape', { line: 24, enquiries: 260 });
+      writeCache('me-home', PRO_HOME);
+      mockEnquiries = [waitingEnquiry];
+      const dashboard = gate();
+      const inbox = gate();
+      const slow = (path: string) =>
+        path === '/professionals/me/dashboard'
+          ? dashboard.wait
+          : path.startsWith('/conversations?')
+            ? inbox.wait
+            : Promise.resolve();
+      await openWith(VERIFIED, PRO_HOME, undefined, slow);
+      // The saved work is there to press; nothing about verification or enquiries is claimed.
+      expect(screen.getByText('Jobs in progress')).toBeTruthy();
+      expect(slots()).toEqual(['enquiries', 'blocks']);
+      expect(screen.queryByText('Verified professional')).toBeNull();
+      expect(screen.queryByTestId('p10-enquiries-head')).toBeNull();
+      // What sits further down has not asked yet.
+      expect(asked()).not.toContain('/me/home/more');
+
+      const before = screen.getByTestId('home-blocks');
+      dashboard.open();
+      await flush();
+      expect(slots().indexOf('enquiries')).toBeLessThan(slots().indexOf('blocks'));
+      expect(asked()).not.toContain('/me/home/more');
+      inbox.open();
+      await flush();
+      expect(screen.getByTestId('p10-enquiries-head')).toBeTruthy();
+      expect(screen.getByTestId('home-blocks')).toBe(before);
+      expect(asked()).toContain('/me/home/more');
+    });
+
+    it('a first read that fails says so and leaves the saved blocks to use', async () => {
+      writeCache('pro-home-shape', { line: 24 });
+      writeCache('me-home', PRO_HOME);
+      await openWith(VERIFIED, PRO_HOME, undefined, (path) =>
+        path === '/professionals/me/dashboard'
+          ? Promise.reject(new NetworkError('r', true))
+          : Promise.resolve(),
+      );
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+      expect(screen.getByText('Jobs in progress')).toBeTruthy();
+    });
+
+    it('keeps heights only, once everything above the blocks has answered', async () => {
+      await openWith(VERIFIED);
+      const layout = (id: string, height: number) =>
+        fireEvent(screen.getByTestId(id), 'layout', { nativeEvent: { layout: { height } } });
+      layout('p10-blocks', 900);
+      layout('verified-line', 24.4);
+      await flush();
+      const kept = await readCache('pro-home-shape', z.record(z.string(), z.number()));
+      expect(kept?.value).toEqual({ line: 24 });
+    });
   });
 
   it('without an answer from /me/home, the professional Home stays as it was', async () => {

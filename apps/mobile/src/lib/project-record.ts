@@ -347,9 +347,15 @@ const listOf = (list: ProjectList): ProjectsLoad => ({
  * section hides (D-PR1-16). `refreshKey` reads again (focus, pull to refresh). With no connection
  * the list already on the page stays, else the last copy on this phone, so it does not vanish.
  */
-export function useProjects(limit: number, screenId: string, refreshKey = 0): ProjectsLoad {
+export function useProjects(
+  limit: number,
+  screenId: string,
+  refreshKey = 0,
+  enabled = true,
+): ProjectsLoad {
   const [load, setLoad] = useState<ProjectsLoad>({ kind: 'loading' });
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
     const copy = `projects-${screenId}-${limit}`;
     Promise.resolve()
@@ -385,7 +391,7 @@ export function useProjects(limit: number, screenId: string, refreshKey = 0): Pr
     return () => {
       live = false;
     };
-  }, [limit, screenId, refreshKey]);
+  }, [limit, screenId, refreshKey, enabled]);
   return load;
 }
 
