@@ -158,7 +158,9 @@ function Pages({
         {/* The label stays whatever the controls do (FR-5). */}
         {page.tatvaAi ? (
           <View style={styles.chip} testID="present-label">
-            <Text variant="caption">{scene.TATVA_AI_LABEL}</Text>
+            <Text variant="caption" accessible>
+              {scene.TATVA_AI_LABEL}
+            </Text>
           </View>
         ) : null}
         <View style={styles.grow} />

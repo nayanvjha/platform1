@@ -23,6 +23,7 @@ export function WsText({
   header,
   testID,
   numberOfLines,
+  ownStop = live,
 }: {
   children: ReactNode;
   variant?: TextRole;
@@ -31,6 +32,11 @@ export function WsText({
   header?: boolean;
   testID?: string;
   numberOfLines?: number;
+  /**
+   * A stop of its own for a screen reader. Inside a page or card that is itself one stop, TalkBack
+   * passes over a plain line. On for news (`live`); ask for it on a line nobody may miss.
+   */
+  ownStop?: boolean;
 }) {
   const colour = {
     primary: c.textPrimary,
@@ -45,6 +51,7 @@ export function WsText({
       style={{ color: colour }}
       accessibilityLiveRegion={live ? 'polite' : undefined}
       accessibilityRole={header ? 'header' : undefined}
+      accessible={ownStop || undefined}
       testID={testID}
       numberOfLines={numberOfLines}
     >

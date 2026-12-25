@@ -121,7 +121,7 @@ export function SaveShareSheet({
   return (
     <BottomSheet visible onClose={onClose} title={t('ws.saveshare.title')} tabletPanel>
       <View style={s.body} testID="ws-saveshare-sheet">
-        <WsText variant="caption" tone="secondary" testID="ws-saveshare-label">
+        <WsText variant="caption" tone="secondary" ownStop testID="ws-saveshare-label">
           {aiConceptLabelLine(pictureDate)}
         </WsText>
         {checking ? (
