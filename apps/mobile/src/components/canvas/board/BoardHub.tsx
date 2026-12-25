@@ -2,11 +2,12 @@ import { RoomType } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import type { IconName } from '@tatva/icons/native';
 import { Icon } from '@tatva/icons/native';
-import { useMemo, useState, type ReactNode } from 'react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { presentPages } from '@/lib/canvas/moodboard-share';
 import type { useCanvasDoc } from '@/lib/canvas/use-canvas-doc';
 import { featureOn, useFeatures } from '@/lib/features';
+import { useSteady } from '@/lib/use-steady';
 import { color, radius, space } from '@/theme';
 import { Text } from '../../Text';
 import { AskSheet } from '../ProductsSheet';
@@ -130,17 +131,7 @@ export function useBoardHub({
       testID="board-hub"
     >
       {entries.map((e) => (
-        <Pressable
-          key={e.key}
-          accessibilityRole="button"
-          accessibilityLabel={e.says ?? e.label}
-          onPress={e.onPress}
-          style={({ pressed }) => [styles.entry, pressed && styles.pressed]}
-          testID={`hub-${e.key}`}
-        >
-          <Icon name={e.icon} size={20} color={color.textPrimary} />
-          <Text variant="label">{e.label}</Text>
-        </Pressable>
+        <HubEntry key={e.key} entry={e} />
       ))}
     </ScrollView>
   );
@@ -239,6 +230,33 @@ export function freeSpot(sc: Map<string, scene.SceneElement> | undefined) {
   const step = (all.filter((e) => e.type === 'product').length % 8) * 32;
   return { x: Math.round(box.x + box.w / 2 + step), y: Math.round(box.y + box.h / 2 + step) };
 }
+
+function HubEntry({ entry: e }: { entry: Entry }) {
+  const press = useSteady(e.onPress);
+  return <EntryFace name={e.key} label={e.label} says={e.says} icon={e.icon} onPress={press} />;
+}
+
+/** Drawn again only when what it shows changes (MB-04 AC-2). */
+const EntryFace = memo(function EntryShown({
+  name,
+  label,
+  says,
+  icon,
+  onPress,
+}: Omit<Entry, 'key'> & { name: string }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={says ?? label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.entry, pressed && styles.pressed]}
+      testID={`hub-${name}`}
+    >
+      <Icon name={icon} size={20} color={color.textPrimary} />
+      <Text variant="label">{label}</Text>
+    </Pressable>
+  );
+});
 
 const styles = StyleSheet.create({
   strip: { flexGrow: 0 },

@@ -1,8 +1,9 @@
 import { Icon } from '@tatva/icons/native';
 import type { IconName } from '@tatva/icons';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { HANDLE_TARGET } from '@/lib/editor/gestures';
+import { useSteady } from '@/lib/use-steady';
 import { color, radius, space, typography } from '@/theme';
 import { Button } from '../Button';
 import { Text } from '../Text';
@@ -36,24 +37,46 @@ export function ToolBar({ tools, rail = false }: { tools: Tool[]; rail?: boolean
       testID="canvas-tools"
     >
       {tools.map((t) => (
-        <Pressable
-          key={t.label}
-          accessibilityRole="button"
-          accessibilityLabel={t.label}
-          accessibilityState={{ selected: !!t.on, disabled: !!t.disabled }}
-          disabled={t.disabled}
-          onPress={t.onPress}
-          style={[styles.tool, !rail && styles.share, t.on && styles.on, t.disabled && styles.dim]}
-        >
-          <Icon name={t.icon} size={20} color={color.textPrimary} />
-          <Text variant="caption" numberOfLines={1} maxFontSizeMultiplier={1.3}>
-            {t.label}
-          </Text>
-        </Pressable>
+        <ToolButton key={t.label} tool={t} rail={rail} />
       ))}
     </View>
   );
 }
+
+function ToolButton({ tool, rail }: { tool: Tool; rail: boolean }) {
+  const press = useSteady(tool.onPress);
+  return (
+    <ToolFace
+      label={tool.label}
+      icon={tool.icon}
+      on={!!tool.on}
+      disabled={!!tool.disabled}
+      rail={rail}
+      onPress={press}
+    />
+  );
+}
+
+type FaceProps = Required<Tool> & { rail: boolean };
+
+/** MB-04 AC-2: every change to the board draws the editor; its tools only when they look different. */
+const ToolFace = memo(function ToolShown({ label, icon, on, disabled, rail, onPress }: FaceProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: on, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.tool, !rail && styles.share, on && styles.on, disabled && styles.dim]}
+    >
+      <Icon name={icon} size={20} color={color.textPrimary} />
+      <Text variant="caption" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+});
 
 /**
  * Where the small toolbar stands: above the selection and its rotate handle, below it when there is
@@ -87,19 +110,33 @@ export function MiniBar({ at, tools }: { at: { left: number; top: number }; tool
       pointerEvents="box-none"
     >
       {tools.map((t) => (
-        <Pressable
-          key={t.label}
-          accessibilityRole="button"
-          accessibilityLabel={t.label}
-          onPress={t.onPress}
-          style={styles.miniBtn}
-        >
-          <Icon name={t.icon} size={20} color={color.textPrimary} />
-        </Pressable>
+        <MiniButton key={t.label} tool={t} />
       ))}
     </View>
   );
 }
+
+function MiniButton({ tool }: { tool: Tool }) {
+  const press = useSteady(tool.onPress);
+  return <MiniFace label={tool.label} icon={tool.icon} onPress={press} />;
+}
+
+const MiniFace = memo(function MiniShown({
+  label,
+  icon,
+  onPress,
+}: Pick<Tool, 'label' | 'icon' | 'onPress'>) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={styles.miniBtn}
+    >
+      <Icon name={icon} size={20} color={color.textPrimary} />
+    </Pressable>
+  );
+});
 
 /** An empty canvas offers its first step. The space around the buttons stays the canvas's. */
 export function FirstSteps({ onPhoto, onText }: { onPhoto?: () => void; onText: () => void }) {

@@ -122,7 +122,8 @@ function sameNode(a: NodeProps, b: NodeProps): boolean {
   return same(a.e, b.e);
 }
 
-const Node = memo(function Node({ e, ...props }: NodeProps) {
+// The inner name differs on purpose: called Node, the items on a page would use the plain one, not the memo.
+const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
   // G-17 gap: a hidden layer (hidden on the web, saved for everyone) is not drawn, nor what it holds.
   if (e.hidden) return null;
   const p = e.props;

@@ -1,7 +1,9 @@
 import { Icon } from '@tatva/icons/native';
 import type { IconName } from '@tatva/icons';
+import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSteady } from '@/lib/use-steady';
 import { color, radius, size, space } from '@/theme';
 import { Text } from '../Text';
 import { MINI_TARGET } from './CanvasChrome';
@@ -104,16 +106,7 @@ export function MoodboardTopBar({
   );
 }
 
-/** One 48 pt control of the bar. `value` is said after the name, so a hold is never needed. */
-export function BarButton({
-  icon,
-  label,
-  value,
-  dot = false,
-  disabled = false,
-  onPress,
-  onLongPress,
-}: {
+interface BarButtonProps {
   icon: IconName;
   label: string;
   value?: string | null;
@@ -122,7 +115,25 @@ export function BarButton({
   disabled?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
-}) {
+}
+
+/** One 48 pt control of the bar. `value` is said after the name, so a hold is never needed. */
+export function BarButton({ onPress, onLongPress, ...shown }: BarButtonProps) {
+  const press = useSteady(onPress);
+  const hold = useSteady(onLongPress);
+  return <BarFace {...shown} onPress={press} onLongPress={onLongPress ? hold : undefined} />;
+}
+
+/** Drawn again only when what it shows changes (MB-04 AC-2). */
+const BarFace = memo(function BarShown({
+  icon,
+  label,
+  value,
+  dot = false,
+  disabled = false,
+  onPress,
+  onLongPress,
+}: BarButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -142,7 +153,7 @@ export function BarButton({
       {dot ? <View style={styles.dot} testID="bar-dot" /> : null}
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   bar: {
