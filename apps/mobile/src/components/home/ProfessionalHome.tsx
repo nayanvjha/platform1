@@ -443,8 +443,11 @@ export function ProfessionalHome() {
         <Stack gap={16} style={styles.column}>
           <View>
             <Text variant="title1" accessibilityRole="header">
-              {/* 016 V2: "Hello, Meera" with no sub line where the blocks draw. */}
-              {blocks ? HOME.hello(name?.trim().split(/\s+/)[0] ?? null) : greeting(name)}
+              {/* 016 V2: "Hello, Meera" with no sub line where the blocks draw, and while they are on
+                  their way, so the words do not change a moment after the page opens. */}
+              {blocks || !home.failed
+                ? HOME.hello(name?.trim().split(/\s+/)[0] ?? null)
+                : greeting(name)}
             </Text>
             {dash?.banner.state === 'verified' ? (
               <View
