@@ -175,14 +175,20 @@ export class BrainPanelService {
   private async selections(id: string): Promise<PanelSelection[]> {
     if (!(await this.features.isOn('project_spine'))) return [];
     return (await this.handle.db.execute(sql`
-      SELECT id, CASE WHEN kind = 'product' THEN 'product' ELSE 'concept' END AS kind,
-             coalesce(nullif(btrim(title), ''),
-                      CASE WHEN kind = 'product' THEN 'Product' ELSE 'Concept' END) AS title,
-             (made_with_ai OR kind IN ('redesign_version', 'ai_output')) AS made_with_ai
-        FROM project_assets
-       WHERE project_id = ${id} AND deleted_at IS NULL
-         AND kind IN ('studio_design', 'redesign_version', 'ai_output', 'product')
-       ORDER BY created_at DESC, id LIMIT 60`)) as unknown as PanelSelection[];
+      SELECT a.id, CASE WHEN a.kind = 'product' THEN 'product' ELSE 'concept' END AS kind,
+             -- A row a moodboard links has no title of its own: it is called what it points at.
+             coalesce(nullif(btrim(a.title), ''), nullif(btrim(cp.name), ''),
+                      nullif(btrim(dp.title), ''), nullif(btrim(d.title), ''),
+                      CASE WHEN a.kind = 'product' THEN 'Product' ELSE 'Concept' END) AS title,
+             (a.made_with_ai OR a.kind IN ('redesign_version', 'ai_output')) AS made_with_ai
+        FROM project_assets a
+        LEFT JOIN catalogue_products cp ON cp.id = a.catalogue_product_id
+        LEFT JOIN redesign_versions rv ON rv.id = a.redesign_version_id
+        LEFT JOIN design_projects dp ON dp.id = rv.project_id AND dp.deleted_at IS NULL
+        LEFT JOIN studio_designs d ON d.id = a.studio_design_id
+       WHERE a.project_id = ${id} AND a.deleted_at IS NULL
+         AND a.kind IN ('studio_design', 'redesign_version', 'ai_output', 'product')
+       ORDER BY a.created_at DESC, a.id LIMIT 60`)) as unknown as PanelSelection[];
   }
 
   private async notes(userId: string, id: string) {
