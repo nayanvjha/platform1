@@ -862,6 +862,21 @@ describe('R-05-home: the professional Home blocks from GET /me/home (016)', () =
     dropCache('me-home-more');
   });
 
+  it('says Hello while the blocks are on their way; the older greeting only when they fail', async () => {
+    serve(() => Promise.resolve(VERIFIED), { ...PRO, verification_status: VERIFIED.banner.state });
+    const base = mockRequest.getMockImplementation()!;
+    let fail!: (e: Error) => void;
+    const wait = new Promise<never>((_, no) => (fail = no));
+    mockRequest.mockImplementation((path, opts) => (path === '/me/home' ? wait : base(path, opts)));
+    show();
+    await flush();
+    expect(screen.getByRole('header', { name: 'Hello, Meera' })).toBeTruthy();
+    fail(new Error('no answer'));
+    await flush();
+    expect(screen.queryByText('Hello, Meera')).toBeNull();
+    expect(screen.getByText(/^Good (morning|afternoon|evening), Meera$/)).toBeTruthy();
+  });
+
   it('verified: "Hello", Start, Continue named by project, Jobs in progress with Next lines', async () => {
     await openWith(VERIFIED);
     expect(screen.getByRole('header', { name: 'Hello, Meera' })).toBeTruthy();
