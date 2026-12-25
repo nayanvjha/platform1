@@ -40,6 +40,7 @@ function useHomeRead<T>(
   read: () => Promise<T>,
   enabled: boolean,
   refreshKey: number,
+  ask = true,
 ): HomeRead<T> {
   const [data, setData] = useState<T | null>(null);
   const [loadedAt, setLoadedAt] = useState<string | null>(null);
@@ -58,6 +59,7 @@ function useHomeRead<T>(
       setLoadedAt(c.savedAt);
       setFromCache(true);
     });
+    if (!ask) return () => void (live = false);
     // Through a resolved promise, so a stubbed client that returns nothing only means no answer.
     Promise.resolve()
       .then(read)
@@ -75,7 +77,7 @@ function useHomeRead<T>(
     return () => {
       live = false;
     };
-  }, [key, schema, read, enabled, refreshKey, attempt]);
+  }, [key, schema, read, enabled, refreshKey, attempt, ask]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return { data, loadedAt, fromCache, failed, retry };
@@ -85,8 +87,13 @@ export const useMeHome = (enabled: boolean, refreshKey = 0): MeHomeRead =>
   useHomeRead(CACHE_KEY, MeHome, meHomeApi.read, enabled, refreshKey);
 
 /** 088 and 016: the professional Home's later blocks, `GET /me/home/more`. */
-export const useMeHomeMore = (enabled: boolean, refreshKey = 0): HomeRead<MeHomeMore> =>
-  useHomeRead(MORE_CACHE_KEY, MeHomeMore, meHomeApi.more, enabled, refreshKey);
+export const useMeHomeMore = (
+  enabled: boolean,
+  refreshKey = 0,
+  /** False shows the kept copy and leaves the server for later. */
+  ask = true,
+): HomeRead<MeHomeMore> =>
+  useHomeRead(MORE_CACHE_KEY, MeHomeMore, meHomeApi.more, enabled, refreshKey, ask);
 
 // ---------------------------------------------------------------------------------------------
 // Wording (015 to 017). Dates are India time, as `dates.ts`.

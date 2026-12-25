@@ -339,7 +339,7 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
               label={MEMBER_BOARD.comments.onItem}
               accessibilityLabel={MEMBER_BOARD.comments.onItemA11y(boardItemName(item))}
               variant="tertiary"
-              fullWidth={false}
+              // As wide as the tile: the wide side padding split the word at large text.
               onPress={() => {
                 setAbout(item.id);
                 setTab('comments');

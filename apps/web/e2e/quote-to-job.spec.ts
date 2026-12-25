@@ -369,6 +369,8 @@ async function route(page: Page) {
       case `${j}/estimates/draft/send`:
         s.sent = true;
         return json({});
+      case '/pro/quote-profile':
+        return json({ profile: null });
       case '/pro/rate-library':
         return json({ project_types: [] });
     }
@@ -515,6 +517,21 @@ test('the project shows its steps, and the Brain asks for a decision', async ({ 
   expect(s.calls).toContain(
     `POST /home-projects/${PID}/brain-panel/resolve {"key":"budget:1","keep":"a"}`,
   );
+});
+
+test('the business details page is readable, empty and with a mistake shown', async ({
+  page,
+}, info) => {
+  await route(page);
+  await page.goto(`${BASE}/pro/quotes/details`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(B.details);
+  await expect(page.getByLabel('Business name')).toBeVisible();
+  await expectReadable(page);
+  await noSideScroll(page);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Enter the business name.')).toBeVisible();
+  await expectReadable(page);
+  await shot(page, 'business-details', info.project.name);
 });
 
 test('the professional fixes what is open and sends the quote', async ({ page }, info) => {

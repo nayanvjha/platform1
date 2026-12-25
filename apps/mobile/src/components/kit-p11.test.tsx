@@ -84,7 +84,7 @@ describe('NotificationRow', () => {
     expect(screen.queryByText('Meera Shah sent you a message.')).toBeNull();
   });
 
-  it('a title has four lines, so what happened is not cut off; the text under it has two', () => {
+  it('a title has six lines, so what happened is not cut off; the text under it has two', () => {
     const long = 'A <b>very</b> long title '.repeat(10);
     wrap(
       <NotificationRow
@@ -94,7 +94,7 @@ describe('NotificationRow', () => {
       />,
     );
     const title = screen.getByText(long);
-    expect(title.props.numberOfLines).toBe(4);
+    expect(title.props.numberOfLines).toBe(6);
     expect(screen.getByText('https://example.com').props.numberOfLines).toBe(2);
   });
 

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
 import type React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PipelineScreen } from '@/components/pro/PipelineScreen';
@@ -215,6 +216,25 @@ describe('Leads pipeline', () => {
     expect(screen.getByText('Consultation with Client1')).toBeTruthy();
     expect(screen.getByText('30 Dec, evening')).toBeTruthy();
     expect(screen.getByText('1 finished job has no review request')).toBeTruthy();
+  });
+
+  it("Today keeps last visit's room until its answer lands, then takes its own height", async () => {
+    let answer!: () => void;
+    const wait = new Promise<void>((done) => (answer = done));
+    serve([lead(1, {})]);
+    const served = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((...a: Parameters<typeof served>) =>
+      a[0] === '/professionals/me/pipeline' ? wait.then(() => served(...a)) : served(...a),
+    );
+    render(<PipelineToday held={180} />);
+    const room = () => StyleSheet.flatten(screen.root.props.style as ViewStyle).minHeight;
+    expect(room()).toBe(180);
+    await act(async () => {
+      answer();
+      for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    });
+    expect(screen.getByText('New 1', { exact: false })).toBeTruthy();
+    expect(room()).toBeUndefined();
   });
 
   it('words a reply time without false precision', () => {

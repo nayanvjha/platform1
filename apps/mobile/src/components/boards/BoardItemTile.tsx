@@ -1,6 +1,6 @@
 import type { BoardItem, BoardLikedAspect } from '@tatva/contracts';
 import { useMemo, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { color, radius, space } from '@/theme';
 import { COPY } from '../canvas/copy';
 import { decodeThumbhashToDataUri } from '../canvas/placeholder';
@@ -14,6 +14,8 @@ import { materialSampleForNote } from '../materials/material-samples';
 import { Text } from '../Text';
 import { AI_PICTURE, AiPictureView } from './AiPicture';
 import { BOARDS } from './copy';
+
+const LARGE_TEXT = 1.2;
 
 /** Width over height of a tile, for the masonry slot (notes and swatches are square). */
 export function aspectOf(item: BoardItem): number {
@@ -59,6 +61,8 @@ export function BoardItemTile({
   /** The caption under a gone item: the owner's preview says "Not shown to others" (B-06). */
   goneCaption?: string;
 }) {
+  // Half a screen wide: at large text two lines cut the title and one line cut the maker's name.
+  const large = useWindowDimensions().fontScale >= LARGE_TEXT;
   const blur = useMemo(
     () => decodeThumbhashToDataUri(item.snapshot.placeholder_hash),
     [item.snapshot.placeholder_hash],
@@ -193,14 +197,19 @@ export function BoardItemTile({
       {caption(
         <>
           {title ? (
-            <Text variant="label" numberOfLines={2}>
+            <Text variant="label" numberOfLines={large ? 4 : 2}>
               {title}
             </Text>
           ) : null}
           {maker ? (
             <View style={styles.source}>
               <Avatar name={maker} size="xs" />
-              <Text variant="small" tone="secondary" numberOfLines={1} style={styles.flex}>
+              <Text
+                variant="small"
+                tone="secondary"
+                numberOfLines={large ? 2 : 1}
+                style={styles.flex}
+              >
                 {maker}
               </Text>
             </View>

@@ -428,10 +428,10 @@ export function Avatar({
 }
 
 /** Tag (06 §12.17): static, neutral, never coloured. */
-export function Tag({ label }: { label: string }) {
+export function Tag({ label, lines = 1 }: { label: string; lines?: 1 | 2 }) {
   return (
     <View style={styles.tag}>
-      <Text variant="caption" tone="secondary" numberOfLines={1}>
+      <Text variant="caption" tone="secondary" numberOfLines={lines}>
         {label}
       </Text>
     </View>
