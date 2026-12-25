@@ -284,7 +284,25 @@ describe('FeedScopeLine (prompt 08 section 5.2)', () => {
   });
 });
 
+const { useScreenInFront } = jest.requireMock<{ useScreenInFront: jest.Mock<boolean, []> }>(
+  '@/lib/screen-focus',
+);
+
 describe('C-01 with preferences (AC-1, AC-5)', () => {
+  // Ideas is the page in front, as on the phone; the test setup says otherwise by default.
+  beforeEach(() => void useScreenInFront.mockReturnValue(true));
+  afterEach(() => void useScreenInFront.mockReturnValue(false));
+
+  it('never opens the picker over another page, and opens it when Ideas is back in front', async () => {
+    useScreenInFront.mockReturnValue(false);
+    const r = await show(<IdeasFeed />);
+    expect(screen.queryByText(PREFS.title)).toBeNull();
+    useScreenInFront.mockReturnValue(true);
+    r.rerender(wrap(<IdeasFeed key="feed" />));
+    await flush();
+    expect(screen.getByText(PREFS.title)).toBeTruthy();
+  });
+
   it('filters with prefs=1, shows "Why these", and "Show everything" drops the filter', async () => {
     saved = { room_types: ['kitchen'], style_ids: [JAPANDI] };
     await show(<IdeasFeed />);

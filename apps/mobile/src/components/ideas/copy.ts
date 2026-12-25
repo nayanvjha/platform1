@@ -79,6 +79,8 @@ export const IDEAS = {
   // C-03 search and filters (MB-5; prompt 60 section 60.3, PROPOSED strings marked there)
   searchLabel: 'Search ideas',
   searchPlaceholder: 'Search rooms, styles or materials',
+  /** Large text: the long hint would be cut short (UX-06 AC-8). */
+  searchPlaceholderShort: 'Search ideas',
   cancel: 'Cancel',
   filterTitle: 'Filter ideas',
   clearAll: 'Clear all',
