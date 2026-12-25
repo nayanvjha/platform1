@@ -1,5 +1,5 @@
 import fontkit from '@pdf-lib/fontkit';
-import { BOARD_SECTION_WORDS } from '@tatva/contracts';
+import { AI_CONCEPT_LABEL, BOARD_SECTION_WORDS } from '@tatva/contracts';
 import { presentedPlacements, type CanvasDoc, type Placement } from '@tatva/core';
 import { tokens } from '@tatva/tokens';
 import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
@@ -112,7 +112,7 @@ export function sourceLine(item: PdfItem, webOrigin: string): string {
         return 'Work from a professional no longer listed on Tatva';
       return `Work by ${item.professional.name}. See the live profile: ${webOrigin.replace(/^https?:\/\//, '')}/professionals/${item.professional.slug}`;
     case 'ai_design':
-      return 'Made with Tatva AI. Level 1: Visual idea only. A concept to discuss with a professional. Not to scale.';
+      return `Made with Tatva AI. ${AI_CONCEPT_LABEL}. Level 1: Visual idea only. A concept to discuss with a professional. Not to scale.`;
     case 'note':
       return item.noteText ?? '';
     case 'colour_swatch':
@@ -306,20 +306,35 @@ export async function renderBoardPdf(spec: PdfSpec, fonts: PdfFonts): Promise<Pd
   return { bytes, pageCount: total, texts: drawn };
 }
 
-function drawAiTag(page: PDFPage, x: number, y: number, font: PDFFont) {
-  const label = 'Made with Tatva AI';
-  const w = font.widthOfTextAtSize(label, 8) + 12;
+/**
+ * On a picture (`room`, its width): the mark and the one label, smaller on a narrow picture rather than
+ * cut. In the Sources list the mark alone, because the line under it says the label.
+ */
+function drawAiTag(page: PDFPage, x: number, y: number, font: PDFFont, room?: number) {
+  const lines =
+    room === undefined ? ['Made with Tatva AI'] : ['Made with Tatva AI', AI_CONCEPT_LABEL];
+  const widest = Math.max(...lines.map((l) => font.widthOfTextAtSize(l, 1)));
+  const size = Math.min(8, Math.max(1, (room ?? Infinity) - 12) / widest);
+  const step = size * 1.25;
   page.drawRectangle({
     x,
     y,
-    width: w,
-    height: 14,
+    width: widest * size + 12,
+    height: step * lines.length + 4,
     color: rgb(1, 1, 1),
     opacity: 0.92,
     borderColor: hex(C.n1),
     borderWidth: 0.5,
   });
-  draw(page, label, { x: x + 6, y: y + 4, size: 8, font, color: hex(C['ink-1']) });
+  lines.forEach((line, i) =>
+    draw(page, line, {
+      x: x + 6,
+      y: y + 4 + step * (lines.length - 1 - i),
+      size,
+      font,
+      color: hex(C['ink-1']),
+    }),
+  );
 }
 
 function drawPlacement(
@@ -390,7 +405,7 @@ function drawPlacement(
   if (image) page.drawImage(image, { x, y, width: p.w, height: p.h });
   else page.drawRectangle({ x, y, width: p.w, height: p.h, color: hex(C['chalk-3']) });
   if (item.kind === 'ai_design') {
-    drawAiTag(page, x + 6, y + 6, fonts.plex);
+    drawAiTag(page, x + 6, y + 6, fonts.plex, p.w - 12);
     if (p.caption) {
       draw(page, 'Concept. Not to scale.', {
         x,

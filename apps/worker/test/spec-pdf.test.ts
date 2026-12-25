@@ -99,6 +99,7 @@ describe('spec PDF drawing (AI3-08)', () => {
     );
     const all = out.texts.join('\n');
     expect(all).toContain('Design specification');
+    expect(all).toContain('Tatva AI concept, not measured');
     expect(all).toContain('Early design.');
     expect(all).toContain('Level 2');
     expect(all).toContain('Low platform sofa');
