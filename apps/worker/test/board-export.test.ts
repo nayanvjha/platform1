@@ -192,6 +192,7 @@ describe('J-25 board PDF (A4 11.5)', () => {
     );
     expect(r.pageCount).toBe(1);
     expect(r.texts).toContain('Made with Tatva AI');
+    expect(r.texts).toContain('Tatva AI concept, not measured');
     expect(r.texts).toContain('Concept. Not to scale.');
     expect(r.texts).toContain('Living room, Sector 56 · Priya M. · Made on Tatva · 5 Oct 2026');
     expect(r.texts).toContain('[COUNSEL: PDF export footer and image rights line]');

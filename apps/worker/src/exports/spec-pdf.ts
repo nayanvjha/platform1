@@ -4,6 +4,7 @@ import {
   DESIGN_OUTPUT_STATUS_LABELS,
   DESIGN_SPEC_SOURCE_LABELS,
   DESIGN_SPEC_SURFACE_LABELS,
+  AI_CONCEPT_LABEL,
   OUTPUT_LEVEL_LABELS,
   outputLevel,
   type DesignSpec,
@@ -122,7 +123,7 @@ export async function renderSpecPdf(input: SpecPdfInput, fonts: PdfFonts): Promi
   );
   text(OUTPUT_LEVEL_LABELS[level.output_level], plex, 10, ink3);
   if (spec.concept?.label)
-    text(`From the Tatva AI design "${spec.concept.label}".`, plex, 10, ink3);
+    text(`From the Tatva AI design "${spec.concept.label}". ${AI_CONCEPT_LABEL}.`, plex, 10, ink3);
 
   heading('Room');
   if (spec.room) {
