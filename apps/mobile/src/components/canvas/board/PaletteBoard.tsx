@@ -157,7 +157,7 @@ function Body({
         onClose={cancel}
         title={W.title}
         footer={
-          <Pair>
+          <Pair short>
             <Button
               label={W.apply}
               disabled={!plan.ops.length}
@@ -259,10 +259,13 @@ function Body({
   );
 }
 
-/** Two buttons beside each other, so the colours above them stay in sight; stacked at large text. */
-function Pair({ children }: { children: [ReactNode, ReactNode] }) {
+/**
+ * Two buttons beside each other, so the colours above them stay in sight; stacked at large text
+ * unless their words are `short` enough to fit at every size.
+ */
+function Pair({ short, children }: { short?: boolean; children: [ReactNode, ReactNode] }) {
   const { fontScale } = useWindowDimensions();
-  const stacked = fontScale >= STACK_SCALE;
+  const stacked = !short && fontScale >= STACK_SCALE;
   return (
     <View style={stacked ? styles.stack : styles.pair}>
       <View style={!stacked && styles.grow}>{children[0]}</View>
