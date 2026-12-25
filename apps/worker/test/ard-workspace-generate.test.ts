@@ -245,10 +245,11 @@ describe('a fake workspace run with three concepts (ARD 06)', () => {
     expect(steps.at(-1)).toBe('version');
     expect(steps.indexOf('brief')).toBeLessThan(steps.indexOf('generate:1'));
     expect(order.every((s) => steps.includes(s))).toBe(true);
-    expect(fake.peak).toBeLessThanOrEqual(2);
+    // The three pictures of one design are asked for together, whatever the job setting is.
+    expect(fake.peak).toBe(3);
   });
 
-  it('never runs more concepts at once than ai.concurrency.room_redesign', async () => {
+  it('asks for one picture at a time when ai.concurrency.room_redesign is 1', async () => {
     await setting(temp.sql, 'ai.concurrency', { room_redesign: 1 });
     const { id } = await workspaceRun({}, { concepts: 3 });
     expect((await runAiJob(deps(), id)).status).toBe('done');
@@ -452,6 +453,24 @@ describe('compiler 3 workspace runs (ARD 07)', () => {
     expect(explain.outcome).toBe('removed:3');
     const compile1 = (await events(id)).find((e) => e.step === 'compile:1')!;
     expect((compile1.detail as { fragments: string }).fragments).toBe('c3');
+  });
+
+  it('one design gets its written brief at the first call, not the plain fallback', async () => {
+    await setting(temp.sql, 'ai.capabilities', {
+      room_analysis: true,
+      design_brief: false,
+      room_redesign: true,
+      moodboard: false,
+      design_spec: true,
+    });
+    const { id } = await v3Run({ room_type: 'pooja', concepts: 1 });
+    expect((await runAiJob(deps(), id)).status).toBe('done');
+    const ev = await events(id);
+    expect(ev.find((e) => e.step === 'brief')).toMatchObject({ outcome: 'ok' });
+    expect(ev.filter((e) => e.step === 'brief_text')).toHaveLength(1);
+    const { spec } = await specOf(id);
+    expect(spec.source).toBe('brief');
+    expect(spec.directions).toHaveLength(1);
   });
 
   it('records what the brief really cost, not the most it could cost (fault 46)', async () => {

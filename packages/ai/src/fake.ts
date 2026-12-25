@@ -625,7 +625,7 @@ const FAKE_DIRECTIONS = [
  * many distinct directions; clean of measurements, money, brands and people.
  */
 export function fakeDesignSpec(userText: string, promptVersion = 'p1'): Record<string, unknown> {
-  const n = Math.min(4, Math.max(2, Number(/Concepts:\s*(\d)/.exec(userText)?.[1] ?? 3)));
+  const n = Math.min(4, Math.max(1, Number(/Concepts:\s*(\d)/.exec(userText)?.[1] ?? 3)));
   // ARD 07: p2 answers cited why lines and follows the candidate or chosen styles it was given.
   const slugs = [...userText.matchAll(/^- ([a-z0-9-]+): /gm)].map((m) => m[1]!);
   const chosen = /Chosen style/.test(userText);

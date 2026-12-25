@@ -67,8 +67,9 @@ describe('DesignSpecOutput (ARD 06)', () => {
     expect(conceptsDistinct([warm, onlyPalette])).toBe(false);
   });
 
-  it('needs 2 to 4 concepts', () => {
-    expect(DesignSpecOutput.safeParse(output([warm])).success).toBe(false);
+  it('needs 1 to 4 concepts', () => {
+    expect(DesignSpecOutput.safeParse(output([warm])).success).toBe(true);
+    expect(DesignSpecOutput.safeParse(output([])).success).toBe(false);
   });
 
   it('the JSON schema has no $ref and lists the concept fields', () => {

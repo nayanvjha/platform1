@@ -116,7 +116,7 @@ import { moderateStored, type RunDeps } from './run';
  *    the switch is off or the step fails, `specFromControls` writes the directions in code
  *    (`spec.source = 'controls'`). The spec is stored in `workspace_specs` and linked to the run.
  * 2. One `editImage` call per concept, compiled by compiler v2 with its own direction, in parallel up
- *    to `min(concepts, ai.concurrency.room_redesign ?? 2)`; inputs re-signed for every attempt.
+ *    to the number of concepts (one at a time when `ai.concurrency.room_redesign` is 1); inputs re-signed for every attempt.
  * 3. Inline output checks per concept; a failure discards that concept with `CHECK_FAILED`.
  * 4. Store (untagged master plus tagged display), then an unkept `ai_redesign` version.
  * 5. Finish through J-30's single finish path (use returned when nothing was stored).
@@ -279,6 +279,22 @@ export function malformedReason(err: unknown): string | null {
   return err instanceof AiProviderError && err.kind === 'malformed' ? err.message : null;
 }
 
+/**
+ * The stored brief schema asks for two to four concepts, so a run for one design could never pass it:
+ * both calls were spent and the plain fallback was used. The count the person asked for is the least.
+ */
+export function briefSchema(stored: JsonSchema, concepts: number): JsonSchema {
+  const list = stored.properties?.concepts;
+  if (!list) return stored;
+  return {
+    ...stored,
+    properties: {
+      ...stored.properties,
+      concepts: { ...list, minItems: concepts, maxItems: Math.max(concepts, list.maxItems ?? 4) },
+    },
+  };
+}
+
 async function briefStep(
   ctx: WorkspaceRunContext,
   base: GenerationSpec,
@@ -332,7 +348,7 @@ async function briefStep(
      ORDER BY active DESC, (version = 'p2') DESC, created_at DESC LIMIT 1`;
   if (!prompt) return fallback('no_prompt');
   await ctx.progress({ stage: 'preparing_brief' });
-  const schema = jsonValue<JsonSchema>(prompt.schema) ?? {};
+  const schema = briefSchema(jsonValue<JsonSchema>(prompt.schema) ?? {}, base.concepts);
   const userText = briefUserText(
     prompt.template,
     base,
@@ -941,7 +957,10 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
       : {};
   let storedCount = 0;
   const versionIds: string[] = [];
-  const limit = Math.max(1, Math.min(n, concurrency.room_redesign ?? 2));
+  // One design's pictures are asked for together, so three take as long as the slowest, not as long as
+  // two in a row (a third waited about 25 s, staging runs of 15 to 21 Dec 2026). A setting of 1 still
+  // means one picture at a time.
+  const limit = concurrency.room_redesign === 1 ? 1 : n;
 
   const runConcept = async (i: number): Promise<ConceptOutcome> => {
     const out: ConceptOutcome = { stored: false, tokensIn: 0, cost: 0, notes: [], seed: null };
