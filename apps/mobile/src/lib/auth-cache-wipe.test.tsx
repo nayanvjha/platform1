@@ -1,10 +1,11 @@
+import { Me } from '@tatva/contracts';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { useEffect } from 'react';
 import { Text } from 'react-native';
 import { z } from 'zod';
 import { baseMe } from '@/lib/testing/fixtures';
-import { AuthProvider, useAuth } from './auth';
-import { readCache, setCacheScope, writeCache, writeLaunch } from './offline-cache';
+import { AuthProvider, RESTORE_SLOW_MS, useAuth } from './auth';
+import { readCache, readLaunch, setCacheScope, writeCache, writeLaunch } from './offline-cache';
 
 /**
  * R-06, the wiring. `offline-cache.test.ts` proves `wipeCache()` empties the cache; it does not
@@ -64,7 +65,14 @@ jest.mock('@/lib/session/store', () => ({
 
 jest.mock('@/lib/push', () => ({ unregisterDevice: () => Promise.resolve() }));
 
-const meResult = { fail: null as string | null, me: null as unknown };
+const meResult = {
+  fail: null as string | null,
+  me: null as unknown,
+  /** Held until the test lets the server answer. */
+  gate: null as Promise<void> | null,
+  /** What each question is answered with, when it differs from `me`. */
+  next: null as (() => unknown) | null,
+};
 /** jest allows a `mock`-prefixed name inside a factory; api.request is mocked, so this is unused. */
 const mockNoContent = { parse: () => undefined };
 jest.mock('@/lib/api', () => {
@@ -83,12 +91,12 @@ jest.mock('@/lib/api', () => {
     ApiError,
     NetworkError,
     api: {
-      request: () =>
-        meResult.fail === 'OFFLINE'
-          ? Promise.reject(new NetworkError())
-          : meResult.fail
-            ? Promise.reject(new ApiError(meResult.fail))
-            : Promise.resolve(meResult.me),
+      request: async () => {
+        await meResult.gate;
+        if (meResult.fail === 'OFFLINE') throw new NetworkError();
+        if (meResult.fail) throw new ApiError(meResult.fail);
+        return meResult.next ? meResult.next() : meResult.me;
+      },
     },
     NoContent: mockNoContent,
   };
@@ -100,13 +108,20 @@ const B = '00000000-0000-4000-8000-00000000000b';
 
 /** Hands the provider's own `forget` out to the test, since it only exists inside the context. */
 let signOut: (() => Promise<void>) | null = null;
+let change: ((me: typeof baseMe) => void) | null = null;
 function Probe() {
-  const { state, forget } = useAuth();
+  const { state, forget, setMe } = useAuth();
   useEffect(() => {
     signOut = forget;
-  }, [forget]);
+    change = setMe;
+  }, [forget, setMe]);
   const unreached = state.kind === 'signed_out' && state.unreached;
-  return <Text>{unreached ? `${state.kind} unreached` : state.kind}</Text>;
+  return (
+    <>
+      <Text>{unreached ? `${state.kind} unreached` : state.kind}</Text>
+      <Text testID="who">{state.kind === 'signed_in' ? state.me.name : null}</Text>
+    </>
+  );
 }
 
 /** A copy on disk belonging to the signed-in account, as `loadActivity` would write it. */
@@ -122,6 +137,8 @@ beforeEach(() => {
   stored.token = null;
   meResult.fail = null;
   meResult.me = baseMe;
+  meResult.gate = null;
+  meResult.next = null;
   setCacheScope(null);
 });
 
@@ -249,5 +266,100 @@ describe('a kept session that could not be checked at launch', () => {
     meResult.fail = null;
     await wait(60_000);
     expect(screen.getByText('signed_out')).toBeTruthy();
+  });
+});
+
+describe('a start while the server is slow to answer (QA-06)', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  const wait = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+  /** Starts the app with a kept session; the returned call lets the server answer. */
+  const start = (keep: boolean) => {
+    stored.token = 'tok';
+    if (keep) writeLaunch('me', baseMe);
+    let answer = () => {};
+    meResult.gate = new Promise((r) => (answer = r));
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+    return async () => {
+      answer();
+      await wait(0);
+    };
+  };
+
+  it('opens as the account last seen here, only after a short wait', async () => {
+    const answer = start(true);
+    await wait(RESTORE_SLOW_MS - 50);
+    expect(screen.getByText('loading')).toBeTruthy();
+    await wait(100);
+    expect(screen.getByText('signed_in')).toBeTruthy();
+    await answer();
+    expect(screen.getByText('signed_in')).toBeTruthy();
+  });
+
+  it('stays on the wordmark when nothing was kept', async () => {
+    start(false);
+    await wait(5000);
+    expect(screen.getByText('loading')).toBeTruthy();
+  });
+
+  it('a refusal that comes later still signs out and wipes', async () => {
+    const answer = start(true);
+    await wait(RESTORE_SLOW_MS + 50);
+    writeOneCopy(baseMe.id);
+    meResult.fail = 'SESSION_EXPIRED';
+    await answer();
+    expect(screen.getByText('signed_out')).toBeTruthy();
+    expect(stored.token).toBeNull();
+    expect(mockFiles.size).toBe(0);
+    // The scope is gone as well: nothing can be read for the account that was refused.
+    expect(await readCache(KEY, Snapshot)).toBeNull();
+  });
+
+  it('a refusal before the wait is over never opens the kept account', async () => {
+    const answer = start(true);
+    await wait(100);
+    meResult.fail = 'UNAUTHENTICATED';
+    await answer();
+    await wait(5000);
+    expect(screen.getByText('signed_out')).toBeTruthy();
+  });
+
+  it('an answer asked for before a change never puts the old account back', async () => {
+    const answer = start(true);
+    await wait(RESTORE_SLOW_MS + 50);
+    const renamed = { ...baseMe, name: 'New Name' };
+    act(() => change!(renamed));
+    // The first answer is the old account; the server knows the new one from then on.
+    let asked = 0;
+    meResult.next = () => (asked++ === 0 ? baseMe : renamed);
+    await answer();
+    await wait(1000);
+    expect(asked).toBe(2);
+    expect(screen.getByTestId('who')).toHaveTextContent('New Name');
+    expect((await readLaunch('me', Me))?.name).toBe('New Name');
+  });
+
+  it('a refusal after a change still signs out and wipes', async () => {
+    const answer = start(true);
+    await wait(RESTORE_SLOW_MS + 50);
+    act(() => change!({ ...baseMe, name: 'New Name' }));
+    meResult.fail = 'SESSION_EXPIRED';
+    await answer();
+    expect(screen.getByText('signed_out')).toBeTruthy();
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it('a server in trouble does not throw out someone already in', async () => {
+    const answer = start(true);
+    await wait(RESTORE_SLOW_MS + 50);
+    meResult.fail = 'INTERNAL';
+    await answer();
+    await wait(30_000);
+    expect(screen.getByText('signed_in')).toBeTruthy();
   });
 });
