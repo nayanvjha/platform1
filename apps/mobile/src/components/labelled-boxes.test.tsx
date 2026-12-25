@@ -18,8 +18,6 @@ const SAYS_ITS_WORDS = new Set([
   'components/messaging/ProjectShareSheet.tsx',
   'components/products/ProductCompareScreen.tsx',
   'components/studio/ProjectPhotos.tsx',
-  // The moodboard page: each item says its own name, and Layers lists them all.
-  'components/canvas/SceneView.tsx',
   // The name is the 3D model's; its waiting line is also said by the page's own status.
   'components/plans/Plan3DViewer.tsx',
   // Two chat sides: "You: ..." says the message.

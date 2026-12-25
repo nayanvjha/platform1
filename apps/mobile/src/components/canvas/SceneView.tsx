@@ -7,7 +7,7 @@ import {
   OUTPUT_LEVEL_LABELS,
 } from '@tatva/contracts';
 import { memo } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Polygon } from 'react-native-svg';
 import { BADGE_BG, BADGE_FG, canvasColour, MATCH_WORDS } from '@/lib/canvas/palette';
 import { radius, space } from '@/theme';
@@ -117,6 +117,8 @@ export function SceneView(props: SceneViewProps) {
 
 type NodeProps = SceneViewProps & { e: scene.SceneElement };
 
+const ACTIVATE = [{ name: 'activate' }];
+
 /** Each parent's children, found once per scene rather than once per item. */
 const INDEX = new WeakMap<scene.Scene, Map<string, scene.SceneElement[]>>();
 function childrenIn(sc: scene.Scene, id: string): scene.SceneElement[] {
@@ -178,21 +180,24 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
   const sel = props.selected.includes(e.id);
   const { onChoose } = props;
   /**
-   * One stop per item for a screen reader, with its name said once. On an iPhone a stop hides what is
-   * inside it, so there a page or a group that holds items is not a stop itself.
+   * One stop per item for a screen reader, with its name said once. What holds items is not a stop and
+   * has no name: it would take the stop from what is inside it, and each item says which page it is on.
    */
-  const stop = {
-    accessible: Platform.OS === 'android' || children.length === 0,
-    accessibilityLabel: label,
-    testID: `el-${e.id}`,
-    ...(onChoose
-      ? {
-          accessibilityState: { selected: sel },
-          accessibilityActions: [{ name: 'activate' }],
-          onAccessibilityAction: () => onChoose(e.id),
-        }
-      : null),
-  };
+  const holds = children.some((c) => !c.hidden);
+  const stop = holds
+    ? { testID: `el-${e.id}` }
+    : {
+        accessible: true,
+        accessibilityLabel: label,
+        testID: `el-${e.id}`,
+        ...(onChoose
+          ? {
+              accessibilityState: { selected: sel },
+              accessibilityActions: ACTIVATE,
+              onAccessibilityAction: () => onChoose(e.id),
+            }
+          : null),
+      };
   const line = { borderWidth: 2 / (props.scale ?? 1) };
   const fileId = props.files.get(e.id) ?? (typeof p.file_id === 'string' ? p.file_id : null);
   let body: React.ReactNode = null;

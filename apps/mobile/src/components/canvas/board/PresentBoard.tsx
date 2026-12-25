@@ -17,7 +17,7 @@ import { color, radius, space } from '@/theme';
 import { IconButton } from '../../IconButton';
 import { Text } from '../../Text';
 import { TurnModal } from '../../TurnModal';
-import { SceneView } from '../SceneView';
+import { ScenePage } from '../SceneView';
 import { TAP } from './parts';
 import { PRESENT_WORDS as W } from './share-copy';
 
@@ -42,7 +42,7 @@ export function PresentBoard({
   docId: string;
   pages: readonly PresentPage[];
   files: Map<string, string | null>;
-  declared: React.ComponentProps<typeof SceneView>['declared'];
+  declared: React.ComponentProps<typeof ScenePage>['declared'];
 }) {
   return (
     <TurnModal
@@ -210,21 +210,15 @@ function Page({
         transform: side ? [{ rotate: '90deg' }] : [],
       }}
     >
-      <View
-        style={{
-          transform: [{ translateX: v.x }, { translateY: v.y }, { scale: v.scale }],
-          transformOrigin: 'top left',
-        }}
-      >
-        <SceneView
-          docId={docId}
-          sc={page.sc}
-          files={files}
-          selected={[]}
-          visible={visible}
-          declared={declared}
-        />
-      </View>
+      <ScenePage
+        at={v}
+        docId={docId}
+        sc={page.sc}
+        files={files}
+        selected={[]}
+        visible={visible}
+        declared={declared}
+      />
     </View>
   );
 }

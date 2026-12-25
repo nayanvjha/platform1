@@ -207,8 +207,11 @@ describe('fingers', () => {
     // The box says the name; the words drawn inside it are part of the same stop.
     for (const n of [2, 3, 5]) expect(stop(n).props.accessible).toBe(true);
     expect(stop(3).props.accessibilityLabel).toBe('Colour, Ivory, in frame Living room');
-    // On an iPhone a stop hides what is inside it, so what holds items is not one.
-    for (const n of [1, 4]) expect(stop(n).props.accessible).toBe(false);
+    // What holds items is no stop and has no name: it would take the stop from what is inside it.
+    for (const n of [1, 4]) {
+      expect(stop(n).props.accessible).toBeUndefined();
+      expect(stop(n).props.accessibilityLabel).toBeUndefined();
+    }
     const doubleTap = async (n: number) => {
       fireEvent(stop(n), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
       await settled();
