@@ -11,6 +11,7 @@ import {
 import { AppState } from 'react-native';
 import { api, NetworkError, onApiError } from './api';
 import { offlineNow } from './connection';
+import { openKeptFeatures } from './features';
 import { readLaunch, writeLaunch } from './offline-cache';
 
 /** How long a launch waits for the server before it opens on this phone's last answer. */
@@ -79,11 +80,12 @@ export function AppStatusProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     active.current = true;
     void refresh();
+    void openKeptFeatures();
     // QA-06: on a slow connection this answer took over a second before anything opened. The app
     // opens on the last one meanwhile; the answer on its way still closes it for an update or
     // maintenance. An old maintenance notice is never shown before the server is heard.
     const slow = setTimeout(() => {
-      void lastStatus().then((status) => {
+      void Promise.all([lastStatus(), openKeptFeatures()]).then(([status]) => {
         if (!active.current || !status || status.maintenance.enabled) return;
         setState((was) => (was.kind === 'loading' ? { kind: 'ready', status } : was));
       });
