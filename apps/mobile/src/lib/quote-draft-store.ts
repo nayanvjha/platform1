@@ -2,7 +2,7 @@ import type { DraftFeeOption, QuoteDraft, QuoteDraftBody } from '@tatva/contract
 import { File, Paths } from 'expo-file-system';
 import { z } from 'zod';
 import { forgetDraft, noteDraft } from './continue-draft';
-import { cacheFileName } from './offline-cache';
+import { cacheFileName, dropCache, readCache, writeCache } from './offline-cache';
 
 /** What was typed and has not reached Tatva, with the draft it was typed over. */
 export interface KeptQuote {
@@ -55,6 +55,21 @@ export const quoteDraftStore = {
       // Nothing to clear.
     }
   },
+};
+
+/**
+ * "What changed in this version". Tatva takes it only with the send, so until then this phone keeps
+ * it, for this account and this version, and sign-out removes it with the other copies.
+ */
+const REASON_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const reasonKey = (jobId: string, version: number) => `quote-reason:${jobId}:${version}`;
+export const quoteReason = {
+  read: async (jobId: string, version: number): Promise<string> =>
+    (await readCache(reasonKey(jobId, version), z.string(), Date.now(), undefined, REASON_TTL_MS))
+      ?.value ?? '',
+  write: (jobId: string, version: number, text: string): void =>
+    writeCache(reasonKey(jobId, version), text),
+  clear: (jobId: string, version: number): void => dropCache(reasonKey(jobId, version)),
 };
 
 /** Whether Tatva's copy is still the one the kept work was typed over. */

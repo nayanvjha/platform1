@@ -161,6 +161,24 @@ it('opens the kept work without a connection, and never says it is saved', async
   expect(screen.queryByText(B.saved)).toBeNull();
 });
 
+it('keeps what changed in this version when the page is left, until it is sent (fault 120)', async () => {
+  served = draft({ version: 2, needs_reason: true });
+  const field = () => screen.getByLabelText(new RegExp(`^${B.reason}`));
+  const first = wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  fireEvent.changeText(field(), 'Deeper shelves');
+  first.unmount();
+  const second = wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  expect(field().props.value).toBe('Deeper shelves');
+  second.unmount();
+  // The next version asks again: these words belong to the one they were written for.
+  served = draft({ version: 3, needs_reason: true });
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  expect(field().props.value).toBe('');
+});
+
 it('asks which copy to go on with when the quote changed elsewhere', async () => {
   quoteDraftStore.write(JOB, {
     draft: draft(),
