@@ -22,6 +22,8 @@ export interface IdeaImage {
 }
 
 const PRESS_SCALE = 0.98;
+/** One 20 dp line of words topped up to 48, more below than above so the title still opens the idea. */
+const MAKER_SLOP = { top: 10, bottom: 18, left: 0, right: 0 };
 /** The overflow action's spoken name (TC-6a); the menu itself lives with its screen. */
 const COPY_MORE = 'More options';
 
@@ -183,7 +185,7 @@ export function IdeaTile({
               accessibilityRole="link"
               accessibilityLabel={professional}
               onPress={onProfessional}
-              hitSlop={space[8]}
+              hitSlop={MAKER_SLOP}
               testID="idea-tile-maker"
             >
               <Text variant="caption" tone="secondary" numberOfLines={1}>
