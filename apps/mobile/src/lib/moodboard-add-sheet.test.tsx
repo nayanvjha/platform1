@@ -1,6 +1,7 @@
 import type { CanvasElement, CanvasImportList } from '@tatva/contracts';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CanvasScreen } from '@/components/canvas/CanvasScreen';
@@ -200,6 +201,60 @@ it('several picked together are one step', async () => {
   fireEvent.press(screen.getByText('Undo'));
   const gone = (await sentOps()).map((o) => o.id).sort();
   expect(gone).toEqual([id(1), id(2)]);
+});
+
+it('brings what was added into view when it lands off the screen', async () => {
+  add.mockReset().mockResolvedValueOnce({
+    version: 5,
+    merged: false,
+    elements: [picture(1, { x: 5000, y: 5000 })],
+  });
+  await open([picture(50)]);
+  // The person has moved the page, so it no longer fits itself to what is on it.
+  act(() =>
+    fireGestureHandler(getByGestureTestId('canvas-pan'), [
+      { state: State.BEGAN, x: 380, y: 380, translationX: 0, translationY: 0 },
+      { state: State.ACTIVE, x: 370, y: 370, translationX: -10, translationY: -10 },
+      { state: State.END, x: 370, y: 370, translationX: -10, translationY: -10 },
+    ]),
+  );
+  await openAdd();
+  fireEvent.press(await screen.findByLabelText('Idea 1, saved from Meera Iyer'));
+  await screen.findByText(W.added(1));
+  const [x, y, zoom] = (
+    StyleSheet.flatten(screen.getByTestId('canvas-page').props.style as object) as {
+      transform: [{ translateX: number }, { translateY: number }, { scale: number }];
+    }
+  ).transform;
+  // The picture is 100 by 100 at (5000, 5000); the room on the screen is 390 by 390.
+  for (const at of [x.translateX, y.translateY]) {
+    expect(at + 5000 * zoom.scale).toBeGreaterThanOrEqual(0);
+    expect(at + 5100 * zoom.scale).toBeLessThanOrEqual(390);
+  }
+});
+
+it('sends four at a time and keeps the order picked, whichever answers first', async () => {
+  candidates.mockReset().mockResolvedValue(list(...[1, 2, 3, 4, 5].map((n) => cand(n))));
+  const answer: (() => void)[] = [];
+  let n = 0;
+  add.mockReset().mockImplementation(() => {
+    const mine = ++n;
+    return new Promise((ok) =>
+      answer.push(() => ok({ version: 5 + mine, merged: false, elements: [picture(mine)] })),
+    );
+  });
+  await open([picture(50)]);
+  await openAdd();
+  fireEvent(await screen.findByTestId(`canvas-add-${id(701)}`), 'longPress');
+  for (const k of [2, 3, 4, 5]) fireEvent.press(screen.getByTestId(`canvas-add-${id(700 + k)}`));
+  fireEvent.press(screen.getByTestId('canvas-add-many'));
+  await waitFor(() => expect(add).toHaveBeenCalledTimes(4));
+  answer[3]!();
+  await waitFor(() => expect(add).toHaveBeenCalledTimes(5));
+  for (const k of [4, 2, 1, 0]) answer[k]!();
+  expect(await screen.findByText('Added 5')).toBeTruthy();
+  const moved = (mockApi.ops.mock.calls[0]![2] as { id: string }[]).map((o) => o.id);
+  expect(moved).toEqual([1, 2, 3, 4, 5].map((k) => id(k)));
 });
 
 it('says so when some of them could not be added', async () => {

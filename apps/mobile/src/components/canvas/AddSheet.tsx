@@ -44,6 +44,9 @@ interface Shown {
   old?: boolean;
 }
 
+/** How many of the picked things are sent at the same time. */
+const AT_ONCE = 4;
+
 /**
  * MB-03 "Add" (`mvx_moodboard_imports`): saved ideas, products, the member's photos and the
  * project's pictures in one sheet, plus Camera. A tap adds one at the middle of the view; a long press
@@ -155,16 +158,24 @@ export function AddSheet({
       chosen.length === 1
         ? [{ x: Math.round(centre.x - 110), y: Math.round(centre.y - 110) }]
         : clusterPositions(chosen.length, centre);
-    const placed: CanvasOpResult[] = [];
-    for (const [i, c] of chosen.entries()) {
-      const body = importBody(c, spots[i]!);
-      if (!body) continue;
-      try {
-        placed.push(await importsApi.add(docId, body, Crypto.randomUUID()));
-      } catch {
-        // One refused picture (a licence that changed) does not stop the others.
+    // A few at a time: one after another, twelve took over 4 seconds on the test phone (MB-03 AC-2).
+    // Kept in the order picked, whichever answers first.
+    const answers: (CanvasOpResult | undefined)[] = [];
+    let next = 0;
+    const takeNext = async () => {
+      while (next < chosen.length) {
+        const i = next++;
+        const body = importBody(chosen[i]!, spots[i]!);
+        if (!body) continue;
+        try {
+          answers[i] = await importsApi.add(docId, body, Crypto.randomUUID());
+        } catch {
+          // One refused picture (a licence that changed) does not stop the others.
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(AT_ONCE, chosen.length) }, takeNext));
+    const placed = answers.filter((r) => r !== undefined);
     const tidy = await settleIn(docId, placed, sc, centre);
     adding.current = false;
     setBusy(false);
