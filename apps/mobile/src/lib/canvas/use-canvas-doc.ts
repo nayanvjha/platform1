@@ -145,29 +145,17 @@ export function useCanvasDoc(id: string, askToRestore = false, saveOnLeave = fal
     if (meta) writeCache(nameKey(id), meta.title);
   }, [id, meta]);
 
-  // The phone's copy: the scene as elements, the version and what is still unsent. Writing the file
-  // holds up the redraw, so it waits until the change is on screen (MB-04 AC-2). The next change,
-  // or leaving, writes a waiting copy at once, so none is ever skipped.
+  // The phone's copy: the scene as elements, the version and what is still unsent.
   useEffect(() => {
     if (!doc) return;
-    let kept = false;
-    const keep = () => {
-      if (kept) return;
-      kept = true;
-      writeKeptDoc(id, {
-        version: doc.version,
-        elements: [...doc.scene.values()].map((e) => ({
-          ...e,
-          file_id: doc.files.get(e.id) ?? null,
-        })),
-        pending: [...held, ...doc.sending, ...doc.pending],
-      });
-    };
-    const t = setTimeout(keep, 0);
-    return () => {
-      clearTimeout(t);
-      keep();
-    };
+    writeKeptDoc(id, {
+      version: doc.version,
+      elements: [...doc.scene.values()].map((e) => ({
+        ...e,
+        file_id: doc.files.get(e.id) ?? null,
+      })),
+      pending: [...held, ...doc.sending, ...doc.pending],
+    });
   }, [doc, id, held]);
 
   // The save loop.

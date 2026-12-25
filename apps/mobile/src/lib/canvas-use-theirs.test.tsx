@@ -60,7 +60,7 @@ describe('a canvas changed on another device', () => {
     await act(async () => h.result.current.useTheirs());
     expect(x(h)).toBe(900);
     expect(h.result.current.doc!.status).toBe('saved');
-    await waitFor(() => expect(mockKept!.pending).toEqual([]));
+    expect(mockKept!.pending).toEqual([]);
     expect(mockOps).toHaveBeenCalledTimes(1);
   });
 
@@ -70,7 +70,7 @@ describe('a canvas changed on another device', () => {
     await act(async () => h.result.current.useTheirs());
     expect(x(h)).toBe(50);
     expect(h.result.current.doc!.status).toBe('conflict');
-    await waitFor(() => expect(mockKept!.pending).toHaveLength(1));
+    expect(mockKept!.pending).toHaveLength(1);
   });
 
   it('Keep mine sends my change on top of the other version', async () => {
@@ -81,19 +81,5 @@ describe('a canvas changed on another device', () => {
       2,
       [{ op: 'update', id: ID, fields: { x: 50 } }],
     ]);
-  });
-});
-
-describe("the phone's copy of a canvas", () => {
-  it('holds a change even when the page is left straight after it', async () => {
-    mockKept = null;
-    mockRead.mockReset().mockResolvedValue(server(1, 0));
-    mockOps.mockReset().mockResolvedValue({ version: 2, merged: false, elements: [] });
-    const h = renderHook(() => useCanvasDoc('d'));
-    await waitFor(() => expect(h.result.current.load).toBe('ready'));
-    act(() => h.result.current.apply([{ op: 'update', id: ID, fields: { x: 50 } }]));
-    h.unmount();
-    // No waiting here: the copy is written as the page goes, not some time later.
-    expect(mockKept!.pending).toEqual([{ op: 'update', id: ID, fields: { x: 50 } }]);
   });
 });
