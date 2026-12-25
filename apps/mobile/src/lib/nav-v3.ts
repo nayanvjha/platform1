@@ -203,7 +203,8 @@ export function createChoices(
     fromStart('plan', {
       id: 'plan',
       icon: 'plan-view',
-      title: SHELL.choices.plan.title,
+      // "Upload a plan" is its own row when it is on, so this one does not say it too.
+      title: upload ? SHELL.choices.plan.alone : SHELL.choices.plan.title,
       body: SHELL.choices.plan.body,
     }),
   );

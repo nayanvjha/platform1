@@ -6,6 +6,7 @@ import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import { publicImageVersion, servedVariant, type PublicVariant } from '../discovery/image-version';
 import { labelFor } from './library-shared';
+import { roomsFound } from '../ideas/ideas.query';
 
 /**
  * The member side of the content library (TC3.3; D-TC-46 to D-TC-48): the only way any other module
@@ -76,7 +77,7 @@ export class LibraryReader {
     const rooms =
       filters.rooms.length > 0
         ? sql`AND le.room_type IN (${sql.join(
-            filters.rooms.map((r) => sql`${r}::room_type`),
+            roomsFound(filters.rooms).map((r) => sql`${r}::room_type`),
             sql`, `,
           )})`
         : sql``;
@@ -95,7 +96,7 @@ export class LibraryReader {
     const inRooms =
       rooms.length > 0
         ? sql`AND le.room_type IN (${sql.join(
-            rooms.map((r) => sql`${r}::room_type`),
+            roomsFound(rooms).map((r) => sql`${r}::room_type`),
             sql`, `,
           )})`
         : sql``;
@@ -118,7 +119,7 @@ export class LibraryReader {
   ): SQL {
     const category = filters.category ? sql`AND lc.slug = ${filters.category}` : sql``;
     const list = sql.join(
-      filters.rooms.map((r) => sql`${r}`),
+      roomsFound(filters.rooms).map((r) => sql`${r}`),
       sql`, `,
     );
     const rooms =

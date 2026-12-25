@@ -6,6 +6,7 @@ import {
   designNotHidden,
   ideaConditions,
   type IdeaRow,
+  roomsFound,
 } from '../ideas/ideas.query';
 import { facetPredicate, type FacetFilter } from './facets.query';
 
@@ -91,7 +92,7 @@ export interface CandidateOptions {
  */
 function widenedRooms(rooms: readonly RoomType[]): SQL {
   const list = sql.join(
-    rooms.map((r) => sql`${r}`),
+    roomsFound(rooms).map((r) => sql`${r}`),
     sql`, `,
   );
   return sql`AND (i.room_type::text IN (${list})

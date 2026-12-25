@@ -47,6 +47,7 @@ import { CAPTION_RESERVE, LABEL_RESERVE } from '@/components/canvas/masonry-layo
 import { FeedScopeLine } from '@/components/canvas/FeedScopeLine';
 import { PreferencePicker } from '@/components/canvas/PreferencePicker';
 import { useSaveToBoard } from '@/components/canvas/SaveToBoard';
+import { peekIdea } from '@/lib/idea-peek';
 import { track, useScreenViewed } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
@@ -576,6 +577,7 @@ export function IdeasFeed({
               : undefined,
             onPress: () => {
               track('studio_design_opened', { design_id: d.id, from: 'canvas' }, 'C-01');
+              peekIdea(d.id, tileUri(d.idea.image), d.idea.image);
               router.push(`/studio/${d.id}`);
             },
             onSave: flags.boards
@@ -614,6 +616,7 @@ export function IdeasFeed({
                   { idea_id: idea.id, from: fromSearch ? 'search' : 'feed' },
                   'C-01',
                 );
+                peekIdea(idea.id, tileUri(idea.image), idea.image);
                 router.push(`/ideas/${idea.id}`);
               }}
               onSave={

@@ -71,6 +71,15 @@ export interface IdeaRow {
   total: string | number;
 }
 
+/**
+ * The rooms a room filter reads: a master bedroom is a bedroom, so Bedroom finds it too. Asking for
+ * Master bedroom stays exact.
+ */
+export const roomsFound = (rooms: readonly RoomType[]): RoomType[] =>
+  rooms.includes('bedroom') && !rooms.includes('master_bedroom')
+    ? [...rooms, 'master_bedroom']
+    : [...rooms];
+
 const list = (values: readonly string[]): SQL =>
   sql.join(
     values.map((v) => sql`${v}`),
@@ -119,7 +128,7 @@ function confirmedTagSlug(kind: 'material' | 'colour_family', slugs: readonly st
 export function scopeCondition(scope: FeedScopeWithInterests): SQL {
   const groups: SQL[] = [];
   if (scope.room_types.length > 0) {
-    groups.push(sql`i.room_type::text IN (${list(scope.room_types)})`);
+    groups.push(sql`i.room_type::text IN (${list(roomsFound(scope.room_types))})`);
   }
   if (scope.style_ids.length > 0) {
     groups.push(sql`EXISTS (SELECT 1 FROM portfolio_project_styles ps
@@ -173,7 +182,8 @@ export function ideaConditions(
 ): SQL {
   const parts: SQL[] = [sql`TRUE`];
   if (scope) parts.push(scopeCondition(scope));
-  if (filters.rooms.length > 0) parts.push(sql`i.room_type::text IN (${list(filters.rooms)})`);
+  if (filters.rooms.length > 0)
+    parts.push(sql`i.room_type::text IN (${list(roomsFound(filters.rooms))})`);
   if (filters.styles.length > 0) {
     parts.push(sql`EXISTS (SELECT 1 FROM portfolio_project_styles ps
                              JOIN styles st ON st.id = ps.style_id

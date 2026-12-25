@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 import { studioMixedPageQuery } from '../studio/studio.query';
-import { feedQuery, type IdeaFilters } from './ideas.query';
+import { feedQuery, roomsFound, type IdeaFilters } from './ideas.query';
 
 const dialect = new PgDialect();
 const none: IdeaFilters = {
@@ -72,5 +72,15 @@ describe('TC-6a "Not for me" only removes rows (D-TC-93)', () => {
     const guest = dialect.sqlToQuery(studioMixedPageQuery(filters, null, library, null, 20)).sql;
     expect(member).toContain("h.item_kind = 'design' AND h.item_id = l.design_id");
     expect(guest).not.toContain('studio_hidden');
+  });
+});
+
+describe('Bedroom finds master bedrooms', () => {
+  it('widens Bedroom only, and never adds a room twice', () => {
+    expect(roomsFound(['bedroom'])).toEqual(['bedroom', 'master_bedroom']);
+    expect(roomsFound(['master_bedroom'])).toEqual(['master_bedroom']);
+    expect(roomsFound(['bedroom', 'master_bedroom'])).toEqual(['bedroom', 'master_bedroom']);
+    expect(roomsFound(['kitchen'])).toEqual(['kitchen']);
+    expect(roomsFound([])).toEqual([]);
   });
 });

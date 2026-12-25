@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
+import { peekIdea } from '@/lib/idea-peek';
 import { ideasApi } from '@/lib/ideas';
 import { color, radius, size, space } from '@/theme';
 
@@ -115,7 +116,10 @@ function Rail({
             key={idea.id}
             accessibilityRole="button"
             accessibilityLabel={`${idea.image.alt}. ${idea.professional.display_name}`}
-            onPress={() => router.push(`/ideas/${idea.id}`)}
+            onPress={() => {
+              peekIdea(idea.id, idea.image.thumb ?? idea.image.display, idea.image);
+              router.push(`/ideas/${idea.id}`);
+            }}
             style={styles.tile}
           >
             <Image source={{ uri: idea.image.thumb ?? idea.image.display }} style={styles.image} />
