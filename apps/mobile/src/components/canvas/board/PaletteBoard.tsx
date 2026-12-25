@@ -148,7 +148,9 @@ function Body({
   };
 
   // Closing or Android back leaves the preview first, as Cancel does.
-  const cancel = useCallback(() => setPreview(null), []);
+  const cancel = useCallback(() => {
+    setPreview(null);
+  }, []);
   const plan = useRecolour(sc, preview);
   if (preview && plan && canvas.doc)
     return (
