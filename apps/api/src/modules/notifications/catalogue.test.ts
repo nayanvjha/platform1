@@ -1,7 +1,9 @@
 import { AiCapabilityLive } from '@tatva/contracts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import * as core from '@tatva/core';
 import {
+  containsAddress,
   EMAIL_CODES,
   emailCopyProblems,
   emailNoticeCopy,
@@ -245,5 +247,217 @@ describe('UX-07 AC-1: notices about a job never call it a project', () => {
     expect(notices.length).toBeGreaterThanOrEqual(15);
     const words = notices.flatMap((n) => [n.title, n.body]).filter((s) => typeof s === 'string');
     expect(words.filter((s) => /\bprojects?\b/i.test(s))).toEqual([]);
+  });
+});
+
+describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)', () => {
+  const id = '7f1c2b8e-6c1a-4c55-9a4b-0d7a1a2b3c4d';
+  const at = new Date('2026-12-22T06:30:00Z');
+  const who = 'Asha';
+  const job = 'Kitchen';
+  // Every reason staff can give, so a new one is scanned without anybody adding it here.
+  const reasons = Object.keys(core.MODERATION_REASON_TEXT);
+  const reasonWords = Object.values(core.MODERATION_REASON_TEXT);
+  const revocations = [...reasons, ...Object.keys(core.REVOCATION_REASON_TEXT)];
+  const decisions = ['publish', 'hold', 'remove'] as const;
+  const both = [false, true];
+  type Built = { title: string; body: string | null; deepLink?: string | null };
+
+  /** Every builder of catalogue.ts, with each wording it can take. */
+  const NOTICES: Record<string, Built[]> = {
+    deletionRequested: [NTF.deletionRequested(at)],
+    deletionCancelled: [NTF.deletionCancelled()],
+    updateTatva: [NTF.updateTatva()],
+    aiRunReady: AiCapabilityLive.options.map((c) => NTF.aiRunReady(c)),
+    reportOutcome: (['dismiss', 'warn', 'hide', 'suspend'] as const).map((a) =>
+      NTF.reportOutcome(a),
+    ),
+    warning: reasons.map((r) => NTF.warning(r)),
+    contentHidden: (
+      ['message', 'board', 'Tatva AI design', 'question', 'photo answer', 'comment'] as const
+    ).flatMap((kind) => reasons.map((r) => NTF.contentHidden(kind, r, `/messages/${id}`))),
+    suspended: reasons.map((r) => NTF.suspended(r)),
+    reinstated: [NTF.reinstated(at)],
+    signedOutEverywhere: [NTF.signedOutEverywhere(at)],
+    publishingSuspended: reasons.map((r) => NTF.publishingSuspended(r)),
+    publishingRestored: [NTF.publishingRestored()],
+    projectProposed: both.map((jobs) => NTF.projectProposed(who, job, id, jobs)),
+    estimateToReview: both.map((change) => NTF.estimateToReview(who, job, id, change)),
+    estimateAccepted: both.map((change) => NTF.estimateAccepted(who, job, id, change)),
+    estimateDeclined: [NTF.estimateDeclined(who, job, id)],
+    projectCancelled: both.map((jobs) => NTF.projectCancelled(job, id, jobs)),
+    projectNudge: [NTF.projectNudge(who, job, id)],
+    planShared: [NTF.planShared(who, id)],
+    planComment: (['thread', 'reply', 'mention'] as const).map((kind) =>
+      NTF.planComment(who, kind, id, id),
+    ),
+    planReviewRequested: [NTF.planReviewRequested(who, id)],
+    planReviewSubmitted: [NTF.planReviewSubmitted(who, id)],
+    planReviewWithdrawn: [NTF.planReviewWithdrawn(who)],
+    planSiteVisitRequested: [NTF.planSiteVisitRequested(who, id)],
+    planSiteVisitSubmitted: [NTF.planSiteVisitSubmitted(who, id)],
+    planApprovalWaiting: [NTF.planApprovalWaiting(who, `/plans/${id}`)],
+    planApprovalComplete: [NTF.planApprovalComplete(`/plans/${id}`)],
+    projectInvited: [NTF.projectInvited(who)],
+    boardInvited: [NTF.boardInvited(who)],
+    projectInviteAccepted: [NTF.projectInviteAccepted(who, id)],
+    projectMemberRemoved: [NTF.projectMemberRemoved()],
+    canvasComment: (['thread', 'reply', 'mention'] as const).map((kind) =>
+      NTF.canvasComment(who, kind, id, id),
+    ),
+    canvasInvite: (['viewer', 'commenter'] as const).map((role) =>
+      NTF.canvasInvite(who, job, role, id),
+    ),
+    planQuoteStale: [NTF.planQuoteStale(1, 2, id)],
+    sampleToApprove: [NTF.sampleToApprove(job, id)],
+    sampleDecided: both.map((ok) => NTF.sampleDecided(job, id, ok)),
+    milestoneSubmitted: both.map((nudge) => NTF.milestoneSubmitted(who, job, id, id, nudge)),
+    milestoneConfirmed: [NTF.milestoneConfirmed(who, job, id, id)],
+    milestoneDateMoved: [NTF.milestoneDateMoved(who, job, id, id)],
+    issueRaised: (['snag', 'issue'] as const).map((kind) =>
+      NTF.issueRaised(who, kind, 'Hinge loose', id, id),
+    ),
+    issueFixed: both.map((nudge) => NTF.issueFixed(who, 'Hinge loose', id, id, nudge)),
+    issueReopened: [NTF.issueReopened(who, 'Hinge loose', id, id)],
+    portfolioConsentRequested: [NTF.portfolioConsentRequested(who, id)],
+    handoverRequested: [NTF.handoverRequested(who, job, id)],
+    projectClosed: [NTF.projectClosed(who, job, id)],
+    reviewReceived: [NTF.reviewReceived(job, id)],
+    reviewDecided: decisions.map((d) => NTF.reviewDecided(d, job, id)),
+    reviewDisputeDecided: decisions.map((d) => NTF.reviewDisputeDecided(d, job, id)),
+  };
+
+  /** The builders `@tatva/core` shares with the worker, the push wording of NTF-16 included. */
+  const SHARED: Record<string, Built[]> = {
+    ntf08SlaPassed: [core.ntf08SlaPassed(id, 30)],
+    ntf10Verified: [core.ntf10Verified()],
+    ntf11NeedsMore: [1, 3].map((n) => core.ntf11NeedsMore(n)),
+    ntf12Rejected: [...Object.values(core.VERIFICATION_REASON_TEXT), ...reasonWords].map((t) =>
+      core.ntf12Rejected(t),
+    ),
+    ntf13Revoked: revocations.map((r) => core.ntf13Revoked(r)),
+    ntf14PortfolioImageHeld: [core.ntf14PortfolioImageHeld(job, id)],
+    ntf15PortfolioProjectHidden: reasons.map((r) =>
+      core.ntf15PortfolioProjectHidden(job, id, core.reasonText(r)),
+    ),
+    ntf15PortfolioProjectAutoHidden: [core.ntf15PortfolioProjectAutoHidden(job, id)],
+    ntf16NewEnquiry: [core.ntf16NewEnquiry(who, id)],
+    ntf16Push: [
+      core.ntf16Push(who, 'Interior design', 'Gurugram'),
+      core.ntf16Push(who, null, null),
+    ],
+    ntf17NewMessage: [core.ntf17NewMessage(who, id)],
+    ntf18EnquiryDeclined: (Object.keys(core.DECLINE_REASON_LABEL) as core.DeclineReasonCode[]).map(
+      (r) => core.ntf18EnquiryDeclined(who, r, id),
+    ),
+    ntf25PhotoQuestion: [core.ntf25PhotoQuestion(job, 48)],
+    ntf29QuestionUpdate: (['answered', 'declined', 'expired'] as const).map((o) =>
+      core.ntf29QuestionUpdate(o, job),
+    ),
+    ntf44FollowedHome: [0, 2].map((more) => core.ntf44FollowedHome(who, job, more)),
+    ntf66AppealDecided: (['hidden', 'restored', 'restoring', 'restored_not_public'] as const).map(
+      (state) => core.ntf66AppealDecided('photo', state, '/notifications'),
+    ),
+    ntf71IdeasExcluded: [core.ntf71IdeasExcluded(id)],
+    ntf71IdeasIncluded: [core.ntf71IdeasIncluded(id)],
+    ntf72TagRemoved: [core.ntf72TagRemoved('Modular', id)],
+    ntf73ContentRemoved: [core.ntf73ContentRemoved(id)],
+    ntf26EstimateViewed: [core.ntf26EstimateViewed(who, job, id)],
+    ntf27MilestoneDue: [core.ntf27MilestoneDue('Cabinets fitted', job, id, id)],
+    ntf28LeadWaiting: [core.ntf28LeadWaiting(id)],
+    ntf33PortfolioPhotoHidden: [core.ntf33PortfolioPhotoHidden(id)],
+    ntf33MessageUnderReview: [core.ntf33MessageUnderReview(id)],
+    ntf33PhotoUnderReview: [core.ntf33PhotoUnderReview(job, id)],
+    ntf33PhotoQuestionUnderReview: (['question', 'answer'] as const).map((half) =>
+      core.ntf33PhotoQuestionUnderReview(half),
+    ),
+    ntf33BoardCommentUnderReview: [core.ntf33BoardCommentUnderReview()],
+    ntf40HandoverPackReady: [core.ntf40HandoverPackReady(job, id)],
+    ntf49ChangeApproved: Object.keys(core.PROPOSED_FIELD_LABEL).map((f) =>
+      core.ntf49ChangeApproved(f),
+    ),
+    ntf50ChangeNotApproved: [...Object.values(core.VERIFICATION_REASON_TEXT), ...reasonWords].map(
+      (t) => core.ntf50ChangeNotApproved('gstin', t),
+    ),
+    ntf51Reinstated: [core.ntf51Reinstated()],
+    ntf64ClaimDecided: (['verified', 'rejected'] as const).map((d) => core.ntf64ClaimDecided(d)),
+    ntf69PictureApproved: (['profile_photo', 'logo'] as const).map((p) =>
+      core.ntf69PictureApproved(p),
+    ),
+    ntf69PictureRefused: both.map((earlier) => core.ntf69PictureRefused('logo', earlier)),
+    ntf69ProjectPhotosApproved: both.map((live) => core.ntf69ProjectPhotosApproved(job, id, live)),
+  };
+
+  /** What a phone shows: every code that pushes, with job words on and off. */
+  const inputs = (code: string, jobWords: boolean): core.PushInput[] => {
+    if (code === 'NTF-15') return [{ code, projectTitle: job, jobWords }];
+    if (code === 'NTF-16')
+      return [
+        { code, homeownerFirstName: who, category: 'Interior design', locality: 'Gurugram' },
+        { code, homeownerFirstName: who, category: null, locality: null },
+      ].map((i) => ({ ...i, jobWords }));
+    if (code === 'NTF-17')
+      return [1, 3].map((unread) => ({ code, senderLabel: who, unread, jobWords }));
+    if (code === 'NTF-18')
+      return (Object.keys(core.DECLINE_REASON_LABEL) as core.DeclineReasonCode[]).map((reason) => ({
+        code,
+        professionalLabel: who,
+        reason,
+        jobWords,
+      }));
+    return [{ code, jobWords }];
+  };
+  const PUSHES: Record<string, Built[]> = {
+    ...Object.fromEntries(
+      Object.keys(core.PUSH_CODES).map((code) => [
+        `push ${code}`,
+        both.flatMap((jobs) =>
+          inputs(code, jobs).map((i) => core.pushCopy(i) ?? { title: '', body: null }),
+        ),
+      ]),
+    ),
+    heldPushSummary: [2, 25].map((n) => core.heldPushSummary(n)),
+  };
+
+  const SCANS = {
+    phone: /(?<!\d)(?:\+?91[ -]?)?[6-9]\d{4}[ -]?\d{5}(?!\d)/,
+    email: /[^\s@]+@[^\s@]+\.[a-z]{2,}/i,
+    address:
+      /(?<!\d)[1-9]\d{2} ?\d{3}(?!\d)|\b(?:flat|house|plot|road|street|marg|lane|nagar|colony|sector)\b/i,
+    rupees: /\u20b9|\bRs\b\.?|\bINR\b|\brupees?\b|\bpaise\b|\blakh\b/i,
+  };
+  const hits = (text: string) =>
+    Object.entries(SCANS).flatMap(([kind, re]) => (re.test(text) ? [kind] : []));
+
+  it('covers every builder there is, so a new one fails here (INT-08 AC-5)', () => {
+    expect(Object.keys(NOTICES).sort()).toEqual(Object.keys(NTF).sort());
+    const shared = Object.entries(core)
+      .filter(([k, v]) => /^ntf\d/.test(k) && !k.endsWith('DedupeKey') && typeof v === 'function')
+      .map(([k]) => k);
+    expect(Object.keys(SHARED).sort()).toEqual(shared.sort());
+    // The loops over reasons and push codes are not empty, and every code has words to scan.
+    expect(reasons.length).toBeGreaterThan(5);
+    expect(Object.keys(core.PUSH_CODES).length).toBeGreaterThan(20);
+    for (const [name, built] of Object.entries(PUSHES))
+      for (const n of built) expect(n.title, name).not.toBe('');
+  });
+
+  it('holds no phone, email, address or rupee amount in any of them (INT-08 AC-5)', () => {
+    // The scan itself sees each kind.
+    expect(hits('Call 98765 43210')).toEqual(['phone']);
+    expect(hits('asha@example.com')).toEqual(['email']);
+    expect(hits('MG Road')).toEqual(['address']);
+    expect(hits('Rs 450')).toEqual(['rupees']);
+    expect(hits('\u20b9450')).toEqual(['rupees']);
+    for (const [name, built] of Object.entries({ ...NOTICES, ...SHARED, ...PUSHES })) {
+      expect(built.length, name).toBeGreaterThan(0);
+      for (const n of built) {
+        // Ids in a link are digits that nobody typed.
+        const link = (n.deepLink ?? '').replaceAll(id, '');
+        const text = `${n.title}\n${n.body ?? ''}\n${link}`;
+        expect(hits(text), `${name}: ${text}`).toEqual([]);
+        expect(containsAddress(text), name).toBe(false);
+      }
+    }
   });
 });

@@ -156,6 +156,23 @@ describe('rights notices from the public (PT-10 part 2)', () => {
     for (let i = 0; i < 5; i += 1) await send(notice(randomUUID())).expect(202);
     await send(notice(randomUUID())).expect(429);
   });
+
+  // No email is sent yet (D-RM-10): the queued row is the acknowledgement.
+  it('each of 5 notices has a queued acknowledgement within 60 s (PT-10 AC-4)', async () => {
+    await overrides({ mvx_rights_notice: true });
+    for (let i = 1; i <= 5; i += 1) {
+      const [asked] = await h.db.sql<{ at: string }[]>`SELECT clock_timestamp()::text AS at`;
+      await send(notice(randomUUID(), { name: `Ack Sender ${i}` })).expect(202);
+      const rows = await h.db.sql<{ ack_state: string; seconds: number }[]>`
+        SELECT ack_state,
+               extract(epoch FROM created_at - ${asked!.at}::timestamptz)::float8 AS seconds
+          FROM rights_notices_public WHERE claimant_name = ${`Ack Sender ${i}`}`;
+      expect(rows, `notice ${i}`).toHaveLength(1);
+      expect(rows[0]!.ack_state, `notice ${i}`).toBe('queued');
+      expect(rows[0]!.seconds, `notice ${i}`).toBeGreaterThanOrEqual(0);
+      expect(rows[0]!.seconds, `notice ${i}`).toBeLessThan(60);
+    }
+  });
 });
 
 describe('counter-notice (PT-10 part 2)', () => {

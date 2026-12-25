@@ -120,7 +120,7 @@ export function RelatedRail({
         {state === 'loaded' ? (
           <>
             <Text variant="small" tone="secondary" testID="idea-related-rule">
-              {relaxed && room ? IDEAS.relatedRelaxed(room) : IDEAS.relatedRule}
+              {relaxed ? IDEAS.relatedRelaxed(room) : IDEAS.relatedRule}
             </Text>
             <Pressable
               accessibilityRole="button"

@@ -309,8 +309,8 @@ export const RelatedIdeas = z
     seed_id: id,
     tiers_used: z.array(z.number().int().min(0).max(3)),
     /**
-     * PT-03 (FR-5, with `source`): fewer than 4 ideas shared the seed's room, so the rail also holds
-     * ideas related by style, trade or area, and says so.
+     * PT-03 (FR-5, with `source`): fewer than 4 ideas shared the seed's room, so the rail looked
+     * wider, at ideas related by style, trade or area, and says so. False when it holds nothing.
      */
     relaxed: z.boolean().optional(),
   })

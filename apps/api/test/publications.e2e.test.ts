@@ -194,3 +194,313 @@ describe('publishing with rights (PT-08)', () => {
     expect(theirs.data).toEqual([]);
   });
 });
+
+describe('withdrawal, contact details and ineligible items (PT-08)', () => {
+  let poster: Member;
+  beforeAll(async () => {
+    poster = await k.homeowner('Ira Menon', 'homeowner');
+  });
+  beforeEach(async () => {
+    await h.valkey.flushdb();
+  });
+
+  const WORDS = {
+    phone: 'Call 98765 43210',
+    email: 'a.rao@example.com',
+    link: 'www.example.com',
+    address: 'Flat 12, MG Road',
+  };
+  const mine = async (name = 'Hall ideas') => {
+    const id = await board(name, poster);
+    const items: string[] = [];
+    for (const text of ['Cane chairs', 'Lime wash', 'Low shelf'])
+      items.push(await note(id, text, poster));
+    return { id, items };
+  };
+  const send = (boardId: string, items: string[], over: Record<string, unknown> = {}) =>
+    as('post', '/publications', poster)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        kind: 'board',
+        board_id: boardId,
+        item_ids: items,
+        statement_version: STATEMENT,
+        statement_accepted: true,
+        display_name: 'Ira M.',
+        ...over,
+      });
+  const swatch = async (boardId: string, name: string) => {
+    const res = await as('post', `/boards/${boardId}/items`, poster)
+      .set('Idempotency-Key', randomUUID())
+      .send({ kind: 'colour_swatch', swatch: { hex: '#c9a87a', name } })
+      .expect(201);
+    return (res.body as { item: { id: string } }).item.id;
+  };
+  const stored = async () => {
+    const [row] = await h.db.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM publications`;
+    return row!.n;
+  };
+  const publicPage = (id: string) => request(k.server()).get(`${API}/publications/${id}/public`);
+
+  it.each([1, 2, 3, 4, 5])(
+    'a withdrawn page is 404 within 60 s, run %i of 5 (PT-08 AC-3)',
+    async () => {
+      const b = await mine();
+      const pub = Publication.parse((await send(b.id, b.items).expect(201)).body);
+      await publicPage(pub.id).expect(200);
+      const asked = Date.now();
+      await as('post', `/publications/${pub.id}/withdraw`, poster).expect(200);
+      await publicPage(pub.id).expect(404);
+      expect(Date.now() - asked).toBeLessThan(60_000);
+    },
+  );
+
+  // Phones and links are refused when typed today; SQL stands for text stored before that screen.
+  // Labels have no route that adds them to a board's items.
+  it.each(Object.entries(WORDS))(
+    'contact text (%s) is refused in a ticked note, label, swatch name or board name (PT-08 AC-5)',
+    async (_kind, words) => {
+      const b = await mine();
+      const inNote = await note(b.id, 'Plain', poster);
+      await h.db.sql`UPDATE board_items SET note_text = ${words} WHERE id = ${inNote}`;
+      const [label] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO board_items (board_id, kind, label_text, sort_order, added_by_user_id)
+        VALUES (${b.id}, 'label', ${words}, 50, ${poster.userId}) RETURNING id`;
+      const inSwatch = await swatch(b.id, words);
+      const before = await stored();
+      for (const [where, id] of [
+        ['note', inNote],
+        ['label', label!.id],
+        ['swatch name', inSwatch],
+      ] as const) {
+        const res = await send(b.id, [...b.items, id]);
+        expect(res.status, where).toBe(422);
+        expect(res.body.error.details.items, where).toEqual([
+          { item_id: id, reason: 'contact_detail' },
+        ]);
+      }
+      const named = await mine();
+      await h.db.sql`UPDATE boards SET name = ${words} WHERE id = ${named.id}`;
+      const res = await send(named.id, named.items).expect(400);
+      expect(res.body.error.code).toBe('VALIDATION_FAILED');
+      expect(res.body.error.details.fields).toEqual([{ path: 'title', rule: 'contact_detail' }]);
+      expect(await stored()).toBe(before);
+    },
+  );
+
+  const ADDRESSES = [
+    '12 MG Road, Indore',
+    'Her home is 45 Station Street',
+    'Flat 12, Green Heights',
+    'B-204 Green Heights, Whitefield',
+    'A-14 Vasant Vihar, New Delhi',
+    '#45, 3rd Cross, Indiranagar, Bengaluru',
+    '2nd floor, 14/3 Residency Road, Bengaluru',
+    'Lives at 21, 4th Cross, Indiranagar 560038',
+  ];
+
+  it('an address is refused in a ticked note, the board name and the display name (PT-08 AC-5)', async () => {
+    const b = await mine();
+    const before = await stored();
+    for (const words of ADDRESSES) {
+      await h.valkey.flushdb();
+      const id = await note(b.id, 'Plain', poster);
+      await h.db.sql`UPDATE board_items SET note_text = ${words} WHERE id = ${id}`;
+      const res = await send(b.id, [...b.items, id]);
+      expect(res.status, words).toBe(422);
+      expect(res.body.error.details.items, words).toEqual([
+        { item_id: id, reason: 'contact_detail' },
+      ]);
+    }
+    const named = await mine();
+    await h.db
+      .sql`UPDATE boards SET name = 'B-204 Green Heights, Whitefield' WHERE id = ${named.id}`;
+    for (const [path, attempt] of [
+      ['title', () => send(named.id, named.items)],
+      ['display_name', () => send(b.id, b.items, { display_name: '12 MG Road, Indore' })],
+    ] as const) {
+      const res = await attempt();
+      expect(res.status, path).toBe(400);
+      expect(res.body.error.details.fields, path).toEqual([{ path, rule: 'contact_detail' }]);
+    }
+    expect(await stored()).toBe(before);
+    // The same board and ticks, under a plain name, do publish: the address was the only fault.
+    await send(b.id, b.items).expect(201);
+  });
+
+  it('the public page of a normal publication holds no contact detail (PT-08 AC-5)', async () => {
+    const b = await mine('Dining corner');
+    const ticked = [...b.items, await swatch(b.id, 'Teak brown')];
+    // On the board but not ticked: it must not travel.
+    await note(b.id, `Carpenter: ${WORDS.email}, ${WORDS.address}`, poster);
+    const pub = Publication.parse((await send(b.id, ticked).expect(201)).body);
+    const res = await publicPage(pub.id).expect(200);
+    expect(res.text).not.toContain('Carpenter');
+    const page = PublicPublication.parse(res.body);
+    expect(page.items).toHaveLength(4);
+    const words = [
+      page.title,
+      page.display_name,
+      ...page.items.map((i) => (i.kind === 'swatch' ? i.name : i.text)),
+    ].join('\n');
+    // Own patterns, so the screen under test does not mark its own work.
+    for (const found of [/\d[\d -]{8,}\d/, /@/, /https?:|www\./i, /\b(flat|house|road|street)\b/i])
+      expect(words).not.toMatch(found);
+  });
+
+  it('12 ineligible items are each refused and store nothing (PT-08 AC-9)', async () => {
+    await overrides({ ...ON, mvx_board_collab: true });
+    const pro = await k.verifiedPro('Meera Shah');
+    const images = (await k.kit.published(pro.token, 2, 'Calm study')).images.map((i) => i.id);
+    const ok = await mine();
+    const add = async (body: object) => {
+      const res = await as('post', `/boards/${ok.id}/items`, poster)
+        .set('Idempotency-Key', randomUUID())
+        .send(body)
+        .expect(201);
+      return (res.body as { item: { id: string } }).item.id;
+    };
+    const idea = await add({ kind: 'idea', portfolio_image_id: images[0] });
+    // Saved while it was fine, and held by staff afterwards.
+    const held = await add({ kind: 'idea', portfolio_image_id: images[1] });
+    await h.db.sql`UPDATE files SET moderation_status = 'flagged'
+                    WHERE id = (SELECT file_id FROM portfolio_images WHERE id = ${images[1]!})`;
+
+    const theirs = await board('Theirs', other);
+    const theirNote = await note(theirs, 'Their note', other);
+    const elsewhere = await mine('My other board');
+    const removed = await note(ok.id, 'Taken off', poster);
+    await request(k.server())
+      .delete(`${API}/boards/${ok.id}/items/${removed}`)
+      .set(bearer(poster.token))
+      .expect(204);
+    const withEmail = await note(ok.id, 'Plain', poster);
+    await h.db.sql`UPDATE board_items SET note_text = ${WORDS.email} WHERE id = ${withEmail}`;
+
+    // Another person joins the board as an editor and writes on it.
+    const [u] = await h.db.sql<{ phone: string }[]>`
+      SELECT phone FROM users WHERE id = ${other.userId}`;
+    await as('post', `/boards/${ok.id}/members`, poster)
+      .send({ phone: u!.phone, role: 'editor' })
+      .expect(200);
+    await as('post', `/boards/invitations/${ok.id}/accept`, other).expect(200);
+    const collab = await as('post', `/boards/${ok.id}/member-items`, other)
+      .set('Idempotency-Key', randomUUID())
+      .send({ kind: 'note', note_text: 'A friend wrote this' })
+      .expect(201);
+    const collabNote = (collab.body as { item: { id: string } }).item.id;
+
+    // The other kinds are written as rows, as the tables allow them.
+    const row = async (kind: string, column: string, value: string) =>
+      (
+        await h.db.sql<{ id: string }[]>`
+          INSERT INTO board_items (board_id, kind, ${h.db.sql(column)}, sort_order, added_by_user_id)
+          VALUES (${ok.id}, ${kind}::board_item_kind, ${value}, 90, ${poster.userId})
+          RETURNING id`
+      )[0]!.id;
+    const [photo] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, visibility, storage_key, mime, size_bytes,
+                         scan_status, moderation_status, exif_stripped, upload_completed_at)
+      VALUES (${poster.userId}, 'board_photo', 'private', ${`files/${randomUUID()}/x.jpg`},
+              'image/jpeg', 10, 'clean', 'pending', true, now())
+      RETURNING id`;
+    const boardPhoto = await row('own_photo', 'file_id', photo!.id);
+
+    const [maker] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO catalogue_makers (slug, name, status)
+      VALUES ('test-pub-maker', 'TEST Maker', 'active') RETURNING id`;
+    const [supplier] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO catalogue_suppliers (slug, name, city, status, verified_at)
+      VALUES ('test-pub-supplier', 'TEST Supplier', 'gurugram', 'active', now()) RETURNING id`;
+    const [source] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO catalogue_sources (kind, name, supplier_id)
+      VALUES ('supplier_sheet', 'TEST sheet', ${supplier!.id}) RETURNING id`;
+    const [prod] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO catalogue_products (maker_id, slug, name, category, styles, materials, colours,
+                                      review_state, status, source_id, supplier_id)
+      VALUES (${maker!.id}, 'test-pub-bed', 'TEST bed', 'bed', ${['japandi']}, ${['solid_wood']},
+              ${['walnut']}, 'approved', 'active', ${source!.id}, ${supplier!.id}) RETURNING id`;
+    const product = await row('product', 'product_id', prod!.id);
+
+    const [category] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM studio_categories ORDER BY slug LIMIT 1`;
+    const [design] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO studio_designs (source_kind, portfolio_image_id, category_id, title, summary,
+                                  is_seed, status, published_at)
+      VALUES ('idea', ${images[0]!}, ${category!.id}, 'TEST design', 'Teak.', false, 'published',
+              now()) RETURNING id`;
+    const libraryDesign = await row('library_design', 'studio_design_id', design!.id);
+
+    const [run] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version,
+                           data_left_india, started_at, finished_at)
+      VALUES (${poster.userId}, 'room_redesign', 'done', 'c4', ${'a'.repeat(64)}, 'v1', false,
+              now(), now()) RETURNING id`;
+    const [out] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO ai_run_outputs (run_id, variant_index) VALUES (${run!.id}, 0) RETURNING id`;
+    const concept = await row('ai_design', 'ai_run_output_id', out!.id);
+
+    const cases: [string, string, string][] = [
+      ['a saved idea', idea, 'kind_not_supported'],
+      ['a saved idea whose picture is held', held, 'kind_not_supported'],
+      ['a board photo', boardPhoto, 'kind_not_supported'],
+      ['a product', product, 'kind_not_supported'],
+      ['a library design', libraryDesign, 'kind_not_supported'],
+      ['a Tatva AI concept', concept, 'kind_not_supported'],
+      ["a collaborator's note", collabNote, 'not_yours'],
+      ['a forged item id', randomUUID(), 'not_on_board'],
+      ["another member's item", theirNote, 'not_on_board'],
+      ['an item of my other board', elsewhere.items[0]!, 'not_on_board'],
+      ['a removed item', removed, 'not_on_board'],
+      ['a note with an email', withEmail, 'contact_detail'],
+    ];
+    expect(cases).toHaveLength(12);
+    const before = await stored();
+    for (const [name, id, reason] of cases) {
+      const res = await send(ok.id, [...ok.items, id]);
+      expect(res.status, name).toBe(422);
+      expect(res.body.error.details.items, name).toEqual([{ item_id: id, reason }]);
+      expect(await stored(), name).toBe(before);
+    }
+    // Without the refused item, the same ticks publish.
+    await send(ok.id, ok.items).expect(201);
+  });
+
+  it('6 refused publish requests store nothing (PT-08 AC-9)', async () => {
+    const ok = await mine();
+    const theirs = await board('Theirs', other);
+    const theirNote = await note(theirs, 'Their note', other);
+    const gone = await mine('Deleted board');
+    await request(k.server())
+      .delete(`${API}/boards/${gone.id}`)
+      .set(bearer(poster.token))
+      .expect(204);
+    const named = await mine(WORDS.address);
+    const cases: [string, () => ReturnType<typeof send>, number, string][] = [
+      ["another member's board", () => send(theirs, [theirNote]), 404, 'BOARD_NOT_FOUND'],
+      ['a deleted board', () => send(gone.id, gone.items), 404, 'BOARD_NOT_FOUND'],
+      ['two items', () => send(ok.id, ok.items.slice(0, 2)), 422, 'too_few_items'],
+      [
+        'statement not accepted',
+        () => send(ok.id, ok.items, { statement_accepted: false }),
+        400,
+        'statement_accepted',
+      ],
+      [
+        'an old statement',
+        () => send(ok.id, ok.items, { statement_version: 'old-1' }),
+        400,
+        'statement_version',
+      ],
+      ['an address as the board name', () => send(named.id, named.items), 400, 'contact_detail'],
+    ];
+    expect(cases).toHaveLength(6);
+    const before = await stored();
+    for (const [name, attempt, status, says] of cases) {
+      const res = await attempt();
+      expect(res.status, name).toBe(status);
+      expect(JSON.stringify(res.body), name).toContain(says);
+      expect(await stored(), name).toBe(before);
+    }
+  });
+});

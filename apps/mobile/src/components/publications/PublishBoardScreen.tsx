@@ -54,6 +54,8 @@ function problemText(p: PublishProblem): string {
       return C.already;
     case 'name':
       return C.name_problem;
+    case 'title':
+      return C.title_problem;
     case 'statement':
       return C.statement_changed;
     case 'gone':

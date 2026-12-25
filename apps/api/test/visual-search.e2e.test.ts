@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { VisualSearchResult } from '@tatva/contracts';
+import type { Storage } from '@tatva/storage';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FakeImageEmbedder, FakeVisualIndex } from '../src/modules/visual-search/fake-adapters';
+import { STORAGE } from '../src/infra/infra.module';
 import { VisualSearchEngine } from '../src/modules/visual-search/visual-search.service';
 import { conversationKit, errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
@@ -143,6 +145,27 @@ describe('Find this look (PT-07)', () => {
     expect(res.model_version).toBe(embedder.modelVersion);
     expect(embedder.calls).toBe(1);
     expect(await counts()).toEqual(before);
+  });
+
+  it('a search without Save leaves every storage key as it was (PT-07 AC-4)', async () => {
+    const storage = h.app.get<Storage>(STORAGE);
+    const stored = async () => {
+      const later = new Date(Date.now() + 3_600_000);
+      const [own, media] = await Promise.all(
+        (['private', 'media'] as const).map((bucket) =>
+          storage.listOlder('', later, Number.MAX_SAFE_INTEGER, bucket),
+        ),
+      );
+      return { private: own!.sort(), media: media!.sort() };
+    };
+    const before = await stored();
+    // The published photos are there, so an empty listing cannot pass for "nothing added".
+    expect(before.private.length).toBeGreaterThan(0);
+    await search(member).expect(503);
+    engine.embedder = new FakeImageEmbedder();
+    engine.index = new FakeVisualIndex(eligible);
+    await search(member).expect(200);
+    expect(await stored()).toEqual(before);
   });
 
   it.each([1, 2, 3, 4, 5])('stops the 7th search in a minute (FR-7, run %i of 5)', async () => {

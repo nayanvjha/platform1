@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { ConsultationCreated, ConsultationRequest, MessageList } from '@tatva/contracts';
+import { applyPlanCommand, createBlankPlan, DEFAULT_BRIEF } from '@tatva/design';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CONV, conversationKit, errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
+import { phonesIn } from './phones-in';
 import { setWebSignin, WEB_ORIGIN, webGet, webSignIn, webWrite } from './web-member';
 
 /**
@@ -163,6 +165,29 @@ describe('consultation request', () => {
     const [n] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM consultation_requests WHERE conversation_id = ${first.conversation.id}`;
     expect(n!.n).toBe(1);
+  });
+
+  it('makes one request from two sends at the same moment, in 5 of 5 tries (HZ-09 AC-4)', async () => {
+    for (let i = 0; i < 5; i++) {
+      const own = await k.homeowner('Double Tap', 'homeowner');
+      const key = randomUUID();
+      // Built once: a second tap carries the same message id as the first.
+      const b = body(pro.proId);
+      const both = await Promise.all([send(own.token, b, key), send(own.token, b, key)]);
+      // Both taps are answered with the one request, not one with an error.
+      expect(
+        both.map((r) => r.status),
+        `try ${i}`,
+      ).toEqual([201, 201]);
+      const ids = both.map((r) => ConsultationCreated.parse(r.body).consultation.id);
+      expect(ids[0], `try ${i}`).toBe(ids[1]);
+      const [n] = await h.db.sql<{ requests: number; messages: number }[]>`
+        SELECT (SELECT count(*)::int FROM consultation_requests
+                 WHERE requested_by_user_id = ${own.userId}) AS requests,
+               (SELECT count(*)::int FROM messages
+                 WHERE sender_user_id = ${own.userId}) AS messages`;
+      expect(n, `try ${i}`).toEqual({ requests: 1, messages: 1 });
+    }
   });
 
   it('refuses a past window, a bad band, and a project that is not the member own', async () => {
@@ -414,6 +439,69 @@ describe('answering a consultation request', () => {
   });
 });
 
+describe('what the professional can read after a request', () => {
+  it('gives no phone number of the homeowner in any read (HZ-09 AC-9)', async () => {
+    for (const flag of ['project_spine', 'enquiry_project_share', 'mvx_pro_pipeline'])
+      await setFlag(`features.${flag}`, true);
+    await setFlag('features.mvx_look_search', true);
+    const own = await k.homeowner('Quiet Client', 'homeowner');
+    const project = (
+      await request(k.server())
+        .post('/api/v1/home-projects')
+        .set(bearer(own.token))
+        .send({ name: 'Quiet flat' })
+        .expect(201)
+    ).body as { id: string };
+    await h.db.sql`UPDATE home_projects SET brief = ${JSON.stringify(DEFAULT_BRIEF)}::jsonb
+                    WHERE id = ${project.id}`;
+    const image = (await k.kit.published(pro.token, 1, 'Calm kitchen')).images[0]!.id;
+    const c = ConsultationCreated.parse(
+      (
+        await send(
+          own.token,
+          body(pro.proId, {
+            home_project_id: project.id,
+            project_share: { project_id: project.id, brief: true, board_ids: [], plan_ids: [] },
+            look: { source: 'idea', portfolio_image_id: image },
+          }),
+        ).expect(201)
+      ).body,
+    );
+    const id = c.conversation.id;
+    const [share] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM enquiry_project_shares WHERE conversation_id = ${id}`;
+    const [u] = await h.db.sql<{ phone: string }[]>`
+      SELECT phone FROM users WHERE id = ${own.userId}`;
+    // Each mark is in the answer only when it is about this request, so an empty one cannot pass.
+    const reads: [string, string][] = [
+      [CONV, id],
+      [`${CONV}/${id}`, id],
+      [`${CONV}/${id}/consultation`, c.consultation.id],
+      [`${CONV}/${id}/messages`, c.message.id],
+      [`${CONV}/${id}/project-shares/${share!.id}`, 'Quiet flat'],
+      [`${CONV}/${id}/look`, '"source":"idea"'],
+      ['/api/v1/professionals/me/pipeline', id],
+      ['/api/v1/notifications', id],
+    ];
+    const scanAllReads = async (when: string) => {
+      for (const [path, mark] of reads) {
+        const res = await request(k.server()).get(path).set(bearer(pro.token)).expect(200);
+        expect(JSON.stringify(res.body), `${when} ${path}`).toContain(mark);
+        expect(phonesIn(res.body, [u!.phone]), `${when} ${path}`).toEqual([]);
+      }
+    };
+    await scanAllReads('before the answer');
+    const accepted = await request(k.server())
+      .post(`${CONV}/${id}/consultation/respond`)
+      .set(bearer(pro.token))
+      .send({ action: 'accept', request_id: c.consultation.id, window_index: 0 })
+      .expect(200);
+    expect(ConsultationRequest.parse(accepted.body).status).toBe('accepted');
+    expect(phonesIn(accepted.body, [u!.phone]), 'the answer to the accept').toEqual([]);
+    await scanAllReads('after the accept');
+  });
+});
+
 /** FR-2 and FR-3: what the member ticked for their project, and nothing else. */
 describe('the project behind the request', () => {
   const setting = (key: string, value: object) =>
@@ -603,6 +691,116 @@ describe('the project behind the request', () => {
     expect((await open(pro.token)).status).toBe(200);
     expect((await open(pro2.token)).status).toBe(404);
     expect(b.made).not.toBe(a.made);
+  });
+
+  it('shares only the ticked boards, plans, brief and concept of a request (HZ-09 AC-5)', async () => {
+    await setFlag('features.boards', true);
+    const m = await member('Kiran Bedi');
+    await h.db.sql`UPDATE home_projects SET brief = ${JSON.stringify(DEFAULT_BRIEF)}::jsonb
+                    WHERE id = ${m.project}`;
+    const post = (path: string, b: object) =>
+      request(k.server())
+        .post(`/api/v1${path}`)
+        .set(bearer(m.token))
+        .set('Idempotency-Key', randomUUID())
+        .send(b)
+        .expect(201);
+    const board = async (name: string) => {
+      const id = ((await post('/boards', { name })).body as { id: string }).id;
+      await post(`/home-projects/${m.project}/assets`, { kind: 'board', board_id: id });
+      return id;
+    };
+    const plan = async (name: string) => {
+      const scene = applyPlanCommand(createBlankPlan(name), {
+        type: 'add_rect_room',
+        x_mm: 0,
+        y_mm: 0,
+        w_mm: 3_000,
+        h_mm: 3_000,
+        name: 'Room 1',
+        room_type: 'bedroom',
+      });
+      return ((await post('/plans', { scene, project_id: m.project })).body as { id: string }).id;
+    };
+    const [boardA, boardB] = [await board('Ticked board'), await board('Kept board')];
+    const [planA, planB] = [await plan('Ticked plan'), await plan('Kept plan')];
+    const ticked = await concept(m.userId, m.project, 'Ticked study');
+    await concept(m.userId, m.project, 'Kept study');
+
+    const ask = async (proId: string, over: object) =>
+      ConsultationCreated.parse(
+        (await send(m.token, body(proId, { home_project_id: m.project, ...over })).expect(201))
+          .body,
+      ).conversation.id;
+    /** Every grant and listed item a conversation holds. */
+    const grants = async (id: string) => ({
+      boards: (
+        await h.db.sql<{ x: string }[]>`
+          SELECT board_id AS x FROM board_shares WHERE conversation_id = ${id}`
+      ).map((r) => r.x),
+      plans: (
+        await h.db.sql<{ x: string }[]>`
+          SELECT plan_id AS x FROM plan_shares WHERE conversation_id = ${id}`
+      ).map((r) => r.x),
+      concepts: (
+        await h.db.sql<{ x: string }[]>`
+          SELECT version_id AS x FROM redesign_shares WHERE conversation_id = ${id}`
+      ).map((r) => r.x),
+      items: (
+        await h.db.sql<{ x: string }[]>`
+          SELECT i.kind::text AS x FROM enquiry_project_share_items i
+            JOIN enquiry_project_shares s ON s.id = i.share_id
+           WHERE s.conversation_id = ${id} ORDER BY i.position`
+      ).map((r) => r.x),
+      brief: (
+        await h.db.sql<{ x: boolean }[]>`
+          SELECT brief IS NOT NULL AS x FROM enquiry_project_shares WHERE conversation_id = ${id}`
+      ).map((r) => r.x),
+    });
+    const opens = async (token: string, path: string) =>
+      (await request(k.server()).get(`/api/v1${path}`).set(bearer(token))).status;
+
+    // Nothing ticked: the project is linked and nothing of it is granted.
+    const third = await k.verifiedPro('Third Studio');
+    expect(await grants(await ask(third.proId, {}))).toEqual({
+      boards: [],
+      plans: [],
+      concepts: [],
+      items: [],
+      brief: [],
+    });
+
+    const share = (brief: boolean, board_ids: string[], plan_ids: string[]) => ({
+      project_share: { project_id: m.project, brief, board_ids, plan_ids },
+    });
+    // The brief, one board and one concept.
+    const one = await ask(pro.proId, {
+      ...share(true, [boardA], []),
+      concept_version_ids: [ticked.made],
+    });
+    expect(await grants(one)).toEqual({
+      boards: [boardA],
+      plans: [],
+      concepts: [ticked.made],
+      items: ['board'],
+      brief: [true],
+    });
+    expect(await opens(pro.token, `/shared-boards/by-conversation/${one}/${boardA}`)).toBe(200);
+    expect(await opens(pro.token, `/shared-boards/by-conversation/${one}/${boardB}`)).toBe(404);
+    expect(await opens(pro.token, `/plans/by-conversation/${one}/${planA}`)).toBe(404);
+
+    // One plan, without the brief.
+    const two = await ask(pro2.proId, share(false, [], [planA]));
+    expect(await grants(two)).toEqual({
+      boards: [],
+      plans: [planA],
+      concepts: [],
+      items: ['plan'],
+      brief: [false],
+    });
+    expect(await opens(pro2.token, `/plans/by-conversation/${two}/${planA}`)).toBe(200);
+    expect(await opens(pro2.token, `/plans/by-conversation/${two}/${planB}`)).toBe(404);
+    expect(await opens(pro2.token, `/shared-boards/by-conversation/${two}/${boardA}`)).toBe(404);
   });
 
   it('neither offers nor sends a concept whose choice was taken back, in 5 of 5 tries', async () => {

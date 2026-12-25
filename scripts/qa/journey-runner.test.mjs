@@ -1,12 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseYaml, validateJourney } from './journey-format.mjs';
 import {
   apiHostIsStaging,
   claimHolder,
   crashFound,
+  EVIDENCE_ROOT,
   jankPercent,
   runJourney,
 } from './journey-runner.mjs';
@@ -157,3 +161,94 @@ test('a fatal line in the logs fails the run', () => {
   assert.equal(crashFound('12-18 13:00 E/AndroidRuntime: FATAL EXCEPTION: main\n').length, 1);
   assert.equal(crashFound('12-18 13:00 I/ReactNativeJS: fine\n').length, 0);
 });
+
+/**
+ * The real command line, with no phone: `adb` and `tatva-live` are stubs, the only tools on its
+ * PATH besides the system ones; the live app's .env is answered from memory; evidence goes to a
+ * temp folder. `fatalIn` names which log the stubs put the fatal line in.
+ */
+async function runCommand(fatalIn) {
+  const dir = mkdtempSync(join(tmpdir(), 'qa01-'));
+  const fatal = "echo '12-18 13:00 E/AndroidRuntime: FATAL EXCEPTION: main'";
+  const stub = (name, body) => {
+    writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`);
+    chmodSync(join(dir, name), 0o755);
+  };
+  stub('adb', `[ "$*" = "logcat -b crash" ] && ${fatalIn === 'logcat' ? fatal : 'true'}\nexit 0`);
+  stub(
+    'tatva-live',
+    `case "$1" in
+status) echo 'claimed by: (nobody)' ;;
+logs) ${fatalIn === 'logs' ? fatal : "echo 'I/ReactNativeJS: fine'"} ;;
+esac`,
+  );
+  writeFileSync(
+    join(dir, 'env.cjs'),
+    `const fs = require('node:fs');
+const live = (p) => String(p).endsWith('.wt-live/apps/mobile/.env');
+const { existsSync, readFileSync } = fs;
+fs.existsSync = (p) => live(p) || existsSync(p);
+fs.readFileSync = (p, o) => (live(p) ? ${JSON.stringify(STAGING_ENV)} : readFileSync(p, o));
+require('node:module').syncBuiltinESMExports();
+`,
+  );
+  writeFileSync(
+    join(dir, 'j.yaml'),
+    `id: T
+title: one look
+role: homeowner
+steps:
+  - n: 1
+    do: Look at Home
+    screen: SCR-05
+    expect: Home is showing
+    kind: observe
+`,
+  );
+  const child = spawn(
+    process.execPath,
+    [
+      '--require',
+      join(dir, 'env.cjs'),
+      here('./journey-runner.mjs'),
+      join(dir, 'j.yaml'),
+      '--evidence',
+      relative(EVIDENCE_ROOT, join(dir, 'evidence')),
+    ],
+    { env: { PATH: [dir, '/usr/bin', '/bin'].join(delimiter) } },
+  );
+  let output = '';
+  child.stdout.on('data', (d) => (output += d));
+  child.stderr.on('data', (d) => (output += d));
+  // The runner queues an early answer. For logcat it is held until the runner has written the
+  // stub's line to its crash log, so a slow machine cannot finish before the line arrives.
+  const crashLog = join(dir, 'evidence', 'crash-T.txt');
+  const arrived = () => existsSync(crashLog) && /FATAL/.test(readFileSync(crashLog, 'utf8'));
+  const poll = setInterval(() => {
+    if (fatalIn === 'logcat' && !arrived()) return;
+    clearInterval(poll);
+    child.stdin.end('pass\n');
+  }, 20);
+  const deadline = setTimeout(() => child.kill(), 30_000);
+  const code = await new Promise((r) => child.on('close', r));
+  clearInterval(poll);
+  clearTimeout(deadline);
+  rmSync(dir, { recursive: true, force: true });
+  return { code, output };
+}
+
+test('a clean run of the command ends with exit 0 (control for QA-01 AC-6)', async () => {
+  const { code, output } = await runCommand(null);
+  assert.equal(code, 0, output);
+  assert.match(output, /1 steps, 0 failed, 0 fatal log lines/);
+});
+
+for (const source of ['logs', 'logcat']) {
+  test(`an injected fatal line in ${source} ends the run as failed (QA-01 AC-6)`, async () => {
+    const { code, output } = await runCommand(source);
+    assert.equal(code, 1, output);
+    // The step itself passed: only the fatal line failed the run.
+    assert.match(output, /1 steps, 0 failed, 1 fatal log lines/);
+    assert.match(output, /FAIL: fatal exception in the logs/);
+  });
+}

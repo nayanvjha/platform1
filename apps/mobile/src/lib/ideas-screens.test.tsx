@@ -1193,6 +1193,36 @@ describe('C-02 related rail (MB-5)', () => {
     expect(screen.queryByTestId('idea-related-rail')).toBeNull();
   });
 
+  // PT-03 AC-8, through the idea's own screen so the room it hands the rail is exercised.
+  const STRICT = 'Same room first, then the same style, trade and area.';
+  it.each([
+    [
+      'a room, relaxed',
+      'kitchen',
+      true,
+      'Only a few kitchen ideas so far. We also looked at the same style, trade and area.',
+    ],
+    [
+      'no room type, relaxed',
+      null,
+      true,
+      'Only a few ideas like this so far. We also looked at the same style, trade and area.',
+    ],
+    ['a room, not relaxed', 'kitchen', false, STRICT],
+    ['no room type, not relaxed', null, false, STRICT],
+  ] as const)('PT-03 AC-8 rule line: %s', async (_, roomType, relaxed, line) => {
+    const seed = detail({ room_type: roomType });
+    routes[`GET /ideas/${seed.id}`] = () => seed;
+    routes[`GET /ideas/${seed.id}/related`] = () => ({
+      data: [idea(3), idea(4), idea(5), idea(6)],
+      seed_id: seed.id,
+      tiers_used: [0],
+      relaxed,
+    });
+    await show(<IdeaScreen id={seed.id} />);
+    expect(screen.getByTestId('idea-related-rule').props.children).toBe(line);
+  });
+
   it('shows a skeleton while loading', async () => {
     routes[`GET /ideas/${SEED}/related`] = () => new Promise(() => undefined);
     await show(<RelatedRail id={SEED} />);

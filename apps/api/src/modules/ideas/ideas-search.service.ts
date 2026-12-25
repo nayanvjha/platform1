@@ -221,9 +221,10 @@ export class IdeasSearchService {
     });
     const tiers = [...new Set(rows.map((r) => Number(r.tier)))].sort((a, b) => a - b);
     const data = await this.ideas.withSource(rows.map((r) => this.ideas.toIdea(r)));
-    // PT-03 (FR-5): fewer than 4 shared the seed's room, so the rail widened and says so.
+    // PT-03 (FR-5): fewer than 4 shared the seed's room, so the rail says it looks wider,
+    // also when nothing else was found and it shows only those few.
     const sameRoom = rows.filter((r) => Number(r.tier) === 0).length;
-    const relaxed = sameRoom < RELATED_STRICT_MIN && rows.length > sameRoom;
+    const relaxed = sameRoom < RELATED_STRICT_MIN && rows.length > 0;
     return {
       data,
       seed_id: id,

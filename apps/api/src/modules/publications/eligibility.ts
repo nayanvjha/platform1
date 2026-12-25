@@ -1,3 +1,4 @@
+import { screenPublic } from '@tatva/core';
 import type { IneligibleReason, PublicItem } from '@tatva/contracts';
 
 /** A board item as the publish check reads it. */
@@ -54,6 +55,8 @@ export function checkTicked(
     }
     const content = contentOf(row);
     if (!content) refused.push({ item_id: id, reason: 'kind_not_supported' });
+    else if (screenPublic(content.kind === 'swatch' ? content.name : content.text) !== null)
+      refused.push({ item_id: id, reason: 'contact_detail' });
     else eligible.push({ id, content });
   }
   return { eligible, refused };

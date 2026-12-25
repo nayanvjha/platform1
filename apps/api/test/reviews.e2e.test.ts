@@ -10,11 +10,13 @@ import {
   ReviewRequestCreated,
   ReviewRequestView,
 } from '@tatva/contracts';
+import { containsAddress, screenPublic } from '@tatva/core';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
+import { phonesIn } from './phones-in';
 import { ADMIN_ORIGIN, staffSession } from './staff-session';
 
 /**
@@ -439,6 +441,121 @@ describe('numbers, edits, replies, disputes and staff (FR-4 to FR-8)', () => {
                      deleted_at = now() WHERE id = ${ho.userId}`;
     const p = await page();
     expect(p.data.some((r) => r.author_label === 'A homeowner')).toBe(true);
+  });
+});
+
+describe('public words (HZ-05 AC-6)', () => {
+  const ADDRESSES = [
+    '12 MG Road, Indore',
+    'Her home is 45 Station Street',
+    'Flat 12, Green Heights',
+    'B-204 Green Heights, Whitefield',
+    'A-14 Vasant Vihar, New Delhi',
+    '#45, 3rd Cross, Indiranagar, Bengaluru',
+    '2nd floor, 14/3 Residency Road, Bengaluru',
+    'Lives at 21, 4th Cross, Indiranagar 560038',
+  ];
+  // Written apart from the product's screen, so a shape it misses still shows in the public scan.
+  const ADDRESS_SCAN =
+    /(?<!\d)[1-9]\d{2} ?\d{3}(?!\d)|\b(?:flat|house|plot|door)\s*(?:no\.?\s*)?\d|(?<![\w-])[A-Z]-\d{1,4}\b|#\s?\d|\b(?:road|street|marg|lane|nagar|colony|sector|vihar|heights|residency|\d(?:st|nd|rd|th) cross)\b/i;
+  // One way to reach or find somebody in each, and only that one.
+  const PLANTS = [
+    ['phone', 'Call me on 98765 43210'],
+    ['email', 'Write to asha.rao@example.com'],
+    ['link', 'Photos at www.example.com'],
+    ['address', 'Come to Flat 12, MG Road'],
+    ...ADDRESSES.map((words) => ['address', words] as const),
+  ] as const;
+  const strings = (v: unknown): string[] =>
+    typeof v === 'string'
+      ? [v]
+      : v && typeof v === 'object'
+        ? Object.values(v).flatMap(strings)
+        : [];
+
+  it('refuses them on write, edit and reply, stores nothing, and shows none in public (HZ-05 AC-6)', async () => {
+    await h.valkey.flushdb();
+    const studio = await k.verifiedPro('Plain Words Studio');
+    const author = await k.homeowner('Meghna Iyer', 'homeowner');
+    const jobId = await job(author, 'closed', studio);
+    const rows = async () =>
+      h.db.sql`SELECT r.title, r.body, r.reply_body, r.edited_at,
+                      (SELECT count(*)::int FROM professional_review_edits e
+                        WHERE e.review_id = r.id) AS edits
+                 FROM professional_reviews r WHERE r.project_id = ${jobId}`;
+    const refused = async (res: request.Test) =>
+      expect(codeOf((await res.expect(422)).body)).toBe('BLOCKED_TEXT');
+
+    // The public scan below sees each address shape.
+    for (const words of ADDRESSES) expect(words).toMatch(ADDRESS_SCAN);
+
+    for (const [kind, words] of PLANTS) {
+      await h.valkey.flushdb();
+      expect(screenPublic(words), words).toBe(kind);
+      await refused(write(author.token, jobId, { ...GOOD, title: words }));
+      await refused(write(author.token, jobId, { ...GOOD, body: `${GOOD.body} ${words}` }));
+    }
+    expect(await rows()).toHaveLength(0);
+
+    const made = JobReview.parse(
+      (await write(author.token, jobId, { ...GOOD, title: 'Good kitchen' }).expect(201)).body,
+    );
+    const stored = await rows();
+    for (const [, words] of PLANTS) {
+      await h.valkey.flushdb();
+      for (const change of [{ title: words }, { body: `${GOOD.body} ${words}` }]) {
+        await refused(
+          request(server())
+            .patch(`/api/v1/reviews/${made.id}`)
+            .set(bearer(author.token))
+            .send(change),
+        );
+      }
+      await refused(
+        request(server())
+          .post(`/api/v1/reviews/${made.id}/reply`)
+          .set(bearer(studio.token))
+          .send({ body: words }),
+      );
+    }
+    expect(await rows()).toEqual(stored);
+
+    await request(server())
+      .post(`/api/v1/reviews/${made.id}/reply`)
+      .set(bearer(studio.token))
+      .send({ body: 'Thank you.' })
+      .expect(200);
+    const [mine] = await h.db.sql<{ slug: string }[]>`
+      SELECT slug FROM professionals WHERE id = ${studio.proId}`;
+    const people = await h.db.sql<{ phone: string }[]>`
+      SELECT phone FROM users WHERE id IN (${author.userId}, ${studio.userId})`;
+    const reviews = (
+      await request(server()).get(`/api/v1/professionals/${mine!.slug}/reviews`).expect(200)
+    ).body as { data: unknown[]; next_cursor: string | null };
+    // The whole list is this one page.
+    expect(reviews.data).toHaveLength(1);
+    expect(reviews.next_cursor).toBeNull();
+    const profile = (await request(server()).get(`/api/v1/professionals/${mine!.slug}`).expect(200))
+      .body as unknown;
+    expect(JSON.stringify(profile)).toContain('Plain Words Studio');
+    for (const answer of [reviews, profile]) {
+      expect(
+        phonesIn(
+          answer,
+          people.map((p) => p.phone),
+        ),
+      ).toEqual([]);
+      // Text by text: two harmless fields must not add up to an address.
+      expect(strings(answer).filter(containsAddress)).toEqual([]);
+      // Ids and links are digits that nobody typed, and can hold six in a row by chance.
+      const typed = strings(answer).map((t) =>
+        t
+          .replace(/https?:\/\/\S+/g, '')
+          .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ''),
+      );
+      expect(typed.length).toBeGreaterThan(3);
+      expect(typed.filter((t) => ADDRESS_SCAN.test(t))).toEqual([]);
+    }
   });
 });
 

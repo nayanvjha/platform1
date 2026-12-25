@@ -169,6 +169,47 @@ describe('idea source labels (PT-03)', () => {
     expect(rel.relaxed).toBe(false);
   });
 
+  // One room of its own, filled one photo at a time: ten rails, from no same-room photo to nine.
+  it('ten rails hold 4 to 8 ideas, or say they widened (PT-03 AC-8)', async () => {
+    await on(true);
+    const first = (await work('Rail Pro A', 'balcony')).id;
+    for (let same = 0; same < 10; same += 1) {
+      await h.valkey.flushdb();
+      if (same > 0) await work(`Rail Pro ${'BCDEFGHIJ'[same - 1]}`, 'balcony');
+      const rel = RelatedIdeas.parse((await guest(`${IDEAS}/${first}/related`).expect(200)).body);
+      const at = `${same} others in the room`;
+      expect(rel.relaxed, at).toBe(same < 4);
+      expect(rel.data.length, at).toBeLessThanOrEqual(8);
+      if (!rel.relaxed) expect(rel.data.length, at).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  // Nothing else at all to widen to: the rail shows only the few in the room, and still says so.
+  it('a rail of only 1, 2 or 3 same-room ideas says it widened (PT-03 AC-8)', async () => {
+    await on(true);
+    const first = (await work('Few Pro A', 'study')).id;
+    // Every other project leaves the ideas view (D-MB4-03 hides AI-edited ones), then comes back.
+    const hidden = await h.db.sql<{ id: string }[]>`
+      UPDATE portfolio_projects SET ai_edited = true
+       WHERE NOT ai_edited
+         AND id NOT IN (SELECT project_id FROM portfolio_images WHERE id = ${first})
+      RETURNING id`;
+    const same: string[] = [];
+    try {
+      for (const count of [1, 2, 3]) {
+        same.push((await work(`Few Pro ${'BCD'[count - 1]}`, 'study')).id);
+        await h.valkey.flushdb();
+        const rel = RelatedIdeas.parse((await guest(`${IDEAS}/${first}/related`).expect(200)).body);
+        expect(rel.data.map((i) => i.id).sort(), `${count} shown`).toEqual([...same].sort());
+        expect(rel.relaxed, `${count} shown`).toBe(true);
+      }
+    } finally {
+      await h.db.sql`UPDATE portfolio_projects SET ai_edited = false
+                      WHERE id = ANY(${hidden.map((p) => p.id)}::uuid[])`;
+      await h.valkey.flushdb();
+    }
+  });
+
   it('the Canvas feed labels its idea tiles too', async () => {
     await on(true);
     await setting('features.studio', true);

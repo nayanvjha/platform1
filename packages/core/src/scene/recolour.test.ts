@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SceneElement } from './index';
+import { applyOps, sceneFrom, type SceneElement } from './index';
 import { contrast, recolour } from './recolour';
 
 /** MB-05 (AC-3, AC-4): what a recolour changes, and what it never does. */
@@ -95,4 +95,38 @@ describe('recolour', () => {
     const next = { ...one, props: propsOf(r, 's1').fields.props };
     expect(recolour([next], JAPANDI, NAMED).ops).toEqual([]);
   });
+});
+
+describe('ten recolours of boards with locked items (MB-05 AC-4)', () => {
+  /** Ten palettes of one light, one middle and one dark colour, none of them on a board already. */
+  const PALETTES = Array.from({ length: 10 }, (_, i) =>
+    [`#f${i}ece${i}`, `#a${i}8a7${i}`, `#2${i}1${i}2${i}`].map((hex) => ({ hex, name: hex })),
+  );
+  // Each kind that can take a colour, far apart so words are read against the plain page.
+  const items = (tag: number, o: object) => [
+    el(`s${tag}1`, 'shape', { fill: 'sage', stroke: 'ink' }, { x: tag * 1000, ...o }),
+    el(`w${tag}2`, 'swatch', { name: 'Clay', hex: '#aa3322' }, { x: tag * 1000 + 200, ...o }),
+    el(`t${tag}3`, 'text', { text: 'Calm' }, { x: tag * 1000 + 400, ...o }),
+    el(`p${tag}4`, 'frame', { name: 'Page', fill: 'sand' }, { x: tag * 1000 + 600, ...o }),
+  ];
+
+  it.each(PALETTES.map((p, i) => [i + 1, p] as const))(
+    'recolour %i leaves every locked item as it was',
+    (_, palette) => {
+      const locked = [
+        ...items(1, { locked: true }),
+        el('g9', 'group', {}, { locked: true, x: 5000 }),
+        el('s10', 'shape', { fill: 'sage' }, { parent_id: 'g9' }),
+      ];
+      // The same items unlocked: proof each locked one had a colour to take.
+      const free = items(2, {});
+      const els = [...locked, ...free];
+      const before = structuredClone(els);
+      const r = recolour(els, palette, NAMED);
+      const after = applyOps(sceneFrom(els), r.ops);
+      for (const was of before.slice(0, locked.length)) expect(after.get(was.id)).toEqual(was);
+      expect(r).toMatchObject({ changed: free.length, kept: 5 });
+      for (const f of free) expect(after.get(f.id)!.props).not.toEqual(f.props);
+    },
+  );
 });
