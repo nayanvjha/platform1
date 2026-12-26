@@ -18,6 +18,16 @@ export function lastSyncAt(): Date | null {
   return at;
 }
 
+/**
+ * A good answer reached the request layer. The phone's own web cache can give a recent one with no
+ * network at all, so it counts as heard only while the phone is online (seen on the test phone,
+ * 26 Dec 2026: "Last synced 14:40" with the network off since 14:39).
+ */
+export async function heardAnswer(offline: () => Promise<boolean>): Promise<void> {
+  const when = new Date();
+  if (!(await offline())) markSynced(when);
+}
+
 /** For tests: forget the time. */
 export function resetLastSync(): void {
   at = null;
