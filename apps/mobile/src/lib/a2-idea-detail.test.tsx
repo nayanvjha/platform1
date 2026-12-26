@@ -9,6 +9,7 @@ import IdeaRoute from '@/app/ideas/[id]';
 import { IdeaScreen } from '@/components/ideas/IdeaScreen';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
+import { nextFrame } from '@/lib/testing/frame';
 import { resetAppFlags } from './boards';
 import { resetDiscoveryCache } from './discovery';
 
@@ -715,6 +716,7 @@ describe('C-02 proof frames (T-D11)', () => {
     });
     await show(<IdeaScreen id={D.id} />);
     fireEvent.press(screen.getByLabelText('Save'));
+    await nextFrame();
     await flush();
     fireEvent.press(screen.getByLabelText('Done'));
     await flush();

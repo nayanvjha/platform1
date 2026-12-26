@@ -10,6 +10,7 @@ import { IdeaScreen } from '@/components/ideas/IdeaScreen';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import type * as SignInFlowModule from '@/lib/sign-in-flow';
+import { nextFrame } from '@/lib/testing/frame';
 import { resetAppFlags } from './boards';
 import { resetDiscoveryCache } from './discovery';
 import { refreshFeatures, resetFeatures } from './features';
@@ -546,6 +547,7 @@ describe('C-02 Save into C-04 (A2 9.2)', () => {
     routes[`POST /boards/${B1}/items`] = added(B1, 1);
     await show(<IdeaScreen id={IDEA.id} />);
     fireEvent.press(screen.getByLabelText('Save'));
+    await nextFrame();
     await flush();
     expect(status('Saved to Our bedroom')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Done'));
@@ -561,6 +563,7 @@ describe('C-02 Save into C-04 (A2 9.2)', () => {
     ideaRoutes();
     await show(<IdeaScreen id={IDEA.id} />);
     fireEvent.press(screen.getByLabelText('Save'));
+    await nextFrame();
     await flush();
     expect(screen.getByText('Sign in to make boards and save ideas.')).toBeTruthy();
     expect(screen.queryByRole('checkbox')).toBeNull();
