@@ -45,8 +45,10 @@ jest.mock('@/lib/features', () => ({
   featureOn: (f: Record<string, boolean>, k: string) => !!f[k],
 }));
 const mockApply = jest.fn();
-let mockDoc: unknown;
-jest.mock('@/lib/canvas/use-canvas-doc', () => ({ useCanvasDoc: () => mockDoc }));
+let mockDoc: object = {};
+jest.mock('@/lib/canvas/use-canvas-doc', () => ({
+  useCanvasDoc: () => ({ onPage: () => () => undefined, settle: () => null, ...mockDoc }),
+}));
 
 beforeEach(() => {
   jest.clearAllMocks();
