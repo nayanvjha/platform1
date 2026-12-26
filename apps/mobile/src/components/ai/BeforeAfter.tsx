@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  Animated,
   Image,
   Pressable,
   StyleSheet,
@@ -19,29 +20,23 @@ import { VERSIONS } from './redesign-copy';
 
 const STEP = 10;
 const HANDLE = space[40];
-const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+const clamp = (n: number) => Math.max(0, Math.min(100, n));
+const atEdge = (n: number) => n === 0 || n === 100;
 
 /**
- * AHS-P08.5: the touch side of the divider, outside React state (the `MaskEditor` `MaskInput`
- * pattern). With `perFrame` a drag only records the newest position and one animation frame
- * draws it; without it every touch moves the divider at once, as before.
+ * The divider's live position, outside React state so the gesture callbacks always read the newest
+ * width and a drag never renders. `onRest` hears of it only at an edge or when the finger lifts.
  */
-export class DividerInput {
+class DividerInput {
+  readonly at = new Animated.Value(50);
+  private pos = 50;
   private width = 0;
-  private perFrame = false;
-  private pending: number | null = null;
-  private frame: number | null = null;
 
-  constructor(private readonly onPos: (pos: number) => void) {}
+  constructor(private readonly onRest: (pos: number) => void) {}
 
-  private flush = () => {
-    this.frame = null;
-    if (this.pending !== null) this.onPos(this.pending);
-    this.pending = null;
-  };
-
-  sync(perFrame: boolean) {
-    this.perFrame = perFrame;
+  /** Hands the value to the native side, so each later `setValue` skips React and layout. */
+  goNative() {
+    Animated.timing(this.at, { toValue: this.pos, duration: 0, useNativeDriver: true }).start();
   }
 
   resize(width: number) {
@@ -50,16 +45,21 @@ export class DividerInput {
 
   follow(x: number) {
     if (this.width <= 0) return;
-    const next = clamp((x / this.width) * 100);
-    if (!this.perFrame) return this.onPos(next);
-    this.pending = next;
-    this.frame ??= requestAnimationFrame(this.flush);
+    const before = this.pos;
+    this.pos = clamp((x / this.width) * 100);
+    this.at.setValue(this.pos);
+    // The words over the picture come and go only as an edge is reached or left.
+    if (atEdge(before) !== atEdge(this.pos)) this.rest();
   }
 
-  dispose() {
-    if (this.frame !== null) cancelAnimationFrame(this.frame);
-    this.frame = null;
-    this.pending = null;
+  goTo(next: number) {
+    this.pos = next;
+    this.at.setValue(next);
+    this.rest();
+  }
+
+  rest() {
+    this.onRest(this.pos);
   }
 }
 
@@ -81,10 +81,12 @@ export interface BeforeAfterLabels {
  * gesture-handler `Pan` (horizontal only, so it no longer fights the page scroll), and the
  * workspace passes its own words. Existing callers pass nothing new and see no change.
  *
- * AHS-P08.5 (the photo tools on the phone, opt in): `perFrame` draws the divider at most once per
- * animation frame while a finger drags it (the drag only records the newest position, the
- * `MaskEditor` pattern; no Reanimated), and `ideaLabel` is a line under the picture that stays
- * whatever the divider shows ("Tatva AI visual idea").
+ * AHS-P08.5: `ideaLabel` is a line under the picture that stays whatever the divider shows
+ * ("Tatva AI visual idea").
+ *
+ * AI-08 AC-2 (measured on the RMX3782, 26 Dec 2026: 24 frames a second in whole-percent steps): a
+ * drag moves native transforms only. Nothing is laid out or rendered again until the finger lifts,
+ * when the resting place goes into state for the screen reader's value.
  *
  * UX w2-home (05c, approved prototype 1, opt in): `captioned` keeps the photograph clean. Nothing
  * is written over it, before is on the left, a round handle marks the divider, and the two words
@@ -97,14 +99,11 @@ export function BeforeAfter({
   afterLabel,
   aspect = 4 / 3,
   labels,
-  perFrame = false,
   ideaLabel,
   captioned = false,
 }: {
   /** 05c: words under the photo instead of tags over it, before on the left. */
   captioned?: boolean;
-  /** AHS-P08.5: draw the dragged divider once per animation frame (not once per touch event). */
-  perFrame?: boolean;
   /** AHS-P08.5: the always visible line under the picture. */
   ideaLabel?: string;
   /** The owner's private files; or `sample` for the bundled sample pair (05c landing). */
@@ -117,8 +116,20 @@ export function BeforeAfter({
   aspect?: number;
   labels?: BeforeAfterLabels;
 }) {
+  /** Where the divider rests, in percent. While a finger drags, only `input.at` moves. */
   const [pos, setPos] = useState(50);
   const [width, setWidth] = useState(0);
+  const [input] = useState(() => new DividerInput(setPos));
+  useEffect(() => input.goNative(), [input]);
+  const move = useMemo(() => {
+    const x = (from: number, to: number) => ({
+      transform: [
+        { translateX: input.at.interpolate({ inputRange: [0, 100], outputRange: [from, to] }) },
+      ],
+    });
+    // The clip slides in from the left while its picture slides back, so the picture stands still.
+    return { clip: x(-width, 0), picture: x(width, 0), line: x(0, width) };
+  }, [input, width]);
   const words = labels ?? {
     before: VERSIONS.before,
     after: VERSIONS.afterTag,
@@ -126,24 +137,20 @@ export function BeforeAfter({
     showBefore: VERSIONS.showBefore,
     showAfter: VERSIONS.showAfter,
   };
-  // AHS-P08.5: the dragged divider lives in one input object (not React state), so the gesture
-  // callbacks always see the newest width and the screen draws at most once per frame.
-  const [input] = useState(() => new DividerInput(setPos));
-  useLayoutEffect(() => {
-    input.sync(perFrame);
-  });
-  useEffect(() => () => input.dispose(), [input]);
-  const follow = (x: number) => input.follow(x);
   const drag = Gesture.Pan()
     .withTestId('before-after-drag')
     .runOnJS(true)
     .activeOffsetX([-4, 4])
     .failOffsetY([-12, 12])
-    .onBegin((e) => follow(e.x))
-    .onUpdate((e) => follow(e.x));
+    .onBegin((e) => input.follow(e.x))
+    .onUpdate((e) => input.follow(e.x))
+    .onFinalize(() => input.rest());
   const tap = Gesture.Tap()
     .runOnJS(true)
-    .onEnd((e) => follow(e.x));
+    .onEnd((e) => {
+      input.follow(e.x);
+      input.rest();
+    });
 
   // The clipped picture grows from the left: the design by default, the before photo when captioned.
   const under = captioned
@@ -152,8 +159,8 @@ export function BeforeAfter({
   const over = captioned
     ? { id: beforeId, source: sample?.before, label: words.before }
     : { id: afterId, source: sample?.after, label: afterLabel };
-  const designShown = captioned ? 100 - pos : pos;
-  const showDesign = (shown: number) => setPos(captioned ? 100 - shown : shown);
+  const designShown = Math.round(captioned ? 100 - pos : pos);
+  const showDesign = (shown: number) => input.goTo(captioned ? 100 - shown : shown);
 
   return (
     <View style={s.wrap}>
@@ -177,21 +184,24 @@ export function BeforeAfter({
             style={sample ? [s.at0, s.full, { width }] : StyleSheet.absoluteFill}
             label={under.label}
           />
-          <View
-            style={[s.clip, { width: `${pos}%` }]}
+          <Animated.View
+            style={[s.clip, move.clip]}
+            testID="before-after-clip"
             accessibilityElementsHidden={pos === 0}
             importantForAccessibility={pos === 0 ? 'no-hide-descendants' : 'auto'}
           >
-            <Picture
-              id={over.id}
-              source={over.source}
-              style={[s.full, { width }]}
-              label={over.label}
-            />
-          </View>
-          <View
+            <Animated.View style={[s.full, { width }, move.picture]}>
+              <Picture
+                id={over.id}
+                source={over.source}
+                style={[s.full, { width }]}
+                label={over.label}
+              />
+            </Animated.View>
+          </Animated.View>
+          <Animated.View
             // As wide as a touch target, so a screen reader's focus ring shows round it; the line is inside.
-            style={[s.dividerTarget, { left: `${pos}%` }]}
+            style={[s.dividerTarget, move.line]}
             testID="before-after-divider"
             accessible
             accessibilityRole="adjustable"
@@ -210,15 +220,15 @@ export function BeforeAfter({
             }
           >
             <View style={[s.divider, captioned && s.dividerQuiet]} />
-          </View>
+          </Animated.View>
           {captioned ? (
-            <View
-              style={[s.handle, elevation.soft, { left: `${pos}%` }]}
+            <Animated.View
+              style={[s.handle, elevation.soft, move.line]}
               pointerEvents="none"
               testID="before-after-handle"
             >
               <Icon name="swap" size={size.iconMd} color={color.textPrimary} />
-            </View>
+            </Animated.View>
           ) : null}
           {/* AI-08 (found on the phone, 20 Dec): each tag shows only while its picture shows, so
               "Show original" never leaves "After" over the original. */}
@@ -265,14 +275,14 @@ export function BeforeAfter({
             variant="tertiary"
             size="sm"
             fullWidth={false}
-            onPress={() => setPos(0)}
+            onPress={() => input.goTo(0)}
           />
           <Button
             label={words.showAfter}
             variant="tertiary"
             size="sm"
             fullWidth={false}
-            onPress={() => setPos(100)}
+            onPress={() => input.goTo(100)}
           />
         </View>
       )}
@@ -342,12 +352,13 @@ const s = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: color.bgSunken,
   },
-  clip: { position: 'absolute', top: 0, bottom: 0, left: 0, overflow: 'hidden' },
+  clip: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, overflow: 'hidden' },
   full: { height: '100%' },
   at0: { position: 'absolute', top: 0, left: 0 },
   dividerTarget: {
     position: 'absolute',
     top: 0,
+    left: 0,
     bottom: 0,
     width: size.target,
     marginLeft: -size.target / 2,
@@ -358,6 +369,7 @@ const s = StyleSheet.create({
   handle: {
     position: 'absolute',
     top: '50%',
+    left: 0,
     width: HANDLE,
     height: HANDLE,
     marginTop: -HANDLE / 2,

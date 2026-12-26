@@ -156,7 +156,6 @@ export function DesignCanvas({
                 : t('ws.compare.before'),
               showAfter: photo ? t('ws.compare.show_idea') : t('ws.compare.after'),
             }}
-            perFrame={!!photo}
           />
         </View>
       ) : (
