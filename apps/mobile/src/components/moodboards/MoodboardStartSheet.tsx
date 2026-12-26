@@ -34,12 +34,15 @@ type Step = 'start' | 'project' | 'board' | 'brief' | 'template';
  */
 export function MoodboardStartSheet({
   visible,
+  armed = false,
   onClose,
   projectId,
   boards,
   offline,
 }: {
   visible: boolean;
+  /** Get the window ready, showing nothing, while the finger is still on the button. */
+  armed?: boolean;
   onClose: () => void;
   /** The project the sheet was opened from; else the member's first project they may edit. */
   projectId: string | null;
@@ -142,9 +145,11 @@ export function MoodboardStartSheet({
   return (
     <BottomSheet
       visible={visible}
+      armed={armed}
       onClose={close}
       title={step === 'board' ? MOODBOARD.chooseBoard : MOODBOARD.newTitle}
       tabletPanel
+      quick
     >
       <View style={styles.body} testID="moodboard-start">
         {offline ? <Banner tone="neutral" title={MOODBOARD.offlineCreate} /> : null}

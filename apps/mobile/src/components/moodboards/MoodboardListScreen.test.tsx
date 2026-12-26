@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import type * as React from 'react';
+import { Modal } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { moodboardsApi } from '@/lib/moodboards';
 import { wrap as render } from '../project-record/testing';
@@ -48,4 +49,21 @@ it('online, when the list fails to load: says it is from the last visit', async 
   list.mockRejectedValue(new ApiError('UNEXPECTED_RESPONSE', 500, 'req-1'));
   render(<MoodboardListScreen projectId={null} />);
   expect(await screen.findByText(MOODBOARD.keptCopy)).toBeTruthy();
+});
+
+it('the start sheet has its window ready while the finger is still on the button', async () => {
+  mockOffline = false;
+  list.mockRejectedValue(new ApiError('UNEXPECTED_RESPONSE', 500, 'req-2'));
+  render(<MoodboardListScreen projectId={null} />);
+  const button = await screen.findByTestId('moodboard-new');
+  const sheets = () => screen.UNSAFE_getAllByType(Modal).map((m) => m.props);
+  expect(sheets().some((m) => m.visible)).toBe(false);
+  fireEvent(button, 'pressIn');
+  // Up without the phone's own slide, which kept the sheet past 300 ms (MB-01 AC-1).
+  expect(sheets().filter((m) => m.visible)).toEqual([
+    expect.objectContaining({ animationType: 'none' }),
+  ]);
+  fireEvent(button, 'pressOut');
+  fireEvent.press(button);
+  expect(await screen.findByTestId('moodboard-start')).toBeTruthy();
 });
