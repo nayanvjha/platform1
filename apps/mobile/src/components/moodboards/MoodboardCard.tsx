@@ -44,7 +44,7 @@ export function MoodboardCard({
           </View>
         ) : null}
       </View>
-      <Text variant="label" numberOfLines={2}>
+      <Text variant="label" numberOfLines={3}>
         {card.title}
       </Text>
       <View style={styles.meta}>
