@@ -63,11 +63,7 @@ export function HomesList() {
       />
       {!read.data ? (
         read.status === 'failed' || read.status === 'not_found' ? (
-          <ErrorState
-            title={HOMES.failedTitle}
-            message={HOMES.failedBody}
-            onRetry={offline ? undefined : read.retry}
-          />
+          <ErrorState title={HOMES.failedTitle} message={HOMES.failedBody} onRetry={read.retry} />
         ) : (
           <HomeStoryBones label={HOMES.loading} />
         )

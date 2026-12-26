@@ -114,11 +114,7 @@ function Mine({ userId }: { userId: string }) {
 
   if (!data)
     return read.status === 'failed' || read.status === 'not_found' ? (
-      <ErrorState
-        title={HOMES.followingFailed}
-        message={HOMES.failedBody}
-        onRetry={offline ? undefined : retry}
-      />
+      <ErrorState title={HOMES.followingFailed} message={HOMES.failedBody} onRetry={retry} />
     ) : (
       <HomeStoryBones label={HOMES.loadingFollowing} />
     );

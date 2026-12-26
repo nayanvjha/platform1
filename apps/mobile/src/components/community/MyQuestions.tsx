@@ -50,7 +50,7 @@ function Mine() {
       <ErrorState
         title={HOMES.questionsFailed}
         message={HOMES.failedBody}
-        onRetry={offline ? undefined : () => void list.reload()}
+        onRetry={() => void list.reload()}
       />
     ) : (
       <View accessibilityLabel={HOMES.loadingQuestions}>

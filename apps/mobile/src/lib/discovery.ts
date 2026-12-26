@@ -28,6 +28,7 @@ import {
 } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z, type ZodType } from 'zod';
+import { useOnReconnect } from './connection';
 import { api, ApiError, NetworkError } from './api';
 import { currentFeatures, featureOn } from './features';
 import { revisionNow, useLiveReread } from './live-marketplace';
@@ -756,6 +757,8 @@ function useLoaded<T>(
     setFailed(false);
     setAttempt((a) => a + 1);
   }, []);
+  // Failed with nothing kept: read by itself when the connection returns.
+  useOnReconnect(failed && value === null, retry);
   return { value, failed, retry };
 }
 

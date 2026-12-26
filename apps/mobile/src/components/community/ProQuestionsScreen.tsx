@@ -106,11 +106,7 @@ function Questions({ canPublish }: { canPublish: boolean }) {
       </View>
       {!list.loaded ? (
         list.failed ? (
-          <ErrorState
-            title={HOMES.questionsFailed}
-            message={HOMES.failedBody}
-            onRetry={offline ? undefined : reload}
-          />
+          <ErrorState title={HOMES.questionsFailed} message={HOMES.failedBody} onRetry={reload} />
         ) : (
           <View accessibilityLabel={HOMES.loadingQuestions}>
             <Skeleton preset="row" />

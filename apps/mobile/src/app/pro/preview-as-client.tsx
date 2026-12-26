@@ -83,7 +83,7 @@ function PreviewAsClient() {
               offline ? 'You are offline and there is no saved copy yet.' : 'Try again in a moment.'
             }
             error={read.problem}
-            onRetry={offline ? undefined : read.retry}
+            onRetry={read.retry}
           />
         </View>
       ) : !p || !card ? (

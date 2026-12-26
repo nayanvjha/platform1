@@ -251,7 +251,7 @@ export default function ProfileScreen() {
             variant="page"
             title={PROFILE.failed}
             message={PROFILE.failedBody}
-            onRetry={offline ? undefined : read.retry}
+            onRetry={read.retry}
           />
         </View>
       </SafeAreaView>
