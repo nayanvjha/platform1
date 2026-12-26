@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { FeatureGate } from '@/components/NotAvailable';
+import { usePageMotion } from '@/lib/page-motion';
 import { color } from '@/theme';
 
 /**
@@ -8,10 +9,15 @@ import { color } from '@/theme';
  * available" (spec 7.6), read from the one route `GET /app/features`.
  */
 export default function AiLayout() {
+  const page = usePageMotion();
   return (
     <FeatureGate ids={['ai']}>
       <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bgPage } }}
+        screenOptions={{
+          headerShown: false,
+          animation: page(),
+          contentStyle: { backgroundColor: color.bgPage },
+        }}
       />
     </FeatureGate>
   );

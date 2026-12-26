@@ -8,6 +8,7 @@ import ConversationRoute from '@/app/messages/[id]';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { resetAppFlags } from '@/lib/boards';
+import { setCacheScope } from './offline-cache';
 import { resetInbox } from '@/lib/inbox';
 import { mergeMessages } from '@/lib/thread';
 
@@ -636,6 +637,30 @@ describe('M-02 homeowner', () => {
     screen.unmount();
     await open();
     expect(screen.getByLabelText('Write a message').props.value).toBe('Half a thought');
+  });
+
+  it('the draft comes back when the thread is the first page after a cold start', async () => {
+    setCacheScope('u-1');
+    await open();
+    type('Write a message', 'Half a thought');
+    screen.unmount();
+    // The app has just been started: it does not know yet who is signed in.
+    setCacheScope(null);
+    mockAuth.state = { kind: 'loading' };
+    await open();
+    expect(screen.queryByDisplayValue('Half a thought')).toBeNull();
+    setCacheScope('u-1');
+    mockAuth.state = { kind: 'signed_in', me: HOMEOWNER };
+    screen.rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ToastProvider>
+          <ConversationRoute />
+        </ToastProvider>
+      </SafeAreaProvider>,
+    );
+    await flush();
+    expect(screen.getByLabelText('Write a message').props.value).toBe('Half a thought');
+    setCacheScope(null);
   });
 
   it('the phone notice once, then "Send anyway" sends as typed', async () => {

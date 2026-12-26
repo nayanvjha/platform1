@@ -28,7 +28,7 @@ import {
   type RunState,
 } from '@/lib/ai';
 import { useAuth } from '@/lib/auth';
-import { useIsOffline } from '@/lib/connection';
+import { useIsOffline, useOnReconnect } from '@/lib/connection';
 import { formatDay } from '@/lib/dates';
 import { color, radius, size, space } from '@/theme';
 import { AIConsentSheet } from './AIConsentSheet';
@@ -229,6 +229,11 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
     };
   }, [attempt]);
   const retry = useCallback(() => setAttempt((a) => a + 1), []);
+  // The list kept on the phone is read again when the connection returns.
+  useOnReconnect(load.kind === 'ready' && !!load.cached, () => {
+    retry();
+    reloadStatus();
+  });
 
   const runs = load.kind === 'ready' ? load.runs : [];
   const setRuns = useCallback((fn: (r: AiRunSummary[]) => AiRunSummary[]) => {

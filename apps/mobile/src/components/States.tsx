@@ -3,7 +3,7 @@ import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type DimensionValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { recheckConnection, useConnection } from '@/lib/connection';
+import { recheckConnection, useConnection, useRetryOnReturn } from '@/lib/connection';
 import { trackErrorShown } from '@/lib/error-events';
 import { activeLocale } from '@/lib/i18n';
 import { useLastSync } from '@/lib/last-sync';
@@ -188,6 +188,7 @@ export function ErrorState({
   message,
   code,
   onRetry,
+  autoRetry = true,
   retrying = false,
   variant = 'region',
   action,
@@ -199,6 +200,8 @@ export function ErrorState({
   /** The caught error, so `error_shown` carries its API code and status (D-P15-20). */
   error?: unknown;
   onRetry?: () => void;
+  /** Off where Try again does more than read: then only the member's own press repeats it. */
+  autoRetry?: boolean;
   retrying?: boolean;
   variant?: 'region' | 'page' | 'not-available';
   action?: ReactNode;
@@ -211,6 +214,8 @@ export function ErrorState({
     onRetry?.();
   };
   const retryable = Boolean(onRetry) && variant !== 'not-available';
+  // Opened offline, the page reads again by itself when the connection returns (QA-06).
+  useRetryOnReturn(retryable && autoRetry && !retrying, `${title}|${message}`, () => onRetry?.());
   // One `error_shown` each time this state appears (ANALYTICS-009): codes only.
   useEffect(() => {
     trackErrorShown(region ? 'inline' : 'full_screen', retryable, error, code);

@@ -653,7 +653,7 @@ describe('C-03 results (A2 9.2)', () => {
     expect(ideasSearchSession.get()?.filters.room).toEqual([]);
   });
 
-  it('C-03 / Searching / 390: the understood chips at once, no number, skeleton tiles after 300 ms', async () => {
+  it('C-03 / Searching / 390: the understood chips at once, no number, skeleton tiles after a moment', async () => {
     jest.useFakeTimers();
     try {
       const POOJA = { kind: 'room', slug: 'pooja', label: 'Pooja', source: 'synonym' } as const;
