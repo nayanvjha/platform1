@@ -18,6 +18,7 @@ import { ToastProvider } from '@/components/Overlays';
 import { StudioDesignScreen } from '@/components/studio/StudioDesignScreen';
 import { StudioFeed } from '@/components/studio/StudioFeed';
 import { StudioSearchScreen } from '@/components/studio/StudioSearchScreen';
+import { reportTarget } from '@/lib/safety';
 import type * as ApiModule from '@/lib/api';
 import { resetAppFlags } from './boards';
 import { CANVAS_FIRST_PAGE_CACHE, canvasPath } from './canvas-feed';
@@ -307,6 +308,27 @@ describe('C-01 "Made with Tatva AI" (PT-02 FR-6, D-SMC-16)', () => {
     expect(paths()).toContain('/canvas/feed?limit=20');
     expect(conceptReads()).toEqual([]);
     expect(screen.queryByText('Imagined room 1')).toBeNull();
+  });
+
+  it('reads the concepts again after a report, so the reported one leaves (PT-10 FR-3)', async () => {
+    await show(<IdeasFeed />);
+    fireEvent.press(chip()!);
+    await flush();
+    expect(screen.getByText('Imagined room 1')).toBeTruthy();
+    routes['POST /reports'] = () => ({});
+    routes['GET /studio/tatva-ai'] = () => ({
+      data: [concept(2, { is_seed: true })],
+      next_cursor: null,
+    });
+    await act(async () => {
+      await reportTarget(
+        { target_type: 'library_design', target_id: uuid(0x901), reason: 'spam' },
+        's',
+      );
+    });
+    await flush();
+    expect(screen.queryByText('Imagined room 1')).toBeNull();
+    expect(screen.getByText('Imagined room 2')).toBeTruthy();
   });
 
   it('picked, shows only labelled concepts with no maker and no Save; picked again, the feed returns', async () => {

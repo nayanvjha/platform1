@@ -22,6 +22,7 @@ import { conversationKit } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
 import { ADMIN_ORIGIN, staffSession } from './staff-session';
+import { setWebSignin, webGet, webSignIn } from './web-member';
 
 /**
  * PT-10 FR-3 and AC-1: what a member reports leaves that member's own list reads at once, stays for
@@ -296,6 +297,52 @@ describe('a reported item leaves the reporter and nobody else (PT-10 AC-1)', () 
     }).expect(201);
     expect(JSON.stringify(await preview(other))).not.toContain('Pay me in cash today.');
     expect(JSON.stringify(await preview(pro))).toContain('Pay me in cash today.');
+  });
+
+  it('the website reads the same lists as the signed-in member, by the cookie', async () => {
+    await setWebSignin(h, true);
+    const web = await webSignIn(h, '9712900001');
+    const home = await work(pro.token, 2, 'Garden room');
+    const image = home.images[1]!;
+    const newest = (await work(pro.token, 1, 'Front hall')).images[0]!;
+    const [review] = await h.db.sql<{ id: string }[]>`
+      SELECT r.id FROM reviews r WHERE r.professional_id = ${pro.proId} LIMIT 1`;
+    const otherHome = (await work(pro.token, 1, 'Side porch')).id;
+    // Path, what must leave it, and the words that show it is there.
+    const pages: [string, string, string][] = [
+      ['/ideas?limit=40', 'portfolio_image', newest],
+      [`/ideas/${seed}/related`, 'portfolio_image', newest],
+      [`/portfolio-projects/${home.id}`, 'portfolio_image', image],
+      [`/professionals/${slug}`, 'portfolio_project', otherHome],
+      ['/community/homes', 'portfolio_project', otherHome],
+      [`/professionals/${slug}/reviews`, 'review', review!.id],
+    ];
+    const has = async (path: string, id: string, asMember: boolean) => {
+      await h.valkey.flushdb();
+      const res = asMember ? await webGet(h, web, `${API}${path}`) : await get(path);
+      expect(res.status, path).toBe(200);
+      return JSON.stringify(res.body).includes(id);
+    };
+    for (const [path, , id] of pages) expect(await has(path, id, true), path).toBe(true);
+    for (const [id, type] of new Map(pages.map(([, t, item]) => [item, t])))
+      await h.db.sql`INSERT INTO reports (reporter_user_id, target_type, target_id, reason)
+                     VALUES (${web.userId}, ${type}, ${id}, 'spam')`;
+    for (const [path, , id] of pages) {
+      expect(await has(path, id, true), path).toBe(false);
+      expect(await has(path, id, false), `${path} for a guest`).toBe(true);
+    }
+  });
+
+  it('a professional card never uses a reported project as its cover', async () => {
+    const latest = await work(pro.token, 1, 'Latest stairs');
+    const cover = async (who?: Member) =>
+      JSON.stringify((await get('/professionals?limit=20', who).expect(200)).body).includes(
+        'Latest stairs',
+      );
+    await reported(reporter, 'portfolio_project', latest.id, () => cover(reporter), [
+      () => cover(other),
+      () => cover(),
+    ]);
   });
 
   it('a report that is no longer open or in review stops applying', async () => {

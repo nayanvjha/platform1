@@ -1,9 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadBadges, loadCardBadges, loadClaims, loadProof, loadReviews } from './public-pages';
+import {
+  loadBadges,
+  loadCardBadges,
+  loadClaims,
+  loadProfile,
+  loadProof,
+  loadProject,
+  loadReviews,
+} from './public-pages';
+import { readConcepts, readFeed, readIdea, readRelated } from './web-ideas';
 
-const read = vi.fn((_path: string) => Promise.resolve({ kind: 'gone' as const }));
+const read = vi.fn((_path: string, _extra?: Record<string, string>) =>
+  Promise.resolve({ kind: 'gone' as const }),
+);
+let session: { value: string } | undefined;
+vi.mock('next/headers', () => ({
+  cookies: () => Promise.resolve({ get: () => session }),
+  headers: () => Promise.resolve(new Headers()),
+}));
 let flags: Record<string, { state: string }> | null = {};
-vi.mock('./public-api', () => ({ publicRead: (path: string) => read(path) }));
+vi.mock('./public-api', () => ({
+  publicRead: (path: string, _schema: unknown, extra?: Record<string, string>) => read(path, extra),
+}));
 vi.mock('./site-features', () => ({
   readAppFeatures: () => Promise.resolve(flags ? { flags } : null),
 }));
@@ -44,5 +62,38 @@ describe('sections behind a switch', () => {
       '/professionals/a-b/reviews',
       `/professionals/badges/cards?ids=${ID}`,
     ]);
+  });
+});
+
+describe('who a public page is read for (PT-10 FR-3)', () => {
+  const lists = () =>
+    Promise.all([
+      loadProfile('a-b'),
+      loadReviews('a-b'),
+      loadProject(ID),
+      readFeed({}),
+      readRelated(ID),
+      readConcepts(),
+    ]);
+  beforeEach(() => {
+    read.mockClear();
+    flags = { mvx_reviews: { state: 'on' } };
+  });
+
+  it('sends the session, and nothing else of the visitor, with the lists', async () => {
+    session = { value: 'abc' };
+    await lists();
+    expect(read).toHaveBeenCalledTimes(6);
+    for (const [, extra] of read.mock.calls)
+      expect(extra).toEqual({ cookie: '__Host-tatva_member=abc' });
+  });
+
+  it('sends nothing for a guest, and never with one idea, which would count as a visit', async () => {
+    session = undefined;
+    await lists();
+    session = { value: 'abc' };
+    await readIdea(ID);
+    expect(read).toHaveBeenCalledTimes(7);
+    for (const [, extra] of read.mock.calls) expect(extra ?? {}).toEqual({});
   });
 });

@@ -32,16 +32,17 @@ export function andNotReported(
   return viewer ? sql`AND ${notReported(viewer, target, id)}` : sql``;
 }
 
-/** `notReported` for the postgres.js reads. `column` is written in code, never input. */
+/** `notReported` for the postgres.js reads, for an actor or a member id. `column` is written in code, never input. */
 export function notReportedSql(
   sql: Sql,
-  actor: Actor | undefined,
+  viewer: Actor | string | null | undefined,
   target: 'portfolio_project' | 'portfolio_image',
   column: 'pp.id' | 'pi.id' | 'ci.id',
 ) {
-  if (actor?.kind !== 'user') return sql`TRUE`;
+  const me = typeof viewer === 'string' ? viewer : viewer?.kind === 'user' ? viewer.userId : null;
+  if (!me) return sql`TRUE`;
   return sql`NOT EXISTS (
     SELECT 1 FROM reports rp
-     WHERE rp.reporter_user_id = ${actor.userId} AND rp.target_type = ${target}::report_target
+     WHERE rp.reporter_user_id = ${me} AND rp.target_type = ${target}::report_target
        AND rp.target_id = ${sql.unsafe(column)} AND rp.status IN ('open', 'in_review'))`;
 }

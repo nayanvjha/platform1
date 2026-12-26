@@ -12,6 +12,7 @@ import { InspirationRails, RAILS_COPY } from '@/components/ideas/InspirationRail
 import { BANDS_COPY, InspirationTagsEditor } from '@/components/ideas/InspirationTagsEditor';
 import type * as ApiModule from '@/lib/api';
 import { ideasPath, unfiltered } from './ideas';
+import { reportTarget } from './safety';
 
 // EC-007 inspiration engine in the app: rails that only show real data, tag filters that send
 // only what was chosen, and a professional's tag editor that saves at once.
@@ -88,6 +89,28 @@ describe('ideas query with tags (EC-007)', () => {
 });
 
 describe('Recently viewed and Trending rails (EC-I-01)', () => {
+  it('reads both again after a report, so the reported idea leaves (PT-10 FR-3)', async () => {
+    let shown = [idea(1), idea(2)];
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(
+        path === '/ideas/trending' ? { data: shown, window_days: 14 } : { data: shown },
+      ),
+    );
+    wrap(<InspirationRails signedIn offline={false} />);
+    await flush();
+    expect(screen.getAllByLabelText(/Pro 1/).length).toBeGreaterThan(0);
+    shown = [idea(2)];
+    await act(async () => {
+      await reportTarget(
+        { target_type: 'portfolio_image', target_id: idea(1).id, reason: 'spam' },
+        's',
+      );
+    });
+    await flush();
+    expect(screen.queryAllByLabelText(/Pro 1/)).toEqual([]);
+    expect(screen.getAllByLabelText(/Pro 2/).length).toBeGreaterThan(0);
+  });
+
   it('draws nothing when both are empty (never padded)', async () => {
     mockRequest.mockImplementation((path) =>
       Promise.resolve(path === '/ideas/trending' ? { data: [], window_days: 14 } : { data: [] }),

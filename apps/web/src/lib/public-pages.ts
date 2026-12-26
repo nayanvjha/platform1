@@ -15,6 +15,7 @@ import {
 import { headers } from 'next/headers';
 import { cache } from 'react';
 import { publicRead, type PublicRead } from './public-api';
+import { visitorRead } from './signed-in';
 import { readAppFeatures } from './site-features';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -32,7 +33,7 @@ async function on(
 /** One read per request, shared by `generateMetadata` and the page (React `cache`). */
 export const loadProfile = cache(async (slug: string): Promise<PublicRead<ProfessionalProfile>> =>
   PublicSlug.safeParse(slug).success && !isReservedSlug(slug)
-    ? publicRead(`/professionals/${slug}`, ProfessionalProfile)
+    ? visitorRead(`/professionals/${slug}`, ProfessionalProfile)
     : { kind: 'gone' },
 );
 
@@ -67,7 +68,7 @@ export async function loadClaims(slug: string): Promise<PublicClaims | null> {
 /** HZ-05: the first page of reviews with the summary. Null while `mvx_reviews` is off or on failure. */
 export async function loadReviews(slug: string): Promise<ProfessionalReviewPage | null> {
   if (!(await on('mvx_reviews'))) return null;
-  const read = await publicRead(`/professionals/${slug}/reviews`, ProfessionalReviewPage);
+  const read = await visitorRead(`/professionals/${slug}/reviews`, ProfessionalReviewPage);
   return read.kind === 'ok' ? read.data : null;
 }
 
@@ -83,7 +84,7 @@ export async function loadProof(id: string): Promise<PortfolioProof | null> {
 
 export const loadProject = cache(async (id: string): Promise<PublicRead<PortfolioProjectPublic>> =>
   UUID.test(id)
-    ? publicRead(`/portfolio-projects/${id}`, PortfolioProjectPublic)
+    ? visitorRead(`/portfolio-projects/${id}`, PortfolioProjectPublic)
     : { kind: 'gone' },
 );
 

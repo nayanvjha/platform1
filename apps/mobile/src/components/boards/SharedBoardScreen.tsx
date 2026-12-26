@@ -232,10 +232,13 @@ export function SharedBoardScreen({
 
   const canMessage = recipient && !suspended && !!ownerName;
   const canReport = recipient && !suspended && !!board;
-  const backToThread = () => {
-    requestComposerFocus(conversationId);
+  const leaveToThread = () => {
     if (router.canGoBack()) router.back();
     else router.replace(`/messages/${conversationId}`);
+  };
+  const backToThread = () => {
+    requestComposerFocus(conversationId);
+    leaveToThread();
   };
   const openReport = () => {
     if (!board) return;
@@ -249,7 +252,7 @@ export function SharedBoardScreen({
       report: { target_type: 'board', target_id: board.id },
       thanks: BOARDS.reportedBoard,
       // PT-10 FR-3: back to the conversation, where the person can still be reached or blocked.
-      onDone: () => backToThread(),
+      onDone: leaveToThread,
     });
   };
 

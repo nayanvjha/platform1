@@ -161,6 +161,7 @@ export class DirectoryService {
         sql,
         this.storage,
         page.map((p) => p.id),
+        filter.viewerId,
       );
       const facts = await this.facts(
         sql,

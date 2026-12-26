@@ -4,7 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import BlockedPeopleScreen from '@/app/account/blocked';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
-import { onSafetyChange } from '@/lib/safety';
+import { onReported, onSafetyChange, reportTarget } from '@/lib/safety';
 
 /**
  * A-09 Blocked people (P10 phase 5.7; tatva-account section `blocked`; SAFETY-004): every frame,
@@ -145,6 +145,21 @@ describe('A-09 Blocked people (P10)', () => {
     expect(screen.getByText('Unblocked')).toBeTruthy();
     expect(changed).toHaveBeenCalled();
     stop();
+  });
+
+  it('a report made before, perhaps on the website, still clears the item here', async () => {
+    const changed = jest.fn();
+    const told = jest.fn();
+    const stops = [onSafetyChange(changed), onReported(told)];
+    const body = { target_type: 'message', target_id: id(9), reason: 'spam' } as const;
+    mockRequest.mockRejectedValueOnce(new ApiError('REPORT_EXISTS' as never, 409, 'r'));
+    expect(await reportTarget(body, 'sheet')).toBe('already');
+    expect(told).toHaveBeenCalledWith(body);
+    expect(changed).toHaveBeenCalledTimes(1);
+    mockRequest.mockRejectedValueOnce(new NetworkError());
+    expect(await reportTarget(body, 'sheet')).toBe('failed');
+    expect(changed).toHaveBeenCalledTimes(1);
+    for (const stop of stops) stop();
   });
 
   it('keeps the row and says so when the unblock fails', async () => {

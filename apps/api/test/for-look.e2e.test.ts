@@ -126,6 +126,24 @@ describe('INT-03 professionals for a look', () => {
     expect(res.sorted_by).toContain('No one pays to appear higher.');
   });
 
+  it('leaves a photo the member reported out of the strip and off the card (PT-10 FR-3)', async () => {
+    const seen = async (token?: string) => {
+      const res = await read({ ...base, style_ids: [styleId] }, token);
+      const r = res.results.find((x) => x.card.slug === pros.styled.slug)!;
+      return [r.photos.length, r.card.cover !== null];
+    };
+    expect(await seen(other.token)).toEqual([1, true]);
+    await h.db.sql`INSERT INTO reports (reporter_user_id, target_type, target_id, reason)
+                   VALUES (${other.userId}, 'portfolio_image', ${imageId}, 'spam')`;
+    try {
+      expect(await seen(other.token)).toEqual([0, false]);
+      expect(await seen(viewer.token)).toEqual([1, true]);
+      expect(await seen()).toEqual([1, true]);
+    } finally {
+      await h.db.sql`DELETE FROM reports WHERE reporter_user_id = ${other.userId}`;
+    }
+  });
+
   it('says what nobody matched, and shows nobody when city and trade fit no one', async () => {
     const [unused] = await h.db.sql<{ id: string }[]>`
       SELECT id FROM styles WHERE id <> ${styleId} ORDER BY slug LIMIT 1`;

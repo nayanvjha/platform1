@@ -607,7 +607,8 @@ export class PublicService {
          -- PT-10 FR-3: a photo the viewer reported is not shown back to them.
          AND ${notReportedSql(sql, actor, 'portfolio_image', 'pi.id')}
        ORDER BY pi.sort_order, pi.id`;
-    // DISCOVERY-015 rule 1: a project with no public photo is not shown.
+    // DISCOVERY-015 rule 1: a project with no public photo is not shown; nor is one whose every photo
+    // the viewer reported, since installed apps draw the first photo.
     if (images.length === 0) throw notFound();
     const partner = (img: (typeof images)[number]) =>
       img.pair_key ? images.find((o) => o.id !== img.id && o.pair_key === img.pair_key) : undefined;
@@ -686,6 +687,7 @@ export class PublicService {
       sql,
       this.storage,
       positions.slice(0, 10).map((p) => p.id),
+      userId,
     );
     // H-11 (D-P8-40, D-P9-36): the homeowner's most recent conversations.
     const conversations = await this.recentConversations(userId, HOME_CONVERSATIONS);

@@ -227,7 +227,18 @@ export function ThreadPage({
               )}
               <MessageLine message={m} conversationId={conversationId} plans={plans} />
               {canReport && m.sender === 'counterpart' && !m.hidden ? (
-                <ReportBlock target={{ type: 'message', id: m.id }} onReported={onChanged} />
+                <ReportBlock
+                  target={{ type: 'message', id: m.id }}
+                  onReported={() => {
+                    // Later reads bring only the newest page, so an earlier message is marked here.
+                    setMsgs((all) =>
+                      Array.isArray(all)
+                        ? all.map((x) => (x.id === m.id ? { ...x, reported_by_me: true } : x))
+                        : all,
+                    );
+                    onChanged();
+                  }}
+                />
               ) : null}
             </li>
           ))}

@@ -113,19 +113,25 @@ export async function unblockPerson(userId: string): Promise<'ok' | 'failed'> {
   return 'ok';
 }
 
+/** PT-10 FR-3: the server now leaves it out of this member's lists, so the screens read again. */
+function tellReported(body: CreateReport) {
+  for (const l of [...reportListeners]) l(body);
+  changed();
+}
+
 /** Files a report with the sheet's key; the key is dropped once the report is settled. */
 export async function reportTarget(body: CreateReport, sheetKey: string): Promise<ReportOutcome> {
   const key = reportKeys.keyFor(sheetKey);
   try {
     await safetyApi.report(body, key);
     reportKeys.release(sheetKey);
-    // PT-10 FR-3: the server now leaves it out of this member's lists, so the screens read again.
-    for (const l of [...reportListeners]) l(body);
-    changed();
+    tellReported(body);
     return 'ok';
   } catch (err) {
     const outcome = reportOutcome(err);
     if (outcome !== 'failed') reportKeys.release(sheetKey);
+    // Reported before, perhaps on the website: that report stands, so it leaves here as well.
+    if (outcome === 'already') tellReported(body);
     return outcome;
   }
 }

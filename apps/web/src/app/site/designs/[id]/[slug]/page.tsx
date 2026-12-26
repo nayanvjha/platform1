@@ -146,7 +146,7 @@ export default async function DesignPage({ params }: P) {
           <SaveToProject itemId={d.item.id} title={d.item.title} />
         ) : null}
         <ShareButton url={`${publicOrigin()}${path}`} title={d.item.title} target="design" />
-        {report ? <ReportHere target={report} /> : null}
+        {report ? <ReportHere target={report} leaveTo="/ideas" /> : null}
       </div>
       {d.spec.length ? (
         <section aria-labelledby="spec-title">

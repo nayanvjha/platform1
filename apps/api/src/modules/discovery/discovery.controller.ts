@@ -188,6 +188,7 @@ export class DiscoveryController {
    * `professionals/requirements` are other controllers, registered before this one.
    */
   @Get(':slug')
+  @WebSession()
   @Access({ realm: 'app', auth: 'optional' })
   @RateLimit(L14)
   async profile(

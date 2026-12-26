@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type * as MemberApi from '@/lib/member-api';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +20,11 @@ vi.mock('./consultation-client', () => ({
     respond: vi.fn(),
     decline: vi.fn(),
   },
+}));
+const memberFetch = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/member-api', async (original) => ({
+  ...(await original<typeof MemberApi>()),
+  memberFetch,
 }));
 const api = vi.mocked(threadApi);
 const ok = (data: unknown) => Promise.resolve({ ok: true, status: 200, data } as never);
@@ -399,5 +405,23 @@ describe('a message the reader reported (PT-10 FR-3)', () => {
     await open();
     expect(host.textContent).toContain('You reported this message.');
     expect(host.textContent).not.toContain('Pay me in cash');
+  });
+
+  it('drops the words of an earlier message at once, though later reads never bring it', async () => {
+    list = [
+      { id: 'm1', kind: 'text', sender: 'counterpart', body: 'Pay in cash', created_at: '1' },
+    ];
+    await open();
+    // From now on the newest page no longer holds it.
+    list = [
+      { id: 'm2', kind: 'text', sender: 'counterpart', body: 'Hello again', created_at: '2' },
+    ];
+    memberFetch.mockResolvedValue({ ok: true, status: 201, data: {} });
+    await click(button(/Report this message/)!);
+    await click(host.ownerDocument.querySelector<HTMLInputElement>('input[value="spam"]')!);
+    await click(button('Send report')!);
+    expect(host.textContent).toContain('Hello again');
+    expect(host.textContent).toContain('You reported this message.');
+    expect(host.textContent).not.toContain('Pay in cash');
   });
 });
