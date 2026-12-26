@@ -100,6 +100,7 @@ import { NoteSheet, NotesSummarySheet } from './NoteSheets';
 import { PeopleSheet } from './PeopleSheet';
 import { PinnedSheets } from './PinnedSheet';
 import { PlanThisSheet } from './PlanThisSheet';
+import { LivePage } from './LivePage';
 import { ScenePage } from './SceneView';
 import {
   guideOnScreen,
@@ -622,20 +623,21 @@ export function CanvasScreen({
     .minDistance(TAP_SLOP)
     .maxPointers(1)
     .onStart((e) => {
+      const now = c.settle() ?? sc;
       const sx = e.x - e.translationX;
       const sy = e.y - e.translationY;
       // The edge guard: a drag that starts at the screen edge is the system's, never the canvas's.
       if (sx < EDGE_GUARD || sx > area.w - EDGE_GUARD) return (drag.current = null);
       const from = { x: sx, y: sy };
-      if (present !== null) return (drag.current = { kind: 'pan', v, start: sc, from, ids: [] });
+      if (present !== null) return (drag.current = { kind: 'pan', v, start: now, from, ids: [] });
       const p = toCanvas(v, sx, sy);
-      const hit = hitTest(sc, p);
-      const old = hit && selected.includes(hit) && !sc.get(hit)?.locked ? selected : [];
+      const hit = hitTest(now, p);
+      const old = hit && selected.includes(hit) && !now.get(hit)?.locked ? selected : [];
       const handle = handleUnder(sx, sy);
-      const taken = !edit || handle ? [] : ergonomics ? grabbed(sc, p, selected) : old;
+      const taken = !edit || handle ? [] : ergonomics ? grabbed(now, p, selected) : old;
       const ids = withNotes(taken);
       const kind = handle ?? (ids.length ? 'move' : 'pan');
-      drag.current = { kind, v, start: sc, from, ids };
+      drag.current = { kind, v, start: now, from, ids };
       felt.current = '';
       if (ergonomics && taken.length && !taken.every((i) => selected.includes(i)))
         setSelected(taken);
@@ -1283,7 +1285,9 @@ export function CanvasScreen({
   const canvas = (
     <GestureDetector gesture={gestures}>
       <View style={[styles.canvas, { backgroundColor: PAPER }]} collapsable={false}>
-        <ScenePage
+        <LivePage
+          base={sc}
+          onPage={c.onPage}
           testID="canvas-page"
           at={{ x: v.x, y: v.y, scale: clampZoom(v.scale) }}
           docId={id}

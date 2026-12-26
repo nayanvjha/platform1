@@ -7,7 +7,7 @@ import {
   type DeclaredAi,
 } from '@tatva/contracts';
 import { scene } from '@tatva/core';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { ApiError, NetworkError } from '../api';
 import { dropCache, readCache, writeCache } from '../offline-cache';
@@ -47,6 +47,9 @@ const nameKey = (id: string) => `canvas-name:${id}`;
 /** How often each canvas was opened while the app runs, so a visit that has ended writes nothing over a new one. */
 const visits = new Map<string, number>();
 
+/** Hears of an undo or redo: the document before it, and the one after. */
+export type PageListener = (was: PhoneDoc, now: PhoneDoc) => void;
+
 export type LoadState = 'loading' | 'ready' | 'missing' | 'failed';
 
 const goneIn = (r: Pick<CanvasDocumentFull, 'notices'>): ReadonlySet<string> =>
@@ -84,6 +87,29 @@ export function useCanvasDoc(id: string, askToRestore = false, saveOnLeave = fal
     if (!ref.current) return;
     ref.current = fn(ref.current);
     setDoc(ref.current);
+  }, []);
+  /** MB-04 AC-2: whoever draws the page, told of an undo before the rest of the editor is drawn. */
+  const page = useRef<PageListener | null>(null);
+  const onPage = useCallback((draw: PageListener) => {
+    page.current = draw;
+    return () => {
+      if (page.current === draw) page.current = null;
+    };
+  }, []);
+  /** Undo or redo: the page at once, and the bars, tools and panels round it straight after. */
+  const step = useCallback((fn: (s: PhoneDoc) => PhoneDoc) => {
+    const was = ref.current;
+    if (!was) return;
+    const now = fn(was);
+    if (now === was) return;
+    ref.current = now;
+    page.current?.(was, now);
+    startTransition(() => setDoc(now));
+  }, []);
+  /** The scene as it is now, for a finger that starts to move things before the editor caught up. */
+  const settle = useCallback(() => {
+    setDoc(ref.current);
+    return ref.current?.scene ?? null;
   }, []);
 
   // Reads the server copy; the first load starts in 'loading' already, so the effect below calls
@@ -327,8 +353,10 @@ export function useCanvasDoc(id: string, askToRestore = false, saveOnLeave = fal
     pictureGone,
     reload,
     apply,
-    undo: () => update(undo),
-    redo: () => update(redo),
+    undo: () => step(undo),
+    redo: () => step(redo),
+    onPage,
+    settle,
     retry: () => update((s) => ({ ...s, retries: 0, status: 'unsaved' })),
     keepMine: keepMineNow,
     useTheirs,
