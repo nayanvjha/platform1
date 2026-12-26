@@ -574,11 +574,7 @@ export function CanvasScreen({
   const began = (e: { x: number; y: number }) => {
     const b = barAt.current;
     onBar.current =
-      !!b &&
-      e.x >= b.left &&
-      e.x <= b.left + b.width &&
-      e.y >= b.top &&
-      e.y <= b.top + MINI_TARGET;
+      !!b && e.x >= b.left && e.x <= b.left + b.width && e.y >= b.top && e.y <= b.top + MINI_TARGET;
   };
   const tap = Gesture.Tap()
     .runOnJS(true)
