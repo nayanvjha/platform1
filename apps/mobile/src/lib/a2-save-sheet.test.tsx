@@ -349,7 +349,7 @@ describe('C-04 save sheet, frame by frame (A2 9.2)', () => {
 
   it('C-04 / Connection dropped while open / 390: neutral offline banner with wifi-off, no extra caption (T-F08)', async () => {
     await sheet({ offline: true });
-    expect(screen.getByText("You're offline. Changes will need a connection.")).toBeTruthy();
+    expect(screen.getByText('You need to be online to save. Your place is kept.')).toBeTruthy();
     expect(screen.UNSAFE_getAllByProps({ name: 'offline' }).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('Saving needs a connection.')).toBeNull();
     expect(screen.queryByText(FOOTER)).toBeNull();

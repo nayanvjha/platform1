@@ -36,8 +36,13 @@ import { conceptBody, enquiryShareOn, shareBody, willSeeLines } from '@/lib/enqu
 import type { ShareChoice, ShareOptions } from '@/lib/enquiry-share';
 import { enquiryProblem, phoneNotice } from '@/lib/messaging';
 import { ProjectChip } from '@/components/projects/ProjectChip';
-import { forgetProjectContext, projectContextOn, useProjectContext } from '@/lib/project-context';
-import { spineApi } from '@/lib/project-spine';
+import {
+  forgetProjectContext,
+  keptOwnProject,
+  projectContextOn,
+  readOwnProject,
+  useProjectContext,
+} from '@/lib/project-context';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { space } from '@/theme';
@@ -57,6 +62,8 @@ import { PhoneNumberNotice } from './PhoneNumberNotice';
 import { ProjectShareSheet, WillSeeBox } from './ProjectShareSheet';
 
 const keys = new IdempotencyKeys();
+/** Past this the form opens without the project's answers, and they fill in when they come. */
+const PROJECT_WAIT_MS = 1500;
 
 /**
  * HZ-09 SCR-55: the consultation request. Room, size, budget, timeline, pincode, how to meet, up to
@@ -130,22 +137,17 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
 
   // The request is linked to the member's own project (the one asked for, else the most recently
   // active one they can edit).
-  const [linked, setLinked] = useState<SpineProject | null>(null);
-  const [looked, setLooked] = useState(false);
+  const [linked, setLinked] = useState<SpineProject | null>(() =>
+    on && me !== null ? keptOwnProject(projectId) : null,
+  );
+  const [looked, setLooked] = useState(linked !== null);
   const signedIn = me !== null;
   useEffect(() => {
     if (!on || !signedIn) return;
     let live = true;
-    spineApi
-      .projects()
-      .then((mine) => {
-        const own = mine.data.find(
-          (x) =>
-            x.invite_id === null &&
-            (x.role === 'owner' || x.role === 'editor') &&
-            (!projectId || x.id === projectId),
-        );
-        if (live && own) setLinked(own);
+    readOwnProject(projectId)
+      .then((own) => {
+        if (live) setLinked(own);
       })
       .catch(() => undefined)
       .finally(() => {
@@ -155,6 +157,12 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
       live = false;
     };
   }, [on, signedIn, projectId]);
+  // The form waits this long for the project, so its fields arrive filled in and nothing jumps.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setWaited(true), PROJECT_WAIT_MS);
+    return () => clearTimeout(t);
+  }, []);
 
   const name = p?.display_name ?? '';
   const replies = p ? repliesIn(p.first_reply_median_s) : null;
@@ -206,6 +214,9 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
     !offline &&
     projectContextOn(features) &&
     (!looked || context.status === 'loading');
+  const settling = filling && !waited && answered.size === 0;
+  /** The project is known before the profile: the filled form shows, and Send waits for the profile. */
+  const filledFirst = anyFilled && !settling;
 
   const send = async (skipNotice = false) => {
     setTried(true);
@@ -316,13 +327,17 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
           message={PROFILE.failedBody}
           onRetry={read.retry}
         />
-      ) : !p ? (
+      ) : settling || (!p && !filledFirst) ? (
         <Skeleton preset="card" />
       ) : (
         <View style={styles.column}>
-          <Text variant="small" tone="secondary" testID="consultation-reply">
-            {replies ?? C.newToTatva}
-          </Text>
+          {p ? (
+            <Text variant="small" tone="secondary" testID="consultation-reply">
+              {replies ?? C.newToTatva}
+            </Text>
+          ) : (
+            <Skeleton lines={1} />
+          )}
           {signedIn && looked ? <ProjectChip projectId={project?.id ?? null} /> : null}
           {restored ? (
             <Text variant="small" tone="secondary">

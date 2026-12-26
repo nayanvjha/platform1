@@ -89,7 +89,7 @@ const without = (s: ReadonlySet<string>, id: string) => {
  * found by reading that board). With no boards the sheet opens on the create form, prefilled from
  * the project's room. On close a Toast says where it went ("Saved to Our bedroom" with "Change",
  * 4,000 ms), or "Removed from Our bedroom" with "Undo" when the last board was unchecked. Offline
- * the sheet does not open: a Toast says "Connect to save this idea." and nothing is queued. A
+ * the sheet does not open: a Toast says "You need to be online to save. Your place is kept." and nothing is queued. A
  * guest is sent to sign-in and comes back to `returnTo`. The screen calls `open(target)`; the
  * sheet is `sheet`; `saved` holds the photos saved somewhere, for the filled bookmark.
  */
