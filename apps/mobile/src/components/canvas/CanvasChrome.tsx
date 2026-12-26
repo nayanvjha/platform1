@@ -1,6 +1,6 @@
 import { Icon } from '@tatva/icons/native';
 import type { IconName } from '@tatva/icons';
-import { memo, useState } from 'react';
+import { memo, type RefObject, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { HANDLE_TARGET } from '@/lib/editor/gestures';
 import { useSteady } from '@/lib/use-steady';
@@ -100,7 +100,24 @@ export function miniBarAt(
 }
 
 /** The small toolbar by the selection: the two commonest actions and everything else under More. */
-export function MiniBar({ at, tools }: { at: { left: number; top: number }; tools: Tool[] }) {
+export function MiniBar({
+  at,
+  tools,
+  placeRef,
+}: {
+  at: { left: number; top: number; width: number };
+  tools: Tool[];
+  /** Told where the bar is while it shows, so the page can leave a touch on it alone. */
+  placeRef?: RefObject<{ left: number; top: number; width: number } | null>;
+}) {
+  const { left, top, width } = at;
+  useEffect(() => {
+    if (!placeRef) return;
+    placeRef.current = { left, top, width };
+    return () => {
+      placeRef.current = null;
+    };
+  }, [placeRef, left, top, width]);
   return (
     <View
       style={[styles.mini, at]}
