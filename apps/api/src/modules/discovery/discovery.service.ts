@@ -120,7 +120,7 @@ export class DiscoveryService {
         sql,
         this.storage,
         page.map((p) => p.id),
-        filter.viewerId,
+        filter.viewerId ?? null,
       );
       let meta: DiscoveryMeta | null = null;
       if (!after) {

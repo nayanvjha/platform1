@@ -306,7 +306,7 @@ describe('a reported item leaves the reporter and nobody else (PT-10 AC-1)', () 
     const image = home.images[1]!;
     const newest = (await work(pro.token, 1, 'Front hall')).images[0]!;
     const [review] = await h.db.sql<{ id: string }[]>`
-      SELECT r.id FROM reviews r WHERE r.professional_id = ${pro.proId} LIMIT 1`;
+      SELECT r.id FROM professional_reviews r WHERE r.professional_id = ${pro.proId} LIMIT 1`;
     const otherHome = (await work(pro.token, 1, 'Side porch')).id;
     // Path, what must leave it, and the words that show it is there.
     const pages: [string, string, string][] = [

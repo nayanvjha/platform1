@@ -156,7 +156,7 @@ describe('A-09 Blocked people (P10)', () => {
     expect(await reportTarget(body, 'sheet')).toBe('already');
     expect(told).toHaveBeenCalledWith(body);
     expect(changed).toHaveBeenCalledTimes(1);
-    mockRequest.mockRejectedValueOnce(new NetworkError());
+    mockRequest.mockRejectedValueOnce(new NetworkError('r', false));
     expect(await reportTarget(body, 'sheet')).toBe('failed');
     expect(changed).toHaveBeenCalledTimes(1);
     for (const stop of stops) stop();

@@ -25,6 +25,7 @@ const memberFetch = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/member-api', async (original) => ({
   ...(await original<typeof MemberApi>()),
   memberFetch,
+  csrfToken: () => 'csrf',
 }));
 const api = vi.mocked(threadApi);
 const ok = (data: unknown) => Promise.resolve({ ok: true, status: 200, data } as never);
@@ -416,7 +417,13 @@ describe('a message the reader reported (PT-10 FR-3)', () => {
     list = [
       { id: 'm2', kind: 'text', sender: 'counterpart', body: 'Hello again', created_at: '2' },
     ];
-    memberFetch.mockResolvedValue({ ok: true, status: 201, data: {} });
+    memberFetch.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === '/app/features'
+          ? { ok: true, status: 200, data: { flags: {} } }
+          : { ok: true, status: 201, data: {} },
+      ),
+    );
     await click(button(/Report this message/)!);
     await click(host.ownerDocument.querySelector<HTMLInputElement>('input[value="spam"]')!);
     await click(button('Send report')!);
