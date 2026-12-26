@@ -114,6 +114,19 @@ describe('verification owner access (T12)', () => {
     expect(file!.deleted).toBe(false);
   });
 
+  it('QA-04 AC-6: a second account is refused every way to open a document, 3 of 3', async () => {
+    const a = await kit.professional('Owner D');
+    const payload = await kit.body(a.token, { business: true });
+    await kit.submit(a.token, payload).expect(201);
+    const others = [await kit.professional('Owner E'), await kit.member('Home F', 'homeowner')];
+    for (const { file_id } of payload.documents as { file_id: string }[])
+      for (const way of ['', '/link', '/content']) {
+        const open = (token: string) =>
+          request(server()).get(`/api/v1/files/${file_id}${way}`).set(bearer(token));
+        for (const o of others) expect([way, (await open(o.token)).status]).toEqual([way, 404]);
+      }
+  });
+
   it('a homeowner gets 403 ROLE_REQUIRED on routes 2 to 5; signed out is 401 on all five', async () => {
     const a = await ownerSentBack('Owner C');
     const ho = await kit.member('Home Owner', 'homeowner');
