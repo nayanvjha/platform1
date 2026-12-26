@@ -35,7 +35,6 @@ export function HomeLead({
     <View style={styles.lead} testID="home-lead">
       <BeforeAfter
         captioned
-        perFrame
         sample={{ before: aiBeforePhoto, after: aiAfterPhoto }}
         aspect={LEAD_ASPECT}
         afterLabel={copy.sampleAfter}
