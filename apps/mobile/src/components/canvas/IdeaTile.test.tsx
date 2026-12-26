@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Image, StyleSheet, type TextStyle } from 'react-native';
 import { rgbaToThumbHash } from 'thumbhash';
 import { IdeaTile } from './IdeaTile';
@@ -23,6 +23,7 @@ const base = {
 };
 
 afterEach(() => {
+  jest.useRealTimers();
   mockReduce.value = false;
   mockScale = 1;
   jest.clearAllMocks();
@@ -153,12 +154,21 @@ describe('IdeaTile', () => {
   });
 
   it('saves from a 44 point control with its own name, and says when it is saved', () => {
+    jest.useFakeTimers();
     const { rerender } = wrap(<IdeaTile {...base} />);
     const save = screen.getByRole('button', { name: 'Save Bedroom to a board' });
     expect(hitArea(save).w).toBeGreaterThanOrEqual(TARGET);
     expect(hitArea(save).h).toBeGreaterThanOrEqual(TARGET);
     fireEvent.press(save);
+    // CM-3: the finger is answered before the save panel is drawn.
+    expect(save.props.accessibilityState).toMatchObject({ busy: true });
+    expect(base.onSave).not.toHaveBeenCalled();
+    act(() => jest.advanceTimersByTime(20));
     expect(base.onSave).toHaveBeenCalledTimes(1);
+    act(() => jest.advanceTimersByTime(1000));
+    expect(
+      screen.getByRole('button', { name: 'Save Bedroom to a board' }).props.accessibilityState,
+    ).toMatchObject({ busy: false });
     expect(base.onPress).not.toHaveBeenCalled();
 
     rerender(<IdeaTile {...base} saved />);

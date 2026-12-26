@@ -2,6 +2,7 @@ import { Icon } from '@tatva/icons/native';
 import { useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useFailedPhoto } from '@/lib/failed-photo';
+import { usePressBusy } from '@/lib/use-press-busy';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, radius, size, space } from '@/theme';
 import { IconButton } from '../IconButton';
@@ -102,6 +103,8 @@ export function IdeaTile({
   const reduce = useReducedMotion();
   const { fontScale } = useWindowDimensions();
   const beside = !!onSave;
+  // An idea already saved opens the panel to change its board: nothing is being saved then.
+  const [pressBusy, pressSave] = usePressBusy(onSave, !saved);
   const origin = !!(aiTag || sample || source || tag);
   // At large text the title and maker go below the save button, over the tile's whole width.
   const under = beside && origin && fontScale >= 1.2;
@@ -217,8 +220,8 @@ export function IdeaTile({
             touch={space[48]}
             label={fmt.saveLabel(room, saved)}
             selected={saved}
-            loading={saving}
-            onPress={onSave}
+            loading={saving || pressBusy}
+            onPress={pressSave}
           />
         </View>
       ) : null}
