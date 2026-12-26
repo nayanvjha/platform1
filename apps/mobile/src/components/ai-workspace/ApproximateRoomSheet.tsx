@@ -594,7 +594,7 @@ const st = StyleSheet.create({
   body: { gap: space[12] },
   list: { gap: space[8] },
   projectRow: {
-    minHeight: size.target,
+    minHeight: size.touch,
     gap: space[4],
     paddingVertical: space[8],
   },
@@ -621,8 +621,8 @@ const st = StyleSheet.create({
     backgroundColor: color.bgSubtle,
   },
   wallButton: {
-    minHeight: size.target,
-    minWidth: size.target,
+    minHeight: size.touch,
+    minWidth: size.touch,
     paddingHorizontal: space[8],
     alignItems: 'center',
     justifyContent: 'center',

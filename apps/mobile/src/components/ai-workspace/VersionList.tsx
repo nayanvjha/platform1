@@ -661,7 +661,7 @@ const s = StyleSheet.create({
     backgroundColor: c.surfaceCard,
   },
   rowOn: { borderColor: c.borderSelected, borderWidth: 2 },
-  rowMain: { flexDirection: 'row', gap: space[12], alignItems: 'center', minHeight: size.target },
+  rowMain: { flexDirection: 'row', gap: space[12], alignItems: 'center', minHeight: size.touch },
   rowText: { flex: 1, gap: space[2] },
   chipRow: { flexDirection: 'row', gap: space[4], flexWrap: 'wrap' },
   kindChip: {
@@ -689,7 +689,7 @@ const s = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: space[8],
-    minHeight: size.target,
+    minHeight: size.touch,
   },
   edit: { gap: space[2], maxWidth: '100%' },
   // The strip runs to the edges of the screen, its first tile on the gutter.

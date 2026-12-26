@@ -433,7 +433,7 @@ export function ReadingPanel({
 const st = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   chip: {
-    minHeight: size.target,
+    minHeight: size.touch,
     justifyContent: 'center',
     paddingHorizontal: size.chipPadX,
     paddingVertical: space[4],
@@ -445,8 +445,8 @@ const st = StyleSheet.create({
   // Guessed (low confidence): a dashed outline, so the word is not the only signal.
   chipLow: { borderStyle: 'dashed' },
   placeholder: {
-    width: size.target * 2,
-    minHeight: size.target,
+    width: size.touch * 2,
+    minHeight: size.touch,
     borderRadius: radius.ctl,
     backgroundColor: c.bgSunken,
   },

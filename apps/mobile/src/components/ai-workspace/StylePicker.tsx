@@ -248,7 +248,7 @@ const k = StyleSheet.create({
   row: { gap: space[8], paddingVertical: space[2] },
   card: {
     width: CARD_WIDTH,
-    minHeight: size.target + space[56],
+    minHeight: size.touch + space[56],
     gap: space[4],
     padding: space[12],
     borderRadius: radius.tile,

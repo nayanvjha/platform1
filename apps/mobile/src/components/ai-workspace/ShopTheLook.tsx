@@ -534,7 +534,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: space[12],
-    minHeight: size.target,
+    minHeight: size.touch,
   },
   actions: { gap: space[8] },
   picture: { width: '100%', borderRadius: radius.img, backgroundColor: c.bgSunken },

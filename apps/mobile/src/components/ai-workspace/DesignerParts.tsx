@@ -164,7 +164,7 @@ export const st = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space[12],
-    minHeight: size.target,
+    minHeight: size.touch,
   },
   steps: {
     flexDirection: 'row',
@@ -200,7 +200,7 @@ export const st = StyleSheet.create({
   },
   input: {
     ...typography.body,
-    minHeight: size.target,
+    minHeight: size.touch,
     paddingHorizontal: space[12],
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.borderSubtle,

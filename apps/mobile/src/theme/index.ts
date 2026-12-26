@@ -99,6 +99,8 @@ export const breakpoint = tokens.breakpoint;
 export const radius = tokens.radius;
 export const size = {
   target: tokens.component.target.min,
+  /** The least a finger or a screen reader gets on a phone (Android, OX-8): 48. */
+  touch: tokens.space[48],
   buttonLg: tokens.component.button.height.lg,
   buttonPadLg: tokens.component.button['padding-x'].lg,
   iconMd: tokens.component.icon.size.md,

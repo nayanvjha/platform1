@@ -127,7 +127,7 @@ export function WorkspaceSheet({
   }, [followEnd]);
   const insets = useSafeAreaInsets();
   const [footerH, setFooterH] = useState(0);
-  const peek = footerH > 0 ? size.target + footerH : SHEET_PEEK;
+  const peek = footerH > 0 ? size.touch + footerH : SHEET_PEEK;
   const heights = useMemo(() => snapHeights(height, insets.top, peek), [height, insets.top, peek]);
   const full = heights.full;
   const offsetFor = (s: SheetSnap) => full - heights[s];
@@ -276,7 +276,7 @@ export function WorkspaceSheet({
         onLayout={(e) => {
           const h = Math.round(e.nativeEvent.layout.height);
           setFooterH(h);
-          onPeek?.(size.target + h);
+          onPeek?.(size.touch + h);
         }}
         style={[
           s.footer,
@@ -307,8 +307,8 @@ const s = StyleSheet.create({
   },
   handleArea: { alignItems: 'center' },
   handleHit: {
-    minHeight: size.target,
-    minWidth: size.target * 2,
+    minHeight: size.touch,
+    minWidth: size.touch * 2,
     alignItems: 'center',
     justifyContent: 'center',
   },

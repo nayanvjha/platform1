@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space[4],
     // A whole target: `hitSlop` cannot reach past the wrapper, which hugs this row.
-    minHeight: size.target,
+    minHeight: size.touch,
   },
   hint: { color: color.textSecondary },
 });

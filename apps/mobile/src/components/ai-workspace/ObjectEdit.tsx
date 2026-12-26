@@ -610,7 +610,7 @@ const s = StyleSheet.create({
   },
   input: {
     ...typography.body,
-    minHeight: size.target,
+    minHeight: size.touch,
     paddingHorizontal: space[12],
     paddingVertical: space[8],
     borderRadius: radius.field,

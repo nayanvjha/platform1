@@ -259,7 +259,7 @@ const s = StyleSheet.create({
   edit: { gap: space[4] },
   input: {
     ...typography.small,
-    minHeight: size.target,
+    minHeight: size.touch,
     padding: space[8],
     borderWidth: size.hairline,
     borderColor: c.borderControl,
@@ -268,6 +268,6 @@ const s = StyleSheet.create({
     backgroundColor: c.surfaceCard,
   },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[12] },
-  item: { minWidth: size.target, minHeight: size.target, gap: space[4], alignItems: 'center' },
+  item: { minWidth: size.touch, minHeight: size.touch, gap: space[4], alignItems: 'center' },
   thumb: { width: space[80], height: space[80], borderRadius: radius.tile },
 });

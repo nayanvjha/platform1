@@ -108,7 +108,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[8],
-    minHeight: size.target,
+    minHeight: size.touch,
     paddingVertical: space[8],
     paddingHorizontal: space[12],
     borderWidth: StyleSheet.hairlineWidth,
