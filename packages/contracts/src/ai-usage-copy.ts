@@ -97,7 +97,10 @@ export function runFailureLine(run: {
     return run.use_returned ? AI_USAGE_COPY.cancelled : null;
   const kind = aiFailureOfRun(run.error_code);
   if (!kind || kind === 'limit_reached') return null;
-  return `${AI_FAILURE_COPY[kind]}${run.use_returned ? ` ${AI_USAGE_COPY.returned}.` : ''}`;
+  // Read long after the run, when Tatva AI may well be there: said of that time, not of now.
+  const said =
+    kind === 'not_set_up' ? 'Tatva AI was not available then. Try again.' : AI_FAILURE_COPY[kind];
+  return `${said}${run.use_returned ? ` ${AI_USAGE_COPY.returned}.` : ''}`;
 }
 
 /** The line above the button that makes a design: what it costs, what is left, when more comes. */

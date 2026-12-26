@@ -113,24 +113,34 @@ describe('the look sent with the request (INT-03)', () => {
 });
 
 describe('the thread refresh', () => {
-  it('reads every 15 seconds, every 60 after five empty reads, and 15 again on a new message', async () => {
+  it('AC-6: a reply shows within 15 seconds of being posted, however long the talk has been still', async () => {
     await open();
     expect(reads()).toBe(1);
-    await pass(14_999);
-    expect(reads()).toBe(1);
-    await pass(1);
-    expect(reads()).toBe(2);
-    // Reads 3 to 6: with read 2 that is five in a row with nothing new.
-    await pass(4 * 15_000);
-    expect(reads()).toBe(6);
-    await pass(59_999);
-    expect(reads()).toBe(6);
-    list.push({ id: 'm2', kind: 'text', sender: 'counterpart', body: 'New', created_at: '2' });
-    await pass(1);
-    expect(reads()).toBe(7);
-    expect(host.textContent).toContain('New');
-    await pass(15_000);
-    expect(reads()).toBe(8);
+    for (let i = 0; i < 10; i += 1) {
+      // Posted just after a read: the longest wait there is.
+      await pass(1);
+      const body = `Reply ${i}`;
+      list.push({ id: `r${i}`, kind: 'text', sender: 'counterpart', body, created_at: `2${i}` });
+      await pass(14_999);
+      expect(host.textContent).toContain(body);
+      // Six reads with nothing new, then on the edge of the next one.
+      await pass(6 * 12_000 + 9_000);
+    }
+  });
+
+  it('reads every 60 seconds once left alone for ten minutes, and at once when touched', async () => {
+    await open();
+    await pass(10 * 60_000);
+    const before = reads();
+    await pass(59_000);
+    expect(reads()).toBe(before);
+    await act(async () => {
+      window.dispatchEvent(new Event('pointerdown'));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(reads()).toBe(before + 1);
+    await pass(12_000);
+    expect(reads()).toBe(before + 2);
   });
 
   it('does not read while the tab is hidden, and stops when the page closes', async () => {
@@ -139,7 +149,10 @@ describe('the thread refresh', () => {
     await pass(45_000);
     expect(reads()).toBe(1);
     visible.mockReturnValue('visible');
-    await pass(15_000);
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(0);
+    });
     expect(reads()).toBe(2);
     act(() => root.unmount());
     await pass(120_000);

@@ -61,7 +61,7 @@ export const COPY = {
   'C04.itemGone': "This idea is no longer available on Tatva, so it can't be saved.",
   'C04.guest': 'Sign in to make boards and save ideas.',
   'C04.signIn': 'Sign in',
-  'C04.offline.banner': "You're offline. Changes will need a connection.",
+  'C04.offline.banner': 'You need to be online to save. Your place is kept.',
   'C04.offline.row': 'Saving needs a connection.',
   'C04.openBoards': 'Open my boards',
   'C04.firstBoardHint': 'Create your first board to start saving.',
@@ -79,7 +79,7 @@ export const COPY = {
   'C04.findBoard': 'Find a board', // PROPOSED
   'C04.backToSuggestions': 'Back to suggestions', // PROPOSED
   'C04.noMatch': 'No boards match that name.', // PROPOSED
-  'C04.connectToSave': 'Connect to save this idea.',
+  'C04.connectToSave': 'You need to be online to save. Your place is kept.',
   'C04.seeBoard': 'See board', // PROPOSED
   // C-04 project scope and likes (design parity P1.3, screens 036-037)
   'C04.project': 'Project', // PROPOSED

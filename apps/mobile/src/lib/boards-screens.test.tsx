@@ -913,7 +913,7 @@ describe('C-04 save sheet from H-34 (T14)', () => {
     goOffline();
     fireEvent.press(screen.getByText('open'));
     await flush();
-    expect(screen.getByText('Connect to save this idea.')).toBeTruthy();
+    expect(screen.getByText('You need to be online to save. Your place is kept.')).toBeTruthy();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(mockRequest.mock.calls.some((c) => c[0].startsWith('/boards'))).toBe(false);
   });

@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Chip from '@/components/projects/ProjectChip';
 import { ConsultationCard } from '@/components/messaging/ConsultationCard';
 import { ConsultationScreen } from '@/components/messaging/ConsultationScreen';
+import { RequestConsultation } from '@/components/messaging/RequestConsultation';
 import { ToastProvider } from '@/components/Overlays';
 import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
@@ -19,7 +20,7 @@ import {
   readDraft,
   windowLabel,
 } from '@/lib/consultation';
-import { forgetProjectContext } from '@/lib/project-context';
+import { forgetOwnProjects, forgetProjectContext } from '@/lib/project-context';
 import { isReturnPath, signInFlow } from '@/lib/sign-in-flow';
 
 // HZ-09: the consultation request on the phone. The form says what is missing in words, sends one
@@ -135,6 +136,7 @@ beforeEach(() => {
   mockShareOn = false;
   mockContextOn = false;
   forgetProjectContext('p-1');
+  forgetOwnProjects();
   mockAuth = { state: { kind: 'signed_in', me: mockHomeowner } };
 });
 
@@ -497,6 +499,67 @@ describe('the project behind the request', () => {
       expect(state()).toMatchObject({ busy: false });
       await press('consultation-send');
       expect(sent()).toHaveLength(1);
+    });
+
+    it('shows no empty form while the project is on its way, so nothing jumps', async () => {
+      mockContextOn = true;
+      let arrive: () => void = () => undefined;
+      mockRequest.mockImplementation((path) => {
+        if (path.startsWith('/me/projects')) return Promise.resolve({ data: [project] });
+        if (path.endsWith('/context'))
+          return new Promise((done) => {
+            arrive = () =>
+              done({
+                context_version: 1,
+                project: { name: 'Rao home', kind: 'project' },
+                request_brief: brief,
+              });
+          });
+        return ok();
+      });
+      await show(<ConsultationScreen slug="asha-rao" />);
+      expect(screen.queryByTestId('consultation-reply')).toBeNull();
+      await act(async () => {
+        arrive();
+        await Promise.resolve();
+      });
+      expect(await screen.findAllByText('From your project')).toHaveLength(6);
+    });
+
+    it('opens the form anyway when the project takes too long', async () => {
+      mockContextOn = true;
+      mockRequest.mockImplementation(() => new Promise(() => undefined));
+      await show(<ConsultationScreen slug="asha-rao" />);
+      expect(screen.queryByTestId('consultation-reply')).toBeNull();
+      expect(await screen.findByTestId('consultation-reply', {}, { timeout: 2500 })).toBeTruthy();
+    });
+
+    it('is filled in from its first frame when opened from a profile', async () => {
+      mockContextOn = true;
+      answerWith(ok);
+      await show(<RequestConsultation slug="asha-rao" hidden={false} />);
+      await waitFor(() =>
+        expect(mockRequest.mock.calls.some(([p]) => p.endsWith('/context'))).toBe(true),
+      );
+      screen.unmount();
+      // Nothing answers any more, the profile included: what shows was read before.
+      mockRequest.mockImplementation(() => new Promise(() => undefined));
+      mockRead = { data: null, status: 'loading', retry: () => undefined };
+      await show(<ConsultationScreen slug="asha-rao" />);
+      expect(screen.getAllByText('From your project')).toHaveLength(6);
+      expect(screen.getByTestId('consultation-send').props.accessibilityState).toMatchObject({
+        disabled: true,
+      });
+    });
+
+    it('reads nothing ahead for a guest, or where contact is not possible', async () => {
+      mockContextOn = true;
+      answerWith(ok);
+      await show(<RequestConsultation slug="asha-rao" hidden />);
+      screen.unmount();
+      mockAuth = { state: { kind: 'signed_out' } };
+      await show(<RequestConsultation slug="asha-rao" hidden={false} />);
+      expect(mockRequest).not.toHaveBeenCalled();
     });
 
     it('does not hold a finished form, or one whose project could not be read', async () => {
