@@ -22,6 +22,11 @@ export const REDESIGN = {
   make: (n: number) => (n === 1 ? 'Make 1 design' : `Make ${n} designs`),
   starting: 'Starting',
   startFailed: "Couldn't start the redesign. Check your connection and try again.",
+  readFailedTitle: 'We could not open this design',
+  readFailedBody: 'Check your connection, then try again. Your design is safe.',
+  goneTitle: 'We could not find this design',
+  goneBody: 'It may have been deleted, or the project it was in was deleted.',
+  allDesigns: 'All designs',
   limit: "You've used your Tatva AI designs for now. Your photos are saved.",
   generatingTitle: 'Making your designs',
   stage: {
