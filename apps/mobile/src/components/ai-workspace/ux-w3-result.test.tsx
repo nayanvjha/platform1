@@ -256,13 +256,13 @@ describe('with a screen reader (TalkBack walk, 22 Dec 2026)', () => {
       );
     const view = wrap(shell(false));
     fireEvent.press(screen.getByRole('button', { name: 'Open' }));
-    expect(screen.getByTestId('ws-sheet-handle').props.accessibilityValue.text).toBe(
-      t('ws.shell.sheet_full'),
-    );
+    expect(screen.getByTestId('ws-sheet-handle')).toHaveAccessibilityValue({
+      text: t('ws.shell.sheet_full'),
+    });
     view.rerender(<GestureHandlerRootView>{shell(true)}</GestureHandlerRootView>);
-    expect(screen.getByTestId('ws-sheet-handle').props.accessibilityValue.text).toBe(
-      t('ws.shell.sheet_half'),
-    );
+    expect(screen.getByTestId('ws-sheet-handle')).toHaveAccessibilityValue({
+      text: t('ws.shell.sheet_half'),
+    });
     expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
     // Still there to press: the preview's own buttons are in the panel.
     expect(screen.getByRole('button', { name: 'Make it' })).toBeTruthy();
