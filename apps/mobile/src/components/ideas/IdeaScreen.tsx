@@ -336,7 +336,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
           <ErrorState
             title={DETAIL.loadFailedTitle}
             message={load.offline ? IDEAS.offline : DETAIL.loadFailedLine}
-            onRetry={offline ? undefined : again}
+            onRetry={again}
           />
         </View>
       </SafeAreaView>

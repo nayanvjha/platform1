@@ -241,12 +241,7 @@ export function HomeownerHome() {
     );
   } else if (!feed) {
     near = (
-      <ErrorState
-        variant="region"
-        title={HOME.failed}
-        message={HOME.failedBody}
-        onRetry={offline ? undefined : retry}
-      />
+      <ErrorState variant="region" title={HOME.failed} message={HOME.failedBody} onRetry={retry} />
     );
   } else if (cards.length === 0) {
     near = (
@@ -328,7 +323,7 @@ export function HomeownerHome() {
               {staleContinue ? <Text variant="small">{H11.refreshFailed}</Text> : null}
             </View>
           ) : null}
-          <ContinueList data={cont.data} onRetry={offline ? undefined : retryContinue} />
+          <ContinueList data={cont.data} onRetry={retryContinue} />
           <View style={styles.start}>
             <Button
               label={H11.allMessages}

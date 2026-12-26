@@ -526,6 +526,8 @@ describe('C-02 Idea detail (MB-4)', () => {
     await show(<IdeaScreen id={D.id} />);
     goOffline();
     expect(screen.getByText("You're offline. Connect to see this idea.")).toBeTruthy();
+    // OX-7: the way to try again stays while offline.
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     routes[`GET /ideas/${D.id}`] = () => D;
     goOnline();
     expect(await screen.findByLabelText('Message Kavya')).toBeTruthy();

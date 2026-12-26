@@ -34,7 +34,6 @@ const decisionsApi = {
  * and the one second look each decision allows. Never who reported it. A refusal keeps the words.
  */
 function DecisionList() {
-  const offline = useOffline();
   const [items, setItems] = useState<MemberRemoval[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -61,11 +60,7 @@ function DecisionList() {
   return (
     <>
       {items === null && failed ? (
-        <ErrorState
-          title={DECISIONS.failed}
-          message={DECISIONS.failedBody}
-          onRetry={offline ? undefined : reload}
-        />
+        <ErrorState title={DECISIONS.failed} message={DECISIONS.failedBody} onRetry={reload} />
       ) : items === null ? (
         <View testID="decisions-loading">
           <Skeleton lines={3} />

@@ -3,7 +3,7 @@ import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type DimensionValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useConnection } from '@/lib/connection';
+import { recheckConnection, useConnection } from '@/lib/connection';
 import { trackErrorShown } from '@/lib/error-events';
 import { activeLocale } from '@/lib/i18n';
 import { useLastSync } from '@/lib/last-sync';
@@ -204,6 +204,12 @@ export function ErrorState({
   action?: ReactNode;
 }) {
   const region = variant === 'region';
+  const offline = useOffline();
+  // Offline the button stays (OX-7): it asks the phone for its connection again, then reads.
+  const retry = () => {
+    if (offline) recheckConnection();
+    onRetry?.();
+  };
   const retryable = Boolean(onRetry) && variant !== 'not-available';
   // One `error_shown` each time this state appears (ANALYTICS-009): codes only.
   useEffect(() => {
@@ -227,7 +233,7 @@ export function ErrorState({
           label="Try again"
           loadingLabel="Trying again"
           loading={retrying}
-          onPress={onRetry}
+          onPress={retry}
           variant={region ? 'secondary' : 'primary'}
           size={region ? 'md' : 'lg'}
           fullWidth={!region}

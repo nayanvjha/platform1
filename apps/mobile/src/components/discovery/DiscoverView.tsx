@@ -194,7 +194,7 @@ export function DiscoverView({
         variant="region"
         title={DISCOVER.loadFailed}
         message={DISCOVER.loadFailedBody}
-        onRetry={offline ? undefined : r.retry}
+        onRetry={r.retry}
       />
     );
   } else if (items.length === 0) {

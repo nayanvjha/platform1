@@ -62,7 +62,7 @@ export function NextStepCard({
         variant="region"
         title={SHELL.home.failed}
         message={SHELL.home.workSafe}
-        onRetry={offline ? undefined : retry}
+        onRetry={retry}
       />
     );
   if (!load.step) return null;
