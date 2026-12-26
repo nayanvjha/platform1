@@ -22,6 +22,7 @@ import { NOT_SET_UP } from '@/components/NotSetUp';
 import { RoomRedesign } from '@/components/ai/RoomRedesign';
 import { AI_REVIEW } from '@/components/ai/redesign-copy';
 import type * as ApiModule from '@/lib/api';
+import { RUN_POLL_MS } from '@/lib/ai';
 import { ApiError, NetworkError } from '@/lib/api';
 import { resetFeatures } from '@/lib/features';
 import { emitConnection, show } from '@/lib/testing/fixtures';
@@ -1313,7 +1314,7 @@ describe('entry points and redirects (04B)', () => {
 });
 
 describe('RoomRedesign poll fix (front-end audit 8.1)', () => {
-  it('a failed read is retried 3 times on 2, 4, 8 s, then shows Try again, which recovers', async () => {
+  it('opening asks twice, then says why; a design on screen is retried on 2, 4, 8 s first', async () => {
     jest.useFakeTimers();
     let fail = true;
     const runId = wsId(20);
@@ -1362,24 +1363,48 @@ describe('RoomRedesign poll fix (front-end audit 8.1)', () => {
     show(<RoomRedesign runId={runId} />);
     await flush();
     const reads = () => calls('GET', `/rooms/redesigns/${runId}`).length;
-    expect(reads()).toBe(1);
-    for (const [ms, n] of [
-      [2000, 2],
-      [4000, 3],
-      [8000, 4],
-    ] as const) {
+    const wait = async (ms: number, n: number) => {
       act(() => {
         jest.advanceTimersByTime(ms);
       });
       await flush();
       expect(reads()).toBe(n);
-    }
+    };
+    expect(reads()).toBe(1);
+    // Nothing is on screen yet: a person offline learns why within seconds, not after 14.
+    await wait(2000, 2);
+    expect(screen.getByText('We could not open this design')).toBeTruthy();
     const retry = screen.getByRole('button', { name: /try again/i });
     fail = false;
     await press(retry);
-    expect(reads()).toBe(5);
+    expect(reads()).toBe(3);
     expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
+    fail = true;
+    await wait(RUN_POLL_MS, 4);
+    await wait(2000, 5);
+    await wait(4000, 6);
+    expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
+    await wait(8000, 7);
+    expect(screen.getByRole('button', { name: /try again/i })).toBeTruthy();
     jest.useRealTimers();
+  });
+
+  it('a design that was deleted says so at once, and does not blame the connection', async () => {
+    const runId = wsId(21);
+    serve(
+      { flags: { ai: 'on', ai_redesign: 'on' } },
+      {
+        [`GET /rooms/redesigns/${runId}`]: () =>
+          Promise.reject(new ApiError('AI_RUN_NOT_FOUND', 404, 'r')),
+      },
+    );
+    show(<RoomRedesign runId={runId} />);
+    await flush();
+    expect(calls('GET', `/rooms/redesigns/${runId}`)).toHaveLength(1);
+    expect(screen.getByText('We could not find this design')).toBeTruthy();
+    expect(screen.queryByText(/connection/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'All designs' })).toBeTruthy();
   });
 });
 
