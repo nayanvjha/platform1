@@ -27,6 +27,7 @@ import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
+import { recheckConnection } from '@/lib/connection';
 import { ideasApi } from '@/lib/ideas';
 import { formatTime } from '@/lib/dates';
 import {
@@ -286,7 +287,7 @@ export default function ResultsScreen() {
         variant="region"
         title={RESULTS.failed}
         message={RESULTS.failedBody}
-        onRetry={locked ? undefined : r.retry}
+        onRetry={limited ? undefined : r.retry}
       />
     );
   } else if (items.length === 0) {
@@ -430,6 +431,9 @@ export default function ResultsScreen() {
           ) : null}
           {toRun !== null && !locked ? (
             <Button label={RESULTS.searchFor(text.trim())} variant="secondary" onPress={submit} />
+          ) : null}
+          {offline && r.status === 'idle' ? (
+            <Button label={DISCOVER.retry} variant="secondary" onPress={recheckConnection} />
           ) : null}
           {body}
         </View>

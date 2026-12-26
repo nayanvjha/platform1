@@ -352,7 +352,7 @@ export function ProjectScreen({
             variant="page"
             title={PROJECT.failed}
             message={PROJECT.failedBody}
-            onRetry={offline ? undefined : read.retry}
+            onRetry={read.retry}
           />
         </View>
       </SafeAreaView>

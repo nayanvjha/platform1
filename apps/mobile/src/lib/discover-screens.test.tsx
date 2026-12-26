@@ -709,6 +709,27 @@ describe('H-31 results and filters', () => {
     expect(screen.getByText("You've seen all 12 verified professionals.")).toBeTruthy();
   });
 
+  it('opened offline: "Try again" is there, and the trades load when the connection returns', async () => {
+    const answer = mockRequest.getMockImplementation()!;
+    let down = true;
+    mockRequest.mockImplementation((path, opts) =>
+      down && path.startsWith('/taxonomy/categories')
+        ? Promise.reject(new NetworkError('r', false))
+        : answer(path, opts),
+    );
+    show(<ResultsScreen />);
+    act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
+    await flush();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.queryByText('Search by trade')).toBeNull();
+    down = false;
+    act(() => netinfo().__emit({ isConnected: true, isInternetReachable: true }));
+    await flush();
+    expect(screen.getByText('Search by trade')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    mockRequest.mockImplementation(answer);
+  });
+
   it('first search failed, then a failed search keeps the last results', async () => {
     onList = () => Promise.reject(new ApiError('INTERNAL_ERROR', 500, 'r'));
     show(<ResultsScreen />);

@@ -40,7 +40,6 @@ const rightsApi = {
  * (`RIGHTS_CASES`, CQ-05, CQ-07).
  */
 export function RightsCases({ alone }: { alone: boolean }) {
-  const offline = useOffline();
   const [items, setItems] = useState<MemberRightsCase[] | null>(null);
   const [state, setState] = useState<'ok' | 'failed' | 'off'>('ok');
   const [attempt, setAttempt] = useState(0);
@@ -71,11 +70,7 @@ export function RightsCases({ alone }: { alone: boolean }) {
   if (state === 'off') return none;
   if (items === null)
     return state === 'failed' ? (
-      <ErrorState
-        title={RIGHTS_CASES.failed}
-        message={DECISIONS.failedBody}
-        onRetry={offline ? undefined : reload}
-      />
+      <ErrorState title={RIGHTS_CASES.failed} message={DECISIONS.failedBody} onRetry={reload} />
     ) : (
       <View testID="rights-cases-loading">
         <Skeleton lines={3} />
