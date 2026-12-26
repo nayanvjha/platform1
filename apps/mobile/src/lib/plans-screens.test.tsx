@@ -37,6 +37,7 @@ import { AT, homeDetail, homePlan, PLAN_ID, PROJECT_ID } from './plan-test-fixtu
 import { planUnits, roomRows } from './plan-view-model';
 import PlanViewerRoute from '@/app/plans/[id]';
 import { forgetPlans } from './plans';
+import { nextFrame } from './testing/frame';
 
 /**
  * BF-151 section 15 / DS-041 section 13: the phone's home plan screens. The list groups plans by
@@ -145,6 +146,8 @@ const flush = async () => {
   await act(async () => {
     for (let i = 0; i < 10; i += 1) await Promise.resolve();
   });
+  // The drawing and the actions under it come a frame after the page.
+  await nextFrame();
 };
 
 beforeEach(() => {

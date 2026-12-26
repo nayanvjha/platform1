@@ -85,7 +85,7 @@ function ProfileChecklist() {
           title="Couldn't load your checklist"
           message={offline ? 'You are offline. Connect and try again.' : 'Try again in a moment.'}
           error={failed}
-          onRetry={offline ? undefined : load}
+          onRetry={load}
           action={offline ? <OwnsOfflineNotice /> : undefined}
         />
       ) : !data || !status ? (

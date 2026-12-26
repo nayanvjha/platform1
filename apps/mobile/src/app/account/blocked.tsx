@@ -80,7 +80,7 @@ export default function BlockedPeopleScreen() {
         <ErrorState
           title={BLOCKED.loadFailedTitle}
           message={BLOCKED.loadFailedBody}
-          onRetry={offline ? undefined : () => setAttempt((a) => a + 1)}
+          onRetry={() => setAttempt((a) => a + 1)}
         />
       ) : people === null ? (
         <View accessibilityLabel="Loading blocked people" style={styles.bones}>
