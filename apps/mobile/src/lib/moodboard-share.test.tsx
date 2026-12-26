@@ -201,6 +201,10 @@ it('offline: sharing says why it waits, and presenting works', async () => {
   await openShare(true);
   expect(screen.getByText(W.offline)).toBeOnTheScreen();
   expect(mockRequest).not.toHaveBeenCalled();
+  // The one that works comes first: below the two that wait it was under the panel's edge.
+  expect(
+    screen.getAllByTestId(/^share-(link|file|present)$/).map((r) => r.props.testID as string),
+  ).toEqual(['share-present', 'share-link', 'share-file']);
   fireEvent.press(screen.getByTestId('share-link'));
   expect(screen.queryByTestId('share-link-part')).toBeNull();
   fireEvent.press(screen.getByTestId('share-present'));

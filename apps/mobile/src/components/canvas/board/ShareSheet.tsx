@@ -64,9 +64,22 @@ export function ShareSheet({
 
   const ready = state !== null && state !== 'failed' ? state : null;
   const only = ready !== null && !ready.can_link && !ready.can_export;
+  const present = (
+    <ListRow
+      icon="present"
+      title={W.present}
+      supporting={W.presentHint}
+      disabled={!canPresent}
+      disabledReason={W.nothing}
+      onPress={onPresent}
+      testID="share-present"
+    />
+  );
   return (
     <CanvasSheet visible={visible} onClose={onClose} title={W.title}>
       <View style={styles.body} testID="moodboard-share">
+        {/* Offline it is the one thing that works, so it comes first. */}
+        {offline ? present : null}
         {offline ? <Banner tone="warning" title={W.offline} /> : null}
         {!offline && state === null ? <Skeleton block={space[64] * 2} /> : null}
         {!offline && state === 'failed' ? (
@@ -118,15 +131,7 @@ export function ShareSheet({
             <FilePart docId={docId} photos={ready.own_photos} />
           </View>
         ) : null}
-        <ListRow
-          icon="present"
-          title={W.present}
-          supporting={W.presentHint}
-          disabled={!canPresent}
-          disabledReason={W.nothing}
-          onPress={onPresent}
-          testID="share-present"
-        />
+        {offline ? null : present}
       </View>
     </CanvasSheet>
   );
