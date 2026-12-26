@@ -107,7 +107,7 @@ describe('Recently viewed and Trending rails (EC-I-01)', () => {
       );
     });
     await flush();
-    expect(screen.queryAllByLabelText(/Pro 1/)).toEqual([]);
+    expect(screen.queryAllByLabelText(/Pro 1/).length).toBe(0);
     expect(screen.getAllByLabelText(/Pro 2/).length).toBeGreaterThan(0);
   });
 
