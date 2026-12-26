@@ -1,3 +1,4 @@
+import { StudioSearchResult } from '@tatva/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   loadBadges,
@@ -8,19 +9,31 @@ import {
   loadProject,
   loadReviews,
 } from './public-pages';
+import { visitorPost } from './signed-in';
 import { readConcepts, readFeed, readIdea, readRelated } from './web-ideas';
 
 const read = vi.fn((_path: string, _extra?: Record<string, string>) =>
   Promise.resolve({ kind: 'gone' as const }),
 );
+const post = vi.fn(
+  (_path: string, _body: unknown, _extra?: Record<string, string>): Promise<object> =>
+    Promise.resolve({ kind: 'gone' }),
+);
 let session: { value: string } | undefined;
+let csrf: { value: string } | undefined;
 vi.mock('next/headers', () => ({
-  cookies: () => Promise.resolve({ get: () => session }),
+  cookies: () =>
+    Promise.resolve({
+      get: (name: string) => (name === '__Host-tatva_csrf' ? csrf : session),
+    }),
   headers: () => Promise.resolve(new Headers()),
 }));
 let flags: Record<string, { state: string }> | null = {};
 vi.mock('./public-api', () => ({
   publicRead: (path: string, _schema: unknown, extra?: Record<string, string>) => read(path, extra),
+  publicPost: (path: string, body: unknown, _schema: unknown, extra?: Record<string, string>) =>
+    post(path, body, extra),
+  publicOrigin: () => 'https://tatva.test',
 }));
 vi.mock('./site-features', () => ({
   readAppFeatures: () => Promise.resolve(flags ? { flags } : null),
@@ -95,5 +108,29 @@ describe('who a public page is read for (PT-10 FR-3)', () => {
     await readIdea(ID);
     expect(read).toHaveBeenCalledTimes(7);
     for (const [, extra] of read.mock.calls) expect(extra ?? {}).toEqual({});
+  });
+  it('searches as the member with this site and the CSRF pair, or else as a guest', async () => {
+    const search = () => visitorPost('/studio/search', { q: 'pantry' }, StudioSearchResult);
+    session = { value: 'abc' };
+    csrf = undefined;
+    await search();
+    expect(post).toHaveBeenLastCalledWith('/studio/search', { q: 'pantry' }, undefined);
+    csrf = { value: 'pair' };
+    await search();
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post).toHaveBeenLastCalledWith(
+      '/studio/search',
+      { q: 'pantry' },
+      {
+        cookie: '__Host-tatva_member=abc; __Host-tatva_csrf=pair',
+        'x-tatva-csrf': 'pair',
+        origin: 'https://tatva.test',
+      },
+    );
+    // A refused session never costs the visitor the search.
+    post.mockResolvedValueOnce({ kind: 'failed', status: 403 });
+    await search();
+    expect(post).toHaveBeenCalledTimes(4);
+    expect(post).toHaveBeenLastCalledWith('/studio/search', { q: 'pantry' }, undefined);
   });
 });

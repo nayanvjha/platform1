@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { FeatureGate } from '@/components/NotAvailable';
+import { usePageMotion } from '@/lib/page-motion';
 import { color } from '@/theme';
 
 /**
@@ -8,10 +9,15 @@ import { color } from '@/theme';
  * production); a deep link that arrives while it is off gets the "not available" screen.
  */
 export default function ProductsLayout() {
+  const page = usePageMotion();
   return (
     <FeatureGate ids={['catalogue']}>
       <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bgPage } }}
+        screenOptions={{
+          headerShown: false,
+          animation: page(),
+          contentStyle: { backgroundColor: color.bgPage },
+        }}
       />
     </FeatureGate>
   );

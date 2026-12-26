@@ -1,3 +1,9 @@
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import {
   chooseCandidate,
@@ -65,4 +71,31 @@ describe('AI-11 eval report', () => {
     expect(text).toContain('staff change of ai.routes');
     expect(reportText([good({ median_rating: 2 })])).toContain('keep the current route');
   });
+
+  it('AC-8: the script run twice on the same stored results prints an identical table', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ai-eval-report-'));
+    try {
+      const path = join(dir, 'stats.json');
+      const candidates = [
+        good({ candidate: 'pro-2k', mean_cost_paise: 480 }),
+        good({ candidate: 'nano-1k', p95_ms: 30_000 }),
+        good({ candidate: 'no-ratings', median_rating: null }),
+      ];
+      await writeFile(path, JSON.stringify({ candidates }));
+      const print = async () =>
+        (
+          await promisify(execFile)(process.execPath, [
+            join(__dirname, '../../scripts/ai-eval-report.ts'),
+            path,
+          ])
+        ).stdout;
+      const [first, second] = [await print(), await print()];
+      expect(first).toContain('Chosen (cheapest PASS): nano-1k');
+      expect(first).toBe(`${reportText(candidates)}\n`);
+      const hash = (t: string) => createHash('sha256').update(t).digest('hex');
+      expect(hash(second)).toBe(hash(first));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

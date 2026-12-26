@@ -88,3 +88,20 @@ it('says why nothing can be changed offline', async () => {
   act(() => netinfo.__emit({ isConnected: true, isInternetReachable: true }));
   expect(screen.queryByText(reason)).toBeNull();
 });
+
+it('opened offline, loads by itself when the connection returns', async () => {
+  const netinfo = jest.requireMock<{ __emit: (s: object) => void }>(
+    '@react-native-community/netinfo',
+  );
+  const before = mockRequest.mock.calls.length;
+  mockRequest.mockRejectedValueOnce(new Error('offline'));
+  mockRequest.mockResolvedValue(view(['kitchen']));
+  render(wrap(<YourTasteScreen />));
+  act(() => netinfo.__emit({ isConnected: false, isInternetReachable: false }));
+  await flush();
+  expect(screen.queryByText('Kitchen')).toBeNull();
+  act(() => netinfo.__emit({ isConnected: true, isInternetReachable: true }));
+  await flush();
+  expect(mockRequest).toHaveBeenCalledTimes(before + 2);
+  expect(screen.getByText('Kitchen')).toBeTruthy();
+});

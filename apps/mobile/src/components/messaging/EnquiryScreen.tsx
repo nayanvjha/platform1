@@ -111,6 +111,8 @@ export function EnquiryScreen({
   // The saved draft for this professional (M-03 "Draft restored"). With none, an enquiry from a
   // C-02 idea starts from an editable first line naming the project (D-A2-13): the title is read
   // from the idea by its id, so no text ever travels in the URL.
+  // Kept per account: looked for again once a cold start knows who is signed in.
+  const account = me?.id;
   useEffect(() => {
     let live = true;
     void drafts.read(`enquiry-${slug}`).then((d) => {
@@ -143,7 +145,7 @@ export function EnquiryScreen({
     return () => {
       live = false;
     };
-  }, [slug, fromIdea, fromDesign]);
+  }, [slug, fromIdea, fromDesign, account]);
 
   // Prefill the trade from the profile once it is known (the field stays optional).
   const primaryId = p?.primary_category.id ?? null;

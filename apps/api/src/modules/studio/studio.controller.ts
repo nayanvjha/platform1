@@ -263,6 +263,7 @@ export class StudioController {
 
   /** ST-02 for a library design (TC3.3): source name and attribution in place of a maker. */
   @Get('library-designs/:id')
+  @WebSession()
   @Access(OPTIONAL)
   @RateLimit(L_STUDIO_DETAIL)
   async libraryDetail(
@@ -276,6 +277,7 @@ export class StudioController {
   /** ST-03 search. The text travels only in this body (MVP-D-077); it is never logged. */
   @Post('search')
   @HttpCode(200)
+  @WebSession()
   @Access(OPTIONAL)
   @RateLimit(L_STUDIO_SEARCH)
   async search(

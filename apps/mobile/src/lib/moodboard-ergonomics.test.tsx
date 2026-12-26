@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -241,6 +242,49 @@ describe('fingers', () => {
     expect(screen.getByLabelText('Redo').props.accessibilityValue).toEqual({
       text: 'Moved Item 2',
     });
+  });
+
+  it('undo is drawn on the page first, and the editor round it follows (AC-2)', async () => {
+    await open([PAGE, inPage(2)]);
+    await drag([50, 50], [57, 63]);
+    await drag([110, 120], [40, 0]);
+    const at = () => {
+      const { left, top } = StyleSheet.flatten<ViewStyle>(
+        screen.getByTestId(`el-${id(2)}`).props.style as ViewStyle[],
+      );
+      return [left, top];
+    };
+    const redoOff = () =>
+      (screen.getByLabelText('Redo').props.accessibilityState as { disabled: boolean }).disabled;
+    expect(at()).toEqual([97, 63]);
+
+    const later: (() => void)[] = [];
+    const spy = jest
+      .spyOn(
+        jest.requireActual<{ startTransition: (f: () => void) => void }>('react'),
+        'startTransition',
+      )
+      .mockImplementation((f) => void later.push(f));
+    try {
+      fireEvent.press(screen.getByLabelText('Undo'));
+      expect([at(), redoOff()]).toEqual([[57, 63], true]);
+      // A second one before the editor caught up goes on from what the page shows.
+      fireEvent.press(screen.getByLabelText('Undo'));
+      expect([at(), redoOff()]).toEqual([[0, 0], true]);
+      expect(later).toHaveLength(2);
+      // The editor arrives at the first undo: the page does not go back to it.
+      act(() => later[0]!());
+      expect([at(), redoOff()]).toEqual([[0, 0], false]);
+      act(() => later[1]!());
+      expect(at()).toEqual([0, 0]);
+      fireEvent.press(screen.getByLabelText('Redo'));
+      expect(at()).toEqual([57, 63]);
+      // A finger that starts to move something works from the last undo or redo, not from before it.
+      await drag([110, 120], [30, 0]);
+      expect(at()).toEqual([87, 63]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('a touch at the edge of the screen is left to the back gesture', async () => {

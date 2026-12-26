@@ -1,7 +1,7 @@
-import { MEMBER_SESSION_COOKIE } from '@tatva/contracts';
+import { CSRF_COOKIE, CSRF_HEADER, MEMBER_SESSION_COOKIE } from '@tatva/contracts';
 import { cookies } from 'next/headers';
 import type { ZodType } from 'zod';
-import { publicRead, type PublicRead } from './public-api';
+import { publicOrigin, publicPost, publicRead, type PublicRead } from './public-api';
 import type { SiteFeatures } from './site-features';
 
 /**
@@ -24,4 +24,27 @@ export async function visitorRead<T>(path: string, schema: ZodType<T>): Promise<
     schema,
     session ? { cookie: `${MEMBER_SESSION_COOKIE}=${session.value}` } : {},
   );
+}
+
+/**
+ * The same for the searches whose text travels in the body. The API checks a cookie request that is
+ * not a GET for its origin and its CSRF pair, so this site's origin and the member's own pair go
+ * with it. Without the pair, or when the API refuses it, the search is the guest's. Searches only:
+ * nothing that changes data is sent this way.
+ */
+export async function visitorPost<T>(
+  path: '/studio/search' | '/professionals/search' | '/professionals/directory',
+  body: unknown,
+  schema: ZodType<T>,
+): Promise<PublicRead<T>> {
+  const jar = await cookies();
+  const session = jar.get(MEMBER_SESSION_COOKIE)?.value;
+  const csrf = jar.get(CSRF_COOKIE)?.value;
+  if (!session || !csrf) return publicPost(path, body, schema);
+  const res = await publicPost(path, body, schema, {
+    cookie: `${MEMBER_SESSION_COOKIE}=${session}; ${CSRF_COOKIE}=${csrf}`,
+    [CSRF_HEADER]: csrf,
+    origin: publicOrigin(),
+  });
+  return res.kind === 'failed' && res.status === 403 ? publicPost(path, body, schema) : res;
 }

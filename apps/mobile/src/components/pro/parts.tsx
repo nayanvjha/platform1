@@ -54,7 +54,7 @@ export function CategoryTile({
   );
 }
 
-/** Two-column tile grid; one column when the text is very large (sheet decision, 200%). */
+/** Two-column tile grid; one column when the text is large. */
 export function TileGrid({
   children,
   label,
@@ -76,13 +76,14 @@ export function TileGrid({
 }
 
 /**
- * One cell of the tile grid: half the width less half the gap; the full width from a font scale
- * of 1.5 so single words such as "Contractor" never break (pro-onboarding, Text at 200%).
+ * One cell of the tile grid: half the width less half the gap; the full width above a font scale of
+ * 1.1, so single words such as "Contractor" never break. In half a row they did at 1.3 (RMX3782,
+ * 27 Dec 2026).
  */
 export function TileCell({ children }: { children: ReactNode }) {
   const { fontScale } = useWindowDimensions();
   return (
-    <View testID="tile-cell" style={fontScale >= 1.5 ? styles.cellFull : styles.cell}>
+    <View testID="tile-cell" style={fontScale > 1.1 ? styles.cellFull : styles.cell}>
       {children}
     </View>
   );
@@ -184,6 +185,9 @@ export function CheckRow({
   );
 }
 
+/** The 44 high link answers a touch 48 high, and a short word ("Edit", 36 wide) one 52 wide. */
+const LINK_SLOP = { top: 2, bottom: 2, left: 8, right: 8 };
+
 /** A link-styled text action, 44 high (Why we ask, Clear all, Edit, Open portfolio). */
 export function LinkAction({
   label,
@@ -205,6 +209,7 @@ export function LinkAction({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      hitSlop={LINK_SLOP}
       style={styles.link}
     >
       <Text variant="label" style={{ color: disabled ? color.textDisabled : color.textLink }}>

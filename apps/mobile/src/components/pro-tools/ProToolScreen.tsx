@@ -203,6 +203,7 @@ export function ProToolScreen({ conversationId, tool }: { conversationId: string
         <ErrorState
           title={PRO.failed}
           message={PRO.tryAgain}
+          autoRetry={false}
           onRetry={() => router.replace(`/pro-tools/${conversationId}/${tool}`)}
         />
       </PushedScreen>

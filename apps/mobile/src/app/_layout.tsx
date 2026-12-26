@@ -12,6 +12,7 @@ import { useEffect } from 'react';
 import { AccessibilitySync } from '@/lib/accessibility';
 import { useFlushOnBackground } from '@/lib/analytics';
 import { dropRepeatPushes } from '@/lib/one-push';
+import { usePageMotion } from '@/lib/page-motion';
 import { useRouteScreenViews } from '@/lib/screen-ids';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -58,6 +59,7 @@ function RootLayout() {
   const ready = fontsLoaded || fontError !== null;
   // The AI routes exist only while `features.ai` is on (MB-8, AC-1): off, `/ai` is not registered.
   const flags = useAppFlags();
+  const page = usePageMotion();
   // ANALYTICS-005: one screen view per route, and the queue sent when the app goes to the background.
   useRouteScreenViews();
   useFlushOnBackground();
@@ -82,6 +84,7 @@ function RootLayout() {
                 <Stack
                   screenOptions={{
                     headerShown: false,
+                    animation: page(),
                     contentStyle: { backgroundColor: color.bgPage },
                   }}
                 >
@@ -97,20 +100,26 @@ function RootLayout() {
                   {/* A4: B-04 rises over B-02 as a full-screen modal; B-07 fades in (prompt 62 transitions). */}
                   <Stack.Screen
                     name="boards/[id]/canvas"
-                    options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
+                    options={{
+                      presentation: 'fullScreenModal',
+                      animation: page('slide_from_bottom'),
+                    }}
                   />
                   {/* G-17: a canvas by id, full screen. */}
                   <Stack.Screen
                     name="canvases/[id]"
-                    options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
+                    options={{
+                      presentation: 'fullScreenModal',
+                      animation: page('slide_from_bottom'),
+                    }}
                   />
                   <Stack.Screen
                     name="boards/[id]/present"
-                    options={{ presentation: 'fullScreenModal', animation: 'fade' }}
+                    options={{ presentation: 'fullScreenModal', animation: page('fade') }}
                   />
                   <Stack.Screen
                     name="boards/shared/[id]/present"
-                    options={{ presentation: 'fullScreenModal', animation: 'fade' }}
+                    options={{ presentation: 'fullScreenModal', animation: page('fade') }}
                   />
                   <Stack.Protected guard={flags.ai}>
                     <Stack.Screen name="ai" />

@@ -5,7 +5,8 @@ import {
   StudioSearchResult,
 } from '@tatva/contracts';
 import { itemPath } from '@/components/products/paths';
-import { publicPost, publicRead } from './public-api';
+import { publicRead } from './public-api';
+import { visitorPost } from './signed-in';
 import { profilePath } from './seo';
 import type { SiteFeatures } from './site-features';
 import { browsePath } from './web-products';
@@ -41,10 +42,10 @@ export async function siteSearch(q: string, f: SiteFeatures): Promise<SearchOutc
   if (!q) return { kind: 'empty_query' };
   const [designs, products, pros] = await Promise.all([
     f.ideas
-      ? publicPost('/studio/search', { q, limit: PER_GROUP }, StudioSearchResult)
+      ? visitorPost('/studio/search', { q, limit: PER_GROUP }, StudioSearchResult)
       : Promise.resolve(null),
     f.productSearch ? publicRead(browsePath({ q }), CatalogueBrowseResult) : Promise.resolve(null),
-    publicPost('/professionals/search', { q, limit: PER_GROUP }, ProfessionalList),
+    visitorPost('/professionals/search', { q, limit: PER_GROUP }, ProfessionalList),
   ]);
   let failed = false;
   const groups: SearchGroup[] = [];

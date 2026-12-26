@@ -1,4 +1,5 @@
 import { Redirect, Stack } from 'expo-router';
+import { usePageMotion } from '@/lib/page-motion';
 import { useStudioStatus } from '@/lib/studio';
 import { color } from '@/theme';
 
@@ -8,11 +9,16 @@ import { color } from '@/theme';
  * Discover; before the answer the screens load, and the API's 404 draws their error states.
  */
 export default function StudioLayout() {
+  const page = usePageMotion();
   const studio = useStudioStatus();
   if (studio.loaded && !studio.enabled) return <Redirect href="/" />;
   return (
     <Stack
-      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bgPage } }}
+      screenOptions={{
+        headerShown: false,
+        animation: page(),
+        contentStyle: { backgroundColor: color.bgPage },
+      }}
     />
   );
 }

@@ -78,7 +78,12 @@ export function SettingUp() {
       }
     >
       {failed ? (
-        <ErrorState title={INTENT_COPY.failed} message="" onRetry={() => void send()} />
+        <ErrorState
+          title={INTENT_COPY.failed}
+          message=""
+          autoRetry={false}
+          onRetry={() => void send()}
+        />
       ) : !offline ? (
         <Skeleton preset="row" />
       ) : null}

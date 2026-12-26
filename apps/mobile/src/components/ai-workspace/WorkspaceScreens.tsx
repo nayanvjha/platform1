@@ -111,7 +111,7 @@ import { useRoomOptions } from './useRoomOptions';
 import { KeepPartsSheet } from './KeepPartsSheet';
 import { keptLine, lockRefusalOf, type LockRefusal } from './lock-model';
 import { useLocks } from './useLocks';
-import { HoldPageStill } from './page-scroll';
+import { HoldPageStill, ShowPicture } from './page-scroll';
 import { Passing, StageIndicator } from './StageIndicator';
 import { VersionHistory, VersionList } from './VersionList';
 import { RESULT_CANVAS_SHARE, WorkspaceShell, WorkspaceTopBar } from './WorkspaceShell';
@@ -800,6 +800,12 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     onCompare: () => setCompare(true),
     photoTools: photoToolsOn(features),
   });
+  // A preview is ready beside its original: the sheet it was asked from comes off the picture.
+  const [previewsShown, setPreviewsShown] = useState(0);
+  const comparePreview = (on: boolean) => {
+    setCompare(on);
+    if (on) setPreviewsShown((n) => n + 1);
+  };
   // AI-06: "Surfaces and light" on the picture shown.
   const surfaceEdit = useSurfaceEdit({
     ws,
@@ -807,7 +813,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     withConsent: ai.withConsent,
     askConsent: ai.askConsent,
     reloadAi: ai.reload,
-    onCompare: setCompare,
+    onCompare: comparePreview,
     styleSlug: styleLoad.items.find((x) => x.id === ws.project?.settings.style_id)?.slug ?? null,
     editsLeft: allowanceOf('room_edit'),
   });
@@ -819,7 +825,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     withConsent: ai.withConsent,
     askConsent: ai.askConsent,
     reloadAi: ai.reload,
-    onCompare: setCompare,
+    onCompare: comparePreview,
     editsLeft: allowanceOf('room_edit'),
     locks: lockState.locks,
     onMore: (v) => edit.start(v),
@@ -1543,45 +1549,48 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           />
         }
         canvas={
-          editPieces.open || surfacePieces.canvas ? (
-            <>
-              <HoldPageStill />
-              {surfacePieces.canvas ?? editPieces.canvas}
-            </>
-          ) : (
-            <DesignCanvas
-              // A held picture is never fetched: the reason stands where it would be.
-              image={review === 'held' ? null : sel.image}
-              beforeFileId={parentVersion?.file_id ?? p.source_file_id}
-              compare={review === 'held' ? false : compare}
-              corner={review === 'held' ? undefined : compareButton}
-              photo={
-                photoTools ? { beforeIsOriginal: !parentVersion, onSwipe: swipeIdea } : undefined
-              }
-              overlay={surfacePieces.overlay ?? editPieces.overlay ?? overlay}
-              empty={
-                <WsText variant="small" tone="secondary">
-                  {t(review === 'held' ? 'ws.review.held' : 'ws.canvas.empty_body')}
-                </WsText>
-              }
-              below={
-                <ConceptStrip
-                  looks={resultsOn}
-                  project={p}
-                  selectedOutputId={conceptSelected?.outputId ?? null}
-                  onSelect={(item) => {
-                    setCompare(false);
-                    if (item.outputId)
-                      ws.select({
-                        kind: 'concept',
-                        runId: item.run.run_id,
-                        outputId: item.outputId,
-                      });
-                  }}
-                />
-              }
-            />
-          )
+          <>
+            {previewsShown ? <ShowPicture key={previewsShown} /> : null}
+            {editPieces.open || surfacePieces.canvas ? (
+              <>
+                <HoldPageStill />
+                {surfacePieces.canvas ?? editPieces.canvas}
+              </>
+            ) : (
+              <DesignCanvas
+                // A held picture is never fetched: the reason stands where it would be.
+                image={review === 'held' ? null : sel.image}
+                beforeFileId={parentVersion?.file_id ?? p.source_file_id}
+                compare={review === 'held' ? false : compare}
+                corner={review === 'held' ? undefined : compareButton}
+                photo={
+                  photoTools ? { beforeIsOriginal: !parentVersion, onSwipe: swipeIdea } : undefined
+                }
+                overlay={surfacePieces.overlay ?? editPieces.overlay ?? overlay}
+                empty={
+                  <WsText variant="small" tone="secondary">
+                    {t(review === 'held' ? 'ws.review.held' : 'ws.canvas.empty_body')}
+                  </WsText>
+                }
+                below={
+                  <ConceptStrip
+                    looks={resultsOn}
+                    project={p}
+                    selectedOutputId={conceptSelected?.outputId ?? null}
+                    onSelect={(item) => {
+                      setCompare(false);
+                      if (item.outputId)
+                        ws.select({
+                          kind: 'concept',
+                          runId: item.run.run_id,
+                          outputId: item.outputId,
+                        });
+                    }}
+                  />
+                }
+              />
+            )}
+          </>
         }
         strip={(controls) => (
           <>

@@ -111,7 +111,14 @@ export function WorkspaceShell({
       scrollRef.current?.scrollTo({ y: 0, animated: false });
     } else setSnap(beforeMark.current);
   }, []);
-  const page = useMemo(() => ({ gesture: Gesture.Native(), lock: setLocked, mark }), [mark]);
+  const show = useCallback(() => {
+    setSnap((now) => (now === 'full' ? 'half' : now));
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, []);
+  const page = useMemo(
+    () => ({ gesture: Gesture.Native(), lock: setLocked, mark, show }),
+    [mark, show],
+  );
   const controls = useMemo<ShellControls>(
     () => ({ openFull: () => setSnap('full'), rest: () => setSnap('peek') }),
     [],

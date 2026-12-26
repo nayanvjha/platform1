@@ -350,6 +350,9 @@ function Loaded({
   const [now, setNow] = useState(() => Date.now());
 
   // The draft for this conversation stays on the phone until it is sent (MVP-D-053, D-P9-26).
+  // Kept per account: read again once a cold start (a notification) knows who is signed in.
+  const { state: session } = useAuth();
+  const account = session.kind === 'signed_in' ? session.me?.id : undefined;
   useEffect(() => {
     let live = true;
     void drafts.read(`conversation-${id}`).then((t) => {
@@ -358,7 +361,7 @@ function Loaded({
     return () => {
       live = false;
     };
-  }, [id]);
+  }, [id, account]);
   const change = (t: string) => {
     setText(t);
     drafts.write(`conversation-${id}`, t);
