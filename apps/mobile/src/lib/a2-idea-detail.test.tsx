@@ -691,6 +691,18 @@ describe('C-02 proof frames (T-D11)', () => {
     expect(screen.getByLabelText('Message Kavya')).toBeEnabled();
   });
 
+  it.each([
+    [undefined, 'Warm kitchen'],
+    [{ code: 'real_project', label: 'Real project' }, 'Warm kitchen (Real project)'],
+    [{ code: 'tatva_ai', label: 'Made with Tatva AI' }, 'Warm kitchen (Made with Tatva AI)'],
+  ])('PT-03: what a shared idea is goes with it: %j', async (source, words) => {
+    mockShare.mockClear();
+    routes[`GET /ideas/${D.id}`] = () => ({ ...D, project_title: 'Warm kitchen', source });
+    await show(<IdeaScreen id={D.id} />);
+    fireEvent.press(screen.getByRole('button', { name: 'Share this project' }));
+    expect(mockShare).toHaveBeenCalledWith(words, expect.stringContaining('/work/'));
+  });
+
   it('C-02 / Saved / 390: Save reads "Saved" and the Toast says "Saved to Our bedroom" with "See board"', async () => {
     const BOARD = uuid(0x900);
     routes[`GET /ideas/${D.id}`] = () => D;
