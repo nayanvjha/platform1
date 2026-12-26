@@ -160,6 +160,8 @@ export function IdeaTile({
             <Image
               key={attempt}
               source={{ uri: image.uri }}
+              // Android fades a loaded picture in over 300 ms; not under reduced motion.
+              fadeDuration={reduce ? 0 : undefined}
               style={styles.fill}
               resizeMode="cover"
               accessibilityIgnoresInvertColors

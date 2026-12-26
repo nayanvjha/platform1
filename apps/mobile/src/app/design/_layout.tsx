@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { FeatureGate } from '@/components/NotAvailable';
+import { usePageMotion } from '@/lib/page-motion';
 import { color } from '@/theme';
 
 /**
@@ -8,10 +9,15 @@ import { color } from '@/theme';
  * deep link never reaches a screen whose routes answer 404.
  */
 export default function DesignLayout() {
+  const page = usePageMotion();
   return (
     <FeatureGate ids={['design_canvas']}>
       <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bgPage } }}
+        screenOptions={{
+          headerShown: false,
+          animation: page(),
+          contentStyle: { backgroundColor: color.bgPage },
+        }}
       />
     </FeatureGate>
   );
