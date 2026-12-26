@@ -39,6 +39,7 @@ import { ProjectModeBar } from '../projects/ProjectModeBar';
 import { PROJECT_MODES, type ProjectModeKey } from '../projects/project-modes';
 import { RoomFacts } from '../projects/RoomFacts';
 import { planOnPhoneOn } from '@/lib/plan-create';
+import { useAfterFirstFrame } from '@/lib/use-after-first-frame';
 import { NEW_PLAN, PLAN_APP, STEP_WORDS } from './copy';
 import { PlanChecks } from './PlanChecks';
 import { SpatialPanel } from './SpatialPanel';
@@ -260,6 +261,8 @@ function PlanViewer({
   start?: PlanStart;
   onSaved: (next: PlanDetail) => void;
 }) {
+  /** The drawing and what is under it come a frame after the page (PS-06 AC-7, 300 ms). */
+  const whole = useAfterFirstFrame();
   const plan = detail.scene;
   const units = planUnits(plan);
   // SI (mobile): the Spatial tab shows only when the index feature is on (server gates the data too).
@@ -453,96 +456,100 @@ function PlanViewer({
           ))}
         </View>
       ) : null}
-      {tab === 'plan' ? (
-        <PlanView2D
-          plan={plan}
-          levelId={levelId}
-          rows={levelRows}
-          selectedRoomId={selected}
-          onSelectRoom={setSelected}
-          caption={PLAN_APP.versionSaved(
-            detail.current_version,
-            `${formatDay(detail.updated_at)}, ${formatTime(detail.updated_at)}`,
-          )}
-          furniture={featureOn(features, 'plan_app_furniture') ? SHOW_PIECES : undefined}
-        />
-      ) : null}
-      {tab === 'rooms' ? (
-        <RoomList
-          rows={levelRows}
-          selectedRoomId={selected}
-          onSelectRoom={setSelected}
-          planId={
-            detail.my_role === 'owner' && featureState(features, 'design_canvas') === 'on'
-              ? detail.id
-              : undefined
-          }
-          paused={paused}
-        />
-      ) : null}
-      {tab === 'iso' && mayEdit && !paused ? (
-        <Text variant="small" tone="secondary">
-          {PLAN_APP.viewOnly3d}
-        </Text>
-      ) : null}
-      {tab === 'iso' ? (
-        phone3dOn ? (
-          <Plan3DViewer
-            detail={detail}
-            levelId={levelId}
-            stale={stale}
-            pictures={
-              featureState(features, 'plan_picture_from_view') === 'on' &&
-              (detail.my_role === 'owner' || detail.my_role === 'editor')
-            }
+      {whole ? (
+        <>
+          {tab === 'plan' ? (
+            <PlanView2D
+              plan={plan}
+              levelId={levelId}
+              rows={levelRows}
+              selectedRoomId={selected}
+              onSelectRoom={setSelected}
+              caption={PLAN_APP.versionSaved(
+                detail.current_version,
+                `${formatDay(detail.updated_at)}, ${formatTime(detail.updated_at)}`,
+              )}
+              furniture={featureOn(features, 'plan_app_furniture') ? SHOW_PIECES : undefined}
+            />
+          ) : null}
+          {tab === 'rooms' ? (
+            <RoomList
+              rows={levelRows}
+              selectedRoomId={selected}
+              onSelectRoom={setSelected}
+              planId={
+                detail.my_role === 'owner' && featureState(features, 'design_canvas') === 'on'
+                  ? detail.id
+                  : undefined
+              }
+              paused={paused}
+            />
+          ) : null}
+          {tab === 'iso' && mayEdit && !paused ? (
+            <Text variant="small" tone="secondary">
+              {PLAN_APP.viewOnly3d}
+            </Text>
+          ) : null}
+          {tab === 'iso' ? (
+            phone3dOn ? (
+              <Plan3DViewer
+                detail={detail}
+                levelId={levelId}
+                stale={stale}
+                pictures={
+                  featureState(features, 'plan_picture_from_view') === 'on' &&
+                  (detail.my_role === 'owner' || detail.my_role === 'editor')
+                }
+              />
+            ) : (
+              <PlanIso plan={plan} levelId={levelId} />
+            )
+          ) : null}
+          {tab === 'checks' ? <PlanChecks plan={plan} findings={detail.findings} /> : null}
+          {tab === 'estimate' ? (
+            <PlanEstimate
+              key={asked}
+              plan={plan}
+              version={detail.current_version}
+              by={start?.tab === 'estimate' ? start.by : undefined}
+            />
+          ) : null}
+          {tab === 'spatial' ? <SpatialPanel planId={detail.id} /> : null}
+          {/* W3.02: the specification lines and their physical samples (hidden screen answers 404). */}
+          <Button
+            label={SAMPLE_COPY.open}
+            variant="secondary"
+            disabled={paused}
+            onPress={() => router.push(`/plans/samples/${detail.id}`)}
+            testID="open-samples"
           />
-        ) : (
-          <PlanIso plan={plan} levelId={levelId} />
-        )
-      ) : null}
-      {tab === 'checks' ? <PlanChecks plan={plan} findings={detail.findings} /> : null}
-      {tab === 'estimate' ? (
-        <PlanEstimate
-          key={asked}
-          plan={plan}
-          version={detail.current_version}
-          by={start?.tab === 'estimate' ? start.by : undefined}
-        />
-      ) : null}
-      {tab === 'spatial' ? <SpatialPanel planId={detail.id} /> : null}
-      {/* W3.02: the specification lines and their physical samples (hidden screen answers 404). */}
-      <Button
-        label={SAMPLE_COPY.open}
-        variant="secondary"
-        disabled={paused}
-        onPress={() => router.push(`/plans/samples/${detail.id}`)}
-        testID="open-samples"
-      />
-      {/* Design parity P2.18 (076): review the current version, with pin comments. Only for the
+          {/* Design parity P2.18 (076): review the current version, with pin comments. Only for the
           people on the plan who may comment (owner, editor, commenter); a viewer has neither.
           Shown only while `plan_app_review` is on (seed 146, off). */}
-      {featureState(features, 'plan_app_review') === 'on' &&
-      detail.my_role &&
-      detail.my_role !== 'viewer' ? (
-        <Button
-          label={PLAN_REVIEW.open}
-          variant="secondary"
-          icon="comment"
-          disabled={paused}
-          onPress={() => router.push(`/plans/review/${detail.id}`)}
-          testID="open-review"
-        />
+          {featureState(features, 'plan_app_review') === 'on' &&
+          detail.my_role &&
+          detail.my_role !== 'viewer' ? (
+            <Button
+              label={PLAN_REVIEW.open}
+              variant="secondary"
+              icon="comment"
+              disabled={paused}
+              onPress={() => router.push(`/plans/review/${detail.id}`)}
+              testID="open-review"
+            />
+          ) : null}
+          <ConversationSheet
+            visible={sheet}
+            onClose={() => setSheet(false)}
+            planId={detail.id}
+            plan={plan}
+            findings={detail.findings}
+            selectedRoomId={selected}
+            // Not `paused`: a change being talked about stays in the open sheet when the connection goes.
+            editable={mayEdit && !stale ? { detail, onSaved } : undefined}
+          />
+        </>
       ) : null}
-      <ConversationSheet
-        visible={sheet}
-        onClose={() => setSheet(false)}
-        planId={detail.id}
-        plan={plan}
-        findings={detail.findings}
-        selectedRoomId={selected}
-        // Not `paused`: a change being talked about stays in the open sheet when the connection goes.
-        editable={mayEdit && !stale ? { detail, onSaved } : undefined}
-      />
     </PushedScreen>
   );
 }

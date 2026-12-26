@@ -117,6 +117,9 @@ export interface RequestOptions<T> {
   signal?: AbortSignal;
 }
 
+/** A read still waiting after this long gives up when the phone has no connection. */
+const OFFLINE_GIVE_UP_MS = 8_000;
+
 export function createApiClient(options: ApiClientOptions) {
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? 12_000;
@@ -126,10 +129,17 @@ export function createApiClient(options: ApiClientOptions) {
     init: RequestInit,
     requestId: string,
     outer?: AbortSignal,
+    read = false,
   ): Promise<Response> {
     if (outer?.aborted) throw new NetworkError(requestId, false, true);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    // OX-7: with no network a page says so within 10 s. A slow connection keeps the full time.
+    const early = read
+      ? setTimeout(() => {
+          void options.isOffline?.().then((off) => off && controller.abort());
+        }, OFFLINE_GIVE_UP_MS)
+      : undefined;
     const stop = () => controller.abort();
     outer?.addEventListener('abort', stop);
     try {
@@ -139,6 +149,7 @@ export function createApiClient(options: ApiClientOptions) {
       throw new NetworkError(requestId, controller.signal.aborted);
     } finally {
       clearTimeout(timer);
+      clearTimeout(early);
       outer?.removeEventListener('abort', stop);
     }
   }
@@ -178,12 +189,12 @@ export function createApiClient(options: ApiClientOptions) {
     let res: Response;
     try {
       try {
-        res = await once(path, init, requestId, req.signal);
+        res = await once(path, init, requestId, req.signal, method === 'GET');
       } catch (err) {
         const retryable =
           method === 'GET' && err instanceof NetworkError && !err.timedOut && !err.aborted;
         if (!retryable) throw err;
-        res = await once(path, init, requestId, req.signal);
+        res = await once(path, init, requestId, req.signal, method === 'GET');
       }
     } catch (err) {
       // No connection: what was last loaded, for the pages that stay readable.

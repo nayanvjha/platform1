@@ -45,10 +45,13 @@ export function useConnection(): Connection {
 /**
  * PT-03 FR-7: a screen showing a saved copy (or an offline error) reads again by itself when the
  * connection returns. `active` is true only while it does, so a live screen never reloads for it.
+ * A request sent while offline can hang and fail only after the connection is back: the return it
+ * missed is kept, and used once when the error arrives (test phone, 26 Dec 2026).
  */
 export function useOnReconnect(active: boolean, onOnline: () => void): void {
   const connection = useConnection();
   const before = useRef(connection);
+  const missed = useRef(false);
   const latest = useRef(onOnline);
   useEffect(() => {
     latest.current = onOnline;
@@ -56,7 +59,12 @@ export function useOnReconnect(active: boolean, onOnline: () => void): void {
   useEffect(() => {
     const was = before.current;
     before.current = connection;
-    if (active && was !== 'online' && connection === 'online') latest.current();
+    if (was !== 'online' && connection === 'online') missed.current = true;
+    if (connection !== 'online') missed.current = false;
+    if (active && missed.current) {
+      missed.current = false;
+      latest.current();
+    }
   }, [active, connection]);
 }
 
