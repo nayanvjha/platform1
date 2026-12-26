@@ -36,6 +36,11 @@ describe('AI-10 allowance words', () => {
     const late = { status: 'failed', error_code: 'TIMED_OUT' };
     expect(runFailureLine({ ...late, use_returned: true })).toMatch(/No design was used\.$/);
     expect(runFailureLine({ ...late, use_returned: false })).not.toMatch(/No design/);
+    // An old run opened again: Tatva AI may be there by now.
+    const off = { status: 'failed', error_code: 'NO_ADAPTER', use_returned: true };
+    expect(runFailureLine(off)).toBe(
+      'Tatva AI was not available then. Try again. No design was used.',
+    );
     expect(
       runFailureLine({ status: 'failed', error_code: 'INTERNAL', use_returned: true }),
     ).toBeNull();
