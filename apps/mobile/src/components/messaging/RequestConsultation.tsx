@@ -1,7 +1,10 @@
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useAuth } from '@/lib/auth';
 import { useFeatures } from '@/lib/features';
 import { CONSULT_COPY as C, consultationOn } from '@/lib/consultation';
+import { projectContextOn, warmOwnProject } from '@/lib/project-context';
 import { space } from '@/theme';
 import { Button } from '../Button';
 
@@ -12,7 +15,14 @@ import { Button } from '../Button';
  * `mvx_consultation` is off (the plain Message button stays).
  */
 export function RequestConsultation({ slug, hidden }: { slug: string; hidden: boolean }) {
-  const on = consultationOn(useFeatures());
+  const features = useFeatures();
+  const on = consultationOn(features);
+  const signedIn = useAuth().state.kind === 'signed_in';
+  // The member's project is read while they read the profile, so the request opens filled in.
+  const warm = on && !hidden && signedIn && projectContextOn(features);
+  useEffect(() => {
+    if (warm) void warmOwnProject();
+  }, [warm]);
   if (!on || hidden) return null;
   return (
     <View style={styles.root}>
