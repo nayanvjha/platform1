@@ -1,6 +1,5 @@
 import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react-native';
 import type { Me } from '@tatva/contracts';
-import { router } from 'expo-router';
 import type * as ApiModule from '@/lib/api';
 import { useTatvaAiConcepts } from '../ideas/useTatvaAiConcepts';
 import { flush, isDisabled, wrap } from '../project-record/testing';

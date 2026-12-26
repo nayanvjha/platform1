@@ -1,6 +1,9 @@
 import { screenPublic } from '@tatva/core';
 import type { IneligibleReason, PublicItem } from '@tatva/contracts';
 
+/** What a board's page may hold: words and colours. A concept's picture is never a board item. */
+export type BoardPublicItem = Exclude<PublicItem, { kind: 'picture' }>;
+
 /** A board item as the publish check reads it. */
 export interface BoardItemRow {
   id: string;
@@ -18,7 +21,7 @@ export interface Refusal {
 }
 
 export interface Checked {
-  eligible: { id: string; content: PublicItem }[];
+  eligible: { id: string; content: BoardPublicItem }[];
   refused: Refusal[];
 }
 
@@ -62,7 +65,7 @@ export function checkTicked(
   return { eligible, refused };
 }
 
-function contentOf(row: BoardItemRow): PublicItem | null {
+function contentOf(row: BoardItemRow): BoardPublicItem | null {
   if (row.kind === 'note' && row.note_text) return { kind: 'note', text: row.note_text };
   if (row.kind === 'label' && row.label_text) return { kind: 'label', text: row.label_text };
   if (
@@ -76,7 +79,7 @@ function contentOf(row: BoardItemRow): PublicItem | null {
 }
 
 /** Stable text for hashing: keys in a fixed order, so the same content always hashes the same. */
-export function canonicalContent(items: readonly PublicItem[]): string {
+export function canonicalContent(items: readonly BoardPublicItem[]): string {
   return JSON.stringify(
     items.map((i) =>
       i.kind === 'swatch'

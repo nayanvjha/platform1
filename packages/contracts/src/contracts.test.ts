@@ -526,6 +526,7 @@ describe('openapi', () => {
       '/public/images/{fileId}/{variant}/{v}',
       '/public/rights-notices',
       '/publications',
+      '/publications/concepts',
       '/publications/{id}',
       '/publications/{id}/public',
       '/publications/{id}/withdraw',

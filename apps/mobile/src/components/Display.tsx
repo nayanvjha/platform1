@@ -347,6 +347,9 @@ const INITIALS: Record<AvatarSize, number> = {
   xl: space[24] + space[4] + space[2],
 };
 
+/** A photo's address without the signature that changes on every read. */
+const samePhoto = (uri?: string | null) => uri?.split('?')[0] ?? null;
+
 /**
  * Avatar (06 §12.23, kit): photo, or up to two initials on the neutral fill; falls back to
  * initials if the image fails. Avatar 24 (xs) never prints initials, which would fall below
@@ -364,6 +367,13 @@ export function Avatar({
   loading?: boolean;
 }) {
   const [failed, setFailed] = useFailedPhoto<boolean>(false);
+  // Every read signs a photo's address again. The photo on screen stays, instead of loading once more
+  // under the initials, until it is another photo or the address it came from fails.
+  const [shown, setShown] = useState(uri);
+  if (uri !== shown && (failed || samePhoto(uri) !== samePhoto(shown))) {
+    setShown(uri);
+    if (failed) setFailed(false);
+  }
   const d = size.avatar[sz];
   const initials = name
     .split(/\s+/)
@@ -408,7 +418,7 @@ export function Avatar({
           {letters}
         </View>
         <Image
-          source={{ uri }}
+          source={{ uri: shown ?? uri }}
           accessibilityLabel={name}
           onError={() => setFailed(true)}
           style={[frame, StyleSheet.absoluteFill]}

@@ -123,7 +123,7 @@ function validate(f: Form, needsCoa: boolean): Partial<Record<Key, string>> {
  * arrives with verification (P7); until then every change applies at once (D-P4-03).
  */
 export default function EditProfile() {
-  const { pro, error: loadError, errorCode, reload, refresh, loading } = useProfessional();
+  const { pro, error: loadError, errorCode, reload, refresh, accept, loading } = useProfessional();
   const checks = usePhotoChecks();
   const toast = useToast();
   const w = usePortfolioWords();
@@ -252,14 +252,14 @@ export default function EditProfile() {
           : v;
     }
     try {
-      await api.request('/professionals/me', {
+      const result = await api.request('/professionals/me', {
         method: 'PATCH',
         body,
         schema: ProfessionalUpdateResult,
       });
       setSaved(form);
+      accept(result.professional); // "Finish your profile" lists what is still missing
       toast('Saved');
-      refresh(); // "Finish your profile" lists what is still missing
     } catch (err) {
       if (err instanceof ApiError && err.code === 'COA_REQUIRED') {
         setErrors({ coa_registration_no: MSG.coa_registration_no });
