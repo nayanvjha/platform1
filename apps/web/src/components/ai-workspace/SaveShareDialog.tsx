@@ -34,6 +34,7 @@ export function SaveShareDialog({
   onShare,
   onDownload,
   askHref,
+  onRemove = null,
   onClose,
 }: {
   projectId: string;
@@ -50,6 +51,8 @@ export function SaveShareDialog({
   onShare: (() => void) | null;
   onDownload: (() => void) | null;
   askHref: string | null;
+  /** FR-10: asks before it deletes this one picture. Absent for the member's own photo. */
+  onRemove?: (() => void) | null;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -159,6 +162,7 @@ export function SaveShareDialog({
           askHref ? () => router.push(askHref) : null,
           closed,
         )}
+        {row('remove', SAVE_SHARE_COPY.remove, SAVE_SHARE_COPY.removeSays, onRemove, !online)}
       </div>
     </Dialog>
   );

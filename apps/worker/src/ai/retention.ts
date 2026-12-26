@@ -113,7 +113,11 @@ export async function runAiRetention(
       JOIN files d ON d.id = o.file_id
      WHERE d.deleted_at IS NULL AND NOT o.kept
        AND o.created_at < now() - make_interval(days => ${retention.unkept_output_days})
-       AND NOT EXISTS (SELECT 1 FROM redesign_versions v WHERE v.file_id = o.file_id)
+       AND NOT EXISTS (SELECT 1 FROM redesign_versions v
+                        WHERE v.file_id = o.file_id
+                          -- AI-12 FR-10: a deleted version gives its picture the same grace.
+                          AND (v.deleted_at IS NULL
+                               OR v.deleted_at > now() - make_interval(days => ${retention.unkept_output_days})))
        AND NOT EXISTS (SELECT 1 FROM room_redesigns r WHERE r.source_file_id = o.file_id)
        AND NOT ai_file_is_owned_by_project(o.file_id)`;
   const outputs = await sql`

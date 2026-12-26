@@ -317,7 +317,7 @@ export class ForLookService {
       )
       SELECT v.id FROM redesign_versions v
         JOIN design_projects dp ON dp.id = v.project_id AND dp.deleted_at IS NULL
-       WHERE v.made_with_ai
+       WHERE v.made_with_ai AND v.deleted_at IS NULL
          AND (v.id = ${id} OR (dp.id = ${id} AND v.id = dp.approved_redesign_version_id))
          AND (dp.owner_user_id = ${viewerId}
               OR (v.id = dp.approved_redesign_version_id

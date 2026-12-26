@@ -257,7 +257,7 @@ export class ConsultationService {
     for (const versionId of versionIds) {
       const [onProject] = (await tx.execute(sql`
         SELECT pa.id FROM project_assets pa
-          JOIN redesign_versions v ON v.id = pa.redesign_version_id AND v.made_with_ai
+          JOIN redesign_versions v ON v.id = pa.redesign_version_id AND v.made_with_ai AND v.deleted_at IS NULL
           JOIN design_projects p ON p.id = v.project_id
                                 AND p.owner_user_id = ${me} AND p.deleted_at IS NULL
          WHERE pa.project_id = ${projectId} AND pa.kind = 'redesign_version'

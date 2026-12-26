@@ -13,6 +13,7 @@ import {
   saveFailed,
   undoStep,
 } from './doc-state';
+import { tatvaAiBadge } from './layers';
 import { clampZoom, commandFor, SHORTCUT_ROWS, ZOOM_MAX, ZOOM_MIN } from './keyboard';
 
 /** G-13: the canvas keyboard map (every row of the prompt's table), the document state and the menu. */
@@ -178,5 +179,16 @@ describe('context menu items', async () => {
     expect(menuItems(['a'], false).map((m) => m.label)).toEqual(['Copy']);
     const all = [...menuItems([], true), ...menuItems(['a'], true)].map((m) => m.label).join(' ');
     expect(all).not.toMatch(/Edit in Studio|Animate|Find similar|Export frame|Comment/);
+  });
+});
+
+describe('AI-12 FR-2: the label on a Tatva AI picture on a moodboard', () => {
+  it('writes the one label under the mark, and leaves a generated board picture as it was', () => {
+    expect(tatvaAiBadge({ made_with_ai: true }).split('\n')).toEqual([
+      'Made with Tatva AI',
+      'Level 1: Visual idea only',
+      'Tatva AI concept, not measured',
+    ]);
+    expect(tatvaAiBadge({ made_with_ai: true, generated: {} })).not.toContain('not measured');
   });
 });

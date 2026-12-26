@@ -8,6 +8,7 @@ import type { DbHandle } from '@tatva/db';
 import { REDESIGN_EXPORT_JOB, type RedesignExportData, type Storage } from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import type { UserActor } from '../../common/access/current-user.decorator';
+import { AuditService } from '../../common/audit/audit.service';
 import { ApiError } from '../../common/errors/api-error';
 import { currentRequestId } from '../../common/request-context';
 import { assertAiOutputReleasable } from './output-review';
@@ -64,6 +65,7 @@ export class RedesignExportsService {
     private readonly features: FeatureFlagsService,
     @Inject(STORAGE) private readonly storage: Storage,
     @Inject(EXPORT_JOBS) private readonly jobs: Queue,
+    private readonly audit: AuditService,
   ) {}
 
   private async row(userId: string, exportId: string): Promise<ExportRow> {
@@ -135,7 +137,7 @@ export class RedesignExportsService {
           FROM redesign_versions v
           JOIN design_projects p ON p.id = v.project_id AND p.deleted_at IS NULL
           JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
-         WHERE v.id = ${versionId} AND p.owner_user_id = ${me}
+         WHERE v.id = ${versionId} AND v.deleted_at IS NULL AND p.owner_user_id = ${me}
            FOR UPDATE OF v`;
       if (!v) throw new ApiError('NOT_FOUND');
       if (!v.made_with_ai) throw new ApiError('REDESIGN_EXPORT_NOT_AI');
@@ -149,6 +151,14 @@ export class RedesignExportsService {
         INSERT INTO redesign_exports (version_id, project_id, requested_by_user_id, kind)
         VALUES (${v.id}, ${v.project_id}, ${me}, ${body.kind})
         RETURNING id`;
+      // AI-12: the sweep removes the export row, so who took which picture away is kept here.
+      await this.audit.writeSql(tx, {
+        actor: { actorType: 'user', actorId: me },
+        action: 'redesign_export.create',
+        entityType: 'design_project',
+        entityId: v.project_id,
+        after: { export_id: row!.id, version_id: v.id, kind: body.kind },
+      });
       return { id: row!.id, fresh: true };
     });
     if (created.fresh) {

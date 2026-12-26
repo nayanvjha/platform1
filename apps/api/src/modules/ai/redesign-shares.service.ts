@@ -357,7 +357,7 @@ export class RedesignSharesService {
       SELECT ${IMAGE_COLUMNS}
         FROM redesign_shares s
         JOIN design_projects p ON p.id = s.project_id AND p.deleted_at IS NULL
-        JOIN redesign_versions v ON v.id = s.version_id
+        JOIN redesign_versions v ON v.id = s.version_id AND v.deleted_at IS NULL
         JOIN files fa ON fa.id = v.file_id AND ${AFTER_OK('fa')}
         LEFT JOIN files fb ON fb.id = v.original_file_id AND ${FILE_OK('fb')}
        WHERE s.token_hash = ${hashToken(token)} AND s.kind = 'link' AND s.revoked_at IS NULL
@@ -392,7 +392,7 @@ export class RedesignSharesService {
         JOIN professionals pr ON pr.id = c.professional_id
         JOIN design_projects p ON p.id = s.project_id AND p.deleted_at IS NULL
         JOIN users ou ON ou.id = p.owner_user_id
-        JOIN redesign_versions v ON v.id = s.version_id
+        JOIN redesign_versions v ON v.id = s.version_id AND v.deleted_at IS NULL
         JOIN files fa ON fa.id = v.file_id AND ${AFTER_OK('fa')}
         LEFT JOIN files fb ON fb.id = v.original_file_id AND ${FILE_OK('fb')}
        WHERE s.id = ${shareId} AND s.conversation_id = ${conversationId}

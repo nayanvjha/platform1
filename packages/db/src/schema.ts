@@ -3744,9 +3744,8 @@ export const redesignVersions = pgTable('redesign_versions', {
     .references(() => users.id, { onDelete: 'cascade' }),
   number: integer('number').notNull(),
   kind: text('kind').notNull(),
-  fileId: uuid('file_id')
-    .notNull()
-    .references(() => files.id, { onDelete: 'restrict' }),
+  /** Null only for a deleted version whose file is gone (0411). */
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'restrict' }),
   originalFileId: uuid('original_file_id')
     .notNull()
     .references(() => files.id, { onDelete: 'restrict' }),
@@ -3762,6 +3761,8 @@ export const redesignVersions = pgTable('redesign_versions', {
   editId: uuid('edit_id'),
   specId: uuid('spec_id'),
   label: text('label'),
+  /** AI-12 FR-10 (0411): the owner deleted this one version. */
+  deletedAt: tstz('deleted_at'),
 });
 
 /** EC-018 (0065): one redesign version shared as an expiring link or into one conversation. */

@@ -115,6 +115,17 @@ describe('AI-12 Save and share on the web', () => {
     expect(button(t('ws.saveshare.keep')).disabled).toBe(false);
   });
 
+  it('FR-10: offers to delete the picture only where that is possible, and never offline', async () => {
+    const onRemove = vi.fn();
+    await show(sheet());
+    expect(host.querySelector('[data-save-share="remove"]')).toBeNull();
+    await show(sheet({ onRemove }));
+    await step(() => button(SAVE_SHARE_COPY.remove).click());
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    await show(sheet({ onRemove, online: false }));
+    expect(button(SAVE_SHARE_COPY.remove).disabled).toBe(true);
+  });
+
   it('a lost moodboard answer is asked again with the same key', async () => {
     await show(sheet());
     await step(() => button(SAVE_SHARE_COPY.moodboard).click());

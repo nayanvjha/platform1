@@ -402,7 +402,7 @@ export class ProjectAssetsService {
             FROM redesign_versions rv
             JOIN design_projects dp ON dp.id = rv.project_id AND dp.deleted_at IS NULL
             LEFT JOIN ai_runs r ON r.id = rv.run_id
-           WHERE rv.id = ${body.redesign_version_id} AND rv.user_id = ${me}`);
+           WHERE rv.id = ${body.redesign_version_id} AND rv.deleted_at IS NULL AND rv.user_id = ${me}`);
         return {
           kind: 'redesign_version',
           column: sql`redesign_version_id`,

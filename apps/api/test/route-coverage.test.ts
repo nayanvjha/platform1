@@ -97,6 +97,7 @@ describe('route coverage', () => {
       'DELETE /api/v1/rooms/exports/:exportId session',
       'DELETE /api/v1/rooms/photo-sets/:id session',
       'DELETE /api/v1/rooms/photo-sets/:id/photos/:fileId session',
+      'DELETE /api/v1/rooms/versions/:versionId session',
       'DELETE /api/v1/rooms/versions/:versionId/shares/:shareId session',
       'DELETE /api/v1/studio/designs/:id/hide session',
       'DELETE /api/v1/studio/preferences/taste session',

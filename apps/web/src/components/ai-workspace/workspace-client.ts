@@ -314,6 +314,15 @@ export const restoreVersion = (versionId: string, expected: string | null, o: Op
     o.f,
   );
 
+/** AI-12 FR-10: deletes one version; the answer is what is left. */
+export const deleteVersion = (versionId: string, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}`,
+    RedesignVersionList,
+    { method: 'DELETE', signal: o.signal },
+    o.f,
+  );
+
 /**
  * Duplicate a version. ARD 10 Branch: `sameProject` adds a `copy` of it to the same project (made
  * current) and answers with that project's versions; without it a new project is made as before.

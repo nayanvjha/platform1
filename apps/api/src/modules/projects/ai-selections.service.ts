@@ -229,7 +229,7 @@ export class AiSelectionsService {
     const [v] = (await db.execute(sql`
       SELECT dp.home_project_id FROM redesign_versions rv
         JOIN design_projects dp ON dp.id = rv.project_id AND dp.deleted_at IS NULL
-       WHERE rv.id = ${versionId} AND rv.user_id = ${actor.userId}`)) as unknown as {
+       WHERE rv.id = ${versionId} AND rv.deleted_at IS NULL AND rv.user_id = ${actor.userId}`)) as unknown as {
       home_project_id: string | null;
     }[];
     if (!v) throw new ApiError('NOT_FOUND');

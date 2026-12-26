@@ -338,6 +338,7 @@ describe('migrations', () => {
       '0407',
       // PT-08 FR-8: a published board can be edited, each edit with its own proof.
       '0410',
+      '0411',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

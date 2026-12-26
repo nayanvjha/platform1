@@ -69,7 +69,7 @@ export function describe(e: scene.SceneElement, parentName?: string, said = ''):
     p.generated
       ? `${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}`
       : p.made_with_ai
-        ? `Made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}`
+        ? `Made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}, ${scene.TATVA_AI_LABEL}`
         : said,
     scene.isSuggested(e) ? scene.SUGGESTED_LABEL : '',
     typeof p.match === 'string' && p.from === 'design' ? (MATCH_WORDS[p.match] ?? '') : '',
@@ -449,6 +449,12 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
               <Text variant="caption" style={{ color: BADGE_FG }}>
                 {OUTPUT_LEVEL_LABELS[1]}
               </Text>
+              {/* AI-12: the one label travels with a concept picture put on a moodboard. */}
+              {p.generated ? null : (
+                <Text variant="caption" style={{ color: BADGE_FG }}>
+                  {scene.TATVA_AI_LABEL}
+                </Text>
+              )}
               {(p.generated as { copied_reference?: boolean } | undefined)?.copied_reference ? (
                 <Text variant="caption" style={{ color: BADGE_FG }}>
                   {COPIED_WARNING}
