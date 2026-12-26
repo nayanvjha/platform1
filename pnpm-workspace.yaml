@@ -14,3 +14,8 @@ onlyBuiltDependencies:
 overrides:
   'body-parser@^2': ^2.4.0
   'qs@^6': ^6.16.1
+  # The same, for the phone's build tools (Expo command line) and argon2's installer.
+  'cross-spawn@^7': ^7.1.2
+  'node-forge@^1': ^1.4.5
+  'ws@^7': ^7.5.16
+  'ws@^8': ^8.23.4

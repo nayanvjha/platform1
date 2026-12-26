@@ -40,6 +40,22 @@ describe('BriefSteps', () => {
     expect(onDone).toHaveBeenCalledWith({});
   });
 
+  it('AC-2: Start now makes the page from any question with what was answered so far', () => {
+    const onDone = jest.fn();
+    const view = render(<BriefSteps busy={false} onDone={onDone} />);
+    fireEvent.press(screen.getByText(B.startNow));
+    expect(onDone).toHaveBeenLastCalledWith({});
+    fireEvent.press(screen.getByTestId('brief-room-living'));
+    fireEvent.press(screen.getByTestId('brief-next'));
+    fireEvent.press(screen.getByTestId('brief-style-japandi'));
+    fireEvent.press(screen.getByText(B.startNow));
+    expect(onDone).toHaveBeenLastCalledWith({ room: 'living', style: 'japandi' });
+    view.unmount();
+    render(<BriefSteps busy={false} forTemplate onDone={onDone} />);
+    fireEvent.press(screen.getByText(B.seeTemplates));
+    expect(onDone).toHaveBeenCalledTimes(3);
+  });
+
   it('a look has between three and six colours; no look has none', () => {
     expect(lookColours('japandi').length).toBeGreaterThanOrEqual(3);
     expect(lookColours(undefined)).toEqual([]);

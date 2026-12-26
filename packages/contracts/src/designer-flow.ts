@@ -74,6 +74,10 @@ export const DESIGNER_COPY = {
   saveFailed: 'Your choices were not saved. Check the connection and try again.',
   loadFailed: 'Your redesign could not be opened. Check the connection, or start again.',
   newPhoto: 'Start with a new photo',
+  /** QA-02 AC-8: every read or send that fails can be asked again where it failed. */
+  tryAgain: 'Try again',
+  ideaFailed: 'The idea did not load, so its look is not used yet.',
+  allowanceFailed: 'We could not read how many designs you have left.',
   tooSmall: 'This photo is too small. Try one that shows the whole room.',
   /** FR-7: signed out, a sample room and every choice; only making the design asks for sign-in. */
   guestPhoto: 'Try it with a sample room. Sign in to use a photo of your own room.',

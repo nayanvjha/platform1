@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { canonicalGeometry, roundHalfAwayMm, sceneGeometryHash } from './canonical-geometry';
 import { applyPlanCommand } from './commands';
 import { goldenPlanFixtures } from './baseline/plan-fixtures';
+import { BENCHMARK_HOME } from './benchmark-home';
+import { twoFloorsWithStair } from './fixtures/two-floor';
+import { canonicalJson } from './generate-v2/rng';
 import { createBlankPlan } from './model';
 
 /**
@@ -108,6 +111,34 @@ describe('canonical geometry against plain arithmetic (PS-04 FR-7)', () => {
     expect(await sceneGeometryHash(a)).toBe(await sceneGeometryHash(room(4000, 3000)));
     expect(await sceneGeometryHash(a)).not.toBe(await sceneGeometryHash(room(4001, 3000)));
     expect(await sceneGeometryHash(a)).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('the hashed text is the canonical text, for every kind of element', async () => {
+    const kinds = new Set<string>();
+    const tall = applyPlanCommand(twoFloorsWithStair(), {
+      type: 'add_column',
+      x_mm: 500,
+      y_mm: 500,
+      width_mm: 300,
+      depth_mm: 450,
+    });
+    for (const scene of [...goldenPlanFixtures().map((f) => f.scene), BENCHMARK_HOME, tall]) {
+      const g = canonicalGeometry(scene);
+      for (const e of g) kinds.add(e.kind);
+      expect(JSON.stringify(g)).toBe(canonicalJson(g));
+    }
+    expect([...kinds].sort()).toEqual([
+      'column',
+      'floor',
+      'furniture',
+      'opening',
+      'stair',
+      'wall_piece',
+    ]);
+    // The fingerprint stored files and approvals already carry: it may never move by accident.
+    expect(await sceneGeometryHash(BENCHMARK_HOME)).toBe(
+      '352adc472181e15f046c62978231b0bb61f1dc223c4062070cb001c8cb2f5120',
+    );
   });
 
   it('every PS-01 benchmark plan gives whole-millimetre elements with unique ids and known kinds', () => {

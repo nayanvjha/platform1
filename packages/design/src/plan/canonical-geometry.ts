@@ -3,7 +3,6 @@ import { analysePlan, pointAt } from './analyse';
 import { columnPolygon } from './columns';
 import { wallFaces } from './faces';
 import { furnitureBoxes } from './furniture/boxes';
-import { canonicalJson } from './generate-v2/rng';
 import { levelWallHeight } from './model';
 import { compareIds } from './robust';
 import { PLAN_RULES_VERSION } from './validate';
@@ -140,10 +139,14 @@ async function sha256Hex(text: string): Promise<string> {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** SHA-256 of the canonical JSON of `canonicalGeometry(plan)` (FR-1). */
 export const geometryHashLine = (hash: string): string =>
   `Tatva geometry_hash ${hash} rules ${PLAN_RULES_VERSION}`;
 
+/**
+ * SHA-256 of the canonical JSON of `canonicalGeometry(plan)` (FR-1). Every element above is built
+ * with its keys already in alphabetical order, so plain `JSON.stringify` writes the same text as
+ * `canonicalJson` in a fifth of the time (AC-6). The oracle test holds the two equal.
+ */
 export function sceneGeometryHash(plan: PlanScene): Promise<string> {
-  return sha256Hex(canonicalJson(canonicalGeometry(plan)));
+  return sha256Hex(JSON.stringify(canonicalGeometry(plan)));
 }

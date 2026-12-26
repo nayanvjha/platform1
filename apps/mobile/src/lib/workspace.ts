@@ -1148,9 +1148,14 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
         }
       }
       failures.current += 1;
+      // Nothing on screen yet: say so and offer Try again at once (OX-7), while the poller goes on
+      // trying behind it. It used to stay on the skeleton for 29 s, and for good while offline.
+      if (!projectRef.current) {
+        setFailure(r);
+        setStatus('failed');
+      }
       if (failures.current >= POLL_MAX_FAILURES) {
         setFailure(r);
-        if (!projectRef.current) setStatus('failed');
         setRefreshBoth('stopped');
         return;
       }
@@ -1169,6 +1174,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     failures.current = 0;
     delay.current = null;
     signatureSince.current = Date.now();
+    if (!projectRef.current) setStatus('loading');
     void read();
   }, [read]);
 

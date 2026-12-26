@@ -112,6 +112,8 @@ it('finds the colours of a photo, copies one, and adds them as one row in one ch
     await Promise.resolve();
   });
   expect(mockCopy).toHaveBeenCalledWith('#7D5D2E');
+  // The colours take the photo's place, so the half-height sheet shows them.
+  expect(screen.queryByLabelText(W.photo, { exact: true })).toBeNull();
   fireEvent.press(screen.getByTestId('palette-add'));
   expect(mockApply).toHaveBeenCalledTimes(1);
   expect(
@@ -171,4 +173,16 @@ it('a photo that cannot be read says so and leaves the way to try again', async 
   fireEvent.press(await screen.findByTestId('find-colours'));
   expect(await screen.findByText(W.unreadable)).toBeOnTheScreen();
   expect(screen.getByTestId('find-colours')).toBeOnTheScreen();
+});
+
+it('closing the preview, as Android back does, returns to the colours and changes nothing', async () => {
+  hub();
+  open();
+  fireEvent.press(await screen.findByTestId('palette-japandi'));
+  fireEvent.press(screen.getByTestId('palette-recolour'));
+  expect(screen.getByTestId('recolour-preview')).toBeOnTheScreen();
+  fireEvent.press(screen.getByLabelText('Close'));
+  expect(screen.queryByTestId('recolour-preview')).toBeNull();
+  expect(screen.getByTestId('palette-recolour')).toBeOnTheScreen();
+  expect(mockApply).not.toHaveBeenCalled();
 });

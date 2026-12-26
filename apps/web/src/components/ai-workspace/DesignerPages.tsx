@@ -859,7 +859,10 @@ function MemberProject({
       {!online ? <p role="status">{COPY.offline}</p> : null}
       {ws.save === 'failed' ? (
         <p className={styles.error} role="alert">
-          {COPY.saveFailed}
+          {COPY.saveFailed}{' '}
+          <button type="button" className={styles.linkButton} onClick={() => ws.saveDraft(draft)}>
+            {COPY.tryAgain}
+          </button>
         </p>
       ) : null}
       {ws.status === 'failed' && !p ? (

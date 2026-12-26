@@ -1,5 +1,6 @@
 import NetInfo from '@react-native-community/netinfo';
-import { act, render, renderHook, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import { DESIGNER_COPY } from '@tatva/contracts';
 import type { PickedImage } from '@/lib/upload';
 import { IntakeStatus, PhotoIntake, RESUME_DELAY_MS, usePhotoIntake } from './PhotoIntake';
 
@@ -125,5 +126,35 @@ describe('photo intake with the photo tools', () => {
     act(() => h.result.current.start(PICKED));
     await flush();
     expect(h.result.current.state.k).toBe('error');
+  });
+
+  // QA-02 AC-8: the photo already chosen is sent again, never picked again.
+  it('a failed transfer offers Try again, which sends the same photo', async () => {
+    mockIntake.mockResolvedValueOnce({ kind: 'failed', progress: 0.3 });
+    const ready = jest.fn();
+    const h = renderHook(() => usePhotoIntake(ready));
+    act(() => h.result.current.start(PICKED));
+    await flush();
+    mockIntake.mockResolvedValueOnce({ kind: 'saved', room: { setId: 'set-1' } });
+    render(<IntakeStatus intake={h.result.current} />);
+    fireEvent.press(screen.getByText(DESIGNER_COPY.tryAgain));
+    await flush();
+    expect(mockIntake).toHaveBeenCalledTimes(2);
+    expect(mockIntake.mock.calls[1]![0]).toBe(PICKED);
+    expect(ready).toHaveBeenCalledWith('set-1', null);
+  });
+
+  it('a saved photo whose design could not be made is not uploaded twice', async () => {
+    mockIntake.mockResolvedValueOnce({ kind: 'saved', room: { setId: 'set-1' } });
+    const ready = jest.fn().mockResolvedValueOnce('Not made.').mockResolvedValueOnce(undefined);
+    const h = renderHook(() => usePhotoIntake(ready));
+    act(() => h.result.current.start(PICKED));
+    await flush();
+    render(<IntakeStatus intake={h.result.current} />);
+    expect(screen.getByText('Not made.')).toBeTruthy();
+    fireEvent.press(screen.getByText(DESIGNER_COPY.tryAgain));
+    await flush();
+    expect(ready).toHaveBeenCalledTimes(2);
+    expect(mockIntake).toHaveBeenCalledTimes(1);
   });
 });

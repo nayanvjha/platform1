@@ -338,7 +338,8 @@ export function conceptsDistinct(concepts: readonly ConceptDesign[]): boolean {
  */
 export const DesignSpecOutput = z
   .object({
-    concepts: z.array(ConceptDesign).min(2).max(4),
+    // One when the person asked for one design; the stored schemas below still say two (`briefSchema`).
+    concepts: z.array(ConceptDesign).min(1).max(4),
     explanation_summary: z.string().trim().max(300),
     flags: z.object({ injection_suspected: z.boolean() }).strict(),
   })
