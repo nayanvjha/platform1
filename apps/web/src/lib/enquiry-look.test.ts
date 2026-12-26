@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { safeReturnPath } from '@/components/sharing/return-path';
-import { enquireHref, lookFrom, lookOf, projectFrom } from './enquiry-look';
+import { conceptFrom, enquireHref, lookFrom, lookOf, projectFrom } from './enquiry-look';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const read = (href: string) =>
@@ -17,6 +17,14 @@ describe('the look an enquiry starts from (INT-03)', () => {
     expect(read(href)).toEqual(look);
     expect(safeReturnPath(href, 'lost')).toBe(href);
     expect(enquireHref('rohit-bansal')).toBe('/professionals/rohit-bansal/enquire');
+  });
+
+  it('AI-12 FR-9: carries the concept as an id only', () => {
+    const href = enquireHref('rohit-bansal', null, id(4), id(5));
+    expect(href).toBe(`/professionals/rohit-bansal/enquire?project=${id(4)}&concept=${id(5)}`);
+    expect(safeReturnPath(href, 'lost')).toBe(href);
+    expect(conceptFrom({ concept: id(5) })).toBe(id(5));
+    expect(conceptFrom({ concept: 'my study' })).toBeNull();
   });
 
   it('carries the home project as an id only, alone or beside a look', () => {

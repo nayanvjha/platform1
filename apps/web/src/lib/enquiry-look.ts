@@ -14,11 +14,14 @@ export function enquireHref(
   slug: string,
   look?: EnquiryLookInput | null,
   projectId?: string | null,
+  /** AI-12 FR-9: the Tatva AI picture the member asked a professional about. */
+  conceptId?: string | null,
 ): string {
   const q = new URLSearchParams(look ? { look: look.source } : {});
   if (look?.portfolio_image_id) q.set('image', look.portfolio_image_id);
   if (look?.style_ids?.length) q.set('styles', look.style_ids.join(','));
   if (projectId) q.set('project', projectId);
+  if (conceptId) q.set('concept', conceptId);
   const query = q.toString();
   return `${profilePath(slug)}/enquire${query ? `?${query}` : ''}`;
 }
@@ -26,6 +29,12 @@ export function enquireHref(
 /** The home project in an address: an id, or null. */
 export function projectFrom(params: Params): string | null {
   const read = z.uuid().safeParse(one(params.project));
+  return read.success ? read.data : null;
+}
+
+/** The Tatva AI picture in an address: an id, or null. The server still checks whose it is. */
+export function conceptFrom(params: Params): string | null {
+  const read = z.uuid().safeParse(one(params.concept));
   return read.success ? read.data : null;
 }
 

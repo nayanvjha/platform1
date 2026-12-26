@@ -121,6 +121,57 @@ describe('the consultation form', () => {
     expect(body).not.toHaveProperty('locality_id');
   });
 
+  it('AI-12 FR-9: a concept brings its line into the message, and takes it away when unticked', async () => {
+    const CONCEPT = '99999999-9999-4999-8999-999999999999';
+    const base = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation((path, schema, init) => {
+      const data = path.startsWith('/me/ai-selections/target')
+        ? { project: { id: 'p1' } }
+        : path.includes('kind=redesign_version')
+          ? { data: [{ ref_id: CONCEPT, title: 'Warm study', available: true }] }
+          : path.includes('/assets')
+            ? { data: [] }
+            : path === '/home-projects/p1'
+              ? { brief: null, plans: [] }
+              : null;
+      return data
+        ? Promise.resolve({ ok: true, status: 200, data } as never)
+        : base(path, schema, init);
+    });
+    await act(async () => {
+      root.render(
+        <ConsultationForm
+          professionalId="11111111-1111-4111-8111-111111111111"
+          professionalName="Rohit Bansal"
+          slug="rohit-bansal"
+          replies={null}
+          prefill
+          shareProject
+          shareConcepts
+          conceptId={CONCEPT}
+        />,
+      );
+      await settle();
+      await settle();
+    });
+    const message = () => host.querySelector('textarea')!.value;
+    expect(message()).toBe('This is a concept picture, not a plan.');
+    await submit();
+    expect(create.mock.calls[0]![0]).toMatchObject({
+      home_project_id: 'p1',
+      concept_version_ids: [CONCEPT],
+      message: 'This is a concept picture, not a plan.',
+    });
+    const tick = [...host.querySelectorAll('label')]
+      .find((l) => l.textContent === 'Tatva AI concept: Warm study')!
+      .querySelector('input')!;
+    await act(async () => {
+      tick.click();
+      await settle();
+    });
+    expect(message()).toBe('');
+  });
+
   it('reads no context while its switch is off', async () => {
     await show(false);
     expect(fetcher.mock.calls.some(([p]) => p.includes('/context'))).toBe(false);

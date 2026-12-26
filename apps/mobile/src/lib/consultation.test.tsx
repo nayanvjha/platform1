@@ -348,6 +348,18 @@ describe('kept answers', () => {
     expect(await consultationDrafts.read('asha-rao')).toMatchObject({ room: 'kitchen' });
   });
 
+  it('AI-12 FR-9: a sign-in in between comes back with the concept', async () => {
+    const concept = '99999999-9999-4999-8999-999999999999';
+    mockAuth = { state: { kind: 'signed_out' } };
+    consultationDrafts.holdForSignIn('asha-rao', FILLED);
+    await show(<ConsultationScreen slug="asha-rao" conceptId={concept} />);
+    await press('consultation-send');
+    const back = `/messages/consultation/asha-rao?concept=${concept}`;
+    expect(signInFlow.get().returnTo).toBe(back);
+    expect(isReturnPath(back)).toBe(true);
+    expect(isReturnPath('/messages/consultation/asha-rao?concept=https://x.example')).toBe(false);
+  });
+
   // HZ-07 AC-7: signing in brings back the chosen action, the consultation request, every time.
   it.each([1, 2, 3, 4, 5])('run %i: a guest comes back to the request they began', async (n) => {
     const message = `Kitchen run ${n}`;
@@ -684,6 +696,87 @@ describe('the project behind the request', () => {
     // Back to the first project: still not ticked.
     await choose(() => screen.getAllByText('Change')[0]!, 'Rao home');
     expect(updateTick().props.accessibilityState).toMatchObject({ checked: false });
+  });
+
+  describe('AI-12 FR-9: a concept brought along from "Ask a professional"', () => {
+    const NOTE = 'This is a concept picture, not a plan.';
+    /** `v-1` is on the project; `v-9` is on it only once it has been saved there. */
+    const withTarget = (saved: { now: boolean }) => {
+      answer(ok);
+      const base = mockRequest.getMockImplementation()!;
+      mockRequest.mockImplementation((path, opts) => {
+        if (path.startsWith('/me/ai-selections/target'))
+          return Promise.resolve({ project, selection: null, rooms: [], projects: [project] });
+        if (path === '/home-projects/p-1/ai-selections') {
+          saved.now = true;
+          return Promise.resolve({});
+        }
+        if (path.includes('kind=redesign_version') && saved.now)
+          return Promise.resolve({
+            data: [
+              {
+                kind: 'redesign_version',
+                made_with_ai: true,
+                available: true,
+                ref_id: 'v-9',
+                title: 'New study',
+              },
+            ],
+          });
+        return base(path, opts);
+      });
+    };
+
+    it('is attached with its note, and both go with the request', async () => {
+      mockShareOn = true;
+      withTarget({ now: false });
+      consultationDrafts.write('asha-rao', { ...FILLED, message: 'Can we do this?' });
+      await show(<ConsultationScreen slug="asha-rao" conceptId="v-1" />);
+      expect(await screen.findByText('• Tatva AI concept, Blue study')).toBeTruthy();
+      expect(screen.getByLabelText(/Your message/).props.value).toBe(`Can we do this?\n\n${NOTE}`);
+      await press('consultation-send');
+      expect(sent()[0]![1]!.body).toMatchObject({
+        home_project_id: 'p-1',
+        concept_version_ids: ['v-1'],
+        message: `Can we do this?\n\n${NOTE}`,
+      });
+      expect(sent()[0]![1]!.body).not.toHaveProperty('project_share');
+    });
+
+    it('goes, with its note, when the member takes it off', async () => {
+      mockShareOn = true;
+      withTarget({ now: false });
+      consultationDrafts.write('asha-rao', FILLED);
+      await show(<ConsultationScreen slug="asha-rao" conceptId="v-1" />);
+      await screen.findByText('• Tatva AI concept, Blue study');
+      fireEvent.press(screen.getAllByText('Remove').at(-1)!);
+      await press('consultation-send');
+      expect(sent()[0]![1]!.body).not.toHaveProperty('concept_version_ids');
+      expect(sent()[0]![1]!.body).not.toHaveProperty('message');
+    });
+
+    it('is saved to the project only when pressed, then attached', async () => {
+      mockShareOn = true;
+      const saved = { now: false };
+      withTarget(saved);
+      consultationDrafts.write('asha-rao', FILLED);
+      await show(<ConsultationScreen slug="asha-rao" conceptId="v-9" />);
+      expect(await screen.findByText(/Your concept is not in Rao home yet/)).toBeTruthy();
+      expect(saved.now).toBe(false);
+      await press('consultation-save-concept');
+      expect(await screen.findByText('• Tatva AI concept, New study')).toBeTruthy();
+      const write = mockRequest.mock.calls.find(([p]) => p === '/home-projects/p-1/ai-selections')!;
+      expect(write[1]!.body).toEqual({ redesign_version_id: 'v-9', role: 'concept' });
+    });
+
+    it('asks for nothing while sharing with an enquiry is off', async () => {
+      withTarget({ now: false });
+      consultationDrafts.write('asha-rao', FILLED);
+      await show(<ConsultationScreen slug="asha-rao" conceptId="v-1" />);
+      await press('consultation-send');
+      expect(mockRequest.mock.calls.some(([p]) => p.startsWith('/me/ai-selections'))).toBe(false);
+      expect(sent()[0]![1]!.body).not.toHaveProperty('concept_version_ids');
+    });
   });
 
   it('shares only the ticked concept, and says so when it is still being checked', async () => {
