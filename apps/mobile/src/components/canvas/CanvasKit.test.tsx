@@ -76,12 +76,12 @@ describe('CanvasKit (the "Canvas and boards" gallery section)', () => {
     expect(screen.getByText('Saved to Our bedroom')).toBeTruthy();
   });
 
-  it('is interactive: a tile saves and unsaves', () => {
+  it('is interactive: a tile saves and unsaves', async () => {
     wrap(<CanvasKit toast={toast} />);
     const save = screen.getAllByRole('button', { name: 'Save Bedroom to a board' })[0]!;
     fireEvent.press(save);
     expect(
-      screen.getAllByRole('button', { name: 'Bedroom is saved. Change board' }).length,
+      (await screen.findAllByRole('button', { name: 'Bedroom is saved. Change board' })).length,
     ).toBeGreaterThanOrEqual(1);
   });
 });
