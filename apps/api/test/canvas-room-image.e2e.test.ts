@@ -125,7 +125,17 @@ beforeAll(async () => {
   owner = await make('Meera Iyer', 'homeowner');
   viewer = await make('Arjun Shah', 'homeowner');
   await h.valkey.flushdb();
-  for (const f of ['plan_studio', 'project_spine', 'canvas_web', 'board_brief', 'ai'])
+  for (const f of [
+    'plan_studio',
+    'project_spine',
+    'canvas_web',
+    'board_brief',
+    'ai',
+    // `mvx_moodboard_imports` counts as on only with these two.
+    'canvas_phone',
+    'canvas_interior_tools',
+    'mvx_moodboard_imports',
+  ])
     await setting(`features.${f}`, { enabled: true });
   const [n] = await h.db.sql<
     { id: string }[]
@@ -381,6 +391,7 @@ describe('W2.03 Show me this room', () => {
       },
     });
     expect(String(pic.props.alt)).toMatch(/^Tatva AI concept/);
+    expect(pic.props.source).toEqual({ kind: 'ai_output', id: o!.id });
 
     // Placed once: a second import is refused; the list says placed; a viewer sees it.
     const again = await as(owner.token)

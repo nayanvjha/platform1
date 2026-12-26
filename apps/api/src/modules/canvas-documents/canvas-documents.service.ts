@@ -1287,7 +1287,7 @@ export class CanvasDocumentsService {
     const from = await this.sourceOf(body);
     if (!from) return elements;
     return elements.map((e) => {
-      if (!['image', 'product', 'swatch', 'sticky'].includes(e.type)) return e;
+      if (!['image', 'product', 'swatch', 'sticky', 'plan_snapshot'].includes(e.type)) return e;
       const was = (e.props.source as Record<string, unknown> | undefined) ?? {
         kind: from.kind,
         id: from.id,
@@ -1345,6 +1345,14 @@ export class CanvasDocumentsService {
           body.finish_id,
           sql`SELECT label AS title FROM catalogue_finishes WHERE id = ${body.finish_id}`,
         );
+      case 'plan_snapshot':
+        return named(
+          'plan',
+          body.plan_id,
+          sql`SELECT title FROM home_plans WHERE id = ${body.plan_id}`,
+        );
+      case 'ai_output':
+        return { kind: 'ai_output', id: body.output_id, title: null };
       default:
         return null;
     }

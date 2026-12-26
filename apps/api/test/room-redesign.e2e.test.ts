@@ -12,6 +12,7 @@ import {
 } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { AiRunsService } from '../src/modules/ai/runs.service';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 import { sha, uploads } from './uploads';
@@ -351,5 +352,36 @@ describe('revise and save (EC-009)', () => {
     await api('post', `/rooms/redesigns/${r.run.id}/revise`, other.token)
       .send({ from_file_id: a, description: 'x' })
       .expect(404);
+  });
+
+  it('once its project is deleted no list offers the design, since it cannot be opened', async () => {
+    const make = async () => {
+      const { setId } = await room(ho.token);
+      const r = RoomRedesign.parse(
+        (await start(ho.token, { set_id: setId, description: 'Calm' }).expect(202)).body,
+      );
+      const [a] = await finish(ho.token, r.run.id, 1);
+      await api('post', `/rooms/redesigns/${r.run.id}/save`, ho.token)
+        .send({ file_id: a })
+        .expect(200);
+      return r;
+    };
+    const gone = await make();
+    const kept = await make();
+    const listed = async () =>
+      (
+        (await api('get', '/ai/runs?limit=50', ho.token).expect(200)).body as {
+          data: { id: string }[];
+        }
+      ).data.map((x) => x.id);
+    expect(await listed()).toEqual(expect.arrayContaining([gone.run.id, kept.run.id]));
+    await h.db.sql`UPDATE design_projects SET deleted_at = now() WHERE id = ${gone.project_id}`;
+    await api('get', `/rooms/redesigns/${gone.run.id}`, ho.token).expect(404);
+    const after = await listed();
+    expect(after).not.toContain(gone.run.id);
+    expect(after).toContain(kept.run.id);
+    const home = (await h.app.get(AiRunsService).recentForHome(ho.userId, 50)).map((x) => x.id);
+    expect(home).not.toContain(gone.run.id);
+    expect(home).toContain(kept.run.id);
   });
 });
