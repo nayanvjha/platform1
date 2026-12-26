@@ -611,6 +611,32 @@ function ReportedItem({
       </Region>
     );
   }
+  if (t.type === 'publication') {
+    // PT-10: what anyone with the link saw. Hiding the page leaves the board or design untouched.
+    return (
+      <Region title="Reported item">
+        <KeyValues
+          rows={[
+            ['Type', t.page === 'board' ? 'Published board' : 'Published Tatva AI concept'],
+            ['Title', t.title],
+            ['Published by', t.display_name],
+            [
+              'State',
+              t.withdrawn
+                ? 'Withdrawn by its owner'
+                : t.held
+                  ? 'Held after reports'
+                  : 'Anyone can see it',
+            ],
+            ...(t.items.length > 0 ? [['Shows', t.items.join('; ')] as [string, string]] : []),
+          ]}
+        />
+        {t.file_id ? (
+          <InPlaceImage fileId={t.file_id} reason={reason} label="Published picture" />
+        ) : null}
+      </Region>
+    );
+  }
   if (t.type === 'review') {
     // HZ-05: a review reported by a member. It is decided in Reviews, never from this case.
     return (

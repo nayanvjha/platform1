@@ -13,11 +13,12 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/Overlays';
 import { space } from '@/theme';
+import { PUBLISH_CONCEPT } from '../publications/publish-copy';
 import { t } from './workspace-copy';
 import { WsButton, WsText } from './ws-kit';
 
 export interface SaveShareRow {
-  id: 'keep' | 'project' | 'share' | 'download' | 'moodboard' | 'ask';
+  id: 'keep' | 'project' | 'share' | 'download' | 'moodboard' | 'ask' | 'publish';
   title: string;
   says: string;
   /** Absent: the row is not offered. */
@@ -37,6 +38,8 @@ export function saveShareRows(i: {
   /** FR-8 and FR-9: the existing ways to a moodboard and to a professional. */
   onMoodboard?: (() => void) | null;
   onAsk?: (() => void) | null;
+  /** PT-08 FR-1: absent while publishing is off. */
+  onPublish?: (() => void) | null;
   /** Checking: sharing and download wait for the check. */
   checking: boolean;
   /** Offline or a saved copy: nothing that writes. */
@@ -96,6 +99,15 @@ export function saveShareRows(i: {
           title: SAVE_SHARE_COPY.ask,
           says: SAVE_SHARE_COPY.askSays,
           onPress: i.onAsk,
+          disabled: i.checking || off,
+        }
+      : null,
+    i.onPublish
+      ? {
+          id: 'publish',
+          title: PUBLISH_CONCEPT.row,
+          says: PUBLISH_CONCEPT.row_says,
+          onPress: i.onPublish,
           disabled: i.checking || off,
         }
       : null,

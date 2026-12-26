@@ -1,4 +1,5 @@
 import {
+  PublishedConceptList,
   AppFeatures,
   CityList,
   type CityItem,
@@ -90,4 +91,10 @@ export const readConcepts = (cursor?: string) =>
   visitorRead(
     `/studio/tatva-ai?limit=24${cursor && cursor.length <= 512 ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
     TatvaAiConceptList,
+  );
+/** PT-08 FR-5: what members published themselves. 404 (so nothing is drawn) while that is off. */
+export const readMemberConcepts = (cursor?: string) =>
+  visitorRead(
+    `/publications/concepts${cursor && cursor.length <= 512 ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
+    PublishedConceptList,
   );

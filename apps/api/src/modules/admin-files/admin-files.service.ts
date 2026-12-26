@@ -97,7 +97,9 @@ export class AdminFilesService {
       .where(and(eq(schema.files.id, id), isNull(schema.files.deletedAt)));
     // Outside the entitlement, blocked and missing all answer the same 404.
     const underReview =
-      file !== undefined && staff.role === 'ops' && (await this.ownerHasCase(file));
+      file !== undefined &&
+      staff.role === 'ops' &&
+      ((await this.ownerHasCase(file)) || (await this.reportedPublication(file)));
     if (!file || !entitled(staff, file, underReview) || file.scanStatus === 'blocked') {
       throw new ApiError('NOT_FOUND');
     }
@@ -122,6 +124,16 @@ export class AdminFilesService {
       width: file.width,
       height: file.height,
     };
+  }
+
+  /** PT-10: the Tatva AI picture on a published page that someone reported (it is public, or was). */
+  private async reportedPublication(file: FileRow): Promise<boolean> {
+    if (file.purpose !== 'ai_output') return false;
+    const rows = (await this.db.db.execute(sql`
+      SELECT 1 FROM publication_items i
+        JOIN reports r ON r.target_type = 'publication'::report_target AND r.target_id = i.publication_id
+       WHERE i.item_ref = ${file.id} LIMIT 1`)) as unknown as unknown[];
+    return rows.length > 0;
   }
 
   /** A cover or portfolio image whose owner has a verification case (D-P7-29). */

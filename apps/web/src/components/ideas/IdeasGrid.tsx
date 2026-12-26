@@ -5,6 +5,7 @@ import {
   type InspirationBudgetBand,
   type InspirationHomeType,
   type InspirationRoomSize,
+  type PublishedConceptList,
   type TatvaAiConceptList,
 } from '@tatva/contracts';
 import Link from 'next/link';
@@ -37,6 +38,10 @@ export const WEB_IDEAS_COPY = {
     'Nothing made with Tatva AI here yet. New ones show here once our team has checked them.',
   conceptsBack: 'Back to all ideas',
   conceptsAll: 'All made with Tatva AI',
+  /** PT-08 (FR-5): concepts members published. PROPOSED. */
+  conceptsMembers: 'Published by members',
+  conceptsMembersMore: 'More published by members',
+  conceptsMembersEmpty: 'Nothing published by members here now.',
   conceptsRelated: 'More made with Tatva AI',
   conceptNote:
     'Drawn by Tatva AI and checked by our team. It is not a finished home or the work of a professional.',
@@ -69,8 +74,8 @@ export function ideasHref(bands: WebBands, cursor?: string | null): string {
 }
 
 /** Kept to itself: the tag filters mean "tagged by a professional", which no concept is. */
-export function conceptsHref(cursor?: string | null): string {
-  return `/ideas?made_with=tatva-ai${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+export function conceptsHref(cursor?: string | null, from?: 'members'): string {
+  return `/ideas?made_with=tatva-ai${from ? `&from=${from}` : ''}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
 }
 
 /** One concept's page. */
@@ -113,6 +118,36 @@ export function ConceptsGrid({ concepts }: { concepts: TatvaAiConceptList['data'
                 {d.is_seed ? <span>{WEB_IDEAS_COPY.sample}</span> : null}
               </span>
               <span className={styles.name}>{d.title}</span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** PT-08 FR-5: the same card for a concept a member published; it opens the page they published. */
+export function MemberConceptsGrid({ concepts }: { concepts: PublishedConceptList['data'] }) {
+  return (
+    <ul className={styles.grid}>
+      {concepts.map((c) => (
+        <li key={c.id} className={styles.card}>
+          <Link href={`/p/${c.id}`} className={styles.cardLink}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- short-lived address, read per request */}
+            <img
+              src={c.image.url}
+              alt={c.title}
+              width={c.image.width ?? undefined}
+              height={c.image.height ?? undefined}
+              loading="lazy"
+              className={styles.image}
+            />
+            <span className={styles.meta}>
+              <span className={`${styles.source} ${styles.sample}`}>
+                <span>{c.label}</span>
+              </span>
+              <span className={styles.name}>{c.title}</span>
+              <span>{WEB_IDEAS_COPY.by(c.display_name)}</span>
             </span>
           </Link>
         </li>

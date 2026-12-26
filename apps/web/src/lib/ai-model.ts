@@ -84,6 +84,8 @@ export const REPORT_TARGET_LABEL: Readonly<Record<ReportTarget, string>> = {
   photo_answer: 'Photo answer',
   // PT-05: a comment on a shared board.
   board_comment: 'Board comment',
+  // PT-10: a page a member published.
+  publication: 'Published page',
 };
 
 /** The provenance a run carries (`AiProvenance` plus the capability it ran for). */

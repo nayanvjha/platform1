@@ -132,6 +132,18 @@ export function ntf33PhotoQuestionUnderReview(half: 'question' | 'answer'): Shar
   };
 }
 
+/** NTF-33 review variant for a published page (PT-10, PROPOSED). Never quotes its title. */
+export function ntf33PublicationUnderReview(): SharedInAppCopy {
+  return {
+    code: 'NTF-33',
+    group: 'verification',
+    priority: 'high',
+    title: 'Some of your content is being reviewed',
+    body: "We've hidden a page you published while our team reviews a report about it. You'll hear from us when the review is done.",
+    deepLink: '/notifications',
+  };
+}
+
 /** NTF-33 review variant for a comment on a shared board (PT-05, PROPOSED). Never quotes it. */
 export function ntf33BoardCommentUnderReview(): SharedInAppCopy {
   return {

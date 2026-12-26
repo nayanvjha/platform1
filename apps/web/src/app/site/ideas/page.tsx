@@ -7,6 +7,7 @@ import {
   ConceptsLink,
   conceptsHref,
   IdeasGrid,
+  MemberConceptsGrid,
   ideasHref,
   WEB_IDEAS_COPY as C,
 } from '@/components/ideas/IdeasGrid';
@@ -22,6 +23,7 @@ import {
   readCities,
   readConcepts,
   readFeed,
+  readMemberConcepts,
 } from '@/lib/web-ideas';
 
 /** Not indexed until the founder signs off production (spec EC-I-10). */
@@ -54,7 +56,9 @@ export default async function IdeasPage({
   const sp = await searchParams;
   const cursor = typeof sp.cursor === 'string' ? sp.cursor : undefined;
   const concepts = await conceptsOpen();
-  if (concepts && sp.made_with === 'tatva-ai') return conceptsPage(cursor);
+  if (concepts && sp.made_with === 'tatva-ai') {
+    return sp.from === 'members' ? memberConceptsPage(cursor) : conceptsPage(cursor);
+  }
   const [cities, looks] = await Promise.all([readCities(), looksOpen()]);
   const bands = bandsFrom(sp, cities);
   const res = await readFeed(bands, cursor);
@@ -107,7 +111,12 @@ export default async function IdeasPage({
 
 /** PT-02 FR-6 (D-SMC-16): the same page with "Made with Tatva AI" picked; only labelled concepts. */
 async function conceptsPage(cursor: string | undefined) {
-  const res = await readConcepts(cursor);
+  // PT-08 FR-5: members' own come first on the first page, and have their own pages after it.
+  const [res, members] = await Promise.all([
+    readConcepts(cursor),
+    cursor ? null : readMemberConcepts(),
+  ]);
+  const own = members?.kind === 'ok' && members.data.data.length > 0 ? members.data : null;
   return (
     <article className={styles.page}>
       <header className={styles.head}>
@@ -115,6 +124,19 @@ async function conceptsPage(cursor: string | undefined) {
         <p>{C.conceptsNote}</p>
       </header>
       <ConceptsLink on />
+      {own ? (
+        <section aria-labelledby="by-members" className={styles.related}>
+          <h2 id="by-members" className="t-title-2">
+            {C.conceptsMembers}
+          </h2>
+          <MemberConceptsGrid concepts={own.data} />
+          {own.next_cursor ? (
+            <Link href={conceptsHref(own.next_cursor, 'members')} className={styles.link}>
+              {C.conceptsMembersMore}
+            </Link>
+          ) : null}
+        </section>
+      ) : null}
       {res.kind !== 'ok' ? (
         <p role="status" className={styles.status}>
           {C.failed}
@@ -123,12 +145,14 @@ async function conceptsPage(cursor: string | undefined) {
           </a>
         </p>
       ) : res.data.data.length === 0 ? (
-        <p role="status" className={styles.status}>
-          {C.conceptsEmpty}{' '}
-          <Link href="/ideas" className={styles.link}>
-            {C.conceptsBack}
-          </Link>
-        </p>
+        own ? null : (
+          <p role="status" className={styles.status}>
+            {C.conceptsEmpty}{' '}
+            <Link href="/ideas" className={styles.link}>
+              {C.conceptsBack}
+            </Link>
+          </p>
+        )
       ) : (
         <>
           <ConceptsGrid concepts={res.data.data} />
@@ -138,6 +162,37 @@ async function conceptsPage(cursor: string | undefined) {
             </Link>
           ) : null}
         </>
+      )}
+    </article>
+  );
+}
+
+/** PT-08 FR-5: the later pages of what members published. */
+async function memberConceptsPage(cursor: string | undefined) {
+  const res = await readMemberConcepts(cursor);
+  const list = res.kind === 'ok' ? res.data : null;
+  return (
+    <article className={styles.page}>
+      <header className={styles.head}>
+        <h1 className="t-title-1">{C.conceptsMembers}</h1>
+        <p>{C.conceptsNote}</p>
+      </header>
+      <Link href={conceptsHref()} className={styles.link}>
+        {C.conceptsAll}
+      </Link>
+      {list && list.data.length > 0 ? (
+        <>
+          <MemberConceptsGrid concepts={list.data} />
+          {list.next_cursor ? (
+            <Link href={conceptsHref(list.next_cursor, 'members')} className={styles.link}>
+              {C.conceptsMembersMore}
+            </Link>
+          ) : null}
+        </>
+      ) : (
+        <p role="status" className={styles.status}>
+          {res.kind === 'failed' ? C.failed : C.conceptsMembersEmpty}
+        </p>
       )}
     </article>
   );

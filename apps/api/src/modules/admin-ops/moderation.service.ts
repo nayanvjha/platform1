@@ -27,6 +27,7 @@ import { DB } from '../../infra/infra.module';
 import { NTF, type InAppCopy } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
 import type { PushInput } from '@tatva/core';
+import { holdPublication, publicationHeld, releasePublication } from '../publications/held';
 import { AccountActionsService } from './account-actions.service';
 import { refundRunAfterTakedown } from '../credits/refund';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
@@ -40,14 +41,16 @@ export type HideTarget =
   | 'library_design'
   | 'photo_question'
   | 'photo_answer'
-  | 'board_comment';
+  | 'board_comment'
+  | 'publication';
 export type RestoreTarget =
   | 'message'
   | 'portfolio_project'
   | 'portfolio_image'
   | 'photo_question'
   | 'photo_answer'
-  | 'board_comment';
+  | 'board_comment'
+  | 'publication';
 
 /** The hold column of each half of a photo question. */
 const PHOTO_QUESTION_HOLD = {
@@ -390,6 +393,20 @@ export class ModerationService {
           },
         };
       }
+      case 'publication': {
+        // PT-10: hidden for good. The board or picture itself is untouched; the title is never quoted.
+        const p = await this.lockPublication(tx, id);
+        if (!p.held) await tx.execute(holdPublication(id));
+        return {
+          subjectUserId: p.subject,
+          before: { held: p.held },
+          after: { held: true },
+          notice: {
+            copy: NTF.contentHidden('page', reasonCode, null),
+            entity: { type: 'publication', id },
+          },
+        };
+      }
       case 'library_design': {
         // TC-15 (D-EV-01): the library file is removed, so `library_designs_eligible` drops the
         // design everywhere (feeds, detail, boards) at once. Nobody authored it: no notice. The
@@ -552,6 +569,19 @@ export class ModerationService {
         };
         break;
       }
+      case 'publication': {
+        const p = await this.lockPublication(tx, id);
+        if (!p.held) throw new ApiError('INVALID_STATE', { hidden: false });
+        await tx.execute(releasePublication(id));
+        await this.clearAutoHide(tx, type, id);
+        change = {
+          subjectUserId: p.subject,
+          before: { held: true },
+          after: { held: false },
+          notice: null,
+        };
+        break;
+      }
     }
     if (type === 'message') await this.clearAutoHide(tx, 'message', id);
     // PT-10 FR-8: a hide on a report may have kept fingerprints; a restore releases them.
@@ -589,6 +619,21 @@ export class ModerationService {
     );
     if (!q) throw new ApiError('NOT_FOUND');
     return q;
+  }
+
+  /** A page a member published (PT-10), locked, with its owner and whether it is held. */
+  private async lockPublication(tx: Tx, id: string) {
+    const locked = await one<{ subject: string }>(
+      tx,
+      sql`SELECT owner_user_id AS subject FROM publications WHERE id = ${id} FOR UPDATE`,
+    );
+    if (!locked) throw new ApiError('NOT_FOUND');
+    // Read after the lock: a hold that was waiting for it is seen.
+    const state = await one<{ held: boolean }>(
+      tx,
+      sql`SELECT ${publicationHeld(sql`${id}::uuid`)} AS held`,
+    );
+    return { subject: locked.subject, held: state?.held === true };
   }
 
   /** A comment on a shared board (PT-05), locked, with its author (null once their account is erased). */

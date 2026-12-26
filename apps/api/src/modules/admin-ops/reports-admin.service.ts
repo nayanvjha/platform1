@@ -37,6 +37,7 @@ import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { AccountActionsService } from './account-actions.service';
+import { publicationHeld } from '../publications/held';
 import { ModerationService, type RestoreTarget, type TargetChange } from './moderation.service';
 
 const PAGE = 20;
@@ -48,6 +49,7 @@ const RESTORABLE: ReadonlySet<string> = new Set<RestoreTarget>([
   'photo_question',
   'photo_answer',
   'board_comment',
+  'publication',
 ]);
 const EXCERPT_EACH_SIDE = 5;
 const OPEN = ['open', 'in_review'] as const;
@@ -651,6 +653,38 @@ export class ReportsAdminService {
               prompt_version: o.prompt_version,
               data_left_india: o.data_left_india,
             },
+          },
+        };
+      }
+      case 'publication': {
+        // PT-10: the frozen page anyone with its link saw. Never the board or design behind it.
+        const p = await one<{
+          page: 'board' | 'ai_concept';
+          title: string;
+          display_name: string;
+          contents: Record<string, unknown>[];
+          withdrawn: boolean;
+          held: boolean;
+        }>(
+          tx,
+          sql`SELECT p.item_kind AS page, p.title, p.display_name, p.status = 'withdrawn' AS withdrawn,
+                     ${publicationHeld(sql`p.id`)} AS held,
+                     coalesce((SELECT jsonb_agg(i.content ORDER BY i.sort_order) FROM publication_items i
+                                WHERE i.publication_id = p.id), '[]'::jsonb) AS contents
+                FROM publications p WHERE p.id = ${r.target_id}`,
+        );
+        if (!p) throw new ApiError('NOT_FOUND');
+        const { contents, ...page } = p;
+        const file = contents.find((c) => c.kind === 'picture')?.file_id;
+        return {
+          target: {
+            type: 'publication',
+            publication_id: r.target_id,
+            ...page,
+            items: contents
+              .map((c) => c.text ?? c.name)
+              .filter((w): w is string => typeof w === 'string'),
+            file_id: typeof file === 'string' ? file : null,
           },
         };
       }

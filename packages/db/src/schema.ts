@@ -1381,6 +1381,8 @@ export const reportTarget = pgEnum('report_target', [
   'photo_answer',
   // 0406 (PT-05): a comment on a shared board.
   'board_comment',
+  // 0407 (PT-10): a page a member published.
+  'publication',
 ]);
 export const reportReason = pgEnum('report_reason', [
   'spam',
@@ -1417,6 +1419,8 @@ export const moderationTarget = pgEnum('moderation_target', [
   'photo_answer',
   // 0406 (PT-05): a comment on a shared board.
   'board_comment',
+  // 0407 (PT-10): a page a member published.
+  'publication',
 ]);
 export const moderationActionType = pgEnum('moderation_action_type', [
   'hold',
@@ -6338,10 +6342,10 @@ export const professionalReviewStats = pgTable('professional_review_stats', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
-/** PT-08 (0260): a published board; the page is the frozen `publication_items.content`. */
+/** PT-08 (0260, 0407): a published board or Tatva AI concept; the page is the frozen `publication_items.content`. */
 export const publications = pgTable('publications', {
   id: uuid('id').primaryKey().defaultRandom(),
-  itemKind: text('item_kind').$type<'board'>().notNull(),
+  itemKind: text('item_kind').$type<'board' | 'ai_concept'>().notNull(),
   itemId: uuid('item_id').notNull(),
   ownerUserId: uuid('owner_user_id')
     .notNull()

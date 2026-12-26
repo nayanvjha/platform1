@@ -7,6 +7,7 @@ import { WEB_IDEAS_COPY as C } from './IdeasGrid';
 const readFeed = vi.fn();
 const readConcepts = vi.fn();
 const readConcept = vi.fn();
+const readMemberConcepts = vi.fn();
 let studioOn = false;
 vi.mock('@/lib/web-ideas', async (original) => ({
   ...(await original<typeof WebIdeas>()),
@@ -16,6 +17,7 @@ vi.mock('@/lib/web-ideas', async (original) => ({
   conceptsOpen: () => Promise.resolve(studioOn),
   readConcepts: (...args: unknown[]) => readConcepts(...args) as unknown,
   readConcept: (...args: unknown[]) => readConcept(...args) as unknown,
+  readMemberConcepts: (...args: unknown[]) => readMemberConcepts(...args) as unknown,
 }));
 
 vi.mock('next/navigation', () => ({
@@ -60,11 +62,45 @@ describe('the filter "Made with Tatva AI" (PT-02 FR-6, D-SMC-16)', () => {
     studioOn = true;
     readFeed.mockReset();
     readConcepts.mockReset();
+    readMemberConcepts.mockReset();
+    readMemberConcepts.mockResolvedValue({ kind: 'gone' });
     readFeed.mockResolvedValue({ kind: 'ok', data: { data: [], next_cursor: null } });
     readConcepts.mockResolvedValue({
       kind: 'ok',
       data: { data: [concept(1), concept(2, true)], next_cursor: 'n2' },
     });
+  });
+
+  const member = (n: number) => ({
+    id: `m${n}`,
+    title: `Member room ${n}`,
+    display_name: 'Asha K.',
+    label: C.concepts,
+    published_at: '2026-12-27T06:00:00.000Z',
+    image: { url: `https://img.test/${n}.jpg`, width: 4, height: 3 },
+  });
+
+  it("members' own come first, each with the label, and open their public page (PT-08 FR-5)", async () => {
+    readMemberConcepts.mockResolvedValue({
+      kind: 'ok',
+      data: { data: [member(1)], next_cursor: 'm2' },
+    });
+    const out = await render({ made_with: 'tatva-ai' });
+    expect(out.indexOf('Member room 1')).toBeLessThan(out.indexOf('Imagined room 1'));
+    expect(out).toContain('href="/p/m1"');
+    expect(out).toContain('By Asha K.');
+    expect(out).toContain('href="/ideas?made_with=tatva-ai&amp;from=members&amp;cursor=m2"');
+    const next = await render({ made_with: 'tatva-ai', from: 'members', cursor: 'm2' });
+    expect(readMemberConcepts).toHaveBeenLastCalledWith('m2');
+    expect(next).toContain('Member room 1');
+    expect(next).not.toContain('Imagined room');
+  });
+
+  it('nothing of members is drawn while publishing is off, nor on a later page', async () => {
+    expect(await render({ made_with: 'tatva-ai' })).not.toContain(C.conceptsMembers);
+    readMemberConcepts.mockClear();
+    await render({ made_with: 'tatva-ai', cursor: 'n2' });
+    expect(readMemberConcepts).not.toHaveBeenCalled();
   });
 
   it('not picked: a link to it, and no concept is read', async () => {

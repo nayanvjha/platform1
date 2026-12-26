@@ -1,4 +1,5 @@
 import type { PublicItem, PublicPublication } from '@tatva/contracts';
+import { ReportHere } from '../community/ReportHere';
 import { PUBLICATION_COPY as C } from './publication-copy';
 import styles from './publication.module.css';
 
@@ -13,7 +14,9 @@ function publishedDate(iso: string): string {
   });
 }
 
-function Item({ item }: { item: PublicItem }) {
+type Picture = Extract<PublicItem, { kind: 'picture' }>;
+
+function Item({ item }: { item: Exclude<PublicItem, Picture> }) {
   if (item.kind === 'swatch') {
     // The member's own chosen colour, shown as it was published; anything else is not painted.
     const hex = HEX.test(item.hex) ? item.hex : null;
@@ -40,11 +43,33 @@ function Item({ item }: { item: PublicItem }) {
   );
 }
 
+/** FR-5: the concept with its label always beside it, and what it is not. */
+function Concept({ item, title }: { item: Picture; title: string }) {
+  return (
+    <figure className={styles.figure}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- short-lived address, read per request */}
+      <img
+        src={item.url}
+        alt={title}
+        width={item.width ?? undefined}
+        height={item.height ?? undefined}
+        className={styles.picture}
+      />
+      <figcaption className={styles.caption}>
+        <strong data-testid="publication-label">{item.label}</strong>
+        <span>{C.concept_note}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
 /**
- * PT-08: the public page of a published board. Only what the member ticked, their chosen display
+ * PT-08: the public page of a published board or Tatva AI concept. Only what the member ticked, their chosen display
  * name and the date; never a phone number, email, address or account id (the API never sends one).
  */
 export function PublicationView({ data }: { data: PublicPublication }) {
+  const pictures = data.items.filter((i): i is Picture => i.kind === 'picture');
+  const items = data.items.filter((i): i is Exclude<PublicItem, Picture> => i.kind !== 'picture');
   return (
     <article className={styles.page} data-testid="publication-view">
       <header className={styles.head}>
@@ -58,18 +83,30 @@ export function PublicationView({ data }: { data: PublicPublication }) {
           {C.not_indexed}
         </p>
       </header>
-      <section aria-labelledby="publication-items">
-        <h2 id="publication-items" className={styles.h2}>
-          {C.items_heading}
-          <span className={styles.count}> ({C.item_count(data.items.length)})</span>
-        </h2>
-        <ul className={styles.items}>
-          {data.items.map((item, i) => (
-            <Item key={i} item={item} />
-          ))}
-        </ul>
-      </section>
+      {pictures.map((item) => (
+        <Concept key={item.url} item={item} title={data.title} />
+      ))}
+      {items.length > 0 ? (
+        <section aria-labelledby="publication-items">
+          <h2 id="publication-items" className={styles.h2}>
+            {C.items_heading}
+            <span className={styles.count}> ({C.item_count(items.length)})</span>
+          </h2>
+          <ul className={styles.items}>
+            {items.map((item, i) => (
+              <Item key={i} item={item} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {/* PT-10 FR-1: a signed-out reader is asked to sign in first. */}
+      <ReportHere target={{ type: 'publication', id: data.id }} />
       <p className={styles.footer}>
+        {pictures.length > 0 ? (
+          <a className={styles.link} href="/ideas?made_with=tatva-ai">
+            {C.concepts_all}
+          </a>
+        ) : null}
         <a className={styles.link} href="/">
           {C.make_own}
         </a>

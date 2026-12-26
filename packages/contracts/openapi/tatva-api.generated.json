@@ -18611,6 +18611,7 @@
                     "photo_question",
                     "photo_answer",
                     "board_comment",
+                    "publication",
                     "file"
                   ]
                 },
@@ -18767,6 +18768,7 @@
               "photo_question",
               "photo_answer",
               "board_comment",
+              "publication",
               "file"
             ]
           },
@@ -18996,7 +18998,8 @@
                         "review",
                         "photo_question",
                         "photo_answer",
-                        "board_comment"
+                        "board_comment",
+                        "publication"
                       ]
                     },
                     "reason": {
@@ -24372,7 +24375,8 @@
           "kind": {
             "type": "string",
             "enum": [
-              "board"
+              "board",
+              "ai_concept"
             ]
           },
           "item_id": {
@@ -24445,7 +24449,8 @@
                 "kind": {
                   "type": "string",
                   "enum": [
-                    "board"
+                    "board",
+                    "ai_concept"
                   ]
                 },
                 "item_id": {
@@ -24520,7 +24525,8 @@
           "kind": {
             "type": "string",
             "enum": [
-              "board"
+              "board",
+              "ai_concept"
             ]
           },
           "title": {
@@ -24597,6 +24603,48 @@
                     "text"
                   ],
                   "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "width": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "picture"
+                      ]
+                    },
+                    "label": {
+                      "type": "string",
+                      "enum": [
+                        "Made with Tatva AI"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "width",
+                    "height",
+                    "kind",
+                    "label"
+                  ],
+                  "additionalProperties": false
                 }
               ]
             }
@@ -24609,6 +24657,87 @@
           "display_name",
           "published_at",
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "PublishedConceptList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string",
+                  "enum": [
+                    "Made with Tatva AI"
+                  ]
+                },
+                "published_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "image": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "width": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "width",
+                    "height"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "display_name",
+                "label",
+                "published_at",
+                "image"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
         ],
         "additionalProperties": false
       },
@@ -31094,7 +31223,8 @@
                         "review",
                         "photo_question",
                         "photo_answer",
-                        "board_comment"
+                        "board_comment",
+                        "publication"
                       ]
                     },
                     "target_id": {
@@ -32044,6 +32174,65 @@
                   "question",
                   "answer",
                   "status",
+                  "held"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "publication"
+                    ]
+                  },
+                  "publication_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "page": {
+                    "type": "string",
+                    "enum": [
+                      "board",
+                      "ai_concept"
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "file_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "withdrawn": {
+                    "type": "boolean"
+                  },
+                  "held": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "publication_id",
+                  "page",
+                  "title",
+                  "display_name",
+                  "items",
+                  "file_id",
+                  "withdrawn",
                   "held"
                 ],
                 "additionalProperties": false
@@ -104359,7 +104548,8 @@
                       "review",
                       "photo_question",
                       "photo_answer",
-                      "board_comment"
+                      "board_comment",
+                      "publication"
                     ]
                   },
                   "target_id": {
@@ -105594,6 +105784,7 @@
                 "photo_question",
                 "photo_answer",
                 "board_comment",
+                "publication",
                 "file"
               ]
             },
@@ -116179,7 +116370,7 @@
     "/publications": {
       "post": {
         "operationId": "publishBoard",
-        "summary": "PT-08: publish the ticked items of the caller's board; the same Idempotency-Key answers the same publication",
+        "summary": "PT-08: publish the ticked items of the caller's board, or one of their own Tatva AI pictures; the same Idempotency-Key answers the same publication",
         "tags": [
           "Publications"
         ],
@@ -116203,53 +116394,102 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "board"
-                    ]
-                  },
-                  "board_id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "item_ids": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid"
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "board"
+                        ]
+                      },
+                      "board_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "item_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "minItems": 1,
+                        "maxItems": 50
+                      },
+                      "statement_version": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "statement_accepted": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      },
+                      "display_name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      }
                     },
-                    "minItems": 1,
-                    "maxItems": 50
+                    "required": [
+                      "kind",
+                      "board_id",
+                      "item_ids",
+                      "statement_version",
+                      "statement_accepted",
+                      "display_name"
+                    ],
+                    "additionalProperties": false
                   },
-                  "statement_version": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
-                  },
-                  "statement_accepted": {
-                    "type": "boolean",
-                    "enum": [
-                      true
-                    ]
-                  },
-                  "display_name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 40
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "ai_concept"
+                        ]
+                      },
+                      "version_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "statement_version": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "statement_accepted": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      },
+                      "display_name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "version_id",
+                      "title",
+                      "statement_version",
+                      "statement_accepted",
+                      "display_name"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "kind",
-                  "board_id",
-                  "item_ids",
-                  "statement_version",
-                  "statement_accepted",
-                  "display_name"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -116367,13 +116607,27 @@
       },
       "get": {
         "operationId": "listPublications",
-        "summary": "PT-08: the caller's publications, newest first",
+        "summary": "PT-08: the caller's publications, newest first; boards unless `kind` asks for concepts",
         "tags": [
           "Publications"
         ],
         "security": [
           {
             "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "board",
+                "ai_concept"
+              ]
+            },
+            "required": false,
+            "name": "kind",
+            "in": "query"
           }
         ],
         "responses": {
@@ -116415,6 +116669,124 @@
           },
           "404": {
             "description": "Publishing off, or not the caller's publication",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/publications/concepts": {
+      "get": {
+        "operationId": "listPublishedConcepts",
+        "summary": "PT-08 FR-5: concepts members published, newest first, for the \"Made with Tatva AI\" collection only (no sign-in needed)",
+        "tags": [
+          "Publications"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "living",
+                "bedroom",
+                "master_bedroom",
+                "kids_bedroom",
+                "kitchen",
+                "dining",
+                "bathroom",
+                "balcony",
+                "study",
+                "pooja",
+                "foyer",
+                "utility",
+                "other"
+              ]
+            },
+            "required": false,
+            "name": "room",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of concepts",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedConceptList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED or INVALID_CURSOR",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Publishing off",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -124023,7 +124395,8 @@
                 "review",
                 "photo_question",
                 "photo_answer",
-                "board_comment"
+                "board_comment",
+                "publication"
               ]
             },
             "required": false,
@@ -124993,7 +125366,8 @@
                       "portfolio_image",
                       "photo_question",
                       "photo_answer",
-                      "board_comment"
+                      "board_comment",
+                      "publication"
                     ]
                   },
                   "target_id": {
