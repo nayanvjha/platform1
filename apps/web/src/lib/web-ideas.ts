@@ -84,7 +84,7 @@ export async function conceptsOpen(): Promise<boolean> {
 }
 /** One of them; the caller shows only what is labelled as a Tatva AI concept. */
 export const readConcept = (id: string) =>
-  publicRead(`/studio/library-designs/${encodeURIComponent(id)}`, LibraryDesignDetail);
+  visitorRead(`/studio/library-designs/${encodeURIComponent(id)}`, LibraryDesignDetail);
 /** Its own read: the Ideas feed is never asked for these pictures, nor mixed with them. */
 export const readConcepts = (cursor?: string) =>
   visitorRead(

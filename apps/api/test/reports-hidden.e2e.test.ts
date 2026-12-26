@@ -22,7 +22,7 @@ import { conversationKit } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
 import { ADMIN_ORIGIN, staffSession } from './staff-session';
-import { setWebSignin, webGet, webSignIn } from './web-member';
+import { setWebSignin, WEB_ORIGIN, webGet, webSignIn, webWrite } from './web-member';
 
 /**
  * PT-10 FR-3 and AC-1: what a member reports leaves that member's own list reads at once, stays for
@@ -95,7 +95,14 @@ async function work(token: string, photos: number, title: string) {
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 11 });
   k = conversationKit(h, '9712');
-  const flags = ['canvas', 'mvx_reviews', 'mvx_community_follows', 'mvx_photo_questions'];
+  const flags = [
+    'canvas',
+    'mvx_reviews',
+    'mvx_community_follows',
+    'mvx_photo_questions',
+    'mvx_directory_v2',
+    'studio',
+  ];
   for (const key of [...flags, 'mvx_photo_answers_public']) {
     await h.db.sql`INSERT INTO settings (key, value, description)
                    VALUES (${`features.${key}`}, '{"enabled":true}'::jsonb, 'test')
@@ -331,6 +338,58 @@ describe('a reported item leaves the reporter and nobody else (PT-10 AC-1)', () 
       expect(await has(path, id, true), path).toBe(false);
       expect(await has(path, id, false), `${path} for a guest`).toBe(true);
     }
+  });
+
+  it('the website searches as the signed-in member, and only with the CSRF pair', async () => {
+    await setWebSignin(h, true);
+    const web = await webSignIn(h, '9712900002');
+    const photo = (await work(pro.token, 1, 'Blue pantry')).images[0]!;
+    // Search covers the designs staff have picked.
+    await h.db.sql`
+      INSERT INTO studio_designs (source_kind, portfolio_image_id, category_id, title, summary, status,
+                                  published_at)
+      VALUES ('idea', ${photo}, (SELECT id FROM studio_categories WHERE slug = 'living-rooms'),
+              'Blue pantry', 'Open shelves.', 'published', now())`;
+    await h.db.sql`UPDATE studio_designs SET search_text = studio_search_text(id)
+                    WHERE portfolio_image_id = ${photo}`;
+    const cover = (await work(pro.token, 1, 'Cane veranda')).id;
+    const searches: [string, object, string][] = [
+      ['/studio/search', { q: 'pantry', limit: 6 }, photo],
+      ['/professionals/search', { q: 'Meera Shah', limit: 6 }, 'Cane veranda'],
+      ['/professionals/directory', { limit: 24 }, 'Cane veranda'],
+    ];
+    const sees = async (path: string, body: object, what: string, asMember: boolean) => {
+      await h.valkey.flushdb();
+      const req = asMember
+        ? webWrite(h, web, 'post', `${API}${path}`)
+        : request(k.server()).post(`${API}${path}`);
+      const res = await req.send(body);
+      expect(res.status, path).toBe(200);
+      return JSON.stringify(res.body).includes(what);
+    };
+    const list = async () =>
+      JSON.stringify((await webGet(h, web, `${API}/professionals?limit=24`)).body);
+    for (const [path, body, what] of searches)
+      expect(await sees(path, body, what, true), path).toBe(true);
+    expect(await list()).toContain('Cane veranda');
+    for (const [type, id] of [
+      ['portfolio_image', photo],
+      ['portfolio_project', cover],
+    ] as const)
+      await h.db.sql`INSERT INTO reports (reporter_user_id, target_type, target_id, reason)
+                     VALUES (${web.userId}, ${type}, ${id}, 'spam')`;
+    for (const [path, body, what] of searches) {
+      expect(await sees(path, body, what, true), path).toBe(false);
+      expect(await sees(path, body, what, false), `${path} for a guest`).toBe(true);
+      // The cookie alone, as another site could make a browser send it, is refused.
+      await request(k.server())
+        .post(`${API}${path}`)
+        .set('Cookie', web.cookie)
+        .set('Origin', WEB_ORIGIN)
+        .send(body)
+        .expect(403);
+    }
+    expect(await list()).not.toContain('Cane veranda');
   });
 
   it('a professional card never uses a reported project as its cover', async () => {

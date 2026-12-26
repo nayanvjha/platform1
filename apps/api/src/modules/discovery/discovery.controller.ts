@@ -84,6 +84,7 @@ export class DiscoveryController {
 
   /** Structured filters only (MVP-D-077): a `q` or any unknown key answers 400. */
   @Get()
+  @WebSession()
   @Access({ realm: 'app', auth: 'optional' })
   @RateLimit(L13)
   list(
@@ -99,6 +100,7 @@ export class DiscoveryController {
    */
   @Post('search')
   @HttpCode(200)
+  @WebSession()
   @Access({ realm: 'app', auth: 'optional' })
   @RateLimit(L13)
   search(
@@ -106,7 +108,9 @@ export class DiscoveryController {
     @Req() req: ActorRequest,
   ): Promise<ProfessionalList | ProfessionalCount> {
     const origin = req.get('origin');
-    if (origin && !this.env.ADMIN_ORIGINS.includes(origin)) throw new ApiError('CSRF_REJECTED');
+    // A web session request has already passed the CSRF origin and double-submit check.
+    if (origin && !req.viaWebCookie && !this.env.ADMIN_ORIGINS.includes(origin))
+      throw new ApiError('CSRF_REJECTED');
     return this.discovery.search(req.actor, body);
   }
 

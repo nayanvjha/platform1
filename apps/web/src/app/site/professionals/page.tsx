@@ -27,7 +27,8 @@ import {
   PINCODE_COOKIE,
   withoutQuery,
 } from '@/lib/directory-filters';
-import { publicPost, publicRead } from '@/lib/public-api';
+import { publicRead } from '@/lib/public-api';
+import { visitorPost, visitorRead } from '@/lib/signed-in';
 import { SiteCta } from '@/components/site/SiteCta';
 import site from '@/components/site/site.module.css';
 import { PROFESSIONALS_COPY as P } from '@/content/site/professionals';
@@ -73,8 +74,8 @@ export default async function ProfessionalsPage({
   if (cursor) q.set('cursor', cursor);
   const [res, features] = await Promise.all([
     v2
-      ? publicPost('/professionals/directory', directoryRequest(filters, 24), DirectoryList)
-      : publicRead(`/professionals?${q.toString()}`, ProfessionalList),
+      ? visitorPost('/professionals/directory', directoryRequest(filters, 24), DirectoryList)
+      : visitorRead(`/professionals?${q.toString()}`, ProfessionalList),
     siteFeatures(),
   ]);
   if (res.kind === 'failed') throw new Error(`professionals list ${res.status}`);

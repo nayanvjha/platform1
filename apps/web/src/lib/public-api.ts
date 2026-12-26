@@ -94,6 +94,8 @@ export async function publicPost<T>(
   path: string,
   body: unknown,
   schema: ZodType<T>,
+  /** The member's own session, when `visitorPost` sends it. */
+  session: Record<string, string> = {},
 ): Promise<PublicRead<T>> {
   const base = process.env.API_INTERNAL_URL;
   if (!base) return { kind: 'failed', status: 503 };
@@ -104,6 +106,7 @@ export async function publicPost<T>(
       headers: {
         accept: 'application/json',
         'content-type': 'application/json',
+        ...session,
         ...(await forwardHeaders()),
       },
       body: JSON.stringify(body),

@@ -152,7 +152,7 @@ describe('A-09 Blocked people (P10)', () => {
     const told = jest.fn();
     const stops = [onSafetyChange(changed), onReported(told)];
     const body = { target_type: 'message', target_id: id(9), reason: 'spam' } as const;
-    mockRequest.mockRejectedValueOnce(new ApiError('REPORT_EXISTS' as never, 409, 'r'));
+    mockRequest.mockRejectedValueOnce(new ApiError('REPORT_EXISTS', 409, 'r'));
     expect(await reportTarget(body, 'sheet')).toBe('already');
     expect(told).toHaveBeenCalledWith(body);
     expect(changed).toHaveBeenCalledTimes(1);
