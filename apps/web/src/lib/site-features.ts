@@ -1,7 +1,7 @@
 import { AppFeatures } from '@tatva/contracts';
 import { cache } from 'react';
 import { publicRead } from './public-api';
-import { memberSignInOn, webFlagOn } from './web-features';
+import { memberSignInOn, storedFlagOn } from './web-features';
 
 /**
  * G-03: what the public navigation may link to, read once per request. The API's flags come from
@@ -102,12 +102,13 @@ export function siteFeaturesFrom(
 ): SiteFeatures {
   const on = (id: keyof AppFeatures['flags']) => (flags?.flags[id]?.state ?? 'off') !== 'off';
   const signIn = memberSignInOn(env);
+  const planOn = storedFlagOn('plan_generation', flags?.flags.plan_generation?.state, env);
   const memberShell = signIn && (flags?.flags.web_member_shell?.state ?? 'off') === 'on';
   return {
     ideas: on('inspiration_feed'),
     products: on('catalogue'),
     productSearch: on('catalogue') && on('product_search'),
-    plan: webFlagOn('plan_generation', env),
+    plan: planOn,
     redesign: signIn && on('ai_workspace'),
     signIn,
     memberShell,
@@ -123,7 +124,7 @@ export function siteFeaturesFrom(
     describeSearch: on('inspiration_feed') && (flags?.flags.smc_nl_search?.state ?? 'off') === 'on',
     journey: (flags?.flags.smc_journey?.state ?? 'off') === 'on',
     canvasToPlan:
-      webFlagOn('plan_generation', env) &&
+      planOn &&
       (['smc_journey', 'canvas_web', 'board_brief', 'plan_generation'] as const).every(
         (k) => flags?.flags[k]?.state === 'on',
       ),
@@ -131,9 +132,7 @@ export function siteFeaturesFrom(
       (flags?.flags as Record<string, { state: string } | undefined> | undefined)?.canvas_web
         ?.state === 'on',
     // PS-06: only present when on, so older readers of the shape see no new key.
-    ...(webFlagOn('plan_generation', env) &&
-    signIn &&
-    flags?.flags.mvx_plan_upload_in_project?.state === 'on'
+    ...(planOn && signIn && flags?.flags.mvx_plan_upload_in_project?.state === 'on'
       ? { uploadPlan: true as const }
       : {}),
     ...(memberShell && (flags?.flags.mvx_board_collab?.state ?? 'off') === 'on'

@@ -52,6 +52,7 @@ const SMALL_SLOP = {
 export function Button({
   label,
   onPress,
+  onTouch,
   variant = 'primary',
   size: sz = 'lg',
   icon,
@@ -68,6 +69,8 @@ export function Button({
 }: {
   label: string;
   onPress: () => void;
+  /** The finger is on the button (true) or has left it (false), whether or not it was a press. */
+  onTouch?: (down: boolean) => void;
   variant?: ButtonVariant;
   size?: 'sm' | 'md' | 'lg';
   icon?: IconName;
@@ -108,6 +111,8 @@ export function Button({
         accessibilityState={{ disabled: inactive, busy: loading }}
         disabled={inactive}
         onPress={onPress}
+        onPressIn={onTouch && (() => onTouch(true))}
+        onPressOut={onTouch && (() => onTouch(false))}
         // A sm button is 40 high and at least 48 wide from its padding, so only its height is
         // topped up: two side by side never share a touch area.
         hitSlop={sz === 'sm' ? SMALL_SLOP : undefined}

@@ -62,10 +62,24 @@ describe('site features from the flags route and this server (G-03)', () => {
 
   it('follows the API flags and the web switches', () => {
     const f = siteFeaturesFrom(
-      flags(['inspiration_feed', 'catalogue', 'ai_workspace', 'web_member_shell']),
+      flags([
+        'inspiration_feed',
+        'catalogue',
+        'ai_workspace',
+        'web_member_shell',
+        'plan_generation',
+      ]),
       { APP_ENV: 'production', PLAN_STUDIO: 'on', WEB_MEMBER_SIGNIN: 'on' },
     );
     expect(f).toEqual({ ...ALL_ON, productSearch: false });
+  });
+
+  it('QA-09 AC-3: Plan Studio switched off in the console leaves the website menu too', () => {
+    const f = siteFeaturesFrom(flags(['inspiration_feed']), {
+      APP_ENV: 'production',
+      PLAN_STUDIO: 'on',
+    });
+    expect(f.plan).toBe(false);
   });
 
   it('keeps the member shell and Tatva AI Redesign off without web sign-in', () => {
