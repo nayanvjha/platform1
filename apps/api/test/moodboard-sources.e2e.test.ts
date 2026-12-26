@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import {
-  CANVAS_PROPS,
   CanvasDocument,
   CanvasDocumentFull,
   CanvasOpResult,
@@ -155,22 +154,13 @@ describe('where an item came from', () => {
     for (const e of r.elements) expect(e.props.source).toEqual({ kind: 'upload', id: f });
   });
 
-  it('a plan picture and a Tatva AI picture may carry their source (accepted before it is written)', () => {
-    const plan = randomUUID();
-    const output = randomUUID();
-    expect(
-      CANVAS_PROPS.plan_snapshot.safeParse({
-        plan_id: plan,
-        version: 1,
-        source: { kind: 'plan', id: plan, title: 'Our flat' },
-      }).success,
-    ).toBe(true);
-    expect(
-      CANVAS_PROPS.image.safeParse({
-        file_id: randomUUID(),
-        source: { kind: 'ai_output', id: output },
-      }).success,
-    ).toBe(true);
+  it('a plan picture says which plan', async () => {
+    const [p] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_plans (owner_user_id, title) VALUES (${owner.userId}, 'Ground floor') RETURNING id`;
+    const f = await photo(owner.userId);
+    await h.db.sql`UPDATE files SET purpose = 'canvas_asset' WHERE id = ${f}`;
+    const el = await place({ source: 'plan_snapshot', plan_id: p!.id, file_id: f });
+    expect(el.props.source).toEqual({ kind: 'plan', id: p!.id, title: 'Ground floor' });
   });
 
   it('with the switch off an import is exactly as it was', async () => {
