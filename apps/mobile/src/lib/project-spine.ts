@@ -19,6 +19,7 @@ import type { IconName } from '@tatva/icons';
 import { api } from './api';
 import { NoContent } from './auth';
 import { featureState, type Features } from './features';
+import { noteOwnProjects } from './known-projects';
 import { projectItemHref } from './project-routes';
 
 /**
@@ -42,7 +43,11 @@ export function planCreateOn(f: Features): boolean {
 }
 
 export const spineApi = {
-  projects: () => api.request('/me/projects', { schema: SpineProjectList, screenId: 'HP-01' }),
+  projects: async () => {
+    const list = await api.request('/me/projects', { schema: SpineProjectList, screenId: 'HP-01' });
+    noteOwnProjects(list.data);
+    return list;
+  },
   /**
    * HP-01 "New project": the same `POST /home-projects` the web plan studio already uses
    * (DS-009, BF-081). Name only; the beginner requirements/brief/design fields stay unset until

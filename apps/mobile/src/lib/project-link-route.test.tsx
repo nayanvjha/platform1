@@ -1,7 +1,9 @@
 import { act, render, screen } from '@testing-library/react-native';
+import type { SpineProject } from '@tatva/contracts';
 import { type Text } from 'react-native';
 import { ApiError, NetworkError } from '@/lib/api';
 import ProjectLinkRoute from '@/app/projects/[id]';
+import { forgetKnownProjects, noteOwnProjects } from './known-projects';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 let mockOn = true;
@@ -43,6 +45,7 @@ beforeEach(() => {
   mockAuth = { kind: 'signed_in' };
   mockParams = { id: ID };
   mockRequest.mockReset();
+  forgetKnownProjects();
 });
 afterEach(() => jest.useRealTimers());
 
@@ -56,6 +59,21 @@ describe('an old /projects/<id> link (UX-07 FR-3)', () => {
     await open();
     expect(mockRequest).toHaveBeenCalledWith(`/resolve/project/${ID}`);
     expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it('opens a project this phone has already read without asking, and forgets one that left the list', async () => {
+    const one = { id: ID, invite_id: null } as SpineProject;
+    noteOwnProjects([one]);
+    render(<ProjectLinkRoute />);
+    expect(screen.getByText(`to /home-projects/${ID}`)).toBeTruthy();
+    expect(mockRequest).not.toHaveBeenCalled();
+    screen.unmount();
+    // An invitation not answered yet is not the member's own project.
+    noteOwnProjects([{ ...one, invite_id: 'i-1' }]);
+    mockRequest.mockResolvedValue(found('portfolio_work'));
+    await open();
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(`portfolio ${ID}`)).toBeTruthy();
   });
 
   it('opens the public page at once when the answer is refused', async () => {
