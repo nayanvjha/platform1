@@ -94,6 +94,7 @@ export const CONSULT_COPY = {
   earlier: 'Show earlier messages',
   them: 'Them',
   hidden: 'This message is hidden.',
+  reported: 'You reported this message.',
   openDesign: 'Open the room design',
   joinCall: (host: string) => `Join the video call on ${host}`,
   linkReplaced: 'An earlier call link, replaced by a newer one.',

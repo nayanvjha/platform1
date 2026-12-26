@@ -400,7 +400,8 @@ describe('PT-09 reports', () => {
     expect(errorOf((await report(asker, 'photo_question', q.id)).body).code).toBe('SELF_TARGET');
     const made = await report(pro, 'photo_question', q.id);
     expect(made.status).toBe(201);
-    expect((await received())[0]).toMatchObject({ question: null, question_held: true });
+    // PT-10 FR-3: the professional who reported it no longer has it in their queue.
+    expect(await received()).toEqual([]);
     expect((await mine())[0]).toMatchObject({ question: TEXT, question_held: true });
     expect(errorOf((await answer(pro, q.id)).body).code).toBe('INVALID_STATE');
 
@@ -428,7 +429,9 @@ describe('PT-09 reports', () => {
         note: 'Nothing wrong with it',
       });
     expect(restored.status, JSON.stringify(restored.body)).toBe(200);
-    expect((await received())[0]).toMatchObject({ question: TEXT, question_held: false });
+    // Restored for the asker; the reporter's queue stays without it while the report is open.
+    expect((await mine())[0]).toMatchObject({ question: TEXT, question_held: false });
+    expect(await received()).toEqual([]);
   });
 
   it('holds a private answer on the first report, and the asker no longer reads it', async () => {

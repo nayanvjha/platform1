@@ -383,3 +383,21 @@ describe('report and block in the thread (PT-10)', () => {
     expect(named().some((n) => n?.startsWith('Report'))).toBe(false);
   });
 });
+
+describe('a message the reader reported (PT-10 FR-3)', () => {
+  it('shows the line in place of its words', async () => {
+    list = [
+      {
+        id: 'm1',
+        kind: 'text',
+        sender: 'counterpart',
+        body: 'Pay me in cash',
+        created_at: '1',
+        reported_by_me: true,
+      } as (typeof list)[number],
+    ];
+    await open();
+    expect(host.textContent).toContain('You reported this message.');
+    expect(host.textContent).not.toContain('Pay me in cash');
+  });
+});

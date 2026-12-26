@@ -106,6 +106,7 @@ export function HomeStoryFollow() {
         name={story.state.professional.display_name}
         // A blocked professional's home answers 404 from now on.
         onBlocked={() => window.location.assign('/community')}
+        onReportedClose={() => window.location.assign('/community')}
       />
     </div>
   );
@@ -312,6 +313,7 @@ function PublishedAnswers({ imageId }: { imageId: string }) {
                 block={{ professional_id: r.professional.id }}
                 name={r.professional.display_name}
                 onBlocked={() => window.location.assign('/community')}
+                onReportedClose={() => setRows((all) => all.filter((x) => x.id !== r.id))}
               />
             </dd>
           </div>

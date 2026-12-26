@@ -235,7 +235,17 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
       router.push('/sign-in');
       return;
     }
-    safety.open({ ...request, onDone: refresh });
+    const { target_type, target_id } = request.report;
+    // PT-10 FR-3: reporting this idea or its project leaves the screen; another photo reads again.
+    const own = target_type === 'portfolio_project' || target_id === id;
+    safety.open({
+      ...request,
+      onDone: (result) => {
+        if (result !== 'reported' || !own) return refresh();
+        dropCache(`idea:${id}`);
+        back();
+      },
+    });
   };
   const reportImage = (img: { id: string; caption: string | null; uri: string }) => {
     if (!pro) return;

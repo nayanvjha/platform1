@@ -217,6 +217,7 @@ export function BoardComments({
                     block={{ board_comment_id: c.id }}
                     name={c.author_name}
                     onBlocked={() => setTick((t) => t + 1)}
+                    onReportedClose={() => setTick((t) => t + 1)}
                   />
                 ) : null}
                 {!c.can_delete ? null : asking === c.id ? (

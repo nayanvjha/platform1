@@ -292,6 +292,8 @@ function MessageLine({
   plans: boolean;
 }) {
   if (m.hidden) return <p className={styles.muted}>{CONSULT_COPY.hidden}</p>;
+  // PT-10 FR-3: the reader's reported message shows the line in place of its words.
+  if (m.reported_by_me) return <p className={styles.muted}>{CONSULT_COPY.reported}</p>;
   if (m.kind === 'call_link' && m.call_link)
     return m.call_link.replaced ? (
       <p className={styles.muted}>{CONSULT_COPY.linkReplaced}</p>

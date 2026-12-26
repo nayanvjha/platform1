@@ -21,6 +21,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { NTF } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
+import { notReported } from '../safety/reported-sql';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { planAccess } from './plan-access';
@@ -189,7 +190,7 @@ export class PlanCommentsService {
            WHERE c.thread_id IN (${sql.join(
              ids.map((i) => sql`${i}::uuid`),
              sql`, `,
-           )})
+           )}) AND ${notReported(me, 'plan_comment', sql`c.id`)}
            ORDER BY c.created_at, c.id`)) as unknown as CommentRow[])
       : [];
     const [read] = (await this.db.execute(sql`

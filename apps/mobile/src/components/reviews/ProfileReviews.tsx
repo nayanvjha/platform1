@@ -9,6 +9,7 @@ import { useLoad } from '@/lib/design';
 import { useFeatures } from '@/lib/features';
 import { REVIEW_COPY, reviewsApi, reviewsOn } from '@/lib/reviews';
 import { ReviewCard, ReviewSummaryBlock } from './ReviewParts';
+import { onSafetyChange } from '@/lib/safety';
 
 /**
  * HZ-05 (SCR-53 read side, HZ-07 FR-5): a professional's reviews on their profile. The summary with
@@ -39,6 +40,16 @@ export function ProfileReviews({
   const [more, setMore] = useState<{ items: PublicReview[]; cursor: string | null } | null>(null);
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const { reload } = first;
+  // PT-10 FR-3: a reported review leaves this list, so it reads again from the first page.
+  useEffect(
+    () =>
+      onSafetyChange(() => {
+        setMore(null);
+        reload();
+      }),
+    [reload],
+  );
   if (!on) return null;
   if (!first.data && first.error) {
     return (

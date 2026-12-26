@@ -76,6 +76,15 @@ export function onSafetyChange(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
+type ReportListener = (body: CreateReport) => void;
+const reportListeners = new Set<ReportListener>();
+
+/** What was just reported, for a screen holding its own copy that no later read refreshes. */
+export function onReported(listener: ReportListener): () => void {
+  reportListeners.add(listener);
+  return () => reportListeners.delete(listener);
+}
+
 function changed() {
   for (const l of [...listeners]) l();
   void refreshBadge();
@@ -110,6 +119,9 @@ export async function reportTarget(body: CreateReport, sheetKey: string): Promis
   try {
     await safetyApi.report(body, key);
     reportKeys.release(sheetKey);
+    // PT-10 FR-3: the server now leaves it out of this member's lists, so the screens read again.
+    for (const l of [...reportListeners]) l(body);
+    changed();
     return 'ok';
   } catch (err) {
     const outcome = reportOutcome(err);

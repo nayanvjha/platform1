@@ -192,3 +192,24 @@ describe('other things a member can report (PT-10)', () => {
     expect(alert()).toBe('This is no longer available.');
   });
 });
+
+describe('PT-10 FR-3: the item leaves once the thanks are read', () => {
+  it('calls onReportedClose when the sheet closes, not when the report is sent', async () => {
+    const closed = vi.fn();
+    act(() =>
+      root.render(
+        <ReportBlock
+          target={{ type: 'photo_answer', id: ID }}
+          name="Asha"
+          onReportedClose={closed}
+        />,
+      ),
+    );
+    await press(host.querySelector('button'));
+    await press(reason('spam'));
+    await press(button('Send report'));
+    expect(closed).not.toHaveBeenCalled();
+    await press(button('Close'));
+    expect(closed).toHaveBeenCalledOnce();
+  });
+});

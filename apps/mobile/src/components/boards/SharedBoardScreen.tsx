@@ -248,6 +248,8 @@ export function SharedBoardScreen({
       },
       report: { target_type: 'board', target_id: board.id },
       thanks: BOARDS.reportedBoard,
+      // PT-10 FR-3: back to the conversation, where the person can still be reached or blocked.
+      onDone: () => backToThread(),
     });
   };
 
