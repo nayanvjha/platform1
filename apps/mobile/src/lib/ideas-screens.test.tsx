@@ -504,6 +504,23 @@ describe('C-02 Idea detail (MB-4)', () => {
     expect(screen.getByText("You're offline. Connect to see this idea.")).toBeTruthy();
   });
 
+  it('a request that hangs offline and fails after the connection is back: read again by itself', async () => {
+    let failLate: () => void = () => undefined;
+    routes[`GET /ideas/${D.id}`] = () =>
+      new Promise((_, no) => {
+        failLate = () => no(new NetworkError('r', false));
+      });
+    await show(<IdeaScreen id={D.id} />);
+    goOffline();
+    goOnline();
+    routes[`GET /ideas/${D.id}`] = () => D;
+    await act(async () => {
+      failLate();
+      await Promise.resolve();
+    });
+    expect(await screen.findByLabelText('Message Kavya')).toBeTruthy();
+  });
+
   it('offline, then connected again: the idea opens without a press', async () => {
     routes[`GET /ideas/${D.id}`] = fail(new NetworkError('r', false));
     await show(<IdeaScreen id={D.id} />);

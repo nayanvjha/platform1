@@ -45,6 +45,7 @@ import {
 } from '@/lib/project-context';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { signInFlow } from '@/lib/sign-in-flow';
+import { useAfterFirstFrame } from '@/lib/use-after-first-frame';
 import { space } from '@/theme';
 import { Button } from '../Button';
 import { Checkbox } from '../Choice';
@@ -85,6 +86,8 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
   const me = state.kind === 'signed_in' ? state.me : null;
   const offline = useOffline();
   const toast = useToast();
+  /** The fields below the screen come a frame after the page. */
+  const whole = useAfterFirstFrame();
   const read = usePublicRead(
     `profile:${slug}`,
     () => discoveryApi.profile(slug, 'SCR-55'),
@@ -418,68 +421,80 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
               onChange={(on) => setUpdateFor(on ? project.id : null)}
             />
           ) : null}
-          <Select
-            label={C.mode}
-            value={mode}
-            options={MODE_OPTIONS}
-            onChange={(v) => set({ mode: v ?? EMPTY_DRAFT.mode })}
-          />
-          <View style={styles.times}>
-            <Text variant="label" accessibilityRole="header">
-              {C.times}
-            </Text>
-            <Text variant="small" tone="secondary">
-              {C.timesHelper}
-            </Text>
-            {windows.map((w) => (
-              <View key={`${w.date}-${w.part}`} style={styles.row}>
-                <Text variant="body" style={styles.flex}>
-                  {windowLabel(w)}
+          {whole ? (
+            <>
+              <Select
+                label={C.mode}
+                value={mode}
+                options={MODE_OPTIONS}
+                onChange={(v) => set({ mode: v ?? EMPTY_DRAFT.mode })}
+              />
+              <View style={styles.times}>
+                <Text variant="label" accessibilityRole="header">
+                  {C.times}
                 </Text>
-                <Button
-                  label={C.remove}
-                  variant="tertiary"
-                  size="sm"
-                  fullWidth={false}
-                  accessibilityLabel={`${C.remove} ${windowLabel(w)}`}
-                  onPress={() => set({ windows: windows.filter((x) => x !== w) })}
-                />
+                <Text variant="small" tone="secondary">
+                  {C.timesHelper}
+                </Text>
+                {windows.map((w) => (
+                  <View key={`${w.date}-${w.part}`} style={styles.row}>
+                    <Text variant="body" style={styles.flex}>
+                      {windowLabel(w)}
+                    </Text>
+                    <Button
+                      label={C.remove}
+                      variant="tertiary"
+                      size="sm"
+                      fullWidth={false}
+                      accessibilityLabel={`${C.remove} ${windowLabel(w)}`}
+                      onPress={() => set({ windows: windows.filter((x) => x !== w) })}
+                    />
+                  </View>
+                ))}
+                {windows.length < 3 ? (
+                  <>
+                    <Select label={C.day} value={day} options={days} onChange={setDay} />
+                    <Select label={C.part} value={part} options={PART_OPTIONS} onChange={setPart} />
+                    <Button
+                      label={C.addTime}
+                      variant="secondary"
+                      disabled={!day}
+                      onPress={addWindow}
+                    />
+                  </>
+                ) : null}
               </View>
-            ))}
-            {windows.length < 3 ? (
-              <>
-                <Select label={C.day} value={day} options={days} onChange={setDay} />
-                <Select label={C.part} value={part} options={PART_OPTIONS} onChange={setPart} />
-                <Button label={C.addTime} variant="secondary" disabled={!day} onPress={addWindow} />
-              </>
-            ) : null}
-          </View>
-          <TextField
-            label={C.message}
-            helper={C.messageHelper}
-            value={message}
-            onChangeText={(v) => set({ message: v })}
-            maxLength={500}
-            showCounter
-            multiline
-            optional
-          />
-          {shareOn ? (
-            <ProjectShareBlock
-              shared={shared}
-              disabled={sending}
-              onChoose={() => setShareSheet('project')}
-              onChangeItems={() => setShareSheet('items')}
-              onRemove={() => setShared(null)}
-            />
+              <TextField
+                label={C.message}
+                helper={C.messageHelper}
+                value={message}
+                onChangeText={(v) => set({ message: v })}
+                maxLength={500}
+                showCounter
+                multiline
+                optional
+              />
+              {shareOn ? (
+                <ProjectShareBlock
+                  shared={shared}
+                  disabled={sending}
+                  onChoose={() => setShareSheet('project')}
+                  onChangeItems={() => setShareSheet('items')}
+                  onRemove={() => setShared(null)}
+                />
+              ) : null}
+              {sharing && shared ? (
+                <WillSeeBox
+                  first={firstOf(name)}
+                  lines={willSeeLines(shared.options, shared.choice)}
+                />
+              ) : (
+                <Text variant="small" tone="secondary">
+                  {shareOn ? C.sharedNothing : C.sharedOff}
+                </Text>
+              )}
+            </>
           ) : null}
-          {sharing && shared ? (
-            <WillSeeBox first={firstOf(name)} lines={willSeeLines(shared.options, shared.choice)} />
-          ) : (
-            <Text variant="small" tone="secondary">
-              {shareOn ? C.sharedNothing : C.sharedOff}
-            </Text>
-          )}
         </View>
       )}
       {shareOn ? (
