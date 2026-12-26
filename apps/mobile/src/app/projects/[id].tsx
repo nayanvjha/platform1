@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/States';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useFeaturesLoaded } from '@/lib/features';
+import { isKnownProject } from '@/lib/known-projects';
 import { jobHref, projectHref } from '@/lib/project-routes';
 import { resolveProject, useProjectWords } from '@/lib/project-words';
 import { color, size } from '@/theme';
@@ -34,7 +35,9 @@ export default function ProjectLinkRoute() {
   const { state } = useAuth();
   // `image` is only ever on a portfolio link, so there is nothing to ask.
   const mine = state.kind === 'signed_in' && !!id && !image;
-  const ask = words && mine;
+  // One of the member's own projects, already read on this phone: open it without asking.
+  const known = words && mine && isKnownProject(id);
+  const ask = words && mine && !known;
   // The switches are not read yet, just after the app opens: wait a moment for them too.
   const [waited, setWaited] = useState(false);
   useEffect(() => {
@@ -75,7 +78,7 @@ export default function ProjectLinkRoute() {
       </SafeAreaView>
     );
   }
-  const kind = ask ? answer?.found?.kind : undefined;
+  const kind = known ? 'project' : ask ? answer?.found?.kind : undefined;
   if (kind === 'project') return <Redirect href={projectHref(id)} />;
   if (kind === 'job') return <Redirect href={jobHref(id)} />;
   return <ProjectScreen id={id} image={image} from={from} />;
