@@ -339,7 +339,10 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
               {replies ?? C.newToTatva}
             </Text>
           ) : (
-            <Skeleton lines={1} />
+            // Its line is held from the first frame, so the form below never moves down (26 Dec 2026).
+            <Text variant="small" accessibilityLabel="Loading" testID="consultation-reply-wait">
+              {' '}
+            </Text>
           )}
           {signedIn && looked ? <ProjectChip projectId={project?.id ?? null} /> : null}
           {restored ? (

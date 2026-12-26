@@ -552,6 +552,8 @@ describe('the project behind the request', () => {
       expect(screen.getByTestId('consultation-send').props.accessibilityState).toMatchObject({
         disabled: true,
       });
+      // The reply line's place is held already, so nothing below it moves when it arrives.
+      expect(screen.getByTestId('consultation-reply-wait')).toBeTruthy();
       now.mockRestore();
     });
 
