@@ -201,7 +201,7 @@ const s = StyleSheet.create({
     borderBottomWidth: size.hairline,
     borderColor: c.borderSubtle,
   },
-  back: { width: size.target, height: size.target, alignItems: 'center', justifyContent: 'center' },
+  back: { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center' },
   titleBox: { flex: 1 },
   // The page gutter, so the actions line up with the words under the picture.
   strip: { paddingHorizontal: size.gutter, paddingVertical: space[8] },

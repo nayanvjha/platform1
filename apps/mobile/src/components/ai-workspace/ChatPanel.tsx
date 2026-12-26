@@ -960,7 +960,7 @@ const s = StyleSheet.create({
   empty: { gap: space[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   chip: {
-    minHeight: size.target,
+    minHeight: size.touch,
     justifyContent: 'center',
     paddingHorizontal: space[12],
     borderRadius: radius.ctl,
@@ -997,7 +997,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[8],
-    minHeight: size.target,
+    minHeight: size.touch,
     flexShrink: 1,
   },
   diffRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
@@ -1008,14 +1008,14 @@ const s = StyleSheet.create({
     backgroundColor: c.bgSubtle,
   },
   pictures: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
-  picture: { gap: space[4], minWidth: size.target, minHeight: size.target },
+  picture: { gap: space[4], minWidth: size.touch, minHeight: size.touch },
   pictureImage: {
     width: space[80] + space[24],
     height: space[80],
     borderRadius: radius.xs,
     backgroundColor: c.bgSunken,
   },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: space[8], minHeight: size.target },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: space[8], minHeight: size.touch },
   box: {
     width: space[24],
     height: space[24],
@@ -1043,8 +1043,8 @@ const s = StyleSheet.create({
   inputOff: { backgroundColor: c.bgSunken },
   // 44 points at least (prompt 10 E "Frontend app": send button 44 points).
   send: {
-    width: Math.max(size.target, 44),
-    height: Math.max(size.target, 44),
+    width: size.touch,
+    height: size.touch,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.round,

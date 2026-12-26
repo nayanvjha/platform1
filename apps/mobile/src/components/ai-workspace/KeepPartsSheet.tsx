@@ -261,7 +261,7 @@ const k = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   chip: {
-    minHeight: size.target,
+    minHeight: size.touch,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[4],
@@ -276,7 +276,7 @@ const k = StyleSheet.create({
   input: {
     ...typography.body,
     color: c.textPrimary,
-    minHeight: size.target,
+    minHeight: size.touch,
     paddingHorizontal: space[12],
     borderRadius: radius.field,
     borderWidth: size.hairline,

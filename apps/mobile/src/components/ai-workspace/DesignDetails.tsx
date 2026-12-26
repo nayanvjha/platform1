@@ -352,7 +352,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: space[12],
-    minHeight: size.target,
+    minHeight: size.touch,
     padding: space[8],
     borderRadius: radius.tile,
     borderWidth: size.hairline,

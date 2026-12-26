@@ -84,7 +84,7 @@ const s = StyleSheet.create({
   wrap: { gap: space[8] },
   row: {
     gap: space[4],
-    minHeight: size.target,
+    minHeight: size.touch,
     padding: space[16],
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.borderSubtle,

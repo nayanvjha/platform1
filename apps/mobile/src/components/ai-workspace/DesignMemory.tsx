@@ -225,7 +225,7 @@ const k = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[4],
-    minHeight: size.target,
+    minHeight: size.touch,
     paddingHorizontal: size.chipPadX,
     borderRadius: radius.ctl,
     borderWidth: size.hairline,
@@ -238,7 +238,7 @@ const k = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[12],
-    minHeight: size.target,
+    minHeight: size.touch,
   },
   switchText: { flex: 1 },
   track: {

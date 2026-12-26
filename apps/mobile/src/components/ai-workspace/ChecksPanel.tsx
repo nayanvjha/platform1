@@ -317,7 +317,7 @@ const s = StyleSheet.create({
   findings: { gap: space[2] },
   input: {
     ...typography.body,
-    minHeight: size.target,
+    minHeight: size.touch,
     paddingHorizontal: space[12],
     borderRadius: radius.xs,
     borderWidth: size.hairline,

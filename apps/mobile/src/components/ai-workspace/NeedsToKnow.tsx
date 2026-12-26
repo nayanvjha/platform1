@@ -209,7 +209,7 @@ const st = StyleSheet.create({
   row: { gap: space[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   chip: {
-    minHeight: size.target,
+    minHeight: size.touch,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[4],

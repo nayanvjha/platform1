@@ -380,7 +380,7 @@ const s = StyleSheet.create({
     backgroundColor: c.surfaceCard,
   },
   cardRow: { width: CARD_WIDTH },
-  cardAuto: { width: CARD_WIDTH - space[80], minHeight: size.target },
+  cardAuto: { width: CARD_WIDTH - space[80], minHeight: size.touch },
   cardWide: { alignSelf: 'stretch' },
   cardOn: { borderWidth: size.indicator, borderColor: c.borderSelected },
   nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },

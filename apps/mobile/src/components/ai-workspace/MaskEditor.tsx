@@ -567,8 +567,8 @@ const s = StyleSheet.create({
     paddingVertical: space[4],
   },
   tool: {
-    width: size.target,
-    height: size.target,
+    width: size.touch,
+    height: size.touch,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.xs,
@@ -580,8 +580,8 @@ const s = StyleSheet.create({
   spacer: { flex: 1 },
   sizes: { flexDirection: 'row', gap: space[4], paddingHorizontal: space[8] },
   size: {
-    minWidth: size.target,
-    minHeight: size.target,
+    minWidth: size.touch,
+    minHeight: size.touch,
     paddingHorizontal: space[8],
     alignItems: 'center',
     justifyContent: 'center',

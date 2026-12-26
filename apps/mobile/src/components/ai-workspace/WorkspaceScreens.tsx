@@ -2284,7 +2284,7 @@ const st = StyleSheet.create({
     borderRadius: radius.img,
     backgroundColor: c.bgSunken,
   },
-  more: { width: size.target, height: size.target, alignItems: 'center', justifyContent: 'center' },
+  more: { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center' },
   field: {
     ...typography.body,
     color: c.textPrimary,
@@ -2303,7 +2303,12 @@ const st = StyleSheet.create({
     borderWidth: size.hairline,
     borderColor: c.borderSubtle,
   },
-  titleInput: { ...typography.title3, color: c.textPrimary, paddingVertical: space[4] },
+  titleInput: {
+    ...typography.title3,
+    color: c.textPrimary,
+    minHeight: size.touch,
+    paddingVertical: space[4],
+  },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
   tabs: { paddingBottom: space[12] },
   hidden: { display: 'none' },

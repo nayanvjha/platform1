@@ -499,7 +499,7 @@ const s = StyleSheet.create({
     borderRadius: radius.ctl,
     backgroundColor: c.borderSubtle,
     overflow: 'hidden',
-    minWidth: size.target * 4,
+    minWidth: size.touch * 4,
   },
   fill: { height: '100%', backgroundColor: c.actionPrimary },
 });
