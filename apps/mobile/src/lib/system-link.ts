@@ -1,5 +1,6 @@
 import { currentFeatures, featureOn } from './features';
 import { isKnownProject } from './known-projects';
+import { projectHref } from './project-routes';
 
 /** `/projects/<id>` on its own, with or without the app's scheme or a web address before it. */
 const PROJECT =
@@ -13,5 +14,5 @@ const PROJECT =
 export function ownProjectLink(path: string): string {
   const id = PROJECT.exec(path)?.[2];
   if (!id || !isKnownProject(id) || !featureOn(currentFeatures(), 'mvx_project_words')) return path;
-  return `/home-projects/${id}`;
+  return projectHref(id);
 }

@@ -12,6 +12,12 @@ export type Connection = 'online' | 'offline' | 'reconnecting';
 let current: Connection = 'online';
 let unsubscribeNetInfo: (() => void) | null = null;
 const listeners = new Set<() => void>();
+/** When the connection last came back, and how often each failed read was tried again since. */
+let returnedAt = Number.NEGATIVE_INFINITY;
+const tries = new Map<string, number>();
+/** A read sent while offline can fail this long after the connection is back. */
+const LATE_FAILURE_MS = 30_000;
+const MOST_TRIES = 3;
 
 function next(state: { isConnected: boolean | null; isInternetReachable?: boolean | null }) {
   let value: Connection;
@@ -19,6 +25,10 @@ function next(state: { isConnected: boolean | null; isInternetReachable?: boolea
   else if (state.isInternetReachable == null && current !== 'online') value = 'reconnecting';
   else value = 'online';
   if (value === current) return;
+  if (value === 'online') {
+    returnedAt = Date.now();
+    tries.clear();
+  }
   current = value;
   listeners.forEach((l) => l());
 }
@@ -66,6 +76,27 @@ export function useOnReconnect(active: boolean, onOnline: () => void): void {
       latest.current();
     }
   }, [active, connection]);
+}
+
+/**
+ * The same for a failed read that shows an error box, which may appear only after the connection
+ * is back. `what` names the read: after each return it is tried at most three times, so a server
+ * that keeps failing is never asked in a loop.
+ */
+export function useRetryOnReturn(active: boolean, what: string, retry: () => void): void {
+  const connection = useConnection();
+  const latest = useRef(retry);
+  useEffect(() => {
+    latest.current = retry;
+  });
+  useEffect(() => {
+    if (!active || connection !== 'online') return;
+    if (Date.now() - returnedAt > LATE_FAILURE_MS) return;
+    const done = tries.get(what) ?? 0;
+    if (done >= MOST_TRIES) return;
+    tries.set(what, done + 1);
+    latest.current();
+  }, [active, connection, what]);
 }
 
 /** Asked once, outside React: is there no working connection at this moment? */

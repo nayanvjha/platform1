@@ -178,6 +178,7 @@ export default function LookScreen() {
           <ErrorState
             title={current.gone ? COPY.gone : COPY.failed}
             message={offline ? COPY.offline : ''}
+            autoRetry={false}
             onRetry={current.gone ? undefined : () => setAttempt((n) => n + 1)}
             action={offline ? <OwnsOfflineNotice /> : undefined}
           />

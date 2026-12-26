@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
+import { useOnReconnect } from '@/lib/connection';
 import { formatTime } from '@/lib/dates';
 import { markConversationRead, useInbox, type InboxFilter } from '@/lib/inbox';
 import { discoverHref, useNavV3 } from '@/lib/nav-v3';
@@ -56,6 +57,8 @@ export function InboxScreen({ onHold = false }: { onHold?: boolean }) {
   const owner = me ? `${me.id}|${side}` : null;
   const inbox = useInbox(owner, pro ? filter : 'all');
   const offline = useOffline();
+  // Opened with no connection: the messages come by themselves when it returns.
+  useOnReconnect(inbox.offline, inbox.refresh);
   const now = new Date();
 
   const showAll = () => setFilter('all');

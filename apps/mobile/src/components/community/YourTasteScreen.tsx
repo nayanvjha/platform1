@@ -56,6 +56,11 @@ export function YourTasteScreen() {
     };
   }, [attempt]);
 
+  const again = () => {
+    setFailed(false);
+    setAttempt((n) => n + 1);
+  };
+
   const run = (op: () => Promise<TasteView>, done?: string) => {
     setBusy(true);
     void op()
@@ -75,10 +80,7 @@ export function YourTasteScreen() {
         <ErrorState
           title={TASTE.loadFailedTitle}
           message={TASTE.loadFailedMessage}
-          onRetry={() => {
-            setFailed(false);
-            setAttempt((n) => n + 1);
-          }}
+          onRetry={again}
         />
       </PushedScreen>
     );

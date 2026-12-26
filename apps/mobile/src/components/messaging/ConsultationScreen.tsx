@@ -117,7 +117,9 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
   const [updateFor, setUpdateFor] = useState<string | null>(null);
   const [shareSheet, setShareSheet] = useState<null | 'project' | 'items'>(null);
 
-  // The unsent answers for this professional, unless something was already typed here.
+  // The unsent answers for this professional, unless something was already typed here. Kept per
+  // account, so they are looked for again once a cold start knows who is signed in.
+  const account = me?.id;
   useEffect(() => {
     let live = true;
     void consultationDrafts.read(slug).then((d) => {
@@ -128,7 +130,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
     return () => {
       live = false;
     };
-  }, [slug]);
+  }, [slug, account]);
   const set = (next: Partial<ConsultationDraft>) => {
     touched.current = true;
     setAnswered((was) => new Set([...was, ...Object.keys(next)]));

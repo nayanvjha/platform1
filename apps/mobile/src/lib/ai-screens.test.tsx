@@ -344,6 +344,17 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     expect(screen.getByText('Tue 22 Sep 2026')).toBeTruthy();
   });
 
+  it('opened offline with nothing kept, it loads by itself when the connection returns', async () => {
+    serve([R1], { 'GET /ai/runs?': () => Promise.reject(new Error('offline')) });
+    show(<AiHistory />);
+    expect(await screen.findByText("We couldn't load your Tatva AI designs")).toBeTruthy();
+    act(() => emitConnection(false, false));
+    serve([R1]);
+    act(() => emitConnection(true, true));
+    expect(await screen.findByRole('header', { name: /^Kept/ })).toBeTruthy();
+    expect(screen.queryByText("We couldn't load your Tatva AI designs")).toBeNull();
+  });
+
   it('061: offline the state chips are off and a state picked earlier hides nothing', async () => {
     serve([R1, R2]);
     show(<AiHistory />);
