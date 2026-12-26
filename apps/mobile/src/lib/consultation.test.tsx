@@ -542,6 +542,8 @@ describe('the project behind the request', () => {
         expect(mockRequest.mock.calls.some(([p]) => p.endsWith('/context'))).toBe(true),
       );
       screen.unmount();
+      // Five minutes on the profile, then the request is pressed.
+      const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 5 * 60_000);
       // Nothing answers any more, the profile included: what shows was read before.
       mockRequest.mockImplementation(() => new Promise(() => undefined));
       mockRead = { data: null, status: 'loading', retry: () => undefined };
@@ -550,6 +552,7 @@ describe('the project behind the request', () => {
       expect(screen.getByTestId('consultation-send').props.accessibilityState).toMatchObject({
         disabled: true,
       });
+      now.mockRestore();
     });
 
     it('reads nothing ahead for a guest, or where contact is not possible', async () => {

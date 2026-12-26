@@ -221,7 +221,7 @@ export function MoodboardStartSheet({
         ) : (
           <>
             <View style={styles.saving}>
-              <Text variant="small" tone="secondary" style={styles.flex} numberOfLines={1}>
+              <Text variant="small" tone="secondary" style={styles.flex} numberOfLines={2}>
                 {MOODBOARD.savingTo(project.name)}
               </Text>
               {mine.length > 1 ? (

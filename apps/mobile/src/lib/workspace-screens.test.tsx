@@ -1389,6 +1389,31 @@ describe('RoomRedesign poll fix (front-end audit 8.1)', () => {
     jest.useRealTimers();
   });
 
+  it('a design that could not be read is read again when the connection returns', async () => {
+    jest.useFakeTimers();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const net = require('@react-native-community/netinfo') as { __emit: (s: object) => void };
+    const runId = wsId(22);
+    serve(
+      { flags: { ai: 'on', ai_redesign: 'on' } },
+      { [`GET /rooms/redesigns/${runId}`]: () => Promise.reject(new NetworkError('r', false)) },
+    );
+    show(<RoomRedesign runId={runId} />);
+    await flush();
+    act(() => net.__emit({ isConnected: false, isInternetReachable: false }));
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
+    await flush();
+    const reads = () => calls('GET', `/rooms/redesigns/${runId}`).length;
+    expect(screen.getByText('We could not open this design')).toBeTruthy();
+    expect(reads()).toBe(2);
+    act(() => net.__emit({ isConnected: true, isInternetReachable: true }));
+    await flush();
+    expect(reads()).toBe(3);
+    jest.useRealTimers();
+  });
+
   it('a design that was deleted says so at once, and does not blame the connection', async () => {
     const runId = wsId(21);
     serve(

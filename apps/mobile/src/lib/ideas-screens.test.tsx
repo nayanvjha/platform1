@@ -503,6 +503,17 @@ describe('C-02 Idea detail (MB-4)', () => {
     await show(<IdeaScreen id={D.id} />);
     expect(screen.getByText("You're offline. Connect to see this idea.")).toBeTruthy();
   });
+
+  it('offline, then connected again: the idea opens without a press', async () => {
+    routes[`GET /ideas/${D.id}`] = fail(new NetworkError('r', false));
+    await show(<IdeaScreen id={D.id} />);
+    goOffline();
+    expect(screen.getByText("You're offline. Connect to see this idea.")).toBeTruthy();
+    routes[`GET /ideas/${D.id}`] = () => D;
+    goOnline();
+    expect(await screen.findByLabelText('Message Kavya')).toBeTruthy();
+    expect(screen.queryByText("You're offline. Connect to see this idea.")).toBeNull();
+  });
 });
 
 describe('flag rules (MB-4)', () => {

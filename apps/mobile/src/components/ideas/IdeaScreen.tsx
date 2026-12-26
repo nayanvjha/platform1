@@ -55,6 +55,7 @@ import { CONTACT_P9 } from '../messaging/copy';
 import { AFTER, MENU } from '../safety/copy';
 import { useBlockReport, type BlockReportRequest } from '../safety/useBlockReport';
 import { BottomSheet } from '../Overlays';
+import { useOnReconnect } from '@/lib/connection';
 import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { IDEAS } from './copy';
@@ -212,6 +213,11 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
     retryProject();
     retryProfile();
   }, [reload, retryProject, retryProfile]);
+  const again = () => {
+    setLoad({ kind: 'loading' });
+    reload();
+  };
+  useOnReconnect(load.kind === 'failed' && load.offline, again);
   useEffect(() => onSafetyChange(refresh), [refresh]);
 
   const own =
@@ -330,14 +336,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
           <ErrorState
             title={DETAIL.loadFailedTitle}
             message={load.offline ? IDEAS.offline : DETAIL.loadFailedLine}
-            onRetry={
-              offline
-                ? undefined
-                : () => {
-                    setLoad({ kind: 'loading' });
-                    reload();
-                  }
-            }
+            onRetry={offline ? undefined : again}
           />
         </View>
       </SafeAreaView>

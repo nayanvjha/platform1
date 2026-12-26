@@ -88,7 +88,7 @@ export function Select({
                   : color.textTertiary,
             },
           ]}
-          numberOfLines={1}
+          numberOfLines={2}
         >
           {selected?.label ?? placeholder}
         </Text>
