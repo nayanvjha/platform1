@@ -48,7 +48,8 @@ import {
 
 /** ARD 04B: the automatic retries of a failed read (2, 4 and 8 s), then "Try again". */
 export const READ_RETRIES_MS = [2_000, 4_000, 8_000] as const;
-const REDESIGN_READ_FAILED = 'Check your connection, then try again. Your design is safe.';
+/** Opening a design with nothing on screen yet: one quick retry, so the reason shows within seconds. */
+const OPEN_RETRIES = 1;
 
 const ended = (s: AiRunStatus) => (AI_TERMINAL_STATUSES as readonly AiRunStatus[]).includes(s);
 const toggle = <T,>(list: T[], v: T) =>
@@ -306,7 +307,7 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
   const matching = featureState(features, 'product_matching') !== 'off';
   const lookOn = featureOn(features, 'mvx_look_search');
   const [r, setR] = useState<Redesign | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<false | 'read' | 'gone'>(false);
   const [selected, setSelected] = useState(0);
   const [sheet, setSheet] = useState<'part' | 'whole' | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -324,6 +325,7 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
     let sleeping = AppState.currentState === 'background' || AppState.currentState === 'inactive';
     let busyRead = false;
     let misses = 0;
+    let shown = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const later = (ms: number) => {
       if (timer) clearTimeout(timer);
@@ -338,13 +340,16 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
         busyRead = false;
         if (!active) return;
         misses = 0;
+        shown = true;
         setR(next);
         if (!ended(next.run.status) && !sleeping) later(RUN_POLL_MS);
-      } catch {
+      } catch (err) {
         busyRead = false;
         if (!active) return;
+        // Deleted, or its project was: asking again cannot bring it back.
+        if (err instanceof ApiError && err.status === 404) return setFailed('gone');
         misses += 1;
-        if (misses > READ_RETRIES_MS.length) return setFailed(true);
+        if (misses > (shown ? READ_RETRIES_MS.length : OPEN_RETRIES)) return setFailed('read');
         if (!sleeping) later(READ_RETRIES_MS[misses - 1]!);
       }
     };
@@ -367,12 +372,30 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
     };
   }, [runId, attempt]);
 
+  if (failed === 'gone') {
+    return (
+      <TaskScreen title={REDESIGN.appBar}>
+        <ErrorState
+          variant="not-available"
+          title={REDESIGN.goneTitle}
+          message={REDESIGN.goneBody}
+          action={
+            <Button
+              label={REDESIGN.allDesigns}
+              variant="secondary"
+              onPress={() => router.replace('/ai/history')}
+            />
+          }
+        />
+      </TaskScreen>
+    );
+  }
   if (failed) {
     return (
       <TaskScreen title={REDESIGN.appBar}>
         <ErrorState
-          title={REDESIGN.startFailed}
-          message={REDESIGN_READ_FAILED}
+          title={REDESIGN.readFailedTitle}
+          message={REDESIGN.readFailedBody}
           onRetry={() => {
             setFailed(false);
             setAttempt((a) => a + 1);

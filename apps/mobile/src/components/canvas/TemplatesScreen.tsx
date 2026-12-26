@@ -110,7 +110,18 @@ function cardFacts(t: CanvasTemplate): string {
     .join(', ');
 }
 
-function Card({ t, width, onPress }: { t: CanvasTemplate; width: number; onPress: () => void }) {
+function Card({
+  t,
+  width,
+  onPress,
+  onUse,
+}: {
+  t: CanvasTemplate;
+  width: number;
+  onPress: () => void;
+  /** Uses it without the preview first; absent where nothing can be made. */
+  onUse?: () => void;
+}) {
   const [full, setFull] = useState<CanvasTemplateFull | null>(null);
   useEffect(() => {
     let live = true;
@@ -124,7 +135,7 @@ function Card({ t, width, onPress }: { t: CanvasTemplate; width: number; onPress
   }, [t.id]);
   const match = scene.matchWords(t);
   const height = Math.round(width * 0.75);
-  return (
+  const card = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[scene.cardName(t), match].filter(Boolean).join('. ')}
@@ -146,6 +157,19 @@ function Card({ t, width, onPress }: { t: CanvasTemplate; width: number; onPress
         {cardFacts(t)}
       </Text>
     </Pressable>
+  );
+  if (!onUse) return card;
+  return (
+    <View style={[styles.cell, { width }]}>
+      {card}
+      <Button
+        label={CANVAS_WORDS.gallery.useNow}
+        accessibilityLabel={CANVAS_WORDS.gallery.useNowLabel(t.title)}
+        variant="secondary"
+        onPress={onUse}
+        testID={`template-use-${t.id}`}
+      />
+    </View>
   );
 }
 
@@ -194,7 +218,7 @@ export function TemplatesScreen({
       live = false;
     };
   }, [paletteOn]);
-  const [open, setOpen] = useState<CanvasTemplate | null>(null);
+  const [open, setOpen] = useState<{ t: CanvasTemplate; now: boolean } | null>(null);
   // The order for a board chosen before is neither shown while the new one is read, nor after it.
   const [ordering, setOrdering] = useState(false);
   const turn = useRef(0);
@@ -350,13 +374,23 @@ export function TemplatesScreen({
               <EmptyState icon="view-grid" title={w.none} body={w.noneBody} />
             )
           }
-          renderItem={({ item }) => <Card t={item} width={width} onPress={() => setOpen(item)} />}
+          renderItem={({ item }) => (
+            <Card
+              t={item}
+              width={width}
+              onPress={() => setOpen({ t: item, now: false })}
+              onUse={
+                briefOn && projectId && !offline ? () => setOpen({ t: item, now: true }) : undefined
+              }
+            />
+          )}
         />
       )}
       {open ? (
         <Preview
-          key={open.id}
-          t={open}
+          key={open.t.id}
+          t={open.t}
+          now={open.now}
           projectId={projectId}
           brief={briefOn ? briefOf(f, brief?.palette) : undefined}
           offline={offline}
@@ -430,6 +464,7 @@ function NoMix({
 
 function Preview({
   t,
+  now,
   projectId,
   brief,
   offline,
@@ -437,6 +472,8 @@ function Preview({
   onClose,
 }: {
   t: CanvasTemplate;
+  /** MB-02 AC-2: chosen on the card, so it is made at once; a failure stays here to try again. */
+  now: boolean;
   projectId: string | null;
   brief?: CanvasFrameBrief;
   offline: boolean;
@@ -444,7 +481,7 @@ function Preview({
   onClose: () => void;
 }) {
   const [full, setFull] = useState<CanvasTemplateFull | null>(null);
-  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>(now ? 'busy' : 'idle');
   // One key for this preview, so a second try after a lost answer makes one canvas, not two.
   const [key] = useState(() => Crypto.randomUUID());
   useEffect(() => {
@@ -452,18 +489,17 @@ function Preview({
     void canvasDocsApi
       .template(t.id)
       .then((r) => live && setFull(r))
-      .catch(() => live && setState('failed'));
+      .catch(() => live && !now && setState('failed'));
     return () => {
       live = false;
     };
-  }, [t.id]);
+  }, [t.id, now]);
   const w = CANVAS_WORDS.gallery;
   const shape = t.page ? t.page.height_mm / t.page.width_mm : 0.75;
   const height = Math.round(Math.min(width * shape, width * 1.1));
   const places = full ? scene.placeWords(full.elements) : null;
-  const use = async () => {
+  const make = async () => {
     if (!projectId) return;
-    setState('busy');
     try {
       const made = await canvasDocsApi.applyTemplate(t.id, projectId, key, brief);
       onClose();
@@ -472,6 +508,16 @@ function Preview({
       setState('failed');
     }
   };
+  const use = () => {
+    setState('busy');
+    void make();
+  };
+  const started = useRef(false);
+  useEffect(() => {
+    if (!now || started.current) return;
+    started.current = true;
+    void make();
+  });
   return (
     <BottomSheet
       visible
@@ -484,7 +530,7 @@ function Preview({
             loading={state === 'busy'}
             disabled={offline}
             reason={offline ? w.offline : undefined}
-            onPress={() => void use()}
+            onPress={use}
           />
         ) : undefined
       }
@@ -513,6 +559,7 @@ function Preview({
 }
 
 const styles = StyleSheet.create({
+  cell: { gap: space[8], justifyContent: 'space-between' },
   safe: { flex: 1, backgroundColor: color.bgPage },
   list: { padding: space[16], gap: space[16] },
   project: { paddingHorizontal: space[16] },

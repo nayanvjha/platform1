@@ -103,6 +103,8 @@ export const CANVAS_WORDS = localised({
       none: 'No templates yet',
       noneBody: 'New ones appear here when Tatva publishes them.',
       use: 'Use this template',
+      useNow: 'Use',
+      useNowLabel: (title: string) => `Use ${title}`,
       ownCopy: 'You get your own copy. Changing it never changes the template.',
       fromCanvas: 'Open templates from a moodboard in a home project to use one.',
       useFailed: 'That did not go through. Check your connection and try again.',

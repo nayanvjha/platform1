@@ -92,6 +92,48 @@ it('opens narrowed to the brief; using one sends the brief along', async () => {
   });
 });
 
+it('Use on the card makes the moodboard at once, with the brief; the preview is not needed', async () => {
+  wrap(<TemplatesScreen projectId={uuid(9)} brief={{ room: 'living', style: 'japandi' }} />);
+  const use = await screen.findByLabelText('Use TEST living');
+  await act(async () => {
+    fireEvent.press(use);
+    await Promise.resolve();
+  });
+  expect(posted()).toHaveLength(1);
+  expect(posted()[0]![0]).toBe(`/canvas/templates/${uuid(1)}/apply`);
+  expect(posted()[0]![1].body).toEqual({
+    home_project_id: uuid(9),
+    brief: { room: 'living', style: 'japandi' },
+  });
+  expect(router.replace).toHaveBeenCalledWith({
+    pathname: '/canvases/[id]',
+    params: { id: uuid(70) },
+  });
+});
+
+it('a Use that fails says so and can be tried again', async () => {
+  const ok = mockRequest.getMockImplementation()!;
+  let fail = true;
+  mockRequest.mockImplementation((p, o) =>
+    o.method === 'POST' && fail ? Promise.reject(new Error('offline')) : ok(p, o),
+  );
+  wrap(<TemplatesScreen projectId={uuid(9)} brief={{ room: 'living' }} />);
+  const use = await screen.findByLabelText('Use TEST living');
+  await act(async () => {
+    fireEvent.press(use);
+    await Promise.resolve();
+  });
+  expect(await screen.findByText(W.useFailed)).toBeOnTheScreen();
+  expect(posted()).toHaveLength(1);
+  fail = false;
+  await act(async () => {
+    fireEvent.press(screen.getByLabelText(W.use));
+    await Promise.resolve();
+  });
+  expect(posted()).toHaveLength(2);
+  expect(router.replace).toHaveBeenCalledTimes(1);
+});
+
 it('a mix with no template starts a blank page with the same brief', async () => {
   wrap(<TemplatesScreen projectId={uuid(9)} brief={{ room: 'pooja', style: 'japandi' }} />);
   expect(await screen.findByText(W.noMix)).toBeOnTheScreen();
@@ -114,6 +156,7 @@ it('offline a template can be looked at but not used, and says why', async () =>
   expect(await screen.findByLabelText(W.use)).toBeDisabled();
   expect(screen.getByText(W.offline)).toBeOnTheScreen();
   expect(posted()).toHaveLength(0);
+  expect(screen.queryByLabelText('Use TEST living')).toBeNull();
 });
 
 it('the brief asks for a page shape before a blank page, not before a template', () => {

@@ -1306,6 +1306,8 @@ export class CanvasDocumentsService {
     };
     switch (body.source) {
       case 'file':
+      case 'palette':
+        // For a palette: the photo its colours were read from.
         return { kind: 'upload', id: body.file_id, title: null };
       case 'project_asset':
         return named(

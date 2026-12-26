@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  CANVAS_PROPS,
   CanvasDocument,
   CanvasDocumentFull,
   CanvasOpResult,
@@ -129,6 +130,47 @@ describe('where an item came from', () => {
       id: f!.id,
       title: 'Natural oak',
     });
+  });
+
+  it('colours read from a photo say which photo', async () => {
+    const f = await photo(owner.userId);
+    await h.db.sql`
+      INSERT INTO file_features (file_id, dominant_colours)
+      VALUES (${f}, ${JSON.stringify([
+        { hex: '#f0ead6', weight: 0.5 },
+        { hex: '#8a6d3b', weight: 0.3 },
+        { hex: '#1a3830', weight: 0.2 },
+      ])}::jsonb)`;
+    const r = CanvasOpResult.parse(
+      (
+        await post(owner.token, `/canvas/documents/${doc}/import`, {
+          source: 'palette',
+          file_id: f,
+          x: 0,
+          y: 0,
+        }).expect(201)
+      ).body,
+    );
+    expect(r.elements.length).toBeGreaterThan(1);
+    for (const e of r.elements) expect(e.props.source).toEqual({ kind: 'upload', id: f });
+  });
+
+  it('a plan picture and a Tatva AI picture may carry their source (accepted before it is written)', () => {
+    const plan = randomUUID();
+    const output = randomUUID();
+    expect(
+      CANVAS_PROPS.plan_snapshot.safeParse({
+        plan_id: plan,
+        version: 1,
+        source: { kind: 'plan', id: plan, title: 'Our flat' },
+      }).success,
+    ).toBe(true);
+    expect(
+      CANVAS_PROPS.image.safeParse({
+        file_id: randomUUID(),
+        source: { kind: 'ai_output', id: output },
+      }).success,
+    ).toBe(true);
   });
 
   it('with the switch off an import is exactly as it was', async () => {

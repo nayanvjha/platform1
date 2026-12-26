@@ -61,6 +61,8 @@ export const CanvasSourceRef = z
       'plan',
       // MB-03: a colour of the catalogue.
       'catalogue_finish',
+      // MB-03: a Tatva AI picture made from this board's brief (its run output).
+      'ai_output',
     ]),
     id,
     project_id: id.optional(),
@@ -279,6 +281,7 @@ export const CANVAS_PROPS = {
       version: z.number().int().min(0),
       file_id: id.optional(),
       title: text(120).optional(),
+      source: CanvasSourceRef.optional(),
     })
     .strict(),
   video: z.object({ video_job_id: id }).strict(),
