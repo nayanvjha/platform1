@@ -70,6 +70,24 @@ export function webFlagOn(id: WebFlag, env: Record<string, string | undefined>):
 }
 
 /**
+ * QA-09 AC-3: a Plan Studio switch as staff set it in the console, so on and off reach the website
+ * without a redeploy. Precedence, first match wins:
+ * 1. The variable is `off` on this server: off (a web-side kill switch).
+ * 2. The test servers (`APP_ENV=test`): this server's variables alone, as `webFlagOn`.
+ * 3. The API's resolved state from `GET /app/features`: on only when that state is `on`.
+ * 4. The API could not be read: this server's variables, as `webFlagOn`.
+ */
+export function storedFlagOn(
+  id: WebFlag,
+  apiState: string | null | undefined,
+  env: Record<string, string | undefined>,
+): boolean {
+  if (env[WEB_FLAG_VARS[id]] === 'off') return false;
+  if (!apiState || webEnv(env.APP_ENV) === 'test') return webFlagOn(id, env);
+  return apiState === 'on';
+}
+
+/**
  * AHS-P05.2: whether the web 3D editor is on, so staff can switch it in the console without a web
  * redeploy. Precedence, first match wins:
  * 1. Plan Studio off on this server (`PLAN_STUDIO`, as `webFlagOn` reads it): off.

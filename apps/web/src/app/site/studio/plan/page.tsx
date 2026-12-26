@@ -13,16 +13,16 @@ import {
   editor3dOn,
   NOT_AVAILABLE_COPY,
   pictureFromViewOn,
-  webFlagOn,
   memberSignInOn,
+  storedFlagOn,
+  type WebFlag,
 } from '@/lib/web-features';
 
 /**
- * Plan Studio (PS-1, TATVA-DOCS/32-AI-DESIGN-STUDIO/03). Behind the `plan_generation` flag (EC-003):
- * `PLAN_STUDIO=on|off` decides, unset takes the registry default (ON in local and staging, OFF in
- * production, D-EC-01). Never indexed. Everything runs in the browser on the deterministic
- * `@tatva/design` engine; nothing is sent to a server. Switched off, the link shows "Not available"
- * (spec 7.6) instead of a 404.
+ * Plan Studio (PS-1, TATVA-DOCS/32-AI-DESIGN-STUDIO/03). Behind the `plan_generation` flag, as
+ * staff set it (`storedFlagOn`); `PLAN_STUDIO=off` on this server switches it off too. Never
+ * indexed. Everything runs in the browser on the deterministic `@tatva/design` engine; nothing is
+ * sent to a server. Switched off, the link shows "Not available" (spec 7.6) instead of a 404.
  */
 export const metadata: Metadata = {
   title: 'Plan Studio (preview) | Tatva',
@@ -52,7 +52,10 @@ export default async function PlanStudioPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (!webFlagOn('plan_generation', process.env)) {
+  // QA-09 AC-3: each Plan Studio tool follows the switch staff set in the console (`storedFlagOn`).
+  const stored = (await readAppFeatures())?.flags;
+  const toolOn = (id: WebFlag) => storedFlagOn(id, stored?.[id]?.state, process.env);
+  if (!toolOn('plan_generation')) {
     return (
       <NotAvailable
         title={NOT_AVAILABLE_COPY.title}
@@ -69,9 +72,6 @@ export default async function PlanStudioPage({
     APP_ENV: process.env.APP_ENV,
     PLAN_STUDIO: 'on',
   });
-  // DS-019: the web has no member sign-in to read the API setting `features.plan_generator_v2`,
-  // so the server switch mirrors it here, with the registry default when unset (EC-003): v2 in
-  // local and staging, v1 in production (D-EC-01). This supersedes BF-046's own default (int-6).
   // BF-011: PLAN_STUDIO_SIMPLE=on offers the Simple editing mode (off unless set). It is read
   // here on the server, so the browser cannot turn Simple mode on by itself.
   const simple = process.env.PLAN_STUDIO_SIMPLE === 'on';
@@ -92,38 +92,37 @@ export default async function PlanStudioPage({
   // the person is signed in and the capability is on. Off unless set; never set on staging by
   // BF-110 (MVP-D-003). Read here on the server; the browser cannot switch it on by itself.
   const modelPath = process.env.PLAN_STUDIO_MODEL_PATH === 'on';
-  // SI-002/004/005/006: which read-only Spatial Intelligence panels the editor shows. Each is a
-  // built feature: on in local and staging, off in production until the founder turns it on
-  // (web-features flagDefault; EC-003). Read on the server so the browser cannot switch them on.
+  // SI-002/004/005/006: which read-only Spatial Intelligence panels the editor shows. Read on the
+  // server so the browser cannot switch them on.
   const spatial = {
-    index: webFlagOn('spatial_index', process.env),
-    findings: webFlagOn('spatial_findings', process.env),
-    recommendations: webFlagOn('spatial_recommendations', process.env),
-    report: webFlagOn('spatial_report', process.env),
-    simulation: webFlagOn('spatial_simulation', process.env),
-    capture: webFlagOn('spatial_capture', process.env),
+    index: toolOn('spatial_index'),
+    findings: toolOn('spatial_findings'),
+    recommendations: toolOn('spatial_recommendations'),
+    report: toolOn('spatial_report'),
+    simulation: toolOn('spatial_simulation'),
+    capture: toolOn('spatial_capture'),
     // PS-02: the API's own switch, so the scale row says what the server derives. PS-06 (FR-7): on
     // with the upload switch too, so an uploaded plan with no scale never shows a made-up size.
     scaleGate:
       (await readAppFeatures())?.flags.mvx_plan_scale_gate?.state === 'on' ||
       (await readAppFeatures())?.flags.mvx_plan_upload_in_project?.state === 'on',
-    input: webFlagOn('plan_input', process.env),
+    input: toolOn('plan_input'),
     // PS-06: the API's own switch (stored settings row), like the scale gate above.
     uploadInProject: (await readAppFeatures())?.flags.mvx_plan_upload_in_project?.state === 'on',
-    runningDims: webFlagOn('plan_tape_measure', process.env),
-    ceilings: webFlagOn('plan_ceilings', process.env),
-    modules: webFlagOn('plan_modules', process.env),
-    panels: webFlagOn('plan_panels', process.env),
-    cameras: webFlagOn('plan_saved_cameras', process.env),
-    exportIfc: webFlagOn('plan_export_ifc', process.env),
-    exportXlsx: webFlagOn('plan_export_boq_xlsx', process.env),
+    runningDims: toolOn('plan_tape_measure'),
+    ceilings: toolOn('plan_ceilings'),
+    modules: toolOn('plan_modules'),
+    panels: toolOn('plan_panels'),
+    cameras: toolOn('plan_saved_cameras'),
+    exportIfc: toolOn('plan_export_ifc'),
+    exportXlsx: toolOn('plan_export_boq_xlsx'),
     // PS-04: the API's own switch, so the export dialog says whether a file matches the plan.
     exportHash: (await readAppFeatures())?.flags.mvx_plan_export_hash?.state === 'on',
   };
   return (
     <PlanStudio
       fixture={fixture}
-      generatorV2={webFlagOn('plan_generator_v2', process.env)}
+      generatorV2={toolOn('plan_generator_v2')}
       vastuEngine={planVastuEngine({ PLAN_VASTU_ENGINE: process.env.PLAN_VASTU_ENGINE })}
       spatial={spatial}
       simple={simple}
@@ -131,8 +130,14 @@ export default async function PlanStudioPage({
       furniture={furniture}
       placement={placement}
       modelPath={modelPath}
-      // AHS-P03.3: the modelled piece's read-only Checks section (registry default when unset).
-      partModel={webFlagOn('part_model', process.env)}
+      // AHS-P03.3: the modelled piece's read-only Checks section.
+      // Only Tatva AI can make a piece with parts, so the stored switch counts once that is on too;
+      // until then these panels would have nothing to work on, and this server's variable decides.
+      partModel={storedFlagOn(
+        'part_model',
+        stored?.part_model_ai?.state === 'on' ? stored.part_model?.state : null,
+        process.env,
+      )}
       // AHS-P05.1, P05.2: the web 3D editor workspace. The stored `editor_3d` switch from the API
       // decides; EDITOR_3D=on or off on this server overrides it (precedence in `editor3dOn`).
       editor3d={editor3dOn((await readAppFeatures())?.flags.editor_3d?.state ?? null, process.env)}

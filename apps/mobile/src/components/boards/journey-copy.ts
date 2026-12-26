@@ -1,6 +1,9 @@
 /** SMC-26: the words of the links from a board to its project, its products and their suppliers. */
 export const JOURNEY_BOARD = {
   useInProject: 'Use in project',
+  /** INT-01 AC-6: the one-tap save on the board itself. */
+  saveTo: (project: string) => `Save to ${project}`,
+  inProject: (projects: readonly string[]) => `Saved in ${projects.join(', ')}`,
   startProject: 'Start project',
   startProjectLine: 'You have no home project yet. Start one and this board goes into it.',
   startIdeaLine: 'You have no home project yet. Start one, then save this idea into it.',

@@ -4,6 +4,7 @@ import {
   phone3dOn,
   pictureFromViewOn,
   proRegistrationWebOn,
+  storedFlagOn,
   webEnv,
   webFlagOn,
 } from './web-features';
@@ -46,6 +47,24 @@ describe('web feature switches (EC-003, D-EC-01)', () => {
     expect(webEnv('development')).toBe('local');
     expect(webEnv('preview')).toBe('production');
     expect(webEnv(undefined)).toBe('production');
+  });
+});
+
+describe('storedFlagOn (QA-09 AC-3)', () => {
+  const prod = { APP_ENV: 'production', PLAN_STUDIO: 'on' };
+  it('follows the switch staff set, over an `on` or an unset variable', () => {
+    expect(storedFlagOn('plan_modules', 'on', prod)).toBe(true);
+    expect(storedFlagOn('plan_modules', 'off', { ...prod, PLAN_MODULES: 'on' })).toBe(false);
+    expect(storedFlagOn('spatial_index', 'not_set_up', { APP_ENV: 'staging' })).toBe(false);
+  });
+  it('the variable `off` on this server wins', () => {
+    expect(storedFlagOn('plan_modules', 'on', { ...prod, PLAN_MODULES: 'off' })).toBe(false);
+    expect(storedFlagOn('plan_generation', 'on', { ...prod, PLAN_STUDIO: 'off' })).toBe(false);
+  });
+  it('an unreadable API, and the test servers, use the variables alone', () => {
+    expect(storedFlagOn('plan_modules', null, prod)).toBe(false);
+    expect(storedFlagOn('plan_modules', undefined, { ...prod, PLAN_MODULES: 'on' })).toBe(true);
+    expect(storedFlagOn('plan_modules', 'off', { APP_ENV: 'test', PLAN_MODULES: 'on' })).toBe(true);
   });
 });
 
