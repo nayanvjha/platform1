@@ -54,6 +54,7 @@ import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { StatusScreen } from '../StatusScreen';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { BoardInProject } from './BoardInProject';
 import { aspectOf, BoardItemTile } from './BoardItemTile';
 import { SuspendedBoardsNotice, useSignedOutReturn } from './BoardNotices';
 import { BoardJourneyRows, liveProducts, useBoardCompare } from './BoardJourney';
@@ -729,6 +730,7 @@ export function BoardDetailScreen({
           {BOARDS.lastUpdated(formatTime(load.board.loadedAt))}
         </Text>
       ) : null}
+      {canWrite ? <BoardInProject boardId={board.id} stamp={toProject.note} /> : null}
       {flags.ai && !readOnly ? (
         <BoardMoodboardRow boardId={board.id} room={board.room_type} disabled={!canWrite} />
       ) : null}

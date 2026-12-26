@@ -1,11 +1,5 @@
-import {
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useState,
-  type ComponentProps,
-  type Ref,
-} from 'react';
+import { useCallback, useImperativeHandle, useState, type ComponentProps, type Ref } from 'react';
+import { useArmed } from '@/lib/use-armed';
 import { CreateSheet } from './CreateSheet';
 
 export interface CreateHandle {
@@ -13,9 +7,6 @@ export interface CreateHandle {
   /** The finger is on Create (true) or has left it (false), whether or not it was a press. */
   touch: (down: boolean) => void;
 }
-
-/** A window that shows nothing must never outlive the touch that asked for it. */
-const ARMED_FOR = 1000;
 
 /**
  * Holds whether the Create sheet is open. Kept out of the tab layout: held there, one press drew
@@ -28,16 +19,11 @@ export function CreateHost({
   ref: Ref<CreateHandle>;
 }) {
   const [open, setOpen] = useState(false);
-  const [armed, setArmed] = useState(false);
-  useImperativeHandle(ref, () => ({ open: () => setOpen(true), touch: setArmed }), []);
-  useEffect(() => {
-    if (!armed) return undefined;
-    const t = setTimeout(() => setArmed(false), ARMED_FOR);
-    return () => clearTimeout(t);
-  }, [armed]);
+  const [armed, setArmed] = useArmed();
+  useImperativeHandle(ref, () => ({ open: () => setOpen(true), touch: setArmed }), [setArmed]);
   const close = useCallback(() => {
     setOpen(false);
     setArmed(false);
-  }, []);
+  }, [setArmed]);
   return <CreateSheet {...rest} visible={open} armed={armed} onClose={close} />;
 }

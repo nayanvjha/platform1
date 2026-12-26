@@ -12,6 +12,7 @@ import {
   type MoodboardFilter,
 } from '@/lib/moodboards';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
+import { useArmed } from '@/lib/use-armed';
 import { messageFor } from '@/lib/errors';
 import { space } from '@/theme';
 import { Button } from '../Button';
@@ -52,6 +53,7 @@ export function MoodboardListScreen({
   useReloadOnReturn(list.reload);
   const [filter, setFilter] = useState<MoodboardFilter>(first);
   const [sheet, setSheet] = useState(start);
+  const [armed, setArmed] = useArmed();
   const [opening, setOpening] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [left, setLeft] = useState<MoodboardFromBoardResult['skipped']>([]);
@@ -107,6 +109,7 @@ export function MoodboardListScreen({
           disabled={offline}
           reason={offline ? MOODBOARD.offlineCreate : undefined}
           onPress={() => setSheet(true)}
+          onTouch={setArmed}
           testID="moodboard-new"
         />
       }
@@ -152,6 +155,7 @@ export function MoodboardListScreen({
       )}
       <MoodboardStartSheet
         visible={sheet}
+        armed={armed}
         onClose={() => setSheet(false)}
         projectId={projectId}
         boards={list.data?.list.board_stubs ?? []}

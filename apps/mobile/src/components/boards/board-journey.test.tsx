@@ -270,6 +270,67 @@ describe('Use in project', () => {
   });
 });
 
+describe('Save to a project on the board itself (INT-01 AC-6)', () => {
+  const other = { id: uuid(0xa2), name: 'Parents home', role: 'viewer', invite_id: null };
+  const link = (projectId: string) => ({ id: uuid(0xc1), project_id: projectId, ref_id: B });
+  beforeEach(() => {
+    mockOn = [...ALL, 'mvx_project_context'];
+    routes['GET /me/projects'] = () => ({ data: [other, project] });
+    routes['GET /me/library'] = () => ({ data: [], next_cursor: null });
+  });
+
+  it('one tap puts the board in the project the member may edit, and says so', async () => {
+    routes[`POST /home-projects/${P}/assets`] = () => ({});
+    await board();
+    fireEvent.press(screen.getByRole('button', { name: 'Save to Our flat' }));
+    await flush();
+    expect(calls('POST', `/home-projects/${P}/assets`).map(([, o]) => o!.body)).toEqual([
+      { kind: 'board', board_id: B },
+    ]);
+    expect(screen.getByText('Saved in Our flat')).toBeTruthy();
+    expect(screen.queryByTestId('board-save-to-project')).toBeNull();
+  });
+
+  it('a save that fails says so and can be pressed again, with the same key', async () => {
+    let down = true;
+    routes[`POST /home-projects/${P}/assets`] = () => {
+      if (down) throw new Error('down');
+      return {};
+    };
+    await board();
+    fireEvent.press(screen.getByTestId('board-save-to-project'));
+    await flush();
+    expect(screen.getByText('That did not work. Try again.')).toBeTruthy();
+    down = false;
+    fireEvent.press(screen.getByTestId('board-save-to-project'));
+    await flush();
+    expect(screen.getByText('Saved in Our flat')).toBeTruthy();
+    const keys = calls('POST', `/home-projects/${P}/assets`).map(
+      ([, o]) => (o as { idempotencyKey?: string }).idempotencyKey,
+    );
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it('a board already in a project names it, and offers no second save', async () => {
+    routes['GET /me/library'] = () => ({ data: [link(P)], next_cursor: null });
+    await board();
+    expect(screen.getByText('Saved in Our flat')).toBeTruthy();
+    expect(screen.queryByTestId('board-save-to-project')).toBeNull();
+  });
+
+  it('with no project to save into, or the switch off, nothing is drawn', async () => {
+    routes['GET /me/projects'] = () => ({ data: [other] });
+    await board();
+    expect(screen.queryByTestId('board-save-to-project')).toBeNull();
+    screen.unmount();
+    mockOn = ALL;
+    routes['GET /me/projects'] = () => ({ data: [project] });
+    await board();
+    expect(screen.queryByTestId('board-save-to-project')).toBeNull();
+  });
+});
+
 describe('Compare materials', () => {
   it('opens the compare screen with the board’s listed products', async () => {
     products = [saved(1), saved(2), saved(3, false)];
