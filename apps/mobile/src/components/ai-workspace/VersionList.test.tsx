@@ -154,11 +154,13 @@ describe('VersionHistory', () => {
     const photo = within(screen.getByTestId('before-after-frame'));
     expect(photo.queryByText('Version 2')).toBeNull();
     expect(photo.queryByText('Version 5')).toBeNull();
-    const divider = () => screen.getByTestId('before-after-divider').props.style as object[];
+    const designShown = () =>
+      (screen.getByTestId('before-after-divider').props as { accessibilityValue: { now: number } })
+        .accessibilityValue.now;
     fireEvent.press(screen.getByRole('button', { name: 'Left: Version 2' }));
-    expect(divider()).toContainEqual({ left: '100%' });
+    expect(designShown()).toBe(0);
     fireEvent.press(screen.getByRole('button', { name: 'Right: Version 5' }));
-    expect(divider()).toContainEqual({ left: '0%' });
+    expect(designShown()).toBe(100);
     fireEvent.press(screen.getByRole('button', { name: t('ws.versions.compare_close') }));
     expect(screen.queryByTestId('ws-history-pair')).toBeNull();
   });

@@ -7,7 +7,13 @@ import { BeforeAfter } from './BeforeAfter';
 // AHS-P08.5: the phone's before and after viewer with the photo tools words. The file ids are
 // TEST FIXTURES; the pictures are not loaded (PrivateImage is mocked).
 
-jest.mock('./PrivateImage', () => ({ PrivateImage: () => null }));
+const mockDrawn = jest.fn();
+jest.mock('./PrivateImage', () => ({
+  PrivateImage: () => {
+    mockDrawn();
+    return null;
+  },
+}));
 
 const LABELS = {
   before: 'Before',
@@ -19,13 +25,13 @@ const LABELS = {
 const BEFORE = '00000000-0000-4000-8000-000000000001';
 const AFTER = '00000000-0000-4000-8000-000000000002';
 
-/** How much of the frame the idea covers, in percent (the clip from the left). */
+/** How much of the frame the clipped picture covers, in percent: its clip slides in from the left. */
 const ideaShown = () => {
-  const clip = screen.getByTestId('before-after-frame').children[1] as unknown as {
-    props: { style: { width: string }[] };
-  };
-  const style = Object.assign({}, ...[clip.props.style].flat()) as { width: string };
-  return style.width;
+  const style = StyleSheet.flatten(
+    screen.getByTestId('before-after-clip', { includeHiddenElements: true }).props
+      .style as StyleProp<ViewStyle>,
+  ) as { transform: { translateX: number }[] };
+  return Math.round((1 + style.transform[0]!.translateX / 390) * 100);
 };
 const dividerAt = () =>
   (
@@ -34,15 +40,14 @@ const dividerAt = () =>
     }
   ).accessibilityValue.now;
 
-function show(perFrame = true) {
+function show(photoTools = true) {
   render(
     <BeforeAfter
       beforeId={BEFORE}
       afterId={AFTER}
       afterLabel="Concept 2"
       labels={LABELS}
-      perFrame={perFrame}
-      ideaLabel={perFrame ? 'Tatva AI visual idea' : undefined}
+      ideaLabel={photoTools ? 'Tatva AI visual idea' : undefined}
     />,
   );
   fireEvent(screen.getByTestId('before-after-frame'), 'layout', {
@@ -76,32 +81,28 @@ describe('BeforeAfter (photo tools)', () => {
 
   it('"Show original" shows only the photo; "Show idea" only the idea', () => {
     show();
-    expect(ideaShown()).toBe('50%');
+    expect(ideaShown()).toBe(50);
     fireEvent.press(screen.getByText('Show original'));
-    expect(ideaShown()).toBe('0%');
+    expect(ideaShown()).toBe(0);
     fireEvent.press(screen.getByText('Show idea'));
-    expect(ideaShown()).toBe('100%');
+    expect(ideaShown()).toBe(100);
   });
 
-  it('one finger drag: the divider is drawn once per frame, at the newest position', () => {
-    jest.useFakeTimers();
-    try {
-      show();
-      act(() =>
-        fireGestureHandler(getByGestureTestId('before-after-drag'), [
-          { state: State.BEGAN, x: 39 },
-          { state: State.ACTIVE, x: 117 },
-          { x: 195 },
-          { x: 312 },
-        ]),
-      );
-      // Several touch events, no frame yet: nothing drawn.
-      expect(dividerAt()).toBe(50);
-      act(() => jest.advanceTimersByTime(20));
-      expect(dividerAt()).toBe(80);
-    } finally {
-      jest.useRealTimers();
-    }
+  it('AC-2: a drag follows the finger between whole percents and renders the pictures once, at rest', () => {
+    show();
+    mockDrawn.mockClear();
+    act(() =>
+      fireGestureHandler(getByGestureTestId('before-after-drag'), [
+        { state: State.BEGAN, x: 39 },
+        { state: State.ACTIVE, x: 117 },
+        { x: 195 },
+        { x: 250 },
+        { x: 311 },
+      ]),
+    );
+    expect(ideaShown()).toBe(80);
+    expect(dividerAt()).toBe(80);
+    expect(mockDrawn).toHaveBeenCalledTimes(2); // One render of two pictures, however long the drag.
   });
 
   it('without the photo tools: every touch moves the divider at once, and no label', () => {
@@ -167,12 +168,12 @@ describe('BeforeAfter captioned (05c, Home lead)', () => {
 
   it('before is the picture that grows from the left, and a swipe up shows more of the design', () => {
     captioned();
-    expect(ideaShown()).toBe('50%');
+    expect(ideaShown()).toBe(50);
     fireEvent(screen.getByLabelText('Before and after divider'), 'accessibilityAction', {
       nativeEvent: { actionName: 'increment' },
     });
     expect(dividerAt()).toBe(60);
     // The clip on the left holds the before photo, so it shrinks as the design grows.
-    expect(ideaShown()).toBe('40%');
+    expect(ideaShown()).toBe(40);
   });
 });
