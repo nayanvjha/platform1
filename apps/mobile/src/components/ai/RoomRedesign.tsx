@@ -26,6 +26,7 @@ import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { RUN_POLL_MS, useAiAllowance, useAiStatus } from '@/lib/ai';
 import { ApiError } from '@/lib/api';
+import { useOnReconnect } from '@/lib/connection';
 import { featureOn, featureState, useFeatures } from '@/lib/features';
 import { ideasApi } from '@/lib/ideas';
 import { redesignApi } from '@/lib/redesign';
@@ -371,6 +372,11 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
       sub.remove();
     };
   }, [runId, attempt]);
+  const readAgain = () => {
+    setFailed(false);
+    setAttempt((a) => a + 1);
+  };
+  useOnReconnect(failed === 'read', readAgain);
 
   if (failed === 'gone') {
     return (
@@ -396,10 +402,7 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
         <ErrorState
           title={REDESIGN.readFailedTitle}
           message={REDESIGN.readFailedBody}
-          onRetry={() => {
-            setFailed(false);
-            setAttempt((a) => a + 1);
-          }}
+          onRetry={readAgain}
         />
       </TaskScreen>
     );
