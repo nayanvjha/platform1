@@ -946,6 +946,34 @@ describe('board item likes and project scope (design parity P1.3, screens 036-03
     expect((await likes(ho.token, b.id)).likes).toEqual([]);
   });
 
+  it('lighting, storage and whole look: read only by an app that knows them, never lost by one that does not (PT-04 FR-2)', async () => {
+    const b = await board(ho.token, 'Lamps');
+    const added = AddBoardItemResult.parse(
+      (await add(ho.token, b.id, { kind: 'idea', portfolio_image_id: images[1]! }).expect(201))
+        .body,
+    );
+    const item = added.item.id;
+    const newer = { 'x-tatva-client-features': 'like_aspects' };
+    const readNew = async () =>
+      BoardLikes.parse(
+        (await get(ho.token, `${BOARDS}/${b.id}/likes`).set(newer).expect(200)).body,
+      ).likes.flatMap((l) => l.aspects);
+    const old = async () => (await likes(ho.token, b.id)).likes.flatMap((l) => l.aspects);
+    await patch(ho.token, b.id, item, { liked_aspects: ['whole_look', 'lighting'] })
+      .set(newer)
+      .expect(200);
+    expect(await readNew()).toEqual(['lighting', 'whole_look']);
+    // An item liked only for the new reasons is left out for an installed app.
+    expect((await likes(ho.token, b.id)).likes).toEqual([]);
+    await patch(ho.token, b.id, item, { liked_aspects: ['colour'] }).expect(200);
+    expect(await old()).toEqual(['colour']);
+    expect(await readNew()).toEqual(['colour', 'lighting', 'whole_look']);
+    await patch(ho.token, b.id, item, { liked_aspects: ['storage'] })
+      .set(newer)
+      .expect(200);
+    expect(await readNew()).toEqual(['storage']);
+  });
+
   it("keeps likes owner-only: another member's read and write are 404", async () => {
     const b = await board(ho.token, 'Private likes');
     const added = AddBoardItemResult.parse(

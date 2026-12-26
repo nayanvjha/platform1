@@ -17,8 +17,10 @@ const id = z.uuid();
 const slug = z.string().min(1).max(80);
 const SectionName = z.string().trim().min(1).max(60);
 
-/** The most sections one board may have. */
-export const BOARD_SECTIONS_MAX = 40;
+/** The most sections one board may have (PT-05 FR-7). */
+export const BOARD_SECTIONS_MAX = 12;
+/** Boards made before the limit was 12 keep what they have, up to this many. */
+export const BOARD_SECTIONS_KEPT_MAX = 40;
 
 export const BoardSection = z
   .object({
@@ -124,7 +126,7 @@ export const BoardSearchBody = z
     /** Null is "Unsorted". */
     section_ids: z
       .array(id.nullable())
-      .max(BOARD_SECTIONS_MAX + 1)
+      .max(BOARD_SECTIONS_KEPT_MAX + 1)
       .optional(),
     colour_families: z.array(slug).max(20).optional(),
     materials: z.array(slug).max(20).optional(),

@@ -48,7 +48,10 @@ const L32 = {
   limitSetting: 'boards_write_per_min',
 } as const;
 
-/** SMC-01: sections of a board and search inside it. 404 while `smc_board_sections` is off. */
+/**
+ * SMC-01: sections of a board and search inside it. 404 while `smc_board_sections` is off. PT-05: a
+ * collaborator reads the sections and an editor manages them, while `mvx_board_collab` is on.
+ */
 @Controller('boards/:id')
 export class BoardSectionsController {
   constructor(private readonly sections: BoardSectionsService) {}

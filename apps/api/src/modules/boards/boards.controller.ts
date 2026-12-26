@@ -119,7 +119,7 @@ export class BoardsController {
     @CurrentUser() actor: UserActor,
     @Query(new ZodPipe(SaveSuggestionQuery)) query: SaveSuggestionQuery,
   ): Promise<SaveSuggestion> {
-    return this.boards.suggestion(actor, query.room_type);
+    return this.boards.suggestion(actor, query.room_type, query.project_id);
   }
 
   @Get('saved-in')

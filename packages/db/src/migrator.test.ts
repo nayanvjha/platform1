@@ -336,6 +336,8 @@ describe('migrations', () => {
       '0406',
       // PT-08: a Tatva AI concept can be published.
       '0407',
+      // PT-04: a like may be lighting, storage or the whole look.
+      '0408',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -4010,6 +4012,21 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
       VALUES (${b!.id}, 'note', 'Quartz', ${u}) RETURNING id, liked_aspects`;
     expect(item!.liked_aspects).toEqual([]);
     await temp.sql`UPDATE board_items SET liked_aspects = ARRAY['colour', 'material']::text[]
+                    WHERE id = ${item!.id}`;
+    await expect(
+      temp.sql`UPDATE board_items SET liked_aspects = ARRAY['price']::text[] WHERE id = ${item!.id}`,
+    ).rejects.toThrow(/board_items_liked_aspects_ck/);
+  });
+
+  it('0408: a like may also be lighting, storage or the whole look, and nothing else', async () => {
+    const u = await member();
+    const [b] = await temp.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${u}, 'Living') RETURNING id`;
+    const [item] = await temp.sql<{ id: string }[]>`
+      INSERT INTO board_items (board_id, kind, note_text, added_by_user_id)
+      VALUES (${b!.id}, 'note', 'Lamp', ${u}) RETURNING id`;
+    const all = 'colour,layout,material,furniture,mood,lighting,storage,whole_look';
+    await temp.sql`UPDATE board_items SET liked_aspects = string_to_array(${all}, ',')
                     WHERE id = ${item!.id}`;
     await expect(
       temp.sql`UPDATE board_items SET liked_aspects = ARRAY['price']::text[] WHERE id = ${item!.id}`,

@@ -111,6 +111,13 @@ export const CLIENT_FEATURE = {
    * Installed builds parse a reference strictly, and do not know the one-per-part rule.
    */
   aiReferences: 'ai_references',
+  /**
+   * PT-04 FR-2: a board item's likes may say `lighting`, `storage` and `whole_look`. Older builds
+   * parse the reasons as a closed list, so they are sent only the first five.
+   */
+  likeAspects: 'like_aspects',
+  /** PT-05 FR-8: a board's activity line may carry `section_name` and `ideas`. Same reason. */
+  boardActivity: 'board_activity',
 } as const;
 
 export const API_PREFIX = '/api/v1';

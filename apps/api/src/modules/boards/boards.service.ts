@@ -24,7 +24,7 @@ import type {
   UpdateBoard,
   UpdateBoardItem,
 } from '@tatva/contracts';
-import { BOARD_LIKED_ASPECTS, SAVED_IDEAS_MAX } from '@tatva/contracts';
+import { BOARD_LIKED_ASPECTS, CLIENT_FEATURE, SAVED_IDEAS_MAX } from '@tatva/contracts';
 import { screenText, validateBoardName, type NoteSection } from '@tatva/core';
 import { blockedBetweenSql, imagePublicSql, type schema } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
@@ -35,6 +35,7 @@ import type { Tx } from '../../common/database/transaction';
 import { escapeLike } from '../../common/database/like';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
+import { clientHasFeature } from '../../common/request-context';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
 import { ENV, type Env } from '../../config/env';
 import { STORAGE } from '../../infra/infra.module';
@@ -47,6 +48,7 @@ import {
   BOARD_COLUMNS,
   colourFamilies,
   displaySize,
+  isFirstAspect,
   loadItem,
   loadItems,
   paletteOf,
@@ -200,10 +202,28 @@ export class BoardsService {
     return this.detail(this.db, actor.userId, board);
   }
 
-  /** C-04 one tap (D-MB3-04): same-room board, else the last edited, else none. */
-  async suggestion(actor: UserActor, roomType: RoomType | undefined): Promise<SaveSuggestion> {
+  /**
+   * C-04 one tap (D-MB3-04): same-room board, else the last edited, else none. PT-04 FR-1: with the
+   * project the member is working on, one of their own boards in it comes before both, the same
+   * room's first. Only the caller's boards are read, so an unknown project changes nothing.
+   */
+  async suggestion(
+    actor: UserActor,
+    roomType: RoomType | undefined,
+    projectId?: string,
+  ): Promise<SaveSuggestion> {
     await this.access.assertOn();
     const me = actor.userId;
+    if (projectId) {
+      const [inProject] = (await this.db.execute(sql`
+        SELECT b.id FROM boards b
+          JOIN project_assets pa ON pa.board_id = b.id AND pa.kind = 'board' AND pa.deleted_at IS NULL
+          JOIN home_projects hp ON hp.id = pa.project_id AND hp.deleted_at IS NULL
+         WHERE pa.project_id = ${projectId} AND b.owner_user_id = ${me} AND b.deleted_at IS NULL
+         ORDER BY (b.room_type IS NOT DISTINCT FROM ${roomType ?? null}::room_type) DESC,
+                  b.last_edited_at DESC, b.id DESC LIMIT 1`)) as unknown as { id: string }[];
+      if (inProject) return { board_id: inProject.id, reason: 'project' };
+    }
     if (roomType) {
       const [same] = (await this.db.execute(sql`
         SELECT id FROM boards
@@ -789,7 +809,8 @@ export class BoardsService {
     return this.db.transaction(async (tx) => {
       await this.access.owned(tx, me, boardId, true);
       const [item] = (await tx.execute(sql`
-        SELECT id, kind, portfolio_image_id, studio_design_id, product_id, ai_run_output_id FROM board_items
+        SELECT id, kind, portfolio_image_id, studio_design_id, product_id, ai_run_output_id,
+               liked_aspects FROM board_items
          WHERE id = ${itemId} AND board_id = ${boardId} FOR UPDATE`)) as unknown as {
         id: string;
         kind: string;
@@ -797,6 +818,7 @@ export class BoardsService {
         studio_design_id: string | null;
         product_id: string | null;
         ai_run_output_id: string | null;
+        liked_aspects: BoardLikedAspect[];
       }[];
       if (!item) throw new ApiError('NOT_FOUND');
       if (itemNote !== undefined) {
@@ -810,7 +832,11 @@ export class BoardsService {
       }
       if (body.liked_aspects !== undefined) {
         // The whole set replaces the last one, without duplicates, in the contract's order.
-        const set = new Set<BoardLikedAspect>(body.liked_aspects);
+        // A build that was not told of the later reasons cannot mean to clear them: they are kept.
+        const unseen = clientHasFeature(CLIENT_FEATURE.likeAspects)
+          ? []
+          : item.liked_aspects.filter((a) => !isFirstAspect(a));
+        const set = new Set<BoardLikedAspect>([...body.liked_aspects, ...unseen]);
         const aspects = BOARD_LIKED_ASPECTS.filter((a) => set.has(a));
         await tx.execute(sql`
           UPDATE board_items
