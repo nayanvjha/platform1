@@ -626,7 +626,7 @@ const s = StyleSheet.create({
   thumb: { width: SLOT, height: SLOT },
   roleChip: {
     alignSelf: 'flex-start',
-    minHeight: size.target,
+    minHeight: size.touch,
     justifyContent: 'center',
     paddingHorizontal: size.chipPadX,
     borderRadius: radius.ctl,
@@ -661,7 +661,7 @@ const s = StyleSheet.create({
   roles: { gap: space[8] },
   roleRow: {
     gap: space[2],
-    minHeight: size.target,
+    minHeight: size.touch,
     padding: space[12],
     borderRadius: radius.tile,
     borderWidth: size.hairline,

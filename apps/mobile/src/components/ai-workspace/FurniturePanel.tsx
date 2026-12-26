@@ -504,7 +504,7 @@ const s = StyleSheet.create({
     borderColor: c.borderSubtle,
     backgroundColor: c.surfaceCard,
   },
-  value: { flexDirection: 'row', alignItems: 'center', gap: space[8], minHeight: size.target },
+  value: { flexDirection: 'row', alignItems: 'center', gap: space[8], minHeight: size.touch },
   valueText: { flex: 1 },
   tag: {
     paddingHorizontal: space[8],

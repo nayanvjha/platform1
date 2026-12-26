@@ -381,7 +381,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[8],
-    minHeight: size.target,
+    minHeight: size.touch,
   },
   text: { flex: 1 },
   tag: {

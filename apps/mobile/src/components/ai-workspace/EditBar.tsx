@@ -333,8 +333,8 @@ const s = StyleSheet.create({
   },
   refs: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   ref: {
-    minWidth: size.target,
-    minHeight: size.target,
+    minWidth: size.touch,
+    minHeight: size.touch,
     borderRadius: radius.img,
     borderWidth: 2,
     borderColor: c.bgSubtle,
@@ -346,7 +346,7 @@ const s = StyleSheet.create({
   thumb: { width: space[64], height: space[48], borderRadius: radius.img },
   objects: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   object: {
-    minHeight: size.target,
+    minHeight: size.touch,
     paddingHorizontal: space[12],
     justifyContent: 'center',
     borderRadius: radius.ctl,
