@@ -1,6 +1,8 @@
 /** MB-05: the words of the palette sheet. Colours are measured, never "matched" to a paint. */
 export const PALETTE = {
   entry: 'Colours',
+  /** Starts with the word on the button, so voice control can find it. */
+  entrySays: 'Colours, palette and finishes',
   title: 'Palette and finishes',
   photo: 'From photo',
   style: 'From style',
