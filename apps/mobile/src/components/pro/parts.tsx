@@ -184,6 +184,9 @@ export function CheckRow({
   );
 }
 
+/** The 44 high link answers a touch 48 high, and a short word ("Edit", 36 wide) one 52 wide. */
+const LINK_SLOP = { top: 2, bottom: 2, left: 8, right: 8 };
+
 /** A link-styled text action, 44 high (Why we ask, Clear all, Edit, Open portfolio). */
 export function LinkAction({
   label,
@@ -205,6 +208,7 @@ export function LinkAction({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      hitSlop={LINK_SLOP}
       style={styles.link}
     >
       <Text variant="label" style={{ color: disabled ? color.textDisabled : color.textLink }}>

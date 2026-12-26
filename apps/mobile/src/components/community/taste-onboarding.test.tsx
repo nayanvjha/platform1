@@ -1,7 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { TasteView } from '@tatva/contracts';
 import type * as ReactModule from 'react';
-import { ScrollView, StyleSheet, type TextStyle } from 'react-native';
+import {
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
@@ -25,6 +31,11 @@ jest.mock('@/lib/connection', () => ({
   useConnection: () => mockConnection,
   useIsOffline: () => mockConnection !== 'online',
 }));
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: jest.fn(() => ({ width: 390, height: 844, scale: 3, fontScale: 1 })),
+}));
+
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({}),
@@ -109,6 +120,38 @@ describe('PT-01 taste step', () => {
     fireEvent.press(screen.getByLabelText('Kitchen'));
     const label = screen.getByText('Kitchen');
     expect(StyleSheet.flatten(label.props.style)).toMatchObject({ color: color.selectedText });
+  });
+
+  it.each([
+    [1, '48%', '48%'],
+    [1.3, '100%', '48%'],
+    [2, '100%', '100%'],
+  ])(
+    'at text size %s a style takes %s of the row and a room %s, so no word breaks',
+    async (fontScale, style, room) => {
+      const size = jest.mocked(useWindowDimensions);
+      const before = size.getMockImplementation();
+      size.mockReturnValue({ width: 390, height: 844, scale: 3, fontScale });
+      render(wrap(<TasteStep onDone={jest.fn()} />));
+      await flush();
+      const basis = (name: string) =>
+        StyleSheet.flatten(screen.getByTestId(`taste-tile-${name}`).props.style as ViewStyle)
+          .flexBasis;
+      expect([basis('Japandi'), basis('Kitchen')]).toEqual([style, room]);
+      size.mockReset();
+      if (before) size.mockImplementation(before);
+    },
+  );
+
+  it('a tile answers a touch at least 48 high', async () => {
+    render(wrap(<TasteStep onDone={jest.fn()} />));
+    await flush();
+    const tile = screen.getByTestId('taste-tile-Kitchen').props as { hitSlop: number };
+    const drawn = Number(
+      StyleSheet.flatten(screen.getByTestId('taste-tile-Kitchen').props.style as ViewStyle)
+        .minHeight,
+    );
+    expect(drawn + 2 * tile.hitSlop).toBeGreaterThanOrEqual(48);
   });
 
   it('a chosen style wears its tick on the colour strip, so the name keeps the full width', async () => {
