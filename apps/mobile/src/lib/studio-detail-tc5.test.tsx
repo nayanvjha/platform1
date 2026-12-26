@@ -26,6 +26,7 @@ import { FactBadges } from '@/components/studio/FactBadges';
 import { LibraryDesignScreen } from '@/components/studio/LibraryDesignScreen';
 import { StudioDesignScreen } from '@/components/studio/StudioDesignScreen';
 import { peekIdea } from '@/lib/idea-peek';
+import { reportTarget } from '@/lib/safety';
 import type * as ApiModule from '@/lib/api';
 import type * as ShareModule from '@/lib/share';
 import type * as OfflineCacheModule from '@/lib/offline-cache';
@@ -903,6 +904,32 @@ describe('"See all" to ST-04 (D-TC-87)', () => {
     await show(<LibraryDesignScreen id={L.id} />);
     fireEvent.press(screen.getByRole('link', { name: 'See all in Pooja corners' }));
     expect(mockPush).toHaveBeenLastCalledWith('/studio/category/pooja-corners?from=detail');
+  });
+
+  it('a report reads the category page and the rails beside a design again (PT-10 FR-3)', async () => {
+    const PAGE = { id: uuid(0x800), slug: 'living-rooms', name: 'Living rooms', descriptor: null };
+    routes['GET /studio/categories/living-rooms'] = () => ({ ...PAGE, rooms: ['living'] });
+    routes['GET /studio/feed'] = () => ({ data: [], next_cursor: null });
+    routes['POST /reports'] = () => ({});
+    const report = async () => {
+      mockRequest.mockClear();
+      await act(async () => {
+        await reportTarget(
+          { target_type: 'library_design', target_id: uuid(0x901), reason: 'spam' },
+          's',
+        );
+      });
+      await flush();
+      return mockRequest.mock.calls.map((c) => c[0]);
+    };
+    const page = await show(<CategoryPage slug="living-rooms" />);
+    expect((await report()).some((p) => p.startsWith('/studio/feed'))).toBe(true);
+    page.unmount();
+    idea({ related: [design(2)] });
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(await report()).toEqual(
+      expect.arrayContaining([`/studio/designs/${D.id}`, `/studio/designs/${D.id}/same-maker`]),
+    );
   });
 
   it('ST-04 reports from detail when opened from "See all", through its route', async () => {

@@ -106,6 +106,7 @@ export function HomeStoryFollow() {
         name={story.state.professional.display_name}
         // A blocked professional's home answers 404 from now on.
         onBlocked={() => window.location.assign('/community')}
+        onReportedClose={() => window.location.assign('/community')}
       />
     </div>
   );
@@ -285,6 +286,7 @@ export function AskForm({
 
 /** Published questions and answers of one photo; nothing when there are none. */
 function PublishedAnswers({ imageId }: { imageId: string }) {
+  const here = useRef<HTMLDivElement>(null);
   const [rows, setRows] = useState<PublicPhotoAnswer[]>([]);
   const [all, setAll] = useState(false);
   useEffect(() => {
@@ -296,10 +298,18 @@ function PublishedAnswers({ imageId }: { imageId: string }) {
       live = false;
     };
   }, [imageId]);
-  if (rows.length === 0) return null;
+  // The reported answer goes with its button, so focus moves to this part first. The part itself
+  // stays when its last answer goes, or the reader would be sent back to the top of the page.
+  const [left, setLeft] = useState(false);
+  const drop = (id: string) => {
+    here.current?.focus();
+    setLeft(true);
+    setRows((all) => all.filter((x) => x.id !== id));
+  };
+  if (rows.length === 0 && !left) return null;
   return (
-    <div className={styles.answers} data-testid="published-answers">
-      <h3 className="t-title-3">{HOMES.answersTitle}</h3>
+    <div ref={here} tabIndex={-1} className={styles.answers} data-testid="published-answers">
+      {rows.length > 0 ? <h3 className="t-title-3">{HOMES.answersTitle}</h3> : null}
       <dl>
         {(all ? rows : rows.slice(0, 2)).map((r) => (
           <div key={r.id}>
@@ -312,6 +322,7 @@ function PublishedAnswers({ imageId }: { imageId: string }) {
                 block={{ professional_id: r.professional.id }}
                 name={r.professional.display_name}
                 onBlocked={() => window.location.assign('/community')}
+                onReportedClose={() => drop(r.id)}
               />
             </dd>
           </div>

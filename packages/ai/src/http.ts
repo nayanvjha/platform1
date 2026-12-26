@@ -112,6 +112,30 @@ const PROBLEM_WORD =
   /\b(invalid|unsupported|corrupt\w*|too small|too large|could not|cannot|can't|unable|decode|process|format|dimensions?|unreadable|content|safety)\b/i;
 const IMAGE_PROBLEM = { test: (t: string) => IMAGE_WORD.test(t) && PROBLEM_WORD.test(t) };
 
+const PROVIDER_CODE = /^[A-Z][A-Z_]{2,59}$/;
+
+/**
+ * Google's short code for a refusal: the detail's `reason` (`BILLING_DISABLED`), else the `status`
+ * (`PERMISSION_DENIED`). Only a fixed-shape code leaves the body, never its message, which can name
+ * the account. Without it a 403 from billing, terms or a bad key all read the same.
+ */
+export function refusalProviderCode(body?: Uint8Array | string): string | null {
+  if (!body) return null;
+  try {
+    const text = typeof body === 'string' ? body : new TextDecoder().decode(body);
+    const error = (JSON.parse(text) as { error?: { status?: unknown; details?: unknown } }).error;
+    const details = Array.isArray(error?.details)
+      ? (error.details as ({ reason?: unknown } | null)[])
+      : [];
+    const code = [...details.map((d) => d?.reason), error?.status].find(
+      (c): c is string => typeof c === 'string' && PROVIDER_CODE.test(c),
+    );
+    return code ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Maps a provider's 4xx status to an `AiProviderError` (ARD 03B, E3); null for 2xx. 429 and 5xx are
  * mapped by `safeFetch` before this runs. 400 about the image is `input_rejected`; other 400, 404
@@ -121,7 +145,8 @@ const IMAGE_PROBLEM = { test: (t: string) => IMAGE_WORD.test(t) && PROBLEM_WORD.
  */
 export function statusError(status: number, body?: Uint8Array | string): AiProviderError | null {
   if (status < 400) return null;
-  if (status === 401 || status === 403) return new AiProviderError('refused', `provider_${status}`);
+  if (status === 401 || status === 403)
+    return new AiProviderError('refused', `provider_${status}`, refusalProviderCode(body));
   if (status === 402) return new AiProviderError('unavailable', 'provider_402');
   if (status === 413) return new AiProviderError('oversize', 'provider_413');
   if (status === 400) {

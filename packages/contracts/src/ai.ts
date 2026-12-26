@@ -1160,6 +1160,8 @@ export class AiProviderError extends Error {
   constructor(
     readonly kind: AiProviderErrorKind,
     message: string = kind,
+    /** The provider's own short code for a refusal (`BILLING_DISABLED`): capitals only, never words. */
+    readonly providerCode: string | null = null,
   ) {
     super(message);
   }

@@ -38,6 +38,7 @@ import { sql as dsql } from 'drizzle-orm';
 import type { PendingQuery, Row, Sql } from 'postgres';
 import type { Actor } from '../../common/access/access.guard';
 import { notBlockedSql } from './blocked-sql';
+import { notReportedSql } from '../safety/reported-sql';
 import { ApiError } from '../../common/errors/api-error';
 import { ENV, type Env } from '../../config/env';
 import { DB, STORAGE } from '../../infra/infra.module';
@@ -226,7 +227,7 @@ export class PublicService {
     const primary = categories[0];
     if (!primary) throw notFound();
 
-    const projects = await this.projectSummaries(sql, row.id, row.display_name);
+    const projects = await this.projectSummaries(sql, row.id, row.display_name, actor);
     const cover =
       (row.cover
         ? await publicImage(this.storage, row.cover, 'display', `Work by ${row.display_name}`)
@@ -442,15 +443,18 @@ export class PublicService {
     sql: Sql,
     professionalId: string,
     name: string,
+    actor: Actor | undefined,
   ): Promise<PublicProjectSummary[]> {
     const rows = await sql<ProjectRow[]>`
       SELECT pp.id, pp.title, pp.room_type, pp.ai_edited,
              ${sql.unsafe(isoSql('pp.published_at'))} AS first_published_at,
              (SELECT count(*)::int FROM portfolio_images ci JOIN files cf ON cf.id = ci.file_id
-               WHERE ci.project_id = pp.id AND ${sql.unsafe(readyImageSql('ci', 'cf'))}) AS image_count,
+               WHERE ci.project_id = pp.id AND ${sql.unsafe(readyImageSql('ci', 'cf'))}
+                 AND ${notReportedSql(sql, actor, 'portfolio_image', 'ci.id')}) AS image_count,
              (SELECT json_build_object('id', f.id, 'variants', f.variants, 'variants_meta', f.variants_meta)
                 FROM portfolio_images pi JOIN files f ON f.id = pi.file_id
                WHERE pi.project_id = pp.id AND ${sql.unsafe(readyImageSql('pi', 'f'))}
+                 AND ${notReportedSql(sql, actor, 'portfolio_image', 'pi.id')}
                ORDER BY (pi.id = pp.cover_image_id) DESC, pi.sort_order, pi.id
                LIMIT 1) AS cover
         FROM portfolio_projects pp
@@ -458,6 +462,8 @@ export class PublicService {
         JOIN users u ON u.id = pr.user_id
        WHERE pp.professional_id = ${professionalId}
          AND ${sql.unsafe(projectPublicSql('pp', 'pr', 'u'))}
+         -- PT-10 FR-3: the viewer's reported projects and photos leave their list.
+         AND ${notReportedSql(sql, actor, 'portfolio_project', 'pp.id')}
        ORDER BY pp.sort_order, pp.published_at DESC, pp.id`;
     const out: PublicProjectSummary[] = [];
     for (const r of rows) {
@@ -598,8 +604,11 @@ export class PublicService {
         JOIN professionals pr ON pr.id = pp.professional_id
         JOIN users u ON u.id = pr.user_id
        WHERE pi.project_id = ${id} AND ${sql.unsafe(imagePublicSql('pi', 'f', 'pp', 'pr', 'u'))}
+         -- PT-10 FR-3: a photo the viewer reported is not shown back to them.
+         AND ${notReportedSql(sql, actor, 'portfolio_image', 'pi.id')}
        ORDER BY pi.sort_order, pi.id`;
-    // DISCOVERY-015 rule 1: a project with no public photo is not shown.
+    // DISCOVERY-015 rule 1: a project with no public photo is not shown; nor is one whose every photo
+    // the viewer reported, since installed apps draw the first photo.
     if (images.length === 0) throw notFound();
     const partner = (img: (typeof images)[number]) =>
       img.pair_key ? images.find((o) => o.id !== img.id && o.pair_key === img.pair_key) : undefined;
@@ -678,6 +687,7 @@ export class PublicService {
       sql,
       this.storage,
       positions.slice(0, 10).map((p) => p.id),
+      userId,
     );
     // H-11 (D-P8-40, D-P9-36): the homeowner's most recent conversations.
     const conversations = await this.recentConversations(userId, HOME_CONVERSATIONS);

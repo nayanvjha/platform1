@@ -159,11 +159,14 @@ describe('PT-01 taste step', () => {
     expect(done).toHaveBeenCalled();
   });
 
-  it('an offline Finish keeps the picks for later and sends nothing', async () => {
+  it.each([
+    [['Living room', 'Kitchen', 'Japandi'], { rooms: ['living', 'kitchen'], styles: ['japandi'] }],
+    [['Kitchen', 'Living room', 'Japandi'], { rooms: ['kitchen', 'living'], styles: ['japandi'] }],
+    [['Japandi', 'Kitchen', 'Living room'], { rooms: ['kitchen', 'living'], styles: ['japandi'] }],
+  ])('an offline Finish keeps the picks for later and sends nothing: %j', async (picks, kept) => {
     render(wrap(<TasteStep onDone={jest.fn()} />));
     await flush();
-    for (const t of ['Living room', 'Kitchen', 'Japandi'])
-      fireEvent.press(screen.getByLabelText(t));
+    for (const t of picks) fireEvent.press(screen.getByLabelText(t));
     fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.changeText(screen.getByLabelText('Search your city'), 'pu');
     mockConnection = 'offline';
@@ -172,8 +175,7 @@ describe('PT-01 taste step', () => {
     await flush();
     expect(writes()).toHaveLength(0);
     expect(pendingTaste()).toMatchObject({
-      rooms: ['living', 'kitchen'],
-      styles: ['japandi'],
+      ...kept,
       city_slug: 'pune',
       onboarding: 'done',
     });

@@ -652,7 +652,8 @@ describe('comments on a shared board (PT-05, "Can comment")', () => {
       report_id: string;
     };
     expect(bodies(await read(b))).toEqual(['Fine words']);
-    expect(bodies(await read(b, stranger))).toEqual(['Fine words']);
+    // PT-10 FR-3: the stranger reported 'Fine words', so it has left their list too.
+    expect(bodies(await read(b, stranger))).toEqual([]);
     expect(bodies(await read(b, family))).toHaveLength(2);
     const told = () => h.db.sql<{ title: string; body: string | null }[]>`
       SELECT title, body FROM notifications

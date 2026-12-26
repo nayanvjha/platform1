@@ -161,6 +161,7 @@ export class BoardDiscoveryService {
           this.db.sql,
           this.storage,
           rows.map((r) => r.id),
+          actor.userId,
         )
       ).map((c) => [c.id, c]),
     );

@@ -20,6 +20,7 @@ import { IDEAS } from './copy';
 import { DETAIL } from './detail-copy';
 import { shortName } from './IdeasFeed';
 import { track } from '@/lib/analytics';
+import { onSafetyChange } from '@/lib/safety';
 
 const SKELETON_ASPECTS = [3 / 4, 1, 4 / 3, 1];
 
@@ -66,6 +67,7 @@ export function RelatedRail({
   useEffect(() => {
     fetchRelated();
   }, [fetchRelated]);
+  useEffect(() => onSafetyChange(fetchRelated), [fetchRelated]);
 
   const retry = () => {
     setState('loading');

@@ -23,6 +23,8 @@ export const AI_LOG_KEYS = [
   // ARD 13 (D-ARD-20): the per-stage line carries the event outcome and the API request id.
   'outcome',
   'request_id',
+  // Why a provider refused: a code from the worker's `refusalCode`, never a provider's words.
+  'reason',
 ] as const;
 type AiLogKey = (typeof AI_LOG_KEYS)[number];
 

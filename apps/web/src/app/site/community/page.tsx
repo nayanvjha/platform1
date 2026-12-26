@@ -22,6 +22,7 @@ import { COMMUNITY_PROS, communityProjects, proMeta } from '@/lib/community-page
 import { communityView, homesFilters, homesQuery, type CommunityView } from '@/lib/community-homes';
 import { loadProfile } from '@/lib/public-pages';
 import { publicRead } from '@/lib/public-api';
+import { visitorRead } from '@/lib/signed-in';
 import { profilePath, projectPath } from '@/lib/seo';
 import { siteFeatures } from '@/lib/site-features';
 import styles from './community.module.css';
@@ -177,7 +178,7 @@ export default async function CommunityPage({
   if (features.communityFollows) {
     const filters = homesFilters(params);
     const [homes, cities, looks] = await Promise.all([
-      publicRead(`/community/homes${homesQuery(filters)}`, HomesPage),
+      visitorRead(`/community/homes${homesQuery(filters)}`, HomesPage),
       publicRead('/taxonomy/cities', CityList),
       publicRead('/taxonomy/styles', StyleList),
     ]);

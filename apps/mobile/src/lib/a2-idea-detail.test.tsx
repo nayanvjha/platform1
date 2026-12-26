@@ -583,6 +583,27 @@ describe('C-02 navigation, text size and menu (T-D08 to T-D10)', () => {
   });
 });
 
+describe('PT-10 FR-3: what was reported is left', () => {
+  const file = async (label: string) => {
+    routes[`GET /ideas/${D.id}`] = () => D;
+    routes['POST /reports'] = () => ({ report_id: uuid(0xabc), status: 'open' });
+    await show(<IdeaScreen id={D.id} />);
+    fireEvent.press(screen.getByLabelText('More options'));
+    fireEvent.press(screen.getByText(label));
+    await act(async () => void (await Promise.resolve()));
+    fireEvent.press(screen.getByText('Spam'));
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Send report' }));
+      for (let i = 0; i < 15; i += 1) await Promise.resolve();
+    });
+  };
+
+  it.each(['Report this photo', 'Report this project'])('%s goes back', async (label) => {
+    await file(label);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('C-02 proof frames (T-D11)', () => {
   it('C-02 / Minimal project / 390: missing tags are left out, no strips, the find link reads "in Gurugram"', async () => {
     const minimal = detail({

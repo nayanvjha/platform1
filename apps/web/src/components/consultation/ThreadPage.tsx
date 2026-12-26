@@ -227,7 +227,18 @@ export function ThreadPage({
               )}
               <MessageLine message={m} conversationId={conversationId} plans={plans} />
               {canReport && m.sender === 'counterpart' && !m.hidden ? (
-                <ReportBlock target={{ type: 'message', id: m.id }} onReported={onChanged} />
+                <ReportBlock
+                  target={{ type: 'message', id: m.id }}
+                  onReported={() => {
+                    // Later reads bring only the newest page, so an earlier message is marked here.
+                    setMsgs((all) =>
+                      Array.isArray(all)
+                        ? all.map((x) => (x.id === m.id ? { ...x, reported_by_me: true } : x))
+                        : all,
+                    );
+                    onChanged();
+                  }}
+                />
               ) : null}
             </li>
           ))}
@@ -292,6 +303,8 @@ function MessageLine({
   plans: boolean;
 }) {
   if (m.hidden) return <p className={styles.muted}>{CONSULT_COPY.hidden}</p>;
+  // PT-10 FR-3: the reader's reported message shows the line in place of its words.
+  if (m.reported_by_me) return <p className={styles.muted}>{CONSULT_COPY.reported}</p>;
   if (m.kind === 'call_link' && m.call_link)
     return m.call_link.replaced ? (
       <p className={styles.muted}>{CONSULT_COPY.linkReplaced}</p>

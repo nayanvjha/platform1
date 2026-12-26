@@ -158,6 +158,7 @@ export class MeHomeMoreService {
       sql,
       this.storage,
       rows.map((r) => r.id),
+      me,
     );
   }
 }

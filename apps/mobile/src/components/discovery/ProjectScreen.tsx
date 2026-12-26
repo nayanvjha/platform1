@@ -53,6 +53,7 @@ import { firstName as firstOf, PROFILE, PROJECT } from './copy';
 import { useMessageAction } from './MessageAction';
 import { PairToggle, type PairSide } from './PairToggle';
 import { portfolioWorkHref } from '@/lib/project-routes';
+import { dropCache } from '@/lib/offline-cache';
 
 const SCREEN = 'H-34';
 
@@ -207,7 +208,17 @@ export function ProjectScreen({
       router.push('/sign-in');
       return;
     }
-    safety.open({ ...request, onDone: retry });
+    // PT-10 FR-3: the reported project, or its only photo, is left; another photo reads again.
+    const gone = request.report.target_type === 'portfolio_project' || p?.images.length === 1;
+    safety.open({
+      ...request,
+      onDone: (result) => {
+        if (result !== 'reported' || !gone) return retry();
+        dropCache(`project:${id}`);
+        if (router.canGoBack()) router.back();
+        else router.replace(discoverHref());
+      },
+    });
   };
   const reportProject = () => {
     if (!p) return;

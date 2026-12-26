@@ -35,23 +35,32 @@ export function MessageBubble({
   /** The delivery line under the last bubble of a group. */
   footer?: ReactNode;
 }) {
+  // PT-10 FR-3: the reader's reported message shows the line in place of its words.
+  const reported = reportedByMe && !hidden;
+  const quiet = hidden || reported;
   return (
     <View style={[styles.wrap, mine ? styles.wrapMine : styles.wrapTheirs]}>
       <Pressable
-        onLongPress={hidden ? undefined : onLongPress}
+        onLongPress={quiet ? undefined : onLongPress}
         accessibilityRole="text"
-        style={[styles.bubble, mine ? styles.mine : styles.theirs, hidden && styles.hidden]}
+        style={[styles.bubble, mine ? styles.mine : styles.theirs, quiet && styles.hidden]}
       >
         <Text
           variant="body"
-          tone={hidden ? 'secondary' : 'primary'}
-          selectable={!hidden}
+          tone={quiet ? 'secondary' : 'primary'}
+          selectable={!quiet}
           dataDetectorType="none"
         >
-          {hidden ? (hiddenState === 'under_review' ? BUBBLE.underReview : BUBBLE.hidden) : text}
+          {hidden
+            ? hiddenState === 'under_review'
+              ? BUBBLE.underReview
+              : BUBBLE.hidden
+            : reported
+              ? AFTER.reportedMessage
+              : text}
         </Text>
       </Pressable>
-      {reportedByMe ? (
+      {reportedByMe && hidden ? (
         <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">
           {AFTER.reportedMessage}
         </Text>

@@ -45,6 +45,9 @@ describe('TC-6a "Not for me" only removes rows (D-TC-93)', () => {
     const member = dialect.sqlToQuery(feedQuery(none, viewer, null, 20)).sql;
     expect(guest).not.toContain('studio_hidden');
     expect(member).toContain('NOT EXISTS (SELECT 1 FROM studio_hidden h');
+    // PT-10 FR-3: only a member's reads look at their reports.
+    expect(guest).not.toContain('FROM reports');
+    expect(member).toContain('NOT EXISTS (SELECT 1 FROM reports rp');
     expect(orders(member)).toEqual(orders(guest));
   });
 

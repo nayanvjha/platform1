@@ -6,6 +6,7 @@ import { AFTER } from '../safety/copy';
 import { OverflowButton, OverflowMenu, type MenuItem } from '../safety/OverflowMenu';
 import { useBlockReport } from '../safety/useBlockReport';
 import { STUDIO } from './copy';
+import { dropCache } from '@/lib/offline-cache';
 
 /** What ST-02 hands the safety menu (TC-15, D-EV-01). */
 export type DesignSafetyTarget =
@@ -39,6 +40,13 @@ export function useDesignSafety(
   const signedIn = state.kind === 'signed_in';
   const safety = useBlockReport('ST-02');
   const [menu, setMenu] = useState(false);
+  // PT-10 FR-3: a reported design is left at once, and its saved copy goes with it.
+  const reported = (result: 'reported' | 'blocked') => {
+    if (result !== 'reported' || !target) return onDone();
+    dropCache(`studio-design:${target.designId}`);
+    if (router.canGoBack()) router.back();
+    else router.replace('/studio');
+  };
 
   const returnTo = target
     ? target.kind === 'library'
@@ -71,7 +79,7 @@ export function useDesignSafety(
               report: { target_type: 'library_design', target_id: target.designId },
               promise: null,
               thanks: STUDIO.reportThanks,
-              onDone,
+              onDone: reported,
             })
           : safety.open({
               target: {
@@ -83,7 +91,7 @@ export function useDesignSafety(
               report: { target_type: 'portfolio_image', target_id: target.imageId },
               ...(target.ai ? { promise: null } : {}),
               thanks: STUDIO.reportThanks,
-              onDone,
+              onDone: reported,
             }),
       ),
     });
