@@ -35,12 +35,13 @@ jest.mock('@/components/ai/PrivateImage', () => ({
     return <Text>{`${p.label} ${p.fileId}`}</Text>;
   },
 }));
+let mockReady = true;
 let mockFit: { city: null; budget: null; on?: boolean; projectId?: string | null } = {
   city: null,
   budget: null,
 };
 jest.mock('@/lib/project-city', () => ({
-  useProjectFit: () => mockFit,
+  useProjectFit: () => ({ ready: mockReady, ...mockFit }),
   useListedTrades: () => [],
 }));
 jest.mock('@/lib/trust-badges', () => ({ useCardBadges: () => ({}) }));
@@ -118,6 +119,25 @@ it('shows the reasons, refetches without a removed style, and says when nobody f
   await settle();
   expect(mockRequest.mock.calls[1]![1]!.body).toEqual({ board_id: mockBoard, style_ids: [] });
   expect(screen.getByText('No one fits this look yet')).toBeTruthy();
+});
+
+it('shows no answer until the project has said its city and budget', async () => {
+  mockRequest.mockReset();
+  mockRequest.mockResolvedValue(look([], [result]));
+  const page = (
+    <SafeAreaProvider initialMetrics={metrics}>
+      <LookScreen />
+    </SafeAreaProvider>
+  );
+  mockReady = false;
+  const view = render(page);
+  await settle();
+  expect(screen.queryByText('Show more professionals')).toBeNull();
+  mockReady = true;
+  view.unmount();
+  render(page);
+  await settle();
+  expect(screen.getByText('Show more professionals')).toBeTruthy();
 });
 
 it('asks again in the chosen city, and loads the next page', async () => {

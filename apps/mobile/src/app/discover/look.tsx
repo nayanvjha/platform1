@@ -171,7 +171,8 @@ export default function LookScreen() {
     <SafeAreaView style={styles.screen} edges={['top']}>
       <AppBar variant="back" title={COPY.title} />
       <ScrollView contentContainerStyle={styles.content} testID={SCREEN}>
-        {!current ? (
+        {/* An answer from before the project's budget is not shown, so the page does not blink. */}
+        {!current || !fit.ready ? (
           <CardSkeletons label={COPY.loading} />
         ) : !data ? (
           <ErrorState
