@@ -319,6 +319,11 @@ export function CanvasScreen({
   const twist = useRef<{ el: scene.SceneElement; scale: number; degrees: number } | null>(null);
   /** Where the last tap was, so a second one on the spot reaches the item beneath. */
   const tapped = useRef<{ x: number; y: number } | null>(null);
+  // Where the chosen item's small bar is, and whether the touch now down began on it. The page
+  // hears a press on that bar too, and only after the wait for a second tap, by which time the
+  // bar's own button may have moved the page: such a touch is the bar's alone.
+  const barAt = useRef<{ left: number; top: number; width: number } | null>(null);
+  const onBar = useRef(false);
   /** The guide lines last felt, so one line is one small vibration. */
   const felt = useRef('');
   const pinch = useRef<{ v: Vp; start: Map<string, scene.SceneElement> } | null>(null);
@@ -566,12 +571,22 @@ export function CanvasScreen({
   // The gesture callbacks below run on touch events, not during render; the React compiler rule
   // cannot see that through the gesture-handler builder chain (W0.01; W2.01 owns the canvas).
   /* eslint-disable react-hooks/refs */
+  const began = (e: { x: number; y: number }) => {
+    const b = barAt.current;
+    onBar.current =
+      !!b &&
+      e.x >= b.left &&
+      e.x <= b.left + b.width &&
+      e.y >= b.top &&
+      e.y <= b.top + MINI_TARGET;
+  };
   const tap = Gesture.Tap()
     .runOnJS(true)
     .withTestId('canvas-tap')
     .maxDistance(TAP_SLOP)
+    .onBegin(began)
     .onEnd((e) => {
-      if (present !== null) return;
+      if (present !== null || onBar.current) return;
       const p = toCanvas(v, e.x, e.y);
       if (tool !== 'select' && edit) return create(p, tool, true);
       if (handleUnder(e.x, e.y)) return;
@@ -603,8 +618,9 @@ export function CanvasScreen({
   const long = Gesture.LongPress()
     .runOnJS(true)
     .withTestId('canvas-long')
+    .onBegin(began)
     .onStart((e) => {
-      if (present !== null && commentsOn) return;
+      if ((present !== null && commentsOn) || onBar.current) return;
       const p = toCanvas(v, e.x, e.y);
       const hit = hitTest(sc, p);
       if (!hit && commentsOn && c.canComment) {
@@ -1484,6 +1500,7 @@ export function CanvasScreen({
                       mini.length,
                     )}
                     tools={mini}
+                    placeRef={barAt}
                   />
                 ) : null}
               </View>

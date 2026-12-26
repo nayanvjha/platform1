@@ -349,6 +349,31 @@ describe('panels', () => {
     expect(await ops()).toEqual([{ op: 'update', id: id(2), fields: { w: 120 } }]);
   });
 
+  // The page hears a press on the bar as well, once the wait for a second tap is over.
+  it('a press on the small bar never reaches the page beneath it', async () => {
+    await open([PAGE, inPage(2, { x: 120, y: 200 })]);
+    await tap(130, 210);
+    const bar = StyleSheet.flatten(screen.getByTestId('canvas-mini').props.style as object) as {
+      left: number;
+      top: number;
+    };
+    const at = { x: bar.left + 60, y: bar.top + 20 };
+    for (const g of ['canvas-tap', 'canvas-long'] as const)
+      act(() =>
+        fireGestureHandler(getByGestureTestId(g), [
+          { state: State.BEGAN, ...at },
+          { state: State.ACTIVE, ...at },
+          { state: State.END, ...at },
+        ]),
+      );
+    await settled();
+    fireEvent.press(screen.getByLabelText('Arrange'));
+    expect(screen.getByTestId('arrange-w')).toBeTruthy();
+    expect(screen.queryByText(W.arrangeSheet.none)).toBeNull();
+    // Anywhere else still chooses, and an empty spot still lets go.
+    await tap(-15, -15);
+    expect(await screen.findByText(W.arrangeSheet.none)).toBeTruthy();
+  });
   it('Layers: top first; a swipe deletes and Undo brings it back; the handle reorders', async () => {
     await open([PAGE, inPage(2), inPage(3)]);
     fireEvent.press(screen.getByLabelText('Layers'));
