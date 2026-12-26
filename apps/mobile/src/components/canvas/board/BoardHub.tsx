@@ -109,7 +109,7 @@ export function useBoardHub({
     entries.push({
       key: 'palette',
       label: PALETTE.entry,
-      says: PALETTE.title,
+      says: PALETTE.entrySays,
       icon: 'palette',
       onPress: () => open('palette'),
     });
@@ -117,7 +117,6 @@ export function useBoardHub({
     entries.push({
       key: 'assist',
       label: ASSIST.entry,
-      says: ASSIST.title,
       icon: 'ai',
       onPress: () => open('assist'),
     });
@@ -260,7 +259,8 @@ const EntryFace = memo(function EntryShown({
 
 const styles = StyleSheet.create({
   strip: { flexGrow: 0 },
-  row: { paddingHorizontal: space[12], gap: space[4] },
+  /** No gap: the entries' own padding parts them, and all three fit at font scale 1.3. */
+  row: { paddingHorizontal: space[12] },
   entry: {
     minHeight: TAP,
     minWidth: TAP,
