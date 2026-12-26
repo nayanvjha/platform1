@@ -105,6 +105,10 @@ export function useCanvasDoc(id: string, askToRestore = false, saveOnLeave = fal
     ref.current = now;
     page.current?.(was, now);
     startTransition(() => setDoc(now));
+    // The transition lets the page be drawn on its own, but it also lets touches in while it renders:
+    // one on Delete or a second finger would still see the items from before the undo. As soon as the
+    // page is drawn this finishes the editor in one go.
+    setTimeout(() => setDoc(ref.current), 0);
   }, []);
   /** The scene as it is now, for a finger that starts to move things before the editor caught up. */
   const settle = useCallback(() => {

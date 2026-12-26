@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ProfessionalSelf } from '@tatva/contracts';
-import * as ReactNative from 'react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AreaStep from '@/app/onboarding/pro/area';
@@ -25,6 +24,11 @@ const mockPush = jest.fn<void, unknown[]>();
 const mockReplace = jest.fn<void, unknown[]>();
 const mockBack = jest.fn<void, []>();
 let mockParams: Record<string, string> = {};
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 390, height: 844, scale: 3, fontScale: mockFontScale }),
+}));
 jest.mock('expo-router', () => ({
   router: {
     push: (...a: unknown[]) => {
@@ -521,16 +525,18 @@ describe('P-02 category and experience', () => {
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/area'));
   });
 
-  it('text at 200%: tiles drop to one column', async () => {
-    const dims = jest
-      .spyOn(ReactNative, 'useWindowDimensions')
-      .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 2 });
+  it.each([
+    [1, '48.5%'],
+    [1.3, '100%'],
+    [2, '100%'],
+  ])('text at %s: a trade tile is %s wide, so no word breaks', async (fontScale, width) => {
+    mockFontScale = fontScale;
     fresh();
     show(<CategoryStep />);
     await screen.findByRole('radio', { name: 'Carpenter' });
     const cell = screen.getAllByTestId('tile-cell')[0]!;
-    expect(StyleSheet.flatten(cell.props.style as object)).toMatchObject({ width: '100%' });
-    dims.mockRestore();
+    expect(StyleSheet.flatten(cell.props.style as object)).toMatchObject({ width });
+    mockFontScale = 1;
   });
 
   it('active role is homeowner: the role card, no Continue', async () => {

@@ -14,8 +14,9 @@ import { ResultActionRow } from './ResultActions';
 import { StripTile } from './StripTile';
 import { VersionList } from './VersionList';
 import { SHEET_PEEK, WorkspaceSheet } from './WorkspaceSheet';
-import { HoldPageStill } from './page-scroll';
+import { HoldPageStill, ShowPicture } from './page-scroll';
 import { WorkspaceShell } from './WorkspaceShell';
+import { t } from './workspace-copy';
 import { WsButton, WsMenu } from './ws-kit';
 
 const mockPicture = jest.fn((_: { label: string; spokenByParent?: boolean }) => null);
@@ -237,6 +238,33 @@ describe('with a screen reader (TalkBack walk, 22 Dec 2026)', () => {
     expect(screen.queryByRole('button', { name: 'Make it' })).toBeNull();
     expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
     again(false);
+    expect(screen.getByRole('button', { name: 'Make it' })).toBeTruthy();
+    scrollTo.mockRestore();
+  });
+
+  it('a preview that is ready brings a full panel down to half and shows the top of the picture', () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(noop);
+    const shell = (ready: boolean) =>
+      inSafeArea(
+        <WorkspaceShell
+          topBar={null}
+          canvas={ready ? <ShowPicture key={1} /> : null}
+          settings={({ openFull }) => <WsButton label="Make it" onPress={openFull} />}
+          strip={({ openFull }) => <WsButton label="Open" onPress={openFull} />}
+          generate={null}
+        />,
+      );
+    const view = wrap(shell(false));
+    fireEvent.press(screen.getByRole('button', { name: 'Open' }));
+    expect(screen.getByTestId('ws-sheet-handle').props.accessibilityValue.text).toBe(
+      t('ws.shell.sheet_full'),
+    );
+    view.rerender(<GestureHandlerRootView>{shell(true)}</GestureHandlerRootView>);
+    expect(screen.getByTestId('ws-sheet-handle').props.accessibilityValue.text).toBe(
+      t('ws.shell.sheet_half'),
+    );
+    expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+    // Still there to press: the preview's own buttons are in the panel.
     expect(screen.getByRole('button', { name: 'Make it' })).toBeTruthy();
     scrollTo.mockRestore();
   });
