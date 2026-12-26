@@ -18,6 +18,7 @@ import {
 } from '@/lib/community-follows';
 import { formatTime } from '@/lib/dates';
 import { discoveryApi, NO_FILTERS, usePublicRead } from '@/lib/discovery';
+import { onSafetyChange } from '@/lib/safety';
 import { publicUrl } from '@/lib/share';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { space } from '@/theme';
@@ -95,6 +96,8 @@ function Mine({ userId }: { userId: string }) {
     setReadAt(revision);
     retry();
   }, [revision, readAt, retry]);
+  // PT-10 FR-3: a reported home leaves this list.
+  useEffect(() => onSafetyChange(retry), [retry]);
 
   // The last visit is read once, before this visit replaces it, so the marks stay while it is open.
   const [seen, setSeen] = useState<{ at: string | null } | null>(null);

@@ -43,6 +43,7 @@ import { KindTag } from './KindTag';
 import { MoreInHeader } from './MoreInHeader';
 import { ProjectPhotos } from './ProjectPhotos';
 import { ShareSheet } from './ShareSheet';
+import { onSafetyChange } from '@/lib/safety';
 
 type Load =
   | { kind: 'loading' }
@@ -84,6 +85,16 @@ export function StudioDesignScreen({ id }: { id: string }) {
       setAttempt((n) => n + 1);
       setReconnects((n) => n + 1);
     },
+  );
+
+  // PT-10 FR-3: a design reported from one of the rails here leaves them.
+  useEffect(
+    () =>
+      onSafetyChange(() => {
+        setAttempt((n) => n + 1);
+        setReconnects((n) => n + 1);
+      }),
+    [],
   );
 
   useEffect(() => {

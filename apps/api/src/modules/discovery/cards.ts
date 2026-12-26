@@ -2,6 +2,7 @@ import type { CategoryRef, LocalityRef, ProfessionalCard } from '@tatva/contract
 import { cardMedianReplySql, projectPublicSql, readyImageSql } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
+import { notReportedSql } from '../safety/reported-sql';
 import { publicImage, type PublicFile } from './images';
 
 interface CardRow {
@@ -29,12 +30,14 @@ export const isoSql = (column: string) =>
  * already applied the public scope; the cover is the professional's own cover when it is a clean,
  * approved image, else the cover of their latest public project (its chosen cover, or its first
  * ready image), else none. A category that needs a registration (Architect) shows only after the
- * COA check (MVP-D-059). Only public fields are read (PROFILE-017).
+ * COA check (MVP-D-059). Only public fields are read (PROFILE-017). `viewer` is the reading member's
+ * id: work they reported is never the cover they see (PT-10 FR-3).
  */
 export async function loadCards(
   sql: Sql,
   storage: Storage,
   ids: readonly string[],
+  viewer: string | null,
 ): Promise<ProfessionalCard[]> {
   if (ids.length === 0) return [];
   const rows = await sql<CardRow[]>`
@@ -70,6 +73,8 @@ export async function loadCards(
        WHERE pp.professional_id = pr.id
          AND ${sql.unsafe(projectPublicSql('pp', 'pr', 'u'))}
          AND ${sql.unsafe(readyImageSql('pi', 'f'))}
+         AND ${notReportedSql(sql, viewer, 'portfolio_project', 'pp.id')}
+         AND ${notReportedSql(sql, viewer, 'portfolio_image', 'pi.id')}
        ORDER BY pp.published_at DESC NULLS LAST, (pi.id = pp.cover_image_id) DESC, pi.sort_order,
                 pi.id
        LIMIT 1) lp ON true

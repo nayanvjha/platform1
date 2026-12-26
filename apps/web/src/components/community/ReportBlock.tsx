@@ -34,6 +34,8 @@ interface Props {
   /** After a block the item is no longer readable, so the page behind must move on. */
   onBlocked?: () => void;
   onReported?: () => void;
+  /** PT-10 FR-3: the sheet closed after a report, so the item can leave without taking the thanks. */
+  onReportedClose?: () => void;
 }
 
 /**
@@ -43,6 +45,13 @@ interface Props {
 export function ReportBlock(props: Props) {
   const [open, setOpen] = useState(false);
   const title = reportTitle(props.target.type, props.name ?? REPORT.member);
+  const reported = useRef(false);
+  const close = () => {
+    setOpen(false);
+    if (!reported.current) return;
+    reported.current = false;
+    props.onReportedClose?.();
+  };
   return (
     <>
       <button
@@ -53,8 +62,16 @@ export function ReportBlock(props: Props) {
         {props.block ? REPORT.open : REPORT.openOnly}
         <span className="visually-hidden">: {title}</span>
       </button>
-      <Sheet open={open} title={title} onClose={() => setOpen(false)}>
-        {open ? <ReportForm {...props} /> : null}
+      <Sheet open={open} title={title} onClose={close}>
+        {open ? (
+          <ReportForm
+            {...props}
+            onReported={() => {
+              reported.current = true;
+              props.onReported?.();
+            }}
+          />
+        ) : null}
       </Sheet>
     </>
   );

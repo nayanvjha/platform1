@@ -22,6 +22,7 @@ import { SettingsService } from '../settings/settings.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { loadCards } from './cards';
 import { categoryId } from './discovery.service';
+import { notReportedSql } from '../safety/reported-sql';
 import { publicImage, type PublicFile } from './images';
 import { scoped } from './query';
 
@@ -168,6 +169,7 @@ export class ForLookService {
       sql,
       this.storage,
       rows.map((r) => r.id),
+      viewerId,
     );
     const byId = new Map(rows.map((r) => [r.id, r]));
     const cityRow = city ? { slug: city, name: titleCase(city) } : null;
@@ -190,7 +192,7 @@ export class ForLookService {
       results.push({
         card,
         reasons: reasons.slice(0, 3),
-        photos: await this.photos(sql, card.id, ids, card.display_name),
+        photos: await this.photos(sql, viewerId, card.id, ids, card.display_name),
       });
     }
 
@@ -343,7 +345,13 @@ export class ForLookService {
     return rows.map((r) => r.style_id);
   }
 
-  private async photos(sql: Sql, professionalId: string, styleIds: string[], name: string) {
+  private async photos(
+    sql: Sql,
+    viewerId: string | null,
+    professionalId: string,
+    styleIds: string[],
+    name: string,
+  ) {
     const files = await sql<PublicFile[]>`
       SELECT f.id, f.variants, f.variants_meta
         FROM professionals pr
@@ -353,6 +361,8 @@ export class ForLookService {
         JOIN files f ON f.id = pi.file_id
        WHERE pr.id = ${professionalId}
          AND ${sql.unsafe(imagePublicSql('pi', 'f', 'pp', 'pr', 'u'))}
+         AND ${notReportedSql(sql, viewerId, 'portfolio_project', 'pp.id')}
+         AND ${notReportedSql(sql, viewerId, 'portfolio_image', 'pi.id')}
        ORDER BY EXISTS (SELECT 1 FROM portfolio_project_styles s
                          WHERE s.project_id = pp.id AND s.style_id = ANY(${styleIds}::uuid[])) DESC,
                 pp.published_at DESC NULLS LAST, pi.sort_order, pi.id

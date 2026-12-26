@@ -133,6 +133,7 @@ export class PublicReviewsController {
   constructor(private readonly reviews: ReviewsService) {}
 
   @Get(':slug/reviews')
+  @WebSession()
   @Access({ realm: 'app', auth: 'optional' })
   @RateLimit(L14)
   page(

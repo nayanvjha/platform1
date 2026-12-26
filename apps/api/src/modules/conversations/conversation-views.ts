@@ -121,7 +121,11 @@ export function conversationColumns(me: string): SQL {
     (SELECT json_build_object('id', loc.id, 'slug', loc.slug, 'name', loc.name)
        FROM localities loc WHERE loc.id = c.locality_id) AS locality,
     (SELECT json_build_object('kind', lm.kind, 'body', lm.body, 'sender_user_id', lm.sender_user_id,
-                              'hidden', lm.moderation_hidden_at IS NOT NULL,
+                              -- PT-10 FR-3: a message the viewer reported is not previewed to them.
+                              'hidden', lm.moderation_hidden_at IS NOT NULL OR EXISTS (
+                                  SELECT 1 FROM reports lrp
+                                   WHERE lrp.reporter_user_id = ${me} AND lrp.target_type = 'message'
+                                     AND lrp.target_id = lm.id AND lrp.status IN ('open', 'in_review')),
                               'card_title', CASE WHEN lm.kind = 'board' AND EXISTS (
                                   SELECT 1 FROM board_shares lbs JOIN boards lb ON lb.id = lbs.board_id
                                    WHERE lbs.id = (lm.card->>'share_id')::uuid

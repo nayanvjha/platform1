@@ -34,6 +34,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { clientHasFeature } from '../../common/request-context';
 import { notBlockedSql } from '../discovery/blocked-sql';
 import { DB } from '../../infra/infra.module';
+import { andNotReported } from '../safety/reported-sql';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { authorLabel, computeStats, summaryOf, type StoredStats } from './aggregate';
@@ -346,6 +347,7 @@ export class ReviewsService {
     const rows = (await this.db.db.execute(sql`
       SELECT ${sql.raw(REVIEW_SELECT)} ${sql.raw(REVIEW_FROM)}
        WHERE r.professional_id = ${pro.id} AND r.status = 'published'
+         ${andNotReported(viewer?.kind === 'user' ? viewer.userId : null, 'review', sql`r.id`)}
          ${after ? sql`AND (r.created_at, r.id) < (${after.at}::timestamptz, ${after.id}::uuid)` : sql``}
        ORDER BY r.created_at DESC, r.id DESC
        LIMIT ${REVIEWS_PAGE_SIZE + 1}`)) as unknown as ReviewRow[];

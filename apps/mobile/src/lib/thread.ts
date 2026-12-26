@@ -6,6 +6,7 @@ import { ApiError, NetworkError } from './api';
 import { markConversationRead, refreshBadge } from './inbox';
 import { messagingApi } from './messaging';
 import { usePolling } from './use-polling';
+import { onReported } from './safety';
 
 /**
  * One conversation (M-02, P9.10, P12.2-3). The newest page loads first and earlier pages come by
@@ -136,6 +137,18 @@ export function useThread(id: string, { focused }: { focused: boolean }): Thread
       active = false;
     };
   }, [id, attempt]);
+
+  // PT-10 FR-3: a poll asks only for newer messages, so a report marks its message here.
+  useEffect(
+    () =>
+      onReported((r) => {
+        if (r.target_type !== 'message') return;
+        setMessages((m) =>
+          m.map((x) => (x.id === r.target_id ? { ...x, reported_by_me: true } : x)),
+        );
+      }),
+    [],
+  );
 
   const poll = useCallback(async () => {
     if (!since.current) return;

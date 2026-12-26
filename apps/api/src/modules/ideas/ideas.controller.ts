@@ -22,7 +22,7 @@ import {
   type TrendingIdeas,
 } from '@tatva/contracts';
 import type { ActorRequest } from '../../common/access/access.guard';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -101,6 +101,7 @@ export class IdeasController {
   }
 
   @Get()
+  @WebSession()
   @Access(OPTIONAL)
   @RateLimit(L_IDEAS)
   async list(
@@ -163,6 +164,7 @@ export class IdeasController {
 
   /** C-02 related rail: four tiers, at most 8 (21/08 B.2). */
   @Get(':id/related')
+  @WebSession()
   @Access(OPTIONAL)
   @RateLimit(L_IDEAS_RELATED)
   related(@Param('id', uuid) id: string, @Req() req: ActorRequest): Promise<RelatedIdeas> {

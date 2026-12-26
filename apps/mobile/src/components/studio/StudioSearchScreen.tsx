@@ -44,6 +44,7 @@ import { ChipRow } from './search/ChipRow';
 import { PersonRow } from './search/PersonRow';
 import { StudioFacetSheet, type FacetKind, type FacetPick } from './search/StudioFacetSheet';
 import { SuggestionList, type SuggestState } from './search/SuggestionList';
+import { onSafetyChange } from '@/lib/safety';
 
 type Phase = 'idle' | 'searching' | 'results' | 'empty' | 'error' | 'feed';
 type Ask = Omit<StudioFindAsk, 'chips'> & { chips: Chip[] };
@@ -329,6 +330,12 @@ export function StudioSearchScreen() {
     else if ('ask' in again) run(again.ask);
     else showFeed(again.feed);
   };
+  // PT-10 FR-3: a report or block on a design opened from here asks the same search again.
+  const again = useRef(retry);
+  useEffect(() => {
+    again.current = retry;
+  });
+  useEffect(() => onSafetyChange(() => last.current && again.current()), []);
 
   /** "Show results": the kept filters join the chips in use, and the sentence has done its work. */
   const show = ({ text, chips: kept }: Understanding) => {

@@ -1,6 +1,7 @@
 import type { FeedScope, RoomType } from '@tatva/contracts';
 import type { schema } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
+import { andNotReported, notReported } from '../safety/reported-sql';
 
 /**
  * Ideas reads (MB-4). Every query selects from the `ideas` view (0017), which holds the whole
@@ -156,7 +157,7 @@ export function scopeCondition(scope: FeedScopeWithInterests): SQL {
 
 /**
  * TC-6a "Not for me" (D-TC-93): the viewer has not hidden this photo, nor the Studio design made
- * from it. Discovery reads only (feeds, search, related rails); a detail stays readable. Applied
+ * from it, nor reported the photo or its project (PT-10 FR-3). Discovery reads only (feeds, search, related rails); a detail stays readable. Applied
  * beside eligibility and blocks, never instead of them, so a hide can only remove a row.
  */
 export function notHidden(viewer: string): SQL {
@@ -164,13 +165,16 @@ export function notHidden(viewer: string): SQL {
                           WHERE h.user_id = ${viewer} AND h.item_kind = 'idea' AND h.item_id = i.idea_id)
          AND NOT EXISTS (SELECT 1 FROM studio_hidden h JOIN studio_designs hd ON hd.id = h.item_id
                           WHERE h.user_id = ${viewer} AND h.item_kind = 'design'
-                            AND hd.portfolio_image_id = i.idea_id)`;
+                            AND hd.portfolio_image_id = i.idea_id)
+         AND ${notReported(viewer, 'portfolio_image', sql`i.idea_id`)}
+         AND ${notReported(viewer, 'portfolio_project', sql`i.project_id`)}`;
 }
 
 /** TC-6a (D-TC-93): the viewer has not hidden this design (any kind), by the design id column. */
 export function designNotHidden(viewer: string, designId: SQL): SQL {
   return sql`NOT EXISTS (SELECT 1 FROM studio_hidden h
-                          WHERE h.user_id = ${viewer} AND h.item_kind = 'design' AND h.item_id = ${designId})`;
+                          WHERE h.user_id = ${viewer} AND h.item_kind = 'design' AND h.item_id = ${designId})
+         AND ${notReported(viewer, 'library_design', designId)}`;
 }
 
 /** The filter and block conditions over the view alias `i`. */
@@ -518,6 +522,8 @@ export function recentlyViewedQuery(viewer: string, limit: number): SQL {
       JOIN ideas i ON i.idea_id = v.portfolio_image_id
       ${IDEA_JOINS}
      WHERE v.user_id = ${viewer} AND ${notBlocked(viewer)}
+       ${andNotReported(viewer, 'portfolio_image', sql`i.idea_id`)}
+       ${andNotReported(viewer, 'portfolio_project', sql`i.project_id`)}
      ORDER BY v.viewed_at DESC, v.portfolio_image_id DESC
      LIMIT ${limit}`;
 }

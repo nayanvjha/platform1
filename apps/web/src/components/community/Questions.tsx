@@ -209,6 +209,7 @@ export function MyQuestions({ consult }: { consult: boolean }) {
                   block={{ professional_id: q.professional.id }}
                   name={q.professional.display_name}
                   onBlocked={() => void reload()}
+                  onReportedClose={() => void reload()}
                 />
               </div>
             ) : null}
@@ -292,6 +293,7 @@ export function ProQuestions({ canPublish }: { canPublish: boolean }) {
                     q={q}
                     onAct={(kind) => setAct({ kind, q })}
                     onBlocked={() => done(REPORT.blocked(q.asker_first_name ?? REPORT.member))}
+                    onReported={() => void reload()}
                   />
                 ))}
               </ul>
@@ -326,10 +328,12 @@ function ProCard({
   q,
   onAct,
   onBlocked,
+  onReported,
 }: {
   q: ProPhotoQuestion;
   onAct: (kind: 'answer' | 'decline') => void;
   onBlocked: () => void;
+  onReported: () => void;
 }) {
   return (
     <QuestionCard photo={q.photo} who={HOMES.asked(q.asker_first_name)} status={q.status}>
@@ -382,6 +386,7 @@ function ProCard({
           block={{ question_id: q.id }}
           name={q.asker_first_name ?? REPORT.member}
           onBlocked={onBlocked}
+          onReportedClose={onReported}
         />
       )}
     </QuestionCard>

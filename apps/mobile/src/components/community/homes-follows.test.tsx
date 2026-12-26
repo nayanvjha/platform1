@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { reportTarget } from '@/lib/safety';
 import type React from 'react';
 import type * as ReactNative from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -233,6 +234,24 @@ describe('Following', () => {
     expect(screen.getAllByTestId('home-story')[0]!.props.accessibilityLabel).toMatch(
       /^New, Home 9/,
     );
+  });
+
+  it('reads the list again after a report, so a reported home leaves (PT-10 FR-3)', async () => {
+    mock.segment = 'following';
+    mock.signedIn = true;
+    mock.on = [FOLLOWS];
+    serve({ '/community/following': following({ data: [story(8)], professionals: [PRO] }) });
+    await show();
+    const reads = () => paths().filter((p) => p === '/community/following').length;
+    const before = reads();
+    await act(async () => {
+      await reportTarget(
+        { target_type: 'portfolio_project', target_id: id(51), reason: 'spam' },
+        's',
+      );
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(reads()).toBe(before + 1);
   });
 
   it('empty: suggests professionals to follow, and no boards row', async () => {

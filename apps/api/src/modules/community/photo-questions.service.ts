@@ -45,6 +45,7 @@ import { isoSql } from '../discovery/cards';
 import { publicImage, type PublicFile } from '../discovery/images';
 import { NotificationService } from '../notifications/notification.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { andNotReported, notReported } from '../safety/reported-sql';
 import { CommunityLimitsService } from './community-limits.service';
 import { notBlocked, PROFESSIONAL_JSON, viewerOf } from './follows.service';
 
@@ -242,8 +243,21 @@ export class PhotoQuestionsService {
       query,
       inputHash({ route: 'my-questions', user: actor.userId, status: query.status }),
     );
+    // PT-10 FR-3: the question is the asker's own and stays; an answer they reported reads as held.
+    const reported = new Set(
+      (
+        (await this.handle.db.execute(sql`
+          SELECT target_id FROM reports
+           WHERE reporter_user_id = ${actor.userId} AND target_type = 'photo_answer'
+             AND status IN ('open', 'in_review')`)) as unknown as { target_id: string }[]
+      ).map((r) => r.target_id),
+    );
     return {
-      data: await Promise.all(rows.map((r) => this.toMine(r, publicOn))),
+      data: await Promise.all(
+        rows.map((r) =>
+          this.toMine(reported.has(r.id) ? { ...r, answer_held: true } : r, publicOn),
+        ),
+      ),
       next_cursor: next,
     };
   }
@@ -255,7 +269,7 @@ export class PhotoQuestionsService {
     await this.assertOn();
     const publicOn = await this.publicOn();
     const { rows, next } = await this.page(
-      sql`pr.user_id = ${actor.userId}`,
+      sql`pr.user_id = ${actor.userId} AND ${notReported(actor.userId, 'photo_question', sql`q.id`)}`,
       query,
       inputHash({ route: 'pro-questions', user: actor.userId, status: query.status }),
     );
@@ -316,6 +330,7 @@ export class PhotoQuestionsService {
          AND q.answer_published_at IS NOT NULL
          AND q.question_hidden_at IS NULL AND q.answer_hidden_at IS NULL
          AND asker.status = 'active' AND ${notBlocked(viewer, 'q.asker_user_id')}
+         ${andNotReported(viewer, ['photo_question', 'photo_answer'], sql`q.id`)}
        ORDER BY q.answered_at DESC, q.id DESC
        LIMIT ${PUBLIC_PHOTO_ANSWERS_MAX}`)) as unknown as QuestionRow[];
     return {

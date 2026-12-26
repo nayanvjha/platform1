@@ -235,7 +235,7 @@ export const SETUP_REFUSALS: ReadonlySet<string> = new Set([
 export function refusalCode(err: unknown): string | null {
   return err instanceof AiProviderError &&
     (SETUP_REFUSALS.has(err.message) || /^provider_\d{3}$/.test(err.message))
-    ? err.message
+    ? err.message + (err.providerCode ? ` ${err.providerCode}` : '')
     : null;
 }
 
@@ -815,15 +815,17 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
             const d = detail();
             // ARD 06: a malformed answer records why (truncated, no_json or invalid_json).
             const malformed = malformedReason(err);
+            const refused = refusalCode(err);
             await event(step, at, err instanceof AiProviderError ? err.kind : mapError(err).code, {
               provider: p.name,
-              reason: refusalCode(err),
-              ...(d || err instanceof FitRefusal || malformed
+              reason: refused,
+              ...(d || err instanceof FitRefusal || malformed || refused
                 ? {
                     detail: {
                       ...d,
                       ...(err instanceof FitRefusal ? { reason: err.note } : {}),
                       ...(malformed ? { malformed } : {}),
+                      ...(refused ? { refused } : {}),
                     },
                   }
                 : {}),

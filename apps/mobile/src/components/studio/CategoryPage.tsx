@@ -16,6 +16,7 @@ import { PushedScreen } from '../PushedScreen';
 import { Text } from '../Text';
 import { STUDIO } from './copy';
 import { feedItem } from './DesignTile';
+import { onSafetyChange } from '@/lib/safety';
 
 type Load =
   | { kind: 'loading' }
@@ -92,6 +93,15 @@ export function CategoryPage({
       },
     );
   }, [ready, slug, room, attempt]);
+  // PT-10 FR-3: a report or block anywhere reads the page again; the tiles stay meanwhile.
+  useEffect(
+    () =>
+      onSafetyChange(() => {
+        loadingMore.current = false;
+        setAttempt((n) => n + 1);
+      }),
+    [],
+  );
 
   const restart = () => {
     loadingMore.current = false;

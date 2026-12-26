@@ -38,7 +38,7 @@ import {
   type StudioStatus,
 } from '@tatva/contracts';
 import type { ActorRequest } from '../../common/access/access.guard';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { clientIp } from '../../common/http/client-ip';
@@ -250,6 +250,7 @@ export class StudioController {
 
   /** PT-02 FR-6: the Ideas filter "Made with Tatva AI". */
   @Get('tatva-ai')
+  @WebSession()
   @Access(OPTIONAL)
   @RateLimit(L_STUDIO)
   async tatvaAiConcepts(

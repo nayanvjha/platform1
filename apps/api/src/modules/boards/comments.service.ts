@@ -15,6 +15,7 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import type { Runner } from '../conversations/conversation-views';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { notReported } from '../safety/reported-sql';
 import { BoardAccess } from './board-access';
 
 /** As moodboard comments (MB-07): new comments an hour for each person, counted where they are kept. */
@@ -80,6 +81,8 @@ export class BoardCommentsService {
          AND NOT EXISTS (SELECT 1 FROM blocks k
               WHERE (k.blocker_user_id = ${me} AND k.blocked_user_id = c.author_user_id)
                  OR (k.blocker_user_id = c.author_user_id AND k.blocked_user_id = ${me}))
+         -- PT-10 FR-3: what the reader reported leaves their list.
+         AND ${notReported(me, 'board_comment', sql`c.id`)}
        ORDER BY c.created_at DESC, c.id DESC
        LIMIT ${limit}`)) as unknown as Row[];
   }

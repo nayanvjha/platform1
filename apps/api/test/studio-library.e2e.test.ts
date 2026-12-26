@@ -510,6 +510,38 @@ describe('GET /studio/library-designs/:id (D-TC-48)', () => {
   });
 });
 
+describe('PT-10 FR-3: a design a member reported leaves their feed only', () => {
+  it('drops the library design and the idea design photo for the reporter', async () => {
+    const reporter = await k.homeowner('Nisha Kapoor', 'homeowner');
+    const path = `${FEED}?limit=40`;
+    const feedFor = async (token: string) =>
+      StudioFeedList.parse((await asUser(token, path).expect(200)).body).data;
+    const before = idsOf(await feedFor(reporter.token));
+    expect(before).toEqual(expect.arrayContaining([lib.editorial.design, ideas.living]));
+    const [photo] = await h.db.sql<{ id: string }[]>`
+      SELECT portfolio_image_id AS id FROM studio_designs WHERE id = ${ideas.living!}`;
+    for (const [target_type, target_id] of [
+      ['library_design', lib.editorial.design],
+      ['portfolio_image', photo!.id],
+    ]) {
+      await request(server())
+        .post('/api/v1/reports')
+        .set(bearer(reporter.token))
+        .set('Idempotency-Key', randomUUID())
+        .send({ target_type, target_id, reason: 'spam' })
+        .expect(201);
+    }
+    const after = idsOf(await feedFor(reporter.token));
+    expect(after).not.toContain(lib.editorial.design);
+    expect(after).not.toContain(ideas.living);
+    expect(idsOf(await feedItems(path))).toEqual(
+      expect.arrayContaining([lib.editorial.design, ideas.living]),
+    );
+    // The detail stays readable for the reporter.
+    await asUser(reporter.token, `${LIBRARY}/${lib.editorial.design}`).expect(200);
+  });
+});
+
 describe('the gates (D-TC-47): each broken alone hides a design from the feed, detail and related', () => {
   const visible = async (made: LibraryMade, control: LibraryMade) => {
     const inFeed = idsOf(await feedItems(`${FEED}?category=bathrooms`)).includes(made.design);

@@ -98,6 +98,7 @@ import { FilterSheet } from './FilterSheet';
 import { OrderLine } from './OrderLine';
 import { shortName } from './shortName';
 import { useTatvaAiConcepts } from './useTatvaAiConcepts';
+import { onSafetyChange } from '@/lib/safety';
 
 const ROOMS = Object.keys(ROOM_LABEL) as RoomType[];
 const ALL = 'all';
@@ -358,6 +359,8 @@ export function IdeasFeed({
     setStuck(false);
     setReloadKey((k) => k + 1);
   }, []);
+  // PT-10 FR-3: a report or block anywhere reads the list again.
+  useEffect(() => onSafetyChange(() => restart()), [restart]);
   // A saved page reads again by itself when the connection returns; the tiles stay meanwhile.
   useOnReconnect(offline, () => setReloadKey((k) => k + 1));
 

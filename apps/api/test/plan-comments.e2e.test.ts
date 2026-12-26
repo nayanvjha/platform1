@@ -329,9 +329,15 @@ describe('reporting a plan comment (DS-060 item 10)', () => {
     await h.db.sql`UPDATE settings SET value = value || '{"auto_hide_distinct_reporters":2}'::jsonb
                     WHERE key = 'limits.safety'`;
     await report(owner.token).expect(201);
+    // PT-10 FR-3: it leaves the reporter's own list at once; a reader who did not report keeps it.
+    expect((await list(owner.token)).items.find((x) => x.id === t.id)).toBeUndefined();
+    const kept = (await list(commenter.token)).items.find((x) => x.id === t.id)!;
+    expect(kept.comments[0]).toMatchObject({ body: 'Rude words', state: 'visible' });
     await report(commenter.token).expect(201);
-    const forOwner = (await list(owner.token)).items.find((x) => x.id === t.id)!;
-    expect(forOwner.comments[0]).toMatchObject({ body: null, state: 'hidden' });
+    const [held] = await h.db.sql<{ hidden: boolean }[]>`
+      SELECT hidden_at IS NOT NULL AS hidden FROM plan_comments WHERE id = ${t.comments[0]!.id}`;
+    expect(held!.hidden).toBe(true);
+    expect((await list(commenter.token)).items.find((x) => x.id === t.id)).toBeUndefined();
     const forAuthor = (await list(editor.token)).items.find((x) => x.id === t.id)!;
     expect(forAuthor.comments[0]).toMatchObject({ body: 'Rude words', state: 'visible' });
   });

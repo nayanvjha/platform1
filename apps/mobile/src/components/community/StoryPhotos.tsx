@@ -1,5 +1,5 @@
 import { PublicPhotoAnswers, type AskControl, type PublicProjectImage } from '@tatva/contracts';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Button } from '@/components/Button';
 import type { BlockReportRequest } from '@/components/safety/useBlockReport';
@@ -8,6 +8,7 @@ import { communityFollowsApi } from '@/lib/community-follows';
 import { usePublicRead } from '@/lib/discovery';
 import { color, radius, size, space } from '@/theme';
 import { HOMES } from './homes-copy';
+import { onSafetyChange } from '@/lib/safety';
 
 /** Above this text size two columns would break the words into slivers. */
 const ONE_COLUMN_FROM = 1.3;
@@ -118,6 +119,9 @@ function PublishedAnswers({
     PublicPhotoAnswers,
   );
   const [all, setAll] = useState(false);
+  // PT-10 FR-3: a reported answer leaves this list.
+  const retry = read.retry;
+  useEffect(() => onSafetyChange(retry), [retry]);
   const rows = read.data?.data ?? [];
   if (rows.length === 0) return null;
   return (

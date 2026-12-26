@@ -1,4 +1,4 @@
-import { ADAPTER_FEATURES, FAKE_FEATURES } from '@tatva/ai';
+import { ADAPTER_FEATURES, FAKE_FEATURES, redactForLog, statusError } from '@tatva/ai';
 import { AiProviderError, type ImageEditRequest, type ProviderFeatures } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { FitRefusal, fitImageRequest, nearestAspect } from '../src/ai/fit-request';
@@ -163,5 +163,21 @@ describe('why a call was refused, for the log', () => {
     expect(refusalCode(new AiProviderError('refused', 'no_route'))).toBe('no_route');
     expect(refusalCode(new AiProviderError('refused', 'key abc is not valid'))).toBeNull();
     expect(refusalCode(new Error('provider_403'))).toBeNull();
+  });
+
+  it("carries Google's own code into the log line, and never its message", () => {
+    const body = (status: string, details: object[] = []) =>
+      JSON.stringify({
+        error: { code: 403, status, message: 'Project 12345 is closed.', details },
+      });
+    const logged = (text: string) =>
+      redactForLog({ outcome: 'refused', reason: refusalCode(statusError(403, text)) });
+    expect(logged(body('PERMISSION_DENIED', [{ reason: 'BILLING_DISABLED' }]))).toEqual({
+      outcome: 'refused',
+      reason: 'provider_403 BILLING_DISABLED',
+    });
+    expect(logged(body('PERMISSION_DENIED')).reason).toBe('provider_403 PERMISSION_DENIED');
+    for (const text of [body('project 12345'), body('X', [{ reason: 'a@b.in' }]), 'not json'])
+      expect(logged(text).reason).toBe('provider_403');
   });
 });

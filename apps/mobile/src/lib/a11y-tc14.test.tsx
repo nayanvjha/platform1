@@ -16,6 +16,7 @@ import type {
 } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import { AccessibilityInfo, Animated, Image, Pressable, Text as RNText, View } from 'react-native';
+import { router } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BoardDetailScreen } from '@/components/boards/BoardDetailScreen';
 import { BoardEditor } from '@/components/boards/BoardEditor';
@@ -702,6 +703,8 @@ describe('TC-15 Report and Block on ST-02 (D-EV-01)', () => {
       source_screen_id: 'ST-02',
     });
     expect(screen.getByText('Thanks. Our team will review this design.')).toBeTruthy();
+    // PT-10 FR-3: the reported design is left.
+    expect(router.back).toHaveBeenCalled();
   });
 
   it('a library design offers Report only, with no person line, and sends library_design', async () => {

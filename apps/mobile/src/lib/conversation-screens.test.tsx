@@ -1038,6 +1038,20 @@ describe('M-02 block and report (P10, phase 5.6)', () => {
     });
   });
 
+  it('a reported message gives way to the line at once, and the person can still be blocked (PT-10)', async () => {
+    await open();
+    act(() => {
+      fireEvent(screen.getByText('Message 1'), 'longPress');
+    });
+    await press('Report message');
+    await press('Spam', 'radio');
+    await press('Send report');
+    expect(screen.queryByText('Message 1')).toBeNull();
+    expect(screen.getByText('You reported this message.')).toBeTruthy();
+    await press('More options');
+    expect(screen.getByText('Block or report')).toBeTruthy();
+  });
+
   it("a long press on one's own message offers Copy only", async () => {
     await open();
     act(() => {

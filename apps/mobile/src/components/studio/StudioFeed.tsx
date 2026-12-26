@@ -33,6 +33,7 @@ import { SearchField } from '../SearchField';
 import { Text } from '../Text';
 import { STUDIO } from './copy';
 import { feedItem } from './DesignTile';
+import { onSafetyChange } from '@/lib/safety';
 
 const ALL = '__all';
 const ROOM_CHIPS = RoomType.options.map((r) => ({ id: r, label: ROOM_LABEL[r] }));
@@ -99,6 +100,15 @@ export function StudioFeed() {
     setItems([]);
     setCursor(null);
   }, []);
+  // PT-10 FR-3: a report or block anywhere reads the list again.
+  useEffect(
+    () =>
+      onSafetyChange(() => {
+        restart();
+        setReloadKey((k) => k + 1);
+      }),
+    [restart],
+  );
   // A saved page reads again by itself when the connection returns; the tiles stay meanwhile.
   useOnReconnect(offline, () => setReloadKey((k) => k + 1));
   const retryFirst = () => {

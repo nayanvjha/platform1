@@ -6,6 +6,7 @@ import { libraryItem } from '@/components/studio/DesignTile';
 import { track } from '@/lib/analytics';
 import { NetworkError } from '@/lib/api';
 import { useOnReconnect } from '@/lib/connection';
+import { onSafetyChange } from '@/lib/safety';
 import { studioApi } from '@/lib/studio';
 
 type Concept = TatvaAiConceptList['data'][number];
@@ -57,6 +58,8 @@ export function useTatvaAiConcepts(on: boolean, room: RoomType | null) {
     };
   }, [on, room, key]);
   useOnReconnect(on && shown?.offline === true, retry);
+  // PT-10 FR-3: a reported concept leaves this list too.
+  useEffect(() => onSafetyChange(retry), [retry]);
 
   const more = useCallback(() => {
     const cursor = shown?.cursor;

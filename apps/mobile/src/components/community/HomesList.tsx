@@ -19,6 +19,7 @@ import { space } from '@/theme';
 import { cityWords, HomeStoryBones, HomeStoryCard, MoreButton } from './HomeStoryCard';
 import { HOMES } from './homes-copy';
 import { useMorePages } from './use-more-pages';
+import { onSafetyChange } from '@/lib/safety';
 
 type Group = keyof HomeFilters;
 interface Option {
@@ -47,6 +48,9 @@ export function HomesList() {
     [filters],
   );
   const pages = useMorePages(read.data, load, idOf);
+  // PT-10 FR-3: a report or block anywhere reads the homes again.
+  const retry = read.retry;
+  useEffect(() => onSafetyChange(retry), [retry]);
   return (
     <View style={styles.list}>
       <ListRow

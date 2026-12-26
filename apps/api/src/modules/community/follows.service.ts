@@ -26,6 +26,7 @@ import { DB, STORAGE } from '../../infra/infra.module';
 import { isoSql } from '../discovery/cards';
 import { publicImage, type PublicFile } from '../discovery/images';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { andNotReported, notReported } from '../safety/reported-sql';
 import { CommunityLimitsService } from './community-limits.service';
 import { roomsFound } from '../ideas/ideas.query';
 
@@ -129,6 +130,8 @@ export class FollowsService {
       sql.raw(projectPublicSql('pp', 'pr', 'u')),
       sql.raw(professionalPublicSql('pr', 'u')),
       notBlocked(viewer, 'pr.user_id'),
+      // PT-10 FR-3: a home the viewer reported leaves their lists.
+      ...(viewer ? [notReported(viewer, 'portfolio_project', sql`pp.id`)] : []),
       ...where,
     ];
     if (query.cursor) {
@@ -152,6 +155,7 @@ export class FollowsService {
                  (count(*) OVER ())::int AS n
             FROM portfolio_images pi JOIN files f ON f.id = pi.file_id
            WHERE pi.project_id = pp.id AND ${sql.raw(readyImageSql('pi', 'f'))}
+             ${andNotReported(viewer, 'portfolio_image', sql`pi.id`)}
            ORDER BY (pi.id IS NOT DISTINCT FROM pp.cover_image_id) DESC, pi.sort_order, pi.id
            LIMIT 1) cover ON true
        WHERE ${sql.join(conditions, sql` AND `)}

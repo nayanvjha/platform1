@@ -243,6 +243,18 @@ describe('GET /admin/verifications (route 6, ADM-03)', () => {
   });
 });
 
+describe('QA-04 AC-7: a submitted case reaches the staff list', () => {
+  it('is there on the next read, 5 of 5, well inside a minute', async () => {
+    for (const n of ['One', 'Two', 'Three', 'Four', 'Five']) {
+      const { caseId } = await submitted(`Queue Person ${n}`);
+      const from = Date.now();
+      const body = JSON.stringify((await get('ops', '').expect(200)).body);
+      expect(body).toContain(caseId);
+      expect(Date.now() - from).toBeLessThan(60_000);
+    }
+  });
+});
+
 describe('GET /admin/verifications/{id} (route 7, ADM-24)', () => {
   it('needs an access reason, audits the read first, masks numbers and phones', async () => {
     const p = await submitted('Case Reader', { business: true });

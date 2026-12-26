@@ -195,6 +195,18 @@ describe('PS-05 approval gate on every transition', () => {
     expect(rows).toHaveLength(1);
   });
 
+  it('switched off, the same error stops nothing; on again, it does (QA-09 AC-3)', async () => {
+    const gate = 'features.mvx_plan_approval_gate';
+    const [a, b] = [await newPlan(), await newPlan()];
+    try {
+      await setFlag(gate, { enabled: false });
+      await withError(a.id, 1, () => ask(a.id, 1).expect(201));
+    } finally {
+      await setFlag(gate, { enabled: true });
+    }
+    refused(await withError(b.id, 1, () => ask(b.id, 1)), 'review_request');
+  });
+
   it('review submit: a passing outcome is 409; concerns are never gated', async () => {
     const plan = await newPlan();
     const r = PlanReviewSummary.parse((await ask(plan.id, 1).expect(201)).body);

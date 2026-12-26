@@ -16,6 +16,7 @@ import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/c
 import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import { approvalSeenVersionSql } from '../ai/version-seen-number';
+import { notReported } from '../safety/reported-sql';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { projectAccess, projectRoleCan } from '../projects/project-access';
 import { HomeProjectsService } from './home-projects.service';
@@ -174,7 +175,7 @@ export class HomeProjectActivityService {
                  NULL::int, NULL::text, ${noPlan}, ${none}
             FROM home_project_steps s WHERE s.project_id = ${projectId} AND s.done_at IS NOT NULL`;
       case 'comment_added':
-        // As the comment list: a removed or hidden comment, and one across a block, says nothing.
+        // As the comment list: a comment removed, hidden, across a block or reported by me says nothing.
         return sql`
           SELECT 'comment_added:' || c.id, 'comment_added', c.created_at, c.author_user_id,
                  NULL::text, p.title, NULL::int, NULL::text, p.id, ${none}
@@ -185,7 +186,8 @@ export class HomeProjectActivityService {
              AND NOT EXISTS (
                SELECT 1 FROM blocks k
                 WHERE (k.blocker_user_id = ${me} AND k.blocked_user_id = c.author_user_id)
-                   OR (k.blocker_user_id = c.author_user_id AND k.blocked_user_id = ${me}))`;
+                   OR (k.blocker_user_id = c.author_user_id AND k.blocked_user_id = ${me}))
+             AND ${notReported(me, 'plan_comment', sql`c.id`)}`;
       case 'approval':
         // A superseded row is bookkeeping for the decision that replaced it.
         return sql`

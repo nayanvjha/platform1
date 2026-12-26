@@ -16,6 +16,7 @@ import StudioCategoryRoute from '@/app/studio/category/[slug]';
 import { ToastProvider } from '@/components/Overlays';
 import { CategoryPage } from '@/components/studio/CategoryPage';
 import { StudioSearchScreen } from '@/components/studio/StudioSearchScreen';
+import { reportTarget } from '@/lib/safety';
 import type * as ApiModule from '@/lib/api';
 import { resetAppFlags } from './boards';
 import { resetDiscoveryCache } from './discovery';
@@ -320,6 +321,28 @@ describe('ST-03 chips (D-TC-61)', () => {
     expect(screen.getByLabelText('Search designs, 2 chips')).toBeTruthy();
     // The row scrolls sideways.
     expect(screen.getByTestId('studio-chip-row').props.horizontal).toBe(true);
+  });
+
+  it('a report asks the same search again, and nothing before a search (PT-10 FR-3)', async () => {
+    firstSearch();
+    routes['POST /reports'] = () => ({});
+    const report = async () => {
+      await act(async () => {
+        await reportTarget(
+          { target_type: 'library_design', target_id: uuid(0x901), reason: 'spam' },
+          's',
+        );
+      });
+      await flush();
+    };
+    await show(<StudioSearchScreen />);
+    await report();
+    expect(finds).toEqual([]);
+    type('modern living room arch');
+    await submit();
+    await report();
+    expect(finds).toHaveLength(2);
+    expect(finds[1]).toEqual(finds[0]);
   });
 
   it('removing a chip searches again from the first page without it', async () => {

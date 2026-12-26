@@ -14,9 +14,11 @@ import {
 } from '@tatva/contracts';
 import type { WebBands } from '@/components/ideas/IdeasGrid';
 import { publicRead } from './public-api';
+import { visitorRead } from './signed-in';
 
 /**
- * EC-I-10 (EC-007): the web Ideas pages read the public API as a guest. Whether Ideas is on comes
+ * EC-I-10 (EC-007): the web Ideas pages read the public API; lists as the visitor (PT-10), one idea as
+ * a guest. Whether Ideas is on comes
  * from the one flags route, `GET /app/features` (EC-003), so web and app agree.
  */
 export async function ideasOn(): Promise<boolean> {
@@ -70,10 +72,10 @@ export function feedPath(bands: WebBands, cursor: string | undefined): string {
 }
 
 export const readFeed = (bands: WebBands, cursor?: string) =>
-  publicRead(feedPath(bands, cursor), IdeaList);
+  visitorRead(feedPath(bands, cursor), IdeaList);
 export const readIdea = (id: string) => publicRead(`/ideas/${encodeURIComponent(id)}`, IdeaDetail);
 export const readRelated = (id: string) =>
-  publicRead(`/ideas/${encodeURIComponent(id)}/related`, RelatedIdeas);
+  visitorRead(`/ideas/${encodeURIComponent(id)}/related`, RelatedIdeas);
 
 /** PT-02 FR-6 (D-SMC-16): whether the filter "Made with Tatva AI" is there; it goes with the Studio. */
 export async function conceptsOpen(): Promise<boolean> {
@@ -85,7 +87,7 @@ export const readConcept = (id: string) =>
   publicRead(`/studio/library-designs/${encodeURIComponent(id)}`, LibraryDesignDetail);
 /** Its own read: the Ideas feed is never asked for these pictures, nor mixed with them. */
 export const readConcepts = (cursor?: string) =>
-  publicRead(
+  visitorRead(
     `/studio/tatva-ai?limit=24${cursor && cursor.length <= 512 ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
     TatvaAiConceptList,
   );

@@ -6,6 +6,7 @@ import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
 import { peekIdea } from '@/lib/idea-peek';
 import { ideasApi } from '@/lib/ideas';
+import { onSafetyChange } from '@/lib/safety';
 import { color, radius, size, space } from '@/theme';
 
 /** EC-007 rail words. PROPOSED. */
@@ -25,6 +26,9 @@ export const RAILS_COPY = {
 export function InspirationRails({ signedIn, offline }: { signedIn: boolean; offline: boolean }) {
   const [recent, setRecent] = useState<Idea[]>([]);
   const [trending, setTrending] = useState<{ data: Idea[]; days: number }>({ data: [], days: 0 });
+  // PT-10 FR-3: a report or block anywhere reads both rails again.
+  const [again, setAgain] = useState(0);
+  useEffect(() => onSafetyChange(() => setAgain((n) => n + 1)), []);
   useEffect(() => {
     if (offline) return;
     let live = true;
@@ -40,7 +44,7 @@ export function InspirationRails({ signedIn, offline }: { signedIn: boolean; off
     return () => {
       live = false;
     };
-  }, [signedIn, offline]);
+  }, [signedIn, offline, again]);
   const clear = () => {
     const before = recent;
     setRecent([]);

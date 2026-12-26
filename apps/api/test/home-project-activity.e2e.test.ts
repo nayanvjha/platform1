@@ -179,6 +179,18 @@ describe('project activity (023, 026)', () => {
     expect(await kinds(owner.token, '?group=comments')).toEqual(['comment_added']);
   });
 
+  it('leaves out a comment the reader reported, for them only (PT-10 FR-3)', async () => {
+    await h.db.sql`INSERT INTO reports (reporter_user_id, target_type, target_id, reason)
+                   SELECT ${owner.userId}, 'plan_comment', c.id, 'spam'
+                     FROM plan_comments c WHERE c.author_user_id = ${commenter.userId}`;
+    try {
+      expect(await kinds(owner.token, '?group=comments')).toEqual([]);
+      expect(await kinds(commenter.token, '?group=comments')).toEqual(['comment_added']);
+    } finally {
+      await h.db.sql`DELETE FROM reports WHERE reporter_user_id = ${owner.userId}`;
+    }
+  });
+
   it('filters by group and by kind', async () => {
     expect(new Set(await kinds(owner.token, '?group=changes'))).toEqual(
       new Set(['project_created', 'plan_saved', 'step_done']),
