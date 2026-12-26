@@ -12,9 +12,8 @@ import { openFreshStore } from './store-test-utils';
 
 /**
  * QA-09 AC-3 for the Plan Studio switches the website reads: each one off takes its own part away
- * and leaves the rest, and on again shows the same thing from the same plan. The website reads
- * these from its own server variables (`WEB_FLAG_VARS`), so the props here are what the page
- * passes after reading them; a `features.*` settings row alone does not reach them.
+ * and leaves the rest, and on again shows the same thing from the same plan. The page
+ * reads each switch with `storedFlagOn` (tested beside it) and passes the props used here.
  */
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -131,6 +130,7 @@ describe('plan_saved_cameras', () => {
     const saved = [
       {
         name: 'From the door',
+        level_id: null,
         kind: 'orbit' as const,
         target: { x_mm: 0, y_mm: 0, z_mm: 0 },
         yaw_deg: 0,
