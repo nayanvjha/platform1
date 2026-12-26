@@ -1,7 +1,13 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { SAVE_SHARE_COPY, type RedesignSharing, type RedesignVersion } from '@tatva/contracts';
+import {
+  SAVE_SHARE_COPY,
+  SEND_TO_PEOPLE_COPY,
+  type RedesignSharing,
+  type RedesignVersion,
+} from '@tatva/contracts';
 import { RedesignShareSheet } from '@/components/ai/RedesignShareSheet';
-import { AI_REVIEW, SHARE } from '@/components/ai/redesign-copy';
+import { ReceivedDesignScreen } from '@/components/ai/ReceivedDesignScreen';
+import { AI_REVIEW, RECEIVED, SHARE } from '@/components/ai/redesign-copy';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import { show } from '@/lib/testing/fixtures';
@@ -18,7 +24,7 @@ jest.mock('@/lib/api', () => {
   };
 });
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
 jest.mock('@/lib/session/store', () => ({
   sessionStore: { get: () => Promise.resolve('token') },
@@ -79,7 +85,17 @@ const press = async (name: string | RegExp) => {
 const calls = (method: string, path: string) =>
   mockRequest.mock.calls.filter(([p, o]) => (o?.method ?? 'GET') === method && p === path);
 
+const HOME = '00000000-0000-4000-8000-0000000018b1';
+const RAVI = '00000000-0000-4000-8000-0000000018b2';
+const SENT = '00000000-0000-4000-8000-0000000018b3';
+type PersonShare = { id: string; sent_at: string } | null;
+const peopleWith = (share: PersonShare) => ({
+  project: { id: HOME, name: 'TEST FIXTURE flat' },
+  data: [{ user_id: RAVI, first_name: 'Ravi', role: 'viewer', share }],
+});
+
 function serve() {
+  let personShare: PersonShare = null;
   let state: RedesignSharing = {
     project_id: PROJECT,
     approval: null,
@@ -113,12 +129,22 @@ function serve() {
         expires_at: '2026-11-28T06:00:00.000Z',
       });
     }
+    if (key === `GET /rooms/versions/${V2}/people`) return Promise.resolve(peopleWith(personShare));
+    if (key === `POST /rooms/versions/${V2}/people`) {
+      const body = opts?.body as { note?: string };
+      if (body.note?.includes('98765'))
+        return Promise.reject(new ApiError('BLOCKED_TEXT', 422, 'x', {}));
+      personShare = { id: SENT, sent_at: '2026-12-27T06:00:00.000Z' };
+      return Promise.resolve(peopleWith(personShare));
+    }
     if (key.startsWith(`DELETE /rooms/versions/${V2}/shares/`)) {
+      if (path.endsWith(SENT)) personShare = null;
       state = { ...state, links: [] };
       return Promise.resolve(undefined);
     }
     if (key === `POST /rooms/versions/${V2}/shares/revoke-all`) {
-      const revoked = state.links.length;
+      const revoked = state.links.length + (personShare ? 1 : 0);
+      personShare = null;
       state = { ...state, links: [] };
       return Promise.resolve({ revoked });
     }
@@ -268,5 +294,110 @@ describe('AI-12 Save and share: short links and one stop for all', () => {
       expiry: '30_days',
     });
     expect(screen.queryByTestId('share-stop-all')).toBeNull();
+  });
+});
+
+describe('AI-12 FR-5: send to a person on the home project', () => {
+  beforeEach(serve);
+  const pick = async () => {
+    fireEvent.press(screen.getByRole('radio', { name: 'Ravi, can view' }));
+    await flush();
+  };
+
+  it('sends this version with a note, shows who has it, and stops it', async () => {
+    await render(true);
+    expect(screen.getByText(/Family and professionals on TEST FIXTURE flat/)).toBeTruthy();
+    expect(screen.queryByTestId('send-to-person')).toBeNull();
+    await pick();
+    fireEvent.changeText(screen.getByLabelText(SEND_TO_PEOPLE_COPY.note), 'Call 98765 43210');
+    await press('Send, Ravi');
+    expect(screen.getByText(SHARE.sendBlocked)).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText(SEND_TO_PEOPLE_COPY.note), 'Do you like it?');
+    await press('Send, Ravi');
+    expect(calls('POST', `/rooms/versions/${V2}/people`).at(-1)![1]!.body).toEqual({
+      user_id: RAVI,
+      note: 'Do you like it?',
+    });
+    expect(screen.getByText('Sent to Ravi.')).toBeTruthy();
+    expect(screen.getByText('Sent to Ravi')).toBeTruthy();
+    await press('Stop sharing, Ravi');
+    expect(calls('DELETE', `/rooms/versions/${V2}/shares/${SENT}`)).toHaveLength(1);
+    expect(screen.getByText(SHARE.stoppedSend)).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Ravi, can view' })).toBeTruthy();
+  });
+
+  it('the one button that stops all covers a person, and the list is read again', async () => {
+    await render(true);
+    expect(screen.queryByTestId('share-stop-all')).toBeNull();
+    await pick();
+    await press('Send, Ravi');
+    await press(SAVE_SHARE_COPY.stopAll);
+    expect(screen.getByRole('radio', { name: 'Ravi, can view' })).toBeTruthy();
+    expect(screen.queryByTestId('share-stop-all')).toBeNull();
+  });
+
+  it('is not there while the save and share step is off', async () => {
+    await render();
+    expect(screen.queryByTestId('send-to-people')).toBeNull();
+    expect(calls('GET', `/rooms/versions/${V2}/people`)).toHaveLength(0);
+  });
+});
+
+describe('AI-12 FR-5: opening a design somebody sent', () => {
+  const received = {
+    project_title: 'TEST FIXTURE bedroom',
+    version_number: 1,
+    kind: 'ai_redesign',
+    made_with_ai: true,
+    image_url: 'https://files.test/after.jpg',
+    before_url: 'https://files.test/before.jpg',
+    urls_expire_at: '2099-01-01T00:00:00.000Z',
+    created_at: '2026-12-19T10:00:00.000Z',
+    approved: false,
+    output_level: 1,
+    output_level_reason: null,
+    style: 'Japandi',
+    sent_at: '2026-12-20T10:00:00.000Z',
+  };
+  const open = async (conversationId?: string) => {
+    show(<ReceivedDesignScreen shareId={SENT} conversationId={conversationId} />);
+    await flush();
+  };
+
+  it('from a person: who, the label with its date, the style and the note', async () => {
+    mockRequest.mockResolvedValue({
+      ...received,
+      from_first_name: 'Meera',
+      note: 'Do you like it?',
+    });
+    await open();
+    expect(mockRequest.mock.calls[0]![0]).toBe(`/rooms/sent-to-me/${SENT}`);
+    expect(screen.getByText('From Meera, a Tatva AI concept')).toBeTruthy();
+    expect(screen.getByTestId('received-design-label').props.children).toBe(
+      'Tatva AI concept, not measured. Not to scale. 19 Dec 2026',
+    );
+    expect(screen.getByText('Style: Japandi')).toBeTruthy();
+    expect(screen.getByText('Do you like it?')).toBeTruthy();
+    expect(screen.getByTestId('before-after-frame')).toBeTruthy();
+  });
+
+  it('from a conversation it reads the conversation share', async () => {
+    mockRequest.mockResolvedValue({ ...received, homeowner_first_name: 'Meera' });
+    await open(CONV);
+    expect(mockRequest.mock.calls[0]![0]).toBe(`/rooms/received/${CONV}/${SENT}`);
+    expect(screen.getByText('From Meera, a Tatva AI concept')).toBeTruthy();
+  });
+
+  it('says it is no longer shared, and offers another try when the read fails', async () => {
+    mockRequest.mockRejectedValue(new ApiError('NOT_FOUND', 404, 'x', {}));
+    await open();
+    expect(screen.getByText('This design is no longer shared.')).toBeTruthy();
+    screen.unmount();
+    mockRequest.mockRejectedValueOnce(new ApiError('INTERNAL', 500, 'x', {}));
+    mockRequest.mockResolvedValue({ ...received, from_first_name: null, note: null });
+    await open();
+    expect(screen.getByText(RECEIVED.failed)).toBeTruthy();
+    await press('Try again');
+    expect(screen.getByText('From Someone, a Tatva AI concept')).toBeTruthy();
   });
 });

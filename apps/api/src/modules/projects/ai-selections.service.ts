@@ -3,6 +3,7 @@ import {
   AI_SELECTION_LIMIT,
   AI_SELECTION_TYPE_ROOMS,
   AI_SELECTION_UNDO_DAYS,
+  CLIENT_FEATURE,
   WHOLE_HOME,
   WORKSPACE_ROOM_TYPE_LABELS,
   WorkspaceRoomType,
@@ -25,7 +26,9 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { DB } from '../../infra/infra.module';
+import { conceptFacts } from '../ai/concept-facts';
 import { assertAiOutputReleasable } from '../ai/output-review';
 import { versionSeenNumberSql } from '../ai/version-seen-number';
 import type { Runner } from '../conversations/conversation-views';
@@ -50,6 +53,8 @@ interface Row {
   file_id: string | null;
   available: boolean;
   created_at: string | Date;
+  made_at: string | Date | null;
+  source_file_id: string | null;
 }
 
 export interface ChosenRoom {
@@ -173,7 +178,8 @@ export class AiSelectionsService {
                WHEN 'product' THEN cp.id IS NOT NULL AND cp.status = 'active'
                WHEN 'redesign_version' THEN f.id IS NOT NULL AND dp.deleted_at IS NULL
                ELSE f.id IS NOT NULL
-             END AS available
+             END AS available,
+             rv.created_at AS made_at, src.id AS source_file_id
         FROM project_ai_selections s
         JOIN project_assets a ON a.id = s.asset_id AND a.deleted_at IS NULL
         LEFT JOIN redesign_versions rv ON rv.id = a.redesign_version_id
@@ -182,9 +188,29 @@ export class AiSelectionsService {
         LEFT JOIN catalogue_products cp ON cp.id = a.catalogue_product_id
         LEFT JOIN files f ON f.id = coalesce(rv.file_id, o.file_id) AND f.deleted_at IS NULL
                          AND (f.purpose <> 'ai_output' OR f.moderation_status = 'approved')
+        LEFT JOIN files src ON src.id = rv.original_file_id AND src.deleted_at IS NULL
+                           AND src.moderation_status NOT IN ('flagged', 'removed')
        WHERE s.home_project_id = ${projectId} AND s.removed_at IS NULL
        ORDER BY s.room_name, (s.role = 'selected') DESC, s.created_at DESC, s.id
        LIMIT ${AI_SELECTION_LIMIT}`)) as unknown as Row[];
+    // AI-12 FR-3: how each picture was made, for a client that reads it and only while saving and
+    // sharing is on. A picture that is gone or taken down says nothing more.
+    const facts =
+      clientHasFeature(CLIENT_FEATURE.selectionFacts) &&
+      (await this.features.isOn('mvx_ai_save_share'))
+        ? await conceptFacts(
+            this.handle.sql,
+            rows.flatMap((r) =>
+              r.available && r.redesign_version_id ? [r.redesign_version_id] : [],
+            ),
+          )
+        : null;
+    const factsPart = (r: Row): Pick<AiSelection, 'facts'> => {
+      const f = r.redesign_version_id ? facts?.get(r.redesign_version_id) : undefined;
+      return f && r.made_at
+        ? { facts: { ...f, source_file_id: r.source_file_id, made_at: iso(r.made_at) } }
+        : {};
+    };
     return {
       project_id: projectId,
       project_name: head.name,
@@ -203,6 +229,7 @@ export class AiSelectionsService {
         available: r.available,
         file_id: r.available ? r.file_id : null,
         created_at: iso(r.created_at),
+        ...factsPart(r),
       })),
       rooms: selectionRooms(plan ?? (await this.planRooms(runner, projectId))),
       can_edit: projectRoleCan(head.role, 'edit') && !head.archived,

@@ -4,6 +4,7 @@ import {
   CLIENT_FEATURE,
   HEADER,
   RedesignExport,
+  RedesignPeople,
   RedesignShareCreated,
   RedesignSharesRevoked,
   RedesignSharing,
@@ -435,6 +436,27 @@ export const revokeAllShares = (versionId: string, o: Opts = {}) =>
     `/rooms/versions/${enc(versionId)}/shares/revoke-all`,
     RedesignSharesRevoked,
     { method: 'POST', signal: o.signal },
+    o.f,
+  );
+
+/** AI-12 FR-5: the people on the home project this version can be sent to, and sending it to one. */
+export const readPeople = (versionId: string, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}/people`,
+    RedesignPeople,
+    { signal: o.signal },
+    o.f,
+  );
+
+export const sendToPerson = (
+  versionId: string,
+  body: { user_id: string; note?: string },
+  o: Opts = {},
+) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}/people`,
+    RedesignPeople,
+    { method: 'POST', body, signal: o.signal },
     o.f,
   );
 

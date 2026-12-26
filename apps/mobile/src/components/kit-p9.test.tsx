@@ -193,6 +193,8 @@ describe('the renderer registry (P9.10-5)', () => {
       'plan',
       'project_event',
       'project_share',
+      // AI-12 FR-5: a sent room design draws its own card.
+      'redesign',
       'system',
       'text',
     ]);

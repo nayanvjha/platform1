@@ -111,6 +111,10 @@ export const CLIENT_FEATURE = {
    * Installed builds parse a reference strictly, and do not know the one-per-part rule.
    */
   aiReferences: 'ai_references',
+  /** AI-12: a chosen Tatva AI picture may carry `facts`. Installed builds parse one strictly. */
+  selectionFacts: 'selection_facts',
+  /** AI-12: a shared or received room design may carry `style`. Pages from before it parse strictly. */
+  conceptStyle: 'concept_style',
 } as const;
 
 export const API_PREFIX = '/api/v1';

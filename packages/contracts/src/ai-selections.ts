@@ -75,6 +75,25 @@ export const AiSelectionPatch = z
 export type AiSelectionPatch = z.infer<typeof AiSelectionPatch>;
 export type AiSelectionPatchInput = z.input<typeof AiSelectionPatch>;
 
+/**
+ * AI-12 FR-3: how the picture was made, read from what was stored when it was made. Structured words
+ * only: never the member's own typed description, and never a size, a cost or a scale.
+ */
+export const AiSelectionFacts = z
+  .object({
+    style: z.string().min(1).max(120).nullable(),
+    /** "Colour mood: Warm neutrals". Only the settings that were chosen. */
+    settings: z.array(z.string().min(1).max(120)).max(10),
+    /** What Tatva AI was asked to change, the same lines Design details lists. */
+    changed: z.array(z.string().min(1).max(200)).max(5),
+    /** The room photo it was made from while it can be shown (`?of=source` on the asset's picture). */
+    source_file_id: id.nullable(),
+    /** When the picture was made, for its label. */
+    made_at: isoInstant,
+  })
+  .strict();
+export type AiSelectionFacts = z.infer<typeof AiSelectionFacts>;
+
 export const AiSelection = z
   .object({
     id,
@@ -96,6 +115,8 @@ export const AiSelection = z
     available: z.boolean(),
     file_id: id.nullable(),
     created_at: isoInstant,
+    /** AI-12 FR-3: a room design only, and only for a client that lists `selection_facts`. */
+    facts: AiSelectionFacts.optional(),
   })
   .strict();
 export type AiSelection = z.infer<typeof AiSelection>;
@@ -169,6 +190,12 @@ export const AI_SELECTION_COPY = {
   concept: 'Concept',
   product: 'Product',
   choose: 'Choose for this room',
+  details: 'How it was made',
+  hideDetails: 'Hide how it was made',
+  style: 'Style',
+  settings: 'Settings',
+  changed: 'What changed',
+  before: 'Your photo before',
   remove: 'Remove',
   removed: 'No longer chosen. It is still saved in this project, where its members can see it.',
   undo: 'Undo',

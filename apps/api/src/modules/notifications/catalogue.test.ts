@@ -300,6 +300,7 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
     planApprovalComplete: [NTF.planApprovalComplete(`/plans/${id}`)],
     projectInvited: [NTF.projectInvited(who)],
     boardInvited: [NTF.boardInvited(who)],
+    designSent: [NTF.designSent(who, true, id), NTF.designSent(who, false, id)],
     projectInviteAccepted: [NTF.projectInviteAccepted(who, id)],
     projectMemberRemoved: [NTF.projectMemberRemoved()],
     canvasComment: (['thread', 'reply', 'mention'] as const).map((kind) =>

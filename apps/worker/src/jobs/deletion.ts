@@ -542,7 +542,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM plan_room_links WHERE owner_user_id = ${userId}`;
   // EC-018 (0065): links and conversation shares the person made, and any approval naming them, go
   // first (they also cascade with the projects deleted just below).
-  await tx`DELETE FROM redesign_shares WHERE created_by = ${userId}`;
+  // AI-12 FR-5 (0412): and what other people sent to them, with the note.
+  await tx`
+    DELETE FROM redesign_shares WHERE created_by = ${userId} OR recipient_user_id = ${userId}`;
   // P2.5 design parity (0140): what the person shared into an enquiry goes (items by cascade; the
   // board and plan conversation shares it points at go with their own rows).
   await tx`DELETE FROM enquiry_project_shares WHERE shared_by = ${userId}`;

@@ -13,6 +13,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { FIXTURE_STYLE, PRIVATE_WORDS, settingsFor } from './concept-fixture';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -48,26 +49,28 @@ const choose = async (body: object, status = 201, who: Who = owner) => {
   return AiSelectionWrite.parse(r.body);
 };
 
+/** A picture file of `who`, scanned clean. */
+async function pictureFile(who: Who, moderation = 'approved'): Promise<string> {
+  const id = randomUUID();
+  await h.db.sql`
+      INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, width, height, scan_status,
+                         moderation_status, exif_stripped, upload_completed_at, source_kind, variants)
+      VALUES (${id}, ${who.userId}, 'ai_output', ${`files/${id}/d.jpg`}, 'image/jpeg', 10, 100, 75, 'clean',
+              ${moderation}, true, now(), 'ai_output',
+              ${JSON.stringify({ display: `files/${id}/d.jpg`, thumb: `files/${id}/d.jpg` })}::jsonb)`;
+  return id;
+}
+
 /** A room design of `who` with one Tatva AI picture; the picture's moderation state is the caller's. */
 async function design(
   who: Who,
   opts: { room?: string; moderation?: string; homeProject?: string | null; ai?: boolean } = {},
 ): Promise<string> {
-  const file = async () => {
-    const id = randomUUID();
-    await h.db.sql`
-      INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, width, height, scan_status,
-                         moderation_status, exif_stripped, upload_completed_at, source_kind, variants)
-      VALUES (${id}, ${who.userId}, 'ai_output', ${`files/${id}/d.jpg`}, 'image/jpeg', 10, 100, 75, 'clean',
-              ${opts.moderation ?? 'approved'}, true, now(), 'ai_output',
-              ${JSON.stringify({ display: `files/${id}/d.jpg`, thumb: `files/${id}/d.jpg` })}::jsonb)`;
-    return id;
-  };
   const [d] = await h.db.sql<{ id: string }[]>`
     INSERT INTO design_projects (owner_user_id, title, room_type, kind, home_project_id)
     VALUES (${who.userId}, 'Modern warm', ${opts.room ?? 'living'}, 'workspace', ${opts.homeProject ?? null})
     RETURNING id`;
-  const f = await file();
+  const f = await pictureFile(who, opts.moderation);
   const [v] = await h.db.sql<{ id: string }[]>`
     INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
     VALUES (${d!.id}, ${who.userId}, 3, ${opts.ai === false ? 'original' : 'ai_redesign'}, ${f}, ${f},
@@ -204,6 +207,62 @@ describe('choosing', () => {
     const none = AiSelectionTarget.parse((await target(await design(viewer), viewer)).body);
     expect([none.project, none.projects]).toEqual([null, []]);
     await target(version, owner).expect(404);
+  });
+
+  it('AI-12 FR-3: says how the picture was made, to the household and to an app that reads it', async () => {
+    const version = await design(owner);
+    await settingsFor(h.db.sql, version, owner.userId);
+    // An edit made from it: its own change, with the style and settings it came from.
+    const [edited] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id,
+                                     made_with_ai, source_version_id)
+      SELECT project_id, user_id, 4, 'ai_redesign', ${await pictureFile(owner)}, original_file_id, true, id
+        FROM redesign_versions WHERE id = ${version} RETURNING id`;
+    await h.db.sql`
+      INSERT INTO workspace_edits (project_id, user_id, base_version_id, kind, scope, instruction,
+                                   status, result_version_id)
+      SELECT project_id, user_id, ${version}, 'colour', 'local', ${PRIVATE_WORDS}, 'done', ${edited!.id}
+        FROM redesign_versions WHERE id = ${version}`;
+    await choose({ redesign_version_id: version, role: 'concept' });
+    await choose({ redesign_version_id: edited!.id, role: 'concept', room_key: 't:dining' });
+    const read = (who: Who, feature = 'selection_facts') =>
+      api('get', base(), who).set('x-tatva-client-features', feature).expect(200);
+
+    // Nothing new for an installed app, nor while saving and sharing is off.
+    expect((await list()).selections.every((s) => s.facts === undefined)).toBe(true);
+    const off = AiSelectionList.parse((await read(owner)).body);
+    expect(off.selections.every((s) => s.facts === undefined)).toBe(true);
+    await setFlag('features.mvx_ai_save_share', true);
+    try {
+      const body: unknown = (await read(viewer)).body;
+      expect(JSON.stringify(body)).not.toContain(PRIVATE_WORDS);
+      const got = AiSelectionList.parse(body).selections;
+      const of = (id: string) => got.find((s) => s.redesign_version_id === id)!.facts!;
+      expect(of(version)).toMatchObject({
+        style: FIXTURE_STYLE.display_name,
+        settings: [
+          'What stays: Strict',
+          'Colour mood: Warm neutrals',
+          'Time of day: Evening',
+          'Walls: Paint',
+        ],
+      });
+      expect(of(version).source_file_id).toEqual(expect.any(String));
+      expect(of(version).changed).toContain('Walls in paint, your choice');
+      expect(of(edited!.id)).toMatchObject({
+        style: FIXTURE_STYLE.display_name,
+        settings: of(version).settings,
+        changed: ['New colour on one part'],
+      });
+      // The room photo it was made from, for the household and nobody else.
+      const asset = got.find((s) => s.redesign_version_id === version)!.asset_id;
+      const photo = `/home-projects/${projectId}/assets/${asset}/link?variant=thumb&of=source`;
+      await api('get', photo, viewer).expect(200);
+      await api('get', photo, pro).expect(404);
+      await api('get', photo, outsider).expect(404);
+    } finally {
+      await setFlag('features.mvx_ai_save_share', false);
+    }
   });
 
   it('asks before replacing, then keeps the old one as a concept', async () => {

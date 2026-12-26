@@ -3783,6 +3783,9 @@ export const redesignShares = pgTable('redesign_shares', {
   createdBy: uuid('created_by')
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
+  /** AI-12 FR-5 (0412): the person a `member` share was sent to, and the note sent with it. */
+  recipientUserId: uuid('recipient_user_id').references(() => users.id, { onDelete: 'cascade' }),
+  note: text('note'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   revokedAt: tstz('revoked_at'),
 });

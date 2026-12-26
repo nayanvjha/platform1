@@ -734,8 +734,9 @@ export class ProjectAssetsService {
     projectId: string,
     assetId: string,
     variant: ProjectImageQuery['variant'],
+    of?: ProjectImageQuery['of'],
   ): Promise<string> {
-    return this.sign(actor.userId, await this.pictureOf(actor, projectId, assetId), variant);
+    return this.sign(actor.userId, await this.pictureOf(actor, projectId, assetId, of), variant);
   }
 
   /**
@@ -747,8 +748,9 @@ export class ProjectAssetsService {
     projectId: string,
     assetId: string,
     variant: ProjectImageQuery['variant'],
+    of?: ProjectImageQuery['of'],
   ): Promise<{ url: string; path: string; expires_at: string }> {
-    const fileId = await this.pictureOf(actor, projectId, assetId);
+    const fileId = await this.pictureOf(actor, projectId, assetId, of);
     // `readerLink` signs for five minutes; counted from before the call, so never too long.
     const expires_at = new Date(Date.now() + 300_000).toISOString();
     try {
@@ -760,9 +762,27 @@ export class ProjectAssetsService {
   }
 
   /** The file behind a picture asset the caller may view, or PROJECT_NOT_FOUND. */
-  private async pictureOf(actor: UserActor, projectId: string, assetId: string): Promise<string> {
+  private async pictureOf(
+    actor: UserActor,
+    projectId: string,
+    assetId: string,
+    of: ProjectImageQuery['of'] = 'picture',
+  ): Promise<string> {
     await this.assertOn();
-    await projectAccess(this.db, actor.userId, projectId, 'view');
+    const head = await projectAccess(this.db, actor.userId, projectId, 'view');
+    if (of === 'source') {
+      if (head.role === 'professional') throw new ApiError('PROJECT_NOT_FOUND');
+      const [photo] = (await this.db.execute(sql`
+        SELECT rv.original_file_id AS id FROM project_assets a
+          JOIN redesign_versions rv ON rv.id = a.redesign_version_id AND rv.deleted_at IS NULL
+          JOIN design_projects dp ON dp.id = rv.project_id AND dp.deleted_at IS NULL
+         WHERE a.id = ${assetId} AND a.project_id = ${projectId} AND a.deleted_at IS NULL
+           AND a.kind = 'redesign_version' AND rv.made_with_ai`)) as unknown as {
+        id: string | null;
+      }[];
+      if (!photo?.id) throw new ApiError('PROJECT_NOT_FOUND');
+      return photo.id;
+    }
     const [row] = (await this.db.execute(sql`
       ${SELECT_ASSETS} WHERE a.id = ${assetId} AND a.project_id = ${projectId} AND a.deleted_at IS NULL`)) as unknown as AssetRow[];
     if (!row || !row.available || !row.shown_file_id || !PRIVATE_PICTURE_KINDS.has(row.kind))

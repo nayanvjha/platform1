@@ -9,13 +9,17 @@ import { UseInProject } from './UseInProject';
 // INT-02 on the web. Every name here is a TEST FIXTURE.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const calls: { path: string; method: string; body?: unknown }[] = [];
+const calls: { path: string; method: string; body?: unknown; headers?: unknown }[] = [];
 let answers: Record<string, unknown> = {};
 vi.mock('@/lib/member-api', async (original) => ({
   ...(await original<object>()),
-  memberFetch: (path: string, _s: unknown, init: { method?: string; body?: unknown } = {}) => {
+  memberFetch: (
+    path: string,
+    _s: unknown,
+    init: { method?: string; body?: unknown; headers?: unknown } = {},
+  ) => {
     const method = init.method ?? 'GET';
-    calls.push({ path, method, body: init.body });
+    calls.push({ path, method, body: init.body, headers: init.headers });
     const hit = answers[`${method} ${path.split('?')[0]!.split('/').at(-1)}`];
     const next: unknown = Array.isArray(hit) ? hit.shift() : hit;
     return Promise.resolve(next ?? { ok: false, status: 500, code: 'INTERNAL_ERROR', details: {} });
@@ -168,6 +172,42 @@ describe('From Tatva AI on the web project page', () => {
     expect(host.textContent).not.toMatch(/approv/i);
     expect(host.querySelector('img')!.alt).toBe(
       `Living room concept, ${AI_CONCEPT_LABEL}, version 3`,
+    );
+  });
+
+  it('AI-12 FR-3: shows how the picture was made, and asks for it by name', async () => {
+    answers = {
+      'GET ai-selections': ok(
+        listOf(
+          [
+            sel({
+              facts: {
+                style: 'Japandi',
+                settings: ['What stays: Strict'],
+                changed: ['Walls in paint, your choice'],
+                source_file_id: ID(41),
+                made_at: '2026-12-19T10:00:00.000Z',
+              },
+            }),
+            sel({ id: ID(21) }),
+          ],
+          false,
+        ),
+      ),
+    };
+    await show(<FromTatvaAi projectId={P.id} toDesigner />);
+    expect(calls[0]!.headers).toEqual({ 'x-tatva-client-features': 'selection_facts' });
+    expect(host.querySelectorAll('details')).toHaveLength(1);
+    const facts = host.querySelector(`[data-testid="selection-facts-${ID(20)}"]`)!;
+    for (const words of [
+      'Style: Japandi',
+      'What stays: Strict',
+      'Walls in paint, your choice',
+      `${AI_CONCEPT_LABEL}. Not to scale. 19 Dec 2026`,
+    ])
+      expect(facts.textContent).toContain(words);
+    expect(facts.querySelector('img')!.getAttribute('src')).toBe(
+      `/api/v1/home-projects/${P.id}/assets/${ID(30)}/image?variant=thumb&of=source`,
     );
   });
 

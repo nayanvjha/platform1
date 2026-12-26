@@ -262,6 +262,32 @@ describe('From Tatva AI on the project page', () => {
     expect(screen.getAllByText(AI_CONCEPT_LABEL)).toHaveLength(1);
   });
 
+  it('AI-12 FR-3: shows how the picture was made, with its style, settings, changes and label', async () => {
+    const facts = {
+      style: 'Japandi',
+      settings: ['What stays: Strict', 'Colour mood: Warm neutrals'],
+      changed: ['Walls in paint, your choice'],
+      source_file_id: id(41),
+      made_at: '2026-12-19T10:00:00.000Z',
+    };
+    // A viewer in the household reads it too.
+    answer({
+      'GET ai-selections': () => listOf([sel({ facts }), sel({ id: id(21) })], false),
+    });
+    wrap(<HubSelections projectId={P.id} />);
+    await flush();
+    // An older picture without facts offers nothing.
+    expect(screen.queryByTestId(`selection-facts-${id(21)}`)).toBeNull();
+    fireEvent.press(screen.getByTestId(`selection-facts-${id(20)}`));
+    await flush();
+    expect(screen.getByTestId('selection-facts-style')).toHaveTextContent('Style: Japandi');
+    for (const line of [...facts.settings, ...facts.changed, C.before])
+      expect(screen.getByText(line)).toBeTruthy();
+    expect(screen.getByTestId('selection-facts-label')).toHaveTextContent(
+      `${AI_CONCEPT_LABEL}. Not to scale. 19 Dec 2026`,
+    );
+  });
+
   it('removes with eight seconds to undo', async () => {
     answer({
       'GET ai-selections': () => listOf([sel()]),

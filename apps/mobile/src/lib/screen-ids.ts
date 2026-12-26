@@ -155,6 +155,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'messages/consultation/[slug]': null,
   // P2.5 shared project (086-087): no analytics screen id yet (the ScreenId list is a contract).
   'messages/plan/[planId]': null,
+  // AI-12 FR-5: a room design somebody sent; no analytics screen id yet.
+  'messages/design/[shareId]': null,
+  'rooms/sent-to-me/[shareId]': null,
   'messages/shared/[shareId]': null,
   'messages/on-hold': 'M-01',
   notifications: 'A-13',

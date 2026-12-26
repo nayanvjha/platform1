@@ -788,6 +788,19 @@ async function seedEverything(): Promise<void> {
   // they wrote or ticked go with their home project.
   await sql`INSERT INTO redesign_shares (project_id, version_id, kind, token_hash, expires_at, created_by)
             VALUES (${project!.id}, ${version!.id}, 'link', ${hex64()}, now() + interval '7 days', ${erased})`;
+  // AI-12 FR-5 (0412): another person's design sent to them, with a note, goes too.
+  await sql`
+    WITH f AS (
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${other}, 'ai_output', 'files/diff-sent.jpg', 'image/jpeg', 10) RETURNING id),
+    p AS (
+      INSERT INTO design_projects (owner_user_id, title, room_type)
+      VALUES (${other}, 'Study', 'bedroom') RETURNING id),
+    v AS (
+      INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
+      SELECT p.id, ${other}, 1, 'ai_redesign', f.id, f.id, true FROM p, f RETURNING id, project_id)
+    INSERT INTO redesign_shares (project_id, version_id, kind, recipient_user_id, note, created_by)
+    SELECT project_id, id, 'member', ${erased}, 'TEST note to Asha', ${other} FROM v`;
   await sql`UPDATE design_projects SET approved_redesign_version_id = ${version!.id}, approved_at = now(),
                                        approved_by_user_id = ${erased}
              WHERE id = ${project!.id}`;

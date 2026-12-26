@@ -22,12 +22,10 @@ export async function fetchPrivateLink(
   /** A picture the member sees through something they are on (a home project): its own route. */
   via?: string,
 ): Promise<{ url: string; expiresAt: number }> {
-  const link = await api.request(
-    `${via ?? `/files/${encodeURIComponent(fileId)}/link`}?variant=${variant}`,
-    {
-      schema: FileLink,
-    },
-  );
+  const route = via ?? `/files/${encodeURIComponent(fileId)}/link`;
+  const link = await api.request(`${route}${route.includes('?') ? '&' : '?'}variant=${variant}`, {
+    schema: FileLink,
+  });
   return {
     url: link.path ? `${API_BASE_URL}${link.path}` : link.url,
     expiresAt: Date.parse(link.expires_at),
