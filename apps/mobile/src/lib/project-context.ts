@@ -15,6 +15,8 @@ export const projectContextOn = (f: Features): boolean =>
   featureState(f, 'mvx_project_context') === 'on';
 
 export const CONTEXT_FRESH_MS = 60_000;
+/** How long a copy may fill the first frame while a newer one is read: longer than a profile takes to read. */
+export const CONTEXT_FIRST_FRAME_MS = 10 * 60_000;
 
 export const projectContextApi = {
   read: (projectId: string) =>
@@ -59,14 +61,14 @@ export function forgetProjectContext(projectId: string): void {
   reading.delete(memoryKey(projectId));
 }
 
-const freshCopy = (id: string) => {
+const freshCopy = (id: string, within = CONTEXT_FRESH_MS) => {
   const hit = memory.get(memoryKey(id));
-  return hit && Date.now() - hit.at < CONTEXT_FRESH_MS ? hit.context : null;
+  return hit && Date.now() - hit.at < within ? hit.context : null;
 };
 
 /**
  * The member's own project an enquiry is linked to: the one asked for, else the most recently active
- * one they can edit. Kept in memory for a minute, so a form opened from a profile starts filled in;
+ * one they can edit. Kept in memory for a few minutes, so a form opened from a profile starts filled in;
  * the form still reads it again.
  */
 const mine = new Map<string, { at: number; list: SpineProject[] }>();
@@ -87,10 +89,12 @@ export async function readOwnProject(projectId?: string): Promise<SpineProject |
   return ownProject(data, projectId);
 }
 
-/** The copy read in the last minute: a project, or null when there is none to show yet. */
+/** The copy read in the last few minutes: a project, or null when there is none to show yet. */
 export function keptOwnProject(projectId?: string): SpineProject | null {
   const hit = mine.get(mineKey());
-  return hit && Date.now() - hit.at < CONTEXT_FRESH_MS ? ownProject(hit.list, projectId) : null;
+  return hit && Date.now() - hit.at < CONTEXT_FIRST_FRAME_MS
+    ? ownProject(hit.list, projectId)
+    : null;
 }
 
 export const forgetOwnProjects = () => mine.clear();
@@ -152,7 +156,7 @@ export function useProjectContext(id: string | null): ProjectContextLoad {
   );
   if (!id) return { status: 'none' };
   if (got?.id === id) return got.load;
-  // Read a moment ago by another screen: shown from the first frame.
-  const kept = freshCopy(id);
+  // Read a few minutes ago by another screen: shown from the first frame, and read again if older.
+  const kept = freshCopy(id, CONTEXT_FIRST_FRAME_MS);
   return kept ? { status: 'ready', context: kept, savedAt: null } : { status: 'loading' };
 }
