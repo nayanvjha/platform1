@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { API_BASE_URL } from '../config';
 import { offlineNow } from '../connection';
-import { markSynced } from '../last-sync';
+import { heardAnswer } from '../last-sync';
 import { sessionStore } from '../session/store';
 import { createApiClient, type ApiError } from './client';
 import { keptReads } from './kept-reads';
@@ -29,7 +29,7 @@ export const api = createApiClient({
   kept: keptReads,
   isOffline: offlineNow,
   onError: (err) => errorListeners.forEach((l) => l(err)),
-  onSuccess: () => markSynced(),
+  onSuccess: () => void heardAnswer(offlineNow),
 });
 
 export { ApiError, NetworkError } from './client';

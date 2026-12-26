@@ -1,5 +1,6 @@
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePressBusy } from '@/lib/use-press-busy';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { IconButton } from '../IconButton';
@@ -50,6 +51,7 @@ export function IdeaActionBar({
   waiting?: 'idea' | 'maker';
 }) {
   const insets = useSafeAreaInsets();
+  const [pressBusy, pressSave] = usePressBusy(onSave, !saved);
   const { width, fontScale } = useWindowDimensions();
   const narrow = width < NARROW && first.length > LONG_FIRST;
   const stacked = fontScale >= LARGE_TEXT;
@@ -74,7 +76,8 @@ export function IdeaActionBar({
               icon={saved ? 'saved' : 'save'}
               fullWidth={own || stacked}
               disabled={offline || waiting === 'idea'}
-              onPress={onSave}
+              loading={pressBusy}
+              onPress={pressSave}
             />
           </View>
         ) : null}
