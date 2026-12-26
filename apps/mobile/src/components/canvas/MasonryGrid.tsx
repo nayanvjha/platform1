@@ -7,7 +7,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { color, radius, size, space } from '@/theme';
+import { color, motion, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { Text } from '../Text';
 import { COPY } from './copy';
@@ -138,7 +138,8 @@ export function MasonryGrid({
   }, [items, columns, colWidth, captionReserve]);
 
   const firstLoad = items.length === 0 && status === 'loading';
-  const skeleton = useDelayedFlag(300, firstLoad);
+  // The shared delay (UX-03): at 300 ms a normal load came in first and left the space blank.
+  const skeleton = useDelayedFlag(motion.skeletonDelay, firstLoad);
   const slow = useDelayedFlag(1000, status === 'loading' && items.length > 0);
 
   // With no items the grid draws its state (skeleton, empty, error) in place of the tiles. A

@@ -658,6 +658,7 @@ export function BoardEditorScreen({ boardId }: { boardId: string }) {
         <ErrorState
           title={EDITOR.openFailedTitle}
           message={EDITOR.openFailedBody}
+          autoRetry={false}
           onRetry={() => void e.reopen()}
           action={<Button label={EDITOR.backToBoard} variant="tertiary" onPress={close} />}
         />

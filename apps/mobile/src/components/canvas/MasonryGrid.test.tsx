@@ -69,12 +69,16 @@ describe('MasonryGrid columns (never four)', () => {
 describe('MasonryGrid states', () => {
   afterEach(() => jest.useRealTimers());
 
-  it('first load: nothing at first, then skeleton blocks after 300 ms, no shimmer', () => {
+  it('first load: nothing at first, then skeleton blocks after 150 ms, no shimmer', () => {
     jest.useFakeTimers();
     wrap(<MasonryGrid items={[]} status="loading" listLabel="Ideas" width={390} />);
     expect(screen.queryByTestId('masonry-skeleton')).toBeNull();
     act(() => {
-      jest.advanceTimersByTime(300);
+      jest.advanceTimersByTime(149);
+    });
+    expect(screen.queryByTestId('masonry-skeleton')).toBeNull();
+    act(() => {
+      jest.advanceTimersByTime(1);
     });
     expect(screen.getByTestId('masonry-skeleton')).toBeTruthy();
     expect(screen.getByLabelText('Loading ideas')).toBeTruthy();

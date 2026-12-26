@@ -167,6 +167,7 @@ export function ProjectShareSheet({
       <ErrorState
         title={PROJECT_SHARE.loadFailed}
         message={PROJECT_SHARE.loadFailedBody}
+        autoRetry={false}
         onRetry={() => {
           setProjects({ status: 'loading' });
           setStep('project');

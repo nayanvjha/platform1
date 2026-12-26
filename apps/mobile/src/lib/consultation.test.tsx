@@ -20,6 +20,7 @@ import {
   readDraft,
   windowLabel,
 } from '@/lib/consultation';
+import { setCacheScope } from './offline-cache';
 import { forgetOwnProjects, forgetProjectContext } from '@/lib/project-context';
 import { isReturnPath, signInFlow } from '@/lib/sign-in-flow';
 
@@ -260,6 +261,38 @@ describe('kept answers', () => {
     });
     expect(fresh).not.toBe(consultationDrafts);
     expect(await fresh!.read(slug)).toEqual({ ...FILLED, message: `Kitchen ${n}` });
+  });
+
+  it('is found when the form is the first page after a cold start', async () => {
+    setCacheScope('u-1');
+    consultationDrafts.write('asha-rao', FILLED);
+    // The app has just been started: it does not know yet who is signed in.
+    setCacheScope(null);
+    mockAuth = { state: { kind: 'loading' } };
+    const page = (
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ToastProvider>
+          <ConsultationScreen slug="asha-rao" />
+        </ToastProvider>
+      </SafeAreaProvider>
+    );
+    render(page);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByDisplayValue(FILLED.message)).toBeNull();
+    setCacheScope('u-1');
+    mockAuth = { state: { kind: 'signed_in', me: mockHomeowner } };
+    screen.rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ToastProvider>
+          <ConsultationScreen slug="asha-rao" />
+        </ToastProvider>
+      </SafeAreaProvider>,
+    );
+    expect(await screen.findByDisplayValue(FILLED.message)).toBeTruthy();
+    consultationDrafts.clear('asha-rao');
+    setCacheScope(null);
   });
 
   it('keeps the answers when the send fails', async () => {
@@ -552,6 +585,8 @@ describe('the project behind the request', () => {
       expect(screen.getByTestId('consultation-send').props.accessibilityState).toMatchObject({
         disabled: true,
       });
+      // The reply line's place is held already, so nothing below it moves when it arrives.
+      expect(screen.getByTestId('consultation-reply-wait')).toBeTruthy();
       now.mockRestore();
     });
 
