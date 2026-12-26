@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { AdminAiFeedback } from '@tatva/contracts';
+import { AdminAiFeedback, AiFeedback } from '@tatva/contracts';
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AiMetricsService } from '../src/modules/ai/metrics.service';
 import { createHarness, type Harness } from './harness';
-import { memberFactory } from './member';
+import { bearer, memberFactory, statusWithBody } from './member';
 
 /**
  * AI-11 (FR-7, `AI-Q11`): the staff 7-day thumbs-up rate reads the feedback members already give
@@ -13,8 +14,10 @@ import { memberFactory } from './member';
 let h: Harness;
 let metrics: AiMetricsService;
 let userId: string;
+let token: string;
+let member: ReturnType<typeof memberFactory>;
 
-async function runWith(feedback: (string | null)[], createdAt = new Date()) {
+async function runWith(feedback: (string | null)[], createdAt = new Date()): Promise<string> {
   const id = randomUUID();
   await h.db.sql`
     INSERT INTO ai_runs (id, user_id, capability, status, provider, model_id, region, prompt_version, input_hash,
@@ -26,12 +29,14 @@ async function runWith(feedback: (string | null)[], createdAt = new Date()) {
     await h.db.sql`
       INSERT INTO ai_run_outputs (run_id, variant_index, feedback, created_at)
       VALUES (${id}, ${i}, ${f}::ai_feedback, ${createdAt.toISOString()})`;
+  return id;
 }
 
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 11 });
   metrics = h.app.get(AiMetricsService);
-  userId = (await memberFactory(h, '97820')('Mira Sethi', 'homeowner')).userId;
+  member = memberFactory(h, '97820');
+  ({ userId, token } = await member('Mira Sethi', 'homeowner'));
 });
 
 afterAll(async () => {
@@ -57,4 +62,60 @@ describe('AI-11 GET /admin/ai/feedback figures', () => {
     expect(after.target_rate).toBe(0.6);
     expect(after.days).toBe(7);
   });
+});
+
+describe('AI-11 AC-9: what a member sends is kept', () => {
+  it('ten of ten submissions are stored, one row each; sending again changes that row', async () => {
+    const had = (
+      await h.db.sql<
+        { value: string }[]
+      >`SELECT value::text FROM settings WHERE key = 'features.ai'`
+    )[0]?.value;
+    await h.db.sql`
+      INSERT INTO settings (key, value, description) VALUES ('features.ai', '{"enabled":true}'::jsonb, 'test')
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+    h.settings.invalidate();
+    try {
+      const send = (as: string, run: string, output: string, body: object) =>
+        request(h.app.getHttpServer())
+          .patch(`/api/v1/ai/runs/${run}/outputs/${output}`)
+          .set(bearer(as))
+          .send(body);
+      const stored = (run: string) =>
+        h.db.sql<{ id: string; feedback: string | null; feedback_text: string | null }[]>`
+          SELECT id, feedback::text, feedback_text FROM ai_run_outputs WHERE run_id = ${run}`;
+      const sent: { run: string; output: string; feedback: string; note: string | null }[] = [];
+      for (let i = 0; i < 10; i++) {
+        const run = await runWith([null]);
+        const output = (await stored(run))[0]!.id;
+        const feedback = AiFeedback.options[i % AiFeedback.options.length]!;
+        const note = i % 2 ? `Note ${i}` : null;
+        await send(token, run, output, { feedback, feedback_text: note }).expect(
+          statusWithBody(200),
+        );
+        sent.push({ run, output, feedback, note });
+      }
+      for (const s of sent)
+        expect(await stored(s.run)).toEqual([
+          { id: s.output, feedback: s.feedback, feedback_text: s.note },
+        ]);
+
+      const first = sent[0]!;
+      await send(token, first.run, first.output, { feedback: 'low_quality' }).expect(
+        statusWithBody(200),
+      );
+      const stranger = await member('Kabir Rao', 'homeowner');
+      await send(stranger.token, first.run, first.output, { feedback: 'liked' }).expect(
+        statusWithBody(404),
+      );
+      expect(await stored(first.run)).toEqual([
+        { id: first.output, feedback: 'low_quality', feedback_text: null },
+      ]);
+    } finally {
+      if (had === undefined) await h.db.sql`DELETE FROM settings WHERE key = 'features.ai'`;
+      else
+        await h.db.sql`UPDATE settings SET value = ${had}::text::jsonb WHERE key = 'features.ai'`;
+      h.settings.invalidate();
+    }
+  }, 60_000);
 });
