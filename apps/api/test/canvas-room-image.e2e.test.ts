@@ -131,6 +131,9 @@ beforeAll(async () => {
     'canvas_web',
     'board_brief',
     'ai',
+    // `mvx_moodboard_imports` counts as on only with these two.
+    'canvas_phone',
+    'canvas_interior_tools',
     'mvx_moodboard_imports',
   ])
     await setting(`features.${f}`, { enabled: true });
