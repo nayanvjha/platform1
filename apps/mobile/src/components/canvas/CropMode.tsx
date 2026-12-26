@@ -415,7 +415,13 @@ const styles = StyleSheet.create({
   },
   strip: { flexGrow: 0 },
   chips: { paddingHorizontal: space[16], paddingTop: space[8], gap: space[8] },
-  nudges: { flexDirection: 'row', justifyContent: 'center', paddingTop: space[4] },
+  nudges: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    // Each is drawn 44 and pressed at 48, so neighbours need the room.
+    gap: space[4],
+    paddingTop: space[4],
+  },
   keeps: { textAlign: 'center' },
   actions: { flexDirection: 'row', gap: space[8], padding: space[16] },
   action: { flex: 1 },
