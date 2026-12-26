@@ -44,7 +44,7 @@ function itemLabel(item: BoardItem): string {
  * PT-08 SCR-17: publish a board. Nothing is ticked by default; only the member's own notes, colours
  * and labels can be ticked in version 1 (the server checks again and refuses item by item). The
  * statement is the PROPOSED wording counsel confirms (CQ-05); the switches stay off in production
- * until then. A published board shows Share (WhatsApp, Copy link) and Withdraw. Offline, Publish
+ * until then. A published board shows Share (WhatsApp, Copy link), Change what is shown (FR-8) and Withdraw. Offline, Publish
  * is drawn but off with the reason. TODO(UX-03): the shared states kit replaces these states.
  */
 export function PublishBoardScreen({ id }: { id: string }) {
@@ -63,6 +63,16 @@ export function PublishBoardScreen({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<PublishProblem | null>(null);
   const [refusals, setRefusals] = useState<Map<string, IneligibleReason>>(new Map());
+  // FR-8: choosing again what a published page shows. Nothing is ticked, as when it was published.
+  const [editing, setEditing] = useState(false);
+
+  /** Nothing ticked and the statement unread: each publish and each edit is its own act. */
+  const clear = () => {
+    setTicked(new Set());
+    setAccepted(false);
+    setRefusals(new Map());
+    setAttempt((n) => n + 1);
+  };
 
   const load = useCallback(() => {
     Promise.all([loadBoard(id), publicationsApi.list()]).then(
@@ -116,31 +126,33 @@ export function PublishBoardScreen({ id }: { id: string }) {
     setBusy(true);
     setProblem(null);
     // One key per attempt: a slow connection that retries never makes two pages (FR-9).
-    const key = keys.current.keyFor(`publish:${id}:${attempt}`);
-    publicationsApi
-      .publish(
-        {
-          kind: 'board',
-          board_id: id,
-          item_ids: publishable.filter((i) => ticked.has(i.id)).map((i) => i.id),
-          statement_version: PUBLICATION_STATEMENT_VERSION,
-          statement_accepted: true,
-          display_name: name.trim(),
-        },
-        key,
-      )
+    const key = keys.current.keyFor(`${editing ? 'edit' : 'publish'}:${id}:${attempt}`);
+    const shown = {
+      item_ids: publishable.filter((i) => ticked.has(i.id)).map((i) => i.id),
+      statement_version: PUBLICATION_STATEMENT_VERSION,
+      statement_accepted: true as const,
+      display_name: name.trim(),
+    };
+    (editing && live
+      ? publicationsApi.edit(live.id, shown, key)
+      : publicationsApi.publish({ kind: 'board', board_id: id, ...shown }, key)
+    )
       .then(
         (pub) => {
           setLive(pub);
-          setAttempt((n) => n + 1);
-          toast(C.published);
+          setEditing(false);
+          clear();
+          toast(editing ? C.updated : C.published);
         },
         (err: unknown) => {
           const p = publishProblemOf(err);
           if (p.kind === 'ineligible') {
             setRefusals(new Map(p.items.map((r) => [r.item_id, r.reason])));
           }
-          if (p.kind === 'already') load();
+          if (p.kind === 'already' || p.kind === 'not_live' || p.kind === 'under_review') {
+            setEditing(false);
+            load();
+          }
           // A refusal is final for this choice; a new choice gets a new key.
           if (p.kind !== 'failed' && p.kind !== 'offline') setAttempt((n) => n + 1);
           setProblem(p);
@@ -174,18 +186,25 @@ export function PublishBoardScreen({ id }: { id: string }) {
     );
   }
 
-  const banner = problem ? <PublishProblemBanner problem={problem} copy={C} /> : null;
+  const banner = problem ? (
+    <PublishProblemBanner problem={problem} copy={C} failed={editing ? C.edit_failed : undefined} />
+  ) : null;
 
-  if (live) {
+  if (live && !editing) {
     return (
       <LivePublication
         live={live}
         copy={C}
         banner={banner}
+        onEdit={() => {
+          clear();
+          setName(live.display_name);
+          setProblem(null);
+          setEditing(true);
+        }}
         onWithdrawn={() => {
           setLive(null);
-          setTicked(new Set());
-          setAccepted(false);
+          clear();
         }}
         onProblem={setProblem}
       />
@@ -194,24 +213,39 @@ export function PublishBoardScreen({ id }: { id: string }) {
 
   return (
     <PushedScreen
-      title={C.title}
+      title={editing ? C.edit_title : C.title}
       subtitle={board.name}
       banner={banner}
       footer={
-        <Button
-          label={C.publish}
-          icon="upload"
-          loading={busy}
-          loadingLabel={C.publishing}
-          disabled={reason !== null}
-          reason={reason ?? undefined}
-          onPress={publish}
-          testID="publish-submit"
-        />
+        <View style={styles.list}>
+          <Button
+            label={editing ? C.update : C.publish}
+            icon="upload"
+            loading={busy}
+            loadingLabel={editing ? C.updating : C.publishing}
+            disabled={reason !== null}
+            reason={reason ?? undefined}
+            onPress={publish}
+            testID="publish-submit"
+          />
+          {editing ? (
+            <Button
+              label={C.keep}
+              variant="tertiary"
+              disabled={busy}
+              onPress={() => {
+                clear();
+                setProblem(null);
+                setEditing(false);
+              }}
+              testID="publish-edit-cancel"
+            />
+          ) : null}
+        </View>
       }
     >
       <View style={styles.gap}>
-        <Text tone="secondary">{C.intro}</Text>
+        <Text tone="secondary">{editing ? C.edit_intro : C.intro}</Text>
         <Text variant="label" accessibilityRole="header">
           {C.pick_heading}
         </Text>

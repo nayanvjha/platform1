@@ -80,6 +80,8 @@ const KEEP: Record<string, string> = {
   'publications.owner_user_id':
     'proof of a publication (hash, dates, statement version); name, title and items erased, page withdrawn (PT-08)',
   'publication_events.actor_user_id': 'append-only proof of a publish or withdraw act (PT-08)',
+  'publication_proofs.actor_user_id':
+    'proof of each publish and edit (hash, dates, statement version); name, title and items erased (PT-08)',
 };
 
 /**
@@ -431,6 +433,10 @@ async function seedEverything(): Promise<void> {
             VALUES (${pub!.id}, ${randomUUID()}, 0, '{"kind":"note","text":"Brass handles"}'::jsonb)`;
   await sql`INSERT INTO publication_events (publication_id, kind, actor_user_id)
             VALUES (${pub!.id}, 'published', ${erased})`;
+  await sql`INSERT INTO publication_proofs (publication_id, revision, title, display_name, statement_version,
+                                            content_sha256, items, actor_user_id)
+            VALUES (${pub!.id}, 1, 'Kitchen ideas', 'Asha R.', 'member-board-1', ${hex64()},
+                    '[{"ref":"x","content":{"kind":"note","text":"Brass handles"}}]'::jsonb, ${erased})`;
   await sql`INSERT INTO board_shares (board_id, kind, conversation_id, created_by)
             VALUES (${board!.id}, 'conversation', ${asHomeowner!.id}, ${erased})`;
   await sql`INSERT INTO board_canvases (board_id, updated_by_user_id) VALUES (${board!.id}, ${erased})`;

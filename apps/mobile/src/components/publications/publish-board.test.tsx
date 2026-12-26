@@ -331,4 +331,71 @@ describe('PT-08 publishing helpers', () => {
       'https://wa.me/?text=Living%20room%20on%20Tatva%20https%3A%2F%2Fx.test%2Fp%2F1',
     );
   });
+
+  it('changes what a published page shows: ticked again from nothing, same link (FR-8)', async () => {
+    routes['GET /publications'] = () => ({ data: [publication()] });
+    routes[`PUT /publications/${PUB}/items`] = () => ({ ...publication(), item_count: 4 });
+    await open();
+    fireEvent.press(screen.getByTestId('publish-edit'));
+    await flush();
+    // Nothing is carried over: every item and the statement are ticked again.
+    expect(screen.getByText(PUBLISH.edit_intro)).toBeTruthy();
+    expect(screen.getByText(PUBLISH.picked(0))).toBeTruthy();
+    expect(isDisabled(submit())).toBe(true);
+    for (const t of [
+      'TEST keep the window wall clear',
+      'Colour: Warm sand',
+      'TEST low seating',
+      'TEST brass handles',
+    ]) {
+      fireEvent.press(screen.getByText(t));
+    }
+    await flush();
+    expect(isDisabled(submit())).toBe(true);
+    fireEvent.press(screen.getByText(PUBLISH.statement_tick));
+    await flush();
+    fireEvent.press(submit());
+    await flush();
+    const puts = mockRequest.mock.calls.filter(([, o]) => o?.method === 'PUT');
+    expect(puts).toHaveLength(1);
+    expect(puts[0]![0]).toBe(`/publications/${PUB}/items`);
+    expect(puts[0]![1]!.idempotencyKey).toBeTruthy();
+    expect(puts[0]![1]!.body).toEqual({
+      item_ids: [uuid(0x101), uuid(0x102), uuid(0x103), uuid(0x104)],
+      statement_version: 'member-board-1',
+      statement_accepted: true,
+      display_name: 'Asha K.',
+    });
+    expect(posts()).toHaveLength(0);
+    expect(screen.getByTestId('publish-live')).toBeTruthy();
+    expect(screen.getByText(PUBLISH.published_body(4))).toBeTruthy();
+  });
+
+  it('keeps the page and the choices when an update fails, and can be left without a change (FR-8)', async () => {
+    routes['GET /publications'] = () => ({ data: [publication()] });
+    routes[`PUT /publications/${PUB}/items`] = () => {
+      throw new ApiError('INTERNAL_ERROR', 500, 'r');
+    };
+    await open();
+    fireEvent.press(screen.getByTestId('publish-edit'));
+    await flush();
+    for (const t of ['TEST keep the window wall clear', 'TEST low seating', 'TEST brass handles']) {
+      fireEvent.press(screen.getByText(t));
+    }
+    fireEvent.press(screen.getByText(PUBLISH.statement_tick));
+    await flush();
+    fireEvent.press(submit());
+    await flush();
+    expect(screen.getByText(PUBLISH.edit_failed)).toBeTruthy();
+    expect(screen.getByText(PUBLISH.picked_ok(3))).toBeTruthy();
+    fireEvent.press(screen.getByTestId('publish-edit-cancel'));
+    await flush();
+    expect(screen.getByTestId('publish-live')).toBeTruthy();
+  });
+
+  it('a held page offers no change (FR-8)', async () => {
+    routes['GET /publications'] = () => ({ data: [publication('held')] });
+    await open();
+    expect(screen.queryByTestId('publish-edit')).toBeNull();
+  });
 });

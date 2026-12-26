@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   displayNameProblem,
+  type EditPublishedBoard,
   PUBLICATION_CONCEPT_LABEL,
   PUBLICATION_CONCEPT_STATEMENT_VERSION,
   PUBLICATION_MIN_ITEMS,
@@ -75,11 +76,41 @@ interface PictureRow {
  * next read.
  */
 const CONCEPT_JOINS = sql`
-  JOIN redesign_versions v ON v.id = p.item_id AND v.made_with_ai
+  JOIN redesign_versions v ON v.id = p.item_id AND v.made_with_ai AND v.deleted_at IS NULL
   JOIN design_projects d ON d.id = v.project_id AND d.deleted_at IS NULL
                         AND d.owner_user_id = p.owner_user_id
   JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL AND f.scan_status = 'clean'
               AND f.exif_stripped AND f.moderation_status = 'approved'`;
+
+/** What a page shows, frozen: the items in order, its title, and their stable text for the hash. */
+interface Content {
+  itemId: string;
+  title: string;
+  items: { ref: string; content: object }[];
+  canonical: string;
+}
+
+/** The proof of exactly what was shown: the content, title, name and statement in one hash (FR-4). */
+function proofHash(
+  body: { display_name: string; statement_version: string },
+  what: Content,
+): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        what.canonical,
+        what.title,
+        body.display_name.trim(),
+        body.statement_version,
+      ]),
+    )
+    .digest('hex');
+}
+
+/** The items of page `p` as a proof keeps them. */
+const PAGE_ITEMS = sql`coalesce((
+  SELECT jsonb_agg(jsonb_build_object('ref', i.item_ref, 'content', i.content) ORDER BY i.sort_order)
+    FROM publication_items i WHERE i.publication_id = p.id), '[]'::jsonb)`;
 
 const toPublication = (r: PublicationRow): Publication => ({
   id: r.id,
@@ -136,20 +167,7 @@ export class PublicationsService {
   ): Promise<{ status: number; body: Publication; replayed: boolean }> {
     await this.assertOn();
     const me = actor.userId;
-    // The statement must be the one on offer: a client holding an older text cannot confirm it.
-    const statement = PUBLICATION_STATEMENTS[body.statement_version];
-    const offered =
-      body.kind === 'board' ? PUBLICATION_STATEMENT_VERSION : PUBLICATION_CONCEPT_STATEMENT_VERSION;
-    if (!statement || body.statement_version !== offered) {
-      throw new ApiError('VALIDATION_FAILED', {
-        fields: [{ path: 'statement_version', rule: 'statement_unknown' }],
-      });
-    }
-    if (displayNameProblem(body.display_name) || screenPublic(body.display_name) !== null) {
-      throw new ApiError('VALIDATION_FAILED', {
-        fields: [{ path: 'display_name', rule: 'contact_detail' }],
-      });
-    }
+    this.checkWords(body.kind, body);
     return this.db.transaction((tx) =>
       this.idempotency.run(
         tx,
@@ -172,10 +190,43 @@ export class PublicationsService {
     );
   }
 
+  /** The statement on offer now, and a display name without contact details; anything else is 400. */
+  private checkWords(
+    kind: PublicationKind,
+    body: { statement_version: string; display_name: string },
+  ): void {
+    // The statement must be the one on offer: a client holding an older text cannot confirm it.
+    const statement = PUBLICATION_STATEMENTS[body.statement_version];
+    const offered =
+      kind === 'board' ? PUBLICATION_STATEMENT_VERSION : PUBLICATION_CONCEPT_STATEMENT_VERSION;
+    if (!statement || body.statement_version !== offered) {
+      throw new ApiError('VALIDATION_FAILED', {
+        fields: [{ path: 'statement_version', rule: 'statement_unknown' }],
+      });
+    }
+    if (displayNameProblem(body.display_name) || screenPublic(body.display_name) !== null) {
+      throw new ApiError('VALIDATION_FAILED', {
+        fields: [{ path: 'display_name', rule: 'contact_detail' }],
+      });
+    }
+  }
+
   private async publishBoard(tx: Tx, me: string, body: PublishBoard): Promise<string> {
+    const what = await this.boardContent(tx, me, body.board_id, body.item_ids);
+    await this.assertNotLive(tx, 'board', what.itemId);
+    return this.store(tx, me, body, what);
+  }
+
+  /** The ticked items of the caller's own board, frozen as they are now; one refusal refuses all. */
+  private async boardContent(
+    tx: Tx,
+    me: string,
+    boardId: string,
+    itemIds: readonly string[],
+  ): Promise<Content> {
     const [board] = (await tx.execute(sql`
       SELECT id, name FROM boards
-       WHERE id = ${body.board_id} AND owner_user_id = ${me} AND deleted_at IS NULL
+       WHERE id = ${boardId} AND owner_user_id = ${me} AND deleted_at IS NULL
        FOR UPDATE`)) as unknown as { id: string; name: string }[];
     if (!board) throw new ApiError('BOARD_NOT_FOUND');
     // The board's name is the title of the public page.
@@ -189,11 +240,11 @@ export class PublicationsService {
              added_by_user_id
         FROM board_items
        WHERE board_id = ${board.id} AND id IN (${sql.join(
-         body.item_ids.map((i) => sql`${i}::uuid`),
+         itemIds.map((i) => sql`${i}::uuid`),
          sql`, `,
        )})
        ORDER BY sort_order, created_at, id`)) as unknown as BoardItemRow[];
-    const { eligible, refused } = checkTicked(body.item_ids, rows, me);
+    const { eligible, refused } = checkTicked(itemIds, rows, me);
     if (refused.length > 0) {
       throw new ApiError('CANNOT_PUBLISH', { reason: 'ineligible', items: refused });
     }
@@ -203,14 +254,73 @@ export class PublicationsService {
         minimum: PUBLICATION_MIN_ITEMS,
       });
     }
-    await this.assertNotLive(tx, 'board', board.id);
-
-    return this.store(tx, me, body, {
+    return {
       itemId: board.id,
       title: board.name.trim().slice(0, 80),
       items: eligible.map((e) => ({ ref: e.id, content: e.content })),
       canonical: canonicalContent(eligible.map((e) => e.content)),
-    });
+    };
+  }
+
+  /**
+   * PUT /publications/{id}/items (FR-8): the owner changes what a published board shows. The page keeps
+   * its id, so its link stays the same. The items, the statement and the name are given again in full and
+   * become a new proof; the proof of what was shown before is kept. A page that is withdrawn, held or
+   * under review is not edited, so an edit never puts a hidden page back.
+   */
+  async edit(
+    actor: UserActor,
+    id: string,
+    body: EditPublishedBoard,
+    key: string | undefined,
+  ): Promise<{ status: number; body: Publication; replayed: boolean }> {
+    await this.assertOn();
+    const me = actor.userId;
+    this.checkWords('board', body);
+    return this.db.transaction((tx) =>
+      this.idempotency.run(
+        tx,
+        { userId: me, scope: `PUT /publications/${id}/items`, key, body },
+        async () => {
+          // Locked, so an edit and a withdraw or a hold at the same moment follow one another.
+          const [pub] = (await tx.execute(sql`
+            SELECT p.item_kind, p.item_id, p.status, ${publicationHeld(sql`p.id`)} AS held
+              FROM publications p WHERE p.id = ${id} AND p.owner_user_id = ${me}
+               FOR UPDATE`)) as unknown as {
+            item_kind: PublicationKind;
+            item_id: string;
+            status: PublicationRow['status'];
+            held: boolean;
+          }[];
+          if (!pub) throw new ApiError('NOT_FOUND');
+          if (pub.item_kind !== 'board')
+            throw new ApiError('CANNOT_PUBLISH', { reason: 'not_a_board' });
+          if (pub.held || pub.status === 'held')
+            throw new ApiError('CANNOT_PUBLISH', { reason: 'under_review' });
+          if (pub.status !== 'published')
+            throw new ApiError('CANNOT_PUBLISH', { reason: 'not_live' });
+          const what = await this.boardContent(tx, me, pub.item_id, body.item_ids);
+          await this.keepFirstProof(tx, id);
+          await tx.execute(sql`
+            UPDATE publications
+               SET title = ${what.title}, display_name = ${body.display_name.trim()},
+                   statement_version = ${body.statement_version},
+                   content_sha256 = ${proofHash(body, what)}
+             WHERE id = ${id}`);
+          await tx.execute(sql`DELETE FROM publication_items WHERE publication_id = ${id}`);
+          await this.storeItems(tx, id, what);
+          await this.proof(tx, id, me);
+          await this.event(tx, id, 'edited', me);
+          return {
+            status: 200,
+            resourceType: 'publication',
+            resourceId: id,
+            body: await this.one(tx, id, me),
+          };
+        },
+        (_type, found) => this.one(tx, found, me),
+      ),
+    );
   }
 
   /**
@@ -231,7 +341,7 @@ export class PublicationsService {
         FROM redesign_versions v
         JOIN design_projects d ON d.id = v.project_id AND d.deleted_at IS NULL
         JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
-       WHERE v.id = ${body.version_id} AND d.owner_user_id = ${me}
+       WHERE v.id = ${body.version_id} AND v.deleted_at IS NULL AND d.owner_user_id = ${me}
          FOR UPDATE OF v`)) as unknown as {
       id: string;
       made_with_ai: boolean;
@@ -274,39 +384,52 @@ export class PublicationsService {
   }
 
   /** The frozen items with their proof: the content, title, name and statement in one hash (FR-4). */
-  private async store(
-    tx: Tx,
-    me: string,
-    body: PublishRequest,
-    what: {
-      itemId: string;
-      title: string;
-      items: { ref: string; content: object }[];
-      canonical: string;
-    },
-  ): Promise<string> {
-    const name = body.display_name.trim();
-    const hash = createHash('sha256')
-      .update(JSON.stringify([what.canonical, what.title, name, body.statement_version]))
-      .digest('hex');
+  private async store(tx: Tx, me: string, body: PublishRequest, what: Content): Promise<string> {
     const [pub] = (await tx.execute(sql`
       INSERT INTO publications (item_kind, item_id, owner_user_id, title, display_name,
                                 statement_version, content_sha256)
-      VALUES (${body.kind}, ${what.itemId}, ${me}, ${what.title}, ${name},
-              ${body.statement_version}, ${hash})
+      VALUES (${body.kind}, ${what.itemId}, ${me}, ${what.title}, ${body.display_name.trim()},
+              ${body.statement_version}, ${proofHash(body, what)})
       RETURNING id`)) as unknown as { id: string }[];
+    await this.storeItems(tx, pub!.id, what);
+    await this.proof(tx, pub!.id, me);
+    return pub!.id;
+  }
+
+  private async storeItems(tx: Tx, publicationId: string, what: Content): Promise<void> {
     for (const [index, item] of what.items.entries()) {
       await tx.execute(sql`
         INSERT INTO publication_items (publication_id, item_ref, sort_order, content)
-        VALUES (${pub!.id}, ${item.ref}, ${index}, ${JSON.stringify(item.content)}::jsonb)`);
+        VALUES (${publicationId}, ${item.ref}, ${index}, ${JSON.stringify(item.content)}::jsonb)`);
     }
-    return pub!.id;
+  }
+
+  /** FR-8: the proof of the page exactly as its rows stand now, after every earlier one. */
+  private async proof(tx: Tx, publicationId: string, actor: string): Promise<void> {
+    await tx.execute(sql`
+      INSERT INTO publication_proofs (publication_id, revision, title, display_name, statement_version,
+                                      content_sha256, items, actor_user_id)
+      SELECT p.id, (SELECT coalesce(max(x.revision), 0) + 1 FROM publication_proofs x
+                     WHERE x.publication_id = p.id),
+             p.title, p.display_name, p.statement_version, p.content_sha256, ${PAGE_ITEMS}, ${actor}
+        FROM publications p WHERE p.id = ${publicationId}`);
+  }
+
+  /** A page published by an older build while 0410 was rolling out has no proof row yet. */
+  private async keepFirstProof(tx: Tx, publicationId: string): Promise<void> {
+    await tx.execute(sql`
+      INSERT INTO publication_proofs (publication_id, revision, title, display_name, statement_version,
+                                      content_sha256, items, actor_user_id, at)
+      SELECT p.id, 1, p.title, p.display_name, p.statement_version, p.content_sha256, ${PAGE_ITEMS},
+             p.owner_user_id, p.published_at
+        FROM publications p WHERE p.id = ${publicationId}
+         AND NOT EXISTS (SELECT 1 FROM publication_proofs x WHERE x.publication_id = p.id)`);
   }
 
   private async event(
     tx: Tx,
     publicationId: string,
-    kind: 'published' | 'withdrawn',
+    kind: 'published' | 'withdrawn' | 'edited',
     actor: string,
   ): Promise<void> {
     await tx.execute(sql`

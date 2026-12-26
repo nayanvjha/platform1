@@ -336,6 +336,8 @@ describe('migrations', () => {
       '0406',
       // PT-08: a Tatva AI concept can be published.
       '0407',
+      // PT-08 FR-8: a published board can be edited, each edit with its own proof.
+      '0410',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

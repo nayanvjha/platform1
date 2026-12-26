@@ -1112,6 +1112,7 @@ describe('route coverage', () => {
       'PUT /api/v1/projects/:id/estimates/draft/fee-options session',
       'PUT /api/v1/projects/:id/estimates/draft/priced session',
       'PUT /api/v1/projects/:id/handover/lines/:lineKey session',
+      'PUT /api/v1/publications/:id/items session',
       'PUT /api/v1/site-visits/:visitId/measurements session',
       'PUT /api/v1/studio/preferences session',
       'PUT /api/v1/studio/preferences/taste session',

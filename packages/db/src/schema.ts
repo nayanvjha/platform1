@@ -2437,6 +2437,8 @@ export const PT_08_PUBLICATION_TABLES = [
   'publication_items',
   'publication_events',
 ] as const;
+/** PT-08 FR-8 (0410): one proof for each publish and each edit. */
+export const PT_08_PROOF_TABLES = ['publication_proofs'] as const;
 
 /** Tables created by migration 0216 (PT-01, the taste step's discovery preferences). */
 export const PT_01_TASTE_TABLES = ['member_discovery_prefs'] as const;
@@ -2751,6 +2753,7 @@ export const ALL_TABLES = [
   ...MB_08_ASSIST_TABLES,
   ...MB_03_CUTOUT_TABLES,
   ...PT_08_PUBLICATION_TABLES,
+  ...PT_08_PROOF_TABLES,
   ...HZ_06_SAVED_SEARCH_TABLES,
   ...INT_03_LOOK_TABLES,
   ...HZ_08_SAVED_PRO_TABLES,
@@ -6377,7 +6380,23 @@ export const publicationEvents = pgTable('publication_events', {
   publicationId: uuid('publication_id')
     .notNull()
     .references(() => publications.id, { onDelete: 'restrict' }),
-  kind: text('kind').$type<'published' | 'withdrawn' | 'held' | 'released'>().notNull(),
+  kind: text('kind').$type<'published' | 'withdrawn' | 'held' | 'released' | 'edited'>().notNull(),
+  actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'restrict' }),
+  at: tstz('at').notNull().defaultNow(),
+});
+
+/** PT-08 FR-8 (0410): what each publish and each edit showed. Never deleted; erasure empties the words. */
+export const publicationProofs = pgTable('publication_proofs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  publicationId: uuid('publication_id')
+    .notNull()
+    .references(() => publications.id, { onDelete: 'restrict' }),
+  revision: integer('revision').notNull(),
+  title: text('title').notNull(),
+  displayName: text('display_name').notNull(),
+  statementVersion: text('statement_version').notNull(),
+  contentSha256: text('content_sha256').notNull(),
+  items: jsonb('items').notNull(),
   actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'restrict' }),
   at: tstz('at').notNull().defaultNow(),
 });

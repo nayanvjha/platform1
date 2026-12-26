@@ -524,6 +524,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
             WHERE owner_user_id = ${userId}`;
   await tx`DELETE FROM publication_items
             WHERE publication_id IN (SELECT id FROM publications WHERE owner_user_id = ${userId})`;
+  await tx`UPDATE publication_proofs
+              SET display_name = 'Former member', title = 'Former board', items = '[]'::jsonb
+            WHERE publication_id IN (SELECT id FROM publications WHERE owner_user_id = ${userId})`;
   await tx`DELETE FROM boards WHERE owner_user_id = ${userId}`;
   // PT-05 (0220): their places on other members' boards go; activity lines keep the change but no
   // longer name them (the subject id in `detail` is dropped with it).
