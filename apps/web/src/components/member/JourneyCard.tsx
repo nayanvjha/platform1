@@ -36,7 +36,7 @@ function startHref(step: JourneyStepKey, id: string, tools: JourneyTools): strin
     case 'design':
       return tools.plan ? '/studio/plan/projects' : null;
     case 'specify':
-      return '/professionals';
+      return `/professionals?project=${enc(id)}`;
     case 'execute':
       return null;
   }

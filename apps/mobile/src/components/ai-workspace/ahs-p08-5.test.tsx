@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { workspaceRoomTypeList, type WorkspaceSettings } from '@tatva/contracts';
 import { useState } from 'react';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { State } from 'react-native-gesture-handler';
@@ -368,5 +369,93 @@ describe('results: the label and swiping between ideas', () => {
     expect(ideaStep(ids, 'a', -1)).toBeNull();
     expect(ideaStep(ids, 'x', 1)).toBeNull();
     expect(ideaStep(ids, null, 1)).toBeNull();
+  });
+});
+
+describe('AI-08 FR-2: before and after works with pinch zoom', () => {
+  const ID = '00000000-0000-4000-8000-000000000001';
+  const image = { fileId: ID.replace(/1$/, '2'), label: 'Concept 1', ai: true };
+  const hidden = { includeHiddenElements: true };
+  const styleOf = (id: string): ViewStyle =>
+    StyleSheet.flatten(screen.getByTestId(id, hidden).props.style as StyleProp<ViewStyle>);
+  const zoomOf = (id: string) =>
+    Object.assign({}, ...(styleOf(id).transform as unknown as object[])) as {
+      scale: number;
+      translateX: number;
+      translateY: number;
+    };
+  const divider = () =>
+    (
+      screen.getByTestId('before-after-divider').props as {
+        accessibilityValue: { now: number };
+      }
+    ).accessibilityValue.now;
+  // The gestures of a new render are taken up just after it, as on the phone.
+  const settle = () =>
+    act(async () => {
+      for (let i = 0; i < 4; i += 1) await Promise.resolve();
+    });
+  const compare = async () => {
+    wrap(<DesignCanvas image={image} beforeFileId={ID} compare />);
+    fireEvent(screen.getByTestId('before-after-frame'), 'layout', {
+      nativeEvent: { layout: { width: 400, height: 300 } },
+    });
+    await settle();
+  };
+  const pinch = (from: number, to: number, scale: number) =>
+    act(() => {
+      fireGestureHandler(getByGestureTestId('before-after-pinch'), [
+        { state: State.BEGAN, focalX: from, focalY: 150, scale: 1 },
+        { state: State.ACTIVE, focalX: from, focalY: 150, scale: 1 },
+        { state: State.ACTIVE, focalX: to, focalY: 150, scale },
+        { state: State.END, focalX: to, focalY: 150, scale },
+      ]);
+    });
+
+  it('two fingers zoom both pictures as one and leave the divider where it was', async () => {
+    await compare();
+    pinch(200, 250, 2);
+    // What was in the middle of the two fingers is still there: 50 to the right.
+    expect(zoomOf('before-after-under')).toEqual({ translateX: 50, translateY: 0, scale: 2 });
+    expect(zoomOf('before-after-over')).toEqual(zoomOf('before-after-under'));
+    expect(divider()).toBe(50);
+  });
+
+  it('zoomed, a finger beside the divider moves the pictures and one on it moves the divider', async () => {
+    await compare();
+    act(() => {
+      fireEvent(screen.getByTestId('before-after-divider'), 'accessibilityAction', {
+        nativeEvent: { actionName: 'zoom_in' },
+      });
+    });
+    act(() => {
+      fireEvent(screen.getByTestId('before-after-divider'), 'accessibilityAction', {
+        nativeEvent: { actionName: 'zoom_in' },
+      });
+    });
+    expect(zoomOf('before-after-under')).toEqual({ translateX: 0, translateY: 0, scale: 2 });
+    await settle();
+    act(() => {
+      fireGestureHandler(getByGestureTestId('before-after-pan'), [
+        { state: State.BEGAN, x: 60, translationX: 0, translationY: 0 },
+        { state: State.ACTIVE, x: 60, translationX: 0, translationY: 0 },
+        { state: State.ACTIVE, x: 100, translationX: 40, translationY: 10 },
+        { state: State.END, x: 100, translationX: 40, translationY: 10 },
+      ]);
+    });
+    expect(zoomOf('before-after-under')).toEqual({ translateX: 40, translateY: 10, scale: 2 });
+    expect(divider()).toBe(50);
+    await settle();
+    act(() => {
+      fireGestureHandler(getByGestureTestId('before-after-pan'), [
+        { state: State.BEGAN, x: 205, translationX: 0, translationY: 0 },
+        { state: State.ACTIVE, x: 205, translationX: 0, translationY: 0 },
+        { state: State.ACTIVE, x: 300, translationX: 95, translationY: 0 },
+        { state: State.END, x: 300, translationX: 95, translationY: 0 },
+      ]);
+    });
+    // The photo is the clipped side, so its share is 75 and the design's is 25.
+    expect(divider()).toBe(25);
+    expect(zoomOf('before-after-under')).toEqual({ translateX: 40, translateY: 10, scale: 2 });
   });
 });

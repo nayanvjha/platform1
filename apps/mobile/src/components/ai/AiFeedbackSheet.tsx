@@ -1,4 +1,4 @@
-import type { AiFeedback, AiRun, AiRunOutput } from '@tatva/contracts';
+import type { AiFeedback, AiRunOutput } from '@tatva/contracts';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -27,12 +27,6 @@ export const FEEDBACK_REASONS: Record<'problem' | 'useful', readonly AiFeedback[
   problem: PROBLEMS,
   useful: ['liked', ...PROBLEMS],
 };
-
-/** What the member already said is wrong with a run's pictures, by picture. */
-export const saidBefore = (run: Pick<AiRun, 'outputs'>): Record<string, AiRunOutput> =>
-  Object.fromEntries(
-    run.outputs.filter((o) => o.feedback && PROBLEMS.includes(o.feedback)).map((o) => [o.id, o]),
-  );
 
 /** One reason and one note on one result, for the sheet and for the panel under a row (059). */
 export function useAiFeedback({

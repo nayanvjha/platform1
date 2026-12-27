@@ -420,6 +420,24 @@ describe('Home with the photo lead (navigation V3)', () => {
       expect(tiles()).toHaveLength(2);
     });
 
+    it('a blocked person is gone at once, also when that read fails, and offline after it', async () => {
+      onIdeas = () => Promise.resolve(ideas(3));
+      const first = show(<HomeownerHome />);
+      await flush();
+      expect(tiles()).toHaveLength(3);
+      onIdeas = () => Promise.reject(new NetworkError('offline', false));
+      await act(async () => {
+        await unblockPerson(id(9));
+      });
+      await flush();
+      expect(tiles()).toHaveLength(0);
+      expect(screen.queryByTestId('home-ideas')).toBeNull();
+      first.unmount();
+      show(<HomeownerHome />);
+      await flush();
+      expect(tiles()).toHaveLength(0);
+    });
+
     it('is in Hindi for a member who reads Hindi', async () => {
       await setLocaleOverride('hi');
       try {

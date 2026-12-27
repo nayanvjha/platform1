@@ -1,7 +1,7 @@
 import { AI_CONCEPT_LABEL } from './ai-label';
 import { JOB_COPY, type DesignerJob } from './workspace-jobs';
 import { WORKSPACE_ROOM_TYPE_LABELS, WorkspaceRoomType } from './room-types';
-import type { WorkspaceSettings } from './workspace';
+import type { WorkspaceBudgetBand, WorkspaceSettings } from './workspace';
 import { z } from './zod';
 
 /**
@@ -159,12 +159,78 @@ const roomWords = (r: WorkspaceRoomType | undefined) =>
   !r || r === 'auto' ? 'Tatva AI reads it from the photo' : WORKSPACE_ROOM_TYPE_LABELS[r];
 
 /**
+ * AI-03 (FR-5, FR-7; `mvx_ai_looks`): the Look step's three one-line choices and their words, the
+ * same as in the settings of a design. A budget feel is a word, never an amount.
+ */
+export const LOOK_OPTION_COPY = {
+  mood: 'Colour mood',
+  furnishing: 'Furnishing',
+  budget: 'Budget feel',
+  vastu: 'Vastu guidance',
+  auto: 'Auto',
+  notSet: 'Not set',
+  on: 'On',
+  off: 'Off',
+  change: 'Change',
+  done: 'Done',
+  /** Signed out there is no design yet, so the direction is asked after sign-in. */
+  vastuLater: 'You can say which way the wall faces once you have signed in.',
+} as const;
+
+const MOOD_WORDS = {
+  warm_neutrals: 'Warm neutrals',
+  cool_neutrals: 'Cool neutrals',
+  earthy: 'Earthy',
+  light_airy: 'Light and airy',
+  deep_moody: 'Deep and moody',
+  bold_accents: 'Bold accents',
+} as const satisfies Record<Exclude<WorkspaceSettings['colour_mood'], 'auto' | undefined>, string>;
+const FURNISHING_WORDS = {
+  empty: 'Empty',
+  minimal: 'Minimal',
+  moderate: 'Moderate',
+  full: 'Full',
+} as const satisfies Record<Exclude<WorkspaceSettings['furnishing'], 'auto' | undefined>, string>;
+export const BUDGET_FEEL_WORDS = {
+  simple: 'Simple',
+  mid: 'Mid',
+  premium: 'Premium',
+} as const satisfies Record<WorkspaceBudgetBand, string>;
+
+export const moodWord = (s: WorkspaceSettings): string =>
+  s.colour_mood && s.colour_mood !== 'auto' ? MOOD_WORDS[s.colour_mood] : LOOK_OPTION_COPY.auto;
+export const budgetFeelWord = (band: WorkspaceBudgetBand | null): string =>
+  band ? BUDGET_FEEL_WORDS[band] : LOOK_OPTION_COPY.notSet;
+export const vastuWord = (s: WorkspaceSettings): string =>
+  s.vastu === 'on' ? LOOK_OPTION_COPY.on : LOOK_OPTION_COPY.off;
+
+/** FR-5: what a room preset filled is said too; a choice left at Auto, or off, has no line. */
+function lookRows(
+  s: WorkspaceSettings,
+  band: WorkspaceBudgetBand | null,
+): { label: string; value: string }[] {
+  const rows: { label: string; value: string }[] = [];
+  if (s.colour_mood && s.colour_mood !== 'auto')
+    rows.push({ label: LOOK_OPTION_COPY.mood, value: moodWord(s) });
+  if (s.furnishing && s.furnishing !== 'auto')
+    rows.push({ label: LOOK_OPTION_COPY.furnishing, value: FURNISHING_WORDS[s.furnishing] });
+  if (band) rows.push({ label: LOOK_OPTION_COPY.budget, value: BUDGET_FEEL_WORDS[band] });
+  if (s.vastu === 'on') rows.push({ label: LOOK_OPTION_COPY.vastu, value: LOOK_OPTION_COPY.on });
+  return rows;
+}
+
+/**
  * FR-3: the summary on step 5 says what was assumed, one line per choice, in the order of the steps.
- * `styleName` is the chosen style's display name (null for Auto).
+ * `styleName` is the chosen style's display name (null for Auto). `looks` is given only while
+ * `mvx_ai_looks` is on: then the mood, furnishing, budget feel and Vastu are said as well.
  */
 export function assumptions(
   s: WorkspaceSettings,
-  input: { styleName: string | null; job: DesignerJob },
+  input: {
+    styleName: string | null;
+    job: DesignerJob;
+    looks?: { band: WorkspaceBudgetBand | null } | undefined;
+  },
 ): { label: string; value: string }[] {
   const rows = [
     { label: 'Room', value: roomWords(s.room_type) },
@@ -175,6 +241,7 @@ export function assumptions(
       value: s.keep_furniture ? 'Walls, windows, doors and furniture' : 'Walls, windows and doors',
     },
   ];
+  if (input.looks) rows.push(...lookRows(s, input.looks.band));
   if (s.prompt?.trim()) rows.push({ label: 'Your words', value: s.prompt.trim() });
   return rows;
 }

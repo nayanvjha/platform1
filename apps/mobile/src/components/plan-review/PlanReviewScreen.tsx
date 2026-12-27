@@ -1,6 +1,13 @@
-import { planGateRefusalOf, type PlanGateRefusal } from '@tatva/contracts';
+import {
+  planFindingCounts,
+  planFindingsLine,
+  planGateRefusalOf,
+  type PlanCommentAnchor,
+  type PlanDetail,
+  type PlanGateRefusal,
+  type PlanThread,
+} from '@tatva/contracts';
 import { GateNotice } from '@/components/plans/GateNotice';
-import type { PlanCommentAnchor, PlanDetail, PlanThread } from '@tatva/contracts';
 import { designApprovalWording } from '@tatva/core';
 import type { Point } from '@tatva/design';
 import { useMemo, useRef, useState } from 'react';
@@ -287,6 +294,9 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
         {PLAN_REVIEW.heading(version)}
       </Text>
       <PlanLabel detail={detail} />
+      <Text variant="body" testID="review-findings">
+        {planFindingsLine(planFindingCounts(detail.findings))}
+      </Text>
       {summary ? (
         summary.note ? (
           <View style={styles.quote} testID="review-note">

@@ -2,11 +2,12 @@ import type { Idea } from '@tatva/contracts';
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { loadCanvasFirstPage, splitCanvasPage } from '@/lib/canvas-feed';
+import { CANVAS_FIRST_PAGE_CACHE, loadCanvasFirstPage, splitCanvasPage } from '@/lib/canvas-feed';
 import { formatTime } from '@/lib/dates';
 import { useFailedPhoto } from '@/lib/failed-photo';
 import { peekIdea } from '@/lib/idea-peek';
-import { loadFirstPage } from '@/lib/ideas';
+import { IDEAS_FIRST_PAGE_CACHE, loadFirstPage } from '@/lib/ideas';
+import { dropCache } from '@/lib/offline-cache';
 import { onSafetyChange } from '@/lib/safety';
 import { useStudioStatus } from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
@@ -45,9 +46,19 @@ export function IdeasRail({
   const studio = useStudioStatus();
   // null while the first answer is awaited; what is on screen stays during a later read.
   const [shown, setShown] = useState<Shown | null>(null);
-  // A report or a block anywhere takes its photos out of the feed, so the rail reads it again.
+  // A report or a block anywhere takes its photos out of the feed, so the rail reads it again. What
+  // is on screen and the page kept on this phone go first: if that read fails, neither comes back.
   const [again, setAgain] = useState(0);
-  useEffect(() => onSafetyChange(() => setAgain((n) => n + 1)), []);
+  useEffect(
+    () =>
+      onSafetyChange(() => {
+        dropCache(IDEAS_FIRST_PAGE_CACHE);
+        dropCache(CANVAS_FIRST_PAGE_CACHE);
+        setShown(null);
+        setAgain((n) => n + 1);
+      }),
+    [],
+  );
   const { settled, enabled } = studio;
   useEffect(() => {
     if (!settled) return;

@@ -127,6 +127,8 @@ export function ConsultationScreen({
   const [draftRead, setDraftRead] = useState(false);
   const touched = useRef(false);
   const [day, setDay] = useState<string | null>(null);
+  /** Times added here: the day starts empty again after each one, and only then. */
+  const [added, setAdded] = useState(0);
   const [part, setPart] = useState<string | null>('morning');
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
@@ -253,6 +255,7 @@ export function ConsultationScreen({
     if (windows.some((x) => x.date === w.date && x.part === w.part)) return;
     set({ windows: [...windows, w] });
     setDay(null);
+    setAdded((n) => n + 1);
   };
 
   const share = shareOn && shared ? shareBody(shared.options, shared.choice) : null;
@@ -535,7 +538,7 @@ export function ConsultationScreen({
                 ))}
                 {windows.length < 3 ? (
                   <>
-                    <DayChoice key={windows.length} value={day} onChange={setDay} />
+                    <DayChoice key={added} value={day} onChange={setDay} />
                     <Select label={C.part} value={part} options={PART_OPTIONS} onChange={setPart} />
                     <Button
                       label={C.addTime}

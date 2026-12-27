@@ -3,6 +3,7 @@ import {
   PortfolioConsentList,
   PortfolioConsentOwn,
   PortfolioConsentOwnList,
+  PortfolioConsentWaitingList,
   type PortfolioConsentDecision,
 } from '@tatva/contracts';
 import { api, ApiError, NetworkError } from './api';
@@ -18,7 +19,7 @@ import { dropCache, readCache, writeCache } from './offline-cache';
 const enc = encodeURIComponent;
 const PRO_BASE = '/professionals/me/portfolio-projects';
 /** Existing screen ids (the ScreenId list is a contract): Privacy for the homeowner, P-14 for the editor. */
-const SCREEN = { detail: 'A-18', list: 'A-18', pro: 'P-14' } as const;
+const SCREEN = { detail: 'A-18', list: 'A-18', pro: 'P-14', manager: 'P-13' } as const;
 
 export function portfolioConsentOn(f: Features): boolean {
   return featureState(f, 'portfolio_consent') === 'on';
@@ -47,6 +48,12 @@ export const portfolioConsentApi = {
     api.request(`${PRO_BASE}/${enc(portfolioProjectId)}/consent-requests`, {
       schema: PortfolioConsentOwnList,
       screenId: SCREEN.pro,
+    }),
+  /** HZ-04: the professional's projects whose client has not answered yet. */
+  waiting: () =>
+    api.request('/professionals/me/portfolio-consents', {
+      schema: PortfolioConsentWaitingList,
+      screenId: SCREEN.manager,
     }),
   /** The professional asks the homeowner of one of their jobs. */
   ask: (portfolioProjectId: string, projectId: string) =>

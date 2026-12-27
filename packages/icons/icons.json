@@ -1492,6 +1492,24 @@
       "legacy": "Type"
     },
     {
+      "name": "thumbs-down",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["feedback", "wrong", "thumbs"],
+      "replacesLucide": [],
+      "legacy": "ThumbsDown"
+    },
+    {
+      "name": "thumbs-up",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["feedback", "good", "thumbs"],
+      "replacesLucide": [],
+      "legacy": "ThumbsUp"
+    },
+    {
       "name": "toggle",
       "category": "actions",
       "sizes": [24],

@@ -60,8 +60,9 @@ export const SEARCH_COPY = {
   seeAll: 'See all',
   empty: (q: string) => `No results for "${q}"`,
   suggestions: 'Popular searches',
+  sample: 'Sample',
+  noPicture: 'No photo yet',
   failed: "Search isn't working right now. Try again in a moment.",
-  photo: 'Search by photo is not set up.',
   /** SMC-10: a sentence read into filters, shown before anything is searched. */
   describe: {
     toggle: 'Describe it',

@@ -74,6 +74,43 @@ it('shows every project in its own state, and only a public one opens', async ()
   ]);
 });
 
+it('HZ-04: a draft whose client has the request says it waits for them', async () => {
+  const drafts = list(
+    project(1, { status: 'draft', public: false }),
+    project(2, { status: 'draft', public: false }),
+    project(3),
+  );
+  memberFetch.mockImplementation((path) =>
+    Promise.resolve(
+      path.endsWith('/portfolio-consents')
+        ? {
+            ok: true,
+            data: {
+              data: [1, 3].map((n) => ({
+                portfolio_project_id: id(n),
+                requested_at: '2026-12-26T09:30:00.000Z',
+              })),
+            },
+          }
+        : drafts,
+    ),
+  );
+  await act(() => Promise.resolve(root.render(<PortfolioPage consent />)));
+  const text = [...host.querySelectorAll('li')].map((l) => l.textContent);
+  expect(text[0]).toContain('Waiting for client');
+  expect(text[0]).toContain('You can publish it once your client agrees.');
+  expect(text[1]).toContain('Draft');
+  // Only a draft waits: what is public is public.
+  expect(text[2]).toContain('Published');
+});
+
+it('while asking is off, nothing about clients is read', async () => {
+  memberFetch.mockResolvedValue(list(project(1, { status: 'draft', public: false })));
+  await show();
+  expect(memberFetch).toHaveBeenCalledTimes(1);
+  expect(host.textContent).toContain('Draft');
+});
+
 it('says where to start with none, and that a homeowner has none', async () => {
   memberFetch.mockResolvedValue(list());
   await show();

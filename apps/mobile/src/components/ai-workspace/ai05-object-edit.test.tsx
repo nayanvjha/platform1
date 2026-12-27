@@ -1,6 +1,7 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import {
   OBJECT_EDIT_COPY as C,
+  type CatalogueCard,
   type EditRegionRequest,
   type WorkspaceEdit,
   type WorkspaceLocks,
@@ -16,6 +17,8 @@ import { useObjectEdit } from './ObjectEdit';
 // member's design before Apply. Every value here is a TEST FIXTURE.
 
 jest.mock('@/lib/session/store', () => ({ sessionStore: { get: () => Promise.resolve('token') } }));
+const mockBrowse = jest.fn<Promise<unknown>, [Record<string, unknown>]>();
+jest.mock('@/lib/products', () => ({ productsApi: { browse: (q: never) => mockBrowse(q) } }));
 jest.mock('@/components/ai/PrivateImage', () => ({ PrivateImage: () => null }));
 
 const grid = { cols: 96, rows: 72, runs: [96 * 72] };
@@ -76,11 +79,15 @@ function Flow({
   ws,
   online = true,
   locks = null,
+  products = false,
+  productSearch = true,
 }: {
   p: WorkspaceProject;
   ws: Ws;
   online?: boolean;
   locks?: WorkspaceLocks | null;
+  products?: boolean;
+  productSearch?: boolean;
 }) {
   const api = useObjectEdit({
     ws: ws as unknown as Api,
@@ -91,6 +98,8 @@ function Flow({
     onCompare: () => undefined,
     editsLeft: { remaining: 9, limit: 20 },
     locks,
+    products,
+    productSearch,
     onMore: () => undefined,
   });
   const pc = api.pieces(p);
@@ -183,6 +192,7 @@ describe('AI-05 edit one object on the phone', () => {
     await removeSofa();
     show(project({ edits: [edit()] }));
     expect(screen.getByText('Object removed: sofa')).toBeTruthy();
+    expect(within(screen.getByTestId('object-result')).getByTestId('honesty-label')).toBeTruthy();
     expect(screen.getByText(C.label)).toBeTruthy();
     expect(ws.restore).not.toHaveBeenCalled();
     await press('object-apply');
@@ -251,5 +261,107 @@ describe('AI-05 edit one object on the phone', () => {
     await press('object-preview');
     expect(line()).toHaveTextContent(C.offline);
     expect(ws.startEdit).not.toHaveBeenCalled();
+  });
+});
+
+describe('AI-05 FR-2 replace with a listed product', () => {
+  const card: CatalogueCard = {
+    id: wsId(500),
+    name: 'TEST Cane sofa',
+    brand: 'TEST Maker',
+    brand_slug: 'test-maker',
+    category: 'sofa',
+    styles: [],
+    materials: ['solid_wood'],
+    colours: ['walnut'],
+    cover: null,
+    data_state: 'unverified',
+    size: {
+      min_width_mm: 1800,
+      max_width_mm: 1800,
+      min_depth_mm: 800,
+      max_depth_mm: 800,
+      min_height_mm: 750,
+      max_height_mm: 750,
+    },
+    size_count: 1,
+  };
+  const answer = (data: CatalogueCard[]) => ({ data, total: data.length });
+  beforeEach(() => mockBrowse.mockReset());
+  const replaceSofa = async (o: Parameters<typeof open>[0] = { products: true }) => {
+    const r = await open(o);
+    radio('Sofa');
+    radio(C.verbs.replace);
+    return r;
+  };
+
+  it('lists the same kind of thing, and a choice becomes words that are sent as words', async () => {
+    mockBrowse.mockResolvedValue(answer([card]));
+    const { ws } = await replaceSofa();
+    expect(mockBrowse).not.toHaveBeenCalled();
+    await press('object-products-open');
+    expect(mockBrowse).toHaveBeenCalledWith({ page: 1, category: 'sofa' });
+    // What the picture will and will not be is said before anything is chosen.
+    expect(screen.getByText(C.productsNote)).toBeTruthy();
+    await press(`product-tile-${card.id}`);
+    expect(screen.getByTestId('object-words').props.value).toBe('TEST Cane sofa, in solid wood');
+    expect(screen.getByTestId('object-product-picked')).toBeTruthy();
+    expect(ws.startEdit).not.toHaveBeenCalled();
+    await press('object-preview');
+    const body = ws.startEdit.mock.calls[0]![0];
+    expect(body.instruction).toBe('Replace the sofa with TEST Cane sofa, in solid wood');
+    expect(body).not.toHaveProperty('reference_ids');
+    // Changed words are the member's own again.
+    act(() => {
+      fireEvent.changeText(screen.getByTestId('object-words'), 'a cane sofa');
+    });
+    expect(screen.queryByTestId('object-product-picked')).toBeNull();
+  });
+
+  it('searches every kind, says when nothing matches, and can be asked again after a failure', async () => {
+    mockBrowse.mockRejectedValueOnce(new Error('lost')).mockResolvedValue(answer([]));
+    await replaceSofa();
+    await press('object-products-open');
+    expect(screen.getByText(C.productsFailed)).toBeTruthy();
+    await press('object-products-retry');
+    expect(screen.getByTestId('object-products-none')).toBeTruthy();
+    act(() => {
+      fireEvent.changeText(screen.getByTestId('object-products-search'), ' lamp ');
+    });
+    await press('object-products-find');
+    expect(mockBrowse).toHaveBeenLastCalledWith({ page: 1, q: 'lamp' });
+  });
+
+  it('a list closed and opened again after "Show more" has each product once', async () => {
+    const second = { ...card, id: wsId(501), name: 'TEST Teak sofa' };
+    mockBrowse.mockImplementation((q) =>
+      Promise.resolve({ data: q.page === 1 ? [card] : [second], total: 2 }),
+    );
+    await replaceSofa();
+    await press('object-products-open');
+    await press('object-products-more');
+    await press('object-products-open');
+    await press('object-products-open');
+    expect(mockBrowse).toHaveBeenCalledTimes(3);
+    expect(screen.getAllByTestId(`product-tile-${card.id}`)).toHaveLength(1);
+    expect(screen.getAllByTestId(`product-tile-${second.id}`)).toHaveLength(1);
+  });
+
+  it('has no search box while product search is off, and does not ask for another word', async () => {
+    mockBrowse.mockResolvedValue(answer([]));
+    await replaceSofa({ products: true, productSearch: false });
+    await press('object-products-open');
+    expect(screen.queryByTestId('object-products-search')).toBeNull();
+    expect(screen.getByText(C.productsNoneHere)).toBeTruthy();
+  });
+
+  it('is not offered while the catalogue is off, and says so offline', async () => {
+    await replaceSofa({});
+    expect(screen.queryByTestId('object-products')).toBeNull();
+    screen.unmount();
+    await replaceSofa({ products: true, online: false });
+    await press('object-products-open');
+    expect(screen.getByTestId('object-products-offline')).toBeTruthy();
+    expect(mockBrowse).not.toHaveBeenCalled();
   });
 });

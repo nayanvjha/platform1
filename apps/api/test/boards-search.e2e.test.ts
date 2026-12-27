@@ -141,6 +141,19 @@ describe('POST /boards/search (PT-06 FR-8)', () => {
     ]);
     expect(await search('storage', friend)).toEqual([]);
     expect(await search('rattan', stranger)).toEqual([]);
+    // A block either way closes the board to them, and lifting it opens it again (SAFETY-003).
+    for (const [from, to] of [
+      [me.userId, friend.userId],
+      [friend.userId, me.userId],
+    ]) {
+      await h.db
+        .sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${from!}, ${to!})`;
+      expect(await search('rattan', friend)).toEqual([]);
+      expect(await search('shared', friend)).toEqual([]);
+      await h.db
+        .sql`DELETE FROM blocks WHERE blocker_user_id = ${from!} AND blocked_user_id = ${to!}`;
+    }
+    expect(await search('rattan', friend)).toEqual(seen);
     // With collaboration off, a shared board is not read.
     await flags({ ...ON, mvx_board_collab: false });
     expect(await search('rattan', friend)).toEqual([]);

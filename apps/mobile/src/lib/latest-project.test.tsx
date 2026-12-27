@@ -73,6 +73,22 @@ describe('useLatestProjectLoad (UX-04)', () => {
   });
 });
 
+describe('back on Home with no project', () => {
+  it('reads again, so the first project started from there is seen', async () => {
+    mock.read.mockResolvedValue({ data: [] });
+    const { result } = renderHook(() => useLatestProjectLoad(true));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    mock.read.mockResolvedValue({
+      data: [{ id: 'p9', name: 'My home', invite_id: null, last_activity_at: '2026-12-27' }],
+    });
+    act(() => mock.back());
+    await waitFor(() => expect(result.current.latest?.id).toBe('p9'));
+    // A project is known: while the last-opened switch is off, coming back asks nothing more.
+    act(() => mock.back());
+    expect(mock.read).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('where the member left off (INT-08)', () => {
   const changedLast = { id: 'p2', name: 'Studio', invite_id: null, last_activity_at: '2026-12-23' };
   const openedLast = { id: 'p1', name: 'Flat', invite_id: null, last_activity_at: '2026-12-01' };

@@ -4652,3 +4652,28 @@
 .subRow td {
   padding-left: var(--tv-space-16);
 }
+
+/* PS-06 (section 6): where a plan is chosen or dropped. */
+.dropZone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-24) var(--tv-space-16);
+  border: var(--tv-border-width-hairline) dashed var(--tv-border-control);
+  border-radius: var(--tv-radius-card);
+  text-align: center;
+}
+
+.dropZone p {
+  margin: 0;
+}
+
+.dropZoneOver {
+  border-color: var(--tv-border-selected);
+  outline: var(--tv-border-width-focus) solid var(--tv-border-selected);
+}
+
+.dropZoneChoose {
+  min-height: var(--tv-button-height-md);
+}

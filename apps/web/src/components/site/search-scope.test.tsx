@@ -6,29 +6,34 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SearchPage from '@/app/site/search/page';
 import { SEARCH_COPY as C } from '@/content/site/search';
-import { carryWords, scopeFrom, scopeOfPath, searchHref } from '@/lib/search-scope';
+import { carriedWords, carryWords, scopeFrom, scopeOfPath, searchHref } from '@/lib/search-scope';
 import { siteFeaturesFrom } from '@/lib/site-features';
 import { BoardsSearch } from './BoardsSearch';
 import { ScopeLinks } from './ScopeLinks';
+import { SearchCards } from './SearchCards';
 import { SearchLink } from './SearchLink';
-import { groupedSuggestions } from './SiteSearchBox';
+import { groupedSuggestions, SiteSearchBox } from './SiteSearchBox';
 
 /** PT-06 (`mvx_search_v2`): the website's one search page, with a scope. */
 
-const h = vi.hoisted(() => ({
-  features: Object.create(null) as Record<string, boolean>,
-  member: false,
-  path: '/',
-  push: vi.fn<(href: string) => void>(),
-  post: vi.fn<(path: string, body: Record<string, unknown>) => Promise<unknown>>(),
-}));
+const h = vi.hoisted(() => {
+  const popular: { kind: string; data?: unknown } = { kind: 'gone' };
+  return {
+    features: Object.create(null) as Record<string, boolean>,
+    member: false,
+    popular,
+    path: '/',
+    push: vi.fn<(href: string) => void>(),
+    post: vi.fn<(path: string, body: Record<string, unknown>) => Promise<unknown>>(),
+  };
+});
 vi.mock('@/lib/site-editorial', () => ({ requireEditorial: () => Promise.resolve(h.features) }));
 vi.mock('@/lib/web-events', () => ({ webEvent: vi.fn() }));
 vi.mock('@/lib/signed-in', () => ({
   signedIn: () => Promise.resolve(h.member),
   visitorPost: (path: string, body: Record<string, unknown>) => h.post(path, body),
 }));
-vi.mock('@/lib/public-api', () => ({ publicRead: () => Promise.resolve({ kind: 'gone' }) }));
+vi.mock('@/lib/public-api', () => ({ publicRead: () => Promise.resolve(h.popular) }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: h.push }),
   usePathname: () => h.path,
@@ -59,6 +64,7 @@ const settle = () => act(() => new Promise((r) => setTimeout(r, 0)));
 beforeEach(() => {
   h.features = { ideas: true, searchV2: true, searchPros: true, boardCollab: true };
   h.member = false;
+  h.popular = { kind: 'gone' };
   h.path = '/';
   h.push.mockReset();
   h.post.mockReset().mockResolvedValue(nothing());
@@ -123,6 +129,21 @@ describe('the scope', () => {
     expect(h.push).toHaveBeenLastCalledWith('/search?q=oak&scope=ideas');
     act(() => links[2]!.click());
     expect(h.push).toHaveBeenLastCalledWith('/search?scope=boards');
+    expect(carriedWords()).toBe('oak');
+  });
+
+  it('words typed for My boards stay out of the address, and are not kept for a later visit', () => {
+    draw(
+      <>
+        <input id="box" defaultValue="our budget note" />
+        <ScopeLinks scope="boards" scopes={['all', 'ideas', 'boards']} q="" field="box" />
+      </>,
+    );
+    const links = [...host.querySelectorAll('a')];
+    act(() => links[1]!.click());
+    expect(h.push).toHaveBeenLastCalledWith('/search?scope=ideas');
+    act(() => links[2]!.click());
+    expect(carriedWords()).toBe('');
   });
 });
 
@@ -145,6 +166,58 @@ describe('the search page', () => {
     h.post.mockClear();
     await page({ q: 'teak', scope: 'professionals' });
     expect(h.post.mock.calls.map((c) => c[0])).toEqual(['/professionals/search']);
+  });
+
+  it('a design shows its picture, and says when it is a sample', async () => {
+    const design = (n: number, seed: boolean) => ({
+      id: id(n),
+      title: `Teak kitchen ${n}`,
+      category: { slug: 'modular-kitchens', name: 'Modular kitchens' },
+      is_seed: seed,
+      idea: {
+        id: id(n + 100),
+        is_sample: false,
+        image: {
+          display: `/big-${n}.jpg`,
+          w400: n === 1 ? '/small-1.jpg' : null,
+          alt: `Room ${n}`,
+        },
+      },
+    });
+    h.post.mockResolvedValue({
+      ...nothing(),
+      data: { ...nothing().data, data: [design(1, true), design(2, false)] },
+    });
+    const html = await page({ q: 'teak', scope: 'ideas' });
+    expect(html).toContain('src="/small-1.jpg" alt="Room 1"');
+    expect(html).toContain('src="/big-2.jpg" alt="Room 2"');
+    expect(html).toContain(`href="/ideas/${id(101)}"`);
+    expect(html.split(C.sample)).toHaveLength(2);
+  });
+
+  it('a product keeps its photo credit, and one without a photo says so', () => {
+    const hit = { id: id(1), title: 'Oak chair', meta: 'Maker', href: '/products/1' };
+    draw(
+      <SearchCards
+        hits={[
+          { ...hit, picture: { src: '/chair.jpg', alt: 'Chair', credit: 'Photo: Maker' } },
+          { ...hit, id: id(2), picture: null },
+        ]}
+      />,
+    );
+    const [first, second] = [...host.querySelectorAll('li')];
+    expect(first!.textContent).toContain('Photo: Maker');
+    expect(second!.querySelector('img')).toBeNull();
+    expect(second!.textContent).toContain(C.noPicture);
+  });
+
+  it('offers popular rooms and styles where they find something, not among professionals', async () => {
+    h.popular = {
+      kind: 'ok',
+      data: { data: [{ kind: 'room', slug: 'pooja', label: 'Pooja room' }] },
+    };
+    expect(await page({ q: 'zzzz', scope: 'ideas' })).toContain('Pooja room');
+    expect(await page({ q: 'zzzz', scope: 'professionals' })).not.toContain('Pooja room');
   });
 
   it('offers My boards to a signed-in member only', async () => {
@@ -243,5 +316,27 @@ describe('suggestions with a scope', () => {
     ]);
     const pros = await groupedSuggestions('professionals')('po', signal);
     expect(pros.map((o) => o.label)).toEqual(['Pop', 'Painters']);
+  });
+
+  it('choosing a city opens its ideas instead of searching for its name', async () => {
+    call.mockImplementation(() => Promise.resolve(new Response(JSON.stringify(list))));
+    const sent = vi.fn((e: Event) => e.preventDefault());
+    draw(
+      <form>
+        <SiteSearchBox id="q" defaultValue="" maxLength={100} scope="ideas" />
+      </form>,
+    );
+    host.querySelector('form')!.addEventListener('submit', sent);
+    const box = host.querySelector('input')!;
+    act(() => {
+      Reflect.set(HTMLInputElement.prototype, 'value', 'pu', box);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(() => new Promise((r) => setTimeout(r, 260)));
+    const options = [...host.querySelectorAll<HTMLElement>('[role=option]')];
+    expect(options.at(-1)!.textContent).toBe('Pune');
+    act(() => options.at(-1)!.click());
+    expect(h.push).toHaveBeenCalledExactlyOnceWith('/ideas?city=pune');
+    expect(sent).not.toHaveBeenCalled();
   });
 });

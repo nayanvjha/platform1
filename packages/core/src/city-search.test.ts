@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cityMatches, cityNamed } from './city-search';
+import { cityMatches, cityNamed, citySlug } from './city-search';
 import { cityName } from './places';
 
 const city = (slug: string) => ({ slug, name: cityName(slug) });
@@ -42,5 +42,26 @@ describe('cityNamed', () => {
     expect(cityNamed(list, ' gurgaon ')?.slug).toBe('gurugram');
     expect(cityNamed(list, 'gur')).toBeUndefined();
     expect(cityNamed(list, '')).toBeUndefined();
+  });
+});
+
+describe('citySlug (INT-01 FR-6)', () => {
+  it.each([
+    ['Indore', 'indore'],
+    [' Gurgaon ', 'gurugram'],
+    ['गुरुग्राम', 'gurugram'],
+    ['New Delhi', 'new-delhi'],
+    ['Delhi', 'delhi'],
+    ['Indore, Madhya Pradesh', 'indore'],
+    ['Brand New Town', 'brand-new-town'],
+  ])('%s is %s', (typed, slug) => {
+    expect(citySlug(typed)).toBe(slug);
+  });
+
+  it('gives nothing for words that hold no name it could filter by', () => {
+    expect(citySlug('')).toBeNull();
+    expect(citySlug('  ,  ')).toBeNull();
+    expect(citySlug('मेरा शहर')).toBeNull();
+    expect(citySlug('a'.repeat(61))).toBeNull();
   });
 });

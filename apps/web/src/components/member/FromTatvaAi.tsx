@@ -16,7 +16,7 @@ import { buttonClass, ImageFrame } from '@tatva/ui-web';
 import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ideaRunPath, workspacePath } from '@/components/ai-workspace/paths';
+import { designerProjectPath, ideaRunPath, workspacePath } from '@/components/ai-workspace/paths';
 import { memberFetch } from '@/lib/member-api';
 import { memberImageSrc } from '@/lib/project-spine';
 import { READS_FACTS, RoomSelect, selectionsClient, useSelectionWrite } from './UseInProject';
@@ -37,7 +37,16 @@ const sourcePath = (s: AiSelectionSource | undefined): string | null =>
  * not see it (a professional on the project) gets nothing. Drawn only while
  * `mvx_ai_project_records` is on (the page passes that).
  */
-export function FromTatvaAi({ projectId, toDesigner }: { projectId: string; toDesigner: boolean }) {
+export function FromTatvaAi({
+  projectId,
+  toDesigner,
+  guided = false,
+}: {
+  projectId: string;
+  toDesigner: boolean;
+  /** AI-01 FR-1: the guided flow is on, so the design is filed in this project from the start. */
+  guided?: boolean;
+}) {
   const [list, setList] = useState<AiSelectionList | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed' | 'hidden'>('loading');
   const [removed, setRemoved] = useState<string | null>(null);
@@ -135,7 +144,10 @@ export function FromTatvaAi({ projectId, toDesigner }: { projectId: string; toDe
         <>
           <p className={styles.muted}>{C.empty}</p>
           {list.can_edit && toDesigner ? (
-            <Link href="/studio/ai" className={buttonClass('secondary', 'md')}>
+            <Link
+              href={guided ? designerProjectPath(projectId) : '/studio/ai'}
+              className={buttonClass('secondary', 'md')}
+            >
               {C.emptyAction}
             </Link>
           ) : null}

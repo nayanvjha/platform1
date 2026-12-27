@@ -9,6 +9,8 @@ export interface ReplyDraft {
 }
 
 const PREFIX = 'tatva.reply.';
+/** The sentence for Tatva AI typed on Home, and the project chosen at the plan start. */
+const OTHERS = ['tatva.designer.brief', 'tatva.plans.upload-project.v1'];
 
 export function readDraft(conversationId: string): ReplyDraft | null {
   try {
@@ -32,11 +34,11 @@ export function writeDraft(conversationId: string, draft: ReplyDraft | null): vo
   }
 }
 
-/** Sign-out: no one else at this computer reads what was being written. */
+/** Sign-out: no one else at this computer reads what was being written or chosen. */
 export function clearDrafts(): void {
   try {
     for (const k of Object.keys(window.sessionStorage))
-      if (k.startsWith(PREFIX)) window.sessionStorage.removeItem(k);
+      if (k.startsWith(PREFIX) || OTHERS.includes(k)) window.sessionStorage.removeItem(k);
   } catch {
     // Nothing to clear where storage is blocked.
   }

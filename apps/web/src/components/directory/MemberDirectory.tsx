@@ -123,7 +123,8 @@ export function MemberDirectory({
   }, [savedOn]);
 
   const save = async () => {
-    const { limit: _limit, cursor: _cursor, ...filters } = query;
+    // The city came from a project, so it is not part of a kept search.
+    const { limit: _limit, cursor: _cursor, city: _city, ...filters } = query;
     const r = await memberFetch('/me/saved-searches', SavedSearch, {
       method: 'POST',
       body: {

@@ -5,14 +5,15 @@ import { Icon } from '@tatva/icons/web';
 import { Menu } from '@tatva/ui-web/kit/Menu';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { inboxLabel } from '@/components/public/HeaderInboxBell';
 import { SiteNavLink } from '@/components/public/SiteNavLink';
 import { signOut } from '@/components/plan-studio/account/member-client';
 import { clearAllOutboxes } from '@/components/plan-studio/account/outbox';
 import { memberFetch } from '@/lib/member-api';
 import { clearDrafts } from '@/lib/reply-draft';
-import type { HomeChoice, ShellItem } from '@/lib/site-nav';
+import { latestProject, type LatestWebProject } from '@/lib/latest-project';
+import { START_PROJECT, type CreateIntent, type ShellItem } from '@/lib/site-nav';
 import { webEvent } from '@/lib/web-events';
 import styles from './member-shell.module.css';
 
@@ -24,17 +25,36 @@ const isCurrent = (path: string, href: string) => {
 /** The Create button and its menu of the live intents (arrow keys, Escape returns focus). */
 function CreateMenu({
   intents,
+  lastProject,
   className,
   labelClass,
   placement,
 }: {
-  intents: HomeChoice[];
+  intents: CreateIntent[];
+  lastProject: boolean;
   className: string;
   labelClass?: string;
   placement: 'member_rail' | 'member_bar';
 }) {
   const router = useRouter();
-  return (
+  const path = usePathname();
+  const [mine, setMine] = useState<LatestWebProject | null | undefined>(undefined);
+  /** The page the answer was read on: the menu outlives the page, and the next may open a project. */
+  const askedOn = useRef<string | null>(null);
+  const continues = intents.some((i) => i.key === 'continue');
+  // Read when the button is reached, once a page; a failed read is asked again next time.
+  const ask = () => {
+    if (!continues || askedOn.current === path) return;
+    askedOn.current = path;
+    // Until the new answer is here the row opens the list, never the project that was the latest.
+    setMine(undefined);
+    void latestProject(lastProject).then((p) => {
+      if (askedOn.current !== path) return;
+      setMine(p);
+      if (p === undefined) askedOn.current = null;
+    });
+  };
+  const menu = (
     <Menu
       label="Create"
       triggerClassName={className}
@@ -46,14 +66,28 @@ function CreateMenu({
       }
       items={intents.map((i) => ({
         id: i.key,
-        label: i.label,
+        // UX-02 FR-4: with no project yet there is nothing to continue, so the row starts one.
+        label: i.key === 'continue' && mine === null ? START_PROJECT : i.label,
         icon: i.icon,
         onSelect: () => {
           webEvent('site_nav_clicked', { item: 'create', placement });
-          router.push(i.href);
+          // The next time the menu opens, another project may be the latest.
+          askedOn.current = null;
+          router.push(
+            i.key !== 'continue' || mine === undefined
+              ? i.href
+              : mine
+                ? mine.href
+                : '/projects?new=1',
+          );
         },
       }))}
     />
+  );
+  return (
+    <span className={styles.createAsk} onPointerEnter={ask} onPointerDown={ask} onFocus={ask}>
+      {menu}
+    </span>
   );
 }
 
@@ -62,7 +96,14 @@ function CreateMenu({
  * rail; from 768 to 1023 px the same rail as icons, the label kept as the accessible name and shown
  * on hover and focus; below 768 px the bottom bar.
  */
-export function MemberRail({ items, intents }: { items: ShellItem[]; intents: HomeChoice[] }) {
+interface NavProps {
+  items: ShellItem[];
+  intents: CreateIntent[];
+  /** INT-08: "Continue my project" goes where the member left off. */
+  lastProject?: boolean;
+}
+
+export function MemberRail({ items, intents, lastProject = false }: NavProps) {
   const path = usePathname() ?? '';
   return (
     <nav aria-label="Your Tatva" className={styles.rail} data-testid="member-rail">
@@ -72,6 +113,7 @@ export function MemberRail({ items, intents }: { items: ShellItem[]; intents: Ho
             {i.key === 'create' ? (
               <CreateMenu
                 intents={intents}
+                lastProject={lastProject}
                 className={styles.railLink!}
                 labelClass={styles.railLabel}
                 placement="member_rail"
@@ -95,7 +137,7 @@ export function MemberRail({ items, intents }: { items: ShellItem[]; intents: Ho
   );
 }
 
-export function MemberBar({ items, intents }: { items: ShellItem[]; intents: HomeChoice[] }) {
+export function MemberBar({ items, intents, lastProject = false }: NavProps) {
   const path = usePathname() ?? '';
   return (
     <nav aria-label="Your Tatva" className={styles.bar} data-testid="member-bar">
@@ -103,7 +145,12 @@ export function MemberBar({ items, intents }: { items: ShellItem[]; intents: Hom
         {items.map((i) => (
           <li key={i.key}>
             {i.key === 'create' ? (
-              <CreateMenu intents={intents} className={styles.barLink!} placement="member_bar" />
+              <CreateMenu
+                intents={intents}
+                lastProject={lastProject}
+                className={styles.barLink!}
+                placement="member_bar"
+              />
             ) : (
               <SiteNavLink
                 item={i.event}

@@ -220,3 +220,8 @@
     opacity: 1;
   }
 }
+
+/* Only listens for the Create button; the button keeps its own place in the row. */
+.createAsk {
+  display: contents;
+}

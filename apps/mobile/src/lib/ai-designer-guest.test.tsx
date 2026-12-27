@@ -106,14 +106,15 @@ const status: AiStatus = {
   data_processing_regions: [],
 };
 let runs: (() => Promise<unknown>)[] = [];
-function serve(project = wsProject()) {
+function serve(project = wsProject(), extra: string[] = []) {
+  let options: object = { budget_band: null, wall_facing: null, vastu: null };
   let settings: object = project.settings;
   mockRequest.mockImplementation((path, opts) => {
     const key = `${opts?.method ?? 'GET'} ${path}`;
     if (key === 'GET /app/features')
       return Promise.resolve({
         flags: Object.fromEntries(
-          ['ai', 'ai_workspace', 'ai_redesign', 'mvx_ai_designer_entry'].map((k) => [
+          ['ai', 'ai_workspace', 'ai_redesign', 'mvx_ai_designer_entry', ...extra].map((k) => [
             k,
             { state: 'on', missing: [] },
           ]),
@@ -124,6 +125,10 @@ function serve(project = wsProject()) {
       return Promise.resolve({ items: [STYLE], auto: { ...AUTO_STYLE_CARD } });
     if (key === 'GET /workspace/room-types') return Promise.resolve(workspaceRoomTypeList());
     if (key === `GET /ideas/${IDEA.id}`) return Promise.resolve(IDEA);
+    if (path === `/workspace/projects/${WS_PROJECT}/room-options`) {
+      options = { ...options, ...(opts?.body as object | undefined) };
+      return Promise.resolve(options);
+    }
     if (key === 'POST /workspace/projects') return Promise.resolve(project);
     if (key === `PATCH /workspace/projects/${WS_PROJECT}`)
       settings = (opts!.body as { settings: object }).settings;
@@ -216,6 +221,38 @@ describe('AI-01 signed out (FR-7)', () => {
     expect(screen.getByText('Step 5 of 5')).toBeTruthy();
     expect(screen.getByTestId('designer-go')).toBeTruthy();
     expect(mockRequest.mock.calls.some(([p]) => p.endsWith('/generations'))).toBe(false);
+  });
+});
+
+describe('AI-03 signed out', () => {
+  it('the budget feel is kept through sign-in and saved with the design', async () => {
+    serve(undefined, ['mvx_ai_looks']);
+    await open();
+    await press(SAMPLE);
+    await press('designer-next');
+    await press('designer-next');
+    // The bedroom's preset filled it; the direction waits until there is a design.
+    await press('designer-option-vastu');
+    expect(screen.getByTestId('designer-vastu-note')).toBeTruthy();
+    expect(screen.queryByTestId('ws-vastu-facing')).toBeNull();
+    await press('designer-option-done');
+    await press('designer-option-budget');
+    act(() => {
+      fireEvent.press(screen.getByRole('radio', { name: 'Premium' }));
+    });
+    await press('designer-option-done');
+    await press('designer-next');
+    expect(screen.getByLabelText('Budget feel: Premium')).toBeTruthy();
+    await press('designer-guest-go');
+    expect(writes()).toHaveLength(0);
+    screen.unmount();
+    mockState = signedIn;
+    await open();
+    await press('designer-guest-use');
+    await flush();
+    expect(
+      calls('PATCH', `/workspace/projects/${WS_PROJECT}/room-options`).map(([, o]) => o!.body),
+    ).toEqual([{ budget_band: 'premium' }]);
   });
 });
 

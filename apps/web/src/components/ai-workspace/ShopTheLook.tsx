@@ -274,7 +274,7 @@ function Product({
         ? await memberFetch(`/boards/${place.id}/items`, AddBoardItemResult, {
             method: 'POST',
             headers,
-            body: { kind: 'product', product_id: card.id },
+            body: { kind: 'product', product_id: card.id, source: 'shop_the_look' },
           })
         : records
           ? await selectionsClient.choose(place.id, shopChoice(card.id, roomType))

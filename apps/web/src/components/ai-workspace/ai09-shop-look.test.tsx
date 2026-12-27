@@ -172,7 +172,11 @@ describe('AI-09 shop the look on the web', () => {
     await press('[data-shop-action="save"]');
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
     await press(`[data-shop-place="${ID(12)}"]`);
-    expect(calls.at(-1)!.body).toEqual({ kind: 'product', product_id: ID(601) });
+    expect(calls.at(-1)!.body).toEqual({
+      kind: 'product',
+      product_id: ID(601),
+      source: 'shop_the_look',
+    });
     expect(q('[data-shop-said]')!.textContent).toBe('Saved to TEST two');
   });
 

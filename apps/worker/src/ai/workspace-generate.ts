@@ -99,6 +99,7 @@ import {
   DEFAULT_OUTPUT_CHECKS,
   DEFAULT_REFERENCE_COPY_HAMMING,
   perceptualHash,
+  referenceHashes,
   pixelBaseOf,
 } from './output-checks';
 import { tryPreservation } from './preservation-checks';
@@ -924,8 +925,8 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
     }
   }
 
-  // ARD 08 (task 16): the perceptual hash of every reference picture the spec uses, for the copy
-  // check. A picture that cannot be read is skipped (logged), never a failed run.
+  // ARD 08 (task 16), AI-07: the hashes of every reference picture the spec uses (itself, mirrored
+  // and slightly cropped), for the copy check. A picture that cannot be read is skipped (logged), never a failed run.
   const refHashes: bigint[] = [];
   let firstRefBytes: Buffer | null = null;
   const refFileIds = spec.references
@@ -941,7 +942,7 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
         const v = jsonValue<Record<string, string> | null>(f.variants) ?? {};
         const bytes = await deps.storage.read(v.display ?? f.storage_key, 30 * 1024 * 1024);
         firstRefBytes ??= bytes;
-        refHashes.push(await perceptualHash(bytes));
+        refHashes.push(...(await referenceHashes(bytes)));
       } catch {
         deps.log.warn({ run_id: runId }, 'workspace reference not read for the copy check');
       }

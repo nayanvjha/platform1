@@ -5,6 +5,7 @@ import {
   PortfolioConsentList,
   PortfolioConsentOwn,
   PortfolioConsentOwnList,
+  PortfolioConsentWaitingList,
   type PortfolioProjectDetail,
 } from '@tatva/contracts';
 import request from 'supertest';
@@ -273,6 +274,40 @@ describe('provenance read (P2.16, screen 094)', () => {
     await k.kit.patch(pro.token, p.id, { description: 'Words added after agreeing.' }).expect(200);
     const [stale] = await ownList();
     expect(stale).toMatchObject({ id: asked.id, status: 'granted', content_current: false });
+  });
+});
+
+describe('waiting for the client (HZ-04 section 6)', () => {
+  const waiting = async (token: string) =>
+    PortfolioConsentWaitingList.parse(
+      (
+        await request(server())
+          .get('/api/v1/professionals/me/portfolio-consents')
+          .set(bearer(token))
+          .expect(200)
+      ).body,
+    ).data.map((w) => w.portfolio_project_id);
+
+  it('names a project from the ask to the answer, to its professional only', async () => {
+    const p = await draftPortfolio('Waiting for an answer');
+    expect(await waiting(pro.token)).not.toContain(p.id);
+    const asked = PortfolioConsentOwn.parse((await ask(pro.token, p.id, jobId).expect(201)).body);
+    expect(await waiting(pro.token)).toContain(p.id);
+    expect(await waiting(otherPro.token)).toEqual([]);
+    await request(server())
+      .get('/api/v1/professionals/me/portfolio-consents')
+      .set(bearer(ho.token))
+      .expect(403);
+    await decide(ho.token, asked.id, 'grant').expect(200);
+    expect(await waiting(pro.token)).not.toContain(p.id);
+  });
+
+  it('stops waiting once the words asked about have changed', async () => {
+    const p = await draftPortfolio('Edited while waiting');
+    await ask(pro.token, p.id, jobId).expect(201);
+    expect(await waiting(pro.token)).toContain(p.id);
+    await k.kit.patch(pro.token, p.id, { description: 'Different words.' }).expect(200);
+    expect(await waiting(pro.token)).not.toContain(p.id);
   });
 });
 

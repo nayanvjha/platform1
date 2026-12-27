@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { BOARDS_FIELD, BoardsSearch } from '@/components/site/BoardsSearch';
 import { DescribeSearch } from '@/components/site/DescribeSearch';
 import { ScopeLinks } from '@/components/site/ScopeLinks';
+import { SearchCards } from '@/components/site/SearchCards';
 import scopeStyles from '@/components/site/search-scope.module.css';
 import { SiteSearchBox } from '@/components/site/SiteSearchBox';
 import { SiteSection } from '@/components/site/SiteSection';
@@ -54,7 +55,11 @@ export default async function SearchPage({
       </div>
     );
   const q = queryFrom(params.q);
-  const [outcome, popular] = await Promise.all([siteSearch(q, f, scope), popularSearches(f)]);
+  const [outcome, popular] = await Promise.all([
+    siteSearch(q, f, scope),
+    // The popular words are rooms and styles, which find no professional.
+    scope === 'professionals' ? [] : popularSearches(f),
+  ]);
   const hits =
     outcome.kind === 'results' ? outcome.groups.reduce((n, g) => n + g.hits.length, 0) : 0;
   return (
@@ -93,7 +98,6 @@ export default async function SearchPage({
           </button>
         </form>
         {f.searchV2 ? <ScopeLinks scope={scope} scopes={scopes} q={q} field="site-q" /> : null}
-        <p className={styles.muted}>{C.photo}</p>
       </header>
       {f.describeSearch && scope !== 'professionals' ? (
         <DescribeSearch products={f.productSearch} {...(f.searchV2 ? { scoped: true } : {})} />
@@ -146,16 +150,20 @@ export default async function SearchPage({
                 <h3 id={`g-${g.kind}`} className="t-title-2">
                   {C.groups[g.kind]}
                 </h3>
-                <ul className={styles.results}>
-                  {g.hits.map((h) => (
-                    <li key={h.id}>
-                      <Link href={h.href} className={styles.textLink} prefetch={false}>
-                        {h.title}
-                      </Link>{' '}
-                      <span className={styles.muted}>{h.meta}</span>
-                    </li>
-                  ))}
-                </ul>
+                {g.kind === 'professionals' ? (
+                  <ul className={styles.results}>
+                    {g.hits.map((h) => (
+                      <li key={h.id}>
+                        <Link href={h.href} className={styles.textLink} prefetch={false}>
+                          {h.title}
+                        </Link>{' '}
+                        <span className={styles.muted}>{h.meta}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <SearchCards hits={g.hits} />
+                )}
                 {g.seeAll ? (
                   <Link href={g.seeAll} className={styles.textLink} prefetch={false}>
                     {C.seeAll}

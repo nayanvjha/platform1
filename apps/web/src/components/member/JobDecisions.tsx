@@ -12,7 +12,7 @@ import {
   type Milestone,
   type ProjectIssue,
 } from '@tatva/contracts';
-import { jobTitle, ProjectContext, projectWord } from '@tatva/contracts';
+import { jobTitle, projectWord } from '@tatva/contracts';
 import { MILESTONE_CONFIRM_WORDING_VERSION, milestoneConfirmWording } from '@tatva/core';
 import { buttonClass } from '@tatva/ui-web';
 import { ApprovalSheet } from '@tatva/ui-web/kit/ApprovalSheet';
@@ -28,6 +28,7 @@ import {
 } from '@/lib/job-decisions';
 import { ESTIMATE_COPY } from '@/lib/job-estimate';
 import { memberFetch } from '@/lib/member-api';
+import { useProjectRead } from '@/lib/project-context';
 import { signInFor } from '@/lib/member-shell';
 import { inr } from '@/lib/project-record-admin';
 import { JobEstimate } from './JobEstimate';
@@ -99,19 +100,7 @@ export function JobBreadcrumb({
 
 /** UX-07 FR-6: the project's own name for the breadcrumb; null until it is read, or when it cannot be. */
 function useProjectName(id: string | null): string | null {
-  const [read, setRead] = useState<{ id: string; name: string } | null>(null);
-  useEffect(() => {
-    if (!id) return undefined;
-    const ctl = new AbortController();
-    void memberFetch(`/home-projects/${encodeURIComponent(id)}/context?for=self`, ProjectContext, {
-      signal: ctl.signal,
-    }).then((r) => {
-      const name = r.ok ? r.data.project.name : null;
-      if (name && !ctl.signal.aborted) setRead({ id, name });
-    });
-    return () => ctl.abort();
-  }, [id]);
-  return read && read.id === id ? read.name : null;
+  return useProjectRead(id).context?.project.name ?? null;
 }
 
 /** INT-06 AC-4: what the other person does shows within 5 seconds while the page is open. */

@@ -122,6 +122,7 @@ export function SimpleWorkspace({
   onPreview,
   selection,
   unitsKnown = true,
+  startWithChecks = false,
   levelId = null,
   onClearSelection,
   announce,
@@ -190,6 +191,8 @@ export function SimpleWorkspace({
   selection: SelectionSet;
   /** BF-061: false when the person never said their units (the card says it uses feet). */
   unitsKnown?: boolean;
+  /** PS-05: opens with "Checks on your design" showing (from an approval page's "Open Checks"). */
+  startWithChecks?: boolean;
   /** BF-061: the active floor, for changes that add rooms. */
   levelId?: string | null;
   /** BF-061: Escape or Close on the card clears the selection. */
@@ -273,7 +276,7 @@ export function SimpleWorkspace({
 }) {
   const layout = useConversationLayout();
   const nameRef = useRef<HTMLInputElement>(null);
-  const [checksOpen, setChecksOpen] = useState(false);
+  const [checksOpen, setChecksOpen] = useState(startWithChecks);
   const [spatialOpen, setSpatialOpen] = useState(false);
   // BF-130: "What it takes to build your home" (from the menu, the chip or the cost question).
   const [estimateOpen, setEstimateOpen] = useState(false);

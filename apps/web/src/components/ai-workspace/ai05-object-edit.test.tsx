@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   OBJECT_EDIT_COPY as C,
+  type CatalogueCard,
   type EditRegionRequest,
   type WorkspaceEdit,
   type WorkspaceProject,
@@ -17,6 +18,11 @@ import { useObjectEdit } from './ObjectEdit';
  * is called. What matters most: one press is one request, a lost answer resends the same press, and
  * nothing becomes the member's design before Apply.
  */
+
+const browse = vi.fn<(q: Record<string, string>, page: number) => Promise<unknown>>();
+vi.mock('@/components/canvas/canvas-client', () => ({
+  browseProducts: (q: Record<string, string>, page: number) => browse(q, page),
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -89,13 +95,27 @@ const makeWs = () => ({
 });
 type Ws = ReturnType<typeof makeWs>;
 
-function Flow({ p, ws, online = true }: { p: WorkspaceProject; ws: Ws; online?: boolean }) {
+function Flow({
+  p,
+  ws,
+  online = true,
+  products = false,
+  productSearch = true,
+}: {
+  p: WorkspaceProject;
+  ws: Ws;
+  online?: boolean;
+  products?: boolean;
+  productSearch?: boolean;
+}) {
   const api = useObjectEdit({
     ws: ws as unknown as Parameters<typeof useObjectEdit>[0]['ws'],
     online,
     withConsent: (run) => run(),
     reloadAi: () => undefined,
     onCompare: () => undefined,
+    products,
+    productSearch,
     onMore: () => undefined,
   });
   const n = api.nodes(p);
@@ -210,6 +230,9 @@ describe('AI-05 edit one object on the web', () => {
     await show(project({ edits: [edit()] }));
     expect(host.textContent).toContain('Object removed: sofa');
     expect(host.textContent).toContain(C.label);
+    expect(
+      host.querySelector('[data-object-result] [data-honesty-kind="ai_concept"]'),
+    ).not.toBeNull();
     expect(ws.restore).not.toHaveBeenCalled();
     await click(action('apply'));
     expect(ws.restore).toHaveBeenLastCalledWith(result.id);
@@ -269,5 +292,98 @@ describe('AI-05 edit one object on the web', () => {
     expect(host.querySelector('[data-object-failed]')?.textContent).toBe(C.failed);
     await show(project(), false);
     expect(line()).toBe(C.offline);
+  });
+});
+
+describe('AI-05 FR-2 replace with a listed product on the web', () => {
+  const card: CatalogueCard = {
+    id: ID(500),
+    name: 'TEST Cane sofa',
+    brand: 'TEST Maker',
+    brand_slug: 'test-maker',
+    category: 'sofa',
+    styles: [],
+    materials: ['solid_wood'],
+    colours: ['walnut'],
+    cover: null,
+    data_state: 'unverified',
+    size: {
+      min_width_mm: 1800,
+      max_width_mm: 1800,
+      min_depth_mm: 800,
+      max_depth_mm: 800,
+      min_height_mm: 750,
+      max_height_mm: 750,
+    },
+    size_count: 1,
+  };
+  const start = async (productSearch = true) => {
+    await act(() => {
+      root.render(<Flow p={project()} ws={ws} products productSearch={productSearch} />);
+      return Promise.resolve();
+    });
+    await click(host.querySelector('[data-open]'));
+    await click(radio('Sofa'));
+    await click(radio(C.verbs.replace));
+    await click(action('products'));
+  };
+
+  it('a choice becomes words that can be changed, and only words are sent', async () => {
+    browse.mockResolvedValue({ ok: true, data: { data: [card], total: 1 } });
+    await start();
+    expect(browse).toHaveBeenCalledWith({ q: '', category: 'sofa' }, 1);
+    expect(host.textContent).toContain(C.productsNote);
+    expect(await seriousViolations(host)).toEqual([]);
+    await click(host.querySelector(`[data-object-product="${card.id}"]`));
+    const words = host.querySelector<HTMLInputElement>('[data-object-words]')!;
+    expect(words.value).toBe('TEST Cane sofa, in solid wood');
+    expect(host.textContent).toContain(C.productPicked('TEST Cane sofa'));
+    await click(action('preview'));
+    const body = ws.startEdit.mock.calls[0]![0];
+    expect(body.instruction).toBe('Replace the sofa with TEST Cane sofa, in solid wood');
+    expect(body).not.toHaveProperty('reference_ids');
+  });
+
+  it('says a failure and reads again when asked; says when nothing matches', async () => {
+    browse
+      .mockResolvedValueOnce({ ok: false, status: 0, code: 'NETWORK', details: {} })
+      .mockResolvedValue({ ok: true, data: { data: [], total: 0 } });
+    await start();
+    const alert = host.querySelector('[data-object-products] [role="alert"]')!;
+    expect(alert.textContent).toContain(C.productsFailed);
+    await click(alert.querySelector('button'));
+    expect(host.querySelector('[data-object-products-state]')!.textContent).toBe(C.productsNone);
+  });
+
+  it('a list closed and opened again after "Show more" has each product once', async () => {
+    const second = { ...card, id: ID(501), name: 'TEST Teak sofa' };
+    browse.mockImplementation((_q, page) =>
+      Promise.resolve({ ok: true, data: { data: page === 1 ? [card] : [second], total: 2 } }),
+    );
+    await start();
+    const more = [...host.querySelectorAll('[data-object-products] button')].find(
+      (b) => b.textContent === C.productsMore,
+    )!;
+    await click(more);
+    await click(action('products'));
+    await click(action('products'));
+    const listed = [...host.querySelectorAll('[data-object-product]')].map((b) =>
+      b.getAttribute('data-object-product'),
+    );
+    expect(listed).toEqual([card.id, second.id]);
+  });
+
+  it('has no search box while product search is off, and does not ask for another word', async () => {
+    browse.mockResolvedValue({ ok: true, data: { data: [], total: 0 } });
+    await start(false);
+    expect(host.querySelector('[data-object-product-search]')).toBeNull();
+    expect(host.textContent).toContain(C.productsNoneHere);
+  });
+
+  it('is not offered while the catalogue is off', async () => {
+    await open();
+    await click(radio('Sofa'));
+    await click(radio(C.verbs.replace));
+    expect(action('products')).toBeNull();
   });
 });

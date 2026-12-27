@@ -345,7 +345,10 @@ describe('AI-09 Shop the look sheet', () => {
     // The retry carries the same key, so a lost answer never saves it twice.
     expect(calls[1]![2]).toBe(calls[0]![2]);
     fireEvent.press(screen.getByTestId(`ws-shop-save-${ID1}`));
-    expect(mockBoardOpen).toHaveBeenCalledWith(expect.objectContaining({ productId: ID1 }));
+    // FR-4: the saved product says where it was found.
+    expect(mockBoardOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ productId: ID1, source: 'shop_the_look' }),
+    );
   });
 
   it('INT-02 FR-2: records the product as chosen for the room in the picture', async () => {

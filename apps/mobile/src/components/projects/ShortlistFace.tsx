@@ -3,7 +3,7 @@ import {
   type ShortlistEntry,
   type ShortlistFaces,
 } from '@tatva/contracts';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { monogram } from '@/components/discovery/copy';
 import { Text } from '@/components/Text';
@@ -17,7 +17,8 @@ const NONE: ReadonlyMap<string, Face> = new Map();
 
 /**
  * HZ-08 section 6: the photo and rating of who is on the list, read beside it. An extra: while it
- * loads, or when it cannot be read, each row shows initials and says nothing about reviews.
+ * loads, or when it cannot be read, each row shows initials and says nothing about reviews. Someone
+ * no longer available (a block, a closed profile) loses their photo with their name, at once.
  */
 export function useShortlistFaces(
   /** The project whose list this is, or '' for the member's saved list. */
@@ -41,7 +42,10 @@ export function useShortlistFaces(
       live = false;
     };
   }, [projectId, who]);
-  return faces;
+  return useMemo(() => {
+    const now = new Set(who.split(','));
+    return new Map([...faces].filter(([id]) => now.has(id)));
+  }, [faces, who]);
 }
 
 /** "4.3 from 4 reviews", or "New on Tatva" below the review minimum; nothing while reviews are off. */

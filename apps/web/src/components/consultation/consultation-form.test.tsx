@@ -3,6 +3,7 @@ import { consultationDays } from '@tatva/contracts';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetProjectContext } from '@/lib/project-context';
 import { memberFetch } from '@/lib/member-api';
 import { consultationApi } from './consultation-client';
 import { CONSULT_COPY, todayInIndia } from './consultation-copy';
@@ -61,6 +62,7 @@ const submit = () =>
 const marks = () => host.textContent.split(CONSULT_COPY.fromProject).length - 1;
 
 beforeEach(() => {
+  forgetProjectContext();
   sessionStorage.clear();
   create.mockReset();
   refuse(409, 'CONVERSATION_CLOSED');
@@ -110,6 +112,32 @@ describe('the consultation form', () => {
       pincode: '122011',
     });
     expect(create.mock.calls[0]![0]).not.toHaveProperty('update_project');
+  });
+
+  it('after "Update my project too", the next request reads the project again', async () => {
+    const reads = () => fetcher.mock.calls.filter(([p]) => p.includes('/context')).length;
+    const tick = () =>
+      act(async () => {
+        [...host.querySelectorAll('label')]
+          .find((l) => l.textContent.includes(CONSULT_COPY.updateProject))!
+          .querySelector('input')!
+          .click();
+        await settle();
+      });
+    await show(true);
+    expect(reads()).toBe(1);
+    create.mockResolvedValue({
+      ok: true,
+      status: 201,
+      data: { conversation: { id: 'c1' } },
+    } as never);
+    await tick();
+    await submit();
+    expect(create.mock.calls[0]![0]).toMatchObject({ update_project: true });
+    act(() => root.unmount());
+    root = createRoot(host);
+    await show(true);
+    expect(reads()).toBe(2);
   });
 
   it('lets an answer given here win, an emptied one too', async () => {

@@ -36,6 +36,7 @@ import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import extra from './board-collab.module.css';
 import { BoardComments, boardItemName } from './BoardComments';
+import { BoardProject } from './BoardProject';
 import styles from './spine.module.css';
 
 type Tab = 'board' | 'comments' | 'recent' | 'people';
@@ -79,6 +80,7 @@ export function BoardPage({
   lookOn = false,
   sectionsOn = false,
   ideasOn = false,
+  projectOn = false,
 }: {
   boardId: string;
   lookOn?: boolean;
@@ -86,6 +88,8 @@ export function BoardPage({
   sectionsOn?: boolean;
   /** Ideas are on the web and can be saved to a board from there. */
   ideasOn?: boolean;
+  /** `mvx_project_context` and the project record are on: the board names its project. */
+  projectOn?: boolean;
 }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [tab, setTab] = useState<Tab>('board');
@@ -237,6 +241,7 @@ export function BoardPage({
           <p className={styles.muted} data-testid="board-role-line">
             {roleLine(owner, role)}
           </p>
+          {projectOn ? <BoardProject boardId={boardId} owner={isOwner} onSaid={setSaid} /> : null}
         </div>
         {lookOn ? (
           <Link href={`/professionals/look?board=${boardId}`} className={buttonClass('tertiary')}>
@@ -326,14 +331,16 @@ export function BoardPage({
           }}
         />
       )}
-      <ActionToast
-        message={moved ? S.moved(moved.name) : null}
-        messageKey={moved?.key ?? null}
-        actionLabel={S.undo}
-        onAction={() => moved && void undoMove(moved.undo)}
-        onDone={() => setMoved(null)}
-        testId="board-move-toast"
-      />
+      <div className={extra.toastSlot}>
+        <ActionToast
+          message={moved ? S.moved(moved.name) : null}
+          messageKey={moved?.key ?? null}
+          actionLabel={S.undo}
+          onAction={() => moved && void undoMove(moved.undo)}
+          onDone={() => setMoved(null)}
+          testId="board-move-toast"
+        />
+      </div>
       {moving && sections ? (
         <MoveSheet
           sections={sections}

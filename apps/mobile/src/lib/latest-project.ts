@@ -80,16 +80,18 @@ export function useLatestProjectLoad(active: boolean): {
   retry: () => void;
 } {
   const remembers = featureOn(useFeatures(), LAST);
-  const [returns, setReturns] = useState(0);
-  // Back on Home from another project: that one is now where they left off.
-  useReloadOnReturn(() => {
-    if (remembers) setReturns((n) => n + 1);
-  });
   const [state, setState] = useState<{
     latest: LatestProject | null;
     loaded: boolean;
     failed: boolean;
   }>({ latest: null, loaded: false, failed: false });
+  const [returns, setReturns] = useState(0);
+  // Back on Home from another project: that one is now where they left off. With no project known,
+  // the member may have just started their first.
+  const none = state.latest === null;
+  useReloadOnReturn(() => {
+    if (remembers || none) setReturns((n) => n + 1);
+  });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => {
     setState({ latest: null, loaded: false, failed: false });

@@ -152,7 +152,7 @@ describe('the home journey card', () => {
   it('a new home offers one way to begin each step', async () => {
     await open(NONE, 'editor');
     for (const s of ['discover', 'create', 'design', 'specify']) press(`journey-start-${s}`);
-    expect(went()).toEqual(['/canvas', '/boards', '/plans', '/discover/results']);
+    expect(went()).toEqual(['/canvas', '/boards', '/plans', `/discover/results?project=${PID}`]);
     expect(screen.queryByTestId('journey-start-execute')).toBeNull();
     expect(screen.getByText('Nothing yet')).toBeTruthy();
   });

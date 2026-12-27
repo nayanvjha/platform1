@@ -662,13 +662,8 @@ test.describe('UX-08 member pages', () => {
     await stubApi(page, { pro: true });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE}/home`);
-    expect(await labels(page, 'member-rail')).toEqual([
-      'Home',
-      'Leads',
-      'Create',
-      'Portfolio',
-      'Community',
-    ]);
+    // Moodboards and plans, all a professional can create on the web, are off in this server.
+    expect(await labels(page, 'member-rail')).toEqual(['Home', 'Leads', 'Portfolio', 'Community']);
     for (const h of ['Waiting for your reply', 'Your profile', 'Next milestones'])
       await expect(page.getByRole('heading', { name: h })).toBeVisible();
     await noSerious(page, 'professional home');
@@ -719,7 +714,7 @@ test.describe('UX-08 member pages', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menuitem').first()).toBeFocused();
     expect((await page.getByRole('menuitem').allInnerTexts()).map((t) => t.trim())).toEqual(
-      expect.arrayContaining(['Find ideas', 'Find products', 'Find a professional']),
+      expect.arrayContaining(['Find inspiration', 'Find an architect or interior designer']),
     );
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);

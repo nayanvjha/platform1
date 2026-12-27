@@ -152,6 +152,7 @@ export function ShopTheLookSheet({
     setHidden(true);
     board.open({
       productId: card.id,
+      source: 'shop_the_look',
       roomType: null,
       imageUrl: card.cover?.image.url ?? null,
       title: card.name,

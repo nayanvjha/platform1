@@ -274,3 +274,34 @@ describe('products at the stated counts', () => {
     }
   });
 });
+
+describe('a product saved from Shop the look', () => {
+  it('AI-09: a product saved from Shop the look arrives marked similar, any other does not', async () => {
+    const p = await product('from-look');
+    await p.variant('a', 'demo_template');
+    const [b] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${owner.userId}, 'Saved looks') RETURNING id`;
+    const place = async (snapshot: object) => {
+      const [i] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO board_items (board_id, kind, product_id, snapshot, added_by_user_id)
+        VALUES (${b!.id}, 'product', ${p.id}, ${JSON.stringify(snapshot)}::jsonb, ${owner.userId})
+        RETURNING id`;
+      const res = await request(server())
+        .post(`/api/v1/canvas/documents/${doc}/import`)
+        .set(bearer(owner.token))
+        .set('Idempotency-Key', randomUUID())
+        .send({ source: 'board_item', item_id: i!.id, x: 0, y: 0 })
+        .expect(201);
+      const { elements } = res.body as { elements: { props: object }[] };
+      await h.db.sql`DELETE FROM board_items WHERE id = ${i!.id}`;
+      return elements[0]!.props;
+    };
+    expect(await place({ source: 'shop_the_look' })).toMatchObject({
+      from: 'design',
+      match: 'similar',
+    });
+    const plain = await place({});
+    expect(plain).toMatchObject({ from: 'catalogue' });
+    expect(plain).not.toHaveProperty('match');
+  });
+});

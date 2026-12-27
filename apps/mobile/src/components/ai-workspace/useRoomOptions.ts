@@ -13,7 +13,13 @@ import { workspaceApi } from '@/lib/workspace';
  * uses the saved band) until the member changes the band on this screen, then their choice (null
  * for "Not set"), so a press right after a change never races the save.
  */
-export function useRoomOptions(projectId: string, refreshKey: string, readOnly: boolean) {
+export function useRoomOptions(
+  projectId: string,
+  refreshKey: string,
+  readOnly: boolean,
+  /** False reads nothing (the guided flow while its looks are off). */
+  enabled = true,
+) {
   const [options, setOptions] = useState<WorkspaceRoomOptions | null>(null);
   const [band, setBandState] = useState<WorkspaceBudgetBand | null>(null);
   const [bandTouched, setBandTouched] = useState(false);
@@ -29,6 +35,7 @@ export function useRoomOptions(projectId: string, refreshKey: string, readOnly: 
   );
 
   useEffect(() => {
+    if (!enabled) return;
     const ctl = new AbortController();
     void workspaceApi.roomOptions(projectId, { signal: ctl.signal }).then((r) => {
       if (ctl.signal.aborted || !r.ok) return;
@@ -36,7 +43,7 @@ export function useRoomOptions(projectId: string, refreshKey: string, readOnly: 
       if (!touched.current) setBandState(r.data.budget_band);
     });
     return () => ctl.abort();
-  }, [projectId, refreshKey]);
+  }, [projectId, refreshKey, enabled]);
 
   const setBand = useCallback(
     (next: WorkspaceBudgetBand | null) => {

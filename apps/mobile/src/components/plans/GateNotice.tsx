@@ -47,7 +47,10 @@ export function GateNotice({
             accessibilityHint={PLAN_APP.showHint}
             onPress={() => {
               onLeave?.();
-              router.push({ pathname: '/plans/[id]', params: { id: planId, show } });
+              router.push({
+                pathname: '/plans/[id]',
+                params: { id: planId, show, rule: b.rule_id },
+              });
             }}
             style={({ pressed }) => [styles.blocker, pressed && styles.pressed]}
             testID="gate-blocker"

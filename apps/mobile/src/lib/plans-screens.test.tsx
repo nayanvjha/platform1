@@ -316,6 +316,40 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     expect(screen.getByTestId(`plan-room-${room.id}`).props.strokeWidth).toBeUndefined();
   });
 
+  it('PS-05: two checks on one part: the banner says the one that was tapped', async () => {
+    const room = detail.scene.rooms[1]!;
+    const finding = (rule_id: string, message: string) => ({
+      rule_id,
+      severity: 'error' as const,
+      basis: 'geometric' as const,
+      message,
+      element_ids: [room.id],
+      source: null,
+    });
+    viewer({
+      [`/plans/${PLAN_ID}`]: () =>
+        Promise.resolve({
+          ...detail,
+          findings: [
+            finding('PL-X-01', 'It needs a door.'),
+            finding('PL-X-02', 'It is too small.'),
+          ],
+        }),
+    });
+    const at = (rule: string) => (
+      <PlanViewerScreen id={PLAN_ID} start={{ tab: 'plan', show: [room.id], rule }} />
+    );
+    const second = show(at('PL-X-02'));
+    await flush();
+    expect(screen.getByText('It is too small.')).toBeTruthy();
+    expect(screen.queryByText('It needs a door.')).toBeNull();
+    second.unmount();
+    // Raised only by the server's gate: no other check's words stand in for it.
+    show(at('PL-GATE'));
+    await flush();
+    expect(screen.getByText(PLAN_APP.markedPlan)).toBeTruthy();
+  });
+
   it('PS-05: a part that has left the plan since opens the checks instead', async () => {
     viewer();
     show(<PlanViewerScreen id={PLAN_ID} start={{ tab: 'plan', show: ['gone'] }} />);

@@ -342,7 +342,9 @@ export function SpineProject({
           ) : null}
         </section>
 
-        {aiRecords ? <FromTatvaAi projectId={id} toDesigner={tools.design} /> : null}
+        {aiRecords ? (
+          <FromTatvaAi projectId={id} toDesigner={tools.design} guided={tools.designer === true} />
+        ) : null}
         <BriefSection detail={detail} owner={owner} />
         {/* W1.10: each requirement with Met, Open or Conflict. */}
         <RequirementsSection projectId={id} canConfirm={owner || p.role === 'professional'} />
@@ -506,6 +508,8 @@ export function SpineProject({
     </div>
   );
 
+  const jobCount =
+    jobs && jobs !== 'failed' ? jobs.data.filter((j) => j.status !== 'cancelled').length : 0;
   return (
     <article ref={page} className={look.page} aria-labelledby="project-title">
       {back}
@@ -519,6 +523,11 @@ export function SpineProject({
             {activityLabel(p.last_activity_at)}
             {owner ? '' : ` · ${ROLE_LABEL[p.role]}`}
           </span>
+          {jobCount > 0 ? (
+            <span className={styles.muted} data-testid="job-count">
+              Jobs with professionals: {jobCount}
+            </span>
+          ) : null}
           {brain ? (
             <button
               ref={brainButton}
@@ -545,7 +554,13 @@ export function SpineProject({
       ) : (
         <ProjectStages steps={stages} />
       )}
-      <ProjectNext key={id} projectId={id} tools={tools} />
+      <ProjectNext
+        key={id}
+        projectId={id}
+        // A design is filed here only by someone who may edit the project, and not once it is
+        // archived; anyone else opens Tatva AI on its own, as before.
+        tools={canEdit && !detail?.archived ? tools : { ...tools, designer: false }}
+      />
       {uploadPlan ? (
         <ProjectPlans
           projectId={id}

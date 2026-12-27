@@ -59,7 +59,7 @@ export function NextStepCard({
           line={SHELL.choices.startProject.body}
           label={SHELL.choices.startProject.title}
           onAct={() =>
-            firstStep ? router.push('/onboarding/homeowner/intent') : newProject.open()
+            firstStep ? router.push('/onboarding/homeowner/intent?from=home') : newProject.open()
           }
         />
         {newProject.sheet}
