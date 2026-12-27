@@ -1,9 +1,10 @@
 import { AI_PICTURE_LEVEL, type PublicPublication } from '@tatva/contracts';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { startPolling } from '@/lib/poll-loop';
 import { publicationsApi } from '@/lib/publications';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { color, space } from '@/theme';
@@ -17,6 +18,11 @@ import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 import { SharePublished } from './LivePublication';
 import { PUBLISH_CONCEPT as C } from './publish-copy';
+
+/** An open page is read again this often, so it closes soon after its owner withdraws it. */
+export const PAGE_CHECK_MS = 30_000;
+
+const isGone = (e: unknown) => e instanceof ApiError && e.status === 404;
 
 /**
  * PT-08 FR-5: a Tatva AI concept a member published, opened from the "Made with Tatva AI" chip in
@@ -41,13 +47,41 @@ export function PublishedConceptScreen({ id }: { id: string }) {
       onDone: () => router.back(),
     });
   };
-  const load = useCallback(() => {
-    publicationsApi.page(id).then(setPage, setError);
-  }, [id]);
-  useEffect(load, [load]);
+  const signedIn = state.kind === 'signed_in';
+  // Report waits for this answer, so it never shows and then goes on the owner's own page.
+  const [answer, setAnswer] = useState<{ id: string; own: boolean } | null>(null);
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    let live = true;
+    void publicationsApi
+      .myConcepts()
+      .then((list) => list.data.some((p) => p.id === id))
+      // Unread means anyone may still report the page.
+      .catch(() => false)
+      .then((own) => live && setAnswer({ id, own }));
+    return () => {
+      live = false;
+    };
+  }, [id, signedIn]);
+  const mine = !signedIn ? false : answer?.id === id ? answer.own : null;
 
-  if (error) {
-    const gone = error instanceof ApiError && error.status === 404;
+  const load = useCallback(async () => {
+    try {
+      const next = await publicationsApi.page(id);
+      // The first picture stays: each read signs a new address, which would load it again.
+      setPage((shown) => (shown?.id === next.id ? shown : next));
+      setError(null);
+    } catch (e) {
+      if (isGone(e)) setPage(null);
+      setError(e);
+      throw e;
+    }
+  }, [id]);
+  useFocusEffect(useCallback(() => startPolling(load, { intervalMs: PAGE_CHECK_MS }), [load]));
+
+  // A check that fails for another reason leaves an open page as it is.
+  if (error && !page) {
+    const gone = isGone(error);
     return (
       <PushedScreen title={C.label}>
         {gone ? (
@@ -59,7 +93,7 @@ export function PublishedConceptScreen({ id }: { id: string }) {
             error={error}
             onRetry={() => {
               setError(null);
-              load();
+              load().catch(() => {});
             }}
             variant="page"
           />
@@ -104,13 +138,15 @@ export function PublishedConceptScreen({ id }: { id: string }) {
           path={`/p/${page.id}`}
           copy={C}
         />
-        <Button
-          label={C.report}
-          icon="report"
-          variant="tertiary"
-          onPress={() => report(page.title, picture.url)}
-          testID="published-concept-report"
-        />
+        {mine === false ? (
+          <Button
+            label={C.report}
+            icon="report"
+            variant="tertiary"
+            onPress={() => report(page.title, picture.url)}
+            testID="published-concept-report"
+          />
+        ) : null}
       </View>
     </PushedScreen>
   );
