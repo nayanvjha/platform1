@@ -12,6 +12,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { useIsOffline } from '@/lib/connection';
 import { useLoad } from '@/lib/design';
+import { jobStartHead } from '@/lib/job-start-head';
 import { inr } from '@/lib/project-record';
 import { jobHref, projectHref } from '@/lib/project-routes';
 import { permission, requestPermission } from '@/lib/push';
@@ -54,10 +55,21 @@ export function JobStartedScreen({ id }: { id: string }) {
   if (!start.data) {
     const e = start.error;
     const state = e instanceof ApiError ? e : null;
+    const head = jobStartHead.of(id);
     return (
       <PushedScreen title={state?.code === 'PROJECT_STATE' ? J.waiting : J.title} onBack={back}>
         {!e ? (
-          <Skeleton preset="lines" lines={8} />
+          <>
+            {head ? (
+              <View style={styles.part} testID="job-started-head">
+                <Text variant="small" tone="secondary">
+                  {Q.number(head.quoteNumber, head.version)}
+                </Text>
+                <Text variant="title2">{J.agreed(head.total)}</Text>
+              </View>
+            ) : null}
+            <Skeleton preset="lines" lines={head ? 6 : 8} />
+          </>
         ) : state?.code === 'PROJECT_STATE' ? (
           <>
             <Text variant="body">{J.waitingBody}</Text>

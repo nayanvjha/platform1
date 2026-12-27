@@ -25,6 +25,7 @@ import { PlanView2D } from '@/components/plans/PlanView2D';
 import { ApiError, NetworkError } from '@/lib/api';
 import { formatDay, formatTime } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
+import { useKeyboardOpen } from '@/lib/use-keyboard-open';
 import { featureOn, useFeatures } from '@/lib/features';
 import {
   canRedo,
@@ -108,6 +109,8 @@ export function PlanEditScreen({
   room?: string;
 }) {
   const offline = useOffline();
+  // While a length is typed the bar's buttons would cover it (PS-02 on a phone); they return after.
+  const typing = useKeyboardOpen();
   const plan = useLoad(() => plansApi.get(id), `plan-edit:${id}`);
   // A failed locks read stops the editor (with a retry): without the locks it could offer handles
   // on a room the plan keeps.
@@ -308,83 +311,87 @@ export function PlanEditScreen({
           <View style={styles.footer}>
             {/* Beside Save, so it is seen however far the plan is scrolled. */}
             {notice ? <Banner tone={notice.tone} title={notice.text} /> : null}
-            <View style={styles.status} testID="plan-edit-status">
-              <Text variant="caption" tone="secondary" style={styles.statusHint}>
-                {chosen.hint}
-              </Text>
-              {chosen.size ? (
-                <Text variant="label" style={styles.statusSize}>
-                  {chosen.size}
-                </Text>
-              ) : null}
-              {/* Discard sits with the line it undoes: beside Undo and Redo it took a row of its own. */}
-              <View style={styles.statusSaved}>
-                {changes > 0 ? (
-                  <>
-                    <Text
-                      variant="caption"
-                      tone="secondary"
-                      style={styles.statusHint}
-                      testID="plan-edit-unsaved"
-                    >
-                      {PLAN_EDIT.unsaved(changes)}
-                    </Text>
-                    <Button
-                      label={PLAN_EDIT.discardShort}
-                      accessibilityLabel={PLAN_EDIT.discard}
-                      variant="tertiary"
-                      size="md"
-                      fullWidth={false}
-                      disabled={saving}
-                      onPress={() => setConfirm('discard')}
-                      testID="plan-edit-discard"
-                    />
-                  </>
-                ) : (
-                  <Text
-                    variant="caption"
-                    tone="tertiary"
-                    style={styles.statusHint}
-                    testID="plan-edit-saved"
-                  >
-                    {PLAN_EDIT.savedAt(
-                      `${formatDay(detail.updated_at)}, ${formatTime(detail.updated_at)}`,
-                    )}
+            {typing ? null : (
+              <>
+                <View style={styles.status} testID="plan-edit-status">
+                  <Text variant="caption" tone="secondary" style={styles.statusHint}>
+                    {chosen.hint}
                   </Text>
-                )}
-              </View>
-            </View>
-            <View style={styles.row}>
-              <Button
-                label={PLAN_EDIT.undo}
-                icon="undo"
-                variant="secondary"
-                size="md"
-                fullWidth={false}
-                disabled={!canUndo(history) || saving}
-                onPress={() => setEdits({ key, session: undoSession(session) })}
-                testID="plan-edit-undo"
-              />
-              <Button
-                label={PLAN_EDIT.redo}
-                icon="redo"
-                variant="secondary"
-                size="md"
-                fullWidth={false}
-                disabled={!canRedo(history) || saving}
-                onPress={() => setEdits({ key, session: redoSession(session) })}
-                testID="plan-edit-redo"
-              />
-            </View>
-            <Button
-              label={PLAN_EDIT.save}
-              loading={saving}
-              loadingLabel={PLAN_EDIT.saving}
-              disabled={changes === 0 || offline}
-              reason={offline ? PLAN_EDIT.offline : undefined}
-              onPress={() => void save()}
-              testID="plan-edit-save"
-            />
+                  {chosen.size ? (
+                    <Text variant="label" style={styles.statusSize}>
+                      {chosen.size}
+                    </Text>
+                  ) : null}
+                  {/* Discard sits with the line it undoes: beside Undo and Redo it took a row of its own. */}
+                  <View style={styles.statusSaved}>
+                    {changes > 0 ? (
+                      <>
+                        <Text
+                          variant="caption"
+                          tone="secondary"
+                          style={styles.statusHint}
+                          testID="plan-edit-unsaved"
+                        >
+                          {PLAN_EDIT.unsaved(changes)}
+                        </Text>
+                        <Button
+                          label={PLAN_EDIT.discardShort}
+                          accessibilityLabel={PLAN_EDIT.discard}
+                          variant="tertiary"
+                          size="md"
+                          fullWidth={false}
+                          disabled={saving}
+                          onPress={() => setConfirm('discard')}
+                          testID="plan-edit-discard"
+                        />
+                      </>
+                    ) : (
+                      <Text
+                        variant="caption"
+                        tone="tertiary"
+                        style={styles.statusHint}
+                        testID="plan-edit-saved"
+                      >
+                        {PLAN_EDIT.savedAt(
+                          `${formatDay(detail.updated_at)}, ${formatTime(detail.updated_at)}`,
+                        )}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+                <View style={styles.row}>
+                  <Button
+                    label={PLAN_EDIT.undo}
+                    icon="undo"
+                    variant="secondary"
+                    size="md"
+                    fullWidth={false}
+                    disabled={!canUndo(history) || saving}
+                    onPress={() => setEdits({ key, session: undoSession(session) })}
+                    testID="plan-edit-undo"
+                  />
+                  <Button
+                    label={PLAN_EDIT.redo}
+                    icon="redo"
+                    variant="secondary"
+                    size="md"
+                    fullWidth={false}
+                    disabled={!canRedo(history) || saving}
+                    onPress={() => setEdits({ key, session: redoSession(session) })}
+                    testID="plan-edit-redo"
+                  />
+                </View>
+                <Button
+                  label={PLAN_EDIT.save}
+                  loading={saving}
+                  loadingLabel={PLAN_EDIT.saving}
+                  disabled={changes === 0 || offline}
+                  reason={offline ? PLAN_EDIT.offline : undefined}
+                  onPress={() => void save()}
+                  testID="plan-edit-save"
+                />
+              </>
+            )}
           </View>
         ) : undefined
       }

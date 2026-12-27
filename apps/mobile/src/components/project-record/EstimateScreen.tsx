@@ -38,6 +38,7 @@ import {
   recordProblemOf,
   type RecordProblem,
 } from '@/lib/project-record';
+import { jobStartHead } from '@/lib/job-start-head';
 import { quoteApi } from '@/lib/quotes';
 import { color, size, space } from '@/theme';
 import { ESTIMATE, HEAD, HOME_SCREEN } from './copy';
@@ -293,8 +294,16 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
       });
       reload();
       // INT-06: a first acceptance opens the page that says what happens now.
-      if (featureOn(features, 'mvx_job_start') && !p.accepted_estimate_version)
+      if (featureOn(features, 'mvx_job_start') && !p.accepted_estimate_version) {
+        // With a fee option the agreed amount is a sum only the server states.
+        if (quote && !chosen)
+          jobStartHead.keep(id, {
+            quoteNumber: quote.quote_number,
+            version: e.version,
+            total: quote.totals.total.display,
+          });
         router.push(jobHref(id, ['started']));
+      }
     } catch (err) {
       const problem = recordProblemOf(err);
       if (problem.kind === 'state' && problem.reason === 'professional_not_verified')

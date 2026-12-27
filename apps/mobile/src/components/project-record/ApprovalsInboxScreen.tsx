@@ -61,10 +61,11 @@ const HISTORY_PILL: Record<
 export function ApprovalsInboxScreen() {
   const { state } = useAuth();
   const userId = state.kind === 'signed_in' ? state.me.id : 'anon';
+  const role = state.kind === 'signed_in' ? state.me.active_role : null;
   const offline = useIsOffline();
   const { data, error, reload } = useLoad(
-    () => loadApprovalsInbox(userId),
-    `${userId}:${offline ? 'off' : 'on'}`,
+    () => loadApprovalsInbox(userId, role),
+    `${userId}:${role ?? 'none'}:${offline ? 'off' : 'on'}`,
   );
   // Back from a job's estimate or milestone page (an accept or confirm there): read again, so a
   // decided item leaves "Waiting for you". The first focus is the first read already.

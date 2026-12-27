@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native';
 import type * as Zod from 'zod';
 import type * as ApiModule from '@/lib/api';
 import type * as ClientModule from '@/lib/api/client';
-import { approvalsInboxCacheKey } from '@/lib/approvals-inbox';
+import { approvalsInboxCacheKey, loadApprovalsInbox } from '@/lib/approvals-inbox';
 import { cacheFileName } from '@/lib/offline-cache';
 import { baseMe, emitConnection } from '@/lib/testing/fixtures';
 import { color } from '@/theme';
@@ -310,7 +310,9 @@ describe('P2.17 approvals inbox (screen 073)', () => {
 describe('P2.17 approvals inbox offline', () => {
   it('offline shows the last saved copy, per person, with "Last updated {time}"', async () => {
     const first = await show();
-    expect([...mockFiles.keys()]).toEqual([cacheFileName(approvalsInboxCacheKey(baseMe.id))]);
+    expect([...mockFiles.keys()]).toEqual([
+      cacheFileName(approvalsInboxCacheKey(baseMe.id, baseMe.active_role)),
+    ]);
     first.unmount();
     mockFetchMode.offline = true;
     await show();
@@ -321,6 +323,17 @@ describe('P2.17 approvals inbox offline', () => {
     await waitFor(() => expect(screen.getByTestId('approvals-stale')).toBeTruthy());
     expect(screen.getByText(/^Last updated \d{1,2}:\d{2} (am|pm)$/)).toBeTruthy();
     expect(screen.getByText('Quote for Kitchen and living room, version 3')).toBeTruthy();
+  });
+
+  it("offline never shows the list of the person's other side", async () => {
+    const other = baseMe.active_role === 'professional' ? 'homeowner' : 'professional';
+    await loadApprovalsInbox(baseMe.id, other);
+    mockFetchMode.offline = true;
+    act(() => {
+      emitConnection(false, false);
+    });
+    await show();
+    expect(screen.getByTestId('approvals-offline-empty')).toBeTruthy();
   });
 
   it('offline with nothing saved: "Nothing has loaded yet"', async () => {
