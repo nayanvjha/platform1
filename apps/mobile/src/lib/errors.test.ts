@@ -10,6 +10,12 @@ describe('messageFor', () => {
     expect(messageFor(new ApiError('OTP_LOCKED', 423, 'r', { retry_after_s: 900 }))).toBe(
       'Too many wrong codes. Try again in 15 minutes.',
     );
+    expect(messageFor(new ApiError('OTP_LOCKED', 423, 'r', { retry_after_s: 40 }))).toBe(
+      'Too many wrong codes. Try again in 1 minute.',
+    );
+    expect(messageFor(new ApiError('RATE_LIMITED', 429, 'r'))).toBe(
+      'Too many attempts. Try again in 1 minute.',
+    );
     expect(messageFor(new ApiError('OTP_COOLDOWN', 429, 'r', { retry_after_s: 12 }))).toContain(
       '12 seconds',
     );

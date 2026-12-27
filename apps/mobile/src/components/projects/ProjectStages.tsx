@@ -1,33 +1,21 @@
-import type { JourneyStep, JourneyStepKey } from '@tatva/contracts';
+import type { JourneyStep } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { localised, useLocale } from '@/lib/i18n';
+import { useLocale } from '@/lib/i18n';
+import { catalogued } from '@/lib/t';
 import { color, radius, size, space } from '@/theme';
 import { Text } from '../Text';
 
 /** The stage names are the contract's (`JOURNEY_STEPS`), which holds English only. */
-export const STAGES = localised({
-  en: {
-    has: 'Has something',
-    none: 'Nothing yet',
-    names: {
-      discover: 'Discover',
-      create: 'Create',
-      design: 'Design',
-      specify: 'Specify and estimate',
-      execute: 'Execute',
-    } satisfies Record<JourneyStepKey, string>,
-  },
-  hi: {
-    has: 'कुछ जोड़ा गया है',
-    none: 'अभी कुछ नहीं',
-    names: {
-      discover: 'खोजें',
-      create: 'बनाएँ',
-      design: 'डिज़ाइन',
-      specify: 'सामान और अनुमान',
-      execute: 'काम',
-    },
+export const STAGES = catalogued({
+  has: 'journey.stage.has',
+  none: 'journey.stage.none',
+  names: {
+    discover: 'journey.stage.discover',
+    create: 'journey.stage.create',
+    design: 'journey.stage.design',
+    specify: 'journey.stage.specify',
+    execute: 'journey.stage.execute',
   },
 });
 

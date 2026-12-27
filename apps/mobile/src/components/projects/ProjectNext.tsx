@@ -3,14 +3,15 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { formatTime } from '@/lib/dates';
 import { nextStepHref, type NextStepLoad } from '@/lib/home-next-step';
-import { localised, useLocale } from '@/lib/i18n';
+import { useLocale } from '@/lib/i18n';
+import { catalogued } from '@/lib/t';
 import { size, color, space } from '@/theme';
 import { Button } from '../Button';
 import { SHELL } from '../nav/shell-copy';
 import { Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 
-export const NEXT = localised({ en: { next: 'Next' }, hi: { next: 'अगला कदम' } });
+export const NEXT = catalogued({ next: 'journey.next' });
 
 /**
  * Prototype 10 (05c): the project's one next step, from the server's rule table (UX-04), never

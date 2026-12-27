@@ -1,5 +1,5 @@
 import type { ApprovalInboxHistoryItem, ApprovalInboxItem } from '@tatva/contracts';
-import { localised } from '@/lib/i18n';
+import { catalogued, t } from '@/lib/t';
 
 /**
  * Design parity P2.17 (screen 073): copy for the approvals inbox. The project record's rules apply
@@ -7,86 +7,107 @@ import { localised } from '@/lib/i18n';
  * collects or releases money; amounts read "Estimate total"; sentence case; no em dashes. The money
  * line keeps the fixed accept line's sentence verbatim.
  */
-export const APPROVALS = localised({
-  en: {
-    title: 'Approvals',
-    subtitle: (side: 'homeowner' | 'professional') =>
-      side === 'homeowner'
-        ? 'Across all your projects, as homeowner'
-        : 'Across all your jobs, as professional',
-    moneyLine:
-      "Quote totals are the professional's own figures, shown as sent. Tatva does not collect, hold or release money.",
-    waiting: 'Waiting for you',
-    open: 'Open requests',
-    history: 'History',
-    waitingEmpty: 'Nothing is waiting for you.',
-    openEmpty: 'Nothing you sent is waiting on a client.',
-    historyEmpty: 'No decisions recorded yet.',
-    review: 'Review',
-    openAction: 'Open',
-    pillWaiting: 'Waiting for you',
-    pillWaitingOn: (first: string) => `Waiting for ${first}`,
-    estimateTitle: (job: string, v: number, change: boolean) =>
-      change ? `Changed quote for ${job}, version ${v}` : `Quote for ${job}, version ${v}`,
-    milestoneTitle: (milestone: string, job: string) => `${milestone}, ${job}`,
-    estimateSub: (name: string, day: string, mine: boolean) =>
-      mine ? `Sent to ${name} ${day}` : `${name}, sent ${day}`,
-    milestoneSub: (name: string, day: string, mine: boolean) =>
-      mine ? `Submitted to ${name} ${day}` : `${name} asks you to confirm, ${day}`,
-    handoverTitle: (job: string) => `Handover of ${job}`,
-    handoverSub: (name: string, day: string, mine: boolean) =>
-      mine ? `Asked ${name} to accept ${day}` : `${name} asks you to accept, ${day}`,
-    total: (amount: string) => `Quote total ${amount}`,
-    decided: (word: string, name: string, role: string, day: string) =>
-      `${word} by ${name}, ${role}, ${day}`,
-    role: { homeowner: 'homeowner', professional: 'professional' },
-    emptyTitle: 'Nothing to approve',
-    emptyBody:
-      'When a professional sends you a quote or asks you to confirm a milestone or accept a handover, it shows here.',
-    emptyBodyPro: 'Quotes you send and milestones you submit show here until your client answers.',
-    offTitle: 'Approvals are not available yet',
-    offBody: 'This part of Tatva is not switched on for your account yet.',
-    failedTitle: 'Approvals could not load',
-    failedBody: 'Check your connection and try again.',
-    offlineTitle: "You're offline",
-    cachedTitle: 'Showing your last saved copy',
-    lastUpdated: (time: string) => `Last updated ${time}`,
-    tryAgain: 'Try again',
-    nothingLoaded: 'Nothing has loaded yet',
-    nothingLoadedBody: 'Connect to the internet to see your approvals.',
-    offlineAction: 'Connect to the internet to open this.',
-    entry: 'Approvals',
-    entrySub: 'What waits for a decision, across all your projects',
-  } as const,
+export const APPROVALS = catalogued({
+  title: 'job.approvals.title',
+  subtitle: (side: 'homeowner' | 'professional') =>
+    side === 'homeowner'
+      ? t('job.approvals.subtitle_homeowner')
+      : t('job.approvals.subtitle_professional'),
+  moneyLine: 'job.approvals.money_line',
+  waiting: 'job.approvals.waiting',
+  open: 'job.approvals.open',
+  history: 'job.approvals.history',
+  waitingEmpty: 'job.approvals.waiting_empty',
+  openEmpty: 'job.approvals.open_empty',
+  historyEmpty: 'job.approvals.history_empty',
+  review: 'job.approvals.review',
+  openAction: 'job.approvals.open_action',
+  pillWaiting: 'job.approvals.waiting',
+  pillWaitingOn: (first: string) => t('job.approvals.waiting_on', { first }),
+  estimateTitle: (job: string, v: number, change: boolean) =>
+    change
+      ? t('job.approvals.quote_title_changed', { job, v })
+      : t('job.approvals.quote_title', { job, v }),
+  milestoneTitle: (milestone: string, job: string) =>
+    t('job.approvals.milestone_title', { milestone, job }),
+  estimateSub: (name: string, day: string, mine: boolean) =>
+    mine
+      ? t('job.approvals.quote_mine', { name, day })
+      : t('job.approvals.quote_theirs', { name, day }),
+  milestoneSub: (name: string, day: string, mine: boolean) =>
+    mine
+      ? t('job.approvals.milestone_mine', { name, day })
+      : t('job.approvals.milestone_theirs', { name, day }),
+  handoverTitle: (job: string) => t('job.approvals.handover_title', { job }),
+  handoverSub: (name: string, day: string, mine: boolean) =>
+    mine
+      ? t('job.approvals.handover_mine', { name, day })
+      : t('job.approvals.handover_theirs', { name, day }),
+  total: (amount: string) => t('job.approvals.total', { amount }),
+  decided: (word: string, name: string, role: string, day: string) =>
+    t('job.approvals.decided', { word, name, role, day }),
+  role: {
+    homeowner: 'job.approvals.role_homeowner',
+    professional: 'job.approvals.role_professional',
+  },
+  emptyTitle: 'job.approvals.empty_title',
+  emptyBody: 'job.approvals.empty_body',
+  emptyBodyPro: 'job.approvals.empty_body_pro',
+  offTitle: 'job.approvals.off_title',
+  offBody: 'job.approvals.off_body',
+  failedTitle: 'job.approvals.failed_title',
+  failedBody: 'job.approvals.failed_body',
+  offlineTitle: 'job.approvals.offline_title',
+  cachedTitle: 'job.approvals.cached_title',
+  lastUpdated: (time: string) => t('job.approvals.last_updated', { time }),
+  tryAgain: 'job.approvals.try_again',
+  nothingLoaded: 'job.approvals.nothing_loaded',
+  nothingLoadedBody: 'job.approvals.nothing_loaded_body',
+  offlineAction: 'job.approvals.offline_action',
+  entry: 'job.approvals.title',
+  entrySub: 'job.approvals.entry_sub',
 });
 
 /** The decision as a word, in the subject's own terms (an estimate is accepted, a milestone confirmed). */
-export const DECISION_WORD = localised({
-  en: {
-    estimate: { approved: 'Accepted', rejected: 'Declined', withdrawn: 'Withdrawn' },
-    milestone: { approved: 'Confirmed', rejected: 'Not confirmed', withdrawn: 'Withdrawn' },
-    handover: { approved: 'Accepted', rejected: 'Not accepted', withdrawn: 'Withdrawn' },
-    other: { approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn' },
-  } as const,
+export const DECISION_WORD = catalogued({
+  estimate: {
+    approved: 'job.decision.accepted',
+    rejected: 'job.decision.declined',
+    withdrawn: 'job.decision.withdrawn',
+  },
+  milestone: {
+    approved: 'job.decision.confirmed',
+    rejected: 'job.decision.not_confirmed',
+    withdrawn: 'job.decision.withdrawn',
+  },
+  handover: {
+    approved: 'job.decision.accepted',
+    rejected: 'job.decision.not_accepted',
+    withdrawn: 'job.decision.withdrawn',
+  },
+  other: {
+    approved: 'job.decision.approved',
+    rejected: 'job.decision.rejected',
+    withdrawn: 'job.decision.withdrawn',
+  },
 });
 
 /** What a recorded decision was about, from its kind, version and name. */
-export const HISTORY_SUBJECT = localised({
-  en: {
-    estimate: (v: number) => `Quote version ${v}`,
-    milestone: (title: string | null) => (title ? `Milestone: ${title}` : 'Milestone'),
-    handover: () => 'Handover',
-    plan_version: (v: number, title: string | null) =>
-      title ? `Plan ${title}, version ${v}` : `Plan, version ${v}`,
-    design_version: (v: number, title: string | null) =>
-      title ? `Design ${title}, version ${v}` : `Design, version ${v}`,
-    drawing_issue: (v: number) => `Drawings, version ${v}`,
-    sample: () => 'Material sample',
-    plan_quote: (v: number) => `Plan quote, version ${v}`,
-    execution: (v: number) => `Go-ahead for work, version ${v}`,
-    redesign: (v: number) => `Room redesign, version ${v}`,
-  } as const,
-});
+export const HISTORY_SUBJECT = {
+  estimate: (v: number) => t('job.subject.quote', { v }),
+  milestone: (title: string | null) =>
+    title ? t('job.subject.milestone_named', { title }) : t('job.subject.milestone'),
+  handover: () => t('job.subject.handover'),
+  plan_version: (v: number, title: string | null) =>
+    title ? t('job.subject.plan_named', { title, v }) : t('job.subject.plan', { v }),
+  design_version: (v: number, title: string | null) =>
+    title ? t('job.subject.design_named', { title, v }) : t('job.subject.design', { v }),
+  drawing_issue: (v: number) => t('job.subject.drawings', { v }),
+  sample: () => t('job.subject.sample'),
+  plan_quote: (v: number) => t('job.subject.plan_quote', { v }),
+  execution: (v: number) => t('job.subject.execution', { v }),
+  redesign: (v: number) => t('job.subject.redesign', { v }),
+};
 
 export function historyTitle(r: ApprovalInboxHistoryItem): string {
   const v = r.subject_version;

@@ -4,33 +4,21 @@ import { Icon } from '@tatva/icons/native';
 import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { featureState, useFeatures } from '@/lib/features';
-import { localised } from '@/lib/i18n';
 import { spineOn } from '@/lib/project-spine';
+import { catalogued } from '@/lib/t';
 import { color, size, space } from '@/theme';
 import { useOffline } from '../States';
 import { Text } from '../Text';
 
-export const START_COPY = localised({
-  en: {
-    title: 'Start',
-    picture: 'Picture a room',
-    newPlan: 'Start a plan',
-    openPlan: 'Open the plan',
-    plans: 'Open the plans',
-    board: 'New board',
-    ask: 'Find a professional',
-    offline: 'Starting something new needs a connection.',
-  } as const,
-  hi: {
-    title: 'शुरू करें',
-    picture: 'कमरे की तस्वीर बनाएँ',
-    newPlan: 'नक्शा शुरू करें',
-    openPlan: 'नक्शा खोलें',
-    plans: 'नक्शे खोलें',
-    board: 'नया बोर्ड',
-    ask: 'प्रोफ़ेशनल खोजें',
-    offline: 'नया काम शुरू करने के लिए इंटरनेट चाहिए।',
-  },
+export const START_COPY = catalogued({
+  title: 'journey.start.title',
+  picture: 'journey.start.picture',
+  newPlan: 'journey.start.new_plan',
+  openPlan: 'journey.start.open_plan',
+  plans: 'journey.start.plans',
+  board: 'journey.start.board',
+  ask: 'journey.start.ask',
+  offline: 'journey.start.offline',
 });
 
 /**
