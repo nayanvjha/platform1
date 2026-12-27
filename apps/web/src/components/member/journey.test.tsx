@@ -167,7 +167,7 @@ describe('the home journey card', () => {
     serve(NONE);
     await render(card());
     expect(links()).toEqual([
-      ['Start with ideas', '/ideas'],
+      ['Start with ideas', `/ideas?project=${PID}`],
       ['Make a moodboard', `/canvas?project=${PID}`],
       ['Draw a plan', '/studio/plan/projects'],
       ['Find a professional', `/professionals?project=${PID}`],
@@ -227,7 +227,7 @@ describe('the project page', () => {
     await render(<div />);
     serve(NONE, row({ role: 'editor' }));
     await page();
-    expect(links()[0]).toEqual(['Start with ideas', '/ideas']);
+    expect(links()[0]).toEqual(['Start with ideas', `/ideas?project=${PID}`]);
   });
 
   describe('Convert to plan', () => {

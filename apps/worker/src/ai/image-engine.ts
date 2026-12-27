@@ -362,6 +362,7 @@ export async function runProviderImage(ctx: ProviderContext) {
   let cost = 0;
   let tokensIn = 0;
   let stored = 0;
+  let withheld = 0;
   const runNotes: string[] = [];
   const output = () => ({ notes: [...new Set(runNotes)], labels: labelsFor(ctx.cap, ctx.params) });
   const end = (f: EngineFinish) =>
@@ -460,6 +461,24 @@ export async function runProviderImage(ctx: ProviderContext) {
           runNotes.push(...result.notes);
           const concept = result.concepts[0];
           if (!concept) throw new EngineFailure('EMPTY_OUTPUT');
+          if (refs.hashes.length > 0) {
+            // AI-07 (FR-6): a picture too close to a reference is not stored or shown. With nothing
+            // else made, the run ends failed and its use comes back (`finish`).
+            const checkAt = Date.now();
+            const copied = copiedReference(
+              await perceptualHash(concept.bytes).catch(() => null),
+              refs.hashes,
+              refs.hamming,
+            );
+            if (copied) {
+              withheld += 1;
+              runNotes.push('copied_reference');
+              await ctx.event(`check:${i + 1}`, checkAt, 'CHECK_FAILED', {
+                detail: { checks: { copied_reference: true } },
+              });
+              continue;
+            }
+          }
           const s = await storeAiOutput(
             { sql: ctx.sql, storage: ctx.storage },
             {
@@ -473,19 +492,8 @@ export async function runProviderImage(ctx: ProviderContext) {
             },
           );
           stored += 1;
-          if (refs.hashes.length > 0) {
-            // ARD 08 copy check: an output too close to a reference is kept and flagged, never hidden.
-            const copied = copiedReference(
-              await perceptualHash(concept.bytes).catch(() => null),
-              refs.hashes,
-              refs.hamming,
-            );
-            await ctx.sql`UPDATE ai_run_outputs SET checks = coalesce(checks, '{}'::jsonb) || ${JSON.stringify({ copied_reference: copied })}::jsonb WHERE id = ${s.outputId}`;
-            if (copied) {
-              runNotes.push('copied_reference');
-              await ctx.event(`check:${i + 1}`, Date.now(), 'copied_reference');
-            }
-          }
+          if (refs.hashes.length > 0)
+            await ctx.sql`UPDATE ai_run_outputs SET checks = coalesce(checks, '{}'::jsonb) || ${JSON.stringify({ copied_reference: false })}::jsonb WHERE id = ${s.outputId}`;
           await linkToProject(
             ctx,
             'ai_output',
@@ -505,6 +513,7 @@ export async function runProviderImage(ctx: ProviderContext) {
           return await end({ status: 'failed', error_code: ctx.mapError(err).code });
         throw err;
       }
+      if (withheld > 0) return await end({ status: 'failed', error_code: 'CHECK_FAILED' });
       return await end({ status: 'done' });
     }
 

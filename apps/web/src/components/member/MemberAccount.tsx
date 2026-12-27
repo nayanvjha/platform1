@@ -151,6 +151,7 @@ export function MemberAccount({
   interests = false,
   taste = false,
   aiRuns = false,
+  jobs = false,
 }: {
   accessibility?: boolean;
   privacyHref?: string | null;
@@ -168,6 +169,8 @@ export function MemberAccount({
   taste?: boolean;
   /** AI-10: what each run used, while `mvx_ai_allowance` is on. */
   aiRuns?: boolean;
+  /** UX-07 FR-8: a professional's "All jobs", while `quotation_studio` is on. */
+  jobs?: boolean;
 }) {
   const [me, setMe] = useState<Me | null>(null);
   const [failed, setFailed] = useState(false);
@@ -236,6 +239,11 @@ export function MemberAccount({
             <p>
               <Link href="/projects">{ACCOUNT_COPY.projects}</Link>
             </p>
+            {jobs && me.active_role === 'professional' ? (
+              <p>
+                <Link href="/account/jobs">All jobs</Link>
+              </p>
+            ) : null}
             {me.roles.length > 1 ? <RoleSwitch pro={me.active_role === 'professional'} /> : null}
             {interests && me.roles.includes('homeowner') ? (
               <p>

@@ -10,6 +10,7 @@ import {
   SaveSuggestion,
   SectionSuggestion,
   SharedWithMe,
+  UUID_PATTERN,
   type BoardCard,
   type BoardLikedAspect,
   type RoomType,
@@ -118,6 +119,14 @@ const patchBoard = (boardId: string, itemId: string, to: string) =>
     method: 'PATCH',
     body: { move_to_board_id: to },
   });
+/**
+ * FR-1: the project the page was opened for (`?project=`), whose board is proposed first. Read when
+ * it is needed: this page is drawn on the server, and the address is the browser's.
+ */
+const pageProject = (): string | null => {
+  const asked = new URLSearchParams(window.location.search).get('project');
+  return asked && UUID_PATTERN.test(asked) ? asked : null;
+};
 /** The item a 409 BOARD_ITEM_EXISTS names, so it can be moved. */
 const existingItem = (details: Record<string, unknown>): string | null => {
   const item = details.item as { id?: unknown } | null | undefined;
@@ -169,14 +178,16 @@ export function SaveIdea({
   const noteId = useId();
   const boardFieldId = useId();
   const moveFieldId = useId();
-  const here = `/ideas/${ideaId}`;
 
   const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
   /** FR-8: the save waits in this tab while the visitor signs in, then is done on this page. */
   function toSignIn(draft?: SaveDraft) {
     keepPendingSave(ideaId, draft);
-    window.location.assign(signInFor(here));
+    const project = pageProject();
+    window.location.assign(
+      signInFor(`/ideas/${ideaId}${project ? `?project=${encodeURIComponent(project)}` : ''}`),
+    );
   }
 
   async function proposeSection(boardId: string | null): Promise<Section | null> {
@@ -192,7 +203,12 @@ export function SaveIdea({
 
   /** The member's boards with the one to propose, or why there are none to show. */
   async function readBoards(): Promise<Open | 'signed_out' | { problem: string }> {
-    const q = roomType ? `?room_type=${encodeURIComponent(roomType)}` : '';
+    const project = pageProject();
+    const asked = new URLSearchParams({
+      ...(roomType ? { room_type: roomType } : {}),
+      ...(project ? { project_id: project } : {}),
+    }).toString();
+    const q = asked ? `?${asked}` : '';
     const [list, hint, others] = await Promise.all([
       memberFetch('/boards?limit=50', BoardList),
       memberFetch(`/boards/suggestion${q}`, SaveSuggestion),

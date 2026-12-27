@@ -682,7 +682,8 @@
 .canvas {
   grid-area: canvas;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  /* The picture row keeps the .stage minimum: at 0 it spilled over the buttons under it on a phone. */
+  grid-template-rows: auto minmax(16rem, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--tv-space-12);
   min-width: 0;

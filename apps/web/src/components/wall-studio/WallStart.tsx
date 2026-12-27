@@ -14,6 +14,7 @@ import { Banner } from '@/components/ui/Status';
 import { SAMPLES, START } from './copy';
 import { WALL_START_PATH, wallDesignPath, wallSampleSrc } from './paths';
 import { WallFrame } from './WallFrame';
+import { useWallHref } from './WallProject';
 import { WALL_MIME, imageSize, isSmallPhoto, wallError, wallFileProblem } from './wall-model';
 import styles from './wall.module.css';
 
@@ -43,6 +44,7 @@ type Phase = 'idle' | 'uploading' | 'checking' | 'saving';
  */
 export function WallStart({ ctx }: { ctx: AiContext }) {
   const router = useRouter();
+  const href = useWallHref();
   const camera = useRef<HTMLInputElement>(null);
   const upload = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
@@ -127,7 +129,7 @@ export function WallStart({ ctx }: { ctx: AiContext }) {
       setPhase('idle');
       return setError(wallError(project));
     }
-    router.push(wallDesignPath(r.setId));
+    router.push(href(wallDesignPath(r.setId)));
   }
 
   const busy = phase !== 'idle';

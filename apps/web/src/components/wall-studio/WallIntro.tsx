@@ -7,6 +7,7 @@ import { buttonClass } from '@/components/ui/button-class';
 import { WALL } from './copy';
 import { WALL_PATH, WALL_START_PATH } from './paths';
 import { WallFrame } from './WallFrame';
+import { useWallHref } from './WallProject';
 import styles from './wall.module.css';
 
 export function WallIntroPage() {
@@ -19,6 +20,7 @@ export function WallIntroPage() {
 
 /** "Design your wall": what happens in three steps, and one way in. */
 export function WallIntro({ ctx }: { ctx: AiContext }) {
+  const href = useWallHref();
   const on = featureState(ctx.features, 'ai_redesign') === 'on';
   return (
     <>
@@ -42,7 +44,7 @@ export function WallIntro({ ctx }: { ctx: AiContext }) {
         </ol>
       </section>
       {on ? null : <p className={styles.meta}>{WALL.notOnYet}</p>}
-      <Link className={buttonClass('primary', 'md', true)} href={WALL_START_PATH}>
+      <Link className={buttonClass('primary', 'md', true)} href={href(WALL_START_PATH)}>
         {WALL.start}
       </Link>
       <p className={styles.meta}>{WALL.honesty}</p>

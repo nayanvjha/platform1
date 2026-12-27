@@ -93,7 +93,7 @@ describe('AiFeedbackSheet', () => {
     expect(screen.getByText('What is wrong?')).toBeTruthy();
     expect(screen.queryByText('This is good')).toBeNull();
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
-    await press(screen.getByRole('radio', { name: 'The shape or windows moved' }));
+    await press(screen.getByRole('radio', { name: 'Layout changed' }));
     fireEvent.changeText(screen.getByLabelText(/Anything else/), '  The window moved  ');
     await press(screen.getByRole('button', { name: 'Send' }));
     expect(mockRequest).toHaveBeenCalledWith(
@@ -105,6 +105,23 @@ describe('AiFeedbackSheet', () => {
     );
     expect(onSent).toHaveBeenCalledWith(saved('changed_structure', 'The window moved'));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('AI-08 FR-8: only the four reasons are offered; one from an older build is not kept chosen', () => {
+    show(
+      <AiFeedbackSheet
+        visible
+        onClose={jest.fn()}
+        runId={RUN}
+        outputId={OUT}
+        mode="problem"
+        initial={{ feedback: 'wrong_room', feedback_text: 'Wrong flat' }}
+      />,
+    );
+    const names = screen.getAllByRole('radio').map((r) => r.props.accessibilityLabel as string);
+    expect(names).toEqual(['Layout changed', 'Style not right', 'Looks fake', 'Other']);
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    expect(screen.getByDisplayValue('Wrong flat')).toBeTruthy();
   });
 
   it('059: "This is good" is offered, and an empty note is sent as null', async () => {
@@ -122,7 +139,7 @@ describe('AiFeedbackSheet', () => {
   it('a failure keeps the sheet open with the note and says so', async () => {
     mockRequest.mockRejectedValue(new NetworkError('r', false));
     const { onClose } = sheet('problem');
-    await press(screen.getByRole('radio', { name: 'It is not my room' }));
+    await press(screen.getByRole('radio', { name: 'Looks fake' }));
     fireEvent.changeText(screen.getByLabelText(/Anything else/), 'Wrong flat');
     await press(screen.getByRole('button', { name: 'Send' }));
     expect(onClose).not.toHaveBeenCalled();
@@ -133,7 +150,7 @@ describe('AiFeedbackSheet', () => {
   it('offline turns Send off with the reason', async () => {
     sheet('problem');
     act(() => emitConnection(false, false));
-    await press(screen.getByRole('radio', { name: 'It is not my room' }));
+    await press(screen.getByRole('radio', { name: 'Looks fake' }));
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
     expect(screen.getByText("You're offline. Try again when connected.")).toBeTruthy();
   });
@@ -184,7 +201,7 @@ describe('AiHistory feedback entry (059)', () => {
     );
     expect(panel.getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(panel.getByText('This does not change your other work.')).toBeTruthy();
-    await press(panel.getByRole('radio', { name: 'Not the style I asked for' }));
+    await press(panel.getByRole('radio', { name: 'Style not right' }));
     // Only a redesign remembers a style, so a brief makes no such promise.
     expect(panel.queryByText(/followed a named style/)).toBeNull();
     await press(panel.getByRole('button', { name: 'Save' }));
@@ -204,7 +221,7 @@ describe('AiHistory feedback entry (059)', () => {
     show(<AiHistory />);
     await press(await screen.findByRole('button', { name: /^Was this useful\?/ }));
     expect(screen.queryByText(/followed a named style/)).toBeNull();
-    await press(screen.getByRole('radio', { name: 'Not the style I asked for' }));
+    await press(screen.getByRole('radio', { name: 'Style not right' }));
     expect(
       screen.getByText(
         'If this design followed a named style, Tatva AI will show less of it in this room.',

@@ -8,6 +8,7 @@ import {
 
 import { uuidV4 } from '@tatva/core';
 import type { ZodType } from 'zod';
+import { steadyPhotos } from '../steady-photos';
 import type { KeptReads } from './kept-reads';
 
 /**
@@ -233,7 +234,7 @@ export function createApiClient(options: ApiClientOptions) {
       options.onError?.(err);
       throw err;
     }
-    const parsed = req.schema.safeParse(payload);
+    const parsed = req.schema.safeParse(method === 'GET' ? steadyPhotos(payload) : payload);
     if (!parsed.success) throw new ApiError('UNEXPECTED_RESPONSE', res.status, serverRequestId);
     if (method === 'GET') options.kept?.write(path, payload, token);
     options.onSuccess?.();

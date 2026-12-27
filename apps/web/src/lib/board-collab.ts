@@ -1,9 +1,10 @@
-import type {
-  BoardActivity,
-  BoardItem,
-  BoardMemberRole,
-  BoardPrivacy,
-  BoardSections,
+import {
+  BOARD_SECTIONS_MAX,
+  type BoardActivity,
+  type BoardItem,
+  type BoardMemberRole,
+  type BoardPrivacy,
+  type BoardSections,
 } from '@tatva/contracts';
 
 /**
@@ -45,6 +46,9 @@ const ROLE_VERB: Record<BoardMemberRole, string> = {
   viewer: 'can view',
 };
 
+const addedWhat = ({ count, ideas }: BoardActivity['data'][number]) =>
+  (count ?? 1) === 1 ? (ideas ? 'an idea' : 'an item') : `${count} ${ideas ? 'ideas' : 'items'}`;
+
 /** One line of the activity list; names only as members already see them. */
 export function activityLine(a: BoardActivity['data'][number]): string {
   const who = a.actor_name ?? 'Someone';
@@ -61,7 +65,7 @@ export function activityLine(a: BoardActivity['data'][number]): string {
     case 'member_left':
       return `${who} left`;
     case 'items_added':
-      return `${who} added ${a.count === 1 || a.count === null ? 'an item' : `${a.count} items`}`;
+      return `${who} added ${addedWhat(a)}${a.section_name ? ` to ${a.section_name}` : ''}`;
   }
 }
 
@@ -79,6 +83,53 @@ export const SECTION_WORDS = {
   failed: "Couldn't move it. Check your connection and try again.",
   changed: 'This board has changed. Here it is now.',
 } as const;
+
+/** PT-05 FR-7: "Manage sections", the phone's words. */
+export const MANAGE_WORDS = {
+  manage: 'Manage sections',
+  list: 'Sections in order',
+  none: 'This board has no sections yet.',
+  add: 'Add a section',
+  addLabel: 'New section name',
+  addHint: 'For example Kitchen, or Lights.',
+  full: `A board can have up to ${BOARD_SECTIONS_MAX} sections.`,
+  edit: (name: string) => `Rename or remove ${name}`,
+  up: (name: string) => `Move ${name} up`,
+  down: (name: string) => `Move ${name} down`,
+  nameLabel: 'Section name',
+  rename: 'Save name',
+  remove: 'Remove section',
+  removeTitle: (name: string) => `Remove ${name}?`,
+  removeBody: (n: number) =>
+    n === 0
+      ? 'It is empty, so nothing on the board changes.'
+      : `${n === 1 ? 'Its item stays' : `Its ${n} items stay`} on the board, unsorted.`,
+  removeConfirm: 'Yes, remove it',
+  keep: 'Keep it',
+  back: 'Back to all sections',
+  taken: 'This board already has a section with that name.',
+  blocked: 'Remove phone numbers and links from the name.',
+  failed: "Couldn't save that change. Try again.",
+  noConnection: "Couldn't save that change. Check your connection and try again.",
+  offline: "You're offline",
+  /** Read out after a change, since the list itself is not. */
+  added: (name: string) => `${name} added.`,
+  renamed: (name: string) => `Renamed to ${name}.`,
+  removed: (name: string) => `${name} removed.`,
+  ordered: (name: string, at: number, of: number) => `${name} is now ${at} of ${of}.`,
+} as const;
+
+/** What went wrong with a change to the sections, in words. */
+export function sectionProblem(r: {
+  status: number;
+  code: string;
+  details: Record<string, unknown>;
+}): string {
+  if (r.details.rule === 'name_taken') return MANAGE_WORDS.taken;
+  if (r.details.rule === 'too_many') return MANAGE_WORDS.full;
+  if (r.code === 'BLOCKED_TEXT') return MANAGE_WORDS.blocked;
+  return r.status === 0 ? MANAGE_WORDS.noConnection : MANAGE_WORDS.failed;
+}
 
 export interface BoardGroup {
   /** The section's id; null is "Unsorted". */

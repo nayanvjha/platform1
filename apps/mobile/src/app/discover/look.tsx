@@ -15,6 +15,7 @@ import { PrivateImage } from '@/components/ai/PrivateImage';
 import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
 import { firstName } from '@/components/discovery/copy';
+import { LookRequest } from '@/components/discovery/LookRequest';
 import { useMessageAction } from '@/components/discovery/MessageAction';
 import { ProfessionalCard } from '@/components/discovery/ProfessionalCard';
 import { CardSkeletons, openProfile } from '@/components/discovery/ResultParts';
@@ -281,11 +282,25 @@ export default function LookScreen() {
                 title={COPY.emptyTitle}
                 body={data.applied.styles.length ? COPY.emptyBody : COPY.noStyle}
                 action={
-                  <Button
-                    label={COPY.browse}
-                    variant="secondary"
-                    onPress={() => router.push('/discover/results')}
-                  />
+                  <View style={styles.empty}>
+                    <LookRequest
+                      // Another look, city or budget is another request.
+                      key={key}
+                      applied={data.applied}
+                      returnTo={
+                        image
+                          ? `/discover/look?image=${image}`
+                          : style
+                            ? `/discover/look?style=${style}`
+                            : undefined
+                      }
+                    />
+                    <Button
+                      label={COPY.browse}
+                      variant="tertiary"
+                      onPress={() => router.push('/discover/results')}
+                    />
+                  </View>
                 }
               />
             ) : (
@@ -395,6 +410,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bgPage },
   content: { paddingHorizontal: size.gutter, paddingVertical: space[16], gap: space[16] },
   lookImage: { width: 72, height: 72, borderRadius: radius.img },
+  empty: { alignSelf: 'stretch', gap: space[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   result: { gap: space[8] },
   photos: { flexDirection: 'row', gap: space[8] },

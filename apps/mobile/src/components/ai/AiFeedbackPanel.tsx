@@ -39,12 +39,12 @@ export function AiFeedbackPanel({
       <View style={styles.chips} accessibilityRole="radiogroup">
         {FEEDBACK_REASONS.useful.map((r) => (
           <FilterChip
-            key={r}
+            key={r.value}
             single
-            label={FEEDBACK.reason[r]}
-            selected={f.reason === r}
+            label={r.label}
+            selected={f.reason === r.value}
             disabled={f.busy}
-            onPress={() => f.setReason(r)}
+            onPress={() => f.setReason(r.value)}
           />
         ))}
       </View>

@@ -25,6 +25,21 @@ describe('board collaboration words (PT-05 web)', () => {
       'Asha changed Ravi to can view',
     );
     expect(activityLine({ ...base, kind: 'items_added', count: 3 })).toBe('Asha added 3 items');
+    expect(
+      activityLine({
+        ...base,
+        kind: 'items_added',
+        count: 3,
+        section_name: 'Kitchen',
+        ideas: true,
+      }),
+    ).toBe('Asha added 3 ideas to Kitchen');
+    expect(
+      activityLine({ ...base, kind: 'items_added', count: 1, section_name: null, ideas: true }),
+    ).toBe('Asha added an idea');
+    expect(
+      activityLine({ ...base, kind: 'items_added', count: 2, section_name: 'Bath', ideas: false }),
+    ).toBe('Asha added 2 items to Bath');
     expect(activityLine({ ...base, kind: 'member_left', actor_name: null })).toBe('Someone left');
   });
 });

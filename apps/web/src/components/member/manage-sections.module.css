@@ -1,0 +1,60 @@
+/* PT-05 FR-7: "Manage sections", one row per section with its two order buttons. */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+}
+.sheet:focus {
+  outline: none;
+}
+.sheet p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.muted {
+  color: var(--tv-text-secondary);
+}
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+.name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+  min-width: 0;
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-8) 0;
+  border: 0;
+  background: none;
+  color: var(--tv-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.name:hover:not([aria-disabled='true']) {
+  background: var(--tv-bg-subtle);
+}
+.name[aria-disabled='true'] {
+  color: var(--tv-text-disabled);
+  cursor: default;
+}
+.name:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+.words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

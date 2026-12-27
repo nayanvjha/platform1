@@ -335,7 +335,7 @@ describe('thumbs up over 7 days (AI-11 FR-7)', () => {
     const out = html(<FeedbackFacts f={f} />);
     for (const s of ['last 7 days', '60.0% (6 of 10 ratings)', 'At least 60%: met'])
       expect(out).toContain(s);
-    expect(out).toContain('Not the style I asked for');
+    expect(out).toContain('Style not right');
     expect(html(<FeedbackFacts f={{ ...f, up: 5, down: 5, up_rate: 0.5 }} />)).toContain('not met');
   });
   it('no answers: no rate and no verdict', () => {

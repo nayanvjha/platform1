@@ -4,6 +4,7 @@ import {
   BOARD_BRIEF_KIND_LABELS,
   COPIED_REFERENCE_WARNING,
   GENERATED_PICTURE_LABEL,
+  REFERENCE_COPY,
   type BoardBrief,
   type BoardBriefField,
   type BoardPlanStartResult,
@@ -57,6 +58,8 @@ export const ROOM_WORDS = {
   making: 'Making your picture',
   done: `Your picture is on the moodboard in a frame marked ${GENERATED_LABEL}.`,
   failed: 'The picture could not be made. Try again.',
+  /** AI-07 FR-6: a picture too close to one from the moodboard is not shown. */
+  notCopied: REFERENCE_COPY.notCopied,
   off: 'Not set up yet',
   cancel: 'Cancel',
   cancelled: 'Cancelled. Nothing more will be made.',
@@ -65,6 +68,12 @@ export const ROOM_WORDS = {
   wordsOnly: (n: number) =>
     `${n} picture${n === 1 ? '' : 's'} will go as words only, because ${n === 1 ? 'it is' : 'they are'} your own or ${n === 1 ? 'its' : 'their'} rights do not allow Tatva AI use.`,
 } as const;
+
+/** Why a run made nothing, or made fewer pictures than asked. */
+const roomFailure = (r: BoardRoomImage | undefined) =>
+  r?.error_code === 'CHECK_FAILED' && r.notes.includes('copied_reference')
+    ? ROOM_WORDS.notCopied
+    : ROOM_WORDS.failed;
 
 export const PLAN_WORDS = {
   title: 'Plan this',
@@ -583,7 +592,7 @@ export function BoardBriefPanel({
               : roomPhase === 'done'
                 ? ROOM_WORDS.done
                 : roomPhase === 'failed'
-                  ? ROOM_WORDS.failed
+                  ? roomFailure(latest)
                   : roomPhase === 'off'
                     ? ROOM_WORDS.off
                     : roomPhase === 'cancelled'
@@ -624,7 +633,7 @@ export function BoardBriefPanel({
             {r.outputs.some((o) => o.copied_reference) ? (
               <p className={styles.muted}>{ROOM_WORDS.copied}</p>
             ) : null}
-            {r.status === 'failed' ? <p className={styles.muted}>{ROOM_WORDS.failed}</p> : null}
+            {r.status === 'failed' ? <p className={styles.muted}>{roomFailure(r)}</p> : null}
             <button
               type="button"
               className={styles.textButton}

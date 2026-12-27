@@ -354,6 +354,59 @@ describe('SaveIdea (web save sheet)', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  describe('the project the page was opened for (PT-04 FR-1)', () => {
+    const PROJECT = ID(8);
+    const asked = () =>
+      memberFetch.mock.calls.map(([p]) => p).filter((p) => p.startsWith('/boards/suggestion'));
+    afterEach(() => window.history.replaceState(null, '', '/'));
+
+    it.each([
+      [`?project=${PROJECT}`, `/boards/suggestion?room_type=living&project_id=${PROJECT}`],
+      // Not an id: the server would refuse the whole question.
+      ['?project=mine', '/boards/suggestion?room_type=living'],
+      ['', '/boards/suggestion?room_type=living'],
+    ])('with "%s" it asks %s', async (search, path) => {
+      window.history.replaceState(null, '', `/ideas/${IDEA}${search}`);
+      routes();
+      mount();
+      await press(C.save);
+      expect(asked()).toEqual([path]);
+      // The section is the board's own question: its route takes the room and nothing else.
+      expect(memberFetch.mock.calls.map(([p]) => p)).toContain(
+        `/boards/${BOARD}/sections/suggest?room_type=living`,
+      );
+    });
+
+    it('proposes that board, and keeps the project through the sign-in', async () => {
+      const OTHER = ID(2);
+      window.history.replaceState(null, '', `/ideas/${IDEA}?project=${PROJECT}`);
+      let signedIn = true;
+      routes((p) => {
+        if (p === '/boards?limit=50')
+          return signedIn
+            ? ok({ data: [card, { id: OTHER, name: 'Project bath' }], next_cursor: null })
+            : fail(401);
+        if (p.includes(`project_id=${PROJECT}`)) return ok({ board_id: OTHER, reason: 'project' });
+        return undefined;
+      });
+      mount();
+      await press(C.save);
+      expect(document.querySelector('select')!.value).toBe(OTHER);
+      await press('Close');
+      signedIn = false;
+      const assign = vi.fn();
+      vi.stubGlobal('location', { search: window.location.search, assign });
+      try {
+        await press(C.save);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+      expect(assign).toHaveBeenCalledWith(
+        `/sign-in?next=${encodeURIComponent(`/ideas/${IDEA}?project=${PROJECT}`)}`,
+      );
+    });
+  });
+
   it('sends a signed-out visitor to sign in and back to this idea', async () => {
     routes((p) => (p === '/boards?limit=50' ? fail(401) : undefined));
     const assign = vi.fn();

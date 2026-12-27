@@ -55,14 +55,18 @@ const NUMBER: Partial<Record<WelcomeStep, number>> = {
  * G-04 task 7 (05_WEBSITE 4.14): the web twin of the phone's onboarding, on the existing routes
  * with the session cookie: consent (`POST /me/consents`), name (`PATCH /me`), role
  * (`PATCH /me/roles`, the new session arrives as cookies), homeowner area
- * (`PATCH /me/homeowner-profile`). A professional's profile, work and documents are set up in the
- * app (P-01 to P-07), so the web says so. Ends on `doneHref` (the member Home when it is on).
+ * (`PATCH /me/homeowner-profile`). A professional goes on to the web registration while it is on,
+ * else is told their profile is set up in the app. Ends on `doneHref` (the member Home when it is on).
  */
 export function WelcomeFlow({
   doneHref,
   interests = false,
+  registerHref = null,
 }: {
+  /** The page that sent the member to sign in, else the member Home or the site's. */
   doneHref: string;
+  /** HZ-01: where a professional registers on the web, while that is on. */
+  registerHref?: string | null;
   /** UX-05: both onboarding switches are on, so a homeowner has a fifth screen. */
   interests?: boolean;
 }) {
@@ -236,7 +240,7 @@ export function WelcomeFlow({
           <label htmlFor="welcome-name">{C.name.label}</label>
           <input
             id="welcome-name"
-            className={styles.searchInput}
+            className={`${styles.searchInput} ${styles.stacked}`}
             value={name}
             maxLength={60}
             autoComplete="name"
@@ -283,7 +287,7 @@ export function WelcomeFlow({
           <label htmlFor="welcome-area">{C.area.label}</label>
           <select
             id="welcome-area"
-            className={styles.searchInput}
+            className={`${styles.searchInput} ${styles.stacked}`}
             value={place}
             onChange={(e) => setPlace(e.target.value)}
           >
@@ -327,9 +331,9 @@ export function WelcomeFlow({
       {step === 'pro' ? (
         <>
           <h1 className={styles.headline}>{C.pro.title}</h1>
-          <p className={styles.lede}>{C.pro.body}</p>
-          <a className={primary} href={doneHref}>
-            {C.continue}
+          <p className={styles.lede}>{registerHref ? C.pro.webBody : C.pro.body}</p>
+          <a className={primary} href={registerHref ?? doneHref}>
+            {registerHref ? C.pro.start : C.continue}
           </a>
         </>
       ) : null}

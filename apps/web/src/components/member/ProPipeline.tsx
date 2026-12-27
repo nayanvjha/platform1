@@ -264,9 +264,10 @@ export function ProPipeline({ thread = false }: { thread?: boolean }) {
   );
 }
 
-/** The empty board: what to do next, on the web while the checklist is there (HZ-10 section 6). */
+/** The empty board: what to do next, (HZ-10 section 6). */
 function NoLeads({ profile }: { profile: ProfileCompleteness | null }) {
-  if (!profile) return <p>No requests yet. Complete your profile in the Tatva app to be found.</p>;
+  // Whether the profile is complete could not be read, so nothing is claimed about it.
+  if (!profile) return <p>No requests yet. They show here when a homeowner asks for you.</p>;
   if (profile.missing.length === 0)
     return <p>No requests yet. They show here when a homeowner asks for you.</p>;
   return (

@@ -38,6 +38,8 @@ export const WELCOME_COPY = {
   pro: {
     title: 'Set up your professional profile',
     body: 'Your profile, work and verification documents are set up in the Tatva app.',
+    webBody: 'Tell us about your trade, your area and your work. You can stop and carry on later.',
+    start: 'Start registration',
   },
   intent: {
     title: 'What would you like to do first?',

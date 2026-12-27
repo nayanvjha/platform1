@@ -692,14 +692,16 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
   const header = (short = false) => (
     <View style={styles.head}>
       <Text variant="title1" accessibilityRole="header">
-        {mode === 'resubmit' || mode === 'nothing' ? P.resubmitTitle : P.title}
+        {mode === 'nothing' ? P.nothingTitle : mode === 'resubmit' ? P.resubmitTitle : P.title}
       </Text>
       <Text variant="body" tone="secondary">
-        {mode === 'resubmit' || mode === 'nothing'
-          ? P.resubmitHelper
-          : short
-            ? P.helperShort
-            : P.helper}
+        {mode === 'nothing'
+          ? P.nothingHelper
+          : mode === 'resubmit'
+            ? P.resubmitHelper
+            : short
+              ? P.helperShort
+              : P.helper}
       </Text>
     </View>
   );
