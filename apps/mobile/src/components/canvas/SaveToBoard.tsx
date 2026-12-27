@@ -46,6 +46,8 @@ export interface SaveTarget {
   libraryDesignId?: string;
   /** EC-019 (D-EC-1902): a catalogue product by its id. */
   productId?: string;
+  /** AI-09 (FR-4): the product was found with "Shop the look". */
+  source?: 'shop_the_look';
   roomType: RoomType | null;
   /** The photo's URL, for the sheet's head thumbnail; a save fills it in when absent. */
   imageUrl?: string | null;
@@ -70,9 +72,13 @@ const keyOf = (t: SaveTarget): string =>
   t.productId ?? t.libraryDesignId ?? t.portfolioImageId ?? '';
 
 /** The `POST /boards/{id}/items` body for a target. */
-const itemBody = (t: SaveTarget) =>
+export const itemBody = (t: SaveTarget) =>
   t.productId
-    ? { kind: 'product' as const, product_id: t.productId }
+    ? {
+        kind: 'product' as const,
+        product_id: t.productId,
+        ...(t.source ? { source: t.source } : {}),
+      }
     : t.libraryDesignId
       ? { kind: 'library_design' as const, design_id: t.libraryDesignId }
       : { kind: 'idea' as const, portfolio_image_id: keyOf(t) };
