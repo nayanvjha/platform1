@@ -1,6 +1,6 @@
 import { ReferencePlacement } from '@tatva/contracts';
 import sharp from 'sharp';
-import { copiedReference, perceptualHash, referenceHashes } from './output-checks';
+import { copiesReference, referencePrint, type ReferencePrint } from './output-checks';
 
 /**
  * AHS-P06.5: collage placement and the copy check for reference edits.
@@ -90,20 +90,13 @@ export async function editCopiesReference(
   references: readonly Uint8Array[],
   minHamming: number,
 ): Promise<boolean> {
-  if (references.length === 0) return false;
-  let out: bigint;
-  try {
-    out = await perceptualHash(output);
-  } catch {
-    return false;
-  }
-  const hashes: bigint[] = [];
+  const prints: ReferencePrint[] = [];
   for (const r of references) {
     try {
-      hashes.push(...(await referenceHashes(r)));
+      prints.push(await referencePrint(r));
     } catch {
       // Skipped, as in generation.
     }
   }
-  return copiedReference(out, hashes, minHamming);
+  return copiesReference(output, prints, minHamming);
 }

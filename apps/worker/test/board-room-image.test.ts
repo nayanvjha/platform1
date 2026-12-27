@@ -220,6 +220,31 @@ describe('W2.03 board room picture (worker)', () => {
     },
   );
 
+  it('AI-07 AC-2: a copy of a plain reference saved again is not kept', async () => {
+    // One flat bar: so little detail that the hash of a copy turns on noise.
+    const bytes = await sharp(
+      Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240">' +
+          '<rect width="320" height="240" fill="#e0d6c4"/>' +
+          '<rect x="0" y="100" width="320" height="40" fill="#223344"/></svg>',
+      ),
+    )
+      .png()
+      .toBuffer();
+    const fake = new Recording(reader);
+    fake.answer = await sharp(await sharp(bytes).jpeg({ quality: 40 }).toBuffer())
+      .png()
+      .toBuffer();
+    const run = await boardRun(1, [await picture(bytes, true)]);
+    expect(await runAiJob(deps(fake), run)).toEqual({
+      status: 'failed',
+      error_code: 'CHECK_FAILED',
+    });
+    const r = await ended(run);
+    expect(r.n).toBe(0);
+    expect(r.output.notes).toContain('copied_reference');
+  });
+
   it('AI-07 FR-6: one copy of two is left out, the other is kept and the use stays', async () => {
     const bytes = await gradientPng(7);
     const allowed = await picture(bytes, true);

@@ -28,10 +28,10 @@ import {
   type RawMask,
 } from './mask';
 import {
-  copiedReference,
+  copiesReference,
   DEFAULT_REFERENCE_COPY_HAMMING,
-  perceptualHash,
-  referenceHashes,
+  referencePrint,
+  type ReferencePrint,
 } from './output-checks';
 import { jsonValue, pgArray, readSetting } from './settings';
 
@@ -403,7 +403,7 @@ export async function runProviderImage(ctx: ProviderContext) {
       const board = ctx.params.kind === 'board_room_image';
       const refs = board
         ? await boardPictures(ctx, sign)
-        : { inputs: [], hashes: [], hamming: 0, dropped: 0 };
+        : { inputs: [], prints: [], hamming: 0, dropped: 0 };
       const extra = board
         ? {
             origin: 'board_room_image',
@@ -461,15 +461,11 @@ export async function runProviderImage(ctx: ProviderContext) {
           runNotes.push(...result.notes);
           const concept = result.concepts[0];
           if (!concept) throw new EngineFailure('EMPTY_OUTPUT');
-          if (refs.hashes.length > 0) {
+          if (refs.prints.length > 0) {
             // AI-07 (FR-6): a picture too close to a reference is not stored or shown. With nothing
             // else made, the run ends failed and its use comes back (`finish`).
             const checkAt = Date.now();
-            const copied = copiedReference(
-              await perceptualHash(concept.bytes).catch(() => null),
-              refs.hashes,
-              refs.hamming,
-            );
+            const copied = await copiesReference(concept.bytes, refs.prints, refs.hamming);
             if (copied) {
               withheld += 1;
               runNotes.push('copied_reference');
@@ -492,7 +488,7 @@ export async function runProviderImage(ctx: ProviderContext) {
             },
           );
           stored += 1;
-          if (refs.hashes.length > 0)
+          if (refs.prints.length > 0)
             await ctx.sql`UPDATE ai_run_outputs SET checks = coalesce(checks, '{}'::jsonb) || ${JSON.stringify({ copied_reference: false })}::jsonb WHERE id = ${s.outputId}`;
           await linkToProject(
             ctx,
@@ -712,12 +708,12 @@ export async function runProviderImage(ctx: ProviderContext) {
  * Scenario 2 W2.03: the board pictures a room picture run may send (`params.board_pictures`, three at
  * most). Each is checked again against `asset_rights_v` (Tatva AI use allowed and in force) and must
  * be clean; one that no longer qualifies goes as words only (counted, with an event), never sent.
- * Their perceptual hashes feed the copy check.
+ * What they are recognised by feeds the copy check.
  */
 async function boardPictures(
   ctx: ProviderContext,
   sign: (key: string, mime: string) => Promise<string>,
-): Promise<{ inputs: AiImageInput[]; hashes: bigint[]; hamming: number; dropped: number }> {
+): Promise<{ inputs: AiImageInput[]; prints: ReferencePrint[]; hamming: number; dropped: number }> {
   const asked = Array.isArray(ctx.params.board_pictures)
     ? (ctx.params.board_pictures as unknown[]).filter((x): x is string => typeof x === 'string')
     : [];
@@ -736,7 +732,7 @@ async function boardPictures(
       await ctx.event('references', Date.now(), 'words_only', {
         detail: { words_only: wordsFirst },
       });
-    return { inputs: [], hashes: [], hamming, dropped: wordsFirst };
+    return { inputs: [], prints: [], hamming, dropped: wordsFirst };
   }
   const rows = await ctx.sql<
     {
@@ -754,14 +750,14 @@ async function boardPictures(
      WHERE f.id = ANY (${pgArray(ids)}::uuid[]) AND f.deleted_at IS NULL AND f.scan_status = 'clean'
        AND EXISTS (SELECT 1 FROM asset_rights_v r WHERE r.file_id = f.id AND r.ai_use AND r.current)`;
   const inputs: AiImageInput[] = [];
-  const hashes: bigint[] = [];
+  const prints: ReferencePrint[] = [];
   for (const id of ids) {
     const f = rows.find((r) => r.id === id);
     if (!f || !f.sha256 || !f.width || !f.height) continue;
     const key = jsonValue<Record<string, string> | null>(f.variants)?.display ?? f.storage_key;
     try {
       const bytes = await ctx.storage.read(key, 30 * 1024 * 1024);
-      hashes.push(...(await referenceHashes(bytes)));
+      prints.push(await referencePrint(bytes));
       inputs.push({
         file_id: f.id,
         url: await sign(key, f.mime),
@@ -780,5 +776,5 @@ async function boardPictures(
     await ctx.event('references', Date.now(), 'words_only', {
       detail: { words_only: dropped },
     });
-  return { inputs, hashes, hamming, dropped };
+  return { inputs, prints, hamming, dropped };
 }
