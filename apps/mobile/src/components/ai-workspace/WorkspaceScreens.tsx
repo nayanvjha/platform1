@@ -35,7 +35,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AIConsentSheet } from '@/components/ai/AIConsentSheet';
-import { AiFeedbackSheet } from '@/components/ai/AiFeedbackSheet';
+import { AiFeedbackSheet, saidBefore } from '@/components/ai/AiFeedbackSheet';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { RedesignExportSheet } from '@/components/ai/RedesignExportSheet';
 import { RedesignShareSheet } from '@/components/ai/RedesignShareSheet';
@@ -46,7 +46,7 @@ import { useAttachToProject } from '@/components/projects/SaveToProject';
 import { UseInProject } from '@/components/projects/UseInProject';
 import { aiRecordsOn } from '@/lib/ai-selections';
 import { Skeleton } from '@/components/States';
-import { useAiAllowance, useAiStatus, useTypicalSeconds } from '@/lib/ai';
+import { aiApi, useAiAllowance, useAiStatus, useTypicalSeconds } from '@/lib/ai';
 import { useIsOffline } from '@/lib/connection';
 import { featureOn, featureState, useFeatures, type Features } from '@/lib/features';
 import {
@@ -1433,6 +1433,12 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               ? {
                   sent: target.outputId in problems,
                   onOpen: () => setProblemFor({ runId: targetRun, outputId: target.outputId! }),
+                  // AI-11: what was said on an earlier visit. Unread, the question is asked again.
+                  onShown: () =>
+                    void aiApi.run(targetRun).then(
+                      (run) => setProblems((was) => ({ ...saidBefore(run), ...was })),
+                      () => undefined,
+                    ),
                 }
               : undefined
           }
