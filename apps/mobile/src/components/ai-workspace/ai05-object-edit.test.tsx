@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import {
   OBJECT_EDIT_COPY as C,
   type EditRegionRequest,
@@ -183,6 +183,7 @@ describe('AI-05 edit one object on the phone', () => {
     await removeSofa();
     show(project({ edits: [edit()] }));
     expect(screen.getByText('Object removed: sofa')).toBeTruthy();
+    expect(within(screen.getByTestId('object-result')).getByTestId('honesty-label')).toBeTruthy();
     expect(screen.getByText(C.label)).toBeTruthy();
     expect(ws.restore).not.toHaveBeenCalled();
     await press('object-apply');

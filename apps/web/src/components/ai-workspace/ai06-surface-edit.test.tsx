@@ -250,6 +250,7 @@ describe('AI-06 surfaces and light on the web', () => {
     expect(host.textContent).toContain(C.youChose);
     expect(host.textContent).toContain(C.cameOutAs);
     expect(host.textContent).toContain(C.label);
+    expect(q('[data-surface-result] [data-honesty-kind="ai_concept"]')).not.toBeNull();
     expect(q('[data-surface-different]')).not.toBeNull();
     press('apply');
     await settle();

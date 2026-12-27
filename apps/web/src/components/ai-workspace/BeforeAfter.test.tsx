@@ -142,6 +142,9 @@ describe('DesignCanvas with and without the photo tools switch', () => {
           ),
         );
         expect(host.textContent.includes(LABEL), `${ai} ${compare}`).toBe(ai !== null);
+        // UX-03 FR-4: the shared label, icon and words, not a line of this screen's own.
+        const label = host.querySelector('[data-honesty-kind="ai_concept"]');
+        expect(Boolean(label?.querySelector('svg')), `${ai} ${compare}`).toBe(ai !== null);
       }
   });
 });

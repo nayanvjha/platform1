@@ -210,6 +210,9 @@ describe('AI-05 edit one object on the web', () => {
     await show(project({ edits: [edit()] }));
     expect(host.textContent).toContain('Object removed: sofa');
     expect(host.textContent).toContain(C.label);
+    expect(
+      host.querySelector('[data-object-result] [data-honesty-kind="ai_concept"]'),
+    ).not.toBeNull();
     expect(ws.restore).not.toHaveBeenCalled();
     await click(action('apply'));
     expect(ws.restore).toHaveBeenLastCalledWith(result.id);

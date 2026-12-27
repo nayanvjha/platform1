@@ -34,6 +34,7 @@ import {
   type RedesignVersionList,
   type WorkspaceProject,
 } from '@tatva/contracts';
+import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import { useReducer, useRef, useState } from 'react';
 import { fileSrc } from '@/components/wall-studio/paths';
 import {
@@ -450,7 +451,9 @@ export function useObjectEdit({
         {made && watched ? (
           <div className={styles.section} data-object-result="">
             <p role="status">{objectEditDone(watched.draft)}</p>
-            <p className={styles.help}>{C.label}</p>
+            <p>
+              <HonestyLabel kind="ai_concept" />
+            </p>
             <div className={styles.row}>
               {button('discard', C.discard, () => {
                 showOn(version.id);

@@ -35,6 +35,7 @@ import {
   type WorkspaceProject,
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
+import { HonestyLabel } from '@/components/states/StateKit';
 import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import type { WorkspaceProjectHook } from '@/lib/workspace';
@@ -504,9 +505,7 @@ export function useObjectEdit({
             <WsText variant="body" live>
               {objectEditDone(watched.draft)}
             </WsText>
-            <WsText variant="caption" tone="secondary">
-              {C.label}
-            </WsText>
+            <HonestyLabel kind="ai_concept" />
             <WsButton
               testID="object-discard"
               label={C.discard}

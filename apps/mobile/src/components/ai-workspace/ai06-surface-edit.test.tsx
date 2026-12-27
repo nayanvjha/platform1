@@ -319,6 +319,7 @@ describe('AI-06 surfaces and light: marking and the result', () => {
     expect(screen.getByText(SURFACE_COPY.youChose)).toBeTruthy();
     expect(screen.getByText(SURFACE_COPY.cameOutAs)).toBeTruthy();
     expect(screen.getByText(SURFACE_COPY.label)).toBeTruthy();
+    expect(screen.getByTestId('honesty-label')).toBeTruthy();
     expect(screen.queryByTestId('surface-different')).toBeNull();
     ws.restore.mockResolvedValue({ ok: true, data: {} });
     press('surface-apply');

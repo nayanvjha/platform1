@@ -279,6 +279,7 @@ it('the label stays on a page with a Tatva AI picture, also with the controls hi
   fireEvent.press(screen.getByLabelText(PRESENT_WORDS.next));
   expect(screen.getByText(PRESENT_WORDS.page(2, 2))).toBeOnTheScreen();
   expect(pageLabel().getByText(scene.TATVA_AI_LABEL)).toBeOnTheScreen();
+  expect(pageLabel().getByTestId('honesty-label')).toBeOnTheScreen();
   fireEvent.press(screen.getByTestId(`present-page-${uuid(5)}`));
   expect(screen.queryByLabelText(PRESENT_WORDS.exit)).toBeNull();
   expect(pageLabel().getByText(scene.TATVA_AI_LABEL)).toBeOnTheScreen();
