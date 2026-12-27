@@ -147,6 +147,20 @@ it('keeps what was typed on the phone until Tatva has it, and says which is true
   expect(await quoteDraftStore.read(JOB)).toBeNull();
 });
 
+it('a refused save says why once, in the line that stays in view', async () => {
+  const why = /come to more than the total/;
+  saving = () =>
+    Promise.reject(
+      new ApiError('VALIDATION_FAILED', 422, 'r', { issues: [{ rule: 'sum_over_payable' }] }),
+    );
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  typeName('Wardrobe');
+  await later(1_000);
+  expect(screen.getByTestId('save-state')).toHaveTextContent(why);
+  expect(screen.getAllByText(why)).toHaveLength(1);
+});
+
 it('opens the kept work without a connection, and never says it is saved', async () => {
   saving = () => Promise.reject(offlineError());
   const first = wrap(<QuoteBuilderScreen id={JOB} />);
