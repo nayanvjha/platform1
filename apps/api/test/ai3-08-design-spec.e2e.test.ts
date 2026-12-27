@@ -298,6 +298,44 @@ describe('AI3-08: the design specification', () => {
     expect(spec.lighting_ideas).toEqual(['warm lamps']);
   });
 
+  it('a picture the member deleted is in no summary, no list, no report and on no board (AI-12 FR-10)', async () => {
+    const p = await project(ho, false);
+    const kept = await concept(ho, p.id, JAPANDI);
+    const gone = await concept(ho, p.id, JAPANDI);
+    expect((await specOf(ho.token, p.id)).concept?.output_id).toBe(gone);
+    const [run] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id,
+                                     made_with_ai, run_id, deleted_at)
+      SELECT ${p.id}, ${ho.userId}, 2, 'ai_redesign', o.file_id, o.file_id, true, o.run_id, now()
+        FROM ai_run_outputs o WHERE o.id = ${gone} RETURNING run_id AS id`;
+    expect((await specOf(ho.token, p.id)).concept?.output_id).toBe(kept);
+    const statuses = WorkspaceDesignStatuses.parse(
+      (await api('get', `/workspace/projects/${p.id}/design-status`, ho.token).expect(200)).body,
+    );
+    expect(statuses.concepts.map((c) => c.output_id)).toEqual([kept]);
+    const report = (id: string) =>
+      api('get', `/workspace/projects/${p.id}/concepts/${id}/report`, ho.token);
+    await report(kept).expect(200);
+    await report(gone).expect(404);
+    await setting('features.boards', { enabled: true });
+    const board = await api('post', `/ai/runs/${run!.id}/save-to-board`, ho.token)
+      .send({ output_id: gone })
+      .expect(404);
+    expect(err(board.body).code).toBe('AI_RUN_NOT_FOUND');
+    const images = await api('get', `/ai/images/runs/${run!.id}`, ho.token).expect(200);
+    expect((images.body as { outputs: unknown[] }).outputs).toEqual([]);
+    await setting('features.project_spine', { enabled: true });
+    const [home] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'TEST Flat') RETURNING id`;
+    const file = (id: string) =>
+      api('post', `/home-projects/${home!.id}/assets`, ho.token).send({
+        kind: 'ai_output',
+        ai_run_output_id: id,
+      });
+    await file(kept).expect(201);
+    await file(gone).expect(404);
+  });
+
   it("with a room: the room's sizes and states, placed pieces, and the room chip's status", async () => {
     const p = await project(ho);
     const outputId = await concept(ho, p.id, JAPANDI);

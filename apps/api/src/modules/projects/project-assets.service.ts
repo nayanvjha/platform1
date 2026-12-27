@@ -28,6 +28,7 @@ import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { DB } from '../../infra/infra.module';
+import { OUTPUT_NOT_DELETED } from '../ai/deleted-output';
 import { versionSeenNumberSql } from '../ai/version-seen-number';
 import type { Runner } from '../conversations/conversation-views';
 import { FilesService } from '../files/files.service';
@@ -422,7 +423,8 @@ export class ProjectAssetsService {
         const o = await one<{ id: string; run_id: string; model_id: string | null }>(sql`
           SELECT o.id, o.run_id, r.model_id FROM ai_run_outputs o
             JOIN ai_runs r ON r.id = o.run_id
-           WHERE o.id = ${body.ai_run_output_id} AND r.user_id = ${me} AND o.file_id IS NOT NULL`);
+           WHERE o.id = ${body.ai_run_output_id} AND r.user_id = ${me} AND o.file_id IS NOT NULL
+             AND ${sql.raw(OUTPUT_NOT_DELETED)}`);
         return {
           kind: 'ai_output',
           column: sql`ai_run_output_id`,

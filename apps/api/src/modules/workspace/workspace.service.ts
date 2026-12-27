@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { OUTPUT_NOT_DELETED } from '../ai/deleted-output';
 import { aiOutputReview } from '../ai/output-review';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
@@ -1221,7 +1222,8 @@ export class WorkspaceService {
         JOIN room_redesigns r ON r.run_id = o.run_id
         JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
         LEFT JOIN workspace_specs s ON s.id = a.spec_id
-       WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${actor.userId}`;
+       WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${actor.userId}
+         AND ${this.db.sql.unsafe(OUTPUT_NOT_DELETED)}`;
     if (!row) throw new ApiError('NOT_FOUND');
     const parsed = GenerationSpec.safeParse(json(row.spec));
     const spec = parsed.success ? parsed.data : null;
@@ -1923,7 +1925,8 @@ export class WorkspaceService {
         JOIN room_redesigns r ON r.run_id = o.run_id
         JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
         LEFT JOIN workspace_specs s ON s.id = a.spec_id
-       WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${actor.userId}`;
+       WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${actor.userId}
+         AND ${this.db.sql.unsafe(OUTPUT_NOT_DELETED)}`;
     if (!o) throw new ApiError('NOT_FOUND');
     const parsed = GenerationSpec.safeParse(json(o.spec));
     const spec = parsed.success ? parsed.data : null;
