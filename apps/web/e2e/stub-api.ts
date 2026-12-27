@@ -1422,6 +1422,10 @@ export const EC_FEATURES = {
     smc_nl_search: { state: 'on', missing: [] },
     // HZ-05: the review link page (reviews.spec.ts).
     mvx_reviews: { state: 'on', missing: [] },
+    // One bedroom (room-page.spec.ts, room-looks.spec.ts).
+    lab_room_page: { state: 'on', missing: [] },
+    lab_room_save: { state: 'on', missing: [] },
+    lab_room_looks: { state: 'on', missing: [] },
   },
 };
 

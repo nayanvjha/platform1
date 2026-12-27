@@ -1,0 +1,129 @@
+import type { Failed, KeptState, Shut } from '@/lib/bedroom';
+
+/** Every word of the phone's bedroom page. The words it shares with the website are `bedroom`'s. */
+export const ROOM = {
+  title: 'Bedroom',
+  opening: 'Opening your room',
+  startTitle: 'Plan your bedroom',
+  startLede: 'Two sizes are enough to see what fits and what it could cost.',
+  size: 'How big is it?',
+  width: 'Width',
+  length: 'Length',
+  feet: (wall: string) => `${wall}, feet`,
+  inches: (wall: string) => `${wall}, inches`,
+  needs: 'What should it have?',
+  budget: 'What would you like to spend?',
+  noBudget: 'I am not sure yet',
+  make: 'Make my plan',
+  making: 'Making your plan',
+  plan: 'Plan',
+  threeD: '3D',
+  look: 'Look',
+  planLabel: (n: number) => `Your room from above, version ${n}`,
+  drawnFrom: (n: number) => `Version ${n}, drawn from the sizes you gave.`,
+  edited:
+    'This plan was also changed in Plan Studio. That version stays in the plan’s history; a change here starts from the room you see.',
+  gst: 'GST included',
+  madeOf: 'What it is made of',
+  gstAt: (percent: number) => `GST at ${percent}%`,
+  notIn: (parts: readonly string[]) => `Not in this price: ${parts.join(', ')}.`,
+  ask: 'Ask or describe a change',
+  askButton: 'Ask',
+  working: 'Working it out',
+  otherPlans: 'Other plans for this room',
+  earlier: 'Earlier versions',
+  version: (n: number) => `Version ${n}`,
+  tryAgain: 'Try again',
+  nothingChanged: 'Nothing was changed.',
+  tooNew: 'Update Tatva to see this room.',
+  newRoom: 'Start a new room',
+  newAskPhone: 'This one is removed from this phone.',
+  newAskUnsaved: 'Your last change to this one is not kept.',
+  startNew: 'Start new',
+  goBack: 'Go back',
+} as const;
+
+export const WHY: Record<Failed, string> = {
+  offline: 'You seem to be offline.',
+  busy: 'That was a lot of changes in one minute. Wait a moment.',
+  away: 'Tatva could not work this out just now.',
+};
+
+export const SHUT: Record<Shut, { title: string; body: string }> = {
+  'signed-out': { title: 'Sign in to open your room', body: 'It is kept in your Tatva projects.' },
+  gone: {
+    title: 'This room is not here',
+    body: 'It may have been deleted, or kept from another account. Your projects show what you have.',
+  },
+  away: {
+    title: 'Your room could not be opened',
+    body: 'It is safe in your projects. Try again in a moment.',
+  },
+  offline: { title: 'You’re offline', body: 'Connect to open this room.' },
+};
+
+export const KEEP = {
+  keep: 'Keep in my projects',
+  keeping: 'Keeping',
+  phone: 'Kept on this phone only.',
+  refused: 'Your room could not be kept in your projects just now. It is still on this phone.',
+  signIn: 'Sign in to keep it in your projects',
+  signInWhy: 'Sign in to keep your room in your projects.',
+  signInAgain: 'Sign in',
+  openProject: 'Open the project',
+  keepNow: 'Keep it now',
+  openNewer: 'Open the newer room',
+  projects: 'Open my projects',
+  says: {
+    saving: 'Keeping your room',
+    saved: 'Kept in your projects.',
+    'not-saved': 'Your last change is not kept yet.',
+    'signed-out': 'You are signed out, so your last change is not kept yet.',
+    elsewhere: 'This room was changed on another device. Your last change here is not kept.',
+    locked: 'This project or a part of its plan is locked, so your last change is not kept.',
+    gone: 'This room is no longer in your projects.',
+  } satisfies Record<KeptState, string>,
+} as const;
+
+export const CHANGE = {
+  lead: 'Tatva AI suggests this. Nothing has changed yet.',
+  now: 'Now',
+  after: 'With this change',
+  nowLabel: 'Your room now, from above',
+  afterLabel: 'Your room with this change, from above',
+  total: (money: string) => `New total ${money}`,
+  changes: 'Changes',
+  notDone: 'Not done',
+  stays: 'Stays the same',
+  look: 'Look at this first',
+  ways: 'Another way to do it',
+  asAsked: 'As asked',
+  without: (what: string) => `Without: ${what}`,
+  notNow: 'Not now',
+  make: 'Make this change',
+  changing: 'Changing',
+} as const;
+
+export const LOOK = {
+  lede: 'These are other bedrooms. Choose a look to see its colours on your own room. Your walls and furniture stay where they are.',
+  see: 'See it in my room',
+  has: 'In your room now',
+  seeLabel: (name: string) => `See it in my room: ${name}`,
+  seen: 'Your measured room with this look',
+} as const;
+
+export const THREE_D = {
+  drawing: 'Drawing your room in 3D',
+  none: 'This room has no 3D view yet.',
+  failed: 'The 3D view could not be drawn. The plan has the same sizes.',
+  offline: 'Connect to see this room in 3D.',
+  hint: 'Drag to turn the room.',
+  left: 'Turn left',
+  right: 'Turn right',
+  label: 'Your room in 3D. Drag to turn it, or use the buttons.',
+} as const;
+
+export const KEPT_ROOMS = {
+  title: 'Rooms you designed',
+  row: (version: number, money: string) => `Version ${version}, ${money} at example rates`,
+} as const;

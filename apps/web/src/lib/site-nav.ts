@@ -15,6 +15,7 @@ export type NavKey =
   | 'professionals'
   | 'plan_studio'
   | 'redesign'
+  | 'bedroom'
   | 'help'
   | 'sign_in'
   | 'start_designing'
@@ -147,6 +148,13 @@ export function homeChoices(f: SiteFeatures): HomeChoice[] {
       href: redesignHref(f),
       icon: 'camera',
     },
+    f.bedroom === true && {
+      key: 'bedroom',
+      label: C['create.bedroom.title'].en,
+      body: C['create.bedroom.body'].en,
+      href: '/studio/room',
+      icon: 'room-bedroom',
+    },
     f.plan && {
       key: 'plan_studio',
       label: 'Plan a new house',
@@ -192,6 +200,7 @@ export function createItems(f: SiteFeatures): CreateItem[] {
   const pros = byKey.get('professionals');
   const all: (CreateItem | undefined)[] = [
     byKey.get('redesign'),
+    byKey.get('bedroom'),
     byKey.get('plan_studio'),
     // PS-06 (FR-1, `mvx_plan_upload_in_project`): a builder's or architect's plan, one tap away.
     f.plan && f.uploadPlan
@@ -313,6 +322,13 @@ export function createIntents(f: SiteFeatures, role: MemberRole = 'homeowner'): 
         href: redesignHref(f),
         icon: 'ai',
       },
+    f.bedroom === true && {
+      key: 'bedroom',
+      label: C['create.bedroom.title'].en,
+      body: C['create.bedroom.body'].en,
+      href: '/studio/room',
+      icon: 'room-bedroom',
+    },
     !pro &&
       f.ideas && {
         key: 'ideas',

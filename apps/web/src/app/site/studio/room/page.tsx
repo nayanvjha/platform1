@@ -1,0 +1,34 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { RoomPage } from '@/components/room/RoomPage';
+import { signedIn } from '@/lib/signed-in';
+import { readAppFeatures, siteFeatures } from '@/lib/site-features';
+import { z } from 'zod';
+
+/** One bedroom as a picture, a plan and a price, changed in the person's own words. */
+export const metadata: Metadata = {
+  title: { absolute: 'Your room | Tatva' },
+  robots: { index: false, follow: false },
+};
+export const dynamic = 'force-dynamic';
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ room?: string | string[] }>;
+}) {
+  const flags = (await readAppFeatures())?.flags;
+  if (flags?.lab_room_page?.state !== 'on') notFound();
+  const features = await siteFeatures();
+  const room = z.uuid().safeParse((await searchParams).room);
+  return (
+    <RoomPage
+      account={features.keptRooms === true}
+      signedIn={await signedIn(features)}
+      room={room.data}
+      send={features.sendRoom === true}
+      quotation={features.quoteCheck === true}
+      looks={flags.lab_room_looks?.state === 'on'}
+    />
+  );
+}

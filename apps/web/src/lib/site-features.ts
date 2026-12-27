@@ -50,6 +50,14 @@ export interface SiteFeatures {
   canvasToPlan: boolean;
   /** PS-06: "Upload a plan" and the plan list on a project (`mvx_plan_upload_in_project`). */
   uploadPlan?: boolean;
+  /** One bedroom as a plan, in 3D and with an example price (`lab_room_page`). Present only while on. */
+  bedroom?: true;
+  /** Rooms kept in a member's project (`lab_room_save`, with web sign-in). Present only while on. */
+  keptRooms?: true;
+  /** A kept room goes to a professional with a request (`lab_send_room`). Present only while on. */
+  sendRoom?: true;
+  /** A quotation read beside a kept room (`lab_quote_check`). Present only while on. */
+  quoteCheck?: true;
   /** PT-05: boards shared with family and a designer (`mvx_board_collab`, with web sign-in). Present only while on. */
   boardCollab?: true;
   /** HZ-09: the consultation request and its thread (`mvx_consultation`, with web sign-in). Present only while on. */
@@ -159,6 +167,20 @@ export function siteFeaturesFrom(
     // PS-06: only present when on, so older readers of the shape see no new key.
     ...(planOn && signIn && flags?.flags.mvx_plan_upload_in_project?.state === 'on'
       ? { uploadPlan: true as const }
+      : {}),
+    ...(flags?.flags.lab_room_page?.state === 'on' ? { bedroom: true as const } : {}),
+    ...(memberShell && flags?.flags.lab_room_save?.state === 'on'
+      ? {
+          keptRooms: true as const,
+          ...(flags.flags.lab_quote_check?.state === 'on' ? { quoteCheck: true as const } : {}),
+        }
+      : {}),
+    ...(memberShell &&
+    flags?.flags.lab_send_room?.state === 'on' &&
+    flags.flags.mvx_consultation?.state === 'on' &&
+    // The page chooses from the directory.
+    flags.flags.mvx_directory_v2?.state === 'on'
+      ? { sendRoom: true as const }
       : {}),
     ...(memberShell && (flags?.flags.mvx_board_collab?.state ?? 'off') === 'on'
       ? { boardCollab: true as const }

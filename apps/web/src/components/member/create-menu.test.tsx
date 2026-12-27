@@ -132,3 +132,9 @@ it('reads again on the next page: a project opened since is the one to continue'
   pick('Continue my project');
   expect(io.push).toHaveBeenCalledWith('/projects/new');
 });
+
+it('offers a bedroom to plan only while that page is on', () => {
+  const hrefs = (bedroom?: true) => createIntents({ ...features, bedroom }).map((i) => i.href);
+  expect(hrefs()).not.toContain('/studio/room');
+  expect(hrefs(true)).toContain('/studio/room');
+});

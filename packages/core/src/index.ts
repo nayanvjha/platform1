@@ -45,3 +45,5 @@ export * from './picture-zoom';
 /** P0.1: the locale string layer (pure; the app holds the active-locale store). */
 export * from './i18n';
 export * from './search/scope-chips';
+/** The bedroom page's words and small rules (namespaced: `bedroom.money`, ...). */
+export * as bedroom from './bedroom';

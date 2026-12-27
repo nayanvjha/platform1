@@ -346,6 +346,9 @@ describe('migrations', () => {
       '0412',
       // HZ-06: a saved search can belong to a home project.
       '0413',
+      // One bedroom, kept in a project, and shown to a professional.
+      '0460',
+      '0461',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { RememberOpened } from '@/components/member/RememberOpened';
 import { ProjectOverview } from '@/components/member/ProjectOverview';
 import { SpineProject } from '@/components/member/SpineProject';
+import { KeptRooms } from '@/components/room/KeptRooms';
 import { siteFeatures } from '@/lib/site-features';
 
 export const metadata: Metadata = { title: { absolute: 'Project | Tatva' } };
@@ -17,6 +18,7 @@ export default async function MemberProject({ params }: { params: Promise<{ id: 
   if (!z.uuid().safeParse(id).success) notFound();
   const f = await siteFeatures();
   const remember = f.lastProject ? <RememberOpened kind="project" id={id} /> : null;
+  const rooms = f.keptRooms ? <KeptRooms projectId={id} /> : null;
   return f.projectSpine ? (
     <>
       {remember}
@@ -30,6 +32,7 @@ export default async function MemberProject({ params }: { params: Promise<{ id: 
           design: f.redesign,
           designer: f.designer === true,
         }}
+        rooms={rooms}
         uploadPlan={f.uploadPlan === true}
         brain={f.brainPanel ? { thread: f.consultation === true } : undefined}
         journey={
@@ -43,6 +46,7 @@ export default async function MemberProject({ params }: { params: Promise<{ id: 
     <>
       {remember}
       <ProjectOverview id={id} />
+      {rooms}
     </>
   );
 }

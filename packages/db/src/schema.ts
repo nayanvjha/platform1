@@ -6,6 +6,7 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  foreignKey,
   type AnyPgColumn,
   bigint,
   bigserial,
@@ -2662,7 +2663,10 @@ export const sampleRoomReadings = pgTable(
   (t) => [primaryKey({ columns: [t.sha256, t.stage, t.promptVersion, t.provider, t.modelId] })],
 );
 
+/** One bedroom, kept in a member's project and shown to a professional (0460, 0461). */
+const HOME_ROOM_TABLES = ['home_rooms', 'home_room_versions', 'room_shares'] as const;
 export const ALL_TABLES = [
+  ...HOME_ROOM_TABLES,
   ...SAMPLE_ROOM_TABLES,
   ...INT_02_SELECTION_TABLES,
   ...AI_09_SHOP_TABLES,
@@ -6424,4 +6428,66 @@ export const memberLastOpened = pgTable('member_last_opened', {
     .references(() => homeProjects.id, { onDelete: 'cascade' }),
   jobId: uuid('job_id').references(() => projects.id, { onDelete: 'set null' }),
   openedAt: tstz('opened_at').notNull().defaultNow(),
+});
+
+/** What a member's own room keeps beside its plan (0460). */
+export const homeRooms = pgTable(
+  'home_rooms',
+  {
+    ownerUserId: uuid('owner_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    id: uuid('id').notNull(),
+    planId: uuid('plan_id')
+      .notNull()
+      .unique()
+      .references(() => homePlans.id, { onDelete: 'cascade' }),
+    planVersion: integer('plan_version').notNull(),
+    body: jsonb('body').notNull(),
+    currentVersion: integer('current_version').notNull(),
+    totalPaise: bigint('total_paise', { mode: 'number' }).notNull(),
+    revision: integer('revision').notNull().default(1),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.ownerUserId, t.id] })],
+);
+
+/** Written once: a price a person has seen never changes under it. */
+export const homeRoomVersions = pgTable(
+  'home_room_versions',
+  {
+    ownerUserId: uuid('owner_user_id').notNull(),
+    roomId: uuid('room_id').notNull(),
+    n: integer('n').notNull(),
+    body: jsonb('body').notNull(),
+    totalPaise: bigint('total_paise', { mode: 'number' }).notNull(),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.ownerUserId, t.roomId, t.n] }),
+    foreignKey({
+      columns: [t.ownerUserId, t.roomId],
+      foreignColumns: [homeRooms.ownerUserId, homeRooms.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+/** One room shown to one professional after a yes (0461). Taking it back empties `content`. */
+export const roomShares = pgTable('room_shares', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  conversationId: uuid('conversation_id')
+    .notNull()
+    .references(() => conversations.id, { onDelete: 'cascade' }),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  roomId: uuid('room_id').notNull(),
+  version: integer('version').notNull(),
+  withPrice: boolean('with_price').notNull(),
+  withBudget: boolean('with_budget').notNull(),
+  content: jsonb('content'),
+  fingerprint: text('fingerprint').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  withdrawnAt: tstz('withdrawn_at'),
 });

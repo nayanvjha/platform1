@@ -11,6 +11,6 @@ import { ConversationsService } from './conversations.service';
   imports: [NotificationsModule],
   controllers: [ConversationsController, PipelineController],
   providers: [ConversationsService, ConsultationService, PipelineService],
-  exports: [ConversationsService],
+  exports: [ConversationsService, ConsultationService],
 })
 export class ConversationsModule {}

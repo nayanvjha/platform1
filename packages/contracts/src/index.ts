@@ -176,3 +176,7 @@ export * from './project-words';
 export * from './publications';
 export * from './ai-label';
 export * from './moderation-appeals';
+export * from './bedroom-looks';
+export * from './intelligence';
+export * from './room-send';
+export * as room from './room-project';

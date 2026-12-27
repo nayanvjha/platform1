@@ -1,0 +1,66 @@
+/* Where the door and the windows are. */
+.place {
+  display: grid;
+  justify-items: start;
+  gap: var(--tv-space-16);
+  min-width: 0;
+}
+.room {
+  -webkit-tap-highlight-color: transparent;
+  width: 100%;
+  max-height: 26rem;
+  border-radius: var(--tv-radius-img);
+  background: var(--tv-surface-card);
+  cursor: pointer;
+}
+.walls {
+  fill: var(--tv-surface-raised);
+  stroke: var(--tv-text-tertiary);
+}
+.opening[data-mine] .gap {
+  stroke: var(--tv-color-brand);
+}
+.gap {
+  fill: var(--tv-surface-raised);
+  stroke: var(--tv-text-primary);
+}
+.gap[data-kind='window'] {
+  fill: var(--tv-status-info-text);
+}
+.name {
+  fill: var(--tv-text-primary);
+  font-family: var(--tv-type-body-family);
+  pointer-events: none;
+}
+/* Wider than the wall is drawn, so that a finger can hold it. */
+.handle {
+  fill: var(--tv-color-brand);
+  fill-opacity: 0.12;
+  cursor: grab;
+  touch-action: none;
+}
+.handle:active {
+  cursor: grabbing;
+}
+.handle:focus-visible {
+  outline: none;
+  stroke: var(--tv-focus-ring);
+}
+.row {
+  display: grid;
+  justify-items: start;
+  gap: var(--tv-space-8);
+}
+.typed {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 8rem));
+  gap: var(--tv-space-12);
+  align-items: start;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.typed legend {
+  padding: 0 0 var(--tv-space-8);
+}

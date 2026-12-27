@@ -1,0 +1,188 @@
+/**
+ * The words and small rules of the bedroom page, once, for the website and the
+ * phone app. Nothing here designs, checks or prices a room: that happens on Tatva's server.
+ */
+
+/** What a person can say about a new bedroom before anything is drawn. */
+export const NEEDS = [
+  { id: 'queen', label: 'Queen bed', words: 'a queen bed' },
+  { id: 'king', label: 'King bed', words: 'a king bed' },
+  { id: 'wardrobe', label: 'Wardrobe', words: 'a wardrobe with drawers and hinged doors' },
+  { id: 'table', label: 'Study table', words: 'a study table' },
+  { id: 'books', label: 'Space for books', words: 'shelves for books' },
+] as const;
+export type Need = (typeof NEEDS)[number]['id'];
+export const BUDGETS = [200_000, 300_000, 500_000] as const;
+
+export interface Size {
+  ft: string;
+  in: string;
+  /** To the millimetre, when it came from a plan and nobody has typed over it. */
+  mm?: number;
+}
+export interface Start {
+  needs: Need[];
+  /** Whole rupees, or null when the person is not sure yet. */
+  budget: number | null;
+  width: Size;
+  length: Size;
+}
+export const FIRST: Start = {
+  needs: ['queen', 'wardrobe'],
+  budget: 300_000,
+  width: { ft: '', in: '' },
+  length: { ft: '', in: '' },
+};
+
+/** Only one bed can be asked for, so choosing one takes the other away. */
+export function toggle(needs: readonly Need[], id: Need): Need[] {
+  if (needs.includes(id)) return needs.filter((n) => n !== id);
+  const other = id === 'queen' ? 'king' : id === 'king' ? 'queen' : null;
+  return [...needs.filter((n) => n !== other), id];
+}
+
+/** Millimetres from feet and inches, or what is wrong with them. */
+export function side(v: Size): { mm: number } | { error: string } {
+  const ft = v.ft.trim();
+  const inch = v.in.trim() || '0';
+  if (!ft) return { error: 'Add the feet, for example 12' };
+  if (!/^\d{1,2}$/.test(ft) || !/^\d{1,2}(\.\d)?$/.test(inch) || Number(inch) >= 12)
+    return { error: 'Use numbers, with inches below 12' };
+  const mm = v.mm ?? Math.round(Number(ft) * 304.8 + Number(inch) * 25.4);
+  if (mm < 2_100 || mm > 7_500) return { error: 'This works for walls from 7 to 24 feet' };
+  return { mm };
+}
+
+/** The same sentence a person would write, so that one reader serves the form and the chat. */
+export function startWords(s: Start): string {
+  const [w, l] = [side(s.width), side(s.length)];
+  if ('error' in w || 'error' in l) throw new Error('The sizes are not ready');
+  const needs = NEEDS.filter((n) => s.needs.includes(n.id)).map((n) => n.words);
+  const list =
+    needs.length > 1 ? `${needs.slice(0, -1).join(', ')} and ${needs.at(-1)!}` : needs[0];
+  return [
+    `My bedroom is ${w.mm} mm by ${l.mm} mm.`,
+    list ? `I need ${list}.` : '',
+    s.budget ? `Budget Rs ${s.budget.toLocaleString('en-IN')}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** What of the door and window the person never placed, in words, or null when they placed both. */
+export function assumedLine(facts: readonly { field: string; value?: unknown }[]): string | null {
+  const value = facts.findLast((f) => f.field === 'openings')?.value;
+  const placed = new Set(
+    (Array.isArray(value) ? value : []).map((o: { kind?: unknown }) => o.kind),
+  );
+  const rest = ['door', 'window'].filter((k) => !placed.has(k));
+  if (!rest.length) return null;
+  return `Tatva assumed where the ${rest.join(' and ')} ${rest.length > 1 ? 'are' : 'is'}.`;
+}
+
+/** Changes to try when the last answer brought none of its own. */
+export const tries = (scene: { cabinet_runs?: readonly { shutter?: unknown }[] | undefined }) => [
+  'Make the wardrobe 300 mm wider',
+  scene.cabinet_runs?.some((r) => r.shutter === 'sliding')
+    ? 'Change to hinged doors'
+    : 'Change to sliding doors',
+  'Make the wardrobe 300 mm narrower',
+];
+
+/**
+ * Whole rupees as Tatva writes money everywhere (`RUPEES_PREFIX` in @tatva/contracts): "Rs 1,76,035"
+ * with a no-break space, never the rupee sign.
+ */
+const RS = 'Rs\u00a0';
+export const lakh = (rupees: number) => `Around ${RS}${rupees / 100_000} lakh`;
+/** A sentence from the engine, which writes the rupee sign, in the same way of writing money. */
+export const said = (text: string) => text.replace(/₹\s?/g, RS);
+export const money = (paise: number) => `${RS}${Math.round(paise / 100).toLocaleString('en-IN')}`;
+export const signed = (paise: number) =>
+  paise === 0 ? 'Same price' : `${paise > 0 ? '+' : '−'}${money(Math.abs(paise))}`;
+
+/** What a price leaves of the budget, in whole rupees. `limit` is null without a budget. */
+export const budgetLine = (total: number, limit: number | null) =>
+  limit === null
+    ? 'Example rates, not a quotation.'
+    : total <= limit
+      ? `${money(limit - total)} left of ${money(limit)}. Example rates, not a quotation.`
+      : `${money(total - limit)} over ${money(limit)}. Example rates, not a quotation.`;
+
+interface Priced<S> {
+  scene: S;
+  estimate: { total_paise: number };
+  difference_paise: number;
+}
+/** The proposal as asked, or one of the other ways to do it. */
+export function wayOf<S>(
+  p: Priced<S> & { alternatives: readonly (Priced<S> & { id: string })[] },
+  id: string | null,
+) {
+  const a = p.alternatives.find((x) => x.id === id) ?? p;
+  return { scene: a.scene, total: a.estimate.total_paise, difference: a.difference_paise };
+}
+
+/** "What stays": the parts of the room that the change does not touch, as one line. */
+export function stays(p: {
+  scene: {
+    cabinet_runs?: readonly { id: string }[];
+    furniture: readonly { id: string; item: { label: string } }[];
+  };
+  statement: { changes: readonly { item_id?: string | null; run_id?: string | null }[] };
+}): string {
+  const touched = new Set(p.statement.changes.map((c) => c.item_id));
+  const run = new Set(p.statement.changes.map((c) => c.run_id));
+  const parts = [
+    ...(p.scene.cabinet_runs ?? []).filter((r) => !run.has(r.id)).map(() => 'wardrobe'),
+    ...p.scene.furniture.filter((f) => !touched.has(f.id)).map((f) => f.item.label.toLowerCase()),
+    'walls',
+    'door and window',
+  ];
+  const line = parts.join(', ');
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
+interface Asked {
+  answers: readonly { label: string; say: string }[];
+}
+/** Questions and conflicts both come with answers the person can press. */
+export const answersOf = (
+  r: { questions: readonly Asked[]; conflicts: readonly Asked[] } | null,
+): { label: string; say: string }[] =>
+  r
+    ? [...r.questions, ...r.conflicts].flatMap((q) =>
+        q.answers.map((a) => ({ label: a.label, say: a.say })),
+      )
+    : [];
+
+interface Coloured {
+  rooms: readonly { finishes?: object | null | undefined }[];
+  cabinet_runs?: readonly { shutter_finish?: unknown }[] | undefined;
+}
+/** Whether two plans differ in nothing but their colours, as a chosen look leaves them. */
+export const onlyColours = (a: Coloured, b: Coloured): boolean => {
+  const shape = (s: Coloured) =>
+    JSON.stringify({
+      ...s,
+      rooms: s.rooms.map((r) => ({ ...r, finishes: null })),
+      cabinet_runs: (s.cabinet_runs ?? []).map((r) => ({ ...r, shutter_finish: null })),
+    });
+  return shape(a) === shape(b);
+};
+/** What a look leaves alone, for the change sheet. */
+export const LOOK_STAYS =
+  'Every wall, door, window and piece of furniture stays in its place, at the same size.';
+/** Whether a room already has a look. */
+export const hasLook = (
+  v: {
+    scene: {
+      rooms: readonly { finishes?: { wall?: unknown; floor?: unknown } | null | undefined }[];
+    };
+    options: { finish: string };
+  },
+  look: { made: string; wall: string; floor: string },
+): boolean => {
+  const f = v.scene.rooms[0]?.finishes;
+  return v.options.finish === look.made && f?.wall === look.wall && f.floor === look.floor;
+};

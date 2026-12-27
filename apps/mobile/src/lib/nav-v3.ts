@@ -44,6 +44,7 @@ export function boardsHref(role: UserRole | null): Href {
 
 export type CreateChoiceId =
   | 'redesign'
+  | 'bedroom'
   | 'inspiration'
   | 'moodboard'
   | 'professional'
@@ -173,6 +174,14 @@ export function createChoices(
       icon: 'ai',
       title: SHELL.choices.redesign.title,
       body: SHELL.choices.redesign.body,
+    }),
+  );
+  add(
+    fromStart('bedroom', {
+      id: 'bedroom',
+      icon: 'room-bedroom',
+      title: SHELL.choices.bedroom.title,
+      body: SHELL.choices.bedroom.body,
     }),
   );
   add(
