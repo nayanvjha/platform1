@@ -74,7 +74,9 @@ export class SearchParseService {
       return { chips, not_understood: leftOut, mode, ...(reason ? { reason } : {}) };
     };
     const result =
-      reading.unread.length === 0
+      // PT-06 FR-4: a search of professionals uses only the word lists' own filters, so there is
+      // nothing for Tatva AI to add and it is not asked.
+      reading.unread.length === 0 || body.scope === 'professionals'
         ? answer(wordsOnly(reading), 'words_only')
         : await this.ask(actor, body.q, reading, dictionary).then((read) =>
             typeof read === 'string'
