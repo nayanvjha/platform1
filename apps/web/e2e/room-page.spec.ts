@@ -1,8 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import type { PlanScene } from '@tatva/contracts';
 import { recordedDrawing, recordedStep } from '../src/components/room/testing/recorded-room';
 import type { Project, RoomJob } from '../src/components/room-view/types';
 
@@ -43,10 +41,6 @@ for (const [name, viewport] of [
       await route.fulfill({ json: await recordedStep(project, job) });
     });
     await page.route('**/api/v1/room/drawing', async (route) => {
-      const { scene, finish } = route.request().postDataJSON() as {
-        scene: PlanScene;
-        finish: string;
-      };
       await route.fulfill({ json: { drawing: recordedDrawing } });
     });
     await page.setViewportSize(viewport);
