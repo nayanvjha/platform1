@@ -36,7 +36,6 @@ import { reportAiOutput } from './report-output';
 import { AiFeedbackSheet } from './AiFeedbackSheet';
 import { BeforeAfter } from './BeforeAfter';
 import { ALLOWANCE, FEEDBACK } from './copy';
-import { reportAiOutput } from './report-output';
 import { PrivateImage } from './PrivateImage';
 import { ProductShortlist } from './RedesignProducts';
 import { UsageMeter } from './UsageMeter';

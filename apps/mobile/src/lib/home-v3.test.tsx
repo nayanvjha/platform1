@@ -421,14 +421,14 @@ describe('Home with the photo lead (navigation V3)', () => {
     });
 
     it('is in Hindi for a member who reads Hindi', async () => {
-      setLocaleOverride('hi');
+      await setLocaleOverride('hi');
       try {
         onIdeas = () => Promise.resolve(ideas(3));
         show(<HomeownerHome />);
         await flush();
         expect(screen.getByRole('header', { name: 'आपके लिए चुने गए' })).toBeTruthy();
       } finally {
-        void act(() => resetLocale());
+        act(() => resetLocale());
       }
     });
 
