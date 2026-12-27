@@ -28,6 +28,19 @@ function client(fetchImpl: jest.Mock, token: string | null = null) {
 }
 
 describe('api client', () => {
+  it('keeps the address of a picture the app already shows when a page is read again', async () => {
+    const at = (sig: string) =>
+      `https://files.test/files/a/display.jpg?X-Amz-Date=${sig}&X-Amz-Expires=300&X-Amz-Signature=${sig}&response-content-type=image%2Fjpeg`;
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json({ url: at('1') }))
+      .mockResolvedValueOnce(json({ url: at('2') }));
+    const api = client(fetchImpl);
+    const schema = z.object({ url: z.string() });
+    expect(await api.request('/boards', { schema })).toEqual({ url: at('1') });
+    expect(await api.request('/boards', { schema })).toEqual({ url: at('1') });
+  });
+
   it('sends a UUID request id, app headers and the bearer token, and validates the response', async () => {
     const fetchImpl = jest.fn().mockResolvedValue(json(status));
     const result = await client(fetchImpl, 'tok').request('/app/status', { schema: AppStatus });
