@@ -1383,6 +1383,8 @@ export const reportTarget = pgEnum('report_target', [
   'board_comment',
   // 0407 (PT-10): a page a member published.
   'publication',
+  // 0409 (MB-07): a comment on a moodboard.
+  'canvas_comment',
 ]);
 export const reportReason = pgEnum('report_reason', [
   'spam',
@@ -1421,6 +1423,8 @@ export const moderationTarget = pgEnum('moderation_target', [
   'board_comment',
   // 0407 (PT-10): a page a member published.
   'publication',
+  // 0409 (MB-07): a comment on a moodboard.
+  'canvas_comment',
 ]);
 export const moderationActionType = pgEnum('moderation_action_type', [
   'hold',
@@ -2437,6 +2441,8 @@ export const PT_08_PUBLICATION_TABLES = [
   'publication_items',
   'publication_events',
 ] as const;
+/** PT-08 FR-8 (0410): one proof for each publish and each edit. */
+export const PT_08_PROOF_TABLES = ['publication_proofs'] as const;
 
 /** Tables created by migration 0216 (PT-01, the taste step's discovery preferences). */
 export const PT_01_TASTE_TABLES = ['member_discovery_prefs'] as const;
@@ -2560,6 +2566,8 @@ export const savedDirectorySearches = pgTable('saved_directory_searches', {
   userId: uuid('user_id').notNull(),
   name: text('name').notNull(),
   query: jsonb('query').notNull(),
+  /** 0413: one of the member's own home projects; null once that project is deleted. */
+  homeProjectId: uuid('home_project_id'),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
@@ -2751,6 +2759,7 @@ export const ALL_TABLES = [
   ...MB_08_ASSIST_TABLES,
   ...MB_03_CUTOUT_TABLES,
   ...PT_08_PUBLICATION_TABLES,
+  ...PT_08_PROOF_TABLES,
   ...HZ_06_SAVED_SEARCH_TABLES,
   ...INT_03_LOOK_TABLES,
   ...HZ_08_SAVED_PRO_TABLES,
@@ -3741,9 +3750,8 @@ export const redesignVersions = pgTable('redesign_versions', {
     .references(() => users.id, { onDelete: 'cascade' }),
   number: integer('number').notNull(),
   kind: text('kind').notNull(),
-  fileId: uuid('file_id')
-    .notNull()
-    .references(() => files.id, { onDelete: 'restrict' }),
+  /** Null only for a deleted version whose file is gone (0411). */
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'restrict' }),
   originalFileId: uuid('original_file_id')
     .notNull()
     .references(() => files.id, { onDelete: 'restrict' }),
@@ -3759,6 +3767,8 @@ export const redesignVersions = pgTable('redesign_versions', {
   editId: uuid('edit_id'),
   specId: uuid('spec_id'),
   label: text('label'),
+  /** AI-12 FR-10 (0411): the owner deleted this one version. */
+  deletedAt: tstz('deleted_at'),
 });
 
 /** EC-018 (0065): one redesign version shared as an expiring link or into one conversation. */
@@ -3779,6 +3789,9 @@ export const redesignShares = pgTable('redesign_shares', {
   createdBy: uuid('created_by')
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
+  /** AI-12 FR-5 (0412): the person a `member` share was sent to, and the note sent with it. */
+  recipientUserId: uuid('recipient_user_id').references(() => users.id, { onDelete: 'cascade' }),
+  note: text('note'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   revokedAt: tstz('revoked_at'),
 });
@@ -5067,6 +5080,7 @@ export const canvasComments = pgTable('canvas_comments', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   editedAt: tstz('edited_at'),
   deletedAt: tstz('deleted_at'),
+  hiddenAt: tstz('hidden_at'),
 });
 
 /** G-15 (0080): each person's read marker on a canvas's comments. */
@@ -6377,7 +6391,23 @@ export const publicationEvents = pgTable('publication_events', {
   publicationId: uuid('publication_id')
     .notNull()
     .references(() => publications.id, { onDelete: 'restrict' }),
-  kind: text('kind').$type<'published' | 'withdrawn' | 'held' | 'released'>().notNull(),
+  kind: text('kind').$type<'published' | 'withdrawn' | 'held' | 'released' | 'edited'>().notNull(),
+  actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'restrict' }),
+  at: tstz('at').notNull().defaultNow(),
+});
+
+/** PT-08 FR-8 (0410): what each publish and each edit showed. Never deleted; erasure empties the words. */
+export const publicationProofs = pgTable('publication_proofs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  publicationId: uuid('publication_id')
+    .notNull()
+    .references(() => publications.id, { onDelete: 'restrict' }),
+  revision: integer('revision').notNull(),
+  title: text('title').notNull(),
+  displayName: text('display_name').notNull(),
+  statementVersion: text('statement_version').notNull(),
+  contentSha256: text('content_sha256').notNull(),
+  items: jsonb('items').notNull(),
   actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'restrict' }),
   at: tstz('at').notNull().defaultNow(),
 });

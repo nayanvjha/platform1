@@ -257,6 +257,10 @@
   font: inherit;
 }
 
+.facts {
+  padding-left: var(--tv-space-20);
+}
+
 .useIn > summary {
   display: flex;
   align-items: center;

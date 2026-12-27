@@ -1,4 +1,9 @@
-import { DECLARED_AI_COPY, type DeclaredAi } from '@tatva/contracts';
+import {
+  DECLARED_AI_COPY,
+  GENERATED_PICTURE_LABEL,
+  OUTPUT_LEVEL_LABELS,
+  type DeclaredAi,
+} from '@tatva/contracts';
 import { scene } from '@tatva/core';
 
 /**
@@ -116,3 +121,13 @@ export function declaredLabel(
   const said = declared.get(file);
   return said ? DECLARED_AI_COPY[said].label : null;
 }
+
+/**
+ * The words drawn on a picture made with Tatva AI: the mark, the level (W1.01) and, for a concept put
+ * on the moodboard, the one label (AI-12). A picture made from the board brief is named by its label
+ * already (W2.03).
+ */
+export const tatvaAiBadge = (p: Record<string, unknown>): string =>
+  p.generated
+    ? `${GENERATED_PICTURE_LABEL}\n${OUTPUT_LEVEL_LABELS[1]}`
+    : `Made with Tatva AI\n${OUTPUT_LEVEL_LABELS[1]}\n${scene.TATVA_AI_LABEL}`;

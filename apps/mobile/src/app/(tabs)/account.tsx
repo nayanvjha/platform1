@@ -602,7 +602,7 @@ function AccountSettings({ me }: { me: Me }) {
         {dual ? null : (
           <RowGroup title="Role">
             <ListRow
-              title="Join as a professional"
+              title="Work with Tatva as a professional"
               supporting="Create a profile, add your work and get verified by Tatva"
               onPress={() => setRoleSheet(true)}
             />

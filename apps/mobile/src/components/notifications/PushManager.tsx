@@ -24,6 +24,7 @@ import {
   type Side,
   type TapPlan,
 } from '@/lib/push';
+import { alertPages } from '@/lib/project-routes';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { useToast } from '../Overlays';
 import { ROLE_PROMPT } from './copy';
@@ -109,7 +110,7 @@ export function PushManager() {
         });
       }
     }
-    router.push(plan.path);
+    for (const page of alertPages(plan.path)) router.push(page);
   }, []);
 
   const tap = useCallback(

@@ -211,7 +211,7 @@ export const SHARE = {
   heading: 'Share and approve',
   open: 'Share this version',
   title: 'Share this version',
-  lede: 'People you share with see only this version and its "before" photo, marked "Made with Tatva AI". They never see your phone number, your name or your note.',
+  lede: 'People you share with see only this version and its "before" photo, marked "Made with Tatva AI". They never see your phone number, and someone with a link never sees your name.',
   linkHeading: 'View-only link',
   linkHelp: 'Anyone with the link can look. They cannot change anything.',
   life: 'How long the link works',
@@ -224,10 +224,11 @@ export const SHARE = {
   until: (d: string) => `Works until ${d}`,
   stop: 'Stop sharing',
   stopped: 'The link no longer works.',
+  stoppedSend: 'They can no longer open this design.',
   noOrigin: 'The link is made, but this build has no website address to share it with.',
   limit: 'This design has the most links it can have. Stop one to make another.',
   sendHeading: 'Send to a professional',
-  sendHelp: 'They see this version on the Tatva website. You can stop it at any time.',
+  sendHelp: 'They see this version in your conversation. You can stop it at any time.',
   sendNone: 'You have no open conversations with professionals yet.',
   note: 'A note for them (optional)',
   send: 'Send',
@@ -251,6 +252,17 @@ export const SHARE = {
   loadFailed: "Couldn't load what is shared. Try again.",
   retry: 'Try again',
   done: 'Done',
+} as const;
+
+/** AI-12 FR-5: the screen that opens a design somebody sent. */
+export const RECEIVED = {
+  title: 'Design sent to you',
+  failed: "We couldn't open this design",
+  tryAgain: 'Try again in a moment.',
+  offline: "You're offline. Connect to the internet to see it.",
+  askAgain: 'Ask the person who sent it to send it again.',
+  style: (name: string) => `Style: ${name}`,
+  viewOnly: 'You can look at this version. Only the person who sent it can change it.',
 } as const;
 
 /** Wall Studio: the AI hub card that goes from a photo straight to the redesign setup. */

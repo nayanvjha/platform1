@@ -8,6 +8,7 @@ import {
   type ProjectEventKind,
   type ProjectRef,
 } from '@tatva/contracts';
+import { WORKSPACE_PATH } from '@/components/ai-workspace/paths';
 
 /** INT-06 (`mvx_job_start`): the job's page on the web, with the phone's own words. */
 export const HUB = {
@@ -122,7 +123,7 @@ export function activityLine(i: ProjectActivityItem): string {
   return `${who} ${WHAT[i.kind](i)}`;
 }
 
-/** Where a record opens on the web; null when only the phone has a page for it. */
+/** Where a record opens on the web; null when it has no page of its own. */
 export function refWebHref(ref: ProjectRef, projectId: string): string | null {
   const home = `/projects/${encodeURIComponent(projectId)}`;
   switch (ref.kind) {
@@ -145,6 +146,7 @@ export function refWebHref(ref: ProjectRef, projectId: string): string | null {
     case 'concepts':
       return `${home}#assets-title`;
     case 'memory':
-      return null;
+      // As on the phone: "What Tatva remembers" is read, and removed, beside each design's chat.
+      return WORKSPACE_PATH;
   }
 }

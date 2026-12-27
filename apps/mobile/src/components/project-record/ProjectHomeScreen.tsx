@@ -8,9 +8,9 @@ import {
   type EstimateSummary,
   type Project,
 } from '@tatva/contracts';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
@@ -88,10 +88,13 @@ export function headMeta(p: Project): string | null {
 export function ProjectHomeScreen({
   id,
   initialTab = 'estimate',
+  fromAlert = false,
 }: {
   id: string;
   /** The job tab strip's Files tab opens the overview on Files (R-01). */
   initialTab?: 'estimate' | 'files';
+  /** Opened from an alert (UX-07): what was open before has nothing to do with this Job. */
+  fromAlert?: boolean;
 }) {
   const copy = useRecordCopy();
   const offline = useIsOffline();
@@ -218,8 +221,23 @@ export function ProjectHomeScreen({
   );
   const barTitle = words ? jobWords().title : HOME_SCREEN.title;
   // UX-07: a Job opened from a push goes back to its Project, then to the Projects tab.
-  const back = () =>
-    router.canGoBack() ? router.back() : router.replace(homeId ? projectHref(homeId) : '/messages');
+  const toProject = fromAlert && homeId ? projectHref(homeId) : null;
+  const back = () => {
+    if (toProject) router.replace(toProject);
+    else if (router.canGoBack()) router.back();
+    else router.replace(homeId ? projectHref(homeId) : '/messages');
+  };
+  // Android's own Back does the same.
+  useFocusEffect(
+    useCallback(() => {
+      if (!toProject) return undefined;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        router.replace(toProject);
+        return true;
+      });
+      return () => sub.remove();
+    }, [toProject]),
+  );
 
   if (load.kind === 'loading') {
     return (

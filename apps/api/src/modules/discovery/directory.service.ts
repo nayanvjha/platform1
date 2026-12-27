@@ -177,7 +177,7 @@ export class DirectoryService {
           ordering_explained: ORDERING_EXPLAINED,
           filter_lines: await this.filterLines(sql, filter),
           result_count,
-          relax: result_count === 0 ? await this.relax(sql, filter) : [],
+          relax: await this.relax(sql, filter, result_count),
           rating_filter: reviewsOn && (await this.anyRated(sql, filter)),
           match_saved: v2.matchUserId !== null,
           capabilities: ['directory_v2'],
@@ -275,8 +275,8 @@ export class DirectoryService {
     };
   }
 
-  /** How many would show with one filter removed, for each filter that would bring anyone back. */
-  private async relax(sql: Sql, f: DiscoveryFilter) {
+  /** How many would show with one filter removed, for each active filter that hides anyone (FR-7). */
+  private async relax(sql: Sql, f: DiscoveryFilter, shown: number) {
     const v = f.v2!;
     const without: [DirectoryFilterKey, boolean, DiscoveryFilter][] = [
       ['category', f.categoryId !== null, { ...f, categoryId: null }],
@@ -297,7 +297,7 @@ export class DirectoryService {
     for (const [filter, active, loose] of without) {
       if (!active) continue;
       const count = await countMatches(sql, loose);
-      if (count > 0) out.push({ filter, count });
+      if (count > shown) out.push({ filter, count });
     }
     return out;
   }

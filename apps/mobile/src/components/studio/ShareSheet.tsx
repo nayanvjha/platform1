@@ -10,7 +10,8 @@ import { STUDIO } from './copy';
 /**
  * ShareSheet (TC-5b, D-TC-83): ST-02's Share, the system share sheet with "{title} on Tatva" and the
  * app's own link (`tatva://studio/{id}` or `tatva://studio/library/{id}`). The web address joins only
- * while `GET /community/status` says `web` and the build has a web origin. Text and links only:
+ * when the caller names the page that shows it (`webPath`; the web has no `/studio/{id}`), while
+ * `GET /community/status` says `web` and the build has a web origin. Text and links only:
  * never image bytes, never the viewer or the maker, never a source's address. A completed share is
  * tracked once as `studio_shared`; offline the sheet still opens (the event queues).
  */
@@ -18,11 +19,14 @@ export function ShareSheet({
   kind,
   id,
   title,
+  webPath = null,
   compact = false,
 }: {
   kind: 'idea' | 'library';
   id: string;
   title: string;
+  /** Its page on the website, or null when it has none: a link to nothing is worse than no link. */
+  webPath?: string | null;
   /** Icon only (same name "Share"), for a footer that also holds two labelled buttons. */
   compact?: boolean;
 }) {
@@ -30,8 +34,7 @@ export function ShareSheet({
   const toast = useToast();
   const onShare = () => {
     const link = studioAppLink(kind, id);
-    const path = kind === 'library' ? `/studio/library/${id}` : `/studio/${id}`;
-    const webUrl = web ? publicUrl(path) : null;
+    const webUrl = web && webPath ? publicUrl(webPath) : null;
     shareLink(title, link, webUrl).then(
       (shared) => {
         if (shared === true) {

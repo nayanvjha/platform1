@@ -2,6 +2,7 @@ import {
   CONSULTATION_TIMELINE_LABELS,
   DIRECTORY_BUDGET_LABEL,
   formatInr,
+  HONESTY_LABELS,
   overBudgetBand,
   PANEL_SECTION_KEYS,
   READING_ROOM_LABELS,
@@ -16,7 +17,7 @@ import {
   type ProjectRequestBrief,
   type ProjectRole,
 } from '@tatva/contracts';
-import { buildBrain, constraintsOf, type BrainInput } from './project-brain.service';
+import { buildBrain, chosenFacts, constraintsOf, type BrainInput } from './project-brain.service';
 
 /** A quote on a job where the reader holds a seat. */
 export interface PanelQuote {
@@ -36,6 +37,8 @@ export interface PanelSelection {
   kind: 'concept' | 'product';
   title: string;
   made_with_ai: boolean;
+  /** A product the member picked from Shop the look. */
+  chosen?: boolean;
 }
 
 export interface PanelInput {
@@ -321,13 +324,30 @@ export function buildPanel(input: PanelInput): BrainPanel {
     for (const d of input.budgetDecisions)
       put('decisions', fact(d.key, d.text, null, 'project_provided', 'Decided by you', brief));
 
-  for (const s of input.selections)
+  // INT-02 FR-6: what was chosen for each room comes first, in the Brain's own words. The same
+  // picture is not listed again below as one of the concepts.
+  const chosenAssets = new Set((input.brain.chosen ?? []).map((c) => c.asset_id));
+  for (const c of chosenFacts(input.brain.chosen))
+    put(
+      'selections',
+      fact(c.key, c.text, c.detail, c.evidence, 'From your concepts', {
+        kind: 'concepts',
+        id: null,
+      }),
+    );
+  for (const s of input.selections.filter((x) => !chosenAssets.has(x.id)))
     put(
       'selections',
       fact(
         `${s.kind}:${s.id}`,
         s.title,
-        s.kind === 'product' ? 'Product' : s.made_with_ai ? 'Made with Tatva AI' : 'Concept',
+        s.kind === 'product'
+          ? s.chosen
+            ? 'Product chosen by you'
+            : 'Product'
+          : s.made_with_ai
+            ? HONESTY_LABELS.ai_concept.text
+            : 'Concept',
         s.made_with_ai ? 'generated' : 'project_provided',
         s.kind === 'product' ? 'From your project' : 'From your concepts',
         { kind: s.kind === 'product' ? 'ideas' : 'concepts', id: null },

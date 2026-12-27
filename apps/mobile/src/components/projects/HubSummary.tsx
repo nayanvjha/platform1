@@ -77,6 +77,7 @@ export function HubSummary({
   name,
   stages,
   next,
+  facts = true,
   onRooms,
   onBudget,
   onProfessional,
@@ -99,6 +100,8 @@ export function HubSummary({
   /** The stages with something in them, and the one next step; null where there is none to show. */
   stages: ReactNode;
   next: ReactNode;
+  /** False while what stands above the three facts is still on its way: they would move. */
+  facts?: boolean;
   onRooms: () => void;
   onBudget: () => void;
   /** Only where the job opens for this person. */
@@ -170,47 +173,49 @@ export function HubSummary({
       </View>
       {stages}
       {next}
-      <View style={[styles.strip, stacked && styles.stacked]}>
-        {cells.map((c, i) => {
-          const cell = [
-            styles.cell,
-            stacked ? styles.cellStacked : null,
-            i > 0 && (stacked ? styles.ruleTop : styles.ruleLeft),
-          ];
-          const words = (
-            <>
-              <Text variant="caption" tone="tertiary">
-                {c.label}
-              </Text>
-              <Text variant="label" numberOfLines={2}>
-                {c.value}
-              </Text>
-            </>
-          );
-          return c.onPress ? (
-            <Pressable
-              key={c.key}
-              accessibilityRole="button"
-              accessibilityLabel={`${c.label}: ${c.value}`}
-              onPress={c.onPress}
-              style={({ pressed }) => [cell, pressed && styles.pressed]}
-              testID={`hub-${c.key}`}
-            >
-              {words}
-            </Pressable>
-          ) : (
-            <View
-              key={c.key}
-              accessible
-              accessibilityLabel={`${c.label}: ${c.value}`}
-              style={cell}
-              testID={`hub-${c.key}`}
-            >
-              {words}
-            </View>
-          );
-        })}
-      </View>
+      {facts ? (
+        <View style={[styles.strip, stacked && styles.stacked]}>
+          {cells.map((c, i) => {
+            const cell = [
+              styles.cell,
+              stacked ? styles.cellStacked : null,
+              i > 0 && (stacked ? styles.ruleTop : styles.ruleLeft),
+            ];
+            const words = (
+              <>
+                <Text variant="caption" tone="tertiary">
+                  {c.label}
+                </Text>
+                <Text variant="label" numberOfLines={2}>
+                  {c.value}
+                </Text>
+              </>
+            );
+            return c.onPress ? (
+              <Pressable
+                key={c.key}
+                accessibilityRole="button"
+                accessibilityLabel={`${c.label}: ${c.value}`}
+                onPress={c.onPress}
+                style={({ pressed }) => [cell, pressed && styles.pressed]}
+                testID={`hub-${c.key}`}
+              >
+                {words}
+              </Pressable>
+            ) : (
+              <View
+                key={c.key}
+                accessible
+                accessibilityLabel={`${c.label}: ${c.value}`}
+                style={cell}
+                testID={`hub-${c.key}`}
+              >
+                {words}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
 }

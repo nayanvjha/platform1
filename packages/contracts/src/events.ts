@@ -855,6 +855,8 @@ export const SERVER_EVENT_PROPS = {
         'photo_answer',
         // PT-05: an added value.
         'board_comment',
+        // MB-07: an added value.
+        'canvas_comment',
         // PT-10: an added value.
         'publication',
       ]),
@@ -1022,6 +1024,8 @@ export const SERVER_EVENT_PROPS = {
         'photo_answer',
         // PT-05: an added value.
         'board_comment',
+        // MB-07: an added value.
+        'canvas_comment',
         // PT-10: an added value.
         'publication',
       ]),

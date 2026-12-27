@@ -1,4 +1,4 @@
-import { BOARD_LIKED_ASPECTS, type BoardLikedAspect } from '@tatva/contracts';
+import { BOARD_LIKE_CHIPS, BOARD_LIKED_ASPECTS, type BoardLikedAspect } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
@@ -39,7 +39,7 @@ export interface BoardOption {
 export type SaveSheetResult = 'saved' | 'duplicate' | 'error' | 'gone' | 'removed' | null;
 
 /** Why the suggested board is suggested (`GET /boards/suggestion` reason). */
-export type SuggestionReason = 'same_room' | 'last_used' | 'none' | null;
+export type SuggestionReason = 'project' | 'same_room' | 'last_used' | 'none' | null;
 
 /** A home project the member can save into (owner or editor), for the project row. */
 export interface SaveSheetProject {
@@ -84,6 +84,9 @@ const LIKE_LABEL: Record<BoardLikedAspect, string> = {
   material: COPY['C04.like.material'],
   furniture: COPY['C04.like.furniture'],
   mood: COPY['C04.like.mood'],
+  lighting: COPY['C04.like.lighting'],
+  storage: COPY['C04.like.storage'],
+  whole_look: COPY['C04.like.whole_look'],
 };
 
 /**
@@ -96,6 +99,15 @@ export interface SaveSheetSection {
   checked: boolean;
   onToggle: () => void;
 }
+
+/** PT-04 FR-2: the six chips, and an earlier reason only where it is already chosen. */
+const likeChips = (value: readonly BoardLikedAspect[]): readonly BoardLikedAspect[] => {
+  const offered: readonly BoardLikedAspect[] = BOARD_LIKE_CHIPS;
+  return [
+    ...offered,
+    ...BOARD_LIKED_ASPECTS.filter((a) => !offered.includes(a) && value.includes(a)),
+  ];
+};
 
 /** C-04 Default: one suggested row and three recent rows, then "All boards (n)". */
 const SHOWN = 4;
@@ -141,6 +153,10 @@ export function SaveSheet({
   likes,
   section,
   shared,
+  firstBoardLine = false,
+  onMoveTo,
+  fullBoard = null,
+  onOpenBoard,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -186,8 +202,16 @@ export function SaveSheet({
   section?: SaveSheetSection | null;
   /** PT-05: other people's boards the member may edit, under their own; omitted, today's sheet. */
   shared?: ReactNode;
+  /** PT-04 FR-5: the board was made by this save, so one line says why it is there. */
+  firstBoardLine?: boolean;
+  /** PT-04 FR-6: it was on this board before; it can be moved to another one instead. */
+  onMoveTo?: (boardId: string) => void;
+  /** PT-04 FR-10: the board that could not take it because it is at its limit. */
+  fullBoard?: { id: string; name: string; limit: number } | null;
+  /** PT-04 FR-10: opens a full board, to remove items there. */
+  onOpenBoard?: (boardId: string) => void;
 }) {
-  const [view, setView] = useState<'list' | 'all' | 'creating' | 'projects'>('list');
+  const [view, setView] = useState<'list' | 'all' | 'creating' | 'projects' | 'moving'>('list');
   const [noteOpen, setNoteOpen] = useState(false);
   const [name, setName] = useState(defaultRoom?.label ?? '');
   const [room, setRoom] = useState<string | null>(defaultRoom?.value ?? null);
@@ -267,7 +291,9 @@ export function SaveSheet({
   else if (named.length > 0) {
     lead = COPY['C04.saved'];
     status = fmt.boardNames(named.map((b) => b.name));
-    if (result === 'duplicate') sub = COPY['C04.alreadyOnBoard'];
+    if (firstBoardLine) sub = COPY['C04.firstBoardLine'];
+    else if (onMoveTo) sub = COPY['C04.alreadyHere'];
+    else if (result === 'duplicate') sub = COPY['C04.alreadyOnBoard'];
   } else if (busy) status = COPY['C04.saving'];
   else if (result === 'removed') status = COPY['C04.notSaved'];
   else if (first) {
@@ -336,7 +362,27 @@ export function SaveSheet({
   // ------------------------------------------------------------------------------------------
   // Rows
 
-  const rowFor = (b: BoardOption, reason?: string) => (
+  const rowFor = (b: BoardOption, reason?: string) => {
+    const card = cardFor(b, reason);
+    // The board the banner is about already has the button there.
+    if (b.full === undefined || !onOpenBoard || b.id === fullBoard?.id) return card;
+    return (
+      <View key={b.id}>
+        {card}
+        <View style={styles.start}>
+          <Button
+            label={COPY['C04.removeItems']}
+            accessibilityLabel={fmt.removeItemsFrom(b.name)}
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            onPress={() => onOpenBoard(b.id)}
+          />
+        </View>
+      </View>
+    );
+  };
+  const cardFor = (b: BoardOption, reason?: string) => (
     <BoardCard
       key={b.id}
       variant="row"
@@ -416,6 +462,24 @@ export function SaveSheet({
   const banners = (
     <>
       {offline ? <Banner tone="neutral" icon="offline" title={COPY['C04.offline.banner']} /> : null}
+      {fullBoard ? (
+        <Banner
+          tone="warning"
+          title={fmt.boardIsFull(fullBoard.name, fullBoard.limit)}
+          action={
+            onOpenBoard ? (
+              <Button
+                label={COPY['C04.removeItems']}
+                accessibilityLabel={fmt.removeItemsFrom(fullBoard.name)}
+                variant="tertiary"
+                size="sm"
+                fullWidth={false}
+                onPress={() => onOpenBoard(fullBoard.id)}
+              />
+            ) : undefined
+          }
+        />
+      ) : null}
       {boardLimitReached !== undefined ? (
         <Banner
           tone="warning"
@@ -499,7 +563,7 @@ export function SaveSheet({
           {COPY['C04.likeTitle']}
         </Text>
         <View style={styles.chips}>
-          {BOARD_LIKED_ASPECTS.map((a) => (
+          {likeChips(likes.value).map((a) => (
             <FilterChip
               key={a}
               label={LIKE_LABEL[a]}
@@ -554,6 +618,31 @@ export function SaveSheet({
       <Text variant="label">{label}</Text>
     </Pressable>
   );
+
+  const reason =
+    suggestionReason === 'project'
+      ? COPY['C04.reason.project']
+      : suggestionReason === 'same_room'
+        ? COPY['C04.reason.sameRoom']
+        : suggestionReason === 'last_used'
+          ? COPY['C04.reason.lastUsed']
+          : undefined;
+
+  // PT-04 FR-6: the boards it could go to instead; none, and moving is not offered.
+  const elsewhere = onMoveTo ? boards.filter((b) => !b.hasItem && b.full === undefined) : [];
+  const moveInstead =
+    elsewhere.length > 0 && named.length > 0 && !failed ? (
+      <View style={styles.start}>
+        <Button
+          label={COPY['C04.moveInstead']}
+          variant="secondary"
+          size="sm"
+          fullWidth={false}
+          disabled={offline || busy}
+          onPress={() => setView('moving')}
+        />
+      </View>
+    ) : null;
 
   let body: ReactNode = null;
   if (shown === 'projects' && scope) {
@@ -637,6 +726,37 @@ export function SaveSheet({
           : null}
       </View>
     );
+  } else if (shown === 'moving' && onMoveTo) {
+    body = (
+      <>
+        <View style={styles.allHead}>
+          <IconButton
+            icon="back"
+            label={COPY['C04.backToSuggestions']}
+            onPress={() => setView('list')}
+          />
+          <Text variant="title3" accessibilityRole="header">
+            {COPY['C04.moveTitle']}
+          </Text>
+        </View>
+        {banners}
+        <View style={styles.list} testID="save-sheet-move">
+          {elsewhere.map((b) => (
+            <BoardCard
+              key={b.id}
+              variant="row"
+              name={b.name}
+              itemCount={b.itemCount}
+              cover={b.cover}
+              thumbs={b.thumbs}
+              swatches={b.swatches}
+              disabled={offline || busy}
+              onPress={() => onMoveTo(b.id)}
+            />
+          ))}
+        </View>
+      </>
+    );
   } else if (shown === 'all') {
     const q = query.trim().toLowerCase();
     const found = q ? boards.filter((b) => b.name.toLowerCase().includes(q)) : boards;
@@ -675,6 +795,7 @@ export function SaveSheet({
       <>
         {projectRow}
         {banners}
+        {moveInstead}
         <View style={styles.group} testID="save-sheet-project-boards">
           <Text variant="eyebrow" tone="tertiary" style={styles.eyebrow}>
             {COPY['C04.boardsInProject']}
@@ -692,7 +813,7 @@ export function SaveSheet({
               {COPY['C04.noBoardsInProject']}
             </Text>
           ) : (
-            inProject.map((b) => rowFor(b))
+            inProject.map((b) => rowFor(b, b.id === suggestedBoard?.id ? reason : undefined))
           )}
           {view === 'creating' ? null : createRow(fmt.newBoardIn(chosen.name))}
         </View>
@@ -718,16 +839,11 @@ export function SaveSheet({
     const slots = SHOWN - (suggested ? 1 : 0);
     // Boards that hold the item always show, so nothing saved is hidden behind "All boards".
     const recent = others.filter((b, i) => i < slots || isChecked(b));
-    const reason =
-      suggestionReason === 'same_room'
-        ? COPY['C04.reason.sameRoom']
-        : suggestionReason === 'last_used'
-          ? COPY['C04.reason.lastUsed']
-          : undefined;
     body = (
       <>
         {projectRow}
         {banners}
+        {moveInstead}
         {suggested ? (
           <View style={styles.group}>
             <View style={styles.eyebrowRow}>
@@ -744,7 +860,9 @@ export function SaveSheet({
             </View>
             {ruleOpen ? (
               <Text variant="caption" tone="tertiary" style={styles.reasonLine}>
-                {COPY['C04.suggestionRule']}
+                {scope && onOpenBoard
+                  ? COPY['C04.suggestionRuleProject']
+                  : COPY['C04.suggestionRule']}
               </Text>
             ) : null}
             {rowFor(suggested, reason)}

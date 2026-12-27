@@ -27,7 +27,7 @@ export const consultationApi = {
     }),
 };
 /** The message kinds this page draws as cards; any other arrives as its plain line. */
-const DRAWS = { 'x-tatva-message-kinds': 'plan,project_share' };
+const DRAWS = { 'x-tatva-message-kinds': 'plan,project_share,redesign' };
 export const threadApi = {
   messages: (conversationId: string, cursor?: string) =>
     memberFetch(

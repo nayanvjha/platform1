@@ -20,6 +20,7 @@ import { BottomSheet } from '../Overlays';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 import { PROJECT_SHARE } from './copy';
+import { BoardPreview, ConceptPreview, PlanPreview, useBoardCards } from './SharePreview';
 
 type Load<T> = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; value: T };
 
@@ -105,6 +106,7 @@ export function ProjectShareSheet({
 
   const ready = options.status === 'ready' && choice ? options.value : null;
   const count = ready && choice ? choiceCount(choice) : 0;
+  const boardCards = useBoardCards(visible && !!ready?.boards.length);
 
   let body;
   if (step === 'project') {
@@ -212,6 +214,7 @@ export function ProjectShareSheet({
             key={b.id}
             label={b.title}
             description={PROJECT_SHARE.board}
+            picture={<BoardPreview id={b.id} card={boardCards?.get(b.id)} />}
             checked={choice.boardIds.includes(b.id)}
             onChange={(on) => set((c) => ({ boardIds: toggle(c.boardIds, b.id, on) }))}
           />
@@ -221,6 +224,7 @@ export function ProjectShareSheet({
             key={p.id}
             label={PROJECT_SHARE.planLine(p.title, p.version)}
             description={PROJECT_SHARE.plan}
+            picture={<PlanPreview plan={p} />}
             checked={choice.planIds.includes(p.id)}
             onChange={(on) => set((c) => ({ planIds: toggle(c.planIds, p.id, on) }))}
           />
@@ -230,6 +234,7 @@ export function ProjectShareSheet({
             key={x.id}
             label={x.title}
             description={PROJECT_SHARE.concept}
+            picture={<ConceptPreview projectId={ready.projectId} concept={x} />}
             checked={choice.conceptIds.includes(x.id)}
             disabled={choice.conceptIds.length >= maxConcepts && !choice.conceptIds.includes(x.id)}
             reason={PROJECT_SHARE.conceptMost(maxConcepts)}

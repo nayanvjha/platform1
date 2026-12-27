@@ -30,7 +30,7 @@ export const SURFACES = [
   [
     'PNG export, before and after',
     `${pdf}/redesign-png.ts`,
-    /PAIR_FOOTER_TEXT = `[^`]*\$\{AI_CONCEPT_LABEL\}/,
+    /pairFooterText = [^`]*`[^`]*\$\{aiConceptLabelLine\(madeAt\)\}`/,
   ],
   ['PDF export, moodboard', `${pdf}/canvas-footer.ts`, /hasAi \? AI_LABEL/],
   ['PDF export, board', `${pdf}/board-pdf.ts`, /\['Made with Tatva AI', AI_CONCEPT_LABEL\]/],
@@ -51,7 +51,17 @@ export const SURFACES = [
 
 /** The words themselves: each constant the surfaces draw must still say them. */
 export const WORDS = [
-  ['AI_CONCEPT_LABEL', 'packages/contracts/src/ai-label.ts', `AI_CONCEPT_LABEL = '${LABEL}'`],
+  [
+    'AI_CONCEPT_LABEL',
+    'packages/contracts/src/ai-label.ts',
+    "AI_CONCEPT_LABEL = LABELS['labels.ai_concept.text'].en;",
+  ],
+  // UX-09: the words are kept once, in the copy catalogue.
+  [
+    'labels.ai_concept.text',
+    'packages/contracts/src/copy/labels.ts',
+    `'labels.ai_concept.text': {\n    en: '${LABEL}'`,
+  ],
   ['TATVA_AI_LABEL', 'packages/core/src/scene/outside.ts', `TATVA_AI_LABEL = '${LABEL}'`],
 ];
 

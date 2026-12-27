@@ -75,6 +75,34 @@ export const AiSelectionPatch = z
 export type AiSelectionPatch = z.infer<typeof AiSelectionPatch>;
 export type AiSelectionPatchInput = z.input<typeof AiSelectionPatch>;
 
+/**
+ * AI-12 FR-3: how the picture was made, read from what was stored when it was made. Structured words
+ * only: never the member's own typed description, and never a size, a cost or a scale.
+ */
+export const AiSelectionFacts = z
+  .object({
+    style: z.string().min(1).max(120).nullable(),
+    /** "Colour mood: Warm neutrals". Only the settings that were chosen. */
+    settings: z.array(z.string().min(1).max(120)).max(10),
+    /** What Tatva AI was asked to change, the same lines Design details lists. */
+    changed: z.array(z.string().min(1).max(200)).max(5),
+    /** The room photo it was made from while it can be shown (`?of=source` on the asset's picture). */
+    source_file_id: id.nullable(),
+    /** When the picture was made, for its label. */
+    made_at: isoInstant,
+  })
+  .strict();
+export type AiSelectionFacts = z.infer<typeof AiSelectionFacts>;
+
+/**
+ * INT-02 FR-4: where the picture was made, for the person who made it (nobody else can open it):
+ * their design in the workspace, a room redesign run, or a run of pictures made from an idea.
+ */
+export const AiSelectionSource = z
+  .object({ kind: z.enum(['design', 'room', 'idea']), id })
+  .strict();
+export type AiSelectionSource = z.infer<typeof AiSelectionSource>;
+
 export const AiSelection = z
   .object({
     id,
@@ -96,6 +124,10 @@ export const AiSelection = z
     available: z.boolean(),
     file_id: id.nullable(),
     created_at: isoInstant,
+    /** AI-12 FR-3: a room design only, and only for a client that lists `selection_facts`. */
+    facts: AiSelectionFacts.optional(),
+    /** INT-02 FR-4: only for the maker, and only for a client that lists `selection_source`. */
+    source: AiSelectionSource.optional(),
   })
   .strict();
 export type AiSelection = z.infer<typeof AiSelection>;
@@ -150,6 +182,19 @@ export const AI_SELECTION_TYPE_ROOMS: readonly AiSelectionRoom[] = WorkspaceRoom
   .filter((t) => t !== 'auto')
   .map((t) => ({ key: `t:${t}`, name: WORKSPACE_ROOM_TYPE_LABELS[t] }));
 
+/**
+ * INT-02 FR-2: a product picked from Shop the look, for the kind of room the picture shows. A picture
+ * whose room is not known files it under the whole home.
+ */
+export const shopChoice = (
+  catalogue_product_id: string,
+  room: WorkspaceRoomType,
+): AiSelectionCreateInput => ({
+  catalogue_product_id,
+  role: 'product',
+  room_key: room === 'auto' ? null : `t:${room}`,
+});
+
 /** The words for the action, the hub section and its messages, one place for phone and web. */
 export const AI_SELECTION_COPY = {
   use: 'Use in my project',
@@ -169,6 +214,12 @@ export const AI_SELECTION_COPY = {
   concept: 'Concept',
   product: 'Product',
   choose: 'Choose for this room',
+  details: 'How it was made',
+  openSource: 'Open the design',
+  style: 'Style',
+  settings: 'Settings',
+  changed: 'What changed',
+  before: 'Your photo before',
   remove: 'Remove',
   removed: 'No longer chosen. It is still saved in this project, where its members can see it.',
   undo: 'Undo',

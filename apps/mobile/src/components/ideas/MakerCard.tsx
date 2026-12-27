@@ -22,6 +22,7 @@ export function MakerCard({
   checks,
   verifiedAt,
   verified,
+  facts = [],
   onFacts,
   onProfile,
 }: {
@@ -37,6 +38,8 @@ export function MakerCard({
    * the profile has not since answered "not found". False hides the verified line and the word.
    */
   verified: boolean;
+  /** PT-03 FR-4: areas, rating with its count (or "New on Tatva") and reply time, as known. */
+  facts?: readonly string[];
   onFacts?: () => void;
   onProfile: () => void;
 }) {
@@ -46,7 +49,7 @@ export function MakerCard({
       <View
         style={styles.who}
         accessible
-        accessibilityLabel={DETAIL.makerLabel(name, business, trade, verified)}
+        accessibilityLabel={DETAIL.makerLabel(name, business, trade, verified, facts)}
       >
         <Avatar name={name} size="lg" />
         <View style={styles.texts}>
@@ -56,6 +59,11 @@ export function MakerCard({
           <Text variant="small" tone="secondary">
             {DETAIL.makerLine(business, trade)}
           </Text>
+          {facts.length > 0 ? (
+            <Text variant="small" tone="secondary" testID="idea-maker-facts">
+              {facts.join(' · ')}
+            </Text>
+          ) : null}
         </View>
       </View>
       {sample ? <SampleTag /> : null}

@@ -28,6 +28,11 @@ let mockStatus = 'active';
 jest.mock('@/lib/auth', () => ({
   useAuth: () => ({ state: { kind: 'signed_in', me: { status: mockStatus, suspension: null } } }),
 }));
+let mockOffline = false;
+jest.mock('@/components/States', () => ({
+  ...jest.requireActual<object>('@/components/States'),
+  useOffline: () => mockOffline,
+}));
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
   featureOn: (_f: unknown, id: string) => mockOn && id === 'mvx_pro_pipeline',
@@ -112,6 +117,70 @@ beforeEach(() => {
   mockRequest.mockReset();
   mockOn = true;
   mockStatus = 'active';
+  mockOffline = false;
+});
+
+describe('the consultation card on a lead (HZ-10 section 6)', () => {
+  const asked = lead(1, { request: { room_type: 'kitchen', mode: 'video_call' } });
+  const request = {
+    id: id(50),
+    conversation_id: id(1),
+    room_type: 'kitchen',
+    area_sqft: 120,
+    budget_band: '5_to_15l',
+    timeline: '1_to_3_months',
+    locality_id: null,
+    pincode: null,
+    mode: 'video_call',
+    windows: [
+      { date: '2030-01-05', part: 'morning' },
+      { date: '2030-01-06', part: 'evening' },
+    ],
+    message: 'Please call after six.',
+    status: 'requested',
+    accepted_window: null,
+    created_at: '2026-12-10T00:00:00.000Z',
+    home_project_id: null,
+  };
+  const withRequest = (answer: () => Promise<unknown>) => {
+    serve([asked]);
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, o) =>
+      path === `/conversations/${id(1)}/consultation` ? answer() : base(path, o),
+    );
+  };
+
+  it('shows the budget, timeline, area and times the client gave, and nothing they left out', async () => {
+    withRequest(() => Promise.resolve(request));
+    await show();
+    await press(/Client1/);
+    expect(screen.getByLabelText('Area: About 120 sq ft')).toBeTruthy();
+    expect(screen.getByLabelText(/^Budget: /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Start: /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Times asked for: .*Morning; .*Evening$/i)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Pincode/)).toBeNull();
+    expect(screen.getByText('Waiting for your answer')).toBeTruthy();
+  });
+
+  it('says when it did not load, tries again, and keeps the short line', async () => {
+    let fail = true;
+    withRequest(() => (fail ? Promise.reject(new Error('down')) : Promise.resolve(request)));
+    await show();
+    await press(/Client1/);
+    expect(screen.getByText('The request did not load.')).toBeTruthy();
+    expect(screen.getByText('kitchen, video call')).toBeTruthy();
+    fail = false;
+    await press('Try again');
+    expect(screen.getByLabelText('Area: About 120 sq ft')).toBeTruthy();
+  });
+
+  it('draws no card for a lead that came without a request', async () => {
+    serve([lead(1)]);
+    await show();
+    await press(/Client1/);
+    expect(screen.queryByTestId('lead-request')).toBeNull();
+    expect(mockRequest.mock.calls.some(([p]) => p.endsWith('/consultation'))).toBe(false);
+  });
 });
 
 describe('Leads pipeline', () => {
@@ -205,6 +274,25 @@ describe('Leads pipeline', () => {
     expect(screen.getByText('Your account is suspended. Leads are read only.')).toBeTruthy();
     await press(/Client1/);
     expect(screen.getByText('Fully booked right now')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save note' })).toBeDisabled();
+    // The list says it, and so does the sheet that covers the list.
+    expect(
+      screen.getAllByText('Your account is suspended. Leads are read only.', {
+        includeHiddenElements: true,
+      }),
+    ).toHaveLength(2);
+  });
+
+  it('with no network, the open lead says why its controls are off (HZ-10 step 6)', async () => {
+    serve([lead(1)]);
+    await show();
+    await press(/Client1/);
+    const why = 'Connect to change the stage or save your note.';
+    expect(screen.queryByText(why)).toBeNull();
+    mockOffline = true;
+    fireEvent.changeText(screen.getByLabelText('Your private note'), 'Call after Diwali');
+    expect(screen.getByText(why)).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'Site visit' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save note' })).toBeDisabled();
   });
 

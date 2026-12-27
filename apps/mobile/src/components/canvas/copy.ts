@@ -81,6 +81,18 @@ export const COPY = {
   'C04.noMatch': 'No boards match that name.', // PROPOSED
   'C04.connectToSave': 'You need to be online to save. Your place is kept.',
   'C04.seeBoard': 'See board', // PROPOSED
+  // PT-04 (`mvx_save_v2`), PROPOSED: the project's board first (FR-1), the first board (FR-5), Undo
+  // and moving a repeat (FR-6), and a full board (FR-10).
+  'C04.reason.project': "In the project you're working on",
+  'C04.suggestionRuleProject':
+    "Tatva suggests a board in the project you're working on, else your board for the same room as this idea, else the board you saved to last.",
+  'C04.firstBoard': 'My first board',
+  'C04.firstBoardLine': 'You had no boards yet, so Tatva made "My first board" for you.',
+  'C04.alreadyHere': 'Already saved here',
+  'C04.moveInstead': 'Move it to another board',
+  'C04.moveTitle': 'Move to which board?',
+  'C04.undoFailed': "Couldn't undo that. You can change it on the board.",
+  'C04.removeItems': 'Remove items',
   // C-04 project scope and likes (design parity P1.3, screens 036-037)
   'C04.project': 'Project', // PROPOSED
   'C04.noProject': 'No project', // PROPOSED
@@ -91,9 +103,13 @@ export const COPY = {
   'C04.noBoardsInProject': 'No boards in this project yet.', // PROPOSED
   'C04.projectsFailed': "Couldn't load your projects.", // PROPOSED
   'C04.likeTitle': 'What do you like about it?', // PROPOSED
-  'C04.like.colour': 'Colour', // PROPOSED
+  'C04.like.colour': 'Colours', // PT-04 FR-2
   'C04.like.layout': 'Layout', // PROPOSED
   'C04.like.material': 'Material', // PROPOSED
+  'C04.like.lighting': 'Lighting', // PT-04 FR-2
+  'C04.like.storage': 'Storage', // PT-04 FR-2
+  'C04.like.whole_look': 'Whole look', // PT-04 FR-2
+  // No longer offered; still shown where someone chose them.
   'C04.like.furniture': 'Furniture', // PROPOSED
   'C04.like.mood': 'Mood', // PROPOSED
   'C04.addNote': 'Add a note', // PROPOSED
@@ -173,6 +189,13 @@ export const fmt = {
   endTitleRoom: (room: string) => `You've seen every ${room} idea so far.`,
   /** "Saved to Our bedroom" (prompt 60.4) */
   savedTo: (board: string) => `Saved to ${board}`,
+  /** PT-04 FR-6: a repeat moved instead, and its Undo. */
+  movedTo: (board: string) => `Moved to ${board}`,
+  movedBack: (board: string) => `Moved back to ${board}`,
+  /** PT-04 FR-10: the limit in words. */
+  boardIsFull: (board: string, n: number) =>
+    `${board} is full. A board can hold ${n} items. Remove some, or choose another board.`,
+  removeItemsFrom: (board: string) => `Remove items from ${board}`,
   /** PT-04 FR-9: once per board, after the fifth thing in a board that is in a project. */
   readyForConcept: (saved: string) => `${saved}\nReady to turn these into a concept?`,
   /** "Removed from Our bedroom" (prompt 60.4) */

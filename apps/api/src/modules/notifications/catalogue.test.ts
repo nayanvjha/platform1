@@ -308,6 +308,7 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
     planApprovalComplete: [NTF.planApprovalComplete(`/plans/${id}`)],
     projectInvited: [NTF.projectInvited(who)],
     boardInvited: [NTF.boardInvited(who)],
+    designSent: [NTF.designSent(who, true, id), NTF.designSent(who, false, id)],
     projectInviteAccepted: [NTF.projectInviteAccepted(who, id)],
     projectMemberRemoved: [NTF.projectMemberRemoved()],
     canvasComment: (['thread', 'reply', 'mention'] as const).map((kind) =>
@@ -375,12 +376,13 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
     ntf28LeadWaiting: [core.ntf28LeadWaiting(id)],
     ntf33PortfolioPhotoHidden: [core.ntf33PortfolioPhotoHidden(id)],
     ntf33MessageUnderReview: [core.ntf33MessageUnderReview(id)],
+    ntf33PublicationUnderReview: [core.ntf33PublicationUnderReview()],
     ntf33PhotoUnderReview: [core.ntf33PhotoUnderReview(job, id)],
     ntf33PhotoQuestionUnderReview: (['question', 'answer'] as const).map((half) =>
       core.ntf33PhotoQuestionUnderReview(half),
     ),
-    ntf33PublicationUnderReview: [core.ntf33PublicationUnderReview()],
     ntf33BoardCommentUnderReview: [core.ntf33BoardCommentUnderReview()],
+    ntf33CanvasCommentUnderReview: [core.ntf33CanvasCommentUnderReview()],
     ntf40HandoverPackReady: [core.ntf40HandoverPackReady(job, id)],
     ntf49ChangeApproved: Object.keys(core.PROPOSED_FIELD_LABEL).map((f) =>
       core.ntf49ChangeApproved(f),

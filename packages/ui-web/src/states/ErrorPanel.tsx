@@ -1,10 +1,10 @@
 'use client';
 
-import { STATE_COPY } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from '../ui/Button';
 import styles from './states.module.css';
+import { t } from './t';
 
 /**
  * UX-03 FR-8: what failed in plain words, whether the member's work is safe, and one action. No
@@ -16,8 +16,8 @@ export function ErrorPanel({
   onRetry,
   retrying = false,
   notCharged = false,
-  title = STATE_COPY.error.title,
-  line = STATE_COPY.error.line,
+  title = t('states.error.title'),
+  line = t('states.error.line'),
   children,
 }: {
   onRetry?: () => void;
@@ -42,11 +42,11 @@ export function ErrorPanel({
         </h2>
         <p className={styles.body}>
           {line}
-          {notCharged ? ` ${STATE_COPY.error.notCharged}` : ''}
+          {notCharged ? ` ${t('states.error.not_charged')}` : ''}
         </p>
         {onRetry ? (
-          <Button loading={retrying} loadingLabel={STATE_COPY.error.retrying} onClick={onRetry}>
-            {STATE_COPY.error.retry}
+          <Button loading={retrying} loadingLabel={t('states.error.retrying')} onClick={onRetry}>
+            {t('states.error.retry')}
           </Button>
         ) : null}
       </section>

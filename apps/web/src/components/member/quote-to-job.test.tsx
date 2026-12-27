@@ -451,6 +451,36 @@ describe('the project page (INT-07)', () => {
     expect(button(PANEL_WORDS.keepA)).toBeUndefined();
   });
 
+  it('"Tatva remembers" opens the designs where the lines are kept (FR-4)', async () => {
+    const remembered = (count: number) => ({ ...panel(true), remembered: { count } });
+    memberFetch.mockImplementation(() => Promise.resolve(ok(remembered(2))));
+    const followed: string[] = [];
+    const draw = () =>
+      root.render(
+        <BrainPanel
+          projectId={HOME}
+          thread={false}
+          onFollow={(href) => followed.push(href)}
+          onClose={() => {}}
+        />,
+      );
+    act(draw);
+    await settle();
+    const link = [...host.querySelectorAll('a')].find(
+      (a) => a.textContent === PANEL_WORDS.remembers(2),
+    )!;
+    expect(link.getAttribute('href')).toBe('/studio/ai/workspace');
+    link.addEventListener('click', (e) => e.preventDefault());
+    act(() => link.click());
+    expect(followed).toEqual(['/studio/ai/workspace']);
+    // Nothing remembered: no line and no link.
+    act(() => root.render(null));
+    memberFetch.mockImplementation(() => Promise.resolve(ok(remembered(0))));
+    act(draw);
+    await settle();
+    expect(host.textContent).not.toContain('Tatva remembers');
+  });
+
   it('names each step, marks the current one and links to its record', async () => {
     const stages = JOURNEY_STAGE_KEYS.map((key, i) => ({
       key,
@@ -472,7 +502,7 @@ describe('the project page (INT-07)', () => {
 
   it('opens a job on its own page', () => {
     expect(refWebHref({ kind: 'quote', id: JOB }, HOME)).toBe(`/projects/${HOME}/jobs/${JOB}`);
-    expect(refWebHref({ kind: 'memory', id: null }, HOME)).toBeNull();
+    expect(refWebHref({ kind: 'memory', id: null }, HOME)).toBe('/studio/ai/workspace');
   });
 });
 

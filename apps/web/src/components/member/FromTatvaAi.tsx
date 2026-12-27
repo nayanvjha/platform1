@@ -5,21 +5,32 @@ import {
   AI_SELECTION_COPY as C,
   AI_SELECTION_NOTE_MAX,
   AiSelectionList,
+  aiConceptLabelLine,
   aiSelectionName,
   type AiSelection,
+  type AiSelectionFacts,
+  type AiSelectionSource,
 } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import { buttonClass, ImageFrame } from '@tatva/ui-web';
 import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { ideaRunPath, workspacePath } from '@/components/ai-workspace/paths';
 import { memberFetch } from '@/lib/member-api';
 import { memberImageSrc } from '@/lib/project-spine';
-import { RoomSelect, selectionsClient, useSelectionWrite } from './UseInProject';
+import { READS_FACTS, RoomSelect, selectionsClient, useSelectionWrite } from './UseInProject';
 import styles from './spine.module.css';
 
 /** FR-4: Undo stays this long on the page. The server keeps it for 30 days. */
 export const UNDO_MS = 8_000;
+
+/**
+ * FR-4: where the picture was made. Only its maker is given this. A redesign made outside the
+ * workspace opens in the app only, so the web page has no link for it.
+ */
+const sourcePath = (s: AiSelectionSource | undefined): string | null =>
+  s?.kind === 'design' ? workspacePath(s.id) : s?.kind === 'idea' ? ideaRunPath(s.id) : null;
 
 /**
  * INT-02 FR-5 on the web: "From Tatva AI" on the project page. It reads its own list; someone who may
@@ -35,7 +46,7 @@ export function FromTatvaAi({ projectId, toDesigner }: { projectId: string; toDe
   const w = useSelectionWrite((r) => setList(r.list));
 
   const read = useCallback(
-    () => memberFetch(`/home-projects/${projectId}/ai-selections`, AiSelectionList),
+    () => memberFetch(`/home-projects/${projectId}/ai-selections`, AiSelectionList, READS_FACTS),
     [projectId],
   );
   const show = (r: Awaited<ReturnType<typeof read>>) => {
@@ -161,6 +172,13 @@ export function FromTatvaAi({ projectId, toDesigner }: { projectId: string; toDe
               </span>
               {s.label_key ? <HonestyLabel kind="ai_concept" /> : null}
               {s.note ? <p>{s.note}</p> : null}
+              {s.facts ? <Facts projectId={projectId} selection={s} facts={s.facts} /> : null}
+              {sourcePath(s.source) ? (
+                <Link href={sourcePath(s.source)!} className={styles.quiet}>
+                  {C.openSource}
+                  <span className="visually-hidden"> {aiSelectionName(s, AI_CONCEPT_LABEL)}</span>
+                </Link>
+              ) : null}
               {list.can_edit ? (
                 <Edit
                   key={`${s.id}:${s.note ?? ''}`}
@@ -181,6 +199,58 @@ export function FromTatvaAi({ projectId, toDesigner }: { projectId: string; toDe
       ) : null}
       {w.dialog}
     </section>
+  );
+}
+
+/** AI-12 FR-3: how the picture was made, closed until asked for. Never a size, a cost or a scale. */
+function Facts({
+  projectId,
+  selection: s,
+  facts: f,
+}: {
+  projectId: string;
+  selection: AiSelection;
+  facts: AiSelectionFacts;
+}) {
+  return (
+    <details className={styles.useIn} data-testid={`selection-facts-${s.id}`}>
+      <summary className={styles.quiet}>
+        {C.details}
+        <span className="visually-hidden"> {aiSelectionName(s, AI_CONCEPT_LABEL)}</span>
+      </summary>
+      {f.source_file_id ? (
+        <ImageFrame
+          src={memberImageSrc({ project_id: projectId, id: s.asset_id }, 'thumb', 'source')}
+          alt={C.before}
+          ratio="landscape"
+          missingIcon={<Icon name="ai" size={24} />}
+        />
+      ) : null}
+      {f.source_file_id ? <span className={styles.muted}>{C.before}</span> : null}
+      {f.style ? (
+        <p>
+          {C.style}: {f.style}
+        </p>
+      ) : null}
+      <FactList title={C.settings} lines={f.settings} />
+      <FactList title={C.changed} lines={f.changed} />
+      <p className={styles.muted}>{aiConceptLabelLine(f.made_at)}</p>
+    </details>
+  );
+}
+
+function FactList({ title, lines }: { title: string; lines: readonly string[] }) {
+  const id = useId();
+  if (lines.length === 0) return null;
+  return (
+    <>
+      <strong id={id}>{title}</strong>
+      <ul className={styles.facts} aria-labelledby={id}>
+        {lines.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+    </>
   );
 }
 

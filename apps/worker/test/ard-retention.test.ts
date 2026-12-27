@@ -129,6 +129,49 @@ describe('J-31 by reference (D-ARD-04)', () => {
     expect(await fileDeleted(temp.sql, looseMaster)).toBe(true);
   });
 
+  it('a deleted version keeps its picture for the grace after the deletion, then the file goes and the row stays (AI-12 FR-10)', async () => {
+    const storage = new MemoryStorage();
+    const p = await project();
+    const run = await newRun(temp.sql, owner, 'room_redesign', { status: 'done' });
+    const photo = await newFile(temp.sql, owner, 'ai_input', { daysOld: 90 });
+    await version(p, 1, photo, photo);
+    const make = async (n: number, deletedDays: number | null) => {
+      const file = await newFile(temp.sql, owner, 'ai_output', { daysOld: 90 });
+      const master = await newFile(temp.sql, owner, 'ai_master', { daysOld: 90 });
+      const id = await version(p, n, file, photo);
+      await output(run, n, file, master, 90);
+      if (deletedDays !== null)
+        await temp.sql`UPDATE redesign_versions SET deleted_at = now() - make_interval(days => ${deletedDays})
+                        WHERE id = ${id}`;
+      return { id, file, master };
+    };
+    const live = await make(2, null);
+    const fresh = await make(3, 5);
+    const old = await make(4, 31);
+    // An earlier edit still names the deleted version.
+    await temp.sql`
+      INSERT INTO workspace_edits (project_id, user_id, base_version_id, kind, scope, instruction)
+      VALUES (${p}, ${owner}, ${old.id}, 'colour', 'local', 'Sage green wall')`;
+
+    await runAiRetention(temp.sql);
+    const gone = async (id: string) => fileDeleted(temp.sql, id);
+    expect([await gone(live.file), await gone(fresh.file), await gone(old.file)]).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    expect([await gone(live.master), await gone(old.master)]).toEqual([false, true]);
+    expect(await gone(photo)).toBe(false);
+
+    await runFilePurge(temp.sql, storage.asStorage());
+    const files = await temp.sql<{ id: string }[]>`
+      SELECT id FROM files WHERE id IN (${old.file}, ${old.master}, ${fresh.file}, ${live.file})`;
+    expect(files.map((f) => f.id).sort()).toEqual([fresh.file, live.file].sort());
+    const [row] = await temp.sql<{ file_id: string | null; number: number }[]>`
+      SELECT file_id, number FROM redesign_versions WHERE id = ${old.id}`;
+    expect(row).toEqual({ file_id: null, number: 4 });
+  });
+
   it('a run purge (DELETE /ai/runs/{id}) spares outputs a version uses and their masters', async () => {
     const p = await project();
     const photo = await newFile(temp.sql, owner, 'ai_input');

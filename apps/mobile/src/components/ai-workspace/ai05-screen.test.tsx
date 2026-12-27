@@ -7,7 +7,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/Overlays';
-import { wsProject, wsVersion } from '@/lib/testing/workspace-fixtures';
+import { wsConcept, wsProject, wsRun, wsVersion } from '@/lib/testing/workspace-fixtures';
+import { aiApi } from '@/lib/ai';
 import WorkspaceHomeRoute from '@/app/ai/workspace/index';
 import { WorkspaceProjectScreen } from './WorkspaceScreens';
 
@@ -46,11 +47,16 @@ jest.mock('@/lib/workspace', () => ({
 
 const made = wsVersion(2, { kind: 'ai_edit', is_current: true });
 
-async function open(objectEdit: 'on' | 'off') {
+async function open(
+  objectEdit: 'on' | 'off',
+  press = 'ws-edit-region',
+  runs: ReturnType<typeof wsRun>[] = [],
+) {
   mockFlags = { ai_workspace: { state: 'on' }, mvx_ai_object_edit: { state: objectEdit } };
   mockProject = wsProject({
     versions: [wsVersion(1), made],
     current_version_id: made.id,
+    runs,
     edits_state: 'on',
   });
   Object.assign(mockWs, {
@@ -80,7 +86,7 @@ async function open(objectEdit: 'on' | 'off') {
   });
   // The way a person gets there: the picture's menu, then "Change one part".
   fireEvent.press(screen.getByTestId('ws-more'));
-  fireEvent.press(screen.getByTestId('ws-edit-region'));
+  if (press) fireEvent.press(screen.getByTestId(press));
 }
 const there = (id: string) => screen.queryByTestId(id, { includeHiddenElements: true }) !== null;
 
@@ -96,6 +102,37 @@ describe('AI-05 on the design screen', () => {
     await open('off');
     expect(there('object-panel')).toBe(false);
     expect(there('ws-edit-apply')).toBe(true);
+  });
+});
+
+describe('what was said is wrong with a picture (AI-11 walk step 5)', () => {
+  const picture = wsConcept(2, true, { version_id: made.id });
+  const run = wsRun({ status: 'done', concepts: [picture] });
+  const said = (feedback: 'changed_structure' | 'liked') =>
+    jest.spyOn(aiApi, 'run').mockResolvedValue({
+      outputs: [{ id: picture.output_id, feedback, feedback_text: null }],
+    } as never);
+  const row = async () => {
+    await open('off', '', [run]);
+    await act(async () => {
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    });
+    return screen.getByTestId('ws-problem');
+  };
+
+  it('is there when the design is opened again', async () => {
+    const read = said('changed_structure');
+    expect(await row()).toHaveTextContent('Feedback sent. Change it');
+    expect(read).toHaveBeenCalledWith(run.run_id);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('a like is not a complaint, and an unread answer asks again', async () => {
+    said('liked');
+    expect(await row()).toHaveTextContent('What is wrong?');
+    screen.unmount();
+    jest.spyOn(aiApi, 'run').mockRejectedValue(new Error('offline'));
+    expect(await row()).toHaveTextContent('What is wrong?');
   });
 });
 

@@ -6,8 +6,10 @@ import {
   SavedSearchList,
   SavedSearch,
   SAVED_SEARCH_NAME_MAX,
+  SpineProjectList,
   type DirectoryFilterKey,
   type DirectoryMeta,
+  type SpineProject,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -36,12 +38,15 @@ export function MemberDirectory({
   const [query, setQuery] = useState(request);
   const [match, setMatch] = useState(false);
   const [list, setList] = useState<CardRow[] | null>(null);
-  const [relax, setRelax] = useState<DirectoryMeta['relax']>([]);
+  const [meta, setMeta] = useState<DirectoryMeta | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [badges, setBadges] = useState<ReadonlyMap<string, string>>(new Map());
   const [saved, setSaved] = useState<SavedSearchList | null>(null);
   const [name, setName] = useState('');
+  /** The member's own projects a search can be saved for; empty when they cannot be read. */
+  const [projects, setProjects] = useState<SpineProject[]>([]);
+  const [project, setProject] = useState('');
   const [said, setSaid] = useState<string | null>(null);
   const key = JSON.stringify(query);
 
@@ -63,7 +68,7 @@ export function MemberDirectory({
       if (!r.ok) return;
       setList((l) => (cursor && l ? [...l, ...r.data.data] : r.data.data));
       setNext(r.data.next_cursor);
-      setRelax(r.data.meta?.relax ?? []);
+      if (!cursor) setMeta(r.data.meta);
       const ids = r.data.data.map((p) => p.id);
       if (ids.length === 0) return;
       const b = await memberFetch(`/professionals/badges/cards?ids=${ids.join(',')}`, CardBadges);
@@ -103,22 +108,38 @@ export function MemberDirectory({
 
   const loadSaved = useCallback(async () => {
     if (!savedOn) return;
-    const r = await memberFetch('/me/saved-searches', SavedSearchList);
+    const r = await memberFetch('/me/saved-searches?include=project', SavedSearchList);
     if (r.ok) setSaved(r.data);
   }, [savedOn]);
   // Read from the server when this opens; its answer sets the state.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => void loadSaved(), [loadSaved]);
+  useEffect(() => {
+    if (!savedOn) return;
+    let live = true;
+    void memberFetch('/me/projects', SpineProjectList).then((r) => {
+      if (live && r.ok)
+        setProjects(r.data.data.filter((p) => p.role === 'owner' && p.invite_id === null));
+    });
+    return () => {
+      live = false;
+    };
+  }, [savedOn]);
 
   const save = async () => {
     const { limit: _limit, cursor: _cursor, ...filters } = query;
     const r = await memberFetch('/me/saved-searches', SavedSearch, {
       method: 'POST',
-      body: { name, query: { ...filters, ...(match ? { match_saved: true } : {}) } },
+      body: {
+        name,
+        query: { ...filters, ...(match ? { match_saved: true } : {}) },
+        ...(project ? { home_project_id: project } : {}),
+      },
     });
     setSaid(r.ok ? 'Search saved.' : 'We could not save that search.');
     if (r.ok) {
       setName('');
+      setProject('');
       await loadSaved();
     }
   };
@@ -127,6 +148,13 @@ export function MemberDirectory({
     setSaid(r.ok ? 'Search removed.' : 'We could not remove that search.');
     await loadSaved();
   };
+
+  // What each filter hides (HZ-06 FR-7), when some match and when nothing does.
+  const relax = (meta?.relax ?? []).map((x) => (
+    <button key={x.filter} type="button" className={styles.more} onClick={() => drop(x.filter)}>
+      Remove {FILTER_WORDS[x.filter]} to see {x.count - (meta?.result_count ?? 0)} more
+    </button>
+  ));
 
   return (
     <>
@@ -150,6 +178,7 @@ export function MemberDirectory({
                 }}
               >
                 {s.name}
+                {s.home_project ? ` (for ${s.home_project.name})` : ''}
               </button>{' '}
               <button
                 type="button"
@@ -170,6 +199,20 @@ export function MemberDirectory({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />{' '}
+              {projects.length > 0 ? (
+                <select
+                  aria-label="Save this search for a project"
+                  value={project}
+                  onChange={(e) => setProject(e.target.value)}
+                >
+                  <option value="">No project</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              ) : null}{' '}
               <button
                 type="button"
                 className={styles.more}
@@ -199,27 +242,21 @@ export function MemberDirectory({
       ) : list.length === 0 ? (
         <div role="status">
           <p>No professionals match these filters.</p>
-          {relax.map((x) => (
-            <button
-              key={x.filter}
-              type="button"
-              className={styles.more}
-              onClick={() => drop(x.filter)}
-            >
-              Remove {FILTER_WORDS[x.filter]} to see {x.count} more
-            </button>
-          ))}
+          {relax}
         </div>
       ) : (
-        <DirectoryCards
-          list={list}
-          badges={badges}
-          action={
-            shortlistOn
-              ? (p) => <AddToShortlist professionalId={p.id} name={p.display_name} />
-              : undefined
-          }
-        />
+        <>
+          {relax.length > 0 ? <div className={styles.relax}>{relax}</div> : null}
+          <DirectoryCards
+            list={list}
+            badges={badges}
+            action={
+              shortlistOn
+                ? (p) => <AddToShortlist professionalId={p.id} name={p.display_name} />
+                : undefined
+            }
+          />
+        </>
       )}
       {next && !failed ? (
         <button type="button" className={styles.more} onClick={() => void read(next)}>

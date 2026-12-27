@@ -1816,7 +1816,7 @@ export class WorkspaceService {
       SELECT v.id, v.file_id, v.made_with_ai,
              coalesce(f.moderation_status::text IN ('flagged', 'removed'), false) AS held
         FROM redesign_versions v JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
-       WHERE v.id = ${versionId} AND v.project_id = ${projectId}`;
+       WHERE v.id = ${versionId} AND v.project_id = ${projectId} AND v.deleted_at IS NULL`;
     if (!v) throw new ApiError('NOT_FOUND');
     if (!v.made_with_ai || v.held)
       throw new ApiError('VALIDATION_FAILED', {

@@ -19,6 +19,7 @@ import { ApiError, NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { searchRefusal } from '@/lib/ideas';
 import {
+  loadPopular,
   studioApi,
   studioItemHref,
   SUGGEST_TEXT,
@@ -141,11 +142,8 @@ export function StudioSearchScreen() {
       (c) => setCategories(c.data),
       () => setCategories([]),
     );
-    // Hidden while loading, on any failure and when empty (D-TC-66).
-    void studioApi.popular().then(
-      (p) => setPopular(p.data),
-      () => setPopular([]),
-    );
+    // The row last seen here comes first; hidden when there is none and when empty (D-TC-66).
+    void loadPopular(setPopular);
   }, []);
 
   // Facet groups for the category in use; any answer but 200 (404 while the switch is off) hides

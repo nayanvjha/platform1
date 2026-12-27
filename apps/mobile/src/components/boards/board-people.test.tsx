@@ -178,3 +178,46 @@ describe('BoardPeople part 2 (PT-05)', () => {
     expect(mockShare).toHaveBeenCalledWith(expect.any(String), sent);
   });
 });
+
+describe('BoardPeople while it loads and offline (PT-05)', () => {
+  const draw = async (offline: boolean) => {
+    wrap(
+      <ToastProvider>
+        <BoardPeople
+          boardId={BOARD}
+          offline={offline}
+          designers={[{ professionalId: uuid(9), name: 'Studio Kiran' }]}
+        />
+      </ToastProvider>,
+    );
+    await flush();
+  };
+
+  it('holds its place under its own heading', async () => {
+    mockRequest.mockImplementation(() => new Promise(() => undefined));
+    await draw(false);
+    expect(screen.getByText(PEOPLE.title)).toBeTruthy();
+    expect(screen.getByTestId('board-people-loading')).toBeTruthy();
+  });
+
+  it('offline, every choice of role, person and privacy is off, with the reason', async () => {
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(
+        path.endsWith('/privacy')
+          ? { board_id: BOARD, privacy: 'private', link_expires_at: null }
+          : members('owner', [OWNER, RAVI]),
+      ),
+    );
+    await draw(true);
+    for (const id of [
+      'board-people-role-viewer',
+      `board-people-designer-${uuid(9)}`,
+      'board-people-designer-role-editor',
+      'board-privacy-link',
+    ])
+      expect(screen.getByTestId(id)).toBeDisabled();
+    for (const chip of screen.getAllByRole('button', { name: PEOPLE.role.editor }))
+      expect(chip).toBeDisabled();
+    expect(screen.getAllByText(PEOPLE.offline).length).toBeGreaterThan(0);
+  });
+});

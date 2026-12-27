@@ -49,6 +49,17 @@ export const PUBLISH = {
   copy: 'Copy link',
   share_message: (title: string, url: string) => `${title} on Tatva ${url}`,
   no_link: 'The link is not available in this build.',
+  // FR-8: the owner changes what the page shows; its link stays the same.
+  edit: 'Change what is shown',
+  edit_title: 'Change what is shown',
+  edit_intro:
+    'Tick everything the page should show from now on. Anything you leave out is taken off. The link stays the same.',
+  update: 'Update the page',
+  updating: 'Updating',
+  updated: 'Updated. The link is the same.',
+  keep: 'Keep the page as it is',
+  edit_failed: 'Could not update the page just now. Your choices are kept. Try again.',
+  not_live: 'This page is no longer published, so it cannot be changed. Publish the board again.',
   withdraw: 'Withdraw',
   withdraw_title: 'Withdraw this page?',
   withdraw_body:

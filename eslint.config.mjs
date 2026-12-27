@@ -96,6 +96,8 @@ export const RAW_SVG_EXEMPT = new Set([
   'apps/web/src/components/plan-studio/WardrobeConfigurator.tsx',
   'apps/web/src/components/plan-studio/GetDrawingsDialog.tsx',
   'apps/web/src/components/plan-studio/PlanThumb.tsx',
+  // PS-03: the sketch shows which wall of the floor to measure, not an icon.
+  'apps/mobile/src/components/plans/SiteWallSketch.tsx',
   'apps/web/src/components/plan-studio/SelectedThingCard.tsx',
   'apps/web/src/components/plan-studio/canvas/SiteLayer.tsx',
   'apps/web/src/components/plan-studio/conversation/pictures.tsx',

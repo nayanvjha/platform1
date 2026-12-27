@@ -271,8 +271,12 @@ describe('renderer', () => {
     // W1.01: the level words travel with the mark.
     expect(screen.getByText('Level 1: Visual idea only')).toBeTruthy();
     expect(
-      screen.getByLabelText('Image, Made with Tatva AI, Level 1: Visual idea only, in frame Room'),
+      screen.getByLabelText(
+        'Image, Made with Tatva AI, Level 1: Visual idea only, Tatva AI concept, not measured, in frame Room',
+      ),
     ).toBeTruthy();
+    // AI-12 FR-2: and so does the one label.
+    expect(screen.getByText('Tatva AI concept, not measured')).toBeTruthy();
   });
 });
 

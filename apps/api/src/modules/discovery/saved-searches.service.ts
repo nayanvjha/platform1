@@ -18,6 +18,8 @@ interface Row {
   name: string;
   query: unknown;
   created_at: string | Date;
+  project_id: string | null;
+  project_name: string | null;
 }
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 
@@ -25,7 +27,8 @@ const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/,
  * HZ-06: a member's own saved directory searches (up to 10). Private to the member; 404 while
  * `mvx_saved_searches` is off. A stored query that no longer fits today's filter vocabulary is
  * dropped from the list rather than failing it (the vocabulary can only grow, but old rows must
- * never break a read).
+ * never break a read). A search may belong to one of the member's own home projects (FR-7); the
+ * project is answered only to a client that asks, since the shape is strict on installed apps.
  */
 @Injectable()
 export class SavedSearchesService {
@@ -38,20 +41,33 @@ export class SavedSearchesService {
     if (!(await this.flags.isOn('mvx_saved_searches'))) throw new ApiError('NOT_FOUND');
   }
 
-  private shape(r: Row): SavedSearch | null {
+  private shape(r: Row, withProject: boolean): SavedSearch | null {
     const q = SavedSearchQuery.safeParse(r.query);
-    return q.success
-      ? { id: r.id, name: r.name, query: q.data, created_at: iso(r.created_at) }
-      : null;
+    if (!q.success) return null;
+    return {
+      id: r.id,
+      name: r.name,
+      query: q.data,
+      created_at: iso(r.created_at),
+      ...(withProject
+        ? { home_project: r.project_id ? { id: r.project_id, name: r.project_name! } : null }
+        : {}),
+    };
   }
 
-  async list(actor: UserActor): Promise<SavedSearchList> {
+  async list(actor: UserActor, withProject = false): Promise<SavedSearchList> {
     await this.gate();
     const rows = (await this.handle.db.execute(sql`
-      SELECT id, name, query, created_at FROM saved_directory_searches
-       WHERE user_id = ${actor.userId} ORDER BY created_at DESC LIMIT ${SAVED_SEARCH_LIMIT}`)) as unknown as Row[];
+      SELECT s.id, s.name, s.query, s.created_at, hp.id AS project_id, hp.name AS project_name
+        FROM saved_directory_searches s
+        LEFT JOIN home_projects hp ON hp.id = s.home_project_id
+              AND hp.owner_user_id = s.user_id AND hp.deleted_at IS NULL
+       WHERE s.user_id = ${actor.userId}
+       ORDER BY s.created_at DESC LIMIT ${SAVED_SEARCH_LIMIT}`)) as unknown as Row[];
     return {
-      searches: rows.map((r) => this.shape(r)).filter((s): s is SavedSearch => s !== null),
+      searches: rows
+        .map((r) => this.shape(r, withProject))
+        .filter((s): s is SavedSearch => s !== null),
       limit: SAVED_SEARCH_LIMIT,
     };
   }
@@ -68,11 +84,24 @@ export class SavedSearchesService {
       )) as unknown as { n: number }[];
       if ((saved?.n ?? 0) >= SAVED_SEARCH_LIMIT)
         throw new ApiError('LIMIT_REACHED', { limit: SAVED_SEARCH_LIMIT });
+      let project: { id: string; name: string } | undefined;
+      if (body.home_project_id) {
+        // Only the member's own: a project shared with them answers as if it did not exist.
+        [project] = (await tx.execute(sql`
+          SELECT id, name FROM home_projects
+           WHERE id = ${body.home_project_id} AND owner_user_id = ${actor.userId}
+             AND deleted_at IS NULL`)) as unknown as { id: string; name: string }[];
+        if (!project) throw new ApiError('NOT_FOUND');
+      }
       const [row] = (await tx.execute(sql`
-        INSERT INTO saved_directory_searches (user_id, name, query)
-        VALUES (${actor.userId}, ${body.name}, ${JSON.stringify(body.query)}::jsonb)
+        INSERT INTO saved_directory_searches (user_id, name, query, home_project_id)
+        VALUES (${actor.userId}, ${body.name}, ${JSON.stringify(body.query)}::jsonb,
+                ${project?.id ?? null})
         RETURNING id, name, query, created_at`)) as unknown as Row[];
-      return this.shape(row!)!;
+      return this.shape(
+        { ...row!, project_id: project?.id ?? null, project_name: project?.name ?? null },
+        body.home_project_id !== undefined,
+      )!;
     });
   }
 

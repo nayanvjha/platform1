@@ -22,7 +22,10 @@ const room = applyPlanCommand(createBlankPlan('TEST gate'), {
 const open = applyPlanCommand(room, { type: 'remove_wall', id: room.walls[0]!.id });
 
 function make(on: boolean, scene: unknown, storedErrors = 0) {
-  const audit = { write: vi.fn(() => Promise.resolve()) };
+  const audit = {
+    write: vi.fn(() => Promise.resolve()),
+    writeSql: vi.fn(() => Promise.resolve()),
+  };
   const handle = { db: { transaction: (fn: (t: unknown) => unknown) => fn({}) } };
   const flags = { isOn: vi.fn(() => Promise.resolve(on)) };
   const tx = { execute: vi.fn(() => Promise.resolve([{ scene, errors: storedErrors }])) };

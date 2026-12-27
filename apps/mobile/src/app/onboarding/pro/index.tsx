@@ -1,5 +1,5 @@
 import { ProfessionalSelf } from '@tatva/contracts';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Icon } from '@tatva/icons/native';
 import { useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
@@ -14,13 +14,10 @@ import { Text } from '@/components/Text';
 import { api, ApiError } from '@/lib/api';
 import { messageFor } from '@/lib/errors';
 import { useFailedPhoto } from '@/lib/failed-photo';
-import {
-  STEP_NAME,
-  isNetworkError,
-  useProfessionalRole,
-  useRequirements,
-} from '@/lib/pro-onboarding';
-import { routeForStep, useProfessional } from '@/lib/professional';
+import { isNetworkError, useProfessionalRole, useRequirements } from '@/lib/pro-onboarding';
+import { useFeatures } from '@/lib/features';
+import { RESUME_NAME, resumeRoute } from '@/lib/pro-registration';
+import { useProfessional } from '@/lib/professional';
 import { trackProStep } from '@/lib/onboarding-events';
 import { color, radius, size, space } from '@/theme';
 import heroPhoto from '../../../../assets/pro-intro.jpg';
@@ -38,6 +35,7 @@ export default function ProfessionalIntro() {
   const role = useProfessionalRole();
   const { pro, loading, errorCode, reload } = useProfessional();
   const requirements = useRequirements();
+  const features = useFeatures();
   const [photoFailed, setPhotoFailed] = useFailedPhoto<boolean>(false);
   const [starting, setStarting] = useState(false);
 
@@ -48,7 +46,21 @@ export default function ProfessionalIntro() {
   }, []);
 
   const returning = !!pro;
-  const stoppedAt = pro?.onboarding_step ? STEP_NAME[pro.onboarding_step] : undefined;
+  // Named only where the saved step says it: a draft begun on the website never moves that step.
+  const [next, setNext] = useState<Href | null>(null);
+  const step = pro ? pro.onboarding_step : undefined;
+  useEffect(() => {
+    if (step === undefined) return;
+    let live = true;
+    resumeRoute(step, features).then(
+      (to) => live && setNext(to),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [step, features]);
+  const stoppedAt = typeof next === 'string' ? RESUME_NAME[next] : undefined;
   const mismatch = role.mismatch || errorCode === 'ROLE_REQUIRED';
   const busy = loading || requirements.rows === null;
 
@@ -63,7 +75,9 @@ export default function ProfessionalIntro() {
         if (!(err instanceof ApiError && err.status === 404)) throw err;
       }
       trackProStep('intro');
-      router.push(current ? routeForStep(current.onboarding_step) : '/onboarding/pro/category');
+      router.push(
+        current ? await resumeRoute(current.onboarding_step, features) : '/onboarding/pro/category',
+      );
     } catch (err) {
       if (err instanceof ApiError && err.code === 'ROLE_REQUIRED') role.markRefused();
       else if (isNetworkError(err))

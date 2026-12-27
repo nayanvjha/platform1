@@ -1,6 +1,4 @@
 import {
-  AI_CONCEPT_LABEL,
-  AI_CONCEPT_NOT_TO_SCALE,
   OUTPUT_LEVEL_LABELS,
   REDESIGN_EXPORT_MAX_EDGE,
   REDESIGN_EXPORT_PAIR_MAX_WIDTH,
@@ -18,8 +16,12 @@ import { burnAiTag, chipImage, tagGeometry, textImage } from '../media/ai-tag';
 
 const LIMIT = { limitInputPixels: 50_000_000 } as const;
 
-/** The footer line of a before and after: says which half is AI and that it is not a plan. */
-export const PAIR_FOOTER_TEXT = `After: Made with Tatva AI. ${OUTPUT_LEVEL_LABELS[1]}. ${AI_CONCEPT_LABEL}. ${AI_CONCEPT_NOT_TO_SCALE}.`;
+/**
+ * The footer line of a before and after: says which half is AI, that it is not a plan and (AI-12)
+ * the picture's own date.
+ */
+export const pairFooterText = (madeAt: string | null) =>
+  `After: Made with Tatva AI. ${OUTPUT_LEVEL_LABELS[1]}. ${aiConceptLabelLine(madeAt)}`;
 /** W1.01: the level of every Tatva AI picture (OUTPUT_LEVEL_LABELS[1]). */
 export const LEVEL_TEXT = OUTPUT_LEVEL_LABELS[1];
 export const BEFORE_LABEL = 'Before';
@@ -124,7 +126,10 @@ export async function renderBeforeAfterPng(
   before: Buffer,
   after: Buffer,
   xmp: string | null,
+  /** AI-12: the picture's own date, for the label. */
+  madeAt: string | null = null,
 ): Promise<PngResult> {
+  const footerWords = pairFooterText(madeAt);
   const b = await upright(before);
   const a = await upright(after);
   const L = pairLayout(b, a);
@@ -139,7 +144,7 @@ export async function renderBeforeAfterPng(
   const afterChip = await chipImage(AFTER_LABEL, labelH, { maxWidth: L.wa - 2 * m });
 
   const footerPad = Math.round(L.footer * 0.5);
-  const footerText = await textImage(PAIR_FOOTER_TEXT, L.footer * 0.45);
+  const footerText = await textImage(footerWords, L.footer * 0.45);
   const footerLayer: sharp.OverlayOptions[] = [];
   if (footerText) {
     let words = footerText;
@@ -160,7 +165,7 @@ export async function renderBeforeAfterPng(
     });
   } else {
     // No text support in this libvips build: the label chip carries the same words.
-    const chip = await chipImage(PAIR_FOOTER_TEXT, Math.round(L.footer * 0.8), {
+    const chip = await chipImage(footerWords, Math.round(L.footer * 0.8), {
       maxWidth: L.width - 2 * footerPad,
     });
     footerLayer.push({

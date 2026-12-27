@@ -61,6 +61,20 @@
   line-height: var(--tv-type-small-line);
   color: var(--tv-text-secondary);
 }
+.byline {
+  margin: 0;
+}
+/* The name on its own, a thumb's width below the title. */
+.makerLink {
+  display: inline-block;
+  padding: var(--tv-space-4) 0;
+  color: inherit;
+  text-decoration: none;
+}
+.makerLink:hover {
+  color: var(--tv-text-primary);
+  text-decoration: underline;
+}
 .source {
   display: flex;
   flex-wrap: wrap;
@@ -170,9 +184,63 @@
   justify-content: space-between;
   gap: var(--tv-space-12);
 }
+.muted {
+  color: var(--tv-text-secondary);
+}
+.chips,
+.makerFacts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* What the room is, not something to press. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+.chips li {
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-bg-subtle);
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--tv-space-24);
+}
+/* In line with the words above, as the text links beside them are. */
+.actions .action {
+  padding-inline: 0;
+}
+.said {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+/* Between two hairlines, as the phone's maker card is; no box. */
 .maker {
+  display: grid;
+  gap: var(--tv-space-12);
+  padding: var(--tv-space-16) 0;
   border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
-  padding-top: var(--tv-space-4);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+.makerWho {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-12);
+}
+.makerWho > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.makerFacts {
+  display: grid;
+  gap: var(--tv-space-4);
 }
 .related {
   display: grid;

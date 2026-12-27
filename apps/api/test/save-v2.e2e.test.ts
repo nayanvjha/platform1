@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { BoardDetail, BoardSections, FiledItem, SectionSuggestion } from '@tatva/contracts';
+import {
+  BoardDetail,
+  BoardSections,
+  FiledItem,
+  SaveSuggestion,
+  SectionSuggestion,
+} from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
@@ -133,6 +139,56 @@ describe('save flow v2 (PT-04)', () => {
     // Nothing was made by the refused calls.
     const view = BoardSections.parse((await call('get', `/${b}/sections`).expect(200)).body);
     expect(view.sections).toHaveLength(0);
+  });
+
+  it("suggests the current project's board first, the same room's before the rest (FR-1)", async () => {
+    await overrides(ON);
+    const made = async (name: string, room_type?: string, who: Member = ho) => {
+      const res = await call('post', '', who)
+        .set('Idempotency-Key', randomUUID())
+        .send({ name, ...(room_type ? { room_type } : {}) });
+      return BoardDetail.parse(res.body).id;
+    };
+    const project = async (who: Member) => {
+      const [p] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO home_projects (owner_user_id, name) VALUES (${who.userId}, 'Our flat') RETURNING id`;
+      return p!.id;
+    };
+    const attach = (p: string, b: string, who: Member = ho) => h.db.sql`
+      INSERT INTO project_assets (project_id, kind, board_id, source_kind, added_by)
+      VALUES (${p}, 'board', ${b}, 'board', ${who.userId})`;
+    const ask = async (query: string) =>
+      SaveSuggestion.parse((await call('get', `/suggestion?${query}`).expect(200)).body);
+    const p = await project(ho);
+    const bath = await made('Project bath', 'bathroom');
+    const living = await made('Project living', 'living');
+    const loose = await made('Loose bath', 'bathroom');
+    const last = await made('Last one');
+    // A project with no board of theirs changes nothing.
+    expect(await ask(`room_type=bathroom&project_id=${p}`)).toEqual({
+      board_id: loose,
+      reason: 'same_room',
+    });
+    await attach(p, bath);
+    await attach(p, living);
+    expect(await ask(`room_type=bathroom&project_id=${p}`)).toEqual({
+      board_id: bath,
+      reason: 'project',
+    });
+    expect(await ask(`room_type=kitchen&project_id=${p}`)).toEqual({
+      board_id: living,
+      reason: 'project',
+    });
+    // A request that names no project reads the answers it always did.
+    expect(await ask('room_type=bathroom')).toEqual({ board_id: loose, reason: 'same_room' });
+    expect(await ask('room_type=pooja')).toEqual({ board_id: last, reason: 'last_used' });
+    // Someone else's project never lends its board, and a deleted project is not current.
+    const q = await project(other);
+    await attach(q, await made('Hers', 'bathroom', other), other);
+    expect((await ask(`room_type=bathroom&project_id=${q}`)).board_id).toBe(loose);
+    await h.db.sql`UPDATE home_projects SET deleted_at = now() WHERE id = ${p}`;
+    expect((await ask(`room_type=bathroom&project_id=${p}`)).board_id).toBe(loose);
+    await call('get', '/suggestion?project_id=nope').expect(400);
   });
 
   it('refuses a room it does not know', async () => {

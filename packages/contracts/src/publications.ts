@@ -59,6 +59,14 @@ export const PublishBoard = z
   .strict();
 export type PublishBoard = z.infer<typeof PublishBoard>;
 
+/**
+ * `PUT /publications/{id}/items` (FR-8): what a published board shows from now on. The link stays the
+ * same. Every item to show is ticked again and the statement confirmed again: the edit is a new proof,
+ * and the proof of what was shown before is kept.
+ */
+export const EditPublishedBoard = PublishBoard.omit({ kind: true, board_id: true }).strict();
+export type EditPublishedBoard = z.infer<typeof EditPublishedBoard>;
+
 /** One of the caller's own Tatva AI pictures, by its version, once its check has passed. */
 export const PublishConcept = z
   .object({

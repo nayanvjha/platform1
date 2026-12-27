@@ -15,6 +15,8 @@ import { resetAppFlags } from './boards';
 import { resetDiscoveryCache } from './discovery';
 import { refreshFeatures, resetFeatures } from './features';
 import * as fromBoards from './from-boards';
+import * as offlineCache from './offline-cache';
+import { pendingSave } from './pending-save';
 
 // Phase 9.2 (A2 plan section 11, T-F01 to T-F11 and T-G02): the C-04 save sheet as the
 // tatva-canvas frames draw it, and the guest's Save on C-02. Each test is named after its frame.
@@ -101,7 +103,7 @@ jest.mock('@/lib/sign-in-flow', () => ({
   signInFlow: { startGated: (...a: unknown[]) => mockStartGated(...a) },
 }));
 
-const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
+const { ApiError, NetworkError } = jest.requireActual<typeof ApiModule>('@/lib/api');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const netinfo = () => require('@react-native-community/netinfo') as { __emit: (s: object) => void };
 const goOnline = () =>
@@ -177,6 +179,7 @@ beforeEach(() => {
   mockPush.mockReset();
   mockStartGated.mockReset();
   resetAppFlags();
+  pendingSave.drop();
   resetDiscoveryCache();
   flags = { canvas: true, boards: true };
   mockAuth.state = { kind: 'signed_in', me: ME };
@@ -579,6 +582,60 @@ describe('C-02 Save into C-04 (A2 9.2)', () => {
     const { isReturnPath } = jest.requireActual<typeof SignInFlowModule>('@/lib/sign-in-flow');
     expect(isReturnPath(`/ideas/${IDEA.id}`)).toBe(true);
     expect(isReturnPath('/ideas/not-a-uuid')).toBe(false);
+    // UX-06 FR-8: the other screens a guest can save from.
+    for (const at of ['studio', 'studio/library', 'products', 'designs', 'portfolio-projects']) {
+      expect(isReturnPath(`/${at}/${IDEA.id}`)).toBe(true);
+      expect(isReturnPath(`/${at}/${IDEA.id}/edit`)).toBe(false);
+    }
+    for (const at of ['/studio', '/collections/rooms/living-room', '/collections/c/diwali-2026'])
+      expect(isReturnPath(at)).toBe(true);
+    for (const at of ['/studio/search', '/collections/rooms', '/collections/c/../x', '/designs'])
+      expect(isReturnPath(at)).toBe(false);
+  });
+
+  it('UX-06 FR-8: signed in and back on the idea, the save asked for is done, once', async () => {
+    mockAuth.state = { kind: 'signed_out' };
+    ideaRoutes();
+    const guest = await show(<IdeaScreen id={IDEA.id} />);
+    fireEvent.press(screen.getByLabelText('Save'));
+    await nextFrame();
+    await flush();
+    fireEvent.press(screen.getByLabelText('Sign in'));
+    guest.unmount();
+
+    mockAuth.state = { kind: 'signed_in', me: ME };
+    saveRoutes([card(), card({ id: B2, name: 'Kitchen' })]);
+    routes[`POST /boards/${B1}/items`] = added(B1, 1);
+    const saves = () =>
+      mockRequest.mock.calls.filter(
+        ([p, o]) => p === `/boards/${B1}/items` && o?.method === 'POST',
+      );
+    const back = await show(<IdeaScreen id={IDEA.id} />);
+    await nextFrame();
+    await flush();
+    expect(saves()).toHaveLength(1);
+    expect(status('Saved to Our bedroom')).toBeTruthy();
+    // Opening the idea again saves nothing by itself.
+    back.unmount();
+    await show(<IdeaScreen id={IDEA.id} />);
+    await flush();
+    expect(saves()).toHaveLength(1);
+  });
+
+  it('UX-06 FR-8: a guest who comes back without signing in has nothing saved later', async () => {
+    mockAuth.state = { kind: 'signed_out' };
+    ideaRoutes();
+    const guest = await show(<IdeaScreen id={IDEA.id} />);
+    fireEvent.press(screen.getByLabelText('Save'));
+    await nextFrame();
+    await flush();
+    fireEvent.press(screen.getByLabelText('Sign in'));
+    guest.unmount();
+    (await show(<IdeaScreen id={IDEA.id} />)).unmount();
+    mockAuth.state = { kind: 'signed_in', me: ME };
+    await show(<IdeaScreen id={IDEA.id} />);
+    await flush();
+    expect(mockRequest.mock.calls.filter(([, o]) => o?.method === 'POST')).toEqual([]);
   });
 });
 
@@ -953,5 +1010,241 @@ describe('PT-04 FR-9: ready to turn these into a concept', () => {
     await go(4, ['mvx_save_v2', 'smc_board_sections']);
     expect(screen.getByText('Saved to Our bedroom')).toBeTruthy();
     expect(read).not.toHaveBeenCalled();
+  });
+});
+
+describe('PT-04 save flow v2 on the phone: project first, first board, Undo, moving, a full board', () => {
+  const P1 = uuid(0x501);
+  const P2 = uuid(0x502);
+  const project = (id: string, name: string, at: string, role = 'owner') => ({
+    id,
+    name,
+    role,
+    invite_id: null,
+    cover_file_id: null,
+    asset_count: 1,
+    last_activity_at: at,
+    owner_first_name: 'Priya',
+  });
+  const go = async (boards: BoardCard[], on: string[] = [], setup?: () => void) => {
+    const flagsOn = ['mvx_save_v2', 'smc_board_sections', ...on];
+    routes['GET /app/features'] = () => ({
+      flags: Object.fromEntries(flagsOn.map((k) => [k, { state: 'on', missing: [] }])),
+    });
+    await refreshFeatures();
+    saveRoutes(boards, boards.length > 0 ? B1 : null);
+    for (const b of [B1, B2]) {
+      routes[`POST /boards/${b}/items`] = added(b, b === B1 ? 1 : 2);
+      routes[`GET /boards/${b}/sections/suggest`] = () => ({ section: null, create_name: null });
+    }
+    setup?.();
+    await show(<SaveHarness />);
+    fireEvent.press(screen.getByRole('button', { name: 'open' }));
+    await flush();
+  };
+  const press = async (name: string) => {
+    fireEvent.press(screen.getByRole('button', { name }));
+    await flush();
+  };
+  const sent = (method: string) =>
+    mockRequest.mock.calls.filter((c) => c[1]?.method === method).map((c) => [c[0], c[1]?.body]);
+  const suggestionAsked = () =>
+    mockRequest.mock.calls.map((c) => c[0]).filter((p) => p.startsWith('/boards/suggestion'));
+  const ITEM = uuid(0x101);
+  afterEach(() => {
+    resetFeatures();
+  });
+
+  it("FR-1: asks for the project opened last, and shows the save as that project's", async () => {
+    await go(
+      [card(), card({ id: B2, name: 'Kitchen' })],
+      ['project_spine', 'mvx_journey_notices'],
+      () => {
+        routes['GET /me/projects'] = () => ({
+          data: [
+            project(P1, 'Rao residence', T0),
+            project(P2, 'Farmhouse', '2027-01-01T00:00:00.000Z'),
+          ],
+        });
+        routes['GET /me/last-project'] = () => ({
+          last: { project_id: P1, job_id: null, name: 'Rao residence' },
+        });
+        routes['GET /boards/suggestion'] = () => ({ board_id: B1, reason: 'project' });
+        routes[`GET /home-projects/${P1}/assets`] = () => ({
+          data: [{ id: uuid(0x600), ref_id: B1, kind: 'board' }],
+          next_cursor: null,
+          counts: {},
+          viewer_role: 'owner',
+        });
+      },
+    );
+    expect(suggestionAsked()).toEqual([`/boards/suggestion?room_type=bedroom&project_id=${P1}`]);
+    expect(status('Saved to Our bedroom')).toBeTruthy();
+    expect(screen.getByText('Rao residence')).toBeTruthy();
+    expect(screen.getByText("In the project you're working on")).toBeTruthy();
+  });
+
+  it('FR-1: with no project opened yet, the one that changed last; never one they only view', async () => {
+    await go([card()], ['project_spine'], () => {
+      routes['GET /me/projects'] = () => ({
+        data: [
+          project(P1, 'Rao residence', T0),
+          project(P2, 'Not mine', '2027-01-01T00:00:00.000Z', 'viewer'),
+        ],
+      });
+    });
+    expect(suggestionAsked()).toEqual([`/boards/suggestion?room_type=bedroom&project_id=${P1}`]);
+    // The answer was not about the project, so none is chosen for them.
+    expect(screen.getByText('No project')).toBeTruthy();
+  });
+
+  it('FR-1: a project opened last that they only view gives way to one they may edit', async () => {
+    await go([card()], ['project_spine', 'mvx_journey_notices'], () => {
+      routes['GET /me/projects'] = () => ({
+        data: [
+          project(P1, 'Rao residence', T0),
+          project(P2, 'Not mine', '2027-01-01T00:00:00.000Z', 'viewer'),
+        ],
+      });
+      routes['GET /me/last-project'] = () => ({
+        last: { project_id: P2, job_id: null, name: 'Not mine' },
+      });
+    });
+    expect(suggestionAsked()).toEqual([`/boards/suggestion?room_type=bedroom&project_id=${P1}`]);
+  });
+
+  it('FR-1: projects that cannot be read never stop the save', async () => {
+    await go([card()], ['project_spine'], () => {
+      routes['GET /me/projects'] = fail(new Error('down'));
+    });
+    expect(suggestionAsked()).toEqual(['/boards/suggestion?room_type=bedroom']);
+    expect(status('Saved to Our bedroom')).toBeTruthy();
+  });
+
+  it('FR-5: with no board, "My first board" is made in the same tap, with one line saying so', async () => {
+    const filed = jest.fn(() => ({ section: { id: uuid(90), name: 'Bedroom' }, created: true }));
+    await go([], [], () => {
+      routes['POST /boards'] = () => detail({ id: B1, name: 'My first board' });
+      routes[`GET /boards/${B1}/sections/suggest`] = () => ({
+        section: null,
+        create_name: 'Bedroom',
+      });
+      routes[`POST /boards/${B1}/sections/file-item`] = filed;
+    });
+    expect(sent('POST')).toEqual([
+      ['/boards', { name: 'My first board', room_type: 'bedroom' }],
+      [`/boards/${B1}/items`, { kind: 'idea', portfolio_image_id: PHOTO }],
+    ]);
+    expect(status('Saved to My first board')).toBeTruthy();
+    expect(
+      screen.getByText('You had no boards yet, so Tatva made "My first board" for you.'),
+    ).toBeTruthy();
+    expect(screen.getByText('New section: Bedroom')).toBeTruthy();
+    await press('Done');
+    expect(filed).toHaveBeenCalledTimes(1);
+  });
+
+  it('FR-5: an empty list kept from an earlier visit makes no second first board', async () => {
+    const kept = jest
+      .spyOn(offlineCache, 'readCache')
+      .mockResolvedValue({ value: { data: [], next_cursor: null }, savedAt: T0 });
+    await go([], [], () => {
+      routes['GET /boards'] = fail(new NetworkError('r', false));
+      routes['GET /boards/suggestion'] = () => ({ board_id: B1, reason: 'last_used' });
+    });
+    kept.mockRestore();
+    expect(sent('POST').map((c) => c[0])).toEqual([`/boards/${B1}/items`]);
+  });
+
+  it('FR-5: when it cannot be made, the sheet says so and the form is there', async () => {
+    await go([], [], () => {
+      routes['POST /boards'] = fail(new Error('down'));
+    });
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByLabelText('Board name')).toBeTruthy();
+  });
+
+  it('FR-6: Undo on the toast takes the save back, after the note is written', async () => {
+    await go([card()], [], () => {
+      routes[`PATCH /boards/${B1}/items/${ITEM}`] = () => ideaItem(B1, 1);
+      routes[`DELETE /boards/${B1}/items/${ITEM}`] = () => undefined;
+    });
+    fireEvent.press(screen.getByTestId('save-sheet-like-lighting'));
+    await press('Done');
+    expect(screen.getByText('Saved to Our bedroom')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'See board' })).toBeTruthy();
+    await press('Undo');
+    const writes = mockRequest.mock.calls
+      .filter((c) => c[0] === `/boards/${B1}/items/${ITEM}`)
+      .map((c) => c[1]?.method);
+    expect(writes).toEqual(['PATCH', 'DELETE']);
+    expect(screen.queryByText('Saved to Our bedroom')).toBeNull();
+    expect(screen.getByText('Removed from Our bedroom')).toBeTruthy();
+  });
+
+  it('FR-6: an Undo that fails says so', async () => {
+    await go([card()], [], () => {
+      routes[`DELETE /boards/${B1}/items/${ITEM}`] = fail(new Error('down'));
+    });
+    await press('Done');
+    await press('Undo');
+    expect(screen.getByText("Couldn't undo that. You can change it on the board.")).toBeTruthy();
+  });
+
+  it('FR-6: a repeat says "Already saved here", is not saved again, and moves with Undo', async () => {
+    await go([card(), card({ id: B2, name: 'Kitchen' })], [], () => {
+      routes['GET /boards/saved-in'] = () => ({ board_ids: [B1] });
+      routes[`GET /boards/${B1}`] = () => detail({ id: B1, items: [ideaItem(B1, 1)] });
+      routes[`GET /boards/${B1}/likes`] = () => ({ board_id: B1, likes: [] });
+      routes[`GET /boards/${B1}/extras`] = () => ({ board_id: B1, designs: [], notes: [] });
+      routes[`PATCH /boards/${B1}/items/${ITEM}`] = () => ideaItem(B2, 1);
+      routes[`PATCH /boards/${B2}/items/${ITEM}`] = () => ideaItem(B1, 1);
+    });
+    expect(screen.getByText('Already saved here')).toBeTruthy();
+    expect(sent('POST')).toEqual([]);
+    await press('Move it to another board');
+    fireEvent.press(within(screen.getByTestId('save-sheet-move')).getByText('Kitchen'));
+    await flush();
+    expect(sent('PATCH')).toEqual([[`/boards/${B1}/items/${ITEM}`, { move_to_board_id: B2 }]]);
+    expect(status('Saved to Kitchen')).toBeTruthy();
+    expect(screen.queryByText('Already saved here')).toBeNull();
+    await press('Done');
+    expect(screen.getByText('Moved to Kitchen')).toBeTruthy();
+    await press('Undo');
+    expect(sent('PATCH').at(-1)).toEqual([`/boards/${B2}/items/${ITEM}`, { move_to_board_id: B1 }]);
+    expect(screen.getByText('Moved back to Our bedroom')).toBeTruthy();
+  });
+
+  it('FR-10: a full suggested board says the limit in words and opens to remove items', async () => {
+    await go([card({ item_count: 200 }), card({ id: B2, name: 'Kitchen' })], [], () => {
+      routes['GET /boards/limits'] = () => ({
+        boards: { used: 2, limit: 50 },
+        items_per_board: 200,
+        note_length: 500,
+      });
+    });
+    expect(
+      screen.getByText(
+        'Our bedroom is full. A board can hold 200 items. Remove some, or choose another board.',
+      ),
+    ).toBeTruthy();
+    expect(sent('POST')).toEqual([]);
+    await press('Remove items from Our bedroom');
+    expect(mockPush).toHaveBeenLastCalledWith(`/boards/${B1}`);
+  });
+
+  it('FR-10: a board the server says is full gets the same words; saving elsewhere clears them', async () => {
+    await go([card(), card({ id: B2, name: 'Kitchen' })], [], () => {
+      routes[`POST /boards/${B1}/items`] = fail(
+        new ApiError('BOARD_ITEM_LIMIT_REACHED', 422, 'r', { limit: 200 }),
+      );
+    });
+    expect(screen.getByText(/^Our bedroom is full\./)).toBeTruthy();
+    fireEvent.press(row('Kitchen'));
+    await flush();
+    expect(status('Saved to Kitchen')).toBeTruthy();
+    expect(screen.queryByText(/^Our bedroom is full\./)).toBeNull();
+    // Its row still offers the way out.
+    expect(screen.getByRole('button', { name: 'Remove items from Our bedroom' })).toBeTruthy();
   });
 });

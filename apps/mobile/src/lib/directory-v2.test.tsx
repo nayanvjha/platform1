@@ -4,6 +4,7 @@ import ResultsScreen from '@/app/discover/results';
 import { FilterSheet } from '@/components/discovery/FilterSheet';
 import { ProfessionalCard } from '@/components/discovery/ProfessionalCard';
 import { ToastProvider } from '@/components/Overlays';
+import { NetworkError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 import {
   directoryBody,
@@ -30,11 +31,39 @@ jest.mock('@/lib/api', () => {
   };
 });
 let mockOn = true;
+let mockParams: Record<string, string> = { run: '1' };
+let mockConnection = 'online';
+jest.mock('@/lib/connection', () => ({
+  ...jest.requireActual<object>('@/lib/connection'),
+  useConnection: () => mockConnection,
+}));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true, replace: jest.fn() },
-  useLocalSearchParams: () => ({ run: '1' }),
+  useLocalSearchParams: () => mockParams,
   useFocusEffect: () => undefined,
   usePathname: () => '/discover/results',
+}));
+const mockFiles = new Map<string, string>();
+jest.mock('expo-file-system', () => ({
+  Paths: { cache: { uri: 'file:///cache/' } },
+  File: class {
+    name: string;
+    constructor(_dir: unknown, name: string) {
+      this.name = name;
+    }
+    get exists() {
+      return mockFiles.has(this.name);
+    }
+    create() {
+      mockFiles.set(this.name, '');
+    }
+    write(s: string) {
+      mockFiles.set(this.name, s);
+    }
+    text() {
+      return Promise.resolve(mockFiles.get(this.name) ?? '');
+    }
+  },
 }));
 jest.mock('@/lib/auth', () => ({ useAuth: () => ({ state: { kind: 'signed_out' } }) }));
 jest.mock('@/lib/features', () => ({
@@ -67,6 +96,9 @@ const metrics = {
 beforeEach(() => {
   mockRequest.mockReset();
   mockOn = true;
+  mockParams = { run: '1' };
+  mockConnection = 'online';
+  mockFiles.clear();
 });
 
 describe('directory v2 reads', () => {
@@ -214,6 +246,78 @@ describe('directory v2 screens', () => {
     expect(screen.queryByRole('button', { name: /remove pincode/i })).toBeNull();
   });
 
+  const page = (data: unknown[], relax: unknown[]) => ({
+    data,
+    next_cursor: null,
+    meta: {
+      ordering_explained: 'No one pays to appear higher.',
+      filter_lines: [],
+      result_count: data.length,
+      relax,
+      rating_filter: false,
+      match_saved: false,
+      capabilities: ['directory_v2'],
+    },
+  });
+  const openResults = async () => {
+    const view = render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ToastProvider>
+          <ResultsScreen />
+        </ToastProvider>
+      </SafeAreaProvider>,
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    return view;
+  };
+
+  it('offers what a filter hides while some still match, counting only the ones not shown', async () => {
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(
+        path === '/professionals/directory'
+          ? page([card()], [{ filter: 'pincode', count: 4 }])
+          : { data: [] },
+      ),
+    );
+    handOffFilters({ ...NO_FILTERS, pincode: '560034' });
+    await openResults();
+    expect(screen.getByText('TEST Pro')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Remove Pincode to see 3 more' }));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    const last = mockRequest.mock.calls.filter(([p]) => p === '/professionals/directory').at(-1)!;
+    expect(last[1]!.body).not.toHaveProperty('pincode');
+  });
+
+  it('opened with no connection, shows the last results as saved, without verification marks', async () => {
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(
+        path === '/professionals/directory' ? page([card()], []) : { data: [], items: [] },
+      ),
+    );
+    handOffFilters({ ...NO_FILTERS, languages: ['hi'] });
+    const first = await openResults();
+    expect(screen.getByLabelText(/verified/i)).toBeTruthy();
+    first.unmount();
+
+    mockParams = {};
+    mockConnection = 'offline';
+    mockRequest.mockReset();
+    mockRequest.mockRejectedValue(new NetworkError('test', false));
+    await openResults();
+    expect(screen.getByText('TEST Pro')).toBeTruthy();
+    expect(screen.getByText('Saved results')).toBeTruthy();
+    expect(screen.queryByText(/verified/i)).toBeNull();
+    expect(screen.queryByLabelText(/verified/i)).toBeNull();
+    // The filters of those results came back with them.
+    const asked = mockRequest.mock.calls.find(([p]) => p === '/professionals/directory')!;
+    expect(asked[1]!.body).toMatchObject({ languages: ['hi'] });
+    expect(mockRequest.mock.calls.some(([p]) => p.startsWith('/professionals/badges'))).toBe(false);
+  });
+
   it('a card says why it is shown and its starting price', () => {
     render(
       <ProfessionalCard
@@ -232,6 +336,21 @@ describe('directory v2 screens', () => {
     expect(screen.getByText('From Rs 1,500 per sq ft')).toBeTruthy();
     // HZ-11's badges, shown once.
     expect(screen.getAllByText('COA checked')).toHaveLength(1);
+  });
+
+  it('a card says "New on Tatva" below 3 reviews and "4.6 (12 reviews)" from 3 (HZ-05 FR-6)', () => {
+    const shown = (rating_avg: number | null, review_count: number | null) =>
+      render(<ProfessionalCard card={{ ...card(), rating_avg, review_count } as never} />);
+    const few = shown(null, 2);
+    expect(screen.getByText('New on Tatva')).toBeTruthy();
+    few.unmount();
+    const many = shown(4.6, 12);
+    expect(screen.getByText('4.6 (12 reviews)')).toBeTruthy();
+    expect(screen.queryByText('New on Tatva')).toBeNull();
+    many.unmount();
+    // Reviews are off: no count, so nothing about them.
+    shown(null, null);
+    expect(screen.queryByText(/New on Tatva|reviews/)).toBeNull();
   });
 
   it('the filter sheet offers budget, language, replies and pincode while the switch is on', async () => {

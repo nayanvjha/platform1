@@ -56,7 +56,11 @@ export const MEMBER_BOARD = {
   ideasHint: 'To add an idea, save it from Ideas and pick this board.',
   notAllowed: 'You can view this board.',
   removeItem: 'Remove your item',
+  itemActions: (item: string) => `Your item: ${item}`,
+  removeFailed: "Couldn't remove it. Try again.",
   itemRemoved: 'Removed from the board.',
+  /** PT-05 FR-7, for an editor while sections are on. */
+  sectionsHint: 'You can add and arrange sections, and move what you added.',
   leave: 'Leave this board',
   leaveTitle: 'Leave this board?',
   leaveBody: 'It will disappear from your list. The owner can invite you again.',
@@ -84,6 +88,9 @@ const ROLE_WORDS: Record<BoardMemberRole, string> = {
   viewer: 'can view',
 };
 
+const addedWhat = ({ count, ideas }: BoardActivity['data'][number]) =>
+  (count ?? 1) === 1 ? (ideas ? 'an idea' : 'an item') : `${count} ${ideas ? 'ideas' : 'items'}`;
+
 /** One line of the activity list, as members read it (names only as members already see them). */
 export function activityLine(a: BoardActivity['data'][number]): string {
   const who = a.actor_name ?? 'Someone';
@@ -100,7 +107,7 @@ export function activityLine(a: BoardActivity['data'][number]): string {
     case 'member_left':
       return `${who} left`;
     case 'items_added':
-      return `${who} added ${a.count === 1 || a.count === null ? 'an item' : `${a.count} items`}`;
+      return `${who} added ${addedWhat(a)}${a.section_name ? ` to ${a.section_name}` : ''}`;
   }
 }
 
@@ -117,6 +124,8 @@ export const PRIVACY = {
     public: { label: 'Public', hint: 'Publishing opens soon.' },
   } as Record<BoardPrivacy, { label: string; hint: string }>,
   publicSoon: 'Publishing opens soon.',
+  /** PT-05 FR-6: while publishing is open, "Public" goes to the page that checks every item. */
+  publicNow: 'Choose Public to publish this board. You see every item before it goes public.',
   saved: (label: string) => `This board is now: ${label}.`,
   removeFirst: 'Remove the people on it first. Then only you can see it.',
   failed: "Couldn't change who can see this board.",

@@ -1,6 +1,6 @@
 import { RequirementList, RequirementRow } from '@tatva/contracts';
 import type { IconName } from '@tatva/icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { api } from '@/lib/api';
@@ -206,8 +206,11 @@ export function RequirementsList({
   canConfirm,
   owner,
   onChanged,
+  onSettled,
 }: {
   projectId: string;
+  /** Called once the first answer is in, a failure too. */
+  onSettled?: () => void;
   canConfirm: boolean;
   owner: boolean;
   /** The owner changed an answer: the project as it is now. */
@@ -219,6 +222,11 @@ export function RequirementsList({
   const offline = useOffline();
   const list = useLoad(() => requirementsApi.list(projectId), `hp-requirements:${projectId}`);
   useReloadOnReturn(list.reload);
+  const settled = !!(list.data || list.error);
+  useEffect(() => {
+    if (settled) onSettled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the answer is in
+  }, [settled]);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 

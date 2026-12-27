@@ -175,6 +175,11 @@ it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
     fireEvent.press(screen.getByLabelText('Oak'));
     expect(screen.getByText('Size confirmed by the maker')).toBeOnTheScreen();
     expect(screen.getByText(W.preview)).toBeOnTheScreen();
+    // MB-06 FR-3: the preview says what it would be, in the colour chosen.
+    expect(screen.getByText('TEST sofa, Size 2, Oak')).toBeOnTheScreen();
+    expect(screen.getByTestId('product-preview-colour')).toHaveStyle({
+      backgroundColor: '#ccaa77',
+    });
     expect(mockApply).not.toHaveBeenCalled();
     for (let again = 0; again < ((trial - 1) % 3) + 1; again += 1) {
       fireEvent.press(screen.getByText(W.reset));

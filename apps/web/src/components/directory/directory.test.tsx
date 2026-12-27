@@ -121,6 +121,8 @@ describe('MemberDirectory', () => {
     match_saved: false,
     capabilities: [],
   });
+  const some = (relax: object[]) => () =>
+    ok({ data: [card], next_cursor: null, meta: { ...meta(relax), result_count: 1 } });
   const empty = (relax: object[]) => () => ok({ data: [], next_cursor: null, meta: meta(relax) });
   const props = { savedOn: false, shortlistOn: false };
 
@@ -147,6 +149,56 @@ describe('MemberDirectory', () => {
     expect(forget).toHaveBeenCalledWith('lang=hi');
     expect(push).not.toHaveBeenCalled();
     expect(mockFetch.mock.calls.some((c) => String(c[0]).includes('560034'))).toBe(false);
+  });
+
+  it('offers what each filter hides while some still match, counting only the ones not shown', async () => {
+    window.history.replaceState(null, '', '/professionals?budget=5_to_15l');
+    answer({ '/professionals/directory': some([{ filter: 'budget_band', count: 6 }]) });
+    await show(<MemberDirectory {...props} request={{ limit: 24, budget_band: '5_to_15l' }} />);
+    expect(box.textContent).toContain('Rohit Bansal');
+    await click('Remove budget to see 5 more');
+    expect(push).toHaveBeenCalledWith('/professionals?');
+  });
+
+  it("saves a search for one of the member's own projects and says which", async () => {
+    let saved: object[] = [];
+    answer({
+      '/me/projects': () =>
+        ok({ data: [home('owner'), { ...home('editor'), id: PRO, name: 'Shared' }] }),
+      '/me/saved-searches': (init) => {
+        if (init?.method === 'POST')
+          saved = [
+            {
+              id: PRO,
+              name: 'Kitchens',
+              query: {},
+              created_at: '2026-12-27T00:00:00.000Z',
+              home_project: { id: HOME, name: 'Our flat' },
+            },
+          ];
+        return ok({ limit: 10, searches: saved });
+      },
+      '/professionals/directory': some([]),
+    });
+    await show(<MemberDirectory {...props} savedOn request={{ limit: 24 }} />);
+    const pick = box.querySelector('select')!;
+    expect([...pick.options].map((o) => o.text)).toEqual(['No project', 'Our flat']);
+    const type = (el: HTMLInputElement | HTMLSelectElement, value: string, event: string) =>
+      settle(() => {
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, value);
+        el.dispatchEvent(new Event(event, { bubbles: true }));
+      });
+    await type(pick, HOME, 'change');
+    await type(box.querySelector('input:not([type=checkbox])')!, 'Kitchens', 'input');
+    await click('Save search');
+    const post = mockFetch.mock.calls.find(
+      (c) => c[2]?.method === 'POST' && c[0] === '/me/saved-searches',
+    )!;
+    expect(post[2]!.body).toMatchObject({ name: 'Kitchens', home_project_id: HOME });
+    expect(button('Kitchens (for Our flat)')).toBeTruthy();
+    expect(mockFetch.mock.calls.some((c) => c[0] === '/me/saved-searches?include=project')).toBe(
+      true,
+    );
   });
 
   it('drops a filter of a saved search from the list only', async () => {

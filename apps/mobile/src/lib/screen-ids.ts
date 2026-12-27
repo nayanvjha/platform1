@@ -18,6 +18,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // SMC-16: the Discover view records H-30 itself, in its tab or inside Community.
   '(tabs)': 'self',
   '(tabs)/create': null,
+  // UX-02 FR-9: an old link, sent on to Community.
+  discover: null,
   '(tabs)/community': 'self',
   '(tabs)/projects': 'self',
   '(tabs)/home': 'self',
@@ -155,6 +157,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'messages/consultation/[slug]': null,
   // P2.5 shared project (086-087): no analytics screen id yet (the ScreenId list is a contract).
   'messages/plan/[planId]': null,
+  // AI-12 FR-5: a room design somebody sent; no analytics screen id yet.
+  'messages/design/[shareId]': null,
+  'rooms/sent-to-me/[shareId]': null,
   'messages/shared/[shareId]': null,
   'messages/on-hold': 'M-01',
   notifications: 'A-13',

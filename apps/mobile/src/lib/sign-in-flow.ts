@@ -147,10 +147,12 @@ export function shortDate(iso: string): string {
  * A1 the Amendment A links that need a session (70.10: an idea, a board, an AI design), and since
  * A2 the Canvas tab itself (T-G01: "Create a board" and a tile save from C-01). Since 16 Dec 2026 the
  * member's own project, job, approvals and notifications pages too (`SignedOutLinks`), read-only pages
- * only. Never a full URL or another flow, so a crafted link cannot send someone elsewhere after sign-in.
+ * only. UX-06 FR-8: every screen a guest can save from (Studio and its designs, a product, a design,
+ * a collection, a project's own page), so a save asked for there is done there. Never a full URL or
+ * another flow, so a crafted link cannot send someone elsewhere after sign-in.
  */
 export function isReturnPath(path: string): boolean {
-  return /^\/(canvas|community\?segment=(following|questions)|pro\/questions|professionals\/[a-z0-9-]+(\/work\/[0-9a-f-]{36})?|projects\/[0-9a-f-]{36}|messages\/(new|consultation)\/[a-z0-9-]+|messages\/new\/[a-z0-9-]+\?from=look(&(source|image|styles)=([a-z0-9,-]|%2C)*){1,3}|(ideas|ideas\/member|boards|ai\/designs)\/[0-9a-f-]{36}|boards\/[0-9a-f-]{36}(\/quotes|\?do=(project|compare))|canvases\/[0-9a-f-]{36}\?do=plan|notifications|approvals|ai\/designer|home-projects(\/[0-9a-f-]{36})?|record\/[0-9a-f-]{36}(\/(milestones|issues|estimate)\/[0-9a-f-]{1,36}|\/(milestones|issues|handover|activity))?)$/.test(
+  return /^\/(canvas|community\?segment=(following|questions)|pro\/questions|professionals\/[a-z0-9-]+(\/work\/[0-9a-f-]{36})?|projects\/[0-9a-f-]{36}|messages\/(new|consultation)\/[a-z0-9-]+|messages\/consultation\/[a-z0-9-]+\?concept=[0-9a-f-]{36}|messages\/new\/[a-z0-9-]+\?from=look(&(source|image|styles)=([a-z0-9,-]|%2C)*){1,3}|(ideas|ideas\/member|boards|ai\/designs)\/[0-9a-f-]{36}|boards\/[0-9a-f-]{36}(\/quotes|\?do=(project|compare))|studio|(studio|studio\/library|products|designs|portfolio-projects)\/[0-9a-f-]{36}|collections\/[a-z0-9-]+\/[a-z0-9-]+|canvases\/[0-9a-f-]{36}\?do=plan|notifications|approvals|ai\/designer|home-projects(\/[0-9a-f-]{36})?|record\/[0-9a-f-]{36}(\/(milestones|issues|estimate)\/[0-9a-f-]{1,36}|\/(milestones|issues|handover|activity))?)$/.test(
     path,
   );
 }

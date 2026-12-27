@@ -1026,7 +1026,7 @@ export class CanvasDocumentsService {
       case 'redesign_version': {
         const [v] = (await this.db.execute(sql`
           SELECT rv.file_id, rv.made_with_ai, rv.project_id FROM redesign_versions rv
-           WHERE rv.id = ${body.version_id}
+           WHERE rv.id = ${body.version_id} AND rv.deleted_at IS NULL
              AND (rv.user_id = ${me}
                   OR (${doc.project_id}::uuid IS NOT NULL AND EXISTS (
                         SELECT 1 FROM project_assets a WHERE a.project_id = ${doc.project_id} AND a.redesign_version_id = rv.id AND a.deleted_at IS NULL)))`)) as unknown as {
@@ -1527,7 +1527,7 @@ export class CanvasDocumentsService {
       source = 'redesign_version';
       rows = (await this.db.execute(sql`
         SELECT rv.id, ('Version ' || rv.number) AS title, rv.file_id, NULL AS hex, NULL AS credit, rv.made_with_ai
-          FROM redesign_versions rv WHERE rv.user_id = ${me} ORDER BY rv.created_at DESC LIMIT 60`)) as unknown as Row[];
+          FROM redesign_versions rv WHERE rv.user_id = ${me} AND rv.deleted_at IS NULL ORDER BY rv.created_at DESC LIMIT 60`)) as unknown as Row[];
     } else if (tab === 'boards') {
       source = 'board_item';
       rows = (await this.db.execute(sql`

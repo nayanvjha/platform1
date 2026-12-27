@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
+import { setWebSignin, webGet, webSignIn } from './web-member';
 
 /**
  * PT-02 personalised Ideas feed with explained ranking, against the real database. Four projects
@@ -137,12 +138,50 @@ describe('PT-02 personalised feed', () => {
     expect(ours).toHaveLength(32);
   });
 
+  it('takes the different tiles from the trending list first (FR-2)', async () => {
+    // Two people opened the bedroom's last photo: by date it is far behind every kitchen photo.
+    const hot = [...sets.bedroom].at(-1)!;
+    const before = (await firstPage(member.token, 10)).data.map(photoOf);
+    expect(before[4]).not.toBe(hot);
+    await h.db.sql`UPDATE settings SET value = value || '{"min_people":2}'
+                    WHERE key = 'ideas.trending'`;
+    const a = await k.homeowner('Pers Looker A', 'homeowner');
+    const b = await k.homeowner('Pers Looker B', 'homeowner');
+    await h.db.sql`INSERT INTO idea_views (user_id, portfolio_image_id, viewed_at)
+      VALUES (${a.userId}, ${hot}, now()), (${b.userId}, ${hot}, now())`;
+    const ids = (await firstPage(member.token, 10)).data.map(photoOf);
+    expect(ids[4]).toBe(hot);
+    expect(matches(ids[9]!)).toBe(false);
+    // Still every tile once across pages, with the counts in the cursor.
+    const all = await walk(`${FEED}?limit=7`, member.token);
+    expect(new Set(all).size).toBe(all.length);
+    expect(all).toContain(hot);
+    await h.db.sql`DELETE FROM idea_views WHERE portfolio_image_id = ${hot}`;
+  });
+
   it('keeps the published order for a guest, a member with no picks, personalise=0 and filters', async () => {
     const guest = await walk(`${FEED}?limit=50`);
     expect(await walk(`${FEED}?limit=50`, bare.token)).toEqual(guest);
     expect(await walk(`${FEED}?limit=50&personalise=0`, member.token)).toEqual(guest);
     const filteredGuest = await walk(`${FEED}?room=kitchen`);
     expect(await walk(`${FEED}?room=kitchen`, member.token)).toEqual(filteredGuest);
+  });
+
+  it('gives the website the same order, with the web session cookie (FR-1)', async () => {
+    await setWebSignin(h, true);
+    try {
+      const web = await webSignIn(h, '9238700001');
+      await h.db.sql`
+        INSERT INTO user_interests (user_id, axis, key, weight, source)
+        SELECT ${web.userId}, axis, key, weight, source FROM user_interests
+         WHERE user_id = ${member.userId}`;
+      const res = await webGet(h, web, `${FEED}?limit=20`).expect(200);
+      const onWeb = CanvasFeedList.parse(res.body).data.map(photoOf);
+      expect(onWeb).toEqual((await firstPage(member.token)).data.map(photoOf));
+      expect(sets.japandi.has(onWeb[0]!)).toBe(true);
+    } finally {
+      await setWebSignin(h, false);
+    }
   });
 
   it("explains a tile from the member's own picks (FR-3, FR-9)", async () => {

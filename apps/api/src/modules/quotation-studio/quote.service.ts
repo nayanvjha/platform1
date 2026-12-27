@@ -39,6 +39,8 @@ import { clientHasFeature } from '../../common/request-context';
 import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
 import {
   confirmedAmounts,
+  confirmedStages,
+  withConfirmed,
   resolveDraftMilestones,
   stageAmounts,
   writePricedMilestones,
@@ -352,6 +354,7 @@ export class QuoteService {
         : [];
       // A confirmed stage opens at its agreed amount, never as a share of the new total.
       const confirmed = await confirmedAmounts(tx, row.id);
+      const fixed = await confirmedStages(tx, row.id);
       const fees = base
         ? await this.rows<QuoteDraft['fee_options'][number]>(
             tx,
@@ -381,7 +384,11 @@ export class QuoteService {
             ...l,
             quantity: l.pricing_method === 'unit' ? l.quantity : null,
           })),
-          milestones: stages.map((m) => ({
+          milestones: withConfirmed(stages, fixed, (c) => ({
+            ...c,
+            basis: 'fixed',
+            percent: null,
+          })).map((m) => ({
             milestone_key: m.milestone_key,
             title: m.title,
             planned_date: m.planned_date,
@@ -396,7 +403,15 @@ export class QuoteService {
           })),
         },
         fee_options: fees,
-        document: draft ? await this.document(tx, row.id, draft.version) : null,
+        ...(clientHasFeature(CLIENT_FEATURE.confirmedStages)
+          ? { confirmed_stages: fixed.map((c) => c.milestone_key) }
+          : {}),
+        // A stored draft without a confirmed stage is not what is shown here: with no document the
+        // builder stores what it shows before it sends, so the stage is really back.
+        document:
+          draft && fixed.every((c) => stages.some((m) => m.milestone_key === c.milestone_key))
+            ? await this.document(tx, row.id, draft.version)
+            : null,
       };
     });
   }

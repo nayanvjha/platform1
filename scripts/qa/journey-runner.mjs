@@ -42,6 +42,71 @@ export function apiHostIsStaging(envText) {
   }
 }
 
+const ENTITY = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const unescapeXml = (s) =>
+  s.replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi, (all, d, x, name) =>
+    d || x ? String.fromCodePoint(parseInt(d ?? x, d ? 10 : 16)) : (ENTITY[name] ?? all),
+  );
+
+/** The phone's screen tree (`tatva-live ui --xml`) as nodes in the order they are drawn. */
+export function screenNodes(xml) {
+  const nodes = [];
+  const open = [];
+  for (const [tag, close, attrs, empty] of (xml ?? '').matchAll(
+    /<(\/?)node\b((?:\s+[\w:-]+="[^"]*")*)\s*(\/?)>/g,
+  )) {
+    if (close) {
+      open.pop();
+      continue;
+    }
+    const a = Object.fromEntries(
+      [...attrs.matchAll(/([\w:-]+)="([^"]*)"/g)].map((m) => [m[1], unescapeXml(m[2])]),
+    );
+    const at = /\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(a.bounds ?? '');
+    if (!at) throw new Error(`a control has no place on the screen: ${tag.slice(0, 80)}`);
+    const node = {
+      text: a.text ?? '',
+      description: a['content-desc'] ?? '',
+      id: a['resource-id'] ?? '',
+      clickable: a.clickable === 'true',
+      box: at.slice(1).map(Number),
+      parent: open.at(-1) ?? null,
+    };
+    nodes.push(node);
+    if (!empty) open.push(node);
+  }
+  return nodes;
+}
+
+/**
+ * QA-01 FR-3: the control a tap on `target` would press, and every word it says. The first item on
+ * the screen that holds the text is pressed (the rule `tatva-live tap` keeps), so the words are its
+ * own, those of the button it sits in, and those of any button drawn over the same point. Null when
+ * nothing on the screen says it.
+ */
+export function controlFor(xml, target) {
+  const nodes = screenNodes(xml);
+  const q = target.trim().toLowerCase();
+  const says = (n) => [n.text, n.description, n.id].join(' ').toLowerCase();
+  const hit = q
+    ? nodes.find((n) => (n.text || n.description || n.clickable) && says(n).includes(q))
+    : null;
+  if (!hit) return null;
+  const [x1, y1, x2, y2] = hit.box;
+  const x = Math.floor((x1 + x2) / 2);
+  const y = Math.floor((y1 + y2) / 2);
+  const up = (n) => (n ? [n, ...up(n.parent)] : []);
+  const button = up(hit).find((n) => n.clickable) ?? hit;
+  const over = nodes.filter(
+    (n) => n.clickable && n.box[0] <= x && x <= n.box[2] && n.box[1] <= y && y <= n.box[3],
+  );
+  const words = [hit, ...nodes.filter((n) => up(n).includes(button)), ...over].flatMap((n) => [
+    n.text,
+    n.description,
+  ]);
+  return { x, y, label: [...new Set(words.filter(Boolean))].join(' / ') };
+}
+
 /** Parse the janky-frames percentage from `dumpsys gfxinfo` text. */
 export function jankPercent(gfx) {
   const m = /Janky frames:\s*\d+\s*\(([\d.]+)%\)/.exec(gfx);
@@ -60,7 +125,7 @@ export function shotName(id, step, offline) {
 
 /**
  * Walk a journey. `io` carries every side effect so tests can run it without a phone:
- * live(args) -> stdout of tatva-live; adb(args) -> stdout; ask(question) -> answer; log(line);
+ * live(args) -> stdout of tatva-live; screen() -> the screen tree as XML; adb(args) -> stdout; ask(question) -> answer; log(line);
  * readEnv() -> the live app's .env text; save(name, srcPath) copies a capture into the evidence folder.
  */
 export async function runJourney(journey, io, opts = {}) {
@@ -101,8 +166,18 @@ export async function runJourney(journey, io, opts = {}) {
     const name = shotName(journey.id, step, offline);
     const path = io.live(['shot', `${opts.evidenceId ?? journey.id}/${name}`]).trim();
     if (path) io.save(`${name}.png`, path);
-    if (step.kind === 'tap') io.live(['tap', target]);
-    else if (step.kind === 'scroll') {
+    if (step.kind === 'tap') {
+      // Rule 2 again, on what is really there: the script may say "Continue" where the button says "Pay".
+      const control = controlFor(io.screen(), target);
+      if (!control) throw new Error(`${label} nothing on the screen says: ${target}`);
+      if (MONEY_WORDS.test(control.label)) {
+        io.log(`${label} STOP: the control says "${control.label}". The runner never taps it.`);
+        results.push({ n: step.n, outcome: 'stopped', note: 'payment control' });
+        return { results, stopped: 'payment', step: step.n };
+      }
+      // The place that was read is the place that is pressed.
+      io.live(['tap', String(control.x), String(control.y)]);
+    } else if (step.kind === 'scroll') {
       if (step.timing === 'scroll20s') {
         io.adb(['shell', 'dumpsys', 'gfxinfo', PKG, 'reset']);
         for (let i = 0; i < 10; i++) io.live(['scroll', 'down']);
@@ -188,6 +263,7 @@ async function main(argv) {
   logcat.stdout.on('data', (d) => appendFileSync(crashLog, d));
   const io = {
     live: (a) => sh('tatva-live', a),
+    screen: () => readFileSync(sh('tatva-live', ['ui', '--xml']).trim(), 'utf8'),
     adb: (a) => sh('adb', a),
     ask,
     log: (l) => console.log(l),

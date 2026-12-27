@@ -29,6 +29,11 @@ export const QuoteDraft = z
     gst_registered: z.boolean(),
     body: PricedDraftBody.required({ milestones: true }),
     fee_options: FeeOptionsPut.shape.options,
+    /**
+     * The stages both people have confirmed. They stay in the quote as they are. Only for a client
+     * that lists `CLIENT_FEATURE.confirmedStages`: installed apps refuse a field they do not know.
+     */
+    confirmed_stages: z.array(z.uuid()).optional(),
     /** The stored draft with its figures; null until something is saved. */
     document: QuoteDocument.nullable(),
   })
@@ -36,6 +41,32 @@ export const QuoteDraft = z
 export type QuoteDraft = z.infer<typeof QuoteDraft>;
 export type QuoteDraftBody = QuoteDraft['body'];
 export type DraftFeeOption = QuoteDraft['fee_options'][number];
+
+/** The rule a send breaks when it leaves out a stage both people have confirmed. */
+export const CONFIRMED_STAGE_MISSING = 'confirmed_stage_missing';
+
+/** The names of the confirmed stages a send was refused for; empty for any other refusal. */
+export const missingStages = (details: Record<string, unknown>): string[] =>
+  (Array.isArray(details.issues) ? details.issues : []).flatMap(
+    (i: { rule?: unknown; stage?: unknown } | null) =>
+      i?.rule === CONFIRMED_STAGE_MISSING && typeof i.stage === 'string' ? [i.stage] : [],
+  );
+
+/** What was kept on a phone, with any confirmed stage it leaves out put back from the draft. */
+export function keepConfirmed(
+  milestones: QuoteDraftBody['milestones'],
+  draft: Pick<QuoteDraft, 'body' | 'confirmed_stages'>,
+): QuoteDraftBody['milestones'] {
+  const fixed = new Set(draft.confirmed_stages ?? []);
+  const all = [...milestones];
+  for (const m of draft.body.milestones) {
+    if (!m.milestone_key || !fixed.has(m.milestone_key)) continue;
+    if (all.some((x) => x.milestone_key === m.milestone_key)) continue;
+    const at = all.findIndex((x) => x.planned_date > m.planned_date);
+    all.splice(at < 0 ? all.length : at, 0, m);
+  }
+  return all;
+}
 
 /** One thing to put right, and the part of the builder it is in. */
 export interface DraftProblem {
@@ -64,6 +95,12 @@ export const QUOTE_BUILDER_WORDS = Object.freeze({
   addFee: 'Add a fee option',
   feeMax: 'A quote can hold 3 fee options.',
   addStage: 'Add a milestone',
+  /** Beside a stage both people have confirmed: it cannot be changed or removed. */
+  stageConfirmed: 'Already confirmed, so it stays as agreed.',
+  stageConfirmedShort: 'Confirmed',
+  /** A send refused because the quote leaves out a confirmed stage. */
+  stageMissing: (names: readonly string[]) =>
+    `${names.map((n) => `"${n}"`).join(' and ')} ${names.length === 1 ? 'is' : 'are'} already confirmed, so ${names.length === 1 ? 'it has' : 'they have'} to stay in the quote. Open the quote again to put ${names.length === 1 ? 'it' : 'them'} back.`,
   stageShare: 'Share of the total, with the fee (%)',
   validity: 'Valid until',
   place: 'State where the work is done',
@@ -219,7 +256,7 @@ export function saveRefusal(code: string, details: Record<string, unknown> = {})
 
 /** Everything still open before a send, in the order it is met on the page. */
 export function sendProblems(
-  draft: Pick<QuoteDraft, 'business_ready' | 'needs_reason'>,
+  draft: Pick<QuoteDraft, 'business_ready' | 'needs_reason' | 'confirmed_stages'>,
   body: QuoteDraftBody,
   fees: readonly DraftFeeOption[],
   document: Pick<QuoteDocument, 'issues'> | null,
@@ -244,7 +281,10 @@ export function sendProblems(
       text: name ? `${name}: ${i.message}` : i.message,
     });
   }
+  // A confirmed stage is done, so its date may have passed and is not theirs to change.
+  const fixed = new Set(draft.confirmed_stages ?? []);
   body.milestones.forEach((m, i) => {
+    if (m.milestone_key && fixed.has(m.milestone_key)) return;
     if (m.planned_date && m.planned_date < today)
       out.push({
         at: `stage:${i}`,

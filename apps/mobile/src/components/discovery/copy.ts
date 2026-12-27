@@ -208,6 +208,9 @@ export const RESULTS = {
   seenOne: "You've seen the 1 verified professional.", // PROPOSED
   seenAll: (n: number) => `You've seen all ${n} verified professionals.`, // PROPOSED
   years: (n: number) => `${n}+ years`,
+  /** Over results kept on the phone, opened with no connection (HZ-06 section 6). */
+  saved: 'Saved results',
+  relax: (filter: string, more: number) => `Remove ${filter} to see ${more} more`,
 } as const;
 
 /** H-32 profile (tatva-professional-profile, tatva-global-states). */

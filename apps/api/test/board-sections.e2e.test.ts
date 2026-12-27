@@ -310,6 +310,98 @@ describe('sections', () => {
     expect((await fill()).sections).toEqual([]);
   });
 
+  it('a board takes 12 sections; one that already has more keeps and orders them (PT-05 FR-7)', async () => {
+    const b = await board('Twelve');
+    for (let i = 1; i <= 12; i++) await section(b, `Section ${i}`);
+    const refused = await call('post', `/${b}/sections`).send({ name: 'Section 13' });
+    expect([refused.status, JSON.stringify(refused.body)]).toEqual([
+      400,
+      expect.stringContaining('too_many'),
+    ]);
+    await h.db.sql`INSERT INTO board_sections (board_id, name, sort_order)
+                   SELECT ${b}, 'Old ' || n, 11 + n FROM generate_series(1, 3) n`;
+    const old = (await sections(b)).sections;
+    expect(old).toHaveLength(15);
+    await call('patch', `/${b}/sections/${old[14]!.id}`)
+      .send({ position: 0, name: 'Entrance' })
+      .expect(200);
+    // Adding the rooms of a project with none changes nothing, so it is not refused.
+    await call('post', `/${b}/sections/from-rooms`).expect(200);
+    const now = (await sections(b)).sections.map((s) => s.name);
+    expect([now.length, now[0]]).toEqual([15, 'Entrance']);
+    await call('post', `/${b}/sections`).send({ name: 'One more' }).expect(400);
+    await call('post', `/${b}/search`)
+      .send({ section_ids: old.map((s) => s.id) })
+      .expect(200);
+  });
+
+  describe('for the people on a shared board (PT-05 FR-1, FR-7)', () => {
+    const SHARED = { ...ON, mvx_board_collab: true, mvx_save_v2: true };
+    const join = (b: string, who: Member, role: string) => h.db.sql`
+      INSERT INTO board_members (board_id, user_id, role, status, invited_by, accepted_at)
+      VALUES (${b}, ${who.userId}, ${role}, 'active', ${ho.userId}, now())
+      ON CONFLICT (board_id, user_id) DO UPDATE SET role = excluded.role`;
+    const addAs = async (b: string, who: Member, text: string): Promise<string> => {
+      const res = await call('post', `/${b}/member-items`, who)
+        .set('Idempotency-Key', randomUUID())
+        .send(note(text));
+      expect(res.status).toBe(201);
+      return (res.body as { item: { id: string } }).item.id;
+    };
+
+    it('an editor adds, renames, orders and removes sections, and moves only their own items', async () => {
+      await overrides(SHARED);
+      const b = await board('Shared');
+      const theirs = await add(b, note('From the owner'));
+      await join(b, other, 'editor');
+      const made = async (name: string) =>
+        BoardSections.parse(
+          (await call('post', `/${b}/sections`, other).send({ name }).expect(200)).body,
+        ).sections.find((s) => s.name === name)!.id;
+      const kitchenId = await made('Kitchen');
+      const bathId = await made('Bath');
+      await call('patch', `/${b}/sections/${bathId}`, other)
+        .send({ name: 'Bathroom', position: 0 })
+        .expect(200);
+      expect((await sections(b)).sections.map((s) => s.name)).toEqual(['Bathroom', 'Kitchen']);
+      const own = await addAs(b, other, 'Open shelves');
+      const to = (ids: string[]) =>
+        call('post', `/${b}/items/move`, other).send({ item_ids: ids, section_id: kitchenId });
+      await to([own]).expect(200);
+      await to([theirs]).expect(404);
+      await to([own, theirs]).expect(404);
+      await call('post', `/${b}/sections/file-item`, other)
+        .send({ item_id: theirs, room_type: 'kitchen' })
+        .expect(404);
+      const now = await sections(b);
+      expect(now.sections.find((s) => s.id === kitchenId)!.item_ids).toEqual([own]);
+      expect(now.unsorted_item_ids).toEqual([theirs]);
+      // The owner moves anyone's.
+      await move(b, { item_ids: [own, theirs], section_id: bathId }).expect(200);
+      await call('delete', `/${b}/sections/${kitchenId}`, other).expect(200);
+      expect((await sections(b)).sections.map((s) => s.name)).toEqual(['Bathroom']);
+    });
+
+    it('viewers and commenters only read them; strangers, and everyone once it is off, read 404', async () => {
+      await overrides(SHARED);
+      const b = await board('Read only');
+      const s = await section(b, 'Wood');
+      for (const role of ['viewer', 'commenter']) {
+        await join(b, other, role);
+        const seen = await call('get', `/${b}/sections`, other).expect(200);
+        expect(BoardSections.parse(seen.body).sections.map((x) => x.name)).toEqual(['Wood']);
+        await call('post', `/${b}/sections`, other).send({ name: 'Mine' }).expect(403);
+        await call('patch', `/${b}/sections/${s}`, other).send({ name: 'Mine' }).expect(403);
+        await call('delete', `/${b}/sections/${s}`, other).expect(403);
+      }
+      await call('get', `/${b}/sections`, pro).expect(404);
+      await join(b, other, 'editor');
+      await overrides({ ...SHARED, mvx_board_collab: false });
+      await call('get', `/${b}/sections`, other).expect(404);
+      await call('post', `/${b}/sections`, other).send({ name: 'Mine' }).expect(404);
+    });
+  });
+
   it('the collage takes pictures in section order, then unsorted, and stops at four', async () => {
     const b = await board();
     expect((await sections(b)).collage).toEqual([]);

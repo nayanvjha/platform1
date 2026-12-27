@@ -80,6 +80,8 @@ const KEEP: Record<string, string> = {
   'publications.owner_user_id':
     'proof of a publication (hash, dates, statement version); name, title and items erased, page withdrawn (PT-08)',
   'publication_events.actor_user_id': 'append-only proof of a publish or withdraw act (PT-08)',
+  'publication_proofs.actor_user_id':
+    'proof of each publish and edit (hash, dates, statement version); name, title and items erased (PT-08)',
 };
 
 /**
@@ -431,6 +433,10 @@ async function seedEverything(): Promise<void> {
             VALUES (${pub!.id}, ${randomUUID()}, 0, '{"kind":"note","text":"Brass handles"}'::jsonb)`;
   await sql`INSERT INTO publication_events (publication_id, kind, actor_user_id)
             VALUES (${pub!.id}, 'published', ${erased})`;
+  await sql`INSERT INTO publication_proofs (publication_id, revision, title, display_name, statement_version,
+                                            content_sha256, items, actor_user_id)
+            VALUES (${pub!.id}, 1, 'Kitchen ideas', 'Asha R.', 'member-board-1', ${hex64()},
+                    '[{"ref":"x","content":{"kind":"note","text":"Brass handles"}}]'::jsonb, ${erased})`;
   await sql`INSERT INTO board_shares (board_id, kind, conversation_id, created_by)
             VALUES (${board!.id}, 'conversation', ${asHomeowner!.id}, ${erased})`;
   await sql`INSERT INTO board_canvases (board_id, updated_by_user_id) VALUES (${board!.id}, ${erased})`;
@@ -782,6 +788,20 @@ async function seedEverything(): Promise<void> {
   // they wrote or ticked go with their home project.
   await sql`INSERT INTO redesign_shares (project_id, version_id, kind, token_hash, expires_at, created_by)
             VALUES (${project!.id}, ${version!.id}, 'link', ${hex64()}, now() + interval '7 days', ${erased})`;
+  // AI-12 FR-5 (0412): another person's design sent to them, with a note, goes too.
+  await sql`
+    WITH f AS (
+      INSERT INTO files (owner_user_id, purpose, source_kind, storage_key, mime, size_bytes)
+      VALUES (${other}, 'ai_output', 'ai_output', 'files/diff-sent.jpg', 'image/jpeg', 10)
+      RETURNING id),
+    p AS (
+      INSERT INTO design_projects (owner_user_id, title, room_type)
+      VALUES (${other}, 'Study', 'bedroom') RETURNING id),
+    v AS (
+      INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
+      SELECT p.id, ${other}, 1, 'ai_redesign', f.id, f.id, true FROM p, f RETURNING id, project_id)
+    INSERT INTO redesign_shares (project_id, version_id, kind, recipient_user_id, note, created_by)
+    SELECT project_id, id, 'member', ${erased}, 'TEST note to Asha', ${other} FROM v`;
   await sql`UPDATE design_projects SET approved_redesign_version_id = ${version!.id}, approved_at = now(),
                                        approved_by_user_id = ${erased}
              WHERE id = ${project!.id}`;

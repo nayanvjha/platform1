@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CONSULT_COPY } from '@/lib/consultation';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { Text } from '../Text';
@@ -26,6 +28,10 @@ export type ContactState =
  * disabled with the reason; on the professional's own profile the bar is not drawn. Guests press
  * it too: the screen sends them to sign-in and back (AUTH-014). Since P9 an open conversation
  * turns the action into "Open conversation", and a declined pair waits with the date.
+ *
+ * HZ-07 FR-3: with "Request a consultation" (HZ-09) it becomes the primary action, and Message and
+ * "Add to shortlist" (HZ-08) share the row under it, one above the other when they do not fit. The
+ * caption then stands in the page (`ProfileBody` `promise`), so the bar stays low.
  */
 export function ContactBar({
   firstName,
@@ -33,6 +39,8 @@ export function ContactBar({
   onMessage,
   loadingReason,
   waitDate,
+  onConsult,
+  shortlist,
 }: {
   firstName: string;
   state?: ContactState;
@@ -41,6 +49,10 @@ export function ContactBar({
   loadingReason?: string;
   /** "Sun 1 Nov 2026" for `waiting`. */
   waitDate?: string;
+  /** Opens the consultation request; absent when it is not offered. */
+  onConsult?: () => void;
+  /** The "Add to shortlist" button; absent when it is not offered. */
+  shortlist?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   if (state === 'own') return null;
@@ -56,17 +68,39 @@ export function ContactBar({
             : state === 'blocked'
               ? AFTER.cantContact
               : undefined;
+  const message = (
+    <Button
+      label={state === 'open' ? CONTACT_P9.openConversation : CONTACT.message(firstName)}
+      variant={onConsult ? 'secondary' : 'primary'}
+      onPress={onMessage}
+      disabled={state !== 'ready' && state !== 'open'}
+      reason={reason}
+    />
+  );
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space[12]) }]}>
-      <Text variant="caption" tone="secondary">
-        {CONTACT.never(firstName)}
-      </Text>
-      <Button
-        label={state === 'open' ? CONTACT_P9.openConversation : CONTACT.message(firstName)}
-        onPress={onMessage}
-        disabled={state !== 'ready' && state !== 'open'}
-        reason={reason}
-      />
+    <View
+      testID="contact-bar"
+      style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space[12]) }]}
+    >
+      {onConsult || shortlist ? null : (
+        <Text variant="caption" tone="secondary">
+          {CONTACT.never(firstName)}
+        </Text>
+      )}
+      {onConsult ? (
+        <Button label={CONSULT_COPY.action} onPress={onConsult} testID="request-consultation" />
+      ) : null}
+      {onConsult && shortlist ? (
+        <View style={styles.pair}>
+          <View style={styles.half}>{message}</View>
+          <View style={styles.half}>{shortlist}</View>
+        </View>
+      ) : (
+        <>
+          {message}
+          {shortlist}
+        </>
+      )}
     </View>
   );
 }
@@ -80,4 +114,6 @@ const styles = StyleSheet.create({
     borderTopWidth: size.hairline,
     borderTopColor: color.borderSubtle,
   },
+  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  half: { flexGrow: 1 },
 });

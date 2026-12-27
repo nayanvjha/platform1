@@ -23,6 +23,7 @@ import { BottomSheet, Dialog } from '../Overlays';
 import { Banner, Skeleton } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { SendToPeople } from './SendToPeople';
 import { SHARE, underReviewLine } from './redesign-copy';
 
 const day = (iso: string) =>
@@ -80,6 +81,9 @@ export function RedesignShareSheet({
   const [target, setTarget] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [confirming, setConfirming] = useState(false);
+  /** AI-12 FR-5: live sends to people on the home project, and when to read them again. */
+  const [peopleOpen, setPeopleOpen] = useState(0);
+  const [peopleTick, setPeopleTick] = useState(0);
   const versionId = version?.id ?? null;
 
   const read = useCallback(
@@ -160,6 +164,7 @@ export function RedesignShareSheet({
       if (!version) return;
       const { revoked } = await redesignShareApi.revokeAll(version.id);
       await refresh();
+      setPeopleTick((n) => n + 1);
       setNotice({
         tone: 'neutral',
         text:
@@ -343,7 +348,15 @@ export function RedesignShareSheet({
                 </>
               ) : null}
             </View>
-            {shortLinks && links.length + sent.length > 0 ? (
+            {shortLinks && versionId ? (
+              <SendToPeople
+                key={versionId}
+                versionId={versionId}
+                tick={peopleTick}
+                onOpen={setPeopleOpen}
+              />
+            ) : null}
+            {shortLinks && links.length + sent.length + peopleOpen > 0 ? (
               <View style={s.section}>
                 <Button
                   label={SAVE_SHARE_COPY.stopAll}

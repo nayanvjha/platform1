@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   LEVEL_TEXT,
   labelTop,
-  PAIR_FOOTER_TEXT,
+  pairFooterText,
   pairLayout,
   renderBeforeAfterPng,
   renderRedesignPng,
@@ -106,7 +106,7 @@ describe('PNG drawing (D-EC-11A03)', () => {
         `before and after ${w} x ${h}`,
       ).toBeGreaterThan(120);
     }
-    expect(PAIR_FOOTER_TEXT).toContain('Tatva AI concept, not measured');
+    expect(pairFooterText(null)).toContain('Tatva AI concept, not measured');
   }, 60_000);
 
   it('fits a large design inside the edge cap and never enlarges a small one', async () => {
@@ -286,9 +286,12 @@ describe('J-41 redesign export', () => {
       SELECT output_level FROM redesign_exports WHERE id = ${id}`;
     expect(lv!.output_level).toBe(1);
     expect(LEVEL_TEXT).toBe('Level 1: Visual idea only');
-    expect(PAIR_FOOTER_TEXT).toContain('Made with Tatva AI. Level 1: Visual idea only.');
+    expect(pairFooterText(null)).toContain('Made with Tatva AI. Level 1: Visual idea only.');
     // AI-12: the one label, in the same words as the app and the web.
-    expect(PAIR_FOOTER_TEXT).toContain(aiConceptLabelLine(null));
+    expect(pairFooterText(null)).toContain(aiConceptLabelLine(null));
+    expect(pairFooterText('2026-12-19T10:00:00.000Z')).toBe(
+      'After: Made with Tatva AI. Level 1: Visual idea only. Tatva AI concept, not measured. Not to scale. 19 Dec 2026',
+    );
     // A second run of the same job does nothing.
     expect(await runRedesignExport({ sql: temp.sql, storage }, id)).toBe('skipped');
   });
@@ -299,6 +302,23 @@ describe('J-41 redesign export', () => {
     const r = await exportRow(id);
     const l = pairLayout({ width: 900, height: 675 }, { width: 900, height: 675 });
     expect([r.width, r.height]).toEqual([l.width, l.height]);
+  });
+
+  it('writes the date of the picture in the footer of a before and after (AI-12)', async () => {
+    const foot = async (madeAt: string) => {
+      await temp.sql`UPDATE redesign_versions SET created_at = ${madeAt} WHERE id = ${aiVersion}`;
+      const id = await request(aiVersion, 'before_after');
+      expect(await runRedesignExport({ sql: temp.sql, storage }, id)).toBe('ready');
+      const r = await exportRow(id);
+      const l = pairLayout({ width: 900, height: 675 }, { width: 900, height: 675 });
+      return sharp(objects.get(r.storage_key!))
+        .extract({ left: 0, top: l.h, width: l.width, height: l.footer })
+        .raw()
+        .toBuffer();
+    };
+    const first = await foot('2026-12-19T10:00:00Z');
+    expect((await foot('2026-12-19T10:00:00Z')).equals(first)).toBe(true);
+    expect((await foot('2025-01-02T10:00:00Z')).equals(first)).toBe(false);
   });
 
   it('refuses a version not made with AI as design_gone', async () => {

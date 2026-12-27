@@ -1,0 +1,21 @@
+/* HZ-09 FR-3: the small picture beside each thing that can be shared. */
+.frame {
+  display: flex;
+  flex: none;
+  width: var(--tv-space-64);
+  height: var(--tv-space-48);
+  overflow: hidden;
+  background: var(--tv-bg-subtle);
+  border-radius: var(--tv-radius-img);
+}
+
+.frame > img,
+.frame > svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.band {
+  flex: 1;
+}

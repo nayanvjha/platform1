@@ -12,6 +12,7 @@ import {
   type FileFormat,
   type PageShape,
 } from '@/lib/canvas/moodboard-share';
+import { useCopyLink } from '@/lib/copy-link';
 import { formatDay } from '@/lib/dates';
 import { space } from '@/theme';
 import { Button } from '../../Button';
@@ -31,7 +32,8 @@ const POLL_MS = 1500;
 
 /**
  * MB-09 (SCR-27): one sheet with Link, Export and Present. Tatva sends nothing itself: a link and a
- * file both go to the phone's own share menu, where the person picks WhatsApp and who gets it.
+ * file both go to the phone's own share menu, where the person picks WhatsApp and who gets it, or
+ * the link is copied for them to paste.
  */
 export function ShareSheet({
   visible,
@@ -152,9 +154,11 @@ function LinkPart({
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<{ tone: 'danger' | 'success'; words: string } | null>(null);
   const address = moodboardLink('t') !== null;
+  const copyLink = useCopyLink();
 
-  const make = async () => {
-    setBusy('new');
+  // The address is known only as the link is made, so each press makes its own link.
+  const make = async (then: 'share' | 'copy') => {
+    setBusy(then);
     setSaid(null);
     try {
       const made = await moodboardShareApi.link(
@@ -163,7 +167,8 @@ function LinkPart({
         randomUUID(),
       );
       const url = moodboardLink(made.token);
-      if (url) await Share.share({ message: shareMessage(url) }).catch(() => undefined);
+      if (url && then === 'copy') await copyLink(url);
+      else if (url) await Share.share({ message: shareMessage(url) }).catch(() => undefined);
       await reload();
     } catch {
       setSaid({ tone: 'danger', words: W.linkFailed });
@@ -213,12 +218,22 @@ function LinkPart({
       <Button
         label={W.makeLink}
         icon="share"
-        loading={busy === 'new'}
+        loading={busy === 'share'}
         loadingLabel={W.makingLink}
         disabled={busy !== null || !address}
         reason={address ? undefined : W.noAddress}
-        onPress={() => void make()}
+        onPress={() => void make('share')}
         testID="make-link"
+      />
+      <Button
+        label={W.copyLink}
+        icon="link"
+        variant="secondary"
+        loading={busy === 'copy'}
+        loadingLabel={W.makingLink}
+        disabled={busy !== null || !address}
+        onPress={() => void make('copy')}
+        testID="copy-link"
       />
       {said ? <Banner tone={said.tone} title={said.words} /> : null}
       <Text variant="label">{state.links.length ? W.links : W.noLinks}</Text>

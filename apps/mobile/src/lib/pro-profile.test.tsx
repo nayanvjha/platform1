@@ -196,7 +196,7 @@ describe('P-07 profile preview', () => {
     expect(screen.getByText('Only you can see this')).toBeTruthy();
     expect(
       screen.getByText(
-        'Homeowners see only verified professionals. Submit your documents to start the check.',
+        'Tatva lists only verified professionals with a complete profile. No one pays to appear higher. Submit your documents to start the check.',
       ),
     ).toBeTruthy();
     expect(screen.getByText('Still to add')).toBeTruthy();
@@ -770,6 +770,29 @@ describe('P-12 edit profile', () => {
     expect(screen.queryByText('Add a short bio')).toBeNull();
     expect(screen.getByText('Add the services you offer')).toBeTruthy();
     expect(reads()).toBe(first);
+  });
+
+  it('the item leaves the list at the press and comes back when the save fails (HZ-02 AC-4)', async () => {
+    let refuse: () => void = () => undefined;
+    serve({
+      'GET /professionals/me': ok({ ...PRO, bio: null, profile_missing_items: ['bio'] }),
+      'PATCH /professionals/me': () =>
+        new Promise((_, reject) => {
+          refuse = () => void apiError('INTERNAL', 500).catch(reject);
+        }),
+    });
+    show(<EditProfile />);
+    expect(await screen.findByText('Add a short bio')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Bio (optional)'), 'Calm homes');
+    await press('Save');
+    expect(screen.queryByText('Add a short bio')).toBeNull();
+    expect(screen.queryByText('Saved')).toBeNull();
+    await act(async () => {
+      refuse();
+      await Promise.resolve();
+    });
+    expect(await screen.findByText('Add a short bio')).toBeTruthy();
+    expect(screen.queryByText('Saved')).toBeNull();
   });
 
   it('validation on Save: messages under each field; the bio is not cut at 400', async () => {

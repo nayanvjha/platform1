@@ -9,11 +9,12 @@ const memberFetch = vi.fn<(path: string, schema: unknown, init?: Init) => Promis
 vi.mock('@/lib/member-api', () => ({
   memberFetch: (path: string, schema: unknown, init?: Init) => memberFetch(path, schema, init),
 }));
+let roles = ['homeowner'];
 vi.mock('@/components/plan-studio/account/member-client', () => ({
   readMember: () =>
     Promise.resolve({
       kind: 'signed_in',
-      me: { name: 'Asha Rao', phone_last2: '01', active_role: 'homeowner' },
+      me: { name: 'Asha Rao', phone_last2: '01', active_role: 'homeowner', roles },
     }),
   listSessions: () => Promise.resolve({ ok: true, data: { items: [] } }),
   revokeSession: vi.fn(),
@@ -120,6 +121,25 @@ describe('a professional portfolio (HZ-04)', () => {
     await render(<MemberAccount portfolioImport portfolioRequests />);
     expect(hrefs()).toContain('/account/portfolio-import');
     expect(hrefs()).toContain('/account/portfolio-requests');
+  });
+});
+
+describe('working with Tatva as a professional (HZ-01 FR-6)', () => {
+  const link = () => host.querySelector('a[href="/professionals/register"]');
+  beforeEach(() => void memberFetch.mockImplementation(() => no()));
+  afterEach(() => void (roles = ['homeowner']));
+
+  it('is offered to a homeowner while web registration is on', async () => {
+    await render(<MemberAccount />);
+    expect(link()).toBeNull();
+    await render(<MemberAccount proRegistration />);
+    expect(link()?.textContent).toBe('Work with Tatva as a professional');
+  });
+
+  it('is not offered to somebody who already has the professional side', async () => {
+    roles = ['homeowner', 'professional'];
+    await render(<MemberAccount proRegistration />);
+    expect(link()).toBeNull();
   });
 });
 

@@ -4,6 +4,7 @@ import { DocumentCardPayload } from './pro-tools';
 import { EnquiryProjectShareInput, ProjectShareCardPayload } from './enquiry-project-share';
 import { ProjectEventCardPayload } from './project-record';
 import { CategoryRef, LocalityRef, PublicImage } from './refs';
+import { RedesignMessageCard } from './sharing';
 import { z } from './zod';
 
 /**
@@ -63,7 +64,8 @@ export type ConversationOrigin = z.infer<typeof ConversationOrigin>;
  * header rule as `brief`. `project_event` since PR-1: a change to a project record (D-PR1-05), under the
  * same header rule. `plan` since BF-140 (DS-061): a Plan Studio plan the homeowner sent, under the same
  * header rule. `project_share` since P2.5 (design parity 083 to 087): parts of a home project the
- * homeowner shared with the enquiry, under the same header rule.
+ * homeowner shared with the enquiry, under the same header rule. `redesign` since AI-12: a room
+ * design sent into the conversation, under the same header rule.
  */
 export const MessageKind = z.enum([
   'text',
@@ -76,6 +78,7 @@ export const MessageKind = z.enum([
   'project_event',
   'plan',
   'project_share',
+  'redesign',
 ]);
 export type MessageKind = z.infer<typeof MessageKind>;
 export const EnquiryDeclineReason = z.enum([
@@ -330,6 +333,11 @@ export const Message = z
      * `x-tatva-message-kinds: project_share`, as `brief` above.
      */
     project_share: ProjectShareCardPayload.optional(),
+    /**
+     * AI-12 FR-5: present only on `redesign` messages, and only to a client that sends
+     * `x-tatva-message-kinds: redesign`, as `brief` above. Others read the plain line as `text`.
+     */
+    redesign: RedesignMessageCard.optional(),
   })
   .strict();
 export type Message = z.infer<typeof Message>;
@@ -341,6 +349,7 @@ export const EXTRA_MESSAGE_KINDS = [
   'project_event',
   'plan',
   'project_share',
+  'redesign',
 ] as const;
 
 /** History by `cursor` (newest page first) or a poll by `since`, never both (D-P9-11). */

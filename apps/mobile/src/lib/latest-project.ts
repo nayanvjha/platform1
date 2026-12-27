@@ -2,7 +2,7 @@ import { LastOpened, type SetLastOpened, type SpineProject } from '@tatva/contra
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { api } from './api';
-import { featureOn, useFeatures } from './features';
+import { featureOn, useFeatures, type Features } from './features';
 import { readCache, writeCache } from './offline-cache';
 import { spineApi } from './project-spine';
 import { useReloadOnReturn } from './reload-on-return';
@@ -35,6 +35,25 @@ export function latestOf(list: readonly SpineProject[]): { id: string; name: str
   if (mine.length === 0) return null;
   const top = mine.reduce((a, b) => (b.last_activity_at > a.last_activity_at ? b : a));
   return { id: top.id, name: top.name };
+}
+
+/**
+ * PT-04 FR-1: the project a save is most likely for: the one opened last (INT-08) when
+ * they may edit it, else the one that changed last among those they may. A project they only look at
+ * cannot hold their board. A failed read is no project, never an error.
+ */
+export async function currentProjectId(
+  features: Features,
+  projects: Promise<{ data: readonly SpineProject[] }>,
+): Promise<string | null> {
+  const [opened, list] = await Promise.all([
+    featureOn(features, LAST) ? lastOpenedApi.read().catch(() => null) : null,
+    projects.catch(() => null),
+  ]);
+  const editable = (list?.data ?? []).filter((p) => p.role === 'owner' || p.role === 'editor');
+  const last = opened?.last?.project_id;
+  if (last && (list === null || editable.some((p) => p.id === last))) return last;
+  return latestOf(editable)?.id ?? null;
 }
 
 const CACHE_KEY = 'latest-project';

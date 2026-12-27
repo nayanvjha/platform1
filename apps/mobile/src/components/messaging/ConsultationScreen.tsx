@@ -1,14 +1,19 @@
 import {
+  ASK_CONCEPT_COPY,
   CONSULTATION_CONCEPTS_MAX,
+  CONSULTATION_MESSAGE_MAX,
   ProfessionalProfile,
+  withConceptNote,
   type ConsultationWindow,
   type SpineProject,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { containsPhoneNumber, IdempotencyKeys } from '@tatva/core';
+import { containsPhoneNumber, IdempotencyKeys, notesAsMessage } from '@tatva/core';
+import { useAskConcept } from '@/lib/ask-concept';
 import { useAuth } from '@/lib/auth';
+import { commentsApi } from '@/lib/canvas/comments';
 import { featureState, useFeatures } from '@/lib/features';
 import { discoverHref } from '@/lib/nav-v3';
 import { discoveryApi, useLocalities, usePublicRead } from '@/lib/discovery';
@@ -20,7 +25,6 @@ import {
   consultationIssues,
   consultationOn,
   consultationProblem,
-  dayOptions,
   EMPTY_DRAFT,
   formPrefill,
   MODE_OPTIONS,
@@ -32,7 +36,13 @@ import {
   type ConsultationDraft,
   type PrefillField,
 } from '@/lib/consultation';
-import { conceptBody, enquiryShareOn, shareBody, willSeeLines } from '@/lib/enquiry-share';
+import {
+  conceptBody,
+  enquiryConceptsOn,
+  enquiryShareOn,
+  shareBody,
+  willSeeLines,
+} from '@/lib/enquiry-share';
 import type { ShareChoice, ShareOptions } from '@/lib/enquiry-share';
 import { enquiryProblem, phoneNotice } from '@/lib/messaging';
 import { ProjectChip } from '@/components/projects/ProjectChip';
@@ -58,6 +68,7 @@ import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { PROFILE, repliesIn, firstName as firstOf } from '../discovery/copy';
 import { ENQUIRY } from './copy';
+import { DayChoice } from './DayChoice';
 import { ProjectShareBlock } from './EnquiryScreen';
 import { PhoneNumberNotice } from './PhoneNumberNotice';
 import { ProjectShareSheet, WillSeeBox } from './ProjectShareSheet';
@@ -65,6 +76,7 @@ import { ProjectShareSheet, WillSeeBox } from './ProjectShareSheet';
 const keys = new IdempotencyKeys();
 /** Past this the form opens without the project's answers, and they fill in when they come. */
 const PROJECT_WAIT_MS = 1500;
+const MESSAGE_MAX = CONSULTATION_MESSAGE_MAX;
 
 /**
  * HZ-09 SCR-55: the consultation request. Room, size, budget, timeline, pincode, how to meet, up to
@@ -74,12 +86,24 @@ const PROJECT_WAIT_MS = 1500;
  * here always wins, and what came from the project is not kept with the unsent answers.
  * The request is linked to the member's own project (only they see the link). A board, a plan or the
  * brief goes with it only when ticked, behind `enquiry_project_share`; nothing starts ticked. A Tatva
- * AI concept is one more tick. The project keeps the answers only with "Update my project too". The
- * answers stay on the phone until sent, through a lost connection, a restart or a guest's sign-in.
+ * AI concept is one more tick; one brought along from "Ask a professional" starts ticked (AI-12
+ * FR-9). The project keeps the answers only with "Update my project too". The answers stay on the phone until sent, through a lost connection, a restart or a guest's sign-in.
  * Behind `mvx_consultation`; the server answers 404 while it is off.
  */
 // TODO(UX-03): replace the local states with the shared states kit.
-export function ConsultationScreen({ slug, projectId }: { slug: string; projectId?: string }) {
+export function ConsultationScreen({
+  slug,
+  projectId,
+  conceptId,
+  notesFrom,
+}: {
+  slug: string;
+  projectId?: string;
+  /** AI-12 FR-9: the Tatva AI picture "Ask a professional" was pressed on. */
+  conceptId?: string;
+  /** The moodboard whose notes start the message (MB-07 FR-6). Only the words go with it. */
+  notesFrom?: string;
+}) {
   const features = useFeatures();
   const on = consultationOn(features);
   const { state } = useAuth();
@@ -99,6 +123,8 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
   /** Fields answered here, an emptied one included: the project never fills them again. */
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
   const [restored, setRestored] = useState(false);
+  /** The unsent answers have been looked for, and are in the form if there were any. */
+  const [draftRead, setDraftRead] = useState(false);
   const touched = useRef(false);
   const [day, setDay] = useState<string | null>(null);
   const [part, setPart] = useState<string | null>('morning');
@@ -109,13 +135,26 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
   const shareOn = enquiryShareOn(features) && me !== null;
   const [shared, setShared] = useState<{ options: ShareOptions; choice: ShareChoice } | null>(null);
   // A concept is one version of a room design, sent with the existing room design sharing.
-  const conceptsOn =
-    shareOn &&
-    featureState(features, 'ai_redesign') === 'on' &&
-    featureState(features, 'sharing') === 'on';
+  const conceptsOn = shareOn && enquiryConceptsOn(features);
   // FR-2: never on by itself, and not kept with the answers. The tick is for one project, by id.
   const [updateFor, setUpdateFor] = useState<string | null>(null);
   const [shareSheet, setShareSheet] = useState<null | 'project' | 'items'>(null);
+
+  // AI-12 FR-9: the concept comes attached, with its note already in the message.
+  const noted = useRef(false);
+  const note = (attached: boolean) => {
+    if (attached === noted.current) return;
+    noted.current = attached;
+    setForm((was) => ({ ...was, message: withConceptNote(was.message, attached) }));
+  };
+  const asked = useAskConcept(conceptId, conceptsOn, (attached) => {
+    setShared(attached);
+    note(true);
+  });
+  const changeShare = (next: { options: ShareOptions; choice: ShareChoice } | null) => {
+    setShared(next);
+    if (!next || next.choice.conceptIds.length === 0) note(false);
+  };
 
   // The unsent answers for this professional, unless something was already typed here. Kept per
   // account, so they are looked for again once a cold start knows who is signed in.
@@ -123,21 +162,57 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
   useEffect(() => {
     let live = true;
     void consultationDrafts.read(slug).then((d) => {
-      if (!live || !d || touched.current) return;
-      setForm(d);
-      setRestored(true);
+      if (!live) return;
+      if (d && !touched.current) {
+        setForm(noted.current ? { ...d, message: withConceptNote(d.message, true) } : d);
+        setRestored(true);
+      }
+      setDraftRead(true);
     });
     return () => {
       live = false;
     };
   }, [slug, account]);
+  // MB-07 FR-6: the notes of the moodboard this was opened from. They fill an empty message; a
+  // message that is already there is the member's, so the notes only offer to take its place.
+  const [notes, setNotes] = useState<ReturnType<typeof notesAsMessage> | 'failed' | null>(null);
+  const [notesTry, setNotesTry] = useState(0);
+  useEffect(() => {
+    if (!on || !account || !notesFrom || !draftRead) return;
+    let live = true;
+    commentsApi.notes(notesFrom).then(
+      (r) => {
+        if (!live) return;
+        const got = notesAsMessage(
+          r.lines.map((l) => l.line),
+          MESSAGE_MAX,
+        );
+        setNotes(got);
+        setForm((was) => {
+          if (was.message.trim() || !got.text) return was;
+          const now = { ...was, message: got.text };
+          consultationDrafts.write(slug, now);
+          return now;
+        });
+      },
+      () => live && setNotes('failed'),
+    );
+    return () => {
+      live = false;
+    };
+  }, [on, account, notesFrom, draftRead, notesTry, slug]);
+  const fromNotes = notes && notes !== 'failed' && notes.text ? notes : null;
   const set = (next: Partial<ConsultationDraft>) => {
     touched.current = true;
     setAnswered((was) => new Set([...was, ...Object.keys(next)]));
     setRestored(false);
     const now = { ...form, ...next };
     setForm(now);
-    consultationDrafts.write(slug, now);
+    // The note belongs to the attached concept, which is not kept with the answers.
+    consultationDrafts.write(
+      slug,
+      noted.current ? { ...now, message: withConceptNote(now.message, false) } : now,
+    );
   };
 
   // The request is linked to the member's own project (the one asked for, else the most recently
@@ -171,7 +246,6 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
 
   const name = p?.display_name ?? '';
   const replies = p ? repliesIn(p.first_reply_median_s) : null;
-  const days = dayOptions();
 
   const addWindow = () => {
     if (!day || !part || windows.length >= 3) return;
@@ -229,7 +303,10 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
     if (!me) {
       // FR-8: sign in, then back here with the answers kept (in memory, on this phone).
       consultationDrafts.holdForSignIn(slug, form);
-      signInFlow.startGated(PROFILE.signInContext(firstOf(name)), `/messages/consultation/${slug}`);
+      signInFlow.startGated(
+        PROFILE.signInContext(firstOf(name)),
+        `/messages/consultation/${slug}${conceptId ? `?concept=${conceptId}` : ''}`,
+      );
       router.push('/sign-in');
       return;
     }
@@ -458,7 +535,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
                 ))}
                 {windows.length < 3 ? (
                   <>
-                    <Select label={C.day} value={day} options={days} onChange={setDay} />
+                    <DayChoice key={windows.length} value={day} onChange={setDay} />
                     <Select label={C.part} value={part} options={PART_OPTIONS} onChange={setPart} />
                     <Button
                       label={C.addTime}
@@ -471,21 +548,88 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
               </View>
               <TextField
                 label={C.message}
-                helper={C.messageHelper}
+                helper={
+                  fromNotes && message === fromNotes.text
+                    ? `${C.fromNotes(fromNotes.used, fromNotes.total)} ${C.messageHelper}`
+                    : C.messageHelper
+                }
                 value={message}
                 onChangeText={(v) => set({ message: v })}
-                maxLength={500}
+                maxLength={MESSAGE_MAX}
                 showCounter
                 multiline
                 optional
               />
+              {asked.state.status === 'unsaved' && !sharing ? (
+                <Banner
+                  tone="info"
+                  title={ASK_CONCEPT_COPY.unsaved(asked.state.project.name)}
+                  action={
+                    <Button
+                      label={
+                        asked.saving
+                          ? ASK_CONCEPT_COPY.saving
+                          : ASK_CONCEPT_COPY.save(asked.state.project.name)
+                      }
+                      variant="secondary"
+                      loading={asked.saving}
+                      disabled={offline}
+                      onPress={asked.save}
+                      testID="consultation-save-concept"
+                    />
+                  }
+                />
+              ) : asked.state.status === 'failed' && !sharing ? (
+                <Banner
+                  tone="warning"
+                  title={ASK_CONCEPT_COPY.failed}
+                  action={
+                    <Button
+                      label={ASK_CONCEPT_COPY.retry}
+                      variant="secondary"
+                      disabled={offline}
+                      onPress={asked.retry}
+                    />
+                  }
+                />
+              ) : asked.state.status === 'no_project' ? (
+                <Text variant="small" tone="secondary">
+                  {ASK_CONCEPT_COPY.noProject}
+                </Text>
+              ) : null}
+              {notes === 'failed' ? (
+                <View style={styles.times}>
+                  <Text variant="small">{C.notesFailed}</Text>
+                  <Button
+                    label={C.notesRetry}
+                    variant="tertiary"
+                    size="sm"
+                    fullWidth={false}
+                    onPress={() => {
+                      setNotes(null);
+                      setNotesTry((n) => n + 1);
+                    }}
+                  />
+                </View>
+              ) : fromNotes && message !== fromNotes.text ? (
+                <View style={styles.times}>
+                  {restored ? <Text variant="small">{C.notesKept}</Text> : null}
+                  <Button
+                    label={C.notesUse}
+                    variant="tertiary"
+                    size="sm"
+                    fullWidth={false}
+                    onPress={() => set({ message: fromNotes.text })}
+                  />
+                </View>
+              ) : null}
               {shareOn ? (
                 <ProjectShareBlock
                   shared={shared}
                   disabled={sending}
                   onChoose={() => setShareSheet('project')}
                   onChangeItems={() => setShareSheet('items')}
-                  onRemove={() => setShared(null)}
+                  onRemove={() => changeShare(null)}
                 />
               ) : null}
               {sharing && shared ? (
@@ -512,7 +656,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
           maxConcepts={conceptsOn ? CONSULTATION_CONCEPTS_MAX : 0}
           onClose={() => setShareSheet(null)}
           onDone={(options, choice) => {
-            setShared({ options, choice });
+            changeShare({ options, choice });
             setShareSheet(null);
           }}
         />

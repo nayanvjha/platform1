@@ -529,6 +529,22 @@ export function recentlyViewedQuery(viewer: string, limit: number): SQL {
 }
 
 /**
+ * How many different people saved or opened each idea in the window, for ideas reached by at least
+ * `minPeople`. One rule for the Trending rail (EC-007) and the feed's "Something different" (PT-02).
+ */
+export function reachQuery(windowDays: number, minPeople: number): SQL {
+  return sql`
+      SELECT idea_id, count(DISTINCT user_id) AS people FROM (
+        SELECT v.portfolio_image_id AS idea_id, v.user_id FROM idea_views v
+         WHERE v.viewed_at >= now() - make_interval(days => ${windowDays})
+        UNION ALL
+        SELECT bi.portfolio_image_id AS idea_id, bi.added_by_user_id AS user_id FROM board_items bi
+         WHERE bi.portfolio_image_id IS NOT NULL
+           AND bi.created_at >= now() - make_interval(days => ${windowDays})
+      ) touches GROUP BY idea_id HAVING count(DISTINCT user_id) >= ${minPeople}`;
+}
+
+/**
  * EC-007 trending: Ideas the most different people saved to a board or opened in the window. A
  * person counts once per idea, whatever they did. Only ideas reached by `minPeople` or more appear;
  * ties keep the published order. Names are never read, only distinct user ids are counted.
@@ -540,21 +556,12 @@ export function trendingQuery(
   limit: number,
 ): SQL {
   return sql`
-    WITH reach AS (
-      SELECT idea_id, count(DISTINCT user_id) AS people FROM (
-        SELECT v.portfolio_image_id AS idea_id, v.user_id FROM idea_views v
-         WHERE v.viewed_at >= now() - make_interval(days => ${windowDays})
-        UNION ALL
-        SELECT bi.portfolio_image_id AS idea_id, bi.added_by_user_id AS user_id FROM board_items bi
-         WHERE bi.portfolio_image_id IS NOT NULL
-           AND bi.created_at >= now() - make_interval(days => ${windowDays})
-      ) touches GROUP BY idea_id
-    )
+    WITH reach AS (${reachQuery(windowDays, minPeople)})
     SELECT ${IDEA_COLUMNS}, r.people AS total
       FROM reach r
       JOIN ideas i ON i.idea_id = r.idea_id
       ${IDEA_JOINS}
-     WHERE r.people >= ${minPeople}
+     WHERE true
        ${viewer ? sql`AND ${notBlocked(viewer)} AND ${notHidden(viewer)}` : sql``}
      ORDER BY r.people DESC, i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC
      LIMIT ${limit}`;

@@ -11,6 +11,7 @@ import {
   type ProfessionalPage,
   type ProfessionalProfile,
   type ProfessionalPreview,
+  type ProfessionalPreviewFacts,
   PROFILE_PREVIEW_BANNER,
   ProBudgetBand,
   type ProfileViewer,
@@ -286,11 +287,41 @@ export class PublicService {
       SELECT pr.id, EXISTS (SELECT 1 FROM categories c WHERE ${sql.unsafe(SHOWN_CATEGORY)}) AS shown
         FROM professionals pr
         JOIN users u ON u.id = pr.user_id
-       WHERE pr.slug = ${slug} AND ${sql.unsafe(await this.listedSql())}
-         AND ${notBlockedSql(sql, actor, 'pr.user_id')}`;
+       WHERE ${this.listedAt(slug, await this.listedSql(), actor)}`;
     if (!row) return this.moved(slug);
     if (!row.shown) throw notFound();
     return publicClaimsOf(this.db.db, row.id);
+  }
+
+  /** The one listed profile at this address that the viewer may see; the page's facts share it. */
+  private listedAt(slug: string, listed: string, actor?: Actor): PendingQuery<Row[]> {
+    const sql = this.db.sql;
+    return sql`pr.slug = ${slug} AND ${sql.unsafe(listed)}
+         AND ${notBlockedSql(sql, actor, 'pr.user_id')}`;
+  }
+
+  /**
+   * HZ-02 FR-4 (`GET /professionals/me/preview/facts`): what the profile page shows beside the
+   * profile itself, for the owner's own preview, listed or not. The same reads as the public routes
+   * with the owner in place of the listed rule; a part whose switch is off is null, as on the page.
+   */
+  async previewFacts(actor: Actor & { userId: string }): Promise<ProfessionalPreviewFacts> {
+    const c = SETTING.mvxProCompletenessFeatures;
+    if (!(await this.settings.get(c.key, c.schema)).enabled) throw notFound();
+    const sql = this.db.sql;
+    const mine = sql`pr.user_id = ${actor.userId}`;
+    const [row] = await sql<{ id: string }[]>`
+      SELECT pr.id FROM professionals pr WHERE ${mine}`;
+    if (!row) throw new ApiError('NOT_FOUND', { reason: 'not_started' });
+    const [v2, claims] = [SETTING.mvxProfileV2Features, SETTING.mvxProClaimsFeatures];
+    const [page, extras] = await Promise.all([this.pageFacts(mine), this.extrasOf(mine)]);
+    return {
+      page: (await this.settings.get(v2.key, v2.schema)).enabled ? (page?.facts ?? null) : null,
+      claims: (await this.settings.get(claims.key, claims.schema)).enabled
+        ? await publicClaimsOf(this.db.db, row.id)
+        : null,
+      extras: extras!.extras,
+    };
   }
 
   /** The current slug behind a previous one, else the 404 every unavailable cause answers. */
@@ -311,6 +342,15 @@ export class PublicService {
    */
   async extras(slug: string, actor?: Actor): Promise<ProfessionalExtras | Moved> {
     if (!PublicSlug.safeParse(slug).success || isReservedSlug(slug)) throw notFound();
+    const found = await this.extrasOf(this.listedAt(slug, await this.listedSql(), actor));
+    if (!found) return this.moved(slug);
+    if (!found.shown) throw notFound();
+    return found.extras;
+  }
+
+  private async extrasOf(
+    where: PendingQuery<Row[]>,
+  ): Promise<{ shown: boolean; extras: ProfessionalExtras } | null> {
     const sql = this.db.sql;
     const k = SETTING.mvxProClaimsFeatures;
     const claimsOn = (await this.settings.get(k.key, k.schema)).enabled;
@@ -341,16 +381,17 @@ export class PublicService {
                 FROM professional_rates r WHERE r.professional_id = pr.id) AS rates
         FROM professionals pr
         JOIN users u ON u.id = pr.user_id
-       WHERE pr.slug = ${slug} AND ${sql.unsafe(await this.listedSql())}
-         AND ${notBlockedSql(sql, actor, 'pr.user_id')}`;
-    if (!row) return this.moved(slug);
-    if (!row.shown) throw notFound();
+       WHERE ${where}`;
+    if (!row) return null;
     return {
-      logo: row.logo
-        ? await publicImage(this.storage, row.logo, 'display', `Logo of ${row.display_name}`)
-        : null,
-      qualifications: row.qualifications,
-      rates: row.rates,
+      shown: row.shown,
+      extras: {
+        logo: row.logo
+          ? await publicImage(this.storage, row.logo, 'display', `Logo of ${row.display_name}`)
+          : null,
+        qualifications: row.qualifications,
+        rates: row.rates,
+      },
     };
   }
 
@@ -828,6 +869,15 @@ export class PublicService {
     const s = SETTING.mvxProfileV2Features;
     if (!(await this.settings.get(s.key, s.schema)).enabled) throw notFound();
     if (!PublicSlug.safeParse(slug).success || isReservedSlug(slug)) throw notFound();
+    const found = await this.pageFacts(this.listedAt(slug, await this.listedSql(), actor));
+    if (!found) return this.moved(slug);
+    if (!found.shown) throw notFound();
+    return found.facts;
+  }
+
+  private async pageFacts(
+    where: PendingQuery<Row[]>,
+  ): Promise<{ shown: boolean; facts: ProfessionalPage } | null> {
     const sql = this.db.sql;
     const [row] = await sql<
       (Omit<ProfessionalPage, 'styles' | 'pincodes'> & {
@@ -846,20 +896,21 @@ export class PublicService {
                 FROM professional_pincodes pp WHERE pp.professional_id = pr.id) AS pincodes
         FROM professionals pr
         JOIN users u ON u.id = pr.user_id
-       WHERE pr.slug = ${slug} AND ${sql.unsafe(await this.listedSql())}
-         AND ${notBlockedSql(sql, actor, 'pr.user_id')}`;
-    if (!row) return this.moved(slug);
-    if (!row.shown) throw notFound();
+       WHERE ${where}`;
+    if (!row) return null;
     // Stored arrays keep the order the professional ticked; the page reads them in a fixed order.
     const bands = ProBudgetBand.options.filter((b) => row.budget_bands.includes(b));
     const languages = WorkLanguage.options.filter((l) => row.languages.includes(l));
     return {
-      budget_bands: bands,
-      languages,
-      styles: (row.styles ?? []).slice(0, 5),
-      pincodes: (row.pincodes ?? []).slice(0, 30),
-      travel_limit_km: row.travel_limit_km,
-      remote_ok: row.remote_ok,
+      shown: row.shown,
+      facts: {
+        budget_bands: bands,
+        languages,
+        styles: (row.styles ?? []).slice(0, 5),
+        pincodes: (row.pincodes ?? []).slice(0, 30),
+        travel_limit_km: row.travel_limit_km,
+        remote_ok: row.remote_ok,
+      },
     };
   }
 

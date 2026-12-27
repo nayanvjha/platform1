@@ -9,6 +9,7 @@ import {
 } from '@tatva/contracts';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { ApplyFilters } from '@/components/directory/ApplyFilters';
 import { DirectoryCards } from '@/components/directory/DirectoryCards';
 import { MemberDirectory } from '@/components/directory/MemberDirectory';
 import { applyFilters, forgetPincode } from './actions';
@@ -82,11 +83,29 @@ export default async function ProfessionalsPage({
   const list: (ProfessionalList['data'][number] & Partial<DirectoryResult>)[] =
     res.kind === 'ok' ? res.data.data : [];
   const next = res.kind === 'ok' ? res.data.next_cursor : null;
-  const relax = v2 && res.kind === 'ok' ? ((res.data as DirectoryList).meta?.relax ?? []) : [];
   const dirMeta =
     v2 && res.kind === 'ok' && 'filter_lines' in (res.data.meta ?? {})
       ? (res.data as DirectoryList).meta
       : null;
+  // What each filter hides (HZ-06 FR-7), above the list and when nothing matches.
+  const relax = (dirMeta?.relax ?? []).map((x) => {
+    const words = `Remove ${FILTER_WORDS[x.filter]} to see ${x.count - dirMeta!.result_count} more`;
+    return x.filter === 'pincode' ? (
+      <form key={x.filter} action={forgetPincode.bind(null, directoryQuery(filters, null))}>
+        <button type="submit" className={styles.more}>
+          {words}
+        </button>
+      </form>
+    ) : (
+      <Link
+        key={x.filter}
+        className={styles.more}
+        href={`/professionals?${withoutQuery(filters, x.filter)}`}
+      >
+        {words}
+      </Link>
+    );
+  });
   const nextHref = next
     ? v2
       ? `/professionals?${directoryQuery(filters, next)}`
@@ -243,9 +262,12 @@ export default async function ProfessionalsPage({
               />
             </label>
             <div className={styles.filterActions}>
-              <button type="submit" className={styles.apply}>
-                Show professionals
-              </button>
+              {/* New filters in the address: the count starts again from what the page shows. An
+                  empty list already says so below, so the button keeps its plain words. */}
+              <ApplyFilters
+                key={directoryQuery(filters, null)}
+                initial={dirMeta?.result_count || null}
+              />
               {activeFilterCount(filters) > 0 ? (
                 <button
                   type="submit"
@@ -280,26 +302,7 @@ export default async function ProfessionalsPage({
           v2 && activeFilterCount(filters) > 0 ? (
             <EmptyState icon="people" title="No professionals match these filters">
               Remove a filter to see more professionals.
-              {relax.map((x) =>
-                x.filter === 'pincode' ? (
-                  <form
-                    key={x.filter}
-                    action={forgetPincode.bind(null, directoryQuery(filters, null))}
-                  >
-                    <button type="submit" className={styles.more}>
-                      Remove {FILTER_WORDS[x.filter]} to see {x.count} more
-                    </button>
-                  </form>
-                ) : (
-                  <Link
-                    key={x.filter}
-                    className={styles.more}
-                    href={`/professionals?${withoutQuery(filters, x.filter)}`}
-                  >
-                    Remove {FILTER_WORDS[x.filter]} to see {x.count} more
-                  </Link>
-                ),
-              )}
+              {relax}
             </EmptyState>
           ) : (
             <EmptyState icon="people" title="No professionals listed yet">
@@ -307,7 +310,10 @@ export default async function ProfessionalsPage({
             </EmptyState>
           )
         ) : (
-          <DirectoryCards list={list} badges={badges} firstPage={!cursor} />
+          <>
+            {relax.length > 0 ? <div className={styles.relax}>{relax}</div> : null}
+            <DirectoryCards list={list} badges={badges} firstPage={!cursor} />
+          </>
         )}
         {!member && nextHref ? (
           <Link className={styles.more} href={nextHref}>

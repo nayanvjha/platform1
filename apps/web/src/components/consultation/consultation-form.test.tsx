@@ -1,16 +1,19 @@
 // @vitest-environment jsdom
+import { consultationDays } from '@tatva/contracts';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { memberFetch } from '@/lib/member-api';
 import { consultationApi } from './consultation-client';
-import { CONSULT_COPY } from './consultation-copy';
+import { CONSULT_COPY, todayInIndia } from './consultation-copy';
 import { ConsultationForm } from './ConsultationForm';
 
 /** HZ-09 FR-2 and FR-8 on the web: filled from the project, and nothing lost when signed out. */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/lib/member-api', () => ({ memberFetch: vi.fn() }));
+const readNotes = vi.hoisted(() => vi.fn());
+vi.mock('../canvas/canvas-client', () => ({ readNotesSummary: readNotes }));
 vi.mock('./consultation-client', () => ({ consultationApi: { create: vi.fn() } }));
 const fetcher = vi.mocked(memberFetch);
 const create = vi.mocked(consultationApi.create);
@@ -23,7 +26,7 @@ let root: Root;
 const settle = async () => {
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
 };
-const show = (prefill: boolean) =>
+const show = (prefill: boolean, notesFrom: string | null = null) =>
   act(async () => {
     root.render(
       <ConsultationForm
@@ -32,6 +35,7 @@ const show = (prefill: boolean) =>
         slug="rohit-bansal"
         replies={null}
         prefill={prefill}
+        notesFrom={notesFrom}
       />,
     );
     await settle();
@@ -121,6 +125,59 @@ describe('the consultation form', () => {
     expect(body).not.toHaveProperty('locality_id');
   });
 
+  it('AI-12 FR-9: a concept brings its line into the message, and takes it away when unticked', async () => {
+    const CONCEPT = '99999999-9999-4999-8999-999999999999';
+    const base = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation((path, schema, init) => {
+      const data = path.startsWith('/me/ai-selections/target')
+        ? { project: { id: 'p1' } }
+        : path.includes('kind=redesign_version')
+          ? { data: [{ ref_id: CONCEPT, title: 'Warm study', available: true }] }
+          : path.includes('/assets')
+            ? { data: [] }
+            : path === '/home-projects/p1'
+              ? { brief: null, plans: [] }
+              : null;
+      return data
+        ? Promise.resolve({ ok: true, status: 200, data } as never)
+        : base(path, schema, init);
+    });
+    await act(async () => {
+      root.render(
+        <ConsultationForm
+          professionalId="11111111-1111-4111-8111-111111111111"
+          professionalName="Rohit Bansal"
+          slug="rohit-bansal"
+          replies={null}
+          prefill
+          share
+          concepts
+          conceptId={CONCEPT}
+        />,
+      );
+      await settle();
+    });
+    // The projects, then where the picture is, then what that project can share.
+    for (let i = 0; i < 4; i += 1) await act(settle);
+    const message = () => host.querySelector('textarea')!.value;
+    expect(message()).toBe('This is a concept picture, not a plan.');
+    await submit();
+    expect(create.mock.calls[0]![0]).toMatchObject({
+      home_project_id: 'p1',
+      concept_version_ids: [CONCEPT],
+      message: 'This is a concept picture, not a plan.',
+    });
+    const tick = [...host.querySelectorAll('label')]
+      .find((l) => l.textContent === 'Tatva AI concept: Warm study')!
+      .querySelector('input')!;
+    await act(async () => {
+      tick.click();
+      await settle();
+    });
+    expect(message()).toBe('');
+    expect(sessionStorage.getItem('tatva-consultation-rohit-bansal')).not.toContain('concept');
+  });
+
   it('reads no context while its switch is off', async () => {
     await show(false);
     expect(fetcher.mock.calls.some(([p]) => p.includes('/context'))).toBe(false);
@@ -149,5 +206,99 @@ describe('the consultation form', () => {
     await show(true);
     await submit();
     expect(host.querySelector('[role=alert]')?.textContent).toBe(CONSULT_COPY.offline);
+  });
+
+  describe('opened from the notes of a moodboard (MB-07 FR-6)', () => {
+    const NOTES = 'Sofa: Darker\nWall: Damp';
+    const lines = { lines: [{ line: 'Sofa: Darker' }, { line: 'Wall: Damp' }] };
+    const box = () => host.querySelector('textarea')!;
+    const press = (words: string) =>
+      act(async () => {
+        [...host.querySelectorAll('button')].find((b) => b.textContent === words)!.click();
+        await settle();
+      });
+    beforeEach(() => readNotes.mockReset());
+
+    it('the notes are the message, marked, and go only as words', async () => {
+      readNotes.mockResolvedValue({ ok: true, data: lines });
+      await show(true, 'board-1');
+      expect(readNotes).toHaveBeenCalledWith('board-1');
+      expect(box().value).toBe(NOTES);
+      expect(host.textContent).toContain(CONSULT_COPY.fromNotes(2, 2));
+      await submit();
+      const body = create.mock.calls[0]![0];
+      expect(body).toMatchObject({ message: NOTES });
+      expect(JSON.stringify(body)).not.toContain('board-1');
+    });
+
+    it('a message written before stays, with the notes on offer', async () => {
+      sessionStorage.setItem(
+        'tatva-consultation-rohit-bansal',
+        JSON.stringify({
+          room: 'study',
+          area: '',
+          band: '',
+          timeline: '',
+          locality: '',
+          pincode: '',
+          mode: 'message_first',
+          windows: [],
+          message: 'An L-shaped kitchen.',
+        }),
+      );
+      readNotes.mockResolvedValue({ ok: true, data: lines });
+      await show(false, 'board-1');
+      expect(box().value).toBe('An L-shaped kitchen.');
+      await press(CONSULT_COPY.notesUse);
+      expect(box().value).toBe(NOTES);
+    });
+
+    it('says when they did not load, and loads them again', async () => {
+      readNotes.mockResolvedValueOnce({ ok: false, status: 0 });
+      readNotes.mockResolvedValueOnce({ ok: true, data: lines });
+      await show(false, 'board-1');
+      expect(host.textContent).toContain(CONSULT_COPY.notesFailed);
+      await press(CONSULT_COPY.notesRetry);
+      expect(box().value).toBe(NOTES);
+    });
+  });
+
+  it('offers Today, Tomorrow, Weekend and another date for a time (HZ-09 section 6)', async () => {
+    await show(true);
+    const press = (text: string) =>
+      act(async () => {
+        [...host.querySelectorAll('button')].find((b) => b.textContent === text)!.click();
+        await settle();
+      });
+    await press(CONSULT_COPY.addTime);
+    const days = consultationDays(todayInIndia());
+    expect(host.querySelector('input[type=date]')).toBeNull();
+    await press(days[2]!.label);
+    await press(CONSULT_COPY.addTime);
+    // Every time has its own days: the last is the second time's.
+    await act(async () => {
+      [...host.querySelectorAll('button')]
+        .filter((b) => b.textContent === days[1]!.label)
+        .at(-1)!
+        .click();
+      await settle();
+    });
+    // The second time is changed to a date of the member's own.
+    const others = [...host.querySelectorAll('button')].filter(
+      (b) => b.textContent === CONSULT_COPY.anotherDay,
+    );
+    await act(async () => {
+      others[1]!.click();
+      await settle();
+    });
+    const later = new Date(Date.parse(`${todayInIndia()}T00:00:00Z`) + 30 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    await change(host.querySelector<HTMLInputElement>('input[type=date]')!, later);
+    await submit();
+    expect(create.mock.calls[0]![0].windows).toEqual([
+      { date: days[2]!.date, part: 'morning' },
+      { date: later, part: 'morning' },
+    ]);
   });
 });

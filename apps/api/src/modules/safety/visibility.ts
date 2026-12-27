@@ -1,6 +1,7 @@
 import { professionalPublicSql } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { NOT_BLOCKED } from '../boards/board-access';
+import { MEMBER_DOCUMENT } from '../canvas-documents/canvas-template-sql';
 
 /**
  * A member the caller may block or report (D-P10-27, D-P10-28, SRS rules 3 and 15): someone they share a conversation or
@@ -65,4 +66,30 @@ export function commentAuthor(me: string, commentId: string): SQL {
                        SELECT 1 FROM board_members m
                         WHERE m.board_id = b.id AND m.user_id = ${me} AND m.status = 'active'
                           AND ${NOT_BLOCKED}))`;
+}
+
+/**
+ * Who wrote a comment on a moodboard the caller can read (MB-07), as `user_id`: its owner, the people
+ * of its home project, a professional asked to it, or anyone holding a live comment link (`tokenHash`).
+ * No row for a removed comment, or for anyone else, so it reads as not found.
+ */
+export function canvasCommentAuthor(me: string, commentId: string, tokenHash: string | null): SQL {
+  return sql`SELECT c.author_user_id AS user_id
+               FROM canvas_comments c JOIN canvas_threads t ON t.id = c.thread_id
+               JOIN canvas_documents d ON d.id = t.document_id AND d.deleted_at IS NULL
+                AND ${MEMBER_DOCUMENT}
+               LEFT JOIN home_projects hp ON hp.id = d.project_id AND hp.deleted_at IS NULL
+              WHERE c.id = ${commentId} AND c.deleted_at IS NULL AND c.author_user_id IS NOT NULL
+                AND ((d.project_id IS NULL AND d.owner_user_id = ${me})
+                  OR hp.owner_user_id = ${me}
+                  OR EXISTS (SELECT 1 FROM project_members m
+                              WHERE m.project_id = hp.id AND m.user_id = ${me} AND m.status = 'active')
+                  OR EXISTS (SELECT 1 FROM canvas_shares s
+                              WHERE s.document_id = d.id AND s.revoked_at IS NULL AND s.expires_at > now()
+                                AND (s.invitee_user_id = ${me}
+                                  OR (s.invitee_user_id IS NULL AND s.role = 'commenter'
+                                      AND s.token_hash = ${tokenHash}))
+                                AND NOT EXISTS (SELECT 1 FROM blocks k
+                                     WHERE (k.blocker_user_id = ${me} AND k.blocked_user_id = s.created_by)
+                                        OR (k.blocked_user_id = ${me} AND k.blocker_user_id = s.created_by))))`;
 }

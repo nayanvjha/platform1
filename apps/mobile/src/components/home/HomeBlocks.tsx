@@ -16,9 +16,9 @@ import { ProjectThumb, RowThumb, useToken } from '@/components/projects/ProjectT
 import { Text } from '@/components/Text';
 import { formatTime } from '@/lib/dates';
 import { useFailedPhoto } from '@/lib/failed-photo';
-import { localised } from '@/lib/i18n';
 import { activeWhen, editedAgo, lastLoaded, roleWord, shortDate } from '@/lib/me-home';
 import { inr } from '@/lib/project-record';
+import { catalogued, t } from '@/lib/t';
 import { color, radius, size, space } from '@/theme';
 import { jobHref, projectHref } from '@/lib/project-routes';
 
@@ -32,86 +32,50 @@ import { jobHref, projectHref } from '@/lib/project-routes';
  */
 
 /** Hindi follows design 114 and awaits review (TODO(P3.1-hi-review)); read inside render. */
-export const HOME_BLOCKS_COPY = localised({
-  en: {
-    continue: 'Continue',
-    projects: 'Your projects',
-    waiting: 'Waiting on you',
-    seeAll: 'See all',
-    pictureNotLoaded: 'Picture not loaded',
-    waitingPill: (n: number) => `${n} waiting`,
-    review: 'Review',
-    answer: 'Answer',
-    open: 'Open',
-    search: 'Search',
-    // 017 V2, PROPOSED wording from the reference.
-    // A copy shown while online because the last read failed: never passed off as live.
-    lastUpdated: (time: string) => `Last updated ${time}`,
-    // 016 V4, V5, V6.
-    jobs: 'Jobs in progress',
-    saved: 'Recently saved',
-    jobStatus: { proposed: 'Proposed', active: 'Active', handover: 'Handover' },
-    nextMilestone: (title: string, date: string | null) =>
-      date ? `Next: ${title}, ${date}` : `Next: ${title}`,
-    nextAccept: (client: string | null) =>
-      client ? `Next: Waiting for ${client} to accept` : 'Next: Waiting for the client to accept',
-    lastActivity: (date: string) => `Last activity ${date}`,
-    clientUnknown: 'Client',
-    savedUntitled: 'Saved item',
-    // What each "Waiting on you" row asks for.
-    reviewEstimate: 'Quote to review',
-    reviewChange: 'Change to review',
-    sendEstimate: 'Quote to send',
-    confirmMilestones: (n: number) =>
-      n > 1 ? `${n} milestones to confirm` : 'Milestone to confirm',
-    checkSnags: (n: number) => (n > 1 ? `${n} fixed snags to check` : 'Fixed snag to check'),
-    acceptHandover: 'Handover to accept',
-    invite: (who: string | null) =>
-      who ? `${who} invited you to a project` : 'You are invited to a project',
-    planReview: (who: string | null) =>
-      who ? `${who} asked you to review a plan` : 'A plan is waiting for your review',
-    siteVisit: (who: string | null) =>
-      who ? `${who} asked for a site visit` : 'A site visit is waiting for your answer',
-    planApproval: 'A plan is waiting for your approval',
+export const HOME_BLOCKS_COPY = catalogued({
+  continue: 'home.blocks.continue',
+  projects: 'home.blocks.projects',
+  waiting: 'home.blocks.waiting',
+  seeAll: 'home.blocks.see_all',
+  pictureNotLoaded: 'home.blocks.picture_not_loaded',
+  waitingPill: (n: number) => t('home.blocks.waiting_pill', { n }),
+  review: 'home.blocks.review',
+  answer: 'home.blocks.answer',
+  open: 'home.blocks.open',
+  search: 'home.blocks.search',
+  lastUpdated: (time: string) => t('home.blocks.last_updated', { time }),
+  jobs: 'home.blocks.jobs',
+  saved: 'home.blocks.saved',
+  jobStatus: {
+    proposed: 'home.blocks.job_proposed',
+    active: 'home.blocks.job_active',
+    handover: 'home.blocks.job_handover',
   },
-  hi: {
-    continue: 'जारी रखें',
-    projects: 'आपके प्रोजेक्ट',
-    // 114 V7.
-    waiting: 'आपके लिए रुके काम',
-    seeAll: 'सभी देखें',
-    pictureNotLoaded: 'तस्वीर लोड नहीं हुई',
-    waitingPill: (n: number) => `${n} इंतज़ार में`,
-    review: 'देखें',
-    answer: 'जवाब दें',
-    open: 'खोलें',
-    search: 'खोजें',
-    lastUpdated: (time: string) => `${time} पर अपडेट हुआ`,
-    jobs: 'चल रहे काम',
-    saved: 'हाल में सहेजा गया',
-    jobStatus: { proposed: 'प्रस्तावित', active: 'चालू', handover: 'हैंडओवर' },
-    nextMilestone: (title: string, date: string | null) =>
-      date ? `आगे: ${title}, ${date}` : `आगे: ${title}`,
-    nextAccept: (client: string | null) =>
-      client ? `आगे: ${client} की मंज़ूरी का इंतज़ार` : 'आगे: ग्राहक की मंज़ूरी का इंतज़ार',
-    lastActivity: (date: string) => `पिछली गतिविधि ${date}`,
-    clientUnknown: 'ग्राहक',
-    savedUntitled: 'सहेजी गई चीज़',
-    reviewEstimate: 'देखने के लिए अनुमान',
-    reviewChange: 'देखने के लिए बदलाव',
-    sendEstimate: 'भेजने के लिए अनुमान',
-    confirmMilestones: (n: number) => (n > 1 ? `पुष्टि के लिए ${n} पड़ाव` : 'पुष्टि के लिए पड़ाव'),
-    checkSnags: (n: number) =>
-      n > 1 ? `जाँचने के लिए ${n} ठीक की गई कमियाँ` : 'जाँचने के लिए ठीक की गई कमी',
-    acceptHandover: 'स्वीकार करने के लिए हैंडओवर',
-    invite: (who: string | null) =>
-      who ? `${who} ने आपको एक प्रोजेक्ट में बुलाया` : 'आपको एक प्रोजेक्ट में बुलाया गया है',
-    planReview: (who: string | null) =>
-      who ? `${who} ने आपसे एक नक्शा देखने को कहा` : 'एक नक्शा आपके देखने के लिए रुका है',
-    siteVisit: (who: string | null) =>
-      who ? `${who} ने साइट पर आने को कहा` : 'साइट पर आने का अनुरोध आपके जवाब के लिए रुका है',
-    planApproval: 'एक नक्शा आपकी मंज़ूरी के लिए रुका है',
-  },
+  nextMilestone: (title: string, date: string | null) =>
+    date
+      ? t('home.blocks.next_milestone_on', { title, date })
+      : t('home.blocks.next_milestone', { title }),
+  nextAccept: (client: string | null) =>
+    client ? t('home.blocks.next_accept_by', { client }) : t('home.blocks.next_accept'),
+  lastActivity: (date: string) => t('home.blocks.last_activity', { date }),
+  clientUnknown: 'home.blocks.client_unknown',
+  savedUntitled: 'home.blocks.saved_untitled',
+  // What each "Waiting on you" row asks for.
+  reviewEstimate: 'home.waiting.review_estimate',
+  reviewChange: 'home.waiting.review_change',
+  sendEstimate: 'home.waiting.send_estimate',
+  confirmMilestones: (n: number) =>
+    n > 1 ? t('home.waiting.confirm_milestones', { n }) : t('home.waiting.confirm_milestone'),
+  checkSnags: (n: number) =>
+    n > 1 ? t('home.waiting.check_snags', { n }) : t('home.waiting.check_snag'),
+  acceptHandover: 'home.waiting.accept_handover',
+  invite: (who: string | null) =>
+    who ? t('home.waiting.invite_from', { who }) : t('home.waiting.invite'),
+  planReview: (who: string | null) =>
+    who ? t('home.waiting.plan_review_from', { who }) : t('home.waiting.plan_review'),
+  siteVisit: (who: string | null) =>
+    who ? t('home.waiting.site_visit_from', { who }) : t('home.waiting.site_visit'),
+  planApproval: 'home.waiting.plan_approval',
 });
 
 export function waitingTitle(w: MeHomeWaitingItem): string {

@@ -1,4 +1,5 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
+import { RedesignFromPerson, RedesignPeople, SendRedesignToPerson } from '../redesign-people';
 import {
   ApproveRedesignVersion,
   CreateRedesignShare,
@@ -25,6 +26,8 @@ export function registerSharing(registry: OpenAPIRegistry, { error, requestIdHea
   const created = registry.register('RedesignShareCreated', RedesignShareCreated);
   const shared = registry.register('SharedRedesign', SharedRedesign);
   const received = registry.register('ReceivedRedesign', ReceivedRedesign);
+  const people = registry.register('RedesignPeople', RedesignPeople);
+  const fromPerson = registry.register('RedesignFromPerson', RedesignFromPerson);
   const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
   const ok = (description: string, schema: z.ZodType) => ({
     description,
@@ -144,6 +147,45 @@ export function registerSharing(registry: OpenAPIRegistry, { error, requestIdHea
       200: ok('The version', received),
       401: error('Signed out'),
       404: error('NOT_FOUND (not a participant, stopped, or off)'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/rooms/versions/{versionId}/people',
+    operationId: 'getRedesignPeople',
+    summary: 'The people on the home project one version can be sent to (AI-12)',
+    tags: ['Rooms'],
+    security: member,
+    request: { params: versionId },
+    responses: { 200: ok('The project and its people', people), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/rooms/versions/{versionId}/people',
+    operationId: 'sendRedesignToPerson',
+    summary: 'Send one version to a person on the home project, with a note (AI-12)',
+    tags: ['Rooms'],
+    security: member,
+    request: { params: versionId, body: json(SendRedesignToPerson) },
+    responses: {
+      200: ok('The people again, with the send on that person', people),
+      400: error('VALIDATION_FAILED'),
+      422: error('REDESIGN_SEND_TARGET_INVALID or BLOCKED_TEXT'),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/rooms/sent-to-me/{shareId}',
+    operationId: 'getRedesignFromPerson',
+    summary: 'The person it was sent to reads the one version (AI-12)',
+    tags: ['Rooms'],
+    security: member,
+    request: { params: z.object({ shareId: z.uuid() }) },
+    responses: {
+      200: ok('The version, who sent it and the note', fromPerson),
+      401: error('Signed out'),
+      404: error('NOT_FOUND (not sent to the caller, stopped, or off)'),
     },
   });
 }

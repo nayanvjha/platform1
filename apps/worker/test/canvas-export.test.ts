@@ -1,3 +1,4 @@
+import fontkit from '@pdf-lib/fontkit';
 import { scene } from '@tatva/core';
 import { createTempDatabase } from '@tatva/db/testing';
 import type { Storage } from '@tatva/storage';
@@ -5,6 +6,7 @@ import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { canvasSvg, wrap } from '../src/exports/canvas-render';
+import { loadFonts } from '../src/jobs/board-export';
 import {
   markFailed,
   pdfTextY,
@@ -148,6 +150,8 @@ describe('renderer', () => {
       { scale: 1, images: new Map([[aiFile, `data:image/jpeg;base64,${pic.toString('base64')}`]]) },
     );
     expect(svg).toContain('Made with Tatva AI');
+    // AI-12: the one label is on the picture itself, not only at the foot of the page.
+    expect(svg).toContain('Tatva AI concept, not measured');
     const all = canvasSvg(els, { x: 700, y: 0, w: 600, h: 400 }, { scale: 1, images: new Map() });
     expect(all).toContain('Similar product');
     expect(all).not.toMatch(/₹|price/i);
@@ -158,6 +162,32 @@ describe('renderer', () => {
     const at = (x: number, y: number) => data[(y * info.width + x) * info.channels]!;
     expect(at(62, 62)).toBeLessThan(80);
     expect(at(300, 250)).toBeGreaterThan(200);
+  });
+
+  it('the box behind "Made with Tatva AI" is wide enough for the words on it', () => {
+    const svg = canvasSvg(
+      [
+        el({
+          id: 'a',
+          type: 'image',
+          w: 400,
+          h: 400,
+          props: { file_id: 'f', made_with_ai: true },
+        }),
+      ] as never,
+      { x: 0, y: 0, w: 400, h: 400 },
+      { scale: 1, images: new Map([['f', 'data:image/png;base64,']]) },
+    );
+    const at = svg.indexOf(scene.AI_PICTURE_LEVEL_LABEL);
+    expect(at).toBeGreaterThan(0);
+    const mark = svg.slice(svg.lastIndexOf('<g><rect', at), at);
+    const num = (name: string, from: string) =>
+      Number(new RegExp(` ${name}="([\\d.]+)"`).exec(from)![1]);
+    const words = mark.slice(mark.lastIndexOf('<text'));
+    const font = fontkit.create(loadFonts().plex);
+    const run = font.layout(scene.AI_PICTURE_LEVEL_LABEL).advanceWidth / font.unitsPerEm;
+    const pad = num('x', words) - num('x', mark);
+    expect(num('width', mark)).toBeGreaterThanOrEqual(run * num('font-size', words) + pad * 2);
   });
 
   it('wraps long text and draws a gone picture as a neutral tile', () => {

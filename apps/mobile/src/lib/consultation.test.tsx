@@ -1,23 +1,28 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { consultationDays } from '@tatva/contracts';
 import type React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Chip from '@/components/projects/ProjectChip';
 import { ConsultationCard } from '@/components/messaging/ConsultationCard';
 import { ConsultationScreen } from '@/components/messaging/ConsultationScreen';
+import { DayChoice } from '@/components/messaging/DayChoice';
 import { RequestConsultation } from '@/components/messaging/RequestConsultation';
 import { ToastProvider } from '@/components/Overlays';
+import { MONTH_NAMES } from '@/components/project-record/milestone-copy';
 import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 import type * as ConsultationModule from '@/lib/consultation';
 import {
   answerProblem,
   CONSULT_ANSWER,
+  CONSULT_COPY,
   consultationDrafts,
   consultationIssues,
   dayOptions,
   EMPTY_DRAFT,
   pincodeOk,
   readDraft,
+  todayHere,
   windowLabel,
 } from '@/lib/consultation';
 import { setCacheScope } from './offline-cache';
@@ -346,6 +351,18 @@ describe('kept answers', () => {
     expect(isReturnPath('/messages/consultation/asha-rao')).toBe(true);
     expect(signInFlow.get().returnTo).toBe('/messages/consultation/asha-rao');
     expect(await consultationDrafts.read('asha-rao')).toMatchObject({ room: 'kitchen' });
+  });
+
+  it('AI-12 FR-9: a sign-in in between comes back with the concept', async () => {
+    const concept = '99999999-9999-4999-8999-999999999999';
+    mockAuth = { state: { kind: 'signed_out' } };
+    consultationDrafts.holdForSignIn('asha-rao', FILLED);
+    await show(<ConsultationScreen slug="asha-rao" conceptId={concept} />);
+    await press('consultation-send');
+    const back = `/messages/consultation/asha-rao?concept=${concept}`;
+    expect(signInFlow.get().returnTo).toBe(back);
+    expect(isReturnPath(back)).toBe(true);
+    expect(isReturnPath('/messages/consultation/asha-rao?concept=https://x.example')).toBe(false);
   });
 
   // HZ-07 AC-7: signing in brings back the chosen action, the consultation request, every time.
@@ -686,6 +703,88 @@ describe('the project behind the request', () => {
     expect(updateTick().props.accessibilityState).toMatchObject({ checked: false });
   });
 
+  describe('AI-12 FR-9: a concept brought along from "Ask a professional"', () => {
+    const NOTE = 'This is a concept picture, not a plan.';
+    /** `v-1` is on the project; `v-9` is on it only once it has been saved there. */
+    const withTarget = (saved: { now: boolean }) => {
+      answer(ok);
+      const base = mockRequest.getMockImplementation()!;
+      mockRequest.mockImplementation((path, opts) => {
+        if (path.startsWith('/me/ai-selections/target'))
+          return Promise.resolve({ project, selection: null, rooms: [], projects: [project] });
+        if (path === '/home-projects/p-1/ai-selections') {
+          saved.now = true;
+          return Promise.resolve({});
+        }
+        if (path.includes('kind=redesign_version') && saved.now)
+          return Promise.resolve({
+            data: [
+              {
+                kind: 'redesign_version',
+                made_with_ai: true,
+                available: true,
+                ref_id: 'v-9',
+                title: 'New study',
+              },
+            ],
+          });
+        return base(path, opts);
+      });
+    };
+
+    it('is attached with its note, and both go with the request', async () => {
+      mockShareOn = true;
+      withTarget({ now: false });
+      consultationDrafts.write('asha-rao', { ...FILLED, message: 'Can we do this?' });
+      await show(<ConsultationScreen slug="asha-rao" conceptId="v-1" />);
+      expect(await screen.findByText('• Tatva AI concept, Blue study')).toBeTruthy();
+      expect(screen.getByLabelText(/Your message/).props.value).toBe(`Can we do this?\n\n${NOTE}`);
+      await press('consultation-send');
+      expect(sent()[0]![1]!.body).toMatchObject({
+        home_project_id: 'p-1',
+        concept_version_ids: ['v-1'],
+        message: `Can we do this?\n\n${NOTE}`,
+      });
+      expect(sent()[0]![1]!.body).not.toHaveProperty('project_share');
+    });
+
+    it('goes, with its note, when the member takes it off', async () => {
+      mockShareOn = true;
+      withTarget({ now: false });
+      consultationDrafts.write('asha-rao', FILLED);
+      await show(<ConsultationScreen slug="asha-rao" conceptId="v-1" />);
+      await screen.findByText('• Tatva AI concept, Blue study');
+      fireEvent.press(screen.getAllByText('Remove').at(-1)!);
+      await press('consultation-send');
+      expect(sent()[0]![1]!.body).not.toHaveProperty('concept_version_ids');
+      // Only the note goes: the member's own words stay as they were.
+      expect(sent()[0]![1]!.body).toMatchObject({ message: FILLED.message });
+    });
+
+    it('is saved to the project only when pressed, then attached', async () => {
+      mockShareOn = true;
+      const saved = { now: false };
+      withTarget(saved);
+      consultationDrafts.write('asha-rao', FILLED);
+      await show(<ConsultationScreen slug="asha-rao" conceptId="v-9" />);
+      expect(await screen.findByText(/Your concept is not in Rao home yet/)).toBeTruthy();
+      expect(saved.now).toBe(false);
+      await press('consultation-save-concept');
+      expect(await screen.findByText('• Tatva AI concept, New study')).toBeTruthy();
+      const write = mockRequest.mock.calls.find(([p]) => p === '/home-projects/p-1/ai-selections')!;
+      expect(write[1]!.body).toEqual({ redesign_version_id: 'v-9', role: 'concept' });
+    });
+
+    it('asks for nothing while sharing with an enquiry is off', async () => {
+      withTarget({ now: false });
+      consultationDrafts.write('asha-rao', FILLED);
+      await show(<ConsultationScreen slug="asha-rao" conceptId="v-1" />);
+      await press('consultation-send');
+      expect(mockRequest.mock.calls.some(([p]) => p.startsWith('/me/ai-selections'))).toBe(false);
+      expect(sent()[0]![1]!.body).not.toHaveProperty('concept_version_ids');
+    });
+  });
+
   it('shares only the ticked concept, and says so when it is still being checked', async () => {
     mockShareOn = true;
     answer(() => Promise.reject(new ApiError('AI_OUTPUT_UNDER_REVIEW', 409, 'req')));
@@ -707,6 +806,35 @@ describe('the project behind the request', () => {
     expect(body).toMatchObject({ home_project_id: 'p-1', concept_version_ids: ['v-0'] });
     expect(body).not.toHaveProperty('project_share');
     expect(screen.getByText(/still being checked/)).toBeTruthy();
+  });
+});
+
+describe('the day of a time', () => {
+  it('offers Today, Tomorrow, Weekend and another date, up to 90 days ahead', async () => {
+    const picked = jest.fn();
+    await show(<DayChoice value={null} onChange={picked} />);
+    const days = consultationDays(todayHere());
+    for (const d of days) expect(screen.getByLabelText(d.label)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('day-weekend'));
+    expect(picked).toHaveBeenLastCalledWith(days[2]!.date);
+    expect(screen.queryByTestId('day-date')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('day-other'));
+    expect(picked).toHaveBeenLastCalledWith(null);
+    // Thirty days ahead: a day the old list of seven never offered.
+    const later = new Date();
+    later.setDate(later.getDate() + 30);
+    const typeDate = (d: Date) => {
+      fireEvent.changeText(screen.getByTestId('day-date-day'), String(d.getDate()));
+      fireEvent.press(screen.getByLabelText(/^Month/));
+      fireEvent.press(screen.getByText(MONTH_NAMES[d.getMonth()]!));
+      fireEvent.changeText(screen.getByTestId('day-date-year'), String(d.getFullYear()));
+    };
+    typeDate(later);
+    expect(picked).toHaveBeenLastCalledWith(todayHere(later));
+    fireEvent.changeText(screen.getByTestId('day-date-year'), '2099');
+    expect(picked).toHaveBeenLastCalledWith(null);
+    expect(screen.getByText(CONSULT_COPY.dayRange)).toBeTruthy();
   });
 });
 
@@ -846,5 +974,50 @@ describe('INT-01 AC-4 and AC-7: the project chip on the enquiry', () => {
     await open();
     expect(tree()).toBe(off);
     without.mockRestore();
+  });
+});
+
+describe('opened from the notes of a moodboard (MB-07 FR-6)', () => {
+  const BOARD = '99999999-9999-4999-8999-999999999999';
+  const NOTES = 'Sofa: Darker\nWall: Damp';
+  const notes = (answer: () => Promise<unknown>) =>
+    mockRequest.mockImplementation((path) =>
+      path === `/canvas/documents/${BOARD}/notes-summary`
+        ? answer()
+        : Promise.resolve({ data: [] }),
+    );
+  const lines = { lines: [{ line: 'Sofa: Darker' }, { line: 'Wall: Damp' }] };
+  const open = () => show(<ConsultationScreen slug="asha-rao" notesFrom={BOARD} />);
+
+  it('the notes are the message, marked, kept, and changed before sending', async () => {
+    notes(() => Promise.resolve(lines));
+    await open();
+    const box = await screen.findByDisplayValue(NOTES);
+    expect(screen.getByText(new RegExp(CONSULT_COPY.fromNotes(2, 2)))).toBeTruthy();
+    expect(await consultationDrafts.read('asha-rao')).toMatchObject({ message: NOTES });
+    fireEvent.changeText(box, 'Sofa: Darker, please');
+    expect(screen.queryByText(new RegExp(CONSULT_COPY.fromNotes(2, 2)))).toBeNull();
+    // Their own words stay; the notes can come back only when asked for.
+    fireEvent.press(screen.getByText(CONSULT_COPY.notesUse));
+    expect(screen.getByDisplayValue(NOTES)).toBeTruthy();
+  });
+
+  it('a message written before stays, with the notes on offer', async () => {
+    consultationDrafts.write('asha-rao', FILLED);
+    notes(() => Promise.resolve(lines));
+    await open();
+    expect(await screen.findByText(CONSULT_COPY.notesUse)).toBeTruthy();
+    expect(screen.getByDisplayValue('An L-shaped kitchen.')).toBeTruthy();
+    expect(screen.queryByDisplayValue(NOTES)).toBeNull();
+  });
+
+  it('says when the notes did not load, and loads them again', async () => {
+    let ok = false;
+    notes(() => (ok ? Promise.resolve(lines) : Promise.reject(new Error('down'))));
+    await open();
+    expect(await screen.findByText(CONSULT_COPY.notesFailed)).toBeTruthy();
+    ok = true;
+    fireEvent.press(screen.getByText(CONSULT_COPY.notesRetry));
+    expect(await screen.findByDisplayValue(NOTES)).toBeTruthy();
   });
 });

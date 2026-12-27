@@ -1,29 +1,15 @@
-import { localised } from '@/lib/i18n';
+import { catalogued } from '@/lib/t';
 
 /** The bar's names. Hindi follows design 114 (TODO(P3.1-hi-review)); read inside render. */
-export const TABS = localised({
-  en: {
-    home: 'Home',
-    discover: 'Discover',
-    ideas: 'Ideas',
-    create: 'Create',
-    projects: 'Projects',
-    community: 'Community',
-    messages: 'Messages',
-    portfolio: 'Portfolio',
-    account: 'Account',
-    signIn: 'Sign in',
-  },
-  hi: {
-    home: 'होम',
-    discover: 'खोज',
-    ideas: 'आइडिया',
-    create: 'बनाएँ',
-    projects: 'प्रोजेक्ट',
-    community: 'समुदाय',
-    messages: 'संदेश',
-    portfolio: 'पोर्टफ़ोलियो',
-    account: 'खाता',
-    signIn: 'साइन इन',
-  },
+export const TABS = catalogued({
+  home: 'nav.tab.home',
+  discover: 'nav.tab.discover',
+  ideas: 'nav.tab.ideas',
+  create: 'nav.tab.create',
+  projects: 'nav.tab.projects',
+  community: 'nav.tab.community',
+  messages: 'nav.tab.messages',
+  portfolio: 'nav.tab.portfolio',
+  account: 'nav.tab.account',
+  signIn: 'nav.tab.sign_in',
 });

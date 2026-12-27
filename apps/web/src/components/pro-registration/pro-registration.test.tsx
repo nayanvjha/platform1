@@ -9,6 +9,7 @@ import { ProRegistration } from './ProRegistration';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const A = '00000000-0000-4000-8000-000000000a01';
+const ARCH = '00000000-0000-4000-8000-000000000a02';
 const L = '00000000-0000-4000-8000-000000000b01';
 const S = '00000000-0000-4000-8000-000000000c01';
 const json = (status: number, body: unknown) =>
@@ -35,11 +36,13 @@ let root: Root;
 let calls: { url: string; method: string; body: unknown }[];
 let registration: () => Response;
 let roles: () => Response;
+let saved: Record<string, string | null>;
 
 beforeEach(() => {
   calls = [];
   registration = () => json(200, draft());
   roles = () => json(500, {});
+  saved = { business_name: null, gstin: null, coa_registration_no: null };
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
     const path = url.replace('/api/v1', '');
     const method = init?.method ?? 'GET';
@@ -62,6 +65,15 @@ beforeEach(() => {
               requires_registration: null,
               version: 1,
             },
+            {
+              id: ARCH,
+              slug: 'architects',
+              name: 'TEST architect',
+              description: null,
+              sort_order: 2,
+              requires_registration: 'coa',
+              version: 1,
+            },
           ],
         }),
       );
@@ -75,6 +87,9 @@ beforeEach(() => {
       return Promise.resolve(
         json(200, { data: [{ id: S, slug: 'test-style', name: 'TEST style', descriptor: null }] }),
       );
+    if (path === '/professionals/me')
+      return Promise.resolve(method === 'GET' ? json(200, saved) : json(200, {}));
+    if (path === '/professionals/me/categories') return Promise.resolve(json(200, {}));
     if (path === '/me/roles') return Promise.resolve(roles());
     if (path === '/me') return Promise.resolve(json(200, {}));
     if (path === '/professionals/me/areas')
@@ -210,6 +225,124 @@ describe('ProRegistration', () => {
       body: { name: 'TEST Pro' },
     });
     expect(text()).toContain('Step 1 of 6');
+  });
+
+  const field = (label: string) =>
+    [...host.querySelectorAll('label')].find((l) => l.textContent?.startsWith(label))?.control as
+      HTMLInputElement | null | undefined;
+  const type = (label: string, value: string) =>
+    act(() => {
+      const input = field(label)!;
+      // eslint-disable-next-line @typescript-eslint/unbound-method
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set as (
+        this: HTMLInputElement,
+        v: string,
+      ) => void;
+      set.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  const pick = (label: string) => act(() => field(label)!.click());
+  const saveStep = async () => {
+    act(() =>
+      [...host.querySelectorAll('button')]
+        .find((b) => b.textContent === 'Save and continue')!
+        .click(),
+    );
+    for (let i = 0; i < 3; i++)
+      await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+  };
+  const writes = () => calls.filter((c) => c.method !== 'GET');
+  const fresh = () => {
+    registration = () =>
+      json(404, {
+        error: {
+          code: 'NOT_FOUND',
+          message: 'm',
+          details: { reason: 'not_started' },
+          request_id: 'r',
+        },
+      });
+  };
+
+  it('offers every trade, not only those homeowners can already find somebody in', async () => {
+    fresh();
+    await render();
+    expect(calls.some((c) => c.url === '/taxonomy/categories')).toBe(true);
+    expect(calls.some((c) => c.url.includes('listed=true'))).toBe(false);
+  });
+
+  it('an architect gives the Council number, checked at the field, and it is sent (FR-9)', async () => {
+    fresh();
+    await render();
+    expect(field('Council of Architecture')).toBeUndefined();
+    pick('TEST architect');
+    await saveStep();
+    expect(text()).toContain('Enter your Council of Architecture registration number to continue.');
+    type('Council of Architecture', '12345');
+    expect(text()).toContain('A registration number looks like CA/2019/12345.');
+    expect(writes()).toEqual([]);
+    type('Council of Architecture', 'ca/2019/12345');
+    await saveStep();
+    expect(writes()).toEqual([
+      {
+        url: '/professionals/me',
+        method: 'POST',
+        body: {
+          primary_category_id: ARCH,
+          additional_category_ids: [],
+          coa_registration_no: 'CA/2019/12345',
+        },
+      },
+    ]);
+  });
+
+  it('a firm needs its name; somebody on their own may leave it out (FR-7)', async () => {
+    fresh();
+    await render();
+    pick('TEST trade');
+    pick('A firm or studio');
+    await saveStep();
+    expect(text()).toContain('Add the name of your firm or studio.');
+    expect(writes()).toEqual([]);
+    pick('On my own');
+    await saveStep();
+    expect(writes()[0]?.body).toEqual({ primary_category_id: A, additional_category_ids: [] });
+  });
+
+  it('coming back: the saved name shows, and only what changed is saved, before the trades', async () => {
+    saved = { business_name: 'TEST Studio', gstin: null, coa_registration_no: null };
+    await render('1');
+    expect(field('Business or studio name')?.value).toBe('TEST Studio');
+    expect(field('A firm or studio')?.checked).toBe(true);
+    type('Business or studio name', 'TEST Studio Two');
+    await saveStep();
+    expect(writes().map((c) => [c.method, c.url, c.body])).toEqual([
+      ['PATCH', '/professionals/me', { business_name: 'TEST Studio Two' }],
+      [
+        'POST',
+        '/professionals/me/categories',
+        { primary_category_id: A, additional_category_ids: [] },
+      ],
+    ]);
+  });
+
+  it('typing narrows the trades, and a chosen one stays on the list', async () => {
+    fresh();
+    await render();
+    pick('TEST trade');
+    type('Search trades', 'वास्तुकार');
+    expect(field('TEST trade')?.checked).toBe(true);
+    expect(field('TEST architect')).toBeDefined();
+    type('Search trades', 'nothing like this');
+    expect(text()).toContain('No trade matches that search.');
+    expect(field('TEST architect')).toBeUndefined();
+  });
+
+  it('with no step in the address, somebody who left on reach comes back to reach', async () => {
+    const left = { next_step: 'budget', pincodes: [], travel_limit_km: null, remote_ok: false };
+    registration = () => json(200, draft(left));
+    await render();
+    expect(text()).toContain('Step 3 of 6');
   });
 
   it('offers sign-in when signed out', async () => {

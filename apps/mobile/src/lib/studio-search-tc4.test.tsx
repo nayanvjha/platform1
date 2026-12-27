@@ -70,18 +70,27 @@ jest.mock('expo-router', () => {
   };
 });
 
+const mockFiles = new Map<string, string>();
 jest.mock('expo-file-system', () => ({
   Paths: { cache: {}, document: {} },
   File: class {
+    name: string;
+    constructor(_d: unknown, name: string) {
+      this.name = name;
+    }
     get exists() {
-      return false;
+      return mockFiles.has(this.name);
     }
     create() {}
-    write() {}
-    text() {
-      return Promise.resolve('');
+    write(text: string) {
+      mockFiles.set(this.name, text);
     }
-    delete() {}
+    text() {
+      return Promise.resolve(mockFiles.get(this.name) ?? '');
+    }
+    delete() {
+      mockFiles.delete(this.name);
+    }
   },
   Directory: class {
     get exists() {
@@ -108,6 +117,7 @@ type Handler = (opts?: RequestOpts) => unknown;
 let routes: Record<string, Handler> = {};
 let finds: Record<string, unknown>[] = [];
 beforeEach(() => {
+  mockFiles.clear();
   mockRequest.mockReset();
   mockPush.mockReset();
   mockReplace.mockReset();
@@ -544,7 +554,22 @@ describe('ST-03 popular and related chips (D-TC-66, D-TC-67)', () => {
     expect(sent('studio_popular_used')).toEqual([{ position: 1 }]);
   });
 
-  it('the popular row is hidden while loading, when empty and on a failure', async () => {
+  it('PT-06: the row last seen comes first; the new answer, or none, takes its place', async () => {
+    routes['GET /studio/search/popular'] = () => ({ data: [JAPANDI, BEIGE] });
+    (await show(<StudioSearchScreen />)).unmount();
+    routes['GET /studio/search/popular'] = () => new Promise(() => undefined);
+    const waiting = await show(<StudioSearchScreen />);
+    expect(screen.getByRole('button', { name: 'Beige' })).toBeTruthy();
+    waiting.unmount();
+    // Switched off since: the kept row goes, and does not come back.
+    delete routes['GET /studio/search/popular'];
+    (await show(<StudioSearchScreen />)).unmount();
+    routes['GET /studio/search/popular'] = () => new Promise(() => undefined);
+    await show(<StudioSearchScreen />);
+    expect(screen.queryByTestId('studio-popular')).toBeNull();
+  });
+
+  it('the popular row is hidden while loading with none kept, when empty and on a failure', async () => {
     routes['GET /studio/search/popular'] = () => new Promise(() => undefined);
     const r = await show(<StudioSearchScreen />);
     expect(screen.queryByTestId('studio-popular')).toBeNull();

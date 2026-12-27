@@ -6,14 +6,17 @@ import {
   HomeProjectSteps,
   Message,
   ReceivedRedesign,
+  RedesignFromPerson,
+  RedesignPeople,
   RedesignShareCreated,
   RedesignSharing,
   SharedRedesign,
 } from '@tatva/contracts';
 import { runSpineIntegrityReport } from '@tatva/db';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
+import { FIXTURE_STYLE, PRIVATE_WORDS, settingsFor } from './concept-fixture';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
 import { phonesIn } from './phones-in';
@@ -129,6 +132,29 @@ describe('share links for one redesign version (spec 6.11, D-EC-1802)', () => {
       .expect(400);
     const [after] = await h.db.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM redesign_shares`;
     expect(after!.n).toBe(before!.n);
+  });
+
+  it('AI-12 FR-4: names the style to a page that reads it, and nothing else about the settings', async () => {
+    const p = await project(ho.userId);
+    await settingsFor(h.db.sql, p.v2, ho.userId);
+    const link = await makeLink(ho.token, p.v2);
+    const open = async (feature?: string) => {
+      const r = api('get', `/rooms/shared/${link.token}`);
+      const res = await (feature ? r.set('x-tatva-client-features', feature) : r).expect(200);
+      expect(JSON.stringify(res.body)).not.toContain(PRIVATE_WORDS);
+      return SharedRedesign.parse(res.body);
+    };
+    await setting('features.mvx_ai_save_share', { enabled: true });
+    try {
+      expect('style' in (await open())).toBe(false);
+      const seen = await open('concept_style');
+      expect(seen.style).toBe(FIXTURE_STYLE.display_name);
+      expect(JSON.stringify(seen)).not.toMatch(/warm_neutrals|Warm neutrals|evening|paint/i);
+      await setting('features.mvx_ai_save_share', { enabled: false });
+      expect('style' in (await open('concept_style'))).toBe(false);
+    } finally {
+      await setting('features.mvx_ai_save_share', { enabled: false });
+    }
   });
 
   it('makes an unguessable link that shows that version only, without private details', async () => {
@@ -493,6 +519,203 @@ describe('send a version to a professional (spec 12.10 rule 4, D-EC-1804)', () =
       .send({ conversation_id: conversationId, note: 'Call me on 9876543210' })
       .expect(422);
     expect(codeOf(blocked.body)).toBe('BLOCKED_TEXT');
+  });
+});
+
+describe('AI-12 FR-5: a sent design as a card in the conversation', () => {
+  it('is the card for a client that draws it, the plain line for the rest, and says when it stopped', async () => {
+    const p = await project(ho.userId);
+    const draws = (r: request.Test) => r.set('x-tatva-message-kinds', 'redesign');
+    const sent = Message.parse(
+      (
+        await draws(api('post', `/rooms/versions/${p.v2}/send`, ho.token))
+          .send({ conversation_id: conversationId })
+          .expect(201)
+      ).body,
+    );
+    expect(sent.kind).toBe('redesign');
+    const read = async (asCard: boolean) => {
+      const r = api('get', `/conversations/${conversationId}/messages`, pro.token);
+      const res = await (asCard ? draws(r) : r).expect(200);
+      return (res.body.data as Message[]).find((m) => m.id === sent.id)!;
+    };
+    const card = Message.parse(await read(true));
+    expect(card).toMatchObject({ kind: 'redesign', sender: 'counterpart', body: null });
+    expect(card.redesign).toMatchObject({
+      title: 'Main bedroom',
+      version_number: 1,
+      made_with_ai: true,
+      shared: true,
+    });
+    expect(card.redesign!.made_at).toMatch(/Z$/);
+    // An installed app reads what it always has, with no new key.
+    const old = await read(false);
+    expect(old).toMatchObject({ kind: 'text' });
+    expect(old.body).toContain('Meera sent a room design: Main bedroom, version 1.');
+    expect(old).not.toHaveProperty('redesign');
+
+    const inbox = async (asCard: boolean) => {
+      const r = api('get', '/conversations', pro.token);
+      const res = await (asCard ? draws(r) : r).expect(200);
+      return (res.body.data as { id: string; last_message: Record<string, unknown> }[]).find(
+        (c) => c.id === conversationId,
+      )!.last_message;
+    };
+    expect(await inbox(true)).toMatchObject({
+      kind: 'redesign',
+      snippet: 'Sent a Tatva AI concept: Main bedroom',
+    });
+    expect(await inbox(false)).toMatchObject({ kind: 'text' });
+    expect((await inbox(false)).snippet).toContain('Meera sent a room design');
+
+    await api(
+      'delete',
+      `/rooms/versions/${p.v2}/shares/${card.redesign!.share_id}`,
+      ho.token,
+    ).expect(204);
+    expect((await read(true)).redesign).toMatchObject({ shared: false, made_at: null });
+  });
+});
+
+describe('AI-12 FR-5: send a version to a person on the home project', () => {
+  const people = async (versionId: string, token = ho.token) =>
+    RedesignPeople.parse(
+      (await api('get', `/rooms/versions/${versionId}/people`, token).expect(200)).body,
+    );
+  const sendTo = (versionId: string, body: object, token = ho.token) =>
+    api('post', `/rooms/versions/${versionId}/people`, token).send(body);
+  const notices = (userId: string) => h.db.sql<
+    { title: string; body: string; deep_link: string; entity_id: string }[]
+  >`SELECT title, body, deep_link, entity_id FROM notifications
+     WHERE user_id = ${userId} AND event_code = 'NTF-63' ORDER BY id`;
+  let home: string;
+
+  beforeEach(async () => {
+    await setting('features.mvx_ai_save_share', { enabled: true });
+    await h.db.sql`DELETE FROM notifications WHERE event_code = 'NTF-63'`;
+    const [row] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'Our flat') RETURNING id`;
+    home = row!.id;
+    await h.db.sql`
+      INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+      VALUES (${home}, ${other.userId}, 'viewer', 'active', ${ho.userId}),
+             (${home}, ${pro.userId}, 'professional', 'active', ${ho.userId})`;
+  });
+  afterEach(async () => {
+    await setting('features.mvx_ai_save_share', { enabled: false });
+  });
+  const onHome = async () => {
+    const p = await project(ho.userId);
+    await h.db.sql`UPDATE design_projects SET home_project_id = ${home} WHERE id = ${p.id}`;
+    return p;
+  };
+
+  it('lists the people, sends with a note, tells them once, and they read that version', async () => {
+    const p = await onHome();
+    const before = await people(p.v2);
+    expect(before.project).toEqual({ id: home, name: 'Our flat' });
+    expect(before.data.map((x) => [x.user_id, x.first_name, x.role, x.share]).sort()).toEqual(
+      [
+        [other.userId, 'Arjun', 'viewer', null],
+        [pro.userId, expect.any(String), 'professional', null],
+      ].sort(),
+    );
+
+    const after = RedesignPeople.parse(
+      (await sendTo(p.v2, { user_id: other.userId, note: 'Do you like the lamp?' }).expect(200))
+        .body,
+    );
+    const share = after.data.find((x) => x.user_id === other.userId)!.share!;
+    const [notice] = await notices(other.userId);
+    expect(notice).toEqual({
+      title: 'Meera sent you a Tatva AI concept',
+      body: 'Open it to see the picture.',
+      deep_link: `/rooms/sent-to-me/${share.id}`,
+      entity_id: share.id,
+    });
+    const got = RedesignFromPerson.parse(
+      (await api('get', `/rooms/sent-to-me/${share.id}`, other.token).expect(200)).body,
+    );
+    expect(got).toMatchObject({
+      from_first_name: 'Meera',
+      note: 'Do you like the lamp?',
+      made_with_ai: true,
+      version_number: 1,
+    });
+    // The owner's own note on the photo, with its number, is never in it.
+    expect(JSON.stringify(got)).not.toContain('9876543210');
+
+    // Again: the same send with the new words, and no second notice.
+    const again = RedesignPeople.parse(
+      (await sendTo(p.v2, { user_id: other.userId }).expect(200)).body,
+    );
+    expect(again.data.find((x) => x.user_id === other.userId)!.share!.id).toBe(share.id);
+    expect(await notices(other.userId)).toHaveLength(1);
+    const events = await h.db.sql<{ action: string; actor_id: string }[]>`
+      SELECT action, actor_id FROM audit_log
+       WHERE entity_id = ${p.id} AND action = 'redesign_share.member_send'`;
+    expect(events.map((e) => e.actor_id)).toEqual([ho.userId, ho.userId]);
+
+    // Installed apps read the sharing view strictly: nothing about this in it.
+    const view = (await api('get', `/rooms/projects/${p.id}/sharing`, ho.token).expect(200)).body;
+    expect(RedesignSharing.parse(view)).toMatchObject({ links: [], conversations: [] });
+  });
+
+  it('opens for that person only, and ends when stopped, when they leave or when blocked', async () => {
+    const p = await onHome();
+    const sent = async (userId: string) =>
+      RedesignPeople.parse((await sendTo(p.v2, { user_id: userId }).expect(200)).body).data.find(
+        (x) => x.user_id === userId,
+      )!.share!.id;
+    const toOther = await sent(other.userId);
+    const toPro = await sent(pro.userId);
+    const open = (shareId: string, token: string) =>
+      api('get', `/rooms/sent-to-me/${shareId}`, token);
+    await open(toPro, pro.token).expect(200);
+    await open(toOther, pro.token).expect(404);
+    await open(toOther, outsider.token).expect(404);
+
+    await h.db.sql`
+      UPDATE project_members SET status = 'removed' WHERE project_id = ${home} AND user_id = ${pro.userId}`;
+    await open(toPro, pro.token).expect(404);
+
+    await h.db.sql`
+      INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${other.userId}, ${ho.userId})`;
+    await open(toOther, other.token).expect(404);
+    expect((await people(p.v2)).data).toEqual([]);
+    await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${other.userId}`;
+
+    await open(toOther, other.token).expect(200);
+    const stopped = await api('post', `/rooms/versions/${p.v2}/shares/revoke-all`, ho.token).expect(
+      200,
+    );
+    expect(stopped.body).toEqual({ revoked: 2 });
+    await open(toOther, other.token).expect(404);
+  });
+
+  it('refuses a stranger, a number in the note, a design on no project, and is 404 while off', async () => {
+    const p = await onHome();
+    const stranger = await sendTo(p.v2, { user_id: outsider.userId }).expect(422);
+    expect(codeOf(stranger.body)).toBe('REDESIGN_SEND_TARGET_INVALID');
+    const self = await sendTo(p.v2, { user_id: ho.userId }).expect(422);
+    expect(codeOf(self.body)).toBe('REDESIGN_SEND_TARGET_INVALID');
+    const number = await sendTo(p.v2, {
+      user_id: other.userId,
+      note: 'Call me on 9876543210',
+    }).expect(422);
+    expect(codeOf(number.body)).toBe('BLOCKED_TEXT');
+    await sendTo(p.v2, { user_id: other.userId }, other.token).expect(404);
+
+    const loose = await project(ho.userId, 'Study');
+    expect(await people(loose.v2)).toEqual({ project: null, data: [] });
+    expect(codeOf((await sendTo(loose.v2, { user_id: other.userId }).expect(422)).body)).toBe(
+      'REDESIGN_SEND_TARGET_INVALID',
+    );
+
+    await setting('features.mvx_ai_save_share', { enabled: false });
+    await api('get', `/rooms/versions/${p.v2}/people`, ho.token).expect(404);
+    await sendTo(p.v2, { user_id: other.userId }).expect(404);
+    expect(await notices(other.userId)).toEqual([]);
   });
 });
 

@@ -275,7 +275,8 @@ export function BoardColours({ hexes }: { hexes: readonly string[] }) {
   );
 }
 
-function CoverArt({
+/** What a board looks like: its cover, else its first pictures, else its colours. */
+export function CoverArt({
   cover,
   thumbs,
   swatches,

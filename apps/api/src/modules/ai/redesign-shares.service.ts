@@ -8,12 +8,17 @@ import {
   redesignSharedPath,
   type CreateRedesignShare,
   type Message,
+  type ProjectRole,
   type ReceivedRedesign,
+  type RedesignFromPerson,
+  type RedesignPeople,
   type RedesignShareCreated,
   type RedesignSharing,
   type RedesignVersionKind,
+  type SendRedesignToPerson,
   type SendRedesignVersion,
   AI_PICTURE_LEVEL,
+  CLIENT_FEATURE,
   type SharedRedesign,
 } from '@tatva/contracts';
 import { screenText } from '@tatva/core';
@@ -24,10 +29,15 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
 import { DB, STORAGE } from '../../infra/infra.module';
 import { ConversationsService } from '../conversations/conversations.service';
+import { NTF } from '../notifications/catalogue';
+import { NotificationService } from '../notifications/notification.service';
+import { projectAccess } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { conceptFacts } from './concept-facts';
 import { assertAiOutputReleasable } from './output-review';
 import { ownedVersion, shareVersionInConversation, type OwnedVersion } from './redesign-card';
 import { versionSeenNumberSql } from './version-seen-number';
@@ -38,6 +48,7 @@ const hashToken = (token: string) => createHash('sha256').update(token).digest('
 type Runner = Pick<Tx, 'execute'>;
 
 interface ImageRow {
+  version_id: string;
   title: string;
   number: number;
   kind: RedesignVersionKind;
@@ -67,7 +78,7 @@ const SEEN = sql.raw(versionSeenNumberSql('v'));
 
 /** The columns a shared view reads: the version, its image and its "before" photo. */
 const IMAGE_COLUMNS = sql`
-  p.title, ${SEEN} AS number, v.kind, v.made_with_ai, v.created_at,
+  v.id AS version_id, p.title, ${SEEN} AS number, v.kind, v.made_with_ai, v.created_at,
   (p.approved_redesign_version_id = v.id) AS approved,
   fa.storage_key AS after_key, fa.mime AS after_mime, fa.variants->>'display' AS after_display,
   fb.storage_key AS before_key, fb.mime AS before_mime, fb.variants->>'display' AS before_display`;
@@ -97,6 +108,7 @@ export class RedesignSharesService {
     private readonly features: FeatureFlagsService,
     private readonly conversations: ConversationsService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationService,
   ) {}
 
   private get db() {
@@ -344,6 +356,152 @@ export class RedesignSharesService {
     }
   }
 
+  // ---- send to a person on the home project (AI-12 FR-5) ------------------------------------------
+
+  /** The person sends are part of the save and share step, so they go with its switch. */
+  private async assertPeopleOn(): Promise<void> {
+    await this.assertOn();
+    await this.features.assertOn('mvx_ai_save_share');
+  }
+
+  /**
+   * Who one version can be sent to: the owner and the active members of the home project the design is
+   * on, except the caller and anyone blocked either way. Nobody when the design is on no project, or
+   * on one the caller has left.
+   */
+  private async peopleOf(tx: Runner, me: string, version: OwnedVersion): Promise<RedesignPeople> {
+    const [project] = (await tx.execute(sql`
+      SELECT hp.id, hp.name FROM design_projects p
+        JOIN home_projects hp ON hp.id = p.home_project_id AND hp.deleted_at IS NULL
+       WHERE p.id = ${version.project_id}
+         AND (hp.owner_user_id = ${me} OR EXISTS (
+               SELECT 1 FROM project_members m
+                WHERE m.project_id = hp.id AND m.user_id = ${me} AND m.status = 'active'))`)) as unknown as {
+      id: string;
+      name: string;
+    }[];
+    if (!project) return { project: null, data: [] };
+    const rows = (await tx.execute(sql`
+      SELECT u.id AS user_id, u.name, x.role, s.id AS share_id, s.created_at AS sent_at
+        FROM (SELECT owner_user_id AS user_id, 'owner' AS role, created_at FROM home_projects
+               WHERE id = ${project.id}
+              UNION ALL
+              SELECT user_id, role, created_at FROM project_members
+               WHERE project_id = ${project.id} AND status = 'active') x
+        JOIN users u ON u.id = x.user_id AND u.status = 'active' AND u.deleted_at IS NULL
+        JOIN users me ON me.id = ${me}
+        LEFT JOIN redesign_shares s ON s.version_id = ${version.id} AND s.kind = 'member'
+                                   AND s.recipient_user_id = u.id AND s.revoked_at IS NULL
+       WHERE u.id <> ${me} AND NOT ${sql.raw(blockedBetweenSql('u.id', 'me.id'))}
+       ORDER BY (x.role = 'owner') DESC, x.created_at, u.id
+       LIMIT 100`)) as unknown as {
+      user_id: string;
+      name: string | null;
+      role: ProjectRole;
+      share_id: string | null;
+      sent_at: string | Date | null;
+    }[];
+    return {
+      project: { id: project.id, name: project.name.slice(0, 200) },
+      data: rows.map((r) => ({
+        user_id: r.user_id,
+        first_name: firstName(r.name),
+        role: r.role,
+        share: r.share_id ? { id: r.share_id, sent_at: iso(r.sent_at!) } : null,
+      })),
+    };
+  }
+
+  async people(actor: UserActor, versionId: string): Promise<RedesignPeople> {
+    await this.assertPeopleOn();
+    const version = await this.ownVersion(this.db, actor.userId, versionId);
+    return this.peopleOf(this.db, actor.userId, version);
+  }
+
+  /**
+   * Sends one version to one of those people, with an optional note, and tells them. Sending again
+   * keeps the same live send, takes the new note, and does not tell them twice.
+   */
+  async sendToPerson(
+    actor: UserActor,
+    versionId: string,
+    body: SendRedesignToPerson,
+  ): Promise<RedesignPeople> {
+    await this.assertPeopleOn();
+    const me = actor.userId;
+    if (body.note && screenText(body.note) !== null) throw new ApiError('BLOCKED_TEXT');
+    return this.db.transaction(async (tx) => {
+      const version = await this.ownVersion(tx, me, versionId, true);
+      assertAiOutputReleasable(version.file_purpose, version.file_moderation);
+      const people = await this.peopleOf(tx, me, version);
+      const to = people.data.find((x) => x.user_id === body.user_id);
+      if (!to) throw new ApiError('REDESIGN_SEND_TARGET_INVALID');
+      let shareId = to.share?.id;
+      if (shareId) {
+        await tx.execute(sql`
+          UPDATE redesign_shares SET note = ${body.note ?? null} WHERE id = ${shareId}`);
+      } else {
+        const [row] = (await tx.execute(sql`
+          INSERT INTO redesign_shares (project_id, version_id, kind, recipient_user_id, note, created_by)
+          VALUES (${version.project_id}, ${version.id}, 'member', ${to.user_id}, ${body.note ?? null}, ${me})
+          RETURNING id`)) as unknown as { id: string }[];
+        shareId = row!.id;
+        const [sender] = (await tx.execute(sql`
+          SELECT name FROM users WHERE id = ${me}`)) as unknown as { name: string | null }[];
+        await this.notifications.emit(tx, {
+          userId: to.user_id,
+          copy: NTF.designSent(firstName(sender?.name) ?? 'Someone', version.made_with_ai, shareId),
+          entity: { type: 'redesign_share', id: shareId },
+          dedupeKey: `designsent:${shareId}`,
+          actorUserId: me,
+        });
+      }
+      await this.audit.write(tx, {
+        actor: { actorType: 'user', actorId: me },
+        action: 'redesign_share.member_send',
+        entityType: 'design_project',
+        entityId: version.project_id,
+        after: { share_id: shareId, version_id: version.id, recipient_user_id: to.user_id },
+      });
+      return this.peopleOf(tx, me, version);
+    });
+  }
+
+  /**
+   * The person it was sent to: the one version while the send is live, they are still on the home
+   * project the design is on, and neither has blocked the other. Anything else is the same 404.
+   */
+  async sentToMe(actor: UserActor, shareId: string): Promise<RedesignFromPerson> {
+    await this.assertPeopleOn();
+    const me = actor.userId;
+    const rows = (await this.db.execute(sql`
+      SELECT ${IMAGE_COLUMNS}, ou.name AS owner_name, s.created_at AS sent_at, s.note, p.home_project_id
+        FROM redesign_shares s
+        JOIN design_projects p ON p.id = s.project_id AND p.deleted_at IS NULL
+        JOIN users ou ON ou.id = p.owner_user_id AND ou.deleted_at IS NULL
+        JOIN redesign_versions v ON v.id = s.version_id AND v.deleted_at IS NULL
+        JOIN files fa ON fa.id = v.file_id AND ${AFTER_OK('fa')}
+        LEFT JOIN files fb ON fb.id = v.original_file_id AND ${FILE_OK('fb')}
+       WHERE s.id = ${shareId} AND s.kind = 'member' AND s.revoked_at IS NULL
+         AND s.recipient_user_id = ${me} AND p.home_project_id IS NOT NULL
+         AND NOT ${sql.raw(blockedBetweenSql('s.recipient_user_id', 'p.owner_user_id'))}
+       LIMIT 1`)) as unknown as (ImageRow & {
+      owner_name: string | null;
+      sent_at: string | Date;
+      note: string | null;
+      home_project_id: string;
+    })[];
+    const row = rows[0];
+    if (!row) throw new ApiError('NOT_FOUND');
+    await projectAccess(this.db, me, row.home_project_id, 'view', { missing: 'NOT_FOUND' });
+    return {
+      ...(await this.toShared(row)),
+      from_first_name: firstName(row.owner_name),
+      note: row.note,
+      sent_at: iso(row.sent_at),
+    };
+  }
+
   // ---- what the other person sees ---------------------------------------------------------------
 
   /**
@@ -357,7 +515,7 @@ export class RedesignSharesService {
       SELECT ${IMAGE_COLUMNS}
         FROM redesign_shares s
         JOIN design_projects p ON p.id = s.project_id AND p.deleted_at IS NULL
-        JOIN redesign_versions v ON v.id = s.version_id
+        JOIN redesign_versions v ON v.id = s.version_id AND v.deleted_at IS NULL
         JOIN files fa ON fa.id = v.file_id AND ${AFTER_OK('fa')}
         LEFT JOIN files fb ON fb.id = v.original_file_id AND ${FILE_OK('fb')}
        WHERE s.token_hash = ${hashToken(token)} AND s.kind = 'link' AND s.revoked_at IS NULL
@@ -392,7 +550,7 @@ export class RedesignSharesService {
         JOIN professionals pr ON pr.id = c.professional_id
         JOIN design_projects p ON p.id = s.project_id AND p.deleted_at IS NULL
         JOIN users ou ON ou.id = p.owner_user_id
-        JOIN redesign_versions v ON v.id = s.version_id
+        JOIN redesign_versions v ON v.id = s.version_id AND v.deleted_at IS NULL
         JOIN files fa ON fa.id = v.file_id AND ${AFTER_OK('fa')}
         LEFT JOIN files fb ON fb.id = v.original_file_id AND ${FILE_OK('fb')}
        WHERE s.id = ${shareId} AND s.conversation_id = ${conversationId}
@@ -422,6 +580,14 @@ export class RedesignSharesService {
     );
   }
 
+  /** AI-12 FR-4: the style's name and nothing else about how it was made. */
+  private async stylePart(row: ImageRow): Promise<Pick<SharedRedesign, 'style'>> {
+    if (!row.made_with_ai || !clientHasFeature(CLIENT_FEATURE.conceptStyle)) return {};
+    if (!(await this.features.isOn('mvx_ai_save_share'))) return {};
+    const facts = await conceptFacts(this.handle.sql, [row.version_id]);
+    return { style: facts.get(row.version_id)?.style ?? null };
+  }
+
   private async toShared(row: ImageRow): Promise<SharedRedesign> {
     const after = await this.signed(row.after_key, row.after_display, row.after_mime);
     if (!after) throw new ApiError('NOT_FOUND');
@@ -441,6 +607,7 @@ export class RedesignSharesService {
       approved: row.approved === true,
       // W1.01: derived here, never read from a request or from Tatva AI text.
       ...(row.made_with_ai ? AI_PICTURE_LEVEL : { output_level: null, output_level_reason: null }),
+      ...(await this.stylePart(row)),
     };
   }
 }

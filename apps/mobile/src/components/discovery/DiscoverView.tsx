@@ -246,6 +246,7 @@ export function DiscoverView({
         ) : null}
         <CardList
           items={items}
+          saved={r.fromCache}
           more={r.more}
           hasMore={!!r.nextCursor}
           onLoadMore={r.loadMore}

@@ -4,15 +4,18 @@ import {
   AiSelectionTarget,
   AiSelectionWrite,
   Approval,
+  BrainPanel,
   ErrorEnvelope,
   HomeProjectDetail,
   ProjectAssetList,
   ProjectBrain,
+  ProjectJourney,
   SpineProjectList,
 } from '@tatva/contracts';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { FIXTURE_STYLE, PRIVATE_WORDS, settingsFor } from './concept-fixture';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -48,26 +51,28 @@ const choose = async (body: object, status = 201, who: Who = owner) => {
   return AiSelectionWrite.parse(r.body);
 };
 
+/** A picture file of `who`, scanned clean. */
+async function pictureFile(who: Who, moderation = 'approved'): Promise<string> {
+  const id = randomUUID();
+  await h.db.sql`
+      INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, width, height, scan_status,
+                         moderation_status, exif_stripped, upload_completed_at, source_kind, variants)
+      VALUES (${id}, ${who.userId}, 'ai_output', ${`files/${id}/d.jpg`}, 'image/jpeg', 10, 100, 75, 'clean',
+              ${moderation}, true, now(), 'ai_output',
+              ${JSON.stringify({ display: `files/${id}/d.jpg`, thumb: `files/${id}/d.jpg` })}::jsonb)`;
+  return id;
+}
+
 /** A room design of `who` with one Tatva AI picture; the picture's moderation state is the caller's. */
 async function design(
   who: Who,
   opts: { room?: string; moderation?: string; homeProject?: string | null; ai?: boolean } = {},
 ): Promise<string> {
-  const file = async () => {
-    const id = randomUUID();
-    await h.db.sql`
-      INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, width, height, scan_status,
-                         moderation_status, exif_stripped, upload_completed_at, source_kind, variants)
-      VALUES (${id}, ${who.userId}, 'ai_output', ${`files/${id}/d.jpg`}, 'image/jpeg', 10, 100, 75, 'clean',
-              ${opts.moderation ?? 'approved'}, true, now(), 'ai_output',
-              ${JSON.stringify({ display: `files/${id}/d.jpg`, thumb: `files/${id}/d.jpg` })}::jsonb)`;
-    return id;
-  };
   const [d] = await h.db.sql<{ id: string }[]>`
     INSERT INTO design_projects (owner_user_id, title, room_type, kind, home_project_id)
     VALUES (${who.userId}, 'Modern warm', ${opts.room ?? 'living'}, 'workspace', ${opts.homeProject ?? null})
     RETURNING id`;
-  const f = await file();
+  const f = await pictureFile(who, opts.moderation);
   const [v] = await h.db.sql<{ id: string }[]>`
     INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
     VALUES (${d!.id}, ${who.userId}, 3, ${opts.ai === false ? 'original' : 'ai_redesign'}, ${f}, ${f},
@@ -204,6 +209,102 @@ describe('choosing', () => {
     const none = AiSelectionTarget.parse((await target(await design(viewer), viewer)).body);
     expect([none.project, none.projects]).toEqual([null, []]);
     await target(version, owner).expect(404);
+  });
+
+  it('AI-12 FR-3: says how the picture was made, to the household and to an app that reads it', async () => {
+    const version = await design(owner);
+    await settingsFor(h.db.sql, version, owner.userId);
+    // An edit made from it: its own change, with the style and settings it came from.
+    const [edited] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id,
+                                     made_with_ai, source_version_id)
+      SELECT project_id, user_id, 4, 'ai_redesign', ${await pictureFile(owner)}, original_file_id, true, id
+        FROM redesign_versions WHERE id = ${version} RETURNING id`;
+    await h.db.sql`
+      INSERT INTO workspace_edits (project_id, user_id, base_version_id, kind, scope, instruction,
+                                   status, result_version_id)
+      SELECT project_id, user_id, ${version}, 'colour', 'local', ${PRIVATE_WORDS}, 'done', ${edited!.id}
+        FROM redesign_versions WHERE id = ${version}`;
+    await choose({ redesign_version_id: version, role: 'concept' });
+    await choose({ redesign_version_id: edited!.id, role: 'concept', room_key: 't:dining' });
+    const read = (who: Who, feature = 'selection_facts') =>
+      api('get', base(), who).set('x-tatva-client-features', feature).expect(200);
+
+    // Nothing new for an installed app, nor while saving and sharing is off.
+    expect((await list()).selections.every((s) => s.facts === undefined)).toBe(true);
+    const off = AiSelectionList.parse((await read(owner)).body);
+    expect(off.selections.every((s) => s.facts === undefined)).toBe(true);
+    // The switch, with the ones it needs.
+    const flags = ['ai', 'room_upload', 'ai_workspace', 'mvx_ai_save_share'];
+    for (const f of flags) await setFlag(`features.${f}`, true);
+    try {
+      const body: unknown = (await read(viewer)).body;
+      expect(JSON.stringify(body)).not.toContain(PRIVATE_WORDS);
+      const got = AiSelectionList.parse(body).selections;
+      const of = (id: string) => got.find((s) => s.redesign_version_id === id)!.facts!;
+      expect(of(version)).toMatchObject({
+        style: FIXTURE_STYLE.display_name,
+        settings: [
+          'What stays: Strict',
+          'Colour mood: Warm neutrals',
+          'Time of day: Evening',
+          'Walls: Paint',
+        ],
+      });
+      expect(of(version).source_file_id).toEqual(expect.any(String));
+      expect(of(version).changed).toContain('Walls in paint, your choice');
+      expect(of(edited!.id)).toMatchObject({
+        style: FIXTURE_STYLE.display_name,
+        settings: of(version).settings,
+        changed: ['New colour on one part'],
+      });
+      // The room photo it was made from, for the household and nobody else.
+      const asset = got.find((s) => s.redesign_version_id === version)!.asset_id;
+      const photo = `/home-projects/${projectId}/assets/${asset}/link?variant=thumb&of=source`;
+      await api('get', photo, viewer).expect(200);
+      await api('get', photo, pro).expect(404);
+      await api('get', photo, outsider).expect(404);
+    } finally {
+      for (const f of flags) await setFlag(`features.${f}`, false);
+    }
+  });
+
+  it('INT-02 FR-4: tells the maker, and an app that reads it, which design a picture came from', async () => {
+    const version = await design(owner);
+    await choose({ redesign_version_id: version });
+    const [v] = await h.db.sql<{ project_id: string }[]>`
+      SELECT project_id FROM redesign_versions WHERE id = ${version}`;
+    const read = async (who: Who, feature: string) =>
+      AiSelectionList.parse(
+        (await api('get', base(), who).set('x-tatva-client-features', feature).expect(200)).body,
+      ).selections[0]!.source;
+    expect(await read(owner, 'selection_facts,selection_source')).toEqual({
+      kind: 'design',
+      id: v!.project_id,
+    });
+    // An installed app, and a member who cannot open the design, are told nothing.
+    expect(await read(owner, 'selection_facts')).toBeUndefined();
+    expect(await read(viewer, 'selection_source')).toBeUndefined();
+    expect(await read(editor, 'selection_source')).toBeUndefined();
+  });
+
+  it('INT-02 FR-2: lists a product picked from Shop the look under its room', async () => {
+    const [m] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO catalogue_makers (slug, name) VALUES ('look-maker', 'TEST Maker') RETURNING id`;
+    const [p] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO catalogue_products (maker_id, slug, name, category)
+      VALUES (${m!.id}, 'look-cane-chair', 'TEST Cane chair', 'chair') RETURNING id`;
+    const body = { catalogue_product_id: p!.id, role: 'product', room_key: 't:living' };
+    await choose(body);
+    // The same pick again is the same record.
+    await choose(body, 200);
+    const got = (await list()).selections;
+    expect(got.map((s) => [s.role, s.room_name, s.label_key, s.version_number])).toEqual([
+      ['product', 'Living room', null, null],
+    ]);
+    // It never takes the chosen picture's place.
+    await choose({ redesign_version_id: await design(owner) });
+    expect((await list()).selections.map((s) => s.role).sort()).toEqual(['product', 'selected']);
   });
 
   it('asks before replacing, then keeps the old one as a concept', async () => {
@@ -465,5 +566,55 @@ describe('who may read and write (AC-5)', () => {
     const approvals = (await api('get', `/home-projects/${projectId}/approvals`, owner).expect(200))
       .body as { data: unknown[] };
     expect(approvals.data.map((a) => Approval.parse(a))).toEqual([]);
+  });
+
+  it('counts for the Concept step at once, and the Brain page says what was chosen (INT-07 FR-2, FR-4)', async () => {
+    await setFlag('features.mvx_brain_panel', true);
+    const concept = async (who: Who = owner) =>
+      ProjectJourney.parse(
+        (await api('get', `/home-projects/${projectId}/journey`, who).expect(200)).body,
+      ).stages.find((s) => s.key === 'concept')!;
+    const selections = async (who: Who = owner) =>
+      BrainPanel.parse(
+        (await api('get', `/home-projects/${projectId}/brain-panel`, who).expect(200)).body,
+      ).sections.find((s) => s.key === 'selections')?.items ?? [];
+    expect((await concept()).state).not.toBe('done');
+
+    const version = await design(owner);
+    const { selection_id } = await choose({ redesign_version_id: version });
+    expect(await concept()).toMatchObject({ state: 'done' });
+    expect((await concept()).counts).toContain('1 chosen');
+    const lines = await selections();
+    expect(lines[0]).toMatchObject({
+      text: expect.stringMatching(/^Living room: Tatva AI concept chosen, /),
+      detail: 'Modern warm, version 1. Tatva AI concept, not measured',
+      evidence: 'generated',
+    });
+    expect(lines.filter((l) => l.text.startsWith('Modern warm'))).toHaveLength(
+      (
+        await h.db.sql`SELECT 1 FROM project_assets a
+         JOIN redesign_versions v ON v.id = a.redesign_version_id
+        WHERE a.project_id = ${projectId} AND a.deleted_at IS NULL AND v.id <> ${version}`
+      ).length,
+    );
+    expect((await selections(pro)).filter((l) => l.evidence === 'generated')).toEqual([]);
+
+    // The same design approved as well is still one choice.
+    await h.db.sql`UPDATE design_projects SET approved_redesign_version_id = ${version},
+                          approved_by_user_id = owner_user_id, approved_at = now(),
+                          home_project_id = ${projectId}
+                    WHERE id = (SELECT project_id FROM redesign_versions WHERE id = ${version})`;
+    expect((await concept()).counts).toContain('1 chosen');
+    await h.db.sql`UPDATE design_projects SET approved_redesign_version_id = NULL,
+                          approved_by_user_id = NULL, approved_at = NULL
+                    WHERE home_project_id = ${projectId}`;
+
+    // Off, or removed: no longer counted.
+    await setFlag('features.mvx_ai_project_records', false);
+    expect((await concept()).state).not.toBe('done');
+    await setFlag('features.mvx_ai_project_records', true);
+    await api('delete', `${base()}/${selection_id}`, owner).expect(204);
+    expect((await concept()).state).not.toBe('done');
+    await setFlag('features.mvx_brain_panel', false);
   });
 });

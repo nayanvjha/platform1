@@ -119,6 +119,33 @@ describe('the look sent with the request (INT-03)', () => {
   });
 });
 
+describe('AI-12 FR-5: a room design sent in the thread', () => {
+  it('is a card with who sent it and the label, and no link once it was stopped', async () => {
+    const redesign = {
+      share_id: 's1',
+      title: 'Main bedroom',
+      version_number: 2,
+      made_with_ai: true,
+      made_at: '2026-12-19T10:00:00.000Z' as string | null,
+      shared: true,
+    };
+    const row = { kind: 'redesign', sender: 'counterpart', body: null, created_at: '2' };
+    list = [
+      { ...row, id: 'm2', redesign },
+      { ...row, id: 'm3', redesign: { ...redesign, shared: false, made_at: null } },
+    ] as never;
+    await open();
+    const [live, stopped] = [...host.querySelectorAll('[data-testid="card-redesign"]')];
+    expect(live!.textContent).toContain('From Asha, a Tatva AI concept');
+    expect(live!.textContent).toContain(
+      'Tatva AI concept, not measured. Not to scale. 19 Dec 2026',
+    );
+    expect(live!.querySelector('a')!.getAttribute('href')).toBe('/rooms/received/c1/s1');
+    expect(stopped!.textContent).toContain('This design is no longer shared.');
+    expect(stopped!.querySelector('a')).toBeNull();
+  });
+});
+
 describe('the thread refresh', () => {
   it('AC-6: a reply shows within 15 seconds of being posted, however long the talk has been still', async () => {
     await open();

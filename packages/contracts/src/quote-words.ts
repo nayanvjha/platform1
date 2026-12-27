@@ -70,7 +70,7 @@ export const QUOTE_WORDS = Object.freeze({
     `The milestones come to more than ${options.map((o) => `"${o}"`).join(' and ') || 'a fee option'}. Change the milestones or that option, then send.`,
   /** To the homeowner, for a quote sent before that was refused. */
   stagesOverAccept: (option: string) =>
-    `The milestones come to more than "${option}", so it cannot be accepted. Ask for a new version.`,
+    `The milestones come to more than ${option ? `"${option}"` : 'the total'}, so it cannot be accepted. Ask for a new version.`,
   toAgree: (amount: string) => `Amount you will agree: ${amount}`,
   agreedTotal: 'Agreed total',
   agreedParts: (work: string, option: string, fee: string) =>

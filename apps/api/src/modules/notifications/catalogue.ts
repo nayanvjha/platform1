@@ -355,6 +355,18 @@ export const NTF = {
     body: 'Open Boards to accept or decline.',
     deepLink: '/boards/invitations',
   }),
+  /**
+   * NTF-63 (AI-12 FR-5, `mvx_ai_save_share`): someone on the home project sent one room design. First
+   * name only; never the design's name or the note. An app without the page still shows the words.
+   */
+  designSent: (senderFirstName: string, madeWithAi: boolean, shareId: string): InAppCopy => ({
+    code: 'NTF-63',
+    group: 'messages',
+    priority: 'normal',
+    title: `${senderFirstName} sent you a ${madeWithAi ? 'Tatva AI concept' : 'room photo'}`,
+    body: 'Open it to see the picture.',
+    deepLink: `/rooms/sent-to-me/${shareId}`,
+  }),
   projectInviteAccepted: (memberFirstName: string, projectId: string): InAppCopy => ({
     code: 'NTF-87',
     group: 'messages',

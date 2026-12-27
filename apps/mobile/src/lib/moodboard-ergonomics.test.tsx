@@ -185,6 +185,32 @@ describe('Share, Products and Colours', () => {
   });
 });
 
+describe('a product on the page (MB-06 FR-2)', () => {
+  const sofa = inPage(2, {
+    type: 'product',
+    props: { product_id: id(50), name: 'TEST sofa', file_id: id(51) },
+  });
+
+  it('a tap opens its sheet and keeps it chosen', async () => {
+    mockOn.push('mvx_moodboard_products');
+    await open([PAGE, sofa]);
+    await tap(50, 50);
+    expect(screen.getByTestId('products-board')).toBeTruthy();
+    expect(chosen()).toBe('TEST sofa, selected');
+  });
+
+  it('a tap on anything else, or with the switch off, opens none', async () => {
+    const view = await open([PAGE, sofa]);
+    await tap(50, 50);
+    expect(screen.queryByTestId('products-board')).toBeNull();
+    view.unmount();
+    mockOn.push('mvx_moodboard_products');
+    await open([PAGE, inPage(3)]);
+    await tap(50, 50);
+    expect(screen.queryByTestId('products-board')).toBeNull();
+  });
+});
+
 describe('fingers', () => {
   it('a second tap on the same spot chooses what lies beneath', async () => {
     await open([PAGE, inPage(2), inPage(3)]);

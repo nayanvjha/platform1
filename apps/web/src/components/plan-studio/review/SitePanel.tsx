@@ -1,7 +1,7 @@
 'use client';
 
 import type { PlanReviewSummary, SiteVisitSummary } from '@tatva/contracts';
-import { REVIEW_COPY } from '@tatva/design';
+import { REVIEW_COPY, SITE_BASIS_WORDS } from '@tatva/design';
 import { useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { SiteVisitSummary as SiteVisitSummarySchema } from '@tatva/contracts';
@@ -112,6 +112,9 @@ export function SitePanel({
                     <td>
                       {d.difference_mm}
                       {d.within_tolerance ? '' : ' (outside the tolerance)'}
+                      {d.basis ? (
+                        <span className={styles.caption}> {SITE_BASIS_WORDS[d.basis]}</span>
+                      ) : null}
                     </td>
                     <td>{d.photos}</td>
                   </tr>

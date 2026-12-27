@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { HomeRequirements, Me, Message } from '@tatva/contracts';
 import { applyRequirementPatch, emptyRequirements } from '@tatva/design';
 import type * as ReactModule from 'react';
@@ -6,6 +6,7 @@ import type * as RN from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import NewEnquiryRoute from '@/app/messages/new/[slug]';
 import SharedProjectRoute from '@/app/messages/shared/[shareId]';
+import { ProjectShareSheet } from '@/components/messaging/ProjectShareSheet';
 import { renderMessage } from '@/components/messaging/MessageRenderer';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
@@ -19,6 +20,8 @@ import {
   type ShareOptions,
 } from '@/lib/enquiry-share';
 import { refreshFeatures, resetFeatures } from '@/lib/features';
+import { homePlan } from '@/lib/plan-test-fixtures';
+import { fetchPrivateLink } from '@/lib/private-link-fetch';
 
 /**
  * P2.5 design parity (screens 083 to 087): sharing a home project with an enquiry. The checklist
@@ -298,6 +301,7 @@ const press = async (name: string | RegExp) => {
   });
   await flush();
 };
+const HIDDEN = { includeHiddenElements: true } as const;
 const MESSAGE = 'Hello Meera, we would like help with Rao residence, Sector 54.';
 
 const OPTIONS: ShareOptions = {
@@ -339,6 +343,111 @@ describe('choice rules (lib)', () => {
       'Plan version 7, Ground floor',
     ]);
     expect(choiceSummary(OPTIONS, c)).toBe('1 board, plan version 7');
+  });
+});
+
+describe('HZ-09 FR-3: a small picture beside each tick', () => {
+  const picture = id(740);
+  const openItems = async (concepts: number) => {
+    wrap(
+      <ProjectShareSheet
+        visible
+        counterpartFirst="Meera"
+        current={null}
+        startAt="project"
+        tickedFirst={false}
+        maxConcepts={concepts}
+        onClose={jest.fn()}
+        onDone={jest.fn()}
+      />,
+    );
+    await flush();
+    await press('Rao residence, Sector 54');
+  };
+
+  it('draws the board cover, the saved plan and the concept, and no name is spoken twice', async () => {
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) => {
+      if (path === '/boards?limit=50')
+        return Promise.resolve({
+          data: [
+            {
+              id: BOARD,
+              name: 'Living room warm neutrals',
+              room_type: 'living',
+              cover: {
+                file_id: id(741),
+                url: 'https://img.test/board.webp',
+                width: null,
+                height: null,
+                alt: '',
+              },
+              cover_kind: 'chosen',
+              thumbs: [],
+              cover_swatches: [],
+              item_count: 3,
+              tag: null,
+              last_edited_at: AT,
+            },
+          ],
+          next_cursor: null,
+        });
+      if (path === `/plans/${PLAN}/versions/7`)
+        return Promise.resolve({
+          version: 7,
+          kind: 'save',
+          note: null,
+          status: 'user_edited',
+          errors: 0,
+          warnings: 0,
+          author: { id: id(742), label: 'You' },
+          created_at: AT,
+          restored_from: null,
+          label: null,
+          scene: homePlan('user'),
+          findings: [],
+          ladder: [],
+          locks: [],
+        });
+      if (path.includes('kind=redesign_version'))
+        return Promise.resolve({
+          data: [
+            {
+              ...asset(41, id(777), 'Warm study'),
+              kind: 'redesign_version',
+              made_with_ai: true,
+              file_id: picture,
+            },
+          ],
+          next_cursor: null,
+          counts: { redesign_version: 1 },
+          viewer_role: 'owner',
+        });
+      return base(path, opts);
+    });
+    await openItems(3);
+    const inside = (testID: string) => within(screen.getByTestId(testID, HIDDEN));
+    expect(inside(`preview-board-${BOARD}`).getByTestId('board-cover-image', HIDDEN)).toBeTruthy();
+    expect(inside(`preview-plan-${PLAN}`).getByTestId(/^plan-thumb-/, HIDDEN)).toBeTruthy();
+    // The concept is read through the project's own signed link.
+    expect(fetchPrivateLink).toHaveBeenCalledWith(
+      picture,
+      'thumb',
+      `/home-projects/${PROJECT}/assets/${id(41)}/link`,
+    );
+    expect(screen.queryByTestId(`preview-plan-${PLAN}`)).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Ground floor, version 7' })).toBeTruthy();
+  });
+
+  it('keeps every tick when no picture can be read', async () => {
+    await openItems(0);
+    expect(screen.getByTestId(`preview-board-${BOARD}`, HIDDEN)).toBeTruthy();
+    expect(screen.queryByTestId('board-cover-image', HIDDEN)).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('checkbox', { name: 'Ground floor, version 7' }));
+      await Promise.resolve();
+    });
+    expect(screen.getByText('• Plan version 7, Ground floor')).toBeTruthy();
   });
 });
 

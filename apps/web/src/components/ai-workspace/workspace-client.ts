@@ -4,6 +4,7 @@ import {
   CLIENT_FEATURE,
   HEADER,
   RedesignExport,
+  RedesignPeople,
   RedesignShareCreated,
   RedesignSharesRevoked,
   RedesignSharing,
@@ -314,6 +315,15 @@ export const restoreVersion = (versionId: string, expected: string | null, o: Op
     o.f,
   );
 
+/** AI-12 FR-10: deletes one version; the answer is what is left. */
+export const deleteVersion = (versionId: string, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}`,
+    RedesignVersionList,
+    { method: 'DELETE', signal: o.signal },
+    o.f,
+  );
+
 /**
  * Duplicate a version. ARD 10 Branch: `sameProject` adds a `copy` of it to the same project (made
  * current) and answers with that project's versions; without it a new project is made as before.
@@ -426,6 +436,27 @@ export const revokeAllShares = (versionId: string, o: Opts = {}) =>
     `/rooms/versions/${enc(versionId)}/shares/revoke-all`,
     RedesignSharesRevoked,
     { method: 'POST', signal: o.signal },
+    o.f,
+  );
+
+/** AI-12 FR-5: the people on the home project this version can be sent to, and sending it to one. */
+export const readPeople = (versionId: string, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}/people`,
+    RedesignPeople,
+    { signal: o.signal },
+    o.f,
+  );
+
+export const sendToPerson = (
+  versionId: string,
+  body: { user_id: string; note?: string },
+  o: Opts = {},
+) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}/people`,
+    RedesignPeople,
+    { method: 'POST', body, signal: o.signal },
     o.f,
   );
 

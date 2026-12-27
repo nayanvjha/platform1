@@ -7,14 +7,6 @@ import { useAuth } from './auth';
 
 /** "Step n of 7" for P-02 to P-07 (pro-onboarding sheet, step numbering table). */
 export const STEP_TOTAL = 7;
-export const STEP_NAME: Record<string, string> = {
-  'P-02': 'Category',
-  'P-03': 'Service area',
-  'P-04': 'Services',
-  'P-05': 'Your work',
-  'P-06': 'Verification',
-  'P-07': 'Preview',
-};
 
 /** Disabled reason while offline on P-02 (save and continue) and P-03, P-04, P-12 (save). */
 export const OFFLINE_CONTINUE = 'Connect to the internet to save and continue.';

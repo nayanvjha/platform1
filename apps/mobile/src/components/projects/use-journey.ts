@@ -6,15 +6,15 @@ import { journeyApi } from '@/lib/quotes';
 
 /** How long the hub waits for the switches before it draws the shorter row. */
 const SWITCHES_WAIT_MS = 4000;
-/** Two lines for each of the seven steps. */
-export const JOURNEY_LINES = 14;
+/** The steps to come, for the rows that hold their place. */
+export const JOURNEY_STEPS = 7;
 
 /**
  * INT-07: the project's steps. Null while the switch is off, while loading, or when the read fails:
  * the hub then keeps the shorter stage row it always had.
  */
 export function useProjectJourney(id: string, on: boolean) {
-  const { data, error, reload, setData } = useLoad<ProjectJourney | null>(
+  const { data, error, reload, setData, reading } = useLoad<ProjectJourney | null>(
     () => (on ? journeyApi.read(id) : Promise.resolve(null)),
     `hp-journey:${id}:${on}`,
   );
@@ -37,7 +37,7 @@ export function useProjectJourney(id: string, on: boolean) {
   // connection and nothing kept), so that wait is short.
   const pending = useSwitchesPending();
   const loading = on ? !data && !error : pending;
-  return { data: on ? data : null, loading, reload, busy, failed, mark };
+  return { data: on ? data : null, loading, reading, reload, busy, failed, mark };
 }
 
 /** True while the switches are not known yet, for a short while: nothing is called missing in it. */

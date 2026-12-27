@@ -17,6 +17,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
+import { ADMIN_ORIGIN, staffSession } from './staff-session';
 
 /**
  * G-15: canvas versions, comments, exports and share links on the real AppModule, with the role
@@ -508,7 +509,157 @@ describe('share links', () => {
   });
 });
 
-// Last, so the share audit expectations above are unchanged.
+// After the share audit expectations above, so they are unchanged.
+describe('MB-07: a comment on an item, and a report of one', () => {
+  let token: string;
+  const words = async (who: Who) =>
+    CanvasThreadList.parse(
+      (await as(who.token).get(`/canvas/documents/${doc}/threads`).expect(200)).body,
+    )
+      .data.flatMap((t) => t.comments)
+      .map((c) => c.body);
+  const linkWords = async (who: Who | null) =>
+    SharedCanvas.parse(
+      (await (who ? as(who.token) : anon).get(`/shared/canvas/${token}`).expect(200)).body,
+    )
+      .threads!.flatMap((t) => t.comments)
+      .map((c) => c.body);
+  const say = async (who: Who, body: string) =>
+    CanvasThread.parse(
+      (
+        await as(who.token)
+          .post(`/canvas/documents/${doc}/threads`, { anchor: { kind: 'point', x: 1, y: 1 }, body })
+          .expect(201)
+      ).body,
+    ).comments[0]!.id;
+  const report = (who: Who, id: string, reason: string, more: object = {}) =>
+    as(who.token).post(
+      '/reports',
+      { target_type: 'canvas_comment', target_id: id, reason, ...more },
+      randomUUID(),
+    );
+  beforeAll(async () => {
+    await h.valkey.flushdb();
+    token = CanvasShareCreated.parse(
+      (
+        await as(owner.token)
+          .post(`/canvas/documents/${doc}/shares`, { role: 'commenter' })
+          .expect(201)
+      ).body,
+    ).token;
+  });
+
+  it('a comment link comments on an item it shows, never on a hidden one', async () => {
+    const seen = shape();
+    const hidden = shape();
+    await as(owner.token)
+      .post(
+        `/canvas/documents/${doc}/ops`,
+        {
+          base_version: await version(),
+          ops: [seen, hidden].map((element) => ({ op: 'create', element })),
+        },
+        randomUUID(),
+      )
+      .expect(200);
+    await h.db.sql`UPDATE canvas_elements SET hidden = true WHERE id = ${hidden.id}`;
+    const on = (id: string) =>
+      as(stranger.token).post(`/shared/canvas/${token}/threads`, {
+        anchor: { kind: 'element', element_id: id },
+        body: 'About this one',
+      });
+    const made = CanvasThread.parse((await on(seen.id).expect(201)).body);
+    expect(made).toMatchObject({ anchor_kind: 'element', element_id: seen.id, orphaned: false });
+    await on(hidden.id).expect(404);
+    await on(randomUUID()).expect(404);
+  });
+
+  it('is held at once for privacy, given back or hidden by staff, and its writer told', async () => {
+    const c = await say(commenter, 'My neighbour lives at number 12');
+    const other = await say(commenter, 'Fine words');
+    await report(commenter, c, 'spam').expect(422);
+    await report(stranger, c, 'spam').expect(404);
+    await report(owner, randomUUID(), 'spam').expect(404);
+    // The link it was read on is the stranger's only way to it, and a wrong one is no way at all.
+    await report(stranger, c, 'spam', { share_token: 'a'.repeat(43) }).expect(404);
+    await report(owner, c, 'spam', { share_token: 'not a token' }).expect(400);
+    const plain = (await report(stranger, other, 'spam', { share_token: token }).expect(201))
+      .body as { report_id: string };
+    // One ordinary report only waits for staff; it leaves the reporter's own list.
+    expect(await words(owner)).toContain('Fine words');
+    expect(await linkWords(stranger)).not.toContain('Fine words');
+    const [kept] = await h.db.sql`SELECT * FROM reports WHERE id = ${plain.report_id}`;
+    expect(JSON.stringify(kept)).not.toContain(token);
+
+    const [flags] = await h.db.sql<{ value: { overrides?: Record<string, boolean> } }[]>`
+      SELECT value FROM settings WHERE key = 'features.flags'`;
+    await h.db.sql`
+      INSERT INTO settings (key, value) VALUES ('features.mvx_moderation_v2', '{"enabled":true}'::jsonb)
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+    const value = {
+      ...flags?.value,
+      overrides: { ...flags?.value.overrides, mvx_moderation_v2: true },
+    };
+    await h.db.sql`
+      INSERT INTO settings (key, value) VALUES ('features.flags', ${JSON.stringify(value)}::text::jsonb)
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+    const { report_id: held } = (await report(owner, c, 'privacy').expect(201)).body as {
+      report_id: string;
+    };
+    expect(await words(viewer)).not.toContain('My neighbour lives at number 12');
+    expect(await linkWords(null)).not.toContain('My neighbour lives at number 12');
+    expect(await words(commenter)).toContain('My neighbour lives at number 12');
+    // Held: its writer cannot change what staff are reading.
+    await as(commenter.token).patch(`/canvas/comments/${c}`, { body: 'Nothing' }).expect(409);
+    const told = () => h.db.sql<{ title: string; body: string | null }[]>`
+      SELECT title, body FROM notifications
+       WHERE user_id = ${commenter.userId} AND event_code = 'NTF-33' ORDER BY created_at`;
+    expect(await told()).toHaveLength(1);
+
+    const ops = await staffSession(h, 'ops-canvas-comment@tatva.test', 'ops');
+    const seen = await request(server())
+      .get(`/api/v1/admin/reports/${held}`)
+      .set('Cookie', ops)
+      .set('X-Access-Reason', 'Report%20review')
+      .expect(200);
+    expect(JSON.stringify(seen.body)).toContain('My neighbour lives at number 12');
+    const decide = (id: string, body: object) =>
+      request(server())
+        .post(`/api/v1/admin/reports/${id}/decision`)
+        .set('Cookie', ops)
+        .set('Origin', ADMIN_ORIGIN)
+        .set('X-Action-Reason', encodeURIComponent('Checked the report'))
+        .send(body)
+        .expect(200);
+    await decide(held, { action: 'dismiss', reason_code: 'no_violation', note: 'Fine' });
+    expect(await words(viewer)).toContain('My neighbour lives at number 12');
+    await decide(plain.report_id, { action: 'hide', reason_code: 'spam', note: 'Spam' });
+    expect(await words(viewer)).not.toContain('Fine words');
+    const notices = await told();
+    expect(notices).toHaveLength(2);
+    expect(JSON.stringify(notices)).not.toMatch(/number 12|Fine words|Living room/);
+  });
+
+  it('its writer can be blocked from it, and then neither reads the other', async () => {
+    const c = await say(commenter, 'Hello from Meera');
+    const mine = await say(editor, 'Hello from Ravi');
+    expect(mine).toBeTruthy();
+    const block = (who: Who) => as(who.token).post('/blocks', { canvas_comment_id: c });
+    await block(stranger).expect(404);
+    await block(commenter).expect(422);
+    try {
+      await block(editor).expect(201);
+      expect(await words(editor)).not.toContain('Hello from Meera');
+      expect(await words(commenter)).not.toContain('Hello from Ravi');
+      expect(await words(viewer)).toEqual(
+        expect.arrayContaining(['Hello from Meera', 'Hello from Ravi']),
+      );
+    } finally {
+      await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${editor.userId}`;
+    }
+  });
+});
+
 describe('W0.02 shared files', () => {
   it('FD-02 (register 2) share link refuses hidden element: a hidden image, an image in a hidden group and an unreferenced file are 404; a visible image is served', async () => {
     const file = async (): Promise<string> => {

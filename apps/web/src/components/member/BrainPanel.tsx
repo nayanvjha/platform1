@@ -14,6 +14,7 @@ import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
 import { useOnline } from '@tatva/ui-web/ui/useOnline';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { WORKSPACE_PATH } from '@/components/ai-workspace/paths';
 import { refWebHref } from '@/lib/job-hub';
 import { memberFetch } from '@/lib/member-api';
 import styles from './quote.module.css';
@@ -158,7 +159,18 @@ export function BrainPanel({
               />
             ))
           )}
-          {p.remembered && p.remembered.count > 0 ? <p>{W.remembers(p.remembered.count)}</p> : null}
+          {p.remembered && p.remembered.count > 0 ? (
+            <p>
+              {/* FR-4: opens the designs, where each line is read and removed. */}
+              <Link
+                href={WORKSPACE_PATH}
+                className={styles.source}
+                onClick={() => onFollow(WORKSPACE_PATH)}
+              >
+                {W.remembers(p.remembered.count)}
+              </Link>
+            </p>
+          ) : null}
         </>
       )}
     </aside>

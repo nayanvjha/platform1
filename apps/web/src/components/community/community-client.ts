@@ -8,7 +8,9 @@ import {
   ProfessionalList,
   ProPhotoQuestion,
   ProPhotoQuestionPage,
+  PublicationList,
   PublicPhotoAnswers,
+  type FollowKind,
   type PhotoQuestionStatus,
   type QuestionDeclineReason,
 } from '@tatva/contracts';
@@ -32,10 +34,12 @@ export const communityApi = {
   following: (cursor?: string) =>
     memberFetch(`/community/following${query({ cursor })}`, FollowingPage),
   suggested: () => memberFetch('/professionals?limit=4', ProfessionalList),
-  follow: (id: string) =>
-    memberFetch(`/follows/professional/${enc(id)}`, FollowState, { method: 'PUT' }),
-  unfollow: (id: string) =>
-    memberFetch(`/follows/professional/${enc(id)}`, null, { method: 'DELETE' }),
+  follow: (id: string, kind: FollowKind = 'professional') =>
+    memberFetch(`/follows/${kind}/${enc(id)}`, FollowState, { method: 'PUT' }),
+  unfollow: (id: string, kind: FollowKind = 'professional') =>
+    memberFetch(`/follows/${kind}/${enc(id)}`, null, { method: 'DELETE' }),
+  /** The member's own published pages, so Follow is never offered on them. */
+  ownPublications: () => memberFetch('/publications', PublicationList),
   ask: (imageId: string, question: string, key: string) =>
     memberFetch(`/photos/${enc(imageId)}/questions`, MyPhotoQuestion, {
       method: 'POST',

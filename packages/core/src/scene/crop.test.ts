@@ -250,6 +250,24 @@ describe('drawing', () => {
     expect(svg).toMatch(/Made with Tatva AI/);
     expect(draw(el(), whole)).not.toContain('opacity');
   });
+  it('the box behind the mark holds its longest line, and the words stay inside its height', () => {
+    const svg = draw(el({ props: { file_id: 'f', made_with_ai: true } }), whole);
+    const mark =
+      /<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"[^>]*\/><text x="([\d.]+)"[^>]*>Made with Tatva AI<\/text>(.*?)<\/g>/.exec(
+        svg,
+      )!;
+    const [x, y, w, h, textX] = mark.slice(1, 6).map(Number) as [
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
+    // 'Tatva AI concept, not measured' is 14.32 em wide in IBM Plex Sans, drawn at 12.
+    expect(x + w).toBeGreaterThanOrEqual(textX + 14.32 * 12);
+    const last = Number(/y="([\d.]+)"[^>]*>Tatva AI concept/.exec(mark[6]!)![1]);
+    expect(last).toBeLessThan(y + h);
+  });
   it('faded words keep their opacity in a PDF', () => {
     const t = el({ type: 'text', props: { text: 'Sofa', opacity: 0.3 } });
     expect(textRuns([t], { x: 0, y: 0, w: 800, h: 600 })[0]!.opacity).toBe(0.3);

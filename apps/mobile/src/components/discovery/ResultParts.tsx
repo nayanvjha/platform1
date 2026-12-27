@@ -48,10 +48,13 @@ export function CardList({
   disabled = false,
   from,
   shortlist = false,
+  saved = false,
 }: {
   items: readonly Card[];
   /** HZ-08: "Add to shortlist" under each card, for a signed-in member. */
   shortlist?: boolean;
+  /** The cards are the phone's saved copy: no Verified mark, badges or shortlist state on them. */
+  saved?: boolean;
   /** The screen the cards are on (H-30, H-31). */
   from?: string;
   more: 'idle' | 'loading' | 'failed';
@@ -59,14 +62,20 @@ export function CardList({
   onLoadMore: () => void;
   disabled?: boolean;
 }) {
-  const badges = useCardBadges(items.map((c) => c.id));
-  const mine = useMyShortlist(shortlist);
+  const badges = useCardBadges(saved ? [] : items.map((c) => c.id));
+  const listing = shortlist && !saved;
+  const mine = useMyShortlist(listing);
   return (
     <View style={styles.list}>
       {items.map((c) => (
         <View key={c.id}>
-          <ProfessionalCard card={c} badges={badges[c.id]} onPress={() => openProfile(c, from)} />
-          {shortlist ? (
+          <ProfessionalCard
+            card={c}
+            badges={saved ? undefined : badges[c.id]}
+            unverified={saved}
+            onPress={() => openProfile(c, from)}
+          />
+          {listing ? (
             <AddToShortlist
               professionalId={c.id}
               own={false}

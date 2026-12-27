@@ -13,6 +13,7 @@ import { Button } from '@/components/Button';
 import { ListRow } from '@/components/Display';
 import { BottomSheet, useToast } from '@/components/Overlays';
 import { ProQuestionsEntry } from '@/components/community/ProQuestionsEntry';
+import { LeadRequest } from '@/components/pro/LeadRequest';
 import { PushedScreen } from '@/components/PushedScreen';
 import { Radio } from '@/components/Choice';
 import { Banner, ErrorState, useOffline } from '@/components/States';
@@ -231,6 +232,13 @@ export function PipelineScreen() {
         title={open?.homeowner_first_name ?? 'Lead'}
         footer={
           <View style={styles.group}>
+            {offline || suspended ? (
+              <Text variant="small" tone="secondary" accessibilityLiveRegion="polite">
+                {offline
+                  ? 'Connect to change the stage or save your note.'
+                  : 'Your account is suspended. Leads are read only.'}
+              </Text>
+            ) : null}
             {problem ? (
               <Text
                 variant="small"
@@ -261,9 +269,15 @@ export function PipelineScreen() {
       >
         {open ? (
           <View style={styles.column}>
+            {open.request ? (
+              <LeadRequest
+                key={open.conversation_id}
+                conversationId={open.conversation_id}
+                fallback={requestLine(open)}
+              />
+            ) : null}
             <View style={styles.group}>
               {[
-                requestLine(open),
                 open.consultation ? `Consultation: ${consultationWords(open.consultation)}` : null,
                 open.lost_reason,
                 open.reply_due ? 'Reply due' : null,

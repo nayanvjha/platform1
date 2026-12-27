@@ -230,7 +230,7 @@ export class WorkspaceSpecService {
         JOIN room_redesigns r ON r.run_id = o.run_id
         JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
         LEFT JOIN workspace_specs s ON s.id = a.spec_id
-       WHERE v.id = ${versionId} AND v.project_id = ${projectId}
+       WHERE v.id = ${versionId} AND v.project_id = ${projectId} AND v.deleted_at IS NULL
          AND r.project_id = ${projectId} AND r.user_id = ${userId}
        LIMIT 1`;
     return row ?? null;
@@ -325,7 +325,7 @@ export class WorkspaceSpecService {
       // The version row is locked, so two presses at once give one export (as J-41's image route).
       const [version] = await tx<{ id: string }[]>`
         SELECT v.id FROM redesign_versions v
-         WHERE v.project_id = ${project.id}
+         WHERE v.project_id = ${project.id} AND v.deleted_at IS NULL
          ORDER BY (v.id = ${project.current_version_id}::uuid) DESC NULLS LAST, v.number DESC
          LIMIT 1
            FOR UPDATE OF v`;

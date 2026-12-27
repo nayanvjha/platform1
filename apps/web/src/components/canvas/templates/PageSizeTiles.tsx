@@ -4,6 +4,7 @@ import { scene } from '@tatva/core';
 import { useId, useState } from 'react';
 import { customPage } from './template-model';
 import canvas from '../canvas.module.css';
+import { TEMPLATE_COPY as C } from './template-copy';
 import styles from './templates.module.css';
 
 /**
@@ -30,7 +31,7 @@ export function PageSizeTiles({
     onPick(r.page);
   };
   return (
-    <div role="group" aria-label="Page size" className={styles.sizes} data-testid="page-sizes">
+    <div role="group" aria-label={C.pageSize} className={styles.sizes} data-testid="page-sizes">
       <ul className={styles.tiles}>
         {scene.ARTBOARD_PRESET_IDS.map((id) => {
           const turned =
@@ -64,7 +65,7 @@ export function PageSizeTiles({
               page={current?.preset === 'custom' ? current : scene.artboard('square')}
               dashed
             />
-            <span>Custom</span>
+            <span>{C.custom}</span>
           </button>
         </li>
       </ul>
@@ -79,7 +80,7 @@ export function PageSizeTiles({
         >
           {(['width', 'height'] as const).map((f) => (
             <label key={f}>
-              <span>{f === 'width' ? 'Width (mm)' : 'Height (mm)'}</span>
+              <span>{f === 'width' ? C.width : C.height}</span>
               <input
                 inputMode="decimal"
                 value={size[f]}
@@ -90,7 +91,7 @@ export function PageSizeTiles({
             </label>
           ))}
           <button type="submit" className={canvas.textButton} disabled={disabled}>
-            Use this size
+            {C.useSize}
           </button>
           <p id={errorId} role="alert" className={styles.error}>
             {wrong?.error}
@@ -127,9 +128,9 @@ export function FramePageSize({
 }) {
   const page = scene.pageOf(frame);
   return (
-    <section className={styles.framePage} aria-label="Page">
-      <h2 className={canvas.panelTitle}>Page size</h2>
-      <p className={styles.line}>{page ? scene.pageWords(page) : 'No page size set'}</p>
+    <section className={styles.framePage} aria-label={C.page}>
+      <h2 className={canvas.panelTitle}>{C.pageSize}</h2>
+      <p className={styles.line}>{page ? scene.pageWords(page) : C.noSize}</p>
       {page && page.width_mm !== page.height_mm ? (
         <button
           type="button"
@@ -137,7 +138,7 @@ export function FramePageSize({
           disabled={disabled}
           onClick={() => onPick({ ...page, width_mm: page.height_mm, height_mm: page.width_mm })}
         >
-          Turn on its side
+          {C.turn}
         </button>
       ) : null}
       <PageSizeTiles current={page} disabled={disabled} onPick={onPick} />

@@ -100,13 +100,16 @@ export function Skeleton({
   avatar = false,
   block,
   preset,
+  now = false,
 }: {
   lines?: number;
   avatar?: boolean;
   block?: number;
   preset?: SkeletonPreset;
+  /** Drawn at once: the page has been loading already, so there is no quick load to spare. */
+  now?: boolean;
 }) {
-  const [shown, setShown] = useState(false);
+  const [shown, setShown] = useState(now);
   useEffect(() => {
     const t = setTimeout(() => setShown(true), 300);
     return () => clearTimeout(t);

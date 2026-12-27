@@ -384,6 +384,15 @@ export class NotificationService {
           SELECT id FROM professionals WHERE id IN ${list} AND deleted_at IS NULL`,
       ],
       ['data_request', (list) => sql`SELECT id FROM data_requests WHERE id IN ${list}`],
+      [
+        // AI-12 FR-5: a sent design that was stopped, or whose picture is gone.
+        'redesign_share',
+        (list) => sql`
+          SELECT s.id FROM redesign_shares s
+            JOIN redesign_versions v ON v.id = s.version_id AND v.deleted_at IS NULL
+            JOIN design_projects p ON p.id = s.project_id AND p.deleted_at IS NULL
+           WHERE s.id IN ${list} AND s.recipient_user_id = ${userId} AND s.revoked_at IS NULL`,
+      ],
     ];
     const checked = new Set<string>();
     for (const [type, query] of checks) {

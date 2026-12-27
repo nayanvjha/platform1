@@ -30,7 +30,7 @@ import { track } from './analytics';
 import { api, NetworkError } from './api';
 import type { Cached } from './boards';
 import { errorFacts } from './error-events';
-import { readCache, readLaunch, writeCache, writeLaunch } from './offline-cache';
+import { dropCache, readCache, readLaunch, writeCache, writeLaunch } from './offline-cache';
 
 /**
  * The app's Design Studio data layer (28-DESIGN-STUDIO Phase 1). `GET /studio/status` says whether
@@ -118,6 +118,31 @@ export function studioFindBody(ask: StudioFindAsk, cursor?: string | null, limit
  * phone number can ever reach a URL. Anything else asks nothing.
  */
 export const SUGGEST_TEXT = /^[\p{L}\p{M} -]{1,40}$/u;
+
+const POPULAR_KEPT = 'studio:popular';
+
+/**
+ * PT-06: the popular chips. `onKept` gets the row this phone last showed, before the server is
+ * asked; the answer then takes its place. No connection keeps that row, any other failure or an
+ * empty answer hides it (D-TC-66).
+ */
+export async function loadPopular(show: (chips: StudioChipList['data']) => void): Promise<void> {
+  let answered = false;
+  const kept = readCache(POPULAR_KEPT, StudioChipList).then((c) => {
+    if (c && !answered) show(c.value.data);
+  });
+  try {
+    const now = await studioApi.popular();
+    answered = true;
+    writeCache(POPULAR_KEPT, now);
+    show(now.data);
+  } catch (err) {
+    if (err instanceof NetworkError) return kept;
+    answered = true;
+    dropCache(POPULAR_KEPT);
+    show([]);
+  }
+}
 
 export const studioApi = {
   status: () => api.request('/studio/status', { schema: StudioStatus }),

@@ -80,6 +80,8 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   'NTF-62': { group: 'messages', channel: 'messages' },
   // PT-05: a board invitation (messages group, so the Messages preference and quiet hours apply).
   'NTF-65': { group: 'messages', channel: 'messages' },
+  // AI-12 FR-5: a room design sent by someone on the home project.
+  'NTF-63': { group: 'messages', channel: 'messages' },
 };
 
 /**
@@ -230,6 +232,8 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   'NTF-62': { title: 'A review dispute was decided', body: 'Open Tatva to see the result.' },
   // PT-05: fixed line; never a name or a board title.
   'NTF-65': { title: 'You were invited to a board', body: 'Open Tatva to accept or decline.' },
+  // AI-12 FR-5: fixed line; never a name, the design's title or the note.
+  'NTF-63': { title: 'A design was sent to you', body: 'Open Tatva to see the picture.' },
 };
 
 /** UX-07: the fixed lines that say job while `mvx_project_words` is on. */
@@ -398,6 +402,8 @@ export const PUSH_LINK_ROUTES = [
   '/pro/profile',
   // PT-05: NTF-65 opens the invitations and shared boards screen.
   '/boards/invitations',
+  // AI-12 FR-5: NTF-63 opens the one design that was sent.
+  '/rooms/sent-to-me/[shareId]',
   // MB-07: NTF-42 opens the moodboard; NTF-89 opens it at the comment (`?thread=`).
   '/canvas/[id]',
   // INT-08: the job's own pages. NTF-93 to 95 open the milestone, NTF-96 to 98 the snag, NTF-99 handover.

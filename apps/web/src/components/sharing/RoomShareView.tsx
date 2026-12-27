@@ -2,7 +2,12 @@
 
 import {
   AI_PICTURE_LEVEL,
+  CLIENT_FEATURE,
+  HEADER,
   ReceivedRedesign,
+  RedesignFromPerson,
+  SEND_TO_PEOPLE_COPY,
+  SENT_DESIGN_COPY,
   SharedRedesign,
   aiConceptLabelLine,
 } from '@tatva/contracts';
@@ -16,17 +21,22 @@ import styles from './sharing.module.css';
 
 export type RoomShareSource =
   | { kind: 'token'; token: string }
-  | { kind: 'conversation'; conversationId: string; shareId: string };
+  | { kind: 'conversation'; conversationId: string; shareId: string }
+  /** AI-12 FR-5: sent by someone on the home project. */
+  | { kind: 'person'; shareId: string };
 
 type State =
   | { kind: 'loading' }
   | { kind: 'gone' }
   | { kind: 'sign_in' }
   | { kind: 'failed' }
-  | { kind: 'ready'; design: SharedRedesign; from: string | null };
+  | { kind: 'ready'; design: SharedRedesign; from: string | null; note: string | null };
 
 /** Read the design again this long before its image links end, so the page never shows a broken image. */
 const REFRESH_EARLY_MS = 30_000;
+
+/** AI-12 FR-4: this page shows the style's name. */
+const READS_STYLE = { headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.conceptStyle } };
 
 /** One read of the shared design, as a screen state. Every refusal but sign-in is "gone". */
 export async function readShare(source: RoomShareSource): Promise<State> {
@@ -37,14 +47,28 @@ export async function readShare(source: RoomShareSource): Promise<State> {
     const r = await memberFetch(
       `/rooms/shared/${encodeURIComponent(source.token)}`,
       SharedRedesign,
+      READS_STYLE,
     );
-    return r.ok ? { kind: 'ready', design: r.data, from: null } : gone(r.status);
+    return r.ok ? { kind: 'ready', design: r.data, from: null, note: null } : gone(r.status);
+  }
+  if (source.kind === 'person') {
+    const r = await memberFetch(
+      `/rooms/sent-to-me/${source.shareId}`,
+      RedesignFromPerson,
+      READS_STYLE,
+    );
+    if (r.ok) {
+      const from = r.data.from_first_name ?? SENT_DESIGN_COPY.someone;
+      return { kind: 'ready', design: r.data, from, note: r.data.note };
+    }
+    return r.status === 401 ? { kind: 'sign_in' } : gone(r.status);
   }
   const r = await memberFetch(
     `/rooms/received/${source.conversationId}/${source.shareId}`,
     ReceivedRedesign,
+    READS_STYLE,
   );
-  if (r.ok) return { kind: 'ready', design: r.data, from: r.data.homeowner_first_name };
+  if (r.ok) return { kind: 'ready', design: r.data, from: r.data.homeowner_first_name, note: null };
   return r.status === 401 ? { kind: 'sign_in' } : gone(r.status);
 }
 
@@ -111,9 +135,6 @@ export function RoomShareView({ source }: { source: RoomShareSource }) {
       <div className={studio.sharedStopped} data-testid="room-share-gone">
         <h1 className={studio.h2}>{C.gone}</h1>
         <p className={studio.muted}>{C.gone_help}</p>
-        <a className={studio.linkBtn} href="/">
-          {C.make_own}
-        </a>
       </div>
     );
 
@@ -121,12 +142,19 @@ export function RoomShareView({ source }: { source: RoomShareSource }) {
   return (
     <div className={studio.sharedView} data-testid="room-share-view">
       <p className={studio.sharedBanner} role="note">
-        {state.from ? C.received_banner(state.from) : C.banner}
+        {state.from ? SENT_DESIGN_COPY.from(state.from, d.made_with_ai) : C.banner}
       </p>
       <header className={studio.sharedHead}>
         <h1 className={studio.h2}>{d.project_title}</h1>
         <span className={studio.muted}>{C.version(d.version_number)}</span>
       </header>
+      {d.style ? <p data-testid="room-share-style">{C.style(d.style)}</p> : null}
+      {state.from && state.note ? (
+        <div data-testid="room-share-note">
+          <strong>{SEND_TO_PEOPLE_COPY.noteFrom(state.from)}</strong>
+          <p style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{state.note}</p>
+        </div>
+      ) : null}
       <div className={styles.tags}>
         {d.made_with_ai ? <span className={studio.badge}>{C.made_with_ai}</span> : null}
         {d.approved ? <span className={studio.badge}>{C.chosen}</span> : null}
@@ -168,9 +196,6 @@ export function RoomShareView({ source }: { source: RoomShareSource }) {
         </p>
       ) : null}
       {d.made_with_ai ? <p className={studio.caption}>{C.ai_note}</p> : null}
-      <a className={studio.linkBtn} href="/">
-        {C.make_own}
-      </a>
     </div>
   );
 }
