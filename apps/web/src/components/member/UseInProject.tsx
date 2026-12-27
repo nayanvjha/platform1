@@ -4,6 +4,8 @@ import {
   AI_SELECTION_COPY as C,
   AiSelectionTarget,
   AiSelectionWrite,
+  CLIENT_FEATURE,
+  HEADER,
   WHOLE_HOME,
   type AiSelection,
   type AiSelectionCreateInput,
@@ -20,23 +22,31 @@ import styles from './spine.module.css';
 
 const enc = encodeURIComponent;
 const base = (projectId: string) => `/home-projects/${enc(projectId)}/ai-selections`;
+/** AI-12 FR-3: the project page shows how a picture was made (`facts`). */
+export const READS_FACTS = { headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.selectionFacts } };
 /** INT-02: the writes behind the button and the project page's section. */
 export const selectionsClient = {
   target: (versionId: string) =>
     memberFetch(
       `/me/ai-selections/target?redesign_version_id=${enc(versionId)}`,
       AiSelectionTarget,
+      READS_FACTS,
     ),
   choose: (projectId: string, body: AiSelectionCreateInput) =>
-    memberFetch(base(projectId), AiSelectionWrite, { method: 'POST', body }),
+    memberFetch(base(projectId), AiSelectionWrite, { method: 'POST', body, ...READS_FACTS }),
   change: (projectId: string, id: string, body: AiSelectionPatchInput) =>
-    memberFetch(`${base(projectId)}/${enc(id)}`, AiSelectionWrite, { method: 'PATCH', body }),
+    memberFetch(`${base(projectId)}/${enc(id)}`, AiSelectionWrite, {
+      method: 'PATCH',
+      body,
+      ...READS_FACTS,
+    }),
   remove: (projectId: string, id: string) =>
     memberFetch(`${base(projectId)}/${enc(id)}`, null, { method: 'DELETE' }),
   undo: (projectId: string, id: string) =>
     memberFetch(`${base(projectId)}/${enc(id)}/undo`, AiSelectionWrite, {
       method: 'POST',
       body: {},
+      ...READS_FACTS,
     }),
 };
 

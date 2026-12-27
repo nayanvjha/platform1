@@ -25,7 +25,7 @@ let owner: Member;
 let other: Member;
 
 const API = '/api/v1';
-const as = (m: 'get' | 'post', path: string, who: Member = owner) =>
+const as = (m: 'get' | 'post' | 'put', path: string, who: Member = owner) =>
   request(k.server())[m](`${API}${path}`).set(bearer(who.token));
 const overrides = (o: Record<string, boolean>) => h.db.sql`
   INSERT INTO settings (key, value) VALUES ('features.flags', ${JSON.stringify({ overrides: o })}::jsonb)
@@ -200,6 +200,170 @@ describe('publishing with rights (PT-08)', () => {
       data: unknown[];
     };
     expect(theirs.data).toEqual([]);
+  });
+});
+
+describe('the owner edits a published board (PT-08 FR-8)', () => {
+  // The board write limit counts across this whole file.
+  beforeEach(async () => {
+    await h.valkey.flushdb();
+  });
+  const edit = (
+    id: string,
+    items: string[],
+    over: Record<string, unknown> = {},
+    key = randomUUID(),
+    who: Member = owner,
+  ) =>
+    as('put', `/publications/${id}/items`, who)
+      .set('Idempotency-Key', key)
+      .send({
+        item_ids: items,
+        statement_version: STATEMENT,
+        statement_accepted: true,
+        display_name: 'Asha K.',
+        ...over,
+      });
+  const page = async (id: string) =>
+    PublicPublication.parse(
+      (await request(k.server()).get(`${API}/publications/${id}/public`).expect(200)).body,
+    );
+  const proofs = (id: string) => h.db.sql<
+    {
+      revision: number;
+      display_name: string;
+      content_sha256: string;
+      items: { ref: string }[];
+      actor_user_id: string;
+    }[]
+  >`
+    SELECT revision, display_name, content_sha256, items, actor_user_id
+      FROM publication_proofs WHERE publication_id = ${id} ORDER BY revision`;
+
+  it('keeps the link, shows the new items, and keeps the proof of what was shown before', async () => {
+    const b = await boardWith(5);
+    const pub = Publication.parse((await publish(b.id, b.items.slice(0, 3)).expect(201)).body);
+    const before = await proofs(pub.id);
+    expect(before).toHaveLength(1);
+    expect(before[0]!.items.map((i) => i.ref)).toEqual(b.items.slice(0, 3));
+
+    const key = randomUUID();
+    const next = b.items.slice(1, 5);
+    const out = Publication.parse(
+      (await edit(pub.id, next, { display_name: 'Asha' }, key).expect(200)).body,
+    );
+    expect(out).toMatchObject({
+      id: pub.id,
+      share_path: pub.share_path,
+      status: 'published',
+      item_count: 4,
+      display_name: 'Asha',
+    });
+    expect((await page(pub.id)).items).toHaveLength(4);
+
+    const after = await proofs(pub.id);
+    expect(after.map((p) => p.revision)).toEqual([1, 2]);
+    expect(after[0]).toEqual(before[0]);
+    expect(after[1]!.items.map((i) => i.ref)).toEqual(next);
+    expect(after[1]!.actor_user_id).toBe(owner.userId);
+    expect(after[1]!.content_sha256).not.toBe(after[0]!.content_sha256);
+
+    // The same key again changes nothing and writes no third proof.
+    const replay = await edit(pub.id, next, { display_name: 'Asha' }, key).expect(200);
+    expect(replay.headers['idempotent-replayed']).toBe('true');
+    expect(await proofs(pub.id)).toHaveLength(2);
+    // An old proof cannot be rewritten or removed.
+    await expect(
+      h.db
+        .sql`UPDATE publication_proofs SET content_sha256 = ${'0'.repeat(64)} WHERE publication_id = ${pub.id}`,
+    ).rejects.toThrow(/keeps every proof/);
+    await expect(
+      h.db.sql`DELETE FROM publication_proofs WHERE publication_id = ${pub.id}`,
+    ).rejects.toThrow(/keeps every proof/);
+  });
+
+  it('asks for every item, the statement and the name again, and a refusal changes nothing', async () => {
+    const b = await boardWith(4);
+    const pub = Publication.parse((await publish(b.id, b.items).expect(201)).body);
+    await edit(pub.id, b.items, { statement_accepted: false }).expect(400);
+    await edit(pub.id, b.items, { statement_version: 'old-1' }).expect(400);
+    await edit(pub.id, b.items, { display_name: '9715500123' }).expect(400);
+    await edit(pub.id, b.items.slice(0, 2)).expect(422);
+    const theirs = await board('Theirs', other);
+    const theirNote = await note(theirs, 'Their private note', other);
+    const forged = await edit(pub.id, [...b.items.slice(0, 2), theirNote]).expect(422);
+    expect(JSON.stringify(forged.body)).toContain('not_on_board');
+    await edit(pub.id, b.items, {}, randomUUID(), other).expect(404);
+    expect((await page(pub.id)).items).toHaveLength(4);
+    expect(await proofs(pub.id)).toHaveLength(1);
+  });
+
+  it('a withdrawn or held page is not edited back into view', async () => {
+    const b = await boardWith(3);
+    const gone = Publication.parse((await publish(b.id, b.items).expect(201)).body);
+    await as('post', `/publications/${gone.id}/withdraw`).expect(200);
+    const late = await edit(gone.id, b.items).expect(422);
+    expect(JSON.stringify(late.body)).toContain('not_live');
+    const pub = Publication.parse((await publish(b.id, b.items).expect(201)).body);
+    await h.db.sql`UPDATE publications SET status = 'held' WHERE id = ${pub.id}`;
+    const held = await edit(pub.id, b.items).expect(422);
+    expect(JSON.stringify(held.body)).toContain('under_review');
+    await request(k.server()).get(`${API}/publications/${pub.id}/public`).expect(404);
+  });
+
+  it('staff read a reported page as it was reported, not as it was changed afterwards', async () => {
+    await h.db.sql`
+      INSERT INTO settings (key, value) VALUES ('features.mvx_moderation_v2', '{"enabled":true}'::jsonb)
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+    await overrides({ ...ON, mvx_moderation_v2: true });
+    const b = await boardWith(3);
+    const bad = await note(b.id, 'A line somebody reports');
+    const pub = Publication.parse(
+      (await publish(b.id, [...b.items, bad], {}, randomUUID()).expect(201)).body,
+    );
+    const { report_id } = (
+      await as('post', '/reports', other)
+        .set('Idempotency-Key', randomUUID())
+        .send({ target_type: 'publication', target_id: pub.id, reason: 'spam' })
+        .expect(201)
+    ).body as { report_id: string };
+    await edit(pub.id, b.items).expect(200);
+    const ops = await staffSession(h, 'ops-edit@tatva.test', 'ops');
+    const file = await request(k.server())
+      .get(`${API}/admin/reports/${report_id}`)
+      .set('Cookie', ops)
+      .set('X-Access-Reason', 'Report%20review')
+      .expect(200);
+    const target = (file.body.target ?? file.body) as { items: string[] };
+    expect(target.items).toHaveLength(4);
+    expect(target.items).toContain('A line somebody reports');
+  });
+
+  it('a page an older build published gets its missing first proof before the edit', async () => {
+    const b = await boardWith(4);
+    const [old] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO publications (item_kind, item_id, owner_user_id, title, display_name,
+                                statement_version, content_sha256)
+      VALUES ('board', ${b.id}, ${owner.userId}, 'Kitchen ideas', 'Asha K.', ${STATEMENT}, ${'a'.repeat(64)})
+      RETURNING id`;
+    await h.db.sql`INSERT INTO publication_items (publication_id, item_ref, sort_order, content)
+                   VALUES (${old!.id}, ${b.items[0]!}, 0, '{"kind":"note","text":"First"}'::jsonb)`;
+    await edit(old!.id, b.items).expect(200);
+    const kept = await proofs(old!.id);
+    expect(kept.map((p) => [p.revision, p.items.length])).toEqual([
+      [1, 1],
+      [2, 4],
+    ]);
+    expect(kept[0]!.content_sha256).toBe('a'.repeat(64));
+  });
+
+  it('is 404 while either switch is off', async () => {
+    const b = await boardWith(3);
+    const pub = Publication.parse((await publish(b.id, b.items).expect(201)).body);
+    for (const off of ['mvx_publish_v2', 'mvx_member_publish']) {
+      await overrides({ ...ON, [off]: false });
+      await edit(pub.id, b.items).expect(404);
+    }
   });
 });
 

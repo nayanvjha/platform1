@@ -93,6 +93,8 @@ async function purgeOne(
     await tx`DELETE FROM project_assets WHERE file_id = ${row.id} AND deleted_at IS NOT NULL`;
     // G-13: removed canvas elements still point at their picture with RESTRICT too.
     await tx`DELETE FROM canvas_elements WHERE file_id = ${row.id} AND deleted_at IS NOT NULL`;
+    // AI-12 FR-10: a deleted version keeps its row (earlier edits and stopped links name it), not its file.
+    await tx`UPDATE redesign_versions SET file_id = NULL WHERE file_id = ${row.id} AND deleted_at IS NOT NULL`;
     // A file still referenced (cover) loses the reference first (FK ON DELETE SET NULL).
     await tx`DELETE FROM files WHERE id = ${row.id}`;
     for (const key of new Set([

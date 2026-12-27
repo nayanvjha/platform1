@@ -13,6 +13,7 @@ import {
   type ProBudgetBand,
   ProjectContext,
   RoomType,
+  withConceptNote,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -66,6 +67,7 @@ export function ConsultationForm({
   concepts = false,
   look = null,
   projectId: startWith = null,
+  conceptId = null,
   prefill = false,
 }: {
   professionalId: string;
@@ -81,6 +83,8 @@ export function ConsultationForm({
   look?: { send: EnquiryLookInput; shown: ShownLook } | null;
   /** The home project the member came from (a shortlist entry). */
   projectId?: string | null;
+  /** AI-12 FR-9: the Tatva AI picture "Ask a professional" was pressed on. */
+  conceptId?: string | null;
   /** `mvx_project_context` is on: the project's own answers are filled in. */
   prefill?: boolean;
 }) {
@@ -124,10 +128,19 @@ export function ConsultationForm({
     }
     setRestored(true);
   }, [draftKey]);
+  // AI-12 FR-9: the picture that came along carries its own line in the message, and takes it away again.
+  const attached = conceptId !== null && !!project.concept_version_ids?.includes(conceptId);
+  const [noted, setNoted] = useState(false);
+  if (attached !== noted) {
+    setNoted(attached);
+    setMessage(withConceptNote(message, attached));
+  }
   useEffect(() => {
     if (!restored) return;
-    writeDraft(draftKey, { ...typed, mode, windows, message });
-  }, [restored, draftKey, typed, mode, windows, message]);
+    // The line belongs to the picture that came along, which is not kept with the answers.
+    const own = noted ? withConceptNote(message, false) : message;
+    writeDraft(draftKey, { ...typed, mode, windows, message: own });
+  }, [restored, draftKey, typed, mode, windows, message, noted]);
 
   // FR-2: the project behind the request, read once it is chosen. No answer, or a refusal, fills nothing.
   const projectId = project.home_project_id ?? null;
@@ -239,7 +252,7 @@ export function ConsultationForm({
         <h1 className={styles.display}>{CONSULT_COPY.title}</h1>
         <p>
           {CONSULT_COPY.signIn}{' '}
-          <a href={signInHref(enquireHref(slug, sentLook?.send, startWith))}>
+          <a href={signInHref(enquireHref(slug, sentLook?.send, startWith, conceptId))}>
             {CONSULT_COPY.signInLink}
           </a>
         </p>
@@ -400,6 +413,7 @@ export function ConsultationForm({
           share={share}
           concepts={concepts}
           startWith={startWith}
+          conceptId={conceptId}
           onChange={setProject}
         />
         <p className={styles.muted} data-testid="consult-shared">

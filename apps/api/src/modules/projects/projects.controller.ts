@@ -156,7 +156,7 @@ export class ProjectsController {
     @Query(new ZodPipe(ProjectImageQuery)) q: ProjectImageQuery,
     @Res() res: Response,
   ): Promise<void> {
-    const url = await this.assets.assetImage(actor, id, assetId, q.variant);
+    const url = await this.assets.assetImage(actor, id, assetId, q.variant, q.of);
     res.setHeader('Cache-Control', 'private, no-store');
     res.redirect(302, url);
   }
@@ -173,7 +173,7 @@ export class ProjectsController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ url: string; path: string; expires_at: string }> {
     res.setHeader('Cache-Control', 'private, no-store');
-    return this.assets.assetLink(actor, id, assetId, q.variant);
+    return this.assets.assetLink(actor, id, assetId, q.variant, q.of);
   }
 
   @Post('home-projects/:id/assets/:assetId/cover')

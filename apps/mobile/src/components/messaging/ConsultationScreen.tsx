@@ -1,6 +1,8 @@
 import {
+  ASK_CONCEPT_COPY,
   CONSULTATION_CONCEPTS_MAX,
   ProfessionalProfile,
+  withConceptNote,
   type ConsultationWindow,
   type SpineProject,
 } from '@tatva/contracts';
@@ -8,8 +10,9 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { containsPhoneNumber, IdempotencyKeys } from '@tatva/core';
+import { useAskConcept } from '@/lib/ask-concept';
 import { useAuth } from '@/lib/auth';
-import { featureState, useFeatures } from '@/lib/features';
+import { useFeatures } from '@/lib/features';
 import { discoverHref } from '@/lib/nav-v3';
 import { discoveryApi, useLocalities, usePublicRead } from '@/lib/discovery';
 import {
@@ -32,7 +35,13 @@ import {
   type ConsultationDraft,
   type PrefillField,
 } from '@/lib/consultation';
-import { conceptBody, enquiryShareOn, shareBody, willSeeLines } from '@/lib/enquiry-share';
+import {
+  conceptBody,
+  enquiryConceptsOn,
+  enquiryShareOn,
+  shareBody,
+  willSeeLines,
+} from '@/lib/enquiry-share';
 import type { ShareChoice, ShareOptions } from '@/lib/enquiry-share';
 import { enquiryProblem, phoneNotice } from '@/lib/messaging';
 import { ProjectChip } from '@/components/projects/ProjectChip';
@@ -74,12 +83,21 @@ const PROJECT_WAIT_MS = 1500;
  * here always wins, and what came from the project is not kept with the unsent answers.
  * The request is linked to the member's own project (only they see the link). A board, a plan or the
  * brief goes with it only when ticked, behind `enquiry_project_share`; nothing starts ticked. A Tatva
- * AI concept is one more tick. The project keeps the answers only with "Update my project too". The
- * answers stay on the phone until sent, through a lost connection, a restart or a guest's sign-in.
+ * AI concept is one more tick; one brought along from "Ask a professional" starts ticked (AI-12
+ * FR-9). The project keeps the answers only with "Update my project too". The answers stay on the phone until sent, through a lost connection, a restart or a guest's sign-in.
  * Behind `mvx_consultation`; the server answers 404 while it is off.
  */
 // TODO(UX-03): replace the local states with the shared states kit.
-export function ConsultationScreen({ slug, projectId }: { slug: string; projectId?: string }) {
+export function ConsultationScreen({
+  slug,
+  projectId,
+  conceptId,
+}: {
+  slug: string;
+  projectId?: string;
+  /** AI-12 FR-9: the Tatva AI picture "Ask a professional" was pressed on. */
+  conceptId?: string;
+}) {
   const features = useFeatures();
   const on = consultationOn(features);
   const { state } = useAuth();
@@ -109,13 +127,26 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
   const shareOn = enquiryShareOn(features) && me !== null;
   const [shared, setShared] = useState<{ options: ShareOptions; choice: ShareChoice } | null>(null);
   // A concept is one version of a room design, sent with the existing room design sharing.
-  const conceptsOn =
-    shareOn &&
-    featureState(features, 'ai_redesign') === 'on' &&
-    featureState(features, 'sharing') === 'on';
+  const conceptsOn = shareOn && enquiryConceptsOn(features);
   // FR-2: never on by itself, and not kept with the answers. The tick is for one project, by id.
   const [updateFor, setUpdateFor] = useState<string | null>(null);
   const [shareSheet, setShareSheet] = useState<null | 'project' | 'items'>(null);
+
+  // AI-12 FR-9: the concept comes attached, with its note already in the message.
+  const noted = useRef(false);
+  const note = (attached: boolean) => {
+    if (attached === noted.current) return;
+    noted.current = attached;
+    setForm((was) => ({ ...was, message: withConceptNote(was.message, attached) }));
+  };
+  const asked = useAskConcept(conceptId, conceptsOn, (attached) => {
+    setShared(attached);
+    note(true);
+  });
+  const changeShare = (next: { options: ShareOptions; choice: ShareChoice } | null) => {
+    setShared(next);
+    if (!next || next.choice.conceptIds.length === 0) note(false);
+  };
 
   // The unsent answers for this professional, unless something was already typed here. Kept per
   // account, so they are looked for again once a cold start knows who is signed in.
@@ -124,7 +155,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
     let live = true;
     void consultationDrafts.read(slug).then((d) => {
       if (!live || !d || touched.current) return;
-      setForm(d);
+      setForm(noted.current ? { ...d, message: withConceptNote(d.message, true) } : d);
       setRestored(true);
     });
     return () => {
@@ -137,7 +168,11 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
     setRestored(false);
     const now = { ...form, ...next };
     setForm(now);
-    consultationDrafts.write(slug, now);
+    // The note belongs to the attached concept, which is not kept with the answers.
+    consultationDrafts.write(
+      slug,
+      noted.current ? { ...now, message: withConceptNote(now.message, false) } : now,
+    );
   };
 
   // The request is linked to the member's own project (the one asked for, else the most recently
@@ -229,7 +264,10 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
     if (!me) {
       // FR-8: sign in, then back here with the answers kept (in memory, on this phone).
       consultationDrafts.holdForSignIn(slug, form);
-      signInFlow.startGated(PROFILE.signInContext(firstOf(name)), `/messages/consultation/${slug}`);
+      signInFlow.startGated(
+        PROFILE.signInContext(firstOf(name)),
+        `/messages/consultation/${slug}${conceptId ? `?concept=${conceptId}` : ''}`,
+      );
       router.push('/sign-in');
       return;
     }
@@ -479,13 +517,50 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
                 multiline
                 optional
               />
+              {asked.state.status === 'unsaved' && !sharing ? (
+                <Banner
+                  tone="info"
+                  title={ASK_CONCEPT_COPY.unsaved(asked.state.project.name)}
+                  action={
+                    <Button
+                      label={
+                        asked.saving
+                          ? ASK_CONCEPT_COPY.saving
+                          : ASK_CONCEPT_COPY.save(asked.state.project.name)
+                      }
+                      variant="secondary"
+                      loading={asked.saving}
+                      disabled={offline}
+                      onPress={asked.save}
+                      testID="consultation-save-concept"
+                    />
+                  }
+                />
+              ) : asked.state.status === 'failed' && !sharing ? (
+                <Banner
+                  tone="warning"
+                  title={ASK_CONCEPT_COPY.failed}
+                  action={
+                    <Button
+                      label={ASK_CONCEPT_COPY.retry}
+                      variant="secondary"
+                      disabled={offline}
+                      onPress={asked.retry}
+                    />
+                  }
+                />
+              ) : asked.state.status === 'no_project' ? (
+                <Text variant="small" tone="secondary">
+                  {ASK_CONCEPT_COPY.noProject}
+                </Text>
+              ) : null}
               {shareOn ? (
                 <ProjectShareBlock
                   shared={shared}
                   disabled={sending}
                   onChoose={() => setShareSheet('project')}
                   onChangeItems={() => setShareSheet('items')}
-                  onRemove={() => setShared(null)}
+                  onRemove={() => changeShare(null)}
                 />
               ) : null}
               {sharing && shared ? (
@@ -512,7 +587,7 @@ export function ConsultationScreen({ slug, projectId }: { slug: string; projectI
           maxConcepts={conceptsOn ? CONSULTATION_CONCEPTS_MAX : 0}
           onClose={() => setShareSheet(null)}
           onDone={(options, choice) => {
-            setShared({ options, choice });
+            changeShare({ options, choice });
             setShareSheet(null);
           }}
         />

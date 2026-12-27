@@ -124,6 +124,18 @@ export class RedesignVersionsController {
     return { version_id: list.current_version_id! };
   }
 
+  /** AI-12 FR-10: deletes one version; the answer is the timeline that is left. */
+  @Delete('versions/:versionId')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  remove(
+    @CurrentUser() actor: UserActor,
+    @Param('versionId', uuid) versionId: string,
+  ): Promise<RedesignVersionList> {
+    return this.versions.remove(actor, versionId);
+  }
+
   /**
    * EC-011a (spec EC-R-11): a PNG of a version made with AI with the "Made with Tatva AI" mark, drawn by
    * J-41. 201 for a new export, 200 for the one of this kind already being made.

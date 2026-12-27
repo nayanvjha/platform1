@@ -79,6 +79,20 @@ export function registerRedesignVersions(
     },
   });
   registry.registerPath({
+    method: 'delete',
+    path: '/rooms/versions/{versionId}',
+    operationId: 'deleteRedesignVersion',
+    summary: 'Delete one kept version; its links and sends stop, its files go after the grace',
+    tags: ['Rooms'],
+    security: member,
+    request: { params: versionId },
+    responses: {
+      200: ok('The versions that are left', list),
+      409: error('INVALID_STATE (details.reason: original, approved, published, under_review)'),
+      ...common,
+    },
+  });
+  registry.registerPath({
     method: 'post',
     path: '/rooms/versions/{versionId}/duplicate',
     operationId: 'duplicateRedesignVersion',

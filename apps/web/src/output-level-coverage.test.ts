@@ -20,6 +20,10 @@ const NO_PICTURE_HERE: Readonly<Record<string, string>> = {
   'web/src/components/member/AssetGrid.tsx': 'alt text only; the asset opens in a covered viewer',
   'web/src/components/canvas/ImportPanel.tsx': 'a pick list; the picture shows on the canvas',
   'web/src/components/consultation/ProjectPart.tsx': 'names with a tick to share, no picture',
+  'web/src/components/consultation/ThreadPage.tsx':
+    'a card in words; the design it opens shows its level',
+  'mobile/src/components/messaging/RedesignMessageCard.tsx':
+    'a card in words; the design it opens shows its level',
   'mobile/src/components/canvas/AddSheet.tsx': 'a pick list; the picture shows on the canvas',
   'web/src/components/ai-workspace/WorkspacePages.tsx': 'passes the flag to DesignCanvas',
   'web/src/components/ai-workspace/ObjectEdit.tsx':

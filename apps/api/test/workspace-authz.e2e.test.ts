@@ -192,6 +192,7 @@ const BODY: Record<string, () => object> = {
   'POST /api/v1/rooms/versions/:versionId/exports': () => ({ kind: 'image' }),
   'POST /api/v1/rooms/versions/:versionId/approve': () => ({ confirm: true }),
   'POST /api/v1/rooms/versions/:versionId/send': () => ({ conversation_id: conv }),
+  'POST /api/v1/rooms/versions/:versionId/people': () => ({ user_id: conv }),
 };
 
 /**

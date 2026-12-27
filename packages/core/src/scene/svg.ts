@@ -8,6 +8,7 @@ import {
   type SceneElement,
 } from './index';
 import { cropOf, flipOf, opacityOf, pictureArea, pictureBox, pictureKey } from './crop';
+import { TATVA_AI_LABEL } from './outside';
 
 type CanvasElement = SceneElement & { file_id?: string | null };
 
@@ -98,10 +99,13 @@ const textBlock = (
 /** W1.01: the level words every Tatva AI picture carries (OUTPUT_LEVEL_LABELS[1] in contracts). */
 export const AI_PICTURE_LEVEL_LABEL = 'Level 1: Visual idea only';
 
+/** AI-12: three lines, the last one the label every Tatva AI concept picture carries. */
+const BADGE_H = CAPTION * 4.5;
 const badge = (x: number, y: number) =>
-  `<g><rect x="${x + 8}" y="${y + 8}" width="${CAPTION * 12.2}" height="${CAPTION * 3.2}" rx="4" fill="${P.badgeBg}"/>` +
+  `<g><rect x="${x + 8}" y="${y + 8}" width="${CAPTION * 15.8}" height="${BADGE_H}" rx="4" fill="${P.badgeBg}"/>` +
   `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 1.35}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">Made with Tatva AI</text>` +
-  `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 2.65}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">${AI_PICTURE_LEVEL_LABEL}</text></g>`;
+  `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 2.65}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">${AI_PICTURE_LEVEL_LABEL}</text>` +
+  `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 3.95}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">${TATVA_AI_LABEL}</text></g>`;
 
 /**
  * A picture's credit is written just below it. Where a frame would cut that line off (a picture that
@@ -136,7 +140,7 @@ export const isSuggested = (e: { props: Record<string, unknown> }): boolean =>
   e.props.suggested === 'tatva_ai';
 /** Under the "Made with Tatva AI" mark when an item has both. */
 export const suggestedTop = (e: { props: Record<string, unknown> }): number =>
-  e.props.made_with_ai === true ? CAPTION * 3.2 + 12 : 8;
+  e.props.made_with_ai === true ? BADGE_H + 12 : 8;
 const suggestedMark = (x: number, y: number) =>
   `<g><rect x="${x + 8}" y="${y}" width="${CAPTION * 10.2}" height="${CAPTION * 1.8}" rx="4" fill="${P.badgeBg}"/>` +
   `<text x="${x + 8 + CAPTION * 0.6}" y="${y + CAPTION * 1.25}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">${SUGGESTED_LABEL}</text></g>`;

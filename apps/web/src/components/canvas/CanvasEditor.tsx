@@ -57,7 +57,13 @@ import {
   titleBlockOps,
   snapTargets,
 } from './geometry';
-import { hiddenClosure, toggleHiddenOps, withoutHidden, declaredLabel } from './layers';
+import {
+  hiddenClosure,
+  toggleHiddenOps,
+  withoutHidden,
+  declaredLabel,
+  tatvaAiBadge,
+} from './layers';
 import { LayersPanel } from './LayersPanel';
 import { TemplatesPanel } from './templates/TemplatesPanel';
 import { FramePageSize } from './templates/PageSizeTiles';
@@ -937,7 +943,7 @@ export function CanvasEditor({
             new K.Text({
               // W1.01: the level words with the mark, as in the exports and share pages; W2.03: a room
               // picture from the board brief says Tatva AI concept.
-              text: `${p.generated ? GENERATED_LABEL : 'Made with Tatva AI'}\n${OUTPUT_LEVEL_LABELS[1]}`,
+              text: tatvaAiBadge(p),
               fontSize: typePx(TYPE.caption, TYPE.body),
               padding: parseFloat(tok('--tv-space-4')) || 0,
               fill: colour('onInverse', 'onInverse'),
@@ -1326,7 +1332,7 @@ export function CanvasEditor({
           const el = docRef.current!.scene.get(hit)!;
           const said = declaredLabel(el, declared.current);
           setAnnounce(
-            `${el.type}${el.props.generated ? `, ${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}` : el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : ''}${said ? `, ${said}` : ''}${scene.isSuggested(el) ? `, ${scene.SUGGESTED_LABEL}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
+            `${el.type}${el.props.generated ? `, ${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}` : el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}, ${scene.TATVA_AI_LABEL}` : ''}${said ? `, ${said}` : ''}${scene.isSuggested(el) ? `, ${scene.SUGGESTED_LABEL}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
           );
         }
         return;

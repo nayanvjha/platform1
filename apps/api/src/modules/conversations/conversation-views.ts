@@ -14,6 +14,7 @@ import {
   type PlanCardPayload,
   type ProjectEventCardPayload,
   type ProjectShareCardPayload,
+  type RedesignCardPayload,
   type SystemEvent,
 } from '@tatva/contracts';
 import {
@@ -132,7 +133,11 @@ export function conversationColumns(me: string): SQL {
                                      AND lbs.revoked_at IS NULL AND lb.deleted_at IS NULL)
                                 THEN lm.card->>'title'
                                 WHEN lm.kind IN ('brief', 'document', 'project_event', 'plan') THEN lm.card->>'title'
-                                WHEN lm.kind::text = 'project_share' THEN lm.card->>'project_name' END,
+                                WHEN lm.kind::text = 'project_share' THEN lm.card->>'project_name'
+                                WHEN lm.kind::text = 'redesign' THEN
+                                  CASE WHEN (lm.card->>'made_with_ai')::boolean
+                                       THEN 'Sent a Tatva AI concept: ' ELSE 'Sent a room photo: ' END
+                                  || (lm.card->>'title') END,
                               'created_at', ${iso('lm.created_at')})
        FROM messages lm WHERE lm.conversation_id = c.id
       ORDER BY lm.created_at DESC, lm.id DESC LIMIT 1) AS last_message,
@@ -277,11 +282,13 @@ function lastMessageOf(
       created_at: m.created_at,
     };
   }
-  // EC-018 (D-EC-1804): no app draws a room redesign card yet, so every app gets the plain line.
-  if ((m.kind as string) === 'redesign') {
+  // EC-018 (D-EC-1804), AI-12 FR-5: a room design previews its title for an app that draws the card;
+  // any other app gets the stored plain line as a text message.
+  if (m.kind === 'redesign') {
+    const draws = clientDrawsKind('redesign');
     return {
-      snippet: m.hidden ? null : (m.body?.slice(0, 100) ?? null),
-      kind: 'text',
+      snippet: m.hidden ? null : (((draws && m.card_title) || m.body)?.slice(0, 100) ?? null),
+      kind: draws ? 'redesign' : 'text',
       sender_is_me: m.sender_user_id === me,
       created_at: m.created_at,
     };
@@ -420,6 +427,8 @@ export interface MessageRow {
   card_cover?: PublicFile | null;
   /** BF-140 (DS-061): on a `plan` card, the plan's current version while the share is live, else null. */
   plan_live_version?: number | null;
+  /** When a sent room design was made, while it can still be opened (AI-12 FR-5). */
+  redesign_made_at?: string | null;
 }
 
 /** The share read rule for a card: the same pair check as the read the card opens. */
@@ -477,7 +486,13 @@ export const MESSAGE_COLUMNS = sql`
     SELECT hp.current_version FROM plan_shares ps JOIN home_plans hp ON hp.id = ps.plan_id
      WHERE ps.id = (m.card->>'share_id')::uuid AND ps.revoked_at IS NULL AND hp.deleted_at IS NULL
        AND ${PAIR_OPEN}) END
-    AS plan_live_version`;
+    AS plan_live_version,
+  CASE WHEN m.kind::text = 'redesign' THEN (
+    SELECT ${iso('rv.created_at')} FROM redesign_shares rs
+      JOIN redesign_versions rv ON rv.id = rs.version_id AND rv.deleted_at IS NULL
+      JOIN design_projects rp ON rp.id = rs.project_id AND rp.deleted_at IS NULL
+     WHERE rs.id = (m.card->>'share_id')::uuid AND rs.revoked_at IS NULL AND ${PAIR_OPEN}) END
+    AS redesign_made_at`;
 
 /** The viewer's open report on each message, for the "You reported this message." line. */
 export function reportedByMe(me: string): SQL {
@@ -496,11 +511,7 @@ export function toMessage(row: MessageRow, me: string): Message {
   if (row.kind === 'project_event') return toProjectEventMessage(row, plainMessage(row, me));
   if (row.kind === 'plan') return toPlanMessage(row, plainMessage(row, me));
   if (row.kind === 'project_share') return toProjectShareMessage(row, plainMessage(row, me));
-  // EC-018 (D-EC-1804): a room redesign is the stored plain line with its web link, for every app.
-  if ((row.kind as string) === 'redesign') {
-    const base = plainMessage(row, me);
-    return { ...base, kind: 'text', body: row.hidden ? null : row.body };
-  }
+  if (row.kind === 'redesign') return toRedesignMessage(row, plainMessage(row, me));
   return plainMessage(row, me);
 }
 
@@ -567,6 +578,35 @@ function toProjectShareMessage(row: MessageRow, base: Message): Message {
     kind: 'project_share',
     body: null,
     ...(row.hidden ? {} : { project_share: row.card as unknown as ProjectShareCardPayload }),
+  };
+}
+
+/**
+ * AI-12 FR-5: a `redesign` message. A client that lists `redesign` in `x-tatva-message-kinds` gets the
+ * snapshot with `shared` worked out now; any other client gets kind `text` with the stored plain line
+ * and its web link (D-EC-1804).
+ */
+function toRedesignMessage(row: MessageRow, base: Message): Message {
+  if (!clientDrawsKind('redesign') || !row.card) {
+    return { ...base, kind: 'text', body: row.hidden ? null : row.body };
+  }
+  const stored = row.card as unknown as RedesignCardPayload;
+  return {
+    ...base,
+    kind: 'redesign',
+    body: null,
+    ...(row.hidden
+      ? {}
+      : {
+          redesign: {
+            share_id: stored.share_id,
+            title: stored.title,
+            version_number: stored.version_number,
+            made_with_ai: stored.made_with_ai,
+            made_at: row.redesign_made_at ?? null,
+            shared: !!row.redesign_made_at,
+          },
+        }),
   };
 }
 

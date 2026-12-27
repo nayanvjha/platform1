@@ -22,6 +22,7 @@ import { HonestyLabel } from '../states/StateKit';
 import { Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { SelectionFacts } from './SelectionFacts';
 import { RoomSheet } from './UseInProject';
 
 const fileKey = (id: string) => `ai-selections-${id}`;
@@ -58,6 +59,7 @@ export function HubSelections({
   const [state, setState] = useState<'loading' | 'ready' | 'failed' | 'hidden'>('loading');
   const [open, setOpen] = useState<string | null>(null);
   const [rooming, setRooming] = useState(false);
+  const [factsOf, setFactsOf] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState<{ room: string; yes: () => void } | null>(null);
@@ -216,6 +218,16 @@ export function HubSelections({
                 {s.label_key ? <HonestyLabel kind="ai_concept" /> : null}
                 {s.note ? <Text variant="small">{s.note}</Text> : null}
               </View>
+              {s.facts ? (
+                <Button
+                  label={C.details}
+                  accessibilityLabel={`${C.details}, ${aiSelectionName(s, AI_CONCEPT_LABEL)}`}
+                  variant="tertiary"
+                  fullWidth={false}
+                  onPress={() => setFactsOf(s.id)}
+                  testID={`selection-facts-${s.id}`}
+                />
+              ) : null}
               {canEdit ? (
                 <Button
                   label="Change"
@@ -295,6 +307,11 @@ export function HubSelections({
           </View>
         ) : null}
       </BottomSheet>
+      <SelectionFacts
+        projectId={projectId}
+        selection={list?.selections.find((s) => s.id === factsOf) ?? null}
+        onClose={() => setFactsOf(null)}
+      />
       {current ? (
         <RoomSheet
           visible={rooming}

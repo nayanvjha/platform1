@@ -25,6 +25,15 @@ export function enquiryShareOn(f: Features): boolean {
   return featureState(f, 'enquiry_project_share') === 'on' && spineOn(f);
 }
 
+/** A concept goes with an enquiry only where room designs and sharing them are on too. */
+export function enquiryConceptsOn(f: Features): boolean {
+  return (
+    enquiryShareOn(f) &&
+    featureState(f, 'ai_redesign') === 'on' &&
+    featureState(f, 'sharing') === 'on'
+  );
+}
+
 /** Projects the person owns and has not archived away; only the owner can share. */
 export function ownedProjects(list: SpineProject[]): SpineProject[] {
   return list.filter((p) => p.role === 'owner');

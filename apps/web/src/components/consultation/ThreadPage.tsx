@@ -1,6 +1,13 @@
 'use client';
 
-import type { ConsultationRequest, ConversationDetail, Message } from '@tatva/contracts';
+import {
+  SENT_DESIGN_COPY,
+  aiConceptLabelLine,
+  redesignReceivedPath,
+  type ConsultationRequest,
+  type ConversationDetail,
+  type Message,
+} from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styles from '../plan-studio/studio.module.css';
 import { DECLINE_REASON_LABEL } from '@tatva/core';
@@ -225,7 +232,12 @@ export function ThreadPage({
                   {m.sender === 'me' ? 'You' : (name ?? CONSULT_COPY.them)}
                 </span>
               )}
-              <MessageLine message={m} conversationId={conversationId} plans={plans} />
+              <MessageLine
+                message={m}
+                conversationId={conversationId}
+                plans={plans}
+                senderName={name ?? CONSULT_COPY.them}
+              />
               {canReport && m.sender === 'counterpart' && !m.hidden ? (
                 <ReportBlock
                   target={{ type: 'message', id: m.id }}
@@ -297,10 +309,13 @@ function MessageLine({
   message: m,
   conversationId,
   plans,
+  senderName,
 }: {
   message: Message;
   conversationId: string;
   plans: boolean;
+  /** The other person, as the thread names them. */
+  senderName: string;
 }) {
   if (m.hidden) return <p className={styles.muted}>{CONSULT_COPY.hidden}</p>;
   // PT-10 FR-3: the reader's reported message shows the line in place of its words.
@@ -345,6 +360,32 @@ function MessageLine({
           : CONSULT_COPY.noLongerShared}
       </p>
     );
+  if (m.kind === 'redesign' && m.redesign) {
+    // AI-12 FR-5: who it is from, that it is a Tatva AI concept, and the label with the picture's date.
+    const d = m.redesign;
+    return (
+      <div data-testid="card-redesign">
+        <p>
+          <strong>
+            {m.sender === 'me'
+              ? SENT_DESIGN_COPY.mine(d.made_with_ai)
+              : SENT_DESIGN_COPY.from(senderName, d.made_with_ai)}
+          </strong>
+        </p>
+        <p>
+          {d.title}, {SENT_DESIGN_COPY.version(d.version_number)}
+        </p>
+        {d.made_with_ai && d.made_at ? (
+          <p className={styles.muted}>{aiConceptLabelLine(d.made_at)}</p>
+        ) : null}
+        {d.shared ? (
+          <a href={redesignReceivedPath(conversationId, d.share_id)}>{CONSULT_COPY.openDesign}</a>
+        ) : (
+          <p className={styles.muted}>{SENT_DESIGN_COPY.stopped}</p>
+        )}
+      </div>
+    );
+  }
   if (m.kind === 'project_share' && m.project_share)
     return (
       <div data-testid="card-project">

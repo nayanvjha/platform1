@@ -39,6 +39,7 @@ import {
   sendTurn as postTurn,
   confirmTurn as postConfirm,
   cancelTurn as postCancel,
+  deleteVersion,
   restoreVersion,
   startGeneration,
   startReading as postReading,
@@ -115,6 +116,8 @@ export interface WorkspaceProjectHook {
     versionId: string,
     expected?: string | null,
   ) => Promise<MemberResult<RedesignVersionList>>;
+  /** AI-12 FR-10: deletes one version; its picture leaves the results too. */
+  removeVersion: (versionId: string) => Promise<MemberResult<RedesignVersionList>>;
   /** ARD 10: `sameProject` is Branch (the copy joins this project and becomes current). */
   duplicate: (
     versionId: string,
@@ -482,6 +485,27 @@ export function useWorkspaceProject(
     [f, write, withVersions, reload],
   );
 
+  const removeVersion = useCallback(
+    async (versionId: string) => {
+      const r = await write((signal) => deleteVersion(versionId, { signal, f }));
+      const p = projectRef.current;
+      if (!r.ok || !alive.current || !p) return r;
+      // The picture leaves the results with its version; the read that follows brings the rest.
+      projectRef.current = {
+        ...p,
+        runs: p.runs.map((x) => ({
+          ...x,
+          concepts: x.concepts.filter((c) => c.version_id !== versionId),
+        })),
+      };
+      withVersions(r.data);
+      select(null);
+      reload();
+      return r;
+    },
+    [f, write, withVersions, select, reload],
+  );
+
   const duplicate = useCallback(
     async (versionId: string, sameProject = false) => {
       const r = await write((signal) => duplicateVersion(versionId, sameProject, { signal, f }));
@@ -740,6 +764,7 @@ export function useWorkspaceProject(
     generate,
     keep,
     restore,
+    removeVersion,
     duplicate,
     rename,
     startReading,

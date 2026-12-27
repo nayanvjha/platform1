@@ -33,6 +33,8 @@ function problemText(p: PublishProblem, C: Copy): string {
       return C.checking;
     case 'under_review':
       return C.under_review;
+    case 'not_live':
+      return C.not_live;
     case 'name':
       return C.name_problem;
     case 'title':
@@ -49,11 +51,21 @@ function problemText(p: PublishProblem, C: Copy): string {
 }
 
 /** One refused publish or withdraw, in plain words. */
-export function PublishProblemBanner({ problem, copy }: { problem: PublishProblem; copy: Copy }) {
+export function PublishProblemBanner({
+  problem,
+  copy,
+  failed,
+}: {
+  problem: PublishProblem;
+  copy: Copy;
+  /** What to say when it did not go through, where it was not a first publish. */
+  failed?: string;
+}) {
+  const broke = problem.kind === 'failed';
   return (
     <Banner
-      tone={problem.kind === 'failed' ? 'danger' : 'warning'}
-      title={problemText(problem, copy)}
+      tone={broke ? 'danger' : 'warning'}
+      title={broke && failed ? failed : problemText(problem, copy)}
     />
   );
 }
@@ -109,12 +121,15 @@ export function LivePublication({
   live,
   copy: C,
   banner,
+  onEdit,
   onWithdrawn,
   onProblem,
 }: {
   live: Publication;
   copy: Copy;
   banner: ReactNode;
+  /** FR-8: absent for a Tatva AI concept, which is one picture. */
+  onEdit?: () => void;
   onWithdrawn: () => void;
   onProblem: (p: PublishProblem) => void;
 }) {
@@ -166,6 +181,17 @@ export function LivePublication({
         <Text tone="secondary">{held ? C.held_body : C.published_body(live.item_count)}</Text>
         <Text tone="secondary">{C.visibility}</Text>
         {held ? null : <SharePublished title={live.title} path={live.share_path} copy={C} />}
+        {onEdit && !held ? (
+          <Button
+            label={C.edit}
+            icon="edit"
+            variant="secondary"
+            disabled={offline}
+            reason={offline ? C.reason_offline : undefined}
+            onPress={onEdit}
+            testID="publish-edit"
+          />
+        ) : null}
         <Button
           label={C.withdraw}
           variant="tertiary"

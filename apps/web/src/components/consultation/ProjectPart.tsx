@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ASK_CONCEPT_COPY,
   CONSULTATION_CONCEPTS_MAX,
   ENQUIRY_SHARE_MAX_BOARDS,
   ENQUIRY_SHARE_MAX_PLANS,
@@ -10,6 +11,7 @@ import {
   type SpineProject,
 } from '@tatva/contracts';
 import { useEffect, useState } from 'react';
+import { selectionsClient } from '@/components/member/UseInProject';
 import { memberFetch } from '@/lib/member-api';
 import styles from '../plan-studio/studio.module.css';
 import { CONSULT_COPY } from './consultation-copy';
@@ -61,6 +63,7 @@ export function ProjectPart({
   share,
   concepts,
   startWith = null,
+  conceptId = null,
   onChange,
 }: {
   /** `enquiry_project_share` is on. */
@@ -69,6 +72,11 @@ export function ProjectPart({
   concepts: boolean;
   /** The project the member came from. One they cannot edit links no project, never another one. */
   startWith?: string | null;
+  /**
+   * AI-12 FR-9: the Tatva AI picture the member asked a professional about. It starts ticked on the
+   * project it is in; when it is in none, one press saves it there first.
+   */
+  conceptId?: string | null;
   onChange: (body: ProjectBody) => void;
 }) {
   const [projects, setProjects] = useState<SpineProject[]>([]);
@@ -76,6 +84,11 @@ export function ProjectPart({
   const [update, setUpdate] = useState(false);
   const [loaded, setLoaded] = useState<{ id: string; options: ShareOptions | null } | null>(null);
   const [ticks, setTicks] = useState<Ticks>(NO_TICKS);
+  const [reload, setReload] = useState(0);
+  /** The picture is this member's own and can be kept in a project. */
+  const [brought, setBrought] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const project = projects.find((p) => p.id === id) ?? null;
   // Only the owner can share from a project.
   const canShare = share && project?.role === 'owner';
@@ -95,6 +108,23 @@ export function ProjectPart({
     };
   }, [startWith]);
 
+  // The picture that came along: its own project when it has one, and its tick.
+  const bring = share && concepts ? conceptId : null;
+  useEffect(() => {
+    if (!bring || projects.length === 0) return;
+    let live = true;
+    void selectionsClient.target(bring).then((r) => {
+      if (!live || !r.ok) return;
+      setBrought(true);
+      const at = projects.find((p) => p.id === r.data.project?.id && p.role === 'owner');
+      if (at) setId(at.id);
+      setTicks((t) => ({ ...t, concepts: [bring] }));
+    });
+    return () => {
+      live = false;
+    };
+  }, [bring, projects]);
+
   useEffect(() => {
     if (!canShare) return;
     let live = true;
@@ -104,7 +134,7 @@ export function ProjectPart({
     return () => {
       live = false;
     };
-  }, [canShare, id, concepts]);
+  }, [canShare, id, concepts, reload]);
 
   const options = canShare && loaded?.id === id ? loaded.options : null;
   useEffect(() => {
@@ -112,6 +142,22 @@ export function ProjectPart({
   }, [id, update, options, ticks, onChange]);
 
   if (projects.length === 0) return null;
+  const unsaved =
+    brought && bring && project && options && !options.concepts.some((c) => c.id === bring)
+      ? project
+      : null;
+  const save = async (to: SpineProject) => {
+    setSaving(true);
+    setSaveFailed(false);
+    const r = await selectionsClient.choose(to.id, {
+      redesign_version_id: bring!,
+      role: 'concept',
+    });
+    setSaving(false);
+    if (!r.ok) return setSaveFailed(true);
+    setTicks((t) => ({ ...t, concepts: [bring!] }));
+    setReload((n) => n + 1);
+  };
   const toggle = (key: 'boards' | 'plans' | 'concepts', item: string) =>
     setTicks((t) => ({
       ...t,
@@ -186,6 +232,24 @@ export function ProjectPart({
           {group('boards', 'Board', ENQUIRY_SHARE_MAX_BOARDS)}
           {group('plans', 'Plan', ENQUIRY_SHARE_MAX_PLANS)}
           {group('concepts', 'Tatva AI concept', CONSULTATION_CONCEPTS_MAX)}
+          {unsaved ? (
+            <div data-testid="consult-save-concept">
+              <p className={styles.caption}>{ASK_CONCEPT_COPY.unsaved(unsaved.name)}</p>
+              <button
+                type="button"
+                className={styles.btn}
+                disabled={saving}
+                onClick={() => void save(unsaved)}
+              >
+                {saving ? ASK_CONCEPT_COPY.saving : ASK_CONCEPT_COPY.save(unsaved.name)}
+              </button>
+              {saveFailed ? (
+                <p role="alert" className={styles.error}>
+                  {ASK_CONCEPT_COPY.failed}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           {nothing ? <p className={styles.muted}>{CONSULT_COPY.nothingToShare}</p> : null}
         </fieldset>
       ) : null}

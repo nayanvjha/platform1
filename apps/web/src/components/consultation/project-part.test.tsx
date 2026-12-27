@@ -22,10 +22,16 @@ const box = (name: string) =>
   [...host.querySelectorAll('label')]
     .find((l) => l.textContent === name)
     ?.querySelector<HTMLInputElement>('input');
-const show = (share: boolean, concepts: boolean, startWith?: string) =>
+const show = (share: boolean, concepts: boolean, startWith?: string, conceptId?: string) =>
   act(async () => {
     root.render(
-      <ProjectPart share={share} concepts={concepts} startWith={startWith} onChange={onChange} />,
+      <ProjectPart
+        share={share}
+        concepts={concepts}
+        startWith={startWith}
+        conceptId={conceptId}
+        onChange={onChange}
+      />,
     );
     for (let i = 0; i < 10; i += 1) await Promise.resolve();
   });
@@ -85,6 +91,54 @@ describe('the project part of the request', () => {
     root = createRoot(host);
     await show(false, false, 'someone-elses');
     expect(sent).toEqual({});
+  });
+
+  it('AI-12 FR-9: the concept that came along starts ticked, alone, on the project it is in', async () => {
+    answer('owner');
+    const base = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation((path, schema, init) =>
+      path.startsWith('/me/ai-selections/target')
+        ? Promise.resolve({ ok: true, status: 200, data: { project: { id: 'p2' } } } as never)
+        : base(path, schema, init),
+    );
+    await show(true, true, undefined, 'v2');
+    expect(sent).toEqual({ home_project_id: 'p2', concept_version_ids: ['v2'] });
+    act(() => box('Tatva AI concept: Blue study')!.click());
+    expect(sent).toEqual({ home_project_id: 'p2' });
+  });
+
+  it('AI-12 FR-9: a concept in no project is saved only when pressed, then ticked', async () => {
+    answer('owner');
+    const base = fetcher.getMockImplementation()!;
+    let saved: unknown = null;
+    fetcher.mockImplementation((path, schema, init) => {
+      if (path.startsWith('/me/ai-selections/target'))
+        return Promise.resolve({ ok: true, status: 200, data: { project: null } } as never);
+      if (path.endsWith('/ai-selections')) {
+        saved = init?.body;
+        return Promise.resolve({ ok: true, status: 201, data: {} } as never);
+      }
+      if (path.includes('kind=redesign_version') && saved)
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          data: { data: [{ ref_id: 'v9', title: 'New study', available: true }] },
+        } as never);
+      return base(path, schema, init);
+    });
+    await show(true, true, undefined, 'v9');
+    expect(sent).toEqual({ home_project_id: 'p1' });
+    const save = host.querySelector<HTMLButtonElement>(
+      '[data-testid="consult-save-concept"] button',
+    )!;
+    expect(save.textContent).toBe('Save to Home p1');
+    expect(saved).toBeNull();
+    await act(async () => {
+      save.click();
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    });
+    expect(saved).toEqual({ redesign_version_id: 'v9', role: 'concept' });
+    expect(sent).toEqual({ home_project_id: 'p1', concept_version_ids: ['v9'] });
   });
 
   it('starts every tick again when the project changes', async () => {

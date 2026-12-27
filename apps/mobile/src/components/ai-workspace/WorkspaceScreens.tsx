@@ -8,6 +8,8 @@
 
 import {
   AI_SELECTION_COPY,
+  SAVE_SHARE_COPY,
+  removeRefusal,
   workspaceReadingState,
   type AiCapabilityStatus,
   type AiStatus,
@@ -694,6 +696,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [exporting, setExporting] = useState<string | null>(null);
   // AI-12: the Save and share sheet.
   const [saveShareOpen, setSaveShareOpen] = useState(false);
+  // AI-12 FR-10: the version whose deletion is being asked about.
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
   const toProject = useAttachToProject();
   const [title, setTitle] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
@@ -2017,6 +2022,31 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           }}
         />
       ) : null}
+      <Dialog
+        visible={removing !== null}
+        title={SAVE_SHARE_COPY.removeTitle}
+        body={SAVE_SHARE_COPY.removeBody}
+        confirmLabel={SAVE_SHARE_COPY.removeYes}
+        cancelLabel={SAVE_SHARE_COPY.removeNo}
+        destructive
+        submitting={removeBusy}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (!removing || removeBusy) return;
+          setRemoveBusy(true);
+          void ws.removeVersion(removing).then((r) => {
+            setRemoveBusy(false);
+            setRemoving(null);
+            if (r.ok) moodToast(SAVE_SHARE_COPY.removed);
+            else if (!r.aborted)
+              moodToast(
+                r.code === 'INVALID_STATE'
+                  ? removeRefusal(r.details)
+                  : SAVE_SHARE_COPY.removeFailed,
+              );
+          });
+        }}
+      />
       {saveShareOpen && target?.outputId ? (
         <SaveShareSheet
           rows={saveShareRows({
@@ -2072,6 +2102,13 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                     });
                   }
                 : null,
+            onRemove:
+              targetVersion && targetVersion.kind !== 'original'
+                ? () => {
+                    setSaveShareOpen(false);
+                    setRemoving(targetVersion.id);
+                  }
+                : null,
             checking: review !== undefined,
             readOnly,
           })}
@@ -2092,6 +2129,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             ) : undefined
           }
           checking={review === 'checking'}
+          offline={readOnly}
           pictureDate={targetVersion?.created_at ?? null}
           onClose={() => setSaveShareOpen(false)}
         />

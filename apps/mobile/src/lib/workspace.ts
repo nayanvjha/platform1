@@ -739,6 +739,14 @@ export const workspaceApi = {
     if (r.ok) keys.release(action);
     return r;
   },
+  /** AI-12 FR-10: deletes one version; the answer is what is left. */
+  removeVersion: (versionId: string, o: Opts = {}) =>
+    call(`/rooms/versions/${enc(versionId)}`, {
+      method: 'DELETE',
+      schema: RedesignVersionList,
+      screenId: WS_SCREEN.versions,
+      signal: o.signal,
+    }),
   /** ARD 10: Branch adds a `copy` to the same project and makes it current. */
   branch: async (versionId: string, o: Opts = {}) => {
     const action = `ws-branch:${versionId}`;
@@ -943,6 +951,8 @@ export interface WorkspaceProjectHook {
   ) => Promise<WsResult<WorkspaceRun>>;
   keep: (outputId: string) => Promise<WsResult<WorkspaceProject>>;
   restore: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
+  /** AI-12 FR-10: deletes one version; its picture leaves the results too. */
+  removeVersion: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
   /** ARD 10: Branch (a copy in the same project, made current and selected). */
   branch: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
   /** ARD 10: rename with `label`. */
@@ -1404,6 +1414,27 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [write, withVersions, reload],
   );
 
+  const removeVersion = useCallback(
+    async (versionId: string) => {
+      const r = await write((signal) => workspaceApi.removeVersion(versionId, { signal }));
+      const p = projectRef.current;
+      if (!r.ok || !alive.current || !p) return r;
+      // The picture leaves the results with its version; the read that follows brings the rest.
+      projectRef.current = {
+        ...p,
+        runs: p.runs.map((x) => ({
+          ...x,
+          concepts: x.concepts.filter((c) => c.version_id !== versionId),
+        })),
+      };
+      withVersions(r.data);
+      select(null);
+      reload();
+      return r;
+    },
+    [write, withVersions, reload],
+  );
+
   const branch = useCallback(
     async (versionId: string) => {
       const r = await write((signal) => workspaceApi.branch(versionId, { signal }));
@@ -1697,6 +1728,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     generateKeeping,
     keep,
     restore,
+    removeVersion,
     branch,
     rename,
     startReading,

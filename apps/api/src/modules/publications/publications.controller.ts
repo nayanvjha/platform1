@@ -7,12 +7,14 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   Req,
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
+  EditPublishedBoard,
   PublicationsQuery,
   PublishedConceptsQuery,
   PublishRequest,
@@ -109,6 +111,23 @@ export class PublicationsController {
   @Access(READ)
   get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<Publication> {
     return this.publications.get(actor, id);
+  }
+
+  /** FR-8: the link stays the same; an edit is a new proof and counts as one of the day's publishes. */
+  @Put(':id/items')
+  @Access(WRITE)
+  @RateLimit(L_PUBLISH)
+  async edit(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(EditPublishedBoard)) body: EditPublishedBoard,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<Publication> {
+    const result = await this.publications.edit(actor, id, body, key);
+    res.status(result.status);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
   }
 
   @Post(':id/withdraw')

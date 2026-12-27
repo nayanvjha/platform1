@@ -91,7 +91,12 @@ export function MemberLook({
           ? (p) => (
               <>
                 {consultationOn ? (
-                  <LookConsult slug={p.slug} name={p.display_name} look={lookOf(source, data)} />
+                  <LookConsult
+                    slug={p.slug}
+                    name={p.display_name}
+                    look={lookOf(source, data)}
+                    concept={query.concept_id}
+                  />
                 ) : null}
                 {shortlistOn ? (
                   <AddToShortlist professionalId={p.id} name={p.display_name} />

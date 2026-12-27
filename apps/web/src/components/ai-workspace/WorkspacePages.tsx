@@ -29,7 +29,9 @@ import {
   AI_USAGE_COPY,
   answerLost,
   REFERENCE_COPY,
+  SAVE_SHARE_COPY,
   limitLine,
+  removeRefusal,
   runFailureLine,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
@@ -66,6 +68,7 @@ import { FurniturePanel } from './FurniturePanel';
 import { ApproximateRoomPanel } from './ApproximateRoomSheet';
 import { ContextPanel, type ContextTab, type SelectionDetails } from './ContextPanel';
 import { ProjectSteps, SpineSection } from './ProjectSpine';
+import { Dialog } from '@/components/ui/Dialog';
 import { SaveShareDialog } from './SaveShareDialog';
 import { ShopTheLook, shopPicture } from './ShopTheLook';
 import { SimilarProducts } from './SimilarProducts';
@@ -673,6 +676,10 @@ export function ProjectWorkspace({
   const [note, setNote] = useState<string | null>(null);
   const [sharing, setSharing] = useState<RedesignVersion | null>(null);
   const [saveShare, setSaveShare] = useState<RedesignVersion | null>(null);
+  // AI-12 FR-10: the version whose deletion is being asked about.
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<RedesignVersion | null>(null);
   const [title, setTitle] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
@@ -2034,9 +2041,45 @@ export function ProjectWorkspace({
               : null
           }
           askHref={lookOn ? `/professionals/look?concept=${saveShare.id}` : null}
+          onRemove={
+            saveShare.kind !== 'original'
+              ? () => {
+                  setRemoveError(null);
+                  setRemoving(saveShare.id);
+                  setSaveShare(null);
+                }
+              : null
+          }
           onClose={() => setSaveShare(null)}
         />
       ) : null}
+      <Dialog
+        open={removing !== null}
+        destructive
+        title={SAVE_SHARE_COPY.removeTitle}
+        body={SAVE_SHARE_COPY.removeBody}
+        confirmLabel={SAVE_SHARE_COPY.removeYes}
+        submitting={removeBusy}
+        error={removeError}
+        onConfirm={() => {
+          if (!removing) return;
+          setRemoveBusy(true);
+          setRemoveError(null);
+          void ws.removeVersion(removing).then((r) => {
+            setRemoveBusy(false);
+            if (r.ok) {
+              setRemoving(null);
+              toast(SAVE_SHARE_COPY.removed);
+            } else
+              setRemoveError(
+                r.code === 'INVALID_STATE'
+                  ? removeRefusal(r.details)
+                  : SAVE_SHARE_COPY.removeFailed,
+              );
+          });
+        }}
+        onClose={() => setRemoving(null)}
+      />
       {sharingOn ? (
         <ShareDialog
           key={`share-${sharing?.id ?? 'closed'}`}

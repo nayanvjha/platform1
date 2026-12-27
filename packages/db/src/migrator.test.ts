@@ -336,6 +336,10 @@ describe('migrations', () => {
       '0406',
       // PT-08: a Tatva AI concept can be published.
       '0407',
+      // PT-08 FR-8: a published board can be edited, each edit with its own proof.
+      '0410',
+      '0411',
+      '0412',
       // HZ-06: a saved search can belong to a home project.
       '0413',
     ]);
@@ -5483,6 +5487,15 @@ describe('0065 sharing and projects (EC-018, D-EC-1802 to D-EC-1808)', () => {
       temp.sql`INSERT INTO redesign_shares (project_id, version_id, kind, created_by)
                VALUES (${v.project}, ${v.version}, 'conversation', ${v.user})`,
     ).rejects.toThrow(/redesign_shares_kind_ck/);
+    // 0412: a send to a person names somebody else, and only it may carry a note.
+    const member = (to: string | null) => temp.sql`
+      INSERT INTO redesign_shares (project_id, version_id, kind, recipient_user_id, note, created_by)
+      VALUES (${v.project}, ${v.version}, 'member', ${to}, 'TEST note', ${v.user})`;
+    await expect(member(null)).rejects.toThrow(/redesign_shares_kind_ck/);
+    await expect(member(v.user)).rejects.toThrow(/redesign_shares_self_ck/);
+    await expect(
+      temp.sql`UPDATE redesign_shares SET note = 'TEST note' WHERE token_hash = ${token}`,
+    ).rejects.toThrow(/redesign_shares_note_ck/);
   });
 
   it('records an approval only with the person and the time', async () => {

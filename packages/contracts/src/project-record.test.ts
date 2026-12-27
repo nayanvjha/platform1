@@ -270,6 +270,7 @@ describe('the card and the message kind (D-PR1-05)', () => {
       'project_event',
       'plan',
       'project_share',
+      'redesign',
     ]);
     expect(ProjectEventCardPayload.safeParse(card).success).toBe(true);
     const message = {
