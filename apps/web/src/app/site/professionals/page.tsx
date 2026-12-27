@@ -9,6 +9,7 @@ import {
 } from '@tatva/contracts';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { ApplyFilters } from '@/components/directory/ApplyFilters';
 import { DirectoryCards } from '@/components/directory/DirectoryCards';
 import { MemberDirectory } from '@/components/directory/MemberDirectory';
 import { applyFilters, forgetPincode } from './actions';
@@ -243,9 +244,11 @@ export default async function ProfessionalsPage({
               />
             </label>
             <div className={styles.filterActions}>
-              <button type="submit" className={styles.apply}>
-                Show professionals
-              </button>
+              {/* New filters in the address: the count starts again from what the page shows. */}
+              <ApplyFilters
+                key={directoryQuery(filters, null)}
+                initial={dirMeta?.result_count ?? null}
+              />
               {activeFilterCount(filters) > 0 ? (
                 <button
                   type="submit"
