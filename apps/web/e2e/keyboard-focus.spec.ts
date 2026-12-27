@@ -217,6 +217,12 @@ async function walkDialog(page: Page, opener: Locator, dialog: Locator, label: s
 test.describe('public pages by keyboard (QA-07)', () => {
   test.skip(member || moodboard, 'the default run');
 
+  // These pages post one "section viewed" event as they open. This server has no API behind that
+  // address, and the event then sometimes stays open, so the page never counted as quiet.
+  test.beforeEach(({ page }) =>
+    page.route('**/api/v1/events', (route) => route.fulfill({ status: 202, json: {} })),
+  );
+
   const PAGES = [
     '/',
     '/professionals',
