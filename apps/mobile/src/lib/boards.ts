@@ -328,6 +328,10 @@ export async function loadBoardList(now = Date.now()): Promise<Cached<BoardList>
   }
 }
 
+/** The board as last read on this phone, for a page that can open from it while it reads again. */
+export const keptBoard = (id: string): Promise<BoardDetail | null> =>
+  readCache(boardCacheKey(id), BoardDetail).then((c) => c?.value ?? null);
+
 /** One board for B-02; a 404 forgets its copy so a deleted board never comes back offline. */
 export async function loadBoard(id: string, now = Date.now()): Promise<Cached<BoardDetail>> {
   try {

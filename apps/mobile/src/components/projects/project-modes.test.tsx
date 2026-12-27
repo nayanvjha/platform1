@@ -262,6 +262,32 @@ const net = jest.requireMock<{
   __emit: (s: { isConnected: boolean; isInternetReachable: boolean }) => void;
 }>('@react-native-community/netinfo');
 
+describe('HomeProjectScreen fills from the top down (UX-06)', () => {
+  it('the jobs wait, out of sight, for the parts above them', async () => {
+    mockRequest.mockReset();
+    let answer: (e: Error) => void = () => undefined;
+    serve(
+      routes({
+        [`/home-projects/${HP}/requirements`]: () => Promise.reject(new Error('TEST')),
+        [`/home-projects/${HP}/brain`]: () =>
+          new Promise((_ok, no) => {
+            answer = no;
+          }),
+      }),
+    );
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    expect(screen.getByTestId('in-order-loading')).toBeOnTheScreen();
+    expect(screen.queryByTestId('project-jobs')).toBeNull();
+    await act(async () => {
+      answer(new Error('TEST'));
+      await Promise.resolve();
+    });
+    await flush();
+    expect(screen.getByTestId('project-jobs')).toBeVisible();
+  }, 180_000);
+});
+
 describe('HomeProjectScreen mode bar', () => {
   // The first render loads the whole screen module graph; on a busy machine that is slow.
   jest.setTimeout(180_000);
