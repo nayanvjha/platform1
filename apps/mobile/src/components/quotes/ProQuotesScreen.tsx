@@ -1,6 +1,7 @@
 import { QUOTE_BUILDER_WORDS as B, QUOTE_WORDS as Q } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { formatDay, formatTime } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { featureOn, useFeatures } from '@/lib/features';
 import { jobHref } from '@/lib/project-routes';
@@ -50,7 +51,13 @@ function List() {
             const lines = [
               q.fee_options ? Q.plusFee : null,
               Q.number(q.quote_number, q.version),
-              q.status === 'draft' ? null : B.viewed(q.view_count),
+              q.status === 'draft'
+                ? null
+                : `${B.viewed(q.view_count)}${
+                    q.last_viewed_at
+                      ? `, last on ${formatDay(q.last_viewed_at)}, ${formatTime(q.last_viewed_at)}`
+                      : ''
+                  }`,
               q.valid_until ? Q.validUntil(dateInWords(q.valid_until)) : null,
               q.indicated_option && q.status === 'sent' ? B.indicated(q.indicated_option) : null,
               q.decline_reason ? B.declined(q.decline_reason) : null,
