@@ -460,6 +460,10 @@ describe('PortfolioCard, owner variant', () => {
       [p({ status: 'hidden', public: false }), 'hidden'],
     ];
     for (const [got, want] of cases) expect(got).toBe(want);
+    // HZ-04: only a draft waits for its client.
+    const draft = { status: 'draft', moderation_hidden: false, public: false } as const;
+    expect(ownerCardStatus(draft, true)).toBe('waiting');
+    expect(ownerCardStatus({ ...draft, status: 'published' }, true)).toBe('published_not_public');
     expect(cardMeta(null, 'DLF Phase 3', 2026)).toBe('DLF Phase 3 · 2026');
   });
 });

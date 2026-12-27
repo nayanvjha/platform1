@@ -470,6 +470,7 @@ describe('route coverage', () => {
       'GET /api/v1/professionals/me/metrics session',
       'GET /api/v1/professionals/me/photo-checks session',
       'GET /api/v1/professionals/me/pipeline session',
+      'GET /api/v1/professionals/me/portfolio-consents session',
       'GET /api/v1/professionals/me/portfolio-projects session',
       'GET /api/v1/professionals/me/portfolio-projects/:id session',
       'GET /api/v1/professionals/me/portfolio-projects/:id/consent-requests session',

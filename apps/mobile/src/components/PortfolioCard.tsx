@@ -12,18 +12,26 @@ import { Text } from './Text';
 
 /** The one status an owner card shows (pro-portfolio PILL, P-13). */
 export type OwnerCardStatus =
-  'draft' | 'published' | 'published_not_public' | 'hidden' | 'held_for_review' | 'removed';
+  | 'draft'
+  | 'waiting'
+  | 'published'
+  | 'published_not_public'
+  | 'hidden'
+  | 'held_for_review'
+  | 'removed';
 
 /**
  * The card status from the owner list item: Removed by Tatva first (the project is then
- * `hidden`), then held, then a published project that homeowners cannot see yet.
+ * `hidden`), then held, then a published project that homeowners cannot see yet. A draft whose
+ * client has been asked and has not answered says so (HZ-04).
  */
 export function ownerCardStatus(
   p: Pick<PortfolioProjectOwn, 'status' | 'moderation_hidden' | 'public'>,
+  waiting = false,
 ): OwnerCardStatus {
   if (p.moderation_hidden) return 'removed';
   if (p.status === 'published' && !p.public) return 'published_not_public';
-  return p.status;
+  return p.status === 'draft' && waiting ? 'waiting' : p.status;
 }
 
 /** "Kitchen · Sector 56 · 2026": the parts that exist, in order (pro-portfolio card meta, F8). */
@@ -35,6 +43,7 @@ const photos = (n: number) => (n === 1 ? '1 photo' : `${n} photos`);
 export const HELD_LINE = "Our team is checking a photo in this project. We'll notify you.";
 /** The reason clause waits for P14 reason categories (P6-N11, F6). */
 export const REMOVED_LINE = 'Removed by Tatva.';
+export const WAITING_LINE = 'You can publish it once your client agrees.';
 
 const COVER_ASPECT = 4 / 3;
 
@@ -130,7 +139,13 @@ export function PortfolioCard({
         : undefined;
   const count = `${photos(photoCount)}${extra ? ` · ${extra}` : ''}`;
   const line =
-    status === 'held_for_review' ? HELD_LINE : status === 'removed' ? REMOVED_LINE : null;
+    status === 'held_for_review'
+      ? HELD_LINE
+      : status === 'removed'
+        ? REMOVED_LINE
+        : status === 'waiting'
+          ? WAITING_LINE
+          : null;
   return (
     <View style={styles.owner}>
       <Pressable

@@ -12,10 +12,11 @@ import {
   type PortfolioConsentOwnList,
   type PortfolioConsentRequestInput,
   type PortfolioConsentStatus,
+  type PortfolioConsentWaitingList,
 } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
@@ -100,6 +101,35 @@ export class PortfolioConsentService {
        ORDER BY c.requested_at DESC, c.id DESC
        LIMIT ${PORTFOLIO_CONSENT_LIST_MAX}`)) as unknown as RawConsentRow[];
     return { data: rows.map((r) => toOwn(fromRaw(r), r.project_title, current)) };
+  }
+
+  /** Every project of mine whose client has the request and has not answered, newest first. */
+  async waiting(actor: UserActor): Promise<PortfolioConsentWaitingList> {
+    const pro = await this.views.professional(actor.userId);
+    const rows = await this.db.db
+      .select()
+      .from(schema.portfolioConsents)
+      .where(
+        and(
+          eq(schema.portfolioConsents.professionalId, pro.id),
+          eq(schema.portfolioConsents.status, 'pending'),
+        ),
+      )
+      .orderBy(desc(schema.portfolioConsents.requestedAt))
+      .limit(PORTFOLIO_CONSENT_LIST_MAX);
+    if (rows.length === 0) return { data: [] };
+    const mine = new Map(
+      (await this.views.loadAll(pro.id, this.db.db)).map((lp) => [lp.project.id, lp]),
+    );
+    return {
+      data: rows.flatMap((r) => {
+        const lp = r.portfolioProjectId ? mine.get(r.portfolioProjectId) : undefined;
+        // Edited since: the client can no longer agree to it, so nobody is being waited for.
+        return lp && consentContentSha256(contentFactsOf(lp)) === r.contentSha256
+          ? [{ portfolio_project_id: lp.project.id, requested_at: r.requestedAt.toISOString() }]
+          : [];
+      }),
+    };
   }
 
   async request(

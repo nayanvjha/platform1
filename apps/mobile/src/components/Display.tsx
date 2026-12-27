@@ -278,6 +278,8 @@ export const STATUS: Record<string, { tone: Tone; icon: IconName; label: string 
   'file.clean': { tone: 'success', icon: 'status-success', label: 'Ready' },
   'file.blocked': { tone: 'danger', icon: 'status-scan-blocked', label: 'Blocked' },
   'portfolio.draft': { tone: 'neutral', icon: 'edit', label: 'Draft' },
+  /** A draft whose client has the request (HZ-04 section 6, P-13 cards only). */
+  'portfolio.waiting': { tone: 'info', icon: 'status-pending', label: 'Waiting for client' },
   'portfolio.published': { tone: 'success', icon: 'status-success', label: 'Published' },
   /** Published by an owner who is not public yet (pro-portfolio PILL.pubnp, P-13 cards only). */
   'portfolio.published_not_public': {

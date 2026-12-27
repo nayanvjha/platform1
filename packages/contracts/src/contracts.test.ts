@@ -470,6 +470,7 @@ describe('openapi', () => {
       '/professionals/me/photo-checks/{kind}',
       '/professionals/me/portfolio-projects',
       '/professionals/me/portfolio-projects/{id}',
+      '/professionals/me/portfolio-consents',
       '/professionals/me/portfolio-projects/{id}/consent-requests',
       '/professionals/me/portfolio-projects/{id}/consent-requests/{requestId}/cancel',
       '/professionals/me/portfolio-projects/{id}/ideas-tags',
