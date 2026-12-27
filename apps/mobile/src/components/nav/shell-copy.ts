@@ -22,6 +22,7 @@ export const SHELL = catalogued({
     board: { title: 'create.board.title', body: 'create.board.body' },
     planPro: { title: 'create.plan_pro.title', body: 'create.plan_pro.body' },
     redesign: { title: 'create.redesign.title', body: 'create.redesign.body' },
+    bedroom: { title: 'create.bedroom.title', body: 'create.bedroom.body' },
     inspiration: { title: 'create.inspiration.title', body: 'create.inspiration.body' },
     moodboard: { title: 'create.moodboard.title', body: 'create.moodboard.body' },
     professional: { title: 'create.professional.title', body: 'create.professional.body' },

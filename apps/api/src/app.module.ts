@@ -24,6 +24,7 @@ import { IdeasModule } from './modules/ideas/ideas.module';
 import { VisualSearchModule } from './modules/visual-search/visual-search.module';
 import { StudioModule } from './modules/studio/studio.module';
 import { CommunityModule } from './modules/community/community.module';
+import { RoomEngineModule } from './modules/room-engine/room-engine.module';
 import { LibraryModule } from './modules/library/library.module';
 import { CatalogueModule } from './modules/catalogue/catalogue.module';
 import { SupplierModule } from './modules/supplier/supplier.module';
@@ -115,6 +116,7 @@ export const FEATURE_MODULES: Type[] = [
   HomeModule,
   CommunityModule,
   LibraryModule,
+  RoomEngineModule,
   ProjectRecordModule,
   CatalogueModule,
   SupplierModule,

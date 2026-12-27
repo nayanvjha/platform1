@@ -759,4 +759,10 @@ export const SETTING = {
     key: 'features.mvx_ai_references',
     schema: FeatureSwitchSetting,
   },
+  /** One bedroom, and what can be done with it (seed 530). */
+  labRoomPageFeatures: { key: 'features.lab_room_page', schema: FeatureSwitchSetting },
+  labRoomSaveFeatures: { key: 'features.lab_room_save', schema: FeatureSwitchSetting },
+  labRoomLooksFeatures: { key: 'features.lab_room_looks', schema: FeatureSwitchSetting },
+  labSendRoomFeatures: { key: 'features.lab_send_room', schema: FeatureSwitchSetting },
+  labQuoteCheckFeatures: { key: 'features.lab_quote_check', schema: FeatureSwitchSetting },
 } as const;

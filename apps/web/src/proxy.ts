@@ -90,6 +90,9 @@ export function isNeverIndexed(pathname: string): boolean {
   return (
     pathname === '/studio/plan' ||
     pathname.startsWith('/studio/plan/') ||
+    // A person's own bedroom, and what they send of it.
+    pathname === '/studio/room' ||
+    pathname.startsWith('/studio/room/') ||
     // Web AI helpers: a member's own room photos, briefs and moodboards.
     pathname === '/studio/ai' ||
     pathname.startsWith('/studio/ai/') ||
@@ -134,7 +137,8 @@ export function isFollowOnly(pathname: string): boolean {
 // a prefetch that skipped it would miss the surface segment and 404.
 export const config = {
   // ARD 04A: the Tatva-owned sample room photos (public/wall-samples) are static files too.
+  // So are the bedroom pictures of the looks (public/room-looks).
   matcher: [
-    '/((?!api/|_next/static|_next/image|fonts/|brand/|wall-samples/|favicon.ico|healthz).*)',
+    '/((?!api/|_next/static|_next/image|fonts/|brand/|wall-samples/|room-looks/|favicon.ico|healthz).*)',
   ],
 };

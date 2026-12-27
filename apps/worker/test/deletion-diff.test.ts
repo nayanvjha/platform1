@@ -472,6 +472,14 @@ async function seedEverything(): Promise<void> {
   const [plan] = await sql<{ id: string }[]>`
     INSERT INTO home_plans (owner_user_id, project_id, title, current_version)
     VALUES (${erased}, ${homeProject!.id}, 'My flat', 1) RETURNING id`;
+  // 0460: a room they designed, kept with that plan.
+  await sql`INSERT INTO home_rooms (owner_user_id, id, plan_id, plan_version, body, current_version, total_paise)
+            VALUES (${erased}, ${plan!.id}, ${plan!.id}, 1, '{}', 1, 1000)`;
+  await sql`INSERT INTO home_room_versions (owner_user_id, room_id, n, body, total_paise)
+            VALUES (${erased}, ${plan!.id}, 1, '{}', 1000)`;
+  // 0461: that room, shown to a professional.
+  await sql`INSERT INTO room_shares (conversation_id, owner_user_id, room_id, version, with_price, with_budget, content, fingerprint)
+            VALUES (${asHomeowner!.id}, ${erased}, ${plan!.id}, 1, false, false, '{}', ${'a'.repeat(64)})`;
   // UX-04 (0240): a Home next step the person chose "Not now" on.
   await sql`INSERT INTO home_project_step_dismissals (home_project_id, user_id, step_id, until)
             VALUES (${homeProject!.id}, ${erased}, 'add_brief', now() + interval '1 day')`;

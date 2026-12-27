@@ -353,6 +353,9 @@ describe('migrations', () => {
       '0416',
       // PT-10 FR-6: a valid rights notice holds the content through its case.
       '0417',
+      // One bedroom, kept in a project, and shown to a professional.
+      '0460',
+      '0461',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

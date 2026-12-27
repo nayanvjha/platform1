@@ -374,6 +374,7 @@ export const CLIENT_EVENT_PROPS = {
         'studio_tools',
         'plan_studio',
         'redesign',
+        'bedroom',
         'design_room',
         'help',
         'sign_in',

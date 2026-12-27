@@ -1,0 +1,20 @@
+import { Module } from '@nestjs/common';
+import { ConversationsModule } from '../conversations/conversations.module';
+import { PlansModule } from '../plans/plans.module';
+import { HomeRoomsController } from './home-rooms.controller';
+import { HomeRoomsService } from './home-rooms.service';
+import { RoomEngineController } from './room-engine.controller';
+import { RoomEngineService } from './room-engine.service';
+import { RoomSharesController } from './room-shares.controller';
+import { RoomSharesService } from './room-shares.service';
+
+/**
+ * One bedroom, a step at a time (`lab_room_page`); a member's kept rooms (`lab_room_save`); one kept
+ * room sent to a professional (`lab_send_room`), and a quotation read beside it (`lab_quote_check`).
+ */
+@Module({
+  imports: [PlansModule, ConversationsModule],
+  controllers: [RoomEngineController, HomeRoomsController, RoomSharesController],
+  providers: [RoomEngineService, HomeRoomsService, RoomSharesService],
+})
+export class RoomEngineModule {}

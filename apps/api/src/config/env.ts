@@ -169,6 +169,12 @@ export const EnvSchema = z
      */
     REALTIME_SECRET: emptyAsUnset(base64Key),
     REALTIME_PUBLIC_URL: emptyAsUnset(z.string().regex(/^wss?:\/\/[^\s]+$/)),
+    /**
+     * Tatva's room service, by its private network address, and the key only it and this API
+     * know. Either one unset: the room page's steps answer 503.
+     */
+    ROOM_ENGINE_URL: emptyAsUnset(z.string().regex(/^https?:\/\/[^\s/]+$/)),
+    ROOM_ENGINE_KEY: emptyAsUnset(z.string().min(32)),
     DISCOVERY_CURSOR_KEY: emptyAsUnset(base64Key),
     WEB_FORWARD_SECRET: emptyAsUnset(base64Key),
     WEBSITE_ORIGINS: z

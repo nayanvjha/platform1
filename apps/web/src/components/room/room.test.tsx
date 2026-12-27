@@ -1,0 +1,364 @@
+// @vitest-environment jsdom
+import { BEDROOM_LOOKS, LOOK_PICTURE_LABEL, type room } from '@tatva/contracts';
+import { act, type ReactNode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { serverEngine, type Engine } from './room-engine';
+import { loadRoom, side, startWords, toggle, type Start } from './room-model';
+import { RoomPage } from './RoomPage';
+import { recordedStep } from './testing/recorded-room';
+
+type Project = room.Project;
+type RoomJob = room.RoomJob;
+
+vi.mock('./Room3D', () => ({ default: ({ label }: { label: string }) => <p>{label}</p> }));
+
+const START: Start = {
+  needs: ['queen', 'wardrobe', 'table', 'books'],
+  budget: 300_000,
+  width: { ft: '12', in: '' },
+  length: { ft: '14', in: '0' },
+};
+const work = recordedStep;
+const engine: Engine = { run: work };
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let host: HTMLDivElement;
+let root: Root;
+async function show(node: ReactNode) {
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  await act(() => Promise.resolve(root.render(node)));
+}
+async function leave() {
+  await act(() => Promise.resolve(root.unmount()));
+  host.remove();
+}
+/** Waits for something that is not there yet. */
+const until = <T,>(find: () => T) =>
+  vi.waitFor(
+    async () => {
+      await act(() => new Promise((r) => setTimeout(r, 20)));
+      const found = find();
+      if (!found) throw new Error('not there yet');
+      return found;
+    },
+    { timeout: 15_000, interval: 30 },
+  );
+const button = (name: string, within: ParentNode = document) => {
+  const b = [...within.querySelectorAll('button')].find((x) => x.textContent?.trim() === name);
+  if (!b) throw new Error(`no button "${name}"`);
+  return b;
+};
+const press = async (name: string, within?: ParentNode) =>
+  act(() => Promise.resolve(button(name, within).click()));
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const price = () =>
+  document.querySelector('section[aria-label="Price and changes"] strong')?.textContent;
+async function type(label: string, value: string) {
+  const l = [...document.querySelectorAll('label')].find((x) => x.textContent?.trim() === label)!;
+  const input = document.getElementById(l.htmlFor) as HTMLInputElement;
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return Promise.resolve();
+  });
+}
+
+describe('what a person can enter', () => {
+  it('reads feet and inches, and says what is wrong with a size that cannot be used', () => {
+    expect(side({ ft: '12', in: '' })).toEqual({ mm: 3658 });
+    expect(side({ ft: '10', in: '6' })).toEqual({ mm: 3200 });
+    for (const bad of [
+      { ft: '', in: '' },
+      { ft: '12', in: '12' },
+      { ft: 'x', in: '' },
+      { ft: '3', in: '' },
+      { ft: '40', in: '' },
+    ])
+      expect(side(bad)).toHaveProperty('error');
+  });
+  it('writes one plain sentence, keeps one bed, and leaves an unknown budget out', () => {
+    expect(startWords(START)).toBe(
+      'My bedroom is 3658 mm by 4267 mm. I need a queen bed, a wardrobe with drawers and hinged doors, a study table and shelves for books. Budget Rs 3,00,000.',
+    );
+    expect(startWords({ ...START, needs: [], budget: null })).toBe(
+      'My bedroom is 3658 mm by 4267 mm.',
+    );
+    expect(toggle(['queen', 'wardrobe'], 'king')).toEqual(['wardrobe', 'king']);
+  });
+});
+
+describe('the call to the engine', () => {
+  const answer = (status: number, body: unknown) =>
+    serverEngine(() => Promise.resolve(new Response(JSON.stringify(body), { status }))).run(null, {
+      do: 'start',
+      words: 'x',
+    });
+  it('gives back the room, and says which kind of failure it was', async () => {
+    const id = crypto.randomUUID();
+    const good = {
+      project: { schema: 'tatva-intelligence-project-1', id, versions: [] },
+      reply: { kind: 'chosen', text: 'ok' },
+    };
+    expect(await answer(200, good)).toEqual(good);
+    await expect(answer(429, {})).rejects.toMatchObject({ why: 'busy' });
+    await expect(answer(503, {})).rejects.toMatchObject({ why: 'away' });
+    await expect(answer(200, { odd: 1 })).rejects.toMatchObject({ why: 'away' });
+    const cut = serverEngine(() => Promise.reject(new TypeError('cut')));
+    await expect(cut.run(null, { do: 'start', words: 'x' })).rejects.toMatchObject({
+      why: 'offline',
+    });
+  });
+});
+
+describe('a room kept in the member\u2019s project', () => {
+  beforeEach(() => window.localStorage.clear());
+  afterEach(async () => {
+    await leave();
+    window.history.replaceState(null, '', '/');
+  });
+
+  /** A stand-in for the two routes, with the revision rule of the real one. */
+  const account = () => {
+    const box = {
+      room: null as Project | null,
+      revision: 0,
+      puts: 0,
+      refuse: null as null | [number, string],
+    };
+    const answer = (status: number, body: unknown) =>
+      Promise.resolve(new Response(JSON.stringify(body), { status }));
+    const fetcher = ((_url: string, init: RequestInit) => {
+      const row = {
+        project_id: '66666666-6666-4666-8666-666666666666',
+        plan_id: '55555555-5555-4555-8555-555555555555',
+        saved_at: '2026-12-27T03:00:00.000Z',
+      };
+      if (box.refuse)
+        return answer(box.refuse[0], { error: { code: box.refuse[1], message: 'x' } });
+      if (init.method !== 'PUT')
+        return answer(200, {
+          ...row,
+          revision: box.revision,
+          project: box.room,
+          plan_edited: true,
+        });
+      const sent = JSON.parse(init.body as string) as { project: Project; revision: number | null };
+      if ((sent.revision ?? 0) !== box.revision)
+        return answer(409, { error: { code: 'DESIGN_VERSION_CONFLICT', message: 'x' } });
+      box.puts++;
+      box.room = sent.project;
+      return answer(200, { ...row, revision: ++box.revision });
+    }) as typeof fetch;
+    return { box, fetcher };
+  };
+  const text = () => document.body.textContent ?? '';
+  const made = () => work(null, { do: 'start', words: startWords(START) });
+
+  it('offers a guest to sign in, and says nothing of accounts while they are off', async () => {
+    window.localStorage.setItem('tatva-room-1', JSON.stringify((await made()).project));
+    await show(<RoomPage engine={engine} account />);
+    expect(text()).toMatch(/Kept in this browser only\. *Sign in to keep it in your projects/);
+    await leave();
+    await show(<RoomPage engine={engine} signedIn />);
+    expect(text()).not.toMatch(/projects/);
+  }, 20_000);
+
+  it('moves from the browser to the project when asked, then keeps every change', async () => {
+    const { box, fetcher } = account();
+    window.localStorage.setItem('tatva-room-1', JSON.stringify((await made()).project));
+    await show(<RoomPage engine={engine} account signedIn fetcher={fetcher} />);
+    expect(box.puts).toBe(0);
+    await press('Keep in my projects');
+    await until(() => text().includes('Kept in your projects.'));
+    expect(loadRoom(window.localStorage)).toBeNull();
+    expect(window.location.search).toBe(`?room=${box.room!.id}`);
+
+    await press('Make the wardrobe 300 mm narrower');
+    await press('Make this change', await until(dialog));
+    await until(() => box.room?.versions.length === 2);
+    expect(loadRoom(window.localStorage)).toBeNull();
+
+    box.revision = 40;
+    await press('Open version 1');
+    await until(() => text().includes('changed on another device'));
+    await press('Open the newer room');
+    await until(() => text().includes('Kept in your projects.'));
+    expect(text()).toMatch(/also changed in Plan Studio/);
+
+    box.refuse = [503, 'SERVICE_UNAVAILABLE'];
+    await press('Open version 1');
+    await until(() => text().includes('not kept yet'));
+    box.refuse = null;
+    await press('Keep it now');
+    await until(() => box.room?.current === 1);
+    await until(() => text().includes('Kept in your projects.'));
+  }, 60_000);
+
+  it('leaves the room in the browser when it could not be kept', async () => {
+    const { box, fetcher } = account();
+    window.localStorage.setItem('tatva-room-1', JSON.stringify((await made()).project));
+    box.refuse = [503, 'SERVICE_UNAVAILABLE'];
+    await show(<RoomPage engine={engine} account signedIn fetcher={fetcher} />);
+    await press('Keep in my projects');
+    await until(() => text().includes('still in this browser'));
+    expect(loadRoom(window.localStorage)).not.toBeNull();
+  }, 20_000);
+
+  it('opens one by its address, or says why not', async () => {
+    const { box, fetcher } = account();
+    const { project } = await made();
+    [box.room, box.revision] = [project, 3];
+    await show(<RoomPage engine={engine} account signedIn room={project.id} fetcher={fetcher} />);
+    await until(price);
+    expect(text()).toMatch(/Kept in your projects/);
+    await leave();
+    box.refuse = [401, 'UNAUTHENTICATED'];
+    await show(<RoomPage engine={engine} account room={project.id} fetcher={fetcher} />);
+    await until(() => text().includes('Sign in to open your room'));
+    const next = document.querySelector('a')!.getAttribute('href');
+    expect(next).toBe(`/sign-in?next=${encodeURIComponent(`/studio/room?room=${project.id}`)}`);
+  }, 20_000);
+});
+
+describe('the room page', () => {
+  beforeEach(() => window.localStorage.clear());
+  afterEach(leave);
+
+  const open = async () => {
+    await show(<RoomPage engine={engine} />);
+    await type('Width, feet', '12');
+    await type('Length, feet', '14');
+    await press('Study table');
+    await press('Space for books');
+    await press('Make my plan');
+    await until(price);
+  };
+
+  it('asks for the sizes before it starts', async () => {
+    await show(<RoomPage engine={engine} />);
+    await press('Make my plan');
+    expect(document.body.textContent?.match(/Add the feet/g)).toHaveLength(2);
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it('shows a change first, makes it only on a yes, and goes back to the version before', async () => {
+    await open();
+    const before = price();
+    await press('Make the wardrobe 300 mm narrower');
+    const sheet = await until(dialog);
+    expect(sheet.textContent).toMatch(/Nothing has changed yet/);
+    expect(sheet.textContent).toMatch(/2,400 mm to 2,100 mm/);
+    expect(sheet.textContent).toMatch(/Study table/);
+    await press('Not now', sheet);
+    await until(() => !dialog());
+    expect(price()).toBe(before);
+    expect(loadRoom(window.localStorage)!.versions).toHaveLength(1);
+
+    await press('Make the wardrobe 300 mm narrower');
+    const again = await until(dialog);
+    const total = /New total (Rs\u00a0[\d,]+)/.exec(again.textContent ?? '')![1];
+    expect(total).not.toBe(before);
+    await press('Make this change', again);
+    await until(() => !dialog());
+    expect(price()).toBe(total);
+    await press('Open version 1');
+    await until(() => price() === before);
+
+    // Another of the plans on offer is kept as one more version, and is not offered twice.
+    const other = document.querySelector<HTMLElement>('[aria-label^="Show the plan"]')!;
+    const name = other.getAttribute('aria-label')!;
+    await act(() => Promise.resolve(other.click()));
+    await until(() => loadRoom(window.localStorage)?.versions.length === 3);
+    expect(document.querySelector(`[aria-label="${name}"]`)).toBeNull();
+  }, 60_000);
+
+  it('opens the same room again, and says so when a step fails', async () => {
+    await open();
+    const before = price();
+    await leave();
+    const broken: Engine = { run: () => Promise.reject(new Error('x')) };
+    await show(<RoomPage engine={broken} />);
+    expect(price()).toBe(before);
+    await press('Change to sliding doors');
+    await until(() => document.querySelector('[role="alert"]'));
+    expect(document.querySelector('[role="alert"]')!.textContent).toMatch(/Nothing was changed/);
+  }, 30_000);
+});
+
+describe('a look chosen from pictures', () => {
+  beforeEach(() => window.localStorage.clear());
+  afterEach(leave);
+  const kept = () => loadRoom(window.localStorage)!;
+  const see = async () => {
+    const r = await work(null, { do: 'start', words: startWords(START) });
+    window.localStorage.setItem('tatva-room-1', JSON.stringify(r.project));
+  };
+  const view = async (name: string) => {
+    const tab = [...document.querySelectorAll('[aria-label="Ways to see this room"] *')].find(
+      (x) => !x.children.length && x.textContent === name,
+    ) as HTMLElement;
+    await act(() => Promise.resolve(tab.click()));
+  };
+
+  it('is not there while its switch is off', async () => {
+    await see();
+    await show(<RoomPage engine={engine} />);
+    expect(document.querySelector('[aria-label="Ways to see this room"]')!.textContent).toBe(
+      'Plan3D',
+    );
+  }, 20_000);
+
+  it('labels every picture, asks through the change sheet and shows the look on the room', async () => {
+    await see();
+    const jobs: RoomJob[] = [];
+    const watched: Engine = { run: (p, job) => (jobs.push(job), work(p, job)) };
+    await show(<RoomPage engine={watched} looks />);
+    const before = price();
+    await view('Look');
+    const pictures = [...document.querySelectorAll('figure')];
+    expect(pictures).toHaveLength(BEDROOM_LOOKS.flatMap((l) => l.pictures).length);
+    for (const f of pictures) {
+      expect(f.querySelector('figcaption')!.textContent).toBe(LOOK_PICTURE_LABEL);
+      expect(f.querySelector('img')!.alt).not.toBe('');
+    }
+
+    const walnut = document.querySelector('section[aria-labelledby="look-walnut-grey"]')!;
+    await press('See it in my room', walnut);
+    const sheet = await until(dialog);
+    expect(jobs).toEqual([{ do: 'look', look: 'walnut-grey' }]);
+    await until(() => sheet.textContent?.includes('Your measured room with this look'));
+    expect(sheet.textContent).toMatch(/Nothing has changed yet/);
+    expect(sheet.textContent).toMatch(/Floor: Not chosen to/);
+    expect(sheet.textContent).toMatch(/A new floor is not in this price/);
+    expect(sheet.textContent).toMatch(/stays in its place, at the same size/);
+    expect(price()).toBe(before);
+    expect(kept().versions).toHaveLength(1);
+
+    const total = /New total (Rs\u00a0[\d,]+)/.exec(sheet.textContent ?? '')![1];
+    await press('Make this change', sheet);
+    await until(() => !dialog());
+    expect(price()).toBe(total);
+    expect(kept().versions).toHaveLength(2);
+    await until(() => document.body.textContent?.includes('Your room in 3D, version 2'));
+    await view('Look');
+    expect(
+      document.querySelector('section[aria-labelledby="look-walnut-grey"]')!.textContent,
+    ).toMatch(/In your room now/);
+  }, 60_000);
+
+  it('changes nothing on a no', async () => {
+    await see();
+    await show(<RoomPage engine={engine} looks />);
+    const before = price();
+    await view('Look');
+    await press('See it in my room');
+    await press('Not now', await until(dialog));
+    await until(() => !dialog());
+    expect(price()).toBe(before);
+    expect(kept().versions).toHaveLength(1);
+  }, 30_000);
+});

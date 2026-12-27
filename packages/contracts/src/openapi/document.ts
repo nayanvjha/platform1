@@ -36,6 +36,7 @@ import { registerSpecification } from './specification';
 import { registerCabinets } from './cabinets';
 import { registerPlanParts } from './plan-parts';
 import { registerPlanPictures } from './plan-pictures';
+import { registerRoomEngine } from './room-engine';
 import { registerRoomVisuals } from './room-visuals';
 import { registerPanels } from './panels';
 import { registerPlanEstimate } from './plan-estimate';
@@ -262,6 +263,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerCabinets(registry, { error, requestIdHeader });
   registerPlanParts(registry, { error, requestIdHeader });
   registerPlanPictures(registry, { error, requestIdHeader });
+  registerRoomEngine(registry, { error, requestIdHeader });
   registerRoomVisuals(registry, { error, requestIdHeader });
   registerPanels(registry, { error, requestIdHeader });
   registerVisualSearch(registry, { error, requestIdHeader });

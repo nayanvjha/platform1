@@ -10,7 +10,8 @@ import { localised } from './i18n';
  * the catalogue (004 to 006). "Plan a new house" (15 Dec 2026) needs the viewer too, where the
  * new plan opens.
  */
-export type StartChoiceId = 'redesign' | 'plan' | 'room' | 'ideas' | 'products' | 'professional';
+export type StartChoiceId =
+  'bedroom' | 'redesign' | 'plan' | 'room' | 'ideas' | 'products' | 'professional';
 
 export interface StartChoice {
   id: StartChoiceId;
@@ -25,6 +26,7 @@ export interface StartChoice {
  */
 export const START_CHOICE_WORDS = localised({
   en: {
+    bedroom: { title: 'Plan my bedroom', body: 'Two sizes give a plan, a 3D view and a price.' },
     redesign: { title: 'Redesign a room I have', body: 'Start from a photo of your room.' },
     plan: { title: 'Plan a new house', body: 'Rooms, floors and a layout for your plot.' },
     room: { title: 'Design a room from scratch', body: 'Lay out furniture in a blank room.' },
@@ -36,6 +38,10 @@ export const START_CHOICE_WORDS = localised({
     },
   } satisfies Record<StartChoiceId, { title: string; body: string }>,
   hi: {
+    bedroom: {
+      title: 'मेरे बेडरूम का प्लान बनाएँ',
+      body: 'दो माप से प्लान, 3D और कीमत देखें।',
+    },
     redesign: { title: 'मेरे कमरे को नया रूप दें', body: 'अपने कमरे की फ़ोटो से शुरू करें।' },
     plan: { title: 'नए घर का नक्शा बनाएँ', body: 'आपके प्लॉट के लिए कमरे, मंज़िलें और लेआउट।' },
     room: { title: 'शुरू से एक कमरा डिज़ाइन करें', body: 'खाली कमरे में फ़र्नीचर लगाएँ।' },
@@ -53,6 +59,12 @@ const CHOICES: readonly (Omit<StartChoice, 'title' | 'body'> & {
   /** False while the phone has no working flow for it. */
   onPhone: boolean;
 })[] = [
+  {
+    id: 'bedroom',
+    route: '/room',
+    needs: ['lab_room_page'],
+    onPhone: true,
+  },
   {
     id: 'redesign',
     route: '/ai',

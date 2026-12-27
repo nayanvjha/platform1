@@ -1469,6 +1469,46 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "lab_room_page",
+      "title": "One bedroom as a plan, in 3D and with an example price",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "lab_room_save",
+      "title": "A designed room kept in the member’s project",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "lab_room_looks",
+      "title": "A look chosen from pictures, seen on the room",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "lab_send_room",
+      "title": "A designed room sent to a professional",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "lab_quote_check",
+      "title": "A quotation beside the planned room",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }
