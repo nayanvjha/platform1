@@ -46,3 +46,5 @@ export * from './picture-zoom';
 export * from './i18n';
 export * from './search/directory-sentence';
 export * from './search/scope-chips';
+/** The bedroom page's words and small rules (namespaced: `bedroom.money`, ...). */
+export * as bedroom from './bedroom';

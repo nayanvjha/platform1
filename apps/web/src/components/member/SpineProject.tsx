@@ -22,7 +22,7 @@ import { APPROVAL_SHEET_COPY } from '@tatva/ui-web/kit/ApprovalSheet';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import type { ProjectTools } from '@/lib/next-step-web';
@@ -81,12 +81,15 @@ export function SpineProject({
   tools = { ideas: false, canvas: false, design: false },
   uploadPlan = false,
   brain,
+  rooms,
 }: {
   id: string;
   /** SMC-26: offer "Convert to plan" on this project's canvases. */
   toPlan?: boolean;
   /** PS-06 (`mvx_plan_upload_in_project`): the plan list with "Upload a plan". */
   uploadPlan?: boolean;
+  /** The rooms designed in this project (`lab_room_save`). Absent while it is off. */
+  rooms?: ReactNode;
   /** INT-07 (`mvx_brain_panel`): the seven steps and the Project Brain. Absent while it is off. */
   brain?: { thread: boolean };
   /** INT-02 (`mvx_ai_project_records`): "From Tatva AI", what was chosen for each room. */
@@ -561,6 +564,7 @@ export function SpineProject({
         // archived; anyone else opens Tatva AI on its own, as before.
         tools={canEdit && !detail?.archived ? tools : { ...tools, designer: false }}
       />
+      {rooms}
       {uploadPlan ? (
         <ProjectPlans
           projectId={id}

@@ -83,7 +83,10 @@ export function webEvent<N extends WebEventName>(
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json', ...(csrf ? { [CSRF_HEADER]: csrf } : {}) },
       body,
-    }).catch(() => undefined);
+    })
+      // An answer nobody reads stays open, and the page then never counts as loaded.
+      .then((r) => r.text())
+      .catch(() => undefined);
   } catch {
     // Analytics never breaks a page.
   }

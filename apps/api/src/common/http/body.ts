@@ -71,10 +71,11 @@ export function isCatalogueImport(method: string, path: string): boolean {
   );
 }
 
-/** `POST /api/v1/plans` and `PUT /api/v1/plans/:id` only (not `/plans/generate`, a brief). */
+/** `POST /api/v1/plans` and `PUT /api/v1/plans/:id` only (not `/plans/generate`, a brief),
+ * and a step on a room and a kept room, which carry the plan of each version. */
 export function isPlanWrite(method: string, path: string): boolean {
-  if (method === 'POST') return /^\/api\/v1\/plans\/?$/.test(path);
-  if (method === 'PUT') return /^\/api\/v1\/plans\/[^/]+\/?$/.test(path);
+  if (method === 'POST') return /^\/api\/v1\/(plans|room\/(step|drawing))\/?$/.test(path);
+  if (method === 'PUT') return /^\/api\/v1\/(plans|home-rooms)\/[^/]+\/?$/.test(path);
   return false;
 }
 

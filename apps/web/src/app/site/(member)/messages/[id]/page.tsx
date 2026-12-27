@@ -13,9 +13,15 @@ export const metadata: Metadata = { title: { absolute: 'Messages | Tatva' } };
  */
 export default async function MemberThread({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!(await siteFeatures()).consultation || !z.uuid().safeParse(id).success) notFound();
+  const features = await siteFeatures();
+  if (!features.consultation || !z.uuid().safeParse(id).success) notFound();
   const look = (await readAppFeatures())?.flags.mvx_look_search?.state === 'on';
   return (
-    <ThreadPage conversationId={id} plans={webFlagOn('plan_generation', process.env)} look={look} />
+    <ThreadPage
+      conversationId={id}
+      plans={webFlagOn('plan_generation', process.env)}
+      look={look}
+      rooms={features.sendRoom === true}
+    />
   );
 }

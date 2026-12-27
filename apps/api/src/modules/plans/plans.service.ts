@@ -626,7 +626,12 @@ export class PlansService {
     return `${safe}-v${version}-boq.csv`;
   }
 
-  async create(actor: UserActor, body: CreatePlan): Promise<PlanDetail> {
+  /** `alongside` writes what belongs to the new plan, in the same transaction. */
+  async create(
+    actor: UserActor,
+    body: CreatePlan,
+    alongside?: (tx: Runner, plan: PlanDetail) => Promise<void>,
+  ): Promise<PlanDetail> {
     await this.assertOn();
     const me = actor.userId;
     const limits = await this.settings.get(SETTING.planLimits.key, SETTING.planLimits.schema);
@@ -663,7 +668,9 @@ export class PlansService {
         me,
         imported ? { kind: 'import', note: 'Uploaded plan' } : {},
       );
-      return this.toDetail((await this.access(tx, me, row!.id, 'owner')).plan);
+      const made = this.toDetail((await this.access(tx, me, row!.id, 'owner')).plan);
+      await alongside?.(tx, made);
+      return made;
     });
   }
 

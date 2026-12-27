@@ -31,6 +31,16 @@ export const CREATE = defineCopy({
     hi: 'अपने कमरे की एक फ़ोटो से शुरू करें।',
     review: 'draft',
   },
+  'create.bedroom.title': {
+    en: 'Plan my bedroom',
+    hi: 'मेरे बेडरूम का प्लान बनाएँ',
+    review: 'draft',
+  },
+  'create.bedroom.body': {
+    en: 'Two sizes give a plan, a 3D view and a price.',
+    hi: 'दो माप से प्लान, 3D और कीमत देखें।',
+    review: 'draft',
+  },
   'create.inspiration.title': { en: 'Find inspiration', hi: 'आइडिया देखें', review: 'draft' },
   'create.inspiration.body': {
     en: 'Photos of real Indian homes, saved to boards.',

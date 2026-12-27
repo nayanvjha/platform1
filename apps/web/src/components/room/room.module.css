@@ -1,0 +1,413 @@
+/* The room page. The room on the left, its price and changes beside it; one column on a phone. */
+.page {
+  max-width: 80rem;
+  margin: 0 auto;
+  color: var(--tv-text-secondary);
+}
+.opening {
+  padding: var(--tv-space-64) var(--tv-space-20);
+  text-align: center;
+  color: var(--tv-text-secondary);
+}
+.page h1,
+.page h2,
+.change h3 {
+  margin: 0;
+  color: var(--tv-text-primary);
+}
+.page h1 {
+  font-family: var(--tv-type-title-1-family);
+  font-size: var(--tv-type-title-1-size);
+  line-height: var(--tv-type-title-1-line);
+  font-weight: var(--tv-type-title-1-weight);
+}
+.page h2 {
+  font-family: var(--tv-type-title-3-family);
+  font-size: var(--tv-type-title-3-size);
+  line-height: var(--tv-type-title-3-line);
+  font-weight: var(--tv-type-title-3-weight);
+}
+.page p,
+.change p {
+  margin: 0;
+}
+.quiet {
+  color: var(--tv-text-tertiary);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+.start {
+  display: grid;
+  gap: var(--tv-space-32);
+  max-width: 36rem;
+  margin: 0 auto;
+}
+.start section {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+.walls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--tv-space-16);
+}
+.wall {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tv-space-12);
+  align-items: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+.chip {
+  min-height: var(--tv-space-48);
+  padding: var(--tv-space-8) var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-surface-raised);
+  color: var(--tv-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.chip[aria-pressed='true'] {
+  border-color: var(--tv-text-primary);
+  background: var(--tv-color-brand-soft);
+}
+.chip:disabled {
+  cursor: default;
+  color: var(--tv-text-disabled);
+}
+.chip:focus-visible,
+.link:focus-visible,
+.made summary:focus-visible,
+.composer input:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+.room {
+  display: grid;
+  gap: var(--tv-space-24);
+}
+.stage,
+.side {
+  display: grid;
+  gap: var(--tv-space-16);
+  align-content: start;
+  min-width: 0;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-12);
+}
+.view {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 20rem;
+  overflow: hidden;
+  border-radius: var(--tv-radius-img);
+  background: var(--tv-surface-card);
+}
+.view > svg {
+  width: 100%;
+  height: auto;
+  max-height: 38rem;
+}
+.solid {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 32rem;
+  max-height: 80vw;
+  position: relative;
+}
+.solid canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.solid p {
+  position: relative;
+  align-self: start;
+  padding: var(--tv-space-12);
+}
+.solid[data-state='failed'] p {
+  align-self: center;
+}
+.stand {
+  position: absolute;
+  right: var(--tv-space-12);
+  bottom: var(--tv-space-12);
+}
+.price p:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+}
+.price strong {
+  color: var(--tv-text-primary);
+  font-family: var(--tv-type-title-1-family);
+  font-size: var(--tv-type-title-1-size);
+  line-height: var(--tv-type-title-1-line);
+  font-weight: var(--tv-type-title-1-weight);
+}
+.bar {
+  height: var(--tv-space-4);
+  margin: var(--tv-space-8) 0;
+  overflow: hidden;
+  border-radius: var(--tv-radius-round);
+  background: var(--tv-border-default);
+}
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--tv-color-brand);
+}
+.made {
+  border-block: var(--tv-border-width-hairline) solid var(--tv-border-default);
+}
+.made summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tv-space-48);
+  color: var(--tv-text-link);
+  cursor: pointer;
+}
+.made summary::after {
+  content: '+';
+  margin-left: auto;
+}
+.made[open] summary::after {
+  content: '\2212';
+}
+.made dl {
+  margin: 0 0 var(--tv-space-8);
+}
+.made dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--tv-space-16);
+  padding: var(--tv-space-8) 0;
+}
+.made dd {
+  margin: 0;
+  color: var(--tv-text-primary);
+}
+.made > p {
+  padding-bottom: var(--tv-space-12);
+}
+.talk {
+  display: grid;
+  gap: var(--tv-space-8);
+  color: var(--tv-text-primary);
+}
+.look {
+  padding: var(--tv-space-12);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-color-warn-soft);
+  color: var(--tv-status-warning-text);
+}
+.ask {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+.composer {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-4);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-field);
+  background: var(--tv-surface-raised);
+}
+.composer input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tv-space-40);
+  padding: 0 var(--tv-space-8);
+  border: 0;
+  background: none;
+  color: var(--tv-text-primary);
+  font: inherit;
+  font-size: var(--tv-type-body-lg-size);
+}
+.versions ul,
+.change ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.versions li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-12);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-default);
+}
+.versions h2 {
+  padding-bottom: var(--tv-space-8);
+}
+.link {
+  min-height: var(--tv-space-24);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tv-text-link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.change {
+  display: grid;
+  gap: var(--tv-space-12);
+  color: var(--tv-text-secondary);
+}
+.change h3 {
+  font-size: var(--tv-type-label-size);
+  line-height: var(--tv-type-label-line);
+  font-weight: var(--tv-type-label-weight);
+}
+.change li {
+  padding: var(--tv-space-4) 0;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tv-space-12);
+}
+.pair figure {
+  margin: 0;
+}
+.pair svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-default);
+  border-radius: var(--tv-radius-card);
+}
+.pair [data-after] svg {
+  border-color: var(--tv-color-brand);
+}
+.pair figcaption {
+  padding-top: var(--tv-space-4);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+.ways {
+  display: grid;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ways legend {
+  padding: 0 0 var(--tv-space-8);
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-font-weight-medium);
+}
+.ways label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--tv-space-12);
+  align-items: center;
+  min-height: var(--tv-space-48);
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-strong);
+  border-radius: var(--tv-radius-control);
+  color: var(--tv-text-primary);
+  cursor: pointer;
+}
+.ways label:has(input:checked) {
+  border-color: var(--tv-text-primary);
+  background: var(--tv-color-brand-soft);
+}
+.decide {
+  /* Over the sheet's own bottom space too, or the notes would show below the buttons. */
+  position: sticky;
+  bottom: calc(-1 * var(--tv-space-24));
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--tv-space-12);
+  margin-bottom: calc(-1 * var(--tv-space-24));
+  padding: var(--tv-space-12) 0 var(--tv-space-24);
+  background: var(--tv-surface-raised);
+}
+@media (min-width: 60rem) {
+  .room {
+    grid-template-columns: minmax(0, 1.7fr) minmax(20rem, 1fr);
+    gap: var(--tv-space-40);
+  }
+}
+
+.keep {
+  display: grid;
+  justify-items: start;
+  gap: var(--tv-space-8);
+}
+
+.shut {
+  display: grid;
+  justify-items: start;
+  gap: var(--tv-space-16);
+  max-width: 36rem;
+}
+.shut p {
+  margin: 0;
+}
+.keep p:last-child {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8) var(--tv-space-16);
+}
+.keptRooms {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+.keptRooms ul {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.keptRooms li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--tv-space-8) var(--tv-space-16);
+}
+.next {
+  font-size: var(--tv-type-caption-size);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8) var(--tv-space-16);
+}
+/* A chosen look on the measured room, in the change sheet. */
+.seen {
+  margin: 0;
+}
+.seen .solid {
+  height: 20rem;
+  overflow: hidden;
+  border-radius: var(--tv-radius-img);
+  background: var(--tv-surface-card);
+}
+.seen figcaption {
+  padding-top: var(--tv-space-4);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}

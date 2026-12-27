@@ -57,6 +57,7 @@ import { ProjectCover, useToken } from '../projects/ProjectThumb';
 import { useProjectBoards } from '../projects/project-boards';
 import { brainApi, ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
+import { KeptRooms } from '../room/KeptRooms';
 import { ProjectRooms, ViewOnlyStrip } from '../projects/ProjectRooms';
 import { InOrder } from '../projects/InOrder';
 import { ProjectNext } from '../projects/ProjectNext';
@@ -959,6 +960,11 @@ export function HomeProjectScreen({
                   onProfessional={owner && job ? () => router.push(jobHref(job.id)) : undefined}
                 />
               ) : null,
+          },
+          {
+            key: 'kept-rooms',
+            ready: true,
+            node: owner ? <KeptRooms projectId={id} /> : null,
           },
           {
             key: 'start',

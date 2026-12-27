@@ -1,0 +1,269 @@
+/* Sending one room, the room as a professional reads it, and a quotation beside it. */
+.page {
+  display: grid;
+  gap: var(--tv-space-40);
+  max-width: 60rem;
+  margin: 0 auto;
+  color: var(--tv-text-secondary);
+}
+.page > header,
+.page > section {
+  display: grid;
+  gap: var(--tv-space-16);
+}
+.page > header {
+  gap: var(--tv-space-8);
+  max-width: 40rem;
+}
+.page h1,
+.page h2 {
+  margin: 0;
+  color: var(--tv-text-primary);
+}
+.page h1 {
+  font-family: var(--tv-type-title-1-family);
+  font-size: var(--tv-type-title-1-size);
+  line-height: var(--tv-type-title-1-line);
+  font-weight: var(--tv-type-title-1-weight);
+}
+.page h1:focus {
+  outline: none;
+}
+.page h2 {
+  font-family: var(--tv-type-title-3-family);
+  font-size: var(--tv-type-title-3-size);
+  line-height: var(--tv-type-title-3-line);
+  font-weight: var(--tv-type-title-3-weight);
+}
+.page p {
+  margin: 0;
+}
+.strong {
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-font-weight-medium);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-12) var(--tv-space-24);
+}
+.error {
+  color: var(--tv-status-danger-text);
+}
+.pros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--tv-space-12);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pros label {
+  display: flex;
+  align-items: start;
+  gap: var(--tv-space-12);
+  min-height: var(--tv-space-48);
+  padding: var(--tv-space-12) var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-surface-raised);
+  cursor: pointer;
+}
+.pros label:has(input:checked) {
+  border-color: var(--tv-text-primary);
+  background: var(--tv-color-brand-soft);
+}
+.pros label:has(input:focus-visible) {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+.pros input {
+  accent-color: var(--tv-action-primary-bg);
+}
+.pros label > span,
+.have li > span {
+  display: grid;
+  gap: var(--tv-space-4);
+  min-width: 0;
+}
+.ticks {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--tv-space-16);
+}
+.shared {
+  display: grid;
+  gap: var(--tv-space-24);
+}
+.facts {
+  display: grid;
+  gap: var(--tv-space-16);
+  align-content: start;
+}
+.pieces {
+  margin: 0;
+}
+.pieces div {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: var(--tv-space-16);
+  padding: var(--tv-space-12) 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-default);
+}
+.pieces dt {
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-font-weight-medium);
+}
+.pieces dd {
+  display: grid;
+  gap: var(--tv-space-4);
+  margin: 0;
+}
+.have,
+.lines,
+.plainList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.have li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-12);
+  padding: var(--tv-space-12) 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-default);
+}
+.taken {
+  padding: var(--tv-space-24);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+}
+.lines li {
+  display: grid;
+  gap: var(--tv-space-12) var(--tv-space-32);
+  padding: var(--tv-space-16) 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-default);
+}
+.lines li > p {
+  display: grid;
+  gap: var(--tv-space-4);
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.question {
+  color: var(--tv-status-warning-text);
+}
+.lines select {
+  width: 100%;
+}
+.many {
+  display: grid;
+  gap: var(--tv-space-8);
+  margin: var(--tv-space-12) 0 0;
+  padding: 0;
+  border: 0;
+}
+.many legend {
+  padding: 0 0 var(--tv-space-8);
+  color: var(--tv-text-primary);
+}
+.plainList {
+  gap: var(--tv-space-4);
+  overflow-wrap: anywhere;
+}
+.piece {
+  padding-top: var(--tv-space-24);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-default);
+}
+.piece > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--tv-space-4) var(--tv-space-16);
+}
+.state {
+  color: var(--tv-text-primary);
+}
+.piece[data-state='differs'] .state,
+.piece[data-state='partly'] .state,
+.piece[data-state='missing'] .state,
+.piece[data-state='left_out'] .state,
+.table [data-state='differs'] td:last-child {
+  color: var(--tv-status-warning-text);
+  font-weight: var(--tv-font-weight-medium);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.table th,
+.table td {
+  padding: var(--tv-space-8) var(--tv-space-16) var(--tv-space-8) 0;
+  vertical-align: top;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-default);
+  font-weight: inherit;
+}
+.table tbody th {
+  color: var(--tv-text-primary);
+}
+.table thead th {
+  border-top: 0;
+  color: var(--tv-text-tertiary);
+  font-size: var(--tv-type-caption-size);
+}
+@media (max-width: 40rem) {
+  .table thead {
+    position: absolute;
+    width: 1px; /* token-lint-ignore: visually-hidden pattern */
+    height: 1px; /* token-lint-ignore: visually-hidden pattern */
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table tr {
+    display: grid;
+    padding: var(--tv-space-12) 0;
+    border-top: var(--tv-border-width-hairline) solid var(--tv-border-default);
+  }
+  .table tbody th {
+    font-weight: var(--tv-font-weight-medium);
+  }
+  .table th,
+  .table td {
+    padding: var(--tv-space-4) 0;
+    border-top: 0;
+  }
+  .table td {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: var(--tv-space-12);
+  }
+  .table td::before {
+    content: attr(data-label);
+    color: var(--tv-text-tertiary);
+  }
+  .pieces div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--tv-space-4);
+  }
+}
+@media (min-width: 48rem) {
+  .lines li {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}
+@media (min-width: 60rem) {
+  .shared {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--tv-space-40);
+  }
+}

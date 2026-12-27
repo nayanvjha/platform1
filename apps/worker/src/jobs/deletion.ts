@@ -691,6 +691,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     UPDATE project_milestone_date_changes SET changed_by_user_id = NULL
      WHERE changed_by_user_id = ${userId}`;
+  // Rooms they showed a professional go (0461), also from conversations that are kept.
+  await tx`DELETE FROM room_shares WHERE owner_user_id = ${userId}`;
   // AHS-P02.4 (0129): geometry previews the person asked for, on any plan, go (derived and rebuilt
   // on demand from the plan's own spec); the rest go with their plans just below.
   await tx`DELETE FROM geometry_jobs WHERE requested_by = ${userId}`;
