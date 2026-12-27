@@ -160,6 +160,7 @@ function statsOf(
     min_style_raters: styled.length
       ? Math.min(...styled.map((r) => new Set(r.map((x) => x.rater_staff_id)).size))
       : 0,
+    style_pictures: styled.length,
     ratings: all.length,
     failed: cases.length - done.length,
     openings_checked: openings.length,

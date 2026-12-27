@@ -422,6 +422,26 @@ describe('admin eval pictures and comparison', () => {
     expect(done).toEqual({ state: 'done', rated: 4 });
   });
 
+  it('a round is never cut in two, however many runs came between its candidates', async () => {
+    const put = (group: string, candidate: string, ago: string, n = 1) => h.db.sql`
+      INSERT INTO ai_eval_runs (capability, set_version, provider, model_id, prompt_version, results, summary, run_by, created_at)
+      SELECT 'room_redesign', 'room-image/v1', 'gemini', 'test-model', 'c4', '[]'::jsonb,
+             jsonb_build_object('group', ${group}::text, 'real', true, 'cost_paise', 0, 'candidate',
+               jsonb_build_object('id', ${candidate}::text, 'label', 'x', 'long_edge', 1024, 'orchestration_model', NULL)),
+             'test', now() - ${ago}::interval
+        FROM generate_series(1, ${n}::int)`;
+    await put('round-wide', 'late-one', '0 hours');
+    await put('round-between', 'filler', '1 hour', 100);
+    await put('round-wide', 'early-one', '2 hours');
+    const body = AdminEvalComparison.parse((await get(sup, '/comparison').expect(200)).body);
+    const names = body.rounds.map((r) =>
+      r.state === 'revealed' ? r.candidates.map((c) => c.stats.candidate) : [],
+    );
+    expect(names).toContainEqual(['early-one', 'late-one']);
+    await h.db
+      .sql`DELETE FROM ai_eval_runs WHERE summary->>'group' IN ('round-wide', 'round-between')`;
+  });
+
   it('the statistics file the report reads holds the same figures as the screen', async () => {
     const { round } = await roundOf(sup);
     if (round.state !== 'revealed') throw new Error('hidden');

@@ -128,6 +128,31 @@ describe('candidate figures', () => {
     expect(chosen).toBeNull();
   });
 
+  it('a cheaper candidate that still needs raters holds the choice back', () => {
+    const cheap = run('r1', 'cheap', [result('a', { image_cost_paise: 100 })]);
+    const dear = run('r2', 'dear', [result('a')]);
+    const [c, d] = [three(outputRef('r1', 'a', 0)), three(outputRef('r2', 'a', 0))];
+    const early = chooseCandidate(candidateStats([cheap, dear], [...c.slice(0, 2), ...d]));
+    expect(early.results.map((r) => r.outcome)).toEqual(['not_enough_ratings', 'pass']);
+    expect(early).toMatchObject({ chosen: null, waiting: true });
+    const full = chooseCandidate(candidateStats([cheap, dear], [...c, ...d]));
+    expect(full).toMatchObject({ chosen: 'cheap', waiting: false });
+    // A candidate that made no picture can never be rated, so it holds nothing back.
+    const failed = result('a', { status: 'failed', error_code: 'TIMEOUT', output_refs: [] });
+    const without = candidateStats([run('r1', 'cheap', [failed]), dear], d);
+    const alone = chooseCandidate(without);
+    expect(alone.chosen).toBe('dear');
+    expect(alone.results[0]!.outcome).toBe('not_measured');
+  });
+
+  it('a round with no style question is not measured: nothing failed, and nothing passes', () => {
+    const plain = run('r1', 'c-one', [result('a', { style: null })]);
+    const rated = three(outputRef('r1', 'a', 0)).map((r) => ({ ...r, style_right: null }));
+    const [s] = candidateStats([plain], rated);
+    expect(s!.style_pictures).toBe(0);
+    expect(judgeCandidate(s!)).toMatchObject({ outcome: 'not_measured', pass: false });
+  });
+
   it('the same rater twice is one rater, and a run with no stored picture has none', () => {
     const ref = outputRef('r1', 'a', 0);
     const again = [rate(ref, 'x', 5), rate(ref, 'x', 5), rate(ref, 'x', 5)];

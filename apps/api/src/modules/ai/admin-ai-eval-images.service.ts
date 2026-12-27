@@ -162,12 +162,25 @@ export class AdminAiEvalImagesService {
   }
 
   async comparison(staffId: string, superAdmin: boolean): Promise<AdminEvalComparison> {
+    // The newest rounds, each with every one of its runs: a limit on runs could cut a round in two
+    // and leave a candidate out of its own comparison.
     const rows = await this.db.sql<EvalRow[]>`
-      SELECT id, capability::text AS capability, set_version, provider, model_id, results, summary,
-             to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at
-        FROM ai_eval_runs WHERE set_version LIKE ${ROOM_SETS}
-       ORDER BY created_at DESC, id LIMIT 100`;
-    const list = rounds(dedupeEvalRows(rows)).slice(0, ROUNDS_SHOWN);
+      WITH runs AS (
+        SELECT e.*, coalesce(e.set_version || '|' ||
+                 ((CASE WHEN jsonb_typeof(e.summary) = 'string' AND left(e.summary #>> '{}', 1) = '{'
+                        THEN (e.summary #>> '{}')::jsonb ELSE e.summary END)->>'group'),
+                 e.id::text) AS round_key
+          FROM ai_eval_runs e WHERE e.set_version LIKE ${ROOM_SETS}
+      ), newest AS (
+        SELECT round_key, max(created_at) AS newest_at FROM runs
+         GROUP BY round_key ORDER BY newest_at DESC, round_key LIMIT ${ROUNDS_SHOWN}
+      )
+      SELECT r.id, r.capability::text AS capability, r.set_version, r.provider, r.model_id, r.results,
+             r.summary,
+             to_char(r.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at
+        FROM runs r JOIN newest n USING (round_key)
+       ORDER BY n.newest_at DESC, r.round_key, r.created_at DESC, r.id`;
+    const list = rounds(dedupeEvalRows(rows));
     const ids = list.flat().map((r) => r.id);
     const ratings = ids.length
       ? await this.db.sql<EvalImageRatingRecord[]>`
@@ -215,7 +228,7 @@ export class AdminAiEvalImagesService {
               provider: run.provider,
               model_id: run.model_id,
               verdicts: r.verdicts,
-              result: !r.enough_ratings ? 'not_enough_ratings' : r.pass ? 'pass' : 'fail',
+              result: r.outcome,
             };
           }),
           recommended: base.real ? chosen : null,

@@ -1,5 +1,5 @@
 import { AiCapability } from './ai';
-import { AI_ACCEPTANCE, AiCandidateStats, AiVerdict } from './ai-acceptance';
+import { AI_ACCEPTANCE, AiCandidateOutcome, AiCandidateStats, AiVerdict } from './ai-acceptance';
 import { PreservationChecks } from './preservation-checks';
 import { NormBox } from './room-photos';
 import { STYLE_SPECS, StyleSlug } from './style-specs';
@@ -616,7 +616,7 @@ export const AdminEvalComparisonRow = z
       })
       .strict(),
     /** `not_enough_ratings` until every picture has the raters `AI-Q1` asks for. */
-    result: z.enum(['pass', 'fail', 'not_enough_ratings']),
+    result: AiCandidateOutcome,
   })
   .strict();
 export type AdminEvalComparisonRow = z.infer<typeof AdminEvalComparisonRow>;
@@ -640,7 +640,10 @@ export const AdminEvalRound = z.discriminatedUnion('state', [
       state: z.literal('revealed'),
       ...roundBase,
       candidates: z.array(AdminEvalComparisonRow),
-      /** The cheapest candidate that passes everything, or null. A staff member applies it (FR-6). */
+      /**
+       * The cheapest candidate that passes everything, or null, also while any candidate still needs
+       * raters. A staff member applies it (FR-6).
+       */
       recommended: z.string().nullable(),
     })
     .strict(),

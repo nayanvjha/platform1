@@ -16,6 +16,7 @@ import {
   EVAL_MIN_RATERS,
   chooseCandidate,
   judgeCandidate,
+  type AiCandidateOutcome,
   type AiCandidateStats,
 } from '@tatva/contracts';
 
@@ -25,15 +26,22 @@ export type CandidateStats = AiCandidateStats;
 /** AI-Q8 planning ceiling (Rs 5 per standard image, an estimate) until D-MVX-02 is recorded. */
 export const COST_CEILING_PAISE = AI_ACCEPTANCE['AI-Q8'].mean_cost_paise_max;
 
+const OUTCOME: Record<AiCandidateOutcome, string> = {
+  pass: 'PASS',
+  fail: 'FAIL',
+  not_enough_ratings: 'NOT ENOUGH RATINGS',
+  not_measured: 'NOT MEASURED',
+};
+
 const fmt = (v: number | null, f: (n: number) => string) => (v === null ? '-' : f(v));
 
 export function reportText(stats: readonly CandidateStats[]): string {
-  const { results, chosen } = chooseCandidate(stats);
+  const { results, chosen, waiting } = chooseCandidate(stats);
   const lines = ['Tatva AI model decision report (REPORT ONLY until D-AIB-10 is recorded)', ''];
   stats.forEach((s, i) => {
     const r = results[i]!;
     lines.push(
-      `${s.candidate}: ${r.enough_ratings ? (r.pass ? 'PASS' : 'FAIL') : 'NOT ENOUGH RATINGS'}  outputs ${s.outputs}${s.failed === undefined ? '' : `, failed ${s.failed}`}`,
+      `${s.candidate}: ${OUTCOME[r.outcome]}  outputs ${s.outputs}${s.failed === undefined ? '' : `, failed ${s.failed}`}`,
       `  median rating ${fmt(s.median_rating, (n) => n.toFixed(1))}, rated 1 by two raters ${s.rated_one_by_two}`,
       `  structure pass ${fmt(s.structure_pass_rate, (n) => `${Math.round(n * 100)}%`)}, openings moved ${s.openings_moved}`,
       ...(s.min_raters === undefined
@@ -55,7 +63,9 @@ export function reportText(stats: readonly CandidateStats[]): string {
   lines.push(
     chosen
       ? `Chosen (cheapest PASS): ${chosen}. Apply only by a staff change of ai.routes with a reason.`
-      : 'No candidate passes every criterion: keep the current route.',
+      : waiting
+        ? 'Some candidates still need raters: nothing is chosen yet, keep the current route.'
+        : 'No candidate passes every criterion: keep the current route.',
   );
   return lines.join('\n');
 }

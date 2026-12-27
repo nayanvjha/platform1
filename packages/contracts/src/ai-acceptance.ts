@@ -60,6 +60,8 @@ export const AiCandidateStats = z
      */
     min_raters: count.optional(),
     min_style_raters: count.optional(),
+    /** Pictures that ask for one library style; with none, AI-Q3 cannot be judged in this round. */
+    style_pictures: count.optional(),
     ratings: count.optional(),
     /** Failed cases, each with its reason (AC-2). */
     failed: count.optional(),
@@ -88,6 +90,13 @@ export const AI_JUDGED_BY_RATERS: readonly AiJudged[] = ['AI-Q1', 'AI-Q2', 'AI-Q
 export const AiVerdict = z.enum(['PASS', 'FAIL', 'NO DATA']);
 export type AiVerdict = z.infer<typeof AiVerdict>;
 
+/**
+ * One word for a candidate. `fail` always has a criterion that failed: a figure nobody could measure
+ * (a round with no style question, or no picture at all) is `not_measured`, never a pass.
+ */
+export const AiCandidateOutcome = z.enum(['pass', 'fail', 'not_enough_ratings', 'not_measured']);
+export type AiCandidateOutcome = z.infer<typeof AiCandidateOutcome>;
+
 export interface AiCandidateResult {
   candidate: string;
   verdicts: Record<AiJudged, AiVerdict>;
@@ -95,6 +104,7 @@ export interface AiCandidateResult {
   pass: boolean;
   /** False until every picture has `EVAL_MIN_RATERS` raters: PASS and FAIL are not shown before that. */
   enough_ratings: boolean;
+  outcome: AiCandidateOutcome;
 }
 
 const judge = (ok: boolean | null): AiVerdict => (ok === null ? 'NO DATA' : ok ? 'PASS' : 'FAIL');
@@ -137,20 +147,35 @@ export function judgeCandidate(
     ),
     'AI-Q8': judge(has(s.mean_cost_paise) ? s.mean_cost_paise <= ceiling : null),
   };
+  const all = Object.values(verdicts);
+  const pass = all.every((v) => v === 'PASS');
   return {
     candidate: s.candidate,
     verdicts,
-    pass: Object.values(verdicts).every((v) => v === 'PASS'),
+    pass,
     enough_ratings: rated,
+    outcome: pass
+      ? 'pass'
+      : s.outputs > 0 && !rated
+        ? 'not_enough_ratings'
+        : all.includes('FAIL')
+          ? 'fail'
+          : 'not_measured',
   };
 }
 
-/** The cheapest candidate that passes every criterion; a tie goes to the lower 95th percentile. */
+/**
+ * The cheapest candidate that passes every criterion; a tie goes to the lower 95th percentile. While
+ * a candidate that made pictures still needs raters (`waiting`), none is chosen: it could turn out
+ * to be the cheaper one.
+ */
 export function chooseCandidate(stats: readonly AiCandidateStats[]): {
   results: AiCandidateResult[];
   chosen: string | null;
+  waiting: boolean;
 } {
   const results = stats.map((s) => judgeCandidate(s));
+  const waiting = stats.some((s, i) => s.outputs > 0 && !results[i]!.enough_ratings);
   const passing = stats
     .filter((_, i) => results[i]!.pass)
     .sort(
@@ -158,5 +183,5 @@ export function chooseCandidate(stats: readonly AiCandidateStats[]): {
         (a.mean_cost_paise ?? Infinity) - (b.mean_cost_paise ?? Infinity) ||
         (a.p95_ms ?? Infinity) - (b.p95_ms ?? Infinity),
     );
-  return { results, chosen: passing[0]?.candidate ?? null };
+  return { results, chosen: waiting ? null : (passing[0]?.candidate ?? null), waiting };
 }
