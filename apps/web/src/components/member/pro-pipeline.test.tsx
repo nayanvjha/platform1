@@ -178,6 +178,65 @@ describe('the web leads board', () => {
     vi.restoreAllMocks();
   });
 
+  it('HZ-10 section 6: opens the consultation card with the answers the client gave', async () => {
+    const base = memberFetch.getMockImplementation()!;
+    let ok = false;
+    memberFetch.mockImplementation((path, schema, init) => {
+      if (path === `/conversations/${ID}/consultation`)
+        return Promise.resolve(
+          ok
+            ? {
+                ok: true,
+                status: 200,
+                data: {
+                  room_type: 'kitchen',
+                  area_sqft: 120,
+                  budget_band: '5_to_15l',
+                  timeline: '1_to_3_months',
+                  pincode: null,
+                  mode: 'video_call',
+                  windows: [{ date: '2030-01-05', part: 'morning' }],
+                  status: 'requested',
+                },
+              }
+            : { ok: false, status: 0 },
+        );
+      if (path.endsWith('/pipeline'))
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          data: {
+            counts,
+            leads: [{ ...lead, request: { room_type: 'kitchen', mode: 'video_call' } }],
+            reply_due: 1,
+          },
+        });
+      return base(path, schema, init);
+    });
+    const asked = () => memberFetch.mock.calls.filter(([p]) => p.endsWith('/consultation')).length;
+    await show();
+    const card = host.querySelector('details')!;
+    // Nothing is read until it is opened.
+    expect(asked()).toBe(0);
+    await act(async () => {
+      card.open = true;
+      card.dispatchEvent(new Event('toggle'));
+      await Promise.resolve();
+    });
+    expect(card.textContent).toContain('The request did not load');
+    ok = true;
+    await act(async () => {
+      card.querySelector('button')!.click();
+      await Promise.resolve();
+    });
+    expect(card.textContent).toContain('about 120 sq ft');
+    expect(card.textContent).toContain('Budget: ');
+    expect(card.textContent).toContain('Start: ');
+    expect(card.textContent).toMatch(/Times: Sat,? 5 Jan, morning/);
+    expect(card.textContent).not.toContain('Pincode');
+    expect(asked()).toBe(2);
+  });
+
   it('says so when the account has no leads page', async () => {
     memberFetch.mockResolvedValue({ ok: false, status: 404, code: 'NOT_FOUND' });
     await show();

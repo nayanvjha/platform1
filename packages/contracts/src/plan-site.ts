@@ -158,6 +158,16 @@ export const SiteVisitWall = z
       )
       .optional(),
     open_wall: z.boolean().optional(),
+    /** PS-03 section 6: the wall's two ends on its floor, only for a client that lists `site_sketch`. */
+    line: z
+      .object({
+        ax_mm: z.number().int(),
+        ay_mm: z.number().int(),
+        bx_mm: z.number().int(),
+        by_mm: z.number().int(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type SiteVisitWall = z.infer<typeof SiteVisitWall>;

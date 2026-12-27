@@ -21,6 +21,8 @@ const mockPrefs = jest.fn();
 const mockSavePrefs = jest.fn();
 const mockCache = new Map<string, unknown>();
 let mockSpine = true;
+let mockFlags: Record<string, { state: string }> = {};
+const mockChoose = jest.fn();
 
 jest.mock('@/lib/api', () => {
   const actual = jest.requireActual<object>('@/lib/api');
@@ -32,7 +34,7 @@ jest.mock('@/components/canvas/SaveToBoard', () => ({
 }));
 jest.mock('@/lib/features', () => ({
   ...jest.requireActual<object>('@/lib/features'),
-  useFeatureSnapshot: () => ({}),
+  useFeatureSnapshot: () => mockFlags,
 }));
 jest.mock('@/lib/project-spine', () => ({
   spineOn: () => mockSpine,
@@ -40,6 +42,10 @@ jest.mock('@/lib/project-spine', () => ({
     projects: (): unknown => mockProjects(),
     attach: (...a: unknown[]): unknown => mockAttach(...a),
   },
+}));
+jest.mock('@/lib/ai-selections', () => ({
+  ...jest.requireActual<object>('@/lib/ai-selections'),
+  aiSelectionsApi: { choose: (...a: unknown[]): unknown => mockChoose(...a) },
 }));
 jest.mock('@/lib/products', () => {
   const actual = jest.requireActual<{ productsApi: object }>('@/lib/products');
@@ -68,6 +74,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockCache.clear();
   mockSpine = true;
+  mockFlags = {};
   mockPrefs.mockResolvedValue({ ok: true, data: { notify_when_listed: false } });
   mockSavePrefs.mockResolvedValue({ ok: true, data: { notify_when_listed: true } });
 });
@@ -339,6 +346,24 @@ describe('AI-09 Shop the look sheet', () => {
     expect(calls[1]![2]).toBe(calls[0]![2]);
     fireEvent.press(screen.getByTestId(`ws-shop-save-${ID1}`));
     expect(mockBoardOpen).toHaveBeenCalledWith(expect.objectContaining({ productId: ID1 }));
+  });
+
+  it('INT-02 FR-2: records the product as chosen for the room in the picture', async () => {
+    mockFlags = { mvx_ai_project_records: { state: 'on' } };
+    mockProjects.mockResolvedValue({
+      data: [{ id: wsId(1), name: 'TEST home', role: 'owner', invite_id: null }],
+    });
+    mockChoose.mockResolvedValue({});
+    sheet({ roomType: 'living' });
+    await more();
+    fireEvent.press(screen.getByTestId(`ws-shop-project-${ID1}`));
+    await waitFor(() => screen.getByText(SHOP_COPY.savedProject.replace('{name}', 'TEST home')));
+    expect(mockChoose).toHaveBeenCalledWith(wsId(1), {
+      catalogue_product_id: ID1,
+      role: 'product',
+      room_key: 't:living',
+    });
+    expect(mockAttach).not.toHaveBeenCalled();
   });
 
   it('offers no project while projects are off', async () => {

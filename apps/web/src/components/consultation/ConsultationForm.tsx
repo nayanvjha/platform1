@@ -5,6 +5,7 @@ import {
   CONSULTATION_MODE_LABELS,
   CONSULTATION_TIMELINE_LABELS,
   CONSULTATION_WINDOWS_MAX,
+  consultationDayOk,
   ConsultationMode,
   ConsultationTimeline,
   type ConsultationWindow,
@@ -34,6 +35,7 @@ import {
   projectRefusal,
   type ProjectBody,
 } from './consultation-project';
+import { DayChoice } from './DayChoice';
 import { ProjectPart } from './ProjectPart';
 import {
   CONSULT_COPY,
@@ -225,7 +227,8 @@ export function ConsultationForm({
     if (pincode.trim() !== '' && !/^[1-9][0-9]{5}$/.test(pincode.trim()))
       next.pincode = CONSULT_COPY.badPincode;
     const asked = windows.filter((w) => w.date);
-    if (asked.some((w) => w.date < todayInIndia())) next.windows = CONSULT_COPY.pastDay;
+    if (asked.some((w) => !consultationDayOk(w.date, todayInIndia())))
+      next.windows = CONSULT_COPY.pastDay;
     else if (new Set(asked.map((w) => `${w.date}:${w.part}`)).size !== asked.length)
       next.windows = CONSULT_COPY.sameTime;
     setErrors(next);
@@ -373,20 +376,12 @@ export function ConsultationForm({
           <legend>{CONSULT_COPY.times}</legend>
           {windows.map((w, i) => (
             <div key={i} className={styles.row}>
-              <label className={styles.field}>
-                <span>{CONSULT_COPY.day}</span>
-                <input
-                  type="date"
-                  min={todayInIndia()}
-                  className={styles.input}
-                  value={w.date}
-                  onChange={(e) =>
-                    setWindows(
-                      windows.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)),
-                    )
-                  }
-                />
-              </label>
+              <DayChoice
+                value={w.date}
+                onChange={(date) =>
+                  setWindows(windows.map((x, j) => (j === i ? { ...x, date } : x)))
+                }
+              />
               <label className={styles.field}>
                 <span>{CONSULT_COPY.part}</span>
                 <select

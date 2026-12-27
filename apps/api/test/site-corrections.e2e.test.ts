@@ -206,6 +206,26 @@ describe('site visit inside-face readings (PS-03 FR-1 to FR-3, FR-9)', () => {
     await setFlag(INSIDE, { enabled: true });
   });
 
+  it('says where each wall stands only to a client that lists site_sketch', async () => {
+    const { visit } = await visitPlan();
+    const read = async (features: string) =>
+      SiteVisitDetail.parse(
+        (
+          await as(pro.token, { [HEADER.clientFeatures]: features })
+            .get(`/api/v1/site-visits/${visit.id}`)
+            .expect(200)
+        ).body,
+      );
+    // Installed apps list site_basis and parse a wall strictly without the new key.
+    for (const w of (await read(CLIENT_FEATURE.siteBasis)).walls)
+      expect(w).not.toHaveProperty('line');
+    const drawn = await read(`${CLIENT_FEATURE.siteBasis},${CLIENT_FEATURE.siteSketch}`);
+    for (const w of drawn.walls) {
+      const { ax_mm, ay_mm, bx_mm, by_mm } = w.line!;
+      expect(Math.round(Math.hypot(bx_mm - ax_mm, by_mm - ay_mm))).toBe(w.drawn_mm);
+    }
+  });
+
   it('accepts an older app payload, and refuses an inside-face reading of a room the wall does not bound', async () => {
     const { visit } = await visitPlan();
     const detail = SiteVisitDetail.parse(

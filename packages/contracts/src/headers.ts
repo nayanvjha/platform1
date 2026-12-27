@@ -93,6 +93,11 @@ export const CLIENT_FEATURE = {
    * and `open_wall`, and `measurement_basis_supported`. Older builds parse those objects strictly.
    */
   siteBasis: 'site_basis',
+  /**
+   * PS-03: a wall of a site visit may carry `line`, where it stands on its floor, so the visitor sees
+   * which wall to measure. Builds that already list `site_basis` parse a wall strictly without it.
+   */
+  siteSketch: 'site_sketch',
   /** INT-06: the answer to an acceptance may carry `job_started`. Older builds parse a job strictly. */
   jobStarted: 'job_started',
   /** INT-06: activity may carry the Monday line in `summary`. Older builds parse a row strictly. */
@@ -118,6 +123,11 @@ export const CLIENT_FEATURE = {
   aiReferences: 'ai_references',
   /** AI-12: a chosen Tatva AI picture may carry `facts`. Installed builds parse one strictly. */
   selectionFacts: 'selection_facts',
+  /**
+   * INT-02: a chosen Tatva AI picture may carry `source`, the design it came from. Installed builds
+   * parse one strictly.
+   */
+  selectionSource: 'selection_source',
   /** AI-12: a shared or received room design may carry `style`. Pages from before it parse strictly. */
   conceptStyle: 'concept_style',
   /**

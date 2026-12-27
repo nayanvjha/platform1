@@ -15,6 +15,7 @@ import {
   SHOP_COPY as C,
   SpineProjectList,
   shopCategoryOf,
+  shopChoice,
   shopListText,
   shopMaterial,
   shopReasons,
@@ -23,6 +24,7 @@ import {
   type ConceptSimilarProduct,
   type ShopTheLook as ShopTheLookData,
   type WorkspaceProject,
+  type WorkspaceRoomType,
   type WorkspaceSegment,
 } from '@tatva/contracts';
 import Link from 'next/link';
@@ -32,6 +34,7 @@ import { AskSupplier } from '@/components/supplier/AskSupplier';
 import { CheckboxField } from '@/components/ui/Field';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { fileSrc } from '@/components/wall-studio/paths';
+import { selectionsClient } from '@/components/member/UseInProject';
 import { memberFetch, type MemberResult } from '@/lib/member-api';
 import { segmentAt } from './mask-model';
 import { RadioGroup } from './RadioGroup';
@@ -80,6 +83,8 @@ export function ShopTheLook({
   outputId,
   online,
   spine,
+  records,
+  roomType,
   picture,
 }: {
   projectId: string;
@@ -87,6 +92,9 @@ export function ShopTheLook({
   online: boolean;
   /** The member's projects are on: "Save to project" is offered. */
   spine: boolean;
+  /** INT-02 FR-2: a product saved to a project is recorded as chosen for the picture's room. */
+  records: boolean;
+  roomType: WorkspaceRoomType;
   picture: ShopPicture | null;
 }) {
   const headingId = useId();
@@ -200,6 +208,8 @@ export function ShopTheLook({
                       hit={hit}
                       online={online}
                       spine={spine}
+                      records={records}
+                      roomType={roomType}
                       picture={picture}
                     />
                   ))}
@@ -234,11 +244,15 @@ function Product({
   hit,
   online,
   spine,
+  records,
+  roomType,
   picture,
 }: {
   hit: ConceptSimilarProduct;
   online: boolean;
   spine: boolean;
+  records: boolean;
+  roomType: WorkspaceRoomType;
   picture: ShopPicture | null;
 }) {
   const card = hit.product;
@@ -262,11 +276,13 @@ function Product({
             headers,
             body: { kind: 'product', product_id: card.id },
           })
-        : await memberFetch(`/home-projects/${place.id}/assets`, ProjectAsset, {
-            method: 'POST',
-            headers,
-            body: { kind: 'product', catalogue_product_id: card.id },
-          });
+        : records
+          ? await selectionsClient.choose(place.id, shopChoice(card.id, roomType))
+          : await memberFetch(`/home-projects/${place.id}/assets`, ProjectAsset, {
+              method: 'POST',
+              headers,
+              body: { kind: 'product', catalogue_product_id: card.id },
+            });
     setBusy(false);
     if (r.ok) {
       setChoosing(null);

@@ -11,6 +11,7 @@
 
 import {
   SHOP_COPY as C,
+  shopChoice,
   ShopTheLook as ShopTheLookSchema,
   shopCategoryOf,
   shopListText,
@@ -20,6 +21,7 @@ import {
   type ConceptShopItem,
   type ConceptSimilarProduct,
   type ShopTheLook as ShopTheLookData,
+  type WorkspaceRoomType,
   type WorkspaceSegment,
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
@@ -34,6 +36,7 @@ import { Skeleton, useOffline } from '@/components/States';
 import { formatDay, formatTime } from '@/lib/dates';
 import { useFeatureSnapshot } from '@/lib/features';
 import { readCache, writeCache } from '@/lib/offline-cache';
+import { aiRecordsOn, aiSelectionsApi } from '@/lib/ai-selections';
 import { productsApi } from '@/lib/products';
 import { spineApi, spineOn } from '@/lib/project-spine';
 import { workspaceApi, type WsResult } from '@/lib/workspace';
@@ -65,6 +68,7 @@ export function itemsFor(items: readonly ConceptShopItem[], pick: string): Conce
 export function ShopTheLookSheet({
   load,
   cacheKey,
+  roomType = 'auto',
   picture = null,
   onOpenProduct,
   onClose,
@@ -72,6 +76,8 @@ export function ShopTheLookSheet({
   load: (signal: AbortSignal) => Promise<WsResult<ShopTheLookData>>;
   /** Where the last list is kept for reading offline. */
   cacheKey?: string;
+  /** The kind of room in the picture: a product saved to a project is filed under it. */
+  roomType?: WorkspaceRoomType;
   picture?: ShopPicture | null;
   onOpenProduct: (productId: string) => void;
   onClose: () => void;
@@ -279,6 +285,7 @@ export function ShopTheLookSheet({
                         offline={offline}
                         busy={asking}
                         spine={spine}
+                        roomType={roomType}
                         problem={problem?.id === p.product.id ? problem.text : null}
                         onToggle={() =>
                           setOpenFor((v) => (v === p.product.id ? null : p.product.id))
@@ -313,6 +320,7 @@ function ProductRow({
   offline,
   busy,
   spine,
+  roomType,
   problem,
   onToggle,
   onOpen,
@@ -324,6 +332,7 @@ function ProductRow({
   offline: boolean;
   busy: boolean;
   spine: boolean;
+  roomType: WorkspaceRoomType;
   problem: string | null;
   onToggle: () => void;
   onOpen: () => void;
@@ -404,7 +413,9 @@ function ProductRow({
             disabled={offline}
             onPress={onSave}
           />
-          {spine ? <SaveToProject productId={card.id} offline={offline} /> : null}
+          {spine ? (
+            <SaveToProject productId={card.id} roomType={roomType} offline={offline} />
+          ) : null}
           <WsButton
             testID={`ws-shop-ask-${card.id}`}
             label={C.ask}
@@ -424,8 +435,21 @@ function ProductRow({
   );
 }
 
-/** The member's own projects (owner or editor): one saves at once, more than one asks which. */
-function SaveToProject({ productId, offline }: { productId: string; offline: boolean }) {
+/**
+ * The member's own projects (owner or editor): one saves at once, more than one asks which. While
+ * chosen pictures are project records (INT-02 FR-2) the product is recorded as chosen for the room,
+ * and "From Tatva AI" lists it; otherwise it is a plain item of the project, as before.
+ */
+function SaveToProject({
+  productId,
+  roomType,
+  offline,
+}: {
+  productId: string;
+  roomType: WorkspaceRoomType;
+  offline: boolean;
+}) {
+  const records = aiRecordsOn(useFeatureSnapshot());
   const [projects, setProjects] = useState<{ id: string; name: string }[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -437,7 +461,14 @@ function SaveToProject({ productId, offline }: { productId: string; offline: boo
     keys.current.set(project.id, key);
     setBusy(true);
     try {
-      await spineApi.attach(project.id, { kind: 'product', catalogue_product_id: productId }, key);
+      // Choosing the same product for the same room twice answers the record that is there.
+      if (records) await aiSelectionsApi.choose(project.id, shopChoice(productId, roomType));
+      else
+        await spineApi.attach(
+          project.id,
+          { kind: 'product', catalogue_product_id: productId },
+          key,
+        );
       setProjects(null);
       setSaid(C.savedProject.replace('{name}', project.name));
     } catch {

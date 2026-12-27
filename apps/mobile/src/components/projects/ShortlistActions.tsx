@@ -208,9 +208,12 @@ export function AddToShortlist({
  */
 export function HubShortlist({
   projectId,
+  pulls = 0,
   onSettled,
 }: {
   projectId: string;
+  /** Goes up each time the page is pulled down, so the count is read again. */
+  pulls?: number;
   /** Called once it is known whether there is something to show. */
   onSettled?: (shows: boolean) => void;
 }) {
@@ -227,7 +230,7 @@ export function HubShortlist({
     return () => {
       live = false;
     };
-  }, [on, projectId]);
+  }, [on, projectId, pulls]);
   const settled = !on || count === null ? 'none' : count === undefined ? null : 'some';
   useEffect(() => {
     if (settled) onSettled?.(settled === 'some');

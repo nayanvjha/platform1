@@ -10,9 +10,10 @@ import {
   SpineProjectList,
   type SpineProject,
 } from '@tatva/contracts';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { selectionsClient } from '@/components/member/UseInProject';
 import { memberFetch } from '@/lib/member-api';
+import { memberImageSrc } from '@/lib/project-spine';
 import styles from '../plan-studio/studio.module.css';
 import { CONSULT_COPY } from './consultation-copy';
 import {
@@ -23,6 +24,7 @@ import {
   type ShareOptions,
   type Ticks,
 } from './consultation-project';
+import { BoardPreview, ConceptPreview, PlanPreview, useBoardCards } from './SharePreview';
 
 const enc = encodeURIComponent;
 
@@ -41,14 +43,24 @@ async function loadOptions(projectId: string, concepts: boolean): Promise<ShareO
   const items = (list: ProjectAssetList) =>
     list.data
       .filter((a) => a.available && a.ref_id)
-      .map((a) => ({ id: a.ref_id!, title: a.title }));
+      .map((a) => ({
+        id: a.ref_id!,
+        title: a.title,
+        ...(a.kind === 'redesign_version' && a.file_id
+          ? { picture: memberImageSrc(a, 'thumb') }
+          : {}),
+      }));
   return {
     brief: detail.ok && detail.data.brief !== null,
     boards: items(boards.data),
     plans: detail.ok
       ? detail.data.plans
           .filter((p) => p.current_version >= 1)
-          .map((p) => ({ id: p.id, title: `${p.title}, version ${p.current_version}` }))
+          .map((p) => ({
+            id: p.id,
+            title: `${p.title}, version ${p.current_version}`,
+            version: p.current_version,
+          }))
       : [],
     concepts: made?.ok ? items(made.data) : [],
   };
@@ -141,6 +153,8 @@ export function ProjectPart({
     onChange(id ? projectBody(id, update, options, ticks) : NO_PROJECT);
   }, [id, update, options, ticks, onChange]);
 
+  const boardCards = useBoardCards(!!options?.boards.length);
+
   if (projects.length === 0) return null;
   const unsaved =
     brought && bring && project && options && !options.concepts.some((c) => c.id === bring)
@@ -163,10 +177,16 @@ export function ProjectPart({
       ...t,
       [key]: t[key].includes(item) ? t[key].filter((x) => x !== item) : [...t[key], item],
     }));
-  const group = (key: 'boards' | 'plans' | 'concepts', label: string, max: number) =>
-    options?.[key].map((x) => (
+  const group = <K extends 'boards' | 'plans' | 'concepts'>(
+    key: K,
+    label: string,
+    max: number,
+    picture: (x: ShareOptions[K][number]) => ReactNode,
+  ) =>
+    options?.[key].map((x: ShareOptions[K][number]) => (
       <Tick
         key={x.id}
+        picture={picture(x)}
         label={`${label}: ${x.title}`}
         checked={ticks[key].includes(x.id)}
         disabled={ticks[key].length >= max && !ticks[key].includes(x.id)}
@@ -229,9 +249,15 @@ export function ProjectPart({
               onChange={() => setTicks((t) => ({ ...t, brief: !t.brief }))}
             />
           ) : null}
-          {group('boards', 'Board', ENQUIRY_SHARE_MAX_BOARDS)}
-          {group('plans', 'Plan', ENQUIRY_SHARE_MAX_PLANS)}
-          {group('concepts', 'Tatva AI concept', CONSULTATION_CONCEPTS_MAX)}
+          {group('boards', 'Board', ENQUIRY_SHARE_MAX_BOARDS, (b) => (
+            <BoardPreview card={boardCards?.get(b.id)} />
+          ))}
+          {group('plans', 'Plan', ENQUIRY_SHARE_MAX_PLANS, (p) => (
+            <PlanPreview id={p.id} version={p.version} />
+          ))}
+          {group('concepts', 'Tatva AI concept', CONSULTATION_CONCEPTS_MAX, (c) => (
+            <ConceptPreview src={c.picture} />
+          ))}
           {unsaved ? (
             <div data-testid="consult-save-concept">
               <p className={styles.caption}>{ASK_CONCEPT_COPY.unsaved(unsaved.name)}</p>
@@ -262,12 +288,15 @@ function Tick({
   hint,
   checked,
   disabled = false,
+  picture,
   onChange,
 }: {
   label: string;
   hint?: string;
   checked: boolean;
   disabled?: boolean;
+  /** A small picture of the thing; the label already names it. */
+  picture?: ReactNode;
   onChange: () => void;
 }) {
   return (
@@ -287,6 +316,7 @@ function Tick({
           disabled={disabled}
           onChange={onChange}
         />
+        {picture}
         <span>{label}</span>
       </label>
       {hint ? <p className={styles.caption}>{hint}</p> : null}

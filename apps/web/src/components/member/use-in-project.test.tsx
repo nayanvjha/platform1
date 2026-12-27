@@ -121,7 +121,7 @@ describe('Use in my project on the web', () => {
         path: `/home-projects/${P.id}/ai-selections`,
         body: { redesign_version_id: ID(9), replace: false },
         // AI-12 FR-3: every read and write asks for how the picture was made.
-        headers: { 'x-tatva-client-features': 'selection_facts' },
+        headers: { 'x-tatva-client-features': 'selection_facts,selection_source' },
       },
     ]);
     expect(host.textContent).toContain('In My home');
@@ -177,6 +177,29 @@ describe('From Tatva AI on the web project page', () => {
     );
   });
 
+  it('INT-02 FR-4: links the maker to the design it came from, and nobody else', async () => {
+    answers = {
+      'GET ai-selections': ok(
+        listOf([
+          sel({ source: { kind: 'design', id: ID(50) } }),
+          sel({ id: ID(21), source: { kind: 'idea', id: ID(51) } }),
+          sel({ id: ID(22) }),
+          // Opens in the app only.
+          sel({ id: ID(23), source: { kind: 'room', id: ID(52) } }),
+        ]),
+      ),
+    };
+    await show(<FromTatvaAi projectId={P.id} toDesigner />);
+    const links = [...host.querySelectorAll('a')].filter((a) =>
+      a.textContent.startsWith(C.openSource),
+    );
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      `/studio/ai/workspace/${ID(50)}`,
+      `/studio/ai/workspace/idea/${ID(51)}`,
+    ]);
+    expect(links[0]!.textContent).toContain('Living room concept');
+  });
+
   it('AI-12 FR-3: shows how the picture was made, and asks for it by name', async () => {
     answers = {
       'GET ai-selections': ok(
@@ -198,7 +221,9 @@ describe('From Tatva AI on the web project page', () => {
       ),
     };
     await show(<FromTatvaAi projectId={P.id} toDesigner />);
-    expect(calls[0]!.headers).toEqual({ 'x-tatva-client-features': 'selection_facts' });
+    expect(calls[0]!.headers).toEqual({
+      'x-tatva-client-features': 'selection_facts,selection_source',
+    });
     expect(host.querySelectorAll('details')).toHaveLength(1);
     const facts = host.querySelector(`[data-testid="selection-facts-${ID(20)}"]`)!;
     for (const words of [

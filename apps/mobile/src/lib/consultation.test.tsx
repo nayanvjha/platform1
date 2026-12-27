@@ -1,11 +1,14 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { consultationDays } from '@tatva/contracts';
 import type React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Chip from '@/components/projects/ProjectChip';
 import { ConsultationCard } from '@/components/messaging/ConsultationCard';
 import { ConsultationScreen } from '@/components/messaging/ConsultationScreen';
+import { DayChoice } from '@/components/messaging/DayChoice';
 import { RequestConsultation } from '@/components/messaging/RequestConsultation';
 import { ToastProvider } from '@/components/Overlays';
+import { MONTH_NAMES } from '@/components/project-record/milestone-copy';
 import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 import type * as ConsultationModule from '@/lib/consultation';
@@ -19,6 +22,7 @@ import {
   EMPTY_DRAFT,
   pincodeOk,
   readDraft,
+  todayHere,
   windowLabel,
 } from '@/lib/consultation';
 import { setCacheScope } from './offline-cache';
@@ -802,6 +806,35 @@ describe('the project behind the request', () => {
     expect(body).toMatchObject({ home_project_id: 'p-1', concept_version_ids: ['v-0'] });
     expect(body).not.toHaveProperty('project_share');
     expect(screen.getByText(/still being checked/)).toBeTruthy();
+  });
+});
+
+describe('the day of a time', () => {
+  it('offers Today, Tomorrow, Weekend and another date, up to 90 days ahead', async () => {
+    const picked = jest.fn();
+    await show(<DayChoice value={null} onChange={picked} />);
+    const days = consultationDays(todayHere());
+    for (const d of days) expect(screen.getByLabelText(d.label)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('day-weekend'));
+    expect(picked).toHaveBeenLastCalledWith(days[2]!.date);
+    expect(screen.queryByTestId('day-date')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('day-other'));
+    expect(picked).toHaveBeenLastCalledWith(null);
+    // Thirty days ahead: a day the old list of seven never offered.
+    const later = new Date();
+    later.setDate(later.getDate() + 30);
+    const typeDate = (d: Date) => {
+      fireEvent.changeText(screen.getByTestId('day-date-day'), String(d.getDate()));
+      fireEvent.press(screen.getByLabelText(/^Month/));
+      fireEvent.press(screen.getByText(MONTH_NAMES[d.getMonth()]!));
+      fireEvent.changeText(screen.getByTestId('day-date-year'), String(d.getFullYear()));
+    };
+    typeDate(later);
+    expect(picked).toHaveBeenLastCalledWith(todayHere(later));
+    fireEvent.changeText(screen.getByTestId('day-date-year'), '2099');
+    expect(picked).toHaveBeenLastCalledWith(null);
+    expect(screen.getByText(CONSULT_COPY.dayRange)).toBeTruthy();
   });
 });
 

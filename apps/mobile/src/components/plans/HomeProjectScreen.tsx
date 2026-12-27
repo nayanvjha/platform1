@@ -24,6 +24,7 @@ import { useHomeNextStep } from '@/lib/home-next-step';
 import { localised } from '@/lib/i18n';
 import { usePhonePlanEdit } from '@/lib/plans';
 import { useRememberOpened } from '@/lib/latest-project';
+import { usePull } from '@/lib/pull';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { featureOn, useFeatures } from '@/lib/features';
 import { projectContextOn, useProjectContext } from '@/lib/project-context';
@@ -491,7 +492,7 @@ export function HomeProjectScreen({
   const journeyOn = featureOn(features, 'mvx_brain_panel');
   const journey = useProjectJourney(id, journeyOn);
   // Back from a plan, a board, a job or an approval made from here: the overview says so.
-  useReloadOnReturn(() => {
+  const readAgain = () => {
     for (const part of [
       people,
       steps,
@@ -508,6 +509,13 @@ export function HomeProjectScreen({
       part.reload();
     if (nextOn) next.retry();
     journey.reload();
+  };
+  useReloadOnReturn(readAgain);
+  // INT-07 FR-9: pulled down, the page and the parts that read for themselves are read again.
+  const [pulls, setPulls] = useState(0);
+  const pull = usePull(detail.reading || journey.reading, () => {
+    setPulls((n) => n + 1);
+    readAgain();
   });
   const saved = boards.saved;
   const boardIds = saved?.map((b) => b.id) ?? null;
@@ -803,6 +811,7 @@ export function HomeProjectScreen({
       banner={offlineLine}
       footer={modeBar}
       footerEdge
+      pull={pull}
       // 004: rename, duplicate, archive or delete, for the owner alone. 014: anybody else gets a
       // menu that only opens pages they may already read.
       actions={
@@ -981,7 +990,7 @@ export function HomeProjectScreen({
             loads: true,
             ready: selections !== null,
             empty: selections === false,
-            node: <HubSelections projectId={id} onSettled={setSelections} />,
+            node: <HubSelections projectId={id} pulls={pulls} onSettled={setSelections} />,
           },
           {
             key: 'decisions',
@@ -1090,7 +1099,7 @@ export function HomeProjectScreen({
             loads: true,
             ready: shortlist !== null,
             empty: shortlist === false,
-            node: <HubShortlist projectId={id} onSettled={setShortlist} />,
+            node: <HubShortlist projectId={id} pulls={pulls} onSettled={setShortlist} />,
           },
           {
             key: 'pros',

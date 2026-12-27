@@ -2004,6 +2004,8 @@ export function ProjectWorkspace({
                   outputId={conceptSelected.outputId}
                   online={online}
                   spine={switchOn(features, 'project_spine')}
+                  records={recordsOn}
+                  roomType={p.settings.room_type}
                   picture={shopPicture(p, conceptSelected.outputId)}
                 />
               ) : studioUx && conceptSelected && switchOn(features, 'product_matching') ? (

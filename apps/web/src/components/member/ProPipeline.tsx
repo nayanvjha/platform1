@@ -23,6 +23,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { CHECKLIST_PATH, checklistItemPath } from '@/lib/checklist-path';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
+import { LeadRequest } from './LeadRequest';
 import styles from './pro-pipeline.module.css';
 
 const OFFLINE_WORDS =
@@ -290,10 +291,13 @@ function Lead({
       <strong>{name}</strong>
       {lead.reply_due ? <span>Reply due</span> : null}
       {lead.request ? (
-        <span>
-          {lead.request.room_type.replace(/_/g, ' ')},{' '}
-          {CONSULTATION_MODE_LABELS[lead.request.mode].toLowerCase()}
-        </span>
+        <>
+          <span>
+            {lead.request.room_type.replace(/_/g, ' ')},{' '}
+            {CONSULTATION_MODE_LABELS[lead.request.mode].toLowerCase()}
+          </span>
+          <LeadRequest conversationId={lead.conversation_id} name={name} />
+        </>
       ) : null}
       {lead.consultation ? (
         <span>Consultation: {consultationTimeWords(lead.consultation)}</span>

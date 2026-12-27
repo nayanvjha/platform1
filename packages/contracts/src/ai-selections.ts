@@ -94,6 +94,15 @@ export const AiSelectionFacts = z
   .strict();
 export type AiSelectionFacts = z.infer<typeof AiSelectionFacts>;
 
+/**
+ * INT-02 FR-4: where the picture was made, for the person who made it (nobody else can open it):
+ * their design in the workspace, a room redesign run, or a run of pictures made from an idea.
+ */
+export const AiSelectionSource = z
+  .object({ kind: z.enum(['design', 'room', 'idea']), id })
+  .strict();
+export type AiSelectionSource = z.infer<typeof AiSelectionSource>;
+
 export const AiSelection = z
   .object({
     id,
@@ -117,6 +126,8 @@ export const AiSelection = z
     created_at: isoInstant,
     /** AI-12 FR-3: a room design only, and only for a client that lists `selection_facts`. */
     facts: AiSelectionFacts.optional(),
+    /** INT-02 FR-4: only for the maker, and only for a client that lists `selection_source`. */
+    source: AiSelectionSource.optional(),
   })
   .strict();
 export type AiSelection = z.infer<typeof AiSelection>;
@@ -171,6 +182,19 @@ export const AI_SELECTION_TYPE_ROOMS: readonly AiSelectionRoom[] = WorkspaceRoom
   .filter((t) => t !== 'auto')
   .map((t) => ({ key: `t:${t}`, name: WORKSPACE_ROOM_TYPE_LABELS[t] }));
 
+/**
+ * INT-02 FR-2: a product picked from Shop the look, for the kind of room the picture shows. A picture
+ * whose room is not known files it under the whole home.
+ */
+export const shopChoice = (
+  catalogue_product_id: string,
+  room: WorkspaceRoomType,
+): AiSelectionCreateInput => ({
+  catalogue_product_id,
+  role: 'product',
+  room_key: room === 'auto' ? null : `t:${room}`,
+});
+
 /** The words for the action, the hub section and its messages, one place for phone and web. */
 export const AI_SELECTION_COPY = {
   use: 'Use in my project',
@@ -191,6 +215,7 @@ export const AI_SELECTION_COPY = {
   product: 'Product',
   choose: 'Choose for this room',
   details: 'How it was made',
+  openSource: 'Open the design',
   style: 'Style',
   settings: 'Settings',
   changed: 'What changed',

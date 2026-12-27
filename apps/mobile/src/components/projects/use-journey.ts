@@ -14,7 +14,7 @@ export const JOURNEY_STEPS = 7;
  * the hub then keeps the shorter stage row it always had.
  */
 export function useProjectJourney(id: string, on: boolean) {
-  const { data, error, reload, setData } = useLoad<ProjectJourney | null>(
+  const { data, error, reload, setData, reading } = useLoad<ProjectJourney | null>(
     () => (on ? journeyApi.read(id) : Promise.resolve(null)),
     `hp-journey:${id}:${on}`,
   );
@@ -37,7 +37,7 @@ export function useProjectJourney(id: string, on: boolean) {
   // connection and nothing kept), so that wait is short.
   const pending = useSwitchesPending();
   const loading = on ? !data && !error : pending;
-  return { data: on ? data : null, loading, reload, busy, failed, mark };
+  return { data: on ? data : null, loading, reading, reload, busy, failed, mark };
 }
 
 /** True while the switches are not known yet, for a short while: nothing is called missing in it. */

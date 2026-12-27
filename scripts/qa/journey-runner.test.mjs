@@ -9,6 +9,7 @@ import { parseYaml, validateJourney } from './journey-format.mjs';
 import {
   apiHostIsStaging,
   claimHolder,
+  controlFor,
   crashFound,
   EVIDENCE_ROOT,
   jankPercent,
@@ -19,10 +20,18 @@ const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const STAGING_ENV = 'EXPO_PUBLIC_API_BASE_URL=https://edge-staging-32ac.up.railway.app/api/v1\n';
 const STATUS = 'live code : x\nclaimed by: QA-01\n';
 
-function fakeIo({ status = STATUS, env = STAGING_ENV, answers = [] } = {}) {
+/** One control as the phone's screen tree writes it. */
+const node = (text, { tap = true, box = [0, 0, 200, 96], id = '', desc = '', inside = '' } = {}) =>
+  `<node index="0" text="${text}" resource-id="${id}" content-desc="${desc}" clickable="${tap}" enabled="true" bounds="[${box[0]},${box[1]}][${box[2]},${box[3]}]">${inside}</node>`;
+const screenOf = (...nodes) =>
+  `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">${node('', { tap: false, box: [0, 0, 1080, 2400], inside: nodes.join('') })}</hierarchy>`;
+
+function fakeIo({ status = STATUS, env = STAGING_ENV, answers = [], screen } = {}) {
   const calls = [];
   const asked = [];
+  const reads = [];
   return {
+    reads,
     calls,
     asked,
     live: (a) => {
@@ -30,6 +39,10 @@ function fakeIo({ status = STATUS, env = STAGING_ENV, answers = [] } = {}) {
       if (a[0] === 'status') return status;
       if (a[0] === 'shot') return `/captures/${a[1]}.png`;
       return '';
+    },
+    screen: () => {
+      reads.push('screen');
+      return screen ?? screenOf(node('Ideas', { box: [400, 2200, 600, 2300] }));
     },
     adb: (a) => {
       calls.push(['adb', ...a]);
@@ -127,6 +140,66 @@ for (const word of ['Pay', 'Subscribe', 'Buy now', 'Purchase']) {
     assert.ok(!io.calls.some((c) => c[1] === 'tap'));
   });
 }
+
+// QA-01 FR-3: the script's own words are not enough. What the control says on the phone decides.
+const labels = {
+  'the button itself says more than the step': screenOf(node('Continue and pay Rs 500')),
+  'its words are read out, not drawn': screenOf(node('Continue', { desc: 'Continue, pay Rs 500' })),
+  'the text sits in a button that says it elsewhere': screenOf(
+    node('', { inside: node('Continue', { tap: false }) + node('Buy this plan', { tap: false }) }),
+  ),
+  'a button is drawn over the same place': screenOf(
+    node('Continue', { box: [0, 0, 200, 96] }),
+    node('Subscribe', { box: [0, 0, 1080, 200] }),
+  ),
+  'the word is written with a code': screenOf(node('Continue &amp; &#80;ay')),
+};
+for (const [name, screen] of Object.entries(labels)) {
+  test(`stops before a payment control when ${name}`, async () => {
+    const io = fakeIo({ screen });
+    const out = await runJourney(journey([step({ kind: 'tap', target: 'Continue' })]), io, {
+      owner: 'QA-01',
+      auto: true,
+    });
+    assert.equal(out.stopped, 'payment');
+    assert.deepEqual(out.results, [{ n: 1, outcome: 'stopped', note: 'payment control' }]);
+    assert.ok(io.reads.length === 1);
+    assert.ok(!io.calls.some((c) => c[1] === 'tap'));
+  });
+}
+
+test('presses the place it read, and a payment word elsewhere on the screen does not stop it', async () => {
+  const io = fakeIo({
+    screen: screenOf(
+      node('Agree how to pay directly', { tap: false, box: [0, 300, 1080, 400] }),
+      node('Continue', { box: [100, 500, 300, 600] }),
+      node('Buy', { box: [100, 700, 300, 800] }),
+    ),
+  });
+  const out = await runJourney(journey([step({ kind: 'tap', target: 'continue' })]), io, {
+    owner: 'QA-01',
+    auto: true,
+  });
+  assert.equal(out.stopped, undefined);
+  assert.deepEqual(
+    io.calls.find((c) => c[1] === 'tap'),
+    ['live', 'tap', '200', '550'],
+  );
+});
+
+test('taps nothing when nothing on the screen says the target, or the tree cannot be read', async () => {
+  assert.equal(controlFor(screenOf(node('Ideas')), 'Continue'), null);
+  assert.equal(controlFor('', 'Continue'), null);
+  const io = fakeIo({ screen: '' });
+  await assert.rejects(
+    runJourney(journey([step({ kind: 'tap', target: 'Continue' })]), io, {
+      owner: 'QA-01',
+      auto: true,
+    }),
+    /nothing on the screen says: Continue/,
+  );
+  assert.ok(!io.calls.some((c) => c[1] === 'tap'));
+});
 
 test('refuses a phone claimed by another session', async () => {
   const io = fakeIo({ status: 'claimed by: someone-else\n' });

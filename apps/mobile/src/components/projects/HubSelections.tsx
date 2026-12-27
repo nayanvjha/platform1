@@ -5,9 +5,10 @@ import {
   AiSelectionList,
   aiSelectionName,
   type AiSelection,
+  type AiSelectionSource,
   type AiSelectionWrite,
 } from '@tatva/contracts';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ApiError, NetworkError } from '@/lib/api';
@@ -38,6 +39,14 @@ const roleWord = (s: AiSelection, canEdit: boolean) =>
       ? C.product
       : C.concept;
 
+/** FR-4: where the picture was made. Only its maker is given this, so the page always opens. */
+export const sourceHref = (s: AiSelectionSource): Href =>
+  s.kind === 'design'
+    ? { pathname: '/ai/workspace/[projectId]', params: { projectId: s.id } }
+    : s.kind === 'idea'
+      ? { pathname: '/ai/workspace/idea/[runId]', params: { runId: s.id } }
+      : { pathname: '/ai/redesign/[id]', params: { id: s.id } };
+
 /**
  * INT-02 FR-5: "From Tatva AI" on the project page: what the household chose, by room, with the
  * label every Tatva AI concept carries. Self-contained: it reads its own list, keeps a copy for
@@ -46,9 +55,12 @@ const roleWord = (s: AiSelection, canEdit: boolean) =>
  */
 export function HubSelections({
   projectId,
+  pulls = 0,
   onSettled,
 }: {
   projectId: string;
+  /** Goes up each time the page is pulled down, so the list is read again. */
+  pulls?: number;
   /** Called once it is known whether there is something to show. */
   onSettled?: (shows: boolean) => void;
 }) {
@@ -86,6 +98,9 @@ export function HubSelections({
     });
   }, [on, projectId, keep]);
   useFocusEffect(load);
+  useEffect(() => {
+    if (pulls > 0) load();
+  }, [pulls, load]);
 
   const settled = !on || state === 'hidden' ? 'none' : state === 'loading' ? null : 'some';
   useEffect(() => {
@@ -203,6 +218,11 @@ export function HubSelections({
                       spokenByParent
                     />
                   ) : null}
+                  {s.role === 'product' ? (
+                    <Text variant="small" style={styles.product}>
+                      {s.title}
+                    </Text>
+                  ) : null}
                 </View>
                 {s.available ? null : (
                   <Text variant="caption" tone="secondary">
@@ -226,6 +246,16 @@ export function HubSelections({
                   fullWidth={false}
                   onPress={() => setFactsOf(s.id)}
                   testID={`selection-facts-${s.id}`}
+                />
+              ) : null}
+              {s.source ? (
+                <Button
+                  label={C.openSource}
+                  accessibilityLabel={`${C.openSource}, ${aiSelectionName(s, AI_CONCEPT_LABEL)}`}
+                  variant="tertiary"
+                  fullWidth={false}
+                  onPress={() => router.push(sourceHref(s.source!))}
+                  testID={`selection-source-${s.id}`}
                 />
               ) : null}
               {canEdit ? (
@@ -353,5 +383,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.bgSunken,
     overflow: 'hidden',
   },
+  product: { padding: space[12] },
   sheet: { gap: space[12] },
 });

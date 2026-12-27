@@ -1,4 +1,5 @@
 import {
+  CONSULTATION_DAYS_AHEAD,
   CONSULTATION_MODE_LABELS,
   CONSULTATION_TIMELINE_LABELS,
   type ConsultationRequest,
@@ -35,6 +36,7 @@ export const CONSULT_COPY = {
   mode: 'How would you like to meet',
   times: 'Times that suit you (up to three, optional)',
   day: 'Day',
+  anotherDay: 'Another date',
   part: 'Part of the day',
   addTime: 'Add a time',
   remove: 'Remove',
@@ -73,7 +75,7 @@ export const CONSULT_COPY = {
   notAccepting: 'This professional is not taking new requests right now.',
   self: 'This is your own profile.',
   role: 'Switch to your homeowner profile in the Tatva app to send a request.',
-  pastDay: 'Choose a day from today.',
+  pastDay: `Choose a day from today, at most ${CONSULTATION_DAYS_AHEAD} days ahead.`,
   sameTime: 'Choose a different time for each.',
   notAvailable: 'Consultation requests are not open yet.',
   signIn: 'Sign in to send a request. Your answers are kept in this tab.',

@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   stagesOf,
   type HomeNextStep,
@@ -7,13 +7,14 @@ import {
 } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ReactModule from 'react';
-import { StyleSheet } from 'react-native';
+import { RefreshControl, StyleSheet } from 'react-native';
 import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 import { nextStepHref } from '@/lib/home-next-step';
 import { color } from '@/theme';
 import { HomeProjectScreen } from '../plans/HomeProjectScreen';
 import { flush, wrap } from '../project-record/testing';
+import { BrainPanelScreen } from './BrainPanelScreen';
 import { SpineProjectScreen, SpineProjectsScreen } from './SpineScreens';
 
 /** The Projects list and project page as one journey (prototype 10). Every name is a TEST FIXTURE. */
@@ -32,6 +33,11 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (fn: () => void) =>
     jest.requireActual<typeof ReactModule>('react').useEffect(fn, [fn]),
   useLocalSearchParams: () => ({}),
+}));
+let mockOffline = false;
+jest.mock('@/lib/connection', () => ({
+  ...jest.requireActual<object>('@/lib/connection'),
+  useIsOffline: () => mockOffline,
 }));
 let mockOn: string[] = [];
 let mockLoaded = true;
@@ -82,6 +88,7 @@ const filled = (id: string) =>
 
 beforeEach(() => {
   mockLoaded = true;
+  mockOffline = false;
   mockOn = ['project_spine', 'mvx_home_next_step'];
   projects = [project()];
   next = step();
@@ -311,6 +318,49 @@ describe('Project page', () => {
     expect(screen.queryByTestId('step-title')).toBeNull();
     fireEvent.press(screen.getByTestId('step-open'));
     expect(screen.getByTestId('step-title')).toBeTruthy();
+  });
+});
+
+describe('Pull to refresh (INT-07 FR-9)', () => {
+  it('reads the project, its steps and what was chosen again, and says so while it does', async () => {
+    mockOn = ['project_spine', 'mvx_brain_panel', 'mvx_ai_project_records'];
+    wrap(<HomeProjectScreen id={A} />);
+    await flush();
+    const control = () =>
+      screen.UNSAFE_getByType(RefreshControl).props as {
+        refreshing: boolean;
+        enabled: boolean;
+        onRefresh: () => void;
+      };
+    expect(control()).toMatchObject({ refreshing: false, enabled: true });
+    const before = ['/journey', '/ai-selections', '/brain', '/people'].map(asked);
+    act(() => control().onRefresh());
+    expect(control().refreshing).toBe(true);
+    await flush();
+    expect(control().refreshing).toBe(false);
+    ['/journey', '/ai-selections', '/brain', '/people'].forEach((part, i) =>
+      expect([part, asked(part)]).toEqual([part, before[i]! + 1]),
+    );
+  });
+
+  it('reads the Brain page again, and does nothing offline', async () => {
+    wrap(<BrainPanelScreen projectId={A} footer={null} onBack={jest.fn()} onOpen={jest.fn()} />);
+    await flush();
+    const control = () =>
+      screen.UNSAFE_getByType(RefreshControl).props as {
+        enabled: boolean;
+        onRefresh?: () => void;
+      };
+    const before = asked('/brain-panel');
+    act(() => control().onRefresh!());
+    await flush();
+    expect(asked('/brain-panel')).toBe(before + 1);
+    screen.unmount();
+    mockOffline = true;
+    wrap(<BrainPanelScreen projectId={A} footer={null} onBack={jest.fn()} onOpen={jest.fn()} />);
+    await flush();
+    expect(control().enabled).toBe(false);
+    expect(control().onRefresh).toBeUndefined();
   });
 });
 

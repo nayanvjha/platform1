@@ -4,10 +4,12 @@ import {
   AiSelectionTarget,
   AiSelectionWrite,
   Approval,
+  BrainPanel,
   ErrorEnvelope,
   HomeProjectDetail,
   ProjectAssetList,
   ProjectBrain,
+  ProjectJourney,
   SpineProjectList,
 } from '@tatva/contracts';
 import { randomUUID } from 'node:crypto';
@@ -265,6 +267,44 @@ describe('choosing', () => {
     } finally {
       for (const f of flags) await setFlag(`features.${f}`, false);
     }
+  });
+
+  it('INT-02 FR-4: tells the maker, and an app that reads it, which design a picture came from', async () => {
+    const version = await design(owner);
+    await choose({ redesign_version_id: version });
+    const [v] = await h.db.sql<{ project_id: string }[]>`
+      SELECT project_id FROM redesign_versions WHERE id = ${version}`;
+    const read = async (who: Who, feature: string) =>
+      AiSelectionList.parse(
+        (await api('get', base(), who).set('x-tatva-client-features', feature).expect(200)).body,
+      ).selections[0]!.source;
+    expect(await read(owner, 'selection_facts,selection_source')).toEqual({
+      kind: 'design',
+      id: v!.project_id,
+    });
+    // An installed app, and a member who cannot open the design, are told nothing.
+    expect(await read(owner, 'selection_facts')).toBeUndefined();
+    expect(await read(viewer, 'selection_source')).toBeUndefined();
+    expect(await read(editor, 'selection_source')).toBeUndefined();
+  });
+
+  it('INT-02 FR-2: lists a product picked from Shop the look under its room', async () => {
+    const [m] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO catalogue_makers (slug, name) VALUES ('look-maker', 'TEST Maker') RETURNING id`;
+    const [p] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO catalogue_products (maker_id, slug, name, category)
+      VALUES (${m!.id}, 'look-cane-chair', 'TEST Cane chair', 'chair') RETURNING id`;
+    const body = { catalogue_product_id: p!.id, role: 'product', room_key: 't:living' };
+    await choose(body);
+    // The same pick again is the same record.
+    await choose(body, 200);
+    const got = (await list()).selections;
+    expect(got.map((s) => [s.role, s.room_name, s.label_key, s.version_number])).toEqual([
+      ['product', 'Living room', null, null],
+    ]);
+    // It never takes the chosen picture's place.
+    await choose({ redesign_version_id: await design(owner) });
+    expect((await list()).selections.map((s) => s.role).sort()).toEqual(['product', 'selected']);
   });
 
   it('asks before replacing, then keeps the old one as a concept', async () => {
@@ -526,5 +566,55 @@ describe('who may read and write (AC-5)', () => {
     const approvals = (await api('get', `/home-projects/${projectId}/approvals`, owner).expect(200))
       .body as { data: unknown[] };
     expect(approvals.data.map((a) => Approval.parse(a))).toEqual([]);
+  });
+
+  it('counts for the Concept step at once, and the Brain page says what was chosen (INT-07 FR-2, FR-4)', async () => {
+    await setFlag('features.mvx_brain_panel', true);
+    const concept = async (who: Who = owner) =>
+      ProjectJourney.parse(
+        (await api('get', `/home-projects/${projectId}/journey`, who).expect(200)).body,
+      ).stages.find((s) => s.key === 'concept')!;
+    const selections = async (who: Who = owner) =>
+      BrainPanel.parse(
+        (await api('get', `/home-projects/${projectId}/brain-panel`, who).expect(200)).body,
+      ).sections.find((s) => s.key === 'selections')?.items ?? [];
+    expect((await concept()).state).not.toBe('done');
+
+    const version = await design(owner);
+    const { selection_id } = await choose({ redesign_version_id: version });
+    expect(await concept()).toMatchObject({ state: 'done' });
+    expect((await concept()).counts).toContain('1 chosen');
+    const lines = await selections();
+    expect(lines[0]).toMatchObject({
+      text: expect.stringMatching(/^Living room: Tatva AI concept chosen, /),
+      detail: 'Modern warm. Tatva AI concept, not measured',
+      evidence: 'generated',
+    });
+    expect(lines.filter((l) => l.text === 'Modern warm')).toHaveLength(
+      (
+        await h.db.sql`SELECT 1 FROM project_assets a
+         JOIN redesign_versions v ON v.id = a.redesign_version_id
+        WHERE a.project_id = ${projectId} AND a.deleted_at IS NULL AND v.id <> ${version}`
+      ).length,
+    );
+    expect((await selections(pro)).filter((l) => l.evidence === 'generated')).toEqual([]);
+
+    // The same design approved as well is still one choice.
+    await h.db.sql`UPDATE design_projects SET approved_redesign_version_id = ${version},
+                          approved_by_user_id = owner_user_id, approved_at = now(),
+                          home_project_id = ${projectId}
+                    WHERE id = (SELECT project_id FROM redesign_versions WHERE id = ${version})`;
+    expect((await concept()).counts).toContain('1 chosen');
+    await h.db.sql`UPDATE design_projects SET approved_redesign_version_id = NULL,
+                          approved_by_user_id = NULL, approved_at = NULL
+                    WHERE home_project_id = ${projectId}`;
+
+    // Off, or removed: no longer counted.
+    await setFlag('features.mvx_ai_project_records', false);
+    expect((await concept()).state).not.toBe('done');
+    await setFlag('features.mvx_ai_project_records', true);
+    await api('delete', `${base()}/${selection_id}`, owner).expect(204);
+    expect((await concept()).state).not.toBe('done');
+    await setFlag('features.mvx_brain_panel', false);
   });
 });

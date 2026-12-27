@@ -33,6 +33,7 @@ export function Checkbox({
   disabled,
   description,
   reason,
+  picture,
 }: {
   label: string;
   checked: boolean | 'mixed';
@@ -40,6 +41,8 @@ export function Checkbox({
   disabled?: boolean;
   description?: string;
   reason?: string;
+  /** A small picture of the thing, between the tick and its words. The label already names it. */
+  picture?: ReactNode;
 }) {
   const on = checked !== false;
   return (
@@ -53,7 +56,7 @@ export function Checkbox({
         onPress={() => onChange(checked !== true)}
         style={({ pressed }) => [
           styles.row,
-          !!description && styles.rowTop,
+          !!description && !picture && styles.rowTop,
           pressed && styles.rowPressed,
         ]}
       >
@@ -66,6 +69,11 @@ export function Checkbox({
             )
           ) : null}
         </View>
+        {picture ? (
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {picture}
+          </View>
+        ) : null}
         <View style={styles.texts}>
           <Text variant="body" style={disabled ? styles.inkOff : undefined}>
             {label}

@@ -2013,6 +2013,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           key={shopFor}
           load={loadShop}
           cacheKey={`shop:${projectId}:${shopFor}`}
+          roomType={p.settings.room_type}
           picture={shopPicture(p, shopFor)}
           onClose={() => setShopFor(null)}
           onOpenProduct={(id) => {
