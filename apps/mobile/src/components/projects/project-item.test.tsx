@@ -132,6 +132,17 @@ describe('one picture saved in a project (024)', () => {
     mockLook = false;
   });
 
+  it('a moodboard, plan or product opens from here too, and can be taken off', async () => {
+    items = [asset({ kind: 'canvas_document', file_id: null, made_with_ai: false })];
+    show(<ProjectItemScreen projectId={HP} itemId={ITEM} />);
+    await flush();
+    expect(screen.getByText('Saved item')).toBeTruthy();
+    expect(screen.queryByTestId('item-download')).toBeNull();
+    fireEvent.press(screen.getByTestId('item-open'));
+    expect(router.push).toHaveBeenCalledWith(`/canvases/${VERSION}`);
+    expect(screen.getByTestId('item-remove')).toBeTruthy();
+  });
+
   it('someone who can only view has no Remove', async () => {
     role = 'viewer';
     show(<ProjectItemScreen projectId={HP} itemId={ITEM} />);
@@ -144,7 +155,7 @@ describe('one picture saved in a project (024)', () => {
     items = [];
     show(<ProjectItemScreen projectId={HP} itemId={ITEM} />);
     await flush();
-    expect(screen.getByText('This picture is not in the project')).toBeTruthy();
+    expect(screen.getByText('This is not in the project')).toBeTruthy();
   });
 
   it('a room design version is saved into the project the person picks', async () => {
