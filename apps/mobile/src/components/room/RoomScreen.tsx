@@ -234,6 +234,11 @@ export function RoomScreen({ id }: { id?: string }) {
           <Text variant="title3" accessibilityRole="header">
             {ROOM.otherPlans}
           </Text>
+          {room.versions.length > 1 ? (
+            <Text variant="small" tone="secondary">
+              {bedroom.OTHER_PLANS}
+            </Text>
+          ) : null}
           {plans.map((c) => (
             <ListRow
               key={c.id}
