@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { focusables } from '@tatva/ui-web/kit/place';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import styles from '../studio.module.css';
 
 /** DS-010 conflict dialog with BF-081 item 5's two choices. */
@@ -15,8 +16,9 @@ export const CONFLICT_COPY = {
 
 /**
  * DS-010 (D-DS row, REVIEW): on 409 `DESIGN_VERSION_CONFLICT`. It needs a choice, so Escape does
- * not close it (autosave stays paused until the member picks one). Rendered as an always-open
- * native dialog region so focus moves into it.
+ * not close it (autosave stays paused until the member picks one). Focus moves into it and Tab and
+ * Shift+Tab stay in it, as it says `aria-modal` (QA-07 FR-9). While a choice is being saved both
+ * buttons are off, so the box itself holds the focus.
  */
 export function ConflictDialog({
   onKeepMine,
@@ -27,7 +29,17 @@ export function ConflictDialog({
 }) {
   const [busy, setBusy] = useState(false);
   const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => first.current?.focus(), []);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => (busy ? box : first).current?.focus(), [busy]);
+  const keepInside = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Tab') return;
+    const stops = focusables(e.currentTarget);
+    const at = document.activeElement;
+    const leaving = e.shiftKey ? at === stops[0] || at === e.currentTarget : at === stops.at(-1);
+    if (stops.length && !leaving) return;
+    e.preventDefault();
+    (e.shiftKey ? stops.at(-1) : stops[0])?.focus();
+  };
   const run = (fn: () => Promise<void>) => {
     setBusy(true);
     void fn().finally(() => setBusy(false));
@@ -35,6 +47,9 @@ export function ConflictDialog({
   return (
     <div className={styles.accountBackdrop}>
       <div
+        ref={box}
+        tabIndex={-1}
+        onKeyDown={keepInside}
         className={styles.dialog}
         role="alertdialog"
         aria-modal="true"
