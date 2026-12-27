@@ -22,7 +22,13 @@ import {
   UpdateBoard,
   UpdateBoardItem,
 } from '../boards';
-import { BoardAiPictures, BoardExtras, BoardProducts } from '../board-extras';
+import {
+  BoardAiPictures,
+  BoardExtras,
+  BoardProducts,
+  SavedItems,
+  SavedItemsQuery,
+} from '../board-extras';
 import {
   BoardAddedBy,
   BoardComment,
@@ -89,6 +95,7 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
   const suggestion = registry.register('SaveSuggestion', SaveSuggestion);
   const savedIn = registry.register('SavedIn', SavedIn);
   const savedIdeas = registry.register('SavedIdeas', SavedIdeas);
+  const savedItems = registry.register('SavedItems', SavedItems);
   const limits = registry.register('BoardLimits', BoardLimits);
 
   const tags = ['Boards'];
@@ -166,6 +173,17 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     tags,
     security: session,
     responses: { 200: ok('Portfolio image ids', savedIdeas), ...common },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/saved',
+    operationId: 'boardsSaved',
+    summary: "The ideas or the products on the caller's own boards, across boards (Saved)",
+    tags,
+    security: session,
+    request: { query: SavedItemsQuery },
+    responses: { 200: ok('One line per thing, newest save first', savedItems), ...common },
   });
 
   registry.registerPath({

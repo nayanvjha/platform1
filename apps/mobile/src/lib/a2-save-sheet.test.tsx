@@ -15,6 +15,7 @@ import { resetAppFlags } from './boards';
 import { resetDiscoveryCache } from './discovery';
 import { refreshFeatures, resetFeatures } from './features';
 import * as fromBoards from './from-boards';
+import { pendingSave } from './pending-save';
 
 // Phase 9.2 (A2 plan section 11, T-F01 to T-F11 and T-G02): the C-04 save sheet as the
 // tatva-canvas frames draw it, and the guest's Save on C-02. Each test is named after its frame.
@@ -177,6 +178,7 @@ beforeEach(() => {
   mockPush.mockReset();
   mockStartGated.mockReset();
   resetAppFlags();
+  pendingSave.drop();
   resetDiscoveryCache();
   flags = { canvas: true, boards: true };
   mockAuth.state = { kind: 'signed_in', me: ME };
@@ -579,6 +581,56 @@ describe('C-02 Save into C-04 (A2 9.2)', () => {
     const { isReturnPath } = jest.requireActual<typeof SignInFlowModule>('@/lib/sign-in-flow');
     expect(isReturnPath(`/ideas/${IDEA.id}`)).toBe(true);
     expect(isReturnPath('/ideas/not-a-uuid')).toBe(false);
+    // UX-06 FR-8: the other screens a guest can save from.
+    for (const at of ['studio', 'studio/library', 'products']) {
+      expect(isReturnPath(`/${at}/${IDEA.id}`)).toBe(true);
+      expect(isReturnPath(`/${at}/${IDEA.id}/edit`)).toBe(false);
+    }
+  });
+
+  it('UX-06 FR-8: signed in and back on the idea, the save asked for is done, once', async () => {
+    mockAuth.state = { kind: 'signed_out' };
+    ideaRoutes();
+    const guest = await show(<IdeaScreen id={IDEA.id} />);
+    fireEvent.press(screen.getByLabelText('Save'));
+    await nextFrame();
+    await flush();
+    fireEvent.press(screen.getByLabelText('Sign in'));
+    guest.unmount();
+
+    mockAuth.state = { kind: 'signed_in', me: ME };
+    saveRoutes([card(), card({ id: B2, name: 'Kitchen' })]);
+    routes[`POST /boards/${B1}/items`] = added(B1, 1);
+    const saves = () =>
+      mockRequest.mock.calls.filter(
+        ([p, o]) => p === `/boards/${B1}/items` && o?.method === 'POST',
+      );
+    const back = await show(<IdeaScreen id={IDEA.id} />);
+    await nextFrame();
+    await flush();
+    expect(saves()).toHaveLength(1);
+    expect(status('Saved to Our bedroom')).toBeTruthy();
+    // Opening the idea again saves nothing by itself.
+    back.unmount();
+    await show(<IdeaScreen id={IDEA.id} />);
+    await flush();
+    expect(saves()).toHaveLength(1);
+  });
+
+  it('UX-06 FR-8: a guest who comes back without signing in has nothing saved later', async () => {
+    mockAuth.state = { kind: 'signed_out' };
+    ideaRoutes();
+    const guest = await show(<IdeaScreen id={IDEA.id} />);
+    fireEvent.press(screen.getByLabelText('Save'));
+    await nextFrame();
+    await flush();
+    fireEvent.press(screen.getByLabelText('Sign in'));
+    guest.unmount();
+    (await show(<IdeaScreen id={IDEA.id} />)).unmount();
+    mockAuth.state = { kind: 'signed_in', me: ME };
+    await show(<IdeaScreen id={IDEA.id} />);
+    await flush();
+    expect(mockRequest.mock.calls.filter(([, o]) => o?.method === 'POST')).toEqual([]);
   });
 });
 

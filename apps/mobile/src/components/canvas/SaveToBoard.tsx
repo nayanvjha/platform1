@@ -1,12 +1,13 @@
 import { RoomType, type BoardCard as BoardCardData, type BoardLikedAspect } from '@tatva/contracts';
 import { IdempotencyKeys, ROOM_LABEL, uuidV4 } from '@tatva/core';
-import { router } from 'expo-router';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { conceptHintDue, conceptHintShown } from '@/lib/concept-hint';
 import { featureOn, useFeatureSnapshot } from '@/lib/features';
 import { currentProjectId } from '@/lib/latest-project';
+import { pendingSave } from '@/lib/pending-save';
 import { spineApi, spineOn } from '@/lib/project-spine';
 import { useSavedIdeas } from '@/lib/saved-ideas';
 import {
@@ -91,7 +92,8 @@ const without = (s: ReadonlySet<string>, id: string) => {
  * the project's room. On close a Toast says where it went ("Saved to Our bedroom" with "Change",
  * 4,000 ms), or "Removed from Our bedroom" with "Undo" when the last board was unchecked. Offline
  * the sheet does not open: a Toast says "You need to be online to save. Your place is kept." and nothing is queued. A
- * guest is sent to sign-in and comes back to `returnTo`. The screen calls `open(target)`; the
+ * guest is sent to sign-in and comes back to `returnTo`, where the save they asked for is done
+ * (UX-06 FR-8). The screen calls `open(target)`; the
  * sheet is `sheet`; `saved` holds the photos saved somewhere, for the filled bookmark.
  *
  * PT-04 (`mvx_save_v2`): a board of the project the member is working on is suggested first (FR-1);
@@ -591,6 +593,22 @@ export function useSaveToBoard(
     })();
   }
 
+  // UX-06 FR-8: back from sign-in on the same screen, the save the visitor asked for is done.
+  const openNow = useRef(open);
+  useEffect(() => {
+    openNow.current = open;
+  });
+  useFocusEffect(
+    useCallback(() => {
+      if (guest) {
+        pendingSave.drop();
+        return;
+      }
+      const asked = pendingSave.take(returnTo);
+      if (asked) openNow.current(asked);
+    }, [guest, returnTo]),
+  );
+
   async function create(name: string, roomType: string | null) {
     if (!target) return;
     const action = `create:${keyOf(target)}:${name}`;
@@ -802,6 +820,7 @@ export function useSaveToBoard(
       onSignIn={() => {
         setVisible(false);
         signInFlow.startGated(COPY['C04.guest'], returnTo);
+        if (target) pendingSave.keep(returnTo, target);
         router.push('/sign-in');
       }}
       onOpenBoards={() => {

@@ -25,6 +25,7 @@ import {
   type ProfessionalPage,
   type ProfessionalProfile,
   type ProfessionalPreview,
+  type ProfessionalPreviewFacts,
   CardBadgesQuery,
   type CardBadges,
   type PublicBadges,
@@ -57,6 +58,8 @@ const L13 = {
 
 /** HZ-02 section 11: 30 previews a minute for each person. */
 const PREVIEW_LIMIT = { id: 'professionals.preview', limit: 30, windowS: 60, key: 'user' } as const;
+/** Read beside the preview, so it has its own count. */
+const PREVIEW_FACTS_LIMIT = { ...PREVIEW_LIMIT, id: 'professionals.preview-facts' } as const;
 
 /** INT-03: each look reads photos for every result, so it has its own smaller bucket. */
 const LOOK_LIMIT = { id: 'discovery.for-look', limit: 30, windowS: 60, key: 'ip' } as const;
@@ -184,6 +187,20 @@ export class DiscoveryController {
   })
   preview(@CurrentUser() actor: UserActor): Promise<ProfessionalPreview> {
     return this.publicReads.preview(actor);
+  }
+
+  /** HZ-02 FR-4: the page's facts, prices and claims for that preview, listed or not. */
+  @Get('me/preview/facts')
+  @WebSession()
+  @RateLimit(PREVIEW_FACTS_LIMIT)
+  @Access({
+    realm: 'app',
+    auth: 'session',
+    states: ['active', 'suspended', 'deletion_pending'],
+    role: 'professional',
+  })
+  previewFacts(@CurrentUser() actor: UserActor): Promise<ProfessionalPreviewFacts> {
+    return this.publicReads.previewFacts(actor);
   }
 
   /**

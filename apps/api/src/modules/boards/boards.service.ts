@@ -15,12 +15,15 @@ import type {
   BoardLimits,
   BoardList,
   BoardProducts,
+  BoardSnapshot,
   BoardsQuery,
   CreateBoard,
   RoomType,
   SaveSuggestion,
   SavedIdeas,
   SavedIn,
+  SavedItems,
+  SavedItemsQuery,
   UpdateBoard,
   UpdateBoardItem,
 } from '@tatva/contracts';
@@ -51,8 +54,10 @@ import {
   isFirstAspect,
   loadItem,
   loadItems,
+  loadItemsById,
   paletteOf,
   toCard,
+  snapshotOf,
   toItem,
   type BoardRow,
   type ItemRow,
@@ -65,6 +70,18 @@ import {
 
 const PAGE = 20;
 const WRITABLE = new Set(['idea', 'note', 'colour_swatch', 'library_design', 'product']);
+
+interface SavedRow {
+  id: string;
+  kind: 'idea' | 'library_design' | 'product';
+  studio_design_id: string | null;
+  product_id: string | null;
+  snapshot: Partial<BoardSnapshot>;
+  board_id: string;
+  board_name: string;
+  board_count: number;
+  sort_at: string;
+}
 
 interface ImageSource {
   portfolio_image_id: string;
@@ -267,6 +284,81 @@ export class BoardsService {
        ORDER BY max(i.created_at) DESC, i.portfolio_image_id
        LIMIT ${SAVED_IDEAS_MAX}`)) as unknown as { id: string }[];
     return { portfolio_image_ids: rows.map((r) => r.id) };
+  }
+
+  /**
+   * UX-06 FR-1 (Saved: Ideas, Products): what is on the caller's own live boards, one line per
+   * thing with the board it was last saved to. An idea resolves under the photo rule of the boards
+   * themselves, a library design and a product under their own rules; what no longer resolves
+   * stays as unavailable. Boards shared with the caller are not theirs, so they are not read.
+   */
+  async saved(actor: UserActor, query: SavedItemsQuery): Promise<SavedItems> {
+    await this.access.assertOn();
+    const me = actor.userId;
+    const limit = query.limit ?? PAGE;
+    const hash = inputHash({ saved: me, kind: query.kind });
+    const after = query.cursor ? decodeCursor(this.cursorKey, query.cursor, hash) : null;
+    const before = after
+      ? sql`WHERE (s.sort_at, s.id) < (${after.k[0] as string}, ${after.id}::uuid)`
+      : sql``;
+    const [source, kinds] =
+      query.kind === 'product'
+        ? [sql`i.product_id`, sql`i.kind::text = 'product'`]
+        : [
+            sql`coalesce(i.portfolio_image_id, i.studio_design_id)`,
+            sql`i.kind::text IN ('idea', 'library_design')`,
+          ];
+    const rows = (await this.db.execute(sql`
+      SELECT s.* FROM (
+        SELECT DISTINCT ON (${source}) i.id, i.kind::text AS kind, i.studio_design_id, i.product_id,
+               i.snapshot, b.id AS board_id, b.name AS board_name,
+               count(*) OVER (PARTITION BY ${source})::int AS board_count,
+               to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS sort_at
+          FROM boards b JOIN board_items i ON i.board_id = b.id
+         WHERE b.owner_user_id = ${me} AND b.deleted_at IS NULL AND ${kinds}
+           AND ${source} IS NOT NULL
+         ORDER BY ${source}, i.created_at DESC, i.id DESC) s
+      ${before}
+       ORDER BY s.sort_at DESC, s.id DESC
+       LIMIT ${limit + 1}`)) as unknown as SavedRow[];
+    const page = rows.slice(0, limit);
+    const of = (kind: SavedRow['kind']) => page.filter((r) => r.kind === kind);
+    const [items, designs, products] = await Promise.all([
+      loadItemsById(
+        this.db,
+        me,
+        of('idea').map((r) => r.id),
+      ),
+      this.library.designs(of('library_design').map((r) => r.studio_design_id!)),
+      this.catalogue.listedCards(of('product').map((r) => r.product_id!)),
+    ]);
+    const data: SavedItems['data'] = [];
+    for (const r of page) {
+      const row = items.find((i) => i.id === r.id);
+      const idea = row ? (await toItem(row, this.storage)).idea : null;
+      const design = r.studio_design_id ? (designs.get(r.studio_design_id) ?? null) : null;
+      const product = r.product_id ? (products.find((p) => p.id === r.product_id) ?? null) : null;
+      data.push({
+        id: r.id,
+        kind: r.kind,
+        state: idea || design || product ? 'ok' : 'unavailable',
+        idea,
+        design,
+        product,
+        snapshot: snapshotOf(r.snapshot ?? {}),
+        board: { id: r.board_id, name: r.board_name },
+        board_count: r.board_count,
+        saved_at: new Date(r.sort_at).toISOString(),
+      });
+    }
+    const last = page.at(-1);
+    return {
+      data,
+      next_cursor:
+        rows.length > limit && last
+          ? encodeCursor(this.cursorKey, { k: [last.sort_at], id: last.id }, hash)
+          : null,
+    };
   }
 
   /**

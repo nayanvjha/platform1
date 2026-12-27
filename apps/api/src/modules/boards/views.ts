@@ -142,6 +142,21 @@ export async function loadItems(
      ORDER BY i.board_id, i.sort_order, i.created_at, i.id`)) as unknown as ItemRow[];
 }
 
+/** The named items, in no order; the caller has already chosen them from its own boards. */
+export async function loadItemsById(
+  runner: Runner,
+  viewer: string,
+  itemIds: readonly string[],
+): Promise<ItemRow[]> {
+  if (itemIds.length === 0) return [];
+  const ids = sql.join(
+    itemIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  return (await runner.execute(sql`
+    SELECT ${itemColumns()} ${itemJoins(viewer)} WHERE i.id IN (${ids})`)) as unknown as ItemRow[];
+}
+
 export async function loadItem(
   runner: Runner,
   viewer: string,
@@ -152,7 +167,7 @@ export async function loadItem(
   return rows[0] ?? null;
 }
 
-const snapshotOf = (s: Partial<BoardSnapshot>): BoardSnapshot => ({
+export const snapshotOf = (s: Partial<BoardSnapshot>): BoardSnapshot => ({
   title: s.title ?? null,
   professional_name: s.professional_name ?? null,
   placeholder_hash: s.placeholder_hash ?? null,

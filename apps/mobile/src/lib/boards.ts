@@ -12,6 +12,7 @@ import {
   BoardProducts,
   SavedIdeas,
   SavedIn,
+  SavedItems,
   SaveSuggestion,
   FiledItem,
   SectionSuggestion,
@@ -280,6 +281,12 @@ export const boardsApi = {
     }),
   /** C-01: every idea photo on the caller's own boards, for the filled bookmark in a feed. */
   savedIdeas: () => api.request('/boards/saved-ideas', { schema: SavedIdeas }),
+  /** UX-06 FR-1: the ideas or the products on the caller's own boards, across boards (Saved). */
+  saved: (kind: 'idea' | 'product', cursor?: string) =>
+    api.request(`/boards/saved?kind=${kind}${cursor ? `&cursor=${enc(cursor)}` : ''}`, {
+      schema: SavedItems,
+      screenId: 'B-01',
+    }),
   /** TC-15 (D-EV-02): where one library design sits among the caller's boards. */
   savedInLibrary: (designId: string) =>
     api.request(`/boards/saved-in?library_design_id=${enc(designId)}`, { schema: SavedIn }),

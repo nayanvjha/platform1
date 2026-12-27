@@ -1,6 +1,8 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { Text } from './Text';
+
+const WRAP_SCALE = 1.5;
 
 /** A segmented control exposed as tabs (prompt 61.1): "Boards, 2 of 2" to a screen reader. */
 export function SegmentTabs<T extends string>({
@@ -12,8 +14,11 @@ export function SegmentTabs<T extends string>({
   value: T;
   onChange: (v: T) => void;
 }) {
+  // Five words do not fit one line in large text, so they take a second one (UX-06 FR-1).
+  const { fontScale } = useWindowDimensions();
+  const wraps = items.length > 4 && fontScale >= WRAP_SCALE;
   return (
-    <View style={styles.row} accessibilityRole="tablist">
+    <View style={[styles.row, wraps && styles.wraps]} accessibilityRole="tablist">
       {items.map((it, i) => {
         const on = it.id === value;
         return (
@@ -51,6 +56,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.ctl,
     backgroundColor: color.bgSubtle,
   },
+  wraps: { flexWrap: 'wrap' },
   // Each takes the width its word needs, then shares what is left: equal widths broke "Collections".
   seg: {
     flexGrow: 1,

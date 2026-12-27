@@ -1,4 +1,4 @@
-import { BoardSnapshot } from './boards';
+import { BoardIdea, BoardSnapshot } from './boards';
 import { CatalogueCard } from './catalogue-browse';
 import { LibraryDesign } from './studio';
 import { z } from './zod';
@@ -100,3 +100,40 @@ export const BoardAiPictures = z
   .object({ board_id: id, pictures: z.array(BoardAiPicture).max(500) })
   .strict();
 export type BoardAiPictures = z.infer<typeof BoardAiPictures>;
+
+/**
+ * UX-06 FR-1 (`GET /boards/saved`): what is on the caller's own boards, seen across the boards: the
+ * ideas (photos and library designs) or the products. One line per thing, however many boards hold
+ * it, newest save first. `board` is the board it was last saved to; `board_count` counts them all.
+ * What is no longer published stays, as `unavailable`, with the words kept when it was saved.
+ */
+export const SavedItemsQuery = z
+  .object({
+    kind: z.enum(['idea', 'product']),
+    cursor: z.string().max(400).optional(),
+    limit: z.coerce.number().int().min(1).max(50).optional(),
+  })
+  .strict();
+export type SavedItemsQuery = z.infer<typeof SavedItemsQuery>;
+
+export const SavedItem = z
+  .object({
+    /** The board item last saved. */
+    id,
+    kind: z.enum(['idea', 'library_design', 'product']),
+    state: z.enum(['ok', 'unavailable']),
+    idea: BoardIdea.nullable(),
+    design: LibraryDesign.nullable(),
+    product: CatalogueCard.nullable(),
+    snapshot: BoardSnapshot,
+    board: z.object({ id, name: z.string().max(60) }).strict(),
+    board_count: z.number().int().min(1),
+    saved_at: isoInstant,
+  })
+  .strict();
+export type SavedItem = z.infer<typeof SavedItem>;
+
+export const SavedItems = z
+  .object({ data: z.array(SavedItem), next_cursor: z.string().nullable() })
+  .strict();
+export type SavedItems = z.infer<typeof SavedItems>;

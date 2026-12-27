@@ -11,6 +11,7 @@ import {
   ReportCreated,
   SaveSuggestion,
   SavedIdeas,
+  SavedItems,
   SavedIn,
   Share,
   SharedBoardDetail,
@@ -294,6 +295,29 @@ describe('boards (MB-3)', () => {
     await add(ho.token, second.id, { kind: 'idea', portfolio_image_id: images[0] }).expect(201);
     expect((await ideas(ho.token)).filter((x) => x === images[0])).toHaveLength(1);
     expect(await ideas(pro.token)).not.toContain(images[0]);
+
+    // UX-06 FR-1: Saved lists it once, with the board it went to last and how many hold it.
+    const list = async (token: string, query = '') =>
+      SavedItems.parse((await get(token, `${BOARDS}/saved?kind=idea${query}`).expect(200)).body);
+    const line = (await list(ho.token)).data.filter(
+      (x) => x.idea?.portfolio_image_id === images[0],
+    );
+    expect(line).toHaveLength(1);
+    expect(line[0]).toMatchObject({
+      kind: 'idea',
+      state: 'ok',
+      board: { id: second.id, name: 'Kitchen again' },
+      board_count: 2,
+    });
+    expect((await list(pro.token)).data).toEqual([]);
+    // Notes and colours are not ideas, and a page carries on where the last one stopped.
+    await add(ho.token, b.id, { kind: 'note', note_text: 'Not an idea' }).expect(201);
+    await add(ho.token, b.id, { kind: 'idea', portfolio_image_id: images[1] }).expect(201);
+    const first = await list(ho.token, '&limit=1');
+    expect(first.data.map((x) => x.idea?.portfolio_image_id)).toEqual([images[1]]);
+    const rest = await list(ho.token, `&limit=1&cursor=${encodeURIComponent(first.next_cursor!)}`);
+    expect(rest.data.map((x) => x.idea?.portfolio_image_id)).toEqual([images[0]]);
+    await get(ho.token, `${BOARDS}/saved?kind=note`).expect(400);
   });
 
   it('10. refuses a photo of a draft project', async () => {
