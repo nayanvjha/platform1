@@ -25,10 +25,12 @@ import {
   spineQuery,
   type SpineFilters,
 } from '@/lib/project-spine';
+import { projectItemHref } from '@/lib/project-routes';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { FilterChip, ListRow } from '../Display';
 import { EmptyState } from '../EmptyState';
+import { IconButton } from '../IconButton';
 import { PushedScreen } from '../PushedScreen';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
@@ -51,8 +53,11 @@ type Load<T> =
 function AssetRows({
   assets,
   toPlan = false,
+  canEdit = false,
 }: {
   assets: ProjectAsset[];
+  /** Someone who may take a thing off the project: each row then leads to its own page too. */
+  canEdit?: boolean;
   /** SMC-26: a canvas row also offers "Convert to plan" (the canvas's own "Plan this" panel). */
   toPlan?: boolean;
 }) {
@@ -66,7 +71,7 @@ function AssetRows({
           .map((a) => {
             const to = assetRoute(a);
             const canvas = toPlan && a.kind === 'canvas_document' && a.available ? a.ref_id : null;
-            const row = (
+            const line = (
               <ListRow
                 key={a.id}
                 icon={KIND_ICON[a.kind]}
@@ -75,6 +80,18 @@ function AssetRows({
                 onPress={to ? () => router.push(to) : undefined}
                 testID={`asset-${a.id}`}
               />
+            );
+            const row = canEdit ? (
+              <View key={a.id} style={styles.assetRow}>
+                <View style={styles.assetLine}>{line}</View>
+                <IconButton
+                  icon="more"
+                  label={SPINE_COPY.itemOptions(a.title)}
+                  onPress={() => router.push(projectItemHref(a.id, a.project_id))}
+                />
+              </View>
+            ) : (
+              line
             );
             if (!canvas) return row;
             return (
@@ -569,7 +586,11 @@ export function SpineProjectScreen({
           body={SPINE_COPY.emptyProjectBody}
         />
       ) : (
-        <AssetRows assets={assets} toPlan={toPlan} />
+        <AssetRows
+          assets={assets}
+          toPlan={toPlan}
+          canEdit={p.role === 'owner' || p.role === 'editor'}
+        />
       )}
       {peopleFirst ? null : peopleSection}
     </PushedScreen>
@@ -640,6 +661,8 @@ export function SpineLibraryScreen() {
 }
 
 const styles = StyleSheet.create({
+  assetRow: { flexDirection: 'row', alignItems: 'center' },
+  assetLine: { flex: 1 },
   personAction: { alignItems: 'flex-start' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], paddingVertical: space[8] },
   section: { gap: space[8], marginTop: space[24] },

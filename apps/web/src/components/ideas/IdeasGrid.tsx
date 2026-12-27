@@ -14,7 +14,7 @@ import styles from './ideas.module.css';
 /** EC-I-10 words, shared with the app's meaning (no prices, no product names). PROPOSED. */
 export const WEB_IDEAS_COPY = {
   title: 'Ideas',
-  lede: 'Real rooms by verified professionals. Save them in the Tatva app.',
+  lede: 'Real rooms by verified professionals. Save the ones you like.',
   sample: 'Sample',
   by: (name: string) => `By ${name}`,
   more: 'More ideas',

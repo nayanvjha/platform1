@@ -1,4 +1,4 @@
-// W0.07: a read-only window on the real-API run's temporary database, so each flow can check what
+// W0.07: a window (read, and the walk's switches) on the real-API run's temporary database, so each flow can check what
 // was stored, not only the screen. Uses the postgres client the db package already depends on
 // (stack.ts writes where it is), so the web app gains no dependency.
 import { readFileSync } from 'node:fs';

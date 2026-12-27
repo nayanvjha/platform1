@@ -7,7 +7,7 @@ import { siteFeaturesFrom } from '@/lib/site-features';
 /** HZ-10 FR-7: the web board. Every name and figure is a TEST FIXTURE. */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-type Reply = { ok: boolean; status: number; data?: unknown; code?: string };
+type Reply = { ok: boolean; status: number; data?: unknown; code?: string; details?: object };
 const memberFetch = vi.fn<(path: string, schema: unknown, init?: object) => Promise<Reply>>();
 vi.mock('@/lib/member-api', () => ({
   memberFetch: (path: string, schema: unknown, init?: object) => memberFetch(path, schema, init),
@@ -238,9 +238,21 @@ describe('the web leads board', () => {
   });
 
   it('says so when the account has no leads page', async () => {
-    memberFetch.mockResolvedValue({ ok: false, status: 404, code: 'NOT_FOUND' });
+    memberFetch.mockResolvedValue({ ok: false, status: 404, code: 'NOT_FOUND', details: {} });
     await show();
     expect(host.textContent).toContain('not available');
+  });
+
+  it('sends somebody who has not registered yet to registration', async () => {
+    memberFetch.mockResolvedValue({
+      ok: false,
+      status: 404,
+      code: 'NOT_FOUND',
+      details: { reason: 'not_started' },
+    });
+    await show();
+    expect(host.querySelector('a[href="/professionals/register"]')).not.toBeNull();
+    expect(host.textContent).not.toContain('not available');
   });
 
   it('exists only with the switch and the member shell on', () => {

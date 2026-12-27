@@ -218,8 +218,37 @@ describe('a professional portfolio (HZ-04)', () => {
     await render(<MemberAccount />);
     expect(hrefs().some((h) => h?.includes('portfolio'))).toBe(false);
     await render(<MemberAccount portfolioImport portfolioRequests />);
-    expect(hrefs()).toContain('/account/portfolio-import');
+    expect(hrefs()).not.toContain('/account/portfolio-import');
     expect(hrefs()).toContain('/account/portfolio-requests');
+    // The import is a professional's own tool.
+    roles = ['homeowner', 'professional'];
+    await render(<MemberAccount key="pro" portfolioImport />);
+    expect(hrefs()).toContain('/account/portfolio-import');
+    roles = ['homeowner'];
+  });
+});
+
+describe('an account with both sides', () => {
+  afterEach(() => void (roles = ['homeowner']));
+  const button = () => host.querySelector<HTMLButtonElement>('[data-testid="role-switch"] button');
+
+  it('shows which side is in use, switches on a press, and says so when it could not', async () => {
+    memberFetch.mockImplementation(() => no());
+    await render(<MemberAccount />);
+    expect(button()).toBeNull();
+    roles = ['homeowner', 'professional'];
+    await render(<MemberAccount key="both" />);
+    expect(host.textContent).toContain('Viewing as Homeowner');
+    expect(button()?.textContent).toBe('Switch to professional');
+    await act(async () => {
+      button()?.click();
+      await Promise.resolve();
+    });
+    expect(memberFetch).toHaveBeenCalledWith('/me/active-role', expect.anything(), {
+      method: 'PATCH',
+      body: { role: 'professional' },
+    });
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("couldn't switch");
   });
 });
 

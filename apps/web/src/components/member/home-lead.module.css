@@ -4,6 +4,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--tv-space-24);
   align-items: center;
+  margin-bottom: var(--tv-space-32);
 }
 
 .photo {

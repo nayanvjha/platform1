@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
+import { FinishRegistration } from './FinishRegistration';
 import styles from './projects.module.css';
 
 /** The phone's words for each state (P-13 cards), so one project never reads two ways. */
@@ -113,7 +114,9 @@ export function PortfolioPage({ consent = false }: { consent?: boolean }) {
           Loading your portfolio.
         </p>
       ) : state.kind === 'none' ? (
-        <p className={styles.muted}>A portfolio is not available for this account.</p>
+        <FinishRegistration headingLevel={2}>
+          <p className={styles.muted}>A portfolio is not available for this account.</p>
+        </FinishRegistration>
       ) : state.projects.length === 0 ? (
         <EmptyState icon="gallery" title="Show your best work">
           Add your first project in the Tatva app. It will show here too.

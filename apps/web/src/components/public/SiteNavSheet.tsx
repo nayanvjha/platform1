@@ -3,6 +3,7 @@
 import { buttonClass, IconButton, Sheet } from '@tatva/ui-web';
 import { useState } from 'react';
 import type { NavItem } from '@/lib/site-nav';
+import { SignInNavLink } from './SignInNavLink';
 import { SiteNavLink } from './SiteNavLink';
 import styles from './site-nav.module.css';
 
@@ -10,10 +11,12 @@ import styles from './site-nav.module.css';
 export function SiteNavSheet({
   items,
   signIn,
+  account,
   start,
 }: {
   items: NavItem[];
   signIn: NavItem | null;
+  account: NavItem | null;
   start: NavItem;
 }) {
   const [open, setOpen] = useState(false);
@@ -43,15 +46,13 @@ export function SiteNavSheet({
             </SiteNavLink>
           ))}
           {signIn ? (
-            <SiteNavLink
-              item="sign_in"
+            <SignInNavLink
+              signIn={signIn}
+              account={account}
               placement="menu"
-              href={signIn.href}
               className={styles.menuLink}
               onNavigate={close}
-            >
-              {signIn.label}
-            </SiteNavLink>
+            />
           ) : null}
           <SiteNavLink
             item="start_designing"

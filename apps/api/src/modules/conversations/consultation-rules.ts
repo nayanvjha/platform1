@@ -84,9 +84,9 @@ export function projectFacts(b: ConsultationCreate): Record<string, string | num
   };
 }
 
-/** The professional's reply as a plain message. */
+/** The professional's reply as a plain message. An accepted time is one they asked for: nothing is left to confirm. */
 export function responseText(action: 'accept' | 'propose', w: ConsultationWindow): string {
   return action === 'accept'
-    ? `I can do ${windowWords(w)}. Please confirm.`
+    ? `I can do ${windowWords(w)}. That time is agreed.`
     : `Could we do ${windowWords(w)} instead?`;
 }

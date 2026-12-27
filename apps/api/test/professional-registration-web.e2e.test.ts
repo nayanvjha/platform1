@@ -47,6 +47,11 @@ describe('HZ-01 registration with the web cookie', () => {
     expect([200, 404]).toContain(res.status);
   });
 
+  it('reads the logo and prices with the cookie, for the business details page (INT-05)', async () => {
+    const res = await webGet(h, m, '/api/v1/professionals/me/extras');
+    expect([401, 403]).not.toContain(res.status);
+  });
+
   it('creates the professional record with the cookie, then reads the draft', async () => {
     const made = await webWrite(h, m, 'post', '/api/v1/professionals/me')
       .set('Idempotency-Key', randomUUID())
@@ -55,6 +60,26 @@ describe('HZ-01 registration with the web cookie', () => {
     expect([401, 403]).not.toContain(made.status);
     const res = await webGet(h, m, '/api/v1/professionals/me/registration');
     expect(res.status).not.toBe(401);
+  });
+
+  it('a homeowner adds the professional side with the cookie, moves to it, and can register', async () => {
+    const a = await webSignIn(h, '9782100003');
+    await h.db.sql`UPDATE users SET name = 'TEST Both' WHERE id = ${a.userId}`;
+    await h.db
+      .sql`INSERT INTO user_roles (user_id, role) VALUES (${a.userId}, 'homeowner') ON CONFLICT DO NOTHING`;
+    await h.db.sql`UPDATE users SET active_role = 'homeowner' WHERE id = ${a.userId}`;
+    const refused = await webWrite(h, a, 'patch', '/api/v1/me/active-role').send({
+      role: 'professional',
+    });
+    expect((refused.body as { error: { code: string } }).error.code).toBe('ROLE_NOT_HELD');
+    await h.db.sql`INSERT INTO user_roles (user_id, role) VALUES (${a.userId}, 'professional')`;
+    expect((await webGet(h, a, '/api/v1/professionals/me/registration')).status).toBe(403);
+    const moved = await webWrite(h, a, 'patch', '/api/v1/me/active-role').send({
+      role: 'professional',
+    });
+    expect(moved.status).toBe(200);
+    expect((moved.body as { active_role: string }).active_role).toBe('professional');
+    expect((await webGet(h, a, '/api/v1/professionals/me/registration')).status).toBe(404);
   });
 
   it('registers an architect with the cookie, and gives back the number they typed (FR-9)', async () => {
@@ -89,7 +114,7 @@ describe('HZ-01 registration with the web cookie', () => {
   });
 
   it('a route without the marker still ignores the cookie (401)', async () => {
-    const res = await webGet(h, m, '/api/v1/professionals/me/extras');
+    const res = await webGet(h, m, '/api/v1/me/deletion-preview');
     expect(res.status).toBe(401);
   });
 });

@@ -9,7 +9,7 @@ import { useOfflineGate } from '@/lib/connection';
 import { formatDay } from '@/lib/dates';
 import { featureOn, useFeatures } from '@/lib/features';
 import { fetchPrivateLink } from '@/lib/private-link-fetch';
-import { assetMeta, pictureOfAsset, SPINE_COPY, spineApi } from '@/lib/project-spine';
+import { assetMeta, assetRoute, pictureOfAsset, SPINE_COPY, spineApi } from '@/lib/project-spine';
 import { color, radius, space } from '@/theme';
 import { AITag } from '../ai/AITag';
 import { REDESIGN } from '../ai/redesign-copy';
@@ -51,8 +51,9 @@ async function findItem(projectId: string, itemId: string): Promise<State> {
 }
 
 /**
- * 024: one picture saved in a home project: the picture, where it came from, who added it, a copy
- * for the phone, and taking it off the project (the picture itself is kept where it was made).
+ * 024: one thing saved in a home project: the picture (a board, plan or product has none), where it
+ * came from, who added it, a copy for the phone, and taking it off the project (the thing itself is
+ * kept where it was made).
  */
 export function ProjectItemScreen({ projectId, itemId }: { projectId: string; itemId: string }) {
   const gate = useOfflineGate();
@@ -98,6 +99,7 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
 
   const { asset: a, canEdit, professional } = state;
   const picture = pictureOfAsset(a);
+  const opens = assetRoute(a);
   const via = `/home-projects/${projectId}/assets/${a.id}/link`;
 
   const download = async () => {
@@ -138,7 +140,7 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
   };
 
   return (
-    <PushedScreen title={SPINE_COPY.item}>
+    <PushedScreen title={picture ? SPINE_COPY.item : SPINE_COPY.itemOther}>
       {picture ? (
         <View>
           {picture === 'public' ? (
@@ -218,6 +220,14 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
           reason={gate.reason}
           onPress={() => void download()}
           testID="item-download"
+        />
+      ) : null}
+      {!picture && opens ? (
+        <Button
+          label={SPINE_COPY.itemOpen}
+          variant="secondary"
+          onPress={() => router.push(opens)}
+          testID="item-open"
         />
       ) : null}
       {canEdit ? (

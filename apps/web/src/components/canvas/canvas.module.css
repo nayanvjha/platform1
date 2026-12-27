@@ -96,8 +96,8 @@
 
 .primary {
   padding: 0 var(--tv-space-16);
-  background: var(--tv-color-brand);
-  color: var(--tv-text-on-action);
+  background: var(--tv-action-primary-bg);
+  color: var(--tv-action-primary-text);
 }
 
 .zoom,
