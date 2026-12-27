@@ -23,7 +23,7 @@ beforeEach(() => {
     root.render(
       <form>
         <input name="pincode" aria-label="Pincode" />
-        <ApplyFilters initial={5} />
+        <ApplyFilters applied="" initial={5} />
       </form>,
     ),
   );
@@ -45,7 +45,7 @@ const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 describe('ApplyFilters', () => {
   it('starts from the list on the page and works without script', () => {
     expect(words()).toBe('Show 5 professionals');
-    expect(renderToStaticMarkup(<ApplyFilters initial={null} />)).toContain(
+    expect(renderToStaticMarkup(<ApplyFilters applied="" initial={null} />)).toContain(
       '<button type="submit"',
     );
   });

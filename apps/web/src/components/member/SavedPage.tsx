@@ -28,11 +28,14 @@ export function SavedPage({
   files,
   professionals = false,
   toProject = false,
+  ideasOn = false,
 }: {
   boards: boolean;
   files: boolean;
   professionals?: boolean;
   toProject?: boolean;
+  /** Ideas are on the web and can be saved to a board from there. */
+  ideasOn?: boolean;
 }) {
   const params = useSearchParams();
   const q = new URLSearchParams(params.toString());
@@ -46,7 +49,7 @@ export function SavedPage({
   const segment = shown.find((s) => s === asked) ?? shown[0];
   const body =
     segment === 'boards' ? (
-      <BoardsHome embedded toProject={toProject} />
+      <BoardsHome embedded toProject={toProject} ideasOn={ideasOn} />
     ) : segment === 'files' ? (
       <SpineLibrary initial={filtersFrom(q)} embedded />
     ) : segment === 'professionals' ? (

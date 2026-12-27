@@ -24,10 +24,24 @@ const WAIT_MS = 400;
  * count is asked as the choices change; while it is asked, or when it cannot be read, the button
  * says the plain words and works the same. Without script the form is unchanged.
  */
-export function ApplyFilters({ initial }: { initial: number | null }) {
+export function ApplyFilters({
+  applied,
+  initial,
+}: {
+  /** The filters the page shows, pincode included: new ones start the count again. */
+  applied: string;
+  initial: number | null;
+}) {
   const button = useRef<HTMLButtonElement>(null);
   const [count, setCount] = useState(initial);
   const [heard, setHeard] = useState('');
+  const [was, setWas] = useState(applied);
+  // Not a `key`: the button that was pressed stays, and keeps the focus.
+  if (was !== applied) {
+    setWas(applied);
+    setCount(initial);
+    setHeard('');
+  }
 
   useEffect(() => {
     const form = button.current?.form;
@@ -55,7 +69,7 @@ export function ApplyFilters({ initial }: { initial: number | null }) {
       clearTimeout(timer);
       form.removeEventListener('input', changed);
     };
-  }, []);
+  }, [applied]);
 
   return (
     <>

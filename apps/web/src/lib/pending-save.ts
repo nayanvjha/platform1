@@ -1,5 +1,13 @@
 import type { BoardLikedAspect } from '@tatva/contracts';
 
+export interface SaveDraft {
+  liked: BoardLikedAspect[];
+  note: string;
+  /** The board that was picked; null when the save was going to make the first one. */
+  boardId: string | null;
+  inSection: boolean;
+}
+
 /**
  * UX-06 FR-8: a save pressed while signed out is done after the sign-in. The idea waits in this
  * browser tab only (session storage), for 30 minutes, and is taken once. It is never part of an
@@ -8,8 +16,8 @@ import type { BoardLikedAspect } from '@tatva/contracts';
 export interface PendingSave {
   ideaId: string;
   at: number;
-  /** What was already filled in when the session ended: the sheet opens again with it. */
-  draft?: { liked: BoardLikedAspect[]; note: string };
+  /** The session ended with the sheet open: it opens again with what was chosen, and saves nothing. */
+  draft?: SaveDraft;
 }
 
 const KEY = 'tatva.save.pending';

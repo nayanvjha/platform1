@@ -23,7 +23,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { conceptProject, conceptShown } from '@/lib/concept-hint';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
-import { keepPendingSave, takePendingSave } from '@/lib/pending-save';
+import { keepPendingSave, takePendingSave, type SaveDraft } from '@/lib/pending-save';
 import styles from './save-idea.module.css';
 
 /** PT-04 FR-8: the web save sheet's words, the phone sheet's (C-04) where they are the same. */
@@ -171,7 +171,7 @@ export function SaveIdea({
   const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
   /** FR-8: the save waits in this tab while the visitor signs in, then is done on this page. */
-  function toSignIn(draft?: { liked: BoardLikedAspect[]; note: string }) {
+  function toSignIn(draft?: SaveDraft) {
     keepPendingSave(ideaId, draft);
     window.location.assign(signInFor(here));
   }
@@ -209,7 +209,7 @@ export function SaveIdea({
     };
   }
 
-  async function start(draft?: { liked: BoardLikedAspect[]; note: string }) {
+  async function start(draft?: SaveDraft) {
     setSaid('');
     setError('');
     setAlready(null);
@@ -217,11 +217,18 @@ export function SaveIdea({
     const read = await readBoards();
     if (read === 'signed_out') return draft ? undefined : toSignIn();
     if ('problem' in read) return setSaid(read.problem);
+    // The board picked before the sign-in, while this member may still save to it.
+    const picked = draft?.boardId ?? null;
+    const kept =
+      picked !== null &&
+      picked !== read.boardId &&
+      (read.boards.some((b) => b.id === picked) || read.shared.some((b) => b.board_id === picked));
+    const shown = kept ? { ...read, boardId: picked, section: await proposeSection(picked) } : read;
     setLiked(draft?.liked ?? []);
     setNote(draft?.note ?? '');
-    setInSection(true);
+    setInSection(draft?.inSection ?? true);
     saveKey.current = uuidV4();
-    setOpen(read);
+    setOpen(shown);
   }
 
   async function chooseBoard(boardId: string) {
@@ -347,8 +354,9 @@ export function SaveIdea({
     setBusy(true);
     try {
       const r = await save(open, { liked, note, inSection });
+      // Always with the sheet's choices: a save done unseen could go to another board.
       if (r.kind === 'signed_out')
-        return toSignIn(liked.length > 0 || note.trim() ? { liked, note } : undefined);
+        return toSignIn({ liked, note, boardId: open.boardId, inSection });
       if (r.kind === 'error') return setError(r.message);
       if (r.kind === 'already') {
         setMoveTo(null);
@@ -407,7 +415,7 @@ export function SaveIdea({
     setBusy(true);
     const r = await patchBoard(already.boardId, already.itemId, to.id);
     setBusy(false);
-    if (r.status === 401) return toSignIn();
+    if (r.status === 401) return toSignIn({ liked, note, boardId: already.boardId, inSection });
     if (!r.ok) {
       return setError(
         r.code === 'BOARD_ITEM_EXISTS'
