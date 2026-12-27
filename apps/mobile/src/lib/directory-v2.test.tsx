@@ -37,6 +37,8 @@ jest.mock('@/lib/api', () => {
 let mockOn = true;
 /** PT-06, `mvx_search_v2`. */
 let mockScoped = false;
+/** PT-06 FR-4, `smc_nl_search`. */
+let mockReads = false;
 let mockParams: Record<string, string> = { run: '1' };
 let mockConnection = 'online';
 jest.mock('@/lib/connection', () => ({
@@ -76,7 +78,9 @@ jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
   currentFeatures: () => ({}),
   featureOn: (_f: unknown, id: string) =>
-    (mockOn && id === 'mvx_directory_v2') || (mockScoped && id === 'mvx_search_v2'),
+    (mockOn && id === 'mvx_directory_v2') ||
+    (mockScoped && id === 'mvx_search_v2') ||
+    (mockReads && id === 'smc_nl_search'),
 }));
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -115,6 +119,7 @@ beforeEach(() => {
   mockRequest.mockReset();
   mockOn = true;
   mockScoped = false;
+  mockReads = false;
   mockParams = { run: '1' };
   mockConnection = 'online';
   mockFiles.clear();
@@ -256,6 +261,117 @@ describe('directory v2 screens', () => {
     );
     const asked = mockRequest.mock.calls.filter((c) => c[0] === '/professionals/directory');
     expect(asked[0]![1]!.body).toMatchObject({ q: 'modular kitchen' });
+  });
+
+  /** The staging answers to these sentences, 27 Dec 2026. */
+  const PARSED: Record<string, unknown> = {
+    'carpenter in delhi who speaks hindi under 8 lakh for my kitchen': {
+      chips: [
+        { kind: 'trade', slug: 'carpenters', label: 'Carpenter', source: 'exact' },
+        { kind: 'room', slug: 'kitchen', label: 'Kitchen', source: 'exact' },
+      ],
+      not_understood: ['delhi', 'who', 'speaks', 'hindi'].map((text) => ({
+        text,
+        reason: 'unknown',
+      })),
+      mode: 'words_only',
+      scope_chips: [
+        { key: 'trade', value: 'carpenters', label: 'Carpenter' },
+        { key: 'budget_band', value: '5_to_15l', label: '5 to 15 lakh', words: 'under 8 lakh' },
+        { key: 'language', value: 'hi', label: 'Hindi' },
+      ],
+      scope_not_used: ['Kitchen'],
+    },
+    'kavya malhotra': {
+      chips: [],
+      not_understood: ['kavya', 'malhotra'].map((text) => ({ text, reason: 'unknown' })),
+      mode: 'words_only',
+      scope_chips: [],
+      scope_not_used: [],
+    },
+  };
+  const answerSentences = () =>
+    mockRequest.mockImplementation((path, opts) =>
+      Promise.resolve(
+        path === '/professionals/directory'
+          ? { data: [card()], next_cursor: null, meta: null }
+          : path === '/search/parse'
+            ? PARSED[(opts!.body as { q: string }).q.toLowerCase()]
+            : path.startsWith('/taxonomy/categories')
+              ? { data: [{ id: id(2), slug: 'carpenters', name: 'Carpenter' }] }
+              : { data: [] },
+      ),
+    );
+  const asks = () =>
+    mockRequest.mock.calls
+      .filter((c) => c[0] === '/professionals/directory')
+      .map((c) => c[1]!.body);
+  const settle = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+  const SENTENCE = 'Carpenter in Delhi who speaks Hindi under 8 lakh for my kitchen';
+  const screenOf = () => (
+    <Frame>
+      <ToastProvider>
+        <ResultsScreen />
+      </ToastProvider>
+    </Frame>
+  );
+
+  it('PT-06 FR-4: a sentence becomes the trade, budget and language filters, and an unknown place stays typed', async () => {
+    mockScoped = mockReads = true;
+    mockParams = {};
+    answerSentences();
+    render(screenOf());
+    await settle();
+    fireEvent.changeText(screen.getByLabelText('Search professionals'), SENTENCE);
+    fireEvent(screen.getByLabelText('Search professionals'), 'submitEditing');
+    await settle();
+    expect(asks()).toEqual([
+      expect.objectContaining({
+        q: 'delhi',
+        category: id(2),
+        budget_band: '5_to_15l',
+        languages: ['hi'],
+      }),
+    ]);
+    expect(screen.getByText('5 to 15 lakh rupees, from "under 8 lakh"')).toBeTruthy();
+    expect(screen.getByText('Not used here: Kitchen')).toBeTruthy();
+    expect(screen.getByLabelText('Search professionals').props.value).toBe('delhi');
+  });
+
+  it('PT-06 FR-4: a sentence brought from another scope is read too, once', async () => {
+    mockScoped = mockReads = true;
+    mockParams = { focus: '1' };
+    answerSentences();
+    openSearchPlace('professionals', SENTENCE);
+    render(screenOf());
+    await settle();
+    await settle();
+    expect(asks()).toHaveLength(1);
+    expect(asks()[0]).toMatchObject({ category: id(2), languages: ['hi'] });
+  });
+
+  it('PT-06 FR-4: a name, or a sentence nobody can read, is searched for as typed', async () => {
+    mockScoped = mockReads = true;
+    mockParams = {};
+    answerSentences();
+    render(screenOf());
+    await settle();
+    const field = screen.getByLabelText('Search professionals');
+    fireEvent.changeText(field, 'Kavya Malhotra');
+    fireEvent(field, 'submitEditing');
+    await settle();
+    expect(asks().at(-1)).toMatchObject({
+      q: expect.stringMatching(/^kavya malhotra$/i) as string,
+    });
+    fireEvent.changeText(field, 'something unreadable');
+    fireEvent(field, 'submitEditing');
+    await settle();
+    expect(asks().at(-1)).toMatchObject({
+      q: expect.stringMatching(/^something unreadable$/i) as string,
+    });
   });
 
   it('PT-06: a suggested style past the third replaces the oldest, so the search is still allowed', async () => {

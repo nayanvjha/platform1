@@ -113,6 +113,17 @@ export default async function SearchPage({
             Results
           </h2>
           {outcome.failed ? <p role="status">{C.failed}</p> : null}
+          {outcome.read ? (
+            <p data-testid="search-read">
+              {C.readAs([
+                ...outcome.read.filters,
+                ...(outcome.read.rest ? [outcome.read.rest] : []),
+              ])}
+              {outcome.read.notUsed.length > 0 ? (
+                <span className={styles.muted}> {C.notUsedHere(outcome.read.notUsed)}</span>
+              ) : null}
+            </p>
+          ) : null}
           {f.searchV2 && hits > 0 ? (
             <p role="status" className={styles.muted}>
               {C.shown(hits)}

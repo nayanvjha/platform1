@@ -261,6 +261,14 @@ export function scopeChips(
   }
   return {
     chips,
-    not_used_here: read.filter((c) => !keep.has(c.kind) && c.kind !== 'budget').map((c) => c.label),
+    // A trade the reader found is used when the trades found here name it too.
+    not_used_here: read
+      .filter(
+        (c) =>
+          !keep.has(c.kind) &&
+          c.kind !== 'budget' &&
+          !chips.some((x) => x.key === c.kind && x.value === c.slug),
+      )
+      .map((c) => c.label),
   };
 }

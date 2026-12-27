@@ -31,6 +31,7 @@ import {
   useSearchSuggestions,
   type SuggestPick,
 } from '@/components/search/SearchSuggestions';
+import { UNDERSTOOD } from '@/components/search/understood-copy';
 import { STYLE_LIMIT } from '@/components/discovery/DirectoryFilters';
 import { SearchField } from '@/components/SearchField';
 import { Banner, ErrorState, useOffline } from '@/components/States';
@@ -41,8 +42,14 @@ import { recheckConnection } from '@/lib/connection';
 import { ideasApi } from '@/lib/ideas';
 import { formatTime } from '@/lib/dates';
 import { projectContextOn, useProjectContext } from '@/lib/project-context';
-import { useFeatures } from '@/lib/features';
-import { takeHandedSearch } from '@/lib/search-scope';
+import { featureOn, useFeatures } from '@/lib/features';
+import {
+  applySentence,
+  isSentence,
+  readDirectorySentence,
+  useTurns,
+} from '@/lib/directory-sentence';
+import { searchV2On, takeHandedSearch } from '@/lib/search-scope';
 import {
   directoryExtras,
   directoryOn,
@@ -67,6 +74,8 @@ import { color, size, space } from '@/theme';
 const SCREEN = 'H-31';
 /** The trades offered under an empty, focused field (field state 2): the first six listed. */
 const TRADE_SUGGESTIONS = 6;
+/** The most areas one search takes. */
+const AREA_LIMIT = 5;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -121,13 +130,22 @@ export default function ResultsScreen() {
   const offline = useOffline();
   const trades = useListedTrades();
   const localities = useLocalities();
+  const features = useFeatures();
+  // PT-06 FR-4: a sentence is read into filters before it is searched for.
+  const reads = directoryOn() && searchV2On(features) && featureOn(features, 'smc_nl_search');
   // PT-06: words brought by the scope switch run at once, as they did where they were typed.
   const [handed] = useState(() => {
     const words = takeHandedSearch('professionals')?.text ?? '';
     return { words, run: fieldState(words).sendable ? normaliseSearchText(words) : null };
   });
   const [text, setText] = useState(handed.words);
-  const [submitted, setSubmitted] = useState<string | null>(handed.run);
+  const [first] = useState(() =>
+    reads && handed.run && isSentence(handed.run) ? handed.run : null,
+  );
+  const [submitted, setSubmitted] = useState<string | null>(first ? null : handed.run);
+  const [reading, setReading] = useState(false);
+  /** The words the budget filter came from, and what was understood but cannot narrow this list. */
+  const [said, setSaid] = useState<{ budget: string | null; notUsed: string[] } | null>(null);
   const [typing, setTyping] = useState(false);
   const suggestions = useSearchSuggestions(text, 'professionals', offline);
   const signedIn = useAuth().state.kind === 'signed_in';
@@ -153,7 +171,7 @@ export default function ResultsScreen() {
     };
   }, [styled]);
   // `run=1`: the H-30 filter sheet already chose, so the list runs at once (D-NG-01).
-  const [ran, setRan] = useState(params.run === '1' || handed.run !== null);
+  const [ran, setRan] = useState(params.run === '1' || (handed.run !== null && first === null));
   const [sheet, setSheet] = useState<'filters' | 'ordering' | null>(null);
   const [draft, setDraft] = useState<Filters>(NO_FILTERS);
   const [cleared, setCleared] = useState(false);
@@ -216,7 +234,13 @@ export default function ResultsScreen() {
 
   const limited = r.waitSeconds > 0;
   const locked = offline || limited;
+  const takeTurn = useTurns();
   const run = (next: Filters, withText: string | null) => {
+    // A later choice wins over a sentence still being read.
+    takeTurn();
+    setReading(false);
+    // What was said about a sentence stands until the words or the budget are something else.
+    if (withText !== submitted || next.budgetBand !== filters.budgetBand) setSaid(null);
     setCleared(false);
     setTyping(false);
     setFilters(next);
@@ -226,10 +250,47 @@ export default function ResultsScreen() {
   const currentText = () => (field.sendable ? normaliseSearchText(text) : null);
   /** Typed and ready, but not what the list below shows (or nothing has run yet). */
   const toRun = currentText() === submitted ? null : currentText();
+  const readAndRun = async (words: string) => {
+    const stillMine = takeTurn();
+    setSaid(null);
+    setTyping(false);
+    setReading(true);
+    const sentence = await readDirectorySentence(words);
+    const styles = sentence?.styles.length
+      ? await ideasApi.styles().then(
+          (list) => list.data,
+          () => [],
+        )
+      : [];
+    if (!stillMine()) return;
+    if (!sentence) return run(filters, words);
+    const { filters: next, rest } = applySentence(
+      sentence,
+      filters,
+      { trades: trades.value ?? [], areas: localities.value ?? [], styles },
+      { areas: AREA_LIMIT, styles: STYLE_LIMIT },
+    );
+    const left = fieldState(rest).sendable ? normaliseSearchText(rest) : null;
+    setText(left ?? '');
+    run(next, left);
+    setSaid({ budget: sentence.budget?.words ?? null, notUsed: sentence.notUsed });
+  };
   const submit = () => {
     if (!field.sendable || locked) return;
-    run(filters, normaliseSearchText(text));
+    const words = normaliseSearchText(text);
+    if (reads && isSentence(words)) void readAndRun(words);
+    else run(filters, words);
   };
+  // A sentence brought by the scope switch waits for the lists its filters are chosen from.
+  const listsReady =
+    (trades.value !== null || trades.failed) && (localities.value !== null || localities.failed);
+  const firstRead = useRef(false);
+  useEffect(() => {
+    if (!first || !listsReady || locked || firstRead.current) return;
+    firstRead.current = true;
+    void readAndRun(first);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with what the lists then hold
+  }, [first, listsReady, locked]);
   const pickTrade = (t: CategoryRef) => {
     setText('');
     run({ ...filters, categoryId: t.id }, null);
@@ -254,7 +315,10 @@ export default function ResultsScreen() {
     const next: Filters | null = trade
       ? { ...filters, categoryId: trade.id }
       : area
-        ? { ...filters, localityIds: [...new Set([...filters.localityIds, area.id])].slice(-5) }
+        ? {
+            ...filters,
+            localityIds: [...new Set([...filters.localityIds, area.id])].slice(-AREA_LIMIT),
+          }
         : style
           ? {
               ...filters,
@@ -322,7 +386,9 @@ export default function ResultsScreen() {
   if (filters.budgetBand)
     chips.push({
       key: 'budget',
-      label: DIRECTORY_BUDGET_LABEL[filters.budgetBand],
+      label: said?.budget
+        ? RESULTS.budgetFrom(DIRECTORY_BUDGET_LABEL[filters.budgetBand], said.budget)
+        : DIRECTORY_BUDGET_LABEL[filters.budgetBand],
       remove: () => changeFilters({ ...filters, budgetBand: null }),
     });
   for (const l of filters.languages ?? [])
@@ -391,7 +457,9 @@ export default function ResultsScreen() {
         ));
 
   let body: React.ReactNode = null;
-  if (!ran) {
+  if ((reading || (first && !listsReady && !offline)) && !ran) {
+    body = <CardSkeletons label={RESULTS.loading} />;
+  } else if (!ran) {
     body =
       text.length === 0 && trades.value && trades.value.length > 0 ? (
         <View style={styles.suggest}>
@@ -518,7 +586,7 @@ export default function ResultsScreen() {
           }}
           label={RESULTS.label}
           placeholder={RESULTS.placeholder}
-          searching={r.searching && ran}
+          searching={reading || (r.searching && ran)}
           onSubmit={submit}
           autoFocus={params.focus === '1'}
           maxLength={SEARCH_MAX}
@@ -561,6 +629,11 @@ export default function ResultsScreen() {
               onPress={() => changeFilters(NO_FILTERS)}
             />
           </ScrollView>
+        ) : null}
+        {said && said.notUsed.length > 0 ? (
+          <Text variant="small" tone="secondary" testID="results-not-used">
+            {`${UNDERSTOOD.notHere}: ${said.notUsed.join(', ')}`}
+          </Text>
         ) : null}
         {relax.length > 0 && items.length > 0 ? (
           <ScrollView

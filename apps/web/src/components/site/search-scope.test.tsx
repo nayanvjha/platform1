@@ -33,7 +33,10 @@ vi.mock('@/lib/signed-in', () => ({
   signedIn: () => Promise.resolve(h.member),
   visitorPost: (path: string, body: Record<string, unknown>) => h.post(path, body),
 }));
-vi.mock('@/lib/public-api', () => ({ publicRead: () => Promise.resolve(h.popular) }));
+vi.mock('@/lib/public-api', () => ({
+  publicRead: () => Promise.resolve(h.popular),
+  publicPost: (path: string, body: Record<string, unknown>) => h.post(path, body),
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: h.push }),
   usePathname: () => h.path,
@@ -54,6 +57,96 @@ const nothing = (meta: object = {}) => ({
 });
 const page = async (params: Record<string, string>) =>
   renderToStaticMarkup(await SearchPage({ searchParams: Promise.resolve(params) }));
+
+describe('PT-06 FR-4: a sentence in the professionals scope', () => {
+  const parsed = (over: object = {}) => ({
+    kind: 'ok',
+    data: {
+      chips: [{ kind: 'trade', slug: 'carpenters', label: 'Carpenter', source: 'exact' }],
+      not_understood: [
+        { text: 'who', reason: 'unknown' },
+        { text: 'hindi', reason: 'unknown' },
+      ],
+      mode: 'words_only',
+      scope_chips: [
+        { key: 'trade', value: 'carpenters', label: 'Carpenter' },
+        { key: 'budget_band', value: '5_to_15l', label: '5 to 15 lakh', words: 'under 8 lakh' },
+        { key: 'language', value: 'hi', label: 'Hindi' },
+      ],
+      scope_not_used: [],
+      ...over,
+    },
+  });
+  const found = {
+    kind: 'ok',
+    data: {
+      data: [
+        {
+          id: id(7),
+          slug: 'asha',
+          display_name: 'Asha',
+          business_name: null,
+          primary_category: { id: id(8), slug: 'carpenters', name: 'Carpenter' },
+          is_sample: true,
+        },
+      ],
+      next_cursor: null,
+      meta: null,
+    },
+  };
+  const Q = 'carpenter who speaks hindi under 8 lakh';
+
+  it('asks the directory with those filters, says what was read, and links to the same list', async () => {
+    h.features.describeSearch = true;
+    h.post.mockImplementation((path) =>
+      Promise.resolve(path === '/search/parse' ? parsed() : found),
+    );
+    const html = await page({ q: Q, scope: 'professionals' });
+    expect(h.post.mock.calls.map((c) => c[0])).toEqual([
+      '/search/parse',
+      '/professionals/directory',
+    ]);
+    const body = h.post.mock.calls[1]![1];
+    expect(body).toMatchObject({
+      category: 'carpenters',
+      budget_band: '5_to_15l',
+      languages: ['hi'],
+    });
+    expect(body).not.toHaveProperty('q');
+    expect(html).toContain(
+      'Searched for: Carpenter; 5 to 15 lakh rupees, from &quot;under 8 lakh&quot;; Hindi.',
+    );
+    expect(html).toContain('/professionals?budget=5_to_15l&amp;lang=hi&amp;trade=carpenters');
+    expect(html).toContain('Asha');
+  });
+
+  it('keeps an unknown place as words to search for, and then offers no link that would drop it', async () => {
+    h.features.describeSearch = true;
+    h.post.mockImplementation((path) =>
+      Promise.resolve(
+        path === '/search/parse'
+          ? parsed({ not_understood: [{ text: 'delhi', reason: 'unknown' }] })
+          : found,
+      ),
+    );
+    const html = await page({ q: Q, scope: 'professionals' });
+    expect(h.post.mock.calls[1]![1]).toMatchObject({ q: 'delhi', category: 'carpenters' });
+    expect(html).not.toContain('/professionals?budget');
+  });
+
+  it('searches for a name as typed, and never reads a sentence while that switch is off', async () => {
+    h.features.describeSearch = true;
+    h.post.mockImplementation((path) =>
+      Promise.resolve(path === '/search/parse' ? parsed({ chips: [], scope_chips: [] }) : found),
+    );
+    await page({ q: 'asha rao', scope: 'professionals' });
+    expect(h.post.mock.calls.at(-1)![0]).toBe('/professionals/search');
+    h.post.mockClear();
+    h.features.describeSearch = false;
+    await page({ q: Q, scope: 'professionals' });
+    expect(h.post.mock.calls.map((c) => c[0])).toEqual(['/professionals/search']);
+  });
+});
 
 const call = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
 let host: HTMLDivElement;
