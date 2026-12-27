@@ -1,5 +1,5 @@
-import { drawSyntheticRoom, syntheticPng } from '@tatva/ai';
-import { OutputQualityChecks } from '@tatva/contracts';
+import { FAKE_ROOM_V3, drawSyntheticRoom, syntheticPng } from '@tatva/ai';
+import { OutputQualityChecks, type RoomReadingV3 } from '@tatva/contracts';
 import { createTempDatabase } from '@tatva/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { qualityCheckTargets, runQualityCheck } from '../src/ai/quality-checks';
@@ -87,6 +87,44 @@ describe('J-43 quality checks', () => {
     const events = await temp.sql<{ step: string; outcome: string }[]>`
       SELECT step, outcome FROM ai_run_events WHERE run_id = ${runId}`;
     expect(events).toEqual([{ step: 'checking_quality', outcome: 'ok' }]);
+  });
+
+  // AI-11 (FR-3): windows and doors come only from readings that are already stored.
+  it('compares windows and doors when both pictures were read, and says not checked otherwise', async () => {
+    await setting(temp.sql, 'ai.checks', { enabled: true });
+    const { runId, outputId } = await storedRun('room_redesign', {});
+    const [f] = await temp.sql<{ input: string; output: string }[]>`
+      SELECT r.input_file_ids[1] AS input, o.file_id AS output
+        FROM ai_run_outputs o JOIN ai_runs r ON r.id = o.run_id WHERE o.id = ${outputId}`;
+    const reading = async (files: string[], v3: RoomReadingV3) => {
+      const id = await newRun(temp.sql, owner, 'room_analysis', { inputs: files, status: 'done' });
+      await temp.sql`
+        INSERT INTO room_findings (run_id, details, provenance, analysis, analysis_version)
+        VALUES (${id}, '{}'::jsonb, '{}'::jsonb, ${JSON.stringify(v3)}::jsonb, 3)`;
+    };
+    const check = async () => {
+      expect(await runQualityCheck({ sql: temp.sql, storage, log }, outputId)).toBe('written');
+      return OutputQualityChecks.parse((await checksOf(outputId)).quality).openings;
+    };
+    expect(await check()).toMatchObject({ result: 'not_checked', reason: 'no_input_elements' });
+    await reading([f!.input], FAKE_ROOM_V3);
+    expect(await check()).toMatchObject({ result: 'not_checked', reason: 'no_output_elements' });
+    // A reading of several photos lists the whole room's windows, so it is not used for one photo.
+    await reading([f!.output, f!.input], FAKE_ROOM_V3);
+    expect(await check()).toMatchObject({ result: 'not_checked', reason: 'no_output_elements' });
+    await reading([f!.output], {
+      ...FAKE_ROOM_V3,
+      windows: FAKE_ROOM_V3.windows.slice(1),
+    });
+    expect(await check()).toMatchObject({
+      result: 'changed',
+      windows: { before: FAKE_ROOM_V3.windows.length, after: FAKE_ROOM_V3.windows.length - 1 },
+    });
+    // The check starts no reading of its own.
+    const [n] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM ai_runs WHERE status = 'queued' AND created_at >=
+        (SELECT created_at FROM ai_runs WHERE id = ${runId})`;
+    expect(n!.n).toBe(0);
   });
 
   it('an edit copies 09 outside-mask values and records a leak as a fact failure', async () => {
