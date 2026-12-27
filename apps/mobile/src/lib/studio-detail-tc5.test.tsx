@@ -549,7 +549,7 @@ describe('Share (D-TC-83)', () => {
     ]);
   });
 
-  it('adds the web address while community status says web', async () => {
+  it('sends no web address for a design whose page was not named', async () => {
     web = true;
     ready();
     await show(<StudioDesignScreen id={D.id} />);
@@ -557,9 +557,21 @@ describe('Share (D-TC-83)', () => {
     await flush();
     const [content] = shareSpy.mock.calls[0] as [Record<string, unknown>];
     expect(content.url).toBe(`tatva://studio/${D.id}`);
-    expect(content.message).toBe(
-      `Design number 1 on Tatva tatva://studio/${D.id} https://tatva.example/studio/${D.id}`,
-    );
+    expect(content.message).toBe(`Design number 1 on Tatva tatva://studio/${D.id}`);
+  });
+
+  it.each([
+    ['ai_concept', ` https://tatva.example/ideas/tatva-ai/${L.id}`],
+    ['licensed', ''],
+  ])('a library design labelled %s sends only a page the website has', async (label, link) => {
+    web = true;
+    routes[`GET /studio/library-designs/${L.id}`] = () => ({ ...L, label });
+    routes[`GET /studio/designs/${L.id}/attribution`] = () => libraryAttribution();
+    await show(<LibraryDesignScreen id={L.id} />);
+    fireEvent.press(screen.getByRole('button', { name: 'Share' }));
+    await flush();
+    const [content] = shareSpy.mock.calls[0] as [Record<string, unknown>];
+    expect(content.message).toBe(`${L.title} on Tatva tatva://studio/library/${L.id}${link}`);
   });
 
   it('tracks nothing when the sheet is dismissed', async () => {
