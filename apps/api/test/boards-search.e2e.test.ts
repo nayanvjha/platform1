@@ -22,6 +22,7 @@ const set = (key: string, value: object) => h.db.sql`
   INSERT INTO settings (key, value) VALUES (${key}, ${JSON.stringify(value)}::jsonb)
   ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
 const ON = {
+  inspiration_feed: true,
   collections: true,
   smc_board_sections: true,
   mvx_board_collab: true,

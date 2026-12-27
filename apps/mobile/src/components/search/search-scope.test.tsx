@@ -55,7 +55,7 @@ jest.mock('expo-router', () => ({
 }));
 
 const ON = { state: 'on' as const, missing: [] };
-const ALL_ON = { mvx_search_v2: ON, mvx_directory_v2: ON, boards: ON };
+const ALL_ON = { mvx_search_v2: ON, mvx_directory_v2: ON, collections: ON };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const wait = (ms: number) =>
   act(async () => {
@@ -94,7 +94,7 @@ describe('the scopes', () => {
   });
 
   it('the switch is not drawn while the feature is off', () => {
-    mockFeatures = { mvx_directory_v2: ON, boards: ON };
+    mockFeatures = { mvx_directory_v2: ON, collections: ON };
     render(<UniversalSearchScreen />);
     expect(screen.queryByTestId('search-scope')).toBeNull();
   });

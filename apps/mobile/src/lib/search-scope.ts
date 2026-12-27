@@ -17,7 +17,7 @@ export function searchPlaces(f: Features, signedIn: boolean): SearchPlace[] {
     'all',
     'ideas',
     ...(featureOn(f, 'mvx_directory_v2') ? (['professionals'] as const) : []),
-    ...(signedIn && featureOn(f, 'boards') ? (['boards'] as const) : []),
+    ...(signedIn && featureOn(f, 'collections') ? (['boards'] as const) : []),
   ];
 }
 

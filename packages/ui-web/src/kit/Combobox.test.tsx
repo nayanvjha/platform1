@@ -240,7 +240,7 @@ describe('Combobox (SMC-07)', () => {
     expect(names).toEqual(['Rooms', 'Cities']);
     expect(options()).toHaveLength(3);
     expect(options()[2]!.getAttribute('aria-label')).toBe('Pune, Cities');
-    key('End');
+    key('ArrowUp');
     expect(key('Enter').defaultPrevented).toBe(true);
     expect(onTake).toHaveBeenCalledTimes(1);
     expect(submitted).not.toHaveBeenCalled();
