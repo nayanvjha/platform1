@@ -2,6 +2,7 @@
 
 import {
   CATALOGUE_CATEGORY_LABEL,
+  DESIGNER_SENTENCE_MAX,
   MATCH_LABEL_TEXT,
   type RedesignProducts,
   type RoomRedesign,
@@ -12,7 +13,8 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import type { AiContext } from '@/components/ai-helpers/AiFrame';
 import { featureState } from '@/components/ai-helpers/ai-model';
 import { AiTag } from '@/components/ai-helpers/parts';
-import { workspacePath } from '@/components/ai-workspace/paths';
+import { readDesignerDraft, writeDesignerDraft } from '@/components/ai-workspace/designer-draft';
+import { DESIGNER_RESUME_PATH, workspacePath } from '@/components/ai-workspace/paths';
 import { createProject } from '@/components/ai-workspace/workspace-client';
 import { itemPath } from '@/components/products/paths';
 import { ProductImage } from '@/components/products/ProductCard';
@@ -142,7 +144,10 @@ export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
   return (
     <>
       {featureState(ctx.features, 'ai_workspace') === 'on' ? (
-        <ContinueInWorkspace runId={r.run.id} />
+        <ContinueInWorkspace
+          runId={r.run.id}
+          guided={featureState(ctx.features, 'mvx_ai_designer_entry') === 'on'}
+        />
       ) : null}
       <Done redesign={r} onSaved={setRedesign} />
     </>
@@ -151,9 +156,16 @@ export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
 
 /**
  * ARD 04A: "Continue in Tatva AI Redesign" makes (or, the second time, reopens) a workspace project from
- * this run (`POST /workspace/projects { from_redesign_run_id }`) and opens it.
+ * this run (`POST /workspace/projects { from_redesign_run_id }`) and opens it. AI-06 FR-7: while the
+ * guided flow is on (`guided`) it opens there at step 4, with the photo, look and words of the run.
  */
-export function ContinueInWorkspace({ runId }: { runId: string }) {
+export function ContinueInWorkspace({
+  runId,
+  guided = false,
+}: {
+  runId: string;
+  guided?: boolean;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -161,7 +173,16 @@ export function ContinueInWorkspace({ runId }: { runId: string }) {
     setBusy(true);
     setFailed(false);
     const r = await createProject({ from_redesign_run_id: runId });
-    if (r.ok) return router.push(workspacePath(r.data.id));
+    if (r.ok) {
+      const { id, settings } = r.data;
+      // Words longer than the flow's one sentence are kept whole in the workspace instead.
+      if (guided && (settings.prompt?.length ?? 0) <= DESIGNER_SENTENCE_MAX) {
+        writeDesignerDraft({ project_id: id, step: 'look' });
+        // A browser that keeps nothing cannot resume a step, so it goes to the design itself.
+        if (readDesignerDraft()?.project_id === id) return router.push(DESIGNER_RESUME_PATH);
+      }
+      return router.push(workspacePath(id));
+    }
     setBusy(false);
     setFailed(true);
   }

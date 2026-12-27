@@ -277,7 +277,7 @@ describe('AI-04 FR-1 web, an empty room starts on Furnish', () => {
     status: 'done',
     refusal: null,
     room_state_suggestion: 'finished_empty',
-    v3: { furniture: [], room_type_guess: 'living_room' },
+    v3: { furniture: [], room_type_guess: 'living' },
   };
   const open = async (draft: object, reading: object) => {
     ctx = member(features({ mvx_ai_modes: 'on', ahs_photo_tools: 'on' }));

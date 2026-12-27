@@ -13,6 +13,7 @@ import {
   applyRoomPreset,
   assumptions,
   canSkip,
+  designMoodboard,
   DESIGNER_COPY as COPY,
   DESIGNER_SENTENCE_MAX,
   DESIGNER_STEPS,
@@ -57,6 +58,7 @@ import { ProjectContextChip } from '@/components/member/ProjectContextChip';
 import { wallSampleSrc } from '@/components/wall-studio/paths';
 import { proposalCost } from './chat-model';
 import { newProjectBody } from './HomeProjectPicker';
+import { MoodboardPieces } from './MoodboardPieces';
 import { LookReferences } from './ReferenceTools';
 import { dropDesignerDraft, readDesignerDraft, writeDesignerDraft } from './designer-draft';
 import { JobCards } from './JobCards';
@@ -783,6 +785,10 @@ function MemberProject({
   const photoTools = on(features, 'ahs_photo_tools');
   const modes = on(features, 'mvx_ai_modes');
 
+  // AI-07 FR-3: the moodboard this design started from; on a resume, the one its pictures came from.
+  const pieceBoard =
+    moodboardId ?? (p && on(features, 'mvx_ai_references') ? designMoodboard(p) : null);
+
   // AI-03 FR-3, FR-6: the budget feel and the wall's direction are kept with the design's room.
   const room = useRoomOptions(
     id,
@@ -996,6 +1002,14 @@ function MemberProject({
           withConsent={ai.withConsent}
           control={{ add: ws.addReference, patch: ws.patchReference, remove: ws.removeReference }}
           addBoard={ws.addBoardReferences}
+        />
+      ) : null}
+      {step === 'look' && p && pieceBoard && on(features, 'mvx_moodboard_products') ? (
+        <MoodboardPieces
+          documentId={pieceBoard}
+          sentence={draft.prompt ?? ''}
+          online={online}
+          onUse={(sentence) => ws.saveDraft(withSentence(draft, sentence))}
         />
       ) : null}
       <StepFields

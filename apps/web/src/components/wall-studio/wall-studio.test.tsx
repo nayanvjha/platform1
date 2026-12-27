@@ -9,6 +9,8 @@ import { isNeverIndexed } from '@/proxy';
 import { DESIGN, RESULT, START, STAGES, WALL } from './copy';
 import { WallDesign } from './WallDesign';
 import { WallIntro } from './WallIntro';
+import { readDesignerDraft } from '@/components/ai-workspace/designer-draft';
+import { DESIGNER_RESUME_PATH, workspacePath } from '@/components/ai-workspace/paths';
 import { WallResult } from './WallResult';
 import { WallStart } from './WallStart';
 import {
@@ -28,6 +30,12 @@ import {
 const nav = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: nav.push, replace: vi.fn(), back: vi.fn() }),
+}));
+
+const createProject = vi.hoisted(() => vi.fn<(body: unknown) => Promise<unknown>>());
+vi.mock('@/components/ai-workspace/workspace-client', async (original) => ({
+  ...(await original<object>()),
+  createProject: (body: unknown) => createProject(body),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -594,5 +602,39 @@ describe('result page', () => {
     const again = [...host.querySelectorAll('a')].find((a) => a.textContent === RESULT.tryAgain)!;
     expect(again.getAttribute('href')).toBe(`/studio/wall/design/${SET_ID}`);
     expect(host.querySelector('input[type="range"]')).toBeNull();
+  });
+
+  // AI-06 FR-7: with the guided flow on, "Continue" opens it at the look step, not the workspace.
+  it.each([
+    [true, 'Calm', 'step 4'],
+    [true, 'x'.repeat(201), 'workspace'],
+    [false, 'Calm', 'workspace'],
+  ])('Continue: guided %s, words "%.6s"', async (guided, prompt, to) => {
+    window.localStorage.clear();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        json(200, url.endsWith('/products') ? PRODUCTS : redesign(aiRun())),
+      ),
+    );
+    createProject.mockResolvedValue({ ok: true, data: { id: PROJECT, settings: { prompt } } });
+    const f = features({
+      ai: 'on',
+      ai_wall_studio: 'on',
+      ai_workspace: 'on',
+      mvx_ai_designer_entry: guided ? 'on' : 'off',
+    });
+    act(() => root.render(<WallResult ctx={ctxOf({ features: f })} runId={RUN_ID} />));
+    await flush();
+    click(host.querySelector('[data-continue] button')!);
+    await flush();
+    expect(createProject).toHaveBeenCalledWith({ from_redesign_run_id: RUN_ID });
+    if (to === 'workspace') {
+      expect(nav.push).toHaveBeenCalledWith(workspacePath(PROJECT));
+      expect(readDesignerDraft()).toBeNull();
+    } else {
+      expect(nav.push).toHaveBeenCalledWith(DESIGNER_RESUME_PATH);
+      expect(readDesignerDraft()).toMatchObject({ project_id: PROJECT, step: 'look' });
+    }
   });
 });

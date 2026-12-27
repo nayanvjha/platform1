@@ -719,6 +719,9 @@ export function ProjectWorkspace({
     reloadAi: ai.reloadStatus,
     onCompare: setCompare,
     styleSlug: styleLoad.items.find((x) => x.id === ws.project?.settings.style_id)?.slug ?? null,
+    moodboards:
+      featureState(features, 'mvx_moodboard_palette') === 'on' &&
+      featureState(features, 'canvas_web') === 'on',
   });
   const openEdit = (baseId: string) => {
     if (maskBase !== baseId) {
@@ -738,6 +741,7 @@ export function ProjectWorkspace({
     withConsent: ai.withConsent,
     reloadAi: ai.reloadStatus,
     onCompare: setCompare,
+    products: featureState(features, 'catalogue') === 'on',
     onMore: (v) => openEdit(v.id),
   });
   const watchedEdit = ws.project?.edits?.find((e) => e.id === watchEdit) ?? null;

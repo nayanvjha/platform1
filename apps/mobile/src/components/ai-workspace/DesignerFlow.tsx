@@ -9,6 +9,7 @@
 
 import {
   DESIGNER_PHOTO,
+  designMoodboard,
   fromRoomType,
   JOB_COPY,
   sampleRoomOf,
@@ -56,6 +57,7 @@ import {
   nextStep,
   previousStep,
   withBrief,
+  withSentence,
   type DesignerJob,
   type DesignerStep,
 } from './designer-model';
@@ -66,6 +68,7 @@ import { useRoomOptions } from './useRoomOptions';
 import { useFirstPassRun } from './FlowEntry';
 import { flowRequest, generateStep, pictureCountLine } from './PhotoFlows';
 import { WsScreen, leave, useWorkspaceAi, workspaceHref } from './WorkspaceScreens';
+import { MoodboardPieces } from './MoodboardPieces';
 import { LookReferences } from './ReferenceTools';
 import { allowanceLine, conceptCap, generateRequest, refusalOf } from './workspace-model';
 import { sampleLabel } from './samples';
@@ -455,6 +458,11 @@ function ProjectSteps({
     if (next) ws.saveDraft(next);
   }, [brief, p, draft, ws, step]);
 
+  // AI-07 FR-3: the moodboard this design started from; on a resume, the one its pictures came from.
+  const pieceBoard =
+    moodboardId ?? (p && featureOn(features, 'mvx_ai_references') ? designMoodboard(p) : null);
+  const [sentenceSet, setSentenceSet] = useState(0);
+
   // FR-7 and FR-1: a guest's choices, or the look of the idea, laid in once when the design loads.
   // A choice the person has already made on this design is never replaced.
   const seeded = useRef(false);
@@ -711,11 +719,23 @@ function ProjectSteps({
             removeReference={ws.removeReference}
           />
         ) : null}
+        {step === 'look' && p && pieceBoard && featureOn(features, 'mvx_moodboard_products') ? (
+          <MoodboardPieces
+            documentId={pieceBoard}
+            sentence={draft.prompt ?? ''}
+            offline={offline}
+            onUse={(sentence) => {
+              save(withSentence(draft, sentence));
+              setSentenceSet((n) => n + 1);
+            }}
+          />
+        ) : null}
         {step === 'look' ? (
           <LookStep
             // Remount once the design has loaded: the box reads the kept sentence when it first
             // draws, and on a resume it first draws before the design arrives (RMX3782, 19 Dec).
-            key={p ? 'loaded' : 'loading'}
+            // The moodboard's pieces also write into the box, so it is drawn again then.
+            key={p ? `loaded-${sentenceSet}` : 'loading'}
             draft={draft}
             styleLoad={styleLoad}
             tested={looks?.tested}
