@@ -97,6 +97,47 @@ describe('the brief, one answer at a time (029, 030)', () => {
     expect(close).toHaveBeenCalled();
   });
 
+  it('keeps the city as typed, and asks for one when it is left empty (INT-01)', async () => {
+    show(
+      <BriefEditSheet
+        projectId={HP}
+        target={{ field: 'pick' }}
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+      />,
+    );
+    await flush();
+    fireEvent.press(screen.getByTestId('brief-pick-city'));
+    fireEvent.press(screen.getByTestId('brief-save'));
+    await flush();
+    expect(patches()).toEqual([]);
+    expect(screen.getByText('Write the name of your city.')).toBeTruthy();
+    fireEvent.changeText(screen.getByTestId('brief-city'), ' Pune ');
+    fireEvent.press(screen.getByTestId('brief-save'));
+    await flush();
+    expect(patches()).toEqual([
+      { requirements: expect.objectContaining({ city: 'Pune' }) as unknown },
+    ]);
+  });
+
+  it('takes the city off again', async () => {
+    now = detail({ requirements: { ...emptyRequirements(), city: 'Pune' } });
+    show(
+      <BriefEditSheet
+        projectId={HP}
+        target={{ field: 'city' }}
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+      />,
+    );
+    await flush();
+    fireEvent.press(screen.getByTestId('brief-off'));
+    await flush();
+    expect(patches()).toEqual([
+      { requirements: expect.objectContaining({ city: null }) as unknown },
+    ]);
+  });
+
   it('takes one wish off and keeps the rest', async () => {
     now = detail({ requirements: { ...emptyRequirements(), wishes: ['A swing', 'A bar'] } });
     show(
