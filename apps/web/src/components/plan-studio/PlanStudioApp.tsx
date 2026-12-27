@@ -1,5 +1,6 @@
 'use client';
 
+import { countWord } from './count-word';
 import { OfflineChip } from './OfflineChip';
 import { useExportHashOn, useScaleGateOn } from './furniture-flag';
 import { PLAN_NOT_CHECKED, type PlanBrief, type PlanScene } from '@tatva/contracts';
@@ -707,7 +708,7 @@ function PlanStudioHome({
                   <span className={styles.cardTitle}>{p.name}</span>
                   <span
                     className={styles.caption}
-                  >{`${p.rooms} rooms · ${new Date(p.updated_at).toLocaleString('en-IN')}`}</span>
+                  >{`${countWord(p.rooms, 'room')} · ${new Date(p.updated_at).toLocaleString('en-IN')}`}</span>
                   {scene ? <PlanCardLabel scene={scene} /> : null}
                   {!scene ? (
                     <span className={styles.error} role="status">

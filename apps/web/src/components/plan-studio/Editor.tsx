@@ -99,6 +99,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { countWord } from './count-word';
 import { OfflineChip } from './OfflineChip';
 import { createKeptView } from './canvas/kept-view';
 import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
@@ -3422,7 +3423,11 @@ export function Editor({
         </span>
         <span className={styles.caption}>
           <Icon name="view-3d" px={12} />{' '}
-          {`${analysis.rooms.filter((r) => r.polygon).length} rooms · ${findings.filter((f) => f.severity === 'error').length} errors · ${findings.filter((f) => f.severity === 'warning').length} warnings`}
+          {[
+            countWord(analysis.rooms.filter((r) => r.polygon).length, 'room'),
+            countWord(findings.filter((f) => f.severity === 'error').length, 'error'),
+            countWord(findings.filter((f) => f.severity === 'warning').length, 'warning'),
+          ].join(' · ')}
         </span>
       </footer>
 

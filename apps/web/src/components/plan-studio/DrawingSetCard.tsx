@@ -22,6 +22,7 @@ import {
   type SheetsAccount,
   type SheetsView,
 } from './DrawingSheetsCard';
+import { countWord } from './count-word';
 import { useServerFileLine } from './export-hash-line';
 import styles from './studio.module.css';
 
@@ -211,7 +212,7 @@ export function DrawingSetCard({
           download={view.exp.file_name}
           onClick={() => delivered(view.exp.id)}
         >
-          {`Download (${view.exp.page_count ?? 0} sheets)`}
+          {`Download (${countWord(view.exp.page_count ?? 0, 'sheet')})`}
         </a>
       ) : null}
       {view.kind === 'running' ? (

@@ -46,6 +46,7 @@ import {
   plainSource,
 } from '@tatva/design';
 import { useEffect, useRef, useState } from 'react';
+import { countWord } from './count-word';
 import { FloorRooms, floorsProblem, FloorsStep, withFloorSummary } from './FloorsStep';
 import { HONESTY_LABELS } from './honesty';
 import { DescribeStep } from './DescribeStep';
@@ -1220,9 +1221,9 @@ export function BriefWizard({
                         className={`${styles.badge} ${err ? styles.badgeErr : warn ? styles.badgeWarn : styles.badgeOk}`}
                       >
                         {err
-                          ? `${err} errors`
+                          ? `${countWord(err, 'error')}`
                           : warn
-                            ? `${warn} warnings to review`
+                            ? `${countWord(warn, 'warning')} to review`
                             : 'No warnings'}
                       </span>
                       <span className={styles.caption}>{ENGINE_LABEL}</span>

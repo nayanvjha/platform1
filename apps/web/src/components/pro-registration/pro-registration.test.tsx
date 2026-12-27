@@ -430,6 +430,17 @@ describe('ProRegistration', () => {
     expect(host.querySelector('[data-testid="draft-status"]')?.textContent).toContain('draft');
   });
 
+  it('calls it a draft only you can see until the registration is complete', async () => {
+    await render();
+    expect(text()).toContain('Only you can see this draft.');
+    registration = () => json(200, draft({ status: 'complete' }));
+    act(() => root.unmount());
+    root = createRoot(host);
+    await render();
+    expect(text()).not.toContain('Only you can see this draft.');
+    expect(text()).toContain('If your profile is listed, people can see these details.');
+  });
+
   it('tells a verified professional that a change waits for review, and says nothing otherwise', async () => {
     await render();
     expect(text()).not.toContain('after we review it');
