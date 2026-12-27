@@ -66,6 +66,35 @@ describe('PT-06 scope chips', () => {
     expect(r.not_used_here).toEqual([]);
   });
 
+  it('keeps the words an Ideas budget band came from, amount or word (FR-7)', () => {
+    const budget = (chip: Partial<ReadChip>, sentence: string) =>
+      scopeChips(
+        'ideas',
+        [{ kind: 'budget', slug: 'premium', label: 'Premium', ...chip }],
+        sentence,
+        {
+          trades: [],
+          budgetWords: { premium: ['high end', 'luxury', 'premium'] },
+        },
+      ).chips[0]?.words;
+    expect(budget({ source: 'amount_band' }, 'kitchen under 8 lakh')).toBe('under 8 lakh');
+    expect(budget({ source: 'amount_band' }, 'kitchen 8 lakh ke andar')).toBe('8 lakh ke andar');
+    expect(budget({ source: 'amount_band' }, 'kitchen 6,50,000')).toBe('6,50,000');
+    expect(budget({ source: 'synonym' }, 'a high-end kitchen')).toBe('high end');
+    // The band's own name adds nothing to say.
+    expect(budget({ source: 'exact' }, 'a premium kitchen')).toBeUndefined();
+  });
+
+  it('leaves out of the ideas scope a kind the answer has no key for', () => {
+    const r = scopeChips(
+      'ideas',
+      [{ kind: 'lighting', slug: 'cove', label: 'Cove' }],
+      'cove',
+      vocab,
+    );
+    expect(r.chips).toEqual([]);
+  });
+
   it('keeps room, style, colour and material for boards and lists the rest', () => {
     const r = scopeChips('boards', read, 'warm modern kitchen in Pune', vocab);
     expect(r.chips.map((c) => c.key)).toEqual(['room', 'style', 'colour_family']);

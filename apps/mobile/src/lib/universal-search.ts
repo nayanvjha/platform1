@@ -1,6 +1,7 @@
 import {
   AI_PICTURE_LEVEL,
   BoardList,
+  BoardsSearchResult,
   HomeProjectList,
   OUTPUT_LEVEL_LABELS,
   type ProjectAsset,
@@ -247,6 +248,72 @@ const related = (before: string, now: string) => {
   return a !== '' && (b.startsWith(a) || a.startsWith(b));
 };
 
+/**
+ * PT-06 FR-8: every board the member may open, by what is on it: a note, a section, a title or what
+ * they liked. The words travel in the body.
+ */
+export const searchBoards = (q: string) =>
+  api.request('/boards/search', {
+    method: 'POST',
+    body: { q },
+    schema: BoardsSearchResult,
+    screenId: SEARCH_SCREEN,
+  });
+
+export const boardHref = (b: { board_id: string; shared: boolean }) =>
+  b.shared ? `/boards/member/${b.board_id}` : `/boards/${b.board_id}`;
+
+export type FoundBoard = BoardsSearchResult['data'][number];
+export interface BoardsFound {
+  status: 'idle' | 'loading' | 'ready' | 'failed';
+  problem: Problem | null;
+  boards: readonly FoundBoard[];
+  retry: () => void;
+}
+
+/** The My boards scope: asked as the groups below are, after a pause and never while `on` is false. */
+export function useBoardsSearch(q: string, on: boolean, offline: boolean): BoardsFound {
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<{
+    token: string;
+    text: string;
+    problem: Problem | null;
+    boards: readonly FoundBoard[];
+  } | null>(null);
+  const text = q.trim();
+  const token = `${attempt}#${text}`;
+  const idle = !on || text.length < SEARCH_MIN_LENGTH;
+  useEffect(() => {
+    if (idle || offline) return;
+    let live = true;
+    const t = setTimeout(() => {
+      searchBoards(text).then(
+        (r) => live && setState({ token, text, problem: null, boards: r.data }),
+        (err: unknown) => live && setState({ token, text, problem: problemOf(err), boards: [] }),
+      );
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [idle, offline, text, token]);
+  const retry = useCallback(() => setAttempt((a) => a + 1), []);
+  if (idle) return { status: 'idle', problem: null, boards: [], retry };
+  if (state?.token !== token)
+    return {
+      status: 'loading',
+      problem: null,
+      boards: state && related(state.text, text) ? state.boards : [],
+      retry,
+    };
+  return {
+    status: state.problem ? 'failed' : 'ready',
+    problem: state.problem,
+    boards: state.boards,
+    retry,
+  };
+}
+
 /** One group's state, fetched and retried independently of the others. Off asks nothing. */
 function useSearchSection(
   kind: SearchEntityKind,
@@ -312,7 +379,9 @@ function useSearchSection(
 }
 
 /** The groups for one query, in the design's order, without the ones whose switch is off. */
-export function useUniversalSearch(q: string, offline: boolean): SearchSection[] {
+export function useUniversalSearch(words: string, offline: boolean, on = true): SearchSection[] {
+  // Another scope is chosen: nothing is asked here.
+  const q = on ? words : '';
   const features = useFeatures();
   const spine = spineOn(features);
   const shop = productsSearchable(features);

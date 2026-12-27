@@ -1,4 +1,4 @@
-import { AiCapabilityLive } from '@tatva/contracts';
+import { AI_COMPLETION_NOTICE, AiCapabilityLive } from '@tatva/contracts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as core from '@tatva/core';
@@ -20,7 +20,7 @@ describe('NTF-67 Tatva AI run ready (MB-8-T20)', () => {
   it('carries generic text only: no image, no prompt, no output, no run id', () => {
     for (const capability of AiCapabilityLive.options) {
       const copy = NTF.aiRunReady(capability);
-      expect(copy).toMatchObject({ code: 'NTF-67', group: 'updates', deepLink: '/ai/history' });
+      expect(copy).toMatchObject({ code: 'NTF-67', group: 'messages', deepLink: '/ai/history' });
       expect(Object.keys(copy).sort()).toEqual(
         ['body', 'code', 'deepLink', 'group', 'priority', 'title'].sort(),
       );
@@ -391,6 +391,8 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
       (t) => core.ntf50ChangeNotApproved('gstin', t),
     ),
     ntf51Reinstated: [core.ntf51Reinstated()],
+    ntf56JobStarted: [core.ntf56JobStarted(who, job, id)],
+    ntf67AiRunReady: Object.values(AI_COMPLETION_NOTICE).map((t) => core.ntf67AiRunReady(t)),
     ntf64ClaimDecided: (['verified', 'rejected'] as const).map((d) => core.ntf64ClaimDecided(d)),
     ntf69PictureApproved: (['profile_photo', 'logo'] as const).map((p) =>
       core.ntf69PictureApproved(p),

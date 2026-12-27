@@ -259,6 +259,32 @@ export const IdeasSearchBody = z
   });
 export type IdeasSearchBody = z.infer<typeof IdeasSearchBody>;
 
+/** PT-06 FR-5: at most this many looser searches are counted for one empty result. */
+export const SEARCH_COUNTS_MAX = 6;
+/**
+ * `POST /ideas/search/counts`: how many ideas each of these searches would find. The client sends
+ * the searches it would run after taking one chip away, so "Remove Pune to see 24 more" is the
+ * number that search gives. Never a page, so no cursor and no limit.
+ */
+export const IdeasSearchCountsBody = z
+  .object({
+    searches: z
+      .array(
+        IdeasSearchBody.refine((b) => b.cursor === undefined && b.limit === undefined, {
+          message: 'not_a_page',
+        }),
+      )
+      .min(1)
+      .max(SEARCH_COUNTS_MAX),
+  })
+  .strict();
+export type IdeasSearchCountsBody = z.infer<typeof IdeasSearchCountsBody>;
+/** One count per search sent, in the same order. */
+export const SearchCounts = z
+  .object({ counts: z.array(z.number().int().min(0)).max(SEARCH_COUNTS_MAX) })
+  .strict();
+export type SearchCounts = z.infer<typeof SearchCounts>;
+
 /** A word or phrase the search recognised and used as a filter or a better text term. */
 export const Chip = z
   .object({

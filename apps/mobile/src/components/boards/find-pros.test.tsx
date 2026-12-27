@@ -197,6 +197,23 @@ it('asks again in the chosen city, and loads the next page', async () => {
   });
 });
 
+it('says when nearby cities were added, and names them (FR-8)', async () => {
+  mockParams = { board: mockBoard };
+  const answer = look([], []);
+  mockRequest.mockResolvedValue({
+    ...answer,
+    widened: { cities: [{ slug: 'noida', name: 'Noida' }] },
+  });
+  render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <LookScreen />
+    </SafeAreaProvider>,
+  );
+  await screen.findByText(
+    'Few professionals match yet. We widened the search to nearby cities. Added: Noida.',
+  );
+});
+
 it('names a kept concept by its id, and a fresh one by its style', async () => {
   for (const [params, body] of [
     [{ concept: id(20) }, { concept_id: id(20) }],

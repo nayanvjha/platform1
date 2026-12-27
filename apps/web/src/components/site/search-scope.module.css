@@ -1,0 +1,64 @@
+/* PT-06: the scope row under the search box, and results from My boards. */
+.scopes {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--tv-space-24);
+  margin: 0;
+  padding: 0;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  list-style: none;
+}
+
+.scope {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
+  border-bottom: var(--tv-border-width-indicator) solid transparent;
+  color: var(--tv-text-secondary);
+  text-decoration: none;
+}
+
+.scope:hover {
+  color: var(--tv-text-primary);
+}
+
+.scope[aria-current] {
+  border-bottom-color: var(--tv-action-primary);
+  color: var(--tv-text-primary);
+}
+
+.relax {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+  margin: var(--tv-space-12) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.boards {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-16) 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.matches {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  margin: 0;
+  padding: 0;
+  color: var(--tv-text-secondary);
+  list-style: none;
+  overflow-wrap: anywhere;
+}

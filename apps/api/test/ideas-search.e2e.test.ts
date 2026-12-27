@@ -1,4 +1,4 @@
-import { IdeaList, IdeasSearchResult, RelatedIdeas } from '@tatva/contracts';
+import { IdeaList, IdeasSearchResult, RelatedIdeas, SearchCounts } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit, errorOf } from './conversations';
@@ -489,5 +489,42 @@ describe('search_chips_used (TC4.1, D-TC-66)', () => {
       chip_keys: ['room:living', 'style:japandi'],
     });
     expect(rows[0]!.user_id).toBe(member.userId);
+  });
+});
+
+describe('PT-06 FR-5 counts of looser searches', () => {
+  const v2 = (enabled: boolean) => h.db.sql`
+    INSERT INTO settings (key, value) VALUES ('features.mvx_search_v2', ${JSON.stringify({ enabled })}::jsonb)
+    ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+  const counts = (searches: object[]) =>
+    request(server()).post(`${SEARCH}/counts`).send({ searches });
+
+  it('answers the number each search itself gives, in order, and writes no event', async () => {
+    await v2(true);
+    const bodies = [
+      { q: 'bedroom retreat' },
+      { q: 'retreat' },
+      { q: 'japandi', filters: { room: ['living'] } },
+      { q: 'japandi', filters: { room: ['bathroom'] } },
+    ];
+    const events = async () =>
+      Number((await h.db.sql<{ n: string }[]>`SELECT count(*) AS n FROM analytics_events`)[0]!.n);
+    const real: number[] = [];
+    for (const b of bodies)
+      real.push(IdeasSearchResult.parse((await search(b).expect(200)).body).meta.result_count);
+    const before = await events();
+    const got = SearchCounts.parse((await counts(bodies).expect(200)).body).counts;
+    expect(got).toEqual(real);
+    expect(got[2]).toBeGreaterThan(0);
+    expect(got[3]).toBe(0);
+    expect(await events()).toBe(before);
+  });
+
+  it('refuses a page, an empty list and more than six; hides behind its switch', async () => {
+    await counts([{ q: 'retreat', limit: 5 }]).expect(400);
+    await counts([]).expect(400);
+    await counts(Array.from({ length: 7 }, () => ({ q: 'retreat' }))).expect(400);
+    await v2(false);
+    await counts([{ q: 'retreat' }]).expect(404);
   });
 });

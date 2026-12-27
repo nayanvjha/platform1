@@ -246,6 +246,7 @@ describe('MemberLook', () => {
             budget_band: null,
           },
           unmatched: [],
+          widened: { cities: [{ slug: 'dewas', name: 'Dewas' }] },
           sorted_by: 'Sorted by: style match.',
           ranking_version: 1,
         }),
@@ -259,6 +260,10 @@ describe('MemberLook', () => {
       />,
     );
     expect(box.textContent).toContain('Works in Indore');
+    // FR-8: the exact line, and only together with the cities that were added.
+    expect(box.textContent).toContain(
+      'Few professionals match yet. We widened the search to nearby cities. Added: Dewas.',
+    );
     expect(button('Add to shortlist')).toBeUndefined();
     const consult = [...box.querySelectorAll('a')].find(
       (a) => a.textContent === 'Request a consultation',

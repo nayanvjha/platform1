@@ -437,6 +437,19 @@ describe('search inside a board', () => {
     expect(await search(b, {})).toEqual([teak, sand, photo]);
   });
 
+  it('finds an item by its section and by what was liked about it (PT-06 FR-8)', async () => {
+    const b = await board();
+    const filed = await add(b, note('Brass handles'));
+    const photo = await add(b, idea(kitchen));
+    const s = await section(b, 'Utility corner');
+    await move(b, { item_ids: [filed], section_id: s }).expect(200);
+    await call('patch', `/${b}/items/${photo}`)
+      .send({ liked_aspects: ['layout'] })
+      .expect(200);
+    expect(await search(b, { q: 'utility' })).toEqual([filed]);
+    expect(await search(b, { q: 'layout' })).toEqual([photo]);
+  });
+
   it('narrows by kind, section and measured colour together', async () => {
     const b = await board();
     const n = await add(b, note('Teak'));

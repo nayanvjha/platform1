@@ -101,22 +101,7 @@ export class IdeasSearchService {
   async search(actor: Actor | undefined, body: IdeasSearchBody): Promise<IdeasSearchResult> {
     await this.ideas.assertOn();
     const key = this.key();
-    const f = body.filters ?? {};
-    const tagFilters = await this.sentenceFilters(body.q, f);
-    const extraction = extractChips(body.q ?? '', await this.loadDictionary());
-    const filters: IdeaFilters = {
-      rooms: uniqueSorted([...(f.room ?? []), ...extraction.rooms]).slice(0, SEARCH_CAPS.rooms),
-      styles: uniqueSorted([...(f.style ?? []), ...extraction.styles]).slice(0, SEARCH_CAPS.styles),
-      category: f.category ?? extraction.category,
-      localities: uniqueSorted([...(f.locality ?? []), ...extraction.localities]).slice(
-        0,
-        SEARCH_CAPS.areas,
-      ),
-      pairsOnly: f.pairs_only ?? false,
-      ...(f.city ? { city: await this.ideas.cityFilter(f.city) } : {}),
-      ...tagFilters,
-    };
-    const state: SearchState = { f: filters, t: extraction.text };
+    const { state, extraction } = await this.stateOf(body);
     let after: SearchPosition | null = null;
     if (body.cursor) after = this.position(decodeCursor(key, body.cursor, stateHash(state)));
     const page = await this.page(actor, state, after, body.limit, key);
@@ -142,6 +127,51 @@ export class IdeasSearchService {
         truncated: false,
       },
     };
+  }
+
+  /** What a search body asks for: its filters with the text's chips folded in, and the words left. */
+  private async stateOf(body: IdeasSearchBody) {
+    const f = body.filters ?? {};
+    const tagFilters = await this.sentenceFilters(body.q, f);
+    const extraction = extractChips(body.q ?? '', await this.loadDictionary());
+    const filters: IdeaFilters = {
+      rooms: uniqueSorted([...(f.room ?? []), ...extraction.rooms]).slice(0, SEARCH_CAPS.rooms),
+      styles: uniqueSorted([...(f.style ?? []), ...extraction.styles]).slice(0, SEARCH_CAPS.styles),
+      category: f.category ?? extraction.category,
+      localities: uniqueSorted([...(f.locality ?? []), ...extraction.localities]).slice(
+        0,
+        SEARCH_CAPS.areas,
+      ),
+      pairsOnly: f.pairs_only ?? false,
+      ...(f.city ? { city: await this.ideas.cityFilter(f.city) } : {}),
+      ...tagFilters,
+    };
+    const state: SearchState = { f: filters, t: extraction.text };
+    return { state, extraction };
+  }
+
+  /**
+   * PT-06 FR-5 `POST /ideas/search/counts`: how many ideas each search would find, by the search's
+   * own query, so the number offered is the number the member then sees. No event is written: nobody
+   * ran these searches.
+   */
+  async counts(actor: Actor | undefined, searches: readonly IdeasSearchBody[]): Promise<number[]> {
+    await this.ideas.assertOn();
+    await this.assertV2();
+    const out: number[] = [];
+    // One after the other, so one request never holds more than one connection.
+    for (const body of searches) {
+      const { state } = await this.stateOf(body);
+      const rows = await this.rows(actor, state, null, 1);
+      out.push(Number(rows[0]?.total ?? 0));
+    }
+    return out;
+  }
+
+  /** 404 while `mvx_search_v2` is off. */
+  async assertV2(): Promise<void> {
+    const v2 = SETTING.mvxSearchV2Features;
+    if (!(await this.settings.get(v2.key, v2.schema)).enabled) throw new ApiError('NOT_FOUND');
   }
 
   /**
@@ -233,6 +263,26 @@ export class IdeasSearchService {
     };
   }
 
+  /** The search itself: up to `limit + 1` rows, each with the total. */
+  private async rows(
+    actor: Actor | undefined,
+    state: SearchState,
+    after: SearchPosition | null,
+    limit: number,
+  ): Promise<SearchRow[]> {
+    const cfg = await this.settings.get(SETTING.ideasSearch.key, SETTING.ideasSearch.schema);
+    const viewer = actor?.kind === 'user' ? actor.userId : null;
+    return this.read(cfg.statement_timeout_ms, async (tx) => {
+      if (state.t) {
+        await tx.execute(sql`SELECT set_config('pg_trgm.word_similarity_threshold', ${String(cfg.word_similarity_threshold)}, true),
+                                    set_config('pg_trgm.similarity_threshold', ${String(cfg.similarity_threshold)}, true)`);
+      }
+      return (await tx.execute(
+        searchQuery(state.f, viewer, state.t, after, limit),
+      )) as unknown as SearchRow[];
+    });
+  }
+
   private async page(
     actor: Actor | undefined,
     state: SearchState,
@@ -244,21 +294,9 @@ export class IdeasSearchService {
     next_cursor: string | null;
     meta: { thin_supply: false; styles_active: boolean; result_count: number };
   }> {
-    const [cfg, feed] = await Promise.all([
-      this.settings.get(SETTING.ideasSearch.key, SETTING.ideasSearch.schema),
-      this.settings.get(SETTING.ideasFeed.key, SETTING.ideasFeed.schema),
-    ]);
+    const feed = await this.settings.get(SETTING.ideasFeed.key, SETTING.ideasFeed.schema);
     const limit = limitIn ?? feed.page_size;
-    const viewer = actor?.kind === 'user' ? actor.userId : null;
-    const rows = await this.read(cfg.statement_timeout_ms, async (tx) => {
-      if (state.t) {
-        await tx.execute(sql`SELECT set_config('pg_trgm.word_similarity_threshold', ${String(cfg.word_similarity_threshold)}, true),
-                                    set_config('pg_trgm.similarity_threshold', ${String(cfg.similarity_threshold)}, true)`);
-      }
-      return (await tx.execute(
-        searchQuery(state.f, viewer, state.t, after, limit),
-      )) as unknown as SearchRow[];
-    });
+    const rows = await this.rows(actor, state, after, limit);
     const page = rows.slice(0, limit);
     const last = page.at(-1);
     const next =

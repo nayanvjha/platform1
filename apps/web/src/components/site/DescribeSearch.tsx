@@ -3,6 +3,7 @@
 import {
   IdeasSearchResult,
   ideasSearchOf,
+  SearchCounts,
   SearchParseResult,
   type NotUnderstoodReason,
   type ParsedChip,
@@ -50,6 +51,35 @@ interface Reading {
 interface Found {
   ideas: IdeasSearchResult['data'];
   next: string | null;
+  /** PT-06 FR-5: filters whose removal finds something, by their place among the chips. */
+  relaxed: { at: number; count: number }[];
+}
+/** At most this many looser searches are counted, and this many offered. */
+const RELAX_ASKED = 6;
+const RELAX_OFFERED = 3;
+
+/** How many ideas there would be without each chip; nothing when it cannot be told. */
+async function relaxedFrom(from: Reading): Promise<Found['relaxed']> {
+  const options = from.chips.flatMap((chip, at) => {
+    const search = ideasSearchOf(
+      from.chips.filter((c) => c !== chip),
+      from.sentence,
+    );
+    // With no chip left the sentence itself would be searched again, chip and all.
+    return from.chips.length > 1 ? [{ at, search }] : [];
+  });
+  const asked = options.slice(0, RELAX_ASKED);
+  if (asked.length === 0) return [];
+  const res = await memberFetch('/ideas/search/counts', SearchCounts, {
+    method: 'POST',
+    body: { searches: asked.map((o) => o.search) },
+  });
+  if (!res.ok) return [];
+  return asked
+    .map((o, i) => ({ at: o.at, count: res.data.counts[i] ?? 0 }))
+    .filter((o) => o.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, RELAX_OFFERED);
 }
 
 /**
@@ -57,7 +87,14 @@ interface Found {
  * searches. The words travel in request bodies only (MVP-D-077), so unlike the box above they never
  * reach the address bar. It needs script; without it the page is the plain form alone.
  */
-export function DescribeSearch({ products }: { products: boolean }) {
+export function DescribeSearch({
+  products,
+  scoped = false,
+}: {
+  products: boolean;
+  /** PT-06 (`mvx_search_v2`): the words behind a budget band, and looser searches when none match. */
+  scoped?: boolean;
+}) {
   const scripted = useSyncExternalStore(
     () => () => undefined,
     () => true,
@@ -96,7 +133,7 @@ export function DescribeSearch({ products }: { products: boolean }) {
     setFound(null);
     const res = await memberFetch('/search/parse', SearchParseResult, {
       method: 'POST',
-      body: { q: sentence, surface: 'ideas' },
+      body: { q: sentence, surface: 'ideas', ...(scoped ? { scope: 'ideas' } : {}) },
     });
     if (mine !== turn.current) return;
     setBusy(null);
@@ -115,12 +152,34 @@ export function DescribeSearch({ products }: { products: boolean }) {
       body: { ...ideasSearchOf(from.chips, from.sentence), ...(cursor ? { cursor } : {}) },
     });
     if (mine !== turn.current) return;
+    const relaxed =
+      scoped && res.ok && !cursor && res.data.data.length === 0 ? await relaxedFrom(from) : [];
+    if (mine !== turn.current) return;
     setBusy(null);
     if (!res.ok) return setProblem(failure(res, C.failedResults));
     setFound((before) => ({
       ideas: [...(cursor ? (before?.ideas ?? []) : []), ...res.data.data],
       next: res.data.next_cursor,
+      relaxed,
     }));
+  }
+
+  /** One filter fewer, searched for at once: its count is already known. */
+  function relax(from: Reading, at: number) {
+    const next = { ...from, chips: from.chips.filter((_, i) => i !== at) };
+    // The pressed offer goes away, so focus moves to the chips that are left.
+    focusAt.current = at;
+    setReading(next);
+    void show(next, null);
+  }
+
+  /** What a chip rests on: the words of a budget band when the server said them (FR-7). */
+  function fromOf(from: Reading, chip: ParsedChip): string {
+    const said =
+      chip.kind === 'budget'
+        ? from.result.scope_chips?.find((c) => c.key === 'budget' && c.value === chip.slug)?.words
+        : undefined;
+    return said ? C.fromSaid(said) : FROM[chip.source];
   }
 
   function remove(from: Reading, at: number) {
@@ -186,7 +245,7 @@ export function DescribeSearch({ products }: { products: boolean }) {
                       >
                         <span>{c.label}</span>
                         <span id={`from-${chipId(c)}`} className={styles.from}>
-                          {FROM[c.source]}
+                          {fromOf(reading, c)}
                         </span>
                         <Icon name="close" size={16} />
                       </button>
@@ -258,6 +317,21 @@ export function DescribeSearch({ products }: { products: boolean }) {
               </button>
             ) : null}
           </section>
+        ) : null}
+        {reading && found && found.relaxed.length > 0 ? (
+          <ul className={site.chips}>
+            {found.relaxed.map(({ at, count }) => (
+              <li key={at}>
+                <button
+                  type="button"
+                  className={buttonClass('secondary', 'md')}
+                  onClick={() => relax(reading, at)}
+                >
+                  {SEARCH_COPY.relax(reading.chips[at]!.label, count)}
+                </button>
+              </li>
+            ))}
+          </ul>
         ) : null}
         {found && found.ideas.length === 0 && products ? (
           <Link href="/products/search" className={site.textLink} prefetch={false}>

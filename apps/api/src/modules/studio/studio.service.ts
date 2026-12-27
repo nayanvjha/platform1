@@ -627,7 +627,7 @@ export class StudioService {
       this.settings.get(SETTING.ideasSearch.key, SETTING.ideasSearch.schema),
       this.settings.get(SETTING.studioFeed.key, SETTING.studioFeed.schema),
     ]);
-    const limit = body.limit ?? feed.page_size;
+    const limit = body.count_only ? 1 : (body.limit ?? feed.page_size);
     const viewer = actor?.kind === 'user' ? actor.userId : null;
     const rows = await this.ideaSearch.read(cfg.statement_timeout_ms, async (tx) => {
       if (text) {
@@ -638,7 +638,7 @@ export class StudioService {
         studioSearchQuery(filters, viewer, text, after, limit),
       )) as unknown as (StudioRow & { score_k: string; total: string | number })[];
     });
-    const page = rows.slice(0, limit);
+    const page = body.count_only ? [] : rows.slice(0, limit);
     const last = page.at(-1);
     const next =
       rows.length > limit && last
@@ -649,7 +649,8 @@ export class StudioService {
           )
         : null;
     const resultCount = Number(rows[0]?.total ?? 0);
-    if (!body.cursor) {
+    // Nobody ran a search that is only counted, so it leaves no event.
+    if (!body.cursor && !body.count_only) {
       const who: ServerEventActor =
         actor?.kind === 'user' ? { userId: actor.userId, role: actor.activeRole } : { guest: true };
       // TC-4b (D-TC-66): the chip keys too, in the same transaction; never the text.
@@ -688,6 +689,68 @@ export class StudioService {
     if (body.scope === 'people') return this.findPeople(actor, body);
     const key = this.cursorKey;
     if (!key) throw new ApiError('SERVICE_UNAVAILABLE');
+    const asked = await this.designsAsked(actor, body);
+    const { chips, residual, filters, text, facets, dropped } = asked;
+
+    const hash = inputHash({
+      scope: 'studio_find',
+      s: 'designs',
+      f: filters,
+      t: text,
+      ...(facets.filter ? { x: facets.filter } : {}),
+    });
+    let after: StudioSearchPosition | null = null;
+    if (body.cursor) {
+      const pos = decodeCursor(key, body.cursor, hash);
+      const [score, publishedAt] = pos.k;
+      if (typeof score !== 'string' || typeof publishedAt !== 'string') {
+        throw new ApiError('INVALID_CURSOR');
+      }
+      after = { score, publishedAt, id: pos.id };
+    }
+    const feed = await this.settings.get(SETTING.studioFeed.key, SETTING.studioFeed.schema);
+    const limit = body.limit ?? feed.page_size;
+    const viewer = actor?.kind === 'user' ? actor.userId : null;
+    const rows = await this.findRows(viewer, asked, after, limit);
+    const page = rows.slice(0, limit);
+    const items = await this.shape(page, viewer);
+    const last = page.at(-1);
+    const next =
+      rows.length > limit && last
+        ? encodeCursor(
+            key,
+            { k: [last.score_k, last.design_published_k], id: last.design_id },
+            hash,
+          )
+        : null;
+    const resultCount = Number(rows[0]?.total ?? 0);
+    if (!body.cursor) {
+      const who: ServerEventActor =
+        actor?.kind === 'user' ? { userId: actor.userId, role: actor.activeRole } : { guest: true };
+      await this.db.db.transaction(async (tx) => {
+        await this.events.write(tx, who, 'studio_search_results', {
+          result_count: resultCount,
+          chip_count: chips.length,
+        });
+        await this.ideaSearch.chipsUsed(tx, who, 'studio', chips);
+      });
+    }
+    return {
+      scope: 'designs',
+      data: items,
+      next_cursor: next,
+      meta: {
+        interpreted: chips,
+        residual,
+        result_count: resultCount,
+        truncated: false,
+        dropped_count: dropped,
+      },
+    };
+  }
+
+  /** What a designs search asks for: chips, filters, the words left and where library designs join. */
+  private async designsAsked(actor: Actor | undefined, body: StudioFindBody) {
     const dictionary = await this.ideaSearch.loadDictionary();
     const extraction = body.q ? extractChips(body.q, dictionary) : null;
     if (body.category) await this.assertCategory(body.category, 'category');
@@ -735,28 +798,6 @@ export class StudioService {
       .trim();
     const text = [residual, ...tagNames].filter(Boolean).join(' ').slice(0, 100).trim();
 
-    const hash = inputHash({
-      scope: 'studio_find',
-      s: 'designs',
-      f: filters,
-      t: text,
-      ...(facets.filter ? { x: facets.filter } : {}),
-    });
-    let after: StudioSearchPosition | null = null;
-    if (body.cursor) {
-      const pos = decodeCursor(key, body.cursor, hash);
-      const [score, publishedAt] = pos.k;
-      if (typeof score !== 'string' || typeof publishedAt !== 'string') {
-        throw new ApiError('INVALID_CURSOR');
-      }
-      after = { score, publishedAt, id: pos.id };
-    }
-    const [cfg, feed] = await Promise.all([
-      this.settings.get(SETTING.ideasSearch.key, SETTING.ideasSearch.schema),
-      this.settings.get(SETTING.studioFeed.key, SETTING.studioFeed.schema),
-    ]);
-    const limit = body.limit ?? feed.page_size;
-    const viewer = actor?.kind === 'user' ? actor.userId : null;
     // Library designs carry no style, trade or area: any such chip leaves them out (D-TC-63).
     const library =
       filters.styles.length > 0 ||
@@ -769,7 +810,19 @@ export class StudioService {
             text,
             facets.filter ? (file, column) => facetPredicate(facets.filter, file, column) : null,
           );
-    const rows = await this.ideaSearch.read(cfg.statement_timeout_ms, async (tx) => {
+    return { chips, residual, filters, text, facets, library, dropped };
+  }
+
+  /** The designs search itself: up to `limit + 1` rows, each with the total. */
+  private async findRows(
+    viewer: string | null,
+    asked: Awaited<ReturnType<StudioService['designsAsked']>>,
+    after: StudioSearchPosition | null,
+    limit: number,
+  ): Promise<FindRow[]> {
+    const { filters, library, text, facets } = asked;
+    const cfg = await this.settings.get(SETTING.ideasSearch.key, SETTING.ideasSearch.schema);
+    return this.ideaSearch.read(cfg.statement_timeout_ms, async (tx) => {
       if (text) {
         await tx.execute(sql`SELECT set_config('pg_trgm.word_similarity_threshold', ${String(cfg.word_similarity_threshold)}, true),
                                     set_config('pg_trgm.similarity_threshold', ${String(cfg.similarity_threshold)}, true)`);
@@ -778,41 +831,22 @@ export class StudioService {
         studioFindQuery(filters, viewer, library, text, after, limit, facets.filter),
       )) as unknown as FindRow[];
     });
-    const page = rows.slice(0, limit);
-    const items = await this.shape(page, viewer);
-    const last = page.at(-1);
-    const next =
-      rows.length > limit && last
-        ? encodeCursor(
-            key,
-            { k: [last.score_k, last.design_published_k], id: last.design_id },
-            hash,
-          )
-        : null;
-    const resultCount = Number(rows[0]?.total ?? 0);
-    if (!body.cursor) {
-      const who: ServerEventActor =
-        actor?.kind === 'user' ? { userId: actor.userId, role: actor.activeRole } : { guest: true };
-      await this.db.db.transaction(async (tx) => {
-        await this.events.write(tx, who, 'studio_search_results', {
-          result_count: resultCount,
-          chip_count: chips.length,
-        });
-        await this.ideaSearch.chipsUsed(tx, who, 'studio', chips);
-      });
+  }
+
+  /** PT-06 FR-5 `POST /studio/find/counts`: how many designs each search would find; no event. */
+  async findCounts(
+    actor: Actor | undefined,
+    searches: readonly StudioFindBody[],
+  ): Promise<number[]> {
+    await this.assertOn();
+    await this.ideaSearch.assertV2();
+    const viewer = actor?.kind === 'user' ? actor.userId : null;
+    const out: number[] = [];
+    for (const body of searches) {
+      const rows = await this.findRows(viewer, await this.designsAsked(actor, body), null, 1);
+      out.push(Number(rows[0]?.total ?? 0));
     }
-    return {
-      scope: 'designs',
-      data: items,
-      next_cursor: next,
-      meta: {
-        interpreted: chips,
-        residual,
-        result_count: resultCount,
-        truncated: false,
-        dropped_count: dropped,
-      },
-    };
+    return out;
   }
 
   /**

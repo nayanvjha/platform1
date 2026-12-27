@@ -56,6 +56,8 @@ import {
   BoardProfessionals,
   BoardSearchBody,
   BoardSearchResult,
+  BoardsSearchBody,
+  BoardsSearchResult,
   BoardSectionCreate,
   BoardSectionPatch,
   BoardSections,
@@ -815,6 +817,23 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
       200: ok(
         'Matching items, in board order',
         registry.register('BoardSearchResult', BoardSearchResult),
+      ),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/search',
+    operationId: 'searchBoards',
+    summary:
+      'PT-06: boards the member may open whose items say the words (note, title, section, what was liked); never logged',
+    tags,
+    security: session,
+    request: { body: json(BoardsSearchBody) },
+    responses: {
+      200: ok(
+        'Matching boards, last edited first',
+        registry.register('BoardsSearchResult', BoardsSearchResult),
       ),
       ...common,
     },

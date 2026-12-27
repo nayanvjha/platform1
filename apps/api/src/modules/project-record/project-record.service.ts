@@ -44,6 +44,8 @@ import {
   isVerifiedNow,
   ntf26DedupeKey,
   ntf26EstimateViewed,
+  ntf56DedupeKey,
+  ntf56JobStarted,
   screenText,
 } from '@tatva/core';
 import {
@@ -1789,6 +1791,16 @@ export class ProjectRecordService {
         NTF.estimateAccepted(homeownerNameOf(row).name, row.title, row.id, change),
         `ntf73:${eventId}`,
       );
+      // INT-08 FR-5: the job started, for both. The professional just heard; this is the homeowner's.
+      if (!change && (await this.flags.isOn('mvx_journey_notices')))
+        await this.notify(
+          tx,
+          row,
+          'homeowner',
+          me,
+          ntf56JobStarted(proNameOf(row), row.title, row.id),
+          ntf56DedupeKey(row.id),
+        );
       await this.events.write(tx, { userId: me, role: 'homeowner' }, 'estimate_accepted', {
         project_id: row.id,
         version,

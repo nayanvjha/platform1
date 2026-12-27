@@ -47,8 +47,8 @@ export interface DiscoveryFilter {
    * (`professionalCompleteSql`). Absent or false keeps the old scope.
    */
   completeOnly?: boolean;
-  /** INT-03: only professionals who work in an area of this city. */
-  citySlug?: string | null;
+  /** INT-03: only professionals who work in an area of one of these cities. */
+  citySlugs?: readonly string[] | null;
   /**
    * HZ-06 directory v2 hard filters (`POST /professionals/directory` only). They exclude and never
    * rank; absent keeps the old scope, so the older routes are unchanged.
@@ -185,11 +185,11 @@ export function scoped(sql: Sql, f: DiscoveryFilter): Fragment {
       }
       ${f.yearsMin === null ? sql`` : sql`AND pr.years_experience >= ${f.yearsMin}`}
       ${
-        f.citySlug
+        f.citySlugs
           ? sql`AND EXISTS (SELECT 1 FROM professional_localities cl
                               JOIN localities loc ON loc.id = cl.locality_id
                              WHERE cl.professional_id = pr.id AND loc.active
-                               AND loc.city_slug = ${f.citySlug})`
+                               AND loc.city_slug = ANY(${f.citySlugs as string[]}::text[]))`
           : sql``
       }
       ${f.v2 ? v2Filters(sql, f.v2) : sql``}

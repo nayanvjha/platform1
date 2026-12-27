@@ -20,6 +20,7 @@ import {
   withoutFilter,
   type Filters,
 } from '@/lib/discovery';
+import { openSearchPlace } from '@/lib/search-scope';
 
 // HZ-06 directory v2 on the phone: while `mvx_directory_v2` is on, reads go to the directory
 // route with the new filters, cards say why they are shown, and the sheet offers the new groups.
@@ -33,6 +34,8 @@ jest.mock('@/lib/api', () => {
   };
 });
 let mockOn = true;
+/** PT-06, `mvx_search_v2`. */
+let mockScoped = false;
 let mockParams: Record<string, string> = { run: '1' };
 let mockConnection = 'online';
 jest.mock('@/lib/connection', () => ({
@@ -71,7 +74,8 @@ jest.mock('@/lib/auth', () => ({ useAuth: () => ({ state: { kind: 'signed_out' }
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
   currentFeatures: () => ({}),
-  featureOn: (_f: unknown, id: string) => mockOn && id === 'mvx_directory_v2',
+  featureOn: (_f: unknown, id: string) =>
+    (mockOn && id === 'mvx_directory_v2') || (mockScoped && id === 'mvx_search_v2'),
 }));
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -109,6 +113,7 @@ const BADGE: TrustBadge = {
 beforeEach(() => {
   mockRequest.mockReset();
   mockOn = true;
+  mockScoped = false;
   mockParams = { run: '1' };
   mockConnection = 'online';
   mockFiles.clear();
@@ -215,6 +220,34 @@ describe('directory v2 reads', () => {
 });
 
 describe('directory v2 screens', () => {
+  it('PT-06: opens on its own scope and runs the words another scope brought', async () => {
+    mockScoped = true;
+    mockParams = { focus: '1' };
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(
+        path === '/professionals/directory'
+          ? { data: [card()], next_cursor: null, meta: null }
+          : { data: [] },
+      ),
+    );
+    openSearchPlace('professionals', 'modular kitchen');
+    render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ToastProvider>
+          <ResultsScreen />
+        </ToastProvider>
+      </SafeAreaProvider>,
+    );
+    await act(async () => {
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    });
+    expect(screen.getByTestId('search-scope-professionals').props.accessibilityState).toMatchObject(
+      { selected: true },
+    );
+    const asked = mockRequest.mock.calls.filter((c) => c[0] === '/professionals/directory');
+    expect(asked[0]![1]!.body).toMatchObject({ q: 'modular kitchen' });
+  });
+
   it('the remove-filter button asks again without that filter', async () => {
     mockRequest.mockImplementation((path, opts) =>
       Promise.resolve(

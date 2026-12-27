@@ -416,6 +416,34 @@ describe('seeds', () => {
     await temp.sql`UPDATE categories SET status = 'active' WHERE slug = 'landscape'`;
   });
 
+  it('495 lets a member send 20 reports a day, and keeps a number staff saved (PT-10)', async () => {
+    const limit = async () =>
+      (
+        await temp.sql<{ value: Record<string, number> }[]>`
+          SELECT value FROM settings WHERE key = 'limits.safety'`
+      )[0]!.value;
+    await seed(temp.sql);
+    // Only this number moves; the other safety limits stay as seed 001 wrote them.
+    expect(await limit()).toEqual({
+      reports_per_day: 20,
+      blocks_per_day: 20,
+      auto_hide_distinct_reporters: 3,
+      copyright_strikes_to_suspend_publishing: 2,
+    });
+    const [staff] = await temp.sql<{ id: string }[]>`
+      INSERT INTO staff (email, name, role, status) VALUES ('limits@example.test', 'Limits', 'super_admin', 'invited')
+      RETURNING id`;
+    await temp.sql`
+      UPDATE settings SET value = jsonb_set(value, '{reports_per_day}', '10'), updated_by_staff_id = ${staff!.id}
+       WHERE key = 'limits.safety'`;
+    await seed(temp.sql);
+    expect((await limit()).reports_per_day).toBe(10);
+    await temp.sql`
+      UPDATE settings SET value = jsonb_set(value, '{reports_per_day}', '20'), updated_by_staff_id = NULL
+       WHERE key = 'limits.safety'`;
+    await temp.sql`DELETE FROM staff WHERE id = ${staff!.id}`;
+  });
+
   it('are idempotent', async () => {
     const settingsCount = async () =>
       (await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM settings`)[0]?.n ?? 0;
