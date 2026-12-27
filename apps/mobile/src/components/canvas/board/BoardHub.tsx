@@ -59,7 +59,12 @@ export function useBoardHub({
   otherOpen?: boolean;
   /** One of the hub's sheets is opening. */
   onOpen?: () => void;
-}): { strip: ReactNode; sheets: ReactNode } {
+}): {
+  strip: ReactNode;
+  sheets: ReactNode;
+  /** MB-06 FR-2: opens the sheet of a product that was tapped; false when there is none to open. */
+  openProduct: (id: string) => boolean;
+} {
   const features = useFeatures();
   const shareOn = featureOn(features, 'mvx_moodboard_share');
   const productsOn = featureOn(features, 'mvx_moodboard_products');
@@ -81,6 +86,12 @@ export function useBoardHub({
   const products = (start: ProductsStart) => {
     setFrom(start);
     open('products');
+  };
+  const openProduct = (at: string) => {
+    const e = productsOn ? sc?.get(at) : undefined;
+    if (e?.type !== 'product' || !e.props.product_id) return false;
+    products({ at: 'element', id: at });
+    return true;
   };
   const entries: Entry[] = [];
   if (shareOn)
@@ -120,7 +131,7 @@ export function useBoardHub({
       icon: 'ai',
       onPress: () => open('assist'),
     });
-  if (!entries.length || !canvas.doc) return { strip: null, sheets: null };
+  if (!entries.length || !canvas.doc) return { strip: null, sheets: null, openProduct };
   const strip = (
     <ScrollView
       horizontal
@@ -194,7 +205,7 @@ export function useBoardHub({
       />
     </>
   );
-  return { strip, sheets };
+  return { strip, sheets, openProduct };
 }
 
 /** Both pieces together, for a place with nothing drawn after them. */

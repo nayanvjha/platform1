@@ -11,6 +11,8 @@ import { ConsultationForm } from './ConsultationForm';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/lib/member-api', () => ({ memberFetch: vi.fn() }));
+const readNotes = vi.hoisted(() => vi.fn());
+vi.mock('../canvas/canvas-client', () => ({ readNotesSummary: readNotes }));
 vi.mock('./consultation-client', () => ({ consultationApi: { create: vi.fn() } }));
 const fetcher = vi.mocked(memberFetch);
 const create = vi.mocked(consultationApi.create);
@@ -23,7 +25,7 @@ let root: Root;
 const settle = async () => {
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
 };
-const show = (prefill: boolean) =>
+const show = (prefill: boolean, notesFrom: string | null = null) =>
   act(async () => {
     root.render(
       <ConsultationForm
@@ -32,6 +34,7 @@ const show = (prefill: boolean) =>
         slug="rohit-bansal"
         replies={null}
         prefill={prefill}
+        notesFrom={notesFrom}
       />,
     );
     await settle();
@@ -149,5 +152,60 @@ describe('the consultation form', () => {
     await show(true);
     await submit();
     expect(host.querySelector('[role=alert]')?.textContent).toBe(CONSULT_COPY.offline);
+  });
+
+  describe('opened from the notes of a moodboard (MB-07 FR-6)', () => {
+    const NOTES = 'Sofa: Darker\nWall: Damp';
+    const lines = { lines: [{ line: 'Sofa: Darker' }, { line: 'Wall: Damp' }] };
+    const box = () => host.querySelector('textarea')!;
+    const press = (words: string) =>
+      act(async () => {
+        [...host.querySelectorAll('button')].find((b) => b.textContent === words)!.click();
+        await settle();
+      });
+    beforeEach(() => readNotes.mockReset());
+
+    it('the notes are the message, marked, and go only as words', async () => {
+      readNotes.mockResolvedValue({ ok: true, data: lines });
+      await show(true, 'board-1');
+      expect(readNotes).toHaveBeenCalledWith('board-1');
+      expect(box().value).toBe(NOTES);
+      expect(host.textContent).toContain(CONSULT_COPY.fromNotes(2, 2));
+      await submit();
+      const body = create.mock.calls[0]![0];
+      expect(body).toMatchObject({ message: NOTES });
+      expect(JSON.stringify(body)).not.toContain('board-1');
+    });
+
+    it('a message written before stays, with the notes on offer', async () => {
+      sessionStorage.setItem(
+        'tatva-consultation-rohit-bansal',
+        JSON.stringify({
+          room: 'study',
+          area: '',
+          band: '',
+          timeline: '',
+          locality: '',
+          pincode: '',
+          mode: 'message_first',
+          windows: [],
+          message: 'An L-shaped kitchen.',
+        }),
+      );
+      readNotes.mockResolvedValue({ ok: true, data: lines });
+      await show(false, 'board-1');
+      expect(box().value).toBe('An L-shaped kitchen.');
+      await press(CONSULT_COPY.notesUse);
+      expect(box().value).toBe(NOTES);
+    });
+
+    it('says when they did not load, and loads them again', async () => {
+      readNotes.mockResolvedValueOnce({ ok: false, status: 0 });
+      readNotes.mockResolvedValueOnce({ ok: true, data: lines });
+      await show(false, 'board-1');
+      expect(host.textContent).toContain(CONSULT_COPY.notesFailed);
+      await press(CONSULT_COPY.notesRetry);
+      expect(box().value).toBe(NOTES);
+    });
   });
 });

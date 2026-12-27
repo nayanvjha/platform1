@@ -14,9 +14,11 @@ import {
   ProjectContext,
   RoomType,
 } from '@tatva/contracts';
+import { notesAsMessage } from '@tatva/core';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import styles from '../plan-studio/studio.module.css';
+import { readNotesSummary } from '../canvas/canvas-client';
 import { signInHref } from '../sharing/return-path';
 import { enquireHref } from '@/lib/enquiry-look';
 import { BUDGET_BANDS } from '@/lib/pro-registration';
@@ -66,6 +68,7 @@ export function ConsultationForm({
   concepts = false,
   look = null,
   projectId: startWith = null,
+  notesFrom = null,
   prefill = false,
 }: {
   professionalId: string;
@@ -81,6 +84,8 @@ export function ConsultationForm({
   look?: { send: EnquiryLookInput; shown: ShownLook } | null;
   /** The home project the member came from (a shortlist entry). */
   projectId?: string | null;
+  /** The moodboard whose notes start the message (MB-07 FR-6). Only the words go with it. */
+  notesFrom?: string | null;
   /** `mvx_project_context` is on: the project's own answers are filled in. */
   prefill?: boolean;
 }) {
@@ -128,6 +133,29 @@ export function ConsultationForm({
     if (!restored) return;
     writeDraft(draftKey, { ...typed, mode, windows, message });
   }, [restored, draftKey, typed, mode, windows, message]);
+
+  // MB-07 FR-6: the notes fill an empty message. One that is already there is the member's own, so
+  // the notes only offer to take its place.
+  const [notes, setNotes] = useState<ReturnType<typeof notesAsMessage> | 'failed' | null>(null);
+  const [notesTry, setNotesTry] = useState(0);
+  useEffect(() => {
+    if (!notesFrom || !restored) return;
+    let live = true;
+    void readNotesSummary(notesFrom).then((r) => {
+      if (!live) return;
+      if (!r.ok) return setNotes('failed');
+      const got = notesAsMessage(
+        r.data.lines.map((l) => l.line),
+        CONSULTATION_MESSAGE_MAX,
+      );
+      setNotes(got);
+      setMessage((was) => (was.trim() ? was : got.text));
+    });
+    return () => {
+      live = false;
+    };
+  }, [notesFrom, restored, notesTry]);
+  const noted = notes && notes !== 'failed' && notes.text ? notes : null;
 
   // FR-2: the project behind the request, read once it is chosen. No answer, or a refusal, fills nothing.
   const projectId = project.home_project_id ?? null;
@@ -239,7 +267,7 @@ export function ConsultationForm({
         <h1 className={styles.display}>{CONSULT_COPY.title}</h1>
         <p>
           {CONSULT_COPY.signIn}{' '}
-          <a href={signInHref(enquireHref(slug, sentLook?.send, startWith))}>
+          <a href={signInHref(enquireHref(slug, sentLook?.send, startWith, notesFrom))}>
             {CONSULT_COPY.signInLink}
           </a>
         </p>
@@ -394,8 +422,38 @@ export function ConsultationForm({
             value={message}
             onChange={(e) => setMessage(e.target.value)}
           />
-          <span className={styles.caption}>{CONSULT_COPY.messageHint}</span>
+          <span className={styles.caption}>
+            {noted && message === noted.text
+              ? `${CONSULT_COPY.fromNotes(noted.used, noted.total)} `
+              : ''}
+            {CONSULT_COPY.messageHint}
+          </span>
         </label>
+        {notes === 'failed' ? (
+          <p className={styles.caption} role="status">
+            {CONSULT_COPY.notesFailed}{' '}
+            <button
+              type="button"
+              className={styles.btnGhost}
+              onClick={() => {
+                setNotes(null);
+                setNotesTry((n) => n + 1);
+              }}
+            >
+              {CONSULT_COPY.notesRetry}
+            </button>
+          </p>
+        ) : noted && message !== noted.text ? (
+          <div>
+            <button
+              type="button"
+              className={styles.btnGhost}
+              onClick={() => setMessage(noted.text)}
+            >
+              {CONSULT_COPY.notesUse}
+            </button>
+          </div>
+        ) : null}
         <ProjectPart
           share={share}
           concepts={concepts}

@@ -583,12 +583,14 @@ export function CanvasScreen({
         tapped.current = p;
         if (edit && next && sc.get(next)?.locked) setSaid({ text: EDITOR_WORDS.locked });
         setSelected(next ? [next] : []);
+        if (next && hub.openProduct(next)) return;
         // A template's empty place asks what goes in it.
         if (edit && importsOn && next && scene.emptyPlace(sc, next)) setSheet('add');
         return;
       }
       const hit = hitTest(sc, p);
       setSelected(hit ? [hit] : []);
+      if (hit) hub.openProduct(hit);
     });
   // MB-04 FR-9: two fingers tapped together fit everything on the page to the screen.
   const fit = Gesture.Tap()
@@ -1842,7 +1844,12 @@ export function CanvasScreen({
             />
           ) : null}
           {commentsOn && sheet === 'summary' ? (
-            <NotesSummarySheet docId={id} offline={offline} onClose={closeSheet} />
+            <NotesSummarySheet
+              docId={id}
+              projectId={c.meta?.project_id ?? null}
+              offline={offline}
+              onClose={closeSheet}
+            />
           ) : null}
           <VersionsSheet
             visible={sheet === 'versions'}

@@ -12,6 +12,7 @@ import type * as ConsultationModule from '@/lib/consultation';
 import {
   answerProblem,
   CONSULT_ANSWER,
+  CONSULT_COPY,
   consultationDrafts,
   consultationIssues,
   dayOptions,
@@ -846,5 +847,50 @@ describe('INT-01 AC-4 and AC-7: the project chip on the enquiry', () => {
     await open();
     expect(tree()).toBe(off);
     without.mockRestore();
+  });
+});
+
+describe('opened from the notes of a moodboard (MB-07 FR-6)', () => {
+  const BOARD = '99999999-9999-4999-8999-999999999999';
+  const NOTES = 'Sofa: Darker\nWall: Damp';
+  const notes = (answer: () => Promise<unknown>) =>
+    mockRequest.mockImplementation((path) =>
+      path === `/canvas/documents/${BOARD}/notes-summary`
+        ? answer()
+        : Promise.resolve({ data: [] }),
+    );
+  const lines = { lines: [{ line: 'Sofa: Darker' }, { line: 'Wall: Damp' }] };
+  const open = () => show(<ConsultationScreen slug="asha-rao" notesFrom={BOARD} />);
+
+  it('the notes are the message, marked, kept, and changed before sending', async () => {
+    notes(() => Promise.resolve(lines));
+    await open();
+    const box = await screen.findByDisplayValue(NOTES);
+    expect(screen.getByText(new RegExp(CONSULT_COPY.fromNotes(2, 2)))).toBeTruthy();
+    expect(await consultationDrafts.read('asha-rao')).toMatchObject({ message: NOTES });
+    fireEvent.changeText(box, 'Sofa: Darker, please');
+    expect(screen.queryByText(new RegExp(CONSULT_COPY.fromNotes(2, 2)))).toBeNull();
+    // Their own words stay; the notes can come back only when asked for.
+    fireEvent.press(screen.getByText(CONSULT_COPY.notesUse));
+    expect(screen.getByDisplayValue(NOTES)).toBeTruthy();
+  });
+
+  it('a message written before stays, with the notes on offer', async () => {
+    consultationDrafts.write('asha-rao', FILLED);
+    notes(() => Promise.resolve(lines));
+    await open();
+    expect(await screen.findByText(CONSULT_COPY.notesUse)).toBeTruthy();
+    expect(screen.getByDisplayValue('An L-shaped kitchen.')).toBeTruthy();
+    expect(screen.queryByDisplayValue(NOTES)).toBeNull();
+  });
+
+  it('says when the notes did not load, and loads them again', async () => {
+    let ok = false;
+    notes(() => (ok ? Promise.resolve(lines) : Promise.reject(new Error('down'))));
+    await open();
+    expect(await screen.findByText(CONSULT_COPY.notesFailed)).toBeTruthy();
+    ok = true;
+    fireEvent.press(screen.getByText(CONSULT_COPY.notesRetry));
+    expect(await screen.findByDisplayValue(NOTES)).toBeTruthy();
   });
 });
