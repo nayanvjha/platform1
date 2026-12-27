@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import {
   SURFACE_COPY,
   colourName,
@@ -409,7 +409,11 @@ describe('AI-06 FR-2 a moodboard gives the colours', () => {
     );
     expect(mockBoard).toHaveBeenCalledWith(wsId(70));
     expect(screen.getByText(SURFACE_COPY.fromMoodboard('TEST Calm living'))).toBeTruthy();
-    radio(colourName(RUST));
+    fireEvent.press(
+      within(screen.getByTestId('surface-moodboard-colours')).getByRole('radio', {
+        name: colourName(RUST),
+      }),
+    );
     press('surface-preview');
     ws.startSurfaceEdits.mockReturnValue(new Promise(() => undefined));
     await tap('surface-make');

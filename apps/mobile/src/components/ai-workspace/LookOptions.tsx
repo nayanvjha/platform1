@@ -119,9 +119,7 @@ export function LookOptions({
               label={COPY.mood}
               options={MOOD}
               value={draft.colour_mood ?? 'auto'}
-              onChange={(v) =>
-                onChange({ ...draft, colour_mood: v as WorkspaceSettings['colour_mood'] })
-              }
+              onChange={(v) => onChange({ ...draft, colour_mood: v })}
               disabled={disabled}
             />
           ) : null}

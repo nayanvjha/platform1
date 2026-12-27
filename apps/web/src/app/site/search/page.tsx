@@ -54,7 +54,11 @@ export default async function SearchPage({
       </div>
     );
   const q = queryFrom(params.q);
-  const [outcome, popular] = await Promise.all([siteSearch(q, f, scope), popularSearches(f)]);
+  const [outcome, popular] = await Promise.all([
+    siteSearch(q, f, scope),
+    // The popular words are rooms and styles, which find no professional.
+    scope === 'professionals' ? [] : popularSearches(f),
+  ]);
   const hits =
     outcome.kind === 'results' ? outcome.groups.reduce((n, g) => n + g.hits.length, 0) : 0;
   return (
@@ -93,7 +97,6 @@ export default async function SearchPage({
           </button>
         </form>
         {f.searchV2 ? <ScopeLinks scope={scope} scopes={scopes} q={q} field="site-q" /> : null}
-        <p className={styles.muted}>{C.photo}</p>
       </header>
       {f.describeSearch && scope !== 'professionals' ? (
         <DescribeSearch products={f.productSearch} {...(f.searchV2 ? { scoped: true } : {})} />
