@@ -1613,6 +1613,14 @@
       "own_switch": true,
       "staging": "off",
       "production": "off"
+    },
+    {
+      "id": "google_sign_in",
+      "title": "Continue with Google",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

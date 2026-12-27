@@ -72,7 +72,8 @@ export const Me = z
   .object({
     id: z.uuid(),
     name: z.string().nullable(),
-    phone_last2: z.string().length(2),
+    /** Null for a member who signed up with Google and has no phone number (web only). */
+    phone_last2: z.string().length(2).nullable(),
     email: z.string().nullable(),
     email_verified: z.boolean(),
     email_pending: z.boolean(),
@@ -232,3 +233,14 @@ export type MemberSessionList = z.infer<typeof MemberSessionList>;
 /** GET /auth/web/status: whether web sign-in is on here (the page offers account saving only then). */
 export const WebSignInStatus = z.object({ enabled: z.boolean() }).strict();
 export type WebSignInStatus = z.infer<typeof WebSignInStatus>;
+
+/**
+ * GET /auth/google/status: whether "Continue with Google" can be offered. Its own route, so that a
+ * page already open with the strict `WebSignInStatus` keeps working through a release.
+ */
+export const GoogleSignInStatus = z.object({ enabled: z.boolean() }).strict();
+export type GoogleSignInStatus = z.infer<typeof GoogleSignInStatus>;
+
+/** What `/sign-in?google=` can say after Google sends the person back. */
+export const GoogleSignInOutcome = z.enum(['done', 'cancelled', 'failed']);
+export type GoogleSignInOutcome = z.infer<typeof GoogleSignInOutcome>;

@@ -6,8 +6,8 @@ JSON, never this page.
 
 Production states read from /api/v1/app/features on 9 Dec 2026 (91 switches: 65 on, 14 off, 12 not set up), with the four switches outside MVP scope turned off and the registry rules applied (a switch whose requirement is off is off). Staging keeps the positions it had on 9 Dec 2026 (76 on, 12 off, 3 not set up): it is where work is tested, so the scope freeze does not turn anything off there. Not decided: the founder decides before any switch is changed.
 
-200 switches. Intended staging: 81 on, 119 off.
-Intended production: 65 on, 135 off.
+201 switches. Intended staging: 81 on, 120 off.
+Intended production: 65 on, 136 off.
 
 Compare a live environment with this matrix (read-only):
 
@@ -243,3 +243,4 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `lab_pilot_measure` | Timing a task for the test | People and projects | yes | off | off |
 | `lab_actuals` | A person's check of a quote, and what a job cost | People and projects | yes | off | off |
 | `lab_room_walk` | Walking through the planned room | House plans | yes | off | off |
+| `google_sign_in` | Continue with Google | Web | yes | off | off |

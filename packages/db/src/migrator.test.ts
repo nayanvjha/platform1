@@ -368,6 +368,8 @@ describe('migrations', () => {
       '0471',
       '0472',
       '0473',
+      // Sign in with Google: an account has a phone, a Google id, or both.
+      '0475',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

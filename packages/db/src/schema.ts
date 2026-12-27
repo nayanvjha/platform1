@@ -151,6 +151,8 @@ export const verificationStatus = pgEnum('verification_status', [
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   phone: text('phone'),
+  /** 0475: Google's own id for the person (`sub`); a live account has this, a phone, or both. */
+  googleSub: text('google_sub'),
   name: text('name'),
   email: citext('email'),
   emailVerifiedAt: tstz('email_verified_at'),

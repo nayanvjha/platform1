@@ -912,6 +912,7 @@ async function eraseUser(
     SET status = 'deleted',
         deleted_at = now(),
         phone = NULL,
+        google_sub = NULL,
         name = NULL,
         email = NULL,
         email_verified_at = NULL,

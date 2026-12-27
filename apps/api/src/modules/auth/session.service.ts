@@ -141,6 +141,12 @@ export class SessionService {
     await this.cacheDelete(rows.map((r) => r.tokenHash));
   }
 
+  /** Ends the session a browser already held when somebody signs in on it (session fixation). */
+  async endPlanted(token: string | null | undefined): Promise<void> {
+    const planted = token ? await this.resolve(token) : null;
+    if (planted) await this.revoke(planted.sessionId, 'rotation');
+  }
+
   /** Revokes every live session of a user; returns how many were revoked. */
   async revokeAll(userId: string, reason: string, tx?: Tx): Promise<number> {
     const runner = tx ?? this.db.db;

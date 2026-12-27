@@ -783,4 +783,6 @@ export const SETTING = {
   aiFirmTextDays: { key: 'ai.firm_text_days', schema: z.number().int().min(1).max(365) },
   /** No row until someone decides how long backups are kept; the page then says so. */
   backupDays: { key: 'deletion.backup_days', schema: z.number().int().min(0).max(3650) },
+  /** Continue with Google on the web sign-in page (seed 533). */
+  googleSignin: { key: 'features.google_signin', schema: FeatureSwitchSetting },
 } as const;
