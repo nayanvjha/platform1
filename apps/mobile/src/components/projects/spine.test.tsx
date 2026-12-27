@@ -247,6 +247,22 @@ describe('HP-02 a project', () => {
     expect(screen.queryByText(/Open in Studio|Send to Canvas|Animate/)).toBeNull();
   });
 
+  it('a saved plan leads to its own page, where it can be taken off; not for a viewer', async () => {
+    routes();
+    const first = wrap(<SpineProjectScreen id={PID} />);
+    await flush();
+    fireEvent.press(screen.getByLabelText('Options for Ground floor'));
+    expect(router.push).toHaveBeenCalledWith(
+      `/home-projects/item/00000000-0000-4000-8000-0000000000b2?project=${PID}`,
+    );
+    first.unmount();
+    routes({ projects: [project({ role: 'viewer' })] });
+    wrap(<SpineProjectScreen id={PID} />);
+    await flush();
+    expect(screen.getByText('Ground floor')).toBeTruthy();
+    expect(screen.queryByLabelText('Options for Ground floor')).toBeNull();
+  });
+
   it('opened to invite someone, the people come before the saved items', async () => {
     routes();
     wrap(<SpineProjectScreen id={PID} peopleFirst />);
