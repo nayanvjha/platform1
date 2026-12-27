@@ -137,6 +137,27 @@ describe('PT-02 personalised feed', () => {
     expect(ours).toHaveLength(32);
   });
 
+  it('takes the different tiles from the trending list first (FR-2)', async () => {
+    // Two people opened the bedroom's last photo: by date it is far behind every kitchen photo.
+    const hot = [...sets.bedroom].at(-1)!;
+    const before = (await firstPage(member.token, 10)).data.map(photoOf);
+    expect(before[4]).not.toBe(hot);
+    await h.db.sql`UPDATE settings SET value = value || '{"min_people":2}'
+                    WHERE key = 'ideas.trending'`;
+    const a = await k.homeowner('Pers Looker A', 'homeowner');
+    const b = await k.homeowner('Pers Looker B', 'homeowner');
+    await h.db.sql`INSERT INTO idea_views (user_id, portfolio_image_id, viewed_at)
+      VALUES (${a.userId}, ${hot}, now()), (${b.userId}, ${hot}, now())`;
+    const ids = (await firstPage(member.token, 10)).data.map(photoOf);
+    expect(ids[4]).toBe(hot);
+    expect(matches(ids[9]!)).toBe(false);
+    // Still every tile once across pages, with the counts in the cursor.
+    const all = await walk(`${FEED}?limit=7`, member.token);
+    expect(new Set(all).size).toBe(all.length);
+    expect(all).toContain(hot);
+    await h.db.sql`DELETE FROM idea_views WHERE portfolio_image_id = ${hot}`;
+  });
+
   it('keeps the published order for a guest, a member with no picks, personalise=0 and filters', async () => {
     const guest = await walk(`${FEED}?limit=50`);
     expect(await walk(`${FEED}?limit=50`, bare.token)).toEqual(guest);

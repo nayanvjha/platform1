@@ -20,6 +20,7 @@ import {
   IDEA_COLUMNS,
   IDEA_JOINS,
   ideaConditions,
+  reachQuery,
   stylesActiveQuery,
   type IdeaFilters,
   type IdeaRow,
@@ -88,8 +89,9 @@ interface StreamPos {
  * with picks, on the plain (unfiltered) Canvas feed, while `features.mvx_feed_personalise` is on.
  *
  * Two disjoint streams over the same `ideas` view, conditions, blocks and hides as the default
- * feed: tiles that match a pick (score above 0, in tier, score, then published order) and the rest
- * (published order). Every 5th tile comes from the rest (FR-2). Tiles with a room or style the
+ * feed: tiles that match a pick (score above 0, in tier, score, then published order) and the rest,
+ * what is trending first (the Trending rail's own rule), then published order. Every 5th tile comes
+ * from the rest (FR-2). Tiles with a room or style the
  * member said "See fewer" to are left out of both. The cursor holds both streams' positions and is
  * bound to the request, not to the picks, so a "See fewer" in mid-scroll never breaks the next page
  * (the exclusion is read live on every page).
@@ -174,13 +176,15 @@ export class PersonalFeedService {
     const base = sql`${ideaConditions(NO_FILTERS, viewer, null, { hidden: true })}
                      AND ${notNegativeSql(signals)}`;
     const score = scoreSql(signals);
+    const t = await this.settings.get(SETTING.ideasTrending.key, SETTING.ideasTrending.schema);
+    const reach = reachQuery(t.window_days, t.min_people);
     const [matched, other] = await this.db.db.transaction(async (tx) => {
       await tx.execute(FEED_WORK_MEM);
       const a = mDone
         ? []
-        : ((await tx.execute(streamQuery(base, score, true, m, limit))) as unknown as ScoredRow[]);
+        : ((await tx.execute(streamQuery(base, score, null, m, limit))) as unknown as ScoredRow[]);
       const b = (await tx.execute(
-        streamQuery(base, score, false, o, limit),
+        streamQuery(base, score, reach, o, limit),
       )) as unknown as ScoredRow[];
       return [a, b] as const;
     });
@@ -374,18 +378,24 @@ function label(r: WhyReason, styles: { slug: string; name: string }[]): string {
 const ORDER_MATCHED = sql.raw(
   'ORDER BY i.is_main DESC, i.score DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC',
 );
+// FR-2: "Something different" comes from the trending list; with nothing trending, newest first.
 const ORDER_OTHER = sql.raw(
-  'ORDER BY i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC',
+  'ORDER BY i.reach DESC, i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC',
 );
 
-/** One stream's page (limit + 1 rows) after its last position. */
+/**
+ * One stream's page (limit + 1 rows) after its last position. A tile's `score` is its match score
+ * in the matched stream, and how many people it reached in the other.
+ */
 function streamQuery(
   base: SQL,
   score: SQL,
-  matched: boolean,
+  /** The rest's trending counts; null reads the matched stream. */
+  reach: SQL | null,
   after: StreamPos | null,
   limit: number,
 ): SQL {
+  const matched = reach === null;
   const order = matched ? ORDER_MATCHED : ORDER_OTHER;
   const keyset = !after
     ? sql``
@@ -393,18 +403,21 @@ function streamQuery(
       ? sql`AND (i.is_main, i.score, i.pro_newest, i.published_at, i.idea_id)
                < (${after.isMain}, ${after.score}::int, ${after.proNewest}::timestamptz,
                   ${after.publishedAt}::timestamptz, ${after.id}::uuid)`
-      : sql`AND (i.is_main, i.pro_newest, i.published_at, i.idea_id)
-               < (${after.isMain}, ${after.proNewest}::timestamptz, ${after.publishedAt}::timestamptz,
+      : // A position written before the counts were used holds a score of 0 or less.
+        sql`AND (i.reach, i.is_main, i.pro_newest, i.published_at, i.idea_id)
+               < (${Math.max(0, after.score)}::int, ${after.isMain}, ${after.proNewest}::timestamptz, ${after.publishedAt}::timestamptz,
                   ${after.id}::uuid)`;
   return sql`
-    WITH scored AS (
-      SELECT i.*, ${score}::int AS score FROM ideas i WHERE ${base}
+    WITH ${reach ? sql`reach AS (${reach}), ` : sql``}scored AS (
+      SELECT i.*, ${score}::int AS score,
+             ${reach ? sql`coalesce((SELECT r.people FROM reach r WHERE r.idea_id = i.idea_id), 0)::int` : sql`0`} AS reach
+        FROM ideas i WHERE ${base}
     ), page AS (
       SELECT * FROM scored i WHERE ${matched ? sql`i.score > 0` : sql`i.score <= 0`} ${keyset}
        ${order}
        LIMIT ${limit + 1}
     )
-    SELECT ${IDEA_COLUMNS}, i.score, 0 AS total
+    SELECT ${IDEA_COLUMNS}, ${matched ? sql`i.score` : sql`i.reach AS score`}, 0 AS total
       FROM page i ${IDEA_JOINS}
      ${order}`;
 }
