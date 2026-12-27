@@ -141,6 +141,30 @@ describe('BeforeAfter', () => {
       expect(before().style.transform).toBe('translate(10%, 0%) scale(2)');
     });
 
+    it('a trackpad pinch zooms a little with each small step, and a plain wheel does nothing', () => {
+      const wheel = (deltaY: number, ctrlKey: boolean) =>
+        act(() => {
+          const e = new WheelEvent('wheel', {
+            deltaY,
+            cancelable: true,
+            clientX: 200,
+            clientY: 150,
+          });
+          Object.defineProperty(e, 'ctrlKey', { value: ctrlKey });
+          frame().dispatchEvent(e);
+        });
+      const scale = () => Number(/scale\(([\d.]+)\)/.exec(before().style.transform)![1]);
+      wheel(-2, false);
+      expect(scale()).toBe(1);
+      for (let i = 0; i < 6; i += 1) wheel(-2, true);
+      expect(scale()).toBeCloseTo(1.13, 2);
+      wheel(-120, true);
+      expect(scale()).toBeCloseTo(1.86, 2);
+      wheel(400, true);
+      wheel(400, true);
+      expect(scale()).toBe(1);
+    });
+
     it('has buttons for the same, from fit to four times', () => {
       expect(zoomButton('out').disabled).toBe(true);
       for (let i = 0; i < 6; i += 1) click(zoomButton('in'));
