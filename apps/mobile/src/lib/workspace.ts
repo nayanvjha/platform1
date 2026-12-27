@@ -82,7 +82,7 @@ import {
 import { api, ApiError, NetworkError } from './api';
 import type { RequestOptions } from './api/client';
 import { useIsOffline } from './connection';
-import { readCache, writeCache } from './offline-cache';
+import { dropCache, readCache, writeCache } from './offline-cache';
 
 /**
  * ARD 04B: the AI Redesign workspace on the phone (code name `workspace`, D-ARD-01). The routes are
@@ -886,6 +886,7 @@ export function useWorkspaceProjects() {
 
   const remove = useCallback(async (id: string) => {
     const r = await workspaceApi.remove(id);
+    if (r.ok) dropCache(projectCacheKey(id));
     if (r.ok && alive.current) setItems((list) => list.filter((x) => x.id !== id));
     return r;
   }, []);
@@ -933,6 +934,11 @@ export interface WorkspaceProjectHook {
   /** Why it could not be opened, while `status` is `failed`; the words come from it. */
   failure: WsFailure | null;
   project: WorkspaceProject | null;
+  /**
+   * The copy kept from the last visit, while the server is still being asked (AI-08: the picture
+   * and strip within 1.5 s). For looking only; null as soon as there is an answer.
+   */
+  saved: WorkspaceProject | null;
   /** When the project on screen is the offline copy: when it was saved (read-only). */
   cachedAt: string | null;
   draft: WorkspaceSettings;
@@ -1039,6 +1045,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
   const [failure, setFailure] = useState<WsFailure | null>(null);
   const [project, setProject] = useState<WorkspaceProject | null>(null);
   const [cachedAt, setCachedAt] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ of: string; copy: WorkspaceProject } | null>(null);
   const [draft, setDraftState] = useState<WorkspaceSettings>({});
   const draftRef = useRef<WorkspaceSettings>({});
   const setDraft = useCallback((d: WorkspaceSettings) => {
@@ -1136,13 +1143,13 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
       failures.current = 0;
       setCachedAt(null);
       apply(r.data);
-      writeCache(projectCacheKey(projectId), r.data);
       schedule();
       return;
     }
     if (r.status === 404) {
       projectRef.current = null;
       setProject(null);
+      dropCache(projectCacheKey(projectId));
       setStatus('not_found');
       setRefreshBoth('idle');
       return;
@@ -1205,6 +1212,24 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
       live.clear();
     };
   }, [read]);
+
+  // The copy kept for next time follows every change made here, so a version deleted a moment ago
+  // is not in it. The offline copy is never written back as new.
+  useEffect(() => {
+    if (project && project.id === projectId && cachedAt === null)
+      writeCache(projectCacheKey(projectId), project);
+  }, [project, projectId, cachedAt]);
+
+  // The copy from the last visit, for the wait on the first answer.
+  useEffect(() => {
+    let here = true;
+    void readCache(projectCacheKey(projectId), ProjectPayload).then((kept) => {
+      if (here && kept) setSaved({ of: projectId, copy: kept.value });
+    });
+    return () => {
+      here = false;
+    };
+  }, [projectId]);
 
   // Background or inactive: no timers and no read in flight. Active again: read at once.
   useEffect(() => {
@@ -1716,6 +1741,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     project,
     failure,
     cachedAt,
+    saved: status === 'loading' && saved?.of === projectId ? saved.copy : null,
     draft,
     refresh,
     save,

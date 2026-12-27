@@ -15,19 +15,12 @@
  */
 
 import { SURFACE_COPY } from '@tatva/contracts';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { space } from '@/theme';
 import { t } from './workspace-copy';
 import type { ResultActions } from './workspace-model';
 import { WsButton, WsMenu, WsText } from './ws-kit';
-
-/** Runs once when the open More list is drawn. */
-function OnShown({ run }: { run: () => void }) {
-  const first = useRef(run);
-  useEffect(() => first.current(), []);
-  return null;
-}
 
 export function ResultActionRow({
   actions,
@@ -50,7 +43,6 @@ export function ResultActionRow({
   plan3d,
   project,
   findPros,
-  problem,
   photo,
   tools,
   shop,
@@ -96,9 +88,6 @@ export function ResultActionRow({
   project?: { note: string | null; onAdd: () => void };
   /** INT-03: professionals for a kept Tatva AI concept. */
   findPros?: () => void;
-  /** 052: "What is wrong?" on this picture (a Tatva AI one only); `sent` once it was told. */
-  /** `onShown`: the row came into view, so what was said before can be read. */
-  problem?: { sent: boolean; onOpen: () => void; onShown?: () => void };
   /** AI-09: "Shop the look" (a Tatva AI picture, while `mvx_ai_shop_look` is on). */
   shop?: { onOpen: () => void };
   /** AI-12: "Save and share" (a Tatva AI picture, while `mvx_ai_save_share` is on). */
@@ -132,7 +121,6 @@ export function ResultActionRow({
     (plan3d ? 1 : 0) +
     (project ? 1 : 0) +
     (findPros ? 1 : 0) +
-    (problem ? 1 : 0) +
     (shop ? 1 : 0) +
     (saveShare ? 1 : 0) +
     (tools ? 1 : 0);
@@ -423,17 +411,6 @@ export function ResultActionRow({
               small
               disabled={closed}
               onPress={onDownload}
-            />
-          ) : null}
-          {problem?.onShown ? <OnShown run={problem.onShown} /> : null}
-          {problem ? (
-            <WsButton
-              testID="ws-problem"
-              label={problem.sent ? t('ws.result.problem_sent') : t('ws.result.problem')}
-              variant="secondary"
-              small
-              disabled={readOnly}
-              onPress={problem.onOpen}
             />
           ) : null}
           {onAll ? (

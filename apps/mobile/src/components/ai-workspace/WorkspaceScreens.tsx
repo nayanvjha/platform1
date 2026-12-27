@@ -21,7 +21,6 @@ import {
   type WorkspaceRun,
   type WorkspaceSettings,
   type WorkspaceUses,
-  type AiRunOutput,
   jobCaption,
   AI_FAILURE_COPY,
   AI_USAGE_COPY,
@@ -37,7 +36,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AIConsentSheet } from '@/components/ai/AIConsentSheet';
-import { AiFeedbackSheet, saidBefore } from '@/components/ai/AiFeedbackSheet';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { RedesignExportSheet } from '@/components/ai/RedesignExportSheet';
 import { RedesignShareSheet } from '@/components/ai/RedesignShareSheet';
@@ -48,7 +46,7 @@ import { useAttachToProject } from '@/components/projects/SaveToProject';
 import { UseInProject } from '@/components/projects/UseInProject';
 import { aiRecordsOn } from '@/lib/ai-selections';
 import { Skeleton } from '@/components/States';
-import { aiApi, useAiAllowance, useAiStatus, useTypicalSeconds } from '@/lib/ai';
+import { useAiAllowance, useAiStatus, useTypicalSeconds } from '@/lib/ai';
 import { useIsOffline } from '@/lib/connection';
 import { featureOn, featureState, useFeatures, type Features } from '@/lib/features';
 import {
@@ -89,6 +87,7 @@ import { BasedOn } from './ReferenceTools';
 import { useRegionEdit } from './RegionEdit';
 import { useObjectEdit } from './ObjectEdit';
 import { useSurfaceEdit } from './SurfaceEdit';
+import { ResultThumbs } from './ResultThumbs';
 import { ResultActionRow } from './ResultActions';
 import { RESULTS_COPY, ResultsRefine } from './ResultsRefine';
 import { proposalCost } from './proposal';
@@ -639,6 +638,28 @@ function shopPicture(p: WorkspaceProject, outputId: string) {
   return { outputId, fileId: c.file_id, segments: found ? s.items : [] };
 }
 
+/** The design as it was last seen, to look at while the page is read. Nothing in it can be pressed. */
+function SavedLook({ project, looks }: { project: WorkspaceProject; looks: boolean }) {
+  const sel = resolveSelection(project, null);
+  const outputId = sel.kind === 'concept' ? sel.outputId : null;
+  const versionId = sel.kind === 'version' ? sel.version.id : null;
+  // A held picture is never fetched.
+  const held = reviewOf(project, { outputId, versionId }) === 'held';
+  return (
+    <View pointerEvents="none" testID="ws-saved-look">
+      <DesignCanvas image={held ? null : sel.image} beforeFileId={null} compare={false} />
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <ConceptStrip
+          project={project}
+          selectedOutputId={outputId}
+          onSelect={() => undefined}
+          looks={looks}
+        />
+      </View>
+    </View>
+  );
+}
+
 export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const offline = useIsOffline();
   const features = useFeatures();
@@ -716,9 +737,6 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
   // AI-09: the concept whose "Shop the look" sheet is open.
   const [shopFor, setShopFor] = useState<string | null>(null);
-  // 052: what is wrong with one Tatva AI picture, and what was already said about each.
-  const [problemFor, setProblemFor] = useState<{ runId: string; outputId: string } | null>(null);
-  const [problems, setProblems] = useState<Record<string, AiRunOutput>>({});
   // 050: this picture onto a board the member has; `kept` when it needs no Save first.
   const [boardFor, setBoardFor] = useState<{
     runId: string;
@@ -882,12 +900,16 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     return (
       <WsScreen testID="ws-loading">
         <WorkspaceTopBar
-          title={<WsText variant="title3">{t('ws.home.untitled')}</WsText>}
+          title={<WsText variant="title3">{ws.saved?.title ?? t('ws.home.untitled')}</WsText>}
           onBack={leave}
         />
-        <View style={st.missing}>
-          <Skeleton lines={4} />
-        </View>
+        {ws.saved ? (
+          <SavedLook project={ws.saved} looks={resultsOn} />
+        ) : (
+          <View style={st.missing}>
+            <Skeleton lines={4} />
+          </View>
+        )}
       </WsScreen>
     );
   if (ws.status === 'not_found') return <WorkspaceNotFound />;
@@ -1433,20 +1455,6 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   })
               : undefined
           }
-          problem={
-            sel.image?.ai && target?.outputId && targetRun
-              ? {
-                  sent: target.outputId in problems,
-                  onOpen: () => setProblemFor({ runId: targetRun, outputId: target.outputId! }),
-                  // AI-11: what was said on an earlier visit. Unread, the question is asked again.
-                  onShown: () =>
-                    void aiApi.run(targetRun).then(
-                      (run) => setProblems((was) => ({ ...saidBefore(run), ...was })),
-                      () => undefined,
-                    ),
-                }
-              : undefined
-          }
           shop={
             shopOn && sel.image?.ai && target?.outputId
               ? { onOpen: () => setShopFor(target.outputId) }
@@ -1533,6 +1541,16 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         onPress={() => setCompare((v) => !v)}
       />
     ) : null;
+  // AI-11: thumbs up and down, in sight beside Compare.
+  const corner =
+    sel.image?.ai && target?.outputId && targetRun ? (
+      <>
+        <ResultThumbs runId={targetRun} outputId={target.outputId} disabled={readOnly} />
+        {compareButton}
+      </>
+    ) : (
+      compareButton
+    );
 
   return (
     <>
@@ -1573,7 +1591,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                 image={review === 'held' ? null : sel.image}
                 beforeFileId={parentVersion?.file_id ?? p.source_file_id}
                 compare={review === 'held' ? false : compare}
-                corner={review === 'held' ? undefined : compareButton}
+                corner={review === 'held' ? undefined : corner}
                 photo={
                   photoTools ? { beforeIsOriginal: !parentVersion, onSwipe: swipeIdea } : undefined
                 }
@@ -2153,18 +2171,6 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             setDetailsFor(null);
             router.push({ pathname: '/products/[id]', params: { id } });
           }}
-        />
-      ) : null}
-      {problemFor ? (
-        <AiFeedbackSheet
-          key={problemFor.outputId}
-          visible
-          onClose={() => setProblemFor(null)}
-          runId={problemFor.runId}
-          outputId={problemFor.outputId}
-          mode="problem"
-          initial={problems[problemFor.outputId] ?? null}
-          onSent={(out) => setProblems((was) => ({ ...was, [problemFor.outputId]: out }))}
         />
       ) : null}
       {planFor && planReading ? (

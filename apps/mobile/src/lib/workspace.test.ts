@@ -219,11 +219,45 @@ describe('useWorkspaceProject poller (04B)', () => {
     expect(result.current.cachedAt).toBe('2026-11-23T09:00:00.000Z');
   });
 
+  it('gives the copy from the last visit to look at until the server answers, never as the design', async () => {
+    mockCache.set(projectCacheKey(PROJECT), project({ title: 'Last visit' }));
+    let answer: (p: WorkspaceProject) => void = () => undefined;
+    mockRequest.mockReturnValue(new Promise((done) => (answer = done)));
+    const { result } = renderHook(() => useWorkspaceProject(PROJECT));
+    await flush();
+    expect(result.current.saved?.title).toBe('Last visit');
+    expect(result.current.status).toBe('loading');
+    expect(result.current.project).toBeNull();
+    answer(project({ title: 'Now' }));
+    await flush();
+    expect(result.current.saved).toBeNull();
+    expect(result.current.project?.title).toBe('Now');
+    expect(result.current.cachedAt).toBeNull();
+  });
+
   it('caches every good read', async () => {
     serve(() => project({ title: 'Fresh' }));
     renderHook(() => useWorkspaceProject(PROJECT));
     await flush();
     expect((mockCache.get(projectCacheKey(PROJECT)) as WorkspaceProject).title).toBe('Fresh');
+  });
+
+  it('forgets the kept copy once the design is gone', async () => {
+    mockCache.set(projectCacheKey(PROJECT), project({ title: 'Last visit' }));
+    serve(() => new ApiError('NOT_FOUND', 404, 'r'));
+    const { result } = renderHook(() => useWorkspaceProject(PROJECT));
+    await flush();
+    expect(result.current.saved).toBeNull();
+    expect(mockCache.has(projectCacheKey(PROJECT))).toBe(false);
+  });
+
+  it('never writes the offline copy back as new', async () => {
+    const kept = project({ title: 'Cached room' });
+    mockCache.set(projectCacheKey(PROJECT), kept);
+    serve(() => new NetworkError('r', false));
+    renderHook(() => useWorkspaceProject(PROJECT));
+    await flush();
+    expect(mockCache.get(projectCacheKey(PROJECT))).toBe(kept);
   });
 
   it('saves the draft 800 ms after the last change, once', async () => {
