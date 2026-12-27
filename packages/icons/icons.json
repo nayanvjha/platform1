@@ -1497,7 +1497,7 @@
       "sizes": [24],
       "fillable": false,
       "keywords": ["feedback", "wrong", "thumbs"],
-      "replacesLucide": ["ThumbsDown"],
+      "replacesLucide": [],
       "legacy": "ThumbsDown"
     },
     {
@@ -1506,7 +1506,7 @@
       "sizes": [24],
       "fillable": false,
       "keywords": ["feedback", "good", "thumbs"],
-      "replacesLucide": ["ThumbsUp"],
+      "replacesLucide": [],
       "legacy": "ThumbsUp"
     },
     {
