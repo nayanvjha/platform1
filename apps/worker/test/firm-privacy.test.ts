@@ -306,7 +306,11 @@ describe('deletion of a firm', () => {
     const f = await firm('ZQBACKUP');
     const stays = await firm('ZQSTAYS');
     const url = new URL(temp.url);
-    const dump = execFileSync('pg_dump', ['-Fc', temp.url], { maxBuffer: 512 * 1024 * 1024 });
+    const dump = execFileSync('pg_dump', [temp.url], {
+      maxBuffer: 512 * 1024 * 1024,
+      encoding: 'utf8',
+      // Newer tools than the server (17 and up against 16) write a setting the server does not know.
+    }).replace(/^SET transaction_timeout = 0;$/m, '');
     await ask(f, -1);
     expect((await runDeletion(db.sql, storage.asStorage())).firms).toBe(1);
 
@@ -316,7 +320,10 @@ describe('deletion of a firm', () => {
     const restored = createDb({ url: url.toString(), max: 1 });
     const asWorker = worker(url.toString());
     try {
-      execFileSync('pg_restore', ['-d', url.toString()], { input: dump });
+      execFileSync('psql', ['-qX', '-v', 'ON_ERROR_STOP=1', '-d', url.toString()], {
+        input: dump,
+        stdio: ['pipe', 'ignore', 'pipe'],
+      });
       expect(await left(f, restored.sql)).toBe(1);
       const look = await replayFirmErasures(asWorker.sql, storage.asStorage(), { write: false });
       expect(look).toEqual({ found: [f.id], erased: 0 });
