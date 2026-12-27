@@ -1,4 +1,4 @@
-import type { EnquiryLookInput, LookResults } from '@tatva/contracts';
+import { LOOK_WIDENED_LINE, type EnquiryLookInput, type LookResults } from '@tatva/contracts';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import styles from '@/app/site/professionals/professionals.module.css';
@@ -54,6 +54,11 @@ export function LookView({
         <p className={styles.meta}>Styles: {data.applied.styles.map((s) => s.name).join(', ')}</p>
       ) : null}
       {cityPicker}
+      {data.widened ? (
+        <p role="status">
+          {LOOK_WIDENED_LINE} Added: {data.widened.cities.map((c) => c.name).join(', ')}.
+        </p>
+      ) : null}
       {data.unmatched.includes('style') ? (
         <p>Nobody listed here has published work in this style yet.</p>
       ) : null}

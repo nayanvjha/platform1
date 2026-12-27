@@ -127,6 +127,11 @@ export const CLIENT_FEATURE = {
   likeAspects: 'like_aspects',
   /** PT-05 FR-8: a board's activity line may carry `section_name` and `ideas`. Same reason. */
   boardActivity: 'board_activity',
+  /**
+   * INT-03 FR-8: a look with too few professionals in the chosen city may also show nearby cities,
+   * named in `widened`. Older builds parse the answer strictly, so for them it stays in the city.
+   */
+  lookNearby: 'look_nearby',
 } as const;
 
 export const API_PREFIX = '/api/v1';

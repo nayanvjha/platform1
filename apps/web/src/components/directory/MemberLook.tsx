@@ -1,6 +1,12 @@
 'use client';
 
-import { type EnquiryLookInput, LookResults, type LookQuery } from '@tatva/contracts';
+import {
+  CLIENT_FEATURE,
+  HEADER,
+  type EnquiryLookInput,
+  LookResults,
+  type LookQuery,
+} from '@tatva/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { lookOf } from '@/lib/enquiry-look';
 import { memberFetch } from '@/lib/member-api';
@@ -30,6 +36,7 @@ export function MemberLook({
     async (offset: number) => {
       const r = await memberFetch('/professionals/for-look', LookResults, {
         method: 'POST',
+        headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.lookNearby },
         body: { ...(JSON.parse(key) as LookQuery), ...(offset ? { offset } : {}) },
       });
       setFailed(!r.ok);
