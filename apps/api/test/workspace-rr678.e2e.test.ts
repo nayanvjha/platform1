@@ -722,6 +722,16 @@ describe('RR-7 similar products', () => {
        WHERE action = 'ai.match_review' AND entity_id = ${c.outputId}::uuid`;
     expect(audit!.n).toBe(1);
 
+    // So does a concept the member deleted on its own, with the answers about it.
+    const gone0 = { next: null, left: 0, totals: { shown: 0, ratings: 0 }, by_reason: [] };
+    const removed = (at: string | null) => h.db.sql`
+      UPDATE ai_runs SET deleted_at = ${at}::timestamptz
+       WHERE id = (SELECT run_id FROM ai_run_outputs WHERE id = ${c.outputId}::uuid)`;
+    await removed('2026-12-27T00:00:00Z');
+    expect(AdminMatchReviews.parse((await read(boss).expect(200)).body)).toMatchObject(gone0);
+    await send(boss, body).expect(404);
+    await removed(null);
+
     // A deleted project leaves the review at once.
     await h.db.sql`UPDATE design_projects SET deleted_at = now() WHERE id = ${c.projectId}`;
     const gone = AdminMatchReviews.parse((await read(boss).expect(200)).body);

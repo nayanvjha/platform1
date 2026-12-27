@@ -19,7 +19,7 @@ import { DB } from '../../infra/infra.module';
 /**
  * AI-09 (FR-10) with AI-11: the staff relevance review over `concept_shop_views`. It reads the ids
  * and reasons kept when "Shop the look" showed a product, never the member, the project's name or a
- * link to the picture. A concept whose project was deleted is not shown.
+ * link to the picture. A concept the member deleted, alone or with its project, is not shown or counted.
  */
 interface MatchRow {
   output_id: string;
@@ -73,7 +73,7 @@ export class AdminAiMatchReviewService {
         FROM concept_shop_views v
         JOIN design_projects d ON d.id = v.project_id AND d.deleted_at IS NULL
         JOIN ai_run_outputs o ON o.id = v.output_id
-        JOIN ai_runs r ON r.id = o.run_id
+        JOIN ai_runs r ON r.id = o.run_id AND r.deleted_at IS NULL
         LEFT JOIN workspace_specs s ON s.id = r.spec_id
         JOIN catalogue_products p ON p.id = v.product_id
         JOIN catalogue_makers m ON m.id = p.maker_id
@@ -98,12 +98,16 @@ export class AdminAiMatchReviewService {
              (count(*) FILTER (WHERE x.is_similar))::int AS yes
         FROM concept_shop_views v
         JOIN design_projects d ON d.id = v.project_id AND d.deleted_at IS NULL
+        JOIN ai_run_outputs o ON o.id = v.output_id
+        JOIN ai_runs r ON r.id = o.run_id AND r.deleted_at IS NULL
         LEFT JOIN concept_shop_reviews x ON x.output_id = v.output_id AND x.product_id = v.product_id`;
     const byReason = await this.db.sql<{ reason: ConceptSimilarReason; n: number; yes: number }[]>`
       SELECT reason, count(*)::int AS n, (count(*) FILTER (WHERE x.is_similar))::int AS yes
         FROM concept_shop_reviews x
         JOIN concept_shop_views v ON v.output_id = x.output_id AND v.product_id = x.product_id
         JOIN design_projects d ON d.id = v.project_id AND d.deleted_at IS NULL
+        JOIN ai_run_outputs o ON o.id = v.output_id
+        JOIN ai_runs r ON r.id = o.run_id AND r.deleted_at IS NULL
         CROSS JOIN LATERAL unnest(v.reasons) AS reason
        GROUP BY reason ORDER BY reason`;
     const t = totals!;
@@ -144,6 +148,8 @@ export class AdminAiMatchReviewService {
       const shown = await tx.execute(sql`
         SELECT 1 FROM concept_shop_views v
           JOIN design_projects d ON d.id = v.project_id AND d.deleted_at IS NULL
+          JOIN ai_run_outputs o ON o.id = v.output_id
+          JOIN ai_runs r ON r.id = o.run_id AND r.deleted_at IS NULL
          WHERE v.output_id = ${body.output_id}::uuid AND v.product_id = ${body.product_id}::uuid`);
       if (!shown[0]) throw new ApiError('NOT_FOUND');
       const rows = await tx.execute(sql`
