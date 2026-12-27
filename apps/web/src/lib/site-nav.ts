@@ -310,7 +310,7 @@ export function createIntents(f: SiteFeatures, role: MemberRole = 'homeowner'): 
         key: 'redesign',
         label: C['create.redesign.title'].en,
         body: C['create.redesign.body'].en,
-        href: '/studio/ai/workspace',
+        href: redesignHref(f),
         icon: 'ai',
       },
     !pro &&
