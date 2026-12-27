@@ -17,15 +17,19 @@ export const UPLOAD_PLAN_COPY = {
   title: 'Upload a plan',
   lead: 'Bring a plan from your builder or architect.',
   where: 'Upload and scale are done on a computer. Sign in there with the same number.',
+  inProject: 'The plan goes into the project you came from.',
   copy: 'Copy the link',
   share: 'Send the link',
   copied: 'Link copied. Open it on a computer.',
   noLink: 'Open Tatva on a computer and choose Create, then Upload a plan.',
 } as const;
 
-export function UploadPlanScreen() {
+export function UploadPlanScreen({ projectId }: { projectId?: string }) {
   const [said, setSaid] = useState<string | null>(null);
-  const link = websiteUrl('/studio/plan?upload=1');
+  // The same address as the website's own "Upload a plan" on a project.
+  const link = websiteUrl(
+    `/studio/plan?upload=1${projectId ? `&project=${encodeURIComponent(projectId)}` : ''}`,
+  );
   return (
     <PushedScreen title={UPLOAD_PLAN_COPY.title}>
       <View style={styles.block} testID="upload-plan-screen">
@@ -33,6 +37,11 @@ export function UploadPlanScreen() {
         <Text variant="body" tone="secondary">
           {link ? UPLOAD_PLAN_COPY.where : UPLOAD_PLAN_COPY.noLink}
         </Text>
+        {link && projectId ? (
+          <Text variant="body" tone="secondary">
+            {UPLOAD_PLAN_COPY.inProject}
+          </Text>
+        ) : null}
         {link ? (
           <>
             <Button

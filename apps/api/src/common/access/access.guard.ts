@@ -160,6 +160,7 @@ export class AccessGuard implements CanActivate {
       throw new ApiError('SESSION_EXPIRED');
     }
 
+    this.sessions.markSeen(session.userId);
     const actor: Actor = {
       kind: 'user',
       userId: session.userId,

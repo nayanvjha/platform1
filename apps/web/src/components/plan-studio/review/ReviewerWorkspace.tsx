@@ -7,7 +7,7 @@ import {
   type ReviewOutcome,
 } from '@tatva/contracts';
 import { REVIEW_COPY } from '@tatva/design';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { ReviewComment, PlanReviewSummary } from '@tatva/contracts';
 import { ExportHashFlag } from '../furniture-flag';
@@ -15,7 +15,8 @@ import { Modal } from '../Modal';
 import styles from '../studio.module.css';
 import { reviewerDetail } from './review-client';
 import { ValidationReport } from './ValidationReport';
-import { GateRefusal } from './GateRefusal';
+import { lookFromSearch } from './gate-links';
+import { CloseThenGateLinks, GateLinksProvider, GateRefusal } from './GateRefusal';
 
 /**
  * DS-054 item 7 (BF-141): the reviewer's web workspace for one request. The named version only:
@@ -31,6 +32,17 @@ const OUTCOME_WORDS: Record<ReviewOutcome, string> = {
 };
 export const CONFIRM_SENTENCE =
   'This review is my own professional opinion of the version and the parts named above. [COUNSEL] Draft wording for counsel, not final.';
+
+/** PS-05: brings the card that names one of these elements into view, else the report itself. */
+function goToFinding(report: HTMLElement | null, elementIds: readonly string[]) {
+  const cards = [...(report?.querySelectorAll<HTMLElement>('[data-elements]') ?? [])];
+  const card = cards.find((c) =>
+    (c.dataset.elements ?? '').split(' ').some((id) => elementIds.includes(id)),
+  );
+  const target = card ?? report;
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'start' });
+}
 
 type Load =
   | { kind: 'loading' }
@@ -60,6 +72,19 @@ export function ReviewerWorkspace({
     });
   }, [reviewId]);
   useEffect(refresh, [refresh]);
+  const reportRef = useRef<HTMLDivElement>(null);
+  const links = useMemo(() => {
+    // After the dialog has closed and given focus back.
+    const go = (ids: string[]) =>
+      void window.setTimeout(() => goToFinding(reportRef.current, ids), 0);
+    return { show: go, checks: () => go([]) };
+  }, []);
+  // PS-05: arriving from the approval page's "Fix these first" (`?checks=1&show=<ids>`), once.
+  const ready = load.kind === 'ready';
+  useEffect(() => {
+    const look = ready ? lookFromSearch(window.location.search) : null;
+    if (look) goToFinding(reportRef.current, look);
+  }, [ready]);
 
   if (load.kind === 'loading') return <p role="status">Opening the plan</p>;
   if (load.kind === 'refused')
@@ -104,7 +129,9 @@ export function ReviewerWorkspace({
         <p role="status">{status}</p>
       </header>
       <ExportHashFlag.Provider value={exportHash}>
-        <ValidationReport report={detail.report} scene={detail.scene} reviewNotes={notes} />
+        <div ref={reportRef} tabIndex={-1} role="group" aria-label="Checks on this version">
+          <ValidationReport report={detail.report} scene={detail.scene} reviewNotes={notes} />
+        </div>
       </ExportHashFlag.Provider>
       {locked ? null : (
         <section aria-label="Comments on findings" className={styles.reviewComments}>
@@ -140,16 +167,18 @@ export function ReviewerWorkspace({
           </button>
         </section>
       )}
-      <SubmitDialog
-        open={submitOpen}
-        onClose={() => setSubmitOpen(false)}
-        detail={detail}
-        onDone={() => {
-          setSubmitOpen(false);
-          setStatus('Review sent.');
-          refresh();
-        }}
-      />
+      <GateLinksProvider value={links}>
+        <SubmitDialog
+          open={submitOpen}
+          onClose={() => setSubmitOpen(false)}
+          detail={detail}
+          onDone={() => {
+            setSubmitOpen(false);
+            setStatus('Review sent.');
+            refresh();
+          }}
+        />
+      </GateLinksProvider>
     </div>
   );
 }
@@ -218,7 +247,11 @@ function SubmitDialog({
         <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />{' '}
         {CONFIRM_SENTENCE}
       </label>
-      {refusal ? <GateRefusal refusal={refusal} /> : null}
+      {refusal ? (
+        <CloseThenGateLinks onClose={onClose}>
+          <GateRefusal refusal={refusal} />
+        </CloseThenGateLinks>
+      ) : null}
       {error ? (
         <p role="alert" className={styles.notice}>
           {error}

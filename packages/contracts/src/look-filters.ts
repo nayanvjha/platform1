@@ -12,6 +12,11 @@ import { z } from './zod';
 export const LOOK_STYLE_MAX = 5;
 export const LOOK_PAGE_MAX = 20;
 export const LOOK_DEFAULT_TRADE = 'interior-designers';
+/** FR-8: with fewer than this many in the chosen city, nearby cities are looked at too. */
+export const LOOK_FEW = 3;
+/** Shown only with `widened`, and always followed by the cities it names. */
+export const LOOK_WIDENED_LINE =
+  'Few professionals match yet. We widened the search to nearby cities.';
 export const LOOK_SORT_LINE =
   'Sorted by: style match, then budget match, then recent published work. No one pays to appear higher.';
 
@@ -78,6 +83,15 @@ export const LookResults = z
       .strict(),
     /** Asked for, but nobody shown matches it. */
     unmatched: z.array(LookUnmatched),
+    /**
+     * FR-8: too few people work in the chosen city, so people from these nearby cities are shown
+     * after them. Only for a client that says it reads it (`look_nearby`), and only when somebody
+     * was added.
+     */
+    widened: z
+      .object({ cities: z.array(z.object({ slug: z.string(), name: z.string() }).strict()).min(1) })
+      .strict()
+      .optional(),
     sorted_by: z.string(),
     ranking_version: z.literal(1),
   })

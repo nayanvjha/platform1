@@ -8,6 +8,8 @@ import {
   objectEditDone,
   objectEditMissing,
   objectEditRefusal,
+  productCategoryOf,
+  productWords,
   sameObjectEdit,
   type ObjectEditDraft,
 } from './workspace-object-edit';
@@ -33,6 +35,22 @@ describe('AI-05 locks', () => {
     expect(lockFor('lamp table', locks)).toBeNull();
     expect(lockFor('bookshelves', [{ element: 'storage' }])).toBe('storage');
     expect(lockFor('sofa', [])).toBeNull();
+  });
+});
+
+describe('AI-05 FR-2 a listed product as words', () => {
+  it('says its name and what it is made of, within the limit, and no maker', () => {
+    expect(productWords({ name: 'Walnut sofa', materials: ['solid_wood', 'fabric'] })).toBe(
+      'Walnut sofa, in solid wood and fabric',
+    );
+    expect(productWords({ name: 'Rug', materials: [] })).toBe('Rug');
+    expect(productWords({ name: 'x'.repeat(300), materials: [] })).toHaveLength(200);
+  });
+  it('opens on the kind of thing being replaced', () => {
+    expect(productCategoryOf('sofa')).toBe('sofa');
+    expect(productCategoryOf('coffee table')).toBe('coffee_table');
+    expect(productCategoryOf('ceiling fan')).toBeNull();
+    expect(productCategoryOf(null)).toBeNull();
   });
 });
 

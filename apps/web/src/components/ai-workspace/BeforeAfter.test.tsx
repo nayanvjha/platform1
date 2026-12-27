@@ -92,6 +92,66 @@ describe('BeforeAfter', () => {
     expect(label()?.hasAttribute('hidden')).toBe(false);
   });
 
+  describe('zoom (AI-08 FR-2)', () => {
+    const frame = () => host.querySelector<HTMLElement>('[data-compare="before"]')!.parentElement!;
+    const before = () => host.querySelector<HTMLImageElement>('img[data-compare="before"]')!;
+    const zoomButton = (name: string) =>
+      host.querySelector<HTMLButtonElement>(`[data-compare-zoom="${name}"]`)!;
+    const finger = (type: string, id: number, x: number, y: number) =>
+      act(() => {
+        const e = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+        Object.defineProperty(e, 'pointerId', { value: id });
+        frame().dispatchEvent(e);
+      });
+    beforeEach(() => {
+      show();
+      frame().getBoundingClientRect = () =>
+        ({ left: 0, top: 0, width: 400, height: 300 }) as DOMRect;
+    });
+
+    it('two fingers zoom both pictures as one, and the divider and its cut stay in place', () => {
+      finger('pointerdown', 1, 150, 150);
+      finger('pointerdown', 2, 250, 150);
+      expect(range().value).toBe('50');
+      finger('pointermove', 2, 350, 150);
+      // 100 pixels apart became 200, and the middle moved from 200 to 250.
+      expect(before().style.transform).toBe('translate(12.5%, 0%) scale(2)');
+      expect(after().style.transform).toBe(before().style.transform);
+      expect(range().value).toBe('50');
+      // 50% of the frame is 43.75% of a picture twice the size, moved 12.5% to the right.
+      expect(after().style.clipPath).toBe('inset(0 0 0 43.75%)');
+      finger('pointerup', 2, 350, 150);
+      finger('pointermove', 1, 20, 20);
+      expect(range().value).toBe('50');
+      expect(before().style.transform).toBe('translate(12.5%, 0%) scale(2)');
+    });
+
+    it('while zoomed, a press on the divider moves it and a press beside it moves the pictures', () => {
+      click(zoomButton('in'));
+      click(zoomButton('in'));
+      expect(before().style.transform).toBe('translate(0%, 0%) scale(2)');
+      finger('pointerdown', 1, 60, 100);
+      finger('pointermove', 1, 100, 100);
+      expect(before().style.transform).toBe('translate(10%, 0%) scale(2)');
+      expect(range().value).toBe('50');
+      finger('pointerup', 1, 100, 100);
+      finger('pointerdown', 1, 205, 100);
+      finger('pointermove', 1, 300, 100);
+      expect(range().value).toBe('75');
+      expect(before().style.transform).toBe('translate(10%, 0%) scale(2)');
+    });
+
+    it('has buttons for the same, from fit to four times', () => {
+      expect(zoomButton('out').disabled).toBe(true);
+      for (let i = 0; i < 6; i += 1) click(zoomButton('in'));
+      expect(zoomButton('in').disabled).toBe(true);
+      expect(before().style.transform).toContain('scale(4)');
+      click(zoomButton('fit'));
+      expect(before().style.transform).toBe('translate(0%, 0%) scale(1)');
+      expect(after().style.clipPath).toBe('inset(0 0 0 50%)');
+    });
+  });
+
   it('declares no animation (reduced motion needs no special case)', () => {
     show();
     for (const el of host.querySelectorAll<HTMLElement>('*')) {
@@ -142,6 +202,9 @@ describe('DesignCanvas with and without the photo tools switch', () => {
           ),
         );
         expect(host.textContent.includes(LABEL), `${ai} ${compare}`).toBe(ai !== null);
+        // UX-03 FR-4: the shared label, icon and words, not a line of this screen's own.
+        const label = host.querySelector('[data-honesty-kind="ai_concept"]');
+        expect(Boolean(label?.querySelector('svg')), `${ai} ${compare}`).toBe(ai !== null);
       }
   });
 });

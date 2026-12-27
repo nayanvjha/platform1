@@ -241,7 +241,9 @@ export async function runPushDelivery(
       body = pushCopy({ code: 'NTF-17', senderLabel: d.push_title, unread: u?.n ?? 1 })!.body;
     }
     const others = heldToMorning(d) ? await heldWith(tx, d) : [];
-    const summary = others.length > 0 ? heldPushSummary(others.length + 1) : null;
+    // A Tatva AI result (NTF-67) is no job, so a morning with one of them does not say so.
+    const jobsOnly = ![d, ...others].some((x) => x.event_code === 'NTF-67');
+    const summary = others.length > 0 ? heldPushSummary(others.length + 1, jobsOnly) : null;
     const message = buildPushMessage({
       token: d.push_token!,
       platform: d.platform!,

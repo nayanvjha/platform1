@@ -1,3 +1,4 @@
+import { PublicImage } from './refs';
 import { z } from './zod';
 
 const id = z.uuid();
@@ -41,6 +42,28 @@ export const ShortlistList = z
   })
   .strict();
 export type ShortlistList = z.infer<typeof ShortlistList>;
+
+/**
+ * HZ-08 section 6: the photo and rating of the professionals on a list, read beside it (`GET
+ * /home-projects/{id}/shortlist/faces`, `GET /me/saved-professionals/faces`) because installed apps
+ * read an entry strictly. Someone no longer available is left out. While reviews are off both
+ * numbers are null; `rating_avg` is also null below the review minimum.
+ */
+export const ShortlistFaces = z
+  .object({
+    faces: z.array(
+      z
+        .object({
+          professional_id: id,
+          photo: PublicImage.nullable(),
+          rating_avg: z.number().min(1).max(5).nullable(),
+          review_count: z.number().int().min(0).nullable(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type ShortlistFaces = z.infer<typeof ShortlistFaces>;
 
 /** `PUT /home-projects/{id}/shortlist/{professionalId}`: add, or change the note. `null` clears it. */
 export const ShortlistPut = z

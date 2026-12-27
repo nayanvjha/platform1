@@ -384,12 +384,28 @@ it('lists quotes with what happened, and an indication is never an acceptance', 
         indicated_option: 'Design only',
         decline_reason: null,
       },
+      {
+        job_id: K,
+        job_title: 'Wardrobes',
+        client_name: 'Meera',
+        version: 1,
+        quote_number: 'QT/2',
+        status: 'sent',
+        total: m(300),
+        valid_until: null,
+        view_count: 1,
+        last_viewed_at: '2026-12-26T10:35:00.000Z',
+        indicated_option: null,
+        decline_reason: null,
+      },
     ],
     to_start: [{ job_id: K, job_title: 'Bath', client_name: 'Ravi' }],
   });
   wrap(<ProQuotesScreen />);
   await flush();
   expect(screen.getByText(B.viewed(3))).toBeTruthy();
+  // INT-05 FR-5: when it was last opened, in India's time.
+  expect(screen.getByText('Link opened 1 time, last on Sat 26 Dec 2026, 4:05 pm')).toBeTruthy();
   expect(screen.getByText(/This is not an acceptance/)).toBeTruthy();
   fireEvent.press(screen.getByText('Ravi, Bath'));
   expect(router.push).toHaveBeenCalledWith(`/record/${K}/edit`);

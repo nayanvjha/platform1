@@ -1,10 +1,12 @@
 import {
+  PLAN_GATE_COPY,
   PLAN_NOT_CHECKED,
   planLabel,
   type PlanDetail,
   type PlanRoomLink,
   type PlanSummary,
 } from '@tatva/contracts';
+import { analysePlan } from '@tatva/design';
 import { SAMPLE_COPY } from '@/lib/spec-samples';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -21,6 +23,7 @@ import { useIsOffline } from '@/lib/connection';
 import { formatDay, formatTime } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { websiteUrl } from '@/lib/links';
+import { planMarks } from '@/lib/plan-marks';
 import { groupPlans, planUnits, roomRows } from '@/lib/plan-view-model';
 import {
   PlanTooNewError,
@@ -156,9 +159,20 @@ const PLAN_PAGE_MODES = PROJECT_MODES.filter((m) => m.key !== 'rooms');
 
 type Tab = 'plan' | 'rooms' | 'iso' | 'checks' | 'estimate' | 'spatial';
 
-/** What a link may open the plan on: the estimate by trade, room or material (007), or the checks
- * (PS-05, from "Fix these first"). */
-export type PlanStart = { tab: 'estimate'; by: EstimateGroup } | { tab: 'checks' };
+/** What a link may open the plan on: the estimate by trade, room or material (007), the checks, or
+ * the plan with the parts one check is about marked (PS-05, from "Fix these first"). */
+export type PlanStart =
+  { tab: 'estimate'; by: EstimateGroup } | { tab: 'checks' } | { tab: 'plan'; show: string[] };
+
+/** Which link was followed, so the same one twice changes nothing and another one does. */
+const linkKey = (s: PlanStart | undefined): string =>
+  !s
+    ? 'plan'
+    : s.tab === 'estimate'
+      ? `estimate:${s.by}`
+      : s.tab === 'plan'
+        ? `show:${s.show.join(',')}`
+        : s.tab;
 
 /** DS-041 items 5 to 13 and BF-151 section 7: the read-only viewer and the conversation sheet. */
 export function PlanViewerScreen({
@@ -271,14 +285,24 @@ function PlanViewer({
   // AHS-P08.2 (C9): the 3D tab shows the web 3D view while the phone's own switch is on; off, it
   // stays the Isometric view it has always been.
   const phone3dOn = featureOn(features, 'phone_3d');
-  const [tab, setTab] = useState<Tab>(start?.tab ?? 'plan');
-  // A link followed while this plan is already open changes only what it asks for.
-  const asked = start ? (start.tab === 'estimate' ? `estimate:${start.by}` : start.tab) : 'plan';
-  const [followed, setFollowed] = useState(asked);
-  if (followed !== asked) {
-    setFollowed(asked);
-    setTab(start?.tab ?? 'plan');
-  }
+  const asked = linkKey(start);
+  // PS-05: the parts a blocker names. Gone from the plan since, its check is the place to look.
+  const show = start?.tab === 'plan' ? start.show : null;
+  const linked = useMemo(
+    () =>
+      show
+        ? planMarks(plan, show, (room, level) =>
+            analysePlan(plan, level).rooms.some((g) => g.room.id === room && !!g.polygon),
+          )
+        : null,
+    // The link by its words: the route makes a new list each time it draws.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [plan, asked],
+  );
+  const opensOn: Tab = show && !linked ? 'checks' : (start?.tab ?? 'plan');
+  const [tab, setTab] = useState<Tab>(opensOn);
+  const [unmarked, setUnmarked] = useState<string | null>(null);
+  const marks = unmarked === asked ? null : linked;
   const [sheet, setSheet] = useState(ask);
   const [selected, setSelected] = useState<string | null>(null);
   const [detent, setDetent] = useState<Detent>('peek');
@@ -293,7 +317,21 @@ function PlanViewer({
     });
   };
   const levels = useMemo(() => [...plan.levels].sort((a, b) => a.order - b.order), [plan]);
-  const [levelId, setLevelId] = useState(levels[0]!.id);
+  const [levelId, setLevelId] = useState(linked?.levelId ?? levels[0]!.id);
+  // A link followed while this plan is already open changes only what it asks for.
+  const [followed, setFollowed] = useState(asked);
+  if (followed !== asked) {
+    setFollowed(asked);
+    setTab(opensOn);
+    setUnmarked(null);
+    if (linked) setLevelId(linked.levelId);
+  }
+  // The check in its own words; one raised only by the server's gate has no words here.
+  const marked =
+    marks && show
+      ? (detail.findings.find((f) => f.element_ids.join() === show.join())?.message ??
+        PLAN_APP.markedPlan)
+      : null;
   const scaleGate = featureOn(features, 'mvx_plan_scale_gate');
   const rows = useMemo(
     () => roomRows(plan, units, links, { scaleGate }),
@@ -459,6 +497,24 @@ function PlanViewer({
       ) : null}
       {whole ? (
         <>
+          {tab === 'plan' && marked ? (
+            <Banner
+              tone="warning"
+              title={marked}
+              message={PLAN_APP.markedBody}
+              onDismiss={() => setUnmarked(asked)}
+              action={
+                <Button
+                  label={PLAN_GATE_COPY.openChecks}
+                  variant="tertiary"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => setTab('checks')}
+                  testID="marked-open-checks"
+                />
+              }
+            />
+          ) : null}
           {tab === 'plan' ? (
             <PlanView2D
               plan={plan}
@@ -466,6 +522,7 @@ function PlanViewer({
               rows={levelRows}
               selectedRoomId={selected}
               onSelectRoom={setSelected}
+              marks={marks?.levelId === levelId ? marks : null}
               caption={PLAN_APP.versionSaved(
                 detail.current_version,
                 `${formatDay(detail.updated_at)}, ${formatTime(detail.updated_at)}`,

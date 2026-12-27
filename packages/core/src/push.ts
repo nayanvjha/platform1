@@ -36,6 +36,8 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   'NTF-28': { group: 'messages', channel: 'messages' },
   // INT-08: a milestone is due in two days (to both sides of the job).
   'NTF-27': { group: 'messages', channel: 'messages' },
+  // INT-08: a Tatva AI result is ready and the member had left the app.
+  'NTF-67': { group: 'messages', channel: 'messages' },
   // INT-08: a home project invitation; pushed only while `mvx_journey_notices` is on.
   'NTF-86': { group: 'messages', channel: 'messages' },
   'NTF-33': { group: 'safety', channel: 'account' },
@@ -93,6 +95,7 @@ export const JOURNEY_PUSH_CODES: ReadonlySet<string> = new Set([
   'NTF-27',
   'NTF-40',
   'NTF-41',
+  'NTF-67',
   'NTF-71',
   'NTF-72',
   'NTF-73',
@@ -131,9 +134,9 @@ export function quietUntil(now: Date): Date | null {
  * INT-08: one alert in place of several that waited for the morning. A phone that is offline at
  * 08:00 keeps only the newest alert of an app, so sending each would lose the rest.
  */
-export function heldPushSummary(count: number): PushCopy {
+export function heldPushSummary(count: number, jobsOnly = true): PushCopy {
   return {
-    title: `${count} updates on your jobs`,
+    title: jobsOnly ? `${count} updates on your jobs` : `${count} updates in Tatva`,
     body: 'These came in overnight. Open Tatva to see them all.',
   };
 }
@@ -161,6 +164,8 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   },
   // INT-08: a fixed line; never the milestone's title, its date or an amount.
   'NTF-27': { title: 'A milestone is due in 2 days', body: 'Open Tatva to see it.' },
+  // INT-08: a fixed line; never the room, the picture or the words they wrote.
+  'NTF-67': { title: 'Your Tatva AI design is ready', body: 'Open Tatva to see it.' },
   // INT-08: a fixed line; never a name or a project title.
   'NTF-86': {
     title: 'You were invited to a home project',

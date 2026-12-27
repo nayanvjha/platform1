@@ -8,6 +8,7 @@ import styles from '@/components/site/site.module.css';
 import { STUDIO_COPY as C } from '@/content/site/studio';
 import { flagState, requireEditorial } from '@/lib/site-editorial';
 import { siteMetadata } from '@/lib/site-meta';
+import { redesignHref } from '@/lib/site-nav';
 import { readShowcase } from '@/lib/site-showcase';
 
 export const dynamic = 'force-dynamic';
@@ -35,7 +36,7 @@ export default async function StudioPage() {
             <SiteCta
               page="studio"
               cta="try_studio"
-              href="/studio/ai/workspace"
+              href={redesignHref(f)}
               className={buttonClass('primary', 'lg')}
             >
               {C.tryIt}

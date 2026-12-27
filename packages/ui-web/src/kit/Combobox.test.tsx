@@ -213,4 +213,37 @@ describe('Combobox (SMC-07)', () => {
     expect(panel()).toBeNull();
     expect(host.querySelector('[role=status]')!.textContent).toBe('');
   });
+
+  it('groups options under their names, which are never options, and can act on one itself', async () => {
+    const onTake = vi.fn((o: ComboboxOption) => o.id === 'city:pune');
+    act(() =>
+      root.render(
+        <form onSubmit={() => submitted('sent')}>
+          <Combobox
+            id="q"
+            name="q"
+            listLabel="Suggestions"
+            countLabel={(n) => `${n} suggestions`}
+            load={load}
+            onTake={onTake}
+          />
+        </form>,
+      ),
+    );
+    load.mockResolvedValue([
+      { id: 'room:pooja', label: 'Pooja room', group: 'Rooms' },
+      { id: 'room:powder', label: 'Powder room', group: 'Rooms' },
+      { id: 'city:pune', label: 'Pune', group: 'Cities' },
+    ]);
+    await type('po');
+    const names = [...host.querySelectorAll('li[role=presentation]')].map((g) => g.textContent);
+    expect(names).toEqual(['Rooms', 'Cities']);
+    expect(options()).toHaveLength(3);
+    expect(options()[2]!.getAttribute('aria-label')).toBe('Pune, Cities');
+    key('ArrowUp');
+    expect(key('Enter').defaultPrevented).toBe(true);
+    expect(onTake).toHaveBeenCalledTimes(1);
+    expect(submitted).not.toHaveBeenCalled();
+    expect(options()).toEqual([]);
+  });
 });

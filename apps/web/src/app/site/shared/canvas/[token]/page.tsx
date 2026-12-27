@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { OutputLevelBadge } from '@tatva/ui-web';
+import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import { commentSpots } from '@/components/canvas/comment-spots';
 import { SharedCanvasComments } from '@/components/canvas/SharedCanvasComments';
 import {
@@ -101,8 +102,8 @@ export default async function SharedCanvasRoute({
         <>
           <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
           {shareOn ? (
-            <p className={styles.note} data-testid="shared-ai-label">
-              {scene.TATVA_AI_LABEL}
+            <p data-testid="shared-ai-label">
+              <HonestyLabel kind="ai_concept" />
             </p>
           ) : null}
         </>

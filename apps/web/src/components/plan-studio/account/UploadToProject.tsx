@@ -78,7 +78,8 @@ export function defaultProject(
   return recent ? recent.id : NEW;
 }
 
-function readPreferred(): string | null {
+/** The project the next uploaded plan is offered for, or null. */
+export function readPreferred(): string | null {
   try {
     return window.sessionStorage.getItem(UPLOAD_PROJECT_KEY);
   } catch {

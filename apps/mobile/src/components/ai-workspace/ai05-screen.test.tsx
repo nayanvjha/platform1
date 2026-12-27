@@ -52,8 +52,13 @@ async function open(
   objectEdit: 'on' | 'off',
   press = 'ws-edit-region',
   runs: ReturnType<typeof wsRun>[] = [],
+  flags: string[] = [],
 ) {
-  mockFlags = { ai_workspace: { state: 'on' }, mvx_ai_object_edit: { state: objectEdit } };
+  mockFlags = {
+    ai_workspace: { state: 'on' },
+    mvx_ai_object_edit: { state: objectEdit },
+    ...Object.fromEntries(flags.map((f) => [f, { state: 'on' as const }])),
+  };
   mockProject = wsProject({
     versions: [wsVersion(1), made],
     current_version_id: made.id,
@@ -103,6 +108,17 @@ describe('AI-05 on the design screen', () => {
     await open('off');
     expect(there('object-panel')).toBe(false);
     expect(there('ws-edit-apply')).toBe(true);
+  });
+});
+
+describe('AI-06 FR-2 on the design screen', () => {
+  it('offers the colours of a moodboard only while moodboards and their palettes are on', async () => {
+    const surfaces = ['mvx_ai_surfaces', 'canvas_phone'];
+    await open('on', 'ws-surfaces', [], [...surfaces, 'mvx_moodboard_palette']);
+    expect(there('surface-moodboard')).toBe(true);
+    screen.unmount();
+    await open('on', 'ws-surfaces', [], surfaces);
+    expect(there('surface-moodboard')).toBe(false);
   });
 });
 

@@ -414,6 +414,35 @@ describe('076 and 077: review a plan version on the phone', () => {
     expect(screen.getByTestId('plan-size-basis')).toBeTruthy();
   });
 
+  it('PS-05: the findings summary says the errors and warnings, or that there are none', async () => {
+    const [found] = homeDetail(scene).findings.length
+      ? homeDetail(scene).findings
+      : [
+          {
+            rule_id: 'R-1',
+            severity: 'error' as const,
+            basis: 'geometric' as const,
+            message: 'x',
+            element_ids: [],
+            source: null,
+          },
+        ];
+    const of = (...severities: ('error' | 'warning' | 'info')[]) => ({
+      ...homeDetail(scene),
+      findings: severities.map((severity) => ({ ...found!, severity })),
+    });
+    for (const [detail, words] of [
+      [of(), 'No findings'],
+      [of('error', 'warning', 'warning', 'info'), '1 error, 2 warnings'],
+      [of('info'), 'No errors or warnings'],
+    ] as const) {
+      serve({ detail });
+      await open();
+      expect(screen.getByTestId('review-findings')).toHaveTextContent(words);
+      screen.unmount();
+    }
+  });
+
   it('076: the plan with numbered pins, the note, what changed and the comments', async () => {
     serve();
     await open();

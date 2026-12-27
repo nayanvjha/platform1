@@ -43,13 +43,17 @@ export const readRun = (id: string, f?: Fetcher) =>
   memberFetch(`/ai/runs/${encodeURIComponent(id)}`, AiRun, {}, f);
 
 /** Gives the AI processing consent on the notice `GET /ai/status` names (D-MB8-04). */
-export const giveAiConsent = (noticeId: string, f?: Fetcher) =>
+export const giveAiConsent = (noticeId: string, f?: Fetcher) => aiConsent('given', noticeId, f);
+/** Takes it back (REQ-CNS-006): one step, the same as giving it. */
+export const withdrawAiConsent = (noticeId: string, f?: Fetcher) =>
+  aiConsent('withdrawn', noticeId, f);
+const aiConsent = (action: 'given' | 'withdrawn', noticeId: string, f?: Fetcher) =>
   memberFetch(
     '/me/consents',
     ConsentResult,
     {
       method: 'POST',
-      body: { action: 'given', consents: [{ notice_id: noticeId, purposes: ['ai_processing'] }] },
+      body: { action, consents: [{ notice_id: noticeId, purposes: ['ai_processing'] }] },
       headers: key(),
     },
     f,

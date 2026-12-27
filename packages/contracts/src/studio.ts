@@ -1,5 +1,5 @@
 import { ProfessionalCard, SearchText } from './discovery';
-import { Chip, Idea, IdeaColour, IdeaImage } from './ideas';
+import { Chip, Idea, IdeaColour, IdeaImage, SEARCH_COUNTS_MAX } from './ideas';
 import { RoomType } from './portfolio';
 import { DeclaredAi } from './provenance';
 import { z } from './zod';
@@ -328,6 +328,8 @@ export const StudioSearchBody = z
     limit: z.number().int().min(1).max(STUDIO_PAGE.max).optional(),
     /** TC-15 (D-EV-03): as `StudioDesignsQuery.real_projects_only`. */
     real_projects_only: z.boolean().optional(),
+    /** PT-06 FR-5: the count and the chips only, with no designs; a looser search being offered. */
+    count_only: z.boolean().optional(),
   })
   .strict();
 export type StudioSearchBody = z.infer<typeof StudioSearchBody>;
@@ -421,6 +423,22 @@ export const StudioFindBody = z
     message: 'empty',
   });
 export type StudioFindBody = z.infer<typeof StudioFindBody>;
+
+/** PT-06 FR-5: as `IdeasSearchCountsBody`, for the Studio search over designs. */
+export const StudioFindCountsBody = z
+  .object({
+    searches: z
+      .array(
+        StudioFindBody.refine(
+          (b) => b.scope === 'designs' && b.cursor === undefined && b.limit === undefined,
+          { message: 'not_a_page' },
+        ),
+      )
+      .min(1)
+      .max(SEARCH_COUNTS_MAX),
+  })
+  .strict();
+export type StudioFindCountsBody = z.infer<typeof StudioFindCountsBody>;
 
 /** The designs scope answer: both design kinds, best text match first, then newest. */
 export const StudioFindDesigns = z

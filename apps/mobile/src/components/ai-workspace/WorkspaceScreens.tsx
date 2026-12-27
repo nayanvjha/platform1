@@ -36,6 +36,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AIConsentSheet } from '@/components/ai/AIConsentSheet';
+import { reportAiOutput } from '@/components/ai/report-output';
+import { useBlockReport } from '@/components/safety/useBlockReport';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { RedesignExportSheet } from '@/components/ai/RedesignExportSheet';
 import { RedesignShareSheet } from '@/components/ai/RedesignShareSheet';
@@ -737,6 +739,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
   // AI-09: the concept whose "Shop the look" sheet is open.
   const [shopFor, setShopFor] = useState<string | null>(null);
+  const report = useBlockReport(null);
   // 050: this picture onto a board the member has; `kept` when it needs no Save first.
   const [boardFor, setBoardFor] = useState<{
     runId: string;
@@ -839,6 +842,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     onCompare: comparePreview,
     styleSlug: styleLoad.items.find((x) => x.id === ws.project?.settings.style_id)?.slug ?? null,
     editsLeft: allowanceOf('room_edit'),
+    moodboards: featureOn(features, 'mvx_moodboard_palette') && featureOn(features, 'canvas_phone'),
   });
   const lockState = useLocks(projectId, offline || ws.cachedAt !== null || ws.project === null);
   // AI-05: "Edit one object" on the picture shown.
@@ -851,6 +855,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     onCompare: comparePreview,
     editsLeft: allowanceOf('room_edit'),
     locks: lockState.locks,
+    products: featureOn(features, 'catalogue'),
     onMore: (v) => edit.start(v),
   });
   // RR-5: the chat's state lives here, so the thread sits in the sheet and the composer in its
@@ -1453,6 +1458,20 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                     pathname: '/discover/look',
                     params: { concept: targetVersion.id, picture: targetVersion.file_id },
                   })
+              : undefined
+          }
+          report={
+            sel.image?.ai && target?.outputId && targetRun
+              ? {
+                  onOpen: () =>
+                    report.open(
+                      reportAiOutput(
+                        targetRun,
+                        target.outputId!,
+                        targetVersion ? `${p.title}, ${nameOf(targetVersion)}` : p.title,
+                      ),
+                    ),
+                }
               : undefined
           }
           shop={
@@ -2173,6 +2192,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           }}
         />
       ) : null}
+      {report.sheet}
       {planFor && planReading ? (
         <BottomSheet
           visible

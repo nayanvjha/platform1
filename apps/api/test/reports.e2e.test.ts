@@ -231,7 +231,7 @@ describe('POST /reports (SAFETY-005)', () => {
       expect(errorOf(limited.body)).toMatchObject({ code: 'RATE_LIMITED', details: { limit: 1 } });
       expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
     } finally {
-      await h.db.sql`UPDATE settings SET value = jsonb_set(value, '{reports_per_day}', '10')
+      await h.db.sql`UPDATE settings SET value = jsonb_set(value, '{reports_per_day}', '20')
                      WHERE key = 'limits.safety'`;
       h.settings.invalidate();
     }

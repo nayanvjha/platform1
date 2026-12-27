@@ -6,6 +6,7 @@ import {
   type TasteRoom,
   type TasteView,
 } from '@tatva/contracts';
+import { cityMatches, cityNamed } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -107,8 +108,10 @@ export function TasteStep({
 
   const cities = useMemo(() => {
     const all = view?.options.cities ?? [];
-    const q = cityQuery.trim().toLowerCase();
-    return q ? all.filter((c) => c.name.toLowerCase().includes(q)) : all.slice(0, CITY_LIST);
+    // FR-2: Hindi names and older names find a city too; the list shows its own name.
+    return cityQuery.trim()
+      ? all.filter((c) => cityMatches(c, cityQuery))
+      : all.slice(0, CITY_LIST);
   }, [view, cityQuery]);
 
   const send = (body: PutTaste, done: string) => {
@@ -135,8 +138,7 @@ export function TasteStep({
   const hosted = mode === 'onboarding';
   const finish = async () => {
     const asked = hosted ? await answers?.() : null;
-    const typed = asked?.city.trim().toLowerCase();
-    const match = view?.options.cities.find((c) => c.name.toLowerCase() === typed);
+    const match = cityNamed(view?.options.cities ?? [], asked?.city ?? '');
     send(
       {
         rooms,

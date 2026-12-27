@@ -4,8 +4,9 @@ import {
   normaliseSearchText,
   type CategoryRef,
 } from '@tatva/contracts';
+import { cityName, citySlug } from '@tatva/core';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBar } from '@/components/AppBar';
@@ -22,6 +23,14 @@ import {
 import { FilterChip, RemovableChip } from '@/components/Display';
 import { Bone } from '@/components/pro/parts';
 import { ProjectChip } from '@/components/projects/ProjectChip';
+import { ScopeSwitch } from '@/components/search/ScopeSwitch';
+import {
+  PopularSearches,
+  SearchSuggestions,
+  splitLastWord,
+  useSearchSuggestions,
+  type SuggestPick,
+} from '@/components/search/SearchSuggestions';
 import { SearchField } from '@/components/SearchField';
 import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -30,8 +39,12 @@ import { useAuth } from '@/lib/auth';
 import { recheckConnection } from '@/lib/connection';
 import { ideasApi } from '@/lib/ideas';
 import { formatTime } from '@/lib/dates';
+import { projectContextOn, useProjectContext } from '@/lib/project-context';
+import { useFeatures } from '@/lib/features';
+import { takeHandedSearch } from '@/lib/search-scope';
 import {
   directoryExtras,
+  directoryOn,
   fieldState,
   FILTER_WORDS,
   filterGroups,
@@ -68,6 +81,25 @@ function filtersFrom(params: { category?: string; locality?: string; years?: str
 }
 
 /**
+ * INT-01 FR-6: hands the project's city over once, as the directory's own filter, so a search opened
+ * from a project starts where the home is. Draws nothing, and does nothing while the project
+ * context or the directory is off, or when the project holds no city.
+ */
+function ProjectCity({ projectId, onCity }: { projectId: string; onCity: (slug: string) => void }) {
+  const on = projectContextOn(useFeatures()) && directoryOn();
+  const load = useProjectContext(on ? projectId : null);
+  const place = load.status === 'ready' ? load.context.place?.city : undefined;
+  const city = place ? citySlug(place) : null;
+  const told = useRef(false);
+  useEffect(() => {
+    if (!city || told.current) return;
+    told.current = true;
+    onCity(city);
+  }, [city, onCity]);
+  return null;
+}
+
+/**
  * H-31 results and filters (DISCOVERY-002, 003, 008; P8 phase 3.6). Text search runs on the
  * search key through `POST /professionals/search`; there is no type-ahead. The text lives only in
  * this screen's state: never in the route, a chip, a heading or the offline cache. A list without
@@ -82,14 +114,21 @@ export default function ResultsScreen() {
     locality?: string;
     years?: string;
     run?: string;
-    /** INT-01: the project this was opened from; its name shows, and nothing is filtered by it. */
+    /** INT-01: the project this was opened from. Its name shows, and its city is chosen first. */
     project?: string;
   }>();
   const offline = useOffline();
   const trades = useListedTrades();
   const localities = useLocalities();
-  const [text, setText] = useState('');
-  const [submitted, setSubmitted] = useState<string | null>(null);
+  // PT-06: words brought by the scope switch run at once, as they did where they were typed.
+  const [handed] = useState(() => {
+    const words = takeHandedSearch('professionals')?.text ?? '';
+    return { words, run: fieldState(words).sendable ? normaliseSearchText(words) : null };
+  });
+  const [text, setText] = useState(handed.words);
+  const [submitted, setSubmitted] = useState<string | null>(handed.run);
+  const [typing, setTyping] = useState(false);
+  const suggestions = useSearchSuggestions(text, 'professionals', offline);
   const signedIn = useAuth().state.kind === 'signed_in';
   const [filters, setFilters] = useState<Filters>(
     () => (params.run === '1' ? takeHandedFilters() : null) ?? filtersFrom(params),
@@ -113,7 +152,7 @@ export default function ResultsScreen() {
     };
   }, [styled]);
   // `run=1`: the H-30 filter sheet already chose, so the list runs at once (D-NG-01).
-  const [ran, setRan] = useState(params.run === '1');
+  const [ran, setRan] = useState(params.run === '1' || handed.run !== null);
   const [sheet, setSheet] = useState<'filters' | 'ordering' | null>(null);
   const [draft, setDraft] = useState<Filters>(NO_FILTERS);
   const [cleared, setCleared] = useState(false);
@@ -178,6 +217,7 @@ export default function ResultsScreen() {
   const locked = offline || limited;
   const run = (next: Filters, withText: string | null) => {
     setCleared(false);
+    setTyping(false);
     setFilters(next);
     setSubmitted(withText);
     setRan(true);
@@ -193,6 +233,53 @@ export default function ResultsScreen() {
     setText('');
     run({ ...filters, categoryId: t.id }, null);
   };
+  /**
+   * PT-06: a suggested trade, area or style becomes its filter, and the words before it stay typed.
+   * One this screen has no filter for (a trade nobody is listed in) is searched for as a word.
+   */
+  const pickSuggestion = async (p: SuggestPick) => {
+    const { before } = splitLastWord(text);
+    const rest = fieldState(before).sendable ? normaliseSearchText(before) : null;
+    const trade = p.kind === 'trade' ? trades.value?.find((t) => t.slug === p.slug) : undefined;
+    const area = p.kind === 'area' ? localities.value?.find((l) => l.slug === p.slug) : undefined;
+    const style =
+      p.kind === 'style' && directoryOn()
+        ? await ideasApi.styles().then(
+            (r) => r.data.find((s) => s.slug === p.slug),
+            () => undefined,
+          )
+        : undefined;
+    const next: Filters | null = trade
+      ? { ...filters, categoryId: trade.id }
+      : area
+        ? { ...filters, localityIds: [...new Set([...filters.localityIds, area.id])].slice(0, 5) }
+        : style
+          ? { ...filters, styleIds: [...new Set([...(filters.styleIds ?? []), style.id])] }
+          : null;
+    if (next) {
+      setText(rest ?? '');
+      run(next, rest);
+      return;
+    }
+    const words = normaliseSearchText([rest, p.label].filter(Boolean).join(' '));
+    setText(words);
+    run(filters, words);
+  };
+  const suggesting =
+    typing &&
+    !locked &&
+    (suggestions.state.kind === 'loading' ||
+      (suggestions.state.kind === 'rows' && suggestions.state.rows.length > 0));
+  // The project's city runs the list at once. With no connection the kept results stay as they are.
+  const project = signedIn && params.project && UUID.test(params.project) ? params.project : null;
+  const chooseCity = useCallback(
+    (city: string) => {
+      if (offline) return;
+      setFilters((f) => ({ ...f, city }));
+      setRan(true);
+    },
+    [offline],
+  );
   const changeFilters = (next: Filters) => (ran ? run(next, submitted) : setFilters(next));
 
   const tradeName = (id: string) => trades.value?.find((t) => t.id === id)?.name ?? null;
@@ -214,6 +301,12 @@ export default function ResultsScreen() {
           changeFilters({ ...filters, localityIds: filters.localityIds.filter((x) => x !== id) }),
       });
   }
+  if (filters.city)
+    chips.push({
+      key: 'city',
+      label: cityName(filters.city),
+      remove: () => changeFilters({ ...filters, city: null }),
+    });
   if (filters.minYears)
     chips.push({
       key: 'years',
@@ -305,6 +398,7 @@ export default function ResultsScreen() {
               <FilterChip key={t.id} label={t.name} selected={false} onPress={() => pickTrade(t)} />
             ))}
           </View>
+          <PopularSearches chips={suggestions.popular} onPick={(p) => void pickSuggestion(p)} />
         </View>
       ) : text.length === 0 && trades.value && trades.value.length === 0 ? (
         // No trade is listed, so no professional is public yet (HZ-02 gate or a new city): say so
@@ -400,12 +494,18 @@ export default function ResultsScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <AppBar variant="back" />
       <View style={styles.header}>
-        {signedIn && params.project && UUID.test(params.project) ? (
-          <ProjectChip projectId={params.project} />
+        {project ? (
+          <>
+            <ProjectChip projectId={project} />
+            <ProjectCity key={project} projectId={project} onCity={chooseCity} />
+          </>
         ) : null}
         <SearchField
           value={text}
-          onChangeText={setText}
+          onChangeText={(v) => {
+            setText(v);
+            setTyping(true);
+          }}
           label={RESULTS.label}
           placeholder={RESULTS.placeholder}
           searching={r.searching && ran}
@@ -421,6 +521,7 @@ export default function ResultsScreen() {
           }}
           filterCount={filterGroups(filters)}
         />
+        <ScopeSwitch value="professionals" text={text} inset={false} />
         {r.searching && ran && items.length > 0 ? (
           <Bone width="45%" height={space[16]} />
         ) : showCount ? (
@@ -462,8 +563,14 @@ export default function ResultsScreen() {
           </ScrollView>
         ) : null}
       </View>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={styles.column}>
+      <ScrollView
+        contentContainerStyle={suggesting ? styles.suggesting : styles.scroll}
+        keyboardShouldPersistTaps="handled"
+      >
+        {suggesting ? (
+          <SearchSuggestions state={suggestions.state} onPick={(p) => void pickSuggestion(p)} />
+        ) : null}
+        <View style={suggesting ? styles.hidden : styles.column}>
           {limited ? <Banner tone="warning" title={DISCOVER.waitBanner(r.waitSeconds)} /> : null}
           {cleared ? <Banner tone="info" title={DISCOVER.invalid} /> : null}
           {offline && r.loadedAt ? (
@@ -519,6 +626,8 @@ const styles = StyleSheet.create({
   },
   chipRow: { gap: space[8], alignItems: 'center' },
   scroll: { paddingHorizontal: size.gutter, paddingTop: space[16], paddingBottom: space[48] },
+  suggesting: { paddingTop: space[16], paddingBottom: space[48], gap: space[24] },
+  hidden: { display: 'none' },
   column: { width: '100%', maxWidth: size.readingMax, alignSelf: 'center', gap: space[16] },
   suggest: { gap: space[12] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },

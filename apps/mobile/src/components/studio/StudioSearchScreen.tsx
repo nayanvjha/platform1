@@ -40,7 +40,9 @@ import { Banner, useOffline } from '../States';
 import { Text } from '../Text';
 import { STUDIO } from './copy';
 import { feedItem } from './DesignTile';
+import { Relaxed } from '../search/Relaxed';
 import { Understood, useUnderstanding, type Understanding } from '../search/Understood';
+import { UNDERSTOOD } from '../search/understood-copy';
 import { ChipRow } from './search/ChipRow';
 import { PersonRow } from './search/PersonRow';
 import { StudioFacetSheet, type FacetKind, type FacetPick } from './search/StudioFacetSheet';
@@ -132,6 +134,8 @@ export function StudioSearchScreen() {
   const [typing, setTyping] = useState(false);
   const [suggest, setSuggest] = useState<SuggestState>({ kind: 'idle' });
   const sentence = useUnderstanding('studio');
+  /** PT-06 FR-6: the word lists read the last sentence, not Tatva AI. */
+  const [byWords, setByWords] = useState(false);
   const seq = useRef(0);
   const suggestSeq = useRef(0);
   /** What "Try again" repeats: the last search or feed asked for, or the sentence being read. */
@@ -277,9 +281,10 @@ export function StudioSearchScreen() {
   );
 
   /** Every search goes through here, from the first page. */
-  const search = (want: Want) => {
+  const search = (want: Want, matchedByWords = false) => {
     stopSuggesting();
     sentence.clear();
+    setByWords(matchedByWords);
     const text = usable(want.text);
     if (want.scope === 'people') {
       if (!text) {
@@ -316,7 +321,7 @@ export function StudioSearchScreen() {
     if (sentence.on && text && scope === 'designs' && !offline) {
       stopSuggesting();
       last.current = null;
-      sentence.read(text, { plain: () => search(want()), failed: fail });
+      sentence.read(text, { plain: () => search(want(), true), failed: fail });
       return;
     }
     search(want());
@@ -336,7 +341,7 @@ export function StudioSearchScreen() {
   useEffect(() => onSafetyChange(() => last.current && again.current()), []);
 
   /** "Show results": the kept filters join the chips in use, and the sentence has done its work. */
-  const show = ({ text, chips: kept }: Understanding) => {
+  const show = ({ text, chips: kept, result }: Understanding) => {
     const { q: words = '' } = studioFindOf(kept, text);
     let set = chips;
     for (const c of kept)
@@ -344,7 +349,7 @@ export function StudioSearchScreen() {
         set = chipSet(set, { type: 'add', chip: asChip(c.kind, c.slug, c.label) });
     setChips(set);
     setQ(words);
-    search(want({ chips: set, text: words }));
+    search(want({ chips: set, text: words }), result.reason !== undefined);
   };
 
   const onType = (v: string) => {
@@ -604,6 +609,11 @@ export function StudioSearchScreen() {
           {count === null ? STUDIO.resultsFor(words) : STUDIO.resultCount(count, words)}
         </Text>
       )}
+      {byWords && scope === 'designs' && (phase === 'results' || phase === 'empty') ? (
+        <Text variant="small" tone="secondary" style={s.inset} testID="studio-by-words">
+          {UNDERSTOOD.simple}
+        </Text>
+      ) : null}
       {scope === 'designs' && related.length > 0 && phase === 'results' ? (
         <View style={s.rowBlock}>
           <Text variant="caption" tone="tertiary" style={s.inset}>
@@ -734,6 +744,32 @@ export function StudioSearchScreen() {
             <Text variant="body" tone="secondary">
               {STUDIO.noResultsBody}
             </Text>
+            <Relaxed
+              options={
+                asked
+                  ? chips.flatMap((c) => {
+                      const { q: _typed, ...rest } = asked;
+                      const text = usable(q);
+                      const left = chipSet(chips, { type: 'remove', chip: c });
+                      return text || left.length > 0
+                        ? [
+                            {
+                              id: `${c.kind}:${c.slug}`,
+                              label: c.label,
+                              search: { ...rest, ...(text ? { q: text } : {}), chips: left },
+                            },
+                          ]
+                        : [];
+                    })
+                  : []
+              }
+              count={studioApi.findCounts}
+              disabled={offline}
+              onPick={(o) => {
+                const chip = chips.find((c) => `${c.kind}:${c.slug}` === o.id);
+                if (chip) removeChip(chip);
+              }}
+            />
             <View style={s.start}>
               <Button label={STUDIO.clear} variant="secondary" fullWidth={false} onPress={clear} />
             </View>

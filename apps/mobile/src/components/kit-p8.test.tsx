@@ -71,7 +71,7 @@ describe('ProfessionalCard (kit k-procard)', () => {
     const onPress = jest.fn();
     render(<ProfessionalCard card={KIT_CARD} onPress={onPress} />);
     const card = screen.getByRole('link', {
-      name: 'Sharma Interiors, Interior Designer, verified',
+      name: 'Sharma Interiors, Interior Designer, verified Aug 2026',
     });
     fireEvent.press(card);
     expect(onPress).toHaveBeenCalled();

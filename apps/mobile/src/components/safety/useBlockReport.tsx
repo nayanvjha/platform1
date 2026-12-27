@@ -33,14 +33,15 @@ type ScreenId = NonNullable<CreateReport['source_screen_id']>;
  * Hosts A-22 for a screen (SAFETY-001): `open(request)` shows the sheet; a confirmed report shows
  * "Thanks. Our team will review this.", a confirmed block "Blocked. You won't get messages from
  * {first}." (no Undo, C-3). "Also block" blocks after the report succeeds, on its own (SRS rule
- * 14). One idempotency key per opening.
+ * 14). One idempotency key per opening. `screenId` is null on a screen with no id of its own.
  */
-export function useBlockReport(screenId: ScreenId): {
+export function useBlockReport(screenId: ScreenId | null): {
   open: (request: BlockReportRequest) => void;
   sheet: ReactElement | null;
 } {
   const toast = useToast();
   const offline = useOffline();
+  const source = screenId ? { source_screen_id: screenId } : {};
   const [request, setRequest] = useState<(BlockReportRequest & { key: string }) | null>(null);
   const open = useCallback((r: BlockReportRequest) => setRequest({ ...r, key: uuidV4() }), []);
   const close = useCallback(() => setRequest(null), []);
@@ -60,14 +61,14 @@ export function useBlockReport(screenId: ScreenId): {
             ...request.report,
             reason,
             ...(note ? { note } : {}),
-            source_screen_id: screenId,
+            ...source,
           },
           request.key,
         );
         if (outcome !== 'ok') return outcome;
         toast(request.thanks ?? AFTER.reported);
         if (alsoBlock && request.block) {
-          const blocked = await blockPerson({ ...request.block, source_screen_id: screenId });
+          const blocked = await blockPerson({ ...request.block, ...source });
           if (blocked === 'ok') toast(AFTER.blocked(request.target.first));
           request.onDone?.('blocked');
         } else {
@@ -77,7 +78,7 @@ export function useBlockReport(screenId: ScreenId): {
       }}
       onBlock={async () => {
         if (!request.block) return 'failed';
-        const outcome = await blockPerson({ ...request.block, source_screen_id: screenId });
+        const outcome = await blockPerson({ ...request.block, ...source });
         if (outcome === 'ok') {
           toast(AFTER.blocked(request.target.first));
           request.onDone?.('blocked');

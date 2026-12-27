@@ -828,6 +828,7 @@ export class BoardsService {
               placeholder_hash: null,
               w: null,
               h: null,
+              ...(body.source ? { source: body.source } : {}),
             };
             insert = sql`INSERT INTO board_items (board_id, kind, product_id, snapshot, sort_order, added_by_user_id)
               VALUES (${boardId}, 'product', ${card.id}, ${JSON.stringify(snapshot)}::jsonb, ${sort}, ${me})`;

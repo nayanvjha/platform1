@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   DIRECTORY_BUDGET_LABEL,
   LOOK_DEFAULT_TRADE,
+  LOOK_FEW,
   LOOK_PAGE_MAX,
   LOOK_SORT_LINE,
   LOOK_STYLE_MAX,
@@ -10,11 +12,13 @@ import {
   type LookResults,
   type LookUnmatched,
 } from '@tatva/contracts';
+import { nearbyCities } from '@tatva/core';
 import { type DbHandle, imagePublicSql, notBlockedSql, projectPublicSql } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import type { Actor } from '../../common/access/access.guard';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { DB, STORAGE } from '../../infra/infra.module';
 import { BoardAccess } from '../boards/board-access';
 import { SETTING } from '../settings/keys';
@@ -38,6 +42,11 @@ interface Row {
   budget_ok: boolean;
   budget_any: boolean;
   style_any: boolean;
+  /** Works in the city asked for (always true without one). */
+  in_city: boolean;
+  /** The nearby cities they work in, when the search was widened. */
+  near: string[] | null;
+  near_any: string[] | null;
   total: number;
 }
 
@@ -121,12 +130,8 @@ export class ForLookService {
       !ids.length && !!(body.board_id || body.portfolio_image_id || body.style_ids);
     const offset = body.offset ?? 0;
     const publicProject = sql.unsafe(projectPublicSql('mp', 'pr', 'u'));
-    const rows = nothingToFit
-      ? []
-      : await sql<Row[]>`
-      SELECT t.*, count(*) OVER ()::int AS total, bool_or(t.budget_ok) OVER () AS budget_any,
-             bool_or(t.styled_projects > 0 OR t.declared_styles IS NOT NULL) OVER () AS style_any
-        FROM (
+    const match = (nearby: readonly string[], from: number) => sql<Row[]>`
+      WITH t AS (
           SELECT pr.id, pr.last_portfolio_published_at AS recent,
                  (s.k0 = 0) AS is_primary,
                  (SELECT count(*)::int FROM portfolio_projects mp
@@ -143,7 +148,15 @@ export class ForLookService {
                     JOIN styles st ON st.id = d.style_id
                    WHERE d.professional_id = pr.id
                      AND d.style_id = ANY(${ids}::uuid[])) AS declared_styles,
-                 COALESCE(${band}::text = ANY(pr.budget_bands), false) AS budget_ok
+                 COALESCE(${band}::text = ANY(pr.budget_bands), false) AS budget_ok,
+                 (${city}::text IS NULL OR EXISTS (
+                    SELECT 1 FROM professional_localities pl
+                      JOIN localities loc ON loc.id = pl.locality_id AND loc.active
+                     WHERE pl.professional_id = pr.id AND loc.city_slug = ${city})) AS in_city,
+                 (SELECT array_agg(DISTINCT loc.city_slug::text) FROM professional_localities pl
+                    JOIN localities loc ON loc.id = pl.locality_id AND loc.active
+                   WHERE pl.professional_id = pr.id
+                     AND loc.city_slug = ANY(${nearby as string[]}::text[])) AS near
             FROM (${scoped(sql, {
               categoryId: trade,
               localityIds: [],
@@ -151,7 +164,7 @@ export class ForLookService {
               text: null,
               viewerId,
               completeOnly,
-              citySlug: city,
+              citySlugs: city ? [city, ...nearby] : null,
             })}) s
             JOIN professionals pr ON pr.id = s.id
             JOIN users u ON u.id = pr.user_id
@@ -159,11 +172,27 @@ export class ForLookService {
            -- A trade that needs a registration counts only after it is checked, as on the card.
            WHERE (c.requires_registration IS NULL OR pr.coa_checked_at IS NOT NULL)
              ${viewerId ? sql`AND pr.user_id <> ${viewerId}::uuid` : sql``}
-        ) t
-       ORDER BY t.styled_projects DESC,
+      )
+      SELECT t.*, count(*) OVER ()::int AS total, bool_or(t.budget_ok) OVER () AS budget_any,
+             bool_or(t.styled_projects > 0 OR t.declared_styles IS NOT NULL) OVER () AS style_any,
+             (SELECT array_agg(DISTINCT n) FROM t w, unnest(w.near) n WHERE NOT w.in_city) AS near_any
+        FROM t
+       ORDER BY t.in_city DESC, t.styled_projects DESC,
                 COALESCE(array_length(t.declared_styles, 1), 0) DESC,
                 t.budget_ok DESC, t.recent DESC NULLS LAST, t.id
-       LIMIT ${limit} OFFSET ${offset}`;
+       LIMIT ${limit} OFFSET ${from}`;
+    let rows = nothingToFit ? [] : await match([], offset);
+    // FR-8: too few in the city. The people there stay first, and the answer says it was widened only
+    // when that added somebody. Each page decides again, so paging never changes the answer.
+    const nearby =
+      city && !nothingToFit && clientHasFeature(CLIENT_FEATURE.lookNearby)
+        ? nearbyCities(city)
+        : [];
+    if (nearby.length) {
+      const first = rows[0] ?? (offset > 0 ? (await match([], 0))[0] : undefined);
+      if ((first?.total ?? 0) < LOOK_FEW) rows = await match(nearby, offset);
+    }
+    const nearAny = rows[0]?.near_any ?? [];
 
     const cards = await loadCards(
       sql,
@@ -183,7 +212,10 @@ export class ForLookService {
         );
       else if (r.declared_styles?.length)
         reasons.push(`Lists ${joinWords(r.declared_styles)} as a style they work in`);
-      if (cityRow) reasons.push(`Works in ${cityRow.name}`);
+      if (cityRow)
+        reasons.push(
+          `Works in ${r.in_city ? cityRow.name : joinWords((r.near ?? []).map(titleCase))}`,
+        );
       if (band && r.budget_ok)
         reasons.push(`Takes ${DIRECTORY_BUDGET_LABEL[band].toLowerCase()} projects`);
       reasons.push(
@@ -208,7 +240,16 @@ export class ForLookService {
       look_image: await this.lookImage(sql, viewerId, body),
       applied: { trade: tradeRow!, city: cityRow, styles, budget_band: band },
       unmatched,
-      sorted_by: LOOK_SORT_LINE,
+      ...(nearAny.length
+        ? { widened: { cities: nearAny.map((c) => ({ slug: c, name: titleCase(c) })) } }
+        : {}),
+      sorted_by:
+        nearAny.length && cityRow
+          ? LOOK_SORT_LINE.replace(
+              'Sorted by: ',
+              `Sorted by: people in ${cityRow.name} first, then `,
+            )
+          : LOOK_SORT_LINE,
       ranking_version: 1,
     };
   }

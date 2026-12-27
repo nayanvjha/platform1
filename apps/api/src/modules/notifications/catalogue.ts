@@ -1,4 +1,4 @@
-import { reasonText, reportOutcomePhrase, type DecisionAction } from '@tatva/core';
+import { ntf67AiRunReady, reasonText, reportOutcomePhrase, type DecisionAction } from '@tatva/core';
 import {
   AI_COMPLETION_NOTICE,
   type AiCapabilityLive,
@@ -71,18 +71,12 @@ export const NTF = {
     deepLink: '/app/update',
   }),
   /**
-   * NTF-67 AI run ready (prompt 68.16, 21/08 job-status behaviour). Generic text from the contracts
-   * notice: no image, no prompt, no output and no run detail in the payload. MB-8 builds the payload
-   * only; J-30 starts sending it when MB-9 wires backgrounded runs (D-MB8-13).
+   * NTF-67 Tatva AI run ready (prompt 68.16, 21/08 job-status behaviour; INT-08 FR-5). Generic text
+   * from the contracts notice: no image, no prompt, no output and no run detail. The worker sends it
+   * (`ai-ready.ts`), only to a member who had left the app.
    */
-  aiRunReady: (capability: AiCapabilityLive): InAppCopy => ({
-    code: 'NTF-67',
-    group: 'updates',
-    priority: 'normal',
-    title: AI_COMPLETION_NOTICE[capability].title,
-    body: AI_COMPLETION_NOTICE[capability].body,
-    deepLink: '/ai/history',
-  }),
+  aiRunReady: (capability: AiCapabilityLive): InAppCopy =>
+    ntf67AiRunReady(AI_COMPLETION_NOTICE[capability]),
   /**
    * P14 account standing and report outcomes (11 §2 NTF-32 to NTF-36; SRS 10209 to 10211 for
    * NTF-53 to NTF-55). In-app wording from the catalogue; `reasonText` turns a code into plain

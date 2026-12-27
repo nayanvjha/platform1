@@ -7,7 +7,7 @@ import {
 import { WORKSPACE_ROOM_TYPE_LABELS, type WorkspaceRoomType } from './room-types';
 import { swatchLabel } from './colour-names';
 import { STYLE_SPECS, type StyleSlug, type StyleSpec } from './style-specs';
-import type { WorkspaceSettings } from './workspace';
+import type { WorkspaceBudgetBand, WorkspaceSettings } from './workspace';
 
 /*
  * AI-03 (FR-1 to FR-6; behind `mvx_ai_looks`): the looks gallery and the room presets as the phone
@@ -87,6 +87,21 @@ export function applyRoomPreset(
     if (first) next.style_id = first;
   }
   return next;
+}
+
+/**
+ * FR-3: the budget feel to save after choosing `to`, or null to leave it as it is. A room's preset
+ * fills it when nothing is set, or when it is still the feel the room before filled; a feel the
+ * person chose themselves stays.
+ */
+export function presetBand(
+  from: WorkspaceRoomType | undefined,
+  to: WorkspaceRoomType | undefined,
+  current: WorkspaceBudgetBand | null,
+): WorkspaceBudgetBand | null {
+  const next = presetFor(to)?.budget_band ?? null;
+  if (!next || next === current) return null;
+  return current === null || current === presetFor(from)?.budget_band ? next : null;
 }
 
 /** FR-1: tested looks first (in library order), then the early ones, each marked. */

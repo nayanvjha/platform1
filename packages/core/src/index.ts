@@ -6,6 +6,7 @@ export * from './verification-notifications';
 export * from './verification-facts';
 export * from './professional-extras';
 export * from './trade-search';
+export * from './city-search';
 export * from './profile-photo';
 export * from './rooms';
 export * from './places';
@@ -40,6 +41,7 @@ export * as scene from './scene';
 export * from './approvals';
 export * from './error-report-scrub';
 export * from './release-name';
+export * from './picture-zoom';
 /** P0.1: the locale string layer (pure; the app holds the active-locale store). */
 export * from './i18n';
 export * from './search/scope-chips';

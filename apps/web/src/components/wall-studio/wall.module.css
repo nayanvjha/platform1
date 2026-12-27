@@ -272,6 +272,9 @@
   user-select: none;
   cursor: ew-resize;
 }
+.compareFrame[data-zoomed] {
+  cursor: grab;
+}
 .compareImage {
   display: block;
   width: 100%;
@@ -313,6 +316,26 @@
   width: 100%;
   min-height: var(--tv-target-min);
   accent-color: var(--tv-color-brand);
+}
+.compareZoom {
+  display: flex;
+  gap: var(--tv-space-4);
+}
+.compareZoom button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tv-target-min);
+  min-height: var(--tv-target-min);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  cursor: pointer;
+}
+.compareZoom button:disabled {
+  color: var(--tv-text-disabled);
+  cursor: not-allowed;
 }
 .thumbs {
   display: flex;

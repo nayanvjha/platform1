@@ -6,11 +6,39 @@ import {
   STYLE_SPECS,
   allLooks,
   applyRoomPreset,
+  assumptions,
   encodeHitGrid,
   firstLooks,
   gridCovered,
+  presetBand,
   protectedKeepItems,
 } from './index';
+
+describe('AI-03 what a preset filled is said and stays changeable', () => {
+  it('the summary says the mood, furnishing, budget feel and Vastu, and nothing for Auto or off', () => {
+    const rows = (s: Parameters<typeof assumptions>[0], band: 'premium' | null) =>
+      assumptions(s, { styleName: null, job: 'redesign', looks: { band } }).slice(4);
+    expect(rows(applyRoomPreset({}, 'living', []), 'premium')).toEqual([
+      { label: 'Colour mood', value: 'Warm neutrals' },
+      { label: 'Furnishing', value: 'Moderate' },
+      { label: 'Budget feel', value: 'Premium' },
+      { label: 'Vastu guidance', value: 'On' },
+    ]);
+    expect(rows({ colour_mood: 'auto', furnishing: 'auto', vastu: 'off' }, null)).toEqual([]);
+    // With the looks off the summary is the one it was.
+    expect(
+      assumptions(applyRoomPreset({}, 'living', []), { styleName: null, job: 'redesign' }),
+    ).toHaveLength(4);
+  });
+
+  it('a preset fills the budget feel, follows the room, and never replaces a chosen one', () => {
+    expect(presetBand(undefined, 'living', null)).toBe('mid');
+    expect(presetBand('living', 'balcony', 'mid')).toBe('simple');
+    expect(presetBand('living', 'balcony', 'premium')).toBeNull();
+    expect(presetBand('living', 'dining', 'mid')).toBeNull();
+    expect(presetBand('living', 'auto', 'mid')).toBeNull();
+  });
+});
 
 describe('AI-03 looks', () => {
   it('shows every look from its own spec, tested first, and never calls one tested by itself', () => {

@@ -57,6 +57,8 @@ import { SiteSetup } from './SiteSetup';
 import styles from './studio.module.css';
 import { useAccountFlag } from './account/account-flag';
 import { ACCOUNT_PLAN_MISSING, openAccountPlan } from './account/open-account-plan';
+import { lookFromSearch } from './review/gate-links';
+import { PlanStartProject } from './account/PlanStartProject';
 import { rememberUploadProject } from './account/UploadToProject';
 import { storedUnderlayUrl } from './spatial-capture-client';
 import {
@@ -67,6 +69,7 @@ import {
   MAX_PDF_PAGES,
   UNCALIBRATED_MM_PER_PX,
 } from './upload';
+import { UPLOAD_COPY, UploadDropZone } from './UploadDropZone';
 
 type Screen =
   | { kind: 'home' }
@@ -78,6 +81,8 @@ type Screen =
       /** G-21: walls read from a PDF's lines, shown for review at once, and the reading note. */
       found?: LoadedPlanImage['vectorWalls'];
       note?: string;
+      /** PS-05: the elements an approval page's "Fix these first" named. */
+      look?: string[] | null;
     }
   | { kind: 'conversation'; draft: ConversationDraft; initialText: string | null };
 type Start = null | 'choose' | 'generate' | 'upload' | 'blank' | 'import';
@@ -198,6 +203,7 @@ export default function PlanStudioApp({
       // BF-081 (DS-010 item 14): `?plan=<account plan id>` opens the account copy in this
       // browser (as a linked design), or says it was not found in the account.
       if (accountFlag.openAccountPlanId) {
+        const look = lookFromSearch(window.location.search);
         const opened = await openAccountPlan(accountFlag.openAccountPlanId);
         if (!live) return;
         try {
@@ -217,7 +223,7 @@ export default function PlanStudioApp({
           )
             underlayUrl = await storedUnderlayUrl(accountFlag.openAccountPlanId);
           if (!live) return;
-          setScreen({ kind: 'editor', id: opened.id, scene: opened.scene, underlayUrl });
+          setScreen({ kind: 'editor', id: opened.id, scene: opened.scene, underlayUrl, look });
         } else setAccountMissing(true);
       }
       const scene = simpleAvailable && openPlanId ? await loadPlan(openPlanId) : null;
@@ -321,6 +327,7 @@ export default function PlanStudioApp({
         underlayUrl={screen.underlayUrl}
         initialFound={screen.found ?? null}
         initialNote={screen.note ?? null}
+        initialLook={screen.look ?? null}
         simpleAvailable={simpleAvailable}
         vastuEngine={vastuEngine}
         spatial={spatial}
@@ -391,9 +398,11 @@ export default function PlanStudioApp({
 
   // BF-021: the conversation offers "Upload a plan I have" while the plot is not known.
   const uploadModal = (
-    <Modal open={start === 'upload'} onClose={() => setStart(null)} title="Upload a floor plan">
+    <Modal open={start === 'upload'} onClose={() => setStart(null)} title={UPLOAD_COPY.title}>
       <UploadStart
         planInput={spatial.input === true}
+        // The examples page is behind the Simple switch, like its other links.
+        sampleHref={simpleAvailable ? '/studio/plan/examples' : null}
         onDone={(scene, image, note) => open(scene, image, note)}
       />
     </Modal>
@@ -484,6 +493,7 @@ export default function PlanStudioApp({
 
   const notice = (
     <>
+      {spatial.projectContext === true ? <PlanStartProject /> : null}
       <StorageNotice problem={problem} />
       {accountMissing ? (
         <p className={styles.notice} role="alert" data-testid="account-plan-missing">
@@ -754,9 +764,12 @@ function PlanStudioHome({
 function UploadStart({
   onDone,
   planInput = false,
+  sampleHref = null,
 }: {
   onDone: (scene: PlanScene, image: LoadedPlanImage | null, note?: string) => void;
   planInput?: boolean;
+  /** PS-06: where "Try a sample plan" goes. */
+  sampleHref?: string | null;
 }) {
   const [stage, setStage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -823,22 +836,23 @@ function UploadStart({
     <>
       <p className={styles.muted}>
         {planInput
-          ? 'Choose a PDF, PNG, JPG or DXF of your plan, up to 20 MB. A clear photo of a paper plan or a hand sketch works too. It stays on this device.'
-          : 'Choose a PNG, JPG or PDF of your plan, up to 20 MB. A clear photo of a paper plan works too. It stays on this device.'}
+          ? 'A clear photo of a paper plan or a hand sketch works too. It stays on this device.'
+          : 'A clear photo of a paper plan works too. It stays on this device.'}
       </p>
-      <input
-        type="file"
+      <UploadDropZone
         accept={planInput ? ACCEPT_WITH_DXF : ACCEPT}
-        aria-label="Plan file"
-        onChange={(e) =>
-          void (async () => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            setPdf(null);
-            await load(f);
-          })()
-        }
+        kinds={planInput ? UPLOAD_COPY.kinds : UPLOAD_COPY.kindsNoDrawing}
+        busy={stage !== null}
+        onFile={(f) => {
+          setPdf(null);
+          void load(f);
+        }}
       />
+      {sampleHref ? (
+        <p>
+          <a href={sampleHref}>{UPLOAD_COPY.sample}</a>
+        </p>
+      ) : null}
       {turn ? (
         <ReadingTurnStep
           key={turn.name}
@@ -876,7 +890,11 @@ function UploadStart({
           {stage}
         </p>
       ) : null}
-      {error ? <p className={styles.error}>{error}</p> : null}
+      {error ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
       <p className={styles.caption}>
         {planInput
           ? 'A DXF is read first, so you can straighten or turn it, then its walls and doors are placed. A PDF drawn on a computer has its lines read; a scan or photo goes through Find walls. Then set the scale and check what is marked Check this or Not sure.'

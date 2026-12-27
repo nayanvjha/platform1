@@ -14,6 +14,7 @@ export const HUB = localised({
     rooms: 'Rooms',
     budget: 'Budget',
     professional: 'Professional',
+    jobs: (n: number) => `Jobs with professionals: ${n}`,
     budgets: {
       budget_friendly: 'Budget-friendly',
       balanced: 'Balanced',
@@ -36,6 +37,7 @@ export const HUB = localised({
     rooms: 'कमरे',
     budget: 'बजट',
     professional: 'पेशेवर',
+    jobs: (n: number) => `पेशेवरों के साथ काम: ${n}`,
     budgets: {
       budget_friendly: 'किफ़ायती',
       balanced: 'संतुलित',
@@ -69,6 +71,7 @@ export function HubSummary({
   detail,
   rooms,
   professional,
+  jobs = 0,
   keptBudget = null,
   keptLoading = false,
   role,
@@ -86,6 +89,8 @@ export function HubSummary({
   /** Rooms on the current plan; null while unknown. */
   rooms: number | null;
   professional: string | null;
+  /** UX-07 section 6: the Jobs in this project that were not cancelled; none says nothing. */
+  jobs?: number;
   /** The budget given with a request (`request_brief`), said when the Brief has none of its own. */
   keptBudget?: ProBudgetBand | null;
   /** That budget is still being read, so nothing is said to be missing yet. */
@@ -155,7 +160,13 @@ export function HubSummary({
         <View
           style={styles.headerWords}
           accessible
-          accessibilityLabel={[city ? HUB.place(city) : null, status].filter(Boolean).join(HUB.sep)}
+          accessibilityLabel={[
+            city ? HUB.place(city) : null,
+            status,
+            jobs > 0 ? HUB.jobs(jobs) : null,
+          ]
+            .filter(Boolean)
+            .join(HUB.sep)}
           testID="hub-header"
         >
           {city ? (
@@ -169,6 +180,11 @@ export function HubSummary({
           <Text variant="small" tone="tertiary">
             {status}
           </Text>
+          {jobs > 0 ? (
+            <Text variant="small" tone="tertiary" testID="hub-job-count">
+              {HUB.jobs(jobs)}
+            </Text>
+          ) : null}
         </View>
       </View>
       {stages}

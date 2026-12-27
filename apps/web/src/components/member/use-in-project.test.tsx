@@ -3,6 +3,7 @@ import { AI_CONCEPT_LABEL, AI_SELECTION_COPY as C, type AiSelection } from '@tat
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { designerProjectPath } from '@/components/ai-workspace/paths';
 import { FromTatvaAi, UNDO_MS } from './FromTatvaAi';
 import { UseInProject } from './UseInProject';
 
@@ -254,6 +255,18 @@ describe('From Tatva AI on the web project page', () => {
     await step(() => button(C.remove).click());
     await step(() => vi.advanceTimersByTime(UNDO_MS + 1));
     expect(button(C.undo)).toBeUndefined();
+  });
+
+  it('AI-01 FR-1: an empty list starts the guided flow in this project while that flow is on', async () => {
+    answers = { 'GET ai-selections': ok(listOf([])) };
+    const start = () =>
+      [...host.querySelectorAll('a')]
+        .find((a) => a.textContent === C.emptyAction)
+        ?.getAttribute('href');
+    await show(<FromTatvaAi key="on" projectId={P.id} toDesigner guided />);
+    expect(start()).toBe(designerProjectPath(P.id));
+    await show(<FromTatvaAi key="off" projectId={P.id} toDesigner />);
+    expect(start()).toBe('/studio/ai');
   });
 
   it('a viewer reads only; someone it is not for sees nothing; a failure offers a retry', async () => {

@@ -83,7 +83,7 @@ const notices = async () =>
                WHERE d.notification_id = n.id AND d.channel = 'push') AS pushes,
              (SELECT coalesce(string_agg(d.push_title || ' ' || coalesce(d.push_body, ''), ' '), '')
                 FROM notification_deliveries d WHERE d.notification_id = n.id) AS alert
-        FROM notifications n WHERE event_group <> 'verification' ORDER BY created_at, id`
+        FROM notifications n WHERE event_group <> 'verification' ORDER BY created_at, event_code DESC, id`
   ).map((r) => ({ ...r }));
 
 const line = (rate_paise: number) => ({
@@ -164,6 +164,8 @@ describe('the notices of one job (INT-08)', () => {
       // Opening an estimate is worth knowing, not worth a push.
       ['NTF-26', 'professional', 'Asha Rao opened the quote for Kitchen', job, 0],
       ['NTF-73', 'professional', 'Asha Rao accepted the quote for Kitchen', job, 1],
+      // The homeowner started it, so theirs is a record in the app, not a push.
+      ['NTF-56', 'homeowner', 'Kitchen has started', job, 0],
       ['NTF-93', 'homeowner', 'Meera Shah submitted Carcass for confirmation', stage, 1],
       ['NTF-94', 'professional', 'Asha Rao confirmed Carcass', stage, 1],
     ]);

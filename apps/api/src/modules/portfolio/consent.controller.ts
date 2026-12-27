@@ -6,6 +6,7 @@ import {
   type PortfolioConsentList,
   type PortfolioConsentOwn,
   type PortfolioConsentOwnList,
+  type PortfolioConsentWaitingList,
 } from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
@@ -82,6 +83,19 @@ export class PortfolioConsentRequestsController {
     @Param('requestId', uuid) requestId: string,
   ): Promise<PortfolioConsentOwn> {
     return this.consents.cancel(actor, id, requestId);
+  }
+}
+
+/** HZ-04 section 6: "Waiting for client" on the portfolio list (phone and web). */
+@Controller('professionals/me/portfolio-consents')
+export class PortfolioConsentsWaitingController {
+  constructor(private readonly consents: PortfolioConsentService) {}
+
+  @Get()
+  @WebSession()
+  @Access(PRO_READ)
+  waiting(@CurrentUser() actor: UserActor): Promise<PortfolioConsentWaitingList> {
+    return this.consents.waiting(actor);
   }
 }
 

@@ -1,4 +1,5 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
+import { SearchCounts } from '../ideas';
 import {
   LibraryDesignDetail,
   StudioCategoryList,
@@ -13,6 +14,7 @@ import {
   StudioFacetsQuery,
   StudioFeedList,
   StudioFindBody,
+  StudioFindCountsBody,
   StudioFindResult,
   StudioChipList,
   StudioRelatedQuery,
@@ -199,6 +201,23 @@ export function registerStudio(registry: OpenAPIRegistry, { error, requestIdHead
       ),
       404: error('Studio off'),
       429: error('RATE_LIMITED (guest per IP, member per minute, as Ideas search)'),
+      503: error('SERVICE_UNAVAILABLE (the search took too long; Retry-After)'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/studio/find/counts',
+    operationId: 'countStudioFinds',
+    summary: 'PT-06: how many designs each looser search would find; nothing is stored',
+    tags: ['Studio'],
+    security: optional,
+    request: { body: { content: { 'application/json': { schema: StudioFindCountsBody } } } },
+    responses: {
+      200: ok('One count per search, in order', SearchCounts),
+      400: error('VALIDATION_FAILED (as the search itself; a cursor, a limit or the people scope)'),
+      404: error('Studio off, or mvx_search_v2 off'),
+      429: error('RATE_LIMITED (shares the Studio search allowance)'),
       503: error('SERVICE_UNAVAILABLE (the search took too long; Retry-After)'),
     },
   });

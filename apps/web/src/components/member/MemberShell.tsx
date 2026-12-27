@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { SiteFeatures } from '@/lib/site-features';
 import { createIntents, shellItems, type MemberRole } from '@/lib/site-nav';
+import { SearchLink } from '../site/SearchLink';
 import { Wordmark } from '../Wordmark';
 import { AccountMenu, InboxBell, MemberBar, MemberRail } from './MemberNav';
 import { ProLink } from './ProLink';
@@ -22,8 +23,10 @@ export function MemberShell({
   role?: MemberRole;
   children: ReactNode;
 }) {
-  const items = shellItems(features, role);
-  const intents = createIntents(features);
+  const intents = createIntents(features, role);
+  // A Create button with nothing behind it is not drawn.
+  const items = shellItems(features, role).filter((i) => i.key !== 'create' || intents.length > 0);
+  const lastProject = features.lastProject === true;
   return (
     <div className={styles.shell} data-testid="member-shell">
       <a className="skip-link" href="#content">
@@ -40,7 +43,9 @@ export function MemberShell({
           ) : features.photoQuestions ? (
             <ProLink href="/pro/questions" label="Questions" />
           ) : null}
-          {features.editorial ? (
+          {features.editorial && features.searchV2 ? (
+            <SearchLink className={styles.headerIcon} />
+          ) : features.editorial ? (
             <Link href="/search" className={styles.headerIcon} aria-label="Search" prefetch={false}>
               <Icon name="search" size={20} />
             </Link>
@@ -51,12 +56,12 @@ export function MemberShell({
       </header>
       <OfflineBanner />
       <div className={styles.body}>
-        <MemberRail items={items} intents={intents} />
+        <MemberRail items={items} intents={intents} lastProject={lastProject} />
         <main id="content" className={styles.main} tabIndex={-1}>
           {children}
         </main>
       </div>
-      <MemberBar items={items} intents={intents} />
+      <MemberBar items={items} intents={intents} lastProject={lastProject} />
     </div>
   );
 }

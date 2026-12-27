@@ -226,6 +226,17 @@ export const CONSENT = {
   cancelIsNotNow: 'Cancel means not now. Nothing is sent to Tatva AI.', // WEB
   agreeing: 'Saving',
   turnOn: 'Turn on',
+  // UX-08 FR-5: Account, the phone's words.
+  onSince: (date: string) => `Tatva AI processing is on since ${date}.`,
+  offNow: 'Tatva AI processing is off. Nothing of yours is sent until you agree.', // WEB
+  turnOff: 'Turn off Tatva AI processing',
+  withdrawTitle: 'Turn off Tatva AI processing?',
+  withdrawBody:
+    "You won't be able to use Tatva AI designs or drafts. What was already made stays until you delete it.",
+  withdrawConfirm: 'Turn off',
+  withdrawing: 'Turning off',
+  offline: 'Connect to make changes.',
+  loadFailed: "We couldn't load your Tatva AI choice.", // WEB
   failed: "We couldn't save your choice. Try again.",
 } as const;
 

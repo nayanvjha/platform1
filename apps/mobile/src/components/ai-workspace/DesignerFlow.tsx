@@ -9,10 +9,12 @@
 
 import {
   DESIGNER_PHOTO,
+  designMoodboard,
   fromRoomType,
   JOB_COPY,
   sampleRoomOf,
   type IdeaDetail,
+  type WorkspaceBudgetBand,
   type WorkspaceSettings,
   type WorkspaceRoomType,
 } from '@tatva/contracts';
@@ -34,7 +36,7 @@ import { useReadingControls } from '@/lib/workspace-reading';
 import { PhotoIntake, usePhotoIntake } from './PhotoIntake';
 import { photoToolsOn } from './photo-tools';
 import { PresetNote } from './Looks';
-import { applyRoomPreset } from './room-presets';
+import { applyRoomPreset, presetBand } from './room-presets';
 import { RoomTypePicker } from './RoomTypePicker';
 import { dropGuestDesign, GuestDesigner, keptGuestDesign } from './DesignerGuest';
 import { Frame, LookStep, st, Summary } from './DesignerParts';
@@ -55,14 +57,18 @@ import {
   nextStep,
   previousStep,
   withBrief,
+  withSentence,
   type DesignerJob,
   type DesignerStep,
 } from './designer-model';
 import { JobCards } from './JobCards';
+import { useBandWhenRead } from './LookOptions';
 import { surfaceRows } from './SurfacesPanel';
+import { useRoomOptions } from './useRoomOptions';
 import { useFirstPassRun } from './FlowEntry';
 import { flowRequest, generateStep, pictureCountLine } from './PhotoFlows';
 import { WsScreen, leave, useWorkspaceAi, workspaceHref } from './WorkspaceScreens';
+import { MoodboardPieces } from './MoodboardPieces';
 import { LookReferences } from './ReferenceTools';
 import { allowanceLine, conceptCap, generateRequest, refusalOf } from './workspace-model';
 import { sampleLabel } from './samples';
@@ -97,6 +103,8 @@ interface DesignerProps {
 /** What a fresh design starts with besides its photo: a guest's choices, or the idea's look. */
 interface DesignerSeed {
   settings?: WorkspaceSettings;
+  /** AI-03: the budget feel a guest had, saved with the design's room options. */
+  band?: WorkspaceBudgetBand | null;
   /** The idea's style slugs; the first one Tatva AI also has becomes the look. */
   styles?: readonly string[];
 }
@@ -181,7 +189,7 @@ function MemberDesigner({
             : { step: 'room' as const, job: 'redesign' as const };
           setSeed(
             kept
-              ? { settings: kept.settings }
+              ? { settings: kept.settings, band: kept.band }
               : idea
                 ? { styles: idea.styles.map((x) => x.slug) }
                 : look
@@ -370,10 +378,10 @@ function ProjectSteps({
     featureOn(features, 'mvx_ai_allowance'),
   );
   const [step, setStep] = useState<DesignerStep>(initial.step);
-  const [chosenJob, setJob] = useState<DesignerJob>(initial.job);
+  const [chosenJob, setChosenJob] = useState<DesignerJob>(initial.job);
+  // AI-04 FR-1: a draft kept from the job step on already says which job, so it stays.
+  const [jobPicked, setJobPicked] = useState(initial.step !== 'room' || initial.job !== 'redesign');
   // AI-04: an extra job kept from a draft counts as Redesign while the job cards are off.
-  const job: DesignerJob =
-    modes || (MAIN_JOBS as readonly DesignerJob[]).includes(chosenJob) ? chosenJob : 'redesign';
   const [presetRoom, setPresetRoom] = useState<WorkspaceRoomType | null>(null);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -381,6 +389,33 @@ function ProjectSteps({
   const lostGo = useRef<{ key: string; sent: string } | null>(null);
   const p = ws.project;
   const draft = ws.draft;
+  // AI-04 FR-1: an empty room starts on Furnish, until the person says otherwise.
+  const looksEmpty = modes && jobSuggestion(p?.reading ?? null) === 'furnish';
+  const job: DesignerJob =
+    looksEmpty && !jobPicked && !draft.job && !draft.room_state
+      ? 'furnish'
+      : modes || (MAIN_JOBS as readonly DesignerJob[]).includes(chosenJob)
+        ? chosenJob
+        : 'redesign';
+  const setJob = (next: DesignerJob) => {
+    setJobPicked(true);
+    setChosenJob(next);
+  };
+  // AI-03 FR-3, FR-6: the budget feel and the wall's direction are kept with the design's room.
+  const room = useRoomOptions(
+    projectId,
+    [
+      p?.settings.vastu ?? 'off',
+      p?.settings.room_type ?? 'auto',
+      (p?.vastu?.lines ?? []).join('|'),
+    ].join('#'),
+    offline || ws.cachedAt !== null,
+    looks !== null,
+  );
+  const band = room.options
+    ? { value: room.band, onChange: room.setBand, disabled: offline || ws.cachedAt !== null }
+    : undefined;
+  const bandWhenRead = useBandWhenRead(band);
   // AI-04 FR-9: a photo the reading says is not a room is not run while the job cards are on.
   const notARoom = modes && p?.reading?.refusal === 'not_a_room';
 
@@ -421,6 +456,11 @@ function ProjectSteps({
     if (next) ws.saveDraft(next);
   }, [brief, p, draft, ws, step]);
 
+  // AI-07 FR-3: the moodboard this design started from; on a resume, the one its pictures came from.
+  const pieceBoard =
+    moodboardId ?? (p && featureOn(features, 'mvx_ai_references') ? designMoodboard(p) : null);
+  const [sentenceSet, setSentenceSet] = useState(0);
+
   // FR-7 and FR-1: a guest's choices, or the look of the idea, laid in once when the design loads.
   // A choice the person has already made on this design is never replaced.
   const seeded = useRef(false);
@@ -431,13 +471,15 @@ function ProjectSteps({
       seeded.current = true;
       roomTouched.current = true;
       ws.saveDraft({ ...draft, ...seed.settings });
+      const kept = seed.band;
+      if (looks && kept) bandWhenRead((current) => (current === null ? kept : null));
       return;
     }
     if (!seed.styles || !looksReady) return;
     seeded.current = true;
     const look = styleLoad.items.find((i) => seed.styles!.includes(i.slug));
     if (look && !draft.style_id) ws.saveDraft({ ...draft, style_id: look.id });
-  }, [seed, p, draft, ws, looksReady, styleLoad.items]);
+  }, [seed, p, draft, ws, looks, bandWhenRead, looksReady, styleLoad.items]);
 
   // A kept draft whose design is gone (deleted elsewhere): drop it and start from the photo.
   const gone = ws.status === 'not_found';
@@ -450,8 +492,16 @@ function ProjectSteps({
     () => styleLoad.items.find((i) => i.id === draft.style_id)?.display_name ?? null,
     [styleLoad.items, draft.style_id],
   );
-  const rows = [...assumptions(draft, { styleName, job }), ...(surfaces ? surfaceRows(draft) : [])];
-  const room =
+  // What Go sends, said as it will be sent (a skipped job step is applied then as well).
+  const rows = [
+    ...assumptions(applyJob(draft, job, photoTools, modes), {
+      styleName,
+      job,
+      looks: looks ? { band: room.band } : undefined,
+    }),
+    ...(surfaces ? surfaceRows(draft, !looks) : []),
+  ];
+  const allowed =
     allowanceLoad?.kind === 'ready'
       ? (allowanceLoad.allowance.capabilities.find((x) => x.capability === 'room_redesign') ?? null)
       : null;
@@ -464,7 +514,10 @@ function ProjectSteps({
   };
   const goNext = () => {
     if (!canLeave(step, true)) return;
-    if (step === 'job') save(applyJob(draft, job, photoTools, modes));
+    if (step === 'job') {
+      setJob(job);
+      save(applyJob(draft, job, photoTools, modes));
+    }
     setStep(nextStep(step));
   };
 
@@ -483,6 +536,7 @@ function ProjectSteps({
         cap: conceptCap(p, features),
         seedSupported: p.seed_supported,
         regenerate: false,
+        ...(looks ? { budgetBand: room.bandForRequest } : {}),
       }),
       flow,
       generateStep(flow, true),
@@ -514,9 +568,9 @@ function ProjectSteps({
   const footer =
     step === 'go' ? (
       <>
-        {room ? (
+        {allowed ? (
           <WsText variant="small" tone="secondary" testID="designer-allowance">
-            {allowanceLine(room)}
+            {allowanceLine(allowed)}
           </WsText>
         ) : null}
         {allowanceLoad?.kind === 'failed' ? (
@@ -549,7 +603,11 @@ function ProjectSteps({
             label={COPY.skip}
             variant="tertiary"
             testID="designer-skip"
-            onPress={() => setStep(nextStep(step))}
+            onPress={() => {
+              // Skip keeps what is shown, so a later reading never changes the job unseen.
+              if (step === 'job') setJob(job);
+              setStep(nextStep(step));
+            }}
           />
         ) : null}
         <View style={st.flex}>
@@ -601,6 +659,8 @@ function ProjectSteps({
             onChange={(v) => {
               roomTouched.current = true;
               setPresetRoom(v ?? null);
+              const from = draft.room_type;
+              if (looks) bandWhenRead((current) => presetBand(from, v, current));
               save(looks ? applyRoomPreset(draft, v, styleLoad.items) : { ...draft, room_type: v });
             }}
             disabled={!p}
@@ -657,15 +717,28 @@ function ProjectSteps({
             removeReference={ws.removeReference}
           />
         ) : null}
+        {step === 'look' && p && pieceBoard && featureOn(features, 'mvx_moodboard_products') ? (
+          <MoodboardPieces
+            documentId={pieceBoard}
+            sentence={draft.prompt ?? ''}
+            offline={offline}
+            onUse={(sentence) => {
+              save(withSentence(draft, sentence));
+              setSentenceSet((n) => n + 1);
+            }}
+          />
+        ) : null}
         {step === 'look' ? (
           <LookStep
             // Remount once the design has loaded: the box reads the kept sentence when it first
             // draws, and on a resume it first draws before the design arrives (RMX3782, 19 Dec).
-            key={p ? 'loaded' : 'loading'}
+            // The moodboard's pieces also write into the box, so it is drawn again then.
+            key={p ? `loaded-${sentenceSet}` : 'loading'}
             draft={draft}
             styleLoad={styleLoad}
             tested={looks?.tested}
             surfaces={surfaces}
+            options={looks ? { band, vastu: p?.vastu, facing: room.facing } : undefined}
             onChange={save}
             disabled={!p}
           />

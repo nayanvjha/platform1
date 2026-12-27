@@ -134,8 +134,8 @@ export const BOARD_PICKER = {
   title: 'Choose a board', // PROPOSED
   loading: 'Loading your boards', // PROPOSED
   emptyTitle: 'You have no boards yet.', // PROPOSED
-  emptyBody: 'Make one in Canvas, then share it here.', // PROPOSED
-  toCanvas: 'Go to Canvas', // PROPOSED
+  emptyBody: 'Save a few ideas to a board, then share it here.', // PROPOSED
+  toCanvas: 'Go to Ideas', // PROPOSED
 } as const;
 
 /** System lines (D-P9-23); `name` is the professional's first name for the homeowner. */

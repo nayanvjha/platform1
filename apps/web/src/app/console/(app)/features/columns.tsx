@@ -20,6 +20,7 @@ export const FEATURES_COPY = {
     'Every feature has one switch in the central registry. Local and staging start ON, production starts OFF until the founder signs off. ON never skips consent, limits or security.',
   change:
     'To change a switch, run settings:set features.flags with a reason. Each change is written to the audit log.',
+  history: 'See every change',
   caption: 'Features, in registry order',
   providersTitle: 'AI providers',
   providersCaption: 'AI providers: whether a key is set, never the key',

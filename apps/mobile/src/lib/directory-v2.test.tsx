@@ -1,4 +1,6 @@
+import type { TrustBadge } from '@tatva/contracts';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ResultsScreen from '@/app/discover/results';
 import { FilterSheet } from '@/components/discovery/FilterSheet';
@@ -14,10 +16,12 @@ import {
   fromSavedQuery,
   handOffFilters,
   NO_FILTERS,
+  sameFilters,
   useResults,
   withoutFilter,
   type Filters,
 } from '@/lib/discovery';
+import { openSearchPlace } from '@/lib/search-scope';
 
 // HZ-06 directory v2 on the phone: while `mvx_directory_v2` is on, reads go to the directory
 // route with the new filters, cards say why they are shown, and the sheet offers the new groups.
@@ -31,6 +35,8 @@ jest.mock('@/lib/api', () => {
   };
 });
 let mockOn = true;
+/** PT-06, `mvx_search_v2`. */
+let mockScoped = false;
 let mockParams: Record<string, string> = { run: '1' };
 let mockConnection = 'online';
 jest.mock('@/lib/connection', () => ({
@@ -69,7 +75,8 @@ jest.mock('@/lib/auth', () => ({ useAuth: () => ({ state: { kind: 'signed_out' }
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
   currentFeatures: () => ({}),
-  featureOn: (_f: unknown, id: string) => mockOn && id === 'mvx_directory_v2',
+  featureOn: (_f: unknown, id: string) =>
+    (mockOn && id === 'mvx_directory_v2') || (mockScoped && id === 'mvx_search_v2'),
 }));
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -92,10 +99,22 @@ const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
 };
+/** What a sheet needs around it. */
+const Frame = ({ children }: { children: ReactNode }) => (
+  <SafeAreaProvider initialMetrics={metrics}>{children}</SafeAreaProvider>
+);
+const BADGE: TrustBadge = {
+  code: 'coa_checked',
+  label: 'COA checked',
+  meaning: 'TEST meaning',
+  basis: [{ label: 'COA registration', value: 'Checked' }],
+  granted_at: '2026-12-23T03:30:00.000Z',
+};
 
 beforeEach(() => {
   mockRequest.mockReset();
   mockOn = true;
+  mockScoped = false;
   mockParams = { run: '1' };
   mockConnection = 'online';
   mockFiles.clear();
@@ -193,6 +212,15 @@ describe('directory v2 reads', () => {
     );
   });
 
+  it('INT-01: a city is a filter of its own, sent only when there is one', () => {
+    const there: Filters = { ...NO_FILTERS, city: 'indore' };
+    expect(directoryBody(null, there)).toEqual({ city: 'indore' });
+    expect(directoryBody(null, NO_FILTERS)).toEqual({});
+    expect(filterGroups(there)).toBe(1);
+    expect(sameFilters(there, NO_FILTERS)).toBe(false);
+    expect(withoutFilter(there, 'city').city).toBeNull();
+  });
+
   it('keeps the old list route while the switch is off', async () => {
     mockOn = false;
     mockRequest.mockResolvedValue({ data: [], next_cursor: null, meta: null });
@@ -202,6 +230,34 @@ describe('directory v2 reads', () => {
 });
 
 describe('directory v2 screens', () => {
+  it('PT-06: opens on its own scope and runs the words another scope brought', async () => {
+    mockScoped = true;
+    mockParams = { focus: '1' };
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(
+        path === '/professionals/directory'
+          ? { data: [card()], next_cursor: null, meta: null }
+          : { data: [] },
+      ),
+    );
+    openSearchPlace('professionals', 'modular kitchen');
+    render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ToastProvider>
+          <ResultsScreen />
+        </ToastProvider>
+      </SafeAreaProvider>,
+    );
+    await act(async () => {
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    });
+    expect(screen.getByTestId('search-scope-professionals').props.accessibilityState).toMatchObject(
+      { selected: true },
+    );
+    const asked = mockRequest.mock.calls.filter((c) => c[0] === '/professionals/directory');
+    expect(asked[0]![1]!.body).toMatchObject({ q: 'modular kitchen' });
+  });
+
   it('the remove-filter button asks again without that filter', async () => {
     mockRequest.mockImplementation((path, opts) =>
       Promise.resolve(
@@ -329,13 +385,28 @@ describe('directory v2 screens', () => {
             price_basis: 'per_sqft',
           } as never
         }
-        badges="COA checked"
+        badges={[BADGE]}
       />,
+      { wrapper: Frame },
     );
     expect(screen.getByText('Why you see this: Serves 560034, Speaks Hindi')).toBeTruthy();
     expect(screen.getByText('From Rs 1,500 per sq ft')).toBeTruthy();
     // HZ-11's badges, shown once.
     expect(screen.getAllByText('COA checked')).toHaveLength(1);
+    // QA-04 FR-6: the mark carries its month, as on the profile.
+    expect(screen.getByText('Verified, Dec 2026')).toBeTruthy();
+  });
+
+  it('a badge on a card opens what it means; the card itself opens the profile (HZ-11 FR-3)', () => {
+    const open = jest.fn();
+    render(<ProfessionalCard card={card()} badges={[BADGE]} onPress={open} />, { wrapper: Frame });
+    fireEvent.press(screen.getByRole('button', { name: 'COA checked, badge for TEST Pro' }));
+    expect(open).not.toHaveBeenCalled();
+    expect(screen.getByText('TEST meaning')).toBeTruthy();
+    expect(screen.getByText('COA registration: Checked')).toBeTruthy();
+    expect(screen.getByText(/^Given by Tatva on .* Badges cannot be bought\.$/)).toBeTruthy();
+    fireEvent.press(screen.getByRole('link', { name: /^TEST Pro, / }));
+    expect(open).toHaveBeenCalledTimes(1);
   });
 
   it('a card says "New on Tatva" below 3 reviews and "4.6 (12 reviews)" from 3 (HZ-05 FR-6)', () => {

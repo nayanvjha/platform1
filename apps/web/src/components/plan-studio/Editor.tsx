@@ -287,6 +287,7 @@ export function Editor({
   notes = [],
   initialFound = null,
   initialNote = null,
+  initialLook = null,
 }: {
   planId: string;
   initial: PlanScene;
@@ -295,6 +296,8 @@ export function Editor({
   initialFound?: DetectedWall[] | null;
   /** G-21: what the reading said (the precision label and counts), shown once on open. */
   initialNote?: string | null;
+  /** PS-05: opened from an approval page's "Fix these first": the Checks list, with these picked. */
+  initialLook?: readonly string[] | null;
   onExit: () => void;
   /** BF-011: the server switch `PLAN_STUDIO_SIMPLE=on`. Off: the PS-1 editor, unchanged. */
   simpleAvailable?: boolean;
@@ -327,7 +330,17 @@ export function Editor({
   // floor as the canvas and panels see it (`focusLevel`, D-DS-137). Commands always run on `doc`.
   const doc = history.present.plan;
   const locks = history.present.locks;
-  const [activeState, setActiveLevel] = useState(() => defaultLevel(initial).id);
+  // PS-05: the floor and elements a refused step named. The refused version may be older than the
+  // plan on screen: then nothing is picked and the Checks list says it all.
+  const [look] = useState(() => {
+    if (!initialLook) return null;
+    for (const l of initial.levels) {
+      const selection = selectionFromIds(focusLevel(initial, l.id), [...initialLook]);
+      if (selection.items.length) return { level: l.id, selection };
+    }
+    return { level: null, selection: EMPTY_SELECTION };
+  });
+  const [activeState, setActiveLevel] = useState(() => look?.level ?? defaultLevel(initial).id);
   const activeLevel = doc.levels.some((l) => l.id === activeState)
     ? activeState
     : defaultLevel(doc).id;
@@ -342,7 +355,7 @@ export function Editor({
   const [tool, setTool] = useState<Tool>(initial.walls.length ? 'select' : 'wall');
   // DS-014: the Column tool's size, empty until the person types one (kept while the editor is open).
   const [columnText, setColumnText] = useState<ColumnSizeText>({ width: '', depth: '' });
-  const [selectionState, setSelection] = useState<SelectionSet>(EMPTY_SELECTION);
+  const [selectionState, setSelection] = useState<SelectionSet>(look?.selection ?? EMPTY_SELECTION);
   // AHS-P05.10: the dashboard's "Open in 3D" (`?view=3d`) opens the plan in the 3D editor.
   const start3d = useEditor3dStart();
   const [view, setView] = useState<ViewMode>(() => (editor3d && start3d ? 'orbit' : '2d'));
@@ -355,7 +368,9 @@ export function Editor({
     setPreset3d((p) => ({ id, ...(roomId ? { roomId } : {}), key: (p?.key ?? 0) + 1 }));
   }, []);
   // BF-120 "Show on plan": what the canvas outlines and pans to (cleared by the next pick).
-  const [highlight, setHighlight] = useState<{ key: number; ids: readonly string[] } | null>(null);
+  const [highlight, setHighlight] = useState<{ key: number; ids: readonly string[] } | null>(
+    simple && initialLook && look?.level ? { key: 1, ids: initialLook } : null,
+  );
   // DS-006: the plan's unit preference picks the first view; 'both' (every PS-1 plan) shows mm.
   // BF-011 (D-BF-0113): an editor opened in Simple starts Advanced in the person's units too.
   const [advancedUnits, setUnits] = useState<Units>(() =>
@@ -377,7 +392,7 @@ export function Editor({
     return 'message' in r ? null : r;
   }, [columnText, units]);
   const [leftTab, setLeftTab] = useState<LeftTab>(
-    initial.origin.kind === 'generated' ? 'assistant' : 'checks',
+    initial.origin.kind === 'generated' && !look ? 'assistant' : 'checks',
   );
   const [snapOn, setSnapOn] = useState(true);
   const [gridMm, setGridMm] = useState(100);
@@ -2802,6 +2817,7 @@ export function Editor({
         view={view2d ? '2d' : '3d'}
         onView={(v) => (v === '2d' ? setView('2d') : open3d())}
         checks={checks}
+        startWithChecks={look !== null && look.level === null}
         vastu={(show, say) => (
           <>
             <VastuSection

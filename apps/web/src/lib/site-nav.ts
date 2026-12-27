@@ -1,4 +1,6 @@
+import { CREATE } from '@tatva/contracts/copy/create';
 import type { IconName } from '@tatva/icons/web';
+import { DESIGNER_PATH, WORKSPACE_PATH } from '@/components/ai-workspace/paths';
 import type { SiteFeatures } from './site-features';
 
 /**
@@ -127,6 +129,10 @@ export interface HomeChoice extends NavItem {
   icon: IconName;
 }
 
+/** AI-01 FR-1: every "Redesign my room" opens the guided flow, or the workspace while it is off. */
+export const redesignHref = (f: SiteFeatures): string =>
+  f.designer ? DESIGNER_PATH : WORKSPACE_PATH;
+
 /**
  * Spec 002 section 3.1: the six choices, each a working flow; a switched-off one is absent and the
  * rest reflow. "Design a room from scratch" opens the phone's room designer and has no web page
@@ -138,7 +144,7 @@ export function homeChoices(f: SiteFeatures): HomeChoice[] {
       key: 'redesign',
       label: 'Redesign a room I have',
       body: 'Start from a photo of your room.',
-      href: '/studio/ai/workspace',
+      href: redesignHref(f),
       icon: 'camera',
     },
     f.plan && {
@@ -281,15 +287,81 @@ export function shellItems(f: SiteFeatures, role: MemberRole): ShellItem[] {
   return all.filter((x): x is ShellItem => Boolean(x));
 }
 
+/** The Create menu's places that are no navigation item of their own. */
+export type CreateIntentKey = NavKey | 'upload_plan' | 'moodboard' | 'continue';
+export type CreateIntent = Omit<HomeChoice, 'key'> & { key: CreateIntentKey };
+
+const C = CREATE;
+/** "Continue my project" reads which one when the menu is opened; with none it starts one. */
+export const START_PROJECT = C['create.start_project.title'].en;
+
 /**
- * UX-08 FR-1: the Create menu, the six intents in the phone's order (UX-02). "Design a room from
- * scratch" has no web page, and a switched-off one is absent. Professionals are a Community segment
- * while that page exists, else the public directory.
+ * UX-08 FR-1: the Create menu, the phone's own list, order and words (UX-02, `nav-v3.ts`). A
+ * homeowner gets six intents; a professional a moodboard and a plan ("Add a project" is in the app).
+ * A switched-off one is absent. Professionals are a Community segment while that page exists, else
+ * the public directory.
  */
-export function createIntents(f: SiteFeatures): HomeChoice[] {
-  return homeChoices(f).map((c) =>
-    c.key === 'professionals' && f.navV3 === true
-      ? { ...c, href: `${COMMUNITY_PATH}?segment=professionals` }
-      : c,
-  );
+export function createIntents(f: SiteFeatures, role: MemberRole = 'homeowner'): CreateIntent[] {
+  const pro = role === 'professional';
+  const upload = f.plan && f.uploadPlan === true;
+  const all: (CreateIntent | false)[] = [
+    !pro &&
+      f.redesign && {
+        key: 'redesign',
+        label: C['create.redesign.title'].en,
+        body: C['create.redesign.body'].en,
+        href: '/studio/ai/workspace',
+        icon: 'ai',
+      },
+    !pro &&
+      f.ideas && {
+        key: 'ideas',
+        label: C['create.inspiration.title'].en,
+        body: C['create.inspiration.body'].en,
+        href: '/ideas',
+        icon: 'gallery',
+      },
+    f.moodboards === true && {
+      key: 'moodboard',
+      label: C['create.moodboard.title'].en,
+      body: C['create.moodboard.body'].en,
+      href: '/canvas?start=1',
+      icon: 'dashboard',
+    },
+    !pro && {
+      key: 'professionals',
+      label: C['create.professional.title'].en,
+      body: C['create.professional.body'].en,
+      href: f.navV3 === true ? `${COMMUNITY_PATH}?segment=professionals` : '/professionals',
+      icon: 'people',
+    },
+    f.plan && {
+      key: 'plan_studio',
+      // "Upload a plan" is its own row when it is on, so this one does not say it too.
+      label: pro
+        ? C['create.plan_pro.title'].en
+        : upload
+          ? C['create.plan.title_alone'].en
+          : C['create.plan.title'].en,
+      body: pro ? C['create.plan_pro.body'].en : C['create.plan.body'].en,
+      href: '/studio/plan',
+      icon: 'plan-view',
+    },
+    upload && {
+      key: 'upload_plan',
+      label: C['create.upload_plan.title'].en,
+      body: C['create.upload_plan.body'].en,
+      href: '/studio/plan?upload=1',
+      icon: 'file-upload',
+    },
+    !pro &&
+      f.projectSpine && {
+        key: 'continue',
+        label: C['create.continue.title'].en,
+        body: C['create.start_project.body'].en,
+        href: '/projects',
+        icon: 'project',
+      },
+  ];
+  return all.filter((x): x is CreateIntent => Boolean(x));
 }

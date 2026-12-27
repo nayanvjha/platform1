@@ -19,6 +19,7 @@ import {
   withSentence,
   type DesignerStep,
 } from './designer-model';
+import { LookOptions } from './LookOptions';
 import { StylePicker } from './StylePicker';
 import { SurfacesPanel } from './SurfacesPanel';
 import { WsScreen } from './WorkspaceScreens';
@@ -79,12 +80,15 @@ export function LookStep({
   styleLoad,
   tested,
   surfaces = false,
+  options,
   onChange,
   disabled,
 }: {
   tested?: readonly StyleSlug[];
   /** AI-06 (`mvx_ai_surfaces`): walls, floor, palette and light under the sentence. */
   surfaces?: boolean;
+  /** AI-03 (`mvx_ai_looks`): what the mood, budget feel and Vastu rows need; absent while off. */
+  options?: Pick<Parameters<typeof LookOptions>[0], 'band' | 'vastu' | 'facing'> | undefined;
   draft: WorkspaceSettings;
   styleLoad: ReturnType<typeof useWorkspaceData>['styleLoad'];
   onChange: (next: WorkspaceSettings) => void;
@@ -131,7 +135,12 @@ export function LookStep({
       <WsText variant="caption" tone="secondary">
         {`${text.length} of ${DESIGNER_SENTENCE_MAX}`}
       </WsText>
-      {surfaces ? <SurfacesPanel draft={draft} onChange={onChange} disabled={disabled} /> : null}
+      {options ? (
+        <LookOptions draft={draft} onChange={onChange} disabled={disabled} {...options} />
+      ) : null}
+      {surfaces ? (
+        <SurfacesPanel draft={draft} onChange={onChange} disabled={disabled} palette={!options} />
+      ) : null}
     </View>
   );
 }

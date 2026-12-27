@@ -1631,6 +1631,8 @@ export interface BoardItemSnapshot {
   placeholder_hash?: string | null;
   w?: number | null;
   h?: number | null;
+  /** AI-09: where a product was saved from. Kept here, never answered to an app. */
+  source?: 'shop_the_look';
 }
 
 export const boardPrivacy = pgEnum('board_privacy', ['private', 'collaborative', 'link', 'public']);

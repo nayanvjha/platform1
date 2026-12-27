@@ -14,7 +14,7 @@ import type * as ApiModule from '@/lib/api';
 import { ApiError, NetworkError } from '@/lib/api';
 import { resetFeatures } from '@/lib/features';
 import { emitConnection, show } from '@/lib/testing/fixtures';
-import { WS_PROJECT, wsId, wsProject, wsRun } from '@/lib/testing/workspace-fixtures';
+import { WS_PROJECT, wsId, wsProject, wsReading, wsRun } from '@/lib/testing/workspace-fixtures';
 import {
   DESIGNER_COPY,
   DESIGNER_DRAFT_KEY,
@@ -219,6 +219,45 @@ describe('AI-01 DesignerFlow', () => {
     expect(screen.getByText('13 of 200')).toBeTruthy();
   });
 
+  it("AI-07 FR-3: the moodboard's furniture goes into the sentence, and the box shows it", async () => {
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'look', job: 'redesign' });
+    const from = {
+      id: wsId(80),
+      file_id: wsId(83),
+      role: 'style',
+      status: 'pending',
+      analysis: null,
+      created_at: '2026-12-20T10:00:00.000Z',
+      source: { kind: 'moodboard_item', id: wsId(84), document_id: wsId(70) },
+    } as WorkspaceProject['references'][number];
+    serve(
+      {
+        flags: {
+          ai: 'on',
+          ai_workspace: 'on',
+          ai_redesign: 'on',
+          mvx_ai_designer_entry: 'on',
+          mvx_ai_references: 'on',
+          mvx_moodboard_products: 'on',
+        },
+        project: wsProject({
+          settings: { prompt: 'Calm' },
+          references_state: 'on',
+          references: [from],
+        }),
+      },
+      {
+        [`GET /canvas/documents/${wsId(70)}/products`]: () =>
+          Promise.resolve({ items: [{ name: 'TEST Cane sofa', status: 'active' }] }),
+      },
+    );
+    show(<DesignerRoute />);
+    await flush();
+    expect(screen.getByTestId('designer-sentence').props.value).toBe('Calm');
+    await press(screen.getByTestId('look-pieces-use'));
+    expect(screen.getByTestId('designer-sentence').props.value).toBe('Calm. With TEST Cane sofa');
+  });
+
   // AC-5: a kill keeps only what reached the phone (the step and job) and the server (the choices).
   it.each([
     [1, 2, 'redesign', ''],
@@ -313,6 +352,158 @@ describe('AI-01 DesignerFlow', () => {
     await flush();
     expect(screen.getByText('Step 1 of 5')).toBeTruthy();
     expect(mockCache.has(DESIGNER_DRAFT_KEY)).toBe(false);
+  });
+});
+
+// AI-04 FR-1: the reading's answer is the starting job; the question still asks and "No" holds.
+describe('AI-04 an empty room starts on Furnish', () => {
+  const flags: Flags = {
+    ai: 'on',
+    ai_workspace: 'on',
+    ai_redesign: 'on',
+    mvx_ai_designer_entry: 'on',
+    mvx_ai_modes: 'on',
+    ahs_photo_tools: 'on',
+  };
+  const empty = () =>
+    wsProject({ reading: wsReading({ room_state_suggestion: 'finished_empty' }) });
+  const start = async (project: WorkspaceProject) => {
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'room', job: 'redesign' });
+    serve(
+      { flags, project },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.resolve(wsRun({ run_id: wsId(21), status: 'queued', stage: 'queued' })),
+      },
+    );
+    show(<DesignerRoute />);
+    await flush();
+    await press(screen.getByTestId('designer-next'));
+  };
+  const chosen = (job: 'furnish' | 'redesign') =>
+    screen.getByTestId(`designer-job-${job}`).props.accessibilityState as { checked: boolean };
+  const sentJob = async () => {
+    await press(screen.getByTestId('designer-go'));
+    const body = calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)[0]![1]!.body as {
+      settings: { job?: string };
+    };
+    return body.settings.job;
+  };
+
+  it('is already chosen, is still asked about, and Skip sends what was shown', async () => {
+    await start(empty());
+    expect(chosen('furnish').checked).toBe(true);
+    expect(screen.getByTestId('designer-empty-question')).toBeTruthy();
+    await press(screen.getByTestId('designer-skip'));
+    await press(screen.getByTestId('designer-next'));
+    expect(screen.getByText(DESIGNER_COPY.jobs.furnish.name)).toBeTruthy();
+    expect(await sentJob()).toBe('furnish');
+  });
+
+  it('"No" is kept to the end', async () => {
+    await start(empty());
+    await press(screen.getByTestId('designer-empty-no'));
+    expect(chosen('redesign').checked).toBe(true);
+    await press(screen.getByTestId('designer-next'));
+    await press(screen.getByTestId('designer-next'));
+    expect(await sentJob()).toBe('redesign');
+  });
+
+  it('a furnished room, or a room not read yet, starts on Redesign', async () => {
+    await start(wsProject({ reading: wsReading({ room_state_suggestion: 'furnished' }) }));
+    expect(chosen('redesign').checked).toBe(true);
+  });
+});
+
+// AI-03 FR-3, FR-5 to FR-7: what the preset filled is on the Look step, changeable, and said on Go.
+describe('AI-03 colour mood, budget feel and Vastu in the guided flow', () => {
+  const flags: Flags = {
+    ai: 'on',
+    ai_workspace: 'on',
+    ai_redesign: 'on',
+    mvx_ai_designer_entry: 'on',
+    mvx_ai_looks: 'on',
+    mvx_ai_surfaces: 'on',
+  };
+  const OPTIONS = `/workspace/projects/${WS_PROJECT}/room-options`;
+  const open = async (saved: string | null) => {
+    let options: object = { budget_band: saved, wall_facing: null, vastu: null };
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'room', job: 'redesign' });
+    serve(
+      { flags },
+      {
+        'GET /workspace/presets': () =>
+          Promise.resolve({
+            presets: [],
+            tested_styles: [],
+            tested_at: null,
+            never_generated: ['people', 'pets'],
+          }),
+        [`GET ${OPTIONS}`]: () => Promise.resolve(options),
+        [`PATCH ${OPTIONS}`]: (o) => {
+          options = { ...options, ...(o?.body as object) };
+          return Promise.resolve(options);
+        },
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.resolve(wsRun({ run_id: wsId(21), status: 'queued', stage: 'queued' })),
+      },
+    );
+    show(<DesignerRoute />);
+    await flush();
+  };
+  const bands = () => calls('PATCH', OPTIONS).map(([, o]) => o!.body);
+  const toLook = async () => {
+    await press(screen.getByTestId('designer-next'));
+    await press(screen.getByTestId('designer-next'));
+  };
+
+  it('the room fills the budget feel, the rows change it, and Go says and sends it', async () => {
+    await open(null);
+    await press(screen.getByRole('radio', { name: 'Living room' }));
+    expect(bands()).toEqual([{ budget_band: 'mid' }]);
+    await toLook();
+    expect(screen.getByLabelText('Colour mood: Warm neutrals. Change')).toBeTruthy();
+    expect(screen.getByLabelText('Vastu guidance: On. Change')).toBeTruthy();
+    // One place for the colour mood: the surfaces section leaves its palette row out.
+    await press(screen.getByTestId('designer-surfaces-toggle'));
+    expect(screen.queryByTestId('designer-palette')).toBeNull();
+    await press(screen.getByLabelText('Budget feel: Mid. Change'));
+    expect(screen.queryByText(/₹|\bRs\b|rupee|lakh/i)).toBeNull();
+    await press(screen.getByRole('radio', { name: 'Premium' }));
+    await press(screen.getByTestId('designer-option-done'));
+    await press(screen.getByTestId('designer-next'));
+    for (const line of [
+      'Colour mood: Warm neutrals',
+      'Furnishing: Moderate',
+      'Budget feel: Premium',
+      'Vastu guidance: On',
+    ])
+      expect(screen.getByLabelText(line)).toBeTruthy();
+    await press(screen.getByTestId('designer-go'));
+    expect(
+      calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)[0]![1]!.body,
+    ).toMatchObject({ budget_band: 'premium' });
+  });
+
+  it('a feel the person chose stays; one the room before filled follows the new room', async () => {
+    await open('premium');
+    await press(screen.getByRole('radio', { name: 'Living room' }));
+    expect(bands()).toEqual([]);
+    screen.unmount();
+    mockRequest.mockClear();
+    await open(null);
+    await press(screen.getByRole('radio', { name: 'Living room' }));
+    await press(screen.getByRole('radio', { name: 'Balcony' }));
+    expect(bands()).toEqual([{ budget_band: 'mid' }, { budget_band: 'simple' }]);
+  });
+
+  it('with the looks off nothing is read, shown or sent', async () => {
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'look', job: 'redesign' });
+    serve({});
+    show(<DesignerRoute />);
+    await flush();
+    expect(screen.queryByTestId('designer-look-options')).toBeNull();
+    expect(calls('GET', OPTIONS)).toHaveLength(0);
   });
 });
 

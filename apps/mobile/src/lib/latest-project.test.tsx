@@ -55,6 +55,14 @@ describe('useLatestProjectLoad (UX-04)', () => {
     const { result } = renderHook(() => useLatestProjectLoad(true));
     await waitFor(() => expect(result.current.loaded).toBe(true));
     expect(result.current).toMatchObject({ latest: null, failed: true });
+    // FR-3: Try again waits afresh, then shows what the read says.
+    mock.read.mockResolvedValue({
+      data: [{ id: 'p3', name: 'Villa', invite_id: null, last_activity_at: '2026-12-23' }],
+    });
+    act(() => result.current.retry());
+    expect(result.current).toMatchObject({ loaded: false, failed: false });
+    await waitFor(() => expect(result.current.latest?.id).toBe('p3'));
+    expect(result.current.failed).toBe(false);
   });
 
   it('a good read with no projects is "no project"', async () => {

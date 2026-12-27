@@ -237,6 +237,38 @@ describe('EC-019 products on boards (D-EC-1902)', () => {
     expect(theirs.data).toEqual([]);
   });
 
+  it('AI-09: a product saved from Shop the look is tagged, and the answer is as before', async () => {
+    const b = await board(ho.token, 'From a look');
+    const res = await add(ho.token, b.id, {
+      kind: 'product',
+      product_id: listed,
+      source: 'shop_the_look',
+    }).expect(201);
+    // The tag is kept on the row and never answered: installed apps read this answer strictly.
+    const { item } = AddBoardItemResult.parse(res.body);
+    expect(item.snapshot).not.toHaveProperty('source');
+    const kept = async (id: string) =>
+      (
+        await h.db.sql<{ source: string | null }[]>`
+          SELECT snapshot->>'source' AS source FROM board_items WHERE id = ${id}`
+      )[0]?.source;
+    expect(await kept(item.id)).toBe('shop_the_look');
+    const plain = AddBoardItemResult.parse(
+      (
+        await add(ho.token, (await board(ho.token, 'Not from a look')).id, {
+          kind: 'product',
+          product_id: listed,
+        }).expect(201)
+      ).body,
+    );
+    expect(await kept(plain.item.id)).toBeNull();
+    await add(ho.token, b.id, {
+      kind: 'product',
+      product_id: listed,
+      source: 'elsewhere',
+    }).expect(400);
+  });
+
   it("another member's board is a 404 for reads and saves", async () => {
     const b = await board(ho.token, 'Private');
     await get(other.token, `${BOARDS}/${b.id}/products`).expect(404);

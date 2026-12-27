@@ -140,6 +140,15 @@ describe('CanvasList as Moodboards', () => {
     expect(push).toHaveBeenCalledWith(`/canvas/${DOC}`);
   });
 
+  it('the Create menu address opens the sheet at once, on Moodboards only', async () => {
+    window.history.replaceState(null, '', '/canvas?start=1');
+    await show(false);
+    expect(sheet()).toBeNull();
+    await show(true);
+    expect(sheet()).not.toBeNull();
+    window.history.replaceState(null, '', '/canvas');
+  });
+
   it('a member with no home names one first, and the moodboard goes there', async () => {
     projects.now = { projects: [], chosen: null, setChosen: () => undefined };
     member.memberFetch.mockResolvedValue({ ok: true, data: { id: 'p9' } });

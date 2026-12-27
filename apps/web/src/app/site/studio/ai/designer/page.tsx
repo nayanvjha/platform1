@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 /**
  * AI-01 "Redesign my room" on the web: five steps (`?sample=<file>` starts from a sample room,
- * `?resume=1` reopens the last one). Signed out it works with a sample room. Never indexed.
+ * `?resume=1` reopens the last one, `?brief=1` brings the sentence typed on Home). Signed out it works with a sample room. Never indexed.
  */
 export const metadata: Metadata = {
   title: { absolute: 'Redesign my room | Tatva' },
@@ -29,6 +29,8 @@ export default async function Page({
       resume={one(q.resume) === '1'}
       ideaId={z.uuid().safeParse(one(q.idea)).data ?? null}
       moodboardId={z.uuid().safeParse(one(q.moodboard)).data ?? null}
+      brief={one(q.brief) === '1'}
+      homeProject={z.uuid().safeParse(one(q.project)).data ?? null}
       look={StyleSlug.safeParse(one(q.look)).data ?? null}
     />
   );

@@ -52,7 +52,7 @@ export function importFailureWords(failure: NonNullable<PlaceFailure>): string {
       return 'That is no longer available. It may have been removed.';
     case 'INVALID_STATE':
       return d.reason === 'already_placed'
-        ? 'That picture is already on this canvas.'
+        ? 'That picture is already on this moodboard.'
         : 'That cannot be added right now.';
     case 'VALIDATION_FAILED':
       return 'That picture does not have enough colours for a palette.';

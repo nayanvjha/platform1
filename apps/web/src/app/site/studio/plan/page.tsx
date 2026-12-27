@@ -8,7 +8,8 @@ import { planFixtureFromQuery } from '@/components/plan-studio/fixture';
 import { PlanStudio } from '@/components/plan-studio/PlanStudioClient';
 import { planVastuEngine } from '@/components/plan-studio/vastu-engine';
 import { NotAvailable } from '@/components/states/NotAvailable';
-import { readAppFeatures } from '@/lib/site-features';
+import { signedIn } from '@/lib/signed-in';
+import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 import {
   editor3dOn,
   NOT_AVAILABLE_COPY,
@@ -109,6 +110,11 @@ export default async function PlanStudioPage({
     input: toolOn('plan_input'),
     // PS-06: the API's own switch (stored settings row), like the scale gate above.
     uploadInProject: (await readAppFeatures())?.flags.mvx_plan_upload_in_project?.state === 'on',
+    // INT-01: the plan start names the project an uploaded plan is for, to a signed-in member.
+    projectContext:
+      (await siteFeatures()).projectContext === true &&
+      (await readAppFeatures())?.flags.mvx_plan_upload_in_project?.state === 'on' &&
+      (await signedIn({ signIn: account })),
     runningDims: toolOn('plan_tape_measure'),
     ceilings: toolOn('plan_ceilings'),
     modules: toolOn('plan_modules'),

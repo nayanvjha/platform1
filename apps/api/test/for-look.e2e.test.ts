@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { EnquiryLook, LookResults } from '@tatva/contracts';
+import { CLIENT_FEATURE, EnquiryLook, HEADER, LookResults } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
@@ -142,6 +142,64 @@ describe('INT-03 professionals for a look', () => {
     } finally {
       await h.db.sql`DELETE FROM reports WHERE reporter_user_id = ${other.userId}`;
     }
+  });
+
+  describe('too few people in the city (FR-8)', () => {
+    const near = { [HEADER.clientFeatures]: CLIENT_FEATURE.lookNearby };
+    const wide = async (body: object, headers: Record<string, string> = near) => {
+      const res = await look(body).set(headers).expect(200);
+      return LookResults.parse(res.body);
+    };
+    const place = async (city: string, who: string) => {
+      const [l] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO localities (city_slug, slug, name) VALUES (${city}, 'testlook-near', 'TEST Near')
+        ON CONFLICT (city_slug, slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`;
+      await h.db.sql`INSERT INTO professional_localities (professional_id, locality_id)
+                     VALUES (${who}, ${l!.id}) ON CONFLICT DO NOTHING`;
+    };
+    beforeAll(async () => {
+      await place('howrah', pros.plain.id);
+      await place('kolkata', pros.styled.id);
+      await place('kolkata', pros.budget.id);
+    });
+    afterAll(async () => {
+      await h.db.sql`DELETE FROM professional_localities WHERE locality_id IN
+                       (SELECT id FROM localities WHERE slug = 'testlook-near')`;
+      await h.db.sql`DELETE FROM localities WHERE slug = 'testlook-near'`;
+    });
+
+    it('adds the nearby cities after the city itself, says so and names them', async () => {
+      const res = await wide({ trade: 'carpenters', city: 'howrah' });
+      expect(res.widened).toEqual({ cities: [{ slug: 'kolkata', name: 'Kolkata' }] });
+      expect(res.total).toBe(3);
+      expect(res.sorted_by).toContain('people in Howrah first, then style match');
+      expect(order(res)[0]).toBe(pros.plain.slug);
+      expect(res.results[0]!.reasons).toContain('Works in Howrah');
+      for (const r of res.results.slice(1)) {
+        expect(r.reasons).toContain('Works in Kolkata');
+        expect(r.reasons).not.toContain('Works in Howrah');
+      }
+    });
+
+    it('pages the widened answer without losing anybody', async () => {
+      const seen: string[] = [];
+      for (let offset = 0; offset < 3; offset += 1) {
+        const page = await wide({ trade: 'carpenters', city: 'howrah', limit: 1, offset });
+        expect(page.widened).toBeDefined();
+        expect(page.next_offset).toBe(offset < 2 ? offset + 1 : null);
+        seen.push(...order(page));
+      }
+      expect(new Set(seen).size).toBe(3);
+    });
+
+    it('stays silent when nobody was added, when enough people match, and for an older app', async () => {
+      // Three work here, so nothing is widened; the made-up city has no neighbours either.
+      expect((await wide(base)).widened).toBeUndefined();
+      const none = await wide({ trade: 'carpenters', city: 'navi-mumbai' });
+      expect([none.total, none.widened]).toEqual([0, undefined]);
+      const old = await wide({ trade: 'carpenters', city: 'howrah' }, {});
+      expect([old.total, old.widened]).toEqual([1, undefined]);
+    });
   });
 
   it('says what nobody matched, and shows nobody when city and trade fit no one', async () => {

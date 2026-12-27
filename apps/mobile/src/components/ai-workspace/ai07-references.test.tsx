@@ -3,11 +3,16 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { MoodboardPieces } from './MoodboardPieces';
 import { BasedOn, LookReferences, ReferenceWords } from './ReferenceTools';
 
 // AI-07 on the phone. Every value here is a TEST FIXTURE.
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@/components/ai/PrivateImage', () => ({ PrivateImage: () => null }));
+const mockPieces = jest.fn<Promise<unknown>, [string]>();
+jest.mock('@/lib/canvas/moodboard-products', () => ({
+  productsApi: { list: (id: string) => mockPieces(id) },
+}));
 let mockAllowed = true;
 jest.mock('@/lib/api', () => {
   const real = jest.requireActual<{ api: object }>('@/lib/api');
@@ -162,5 +167,45 @@ describe('AI-07 Based on', () => {
     expect(screen.queryByText('Colour')).toBeNull();
     fireEvent.press(screen.getByTestId(`ws-based-on-${ID(1)}`));
     expect(router.push).toHaveBeenCalledWith(`/canvas/${ID(6)}`);
+  });
+});
+
+describe('AI-07 FR-3 the furniture on a moodboard', () => {
+  const list = (...names: string[]) => ({
+    items: names.map((name) => ({ name, status: 'active' })),
+  });
+  const pieces = (over: Partial<Parameters<typeof MoodboardPieces>[0]> = {}) => {
+    const onUse = jest.fn();
+    const props = { documentId: ID(70), sentence: 'Calm', offline: false, onUse, ...over };
+    return { onUse, node: <MoodboardPieces {...props} /> };
+  };
+  beforeEach(() => mockPieces.mockReset());
+
+  it('puts the pieces in the sentence in one press, and says their photos are not sent', async () => {
+    mockPieces.mockResolvedValue(list('TEST Cane sofa', 'TEST Oak table'));
+    const v = pieces();
+    const view = wrap(v.node);
+    await flush();
+    expect(mockPieces).toHaveBeenCalledWith(ID(70));
+    expect(screen.getByText(/Their photos are not sent to Tatva AI/)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('look-pieces-use'));
+    const said = 'Calm. With TEST Cane sofa, TEST Oak table';
+    expect(v.onUse).toHaveBeenCalledWith(said);
+    view.unmount();
+    wrap(pieces({ sentence: said }).node);
+    await flush();
+    expect(screen.queryByTestId('look-pieces-use')).toBeNull();
+    expect(screen.getByText(/These pieces are in your sentence/)).toBeTruthy();
+  });
+
+  it('reads again after a failure, and shows nothing for a moodboard without products', async () => {
+    mockPieces.mockRejectedValueOnce(new Error('lost')).mockResolvedValue(list());
+    wrap(pieces().node);
+    await flush();
+    fireEvent.press(screen.getByTestId('look-pieces-retry'));
+    await flush();
+    expect(mockPieces).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('look-pieces')).toBeNull();
+    expect(screen.queryByTestId('look-pieces-failed')).toBeNull();
   });
 });

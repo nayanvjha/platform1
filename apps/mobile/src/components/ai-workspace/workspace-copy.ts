@@ -720,6 +720,7 @@ export const WS = {
   'ws.result.good': 'This is good',
   'ws.result.wrong': 'Something is wrong',
   'ws.result.feedback_sent': 'Feedback sent',
+  'ws.result.report': 'Report this design',
   'ws.versions.version_n': 'Version {number}',
   'ws.versions.kind_original': 'Photo',
   'ws.versions.branch': 'Branch',

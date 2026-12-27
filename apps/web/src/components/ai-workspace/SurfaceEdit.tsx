@@ -22,6 +22,7 @@ import {
   draftWords,
   finishesFor,
   parseRecentColours,
+  designMoodboard,
   projectColours,
   styleColours,
   surfaceEditsBody,
@@ -39,6 +40,7 @@ import {
   type WorkspaceEdit,
   type WorkspaceProject,
 } from '@tatva/contracts';
+import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import {
   editActive,
@@ -53,6 +55,7 @@ import {
 } from './mask-model';
 import { MaskEditor, segmentsFor } from './MaskEditor';
 import { fileSrc } from '@/components/wall-studio/paths';
+import { MoodboardColours } from './MoodboardColours';
 import { RadioGroup } from './RadioGroup';
 import type { WorkspaceProjectHook } from './useWorkspaceProject';
 import { readFinishes } from './workspace-client';
@@ -153,6 +156,7 @@ export function useSurfaceEdit({
   reloadAi,
   onCompare,
   styleSlug,
+  moodboards = false,
 }: {
   ws: Pick<WorkspaceProjectHook, 'startSurfaceEdits' | 'startSegments' | 'select' | 'restore'>;
   online: boolean;
@@ -160,6 +164,8 @@ export function useSurfaceEdit({
   reloadAi: () => void;
   onCompare: (on: boolean) => void;
   styleSlug: string | null;
+  /** Moodboards and their palettes are on, so a surface can take a moodboard's colour. */
+  moodboards?: boolean;
 }): { start: (v: RedesignVersion) => void; nodes: (p: WorkspaceProject) => SurfaceEditNodes } {
   const [base, setBase] = useState<string | null>(null);
   const [draft, setDraft] = useState<SurfaceDraft>(EMPTY_SURFACE_DRAFT);
@@ -443,6 +449,13 @@ export function useSurfaceEdit({
               value={colour}
               onPick={pickColour}
             />
+            {moodboards ? (
+              <MoodboardColours boardId={designMoodboard(p)} online={online}>
+                {(title, colours) => (
+                  <Swatches title={title} colours={colours} value={colour} onPick={pickColour} />
+                )}
+              </MoodboardColours>
+            ) : null}
             <Swatches title={C.fromStyle} colours={styleRow} value={colour} onPick={pickColour} />
             <Swatches title={C.recent} colours={recentRow} value={colour} onPick={pickColour} />
             <Swatches title={C.basics} colours={basics} value={colour} onPick={pickColour} />
@@ -553,7 +566,9 @@ export function useSurfaceEdit({
               ))}
             </ul>
             <ColourCompare edit={edit} />
-            <p className={styles.help}>{C.label}</p>
+            <p>
+              <HonestyLabel kind="ai_concept" />
+            </p>
             {edit.surfaces?.early_light ? (
               <p className={styles.help}>{`${C.early}. ${C.earlyNote}`}</p>
             ) : null}

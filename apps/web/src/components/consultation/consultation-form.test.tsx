@@ -3,6 +3,7 @@ import { consultationDays } from '@tatva/contracts';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetProjectContext } from '@/lib/project-context';
 import { memberFetch } from '@/lib/member-api';
 import { consultationApi } from './consultation-client';
 import { CONSULT_COPY, todayInIndia } from './consultation-copy';
@@ -61,6 +62,7 @@ const submit = () =>
 const marks = () => host.textContent.split(CONSULT_COPY.fromProject).length - 1;
 
 beforeEach(() => {
+  forgetProjectContext();
   sessionStorage.clear();
   create.mockReset();
   refuse(409, 'CONVERSATION_CLOSED');
@@ -267,7 +269,10 @@ describe('the consultation form', () => {
     await show(true);
     const press = (text: string) =>
       act(async () => {
-        [...host.querySelectorAll('button')].find((b) => b.textContent === text)!.click();
+        [...host.querySelectorAll('button')]
+          .filter((b) => b.textContent === text)
+          .at(-1)!
+          .click();
         await settle();
       });
     await press(CONSULT_COPY.addTime);

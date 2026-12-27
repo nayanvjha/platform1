@@ -1053,6 +1053,7 @@ export class CanvasDocumentsService {
         const [b] = (await this.db.execute(sql`
           SELECT i.kind::text AS kind, i.file_id, i.swatch, i.note_text, i.label_text, i.product_id,
                  nullif(i.snapshot->>'professional_name', '') AS pro_name,
+                 i.snapshot->>'source' AS saved_from,
                  i.portfolio_image_id IS NOT NULL AS has_idea, ie.file_id AS idea_file,
                  i.ai_run_output_id IS NOT NULL AS has_ai, o.file_id AS ai_file,
                  i.studio_design_id IS NOT NULL AS has_design, lde.file_id AS design_file,
@@ -1069,6 +1070,7 @@ export class CanvasDocumentsService {
           label_text: string | null;
           product_id: string | null;
           pro_name: string | null;
+          saved_from: string | null;
           has_idea: boolean;
           idea_file: string | null;
           has_ai: boolean;
@@ -1096,6 +1098,8 @@ export class CanvasDocumentsService {
           return this.resolveImport(actor, doc, {
             source: 'catalogue_product',
             product_id: b.product_id,
+            // AI-09: saved from "Shop the look", so its card says "Similar" like any match does.
+            ...(b.saved_from === 'shop_the_look' ? { match: 'similar' as const } : {}),
             x: body.x,
             y: body.y,
             parent_id: body.parent_id,

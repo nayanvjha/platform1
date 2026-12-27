@@ -7,7 +7,11 @@ import { requireStaff } from '@/lib/admin-session';
 export const metadata: Metadata = { title: 'Audit log' };
 
 /** G-25: the audit log (super admin, read only; each search is itself audited). */
-export default async function AuditPage() {
+export default async function AuditPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ action?: string | string[] }>;
+}) {
   const me = await requireStaff();
   if (me.role !== 'super_admin')
     return (
@@ -20,6 +24,7 @@ export default async function AuditPage() {
         Ask a super admin to look something up for you.
       </PageState>
     );
+  const action = (await searchParams)?.action;
   return (
     <>
       <PageHeader
@@ -27,7 +32,7 @@ export default async function AuditPage() {
         title="Audit log"
         description="Every staff action and private read, newest first. Your search is recorded with its reason."
       />
-      <AuditSearch />
+      <AuditSearch action={typeof action === 'string' ? action : undefined} />
     </>
   );
 }

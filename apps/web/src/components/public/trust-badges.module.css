@@ -7,6 +7,15 @@
   list-style: none;
 }
 
+.onCard {
+  gap: 0;
+  margin-top: var(--tv-space-4);
+}
+
+.onCard .summary {
+  color: var(--tv-text-secondary);
+}
+
 .summary {
   cursor: pointer;
   padding: var(--tv-space-12) 0;

@@ -9,9 +9,14 @@ import { AdminApiError, adminRead } from '@/lib/admin-client';
  * G-25: the audit log, super admin only, read only. Every search needs a reason; the API writes its
  * own `audit.query` row with it (as the CLI does). Pages go back by row number.
  */
-export function AuditSearch() {
+export function AuditSearch({
+  action,
+}: {
+  /** The action to start from, when another page links here. */
+  action?: string;
+} = {}) {
   const [reason, setReason] = useState('');
-  const [f, setF] = useState<Partial<AdminAuditQuery>>({});
+  const [f, setF] = useState<Partial<AdminAuditQuery>>(action ? { action } : {});
   const [page, setPage] = useState<AdminAuditPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const search = async (cursor?: string) => {

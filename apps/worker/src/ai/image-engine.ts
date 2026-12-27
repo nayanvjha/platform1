@@ -27,7 +27,12 @@ import {
   rawRgb,
   type RawMask,
 } from './mask';
-import { copiedReference, DEFAULT_REFERENCE_COPY_HAMMING, perceptualHash } from './output-checks';
+import {
+  copiedReference,
+  DEFAULT_REFERENCE_COPY_HAMMING,
+  perceptualHash,
+  referenceHashes,
+} from './output-checks';
 import { jsonValue, pgArray, readSetting } from './settings';
 
 /**
@@ -747,7 +752,7 @@ async function boardPictures(
     const key = jsonValue<Record<string, string> | null>(f.variants)?.display ?? f.storage_key;
     try {
       const bytes = await ctx.storage.read(key, 30 * 1024 * 1024);
-      hashes.push(await perceptualHash(bytes));
+      hashes.push(...(await referenceHashes(bytes)));
       inputs.push({
         file_id: f.id,
         url: await sign(key, f.mime),

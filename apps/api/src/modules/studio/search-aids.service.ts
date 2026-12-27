@@ -8,6 +8,7 @@ import { DB } from '../../infra/infra.module';
 import { IdeasSearchService } from '../ideas/ideas-search.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { TaxonomyService } from '../taxonomy/taxonomy.service';
 
 type Dictionary = Awaited<ReturnType<IdeasSearchService['loadDictionary']>>;
 
@@ -46,6 +47,7 @@ export class SearchAidsService {
     @Inject(DB) private readonly db: DbHandle,
     private readonly settings: SettingsService,
     private readonly ideaSearch: IdeasSearchService,
+    private readonly taxonomy: TaxonomyService,
   ) {}
 
   private async assertOn(): Promise<void> {
@@ -82,8 +84,16 @@ export class SearchAidsService {
     if (!scope || scope === 'boards') return { data: top };
     const v2 = SETTING.mvxSearchV2Features;
     if (!(await this.settings.get(v2.key, v2.schema)).enabled) return { data: top };
-    const rows = await this.db.sql<{ slug: string }[]>`
-      SELECT DISTINCT city_slug AS slug FROM localities WHERE active ORDER BY city_slug`;
+    // Ideas can be filtered only by a city that has ideas, only while the city filter is on, and only
+    // when there are two to choose from (SMC-07), so no other city is suggested.
+    const ideaCities = scope === 'ideas' ? (await this.taxonomy.ideaCities()).data : [];
+    const rows =
+      scope === 'ideas'
+        ? ideaCities.length > 1
+          ? ideaCities
+          : []
+        : await this.db.sql<{ slug: string }[]>`
+            SELECT DISTINCT city_slug AS slug FROM localities WHERE active ORDER BY city_slug`;
     const cities = rows
       .map((c) => ({ slug: c.slug, label: cityName(c.slug) }))
       .filter((c) => {

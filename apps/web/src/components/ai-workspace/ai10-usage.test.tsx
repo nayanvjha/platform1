@@ -59,6 +59,14 @@ describe('the usage page', () => {
     await show(<UsageView />);
     expect(host.textContent).toContain('You have used all 10 designs. More free up on 14 Jan.');
     expect(host.textContent).toContain('See my saved designs');
+    // FR-2: few left is marked with an icon, not by colour alone.
+    expect(host.querySelector('[data-usage-left] svg')).not.toBeNull();
+    answers['/ai/allowance'] = ok({ capabilities: [{ ...entry, used: 1, remaining: 9 }] });
+    act(() => root.unmount());
+    root = createRoot(host);
+    await show(<UsageView />);
+    expect(host.querySelector('[data-usage-left]')).not.toBeNull();
+    expect(host.querySelector('[data-usage-left] svg')).toBeNull();
     expect(host.querySelector('[data-usage-run="used"]')?.textContent).toContain('Used 1');
     expect(host.querySelector('[data-usage-run="returned"]')?.textContent).toContain(
       'No design was used',
