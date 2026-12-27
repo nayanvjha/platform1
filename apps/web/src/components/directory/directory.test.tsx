@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { CLIENT_FEATURE, HEADER } from '@tatva/contracts';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -260,6 +261,10 @@ describe('MemberLook', () => {
       />,
     );
     expect(box.textContent).toContain('Works in Indore');
+    // The server names nearby cities only to a page that says it reads them.
+    expect(mockFetch.mock.calls[0]![2]).toMatchObject({
+      headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.lookNearby },
+    });
     // FR-8: the exact line, and only together with the cities that were added.
     expect(box.textContent).toContain(
       'Few professionals match yet. We widened the search to nearby cities. Added: Dewas.',
