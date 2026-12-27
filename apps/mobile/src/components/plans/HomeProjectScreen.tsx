@@ -1,6 +1,7 @@
 import {
   ApprovalList,
   type Approval,
+  type BrainPanel,
   HomeProjectDetail,
   HomeProjectJobList,
   HomeProjectPeople,
@@ -28,7 +29,7 @@ import { usePull } from '@/lib/pull';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { featureOn, useFeatures } from '@/lib/features';
 import { projectContextOn, useProjectContext } from '@/lib/project-context';
-import { refHref } from '@/lib/quotes';
+import { journeyApi, refHref } from '@/lib/quotes';
 import { knownProject } from '@/lib/known-projects';
 import { SPINE_COPY, spineApi, spineOn } from '@/lib/project-spine';
 import { color, size, space } from '@/theme';
@@ -481,6 +482,12 @@ export function HomeProjectScreen({
   const boards = useProjectBoards(id, spine);
   // 004: the room count is the Project Brain's, the same rooms the Brief's Rooms tab lists.
   const brain = useLoad(() => brainApi.read(id), `hp-brain:${id}`);
+  // INT-07: the panel is read ahead, once the page itself is in, so it opens at the press.
+  const panelWanted = journeyOn && (!!detail.data || mode === 'brain');
+  const panel = useLoad<BrainPanel | null>(
+    () => (panelWanted ? journeyApi.panel(id) : Promise.resolve(null)),
+    `hp-panel:${id}:${panelWanted}`,
+  );
   // 023: what happened, the drawing sets and the saved things. A server without the read answers
   // "not found", and then the part is left out.
   const feed = useLoad(() => homeActivityApi.read(id, { limit: 3 }), `hp-feed:${id}`);
@@ -507,6 +514,7 @@ export function HomeProjectScreen({
       approvals,
       boards,
       brain,
+      panel,
       feed,
       drawings,
       items,
@@ -694,6 +702,7 @@ export function HomeProjectScreen({
     return (
       <BrainPanelScreen
         projectId={id}
+        load={panel}
         name={projectName}
         footer={modeBar}
         onBack={() => setMode(null)}

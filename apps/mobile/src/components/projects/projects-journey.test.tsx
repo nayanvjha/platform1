@@ -1,17 +1,20 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   stagesOf,
+  type BrainPanel,
   type HomeNextStep,
   type SpineProject,
   type StageRecords,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ReactModule from 'react';
-import { RefreshControl, StyleSheet } from 'react-native';
+import { Platform, RefreshControl, StyleSheet } from 'react-native';
 import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
+import { useLoad } from '@/lib/design';
 import { nextStepHref } from '@/lib/home-next-step';
 import { forgetKnownProjects, noteOwnProjects } from '@/lib/known-projects';
+import { journeyApi } from '@/lib/quotes';
 import { testIdOrder } from '@/lib/testing/fixtures';
 import { color } from '@/theme';
 import { HomeProjectScreen } from '../plans/HomeProjectScreen';
@@ -386,6 +389,20 @@ describe('Project page', () => {
   });
 });
 
+/** The Brain page with the read its project page hands it. */
+function BrainAlone() {
+  const load = useLoad<BrainPanel | null>(() => journeyApi.panel(A), A);
+  return (
+    <BrainPanelScreen
+      projectId={A}
+      load={load}
+      footer={null}
+      onBack={jest.fn()}
+      onOpen={jest.fn()}
+    />
+  );
+}
+
 describe('Pull to refresh (INT-07 FR-9)', () => {
   it('reads the project, its steps and what was chosen again, and says so while it does', async () => {
     mockOn = ['project_spine', 'mvx_brain_panel', 'mvx_ai_project_records'];
@@ -398,18 +415,18 @@ describe('Pull to refresh (INT-07 FR-9)', () => {
         onRefresh: () => void;
       };
     expect(control()).toMatchObject({ refreshing: false, enabled: true });
-    const before = ['/journey', '/ai-selections', '/brain', '/people'].map(asked);
+    const before = ['/journey', '/ai-selections', '/brain-panel', '/people'].map(asked);
     act(() => control().onRefresh());
     expect(control().refreshing).toBe(true);
     await flush();
     expect(control().refreshing).toBe(false);
-    ['/journey', '/ai-selections', '/brain', '/people'].forEach((part, i) =>
+    ['/journey', '/ai-selections', '/brain-panel', '/people'].forEach((part, i) =>
       expect([part, asked(part)]).toEqual([part, before[i]! + 1]),
     );
   });
 
   it('reads the Brain page again, and does nothing offline', async () => {
-    wrap(<BrainPanelScreen projectId={A} footer={null} onBack={jest.fn()} onOpen={jest.fn()} />);
+    wrap(<BrainAlone />);
     await flush();
     const control = () =>
       screen.UNSAFE_getByType(RefreshControl).props as {
@@ -422,10 +439,44 @@ describe('Pull to refresh (INT-07 FR-9)', () => {
     expect(asked('/brain-panel')).toBe(before + 1);
     screen.unmount();
     mockOffline = true;
-    wrap(<BrainPanelScreen projectId={A} footer={null} onBack={jest.fn()} onOpen={jest.fn()} />);
+    wrap(<BrainAlone />);
     await flush();
     expect(control().enabled).toBe(false);
     expect(control().onRefresh).toBeUndefined();
+  });
+});
+
+describe('The Brain page is read ahead (INT-07)', () => {
+  it('opens with its facts at the press, and is read once more', async () => {
+    mockOn = ['project_spine', 'mvx_brain_panel'];
+    const answer = mockRequest.getMockImplementation()!;
+    let held = false;
+    mockRequest.mockImplementation((path, ...rest) => {
+      if (!path.includes('/brain-panel')) return answer(path, ...rest);
+      if (held) return new Promise(() => {});
+      return Promise.resolve({
+        project_id: A,
+        project_name: 'TEST Sector 56 flat',
+        generated_at: T,
+        audience: 'member',
+        conflicts: [],
+        can_resolve: true,
+        sections: [],
+        remembered: null,
+      });
+    });
+    wrap(<HomeProjectScreen id={A} />);
+    await flush();
+    expect(asked('/brain-panel')).toBe(1);
+    held = true;
+    fireEvent.press(screen.getByTestId('mode-more'));
+    await flush();
+    // Android opens it at the press; an iPhone waits for the sheet to slide away.
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    fireEvent.press(screen.getByTestId('mode-more-brain'));
+    os.restore();
+    expect(screen.getByTestId('brain-panel')).toBeTruthy();
+    expect(asked('/brain-panel')).toBe(2);
   });
 });
 
