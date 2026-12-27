@@ -5,14 +5,13 @@ import { buttonClass } from '@tatva/ui-web';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { SEARCH_COPY } from '@/content/site/search';
+import { BOARDS_FIELD, SEARCH_COPY } from '@/content/site/search';
 import { memberFetch } from '@/lib/member-api';
 import { carriedWords, carryWords } from '@/lib/search-scope';
 import styles from './search-scope.module.css';
 import site from './site.module.css';
 
 const C = SEARCH_COPY.boards;
-export const BOARDS_FIELD = 'boards-q';
 
 type Answer = { ok: true; boards: BoardsSearchResult['data'] } | { ok: false; message: string };
 

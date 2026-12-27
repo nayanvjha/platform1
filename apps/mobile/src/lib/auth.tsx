@@ -13,6 +13,7 @@ import {
 import { api, ApiError, NetworkError } from './api';
 import { syncAccountLocale } from './account-locale';
 import { dropKeptWork } from './kept-work';
+import { clearBell } from './notifications';
 import { unregisterDevice } from './push';
 import { forgetBoardPeople } from './board-people';
 import { forgetJobHeaders } from '@/components/project-record/job-header-cache';
@@ -106,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setCacheScope(null);
           forgetJobHeaders();
           forgetBoardPeople();
+          clearBell();
           // A-03 / Session expired: the next sign-in screen says so once.
           if (err.code === 'SESSION_EXPIRED') signInFlow.set({ sessionExpired: true });
           return settle({ kind: 'signed_out' });
@@ -181,6 +183,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // sees the first one's job titles in a loading bar.
     forgetJobHeaders();
     forgetBoardPeople();
+    // INT-08 FR-9: nor does the first one's unread number stay on the app icon.
+    clearBell();
     // R-06: the copies on disk carry job titles, milestone and snag titles, people's names and
     // dates. They must not outlive the session, so they go too, and the scope is cleared.
     wipeCache();

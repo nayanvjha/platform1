@@ -1,5 +1,6 @@
 import { Me } from '@tatva/contracts';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
+import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
 import { Text } from 'react-native';
 import { z } from 'zod';
@@ -133,6 +134,7 @@ function writeOneCopy(userId: string) {
 }
 
 beforeEach(() => {
+  jest.mocked(Notifications.setBadgeCountAsync).mockClear();
   mockFiles.clear();
   stored.token = null;
   meResult.fail = null;
@@ -159,6 +161,8 @@ describe('ending a session wipes the offline copies (R-06)', () => {
 
     // Fails if forget() stops wiping.
     expect(mockFiles.size).toBe(0);
+    // INT-08 FR-9: the number on the app icon goes with the session.
+    expect(Notifications.setBadgeCountAsync).toHaveBeenLastCalledWith(0);
     expect(stored.token).toBeNull();
   });
 
@@ -176,6 +180,7 @@ describe('ending a session wipes the offline copies (R-06)', () => {
 
     // Fails if only forget() wipes: this path clears the token on its own.
     expect(mockFiles.size).toBe(0);
+    expect(Notifications.setBadgeCountAsync).toHaveBeenLastCalledWith(0);
   });
 
   it('signing in as someone else cannot read the first account’s copy', async () => {

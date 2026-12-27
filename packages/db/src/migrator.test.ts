@@ -349,6 +349,8 @@ describe('migrations', () => {
       // AI-11: single-picture eval ratings, and the staff review of suggested products.
       '0414',
       '0415',
+      // QA-05: a milestone can name who looks after it.
+      '0416',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

@@ -87,6 +87,18 @@ export async function conversationRead(
   return Boolean(row?.read);
 }
 
+/**
+ * INT-08 FR-9: how many notices this member has not read. The bell (`GET /me/badges`) and the number
+ * on the app icon (the push worker) both read it here, so they never disagree.
+ */
+export async function unreadNoticeCount(run: SqlRunner, userId: string): Promise<number> {
+  const [row] = await run(
+    `SELECT count(*)::int AS n FROM notifications WHERE user_id = $1::uuid AND read_at IS NULL`,
+    [userId],
+  );
+  return Number(row?.n ?? 0);
+}
+
 /** INT-08: the switch for quiet hours and the notices of a job's stages. */
 export async function journeyNoticesOn(run: SqlRunner): Promise<boolean> {
   const [row] = await run(

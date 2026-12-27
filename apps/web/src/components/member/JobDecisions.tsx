@@ -33,6 +33,7 @@ import { signInFor } from '@/lib/member-shell';
 import { inr } from '@/lib/project-record-admin';
 import { JobEstimate } from './JobEstimate';
 import { JobHub, JobStarted } from './JobHub';
+import { READS_OWNER } from './MilestoneOwner';
 import { QuotePdfButton } from './ProQuotes';
 import { AgreedAmounts, QuoteView } from './QuoteView';
 import quoteStyles from './quote.module.css';
@@ -149,7 +150,7 @@ export function JobDecisions({
     const sent = p.data.current_estimate?.status === 'sent' ? p.data.current_estimate : null;
     const version = p.data.current_estimate?.version;
     const [m, i, st, q] = await Promise.all([
-      memberFetch(`${base}/milestones`, MilestoneList),
+      memberFetch(`${base}/milestones`, MilestoneList, { headers: READS_OWNER }),
       memberFetch(`${base}/issues`, IssueList),
       // As the phone: a version whose plan changed cannot be accepted (the API refuses it too).
       sent ? memberFetch(`${base}/estimates/${sent.version}/staleness`, EstimateStaleness) : null,
@@ -192,7 +193,7 @@ export function JobDecisions({
     let live = true;
     const read = async () => {
       if (window.document.visibilityState !== 'visible') return;
-      const r = await memberFetch(`${base}/milestones`, MilestoneList);
+      const r = await memberFetch(`${base}/milestones`, MilestoneList, { headers: READS_OWNER });
       if (!live || !r.ok || JSON.stringify(r.data.data) === JSON.stringify(shown)) return;
       const next = await fetchJob();
       if (!live || next?.kind !== 'ready') return;
