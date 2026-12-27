@@ -651,3 +651,4 @@ export * from './board-check';
 export * from './callout';
 export * from './outside';
 export * from './recolour';
+export * from './swatches';
