@@ -16,6 +16,7 @@ import {
   fromSavedQuery,
   handOffFilters,
   NO_FILTERS,
+  sameFilters,
   useResults,
   withoutFilter,
   type Filters,
@@ -209,6 +210,15 @@ describe('directory v2 reads', () => {
     expect(directoryBody(null, fromSavedQuery(directoryBody(null, f) as never))).toEqual(
       directoryBody(null, f),
     );
+  });
+
+  it('INT-01: a city is a filter of its own, sent only when there is one', () => {
+    const there: Filters = { ...NO_FILTERS, city: 'indore' };
+    expect(directoryBody(null, there)).toEqual({ city: 'indore' });
+    expect(directoryBody(null, NO_FILTERS)).toEqual({});
+    expect(filterGroups(there)).toBe(1);
+    expect(sameFilters(there, NO_FILTERS)).toBe(false);
+    expect(withoutFilter(there, 'city').city).toBeNull();
   });
 
   it('keeps the old list route while the switch is off', async () => {

@@ -182,14 +182,21 @@ describe('session list and sign-out', () => {
     await request(server()).get('/api/v1/me').set(bearer(app.token)).expect(401);
   });
 
-  it('UX-05: the taste step takes the cookie, its reset does not', async () => {
+  it('PT-01: the taste routes take the cookie, and writes need the CSRF value', async () => {
     const m = await webSignIn(h, phone());
     expect((await webGet(h, m, '/api/v1/studio/preferences/taste')).status).not.toBe(401);
     const written = await webWrite(h, m, 'put', '/api/v1/studio/preferences/taste').send({
       onboarding: 'skipped',
     });
     expect(written.status).not.toBe(401);
-    await webWrite(h, m, 'delete', '/api/v1/studio/preferences/taste').expect(401);
+    const reset = await webWrite(h, m, 'delete', '/api/v1/studio/preferences/taste');
+    expect(reset.status).not.toBe(401);
+    await request(server())
+      .delete('/api/v1/studio/preferences/taste')
+      .set('Cookie', m.cookie)
+      .set('Origin', WEB_ORIGIN)
+      .expect(403)
+      .expect((r) => expect(r.body.error.code).toBe('CSRF_REJECTED'));
   });
 
   it('wall studio: redesign routes take the cookie, and writes need the CSRF value', async () => {

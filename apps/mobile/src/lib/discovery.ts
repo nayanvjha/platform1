@@ -1,6 +1,7 @@
 import {
   CategoryList,
   CityList,
+  CitySlug,
   DirectoryCard,
   DirectoryList,
   DISCOVERY_PAGE,
@@ -56,6 +57,8 @@ export interface Filters {
   /** With `minRating`: keep professionals with fewer than 3 reviews too. */
   includeNew?: boolean;
   matchSaved?: boolean;
+  /** INT-01 FR-6: a city's slug, taken from the project the search was opened from. */
+  city?: string | null;
 }
 
 export const NO_FILTERS: Filters = { categoryId: null, localityIds: [], minYears: null };
@@ -74,7 +77,8 @@ export function filterGroups(f: Filters): number {
     (f.respondsWithin ? 1 : 0) +
     (f.pincode ? 1 : 0) +
     ((f.styleIds?.length ?? 0) > 0 ? 1 : 0) +
-    (f.minRating ? 1 : 0)
+    (f.minRating ? 1 : 0) +
+    (f.city ? 1 : 0)
   );
 }
 
@@ -92,7 +96,8 @@ export function sameFilters(a: Filters, b: Filters): boolean {
     (a.styleIds ?? []).join(',') === (b.styleIds ?? []).join(',') &&
     (a.minRating ?? null) === (b.minRating ?? null) &&
     !!a.includeNew === !!b.includeNew &&
-    !!a.matchSaved === !!b.matchSaved
+    !!a.matchSaved === !!b.matchSaved &&
+    (a.city ?? null) === (b.city ?? null)
   );
 }
 
@@ -115,6 +120,7 @@ export function directoryBody(
     ...(f.minRating ? { min_rating: f.minRating } : {}),
     ...(f.minRating && f.includeNew ? { include_new: true } : {}),
     ...(f.matchSaved ? { match_saved: true } : {}),
+    ...(f.city ? { city: f.city } : {}),
     ...(opts.countOnly ? { count_only: true } : {}),
     ...(opts.cursor ? { cursor: opts.cursor } : {}),
     ...(opts.limit ? { limit: opts.limit } : {}),
@@ -159,6 +165,7 @@ export const FILTER_WORDS: Record<DirectoryFilterKey, string> = {
   min_rating: 'Rating',
   responds_within: 'Replies',
   pincode: 'Pincode',
+  city: 'City',
 };
 
 /** The filters with one directory filter removed (the empty state's offer). */
@@ -173,6 +180,7 @@ export function withoutFilter(f: Filters, key: DirectoryFilterKey): Filters {
     min_rating: { minRating: null, includeNew: false },
     responds_within: { respondsWithin: null },
     pincode: { pincode: null },
+    city: { city: null },
   };
   return { ...f, ...gone[key] };
 }
@@ -434,9 +442,15 @@ function sourceOf(key: string): Source | null {
 const cacheKey = (f: Filters) => `list:${JSON.stringify(directoryBody(null, f))}`;
 
 const LAST_RESULTS = 'last-results';
+/** A saved search has no city; the last results keep the one they were read with. */
+const LastQuery = SavedSearchQuery.extend({ city: CitySlug.optional() });
 /** The filters of the last results this phone kept, for H-31 opened again with no connection. */
 export const lastResultsFilters = (): Promise<Filters | null> =>
-  readCache(LAST_RESULTS, SavedSearchQuery).then((c) => (c ? fromSavedQuery(c.value) : null));
+  readCache(LAST_RESULTS, LastQuery).then((c) => {
+    if (!c) return null;
+    const { city, ...query } = c.value;
+    return { ...fromSavedQuery(query), ...(city ? { city } : {}) };
+  });
 
 let lastOrdering: string | null = null;
 /** The ordering text from the last list (H-33's "How results are ordered" opens it). */

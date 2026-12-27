@@ -237,14 +237,40 @@ describe('member shell navigation (UX-08)', () => {
     ]);
   });
 
-  it('Create: every intent with a web page, in the phone order, never a dead one', () => {
-    expect(createIntents(V3).map((i) => [i.label, i.href])).toEqual([
-      ['Redesign a room I have', '/studio/ai/workspace'],
-      ['Plan a new house', '/studio/plan'],
-      ['Find ideas', '/ideas'],
-      ['Find products', '/products'],
-      ['Find a professional', '/community?segment=professionals'],
+  it('Create: the six intents of the phone, in its order and words, never a dead one', () => {
+    const all: SiteFeatures = { ...V3, moodboards: true, projectSpine: true };
+    expect(createIntents(all).map((i) => [i.label, i.href])).toEqual([
+      ['Redesign my room with Tatva AI', '/studio/ai/workspace'],
+      ['Find inspiration', '/ideas'],
+      ['Create a moodboard', '/canvas?start=1'],
+      ['Find an architect or interior designer', '/community?segment=professionals'],
+      ['Plan my home or upload a plan', '/studio/plan'],
+      ['Continue my project', '/projects'],
     ]);
+    // With its own row, "Upload a plan" is not said twice.
+    expect(
+      createIntents({ ...all, uploadPlan: true })
+        .slice(4)
+        .map((i) => i.label),
+    ).toEqual(['Plan my home', 'Upload a plan', 'Continue my project']);
     expect(createIntents(ALL_OFF).map((i) => i.href)).toEqual(['/professionals']);
+  });
+
+  it('Create for a professional: their own list, without the homeowner rows', () => {
+    const all: SiteFeatures = { ...V3, moodboards: true, projectSpine: true, uploadPlan: true };
+    expect(createIntents(all, 'professional').map((i) => i.label)).toEqual([
+      'Create a moodboard',
+      'Plan a home',
+      'Upload a plan',
+    ]);
+    expect(createIntents(ALL_OFF, 'professional')).toEqual([]);
+  });
+
+  it('moodboards are offered only while their page and their start sheet are both on', () => {
+    const env = { APP_ENV: 'test', WEB_MEMBER_SIGNIN: 'on' };
+    const read = (on: string[]) => siteFeaturesFrom(flags(['web_member_shell', ...on]), env);
+    expect(read(['mvx_moodboard_entry', 'canvas_web']).moodboards).toBe(true);
+    expect(read(['mvx_moodboard_entry'])).not.toHaveProperty('moodboards');
+    expect(read(['canvas_web'])).not.toHaveProperty('moodboards');
   });
 });

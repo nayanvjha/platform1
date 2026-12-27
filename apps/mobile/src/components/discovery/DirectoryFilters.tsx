@@ -181,7 +181,8 @@ function KeptSearches({
         method: 'POST',
         body: {
           name: name.trim(),
-          query: directoryBody(null, draft),
+          // The city belongs to the project, not to a kept search.
+          query: directoryBody(null, { ...draft, city: null }),
           ...(project ? { home_project_id: project } : {}),
         },
         schema: SavedSearch,

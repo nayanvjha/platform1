@@ -155,7 +155,9 @@ function AskWithNotes({ docId, projectId }: { docId: string; projectId: string }
       {Array.isArray(pros) && !pros.length ? (
         <p className={styles.muted}>
           Save a professional to this home first, and you can start here.{' '}
-          <Link href="/professionals">Find professionals</Link>
+          <Link href={`/professionals${projectId ? `?project=${projectId}` : ''}`}>
+            Find professionals
+          </Link>
         </p>
       ) : null}
     </section>

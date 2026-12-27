@@ -1,3 +1,5 @@
+import { cityName } from './places';
+
 /**
  * PT-01 FR-2: finding a city by typing, in English or Hindi. The other names people use for each
  * city: the Hindi spelling, a former name and common English spellings. Search only, as in
@@ -83,4 +85,24 @@ export function cityNamed<T extends { slug: string; name: string }>(
 ): T | undefined {
   const q = plain(typed);
   return q ? cities.find((c) => namesOf(c).includes(q)) : undefined;
+}
+
+/**
+ * INT-01 FR-6: a city as somebody wrote it on a project ("Gurgaon", "Indore, Madhya Pradesh"), as
+ * the slug the directory filters by. Null when the words hold no name that could be one.
+ */
+export function citySlug(typed: string): string | null {
+  const name = typed.split(',')[0]!;
+  const known = cityNamed(
+    Object.keys(NAMES).map((slug) => ({ slug, name: cityName(slug) })),
+    name,
+  );
+  if (known) return known.slug;
+  const slug = name
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return slug && slug.length <= 60 ? slug : null;
 }

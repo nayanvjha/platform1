@@ -12,7 +12,6 @@ import {
   type EnquiryLookInput,
   LocalityList,
   type ProBudgetBand,
-  ProjectContext,
   RoomType,
   withConceptNote,
 } from '@tatva/contracts';
@@ -25,6 +24,8 @@ import { signInHref } from '../sharing/return-path';
 import { enquireHref } from '@/lib/enquiry-look';
 import { BUDGET_BANDS } from '@/lib/pro-registration';
 import { memberFetch } from '@/lib/member-api';
+import { useProjectRead } from '@/lib/project-context';
+import { ProjectContextChip } from '../member/ProjectContextChip';
 import { LookCard, type ShownLook } from './LookCard';
 import { type FormDraft, readDraft, writeDraft } from './consultation-draft';
 import { consultationApi } from './consultation-client';
@@ -174,20 +175,8 @@ export function ConsultationForm({
 
   // FR-2: the project behind the request, read once it is chosen. No answer, or a refusal, fills nothing.
   const projectId = project.home_project_id ?? null;
-  const [context, setContext] = useState<{ id: string; value: ProjectContext } | null>(null);
-  useEffect(() => {
-    if (!prefill || !projectId) return;
-    const ctl = new AbortController();
-    void memberFetch(
-      `/home-projects/${encodeURIComponent(projectId)}/context?for=self`,
-      ProjectContext,
-      { signal: ctl.signal },
-    ).then((r) => {
-      if (!ctl.signal.aborted && r.ok) setContext({ id: projectId, value: r.data });
-    });
-    return () => ctl.abort();
-  }, [prefill, projectId]);
-  const known = formPrefill(context && context.id === projectId ? context.value : null, typed.room);
+  const { context } = useProjectRead(prefill ? projectId : null);
+  const known = formPrefill(context, typed.room);
   const fromProject = (k: PrefillField) =>
     !typed[k] && !answered.includes(k) && known[k] !== undefined;
   const pick = <K extends PrefillField>(k: K): Pick<FormDraft, PrefillField>[K] =>
@@ -469,6 +458,7 @@ export function ConsultationForm({
           conceptId={conceptId}
           onChange={setProject}
         />
+        {prefill ? <ProjectContextChip projectId={projectId} /> : null}
         <p className={styles.muted} data-testid="consult-shared">
           {project.project_share || project.concept_version_ids
             ? CONSULT_COPY.sharedTicked

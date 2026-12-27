@@ -3,6 +3,7 @@
 import { HomeProjectDetail, HomeProjectList, type HomeProjectSummary } from '@tatva/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { memberFetch, type MemberResult } from '@/lib/member-api';
+import { forgetProjectContext } from '@/lib/project-context';
 import styles from '../studio.module.css';
 import { SharedWithMe } from '../share/SharedWithMe';
 import { ProjectTeamPanel } from '../../sharing/ProjectTeamPanel';
@@ -198,7 +199,9 @@ export function ProjectsPage({ consultation = false }: { consultation?: boolean 
                       body: { name: renaming.name.trim() },
                     }),
                   ).then((ok) => {
-                    if (ok) setRenaming(null);
+                    if (!ok) return;
+                    forgetProjectContext(p.id);
+                    setRenaming(null);
                   });
                 }}
               >

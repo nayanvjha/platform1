@@ -71,6 +71,13 @@ export function CanvasList({
     skipped: MoodboardFromBoardResult['skipped'];
   } | null>(null);
   const [tick, setTick] = useState(0);
+  // UX-08: Create's "Create a moodboard" (`?start=1`) opens the start sheet, as the phone does.
+  useEffect(() => {
+    if (!moodboard || new URLSearchParams(window.location.search).get('start') !== '1') return;
+    // The address is known in the browser only, so the sheet opens after the first paint.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setStarting(true);
+  }, [moodboard]);
   useEffect(() => {
     const load = moodboard
       ? listMoodboards().then((r) => {

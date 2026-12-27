@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seriousViolations } from '@/components/plan-studio/a11y/axe-check';
 import { DesignerDoor, DesignerPage } from './DesignerPages';
+import { keepBrief, readBrief } from './brief-handover';
 import { readDesignerDraft, writeDesignerDraft } from './designer-draft';
 import { DESIGNER_DRAFT_KEY } from './paths';
 import { readStoredDraft } from './useWorkspaceData';
@@ -203,6 +204,30 @@ describe('AI-01 web, signed in', () => {
 });
 
 describe('AI-01 web door', () => {
+  it("UX-04: Home's sentence fills the Look step once, never over one already written", async () => {
+    ctx = member();
+    const keep = () => {
+      writeDesignerDraft({ project_id: ID(1), step: 'look' });
+      keepBrief('A calm bedroom with warm wood');
+    };
+    keep();
+    // Without the mark in the address the words are not this visit's.
+    await step(() => root.render(<DesignerPage key="a" resume />));
+    expect(saveDraft).not.toHaveBeenCalled();
+    await step(() => root.render(<DesignerPage key="b" resume brief />));
+    expect(saveDraft).toHaveBeenCalledExactlyOnceWith({
+      room_type: 'living',
+      prompt: 'A calm bedroom with warm wood',
+    });
+    expect(readBrief()).toBeNull();
+    expect(generate).not.toHaveBeenCalled();
+    saveDraft.mockClear();
+    hook = { ...hook, draft: { room_type: 'living', prompt: 'Keep my windows' } };
+    keep();
+    await step(() => root.render(<DesignerPage key="c" resume brief />));
+    expect(saveDraft).not.toHaveBeenCalled();
+  });
+
   it('offers Resume only while the draft is under 24 hours old', async () => {
     const show = () => step(() => root.render(<DesignerDoor key={Math.random()} guest={false} />));
     await show();

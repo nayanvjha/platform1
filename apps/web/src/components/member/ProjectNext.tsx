@@ -13,7 +13,19 @@ import styles from './projects.module.css';
  * draws nothing while its switch is off, when the read fails or when every step was put off. A step
  * this site has no page for says the app has it, instead of a link that goes nowhere.
  */
-export function ProjectNext({ projectId, tools }: { projectId: string; tools: ProjectTools }) {
+export function ProjectNext({
+  projectId,
+  tools,
+  project,
+  quiet = false,
+}: {
+  projectId: string;
+  tools: ProjectTools;
+  /** On Home: whose step it is, since a member with several projects cannot tell from the step. */
+  project?: string;
+  /** On Home under its own filled button: the step's button is the quieter one. */
+  quiet?: boolean;
+}) {
   const [step, setStep] = useState<HomeNextStep | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -63,14 +75,14 @@ export function ProjectNext({ projectId, tools }: { projectId: string; tools: Pr
   return (
     <section className={styles.next} aria-labelledby="next-title" data-testid="project-next">
       {hidden ? gone : null}
-      <p className={`t-eyebrow ${styles.eyebrow}`}>Next</p>
+      <p className={`t-eyebrow ${styles.eyebrow}`}>{project ? `Next for ${project}` : 'Next'}</p>
       <h2 id="next-title" className="t-title-2">
         {step.title}
       </h2>
       <p className={styles.muted}>{step.line}</p>
       <div className={styles.nextActions}>
         {href ? (
-          <Link href={href} className={buttonClass('primary', 'md')}>
+          <Link href={href} className={buttonClass(quiet ? 'secondary' : 'primary', 'md')}>
             {step.action.label}
           </Link>
         ) : (

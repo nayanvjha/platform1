@@ -76,6 +76,7 @@ const step = (o: Partial<HomeNextStep> = {}): HomeNextStep => ({
   ...o,
 });
 let projects: SpineProject[] = [];
+let cards: unknown[] | null = null;
 let next: HomeNextStep | null = null;
 let role = 'owner';
 let assets: unknown[] = [];
@@ -92,6 +93,7 @@ beforeEach(() => {
   mockOffline = false;
   mockOn = ['project_spine', 'mvx_home_next_step'];
   projects = [project()];
+  cards = null;
   next = step();
   role = 'owner';
   assets = [];
@@ -99,6 +101,9 @@ beforeEach(() => {
   mockRequest.mockReset();
   mockRequest.mockImplementation((path) => {
     if (path === '/me/projects') return Promise.resolve({ data: projects });
+    // An older server has no such route.
+    if (path === '/me/project-cards')
+      return cards ? Promise.resolve({ data: cards }) : Promise.reject(new Error('TEST 404'));
     if (path.includes('/next-step')) return Promise.resolve({ step: next });
     if (path.endsWith('/people'))
       return Promise.resolve({
@@ -234,6 +239,24 @@ describe('Projects list', () => {
       'V',
     );
     expect(screen.queryByText(/0 items/)).toBeNull();
+  });
+
+  it('UX-07: each home says its rooms, and the others their next step in a line', async () => {
+    projects = [project(), project({ id: B, name: 'TEST Old house', last_activity_at: T })];
+    cards = [
+      { id: A, rooms: 4, next: { id: 'find_ideas', title: 'Find ideas for this room' } },
+      { id: B, rooms: 1, next: { id: 'add_brief', title: 'Add your room and budget' } },
+    ];
+    await list();
+    expect(within(screen.getByTestId('project-lead')).getByText(/4 rooms/)).toBeTruthy();
+    // The one that leads draws its step in full, so it is not said twice.
+    expect(screen.queryByText('Next: Find ideas for this room')).toBeNull();
+    const row = within(screen.getByTestId('more-projects'));
+    expect(row.getByText(/1 room(?!s)/)).toBeTruthy();
+    expect(row.getByText('Next: Add your room and budget')).toBeTruthy();
+    expect(
+      screen.getByLabelText(/^TEST Old house\. .*1 room\. Next: Add your room and budget$/),
+    ).toBeTruthy();
   });
 
   it('asks for no step while the switch is off, or for someone who only looks', async () => {

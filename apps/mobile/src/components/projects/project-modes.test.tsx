@@ -610,6 +610,8 @@ describe('HomeProjectScreen mode bar', () => {
       expect(screen.getByLabelText(`Rooms: ${brain().rooms.length}`)).toBeTruthy();
       // The Brief's own words for the same answer, so the two pages cannot disagree.
       expect(screen.getByLabelText(`Budget: ${BUDGET_CHOICE_LABEL.balanced}`)).toBeTruthy();
+      // UX-07 section 6.
+      expect(screen.getByText('Jobs with professionals: 1')).toBeTruthy();
       await press(screen.getByLabelText('Professional: TEST Meera Interiors'));
       expect(mockPush).toHaveBeenCalledWith(`/record/${JOB_A}`);
       await press(screen.getByTestId('hub-budget'));
@@ -629,6 +631,7 @@ describe('HomeProjectScreen mode bar', () => {
       });
       expect(screen.queryByTestId('hub-rooms')).toBeNull();
       expect(screen.queryByTestId('hub-professional')).toBeNull();
+      expect(screen.queryByTestId('hub-job-count')).toBeNull();
       expect(screen.queryByLabelText(/^Place: /)).toBeNull();
       expect(screen.getByLabelText('Budget: Not chosen yet')).toBeTruthy();
     });

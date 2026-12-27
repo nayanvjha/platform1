@@ -19,6 +19,7 @@ vi.mock('@/components/images/SiteImage', () => ({ SiteImage: () => null }));
 
 const { BoardPage } = await import('./BoardPage');
 const { BoardsHome } = await import('./BoardsHome');
+const { forgetProjectContext } = await import('@/lib/project-context');
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const BOARD = ID(1);
@@ -75,6 +76,7 @@ const serve = (viewer: string) =>
 let root: Root;
 let host: HTMLDivElement;
 beforeEach(() => {
+  forgetProjectContext();
   memberFetch.mockReset();
   host = document.createElement('div');
   document.body.appendChild(host);
@@ -155,6 +157,69 @@ describe('BoardPage (PT-05 web)', () => {
       ['Can view', 'Can comment', 'Can edit'],
     ]);
     expect(text()).not.toMatch(/Anyone with the link\b(?!.*app)/);
+  });
+});
+
+describe('the project of a board (INT-01 FR-5)', () => {
+  const HOME = ID(70);
+  const withProjects = (viewer: string, linked: boolean) => {
+    serve(viewer);
+    const base = memberFetch.getMockImplementation()!;
+    memberFetch.mockImplementation((path, ...rest) => {
+      if (path === '/me/projects')
+        return Promise.resolve(
+          ok({ data: [{ id: HOME, name: 'My home', role: 'owner', invite_id: null }] }),
+        );
+      if (path.startsWith('/me/project-assets') || path.includes('/assets?'))
+        return Promise.resolve(
+          ok({
+            data: linked ? [{ id: ID(71), project_id: HOME, ref_id: BOARD }] : [],
+            next_cursor: null,
+          }),
+        );
+      if (path.includes('/context'))
+        return Promise.resolve(
+          ok({ context_version: 1, project: { id: HOME, name: 'My home', kind: 'project' } }),
+        );
+      if (path === '/home-projects/from-boards')
+        return Promise.resolve(ok({ project_id: HOME, linked: 1, skipped: 0 }));
+      return base(path, ...rest);
+    });
+  };
+  const chip = () => host.querySelector('[data-testid="project-context-chip"]');
+  const choose = () => host.querySelector<HTMLElement>('[data-testid="project-context-choose"]');
+
+  it('names the project the board is in', async () => {
+    withProjects('owner', true);
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    expect(chip()?.textContent).toBe('Open My home');
+    expect(choose()).toBeNull();
+  });
+
+  it('lets the owner choose one, and links the board there without leaving', async () => {
+    withProjects('owner', false);
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    act(() => choose()!.click());
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    const mine = [...host.querySelectorAll('button')].find((b) => b.textContent === 'My home')!;
+    act(() => mine.click());
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    const call = memberFetch.mock.calls.find(([p]) => p === '/home-projects/from-boards')!;
+    expect((call[2] as { body: unknown }).body).toEqual({ board_ids: [BOARD], project_id: HOME });
+    expect(text()).toContain('Added 1 board to My home.');
+    expect(chip()?.textContent).toBe('Open My home');
+  });
+
+  it('offers nothing to someone else, and reads nothing while off', async () => {
+    withProjects('editor', false);
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    expect(choose()).toBeNull();
+    memberFetch.mockClear();
+    await render(<BoardPage key="off" boardId={BOARD} />);
+    expect(memberFetch.mock.calls.some(([p]) => p === '/me/projects')).toBe(false);
   });
 });
 

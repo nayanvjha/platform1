@@ -5,6 +5,7 @@ import {
   PortfolioConsentList,
   PortfolioConsentOwn,
   PortfolioConsentOwnList,
+  PortfolioConsentWaitingList,
   PortfolioConsentRequestInput,
 } from '../portfolio-consent';
 import { z } from '../zod';
@@ -35,6 +36,7 @@ export function registerPortfolioConsent(
   const ownList = registry.register('PortfolioConsentOwnList', PortfolioConsentOwnList);
   const list = registry.register('PortfolioConsentList', PortfolioConsentList);
   const detail = registry.register('PortfolioConsentDetail', PortfolioConsentDetail);
+  const waiting = registry.register('PortfolioConsentWaitingList', PortfolioConsentWaitingList);
   const off = 'Not found, not yours, or features.portfolio_consent is off';
 
   registry.registerPath({
@@ -46,6 +48,20 @@ export function registerPortfolioConsent(
     security,
     request: { params: z.object({ id: z.uuid() }) },
     responses: { 200: ok('OK', ownList), 401: error('Signed out'), 404: error(off) },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/professionals/me/portfolio-consents',
+    operationId: 'listWaitingPortfolioConsents',
+    summary: 'My portfolio projects waiting for the client to answer, newest first (HZ-04)',
+    tags,
+    security,
+    responses: {
+      200: ok('OK', waiting),
+      401: error('Signed out'),
+      403: error('ROLE_REQUIRED'),
+    },
   });
 
   registry.registerPath({

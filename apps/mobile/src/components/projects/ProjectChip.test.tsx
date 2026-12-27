@@ -4,6 +4,7 @@ import type * as React from 'react';
 import { ApiError, NetworkError } from '@/lib/api';
 import { CONTEXT_FRESH_MS, forgetProjectContext, projectContextApi } from '@/lib/project-context';
 import ResultsScreen from '@/app/discover/results';
+import * as Discovery from '@/lib/discovery';
 import { spineApi } from '@/lib/project-spine';
 import { MoodboardListScreen } from '../moodboards/MoodboardListScreen';
 import { NewPlanScreen } from '../plans/NewPlanScreen';
@@ -258,5 +259,32 @@ describe('opened from a project (INT-01 walk steps 1 and 2)', () => {
     });
     expect(screen.queryByTestId('project-chip')).toBeNull();
     expect(screen.queryByTestId('project-chip-choose')).toBeNull();
+  });
+
+  it('the directory starts in the city of the project, as a filter that can be taken away', async () => {
+    const on = jest.spyOn(Discovery, 'directoryOn').mockReturnValue(true);
+    const asked = jest
+      .spyOn(Discovery.discoveryApi, 'list')
+      .mockResolvedValue({ data: [], next_cursor: null, meta: null });
+    read.mockResolvedValue({ ...context, place: { city: 'Gurgaon' } });
+    mockParams = { project: ID };
+    render(<ResultsScreen />);
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    // Another name for a city is still that city.
+    expect(asked.mock.lastCall![0]).toMatchObject({ city: 'gurugram' });
+    fireEvent.press(screen.getByLabelText('Remove filter: Gurugram'));
+    await waitFor(() => expect(asked.mock.lastCall![0].city ?? null).toBeNull());
+    expect(screen.queryByLabelText('Remove filter: Gurugram')).toBeNull();
+    screen.unmount();
+
+    // While the directory is off, the older list takes no city, so none is chosen.
+    asked.mockClear();
+    on.mockReturnValue(false);
+    render(<ResultsScreen />);
+    await waitFor(() => expect(screen.getByTestId('project-chip')).toBeTruthy());
+    expect(screen.queryByLabelText('Remove filter: Gurugram')).toBeNull();
+    expect(asked).not.toHaveBeenCalled();
+    on.mockRestore();
+    asked.mockRestore();
   });
 });

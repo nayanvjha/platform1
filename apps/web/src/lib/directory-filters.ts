@@ -1,4 +1,5 @@
 import {
+  CitySlug,
   DIRECTORY_BUDGET_LABEL,
   DIRECTORY_LANGUAGE_LABEL,
   DirectoryPincode,
@@ -39,6 +40,13 @@ export interface DirectoryParams {
   styles: string[];
   rating: 3 | 4 | 4.5 | null;
   includeNew: boolean;
+  /**
+   * INT-01 FR-6: the project the search was opened from, the city it is limited to, and whether the
+   * person took that city away (`city=any`), so the project's own city is not chosen again.
+   */
+  project: string | null;
+  city: string | null;
+  anyCity: boolean;
 }
 
 const SLUG = /^[a-z0-9-]{1,80}$/;
@@ -62,6 +70,9 @@ export function directoryParams(
   const replies = one(raw.replies);
   const pincode = DirectoryPincode.safeParse(heldPincode ?? undefined);
   const cursor = one(raw.cursor);
+  const city = CitySlug.safeParse(one(raw.city));
+  const anyCity = one(raw.city) === 'any';
+  const project = one(raw.project);
   return {
     budget: budget.success ? budget.data : null,
     languages: [...new Set(languages)],
@@ -73,6 +84,9 @@ export function directoryParams(
     styles: [...new Set(many(raw.style).filter((s) => UUID.test(s)))].slice(0, 3),
     rating: RATING[one(raw.rating) ?? ''] ?? null,
     includeNew: one(raw.new) === '1',
+    project: project && UUID.test(project) ? project : null,
+    city: city.success && !anyCity ? city.data : null,
+    anyCity,
   };
 }
 
@@ -86,6 +100,7 @@ export function directoryRequest(p: DirectoryParams, limit: number): Record<stri
     ...(p.pincode ? { pincode: p.pincode } : {}),
     ...(p.trade ? { category: p.trade } : {}),
     ...(p.area ? { locality: [p.area] } : {}),
+    ...(p.city ? { city: p.city } : {}),
     ...(p.styles.length ? { style_ids: p.styles } : {}),
     ...(p.rating ? { min_rating: p.rating } : {}),
     ...(p.rating && p.includeNew ? { include_new: true } : {}),
@@ -104,6 +119,9 @@ export function directoryQuery(p: DirectoryParams, cursor: string | null): strin
   for (const s of p.styles) q.append('style', s);
   if (p.rating) q.set('rating', String(p.rating));
   if (p.rating && p.includeNew) q.set('new', '1');
+  if (p.project) q.set('project', p.project);
+  if (p.city) q.set('city', p.city);
+  else if (p.anyCity) q.set('city', 'any');
   if (cursor) q.set('cursor', cursor);
   return q.toString();
 }
@@ -115,6 +133,7 @@ export const activeFilterCount = (p: DirectoryParams) =>
   (p.pincode ? 1 : 0) +
   (p.trade ? 1 : 0) +
   (p.area ? 1 : 0) +
+  (p.city ? 1 : 0) +
   (p.styles.length ? 1 : 0) +
   (p.rating ? 1 : 0);
 
@@ -128,11 +147,16 @@ const WITHOUT: Record<DirectoryFilterKey, Partial<DirectoryParams>> = {
   min_rating: { rating: null, includeNew: false },
   responds_within: { replies: null },
   pincode: { pincode: null },
+  city: { city: null, anyCity: true },
 };
 
 /** The link that removes one filter, offered when nothing matches. */
 export const withoutQuery = (p: DirectoryParams, key: DirectoryFilterKey) =>
   directoryQuery({ ...p, ...WITHOUT[key] }, null);
+
+/** "Clear filters": every filter goes, the project the search was opened from stays. */
+export const clearedQuery = (p: DirectoryParams) =>
+  directoryQuery({ ...directoryParams({}), project: p.project, anyCity: p.project !== null }, null);
 
 export const FILTER_WORDS: Record<DirectoryFilterKey, string> = {
   category: 'trade',
@@ -144,6 +168,7 @@ export const FILTER_WORDS: Record<DirectoryFilterKey, string> = {
   min_rating: 'rating',
   responds_within: 'reply time',
   pincode: 'pincode',
+  city: 'city',
 };
 
 /**

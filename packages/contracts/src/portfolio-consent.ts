@@ -77,6 +77,20 @@ export const PortfolioConsentOwnList = z
   .strict();
 export type PortfolioConsentOwnList = z.infer<typeof PortfolioConsentOwnList>;
 
+/**
+ * HZ-04 section 6: the professional's portfolio projects still waiting for the client's answer, on a
+ * route of its own (the portfolio list is read strictly by installed apps). A request the project
+ * no longer matches waits for nothing, so it is left out.
+ */
+export const PortfolioConsentWaitingList = z
+  .object({
+    data: z
+      .array(z.object({ portfolio_project_id: id, requested_at: isoInstant }).strict())
+      .max(PORTFOLIO_CONSENT_LIST_MAX),
+  })
+  .strict();
+export type PortfolioConsentWaitingList = z.infer<typeof PortfolioConsentWaitingList>;
+
 /** One request in the homeowner's list (Privacy, "Portfolio requests"), newest first. */
 export const PortfolioConsentSummary = z
   .object({

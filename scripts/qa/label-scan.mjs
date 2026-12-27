@@ -16,8 +16,8 @@ const pdf = 'apps/worker/src/exports';
 
 /** [surface, file, what draws the words] */
 export const SURFACES = [
-  ['result (phone)', `${phone}/ai-workspace/DesignCanvas.tsx`, />\s*\{AI_CONCEPT_LABEL\}\s*</],
-  ['result (web)', `${web}/ai-workspace/DesignCanvas.tsx`, />\s*\{AI_CONCEPT_LABEL\}\s*</],
+  ['result (phone)', `${phone}/ai-workspace/DesignCanvas.tsx`, /<HonestyLabel kind="ai_concept"/],
+  ['result (web)', `${web}/ai-workspace/DesignCanvas.tsx`, /<HonestyLabel kind="ai_concept"/],
   ['share card (phone)', `${phone}/ai-workspace/SaveShareSheet.tsx`, /\{aiConceptLabelLine\(/],
   ['share card (web)', `${web}/ai-workspace/SaveShareDialog.tsx`, /=\{aiConceptLabelLine\(/],
   [
@@ -39,7 +39,7 @@ export const SURFACES = [
   [
     'public share page, moodboard',
     'apps/web/src/app/site/shared/canvas/[token]/page.tsx',
-    /\{scene\.TATVA_AI_LABEL\}/,
+    /<HonestyLabel kind="ai_concept"/,
   ],
   // No Tatva AI concept is ever offered for a portfolio; a downloaded one has the words in the picture.
   [

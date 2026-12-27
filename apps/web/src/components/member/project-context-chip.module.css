@@ -12,3 +12,55 @@
   color: var(--tv-text-secondary);
   font-size: var(--tv-type-caption-size);
 }
+
+.choose,
+.row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  min-height: var(--tv-space-48);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tv-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.choose {
+  text-decoration: underline;
+}
+
+.choose:disabled {
+  color: var(--tv-text-secondary);
+  cursor: default;
+}
+
+.body {
+  display: grid;
+  gap: var(--tv-space-16);
+}
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.row:hover {
+  text-decoration: underline;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--tv-space-16);
+}

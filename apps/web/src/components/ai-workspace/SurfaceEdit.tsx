@@ -39,6 +39,7 @@ import {
   type WorkspaceEdit,
   type WorkspaceProject,
 } from '@tatva/contracts';
+import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import {
   editActive,
@@ -553,7 +554,9 @@ export function useSurfaceEdit({
               ))}
             </ul>
             <ColourCompare edit={edit} />
-            <p className={styles.help}>{C.label}</p>
+            <p>
+              <HonestyLabel kind="ai_concept" />
+            </p>
             {edit.surfaces?.early_light ? (
               <p className={styles.help}>{`${C.early}. ${C.earlyNote}`}</p>
             ) : null}

@@ -2,6 +2,7 @@ import { DirectoryQuery } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   activeFilterCount,
+  clearedQuery,
   directoryParams,
   directoryQuery,
   directoryRequest,
@@ -28,6 +29,9 @@ describe('directory filters in the URL', () => {
       styles: [],
       rating: null,
       includeNew: false,
+      project: null,
+      city: null,
+      anyCity: false,
     });
     expect(activeFilterCount(p)).toBe(4);
     const bad = directoryParams({ budget: 'cheap', replies: '12' }, '012345');
@@ -82,6 +86,31 @@ describe('directory filters in the URL', () => {
     expect(directoryQuery(held, 'abc')).not.toMatch(/pincode|560034/);
     for (const key of ['budget_band', 'pincode'] as const)
       expect(withoutQuery(held, key)).not.toMatch(/pincode|560034/);
+  });
+
+  it('INT-01: starts in the city of a project, and remembers when the city was taken away', () => {
+    const project = '00000000-0000-4000-8000-000000000009';
+    const p = directoryParams({ project, city: 'indore', budget: 'under_5l' });
+    expect(directoryRequest(p, 24)).toEqual({ limit: 24, budget_band: 'under_5l', city: 'indore' });
+    expect(DirectoryQuery.safeParse(directoryRequest(p, 24)).success).toBe(true);
+    expect(activeFilterCount(p)).toBe(2);
+    expect(directoryQuery(p, null)).toBe(`budget=under_5l&project=${project}&city=indore`);
+
+    const without = withoutQuery(p, 'city');
+    expect(without).toBe(`budget=under_5l&project=${project}&city=any`);
+    const any = directoryParams(Object.fromEntries(new URLSearchParams(without)));
+    expect(any).toMatchObject({ project, city: null, anyCity: true });
+    expect(directoryRequest(any, 24)).not.toHaveProperty('city');
+    expect(directoryRequest(any, 24)).not.toHaveProperty('project');
+
+    // Clearing the filters keeps the project, and does not choose its city again.
+    expect(clearedQuery(p)).toBe(`project=${project}&city=any`);
+    expect(clearedQuery(directoryParams({ budget: 'under_5l' }))).toBe('');
+    // Words are never a city, and an id that is not one is dropped.
+    expect(directoryParams({ project: 'mine', city: '12 MG Road' })).toMatchObject({
+      project: null,
+      city: null,
+    });
   });
 
   it('states a rating only from published reviews', () => {

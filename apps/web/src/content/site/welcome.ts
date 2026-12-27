@@ -73,6 +73,12 @@ export const WELCOME_COPY = {
     setting: 'Setting up your project',
     offline: "You're offline. Connect to continue. Your answers are kept.",
     failed: 'Could not set up your project. Your answers are saved here. Try again.',
+    /** FR-8: Account's row, and the same screen used to change the answers. */
+    changeRow: 'Change my interests and goals',
+    changeLede: 'Changes are saved to the project you already have.',
+    changeLoadFailed: 'Could not load your answers.',
+    changeFailed: 'Could not save. Your answers are kept here. Try again.',
+    save: 'Save',
     retry: 'Try again',
     back: 'Back',
     interests: {

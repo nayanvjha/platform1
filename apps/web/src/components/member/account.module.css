@@ -69,6 +69,13 @@
   gap: var(--tv-space-8);
 }
 
+.consent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tv-space-8);
+}
+
 .content {
   align-self: stretch;
 }

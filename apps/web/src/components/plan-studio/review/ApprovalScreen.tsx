@@ -4,6 +4,8 @@ import {
   EXECUTION_APPROVAL_BUTTON,
   ExecutionApprovalState,
   type ExecutionApprovalState as ApprovalState,
+  planFindingCounts,
+  planFindingsLine,
   planGateRefusalOf,
   PLAN_NOT_CHECKED,
   type PlanGateRefusal,
@@ -13,9 +15,11 @@ import {
 } from '@tatva/contracts';
 import { REVIEW_COPY, reviewDate } from '@tatva/design';
 import { useCallback, useEffect, useId, useState } from 'react';
+import { useOnline } from '@/components/ui/useOnline';
 import { memberFetch } from '@/lib/member-api';
 import { PlanLabel } from '../PlanLabel';
 import styles from '../studio.module.css';
+import { ownerGateHrefs, reviewerGateHrefs } from './gate-links';
 import { GateRefusal } from './GateRefusal';
 
 /**
@@ -28,6 +32,9 @@ import { GateRefusal } from './GateRefusal';
 export type ApprovalParty =
   { kind: 'owner'; planId: string } | { kind: 'reviewer'; reviewId: string };
 
+/** PS-05 (section 6): an approval is never kept for later; it needs the server's own check. */
+const NEEDS_CONNECTION = 'Needs a connection';
+
 const base = (p: ApprovalParty) =>
   p.kind === 'owner'
     ? `/plans/${p.planId}/execution-approval`
@@ -36,19 +43,26 @@ const base = (p: ApprovalParty) =>
 export function ApprovalScreen({ party }: { party: ApprovalParty }) {
   const id = useId();
   const [state, setState] = useState<ApprovalState | null>(null);
-  const [failed, setFailed] = useState(false);
+  const online = useOnline();
+  const [failed, setFailed] = useState<false | 'offline' | 'other'>(false);
   const [tick, setTick] = useState(false);
   const [said, setSaid] = useState('');
   const [refusal, setRefusal] = useState<PlanGateRefusal | null>(null);
   const load = useCallback(() => {
     void memberFetch(base(party), ExecutionApprovalState, {}).then((r) => {
-      if (r.ok) setState(r.data);
-      else setFailed(true);
+      if (r.ok) {
+        setState(r.data);
+        setFailed(false);
+      } else setFailed(r.status === 0 ? 'offline' : 'other');
     });
   }, [party]);
   useEffect(load, [load]);
   // PS-05 (FR-8): the label of the very version being approved, from its own stored scene.
-  const [plan, setPlan] = useState<{ scene: PlanScene; status: string } | null>(null);
+  const [plan, setPlan] = useState<{
+    scene: PlanScene;
+    status: string;
+    findings: string;
+  } | null>(null);
   const [planFailed, setPlanFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const version = state?.version;
@@ -60,10 +74,22 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
         ? memberFetch(
             `/plans/${party.planId}/versions/${version}`,
             PlanVersionDetailWithLocks,
-          ).then((r) => (r.ok ? { scene: r.data.scene, status: r.data.status } : null))
+          ).then((r) =>
+            r.ok
+              ? {
+                  scene: r.data.scene,
+                  status: r.data.status,
+                  findings: planFindingsLine(planFindingCounts(r.data.findings)),
+                }
+              : null,
+          )
         : memberFetch(`/plan-reviews/${party.reviewId}`, PlanReviewDetail).then((r) =>
             r.ok && r.data.review.version === version
-              ? { scene: r.data.scene, status: r.data.report.status }
+              ? {
+                  scene: r.data.scene,
+                  status: r.data.report.status,
+                  findings: planFindingsLine(r.data.report.summary),
+                }
               : null,
           );
     void read.then((found) => {
@@ -79,12 +105,19 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
   if (failed)
     return (
       <p role="alert" className={styles.notice}>
-        This approval could not be opened.
+        {failed === 'offline' ? `${NEEDS_CONNECTION}.` : 'This approval could not be opened.'}{' '}
+        <button type="button" className={styles.linkBtn} onClick={load}>
+          Try again
+        </button>
       </p>
     );
   if (!state) return <p role="status">Opening the approval</p>;
   const mine = party.kind === 'owner' ? state.owner : state.reviewer;
   const act = async (what: 'approve' | 'withdraw') => {
+    if (!online) {
+      setSaid(`${NEEDS_CONNECTION}.`);
+      return;
+    }
     const res = await memberFetch(`${base(party)}/${what}`, ExecutionApprovalState, {
       method: 'POST',
       body:
@@ -100,7 +133,8 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
             ? 'Both of you approved this version.'
             : 'Your approval is recorded. The other person still needs to approve.',
       );
-    } else setSaid(planGateRefusalOf(res.details) ? '' : 'This could not be sent. Try again.');
+    } else if (res.status === 0) setSaid(`${NEEDS_CONNECTION}. Try again when you are online.`);
+    else setSaid(planGateRefusalOf(res.details) ? '' : 'This could not be sent. Try again.');
   };
   const line = (who: string, p: ApprovalState['owner'] | null) =>
     p
@@ -118,12 +152,15 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
       </h1>
       <p className={styles.muted}>{REVIEW_COPY.whatItIs}</p>
       {plan ? (
-        <PlanLabel
-          scene={plan.scene}
-          status={plan.status}
-          version={state.version}
-          {...(party.kind === 'owner' ? { planId: party.planId } : {})}
-        />
+        <>
+          <PlanLabel
+            scene={plan.scene}
+            status={plan.status}
+            version={state.version}
+            {...(party.kind === 'owner' ? { planId: party.planId } : {})}
+          />
+          <p data-testid="findings-summary">{plan.findings}</p>
+        </>
       ) : (
         <p className={styles.caption}>
           Plan version {state.version}. {PLAN_NOT_CHECKED}
@@ -183,7 +220,21 @@ export function ApprovalScreen({ party }: { party: ApprovalParty }) {
           </button>
         </>
       )}
-      {refusal ? <GateRefusal refusal={refusal} /> : null}
+      {online ? null : (
+        <p role="status" data-testid="approval-offline">
+          {NEEDS_CONNECTION}.
+        </p>
+      )}
+      {refusal ? (
+        <GateRefusal
+          refusal={refusal}
+          hrefs={
+            party.kind === 'owner'
+              ? ownerGateHrefs(party.planId)
+              : reviewerGateHrefs(party.reviewId)
+          }
+        />
+      ) : null}
       <p role="status">{said}</p>
     </article>
   );

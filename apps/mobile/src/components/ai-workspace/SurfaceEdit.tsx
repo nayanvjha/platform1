@@ -47,6 +47,7 @@ import {
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
+import { HonestyLabel } from '@/components/states/StateKit';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -624,9 +625,7 @@ export function useSurfaceEdit({
           </WsText>
         ))}
         <ColourCompare edit={edit} />
-        <WsText variant="caption" tone="secondary">
-          {C.label}
-        </WsText>
+        <HonestyLabel kind="ai_concept" />
         {edit.surfaces?.early_light ? (
           <WsText variant="caption" tone="secondary" testID="surface-early-note">
             {`${C.early}. ${C.earlyNote}`}

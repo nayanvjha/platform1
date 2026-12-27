@@ -115,9 +115,11 @@ describe('the page a link opens', () => {
   it('says so when anything on it is from Tatva AI, a suggestion too', async () => {
     const plain = el('1', { hex: '#aabbcc', name: 'Sage' });
     expect(await page({ elements: [plain] })).not.toContain(scene.TATVA_AI_LABEL);
-    expect(
-      await page({ elements: [plain, el('2', { hex: '#aabbcc', suggested: 'tatva_ai' })] }),
-    ).toContain(scene.TATVA_AI_LABEL);
+    const said = await page({
+      elements: [plain, el('2', { hex: '#aabbcc', suggested: 'tatva_ai' })],
+    });
+    expect(said).toContain(scene.TATVA_AI_LABEL);
+    expect(said).toContain('data-honesty-kind="ai_concept"');
   });
   it('presenting shows no comments', async () => {
     const o = { role: 'commenter', threads: [], elements: [el('1', { hex: '#aabbcc' })] };

@@ -59,7 +59,10 @@ describe('the photo', () => {
     // AI-Q10 (AI-06 AC-9, AI-08 AC-7): every result and version carries the honesty label.
     expect(line.getByText('Tatva AI concept, not measured')).toBeTruthy();
     // A stop of its own: TalkBack passed over it as a plain line (26 Dec 2026).
-    expect(line.getByText('Tatva AI concept, not measured').props.accessible).toBe(true);
+    // UX-03 FR-4: it is the shared label, one stop that also reads what the words mean.
+    const label = line.getByTestId('honesty-label');
+    expect(label.props.accessible).toBe(true);
+    expect(label.props.accessibilityLabel).toMatch(/^Tatva AI concept, not measured\. ./);
     expect(line.getByRole('button', { name: 'Level 1: Visual idea only' })).toBeTruthy();
     expect(line.getByText('Compare')).toBeTruthy();
   });

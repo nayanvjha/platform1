@@ -8,6 +8,7 @@ import {
   WebSignInStatus,
 } from '@tatva/contracts';
 import { forgetAccessibility } from '@/lib/accessibility';
+import { forgetProjectContext } from '@/lib/project-context';
 import { memberFetch, type MemberResult } from '@/lib/member-api';
 
 /**
@@ -85,9 +86,12 @@ export const listSessions = (fetcher?: Fetcher) =>
 export const revokeSession = (id: string, fetcher?: Fetcher) =>
   memberFetch(`/auth/sessions/${id}`, null, { method: 'DELETE' }, fetcher);
 
-/** SMC-29: one member's settings must not greet the next person in this browser. */
+/** SMC-29: one member's settings and projects must not greet the next person in this browser. */
 const forgetOnOk = <T>(r: MemberResult<T>): MemberResult<T> => {
-  if (r.ok) forgetAccessibility();
+  if (r.ok) {
+    forgetAccessibility();
+    forgetProjectContext();
+  }
   return r;
 };
 

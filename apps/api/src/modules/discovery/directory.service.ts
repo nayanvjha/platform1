@@ -13,6 +13,7 @@ import {
   type ProfessionalCount,
   type WorkLanguage,
 } from '@tatva/contracts';
+import { cityName } from '@tatva/core';
 import {
   cardMedianReplySql,
   type DbHandle,
@@ -124,12 +125,15 @@ export class DirectoryService {
       includeNew: body.include_new ?? false,
       matchUserId: body.match_saved ? viewerId : null,
     };
+    const city = body.city ?? null;
     const hash = inputHash({
       route: 'directory_v2',
       q,
       category: body.category ?? null,
       locality: body.locality ?? [],
       years_min: body.years_min ?? null,
+      // Only when asked, so a page already open keeps its cursor.
+      ...(city ? { city } : {}),
       ...v2,
     });
     const after = body.cursor && !body.count_only ? decodeCursor(key, body.cursor, hash) : null;
@@ -148,6 +152,7 @@ export class DirectoryService {
           : null,
         viewerId,
         completeOnly: gate.enabled,
+        citySlugs: city ? [city] : null,
         v2,
       };
       if (filter.text) await setTextThresholds(sql, filter.text);
@@ -240,6 +245,7 @@ export class DirectoryService {
             : `Also works as ${category}`,
         );
       if (facts.areas?.length) why.push(`Works in ${joinWords(facts.areas)}`);
+      else if (f.citySlugs?.length) why.push(`Works in ${joinWords(f.citySlugs.map(cityName))}`);
       if (v.budgetBand && facts.budget_bands.includes(v.budgetBand))
         why.push(
           `Takes ${DIRECTORY_BUDGET_LABEL[v.budgetBand as ProBudgetBand].toLowerCase()} projects`,
@@ -292,6 +298,7 @@ export class DirectoryService {
         { ...f, v2: { ...v, respondsWithinS: null } },
       ],
       ['pincode', v.pincode !== null, { ...f, v2: { ...v, pincode: null } }],
+      ['city', !!f.citySlugs?.length, { ...f, citySlugs: null }],
     ];
     const out: { filter: DirectoryFilterKey; count: number }[] = [];
     for (const [filter, active, loose] of without) {
@@ -329,6 +336,7 @@ export class DirectoryService {
         SELECT name FROM localities WHERE id = ANY(${f.localityIds as string[]}::uuid[]) ORDER BY sort_order`;
       lines.push(`Area: ${joinWords(rows.map((r) => r.name))}`);
     }
+    if (f.citySlugs?.length) lines.push(`City: ${joinWords(f.citySlugs.map(cityName))}`);
     if (f.yearsMin) lines.push(`At least ${f.yearsMin} years of experience`);
     if (v.pincode) lines.push(`Serves pincode ${v.pincode}`);
     if (v.budgetBand)

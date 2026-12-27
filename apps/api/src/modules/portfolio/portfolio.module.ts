@@ -5,6 +5,7 @@ import { FeedOrderRefresh } from '../../common/jobs/feed-order-refresh';
 import {
   MyPortfolioConsentsController,
   PortfolioConsentRequestsController,
+  PortfolioConsentsWaitingController,
 } from './consent.controller';
 import { PortfolioConsentService } from './consent.service';
 import { ImagesService } from './images.service';
@@ -30,6 +31,7 @@ import { PortfolioService } from './portfolio.service';
     PortfolioProofController,
     PortfolioController,
     PortfolioConsentRequestsController,
+    PortfolioConsentsWaitingController,
     MyPortfolioConsentsController,
   ],
   providers: [

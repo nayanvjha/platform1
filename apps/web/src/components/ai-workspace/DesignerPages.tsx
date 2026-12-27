@@ -26,6 +26,7 @@ import {
   sampleRoomOf,
   stepNumber,
   surprise,
+  withBrief,
   withSentence,
   type AppFeatures,
   type DesignerStep,
@@ -52,9 +53,11 @@ import { useOnline } from '@/components/ui/useOnline';
 import { wallSampleSrc } from '@/components/wall-studio/paths';
 import { proposalCost } from './chat-model';
 import { LookReferences } from './ReferenceTools';
+import { dropBrief, readBrief } from './brief-handover';
 import { dropDesignerDraft, readDesignerDraft, writeDesignerDraft } from './designer-draft';
 import { JobCards } from './JobCards';
 import {
+  DESIGNER_BRIEF_PATH,
   DESIGNER_PATH,
   designerIdeaPath,
   designerMoodboardPath,
@@ -125,12 +128,15 @@ export function DesignerDoor({ guest }: { guest: boolean }) {
 export function DesignerPage({
   sample = null,
   resume = false,
+  brief = false,
   look = null,
   ideaId = null,
   moodboardId = null,
 }: {
   sample?: string | null;
   resume?: boolean;
+  /** UX-04 FR-4: bring the sentence typed on Home into the Look step (`?brief=1`). */
+  brief?: boolean;
   /** AI-03: a look chosen in the looks gallery (`?look=`). */
   look?: StyleSlug | null;
   /** AI-07: the idea (`?idea=`) or moodboard (`?moodboard=`) offered as references. */
@@ -150,7 +156,9 @@ export function DesignerPage({
               ? designerMoodboardPath(moodboardId)
               : ideaId
                 ? designerIdeaPath(ideaId)
-                : DESIGNER_PATH
+                : brief
+                  ? DESIGNER_BRIEF_PATH
+                  : DESIGNER_PATH
       }
       allowGuest
     >
@@ -163,6 +171,7 @@ export function DesignerPage({
           <MemberSteps
             ctx={ctx}
             resume={resume}
+            brief={brief}
             look={look}
             ideaId={ideaId}
             moodboardId={moodboardId}
@@ -502,12 +511,14 @@ type MemberCtx = Extract<WorkspaceCtx, { guest: false }>;
 function MemberSteps({
   ctx,
   resume,
+  brief,
   look,
   ideaId,
   moodboardId,
 }: {
   ctx: MemberCtx;
   resume: boolean;
+  brief: boolean;
   look: StyleSlug | null;
   ideaId: string | null;
   moodboardId: string | null;
@@ -541,6 +552,7 @@ function MemberSteps({
       id={at.id}
       initial={at.step}
       seed={at.seed}
+      brief={brief}
       look={look}
       ideaId={ideaId}
       moodboardId={moodboardId}
@@ -691,6 +703,7 @@ function MemberProject({
   id,
   initial,
   seed,
+  brief,
   look,
   ideaId,
   moodboardId,
@@ -700,6 +713,7 @@ function MemberProject({
   id: string;
   initial: DesignerStep;
   seed: WorkspaceSettings | null;
+  brief: boolean;
   look: StyleSlug | null;
   ideaId: string | null;
   moodboardId: string | null;
@@ -726,6 +740,7 @@ function MemberProject({
   const touched = useRef(seed !== null);
   const seeded = useRef(false);
   const lookDone = useRef(look === null);
+  const briefDone = useRef(!brief);
   const lookId = data.styleLoad.items.find((i) => i.slug === look)?.id ?? null;
   const guess = p?.reading?.v3?.room_type_guess ?? null;
   useEffect(() => {
@@ -740,6 +755,16 @@ function MemberProject({
       lookDone.current = true;
       if (!draft.style_id) {
         ws.saveDraft({ ...draft, style_id: lookId });
+        return;
+      }
+    }
+    // UX-04 FR-4: Home's sentence, once, and never over one this design already has.
+    if (!briefDone.current) {
+      briefDone.current = true;
+      const next = withBrief(draft, readBrief());
+      dropBrief();
+      if (next) {
+        ws.saveDraft(next);
         return;
       }
     }

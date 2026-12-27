@@ -23,8 +23,10 @@ export function MemberShell({
   role?: MemberRole;
   children: ReactNode;
 }) {
-  const items = shellItems(features, role);
-  const intents = createIntents(features);
+  const intents = createIntents(features, role);
+  // A Create button with nothing behind it is not drawn.
+  const items = shellItems(features, role).filter((i) => i.key !== 'create' || intents.length > 0);
+  const lastProject = features.lastProject === true;
   return (
     <div className={styles.shell} data-testid="member-shell">
       <a className="skip-link" href="#content">
@@ -54,12 +56,12 @@ export function MemberShell({
       </header>
       <OfflineBanner />
       <div className={styles.body}>
-        <MemberRail items={items} intents={intents} />
+        <MemberRail items={items} intents={intents} lastProject={lastProject} />
         <main id="content" className={styles.main} tabIndex={-1}>
           {children}
         </main>
       </div>
-      <MemberBar items={items} intents={intents} />
+      <MemberBar items={items} intents={intents} lastProject={lastProject} />
     </div>
   );
 }

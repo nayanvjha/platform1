@@ -719,7 +719,7 @@ test.describe('UX-08 member pages', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menuitem').first()).toBeFocused();
     expect((await page.getByRole('menuitem').allInnerTexts()).map((t) => t.trim())).toEqual(
-      expect.arrayContaining(['Find ideas', 'Find products', 'Find a professional']),
+      expect.arrayContaining(['Find inspiration', 'Find an architect or interior designer']),
     );
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);

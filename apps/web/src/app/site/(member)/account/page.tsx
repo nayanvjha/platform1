@@ -12,7 +12,13 @@ export default async function MemberAccountPage() {
   const flags = await readAppFeatures();
   const on = (
     id:
-      'mvx_portfolio_import' | 'portfolio_consent' | 'mvx_moderation_appeals' | 'mvx_rights_notice',
+      | 'mvx_portfolio_import'
+      | 'portfolio_consent'
+      | 'mvx_moderation_appeals'
+      | 'mvx_rights_notice'
+      | 'mvx_onboarding_intent'
+      | 'mvx_taste_onboarding'
+      | 'mvx_ai_allowance',
   ) => (flags?.flags[id]?.state ?? 'off') === 'on';
   return (
     <MemberAccount
@@ -24,6 +30,9 @@ export default async function MemberAccountPage() {
         flags?.flags.mvx_pro_registration_web?.state,
         process.env,
       )}
+      interests={on('mvx_onboarding_intent')}
+      taste={on('mvx_taste_onboarding')}
+      aiRuns={on('mvx_ai_allowance')}
       decisions={on('mvx_moderation_appeals') || on('mvx_rights_notice')}
     />
   );
