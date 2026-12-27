@@ -154,6 +154,9 @@ export function ProductDetail({
           source={{ uri: photo.url }}
           style={styles.photo}
           resizeMode="cover"
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={`Photo of ${item.card.name}`}
           accessibilityIgnoresInvertColors
           fadeDuration={0}
         />
