@@ -124,7 +124,7 @@ describe('Your taste', () => {
     await press('Reset');
     expect(host.querySelector('dialog')!.open).toBe(false);
     expect(host.textContent).toContain('Your taste was reset');
-    expect(host.textContent!.match(/Nothing yet/g)).toHaveLength(4);
+    expect(host.textContent.match(/Nothing yet/g)).toHaveLength(4);
   });
 
   it('changes the picks in one save', async () => {

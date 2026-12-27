@@ -299,6 +299,9 @@ describe('other starts (BF-012)', () => {
     expect(send('dragover', ['Files'], []).defaultPrevented).toBe(true);
     expect(zone.textContent).toContain('Let go to read this plan.');
     const notes = new File(['not a plan'], 'notes.txt', { type: 'text/plain' });
+    // jsdom's Blob has no `arrayBuffer`.
+    const bytes = new TextEncoder().encode('not a plan').buffer;
+    Object.assign(notes, { slice: () => ({ arrayBuffer: () => Promise.resolve(bytes) }) });
     expect(send('drop', ['Files'], [notes]).defaultPrevented).toBe(true);
     await vi.waitFor(() =>
       expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(
