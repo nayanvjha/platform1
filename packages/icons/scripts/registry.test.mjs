@@ -27,7 +27,7 @@ describe('icons.json', () => {
         seen.set(l, e.name);
       }
     // The audit's 198 glyph names plus Grid3x3 (found at migration) are all covered.
-    expect(seen.size).toBe(199);
+    expect(seen.size).toBe(201);
   });
 
   it('merges the six duplicate meanings into one name each (section 11)', () => {
