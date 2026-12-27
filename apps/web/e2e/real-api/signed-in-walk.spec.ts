@@ -175,7 +175,8 @@ test('a homeowner walks the website signed in', async ({ page }) => {
     await see(`/projects/${project.id}`, '10b-project-with-plan');
     await page.getByRole('link', { name: /^Open plan: / }).click();
     await page.waitForURL((u) => u.searchParams.get('plan') === plan.id);
-    await expect(page.getByTestId('project-plans')).toHaveCount(0);
+    // The plan itself is drawn, not only its address opened.
+    await expect(page.locator('svg').getByText('Kitchen').first()).toBeVisible({ timeout: 30_000 });
     await shot(page, '10c-plan-opened');
   });
 
