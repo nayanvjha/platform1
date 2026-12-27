@@ -64,6 +64,22 @@ export function suggestionRows(
 type State =
   { kind: 'idle' } | { kind: 'loading' } | { kind: 'rows'; rows: readonly SuggestPick[] };
 
+/** The popular words a scope can act on: the row this phone last showed, then the server's. */
+export function usePopularSearches(scope: SearchScope, on: boolean): readonly Chip[] {
+  const [popular, setPopular] = useState<readonly Chip[]>([]);
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    void loadPopular((chips) => {
+      if (live) setPopular(chips.filter((c) => USABLE[scope].has(c.kind)));
+    });
+    return () => {
+      live = false;
+    };
+  }, [on, scope]);
+  return popular;
+}
+
 /**
  * PT-06 FR-2: Tatva's own words for what is being typed, never another member's search, and the
  * popular ones for an empty box. It asks nothing while `mvx_search_v2` is off, offline, or for a
@@ -74,7 +90,7 @@ export function useSearchSuggestions(q: string, scope: SearchScope, offline: boo
   const { word } = splitLastWord(q);
   const asks = on && !offline && word.length >= MIN_LETTERS && SUGGEST_TEXT.test(word);
   const [answer, setAnswer] = useState<{ word: string; rows: readonly SuggestPick[] } | null>(null);
-  const [popular, setPopular] = useState<readonly Chip[]>([]);
+  const popular = usePopularSearches(scope, on);
 
   useEffect(() => {
     if (!asks) return;
@@ -90,17 +106,6 @@ export function useSearchSuggestions(q: string, scope: SearchScope, offline: boo
       clearTimeout(timer);
     };
   }, [asks, word, scope]);
-
-  useEffect(() => {
-    if (!on) return;
-    let live = true;
-    void loadPopular((chips) => {
-      if (live) setPopular(chips.filter((c) => USABLE[scope].has(c.kind)));
-    });
-    return () => {
-      live = false;
-    };
-  }, [on, scope]);
 
   const state: State = !asks
     ? { kind: 'idle' }

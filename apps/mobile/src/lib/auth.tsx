@@ -14,6 +14,7 @@ import { api, ApiError, NetworkError } from './api';
 import { syncAccountLocale } from './account-locale';
 import { dropKeptWork } from './kept-work';
 import { unregisterDevice } from './push';
+import { forgetBoardPeople } from './board-people';
 import { forgetJobHeaders } from '@/components/project-record/job-header-cache';
 import { readLaunch, setCacheScope, wipeCache, writeLaunch } from './offline-cache';
 import { sessionStore } from './session/store';
@@ -104,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           wipeCache();
           setCacheScope(null);
           forgetJobHeaders();
+          forgetBoardPeople();
           // A-03 / Session expired: the next sign-in screen says so once.
           if (err.code === 'SESSION_EXPIRED') signInFlow.set({ sessionExpired: true });
           return settle({ kind: 'signed_out' });
@@ -141,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // R-06: a fresh sign-in must never read the previous account's copies, so the scope moves
     // before anything is read, and the wipe below covers a sign-in that followed a crash.
     wipeCache();
+    forgetBoardPeople();
     setCacheScope(me.id);
     writeLaunch('me', me);
     setState({ kind: 'signed_in', me });
@@ -177,6 +180,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // 104: the in-memory job headers go with the session, so a second account on this phone never
     // sees the first one's job titles in a loading bar.
     forgetJobHeaders();
+    forgetBoardPeople();
     // R-06: the copies on disk carry job titles, milestone and snag titles, people's names and
     // dates. They must not outlive the session, so they go too, and the scope is cleared.
     wipeCache();

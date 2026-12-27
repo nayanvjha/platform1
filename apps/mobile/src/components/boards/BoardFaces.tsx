@@ -1,6 +1,7 @@
 import type { BoardMembers } from '@tatva/contracts';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { keepBoardPeople } from '@/lib/board-people';
 import { boardsApi } from '@/lib/boards';
 import { color, radius, size, space } from '@/theme';
 import { Avatar } from '../Display';
@@ -32,7 +33,9 @@ export function useBoardPeople(boardId: string, active: boolean, tick: number): 
     let live = true;
     boardsApi.members(boardId).then(
       (m) => {
-        if (live) setPeople(activePeople(m));
+        if (!live) return;
+        keepBoardPeople(boardId, { people: m });
+        setPeople(activePeople(m));
       },
       // The faces are extra: without them the board still reads.
       () => undefined,

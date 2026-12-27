@@ -106,6 +106,21 @@ describe('the scopes', () => {
     expect(takeHandedSearch('ideas')?.text).toBe('oak');
   });
 
+  it('an empty box offers the popular words in All, and one puts its word in the box', async () => {
+    mockRequest.mockImplementation((path) =>
+      path === '/studio/search/popular'
+        ? Promise.resolve({ data: [{ kind: 'room', slug: 'kitchen', label: 'Kitchen' }] })
+        : Promise.reject(new Error('not asked here')),
+    );
+    render(<UniversalSearchScreen />);
+    await wait(0);
+    fireEvent.press(
+      within(screen.getByTestId('search-popular')).getByRole('button', { name: 'Kitchen' }),
+    );
+    expect(screen.getByLabelText('Search Tatva').props.value).toBe('Kitchen');
+    expect(screen.queryByTestId('search-popular')).toBeNull();
+  });
+
   it('a scope answers its first press while the keyboard is up', () => {
     render(<UniversalSearchScreen />);
     expect(screen.getByTestId('search-scope').props.keyboardShouldPersistTaps).toBe('handled');

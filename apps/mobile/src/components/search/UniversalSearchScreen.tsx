@@ -24,6 +24,7 @@ import { searchV2On, takeHandedSearch } from '@/lib/search-scope';
 import { color, size, space } from '@/theme';
 import { BoardsResults } from './BoardsResults';
 import { ScopeSwitch } from './ScopeSwitch';
+import { PopularSearches, usePopularSearches } from './SearchSuggestions';
 import { SEARCH_SCOPE } from './search-scope-copy';
 import { SearchResultRow } from './SearchResultRow';
 
@@ -252,6 +253,8 @@ export function UniversalSearchScreen() {
   const [picked, setPicked] = useState(handed?.place === 'boards');
   const inBoards = picked && searchV2On(features);
   const [q, setQ] = useState(handed?.text ?? '');
+  // PT-06 step 1: an empty box offers the popular words in "All" too, where Search opens.
+  const popular = usePopularSearches('ideas', searchV2On(features) && !offline);
   const sections = useUniversalSearch(q, offline, !inBoards);
   const tooShort = q.trim().length > 0 && q.trim().length < SEARCH_MIN_LENGTH;
   const started = sections.some((x) => x.status !== 'idle');
@@ -309,7 +312,12 @@ export function UniversalSearchScreen() {
             <Tail sections={sections} q={q.trim()} />
           </>
         ) : (
-          <Recent shop={shop} />
+          <>
+            <Recent shop={shop} />
+            {q.trim() === '' ? (
+              <PopularSearches chips={popular} onPick={(p) => setQ(p.label)} />
+            ) : null}
+          </>
         )}
       </ScrollView>
     </SafeAreaView>
