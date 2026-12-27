@@ -55,6 +55,8 @@ for (const [name, viewport] of [
     const side = page.getByRole('region', { name: 'Price and changes' });
     const price = side.locator('strong');
     await expect(price).toHaveText(/^Rs\s/, { timeout: 30_000 });
+    // The plan is seen from its top: nothing of it is left under the site header.
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
     const before = await price.innerText();
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await shot(page, `${name}-2-room`);

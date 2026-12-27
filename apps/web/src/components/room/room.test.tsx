@@ -67,6 +67,8 @@ async function type(label: string, value: string) {
   });
 }
 
+window.scrollTo = () => undefined;
+
 describe('what a person can enter', () => {
   it('reads feet and inches, and says what is wrong with a size that cannot be used', () => {
     expect(side({ ft: '12', in: '' })).toEqual({ mm: 3658 });
@@ -82,7 +84,7 @@ describe('what a person can enter', () => {
   });
   it('writes one plain sentence, keeps one bed, and leaves an unknown budget out', () => {
     expect(startWords(START)).toBe(
-      'My bedroom is 3658 mm by 4267 mm. I need a queen bed, a wardrobe with drawers and hinged doors, a study table and shelves for books. Budget Rs 3,00,000.',
+      'My bedroom is 3658 mm by 4267 mm. I need a queen bed, a wardrobe with drawers and hinged doors, a study table and bookshelves. Budget Rs 3,00,000.',
     );
     expect(startWords({ ...START, needs: [], budget: null })).toBe(
       'My bedroom is 3658 mm by 4267 mm.',

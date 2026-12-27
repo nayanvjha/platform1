@@ -92,6 +92,8 @@ export function RoomPage({
       next = r.project;
       setProject(r.project);
       setReply(r.reply);
+      // The plan takes the place of the form: from its top, not from where the button was.
+      if (!from?.versions.length && r.project.versions.length) window.scrollTo({ top: 0 });
       if (kept.in === 'account') void keep(r.project);
       else if (r.project.versions.length) setHere(keepRoom(window.localStorage, r.project));
       done?.();
