@@ -1,0 +1,55 @@
+/* PT-01 Your taste: groups one under the other; a pick is a target-high chip that says it goes away. */
+.group,
+.form,
+.field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.group {
+  gap: var(--tv-space-12);
+}
+
+.form {
+  gap: var(--tv-space-24);
+}
+
+.field {
+  gap: var(--tv-space-8);
+  width: 100%;
+  max-width: var(--tv-layout-reading-max);
+}
+
+.group h2,
+.group p {
+  margin: 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-16);
+  font: inherit;
+  color: var(--tv-text-primary);
+  background: var(--tv-surface-card);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-default);
+  border-radius: var(--tv-radius-ctl);
+  cursor: pointer;
+}
+
+.chip:disabled {
+  color: var(--tv-text-secondary);
+  cursor: default;
+}

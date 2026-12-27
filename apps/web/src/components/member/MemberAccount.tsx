@@ -1,6 +1,6 @@
 'use client';
 
-import { ACCESSIBILITY_COPY, type Me, type MemberSession } from '@tatva/contracts';
+import { ACCESSIBILITY_COPY, AI_USAGE_COPY, type Me, type MemberSession } from '@tatva/contracts';
 import { DECISIONS } from '@tatva/core';
 import { Icon } from '@tatva/icons/web';
 import { buttonClass } from '@tatva/ui-web';
@@ -16,10 +16,12 @@ import {
 } from '@/components/plan-studio/account/member-client';
 import { ACCOUNT_COPY } from '@/components/plan-studio/account/AccountPages';
 import { clearAllOutboxes, outboxKeys } from '@/components/plan-studio/account/outbox';
+import { USAGE_PATH } from '@/components/ai-workspace/paths';
+import { WELCOME_COPY } from '@/content/site/welcome';
 import { signInFor } from '@/lib/member-shell';
 import { PRO_REGISTER_PATH } from '@/lib/pro-registration';
 import { clearDrafts } from '@/lib/reply-draft';
-import { NotificationChoices, TatvaAiUsage } from './AccountSettings';
+import { NotificationChoices, TatvaAiConsent, TatvaAiUsage } from './AccountSettings';
 import { RowSkeleton } from './NotificationsList';
 import styles from './account.module.css';
 
@@ -119,6 +121,9 @@ export function MemberAccount({
   portfolioRequests = false,
   decisions = false,
   proRegistration = false,
+  interests = false,
+  taste = false,
+  aiRuns = false,
 }: {
   accessibility?: boolean;
   privacyHref?: string | null;
@@ -130,6 +135,12 @@ export function MemberAccount({
   decisions?: boolean;
   /** HZ-01 FR-6: professional registration on the website, while `mvx_pro_registration_web` is on. */
   proRegistration?: boolean;
+  /** UX-05 FR-8: "Change my interests and goals", for a homeowner while `mvx_onboarding_intent` is on. */
+  interests?: boolean;
+  /** PT-01 FR-4: "Your taste", while `mvx_taste_onboarding` is on. */
+  taste?: boolean;
+  /** AI-10: what each run used, while `mvx_ai_allowance` is on. */
+  aiRuns?: boolean;
 }) {
   const [me, setMe] = useState<Me | null>(null);
   const [failed, setFailed] = useState(false);
@@ -198,6 +209,16 @@ export function MemberAccount({
             <p>
               <Link href="/projects">{ACCOUNT_COPY.projects}</Link>
             </p>
+            {interests && me.roles.includes('homeowner') ? (
+              <p>
+                <Link href="/account/interests">{WELCOME_COPY.intent.changeRow}</Link>
+              </p>
+            ) : null}
+            {taste ? (
+              <p>
+                <Link href="/account/taste">Your taste</Link>
+              </p>
+            ) : null}
             {proRegistration && !me.roles.includes('professional') ? (
               <p>
                 <Link href={PRO_REGISTER_PATH}>Work with Tatva as a professional</Link>
@@ -287,6 +308,12 @@ export function MemberAccount({
           </Section>
           <Section {...section('tatva-ai')}>
             <TatvaAiUsage />
+            {aiRuns ? (
+              <p>
+                <Link href={USAGE_PATH}>{AI_USAGE_COPY.title}</Link>
+              </p>
+            ) : null}
+            <TatvaAiConsent />
           </Section>
           <Section {...section('privacy')}>
             {decisions ? (

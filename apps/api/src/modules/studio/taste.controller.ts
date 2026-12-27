@@ -48,6 +48,8 @@ export class TasteController {
   /** FR-4 "Reset my taste": a hard delete of the picks and the discovery preferences. */
   @Delete()
   @Access(TASTE_WRITE)
+  // The website's Your taste page resets too.
+  @WebSession()
   @RateLimit(L_TASTE)
   reset(@CurrentUser() actor: UserActor): Promise<TasteView> {
     return this.taste.reset(actor.userId);
