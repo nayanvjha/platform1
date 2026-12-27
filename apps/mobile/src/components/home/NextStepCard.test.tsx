@@ -142,7 +142,7 @@ describe('NextStepCard (UX-04)', () => {
     mock.onboarding = true;
     render(<NextStepCard enabled />, { wrapper: Frame });
     fireEvent.press(screen.getByText('Start a project'));
-    expect(router.push).toHaveBeenCalledWith('/onboarding/homeowner/intent');
+    expect(router.push).toHaveBeenCalledWith('/onboarding/homeowner/intent?from=home');
     expect(screen.queryByTestId('new-project-name')).toBeNull();
   });
 

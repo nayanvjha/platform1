@@ -19,9 +19,10 @@ import { INTENT_COPY } from '../onboarding-intent-copy';
 
 /**
  * UX-05: sends the kept answers once, then opens the screen for the intent with Home under it, so
- * Back never returns to onboarding. Sending again is safe: the server keeps one project.
+ * Back never returns to onboarding. Sending again is safe: the server keeps one project. `fromHome`:
+ * started from Home's next step, so the same Home is returned to, with no first-arrival welcome.
  */
-export function SettingUp() {
+export function SettingUp({ fromHome = false }: { fromHome?: boolean }) {
   const { state } = useAuth();
   const userId = state.kind === 'signed_in' ? state.me.id : null;
   const features = useFeatures();
@@ -29,7 +30,11 @@ export function SettingUp() {
   const [failed, setFailed] = useState(false);
   const sending = useRef(false);
 
-  const back = () => router.replace('/onboarding/homeowner/intent');
+  // From Home, the step with the answers is still under this one.
+  const back = useCallback(
+    () => (fromHome ? router.back() : router.replace('/onboarding/homeowner/intent')),
+    [fromHome],
+  );
 
   const send = useCallback(async () => {
     if (!userId || sending.current) return;
@@ -38,11 +43,12 @@ export function SettingUp() {
     try {
       const held = await heldAnswers(userId);
       const body = held && requestBody(held, false);
-      if (!body) return router.replace('/onboarding/homeowner/intent');
+      if (!body) return back();
       const done = await onboardingApi.finish(body);
       await dropAnswers();
       // FR-5: the first arrival still gets Home's welcome, under the screen for the intent.
-      router.replace('/home?welcome=1');
+      if (fromHome) router.dismissTo('/home');
+      else router.replace('/home?welcome=1');
       const to = landingRoute(done.landing, done.project_id, features);
       if (to) router.push(to);
     } catch {
@@ -50,7 +56,7 @@ export function SettingUp() {
     } finally {
       sending.current = false;
     }
-  }, [userId, features]);
+  }, [userId, features, fromHome, back]);
 
   // Once when the connection allows; after a failure only Retry sends again.
   const tried = useRef(false);
@@ -63,7 +69,7 @@ export function SettingUp() {
   return (
     <TaskScreen
       title={INTENT_COPY.setting}
-      lead={<ProgressSteps step={5} total={5} />}
+      lead={fromHome ? undefined : <ProgressSteps step={5} total={5} />}
       onBack={back}
       banner={offline ? <ScreenOfflineBanner message={INTENT_COPY.kept} /> : null}
       footer={
