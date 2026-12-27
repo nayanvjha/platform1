@@ -47,6 +47,10 @@
   white-space: nowrap;
 }
 
+.badgeIcon {
+  gap: var(--tv-space-4);
+}
+
 .badgeWarn {
   background: var(--tv-status-warning-bg);
   color: var(--tv-status-warning-text);

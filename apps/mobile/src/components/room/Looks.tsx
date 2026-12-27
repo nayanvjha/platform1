@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
+import { HonestyLabel } from '@/components/states/StateKit';
 import type { RoomVersion } from '@/lib/bedroom';
 import { color, radius, space } from '@/theme';
 import b02c from '../../../assets/room-looks/b02-c.webp';
@@ -77,9 +78,7 @@ export function Looks({
                     accessibilityLabel={p.alt}
                   />
                 </Pressable>
-                <Text variant="small" tone="secondary">
-                  {LOOK_PICTURE_LABEL}
-                </Text>
+                <HonestyLabel kind="ai_concept" line={LOOK_PICTURE_LABEL} />
               </View>
             ))}
           </ScrollView>

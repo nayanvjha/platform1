@@ -100,6 +100,23 @@ export const ProDetails = z.object({
 });
 export type ProDetails = z.infer<typeof ProDetails>;
 
+/** A verified professional's changes that wait for a Tatva check; the earlier details stay public. */
+export async function readWaitingChanges(fetcher?: typeof fetch): Promise<string[]> {
+  const r = await memberFetch(
+    '/professionals/me',
+    z.object({ pending_changes: z.record(z.string(), z.unknown()) }),
+    {},
+    fetcher,
+  );
+  return r.ok ? Object.keys(r.data.pending_changes) : [];
+}
+
+/** The same words as the phone's preview. */
+export const waitingText = (fields: string[]) =>
+  fields.includes('business_name')
+    ? 'Your new business name shows after we review it. The earlier name stays public until then.'
+    : 'Your change shows after we review it. The earlier details stay public until then.';
+
 /** The saved business name and numbers, or null when they could not be read. */
 export async function readProDetails(fetcher?: typeof fetch): Promise<ProDetails | null> {
   const r = await memberFetch('/professionals/me', ProDetails, {}, fetcher);

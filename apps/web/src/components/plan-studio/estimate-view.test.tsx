@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { BudgetBand, PlanScene } from '@tatva/contracts';
+import { HONESTY_LABELS, type BudgetBand, type PlanScene } from '@tatva/contracts';
 import {
   applyPlanCommand,
   createBlankPlan,
@@ -148,7 +148,13 @@ describe('BF-130 estimate view (web)', () => {
     expect(view().querySelector('[data-testid="estimate-rupee-line"]')!.textContent).toBe(
       'Rupee estimates arrive once rate data is approved',
     );
-    expect(view().firstElementChild!.textContent).toBe(ESTIMATE_COPY.rupee_line);
+    // The honest label heads the view, then the rupee line.
+    const [first, second] = [...view().children];
+    expect(first!.querySelector('[data-honesty-kind="estimate"]')!.textContent).toContain(
+      HONESTY_LABELS.estimate.text,
+    );
+    expect(second!.textContent).toBe(ESTIMATE_COPY.rupee_line);
+    expect(view().querySelectorAll('[data-honesty-kind="estimate"]')).toHaveLength(1);
     expect(headings('h3')).toEqual([
       'Building work',
       'Interior work',
@@ -231,7 +237,9 @@ describe('BF-130 estimate view (web)', () => {
     mount(<Panel scene={generated()} onSmaller={() => undefined} />);
     act(() => button('Change')!.click());
     const text = view().textContent;
-    expect(text.split('Vendor-confirmed price').join('')).not.toMatch(/price/i);
+    // The estimate label's own catalogue hint says "price"; nothing else may.
+    const own = text.split(HONESTY_LABELS.estimate.hint).join('');
+    expect(own.split('Vendor-confirmed price').join('')).not.toMatch(/price/i);
     assertNoAiWord(text);
   });
 

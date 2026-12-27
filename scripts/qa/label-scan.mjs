@@ -35,7 +35,11 @@ export const SURFACES = [
   ['PDF export, moodboard', `${pdf}/canvas-footer.ts`, /hasAi \? AI_LABEL/],
   ['PDF export, board', `${pdf}/board-pdf.ts`, /\['Made with Tatva AI', AI_CONCEPT_LABEL\]/],
   ['PDF export, design specification', `${pdf}/spec-pdf.ts`, /`[^`]*\$\{AI_CONCEPT_LABEL\}/],
-  ['public share page, design', `${web}/sharing/RoomShareView.tsx`, />\s*\{aiConceptLabelLine\(/],
+  [
+    'public share page, design',
+    `${web}/sharing/RoomShareView.tsx`,
+    /<HonestyLabel kind="ai_concept" line=\{aiConceptLabelLine\(/,
+  ],
   [
     'public share page, moodboard',
     'apps/web/src/app/site/shared/canvas/[token]/page.tsx',

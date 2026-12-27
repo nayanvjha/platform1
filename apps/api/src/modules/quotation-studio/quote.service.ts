@@ -54,7 +54,11 @@ import {
   writePricedMilestones,
 } from '../project-record/project-milestones.store';
 import { DAY_S, ProjectRecordService } from '../project-record/project-record.service';
-import { homeownerNameOf, type ProjectRow } from '../project-record/project-record.views';
+import {
+  AGREED_TOTAL,
+  homeownerNameOf,
+  type ProjectRow,
+} from '../project-record/project-record.views';
 import { assertJobOpen, firmJobAccess, type FirmJobRef } from '../firms/firm-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { firmRatesNow, percentOf, quotedRate, type FirmRowRow } from './firm-rates';
@@ -1384,6 +1388,7 @@ export class QuoteService {
       quote_number: string | null;
       status: QuoteDocument['status'];
       total_paise: string;
+      agreed_paise: string | null;
       valid_until: string | null;
       view_count: number;
       last_viewed_at: string | Date | null;
@@ -1397,6 +1402,8 @@ export class QuoteService {
                    THEN coalesce(split_part(nullif(btrim(hu.name), ''), ' ', 1), 'Client')
                    ELSE 'Former member' END AS client_name,
                  e.version, e.quote_number, e.status, e.total_paise,
+                 CASE WHEN e.status = 'accepted' AND e.version = p.accepted_estimate_version
+                   THEN ${AGREED_TOTAL} END AS agreed_paise,
                  e.valid_until::text AS valid_until, e.decline_reason,
                  (SELECT count(*)::int FROM project_estimate_fee_options fo
                    WHERE fo.project_id = p.id AND fo.version = e.version) AS fee_options,
@@ -1444,13 +1451,16 @@ export class QuoteService {
             : r.status === 'withdrawn'
               ? 'superseded'
               : r.status,
-        total: money(r.total_paise),
+        // Once accepted, what was agreed: the chosen fee option is in it, so none is left to choose.
+        total: money(r.agreed_paise ?? r.total_paise),
         valid_until: r.valid_until,
         view_count: r.view_count,
         last_viewed_at: r.last_viewed_at === null ? null : iso(r.last_viewed_at),
         indicated_option: r.indicated_option,
         decline_reason: r.decline_reason,
-        ...(r.fee_options > 0 && clientHasFeature(CLIENT_FEATURE.quoteFees)
+        ...(r.fee_options > 0 &&
+        r.status !== 'accepted' &&
+        clientHasFeature(CLIENT_FEATURE.quoteFees)
           ? { fee_options: r.fee_options }
           : {}),
       })),

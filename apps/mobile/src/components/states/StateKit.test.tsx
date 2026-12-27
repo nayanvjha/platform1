@@ -1,3 +1,5 @@
+import { HONESTY_LABELS } from '@tatva/contracts';
+import { Icon } from '@tatva/icons/native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { AccessibilityInfo, Animated } from 'react-native';
 import {
@@ -259,6 +261,23 @@ describe('HonestyLabel', () => {
     render(<HonestyLabel kind="ai_concept" />);
     expect(screen.getByText('Tatva AI concept, not measured')).toBeTruthy();
     expect(screen.getByLabelText(/Tatva AI concept, not measured\. /)).toBeTruthy();
+  });
+
+  it('a dated line replaces the visible words only: icon, hint and one full stop stay', () => {
+    const line = 'Tatva AI concept, not measured. Not to scale. 19 Dec 2026';
+    const { hint } = HONESTY_LABELS.ai_concept;
+    render(<HonestyLabel kind="ai_concept" line={`${line}.`} />);
+    const label = screen.getByTestId('honesty-label');
+    expect(label).toHaveTextContent(`${line}.`);
+    expect(label.props.accessibilityLabel).toBe(`${line}. ${hint}`);
+    expect(label.findByType(Icon).props.name).toBe(HONESTY_LABELS.ai_concept.icon);
+  });
+
+  it('inside a parent that says the words, it is not a second reading stop', () => {
+    render(<HonestyLabel kind="ai_concept" grouped />);
+    const label = screen.getByTestId('honesty-label');
+    expect(label.props.accessible).toBe(false);
+    expect(label.props.accessibilityLabel).toBeUndefined();
   });
 });
 

@@ -14,6 +14,7 @@ import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/Overlays';
 import { space } from '@/theme';
 import { PUBLISH_CONCEPT } from '../publications/publish-copy';
+import { HonestyLabel } from '../states/StateKit';
 import { t } from './workspace-copy';
 import { WsButton, WsText } from './ws-kit';
 
@@ -147,9 +148,11 @@ export function SaveShareSheet({
   return (
     <BottomSheet visible onClose={onClose} title={t('ws.saveshare.title')} tabletPanel>
       <View style={s.body} testID="ws-saveshare-sheet">
-        <WsText variant="caption" tone="secondary" ownStop testID="ws-saveshare-label">
-          {aiConceptLabelLine(pictureDate)}
-        </WsText>
+        <HonestyLabel
+          kind="ai_concept"
+          line={aiConceptLabelLine(pictureDate)}
+          testID="ws-saveshare-label"
+        />
         {checking ? (
           <WsText variant="small" live testID="ws-saveshare-checking">
             {t('ws.saveshare.checking')}

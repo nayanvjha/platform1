@@ -1,5 +1,6 @@
 'use client';
 
+import { OfflineChip } from './OfflineChip';
 import { useExportHashOn, useScaleGateOn } from './furniture-flag';
 import { PLAN_NOT_CHECKED, type PlanBrief, type PlanScene } from '@tatva/contracts';
 import { PlanCardLabel } from './PlanLabel';
@@ -641,6 +642,7 @@ function PlanStudioHome({
       <header className={styles.topbar}>
         <span className={styles.brand}>Tatva Plan Studio</span>
         <span className={styles.badge}>Preview</span>
+        <OfflineChip />
         <span className={styles.spacer} />
         <button type="button" className={styles.btnPrimary} onClick={() => setStart('choose')}>
           New plan

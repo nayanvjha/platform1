@@ -49,7 +49,18 @@ test('counts at least 153 Hindi entries in the shared namespaces, none reviewed 
     { a: { hindi: 1, reviewed: 1 } },
   );
   const counts = hindiCount();
-  assert.deepEqual(Object.keys(counts).sort(), ['create', 'home', 'labels', 'nav', 'states']);
+  assert.deepEqual(Object.keys(counts).sort(), [
+    'ai',
+    'create',
+    'errors',
+    'home',
+    'job',
+    'journey',
+    'labels',
+    'nav',
+    'quote',
+    'states',
+  ]);
   // 153 is what these words counted before they moved here from the phone's own files.
   const total = Object.values(counts).reduce((n, c) => n + c.hindi, 0);
   assert.ok(total >= 153, `${total} Hindi entries`);

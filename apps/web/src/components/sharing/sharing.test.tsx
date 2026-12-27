@@ -22,6 +22,10 @@ const json = (status: number, body: unknown) =>
 const fail = (status: number, code: string) =>
   json(status, { error: { code, message: code, details: {}, request_id: 'r' } });
 
+/** The words the label shows (its spoken hint is a second, hidden span). */
+const SHARE_WORDS =
+  '[data-testid="room-share-label"] [data-honesty-kind="ai_concept"] > span:not(.visually-hidden)';
+
 describe('safe return paths (003a gap)', () => {
   it('keeps same-site paths and sends everything else home', () => {
     expect(safeReturnPath('/rooms/received/a/b')).toBe('/rooms/received/a/b');
@@ -127,7 +131,7 @@ describe('screens', () => {
     expect(host.textContent).toContain('Version 2');
     expect(host.textContent).toContain(ROOM_SHARE_COPY.made_with_ai);
     // AI-12: the one label as real text.
-    expect(host.querySelector('[data-testid="room-share-label"]')!.textContent).toBe(
+    expect(host.querySelector(SHARE_WORDS)!.textContent).toBe(
       'Tatva AI concept, not measured. Not to scale. 21 Nov 2026',
     );
     expect(host.textContent).toContain(ROOM_SHARE_COPY.chosen);
@@ -206,7 +210,7 @@ describe('screens', () => {
       await step(() => root.render(<RoomShareView key={i} source={source} />));
       await step(() => undefined);
       expect(host.textContent).toContain(`Version ${i + 1}`);
-      expect(host.querySelector('[data-testid="room-share-label"]')!.textContent).toBe(
+      expect(host.querySelector(SHARE_WORDS)!.textContent).toBe(
         `Tatva AI concept, not measured. Not to scale. ${i + 1} Nov 2026`,
       );
     }

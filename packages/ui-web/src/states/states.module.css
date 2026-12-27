@@ -47,6 +47,8 @@
 
 /* UX-03: HonestyLabel. Same surface, border and radius roles as OutputLevelBadge. */
 .honesty {
+  /* Holds the hidden hint: without it, a label in a sideways row widens the whole page. */
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--tv-space-4);

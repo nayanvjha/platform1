@@ -1,6 +1,6 @@
 import type { Milestone, Project, ProjectIssue } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
-import { firstName, openDecisions } from './job-decisions';
+import { professionalName, openDecisions } from './job-decisions';
 
 const project = (o: Partial<Project> = {}) =>
   ({
@@ -42,8 +42,8 @@ describe('MVP-T16 openDecisions', () => {
     expect(openDecisions(project({ current_estimate: null }), [], [])).toEqual([]);
   });
 
-  it('names the professional by first word, with a fallback', () => {
-    expect(firstName('Ankit Sharma Interiors')).toBe('Ankit');
-    expect(firstName(null)).toBe('The professional');
+  it('names the professional in full, since it is a business name, with a fallback', () => {
+    expect(professionalName('Ankit Sharma Interiors')).toBe('Ankit Sharma Interiors');
+    expect(professionalName(null)).toBe('The professional');
   });
 });

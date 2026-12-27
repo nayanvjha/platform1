@@ -18,7 +18,6 @@ import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useIsOffline } from '@/lib/connection';
 import {
-  firstOf,
   inr,
   projectRecordApi,
   quantityText,
@@ -35,7 +34,7 @@ import { featureOn, useFeatures } from '@/lib/features';
 import { CHANGES as WORDS, ESTIMATE, HEAD, HOME_SCREEN } from './copy';
 import { useRecordCopy } from './job-words-copy';
 import { askForChanges } from './EstimateScreen';
-import { counterpartOf } from './ProjectHomeScreen';
+import { counterpartOf, nameInSentence } from './ProjectHomeScreen';
 import {
   AcceptSheet,
   dayOf,
@@ -170,7 +169,7 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
 
   const { project: p, diff, to, from, quotes } = load;
   const name = counterpartOf(p);
-  const first = firstOf(name);
+  const first = nameInSentence(p);
   const homeowner = p.my_side === 'homeowner';
   const by = homeowner ? first : ESTIMATE.byYou;
   const waiting =

@@ -21,6 +21,7 @@ import {
   planElementNames,
   vastuNote,
   isWaterAndAirRule,
+  plainSource,
 } from '@tatva/design';
 import { Icon } from '@tatva/icons/web';
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from 'react';
@@ -389,7 +390,7 @@ export function Checks({
                   {f.source ? (
                     <>
                       <br />
-                      <span className={styles.caption}>{`Source: ${f.source}`}</span>
+                      <span className={styles.caption}>{`Source: ${plainSource(f.source)}`}</span>
                     </>
                   ) : null}
                 </button>
@@ -428,7 +429,9 @@ export function Checks({
                   {f.message}
                   <br />
                   <span className={styles.caption}>
-                    {f.source ? `Source: ${f.source}` : 'Source: measured from the plan'}
+                    {f.source
+                      ? `Source: ${plainSource(f.source)}`
+                      : 'Source: measured from the plan'}
                   </span>
                 </button>
                 <WhyButton
@@ -459,7 +462,7 @@ export function Checks({
                   {f.source ? (
                     <>
                       <br />
-                      <span className={styles.caption}>{`Source: ${f.source}`}</span>
+                      <span className={styles.caption}>{`Source: ${plainSource(f.source)}`}</span>
                     </>
                   ) : null}
                 </button>

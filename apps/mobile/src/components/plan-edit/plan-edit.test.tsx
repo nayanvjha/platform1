@@ -29,7 +29,7 @@ import {
 import type * as ReactModule from 'react';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Linking, StyleSheet } from 'react-native';
+import { Keyboard, Linking, StyleSheet } from 'react-native';
 import { Polygon, Text as SvgText } from 'react-native-svg';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
@@ -1715,6 +1715,21 @@ describe('PS-02: the scale of a traced plan', () => {
     ).toBeNull();
   });
 
+  it('puts the bottom buttons away while a length is typed, so they never cover it', async () => {
+    const heard: Record<string, (() => void)[]> = {};
+    const add = jest.spyOn(Keyboard, 'addListener').mockImplementation((name, fn) => {
+      (heard[name] ??= []).push(fn as () => void);
+      return { remove: () => undefined } as ReturnType<typeof Keyboard.addListener>;
+    });
+    await open('on');
+    expect(screen.getByTestId('plan-edit-save')).toBeTruthy();
+    act(() => heard.keyboardDidShow?.forEach((fn) => fn()));
+    expect(screen.queryByTestId('plan-edit-save')).toBeNull();
+    act(() => heard.keyboardDidHide?.forEach((fn) => fn()));
+    expect(screen.getByTestId('plan-edit-save')).toBeTruthy();
+    add.mockRestore();
+  });
+
   it('picks a wall, says what was picked and typed, sets the scale, undoes and saves', async () => {
     await open('on');
     expect(screen.getByLabelText(PLAN_SCALE.a11yNotSet)).toBeTruthy();
@@ -1792,7 +1807,11 @@ describe('PS-02: the scale of a traced plan', () => {
       await Promise.resolve();
     });
     expect(screen.getByText('You picked 500 px, you typed 4,000 mm.')).toBeTruthy();
-    await press(screen.getByTestId('plan-scale-set'));
+    // The keyboard covers the button, so its own Done key sets the scale too.
+    await act(async () => {
+      fireEvent(screen.getByTestId('plan-scale-length'), 'submitEditing');
+      await Promise.resolve();
+    });
     expect(screen.getByTestId('plan-scale-set-row')).toBeTruthy();
     expect(screen.queryByTestId(/^plan-pin-/)).toBeNull();
     await press(screen.getByTestId('plan-edit-save'));

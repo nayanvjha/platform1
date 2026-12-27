@@ -95,11 +95,12 @@ import {
 import { storeAiOutput } from '../media/ai-output';
 import {
   checkOutput,
-  copiedReference,
+  copiesReference,
   DEFAULT_OUTPUT_CHECKS,
   DEFAULT_REFERENCE_COPY_HAMMING,
   perceptualHash,
-  referenceHashes,
+  referencePrint,
+  type ReferencePrint,
   pixelBaseOf,
 } from './output-checks';
 import { tryPreservation } from './preservation-checks';
@@ -925,9 +926,9 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
     }
   }
 
-  // ARD 08 (task 16), AI-07: the hashes of every reference picture the spec uses (itself, mirrored
-  // and slightly cropped), for the copy check. A picture that cannot be read is skipped (logged), never a failed run.
-  const refHashes: bigint[] = [];
+  // ARD 08 (task 16), AI-07: what every reference picture the spec uses is recognised by (also
+  // mirrored and slightly cropped), for the copy check. A picture that cannot be read is skipped (logged), never a failed run.
+  const refPrints: ReferencePrint[] = [];
   let firstRefBytes: Buffer | null = null;
   const refFileIds = spec.references
     .map((r) => r.file_id)
@@ -942,7 +943,7 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
         const v = jsonValue<Record<string, string> | null>(f.variants) ?? {};
         const bytes = await deps.storage.read(v.display ?? f.storage_key, 30 * 1024 * 1024);
         firstRefBytes ??= bytes;
-        refHashes.push(...(await referenceHashes(bytes)));
+        refPrints.push(await referencePrint(bytes));
       } catch {
         deps.log.warn({ run_id: runId }, 'workspace reference not read for the copy check');
       }
@@ -1033,9 +1034,9 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
         spec.preservation,
         checksSetting,
       );
-      const copied = copiedReference(checked.phash, refHashes, copyHamming);
+      const copied = await copiesReference(concept.bytes, refPrints, copyHamming);
       const checks: ConceptChecks =
-        refHashes.length > 0 ? { ...checked.checks, copied_reference: copied } : checked.checks;
+        refPrints.length > 0 ? { ...checked.checks, copied_reference: copied } : checked.checks;
       const ok = checked.ok && !copied;
       await ctx.event(`check:${i + 1}`, checkAt, ok ? 'ok' : 'CHECK_FAILED', {
         detail: { checks },

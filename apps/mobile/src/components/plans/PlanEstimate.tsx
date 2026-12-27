@@ -22,6 +22,7 @@ import { Tabs } from '../Display';
 import { PLAN_EDIT } from '../plan-edit/copy';
 import { MaterialQuantities, RoomQuantities } from '../plan-edit/EstimateViews';
 import { Banner } from '../States';
+import { HonestyLabel } from '../states/StateKit';
 import { Text } from '../Text';
 
 /**
@@ -171,6 +172,7 @@ export function PlanEstimate({
       <Text variant="title2" accessibilityRole="header">
         {ESTIMATE_COPY.title}
       </Text>
+      <HonestyLabel kind="estimate" testID="plan-estimate-label" />
       {bands.state === 'ready' ? (
         <View style={styles.block}>
           <Text variant="small">{bands.under_line}</Text>
@@ -322,6 +324,7 @@ export function RoomEstimate({
           {String(count)}
         </Text>
       </View>
+      <HonestyLabel kind="estimate" testID="room-estimate-label" />
       {count === 0 ? (
         <Text variant="small" tone="secondary">
           {empty}

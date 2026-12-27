@@ -9,6 +9,7 @@ import { MOODBOARD } from './copy';
 
 /** The Moodboards list from this phone's copy: one notice, and only when the bar's strip is not there. */
 let mockOffline = false;
+let mockEntry = 'on';
 jest.mock('../States', () => ({
   ...jest.requireActual<object>('../States'),
   useOffline: () => mockOffline,
@@ -16,7 +17,7 @@ jest.mock('../States', () => ({
 jest.mock('@/lib/features', () => ({
   ...jest.requireActual<object>('@/lib/features'),
   useFeatures: () => ({
-    mvx_moodboard_entry: { state: 'on', missing: [] },
+    mvx_moodboard_entry: { state: mockEntry, missing: [] },
     canvas_phone: { state: 'on', missing: [] },
   }),
 }));
@@ -66,4 +67,12 @@ it('the start sheet has its window ready while the finger is still on the button
   fireEvent(button, 'pressOut');
   fireEvent.press(button);
   expect(await screen.findByTestId('moodboard-start')).toBeTruthy();
+});
+
+it('switched off: says so, with a way back', () => {
+  mockEntry = 'off';
+  render(<MoodboardListScreen projectId={null} />);
+  expect(screen.getByText(MOODBOARD.off)).toBeTruthy();
+  expect(screen.getByLabelText('Back')).toBeTruthy();
+  mockEntry = 'on';
 });

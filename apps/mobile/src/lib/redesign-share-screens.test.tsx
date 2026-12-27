@@ -376,7 +376,7 @@ describe('AI-12 FR-5: opening a design somebody sent', () => {
     await flush();
     expect(mockRequest).toHaveBeenCalledTimes(1);
     expect(screen.getByText('From Meera, a Tatva AI concept')).toBeTruthy();
-    expect(screen.getByTestId('received-design-label').props.children).toBe(
+    expect(screen.getByTestId('received-design-label')).toHaveTextContent(
       'Tatva AI concept, not measured. Not to scale. 19 Dec 2026',
     );
     expect(screen.getByTestId('output-level-1')).toBeTruthy();

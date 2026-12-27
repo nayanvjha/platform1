@@ -37,7 +37,7 @@ let calls: { url: string; method: string; body: unknown }[];
 let registration: () => Response;
 let roles: () => Response;
 let switched: () => Response;
-let saved: Record<string, string | null>;
+let saved: Record<string, unknown>;
 
 beforeEach(() => {
   calls = [];
@@ -428,5 +428,18 @@ describe('ProRegistration', () => {
     expect(text()).toContain('Tatva lists only verified professionals with a complete profile.');
     expect(text()).toContain('No one pays to appear higher.');
     expect(host.querySelector('[data-testid="draft-status"]')?.textContent).toContain('draft');
+  });
+
+  it('tells a verified professional that a change waits for review, and says nothing otherwise', async () => {
+    await render();
+    expect(text()).not.toContain('after we review it');
+    saved = { ...saved, pending_changes: { business_name: { from: 'TEST A', to: 'TEST B' } } };
+    act(() => root.unmount());
+    root = createRoot(host);
+    await render();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(text()).toContain('Your new business name shows after we review it.');
   });
 });

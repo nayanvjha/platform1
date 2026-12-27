@@ -184,6 +184,18 @@ export function ProjectsPage({ consultation = false }: { consultation?: boolean 
           {error}
         </p>
       ) : null}
+      {error && !items ? (
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={() => {
+            setError(null);
+            void load();
+          }}
+        >
+          Try again
+        </button>
+      ) : null}
       {items && items.length === 0 ? <p className={styles.muted}>{PROJECTS_COPY.empty}</p> : null}
       <ul className={styles.projectCards}>
         {(items ?? []).map((p) => (

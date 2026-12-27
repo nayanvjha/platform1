@@ -2,6 +2,7 @@
 
 import { Icon } from '@tatva/icons/web';
 import type { Ref } from 'react';
+import { OfflineChip } from './OfflineChip';
 import { ModeSwitch } from './ModeSwitch';
 import type { PlanMode } from './prefs';
 import { ProjectMenu, type ProjectMenuEntry } from './ProjectMenu';
@@ -131,6 +132,7 @@ export function SimpleTopBar({
         <span className={styles.srOnly} role="status">
           {saveText}
         </span>
+        <OfflineChip />
         {undoButton}
         <SimpleMenu
           ref={modeSwitchRef}
@@ -164,6 +166,7 @@ export function SimpleTopBar({
       <span className={`${styles.saveStatus} ${styles.saved}`} role="status">
         <SaveExplainer label={saveText} />
       </span>
+      <OfflineChip />
       <span className={styles.spacer} />
       <span className={styles.group}>
         <button

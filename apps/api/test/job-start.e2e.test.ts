@@ -276,6 +276,13 @@ describe('accepting a quote starts the job once (INT-06)', () => {
     expect(JSON.stringify(other.body)).toContain('already_accepted');
     expect(await stagesOf(id)).toEqual(b!.stages!.map((s) => s.paise));
     expect((await document(id)).chosen_fee_option_id).toBe(b!.fee_option_id);
+    // The professional's list shows what was agreed, and no option is left to choose.
+    const [accepted] = await sentReads(CLIENT_FEATURE.quoteFees);
+    expect(accepted).toMatchObject({
+      status: 'accepted',
+      total: { paise: 500_000 + b!.total.paise },
+    });
+    expect(accepted).not.toHaveProperty('fee_options');
 
     // The records hold the amount agreed and name the option; the quote's total is labelled as such.
     const agreed = {

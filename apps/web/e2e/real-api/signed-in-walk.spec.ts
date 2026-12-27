@@ -14,6 +14,13 @@ import {
 } from './helpers';
 import { TEST_CODE } from './stack-config';
 
+const BENCHMARK = JSON.parse(
+  readFileSync(
+    join(__dirname, '../../../../packages/design/src/plan/fixtures/benchmark-home.json'),
+    'utf8',
+  ),
+) as unknown;
+
 /**
  * A signed-in walk of the website on the real server: the member pages a person sees, with the MVP
  * switches on, each with a picture to look at (CI keeps them as `real-api-shots`). TEST data only.
@@ -159,6 +166,20 @@ test('a homeowner walks the website signed in', async ({ page }) => {
     await expect.soft(page.getByRole('button', { name: 'Choose a file' })).toBeVisible();
   });
 
+  // PS-06 AC-5: at most two presses from the project to its plan.
+  await part('A plan opens from its project in one press', async () => {
+    const plan = await must<{ id: string }>(page, 201, 'POST', '/plans', {
+      scene: BENCHMARK,
+      project_id: project.id,
+    });
+    await see(`/projects/${project.id}`, '10b-project-with-plan');
+    await page.getByRole('link', { name: /^Open plan: / }).click();
+    await page.waitForURL((u) => u.searchParams.get('plan') === plan.id);
+    // The plan itself is drawn, not only its address opened.
+    await expect(page.locator('svg').getByText('Kitchen').first()).toBeVisible({ timeout: 30_000 });
+    await shot(page, '10c-plan-opened');
+  });
+
   await part('Moodboards', async () => {
     await see('/canvas', '11-moodboards');
     await expect.soft(page.getByText('Walk moodboard').first()).toBeVisible();
@@ -275,6 +296,21 @@ test('a homeowner walks the website signed in', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1, name: 'Leads' })).toBeVisible();
     await expect(leads).toHaveAttribute('aria-current', 'page');
     await shot(page, '64-leads');
+  });
+
+  await part('Leads stay readable offline (HZ-10 FR-7)', async () => {
+    await page.goto(`${WEB}/pro`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Leads' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await page.context().setOffline(true);
+    try {
+      await expect(
+        page.getByText('You are offline. These are your leads as last loaded.'),
+      ).toBeVisible();
+      await shot(page, '66-leads-offline');
+    } finally {
+      await page.context().setOffline(false);
+    }
   });
 
   await part('Back to the homeowner side', async () => {
@@ -509,6 +545,81 @@ test('a visitor saves ideas, then turns them into a project', async ({ page, req
     await page.keyboard.press('Enter');
     await expect(page.getByRole('link', { name: /My first board/ }).first()).toBeVisible();
     await shot(page, '88-search-board-found');
+  });
+
+  await part('The fifth thing on a board offers a concept (PT-04 FR-9)', async () => {
+    const room = await must<{ id: string }>(page, 201, 'POST', '/boards', { name: 'Fifth board' });
+    for (const text of ['One', 'Two', 'Three', 'Four'])
+      await must(page, 201, 'POST', `/boards/${room.id}/items`, { kind: 'note', note_text: text });
+    await must(page, 201, 'POST', '/home-projects/from-boards', {
+      board_ids: [room.id],
+      project_id: home!.id,
+    });
+    // An idea already saved would only offer to move, so it is taken off the first board.
+    await query(`DELETE FROM board_items WHERE board_id = $1 AND portfolio_image_id = $2`, [
+      boardId,
+      ideas[1]!.id,
+    ]);
+    await see(`/ideas/${ideas[1]!.id}`, '94-before-fifth');
+    await page.getByRole('button', { name: 'Save to a board' }).click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByLabel('Save to').selectOption({ label: 'Fifth board' });
+    await shot(page, '94c-fifth-sheet');
+    await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    await shot(page, '94d-fifth-saved');
+    await expect(page.getByText('Ready to turn these into a concept?')).toBeVisible();
+  });
+
+  await part('What Tatva remembers opens from the project (INT-07 FR-4)', async () => {
+    const [design] = await query<{ id: string }>(
+      `INSERT INTO design_projects (owner_user_id, title, room_type, kind, home_project_id)
+       SELECT owner_user_id, 'Living room', 'living', 'workspace', $2 FROM boards WHERE id = $1
+       RETURNING id`,
+      [boardId, home!.id],
+    );
+    await query(
+      `INSERT INTO design_project_memory (project_id, user_id, kind, text, approved_by_member)
+       SELECT $2, owner_user_id, 'requirement', 'Keep the window seat', true
+         FROM boards WHERE id = $1`,
+      [boardId, design!.id],
+    );
+    await see(`/projects/${home!.id}`, '95-project');
+    await page.getByRole('button', { name: 'Brain', exact: true }).click();
+    const line = page.getByRole('link', { name: /Tatva remembers 1 thing you approved/ });
+    await expect(line).toBeVisible();
+    await line.scrollIntoViewIfNeeded();
+    await shot(page, '95b-brain-panel');
+    await line.click();
+    // It opens the designs, where each line is read and removed.
+    await page.waitForURL(/\/ai\/workspace/);
+    await shot(page, '95c-remembered');
+  });
+
+  await part('No connection, and a project that is not theirs (UX-03)', async () => {
+    for (const [path, name] of [
+      [`/projects/${home!.id}`, 'project'],
+      ['/ideas', 'ideas'],
+      ['/professionals', 'directory'],
+      ['/studio/plan', 'plan-studio'],
+    ] as const) {
+      await see(path, `96-${name}-online`);
+      await page.context().setOffline(true);
+      try {
+        // Plan Studio fills the screen over the site's strip, so its own bar says it. A trial press
+        // fails where something else lies on top; "visible" alone does not.
+        const said =
+          name === 'plan-studio'
+            ? page.getByTestId('studio-offline')
+            : page.getByText(/^You are offline/).first();
+        await expect.soft(said).toBeVisible();
+        await said.click({ trial: true });
+        await shot(page, `96b-${name}-offline`);
+      } finally {
+        await page.context().setOffline(false);
+      }
+    }
+    await see(`/projects/${randomUUID()}`, '96c-project-denied');
   });
 
   await part('A job sits inside its project', async () => {

@@ -189,7 +189,7 @@ describe('PR-03 changes to accept', () => {
   it('Changes: the reason, totals with a computed difference, added, changed, removed, unchanged', async () => {
     await show();
     expect(screen.getByText('Change to review')).toBeTruthy();
-    expect(screen.getByText('Reason from Ankit')).toBeTruthy();
+    expect(screen.getByText('Reason from Ankit Mehra')).toBeTruthy();
     expect(
       screen.getByText('Client asked for a tall unit. False ceiling moved to a later job.'),
     ).toBeTruthy();

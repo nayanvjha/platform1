@@ -3,6 +3,7 @@
 import type { PlanScene, room as kept } from '@tatva/contracts';
 import type { Project, Reply } from '../room-view/types';
 import { SegmentedControl } from '@tatva/ui-web/kit/SegmentedControl';
+import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import { Button } from '@tatva/ui-web/ui/Button';
 import dynamic from 'next/dynamic';
 import { useState, type ReactNode } from 'react';
@@ -155,6 +156,12 @@ export function Room({
           {note ? <p className={styles.quiet}>{note}</p> : null}
         </section>
         <section className={styles.side} aria-label="Price and changes">
+          {/* Not over a cost sheet at the firm's own rates: that is the firm's price. */}
+          {cost === undefined || (cost && cost.example_lines > 0) ? (
+            <div>
+              <HonestyLabel kind="estimate" />
+            </div>
+          ) : null}
           <div className={styles.price}>
             <p>
               <strong>{total === null ? 'Pricing' : money(total)}</strong>

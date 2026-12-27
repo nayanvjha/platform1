@@ -545,6 +545,7 @@ function whereOf(
  */
 export function plainSource(source: string): string {
   return source
+    .replace(/\s*\([^()]*TATVA-DOCS[^()]*\)/g, '')
     .replace(/\s*\bvia\s+TATVA-DOCS\/\S+/g, '')
     .replace(/TATVA-DOCS\/\S+\s*/g, '')
     .replace(/\s*\((?:DS-|D-DS-|29-KB|spec\s)[^)]*\)/g, '')

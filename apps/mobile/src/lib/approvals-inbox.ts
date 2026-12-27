@@ -13,8 +13,12 @@ export const approvalsInboxApi = {
   read: () => api.request('/me/approvals', { schema: ApprovalInbox, screenId: 'APPROVALS' }),
 };
 
-/** One offline copy per person, so a second account on the same phone never sees the first's. */
-export const approvalsInboxCacheKey = (userId: string) => `approvals:inbox:${userId}`;
+/**
+ * One offline copy per person and side: a second account on the same phone never sees the first's,
+ * and someone who is both homeowner and professional never sees the other side's list.
+ */
+export const approvalsInboxCacheKey = (userId: string, role: string | null) =>
+  `approvals:inbox:${userId}:${role ?? 'none'}`;
 
 /**
  * The inbox, with the last loaded copy when the phone is offline (the boards and activity
@@ -22,9 +26,10 @@ export const approvalsInboxCacheKey = (userId: string) => `approvals:inbox:${use
  */
 export async function loadApprovalsInbox(
   userId: string,
+  role: string | null,
   now = Date.now(),
 ): Promise<Cached<ApprovalInbox>> {
-  const key = approvalsInboxCacheKey(userId);
+  const key = approvalsInboxCacheKey(userId, role);
   try {
     const value = await approvalsInboxApi.read();
     writeCache(key, value, new Date(now));

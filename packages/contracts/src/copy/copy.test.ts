@@ -59,6 +59,27 @@ describe('t(id, params)', () => {
 });
 
 describe('the catalogue', () => {
+  it('has the ten namespaces the requirement names, each in the file of its own name (FR-1)', () => {
+    const ten = [
+      'nav',
+      'home',
+      'create',
+      'journey',
+      'ai',
+      'quote',
+      'job',
+      'states',
+      'errors',
+      'labels',
+    ].sort();
+    const spaces = Object.keys(CATALOGUE).map((id) => id.split('.')[0]);
+    expect([...new Set(spaces)].sort()).toEqual(ten);
+    const files = readdirSync(__dirname)
+      .filter((f) => f.endsWith('.ts') && !/^(index|all)\.ts$|\.test\.ts$/.test(f))
+      .map((f) => f.slice(0, -3));
+    expect(files.sort()).toEqual(ten);
+  });
+
   it('gives every entry its own id, and shows no Hindi until a review is recorded', () => {
     const t = createT<Record<string, CopyEntry>>(CATALOGUE, {
       locale: () => 'hi',

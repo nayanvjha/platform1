@@ -31,19 +31,20 @@ import { useIsOffline } from '@/lib/connection';
 import { featureOn, useFeatures } from '@/lib/features';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import {
-  firstOf,
   projectRecordApi,
   recordDay,
   RECORD_SCREEN,
   recordProblemOf,
   type RecordProblem,
 } from '@/lib/project-record';
+import { jobStartHead } from '@/lib/job-start-head';
 import { quoteApi } from '@/lib/quotes';
 import { color, size, space } from '@/theme';
+import { readJobStartAhead } from '../quotes/job-start-ahead';
 import { ESTIMATE, HEAD, HOME_SCREEN } from './copy';
 import { useRecordCopy } from './job-words-copy';
 import { MilestoneTerms } from './MilestoneParts';
-import { counterpartOf } from './ProjectHomeScreen';
+import { counterpartOf, nameInSentence } from './ProjectHomeScreen';
 import {
   AcceptSheet,
   dayOf,
@@ -219,7 +220,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
 
   const { project: p, estimate: e } = load;
   const name = counterpartOf(p);
-  const first = firstOf(name);
+  const first = nameInSentence(p);
   const homeowner = p.my_side === 'homeowner';
   const waiting =
     homeowner &&
@@ -283,6 +284,9 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         RECORD_SCREEN.estimate,
         chosen?.fee_option_id,
       );
+      // INT-06: a first acceptance opens the page that says what happens now.
+      const opensStart = featureOn(features, 'mvx_job_start') && !p.accepted_estimate_version;
+      if (opensStart) readJobStartAhead(id);
       setSheet(null);
       setAccepted(true);
       toast(copy.ESTIMATE.acceptedToast);
@@ -292,9 +296,16 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         estimate: { ...e, status: 'accepted', decided_at: new Date().toISOString() },
       });
       reload();
-      // INT-06: a first acceptance opens the page that says what happens now.
-      if (featureOn(features, 'mvx_job_start') && !p.accepted_estimate_version)
+      if (opensStart) {
+        // With a fee option the agreed amount is a sum only the server states.
+        if (quote && !chosen)
+          jobStartHead.keep(id, {
+            quoteNumber: quote.quote_number,
+            version: e.version,
+            total: quote.totals.total.display,
+          });
         router.push(jobHref(id, ['started']));
+      }
     } catch (err) {
       const problem = recordProblemOf(err);
       if (problem.kind === 'state' && problem.reason === 'professional_not_verified')

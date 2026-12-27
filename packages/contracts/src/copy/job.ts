@@ -1,0 +1,110 @@
+import { defineCopy } from './index';
+
+/**
+ * What waits for a decision across a person's jobs, and what was decided. Tatva records what two
+ * people agreed and never holds, collects or releases money (D-PR1-23).
+ */
+export const JOB = defineCopy({
+  'job.approvals.title': { en: 'Approvals', review: 'draft' },
+  'job.approvals.subtitle_homeowner': {
+    en: 'Across all your projects, as homeowner',
+    review: 'draft',
+  },
+  'job.approvals.subtitle_professional': {
+    en: 'Across all your jobs, as professional',
+    review: 'draft',
+  },
+  'job.approvals.money_line': {
+    en: "Quote totals are the professional's own figures, shown as sent. Tatva does not collect, hold or release money.",
+    review: 'draft',
+  },
+  'job.approvals.waiting': { en: 'Waiting for you', review: 'draft' },
+  'job.approvals.waiting_on': { en: 'Waiting for {first}', review: 'draft' },
+  'job.approvals.open': { en: 'Open requests', review: 'draft' },
+  'job.approvals.history': { en: 'History', review: 'draft' },
+  'job.approvals.waiting_empty': { en: 'Nothing is waiting for you.', review: 'draft' },
+  'job.approvals.open_empty': {
+    en: 'Nothing you sent is waiting on a client.',
+    review: 'draft',
+  },
+  'job.approvals.history_empty': { en: 'No decisions recorded yet.', review: 'draft' },
+  'job.approvals.review': { en: 'Review', review: 'draft' },
+  'job.approvals.open_action': { en: 'Open', review: 'draft' },
+  'job.approvals.quote_title': { en: 'Quote for {job}, version {v}', review: 'draft' },
+  'job.approvals.quote_title_changed': {
+    en: 'Changed quote for {job}, version {v}',
+    review: 'draft',
+  },
+  'job.approvals.quote_mine': { en: 'Sent to {name} {day}', review: 'draft' },
+  'job.approvals.quote_theirs': { en: '{name}, sent {day}', review: 'draft' },
+  'job.approvals.milestone_title': { en: '{milestone}, {job}', review: 'draft' },
+  'job.approvals.milestone_mine': { en: 'Submitted to {name} {day}', review: 'draft' },
+  'job.approvals.milestone_theirs': {
+    en: '{name} asks you to confirm, {day}',
+    review: 'draft',
+  },
+  'job.approvals.handover_title': { en: 'Handover of {job}', review: 'draft' },
+  'job.approvals.handover_mine': { en: 'Asked {name} to accept {day}', review: 'draft' },
+  'job.approvals.handover_theirs': { en: '{name} asks you to accept, {day}', review: 'draft' },
+  'job.approvals.total': { en: 'Quote total {amount}', review: 'draft' },
+  'job.approvals.decided': { en: '{word} by {name}, {role}, {day}', review: 'draft' },
+  'job.approvals.role_homeowner': { en: 'homeowner', review: 'draft' },
+  'job.approvals.role_professional': { en: 'professional', review: 'draft' },
+  'job.approvals.empty_title': { en: 'Nothing to approve', review: 'draft' },
+  'job.approvals.empty_body': {
+    en: 'When a professional sends you a quote or asks you to confirm a milestone or accept a handover, it shows here.',
+    review: 'draft',
+  },
+  'job.approvals.empty_body_pro': {
+    en: 'Quotes you send and milestones you submit show here until your client answers.',
+    review: 'draft',
+  },
+  'job.approvals.off_title': { en: 'Approvals are not available yet', review: 'draft' },
+  'job.approvals.off_body': {
+    en: 'This part of Tatva is not switched on for your account yet.',
+    review: 'draft',
+  },
+  'job.approvals.failed_title': { en: 'Approvals could not load', review: 'draft' },
+  'job.approvals.failed_body': {
+    en: 'Check your connection and try again.',
+    review: 'draft',
+  },
+  'job.approvals.offline_title': { en: "You're offline", review: 'draft' },
+  'job.approvals.cached_title': { en: 'Showing your last saved copy', review: 'draft' },
+  'job.approvals.last_updated': { en: 'Last updated {time}', review: 'draft' },
+  'job.approvals.try_again': { en: 'Try again', review: 'draft' },
+  'job.approvals.nothing_loaded': { en: 'Nothing has loaded yet', review: 'draft' },
+  'job.approvals.nothing_loaded_body': {
+    en: 'Connect to the internet to see your approvals.',
+    review: 'draft',
+  },
+  'job.approvals.offline_action': {
+    en: 'Connect to the internet to open this.',
+    review: 'draft',
+  },
+  'job.approvals.entry_sub': {
+    en: 'What waits for a decision, across all your projects',
+    review: 'draft',
+  },
+  'job.decision.accepted': { en: 'Accepted', review: 'draft' },
+  'job.decision.declined': { en: 'Declined', review: 'draft' },
+  'job.decision.withdrawn': { en: 'Withdrawn', review: 'draft' },
+  'job.decision.confirmed': { en: 'Confirmed', review: 'draft' },
+  'job.decision.not_confirmed': { en: 'Not confirmed', review: 'draft' },
+  'job.decision.not_accepted': { en: 'Not accepted', review: 'draft' },
+  'job.decision.approved': { en: 'Approved', review: 'draft' },
+  'job.decision.rejected': { en: 'Rejected', review: 'draft' },
+  'job.subject.quote': { en: 'Quote version {v}', review: 'draft' },
+  'job.subject.milestone': { en: 'Milestone', review: 'draft' },
+  'job.subject.milestone_named': { en: 'Milestone: {title}', review: 'draft' },
+  'job.subject.handover': { en: 'Handover', review: 'draft' },
+  'job.subject.plan': { en: 'Plan, version {v}', review: 'draft' },
+  'job.subject.plan_named': { en: 'Plan {title}, version {v}', review: 'draft' },
+  'job.subject.design': { en: 'Design, version {v}', review: 'draft' },
+  'job.subject.design_named': { en: 'Design {title}, version {v}', review: 'draft' },
+  'job.subject.drawings': { en: 'Drawings, version {v}', review: 'draft' },
+  'job.subject.sample': { en: 'Material sample', review: 'draft' },
+  'job.subject.plan_quote': { en: 'Plan quote, version {v}', review: 'draft' },
+  'job.subject.execution': { en: 'Go-ahead for work, version {v}', review: 'draft' },
+  'job.subject.redesign': { en: 'Room redesign, version {v}', review: 'draft' },
+});

@@ -10,7 +10,7 @@ import {
   type PlanSite,
   type PlanStairChoice,
 } from '@tatva/contracts';
-import { defaultFloorProgramme, LEVEL_NAMES, resolveSiteRules } from '@tatva/design';
+import { defaultFloorProgramme, LEVEL_NAMES, resolveSiteRules, plainSource } from '@tatva/design';
 import { useState } from 'react';
 import styles from './studio.module.css';
 
@@ -143,7 +143,7 @@ export function FloorsStep({
         {more ? <p className={styles.caption}>{PLAN_FLOOR_LIMIT_MESSAGE}</p> : null}
         {limit ? (
           <p className={styles.notice}>
-            {`Your plot's rules allow ${limit.value} floor${limit.value === 1 ? '' : 's'} (screening; ${limit.source}). Screening only: confirm with your local authority.`}
+            {`Your plot's rules allow ${limit.value} floor${limit.value === 1 ? '' : 's'} (screening; ${plainSource(limit.source)}). Screening only: confirm with your local authority.`}
           </p>
         ) : null}
       </fieldset>

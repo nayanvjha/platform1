@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { editCopiesReference } from './collage';
 import {
   copiedReference,
+  copiesReference,
   DEFAULT_REFERENCE_COPY_HAMMING as LIMIT,
   perceptualHash,
   referenceHashes,
+  referencePrint,
 } from './output-checks';
 
 /*
@@ -133,5 +135,113 @@ describe('the copy check (AI-07 FR-6)', () => {
     expect(await editCopiesReference(mirrored, [ref], LIMIT)).toBe(true);
     expect(await editCopiesReference(await other(), [ref], LIMIT)).toBe(false);
     expect(await editCopiesReference(Buffer.from('not a picture'), [ref], LIMIT)).toBe(false);
+  });
+});
+
+/** A plain drawing on a plain ground: almost no detail for the hash to hold on to. */
+const flat = (shapes: string) =>
+  sharp(
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">` +
+        `<rect width="${W}" height="${H}" fill="#e0d6c4"/>${shapes}</svg>`,
+    ),
+  )
+    .jpeg()
+    .toBuffer();
+const BAR = '<rect x="0" y="250" width="800" height="100" fill="#223344"/>';
+const PLAIN = [
+  BAR,
+  '<rect x="340" y="0" width="120" height="600" fill="#223344"/>',
+  '<circle cx="200" cy="200" r="150" fill="#223344"/>',
+  '<path d="M0 600 L800 600 L800 80 Z" fill="#5a1f1f"/>',
+  '<rect x="420" y="80" width="260" height="170" fill="#1b4d3e"/>',
+];
+
+/** `b` with a flat bar of one shade added below it, above it or beside it. */
+const barred = async (b: Buffer, side: 'top' | 'bottom' | 'left', share: number, shade: string) => {
+  const added = Math.round((side === 'left' ? W : H) * share);
+  const bigger = await sharp(b)
+    .extend({ [side]: added, background: shade })
+    .png()
+    .toBuffer();
+  return sharp(bigger).jpeg({ quality: 40 }).toBuffer();
+};
+
+const isCopy = async (output: Buffer, ref: Buffer) =>
+  copiesReference(output, [await referencePrint(ref)], LIMIT);
+
+describe('copies the hash alone misses (AI-07 AC-2)', () => {
+  it.each([
+    ['saved again at quality 40', (s: ReturnType<typeof sharp>) => s.jpeg({ quality: 40 })],
+    ['brighter', (s: ReturnType<typeof sharp>) => s.modulate({ brightness: 1.08 }).jpeg()],
+    ['mirrored', (s: ReturnType<typeof sharp>) => s.flop().jpeg({ quality: 40 })],
+  ])('a plain picture with one flat bar, %s, is a copy', async (_, change) => {
+    const ref = await flat(BAR);
+    const output = await change(sharp(ref)).toBuffer();
+    expect(await isCopy(output, ref)).toBe(true);
+  });
+
+  it('an edit that returns that bar saved again is refused too', async () => {
+    const ref = await flat(BAR);
+    const output = await sharp(ref).jpeg({ quality: 40 }).toBuffer();
+    expect(await editCopiesReference(output, [ref], LIMIT)).toBe(true);
+  });
+
+  it('the hash alone misses that bar (what the pixel comparison adds)', async () => {
+    const ref = await flat(BAR);
+    const output = await sharp(ref).jpeg({ quality: 40 }).toBuffer();
+    const hashes = await referenceHashes(ref);
+    expect(copiedReference(await perceptualHash(output), hashes, LIMIT)).toBe(false);
+  });
+
+  it('a photo with a bar added at quality 40 is a copy, though its hash is far from it', async () => {
+    let missedByHash = 0;
+    for (const ref of [await reference(), await other()]) {
+      for (const [side, share, shade] of [
+        ['bottom', 0.12, '#ffffff'],
+        ['top', 0.1, '#222222'],
+        ['left', 0.1, '#000000'],
+      ] as const) {
+        const output = await barred(ref, side, share, shade);
+        expect(await isCopy(output, ref), side).toBe(true);
+        const hashes = await referenceHashes(ref);
+        if (!copiedReference(await perceptualHash(output), hashes, LIMIT)) missedByHash += 1;
+      }
+    }
+    expect(missedByHash).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['mirrored', (s: ReturnType<typeof sharp>) => s.flop()],
+    ['5% cut off all round', cut(0.05, 0.05, 0.05, 0.05)],
+  ])('%s at quality 40, several pictures, is a copy', async (_, change) => {
+    for (const ref of [await reference(), await other(), await flat(PLAIN[4]!)]) {
+      const output = await change(sharp(ref)).jpeg({ quality: 40 }).toBuffer();
+      expect(await isCopy(output, ref)).toBe(true);
+    }
+  });
+
+  it('a reference that has a bar of its own is recognised without it', async () => {
+    const bare = await reference();
+    expect(await isCopy(bare, await barred(bare, 'bottom', 0.12, '#ffffff'))).toBe(true);
+  });
+
+  it('different pictures are not copies, plain or photo-like, barred or not', async () => {
+    const pictures = [await reference(), await other()];
+    for (const shapes of PLAIN) pictures.push(await flat(shapes));
+    for (const [a, ref] of pictures.entries()) {
+      const print = await referencePrint(ref);
+      for (const [b, made] of pictures.entries()) {
+        if (a === b) continue;
+        const outputs = [made, await barred(made, 'bottom', 0.12, '#000000')];
+        for (const output of outputs)
+          expect(await copiesReference(output, [print], LIMIT), `${a} ${b}`).toBe(false);
+      }
+    }
+  });
+
+  it('a limit of 0 still switches the check off', async () => {
+    const ref = await reference();
+    expect(await copiesReference(ref, [await referencePrint(ref)], 0)).toBe(false);
   });
 });

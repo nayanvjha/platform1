@@ -12,6 +12,7 @@ import {
   aiConceptLabelLine,
 } from '@tatva/contracts';
 import { OutputLevelBadge } from '@tatva/ui-web';
+import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import { useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import studio from '../plan-studio/studio.module.css';
@@ -192,7 +193,7 @@ export function RoomShareView({ source }: { source: RoomShareSource }) {
       {d.made_with_ai ? (
         // AI-12: the one label as real text, with the picture's own date.
         <p className={studio.caption} data-testid="room-share-label">
-          {aiConceptLabelLine(d.created_at)}
+          <HonestyLabel kind="ai_concept" line={aiConceptLabelLine(d.created_at)} />
         </p>
       ) : null}
       {d.made_with_ai ? <p className={studio.caption}>{C.ai_note}</p> : null}

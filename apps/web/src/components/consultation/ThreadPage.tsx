@@ -8,6 +8,7 @@ import {
   type ConversationDetail,
   type Message,
 } from '@tatva/contracts';
+import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styles from '../plan-studio/studio.module.css';
 import { DECLINE_REASON_LABEL } from '@tatva/core';
@@ -381,7 +382,9 @@ function MessageLine({
           {d.title}, {SENT_DESIGN_COPY.version(d.version_number)}
         </p>
         {d.made_with_ai && d.made_at ? (
-          <p className={styles.muted}>{aiConceptLabelLine(d.made_at)}</p>
+          <p>
+            <HonestyLabel kind="ai_concept" line={aiConceptLabelLine(d.made_at)} />
+          </p>
         ) : null}
         {d.shared ? (
           <a href={redesignReceivedPath(conversationId, d.share_id)}>{CONSULT_COPY.openDesign}</a>

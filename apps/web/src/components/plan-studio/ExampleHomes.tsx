@@ -3,6 +3,7 @@
 import { Icon } from '@tatva/icons/web';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { OfflineChip } from './OfflineChip';
 import { PlanThumb } from './BriefWizard';
 import { EXAMPLE_BRIEFS, type ExampleHome, makeExample } from './examples';
 import { EXAMPLES_COPY as C } from './examples-page';
@@ -67,6 +68,7 @@ export default function ExampleHomes({
     <div className={`${styles.app} ${styles.homeApp}`}>
       <header className={styles.topbar}>
         <span className={styles.brand}>{HOME_COPY['brand.name']}</span>
+        <OfflineChip />
       </header>
       <div className={styles.home}>
         <div className={styles.homeInner}>

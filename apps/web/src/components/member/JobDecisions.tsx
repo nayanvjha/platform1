@@ -21,7 +21,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import {
   JOB_COPY as C,
-  firstName,
+  professionalName,
   openDecisions,
   REOPEN_REASON_MIN,
   type Decision,
@@ -247,7 +247,7 @@ export function JobDecisions({
     if (quotes && r.code === 'BLOCKED_TEXT') return setError(Q.reasonBlocked);
     if (r.code === 'ESTIMATE_STALE' && state.kind === 'ready') {
       close();
-      const who = firstName(state.project.professional_name);
+      const who = professionalName(state.project.professional_name);
       setNotice(
         r.details.reason === 'plan_changed'
           ? ESTIMATE_COPY.planChangedBody(who)
@@ -261,7 +261,9 @@ export function JobDecisions({
       r.details.reason === 'professional_not_verified' &&
       state.kind === 'ready'
     ) {
-      setError(ESTIMATE_COPY.notVerified(firstName(state.project.professional_name), projectWords));
+      setError(
+        ESTIMATE_COPY.notVerified(professionalName(state.project.professional_name), projectWords),
+      );
       return;
     }
     setError(C.error);
@@ -298,7 +300,7 @@ export function JobDecisions({
     );
 
   const { project } = state;
-  const first = firstName(project.professional_name);
+  const first = professionalName(project.professional_name);
   const open = openDecisions(project, state.milestones, state.issues);
   const approver = project.homeowner.display_name;
   const planStale = state.planStale?.stale ? state.planStale : null;

@@ -11,6 +11,7 @@ import {
 import { MILESTONE_CONFIRM_WORDING_VERSION } from '@tatva/core';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SettingsService } from '../src/modules/settings/settings.service';
 import { conversationKit } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
@@ -93,7 +94,13 @@ const setFlag = (key: string, enabled: boolean) =>
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 9 });
   k = conversationKit(h, '9886');
-  for (const f of ['project_record', 'quotation_studio', 'mvx_job_start', 'mvx_reviews'])
+  for (const f of [
+    'project_record',
+    'quotation_studio',
+    'mvx_job_start',
+    'mvx_reviews',
+    'project_spine',
+  ])
     await setFlag(f, true);
   await h.db.sql`UPDATE settings SET value = value || '{"project_create_per_day":1000}'::jsonb
                   WHERE key = 'limits.rate'`;
@@ -152,6 +159,28 @@ async function homeownerWithProject(name: string) {
   return { owner, homeId: home!.id };
 }
 
+/** Waits until the server itself answers as the switches now stand, so neither half runs on the other's. */
+async function settled(on: boolean) {
+  h.app.get(SettingsService).invalidate();
+  const { owner, homeId } = await homeownerWithProject('Fixture Switches');
+  await expect
+    .poll(
+      async () => {
+        const nav = (
+          (
+            await request(h.app.getHttpServer())
+              .get(`${API}/app/features`)
+              .set('x-tatva-client-features', 'open_flags')
+              .expect(200)
+          ).body as { flags: Record<string, { state: string }> }
+        ).flags.smc_nav_v3?.state;
+        return [(await as(owner.token).get(`/home-projects/${homeId}/progress`)).status, nav];
+      },
+      { timeout: 10_000, interval: 200 },
+    )
+    .toEqual([on ? 200 : 404, on ? 'on' : 'off']);
+}
+
 const document = async (who: Member, id: string) =>
   QuoteDocument.parse(
     (await as(who.token).get(`/projects/${id}/estimates/1/document`).expect(200)).body,
@@ -185,64 +214,76 @@ describe('J4 to J6: find a professional, accept a quote, finish the job', () => 
     }
   });
 
-  it('J5: compares two quotes and accepts one, which starts exactly one job (5 of 5)', async () => {
-    for (let run = 1; run <= 5; run++) {
-      const home = await homeownerWithProject(`Fixture Homeowner ${'ABCDE'[run - 1]}`);
-      const chosen = await quoted(home.owner, first, home.homeId, TWENTY_LINES);
-      const other = await quoted(home.owner, second, home.homeId, {
-        ...TWENTY_LINES,
-        lines: TWENTY_LINES.lines.slice(0, 10),
-        document_discount: null,
-      });
-
-      // QX-2: 0 paise of difference from the hand-checked fixture.
-      const doc = await document(home.owner, chosen);
-      expect(doc.rooms.flatMap((r) => r.lines)).toHaveLength(20);
-      expect(doc.totals).toMatchObject({
-        // The figure the screen calls "Before GST": both discounts are already taken off.
-        subtotal: { paise: 1_805_000 },
-        discount: { paise: 195_000 },
-        tax: { paise: 213_750 },
-        total: { paise: TOTAL },
-      });
-      expect(
-        doc.tax_rows.map((t) => [t.rate_percent, t.taxable.paise, t.cgst?.paise, t.sgst?.paise]),
-      ).toEqual([
-        [5, 855_000, 21_375, 21_375],
-        [18, 950_000, 85_500, 85_500],
-      ]);
-
-      // QX-3: the two totals side by side, as the server worked them out.
-      const compare = JobQuoteCompare.parse(
-        (
-          await as(home.owner.token)
-            .get(`/home-projects/${home.homeId}/quotes/compare?job_ids=${chosen},${other}`)
-            .expect(200)
-        ).body,
-      );
-      expect(compare.jobs.map((j) => j.total.paise)).toEqual([TOTAL, 1_180_000]);
-
-      // QX-4: a double tap, then the same answer again after a lost reply.
-      const accept = () =>
-        as(home.owner.token).post(`/projects/${chosen}/estimates/1/accept`, {
-          version: 1,
-          total_paise: TOTAL,
+  // QA-05 FR-9: the money path answers the same whichever way the two journey switches stand.
+  it.each([
+    ['off', false],
+    ['on', true],
+  ])(
+    'J5: compares two quotes and accepts one, which starts exactly one job (5 of 5), journey switches %s',
+    async (_, on) => {
+      for (const f of ['smc_journey', 'smc_nav_v3']) await setFlag(f, on);
+      await settled(on);
+      for (let run = 1; run <= 5; run++) {
+        const home = await homeownerWithProject(`Fixture Homeowner ${'ABCDE'[run - 1]}`);
+        const chosen = await quoted(home.owner, first, home.homeId, TWENTY_LINES);
+        const other = await quoted(home.owner, second, home.homeId, {
+          ...TWENTY_LINES,
+          lines: TWENTY_LINES.lines.slice(0, 10),
+          document_discount: null,
         });
-      const taps = await Promise.all([accept(), accept()]);
-      expect(taps.map((t) => t.status)).toContain(200);
-      await accept();
-      const [jobs] = await h.db.sql<{ active: number; approvals: number }[]>`
+
+        // QX-2: 0 paise of difference from the hand-checked fixture.
+        const doc = await document(home.owner, chosen);
+        expect(doc.rooms.flatMap((r) => r.lines)).toHaveLength(20);
+        expect(doc.totals).toMatchObject({
+          // The figure the screen calls "Before GST": both discounts are already taken off.
+          subtotal: { paise: 1_805_000 },
+          discount: { paise: 195_000 },
+          tax: { paise: 213_750 },
+          total: { paise: TOTAL },
+        });
+        expect(
+          doc.tax_rows.map((t) => [t.rate_percent, t.taxable.paise, t.cgst?.paise, t.sgst?.paise]),
+        ).toEqual([
+          [5, 855_000, 21_375, 21_375],
+          [18, 950_000, 85_500, 85_500],
+        ]);
+
+        // QX-3: the two totals side by side, as the server worked them out.
+        const compare = JobQuoteCompare.parse(
+          (
+            await as(home.owner.token)
+              .get(`/home-projects/${home.homeId}/quotes/compare?job_ids=${chosen},${other}`)
+              .expect(200)
+          ).body,
+        );
+        expect(compare.jobs.map((j) => j.total.paise)).toEqual([TOTAL, 1_180_000]);
+
+        // QX-4: a double tap, then the same answer again after a lost reply.
+        const accept = () =>
+          as(home.owner.token).post(`/projects/${chosen}/estimates/1/accept`, {
+            version: 1,
+            total_paise: TOTAL,
+          });
+        const taps = await Promise.all([accept(), accept()]);
+        expect(taps.map((t) => t.status)).toContain(200);
+        await accept();
+        const [jobs] = await h.db.sql<{ active: number; approvals: number }[]>`
         SELECT count(*) FILTER (WHERE p.status = 'active')::int AS active,
                (SELECT count(*)::int FROM approvals a
                  WHERE a.subject_id = ${chosen} AND a.decision = 'approved') AS approvals
           FROM projects p WHERE p.home_project_id = ${home.homeId}`;
-      expect(jobs).toEqual({ active: 1, approvals: 1 });
-      expect((await stagesOf(chosen)).map((s) => Number(s.paise))).toEqual([TOTAL / 2, TOTAL / 2]);
-      expect(await statusOf(other)).toBe('proposed');
-      owner = home.owner;
-      job = chosen;
-    }
-  });
+        expect(jobs).toEqual({ active: 1, approvals: 1 });
+        expect((await stagesOf(chosen)).map((s) => Number(s.paise))).toEqual([
+          TOTAL / 2,
+          TOTAL / 2,
+        ]);
+        expect(await statusOf(other)).toBe('proposed');
+        owner = home.owner;
+        job = chosen;
+      }
+    },
+  );
 
   it('J6: comes back to the job, confirms every stage, takes handover, closes and reviews', async () => {
     const pro = as(first.token);

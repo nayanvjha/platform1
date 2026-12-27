@@ -324,7 +324,11 @@ describe('a look chosen from pictures', () => {
     const pictures = [...document.querySelectorAll('figure')];
     expect(pictures).toHaveLength(BEDROOM_LOOKS.flatMap((l) => l.pictures).length);
     for (const f of pictures) {
-      expect(f.querySelector('figcaption')!.textContent).toBe(LOOK_PICTURE_LABEL);
+      const label = f.querySelector('figcaption [data-honesty-kind="ai_concept"]')!;
+      expect(label.querySelector('svg')).not.toBeNull();
+      expect(label.querySelector('span:not(.visually-hidden)')!.textContent).toBe(
+        LOOK_PICTURE_LABEL,
+      );
       expect(f.querySelector('img')!.alt).not.toBe('');
     }
 

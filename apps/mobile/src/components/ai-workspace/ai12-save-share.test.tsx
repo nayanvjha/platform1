@@ -72,7 +72,7 @@ describe('AI-12 SaveShareSheet', () => {
       />,
     );
     await flush();
-    expect(screen.getByTestId('ws-saveshare-label').props.children).toBe(
+    expect(screen.getByTestId('ws-saveshare-label')).toHaveTextContent(
       `${AI_CONCEPT_LABEL}. Not to scale. 19 Dec 2026`,
     );
     expect(screen.getByText(t('ws.saveshare.share_says'))).toBeTruthy();

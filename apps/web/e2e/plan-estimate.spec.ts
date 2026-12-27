@@ -1,3 +1,4 @@
+import { HONESTY_LABELS } from '@tatva/contracts';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -114,7 +115,9 @@ async function readView(page: Page, tag: string) {
     await expect(view.getByText(label, { exact: true })).toBeVisible();
   const text = await view.innerText();
   expect(text).not.toMatch(MONEY);
-  expect(text.split('Vendor-confirmed price').join('')).not.toMatch(/price/i);
+  // The estimate label's own catalogue hint says "price"; nothing else may.
+  const own = text.split(HONESTY_LABELS.estimate.hint).join('');
+  expect(own.split('Vendor-confirmed price').join('')).not.toMatch(/price/i);
   await serious(page, `estimate ${tag}`);
   expect(await noSidewaysScroll(page)).toBe(true);
 }
