@@ -23,7 +23,7 @@ import { color, radius, size, space } from '@/theme';
 export const PROJECT_PLAN_COPY = {
   chip: (name: string) => `Project: ${name}`,
   chipHint: 'Opens the project',
-  notScaled: 'Not scaled yet. Sizes are not shown until the scale is set.',
+  notScaled: 'Not scaled yet. Sizes stay hidden until the scale is set.',
   scaled: 'Sizes are from a scale set with a typed length.',
   uploadedViewOnly: 'Upload and scale are done on a computer',
   versions: 'Versions',

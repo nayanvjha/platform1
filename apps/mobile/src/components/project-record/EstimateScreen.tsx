@@ -38,6 +38,7 @@ import {
   recordProblemOf,
   type RecordProblem,
 } from '@/lib/project-record';
+import { jobStartHead } from '@/lib/job-start-head';
 import { quoteApi } from '@/lib/quotes';
 import { color, size, space } from '@/theme';
 import { readJobStartAhead } from '../quotes/job-start-ahead';
@@ -296,7 +297,16 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         estimate: { ...e, status: 'accepted', decided_at: new Date().toISOString() },
       });
       reload();
-      if (opensStart) router.push(jobHref(id, ['started']));
+      if (opensStart) {
+        // With a fee option the agreed amount is a sum only the server states.
+        if (quote && !chosen)
+          jobStartHead.keep(id, {
+            quoteNumber: quote.quote_number,
+            version: e.version,
+            total: quote.totals.total.display,
+          });
+        router.push(jobHref(id, ['started']));
+      }
     } catch (err) {
       const problem = recordProblemOf(err);
       if (problem.kind === 'state' && problem.reason === 'professional_not_verified')

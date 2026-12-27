@@ -18,6 +18,7 @@ import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import { EstimateScreen } from '../project-record/EstimateScreen';
 import { estimate, LATER, PID, project } from '../project-record/fixtures';
+import { jobStartHead } from '@/lib/job-start-head';
 import { MilestonesScreen } from '../project-record/MilestonesScreen';
 import { flush, isDisabled, wrap } from '../project-record/testing';
 import { CompareTable, QuoteCompareScreen } from './QuoteCompareScreen';
@@ -452,6 +453,18 @@ describe('Job started (INT-06 FR-3)', () => {
     wrap(<JobStartedScreen id={PID} />);
     await flush();
     expect(screen.getByText('1 of 4')).toBeTruthy();
+  });
+
+  it('says what was just agreed while the list is still on its way, for that job only', async () => {
+    jobStartHead.keep(PID, { quoteNumber: null, version: 1, total: '₹1,28,000' });
+    await open(() => new Promise(() => undefined));
+    expect(screen.getByText('₹1,28,000 agreed. Tatva does not handle this money.')).toBeTruthy();
+    expect(screen.queryByTestId('start-checklist')).toBeNull();
+    screen.unmount();
+    jobStartHead.keep(HOME, { quoteNumber: null, version: 1, total: '₹1,28,000' });
+    await open(() => new Promise(() => undefined));
+    expect(screen.queryByTestId('job-started-head')).toBeNull();
+    jobStartHead.clear();
   });
 
   it('a job on no project asks for one, and never picks it (fault 28)', async () => {
