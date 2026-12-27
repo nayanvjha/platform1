@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 import { AppBar } from './AppBar';
+import { VerifiedLine } from './home/ProfessionalMore';
 import {
   ScrollView,
   StyleSheet,
@@ -48,6 +49,12 @@ describe('shared controls', () => {
       <AppBar variant="back" title="Updates" action={{ label: 'Mark all read', onPress: noop }} />,
     );
     const b = screen.getByRole('button', { name: 'Mark all read' });
+    expect(Number(flat(b.props.style).minHeight) + 2 * b.props.hitSlop).toBe(48);
+  });
+
+  it('the "Verified professional" line on Home is touched over 48', () => {
+    render(<VerifiedLine />);
+    const b = screen.getByRole('button');
     expect(Number(flat(b.props.style).minHeight) + 2 * b.props.hitSlop).toBe(48);
   });
 
