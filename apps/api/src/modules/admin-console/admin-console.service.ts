@@ -174,13 +174,11 @@ export class AdminConsoleService {
              count(*) FILTER (WHERE status IN ('failed', 'blocked_policy', 'unclear_photo'))::int AS failed,
              coalesce(sum(cost_paise), 0)::int AS spent, coalesce(sum(credits_charged), 0)::int AS credits,
              count(*) FILTER (WHERE data_left_india)::int AS left
-        FROM ai_runs
-       WHERE created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'
+        FROM tatva_ai_numbers(date_trunc('month', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')
        GROUP BY 1 ORDER BY 1`;
     const [res] = await this.db.sql<{ reserved: number; month: Date | string }[]>`
-      SELECT coalesce(sum(reserved_paise), 0)::int AS reserved,
-             date_trunc('month', now() AT TIME ZONE 'Asia/Kolkata') AS month
-        FROM ai_runs WHERE status IN ('queued', 'running', 'partial')`;
+      SELECT (SELECT reserved_paise FROM tatva_ai_spend(now()))::int AS reserved,
+             date_trunc('month', now() AT TIME ZONE 'Asia/Kolkata') AS month`;
     const envelope = await this.settings.getOptional(
       SETTING.aiEnvelope.key,
       SETTING.aiEnvelope.schema,

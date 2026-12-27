@@ -72,9 +72,7 @@ export class CreditsService {
   async balance(userId: string): Promise<CreditBalance> {
     const [row] = await this.db.sql<{ balance: number | null; held: number }[]>`
       SELECT (SELECT balance FROM credit_accounts WHERE user_id = ${userId}) AS balance,
-             coalesce((SELECT sum(credit_price) FROM ai_runs
-                        WHERE user_id = ${userId} AND status IN ('queued', 'running', 'partial')
-                          AND credit_price IS NOT NULL), 0)::int AS held`;
+             (SELECT credits FROM tatva_ai_waiting(${userId})) AS held`;
     const balance = row?.balance ?? 0;
     const held = row?.held ?? 0;
     const priced = await this.db.sql<{ capability: AiCapability; credits: number }[]>`
@@ -131,8 +129,7 @@ export class CreditsService {
       }
     }
     const [h] = await tx<{ held: number }[]>`
-      SELECT coalesce(sum(credit_price), 0)::int AS held FROM ai_runs
-       WHERE user_id = ${userId} AND status IN ('queued', 'running', 'partial') AND credit_price IS NOT NULL`;
+      SELECT credits AS held FROM tatva_ai_waiting(${userId})`;
     const available = balance - (h?.held ?? 0);
     if (available < price)
       throw new ApiError('INSUFFICIENT_CREDITS', { price, available, balance });

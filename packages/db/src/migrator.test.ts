@@ -356,6 +356,18 @@ describe('migrations', () => {
       // One bedroom, kept in a project, and shown to a professional.
       '0460',
       '0461',
+      '0462',
+      '0463',
+      '0464',
+      '0465',
+      '0466',
+      '0467',
+      '0468',
+      '0469',
+      '0470',
+      '0471',
+      '0472',
+      '0473',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

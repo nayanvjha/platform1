@@ -93,7 +93,8 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // AI-11 adds the eval picture queue, its ratings and the model comparison, and AI-09 the two
     // suggested product review routes (ops and super admin; support refused).
     // PT-10 FR-6 adds the rights hold and the list of held cases (ops and super admin; all may read).
-    expect(staffRoutes().length).toBe(244);
+    // Firm support access adds three (support and super admin).
+    expect(staffRoutes().length).toBe(247);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {

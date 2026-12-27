@@ -20,11 +20,13 @@ const NONE_SET_UP: Record<FeatureNeed, boolean> = {
   ai_key: false,
   rate_source: false,
   vastu_source: false,
+  row_rules: false,
 };
 const ALL_SET_UP: Record<FeatureNeed, boolean> = {
   ai_key: true,
   rate_source: true,
   vastu_source: true,
+  row_rules: true,
 };
 
 const input = (over: Partial<ResolveInput> = {}): ResolveInput => ({
