@@ -41,17 +41,11 @@ export function ChangeSheet({
   const other = p.alternatives.find((a) => a.id === way);
   const finish = (other ? options?.other[p.alternatives.indexOf(other)] : options?.main)?.finish;
   const seen = finish && bedroom.onlyColours(now, shown.scene) ? finish : null;
-  const look = [
-    ...(other ? other.checks : p.new_problems).map((c) => c.text),
-    ...p.making.map((m) => m.text),
-  ];
+  const making = bedroom.makingOf({ scene: shown.scene, making: p.making }, now);
+  const look = [...(other ? other.checks : p.new_problems).map((c) => c.text), ...making.say];
   const moves = other
     ? other.steps
-    : [
-        ...p.understood.map((u) => bedroom.said(`${u.label}: ${u.from} to ${u.to}`)),
-        ...p.moves,
-        ...p.assumed,
-      ];
+    : [...p.understood.map((u) => `${u.label}: ${u.from} to ${u.to}`), ...p.moves, ...p.assumed];
   const notDone = other ? other.gives_up : p.not_done;
   const list = (title: string, lines: readonly string[]) =>
     lines.length ? (
@@ -60,7 +54,7 @@ export function ChangeSheet({
           {title}
         </Text>
         {lines.map((l) => (
-          <Text key={l}>{l}</Text>
+          <Text key={l}>{bedroom.inFeet(l)}</Text>
         ))}
       </View>
     ) : null;
@@ -68,7 +62,7 @@ export function ChangeSheet({
     <BottomSheet
       visible
       onClose={onDrop}
-      title={bedroom.said(p.title ?? p.words)}
+      title={bedroom.inFeet(p.title ?? p.words)}
       footer={
         <View style={styles.group}>
           <Button
@@ -121,7 +115,7 @@ export function ChangeSheet({
         </Text>
       </View>
       {look.length ? (
-        <Banner tone="warning" title={CHANGE.look} message={bedroom.said(look.join('\n'))} />
+        <Banner tone="warning" title={CHANGE.look} message={bedroom.inFeet(look.join('\n'))} />
       ) : null}
       {list(CHANGE.changes, moves)}
       {list(CHANGE.notDone, notDone)}
@@ -143,7 +137,7 @@ export function ChangeSheet({
               <FilterChip
                 key={o.id ?? 'asked'}
                 single
-                label={`${o.words}, ${bedroom.money(o.total)}`}
+                label={`${bedroom.inFeet(o.words)}, ${bedroom.money(o.total)}`}
                 selected={way === o.id}
                 onPress={() => setWay(o.id)}
               />
@@ -151,6 +145,7 @@ export function ChangeSheet({
           </View>
         </View>
       ) : null}
+      {list(CHANGE.maker, making.maker)}
     </BottomSheet>
   );
 }

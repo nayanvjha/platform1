@@ -1,7 +1,8 @@
 import type { PlanScene } from '@tatva/contracts';
 import { alongRun, analysePlan, placeModules, runAxis, type PlanAnalysis } from '@tatva/design';
+import { bedroom } from '@tatva/core';
 import type { ReactNode } from 'react';
-import { frontOf, swatchOf, wardrobesOf } from './scene';
+import { frontFor, frontOf, swatchOf, wardrobesOf } from './scene';
 import styles from './room-view.module.css';
 
 type P = { x: number; y: number };
@@ -42,6 +43,7 @@ export function RoomPlan({
   small = false,
   children,
   plain = false,
+  units = 'mm',
 }: {
   before: PlanScene;
   after: PlanScene;
@@ -53,7 +55,11 @@ export function RoomPlan({
   children?: (an: PlanAnalysis) => ReactNode;
   /** The room as it will stand: no room to open doors and no earlier place. */
   plain?: boolean;
+  /** A homeowner reads feet, and the wardrobe by its name; a professional reads millimetres. */
+  units?: 'mm' | 'ft';
 }) {
+  const sized = (mm: number) =>
+    units === 'ft' ? bedroom.feet(mm) : `${mm.toLocaleString('en-IN')} mm`;
   const level = after.levels[0]!.id;
   const an = analysePlan(after, level);
   const walls = [...an.walls.values()];
@@ -172,12 +178,17 @@ export function RoomPlan({
           alongRun(ax, l, d1),
           alongRun(ax, 0, d1),
         ];
-        const old = small || plain ? undefined : wardrobesOf(before).find((r) => r.id === run.id);
+        const old =
+          small || plain || before === after
+            ? undefined
+            : wardrobesOf(before).find((r) => r.id === run.id);
         const oldAx = old ? runAxis(old, an) : null;
         const mid = alongRun(ax, length / 2, depth_mm / 2 - 50);
         // The width is written along the wardrobe, so it stays off the wall.
         const end = alongRun(ax, length, depth_mm / 2 - 50);
         const upright = Math.abs(end.y - mid.y) > Math.abs(end.x - mid.x);
+        const words = units === 'ft' ? `Wardrobe, ${sized(run.length_mm)}` : sized(run.length_mm);
+        const tall = Math.min(small ? 210 : 150, (length * 0.92) / (words.length * 0.55));
         const size = alongRun(ax, length / 2, depth_mm + (front_mm ?? 0) / 2);
         return (
           <g key={run.id}>
@@ -208,6 +219,28 @@ export function RoomPlan({
                 />
               );
             })}
+            {run.shutter === 'sliding'
+              ? // Two panels on two tracks, one passing behind the other.
+                [
+                  [0, 0.54, 30],
+                  [0.46, 1, 80],
+                ].map(([from, to, out]) => {
+                  const a = alongRun(ax, length * from!, depth_mm + out!);
+                  const b = alongRun(ax, length * to!, depth_mm + out!);
+                  return (
+                    <line
+                      key={out}
+                      x1={a.x}
+                      y1={a.y}
+                      x2={b.x}
+                      y2={b.y}
+                      strokeWidth={30}
+                      className={styles.leaf}
+                      data-sliding
+                    />
+                  );
+                })
+              : null}
             {old && oldAx
               ? (() => {
                   const d = depthOf(placeModules(old, oldAx));
@@ -228,11 +261,11 @@ export function RoomPlan({
             <text
               transform={upright ? `rotate(-90 ${mid.x} ${mid.y})` : undefined}
               x={mid.x}
-              y={mid.y + (small ? 70 : 50)}
-              fontSize={small ? 210 : 150}
+              y={mid.y + tall / 3}
+              fontSize={tall}
               className={styles.wardrobeText}
             >
-              {`${run.length_mm.toLocaleString('en-IN')} mm`}
+              {words}
             </text>
             {small || front_mm === null ? null : (
               <text
@@ -242,7 +275,7 @@ export function RoomPlan({
                 fontSize={120}
                 className={styles.clearText}
               >
-                {`${front_mm.toLocaleString('en-IN')} mm to open`}
+                {`${sized(front_mm)} ${frontFor(run)}`}
               </text>
             )}
           </g>

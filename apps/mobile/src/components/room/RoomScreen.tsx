@@ -108,9 +108,7 @@ export function RoomScreen({ id }: { id?: string }) {
   const budget = room.facts.findLast((f) => f.field === 'budget')?.value;
   const limit = typeof budget === 'number' ? budget * 100 : null;
   const answers = bedroom.answersOf(reply);
-  const chips = answers.length
-    ? answers
-    : bedroom.tries(v.scene).map((t) => ({ label: t, say: t }));
+  const chips = answers.length ? answers : bedroom.tries(v.scene);
   const plans = room.concepts.filter(
     (c) => !room.versions.some((x) => x.from === null && x.title === c.name),
   );
@@ -212,11 +210,11 @@ export function RoomScreen({ id }: { id?: string }) {
         ) : null}
       </View>
       {v.checks.map((c) => (
-        <Banner key={c.id} tone="warning" title={bedroom.said(c.text)} />
+        <Banner key={c.id} tone="warning" title={bedroom.inFeet(c.text)} />
       ))}
       {reply ? (
         <Text accessibilityLiveRegion="polite" testID="room-reply">
-          {bedroom.said(reply.text)}
+          {bedroom.inFeet(reply.text)}
         </Text>
       ) : null}
       {room.proposal ? null : again}
@@ -224,7 +222,7 @@ export function RoomScreen({ id }: { id?: string }) {
         {chips.map((c) => (
           <FilterChip
             key={c.say}
-            label={bedroom.said(c.label)}
+            label={bedroom.inFeet(c.label)}
             selected={false}
             disabled={off}
             onPress={() => void say(c.say)}

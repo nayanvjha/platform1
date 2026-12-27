@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assumedLine, money, said, tries } from './bedroom';
+import { assumedLine, feet, inFeet, makingOf, money, said, tries } from './bedroom';
 
 const placed = (...kinds: string[]) => [
   { field: 'openings', value: kinds.map((kind) => ({ kind })) },
@@ -19,7 +19,48 @@ describe('the bedroom words', () => {
   });
 
   it('offers the doors that the wardrobe does not have', () => {
-    expect(tries({ cabinet_runs: [{ shutter: 'sliding' }] })).toContain('Change to hinged doors');
-    expect(tries({ cabinet_runs: [{ shutter: 'hinged' }] })).toContain('Change to sliding doors');
+    const labels = (shutter: string) => tries({ cabinet_runs: [{ shutter }] }).map((t) => t.label);
+    expect(labels('sliding')).toContain('Change to hinged doors');
+    expect(labels('hinged')).toContain('Change to sliding doors');
+  });
+
+  it('says sizes in feet first, and leaves pairs and small sizes alone', () => {
+    expect([2_400, 3_658, 305, 150, 600].map(feet)).toEqual([
+      '7 ft 10 in',
+      '12 ft',
+      '1 ft',
+      '6 in',
+      '2 ft',
+    ]);
+    expect(inFeet('The way is 630 mm. Tatva advises 750 mm.')).toBe(
+      'The way is 2 ft 1 in (630 mm). Tatva advises 2 ft 6 in (750 mm).',
+    );
+    expect(inFeet('Width: 2,400 mm to 2,700 mm')).toBe(
+      'Width: 7 ft 10 in (2,400 mm) to 8 ft 10 in (2,700 mm)',
+    );
+    expect(inFeet('Between 600 and 750 mm, with 18 mm boards')).toBe(
+      'Between 600 and 750 mm, with 18 mm boards',
+    );
+  });
+
+  it('puts what the maker settles in one plain line, and says none of it for colours', () => {
+    const scene = (shutter: string, shutter_finish: string) => ({
+      rooms: [],
+      cabinet_runs: [{ shutter, shutter_finish, modules: [{ inside: 'drawers' }] }],
+    });
+    const making = [
+      { kind: 'open' as const, text: 'The track is not chosen.' },
+      { kind: 'open' as const, text: 'The overlap is not known.' },
+    ];
+    const now = scene('hinged', 'oak');
+    const r = makingOf({ scene: scene('sliding', 'oak'), making }, now);
+    expect(r.say).toHaveLength(1);
+    expect(r.say[0]).toContain('drawers open clear of the doors');
+    expect(r.maker).toHaveLength(2);
+    expect(makingOf({ scene: scene('hinged', 'walnut'), making }, now).say).toEqual([]);
+    const problem = [{ kind: 'problem' as const, text: 'It needs a joint.' }];
+    expect(makingOf({ scene: scene('sliding', 'oak'), making: problem }, now).say).toEqual([
+      'It needs a joint.',
+    ]);
   });
 });

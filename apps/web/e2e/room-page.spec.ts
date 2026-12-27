@@ -59,7 +59,7 @@ for (const [name, viewport] of [
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await shot(page, `${name}-2-room`);
 
-    await page.getByRole('button', { name: 'Make the wardrobe 300 mm wider' }).click();
+    await page.getByRole('button', { name: 'Make the wardrobe 1 ft wider' }).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByText('Nothing has changed yet', { exact: false })).toBeVisible({
       timeout: 30_000,

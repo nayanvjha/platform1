@@ -335,12 +335,14 @@
   background: var(--tv-color-brand-soft);
 }
 .decide {
+  /* Over the sheet's own bottom space too, or the notes would show below the buttons. */
   position: sticky;
-  bottom: 0;
+  bottom: calc(-1 * var(--tv-space-24));
   display: flex;
   justify-content: flex-end;
   gap: var(--tv-space-12);
-  padding: var(--tv-space-12) 0;
+  margin-bottom: calc(-1 * var(--tv-space-24));
+  padding: var(--tv-space-12) 0 var(--tv-space-24);
   background: var(--tv-surface-raised);
 }
 @media (min-width: 60rem) {

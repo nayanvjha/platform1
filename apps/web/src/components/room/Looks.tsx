@@ -54,6 +54,7 @@ export function Looks({
           >
             {l.pictures.map((x) => (
               <figure key={x.file}>
+                {/* The button above does the same for the keyboard and a screen reader. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`/room-looks/${x.file}.webp`}
@@ -61,6 +62,7 @@ export function Looks({
                   width={900}
                   height={600}
                   loading="lazy"
+                  onClick={busy || hasLook(version, l) ? undefined : () => onChoose(l.id)}
                 />
                 <figcaption>{LOOK_PICTURE_LABEL}</figcaption>
               </figure>
