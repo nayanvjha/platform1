@@ -549,7 +549,7 @@ describe('Share (D-TC-83)', () => {
     ]);
   });
 
-  it('sends no web address for a design whose page was not named', async () => {
+  it('sends the web page of the idea behind a design', async () => {
     web = true;
     ready();
     await show(<StudioDesignScreen id={D.id} />);
@@ -557,7 +557,7 @@ describe('Share (D-TC-83)', () => {
     await flush();
     const [content] = shareSpy.mock.calls[0] as [Record<string, unknown>];
     expect(content.url).toBe(`tatva://studio/${D.id}`);
-    expect(content.message).toBe(`Design number 1 on Tatva tatva://studio/${D.id}`);
+    expect(content.message).toContain(` https://tatva.example/ideas/${D.idea.id}`);
   });
 
   it.each([

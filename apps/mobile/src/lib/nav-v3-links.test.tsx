@@ -5,6 +5,7 @@ import { router, Tabs } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { Text } from 'react-native';
 import DiscoverTab from '@/app/(tabs)/index';
+import OldDiscoverRoute from '@/app/discover/index';
 import { AppBar } from '@/components/AppBar';
 import { RootBarContext } from '@/components/nav/RootBarContext';
 import { messagesLabel } from '@/components/nav/HeaderActions';
@@ -195,4 +196,15 @@ describe('root header (3a.4)', () => {
     expect(messagesLabel(0)).toBe('Messages');
     expect(messagesLabel(3)).toBe('Messages, 3 unread');
   });
+});
+
+function CommunityPage() {
+  return <Text>Community page</Text>;
+}
+it('UX-02 FR-9: an old /discover link opens Community', async () => {
+  renderRouter(
+    { 'discover/index': OldDiscoverRoute, community: CommunityPage },
+    { initialUrl: '/discover' },
+  );
+  expect(await screen.findByText('Community page')).toBeTruthy();
 });

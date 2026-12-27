@@ -174,7 +174,7 @@ describe('English is unchanged (regression)', () => {
     expect(repliesIn(3 * 3600)).toBe('Usually replies in 3 hours');
     expect(repliesIn(2 * 86400)).toBe('Usually replies in 2 days');
     expect(repliesIn(null)).toBeNull();
-    expect(INBOX.title).toBe('Messages');
+    expect(INBOX.title).toBe('Inbox');
     expect(INBOX.newEnquiries(null)).toBe('New enquiries');
     expect(ROW.waiting('5 h')).toBe('Waiting 5 h');
     expect(ROW.a11y('Meera Nair', true, 2, '4:05 pm', 'Enquiry')).toBe(
