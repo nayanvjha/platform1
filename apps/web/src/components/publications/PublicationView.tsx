@@ -1,4 +1,9 @@
-import type { PublicItem, PublicPublication } from '@tatva/contracts';
+import {
+  AI_PICTURE_LEVEL,
+  OUTPUT_LEVEL_LABELS,
+  type PublicItem,
+  type PublicPublication,
+} from '@tatva/contracts';
 import { ReportHere } from '../community/ReportHere';
 import { PUBLICATION_COPY as C } from './publication-copy';
 import styles from './publication.module.css';
@@ -57,6 +62,7 @@ function Concept({ item, title }: { item: Picture; title: string }) {
       />
       <figcaption className={styles.caption}>
         <strong data-testid="publication-label">{item.label}</strong>
+        <span>{OUTPUT_LEVEL_LABELS[AI_PICTURE_LEVEL.output_level]}</span>
         <span>{C.concept_note}</span>
       </figcaption>
     </figure>
