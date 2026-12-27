@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SearchPage from '@/app/site/search/page';
 import { SEARCH_COPY as C } from '@/content/site/search';
-import { carryWords, scopeFrom, scopeOfPath, searchHref } from '@/lib/search-scope';
+import { carriedWords, carryWords, scopeFrom, scopeOfPath, searchHref } from '@/lib/search-scope';
 import { siteFeaturesFrom } from '@/lib/site-features';
 import { BoardsSearch } from './BoardsSearch';
 import { ScopeLinks } from './ScopeLinks';
@@ -129,6 +129,21 @@ describe('the scope', () => {
     expect(h.push).toHaveBeenLastCalledWith('/search?q=oak&scope=ideas');
     act(() => links[2]!.click());
     expect(h.push).toHaveBeenLastCalledWith('/search?scope=boards');
+    expect(carriedWords()).toBe('oak');
+  });
+
+  it('words typed for My boards stay out of the address, and are not kept for a later visit', () => {
+    draw(
+      <>
+        <input id="box" defaultValue="our budget note" />
+        <ScopeLinks scope="boards" scopes={['all', 'ideas', 'boards']} q="" field="box" />
+      </>,
+    );
+    const links = [...host.querySelectorAll('a')];
+    act(() => links[1]!.click());
+    expect(h.push).toHaveBeenLastCalledWith('/search?scope=ideas');
+    act(() => links[2]!.click());
+    expect(carriedWords()).toBe('');
   });
 });
 

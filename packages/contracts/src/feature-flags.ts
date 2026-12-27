@@ -1802,7 +1802,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_search_v2')],
     requires: ['smc_nl_search'],
     testingDefault: false,
-    note: "PT-06: POST /search/parse takes an optional scope (ideas, professionals, boards) and then also answers scope_chips in that scope's vocabulary (for professionals the HZ-06 keys trade, budget_band, language, city, style; a budget band keeps the words it came from, Hindi amount phrases included) and scope_not_used. Code over word lists only; Tatva AI never adds these; the sentence is never stored or logged. No legal gate. Off everywhere (seed 252) until the phone search screen and its walk pass.",
+    note: "PT-06: POST /search/parse takes an optional scope (ideas, professionals, boards) and then also answers scope_chips in that scope's vocabulary (for professionals the HZ-06 keys trade, budget_band, language, city, style; a budget band keeps the words it came from, Hindi amount phrases included) and scope_not_used. Code over word lists only; Tatva AI never adds these; the sentence is never stored or logged. Also shows the scope switch, grouped suggestions and looser searches with their counts on the phone and the website, and opens POST /boards/search, /ideas/search/counts and /studio/find/counts. No legal gate. Off everywhere (seed 252) until the phone search screen and its walk pass.",
   },
   {
     id: 'mvx_taste_onboarding',
@@ -2099,7 +2099,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_look_search')],
     testingDefault: false,
-    note: 'INT-03: POST /professionals/for-look turns a board or a public photo into plain filters (trade, city, styles, budget band) and lists public professionals with counted reasons. City and trade filter; style and budget only order; nobody pays to rank. Nothing is sent to anyone and nothing is stored. Seeded off (seed 422); on in staging and production since the phone walk. No legal gate.',
+    note: 'INT-03: POST /professionals/for-look turns a board or a public photo into plain filters (trade, city, styles, budget band) and lists public professionals with counted reasons. City and trade filter; style and budget only order; nobody pays to rank. With fewer than 3 people in the chosen city, people in nearby cities follow them and the answer names those cities. Nothing is sent to anyone and nothing is stored. Seeded off (seed 422); on in staging and production since the phone walk. No legal gate.',
   },
   {
     id: 'mvx_project_context',
@@ -2336,7 +2336,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('mvx_journey_notices')],
     requires: ['project_management'],
     testingDefault: false,
-    note: 'INT-08: pushes about a job wait from 21:00 to 08:00 in India (messages, enquiries, account and safety still go at once); the professional is told in the app once per estimate version that it was opened (NTF-26); both sides hear at 09:00 IST that a milestone is due in two days (NTF-27); a home project invitation also pushes (NTF-86). Off: every notice behaves as before and nothing new is written. No model, no payment. Off everywhere (seed 493) until the phone walk passes. No legal gate.',
+    note: 'INT-08: pushes about a job wait from 21:00 to 08:00 in India (messages, enquiries, account and safety still go at once); the professional is told in the app once per estimate version that it was opened (NTF-26); both sides hear at 09:00 IST that a milestone is due in two days (NTF-27); a home project invitation also pushes (NTF-86); the homeowner is told in the app that the job they accepted has started (NTF-56); a finished Tatva AI run is announced, with a push, only to a member who made no request for 15 seconds (NTF-67). Off: every notice behaves as before and nothing new is written. No model, no payment. Off everywhere (seed 493) until the phone walk passes. No legal gate.',
   },
   {
     id: 'mvx_ai_save_share',

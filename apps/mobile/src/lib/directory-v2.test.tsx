@@ -258,6 +258,40 @@ describe('directory v2 screens', () => {
     expect(asked[0]![1]!.body).toMatchObject({ q: 'modular kitchen' });
   });
 
+  it('PT-06: a suggested style past the third replaces the oldest, so the search is still allowed', async () => {
+    mockScoped = true;
+    const fourth = id(94);
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(
+        path === '/professionals/directory'
+          ? { data: [card()], next_cursor: null, meta: null }
+          : path.startsWith('/studio/search/suggest')
+            ? { data: [{ kind: 'style', slug: 'japandi', label: 'Japandi' }] }
+            : path === '/taxonomy/styles'
+              ? { data: [{ id: fourth, slug: 'japandi', name: 'Japandi' }] }
+              : { data: [] },
+      ),
+    );
+    handOffFilters({ ...NO_FILTERS, styleIds: [id(91), id(92), id(93)] });
+    render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ToastProvider>
+          <ResultsScreen />
+        </ToastProvider>
+      </SafeAreaProvider>,
+    );
+    fireEvent.changeText(screen.getByLabelText('Search professionals'), 'ja');
+    const suggested = await screen.findByLabelText(/^Japandi, /);
+    // The words as typed can still be searched for without the keyboard's own key.
+    expect(screen.getByText('Search for "ja"', { includeHiddenElements: false })).toBeTruthy();
+    fireEvent.press(suggested);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    const asked = mockRequest.mock.calls.filter((c) => c[0] === '/professionals/directory');
+    expect(asked.at(-1)![1]!.body).toMatchObject({ style_ids: [id(92), id(93), fourth] });
+  });
+
   it('the remove-filter button asks again without that filter', async () => {
     mockRequest.mockImplementation((path, opts) =>
       Promise.resolve(

@@ -11,7 +11,8 @@ const C = SEARCH_COPY.scope;
 
 /**
  * PT-06 FR-1: All, Ideas, Professionals, My boards. Plain links, so they work without script; with
- * it, words typed but not yet searched for go along.
+ * it, words typed but not yet searched for go along. Words typed for My boards do not: another scope
+ * would put them in the address, and they are about the member's own notes (MVP-D-077).
  */
 export function ScopeLinks({
   scope,
@@ -29,7 +30,7 @@ export function ScopeLinks({
   const go = (event: MouseEvent, to: SiteScope) => {
     // A new tab or window is the browser's own business.
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const box = document.getElementById(field);
+    const box = scope === 'boards' ? null : document.getElementById(field);
     const typed = box instanceof HTMLInputElement ? box.value.trim() : q;
     event.preventDefault();
     if (to === 'boards') carryWords(typed);

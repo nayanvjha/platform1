@@ -1,8 +1,8 @@
-import { AppFeatures, CLIENT_FEATURE, HEADER } from '@tatva/contracts';
+import { AppFeatures, CLIENT_FEATURE, HEADER, LookResults } from '@tatva/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFeatures } from '@/components/ai-helpers/ai-client';
 import { publicGet } from './admin-api';
-import { publicRead } from './public-api';
+import { publicPost, publicRead } from './public-api';
 
 vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers()),
@@ -52,4 +52,10 @@ describe.each(readers)('the feature list on %s', (_name, read) => {
     const sent = new Headers(fetched.mock.calls[0]?.[1]?.headers).get(HEADER.clientFeatures);
     expect(sent?.split(',')).toContain(CLIENT_FEATURE.openFlags);
   });
+});
+
+it('a visitor with no session is told of nearby cities for a look (INT-03 FR-8)', async () => {
+  await publicPost('/professionals/for-look', { city: 'gurugram' }, LookResults);
+  const sent = new Headers(fetched.mock.calls[0]?.[1]?.headers).get(HEADER.clientFeatures);
+  expect(sent?.split(',')).toContain(CLIENT_FEATURE.lookNearby);
 });

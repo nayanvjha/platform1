@@ -516,6 +516,46 @@ describe('Studio search', () => {
     expect(bodies('/studio/find')).toHaveLength(1);
   });
 
+  it('PT-06: with nothing found, offers the search without one filter, for the words searched only', async () => {
+    v2 = true;
+    routes['POST /studio/find'] = () => ({
+      ...results({ related: [], interpreted: [ROOM, TEAK] }),
+      scope: 'designs',
+    });
+    routes['POST /studio/find/counts'] = () => ({ counts: [0, 24] });
+    await show(<StudioSearchScreen />);
+    await say(FIELD, SAID);
+    await press(C.show);
+    await flush();
+    const offer = 'Remove Teak to see 24 more';
+    expect(screen.getByText(offer)).toBeTruthy();
+    expect(screen.queryByText(/^Remove Bedroom to see/)).toBeNull();
+    // Words being typed were not searched for, so nothing is counted for them.
+    fireEvent.changeText(screen.getByLabelText(FIELD), 'zz 4');
+    await flush();
+    expect(screen.queryByText(offer)).toBeNull();
+    fireEvent.changeText(screen.getByLabelText(FIELD), 'zz 45');
+    await flush();
+    expect(bodies('/studio/find/counts')).toHaveLength(1);
+  });
+
+  it('PT-06: taking the offer runs the very search that was counted', async () => {
+    v2 = true;
+    routes['POST /studio/find'] = () => ({
+      ...results({ related: [], interpreted: [ROOM, TEAK] }),
+      scope: 'designs',
+    });
+    routes['POST /studio/find/counts'] = () => ({ counts: [0, 24] });
+    await show(<StudioSearchScreen />);
+    await say(FIELD, SAID);
+    await press(C.show);
+    await flush();
+    const [asked] = bodies('/studio/find/counts') as { searches: object[] }[];
+    fireEvent.press(screen.getByText('Remove Teak to see 24 more'));
+    await flush();
+    expect(bodies('/studio/find').at(-1)).toMatchObject(asked!.searches[1]!);
+  });
+
   it('people are found by name, so their search reads no sentence', async () => {
     await show(<StudioSearchScreen />);
     await say(FIELD, SAID);

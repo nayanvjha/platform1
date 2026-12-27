@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { HEADER } from '@tatva/contracts';
-import { MILESTONE_CONFIRM_WORDING_VERSION } from '@tatva/core';
+import { MEMBER_SEEN_TTL_S, memberSeenKey, MILESTONE_CONFIRM_WORDING_VERSION } from '@tatva/core';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
@@ -186,6 +186,19 @@ describe('the notices of one job (INT-08)', () => {
   it('no notice carries an amount, a phone number or an email address (AC-5)', async () => {
     for (const n of await notices())
       expect(`${n.title} ${n.body} ${n.alert}`).not.toMatch(/₹|\bRs\b|\d{4,}|@/);
+  });
+
+  it("keeps the time of a member's last request, which the Tatva AI ready notice reads (FR-5)", async () => {
+    await h.valkey.del(memberSeenKey(owner.userId));
+    const from = Date.now();
+    await as(owner.token).get('/me').expect(200);
+    // Written beside the request, never waited for, so it may land just after the answer.
+    await expect
+      .poll(async () => Number(await h.valkey.get(memberSeenKey(owner.userId))))
+      .toBeGreaterThanOrEqual(from);
+    const left = await h.valkey.ttl(memberSeenKey(owner.userId));
+    expect(left).toBeGreaterThan(0);
+    expect(left).toBeLessThanOrEqual(MEMBER_SEEN_TTL_S);
   });
 
   it('with message alerts turned off the notice still arrives in the app, without a push', async () => {
