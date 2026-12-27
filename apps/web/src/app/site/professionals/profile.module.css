@@ -48,6 +48,10 @@
   display: none;
 }
 
+.skipWide {
+  display: none;
+}
+
 .prose {
   margin: 0;
   max-width: var(--tv-layout-measure);
@@ -161,6 +165,12 @@
   }
   .sideCard {
     display: flex;
+  }
+  .skipWide {
+    display: block;
+  }
+  .skipNarrow {
+    display: none;
   }
 }
 

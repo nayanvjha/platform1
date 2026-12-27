@@ -29,6 +29,9 @@ export const WEB_IDEAS_COPY = {
   related: 'Related ideas',
   back: 'All ideas',
   professional: 'See the professional',
+  /** PT-03 (FR-4): the detail page's room and style chips, and the maker's areas. */
+  chips: 'Room and style',
+  worksIn: 'Works in',
   /** PT-02 FR-6 (D-SMC-16): the filter that shows Tatva AI concepts, as on the phone. PROPOSED. */
   concepts: 'Made with Tatva AI',
   conceptsGroup: 'Kind of picture',
@@ -179,9 +182,21 @@ export function IdeaCard({ idea }: { idea: Idea }) {
             </span>
           ) : null}
           <span className={styles.name}>{idea.project_title}</span>
-          <span>{WEB_IDEAS_COPY.byAt(idea.professional.display_name, idea.place)}</span>
         </span>
       </Link>
+      {/* PT-03 FR-3: the maker's name opens their profile; the rest of the card opens the idea. */}
+      <p className={`${styles.meta} ${styles.byline}`}>
+        <span>
+          <Link
+            href={`/professionals/${idea.professional.slug}`}
+            prefetch={false}
+            className={styles.makerLink}
+          >
+            {WEB_IDEAS_COPY.by(idea.professional.display_name)}
+          </Link>
+          {idea.place ? `, ${idea.place}` : ''}
+        </span>
+      </p>
     </li>
   );
 }

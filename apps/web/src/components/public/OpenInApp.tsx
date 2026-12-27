@@ -12,7 +12,7 @@ import { StoreBadges, type StoreLinks } from './StoreBadges';
  */
 export function ActionBar({ href, firstName }: { href: string; firstName: string }) {
   return (
-    <aside className={styles.bar} aria-label={ACTION.open}>
+    <aside id="open-in-app" tabIndex={-1} className={styles.bar} aria-label={ACTION.open}>
       <BrandMark kind="symbol" height={32} decorative className={styles.barMark} />
       <span className={styles.barText}>
         <span className={styles.barBrand}>{ACTION.brand}</span>

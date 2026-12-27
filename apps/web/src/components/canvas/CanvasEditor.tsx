@@ -2719,6 +2719,10 @@ export function CanvasEditor({
         <PaletteDialog
           docId={id}
           one={only}
+          share={{
+            ids: scene.swatchesToShare(doc.scene, selected),
+            saved: doc.status === 'saved',
+          }}
           onAdd={(colours) => {
             const top = scene.childrenOf(doc.scene, null).at(-1)?.z ?? 0;
             const at = middle();

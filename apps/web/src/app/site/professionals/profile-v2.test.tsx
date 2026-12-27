@@ -55,6 +55,16 @@ describe('HZ-07 header facts (FR-2)', () => {
     expect(out).toContain('Self-declared by the professional');
   });
 
+  it('shows the measured reply time, and nothing when the server measured none (FR-2)', () => {
+    const summary = reviewsOf(4, 4.5).summary;
+    const out = html(<HeaderFacts summary={summary} page={PAGE} firstReplyMedianS={3 * 3600} />);
+    expect(out).toContain('Usually replies in 3 hours');
+    expect(html(<HeaderFacts summary={null} page={null} firstReplyMedianS={7200} />)).toContain(
+      'Usually replies in 2 hours',
+    );
+    expect(html(<HeaderFacts summary={summary} page={PAGE} />)).not.toContain('Usually replies');
+  });
+
   it('below 3 reviews says "New on Tatva" with the count, never an average', () => {
     expect(ratingLine(reviewsOf(2, null).summary)).toBe('New on Tatva · 2 reviews');
     expect(html(<HeaderFacts summary={null} page={null} />)).toBe('');
@@ -89,6 +99,19 @@ describe('HZ-07 sections', () => {
     expect(out).toContain('Verified job');
     expect(out).toContain('TEST thank you');
     expect(html(<ReviewsSection reviews={null} />)).toBe('');
+  });
+
+  it('the tick answers show only as counts, never on one review (HZ-05 FR-2)', () => {
+    const page = reviewsOf(5, 5);
+    page.summary.answer_counts = { on_time: 4, on_budget: 2, clean_site: 0 };
+    const out = html(<ReviewsSection reviews={page} />);
+    expect(out).toContain('What homeowners ticked');
+    expect(out).toMatch(/On time: <span[^>]*>4<\/span>/);
+    expect(out).toMatch(/Kept to budget: <span[^>]*>2<\/span>/);
+    expect(out).not.toContain('Clean site');
+    expect(out.match(/On time/g)).toHaveLength(1);
+    page.summary.answer_counts = { on_time: 0, on_budget: 0, clean_site: 0 };
+    expect(html(<ReviewsSection reviews={page} />)).not.toMatch(/On time|What homeowners ticked/);
   });
 
   it('report and help is the last section, one link each', () => {

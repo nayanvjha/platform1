@@ -115,6 +115,7 @@ export const REVIEW_COPY = {
   count: (n: number) => (n === 1 ? '1 review' : `${n} reviews`),
   ratingLine: (avg: number, n: number) =>
     `${avg.toFixed(1)} (${n === 1 ? '1 review' : `${n} reviews`})`,
+  answersTitle: 'What homeowners ticked',
   empty: 'No reviews yet',
   loadFailed: "Reviews didn't load.",
   blockedText:

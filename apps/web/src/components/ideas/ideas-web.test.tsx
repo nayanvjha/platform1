@@ -41,6 +41,15 @@ describe('EC-I-10 web Ideas (EC-007)', () => {
     expect(out).not.toMatch(/₹|\bRs\b|price|buy/i);
   });
 
+  it("PT-03 FR-3: the maker's name opens their profile, apart from the link to the idea", () => {
+    const out = renderToStaticMarkup(<IdeasGrid ideas={[{ ...idea, place: 'Sector 56' }]} />);
+    const links = [...out.matchAll(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/g)];
+    expect(links.map((l) => l[1])).toEqual([`/ideas/${idea.id}`, '/professionals/meera']);
+    expect(links[0]![2]).not.toContain('Meera Shah<');
+    expect(links[1]![2]).toBe('By Meera Shah');
+    expect(out).toContain('</a>, Sector 56');
+  });
+
   it('PT-03 AC-7: every one of 20 sampled cards has image alt text and its caption', () => {
     const rooms = ['living', 'kitchen', 'bedroom', 'dining'] as const;
     const sample: Idea[] = Array.from({ length: 20 }, (_, n) => ({

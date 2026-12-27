@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { loadCatalogueFinishes } from '@/lib/catalogue';
 import { pictureColours, readPalettes } from './canvas-client';
 import styles from './canvas.module.css';
+import { SharePalette } from './SharePalette';
 
 type Colour = { hex: string; family: string };
 type Palette = { name: string; colours: Colour[] };
@@ -77,6 +78,7 @@ export function colourRowOps(
 export function PaletteDialog({
   docId,
   one,
+  share,
   onAdd,
   onFinish,
   onRecolour,
@@ -85,6 +87,8 @@ export function PaletteDialog({
   docId: string;
   /** The one thing chosen on the canvas. */
   one: scene.SceneElement | undefined;
+  /** FR-7: the colours on the moodboard to share, and whether the server has them all. */
+  share: { ids: string[]; saved: boolean };
   onAdd: (colours: Colour[]) => void;
   onFinish: (props: { hex: string; name: string; finish: object }) => void;
   onRecolour: (name: string, colours: { hex: string; name: string }[]) => void;
@@ -192,6 +196,8 @@ export function PaletteDialog({
       <p className={styles.muted} role="status">
         {note}
       </p>
+      {/* Other colours to share: a picture already made is no longer the one asked for. */}
+      <SharePalette key={share.ids.join()} docId={docId} ids={share.ids} saved={share.saved} />
       <div className={styles.dialogActions}>
         <button type="button" className={styles.textButton} onClick={onClose}>
           Close

@@ -85,8 +85,12 @@ describe('directory filters in the URL', () => {
   });
 
   it('states a rating only from published reviews', () => {
-    expect(ratingLine({ rating_avg: 4.25, review_count: 4 })).toBe('Rated 4.3 from 4 reviews');
-    expect(ratingLine({ rating_avg: null, review_count: 0 })).toBeNull();
+    expect(ratingLine({ rating_avg: 4.6, review_count: 12 })).toBe('4.6 (12 reviews)');
+    // Below 3 reviews a card never shows a number (HZ-05 FR-6).
+    for (const review_count of [0, 1, 2])
+      expect(ratingLine({ rating_avg: null, review_count })).toBe('New on Tatva');
+    // Reviews are off: the server sends no count, so the card says nothing.
+    expect(ratingLine({ rating_avg: null, review_count: null })).toBeNull();
     expect(ratingLine({})).toBeNull();
   });
 
