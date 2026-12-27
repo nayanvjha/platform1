@@ -8,7 +8,7 @@ import {
   type AiSelectionWrite,
 } from '@tatva/contracts';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ApiError, NetworkError } from '@/lib/api';
 import { aiRecordsOn, aiSelectionsApi } from '@/lib/ai-selections';
@@ -43,7 +43,14 @@ const roleWord = (s: AiSelection, canEdit: boolean) =>
  * offline, and draws nothing while `mvx_ai_project_records` is off or for someone who may not see it
  * (a professional on the project).
  */
-export function HubSelections({ projectId }: { projectId: string }) {
+export function HubSelections({
+  projectId,
+  onSettled,
+}: {
+  projectId: string;
+  /** Called once it is known whether there is something to show. */
+  onSettled?: (shows: boolean) => void;
+}) {
   const on = aiRecordsOn(useFeatures());
   const offline = useOffline();
   const toast = useToast();
@@ -77,6 +84,12 @@ export function HubSelections({ projectId }: { projectId: string }) {
     });
   }, [on, projectId, keep]);
   useFocusEffect(load);
+
+  const settled = !on || state === 'hidden' ? 'none' : state === 'loading' ? null : 'some';
+  useEffect(() => {
+    if (settled) onSettled?.(settled === 'some');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when what is known changes
+  }, [settled]);
 
   if (!on || state === 'hidden') return null;
   const canEdit = !!list?.can_edit;

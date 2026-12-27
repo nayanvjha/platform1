@@ -20,6 +20,7 @@ import { BoardEditor } from '@/components/boards/BoardEditor';
 import { takeCanvasSegment } from '@/components/boards/CanvasSegments';
 import { MyBoards } from '@/components/boards/MyBoards';
 import { ShareBoardScreen } from '@/components/boards/ShareBoardScreen';
+import { BOARDS } from '@/components/boards/copy';
 import { SharedBoardScreen } from '@/components/boards/SharedBoardScreen';
 import { MasonryGrid } from '@/components/canvas/MasonryGrid';
 import { takeComposerFocus } from '@/components/messaging/Composer';
@@ -957,6 +958,19 @@ describe('A3 B-05 Share a board (phase 10.3)', () => {
     routes[`GET /boards/${B1}/shares`] = () => new Promise(() => undefined);
     await show(<ShareBoardScreen id={B1} />);
     expect(screen.getByTestId('share-loading').children).toHaveLength(3);
+  });
+
+  it('PT-05: opens from the board this phone has, while the conversations are read', async () => {
+    writeCache(`boards:detail:${B1}`, detail());
+    routes[`GET /boards/${B1}`] = () => new Promise(() => undefined);
+    routes['GET /conversations'] = () => new Promise(() => undefined);
+    routes[`GET /boards/${B1}/shares`] = () => new Promise(() => undefined);
+    await show(<ShareBoardScreen id={B1} />);
+    expect(screen.queryByTestId('share-loading')).toBeNull();
+    expect(screen.getByTestId('share-conversations-loading')).toBeTruthy();
+    // Nothing is claimed about who can see it, or that there are no conversations, before it is known.
+    expect(screen.queryByText('Private. Only you can see this board.')).toBeNull();
+    expect(screen.queryByText(BOARDS.noConversations)).toBeNull();
   });
 
   it('B-05 / Offline', async () => {

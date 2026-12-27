@@ -18,6 +18,8 @@ const ROW_EN = {
   /** M-01 row of a blocked conversation (trust-safety 333; neutral on both faces, D-P10-16). */
   blocked: 'Blocked',
   newEnquiry: 'Enquiry',
+  /** UX-02 FR-2: beside the count on a row with something unread. */
+  unread: 'New',
   waiting: (age: string) => `Waiting ${age}`,
   callLink: 'Call link',
   /** Screen-reader name of a row (51.1 note). */
@@ -48,6 +50,7 @@ export const ROW = localised({
     closed: 'बंद',
     blocked: 'ब्लॉक किया गया',
     newEnquiry: 'पूछताछ',
+    unread: 'नया',
     waiting: (age: string) => `इंतज़ार: ${age}`,
     callLink: 'कॉल लिंक',
     a11y: (
@@ -333,11 +336,11 @@ export const CONTACT_P9 = localised({
 
 /** M-01 Inbox, both faces (tatva-messaging-homeowner, tatva-messaging-professional, global states). */
 const INBOX_EN = {
-  title: 'Messages',
+  title: 'Inbox',
   all: 'All',
   newEnquiries: (n: number | null) => (n ? `New enquiries ${n > 99 ? '99+' : n}` : 'New enquiries'),
-  emptyHomeTitle: 'No messages yet',
-  emptyHomeBody: 'Find a professional and message them from their profile.',
+  emptyHomeTitle: 'Nothing here yet',
+  emptyHomeBody: 'Messages from professionals and updates on your projects appear here.',
   discover: 'Find a professional',
   emptyProTitle: 'No conversations yet',
   emptyProVerified: 'Enquiries from homeowners appear here.',
@@ -369,11 +372,11 @@ const INBOX_EN = {
 export const INBOX = localised({
   en: INBOX_EN,
   hi: {
-    title: 'संदेश',
+    title: 'इनबॉक्स',
     all: 'सभी',
     newEnquiries: (n: number | null) => (n ? `नई पूछताछ ${n > 99 ? '99+' : n}` : 'नई पूछताछ'),
-    emptyHomeTitle: 'अभी कोई संदेश नहीं',
-    emptyHomeBody: 'कोई प्रोफ़ेशनल खोजें और उनकी प्रोफ़ाइल से उन्हें संदेश भेजें।',
+    emptyHomeTitle: 'अभी यहाँ कुछ नहीं',
+    emptyHomeBody: 'प्रोफ़ेशनल के संदेश और आपके प्रोजेक्ट के अपडेट यहाँ दिखेंगे।',
     discover: 'प्रोफ़ेशनल खोजें',
     emptyProTitle: 'अभी कोई बातचीत नहीं',
     emptyProVerified: 'घर के मालिकों की पूछताछ यहाँ दिखेगी।',

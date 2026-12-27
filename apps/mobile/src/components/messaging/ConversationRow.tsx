@@ -15,7 +15,7 @@ import { ROW } from './copy';
  * new enquiry carries the "Enquiry" tag after the name and a context line ("{trade}, {area}", or
  * the area alone, or no line; never "Unknown"). In New enquiries and on P-10 the time reads
  * "Waiting {age}" from when the enquiry started, in neutral caption text. Unread is weight, a
- * darker preview and a bronze count. A former member has a neutral avatar and no badge. The row
+ * darker preview, the word "New" and a count. A former member has a neutral avatar and no badge. The row
  * is one button whose name says it all.
  */
 export function ConversationRow({
@@ -124,6 +124,12 @@ export function ConversationRow({
               {preview ?? ''}
             </Text>
           )}
+          {/* Spoken with the row as "{n} unread". */}
+          {unread > 0 && !tag ? (
+            <Text variant="caption" tone="secondary">
+              {ROW.unread}
+            </Text>
+          ) : null}
           <Badge count={unread} />
         </View>
       </View>

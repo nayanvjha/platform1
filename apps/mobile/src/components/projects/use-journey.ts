@@ -6,8 +6,8 @@ import { journeyApi } from '@/lib/quotes';
 
 /** How long the hub waits for the switches before it draws the shorter row. */
 const SWITCHES_WAIT_MS = 4000;
-/** Two lines for each of the seven steps. */
-export const JOURNEY_LINES = 14;
+/** The steps to come, for the rows that hold their place. */
+export const JOURNEY_STEPS = 7;
 
 /**
  * INT-07: the project's steps. Null while the switch is off, while loading, or when the read fails:

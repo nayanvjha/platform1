@@ -194,7 +194,12 @@ export function LibraryDesignScreen({ id }: { id: string }) {
               />
             </View>
           ) : null}
-          <ShareSheet kind="library" id={d.id} title={d.title} />
+          <ShareSheet
+            kind="library"
+            id={d.id}
+            title={d.title}
+            webPath={d.label === 'ai_concept' ? `/ideas/tatva-ai/${d.id}` : null}
+          />
         </View>
       }
     >

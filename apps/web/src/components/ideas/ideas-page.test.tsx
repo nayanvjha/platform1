@@ -27,7 +27,8 @@ vi.mock('next/navigation', () => ({
 }));
 
 const { default: IdeasPage } = await import('@/app/site/ideas/page');
-const { default: ConceptPage } = await import('@/app/site/ideas/tatva-ai/[id]/page');
+const { default: ConceptPage, generateMetadata } =
+  await import('@/app/site/ideas/tatva-ai/[id]/page');
 
 const render = async (sp: Record<string, string>) =>
   renderToStaticMarkup((await IdeasPage({ searchParams: Promise.resolve(sp) })) as ReactElement);
@@ -167,6 +168,24 @@ describe('the filter "Made with Tatva AI" (PT-02 FR-6, D-SMC-16)', () => {
       expect(out).toContain(C.conceptNote);
       expect(out).toContain('Imagined room 2');
       expect(out).not.toMatch(/Imagined room 3|A real room|A Source|\bBy /);
+    });
+
+    it('a shared link previews the picture with its label, and names nothing else', async () => {
+      const preview = (id = ID) => generateMetadata({ params: Promise.resolve({ id }) });
+      answer();
+      const meta = await preview();
+      expect(meta.openGraph).toMatchObject({
+        title: `${C.concepts}: Imagined room 1`,
+        description: C.conceptNote,
+      });
+      expect(JSON.stringify(meta.openGraph?.images)).toContain(concept(1).image.display);
+      expect(meta.robots).toEqual({ index: false, follow: false });
+      answer({ label: 'licensed' });
+      expect(await preview()).not.toHaveProperty('openGraph');
+      studioOn = false;
+      readConcept.mockClear();
+      expect(await preview()).not.toHaveProperty('openGraph');
+      expect(readConcept).not.toHaveBeenCalled();
     });
 
     it('a licensed photo, a missing one or a bad address is not found', async () => {

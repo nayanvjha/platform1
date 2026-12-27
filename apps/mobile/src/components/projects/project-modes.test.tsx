@@ -196,7 +196,8 @@ type Routes = Record<string, () => Promise<unknown>>;
 function serve(routes: Routes) {
   mockRequest.mockImplementation((path: string, opts?: Opts) => {
     const r = routes[`${opts?.method ?? 'GET'} ${path}`] ?? routes[path];
-    return r ? r() : new Promise(() => undefined);
+    // A read the case does not serve fails, so the parts below it are drawn.
+    return r ? r() : Promise.reject(new Error('TEST not served'));
   });
 }
 const flush = async (n = 12) => {
@@ -261,6 +262,32 @@ const routes = (over: Routes = {}): Routes => ({
 const net = jest.requireMock<{
   __emit: (s: { isConnected: boolean; isInternetReachable: boolean }) => void;
 }>('@react-native-community/netinfo');
+
+describe('HomeProjectScreen fills from the top down (UX-06)', () => {
+  it('the jobs wait, out of sight, for the parts above them', async () => {
+    mockRequest.mockReset();
+    let answer: (e: Error) => void = () => undefined;
+    serve(
+      routes({
+        [`/home-projects/${HP}/requirements`]: () => Promise.reject(new Error('TEST')),
+        [`/home-projects/${HP}/brain`]: () =>
+          new Promise((_ok, no) => {
+            answer = no;
+          }),
+      }),
+    );
+    show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    expect(screen.getByTestId('in-order-loading')).toBeOnTheScreen();
+    expect(screen.queryByTestId('project-jobs')).toBeNull();
+    await act(async () => {
+      answer(new Error('TEST'));
+      await Promise.resolve();
+    });
+    await flush();
+    expect(screen.getByTestId('project-jobs')).toBeVisible();
+  }, 180_000);
+});
 
 describe('HomeProjectScreen mode bar', () => {
   // The first render loads the whole screen module graph; on a busy machine that is slow.
@@ -609,7 +636,9 @@ describe('HomeProjectScreen mode bar', () => {
     it('says nothing is missing before the switches are known (fault 6)', async () => {
       mockSpine.loaded = false;
       await open();
-      expect(screen.getByLabelText('Budget: Checking')).toBeTruthy();
+      expect(screen.getByTestId('hub-name')).toBeTruthy();
+      expect(screen.getByTestId('journey-loading')).toBeTruthy();
+      expect(screen.queryByTestId('hub-budget')).toBeNull();
       expect(screen.queryByText('No brief written yet.')).toBeNull();
       mockSpine.loaded = true;
     });

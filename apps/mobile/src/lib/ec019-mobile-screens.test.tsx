@@ -162,7 +162,8 @@ function serve(routes: Routes) {
       return Promise.resolve({ canvas: false, boards: true, canvas_prefs: false, ai: false });
     const key = `${opts?.method ?? 'GET'} ${path}`;
     const r = routes[key] ?? routes[path];
-    return r ? r(opts) : new Promise(() => undefined);
+    // A read the case does not serve fails, so the parts of a page below it are drawn.
+    return r ? r(opts) : Promise.reject(new Error('TEST not served'));
   });
 }
 const flush = async (n = 12) => {

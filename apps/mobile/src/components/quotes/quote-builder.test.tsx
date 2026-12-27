@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   blankDraftLine,
+  CONFIRMED_STAGE_MISSING,
   QUOTE_BUILDER_WORDS as B,
   QUOTE_WORDS as Q,
   type Money,
@@ -326,6 +327,44 @@ it('names the options its milestones do not fit when the quote is not sent', asy
   await confirmSend();
   expect(screen.getByText(/more than "Lite" and "Basic"/)).toBeTruthy();
   expect(router.replace).not.toHaveBeenCalled();
+});
+
+it('a confirmed stage cannot be changed or removed, and a refused send names it', async () => {
+  const done = {
+    milestone_key: K,
+    title: 'Shelf fitted',
+    planned_date: '2026-01-01',
+    amount: { basis: 'fixed' as const, amount_paise: 600_000 },
+  };
+  const other = { ...done, milestone_key: JOB, title: 'Doors', planned_date: '2099-01-01' };
+  served = draft({ confirmed_stages: [K] });
+  served = { ...served, body: { ...served.body, milestones: [done, other] } };
+  const answer = mockRequest.getMockImplementation()!;
+  mockRequest.mockImplementation((path, o) =>
+    path.endsWith('/draft/send')
+      ? Promise.reject(
+          new ApiError('VALIDATION_FAILED', 400, 'r', {
+            issues: [
+              { path: '$.milestones', rule: CONFIRMED_STAGE_MISSING, stage: 'Shelf fitted' },
+            ],
+          }),
+        )
+      : answer(path, o),
+  );
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  fireEvent.press(screen.getByLabelText(/^Shelf fitted/));
+  expect(screen.getByText(B.stageConfirmed)).toBeTruthy();
+  expect(screen.queryByLabelText('Amount in rupees')).toBeNull();
+  expect(screen.queryByLabelText(B.removeLine('Shelf fitted'))).toBeNull();
+  fireEvent.press(screen.getByLabelText(/^Doors/));
+  expect(screen.queryByText(B.stageConfirmed)).toBeNull();
+  expect(screen.getByLabelText(B.removeLine('Doors'))).toBeTruthy();
+  // Its date has passed, which is no reason to hold the send back.
+  fireEvent.press(screen.getByLabelText(B.send));
+  await flush();
+  await confirmSend();
+  expect(screen.getByText(B.stageMissing(['Shelf fitted']))).toBeTruthy();
 });
 
 it('lists quotes with what happened, and an indication is never an acceptance', async () => {

@@ -99,7 +99,7 @@ const textBlock = (
 export const AI_PICTURE_LEVEL_LABEL = 'Level 1: Visual idea only';
 
 const badge = (x: number, y: number) =>
-  `<g><rect x="${x + 8}" y="${y + 8}" width="${CAPTION * 10.6}" height="${CAPTION * 3.2}" rx="4" fill="${P.badgeBg}"/>` +
+  `<g><rect x="${x + 8}" y="${y + 8}" width="${CAPTION * 12.2}" height="${CAPTION * 3.2}" rx="4" fill="${P.badgeBg}"/>` +
   `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 1.35}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">Made with Tatva AI</text>` +
   `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 2.65}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">${AI_PICTURE_LEVEL_LABEL}</text></g>`;
 

@@ -2,6 +2,8 @@ import {
   computeTotals,
   ESTIMATE_TERMS_MAX,
   milestoneIssues,
+  missingStages,
+  QUOTE_BUILDER_WORDS,
   REASON_MAX,
   REASON_MIN,
   type Estimate,
@@ -437,7 +439,10 @@ export function EstimateEditorScreen({ id }: { id: string }) {
       } else if (prob.kind === 'state' && prob.reason === 'professional_not_verified') {
         setSendError(EDITOR.notVerified);
       } else if (err instanceof ApiError && err.code === 'VALIDATION_FAILED') {
-        setSendError(MILESTONE.fixMilestones);
+        const gone = missingStages(err.details);
+        setSendError(
+          gone.length > 0 ? QUOTE_BUILDER_WORDS.stageMissing(gone) : MILESTONE.fixMilestones,
+        );
       } else {
         setSendError(EDITOR.sendFailed);
       }

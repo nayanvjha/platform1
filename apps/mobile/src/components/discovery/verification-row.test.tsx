@@ -1,5 +1,6 @@
 import type { TrustBadge } from '@tatva/contracts';
 import { fireEvent, screen } from '@testing-library/react-native';
+import { Modal } from 'react-native';
 import { wrap } from '../canvas/test-utils';
 import { FACTS } from './copy';
 import { FactsSheet } from './FactsSheet';
@@ -47,4 +48,21 @@ it('with no checks to list, the sheet never says "these"', () => {
   );
   expect(screen.getByText("Tatva verified Deepak's profile in Dec 2026.")).toBeTruthy();
   expect(screen.queryByText(FACTS.intro('Deepak', 'Dec 2026'))).toBeNull();
+});
+
+/** Android's own sheet slide starts late; the quick one draws in the first frames. */
+it('opens with the quick slide, not the system one', () => {
+  wrap(
+    <FactsSheet
+      visible
+      onClose={none}
+      firstName="Deepak"
+      checks={[]}
+      verifiedAt="2026-12-01T10:00:00.000Z"
+      verifiedMonth="Dec 2026"
+      onOrdering={none}
+      onHowItWorks={none}
+    />,
+  );
+  expect(screen.UNSAFE_getByType(Modal).props).toMatchObject({ animationType: 'none' });
 });

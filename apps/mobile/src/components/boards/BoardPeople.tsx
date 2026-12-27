@@ -9,7 +9,7 @@ import { space } from '@/theme';
 import { Button } from '../Button';
 import { Avatar, FilterChip, ListRow } from '../Display';
 import { Dialog, useToast } from '../Overlays';
-import { Banner } from '../States';
+import { Banner, Skeleton } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { BoardPrivacyControl } from './BoardPrivacyControl';
@@ -213,7 +213,18 @@ export function BoardPeople({
       />
     );
   }
-  if (!data) return null;
+  if (!data) {
+    // Its place is held, so the page is whole at once and nothing below it moves.
+    return (
+      <View style={styles.wrap} testID="board-people-loading">
+        <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
+          {PEOPLE.title}
+        </Text>
+        <Skeleton preset="row" />
+        <Skeleton preset="row" />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.wrap} testID="board-people">
@@ -261,7 +272,8 @@ export function BoardPeople({
                       key={r}
                       label={PEOPLE.role[r]}
                       selected={now}
-                      onPress={() => (now || offline ? undefined : void changeRole(m.user_id, r))}
+                      disabled={offline}
+                      onPress={() => (now ? undefined : void changeRole(m.user_id, r))}
                     />
                   );
                 })}
@@ -317,6 +329,7 @@ export function BoardPeople({
                 key={r}
                 label={PEOPLE.role[r]}
                 selected={role === r}
+                disabled={offline}
                 onPress={() => setRole(r)}
                 testID={`board-people-role-${r}`}
               />
@@ -342,6 +355,7 @@ export function BoardPeople({
                     key={d.professionalId}
                     label={d.name}
                     selected={designer === d.professionalId}
+                    disabled={offline}
                     onPress={() => setDesigner(d.professionalId)}
                     testID={`board-people-designer-${d.professionalId}`}
                   />
@@ -353,6 +367,7 @@ export function BoardPeople({
                     key={r}
                     label={PEOPLE.role[r]}
                     selected={designerRole === r}
+                    disabled={offline}
                     onPress={() => setDesignerRole(r)}
                     testID={`board-people-designer-role-${r}`}
                   />

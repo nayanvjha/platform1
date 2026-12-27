@@ -7,6 +7,7 @@ import { formatDay } from '@/lib/dates';
 import { space } from '@/theme';
 import { FilterChip } from '../Display';
 import { useToast } from '../Overlays';
+import { Skeleton } from '../States';
 import { Text } from '../Text';
 import { PRIVACY } from './member-board-copy';
 
@@ -32,6 +33,7 @@ export function BoardPrivacyControl({
 }) {
   const toast = useToast();
   const [state, setState] = useState<BoardPrivacyState | null>(null);
+  const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let active = true;
@@ -39,7 +41,9 @@ export function BoardPrivacyControl({
       (v) => {
         if (active) setState(v);
       },
-      () => undefined,
+      () => {
+        if (active) setFailed(true);
+      },
     );
     return () => {
       active = false;
@@ -66,6 +70,14 @@ export function BoardPrivacyControl({
     }
   }
 
+  if (!state && !failed) {
+    return (
+      <View style={styles.wrap} testID="board-privacy-loading">
+        <Text variant="label">{PRIVACY.title}</Text>
+        <Skeleton preset="row" />
+      </View>
+    );
+  }
   if (!state || !Object.hasOwn(PRIVACY.options, state.privacy)) return null;
   return (
     <View style={styles.wrap} testID="board-privacy">
@@ -76,6 +88,7 @@ export function BoardPrivacyControl({
             key={p}
             label={PRIVACY.options[p].label}
             selected={state.privacy === p}
+            disabled={offline}
             onPress={() => void choose(p)}
             testID={`board-privacy-${p}`}
           />

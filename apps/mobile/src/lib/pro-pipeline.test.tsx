@@ -28,6 +28,11 @@ let mockStatus = 'active';
 jest.mock('@/lib/auth', () => ({
   useAuth: () => ({ state: { kind: 'signed_in', me: { status: mockStatus, suspension: null } } }),
 }));
+let mockOffline = false;
+jest.mock('@/components/States', () => ({
+  ...jest.requireActual<object>('@/components/States'),
+  useOffline: () => mockOffline,
+}));
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
   featureOn: (_f: unknown, id: string) => mockOn && id === 'mvx_pro_pipeline',
@@ -112,6 +117,7 @@ beforeEach(() => {
   mockRequest.mockReset();
   mockOn = true;
   mockStatus = 'active';
+  mockOffline = false;
 });
 
 describe('Leads pipeline', () => {
@@ -205,6 +211,25 @@ describe('Leads pipeline', () => {
     expect(screen.getByText('Your account is suspended. Leads are read only.')).toBeTruthy();
     await press(/Client1/);
     expect(screen.getByText('Fully booked right now')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save note' })).toBeDisabled();
+    // The list says it, and so does the sheet that covers the list.
+    expect(
+      screen.getAllByText('Your account is suspended. Leads are read only.', {
+        includeHiddenElements: true,
+      }),
+    ).toHaveLength(2);
+  });
+
+  it('with no network, the open lead says why its controls are off (HZ-10 step 6)', async () => {
+    serve([lead(1)]);
+    await show();
+    await press(/Client1/);
+    const why = 'Connect to change the stage or save your note.';
+    expect(screen.queryByText(why)).toBeNull();
+    mockOffline = true;
+    fireEvent.changeText(screen.getByLabelText('Your private note'), 'Call after Diwali');
+    expect(screen.getByText(why)).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'Site visit' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save note' })).toBeDisabled();
   });
 

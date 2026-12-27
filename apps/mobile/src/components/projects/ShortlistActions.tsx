@@ -196,7 +196,14 @@ export function AddToShortlist({
  * HZ-08: the project hub row that opens the shortlist, with how many are on it. Nothing while the
  * switch is off.
  */
-export function HubShortlist({ projectId }: { projectId: string }) {
+export function HubShortlist({
+  projectId,
+  onSettled,
+}: {
+  projectId: string;
+  /** Called once it is known whether there is something to show. */
+  onSettled?: (shows: boolean) => void;
+}) {
   const on = shortlistOn(useFeatures());
   // undefined while reading, null when this member has no shortlist to open (or it cannot be read).
   const [count, setCount] = useState<number | null | undefined>(undefined);
@@ -211,6 +218,11 @@ export function HubShortlist({ projectId }: { projectId: string }) {
       live = false;
     };
   }, [on, projectId]);
+  const settled = !on || count === null ? 'none' : count === undefined ? null : 'some';
+  useEffect(() => {
+    if (settled) onSettled?.(settled === 'some');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when what is known changes
+  }, [settled]);
   if (!on || count == null) return null;
   return (
     <View style={styles.hub} testID="project-shortlist">

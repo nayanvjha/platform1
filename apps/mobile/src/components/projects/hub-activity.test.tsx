@@ -43,7 +43,11 @@ jest.mock('expo-router', () => {
 });
 jest.mock('@/lib/features', () => {
   const actual = jest.requireActual<Record<string, unknown>>('@/lib/features');
-  return { ...actual, useFeatures: () => ({ project_spine: { state: 'on', missing: [] } }) };
+  return {
+    ...actual,
+    useFeaturesLoaded: () => true,
+    useFeatures: () => ({ project_spine: { state: 'on', missing: [] } }),
+  };
 });
 jest.mock('@/lib/plans', () => ({
   ...jest.requireActual<Record<string, unknown>>('@/lib/plans'),

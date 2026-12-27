@@ -332,7 +332,13 @@ export function StudioDesignScreen({ id }: { id: string }) {
             />
           </View>
           {/* Icon only: three labelled buttons wrapped "See the pr / oject" (RMX3782, 19 Dec). */}
-          <ShareSheet kind="idea" id={d.id} title={d.title} compact />
+          <ShareSheet
+            kind="idea"
+            id={d.id}
+            title={d.title}
+            webPath={`/ideas/${d.idea.id}`}
+            compact
+          />
         </View>
       }
     >
