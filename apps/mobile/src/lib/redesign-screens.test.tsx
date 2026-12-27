@@ -282,7 +282,7 @@ describe('EC-R-06 and EC-R-07 generating and results (EC-009)', () => {
     expect(sent).toHaveLength(1);
     const body = sent[0]![1]!.body as Record<string, unknown>;
     // The picture's own record, which is what a report is about, not its file.
-    expect(body).toMatchObject({ target_type: 'ai_output', target_id: redesign().outputs[1]!.id });
+    expect(body).toMatchObject({ target_type: 'ai_output', target_id: run().outputs[1]!.id });
     expect(body.reason).toBeTruthy();
     expect(body).not.toHaveProperty('source_screen_id');
   });
