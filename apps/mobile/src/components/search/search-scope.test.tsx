@@ -6,7 +6,6 @@ import { TextInput } from 'react-native';
 import type * as ApiModule from '@/lib/api';
 import type * as ConnectionModule from '@/lib/connection';
 import type * as FeaturesModule from '@/lib/features';
-import type { Features } from '@/lib/features';
 import { openSearchPlace, searchPlaces, takeHandedSearch } from '@/lib/search-scope';
 import { recentHits, SEARCH_DEBOUNCE_MS } from '@/lib/universal-search';
 import { Relaxed } from './Relaxed';
@@ -77,7 +76,7 @@ afterEach(() => jest.useRealTimers());
 
 describe('the scopes', () => {
   it('Professionals waits for the directory, My boards for an account and boards', () => {
-    const f = (over: object) => over as unknown as Features;
+    const f = (over: object) => over as unknown as FeaturesModule.Features;
     expect(searchPlaces(f(ALL_ON), true)).toEqual(['all', 'ideas', 'professionals', 'boards']);
     expect(searchPlaces(f(ALL_ON), false)).toEqual(['all', 'ideas', 'professionals']);
     expect(searchPlaces(f({ mvx_search_v2: ON }), true)).toEqual(['all', 'ideas']);
