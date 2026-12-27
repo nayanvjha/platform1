@@ -38,6 +38,8 @@ import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AIConsentSheet } from '@/components/ai/AIConsentSheet';
 import { AiFeedbackSheet } from '@/components/ai/AiFeedbackSheet';
+import { reportAiOutput } from '@/components/ai/report-output';
+import { useBlockReport } from '@/components/safety/useBlockReport';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { RedesignExportSheet } from '@/components/ai/RedesignExportSheet';
 import { RedesignShareSheet } from '@/components/ai/RedesignShareSheet';
@@ -718,6 +720,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [shopFor, setShopFor] = useState<string | null>(null);
   // 052: what is wrong with one Tatva AI picture, and what was already said about each.
   const [problemFor, setProblemFor] = useState<{ runId: string; outputId: string } | null>(null);
+  const report = useBlockReport(null);
   const [problems, setProblems] = useState<Record<string, AiRunOutput>>({});
   // 050: this picture onto a board the member has; `kept` when it needs no Save first.
   const [boardFor, setBoardFor] = useState<{
@@ -1441,6 +1444,20 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                 }
               : undefined
           }
+          report={
+            sel.image?.ai && target?.outputId && targetRun
+              ? {
+                  onOpen: () =>
+                    report.open(
+                      reportAiOutput(
+                        targetRun,
+                        target.outputId!,
+                        targetVersion ? `${p.title}, ${nameOf(targetVersion)}` : p.title,
+                      ),
+                    ),
+                }
+              : undefined
+          }
           shop={
             shopOn && sel.image?.ai && target?.outputId
               ? { onOpen: () => setShopFor(target.outputId) }
@@ -2148,6 +2165,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           }}
         />
       ) : null}
+      {report.sheet}
       {problemFor ? (
         <AiFeedbackSheet
           key={problemFor.outputId}

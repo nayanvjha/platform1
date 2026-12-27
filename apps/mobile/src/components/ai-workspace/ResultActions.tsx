@@ -44,6 +44,7 @@ export function ResultActionRow({
   project,
   findPros,
   problem,
+  report,
   photo,
   tools,
   shop,
@@ -91,6 +92,8 @@ export function ResultActionRow({
   findPros?: () => void;
   /** 052: "What is wrong?" on this picture (a Tatva AI one only); `sent` once it was told. */
   problem?: { sent: boolean; onOpen: () => void };
+  /** PT-10 FR-1: Report on this Tatva AI picture, to our team. */
+  report?: { onOpen: () => void };
   /** AI-09: "Shop the look" (a Tatva AI picture, while `mvx_ai_shop_look` is on). */
   shop?: { onOpen: () => void };
   /** AI-12: "Save and share" (a Tatva AI picture, while `mvx_ai_save_share` is on). */
@@ -125,6 +128,7 @@ export function ResultActionRow({
     (project ? 1 : 0) +
     (findPros ? 1 : 0) +
     (problem ? 1 : 0) +
+    (report ? 1 : 0) +
     (shop ? 1 : 0) +
     (saveShare ? 1 : 0) +
     (tools ? 1 : 0);
@@ -425,6 +429,16 @@ export function ResultActionRow({
               small
               disabled={readOnly}
               onPress={problem.onOpen}
+            />
+          ) : null}
+          {report ? (
+            <WsButton
+              testID="ws-report"
+              label={t('ws.result.report')}
+              variant="secondary"
+              small
+              disabled={readOnly}
+              onPress={report.onOpen}
             />
           ) : null}
           {onAll ? (
