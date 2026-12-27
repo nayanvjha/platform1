@@ -138,7 +138,7 @@ export function SavedItemsList({ kind, canFind }: { kind: Kind; canFind: boolean
         data-testid={`saved-${kind}`}
       >
         {items.map((i) => (
-          <Saved key={i.id} item={i} />
+          <Saved key={i.id} item={i} pages={canFind} />
         ))}
       </ul>
       {more === 'failed' ? <p role="alert">{C.failed}</p> : null}
@@ -160,18 +160,21 @@ export function SavedItemsList({ kind, canFind }: { kind: Kind; canFind: boolean
 
 /**
  * One saved thing: its picture, name and who made it, and the board it is on. A licensed photo has
- * no page of its own on the web, so it opens its board, like one that is gone.
+ * no page of its own on the web, so it opens its board, like one that is gone and like every idea
+ * while the Ideas pages are off (`pages`).
  */
-function Saved({ item: i }: { item: SavedItem }) {
+function Saved({ item: i, pages }: { item: SavedItem; pages: boolean }) {
   const board = `/boards/${encodeURIComponent(i.board.id)}`;
   const concept = i.design?.label === 'ai_concept' ? i.design : null;
-  const href = i.idea
-    ? `/ideas/${encodeURIComponent(i.idea.portfolio_image_id)}`
-    : concept
-      ? conceptHref(concept.id)
-      : i.product
-        ? itemPath(i.product.id)
-        : board;
+  const href = !pages
+    ? board
+    : i.idea
+      ? `/ideas/${encodeURIComponent(i.idea.portfolio_image_id)}`
+      : concept
+        ? conceptHref(concept.id)
+        : i.product
+          ? itemPath(i.product.id)
+          : board;
   const name = i.product?.name ?? i.design?.title ?? i.snapshot.title ?? 'Saved picture';
   const by =
     i.product?.brand ??

@@ -100,6 +100,13 @@ describe('SavedItemsList', () => {
     expect(c!.textContent).toContain(SAVED_ITEMS.gone);
   });
 
+  it('with the Ideas pages off, an idea opens the board it is on, never a missing page', async () => {
+    memberFetch.mockResolvedValue(page([idea, design('ai_concept')]));
+    await show('idea', false);
+    for (const row of rows())
+      expect(row.querySelector('a')!.getAttribute('href')).toBe('/boards/b1');
+  });
+
   it('a licensed photo has no page here, so it opens its board with no Tatva AI label', async () => {
     memberFetch.mockResolvedValue(page([design('licensed_photo')]));
     await show('idea');
