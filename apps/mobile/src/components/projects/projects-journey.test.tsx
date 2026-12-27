@@ -269,7 +269,10 @@ describe('Project page', () => {
     expect(screen.getAllByText('TEST Sector 56 flat')).toHaveLength(1);
     expect(screen.getByLabelText('Discover: Nothing yet')).toBeTruthy();
     expect(filled('project-next-action')).toBe(true);
-    const tree = JSON.stringify(screen.toJSON());
+    // The pull to refresh is a React element with a cycle; it holds no words.
+    const tree = JSON.stringify(screen.toJSON(), (k, v: unknown) =>
+      k === 'refreshControl' ? undefined : v,
+    );
     const at = (id: string) => tree.indexOf(`"testID":"${id}"`);
     expect(at('hub-name')).toBeLessThan(at('hub-stages'));
     expect(at('hub-stages')).toBeLessThan(at('project-next'));

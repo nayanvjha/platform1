@@ -373,15 +373,41 @@ describe('HZ-09 FR-3: a small picture beside each tick', () => {
             {
               id: BOARD,
               name: 'Living room warm neutrals',
-              cover: { url: 'https://img.test/board.webp' },
-              thumbs: [],
+              room_type: 'living',
+              cover: {
+                file_id: id(741),
+                url: 'https://img.test/board.webp',
+                width: 320,
+                height: 240,
+                alt: '',
+              },
+              cover_kind: 'first_image',
               cover_swatches: [],
+              thumbs: [],
               item_count: 3,
+              tag: null,
+              last_edited_at: AT,
             },
           ],
           next_cursor: null,
         });
-      if (path === `/plans/${PLAN}/versions/7`) return Promise.resolve({ scene: homePlan('user') });
+      if (path === `/plans/${PLAN}/versions/7`)
+        return Promise.resolve({
+          version: 7,
+          kind: 'save',
+          note: null,
+          status: 'user_edited',
+          errors: 0,
+          warnings: 0,
+          author: { id: id(1), label: 'You' },
+          created_at: AT,
+          restored_from: null,
+          label: null,
+          scene: homePlan('user'),
+          findings: [],
+          ladder: [],
+          locks: [],
+        });
       if (path.includes('kind=redesign_version'))
         return Promise.resolve({
           data: [
@@ -392,6 +418,9 @@ describe('HZ-09 FR-3: a small picture beside each tick', () => {
               file_id: picture,
             },
           ],
+          next_cursor: null,
+          counts: { redesign_version: 1 },
+          viewer_role: 'owner',
         });
       return base(path, opts);
     });

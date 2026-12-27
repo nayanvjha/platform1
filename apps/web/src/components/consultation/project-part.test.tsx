@@ -47,15 +47,20 @@ const answer = (role: string) =>
       ? {
           data: ['p1', 'p2'].map((id) => ({ id, name: `Home ${id}`, role, invite_id: null })),
         }
-      : path.includes('kind=board')
-        ? { data: [asset('b1', 'Warm neutrals')] }
-        : path.includes('kind=redesign_version')
-          ? { data: [asset('v1', 'Warm study'), asset('v2', 'Blue study')] }
-          : {
-              brief: { any: 1 },
-              plans: [{ id: 'pl1', title: 'Ground floor', current_version: 2 }],
-            };
-    return Promise.resolve({ ok: true, status: 200, data } as never);
+      : path.startsWith('/boards') || path.includes('/versions/')
+        ? null
+        : path.includes('kind=board')
+          ? { data: [asset('b1', 'Warm neutrals')] }
+          : path.includes('kind=redesign_version')
+            ? { data: [asset('v1', 'Warm study'), asset('v2', 'Blue study')] }
+            : {
+                brief: { any: 1 },
+                plans: [{ id: 'pl1', title: 'Ground floor', current_version: 2 }],
+              };
+    // No picture can be read here: the ticks must stand without one.
+    return Promise.resolve(
+      (data ? { ok: true, status: 200, data } : { ok: false, status: 404 }) as never,
+    );
   });
 
 beforeEach(() => {

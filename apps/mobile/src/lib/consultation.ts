@@ -380,7 +380,7 @@ export function requestFacts(r: ConsultationRequest): { label: string; value: st
     ['Start', CONSULTATION_TIMELINE_LABELS[r.timeline]],
     ['Pincode', r.pincode],
     ['Meet', CONSULTATION_MODE_LABELS[r.mode]],
-    ['Times asked for', r.windows.map(windowLabel).join('\n')],
+    ['Times asked for', r.windows.map((w) => windowLabel(w)).join('\n')],
   ];
   return facts.flatMap(([label, value]) => (value ? [{ label, value }] : []));
 }

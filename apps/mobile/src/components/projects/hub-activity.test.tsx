@@ -217,7 +217,10 @@ const press = async (el: Parameters<typeof fireEvent.press>[0]) => {
   });
 };
 const order = (...ids: string[]) => {
-  const tree = JSON.stringify(screen.toJSON());
+  // The pull to refresh is a React element on the scroll view; it holds no words and has a cycle.
+  const tree = JSON.stringify(screen.toJSON(), (k, v: unknown) =>
+    k === 'refreshControl' ? undefined : v,
+  );
   return ids.map((id) => tree.indexOf(`"testID":"${id}"`));
 };
 
