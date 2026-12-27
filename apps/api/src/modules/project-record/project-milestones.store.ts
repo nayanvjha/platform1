@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  CONFIRMED_STAGE_MISSING,
   milestoneIssues,
   resolveMilestones,
   unstagedPaise,
@@ -24,7 +25,7 @@ import { loadEstimateMilestones } from './project-record.views';
 /** Today in India, `YYYY-MM-DD` (the date a phone in India shows). */
 export const TODAY_IST = sql`to_char((now() AT TIME ZONE 'Asia/Kolkata')::date, 'YYYY-MM-DD')`;
 
-export function invalid(issues: { path: string; rule: string }[]): ApiError {
+export function invalid(issues: { path: string; rule: string; stage?: string }[]): ApiError {
   return new ApiError('VALIDATION_FAILED', { issues });
 }
 
@@ -43,25 +44,43 @@ export async function writeDraftMilestones(
   tx: Tx,
   projectId: string,
   version: number,
-  inputs: readonly (EstimateMilestoneInput & { amount?: MilestoneBasis })[],
+  sent: readonly (EstimateMilestoneInput & { amount?: MilestoneBasis })[],
   totalPaise: number,
 ) {
-  for (const m of inputs) screenMilestone(m);
+  for (const m of sent) screenMilestone(m);
+  const confirmed = await confirmedAmounts(tx, projectId);
+  const inputs = sent.map((m) => {
+    const agreed = m.milestone_key ? confirmed.get(m.milestone_key) : undefined;
+    return agreed === undefined ? m : { ...m, agreed_amount_paise: agreed };
+  });
   const issues = milestoneIssues(inputs, totalPaise);
   if (issues.length > 0) throw invalid(issues);
+  await replaceStages(
+    tx,
+    projectId,
+    version,
+    inputs.map((m, i) => ({
+      seq: i + 1,
+      milestone_key: m.milestone_key ?? randomUUID(),
+      title: m.title,
+      planned_date: m.planned_date,
+      agreed_condition: m.agreed_condition ?? '',
+      agreed_amount_paise: m.agreed_amount_paise ?? null,
+      basis: m.amount?.basis ?? null,
+      percent: m.amount?.basis === 'percent' ? m.amount.percent : null,
+    })),
+  );
+}
+
+async function replaceStages(
+  tx: Tx,
+  projectId: string,
+  version: number,
+  records: readonly object[],
+) {
   await tx.execute(sql`
     DELETE FROM project_estimate_milestones WHERE project_id = ${projectId} AND version = ${version}`);
-  if (inputs.length === 0) return;
-  const records = inputs.map((m, i) => ({
-    seq: i + 1,
-    milestone_key: m.milestone_key ?? randomUUID(),
-    title: m.title,
-    planned_date: m.planned_date,
-    agreed_condition: m.agreed_condition ?? '',
-    agreed_amount_paise: m.agreed_amount_paise ?? null,
-    basis: m.amount?.basis ?? null,
-    percent: m.amount?.basis === 'percent' ? m.amount.percent : null,
-  }));
+  if (records.length === 0) return;
   await tx.execute(sql`
     INSERT INTO project_estimate_milestones (project_id, version, seq, milestone_key, title, planned_date,
                                              agreed_condition, agreed_amount_paise, basis, percent)
@@ -105,6 +124,36 @@ export async function writePricedMilestones(
     inputs.map((m, i) => ({ ...m, agreed_amount_paise: amounts_paise[i]! })),
     totalPaise,
   );
+}
+
+/** A stage both people have confirmed. It is fixed: it stays in every later version as agreed. */
+export interface ConfirmedStage {
+  milestone_key: string;
+  title: string;
+  agreed_condition: string;
+  planned_date: string;
+  amount_paise: string | null;
+}
+export const confirmedStages = async (tx: AnyRunner, projectId: string) =>
+  (await tx.execute(sql`
+    SELECT milestone_key, title, agreed_condition, to_char(due_date, 'YYYY-MM-DD') AS planned_date,
+           agreed_amount_paise AS amount_paise
+      FROM project_milestones
+     WHERE project_id = ${projectId} AND status = 'confirmed' ORDER BY seq`)) as ConfirmedStage[];
+
+/** The stages with every confirmed one they leave out put back, in the order of their dates. */
+export function withConfirmed<T extends { milestone_key: string; planned_date: string }>(
+  stages: readonly T[],
+  confirmed: readonly ConfirmedStage[],
+  make: (c: ConfirmedStage) => T,
+): T[] {
+  const all = [...stages];
+  for (const c of confirmed) {
+    if (all.some((m) => m.milestone_key === c.milestone_key)) continue;
+    const at = all.findIndex((m) => m.planned_date > c.planned_date);
+    all.splice(at < 0 ? all.length : at, 0, make(c));
+  }
+  return all;
 }
 
 /** The agreed amount of each stage both people have confirmed, by its key. */
@@ -154,7 +203,8 @@ const storedStages = async (tx: AnyRunner, projectId: string, version: number) =
 
 /**
  * The stages of a version against the amount agreed: whether they come to more, and what is in none
- * of them. Neither is ever scaled or capped.
+ * of them. Neither is ever scaled or capped. A confirmed stage the version leaves out is counted:
+ * acceptance keeps it, so it is part of what the job comes to.
  */
 export async function stagesAgainst(
   tx: AnyRunner,
@@ -162,10 +212,12 @@ export async function stagesAgainst(
   version: number,
   agreedPaise: number,
 ): Promise<{ over: boolean; unstaged_paise: number }> {
-  const { amounts_paise, issues } = stageAmounts(
-    await storedStages(tx, projectId, version),
-    agreedPaise,
-  );
+  const stages = await storedStages(tx, projectId, version);
+  const listed = new Set(stages.map((m) => m.milestone_key));
+  for (const [milestone_key, paise] of await confirmedAmounts(tx, projectId))
+    if (!listed.has(milestone_key))
+      stages.push({ milestone_key, basis: 'fixed', percent: null, amount_paise: String(paise) });
+  const { amounts_paise, issues } = stageAmounts(stages, agreedPaise);
   return {
     over: issues.includes('sum_over_payable'),
     unstaged_paise: unstagedPaise(agreedPaise, amounts_paise),
@@ -275,6 +327,42 @@ export async function copyMilestones(tx: Tx, projectId: string, from: number, to
       LEFT JOIN project_milestones m
         ON m.project_id = e.project_id AND m.milestone_key = e.milestone_key AND m.status <> 'withdrawn'
      WHERE e.project_id = ${projectId} AND e.version = ${from}`);
+  await restoreConfirmed(tx, projectId, to);
+}
+
+/** A draft made from a version that left out a confirmed stage gets it back. */
+async function restoreConfirmed(tx: Tx, projectId: string, version: number) {
+  const confirmed = await confirmedStages(tx, projectId);
+  if (confirmed.length === 0) return;
+  const rows = (await tx.execute(sql`
+    SELECT milestone_key, title, to_char(planned_date, 'YYYY-MM-DD') AS planned_date, agreed_condition,
+           agreed_amount_paise, basis, percent
+      FROM project_estimate_milestones
+     WHERE project_id = ${projectId} AND version = ${version} ORDER BY seq`)) as unknown as {
+    milestone_key: string;
+    title: string;
+    planned_date: string;
+    agreed_condition: string;
+    agreed_amount_paise: string | null;
+    basis: string | null;
+    percent: string | null;
+  }[];
+  const all = withConfirmed(rows, confirmed, (c) => ({
+    milestone_key: c.milestone_key,
+    title: c.title,
+    planned_date: c.planned_date,
+    agreed_condition: c.agreed_condition,
+    agreed_amount_paise: c.amount_paise,
+    basis: c.amount_paise === null ? null : 'fixed',
+    percent: null,
+  }));
+  if (all.length === rows.length) return;
+  await replaceStages(
+    tx,
+    projectId,
+    version,
+    all.map((m, i) => ({ seq: i + 1, ...m })),
+  );
 }
 
 /** The dates an agreed milestone already has: its current date and its date in the accepted version. */
@@ -300,7 +388,10 @@ async function agreedDates(tx: Tx, projectId: string): Promise<Map<string, Set<s
   );
 }
 
-/** At send: the sum and order rules against the final total, and no date before today (India). */
+/**
+ * At send: every confirmed stage is still there, the sum and order rules against the final total,
+ * and no date before today (India).
+ */
 export async function assertSendable(
   tx: Tx,
   projectId: string,
@@ -308,6 +399,13 @@ export async function assertSendable(
   totalPaise: number,
 ) {
   const ms = await loadEstimateMilestones(tx, projectId, version);
+  const gone = (await confirmedStages(tx, projectId)).filter(
+    (c) => !ms.some((m) => m.milestone_key === c.milestone_key),
+  );
+  if (gone.length > 0)
+    throw invalid(
+      gone.map((c) => ({ path: '$.milestones', rule: CONFIRMED_STAGE_MISSING, stage: c.title })),
+    );
   if (ms.length === 0) return;
   const [t] = (await tx.execute(sql`SELECT ${TODAY_IST} AS today`)) as unknown as {
     today: string;

@@ -1,4 +1,7 @@
 import {
+  formatInr,
+  keepConfirmed,
+  missingStages,
   overOptions,
   blankDraftLine,
   draftSaver,
@@ -165,7 +168,9 @@ function Builder({
 }) {
   const offline = useIsOffline();
   const toast = useToast();
-  const [body, setBody] = useState<QuoteDraftBody>(kept?.body ?? draft.body);
+  const [body, setBody] = useState<QuoteDraftBody>(() =>
+    kept ? { ...kept.body, milestones: keepConfirmed(kept.body.milestones, draft) } : draft.body,
+  );
   const [fees, setFees] = useState<DraftFeeOption[]>(kept?.fees ?? draft.fee_options);
   const [doc, setDoc] = useState<QuoteDocument | null>(draft.document);
   const [state, setState] = useState<DraftSaveState>(kept ? 'unsaved' : 'clean');
@@ -276,6 +281,9 @@ function Builder({
     });
   const setFee = (n: number, next: DraftFeeOption | null) =>
     change({}, next ? fees.map((f, i) => (i === n ? next : f)) : fees.filter((_, i) => i !== n));
+  // Both people confirmed these, so they stay in the quote as they are.
+  const fixed = (m: QuoteDraftBody['milestones'][number] | undefined) =>
+    !!m?.milestone_key && draft.confirmed_stages?.includes(m.milestone_key) === true;
   const setStage = (n: number, next: QuoteDraftBody['milestones'][number] | null) =>
     change({
       milestones: next
@@ -329,18 +337,21 @@ function Builder({
       router.replace(jobHref(id, ['estimate', sent.version]));
     } catch (e) {
       const why = e instanceof ApiError ? e.details.reason : undefined;
+      const gone = e instanceof ApiError ? missingStages(e.details) : [];
       setError(
-        why === 'business_details' || why === 'business_details_changed'
-          ? 'Your business details changed. Open them, save, and try again.'
-          : why === 'stages_over_option'
-            ? Q.stagesOverSend(e instanceof ApiError ? overOptions(e.details) : [])
-            : why === 'professional_not_verified'
-              ? 'Tatva is still checking your profile. You can send once it is verified.'
-              : e instanceof ApiError && e.code === 'BLOCKED_TEXT'
-                ? 'Remove phone numbers and links from what you wrote.'
-                : e instanceof ApiError && e.code === 'RATE_LIMITED'
-                  ? 'You have sent many quotes this hour. Try again later.'
-                  : 'The quote was not sent. Try again.',
+        gone.length > 0
+          ? B.stageMissing(gone)
+          : why === 'business_details' || why === 'business_details_changed'
+            ? 'Your business details changed. Open them, save, and try again.'
+            : why === 'stages_over_option'
+              ? Q.stagesOverSend(e instanceof ApiError ? overOptions(e.details) : [])
+              : why === 'professional_not_verified'
+                ? 'Tatva is still checking your profile. You can send once it is verified.'
+                : e instanceof ApiError && e.code === 'BLOCKED_TEXT'
+                  ? 'Remove phone numbers and links from what you wrote.'
+                  : e instanceof ApiError && e.code === 'RATE_LIMITED'
+                    ? 'You have sent many quotes this hour. Try again later.'
+                    : 'The quote was not sent. Try again.',
       );
       setTop((n) => n + 1);
     } finally {
@@ -541,6 +552,7 @@ function Builder({
             value={[
               m.amount.basis === 'percent' ? `${m.amount.percent}%` : '',
               m.planned_date ? dateInWords(m.planned_date) : '',
+              fixed(m) ? B.stageConfirmedShort : '',
             ]
               .filter(Boolean)
               .join(', ')}
@@ -784,7 +796,17 @@ function Builder({
             />
           </View>
         ) : null}
-        {stage ? (
+        {stage && fixed(stage) ? (
+          <View style={styles.sheet} testID="stage-confirmed">
+            <Text variant="label">{stage.title}</Text>
+            {stage.amount.basis === 'fixed' ? (
+              <Text variant="body">{formatInr(stage.amount.amount_paise)}</Text>
+            ) : null}
+            <Text variant="small" tone="secondary">
+              {B.stageConfirmed}
+            </Text>
+          </View>
+        ) : stage ? (
           <View style={styles.sheet} key={stageAt}>
             <TextField
               label="Name"

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   blankDraftLine,
   draftSaver,
+  keepConfirmed,
   lineTaxFrom,
   lineTaxValue,
   paiseAsText,
@@ -105,6 +106,26 @@ describe('quote draft', () => {
     expect(storeProblems(body({ lines: [area] }), [])[0]?.at).toBe(`line:${K}`);
     const stages = [stage('A', '2027-01-01', 60), stage('B', '2027-02-01', 41)];
     expect(storeProblems(body({ milestones: stages }), [])[0]?.text).toContain('100%');
+  });
+
+  it('keeps a confirmed stage: put back in a kept copy, its passed date no reason to wait', () => {
+    const done = { ...stage('Done', '2026-01-01', 40), milestone_key: K };
+    const next = stage('Next', '2099-02-01', 60);
+    const draft = { body: body({ milestones: [done, next] }), confirmed_stages: [K] };
+    expect(keepConfirmed([next], draft)).toEqual([done, next]);
+    expect(keepConfirmed([done, next], draft)).toEqual([done, next]);
+    expect(keepConfirmed([next], { body: draft.body })).toEqual([next]);
+    const texts = (confirmed_stages?: string[]) =>
+      sendProblems(
+        { business_ready: true, needs_reason: false, confirmed_stages },
+        draft.body,
+        [],
+        null,
+        '',
+        '2026-12-27',
+      ).map((p) => p.text);
+    expect(texts([K])).toEqual([]);
+    expect(texts()).toEqual(['Done: this date has passed.']);
   });
 
   it('lists what is open before a send, each with its place', () => {

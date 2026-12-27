@@ -36,7 +36,10 @@ export const quoteClient = {
     memberFetch(`/pro/rate-library/${kind}`, RateNodeCreated, { method: 'POST', body }),
   changeRate: (kind: 'types' | 'rooms' | 'items', id: string, body: object) =>
     memberFetch(`/pro/rate-library/${kind}/${enc(id)}`, RateNodeCreated, { method: 'PATCH', body }),
-  draft: (id: string) => memberFetch(`${job(id)}/draft/priced`, QuoteDraft),
+  draft: (id: string) =>
+    memberFetch(`${job(id)}/draft/priced`, QuoteDraft, {
+      headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.confirmedStages },
+    }),
   /** The lines, then the fee options: both are the draft, so both are saved or neither is called so. */
   saveDraft: async (id: string, body: QuoteDraftBody, fees: DraftFeeOption[]) => {
     const lines = await memberFetch(`${job(id)}/draft/priced`, QuoteDocument, {

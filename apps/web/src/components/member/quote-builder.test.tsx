@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   blankDraftLine,
+  CONFIRMED_STAGE_MISSING,
   QUOTE_BUILDER_WORDS as B,
   QUOTE_WORDS as Q,
   type QuoteDraft,
@@ -197,6 +198,46 @@ describe('the quote builder', () => {
     await press(B.send);
     await confirmSend();
     expect(host.textContent).toContain('more than "Lite" and "Basic"');
+  });
+
+  it('a confirmed stage cannot be changed or removed, and a refused send names it', async () => {
+    const done = {
+      milestone_key: K,
+      title: 'Shelf fitted',
+      planned_date: '2026-01-01',
+      amount: { basis: 'fixed' as const, amount_paise: 600_000 },
+    };
+    const other = { ...done, milestone_key: JOB, title: 'Doors', planned_date: '2099-01-01' };
+    served = draft({ confirmed_stages: [K] });
+    served = { ...served, body: { ...served.body, milestones: [done, other] } };
+    const answer = memberFetch.getMockImplementation()!;
+    memberFetch.mockImplementation((path, s, init) =>
+      path.endsWith('/draft/send')
+        ? Promise.resolve({
+            ok: false,
+            status: 400,
+            code: 'VALIDATION_FAILED',
+            details: {
+              issues: [
+                { path: '$.milestones', rule: CONFIRMED_STAGE_MISSING, stage: 'Shelf fitted' },
+              ],
+            },
+          })
+        : answer(path, s, init),
+    );
+    await draw(<QuoteBuilder jobId={JOB} />);
+    const inputs = (n: number) =>
+      [...host.querySelectorAll<HTMLInputElement>(`[id="at-stage:${n}"] input`)].map(
+        (i) => i.disabled,
+      );
+    expect(inputs(0)).toEqual([true, true, true]);
+    expect(inputs(1)).toEqual([false, false, false]);
+    expect(host.textContent).toContain(B.stageConfirmed);
+    expect(button(B.removeLine('Shelf fitted'))).toBeUndefined();
+    expect(button(B.removeLine('Doors'))).toBeDefined();
+    await press(B.send);
+    await confirmSend();
+    expect(host.textContent).toContain(B.stageMissing(['Shelf fitted']));
   });
 
   it('sends, then shows the number, the link and WhatsApp', async () => {

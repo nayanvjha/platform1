@@ -104,6 +104,11 @@ export const CLIENT_FEATURE = {
    * `fee_options`, how many options wait beside the total. Older builds parse all three strictly.
    */
   quoteFees: 'quote_fees',
+  /**
+   * INT-06: the quote builder's draft may carry `confirmed_stages`, the stages that stay as agreed.
+   * Older builds parse the draft strictly.
+   */
+  confirmedStages: 'confirmed_stages',
   /** INT-05: a compared quote may carry `accepted`. Older builds parse the comparison strictly. */
   compareAccepted: 'compare_accepted',
   /**

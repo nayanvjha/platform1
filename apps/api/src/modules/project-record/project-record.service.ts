@@ -1734,14 +1734,14 @@ export class ProjectRecordService {
       // FD-2026-12-23-C: the priced work plus the chosen fee.
       const total = quoteTotal + (option?.total_paise ?? 0);
       let agreed: AgreedRecord | undefined;
+      const stages = await stagesAgainst(tx, row.id, version, total);
+      // A quote sent before this was refused at sending: said, never scaled or capped.
+      if (stages.over)
+        throw new ApiError('PROJECT_STATE', {
+          reason: 'stages_over_option',
+          options: option ? [option.title] : [],
+        });
       if (studio) {
-        const stages = await stagesAgainst(tx, row.id, version, total);
-        // A quote sent before this was refused at sending: said, never scaled or capped.
-        if (option && stages.over)
-          throw new ApiError('PROJECT_STATE', {
-            reason: 'stages_over_option',
-            options: [option.title],
-          });
         agreed = {
           total_paise: total,
           ...(option

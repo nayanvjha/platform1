@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  missingStages,
   overOptions,
   blankDraftLine,
   draftSaver,
@@ -253,6 +254,9 @@ function Builder({
     });
   const setFee = (n: number, next: DraftFeeOption | null) =>
     change({}, next ? fees.map((f, i) => (i === n ? next : f)) : fees.filter((_, i) => i !== n));
+  // Both people confirmed these, so they stay in the quote as they are.
+  const fixed = (m: QuoteDraftBody['milestones'][number]) =>
+    !!m.milestone_key && draft.confirmed_stages?.includes(m.milestone_key) === true;
   const setStage = (n: number, next: QuoteDraftBody['milestones'][number] | null) =>
     change({
       milestones: next
@@ -298,18 +302,21 @@ function Builder({
       setBusy(false);
       setConfirming(false);
       const why = r.details.reason;
+      const gone = missingStages(r.details);
       setError(
-        why === 'professional_not_verified'
-          ? 'Tatva is still checking your profile. You can send once it is verified.'
-          : why === 'business_details' || why === 'business_details_changed'
-            ? 'Your business details changed. Open them, save, and try again.'
-            : why === 'stages_over_option'
-              ? Q.stagesOverSend(overOptions(r.details))
-              : r.code === 'BLOCKED_TEXT'
-                ? 'Remove phone numbers and links from what you wrote.'
-                : r.code === 'RATE_LIMITED'
-                  ? 'You have sent many quotes this hour. Try again later.'
-                  : 'The quote was not sent. Try again.',
+        gone.length > 0
+          ? B.stageMissing(gone)
+          : why === 'professional_not_verified'
+            ? 'Tatva is still checking your profile. You can send once it is verified.'
+            : why === 'business_details' || why === 'business_details_changed'
+              ? 'Your business details changed. Open them, save, and try again.'
+              : why === 'stages_over_option'
+                ? Q.stagesOverSend(overOptions(r.details))
+                : r.code === 'BLOCKED_TEXT'
+                  ? 'Remove phone numbers and links from what you wrote.'
+                  : r.code === 'RATE_LIMITED'
+                    ? 'You have sent many quotes this hour. Try again later.'
+                    : 'The quote was not sent. Try again.',
       );
       return;
     }
@@ -571,6 +578,7 @@ function Builder({
               <input
                 value={m.title}
                 maxLength={120}
+                disabled={fixed(m)}
                 onChange={(e) => setStage(i, { ...m, title: e.target.value })}
               />
             </label>
@@ -593,6 +601,7 @@ function Builder({
                   ? null
                   : { ...m, amount: { basis: 'percent' as const, percent: n } };
               }}
+              disabled={fixed(m)}
               onChange={(next) => setStage(i, next)}
             />
             <label className={styles.field}>
@@ -601,16 +610,21 @@ function Builder({
                 type="date"
                 value={m.planned_date}
                 min={today}
+                disabled={fixed(m)}
                 onChange={(e) => setStage(i, { ...m, planned_date: e.target.value })}
               />
             </label>
-            <button
-              type="button"
-              className={buttonClass('tertiary')}
-              onClick={() => setStage(i, null)}
-            >
-              {B.removeLine(m.title.trim() || `milestone ${i + 1}`)}
-            </button>
+            {fixed(m) ? (
+              <p className={styles.muted}>{B.stageConfirmed}</p>
+            ) : (
+              <button
+                type="button"
+                className={buttonClass('tertiary')}
+                onClick={() => setStage(i, null)}
+              >
+                {B.removeLine(m.title.trim() || `milestone ${i + 1}`)}
+              </button>
+            )}
           </div>
         ))}
         <button
@@ -722,10 +736,12 @@ function Builder({
 function Amount<T>({
   label,
   value,
+  disabled,
   read,
   onChange,
 }: {
   label: string;
+  disabled?: boolean;
   value: string;
   read: (typed: string) => T | null;
   onChange: (next: T) => void;
@@ -739,6 +755,7 @@ function Amount<T>({
       <input
         inputMode="decimal"
         value={shown}
+        disabled={disabled}
         aria-invalid={wrong || undefined}
         onChange={(e) => {
           setTyped(e.target.value);
