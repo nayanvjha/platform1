@@ -57,7 +57,7 @@ export class MeService {
 
   async build(userId: string, runner: Runner = this.db.db): Promise<Me> {
     const [user] = await runner.select().from(schema.users).where(eq(schema.users.id, userId));
-    if (!user || user.status === 'deleted' || !user.phone) throw new ApiError('SESSION_EXPIRED');
+    if (!user || user.status === 'deleted') throw new ApiError('SESSION_EXPIRED');
     const roles = await runner
       .select({ role: schema.userRoles.role })
       .from(schema.userRoles)
@@ -91,7 +91,7 @@ export class MeService {
     return {
       id: user.id,
       name: user.name,
-      phone_last2: phoneLast2(user.phone),
+      phone_last2: user.phone ? phoneLast2(user.phone) : null,
       email: user.email,
       email_verified: user.emailVerifiedAt !== null,
       email_pending: user.email !== null && user.emailVerifiedAt === null,

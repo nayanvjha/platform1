@@ -885,7 +885,9 @@ describe('the request on the conversation', () => {
     await show(card());
     await press('consultation-answer');
     await press('consultation-accept-0');
-    expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false);
+    // Only this path: the usage events of the tests before are posted 5 s after the first one.
+    const answered = () => mockRequest.mock.calls.filter(([p]) => p.endsWith('/respond'));
+    expect(answered()).toEqual([]);
     await press('consultation-accept-1');
     expect(mockRequest).toHaveBeenCalledWith(
       '/conversations/c1/consultation/respond',

@@ -1,3 +1,4 @@
+import { GoogleSignInOutcome } from '@tatva/contracts';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { SignInPage } from '@/components/plan-studio/account/AccountPages';
@@ -24,12 +25,15 @@ export default async function GeneralSignInPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   if (!memberSignInOn(process.env)) notFound();
-  const next = safeReturnPath((await searchParams).next);
+  const params = await searchParams;
+  const next = safeReturnPath(params.next);
+  const google = GoogleSignInOutcome.safeParse(params.google);
   // G-04: with the editorial site on, a member who has not finished onboarding goes to /welcome.
   const { editorial } = await siteFeatures();
   return (
     <SignInPage
       next={next}
+      google={google.success ? google.data : undefined}
       welcome={editorial ? '/welcome' : undefined}
       title="Sign in to Tatva"
       back={{ href: next, label: 'Go back without signing in' }}
