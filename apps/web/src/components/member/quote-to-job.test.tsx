@@ -250,7 +250,7 @@ describe('a quote on the job page (INT-05)', () => {
     await draw();
     expect(button(QUOTE_WORDS.accept)!.disabled).toBe(true);
     expect(host.querySelector('#quote-hold')?.textContent).toContain(
-      QUOTE_WORDS.expiredAsk('Ankit'),
+      QUOTE_WORDS.expiredAsk('Ankit Sharma'),
     );
     doc = no(500);
     act(() => root.render(null));

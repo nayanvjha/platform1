@@ -14,6 +14,13 @@ import {
 } from './helpers';
 import { TEST_CODE } from './stack-config';
 
+const BENCHMARK = JSON.parse(
+  readFileSync(
+    join(__dirname, '../../../../packages/design/src/plan/fixtures/benchmark-home.json'),
+    'utf8',
+  ),
+) as unknown;
+
 /**
  * A signed-in walk of the website on the real server: the member pages a person sees, with the MVP
  * switches on, each with a picture to look at (CI keeps them as `real-api-shots`). TEST data only.
@@ -157,6 +164,19 @@ test('a homeowner walks the website signed in', async ({ page }) => {
     await expect.soft(page.getByText('Walk flat').first()).toBeVisible();
     await see(`/studio/plan?upload=1&project=${project.id}`, '10-upload-plan');
     await expect.soft(page.getByRole('button', { name: 'Choose a file' })).toBeVisible();
+  });
+
+  // PS-06 AC-5: at most two presses from the project to its plan.
+  await part('A plan opens from its project in one press', async () => {
+    const plan = await must<{ id: string }>(page, 201, 'POST', '/plans', {
+      scene: BENCHMARK,
+      project_id: project.id,
+    });
+    await see(`/projects/${project.id}`, '10b-project-with-plan');
+    await page.getByRole('link', { name: /^Open plan: / }).click();
+    await page.waitForURL((u) => u.searchParams.get('plan') === plan.id);
+    await expect(page.getByTestId('project-plans')).toHaveCount(0);
+    await shot(page, '10c-plan-opened');
   });
 
   await part('Moodboards', async () => {

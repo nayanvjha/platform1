@@ -102,7 +102,7 @@ describe('PR-02 quote', () => {
     const totals = screen.getByTestId('totals');
     expect(within(totals).getByText('Subtotal')).toBeTruthy();
     expect(within(totals).getByText('Rs 1,07,100')).toBeTruthy();
-    expect(within(totals).getByText('GST at 18%, added by Ankit')).toBeTruthy();
+    expect(within(totals).getByText('GST at 18%, added by Ankit Mehra')).toBeTruthy();
     expect(within(totals).getByText('Rs 19,278')).toBeTruthy();
     expect(within(totals).getByText('Quote total')).toBeTruthy();
     expect(within(totals).getByText('Rs 1,26,378')).toBeTruthy();
@@ -148,7 +148,9 @@ describe('PR-02 quote', () => {
     await flush();
     expect(screen.getAllByText('Quote accepted').length).toBe(2); // banner and toast
     expect(
-      screen.getByText('This is now the agreed amount. A card was posted in your chat with Ankit.'),
+      screen.getByText(
+        'This is now the agreed amount. A card was posted in your chat with Ankit Mehra.',
+      ),
     ).toBeTruthy();
     expect(screen.queryByTestId('accept-bar')).toBeNull();
   });
@@ -286,7 +288,7 @@ describe('PR-02 quote', () => {
     await flush();
     expect(screen.getByText('A newer quote arrived')).toBeTruthy();
     expect(
-      screen.getByText('Ankit sent version 2 while you were reading. Nothing was accepted.'),
+      screen.getByText('Ankit Mehra sent version 2 while you were reading. Nothing was accepted.'),
     ).toBeTruthy();
     const bar = screen.getByTestId('accept-bar');
     expect(isDisabled(within(bar).getByRole('button', { name: 'Accept quote' }))).toBe(true);
@@ -300,7 +302,7 @@ describe('PR-02 quote', () => {
     fireEvent.press(screen.getByText('Decline this version'));
     expect(screen.getByText('Decline version 1?')).toBeTruthy();
     expect(
-      screen.getByText('Ankit will be told you asked for changes. A new version can follow.'),
+      screen.getByText('Ankit Mehra will be told you asked for changes. A new version can follow.'),
     ).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Decline' }));
     await flush();
