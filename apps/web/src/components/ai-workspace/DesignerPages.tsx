@@ -156,7 +156,7 @@ export function DesignerPage({
       title={COPY.entryTitle}
       here={
         valid
-          ? designerSamplePath(valid)
+          ? designerSamplePath(valid, homeProject)
           : look
             ? designerLookPath(look)
             : moodboardId
@@ -173,7 +173,12 @@ export function DesignerPage({
         !designerOn(ctx.features) ? (
           <SwitchedOff />
         ) : ctx.guest ? (
-          <GuestSteps features={ctx.features} sample={valid} look={look} />
+          <GuestSteps
+            features={ctx.features}
+            sample={valid}
+            look={look}
+            homeProject={homeProject}
+          />
         ) : (
           <MemberSteps
             ctx={ctx}
@@ -454,10 +459,13 @@ function GuestSteps({
   features,
   sample,
   look,
+  homeProject,
 }: {
   features: AppFeatures;
   sample: string | null;
   look: StyleSlug | null;
+  /** Kept through sign-in, so the design is still filed in the project it was opened from. */
+  homeProject: string | null;
 }) {
   const router = useRouter();
   const data = useWorkspaceData();
@@ -473,7 +481,11 @@ function GuestSteps({
     lookId && choices.style_id === undefined ? { ...choices, style_id: lookId } : choices;
   const room = sampleRoomOf(chosen);
   const signIn = () => {
-    const back = chosen ? designerSamplePath(chosen) : DESIGNER_PATH;
+    const back = chosen
+      ? designerSamplePath(chosen, homeProject)
+      : homeProject
+        ? designerProjectPath(homeProject)
+        : DESIGNER_PATH;
     // Nothing is sent: the choices and the sample wait in this tab while they sign in.
     if (chosen) writeStoredDraft({ settings: draft, sample: chosen, band });
     router.push(signInHref(back));
