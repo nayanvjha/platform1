@@ -14,18 +14,41 @@ import { useLoad } from '@/lib/design';
 import { orbitAfterDrag } from '@/lib/plan-orbit';
 import { color, radius, space } from '@/theme';
 import { ROOM, THREE_D } from './copy';
+import { RoomWalk } from './RoomWalk';
 
 const TILT = 30;
 
 /** The room in 3D: asked from Tatva's server once for each version, then turned on the phone. */
-export function Room3D({ scene, finish, of }: { scene: PlanScene; finish: string; of: string }) {
+export function Room3D({
+  scene,
+  finish,
+  of,
+  walk = false,
+}: {
+  scene: PlanScene;
+  finish: string;
+  of: string;
+  /** One can also stand in the room and walk through it (`lab_room_walk`). */
+  walk?: boolean;
+}) {
   const offline = useIsOffline();
   const load = useLoad(
-    () => bedroomApi.drawing(scene, finish).then((r) => ({ of, shapes: roomShapes(r.drawing) })),
+    () =>
+      bedroomApi
+        .drawing(scene, finish)
+        .then(({ drawing }) => ({ of, drawing, shapes: roomShapes(drawing) })),
     of,
   );
   const drawn = load.data?.of === of ? load.data : null;
-  if (drawn?.shapes) return <Turned key={of} shapes={drawn.shapes} />;
+  if (drawn?.shapes)
+    return (
+      <View style={styles.block}>
+        <Turned key={of} shapes={drawn.shapes} />
+        {walk && drawn.drawing && !offline ? (
+          <RoomWalk key={`walk ${of}`} drawing={drawn.drawing} />
+        ) : null}
+      </View>
+    );
   if (drawn) return <Text tone="secondary">{THREE_D.none}</Text>;
   if (load.error)
     return (

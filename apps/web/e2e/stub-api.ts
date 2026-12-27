@@ -1482,6 +1482,7 @@ export const EC_FEATURES = {
     lab_room_page: { state: 'on', missing: [] },
     lab_room_save: { state: 'on', missing: [] },
     lab_room_looks: { state: 'on', missing: [] },
+    lab_room_walk: { state: 'on', missing: [] },
   },
 };
 
