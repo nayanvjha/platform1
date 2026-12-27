@@ -431,7 +431,7 @@ describe('seeds', () => {
       copyright_strikes_to_suspend_publishing: 2,
     });
     const [staff] = await temp.sql<{ id: string }[]>`
-      INSERT INTO staff (email, name, role, status) VALUES ('limits@example.test', 'Limits', 'super', 'invited')
+      INSERT INTO staff (email, name, role, status) VALUES ('limits@example.test', 'Limits', 'super_admin', 'invited')
       RETURNING id`;
     await temp.sql`
       UPDATE settings SET value = jsonb_set(value, '{reports_per_day}', '10'), updated_by_staff_id = ${staff!.id}
