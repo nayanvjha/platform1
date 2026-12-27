@@ -102,7 +102,8 @@ export const MILESTONE = {
   ownerLeft: 'That person is no longer on this project. Choose someone else.',
   ownersFailed: 'The list of people did not load',
   ownersFailedBody: 'Check your connection and try again.',
-  ownerLine: (who: string) => `Looked after by ${who === 'You' ? 'you' : who}`,
+  ownerLine: (who: string) =>
+    `Looked after by ${/^(You|Someone on the home project)$/.test(who) ? who.toLowerCase() : who}`,
   // PR-04a
   photosTitle: 'Photos',
   photoChecking: 'Photo being checked',

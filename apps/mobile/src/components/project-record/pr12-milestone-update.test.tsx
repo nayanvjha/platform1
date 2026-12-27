@@ -1,12 +1,13 @@
 import type * as ReactModule from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import type { MilestoneDetail, Project } from '@tatva/contracts';
+import type { MilestoneDetail, MilestoneOwner, Project } from '@tatva/contracts';
 import { MILESTONE_CONFIRM_WORDING_VERSION, milestoneConfirmWording } from '@tatva/core';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import { estimate, LATER, M1, milestoneDetail, PID, project, summaryOf } from './fixtures';
 import { MILESTONE } from './milestone-copy';
 import { MilestoneDetailScreen } from './MilestoneDetailScreen';
+import { ownerText } from './MilestoneOwnerSection';
 import { flush, wrap } from './testing';
 
 /**
@@ -438,6 +439,13 @@ describe('QA-05 who looks after a milestone', () => {
     await show();
     await pick();
     expect(screen.getByText(MILESTONE.ownersFailed)).toBeTruthy();
+  });
+
+  it('reads as one sentence in the list, whoever it is', () => {
+    const line = (owner: MilestoneOwner) => MILESTONE.ownerLine(ownerText(owner, 'homeowner'));
+    expect(line({ ref: 'homeowner', name: 'Priya' })).toBe('Looked after by you');
+    expect(line({ ref: MEMBER, name: 'Ravi' })).toBe('Looked after by Ravi');
+    expect(line({ ref: null, name: null })).toBe('Looked after by someone on the home project');
   });
 
   it('only shows it once the milestone is confirmed, and shows nothing from an older server', async () => {
