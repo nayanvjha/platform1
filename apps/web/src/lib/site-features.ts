@@ -38,6 +38,10 @@ export interface SiteFeatures {
   searchSuggest: boolean;
   /** SMC-10: "Describe it" on the search page (`smc_nl_search`). */
   describeSearch: boolean;
+  /** PT-06: one search with a scope (`mvx_search_v2`). Present only while on. */
+  searchV2?: true;
+  /** PT-06: Professionals is a scope of its own once the directory is on (`mvx_directory_v2`). */
+  searchPros?: true;
   /** SMC-26: the home journey card (`smc_journey`, which needs the project spine). */
   journey: boolean;
   /** SMC-26: "Convert to plan" on a project's canvas: every switch the canvas asks for is on. */
@@ -121,6 +125,14 @@ export function siteFeaturesFrom(
     projectSpine: (flags?.flags.project_spine?.state ?? 'off') === 'on',
     searchSuggest:
       on('inspiration_feed') && (flags?.flags.smc_search_suggest?.state ?? 'off') === 'on',
+    ...((flags?.flags.mvx_search_v2?.state ?? 'off') === 'on'
+      ? {
+          searchV2: true as const,
+          ...((flags?.flags.mvx_directory_v2?.state ?? 'off') === 'on'
+            ? { searchPros: true as const }
+            : {}),
+        }
+      : {}),
     describeSearch: on('inspiration_feed') && (flags?.flags.smc_nl_search?.state ?? 'off') === 'on',
     journey: (flags?.flags.smc_journey?.state ?? 'off') === 'on',
     canvasToPlan:

@@ -203,6 +203,47 @@ describe('SMC-10 "Describe it" on the website', () => {
     expect(host.querySelector('a[href="/products/search"]')!.textContent).toBe(C.products);
   });
 
+  it('PT-06: names the words of a budget band and offers a search that finds something', async () => {
+    act(() => root.render(<DescribeSearch products={false} scoped />));
+    const band = { kind: 'budget', slug: 'premium', label: 'Premium', source: 'synonym' };
+    answer({
+      ...PARSED,
+      chips: [...PARSED.chips, band],
+      scope_chips: [{ key: 'budget', value: 'premium', label: 'Premium', words: 'high end' }],
+    });
+    await describeIt();
+    expect(sent(0)).toEqual({ q: SAID, surface: 'ideas', scope: 'ideas' });
+    expect(host.querySelector('[data-chip="budget:premium"]')!.textContent).toContain(
+      C.fromSaid('high end'),
+    );
+    answer(found([]));
+    answer({ counts: [0, 4, 24, 1] });
+    await press(C.show);
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(call.mock.calls[2]![0]).toBe('/api/v1/ideas/search/counts');
+    const { searches } = sent(2) as { searches: unknown[] };
+    expect(searches).toHaveLength(4);
+    const offers = buttons().filter((b) => / to see \d+ more$/.test(b.textContent));
+    expect(offers.map((b) => b.textContent)).toEqual([
+      'Remove Japandi to see 24 more',
+      'Remove Teak to see 4 more',
+      'Remove Premium to see 1 more',
+    ]);
+    // Taking one runs the very search that was counted.
+    answer(found([idea(1)]));
+    await press('Remove Japandi to see 24 more');
+    expect(sent(3)).toEqual(searches[2]);
+    expect(host.querySelectorAll('img')).toHaveLength(1);
+  });
+
+  it('PT-06: without the switch nothing is counted', async () => {
+    answer(PARSED);
+    await describeIt();
+    answer(found([]));
+    await press(C.show);
+    expect(call).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     [400, C.refused],
     [429, C.busy],
