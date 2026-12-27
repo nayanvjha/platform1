@@ -238,6 +238,32 @@ describe('redesign versions (EC-011)', () => {
     expect((await versions(ho.token, d.projectId)).current_version_id).toBe(v1!.id);
   });
 
+  it('AI-12 FR-10: a version deleted while a restore waits is not made current again', async () => {
+    const d = await made(ho.token);
+    await keep(ho.token, d.runId, d.outputs[0]!);
+    const [v1, v2] = (await versions(ho.token, d.projectId)).items;
+    let restoring!: Promise<{ status: number }>;
+    await h.db.sql.begin(async (tx) => {
+      await tx`SELECT 1 FROM design_projects WHERE id = ${d.projectId} FOR UPDATE`;
+      restoring = api('post', `/rooms/versions/${v1!.id}/restore`, ho.token)
+        .send({ expected_current_version_id: v2!.id })
+        .then((r) => r);
+      await expect
+        .poll(
+          async () =>
+            (
+              await h.db.sql`SELECT 1 FROM pg_stat_activity
+                              WHERE datname = current_database() AND wait_event_type = 'Lock'
+                                AND query LIKE '%current_redesign_version_id AS current%'`
+            ).length,
+        )
+        .toBe(1);
+      await tx`UPDATE redesign_versions SET deleted_at = now() WHERE id = ${v1!.id}`;
+    });
+    expect((await restoring).status).toBe(404);
+    expect((await versions(ho.token, d.projectId)).current_version_id).toBe(v2!.id);
+  });
+
   it('AI-05 AC-5: undo makes the earlier version the head and deletes 0 versions, redo restores it, 10 of 10', async () => {
     const d = await made(ho.token);
     await keep(ho.token, d.runId, d.outputs[0]!);

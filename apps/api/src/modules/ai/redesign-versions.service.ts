@@ -65,6 +65,7 @@ export class RedesignVersionsService {
       if (p.current !== expectedCurrent) {
         throw new ApiError('DESIGN_VERSION_CONFLICT', { current_version_id: p.current });
       }
+      await this.assertLive(tx, version.id);
       const [picture] = await tx<{ purpose: string; moderation: string }[]>`
         SELECT purpose::text AS purpose, moderation_status::text AS moderation
           FROM files WHERE id = ${version.file_id}`;
@@ -217,6 +218,7 @@ export class RedesignVersionsService {
       // ARD 10 Branch: a copy in the same project, its parent the version, made current.
       await this.db.sql.begin(async (tx) => {
         await tx`SELECT id FROM design_projects WHERE id = ${version.project_id} FOR UPDATE`;
+        await this.assertLive(tx, version.id);
         await this.add(tx, {
           projectId: version.project_id,
           userId: actor.userId,
@@ -354,6 +356,13 @@ export class RedesignVersionsService {
   }
 
   // -------------------------------------------------------------------------------------------
+
+  /** Asked again once the project is locked: a delete may have landed since the version was read. */
+  private async assertLive(tx: TransactionSql, versionId: string): Promise<void> {
+    const [live] = await tx`
+      SELECT 1 FROM redesign_versions WHERE id = ${versionId} AND deleted_at IS NULL`;
+    if (!live) throw new ApiError('NOT_FOUND');
+  }
 
   private async own(userId: string, versionId: string): Promise<VersionRow> {
     const [row] = await this.db.sql<VersionRow[]>`
