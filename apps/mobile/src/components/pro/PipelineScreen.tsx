@@ -231,6 +231,13 @@ export function PipelineScreen() {
         title={open?.homeowner_first_name ?? 'Lead'}
         footer={
           <View style={styles.group}>
+            {offline || suspended ? (
+              <Text variant="small" tone="secondary" accessibilityLiveRegion="polite">
+                {offline
+                  ? 'Connect to change the stage or save your note.'
+                  : 'Your account is suspended. Leads are read only.'}
+              </Text>
+            ) : null}
             {problem ? (
               <Text
                 variant="small"
