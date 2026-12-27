@@ -428,7 +428,9 @@ describe('Home with the photo lead (navigation V3)', () => {
         await flush();
         expect(screen.getByRole('header', { name: 'आपके लिए चुने गए' })).toBeTruthy();
       } finally {
-        act(() => resetLocale());
+        act(() => {
+          void resetLocale();
+        });
       }
     });
 

@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { color } from '@/theme';
 import type * as StatesModule from '../States';
 import { NextStepCard } from './NextStepCard';
@@ -53,6 +55,18 @@ const step = {
   action: { label: 'Create a concept', route: '/ai?project=p1' },
   reason: 'Suggested by your project',
 };
+
+/** What the new-project sheet needs around it. */
+const Frame = ({ children }: { children: ReactNode }) => (
+  <SafeAreaProvider
+    initialMetrics={{
+      frame: { x: 0, y: 0, width: 390, height: 844 },
+      insets: { top: 0, left: 0, right: 0, bottom: 0 },
+    }}
+  >
+    {children}
+  </SafeAreaProvider>
+);
 
 beforeEach(() => {
   mock.latest = { id: 'p1', name: 'Flat' };
@@ -116,7 +130,7 @@ describe('NextStepCard (UX-04)', () => {
 
   it('with no project: "Start a project" starts one here, never on the projects list', () => {
     mock.latest = null;
-    render(<NextStepCard enabled />);
+    render(<NextStepCard enabled />, { wrapper: Frame });
     expect(screen.queryByTestId('new-project-name')).toBeNull();
     fireEvent.press(screen.getByText('Start a project'));
     expect(screen.getByTestId('new-project-name')).toBeTruthy();
@@ -126,7 +140,7 @@ describe('NextStepCard (UX-04)', () => {
   it('with no project and the first-project step on: opens that step', () => {
     mock.latest = null;
     mock.onboarding = true;
-    render(<NextStepCard enabled />);
+    render(<NextStepCard enabled />, { wrapper: Frame });
     fireEvent.press(screen.getByText('Start a project'));
     expect(router.push).toHaveBeenCalledWith('/onboarding/homeowner/intent');
     expect(screen.queryByTestId('new-project-name')).toBeNull();
