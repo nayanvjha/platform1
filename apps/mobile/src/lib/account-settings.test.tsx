@@ -119,7 +119,7 @@ describe('A-09 homeowner', () => {
     expect(await screen.findByLabelText('Your locality, Sector 56')).toBeTruthy();
     for (const name of [
       'Your details',
-      'Join as a professional, Create a profile, add your work and get verified by Tatva',
+      'Work with Tatva as a professional, Create a profile, add your work and get verified by Tatva',
       'Privacy and consent',
       'Help and support, opens the Tatva website',
       'Changed your number?',
@@ -611,7 +611,9 @@ describe('A-07 role switch sheet', () => {
   it('single role: "Join as a professional" adds the role and opens P-01', async () => {
     serve(baseMe);
     show(<AccountScreen />);
-    fireEvent.press(await screen.findByRole('button', { name: /^Join as a professional,/ }));
+    fireEvent.press(
+      await screen.findByRole('button', { name: /^Work with Tatva as a professional,/ }),
+    );
     expect(screen.getByRole('radio', { name: 'Homeowner' })).toBeChecked();
     expect(
       screen.getByText('Set up a profile, add a project and send documents for verification.'),
