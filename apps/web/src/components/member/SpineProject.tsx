@@ -26,6 +26,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import type { ProjectTools } from '@/lib/next-step-web';
+import { takeProjectNotice } from '@/lib/project-notice';
 import {
   APPROVAL_KIND_LABEL,
   APPROVER_ROLE_LABEL,
@@ -135,6 +136,9 @@ export function SpineProject({
       if (!r.ok) return setHead({ kind: 'failed' });
       const p = r.data.data.find((x) => x.id === id && !x.invite_id);
       setHead(p ? { kind: 'ready', project: p } : { kind: 'gone' });
+      // UX-06: "Project created with 3 boards", left by the page that made it.
+      const left = p ? takeProjectNotice(id) : null;
+      if (left) setNotice(left);
     });
     void memberFetch(`/home-projects/${id}/members`, ProjectMemberList).then(
       (r) => live && r.ok && setPeople(r.data),
