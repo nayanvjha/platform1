@@ -30,6 +30,7 @@ export default async function Page({
       ideaId={z.uuid().safeParse(one(q.idea)).data ?? null}
       moodboardId={z.uuid().safeParse(one(q.moodboard)).data ?? null}
       brief={one(q.brief) === '1'}
+      homeProject={z.uuid().safeParse(one(q.project)).data ?? null}
       look={StyleSlug.safeParse(one(q.look)).data ?? null}
     />
   );

@@ -59,6 +59,7 @@ import { MaskEditor, useMaskHistory, type MaskTool } from './MaskEditor';
 import { PROPOSAL_COPY } from './proposal';
 import { t } from './workspace-copy';
 import { versionName } from './workspace-model';
+import { ReplaceProducts } from './ReplaceProducts';
 import { WsButton, WsChips, WsNote, WsSection, WsText } from './ws-kit';
 
 const NONE = 'none';
@@ -81,6 +82,7 @@ export function useObjectEdit({
   onCompare,
   editsLeft,
   locks,
+  products = false,
   onMore,
 }: {
   ws: Pick<WorkspaceProjectHook, 'startEdit' | 'startSegments' | 'select' | 'restore' | 'branch'>;
@@ -92,6 +94,8 @@ export function useObjectEdit({
   /** The server's edit allowance, when it is known. */
   editsLeft: { remaining: number; limit: number } | null;
   locks: WorkspaceLocks | null;
+  /** The product catalogue is on, so "Replace with" can name a listed product. */
+  products?: boolean;
   /** The full editor (add something, the light, keep parts), for what this screen does not do. */
   onMore: (version: RedesignVersion) => void;
 }): {
@@ -343,6 +347,15 @@ export function useObjectEdit({
               style={s.input}
             />
           </>
+        ) : null}
+        {verb === 'replace' && products ? (
+          <ReplaceProducts
+            key={only ?? NONE}
+            object={only}
+            words={words}
+            online={online}
+            onPick={(line) => choose(() => setWords(line))}
+          />
         ) : null}
         {verb === 'replace' && refs.length > 0 ? (
           <WsChips

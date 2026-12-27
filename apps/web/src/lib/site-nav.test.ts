@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { siteFeaturesFrom, type SiteFeatures } from './site-features';
 import {
   createIntents,
+  createItems,
   footerItems,
   homeChoices,
   homeLead,
@@ -72,6 +73,19 @@ describe('site features from the flags route and this server (G-03)', () => {
       { APP_ENV: 'production', PLAN_STUDIO: 'on', WEB_MEMBER_SIGNIN: 'on' },
     );
     expect(f).toEqual({ ...ALL_ON, productSearch: false });
+  });
+
+  it('AI-01 FR-1: with the guided flow on, every redesign door opens it', () => {
+    const env = { APP_ENV: 'production', WEB_MEMBER_SIGNIN: 'on' };
+    const f = siteFeaturesFrom(flags(['ai_workspace', 'mvx_ai_designer_entry']), env);
+    expect(f.designer).toBe(true);
+    const hrefs = [homeChoices(f), createItems(f), createIntents(f)].map(
+      (list) => list.find((i) => i.key === 'redesign')?.href,
+    );
+    expect(hrefs).toEqual(Array(3).fill('/studio/ai/designer'));
+    expect(homeLead(f).lead?.href).toBe('/studio/ai/designer');
+    // Never while the workspace itself, or web sign-in, is off.
+    expect(siteFeaturesFrom(flags(['mvx_ai_designer_entry']), env).designer).toBeUndefined();
   });
 
   it('QA-09 AC-3: Plan Studio switched off in the console leaves the website menu too', () => {

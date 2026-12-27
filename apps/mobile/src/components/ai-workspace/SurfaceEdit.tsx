@@ -26,6 +26,7 @@ import {
   draftWords,
   finishesFor,
   parseRecentColours,
+  designMoodboard,
   projectColours,
   styleColours,
   surfaceEditsBody,
@@ -68,6 +69,7 @@ import {
   type BrushSize,
 } from './edit-model';
 import { MaskEditor, useMaskHistory, type MaskTool } from './MaskEditor';
+import { MoodboardColours } from './MoodboardColours';
 import { PROPOSAL_COPY } from './proposal';
 import { versionName } from './workspace-model';
 import { WsButton, WsChips, WsNote, WsSection, WsSegmented, WsTag, WsText } from './ws-kit';
@@ -190,6 +192,7 @@ export function useSurfaceEdit({
   onCompare,
   styleSlug,
   editsLeft,
+  moodboards = false,
 }: {
   ws: Pick<WorkspaceProjectHook, 'startSurfaceEdits' | 'startSegments' | 'select' | 'restore'>;
   online: boolean;
@@ -200,6 +203,8 @@ export function useSurfaceEdit({
   styleSlug: string | null;
   /** The server's edit allowance, when it is known. */
   editsLeft: { remaining: number; limit: number } | null;
+  /** Moodboards and their palettes are on, so a surface can take a moodboard's colour. */
+  moodboards?: boolean;
 }): SurfaceEditApi {
   const [base, setBase] = useState<string | null>(null);
   const [draft, setDraft] = useState<SurfaceDraft>(EMPTY_SURFACE_DRAFT);
@@ -515,6 +520,19 @@ export function useSurfaceEdit({
               value={colour}
               onPick={pickColour}
             />
+            {moodboards ? (
+              <MoodboardColours boardId={designMoodboard(p)} online={online}>
+                {(title, colours) => (
+                  <SurfaceSwatches
+                    testID="surface-moodboard-colours"
+                    title={title}
+                    colours={colours}
+                    value={colour}
+                    onPick={pickColour}
+                  />
+                )}
+              </MoodboardColours>
+            ) : null}
             <SurfaceSwatches
               title={C.fromStyle}
               colours={styleRow}

@@ -16,6 +16,11 @@ import { useSurfaceEdit } from './SurfaceEdit';
 // AI-06: nothing is spent without the cost line and a press on "Make the preview"; one press is one
 // request; a lost answer is the same press again.
 
+const mockBoards = jest.fn<Promise<unknown>, []>();
+const mockBoard = jest.fn<Promise<unknown>, [string]>();
+jest.mock('@/lib/canvas/api', () => ({
+  canvasDocsApi: { list: () => mockBoards(), read: (id: string) => mockBoard(id) },
+}));
 jest.mock('@/lib/session/store', () => ({ sessionStore: { get: () => Promise.resolve('token') } }));
 jest.mock('@/components/ai/PrivateImage', () => ({ PrivateImage: () => null }));
 jest.mock('@/lib/workspace', () => ({
@@ -75,12 +80,14 @@ function Flow({
   online = true,
   left = { remaining: 9, limit: 20 },
   onCompare = () => undefined,
+  moodboards = false,
 }: {
   p: WorkspaceProject;
   ws: ReturnType<typeof makeWs>;
   online?: boolean;
   left?: { remaining: number; limit: number } | null;
   onCompare?: (on: boolean) => void;
+  moodboards?: boolean;
 }) {
   const api = useSurfaceEdit({
     ws: ws as unknown as Api,
@@ -91,6 +98,7 @@ function Flow({
     onCompare,
     styleSlug: null,
     editsLeft: left,
+    moodboards,
   });
   const pc = api.pieces(p);
   return (
@@ -368,5 +376,66 @@ describe('AI-06 surfaces and light: marking and the result', () => {
     expect(screen.getByTestId('surface-vastu-line')).toHaveTextContent(/north wall/);
     radio(SURFACE_COPY.tabLight);
     expect(screen.getByTestId('surface-early')).toBeTruthy();
+  });
+});
+
+describe('AI-06 FR-2 a moodboard gives the colours', () => {
+  const RUST = '#aa5533';
+  const doc = (n: number, title: string) => ({ id: wsId(n), title });
+  const full = (n: number, title: string, hexes: string[]) => ({
+    document: doc(n, title),
+    elements: hexes.map((hex) => ({ type: 'swatch', props: { name: 'x', hex } })),
+  });
+  beforeEach(() => {
+    mockBoards.mockReset();
+    mockBoard.mockReset();
+  });
+  const tap = async (id: string) => {
+    press(id);
+    await flush();
+  };
+
+  it('offers the moodboard the design came from, and its colour goes on the wall', async () => {
+    mockBoard.mockResolvedValue(full(70, 'TEST Calm living', [RUST]));
+    const p = project();
+    const { ws } = await open(
+      {
+        ...p,
+        references: [
+          { id: wsId(71), role: 'style', analysis: null, source: { document_id: wsId(70) } },
+        ] as unknown as WorkspaceProject['references'],
+      },
+      { moodboards: true },
+    );
+    expect(mockBoard).toHaveBeenCalledWith(wsId(70));
+    expect(screen.getByText(SURFACE_COPY.fromMoodboard('TEST Calm living'))).toBeTruthy();
+    radio(colourName(RUST));
+    press('surface-preview');
+    ws.startSurfaceEdits.mockReturnValue(new Promise(() => undefined));
+    await tap('surface-make');
+    expect(ws.startSurfaceEdits.mock.calls[0]![0].surfaces).toEqual([
+      expect.objectContaining({ label: 'walls', colour_hex: RUST }),
+    ]);
+  });
+
+  it('lets the member choose a moodboard, and says when it has no colours', async () => {
+    mockBoards.mockResolvedValue({ data: [doc(70, 'TEST Calm living')] });
+    mockBoard.mockResolvedValue(full(70, 'TEST Calm living', []));
+    await open(project(), { moodboards: true });
+    expect(mockBoards).not.toHaveBeenCalled();
+    await tap('surface-moodboard-choose');
+    await tap(`surface-moodboard-${wsId(70)}`);
+    expect(screen.getByTestId('surface-moodboard-empty')).toBeTruthy();
+  });
+
+  it('says a failure and reads again, and is not offered while moodboards are off', async () => {
+    mockBoards.mockRejectedValueOnce(new Error('lost')).mockResolvedValue({ data: [] });
+    await open(project(), { moodboards: true });
+    await tap('surface-moodboard-choose');
+    await tap('surface-moodboards-failed-retry');
+    expect(screen.getByTestId('surface-moodboards-none')).toBeTruthy();
+    screen.unmount();
+    await open();
+    expect(screen.queryByTestId('surface-moodboard')).toBeNull();
   });
 });

@@ -11,6 +11,9 @@ export const designerSamplePath = (file: string) =>
   `${DESIGNER_PATH}?sample=${encodeURIComponent(file)}`;
 export const designerLookPath = (slug: string) =>
   `${DESIGNER_PATH}?look=${encodeURIComponent(slug)}`;
+/** AI-01 FR-1: a design filed in this home project from the start. */
+export const designerProjectPath = (homeProjectId: string) =>
+  `${DESIGNER_PATH}?project=${encodeURIComponent(homeProjectId)}`;
 /** AI-07: a design that offers this moodboard's or idea's pictures as references. */
 export const designerMoodboardPath = (documentId: string) =>
   `${DESIGNER_PATH}?moodboard=${encodeURIComponent(documentId)}`;

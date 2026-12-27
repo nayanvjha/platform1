@@ -824,6 +824,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     onCompare: comparePreview,
     styleSlug: styleLoad.items.find((x) => x.id === ws.project?.settings.style_id)?.slug ?? null,
     editsLeft: allowanceOf('room_edit'),
+    moodboards: featureOn(features, 'mvx_moodboard_palette') && featureOn(features, 'canvas_phone'),
   });
   const lockState = useLocks(projectId, offline || ws.cachedAt !== null || ws.project === null);
   // AI-05: "Edit one object" on the picture shown.
@@ -836,6 +837,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     onCompare: comparePreview,
     editsLeft: allowanceOf('room_edit'),
     locks: lockState.locks,
+    products: featureOn(features, 'catalogue'),
     onMore: (v) => edit.start(v),
   });
   // RR-5: the chat's state lives here, so the thread sits in the sheet and the composer in its

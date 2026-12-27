@@ -1,5 +1,6 @@
 import { CREATE } from '@tatva/contracts/copy/create';
 import type { IconName } from '@tatva/icons/web';
+import { DESIGNER_PATH, WORKSPACE_PATH } from '@/components/ai-workspace/paths';
 import type { SiteFeatures } from './site-features';
 
 /**
@@ -128,6 +129,10 @@ export interface HomeChoice extends NavItem {
   icon: IconName;
 }
 
+/** AI-01 FR-1: every "Redesign my room" opens the guided flow, or the workspace while it is off. */
+export const redesignHref = (f: SiteFeatures): string =>
+  f.designer ? DESIGNER_PATH : WORKSPACE_PATH;
+
 /**
  * Spec 002 section 3.1: the six choices, each a working flow; a switched-off one is absent and the
  * rest reflow. "Design a room from scratch" opens the phone's room designer and has no web page
@@ -139,7 +144,7 @@ export function homeChoices(f: SiteFeatures): HomeChoice[] {
       key: 'redesign',
       label: 'Redesign a room I have',
       body: 'Start from a photo of your room.',
-      href: '/studio/ai/workspace',
+      href: redesignHref(f),
       icon: 'camera',
     },
     f.plan && {

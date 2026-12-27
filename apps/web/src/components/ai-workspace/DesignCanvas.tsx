@@ -17,7 +17,7 @@ import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { CompareSlider } from '@/components/wall-studio/CompareSlider';
-import { BeforeAfter } from './BeforeAfter';
+import { BeforeAfter, compareZoomWords } from './BeforeAfter';
 import { t } from './workspace-copy';
 import styles from './workspace.module.css';
 
@@ -91,6 +91,7 @@ export function DesignCanvas({
               beforeAlt: t('ws.canvas.original'),
             }}
             help={null}
+            zoom={compareZoomWords()}
           />
         ) : (
           <ZoomImage key={image.src} image={image} />

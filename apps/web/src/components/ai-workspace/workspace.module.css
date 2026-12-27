@@ -2160,6 +2160,53 @@ span.readingChip {
   border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
 }
 
+/* AI-05: listed products to replace an object with. */
+.productRows {
+  display: grid;
+  gap: var(--tv-space-8);
+  max-height: calc(var(--tv-space-80) * 4);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.productRow {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-12);
+  width: 100%;
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* AI-03: one line each for colour mood, budget feel and Vastu, open in place. */
+.lookOption {
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.lookOption > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--tv-space-12);
+  min-height: var(--tv-target-min);
+  cursor: pointer;
+}
+
+.lookOptionBody {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding-bottom: var(--tv-space-16);
+}
+
 .designerSummary {
   display: grid;
   margin: 0;

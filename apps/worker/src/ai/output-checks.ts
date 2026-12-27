@@ -140,7 +140,59 @@ export async function checkOutput(
 export const DEFAULT_REFERENCE_COPY_HAMMING = 12;
 
 /**
+ * AI-07 (FR-6): the slight crops a copy may hide behind, as the share cut from each side (left, top,
+ * right, bottom): a little off all round, one side, or one corner.
+ */
+const COPY_CROPS: readonly (readonly [number, number, number, number])[] = [
+  [0.05, 0.05, 0.05, 0.05],
+  [0.1, 0, 0, 0],
+  [0, 0.1, 0, 0],
+  [0, 0, 0.1, 0],
+  [0, 0, 0, 0.1],
+  [0.07, 0.07, 0, 0],
+  [0.07, 0, 0, 0.07],
+  [0, 0.07, 0.07, 0],
+  [0, 0, 0.07, 0.07],
+];
+
+/**
+ * AI-07 (FR-6): every perceptual hash one reference picture is recognised by: itself first, then its
+ * mirror image, then both slightly cropped. A copy that was flipped or trimmed is as close to one of
+ * these as a plain copy is to the picture, so `reference_copy_hamming` keeps its meaning (fewer bits
+ * than the limit from any of them is a copy). Measured 27 Dec 2026 on the 16 photos bundled in this
+ * repository: a mirror, 5% off all round or 10% off one side is 0 to 3 bits from its own set (it was
+ * 5 to 37 bits from the picture alone), and different photos stay 15 bits or more apart.
+ */
+export async function referenceHashes(bytes: Uint8Array): Promise<bigint[]> {
+  const hashes = [await perceptualHash(bytes)];
+  // The hash reads 32 by 32 pixels, so the variants are cut from a small grey copy.
+  const small = await sharp(Buffer.from(bytes))
+    .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
+    .greyscale()
+    .png()
+    .toBuffer({ resolveWithObject: true });
+  const { width, height } = small.info;
+  const mirror = await sharp(small.data).flop().png().toBuffer();
+  hashes.push(await perceptualHash(mirror));
+  for (const picture of [small.data, mirror]) {
+    for (const [l, t, r, b] of COPY_CROPS) {
+      const left = Math.round(width * l);
+      const top = Math.round(height * t);
+      const box = {
+        left,
+        top,
+        width: Math.max(1, width - left - Math.round(width * r)),
+        height: Math.max(1, height - top - Math.round(height * b)),
+      };
+      hashes.push(await perceptualHash(await sharp(picture).extract(box).png().toBuffer()));
+    }
+  }
+  return hashes;
+}
+
+/**
  * ARD 08 (task 16): an output closer than `minHamming` bits to any reference picture is a copy of it.
+ * `references` are the hashes of `referenceHashes`, so a mirrored or slightly cropped copy counts too.
  * Catches whole and near copies only; a copied sofa in a new room is not caught (known limit).
  */
 export function copiedReference(

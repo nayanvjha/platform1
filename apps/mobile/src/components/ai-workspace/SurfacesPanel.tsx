@@ -51,14 +51,18 @@ const label = (list: readonly ChipOption<string>[], v: string | null | undefined
   v && v !== AUTO ? (list.find((o) => o.value === v)?.label ?? null) : null;
 
 /** The summary rows for what was chosen here (nothing for Auto), in the panel's order. */
-export function surfaceRows(s: WorkspaceSettings): { label: string; value: string }[] {
+export function surfaceRows(
+  s: WorkspaceSettings,
+  /** False while the Look step has its own colour mood row (AI-03): said and asked once. */
+  palette = true,
+): { label: string; value: string }[] {
   const rows: { label: string; value: string }[] = [];
   const add = (l: string, v: string | null) => {
     if (v) rows.push({ label: l, value: v });
   };
   add(SURFACES_COPY.walls, label(WALLS, s.materials?.walls));
   add(SURFACES_COPY.floor, label(FLOOR, s.materials?.floor));
-  add(SURFACES_COPY.palette, label(MOOD, s.colour_mood));
+  if (palette) add(SURFACES_COPY.palette, label(MOOD, s.colour_mood));
   const light = [label(TIME, s.lighting?.time_of_day), label(LIGHTS, s.lighting?.fixtures)]
     .filter((x): x is string => !!x)
     .join(', ');
@@ -70,12 +74,14 @@ export function SurfacesPanel({
   draft,
   onChange,
   disabled,
+  palette = true,
 }: {
   draft: WorkspaceSettings;
   onChange: (next: WorkspaceSettings) => void;
   disabled: boolean;
+  palette?: boolean;
 }) {
-  const [open, setOpen] = useState(surfaceRows(draft).length > 0);
+  const [open, setOpen] = useState(surfaceRows(draft, palette).length > 0);
   const set = (kind: Surface) => (v: string) => onChange(setSurface(draft, kind, v));
   return (
     <View style={s.wrap} testID="designer-surfaces">
@@ -104,14 +110,16 @@ export function SurfacesPanel({
             onChange={set('floor')}
             disabled={disabled}
           />
-          <WsChips
-            testID="designer-palette"
-            label={SURFACES_COPY.palette}
-            options={MOOD}
-            value={draft.colour_mood ?? AUTO}
-            onChange={set('palette')}
-            disabled={disabled}
-          />
+          {palette ? (
+            <WsChips
+              testID="designer-palette"
+              label={SURFACES_COPY.palette}
+              options={MOOD}
+              value={draft.colour_mood ?? AUTO}
+              onChange={set('palette')}
+              disabled={disabled}
+            />
+          ) : null}
           <View style={s.row}>
             <WsText variant="label">{SURFACES_COPY.light}</WsText>
             <WsTag label={SURFACES_COPY.early} />

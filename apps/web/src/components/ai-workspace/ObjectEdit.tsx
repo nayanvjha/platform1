@@ -51,6 +51,7 @@ import {
 } from './mask-model';
 import { MaskEditor, segmentsFor } from './MaskEditor';
 import { RadioGroup } from './RadioGroup';
+import { ReplaceProducts } from './ReplaceProducts';
 import type { SurfaceEditNodes } from './SurfaceEdit';
 import type { WorkspaceProjectHook } from './useWorkspaceProject';
 import { t } from './workspace-copy';
@@ -65,6 +66,7 @@ export function useObjectEdit({
   withConsent,
   reloadAi,
   onCompare,
+  products = false,
   onMore,
 }: {
   ws: Pick<
@@ -75,6 +77,8 @@ export function useObjectEdit({
   withConsent: (run: () => void) => void;
   reloadAi: () => void;
   onCompare: (on: boolean) => void;
+  /** The product catalogue is on, so "Replace with" can name a listed product. */
+  products?: boolean;
   /** The full editor (add something, the light, keep parts), for what this screen does not do. */
   onMore: (version: RedesignVersion) => void;
 }): {
@@ -319,6 +323,15 @@ export function useObjectEdit({
               onChange={(e) => choose(() => setWords(e.target.value))}
             />
           </label>
+        ) : null}
+        {verb === 'replace' && products ? (
+          <ReplaceProducts
+            key={only ?? NONE}
+            object={only}
+            words={words}
+            online={online}
+            onPick={(line) => choose(() => setWords(line))}
+          />
         ) : null}
         {verb === 'replace' && refs.length > 0 ? (
           <>

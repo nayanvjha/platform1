@@ -528,8 +528,8 @@ describe('a near copy of a reference is never shown (AI-07 AC-2)', () => {
   });
 
   // Known limit, measured 25 Dec 2026 against the threshold of 12: a single flat bar (JPEG quality 40
-  // gives 17, brighter 1.08 gives 15), a 5% crop of each edge (15 to 17) and a mirror image (27 to 30)
-  // are not caught, so AI-07 AC-2 stays open.
+  // gives 17, brighter 1.08 gives 15) is not caught. A mirror image and a slight crop are, since each
+  // reference is also compared mirrored and cropped (`referenceHashes`).
   /** A photo-like reference: soft light across the wall, a few soft-edged shapes and grain. */
   async function photoReference(): Promise<Ref> {
     let seed = 7;
@@ -569,6 +569,21 @@ describe('a near copy of a reference is never shown (AI-07 AC-2)', () => {
     expect((await run(new NearCopyFake(), own)).status).toBe('done');
     expect(await stored(own)).toBe(1);
     for (const [what, change] of NEAR_COPIES) {
+      const near = new NearCopyFake();
+      near.change = change;
+      await expectNotShown(near, await fromReference([await photoReference()]), what);
+    }
+  });
+
+  it('a mirrored or slightly cropped copy is not shown either (AI-07 FR-6)', async () => {
+    const cut = (left: number, top: number, width: number, height: number) => (s: Sharp) =>
+      s.extract({ left, top, width, height });
+    const hidden: [string, (s: Sharp) => Sharp][] = [
+      ['mirrored', (s) => s.flop()],
+      ['five per cent cut off each edge', cut(40, 30, 720, 540)],
+      ['mirrored and cropped', (s) => cut(40, 30, 720, 540)(s.flop())],
+    ];
+    for (const [what, change] of hidden) {
       const near = new NearCopyFake();
       near.change = change;
       await expectNotShown(near, await fromReference([await photoReference()]), what);

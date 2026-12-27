@@ -111,12 +111,15 @@ export function VastuSection({
   vastu,
   onChange,
   disabled,
+  panel = true,
 }: {
   on: boolean;
   /** The server's panel; null while the change is being saved (or when it is off). */
   vastu: WorkspaceVastu | null;
   onChange: (on: boolean) => void;
   disabled: boolean;
+  /** False for a guest: there is no design to say anything about yet. */
+  panel?: boolean;
 }) {
   const id = useId();
   return (
@@ -133,7 +136,7 @@ export function VastuSection({
         />
         <span>{t('ws.vastu.toggle')}</span>
       </label>
-      {on ? (
+      {on && panel ? (
         <section className={styles.vastuPanel} aria-labelledby={`${id}-title`} data-vastu="">
           <h4 id={`${id}-title`} className={styles.label}>
             {t('ws.vastu.title')}

@@ -221,7 +221,14 @@ export const AddBoardItem = z.discriminatedUnion('kind', [
    * EC-019 (0.115.0, D-EC-1902): a listed catalogue product by its id (needs `catalogue` on).
    * Read through `GET /boards/{id}/products`, never inside `BoardDetail.items` (D-FO-06).
    */
-  z.object({ kind: z.literal('product'), product_id: id }).strict(),
+  z
+    .object({
+      kind: z.literal('product'),
+      product_id: id,
+      /** AI-09 (FR-4): saved from "Shop the look", so it is a similar product, not the one pictured. */
+      source: z.literal('shop_the_look').optional(),
+    })
+    .strict(),
   // Known kinds MB-3 refuses with 422 BOARD_ITEM_KIND_UNAVAILABLE rather than 400.
   z.object({ kind: z.literal('ai_design') }).passthrough(),
   z.object({ kind: z.literal('own_photo') }).passthrough(),

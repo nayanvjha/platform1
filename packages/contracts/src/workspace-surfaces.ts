@@ -190,6 +190,18 @@ export const SURFACE_COPY = {
   keep: 'Keep as it is',
   fromProject: 'From this project',
   fromStyle: 'From this style',
+  /** FR-2: the colours of one of the member's moodboards, offered beside the project's own. */
+  moodboard: "Use a moodboard's colours",
+  otherMoodboard: 'Choose another moodboard',
+  chooseMoodboard: 'Your moodboards',
+  fromMoodboard: (title: string) => `From ${title}`,
+  moodboardLoading: 'Loading your moodboards',
+  moodboardColoursLoading: 'Loading its colours',
+  moodboardFailed: 'Your moodboards could not load. Try again.',
+  moodboardColoursFailed: 'Its colours could not load. Try again.',
+  moodboardsNone: 'You have no moodboard yet.',
+  moodboardNoColours: 'This moodboard has no colours on it. Add colour swatches to it first.',
+  moodboardOffline: 'You are offline. Moodboards need a connection.',
   recent: 'Used lately',
   basics: 'Everyday colours',
   timeOfDay: 'Time of day',
@@ -553,6 +565,27 @@ export function projectColours(p: {
   ].map((h) => h.toLowerCase());
   return [...new Set(all)].slice(0, 12);
 }
+
+/** How many colours a moodboard gives the picker: as many as the project's own row. */
+export const MOODBOARD_COLOURS_MAX = 12;
+
+/** The colours on a moodboard: its swatches in the order they were placed, each once, none hidden. */
+export function moodboardColours(
+  elements: readonly { type: string; hidden?: boolean; props: Record<string, unknown> }[],
+): string[] {
+  const all = elements.flatMap((e) => {
+    const hex = Hex.safeParse(
+      typeof e.props.hex === 'string' ? e.props.hex.toLowerCase() : undefined,
+    );
+    return e.type === 'swatch' && !e.hidden && hex.success ? [hex.data] : [];
+  });
+  return [...new Set(all)].slice(0, MOODBOARD_COLOURS_MAX);
+}
+
+/** The moodboard the design already takes pictures from, so its colours are there at once. */
+export const designMoodboard = (p: {
+  references: readonly { source?: { document_id?: string } }[];
+}): string | null => p.references.find((r) => r.source?.document_id)?.source?.document_id ?? null;
 
 /** Whether a catalogue finish can go with this choice (a stone name with stone, never paint). */
 const FINISH_FAMILIES: Partial<Record<FloorMaterial | WallFinish, readonly string[]>> = {

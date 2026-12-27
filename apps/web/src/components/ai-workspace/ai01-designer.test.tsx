@@ -37,6 +37,28 @@ vi.mock('./useWorkspaceData', async (original) => ({
   }),
 }));
 
+const createProject = vi.fn<(body: unknown) => Promise<unknown>>();
+const saveOptions = vi.fn<(id: string, patch: object) => Promise<unknown>>();
+let options: object;
+vi.mock('./workspace-client', async (original) => ({
+  ...(await original<object>()),
+  createProject: (body: unknown) => createProject(body),
+  readPresets: () => Promise.resolve({ ok: true, data: { tested_styles: [] } }),
+  readRoomOptions: () => Promise.resolve({ ok: true, data: options }),
+  saveRoomOptions: (id: string, patch: object) => saveOptions(id, patch),
+}));
+let intakeDone: (setId: string) => Promise<void> | void;
+vi.mock('./PhotoIntake', async (original) => ({
+  ...(await original<object>()),
+  useIntake: (onReady: (setId: string) => Promise<void> | void) => {
+    intakeDone = onReady;
+    return { state: { k: 'idle' }, start: () => undefined };
+  },
+}));
+vi.mock('@/components/member/ProjectContextChip', () => ({
+  ProjectContextChip: ({ projectId }: { projectId: string }) => <i data-project={projectId} />,
+}));
+
 const generate = vi.fn<(body: unknown, key: string) => Promise<unknown>>();
 const saveDraft = vi.fn();
 let hook: Record<string, unknown>;
@@ -55,10 +77,10 @@ const features = (over: Record<string, string> = {}) =>
     ),
   }) as unknown as AppFeatures;
 const guest = (f = features()) => ({ guest: true, features: f }) as unknown as WorkspaceCtx;
-const member = () =>
+const member = (f = features()) =>
   ({
     guest: false,
-    features: features(),
+    features: f,
     ai: {
       status: { enabled: true, paused: false },
       withConsent: (run: () => void) => run(),
@@ -70,7 +92,13 @@ let root: Root;
 let host: HTMLDivElement;
 const fetched = vi.fn();
 beforeEach(() => {
-  for (const f of [push, replace, generate, saveDraft, fetched]) f.mockReset();
+  for (const f of [push, replace, generate, saveDraft, fetched, createProject, saveOptions])
+    f.mockReset();
+  options = { budget_band: null, wall_facing: null, vastu: null };
+  saveOptions.mockImplementation((_id, patch) => {
+    options = { ...options, ...patch };
+    return Promise.resolve({ ok: true, data: options });
+  });
   localStorage.clear();
   sessionStorage.clear();
   vi.stubGlobal('fetch', fetched);
@@ -242,5 +270,187 @@ describe('AI-01 web door', () => {
     );
     await show();
     expect(q('[data-designer-resume]')).toBeNull();
+  });
+});
+
+describe('AI-01 FR-1 web, opened from a home project', () => {
+  const start = async (over: Record<string, string>) => {
+    ctx = member(features(over));
+    createProject.mockResolvedValue({ ok: true, status: 201, data: { id: ID(1) } });
+    await step(() => root.render(<DesignerPage homeProject={ID(70)} />));
+    const chip = q('[data-project]')?.getAttribute('data-project') ?? null;
+    await step(() => void intakeDone(ID(60)));
+    return { chip, body: createProject.mock.calls[0]![0] };
+  };
+
+  it('files the new design in that project, and names it before the photo is sent', async () => {
+    const r = await start({ studio_workspace_v2: 'on', mvx_project_context: 'on' });
+    expect(r.chip).toBe(ID(70));
+    expect(r.body).toEqual({ source_photo_set_id: ID(60), home_project_id: ID(70) });
+    expect(at()).toBe('room');
+  });
+
+  it('sends no project, and names none, while the server would refuse it', async () => {
+    const r = await start({ mvx_project_context: 'on' });
+    expect(r.chip).toBeNull();
+    expect(r.body).toEqual({ source_photo_set_id: ID(60) });
+  });
+});
+
+describe('AI-07 FR-3 web, the furniture on the moodboard a design came from', () => {
+  const open = async (flag: 'on' | 'off') => {
+    fetched.mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            items: [
+              {
+                element_id: ID(81),
+                product_id: ID(82),
+                variant_id: null,
+                name: 'TEST Cane sofa',
+                maker: null,
+                status: 'active',
+                size_provenance: null,
+                size_label: null,
+                size_line: null,
+                variants: [],
+                materials: [],
+                colours: [],
+                room: null,
+              },
+            ],
+            price_note: 'Price not shown on Tatva yet',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+    ctx = member(features({ mvx_moodboard_products: flag, mvx_ai_references: 'on' }));
+    hook = {
+      ...hook,
+      draft: { room_type: 'living', prompt: 'Calm' },
+      project: {
+        ...(hook.project as object),
+        references_state: 'on',
+        references: [
+          {
+            id: ID(80),
+            file_id: ID(83),
+            role: 'style',
+            status: 'pending',
+            analysis: null,
+            created_at: '2026-12-20T10:00:00.000Z',
+            source: { kind: 'moodboard_item', id: ID(84), document_id: ID(70) },
+          },
+        ],
+      },
+    };
+    writeDesignerDraft({ project_id: ID(1), step: 'look' });
+    await step(() => root.render(<DesignerPage resume />));
+  };
+
+  it('goes into the sentence of the design in one press', async () => {
+    await open('on');
+    expect(String(fetched.mock.calls[0]![0])).toContain(`/canvas/documents/${ID(70)}/products`);
+    await press('[data-use-pieces]');
+    expect(saveDraft).toHaveBeenLastCalledWith(
+      expect.objectContaining({ room_type: 'living', prompt: 'Calm. With TEST Cane sofa' }),
+    );
+  });
+
+  it('is not offered while products on moodboards are off', async () => {
+    await open('off');
+    expect(fetched).not.toHaveBeenCalled();
+    expect(q('[data-look-pieces]')).toBeNull();
+  });
+});
+
+describe('AI-04 FR-1 web, an empty room starts on Furnish', () => {
+  const empty = {
+    status: 'done',
+    refusal: null,
+    room_state_suggestion: 'finished_empty',
+    v3: { furniture: [], room_type_guess: 'living' },
+  };
+  const open = async (draft: object, reading: object) => {
+    ctx = member(features({ mvx_ai_modes: 'on', ahs_photo_tools: 'on' }));
+    hook = { ...hook, draft, project: { ...(hook.project as object), reading } };
+    writeDesignerDraft({ project_id: ID(1), step: 'job' });
+    await step(() => root.render(<DesignerPage resume />));
+  };
+
+  it('chooses it once, together with the room it read, and still asks', async () => {
+    await open({}, empty);
+    expect(saveDraft).toHaveBeenCalledTimes(1);
+    expect(saveDraft.mock.calls[0]![0]).toMatchObject({
+      job: 'furnish',
+      room_state: 'finished_empty',
+      room_type: 'living',
+    });
+    expect(q('[data-testid="ws-empty-question"]')).toBeTruthy();
+  });
+
+  it('never replaces a job already chosen, nor guesses for a furnished room', async () => {
+    await open({ room_type: 'living', job: 'redesign', room_state: 'furnished' }, empty);
+    expect(saveDraft).not.toHaveBeenCalled();
+    act(() => root.unmount());
+    root = createRoot(host);
+    await open({ room_type: 'living' }, { ...empty, room_state_suggestion: 'furnished' });
+    expect(saveDraft).not.toHaveBeenCalled();
+  });
+});
+
+describe('AI-03 web, colour mood, budget feel and Vastu in the guided flow', () => {
+  const looks = features({ mvx_ai_looks: 'on' });
+  const open = async (at_: 'room' | 'look' | 'go', draft: object) => {
+    ctx = member(looks);
+    hook = { ...hook, draft, project: { ...(hook.project as object), settings: draft } };
+    writeDesignerDraft({ project_id: ID(1), step: at_ });
+    await step(() => root.render(<DesignerPage resume />));
+  };
+  const radio = (name: string) =>
+    [...host.querySelectorAll<HTMLElement>('[role="radio"]')].find((r) => r.textContent === name)!;
+
+  it('one line each, opened in place; the budget feel is saved with the design', async () => {
+    await open('look', { room_type: 'living', colour_mood: 'warm_neutrals', vastu: 'on' });
+    const rows = [...host.querySelectorAll('[data-look-option] > summary')];
+    expect(rows.map((r) => r.textContent)).toEqual([
+      'Colour moodWarm neutrals',
+      'Budget feelNot set',
+      'Vastu guidanceOn',
+    ]);
+    await step(() => radio('Premium').click());
+    expect(saveOptions).toHaveBeenCalledWith(ID(1), { budget_band: 'premium' });
+    await step(() => radio('Earthy').click());
+    expect(saveDraft).toHaveBeenLastCalledWith(expect.objectContaining({ colour_mood: 'earthy' }));
+    expect(host.textContent).not.toMatch(/₹|\bRs\b|rupee|lakh/i);
+    for (const d of host.querySelectorAll('details')) d.open = true;
+    expect(await seriousViolations(host)).toEqual([]);
+  });
+
+  it('the last step says what the preset filled', async () => {
+    options = { budget_band: 'mid', wall_facing: null, vastu: null };
+    await open('go', { room_type: 'living', colour_mood: 'warm_neutrals', vastu: 'on' });
+    const said = [...host.querySelectorAll('dl > div')].map((d) => d.textContent);
+    expect(said).toEqual(
+      expect.arrayContaining(['Colour moodWarm neutrals', 'Budget feelMid', 'Vastu guidanceOn']),
+    );
+  });
+
+  it('a guest has the same rows, asks no direction, and sends nothing', async () => {
+    ctx = guest(looks);
+    await step(() => root.render(<DesignerPage sample="living-arch-serene.jpg" />));
+    await press('[data-designer="next"]');
+    await press('[data-designer="next"]');
+    await step(() => radio('Simple').click());
+    await step(() => q<HTMLInputElement>('[data-vastu-row] input')!.click());
+    expect(host.textContent).toContain('once you have signed in');
+    expect(q('[data-vastu-facing]')).toBeNull();
+    await press('[data-designer="next"]');
+    await press('[data-designer="sign-in"]');
+    expect(readStoredDraft()).toMatchObject({ band: 'simple', settings: { vastu: 'on' } });
+    expect(saveOptions).not.toHaveBeenCalled();
+    expect(fetched).not.toHaveBeenCalled();
   });
 });

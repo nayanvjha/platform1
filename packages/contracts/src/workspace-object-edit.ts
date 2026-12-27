@@ -5,7 +5,13 @@
  */
 
 import type { EditKind, EditRegionRequest, MaskSelection, WorkspaceSegment } from './workspace';
-import type { ElementLock } from './workspace-rr';
+import { CatalogueCategory } from './catalogue';
+import {
+  CATALOGUE_CATEGORY_LABEL,
+  CATALOGUE_MATERIAL_LABEL,
+  type CatalogueCard,
+} from './catalogue-browse';
+import { shopCategoryOf, type ElementLock } from './workspace-rr';
 
 export const OBJECT_VERBS = [
   'remove',
@@ -59,6 +65,18 @@ export const OBJECT_EDIT_COPY = {
   } satisfies Record<ObjectVerb, string>,
   photo: 'Use one of your reference photos',
   noPhoto: 'No photo',
+  products: 'Choose a listed product',
+  /** The maker's photo is theirs, so it is never sent; the words are, and they can be changed. */
+  productsNote:
+    'We put its name and material in your words. Its photo is not sent to Tatva AI, so the result will look similar, not be that exact product.',
+  productSearch: 'Search products',
+  productFind: 'Search',
+  productsLoading: 'Loading products',
+  productsNone: 'No listed products match. Try another word, or type what you want.',
+  productsFailed: 'Products could not load. Try again.',
+  productsOffline: 'You are offline. You can still type what you want.',
+  productsMore: 'Show more',
+  productPicked: (name: string) => `Your words now ask for something like "${name}".`,
   preview: 'Preview',
   previewing: 'Making your preview',
   previewNote: 'You see it first. Nothing changes until you press Apply.',
@@ -90,6 +108,28 @@ export const OBJECT_EDIT_COPY = {
   cost: 'This uses 1 edit.',
   label: 'Tatva AI concept, not measured',
 } as const;
+
+/**
+ * FR-2 ("Replace with"): a listed product as the words of the change: its name and what it is made
+ * of. The maker's name is left out, because the picture is never that maker's product.
+ */
+export function productWords(card: Pick<CatalogueCard, 'name' | 'materials'>): string {
+  const made = card.materials.slice(0, 2).map((m) => CATALOGUE_MATERIAL_LABEL[m].toLowerCase());
+  const words = made.length ? `${card.name}, in ${made.join(' and ')}` : card.name;
+  return words.slice(0, OBJECT_WORDS_MAX).trim();
+}
+
+/** The kind of product a found object is, so the list opens on sofas for a sofa; null shows all. */
+export const productCategoryOf = (label: string | null): CatalogueCategory | null =>
+  label
+    ? shopCategoryOf(
+        label,
+        CatalogueCategory.options.map((category) => ({
+          category,
+          label: CATALOGUE_CATEGORY_LABEL[category],
+        })),
+      )
+    : null;
 
 const clean = (s: string) =>
   s

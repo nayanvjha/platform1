@@ -20,6 +20,7 @@ import { PlanEstimate } from '@/components/plans/PlanEstimate';
 import { ASK_APP, PRODUCTS_APP } from '@/components/products/copy';
 import { EnquiryThreadScreen } from '@/components/products/EnquiryScreens';
 import { ProductBrowseScreen } from '@/components/products/ProductBrowseScreen';
+import { itemBody } from '@/components/canvas/SaveToBoard';
 import { ProductScreen } from '@/components/products/ProductScreen';
 import { ProductsHome } from '@/components/products/ProductsHome';
 import type * as ApiModule from '@/lib/api';
@@ -427,6 +428,14 @@ describe('EC-P-04 product page', () => {
       ([p, o]) => o?.method === 'POST' && p === `/boards/${BOARD}/items`,
     );
     expect(post?.[1]?.body).toEqual({ kind: 'product', product_id: P1 });
+  });
+
+  it('a product found with Shop the look is saved with where it came from (AI-09)', () => {
+    expect(itemBody({ productId: P1, source: 'shop_the_look', roomType: null })).toEqual({
+      kind: 'product',
+      product_id: P1,
+      source: 'shop_the_look',
+    });
   });
 });
 

@@ -17,6 +17,8 @@ export interface SiteFeatures {
   /** The AI Redesign workspace (web sign-in and `ai_workspace`). */
   redesign: boolean;
   signIn: boolean;
+  /** AI-01: the guided "Redesign my room" (`mvx_ai_designer_entry`). Present only while on. */
+  designer?: true;
   /** The member shell: `web_member_shell` and web sign-in. */
   memberShell: boolean;
   /** G-04: the editorial website (`site_editorial`). */
@@ -122,6 +124,9 @@ export function siteFeaturesFrom(
     productSearch: on('catalogue') && on('product_search'),
     plan: planOn,
     redesign: signIn && on('ai_workspace'),
+    ...(signIn && on('ai_workspace') && flags?.flags.mvx_ai_designer_entry?.state === 'on'
+      ? { designer: true as const }
+      : {}),
     signIn,
     memberShell,
     editorial: (flags?.flags.site_editorial?.state ?? 'off') === 'on',

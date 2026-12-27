@@ -3,7 +3,7 @@
  * selected concept or version through `PrivateImage` (display variant, fitted, never cropped so the
  * burned-in "Made with Tatva AI" mark stays whole), the "Tatva AI image" words on generated pictures, pinch to
  * zoom and drag to pan (1x to 4x) with `Gesture.Pinch()` and `Gesture.Pan()` composed together and
- * double tap to toggle fit and 2x, and compare with `BeforeAfter`. Gestures follow
+ * double tap to toggle fit and 2x, and compare with `BeforeAfter`, which zooms the same way (AI-08). Gestures follow
  * `editor/CanvasViewport.tsx` (`.runOnJS(true)`, no Reanimated).
  *
  * UX w3 (spec 09): on a phone the picture is as wide as the screen at its own shape, and nothing is
@@ -11,6 +11,14 @@
  */
 
 import { AI_PICTURE_LEVEL } from '@tatva/contracts';
+import {
+  PICTURE_FIT,
+  boundZoom,
+  pinchZoom,
+  zoomAt,
+  type PictureZoom,
+  type ZoomPoint,
+} from '@tatva/core';
 import { HonestyLabel } from '@/components/states/StateKit';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -37,6 +45,20 @@ export const ZOOM_MIN = 1;
 export const ZOOM_MAX = 4;
 /** The tallest shape shown whole (3:4); a taller picture is fitted inside it, never cropped. */
 const TALLEST = 3 / 4;
+/**
+ * Compare: the zoom when the fingers landed, and where the middle of two was. Outside React state,
+ * so the first move of a gesture never reads the start of the one before.
+ */
+class Held {
+  from: PictureZoom = PICTURE_FIT;
+  at: ZoomPoint = { x: 0, y: 0 };
+
+  start(from: PictureZoom, at: ZoomPoint = this.at) {
+    this.from = from;
+    this.at = at;
+  }
+}
+
 const clampZoom = (z: number) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
 
 export function DesignCanvas({
@@ -69,6 +91,9 @@ export function DesignCanvas({
 }) {
   const [zoom, setZoom] = useState({ scale: 1, x: 0, y: 0 });
   const [base, setBase] = useState({ scale: 1, x: 0, y: 0 });
+  /** Compare: its own frame, which is narrower than the picture's stage. */
+  const [frame, setFrame] = useState({ w: 0, h: 0 });
+  const [held] = useState(() => new Held());
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [aspect, setAspect] = useState<number | null>(null);
   const { width: screen } = useWindowDimensions();
@@ -89,7 +114,7 @@ export function DesignCanvas({
   };
 
   const zoomed = zoom.scale > 1;
-  const pageScroll = usePageScrollLock(zoomed && !!image && !compare);
+  const pageScroll = usePageScrollLock(zoomed && !!image);
   const pinch = Gesture.Pinch()
     .runOnJS(true)
     .onStart(() => setBase(zoom))
@@ -129,6 +154,18 @@ export function DesignCanvas({
       )
     : Gesture.Simultaneous(pinch, pan, doubleTap);
 
+  // AI-08 FR-2: the same zoom in compare, about the fingers, for both pictures at once.
+  const comparePinch = Gesture.Pinch()
+    .withTestId('before-after-pinch')
+    .runOnJS(true)
+    .onStart((e) => held.start(zoom, { x: e.focalX, y: e.focalY }))
+    .onUpdate((e) =>
+      setZoom(pinchZoom(held.from, frame, held.at, { x: e.focalX, y: e.focalY }, e.scale)),
+    );
+  const compareZoomBy = (step: number) =>
+    setZoom((z) => zoomAt(z, frame, { x: frame.w / 2, y: frame.h / 2 }, z.scale + step));
+  if (pageScroll) comparePinch.simultaneousWithExternalGesture(pageScroll);
+
   const zoomBy = (step: number) =>
     setZoom((z) => bound(clampZoom(Math.round((z.scale + step) * 2) / 2), z.x, z.y));
 
@@ -144,6 +181,29 @@ export function DesignCanvas({
             afterId={image.fileId}
             afterLabel={image.label}
             aspect={aspect ?? (box.h > 0 ? box.w / box.h : 1)}
+            zoom={{
+              ...zoom,
+              pinch: comparePinch,
+              onPanStart: () => held.start(zoom),
+              onPan: (dx, dy) =>
+                setZoom(boundZoom({ ...zoom, x: held.from.x + dx, y: held.from.y + dy }, frame)),
+              onToggle: (x, y) =>
+                setZoom(zoomed ? PICTURE_FIT : zoomAt(PICTURE_FIT, frame, { x, y }, 2)),
+              onSize: (w, h) => setFrame({ w, h }),
+              actions: [
+                { name: 'zoom_in', label: t('ws.canvas.zoom_in'), run: () => compareZoomBy(0.5) },
+                {
+                  name: 'zoom_out',
+                  label: t('ws.canvas.zoom_out'),
+                  run: () => compareZoomBy(-0.5),
+                },
+                {
+                  name: 'zoom_reset',
+                  label: t('ws.canvas.zoom_reset'),
+                  run: () => setZoom(PICTURE_FIT),
+                },
+              ],
+            }}
             labels={{
               before: t('ws.compare.before'),
               after: t('ws.compare.after'),

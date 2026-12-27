@@ -68,8 +68,8 @@ import { WsButton, WsChips, WsSection, WsSegmented, WsText, type ChipOption } fr
 
 const AUTO = 'auto';
 /** RR-8: "Not set" in the budget band row. */
-const NO_BAND = 'none';
-const budgetChoices = (): ChipOption<WorkspaceBudgetBand | typeof NO_BAND>[] => [
+export const NO_BAND = 'none';
+export const budgetChoices = (): ChipOption<WorkspaceBudgetBand | typeof NO_BAND>[] => [
   { value: NO_BAND, label: t('ws.budget.none') },
   { value: 'simple', label: t('ws.budget.simple') },
   { value: 'mid', label: t('ws.budget.mid') },
