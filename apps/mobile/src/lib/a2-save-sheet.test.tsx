@@ -15,6 +15,7 @@ import { resetAppFlags } from './boards';
 import { resetDiscoveryCache } from './discovery';
 import { refreshFeatures, resetFeatures } from './features';
 import * as fromBoards from './from-boards';
+import * as offlineCache from './offline-cache';
 import { pendingSave } from './pending-save';
 
 // Phase 9.2 (A2 plan section 11, T-F01 to T-F11 and T-G02): the C-04 save sheet as the
@@ -102,7 +103,7 @@ jest.mock('@/lib/sign-in-flow', () => ({
   signInFlow: { startGated: (...a: unknown[]) => mockStartGated(...a) },
 }));
 
-const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
+const { ApiError, NetworkError } = jest.requireActual<typeof ApiModule>('@/lib/api');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const netinfo = () => require('@react-native-community/netinfo') as { __emit: (s: object) => void };
 const goOnline = () =>
@@ -582,10 +583,14 @@ describe('C-02 Save into C-04 (A2 9.2)', () => {
     expect(isReturnPath(`/ideas/${IDEA.id}`)).toBe(true);
     expect(isReturnPath('/ideas/not-a-uuid')).toBe(false);
     // UX-06 FR-8: the other screens a guest can save from.
-    for (const at of ['studio', 'studio/library', 'products']) {
+    for (const at of ['studio', 'studio/library', 'products', 'designs', 'portfolio-projects']) {
       expect(isReturnPath(`/${at}/${IDEA.id}`)).toBe(true);
       expect(isReturnPath(`/${at}/${IDEA.id}/edit`)).toBe(false);
     }
+    for (const at of ['/studio', '/collections/rooms/living-room', '/collections/c/diwali-2026'])
+      expect(isReturnPath(at)).toBe(true);
+    for (const at of ['/studio/search', '/collections/rooms', '/collections/c/../x', '/designs'])
+      expect(isReturnPath(at)).toBe(false);
   });
 
   it('UX-06 FR-8: signed in and back on the idea, the save asked for is done, once', async () => {
@@ -1093,6 +1098,21 @@ describe('PT-04 save flow v2 on the phone: project first, first board, Undo, mov
     expect(screen.getByText('No project')).toBeTruthy();
   });
 
+  it('FR-1: a project opened last that they only view gives way to one they may edit', async () => {
+    await go([card()], ['project_spine', 'mvx_journey_notices'], () => {
+      routes['GET /me/projects'] = () => ({
+        data: [
+          project(P1, 'Rao residence', T0),
+          project(P2, 'Not mine', '2027-01-01T00:00:00.000Z', 'viewer'),
+        ],
+      });
+      routes['GET /me/last-project'] = () => ({
+        last: { project_id: P2, job_id: null, name: 'Not mine' },
+      });
+    });
+    expect(suggestionAsked()).toEqual([`/boards/suggestion?room_type=bedroom&project_id=${P1}`]);
+  });
+
   it('FR-1: projects that cannot be read never stop the save', async () => {
     await go([card()], ['project_spine'], () => {
       routes['GET /me/projects'] = fail(new Error('down'));
@@ -1122,6 +1142,18 @@ describe('PT-04 save flow v2 on the phone: project first, first board, Undo, mov
     expect(screen.getByText('New section: Bedroom')).toBeTruthy();
     await press('Done');
     expect(filed).toHaveBeenCalledTimes(1);
+  });
+
+  it('FR-5: an empty list kept from an earlier visit makes no second first board', async () => {
+    const kept = jest
+      .spyOn(offlineCache, 'readCache')
+      .mockResolvedValue({ value: { data: [], next_cursor: null }, savedAt: T0 });
+    await go([], [], () => {
+      routes['GET /boards'] = fail(new NetworkError('r', false));
+      routes['GET /boards/suggestion'] = () => ({ board_id: B1, reason: 'last_used' });
+    });
+    kept.mockRestore();
+    expect(sent('POST').map((c) => c[0])).toEqual([`/boards/${B1}/items`]);
   });
 
   it('FR-5: when it cannot be made, the sheet says so and the form is there', async () => {

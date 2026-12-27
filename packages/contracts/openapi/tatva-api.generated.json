@@ -82669,6 +82669,28 @@
                         "made_at"
                       ],
                       "additionalProperties": false
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "design",
+                            "room",
+                            "idea"
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -82881,6 +82903,28 @@
                     "changed",
                     "source_file_id",
                     "made_at"
+                  ],
+                  "additionalProperties": false
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "design",
+                        "room",
+                        "idea"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
                   ],
                   "additionalProperties": false
                 }
@@ -83102,6 +83146,28 @@
                   "changed",
                   "source_file_id",
                   "made_at"
+                ],
+                "additionalProperties": false
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "design",
+                      "room",
+                      "idea"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
                 ],
                 "additionalProperties": false
               }

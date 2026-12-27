@@ -38,8 +38,9 @@ export function latestOf(list: readonly SpineProject[]): { id: string; name: str
 }
 
 /**
- * PT-04 FR-1: the project a save is most likely for: the one opened last (INT-08), else the one that
- * changed last among those the member may edit. A failed read is no project, never an error.
+ * PT-04 FR-1: the project a save is most likely for: the one opened last (INT-08) when
+ * they may edit it, else the one that changed last among those they may. A project they only look at
+ * cannot hold their board. A failed read is no project, never an error.
  */
 export async function currentProjectId(
   features: Features,
@@ -50,7 +51,9 @@ export async function currentProjectId(
     projects.catch(() => null),
   ]);
   const editable = (list?.data ?? []).filter((p) => p.role === 'owner' || p.role === 'editor');
-  return opened?.last?.project_id ?? latestOf(editable)?.id ?? null;
+  const last = opened?.last?.project_id;
+  if (last && (list === null || editable.some((p) => p.id === last))) return last;
+  return latestOf(editable)?.id ?? null;
 }
 
 const CACHE_KEY = 'latest-project';

@@ -178,16 +178,14 @@ export class PersonalFeedService {
     const score = scoreSql(signals);
     const t = await this.settings.get(SETTING.ideasTrending.key, SETTING.ideasTrending.schema);
     const reach = reachQuery(t.window_days, t.min_people);
-    const [matched, other] = await this.db.db.transaction(async (tx) => {
+    const rows = await this.db.db.transaction(async (tx) => {
       await tx.execute(FEED_WORK_MEM);
-      const a = mDone
-        ? []
-        : ((await tx.execute(streamQuery(base, score, null, m, limit))) as unknown as ScoredRow[]);
-      const b = (await tx.execute(
-        streamQuery(base, score, reach, o, limit),
-      )) as unknown as ScoredRow[];
-      return [a, b] as const;
+      return (await tx.execute(
+        pageQuery(base, score, reach, { done: mDone, matched: m, other: o }, limit),
+      )) as unknown as StreamRow[];
     });
+    const matched = rows.filter((r) => r.matched);
+    const other = rows.filter((r) => !r.matched);
     const laid = interleave(matched, other, limit);
     const lastM = laid.usedMatched > 0 ? matched[laid.usedMatched - 1]! : null;
     const lastO = laid.usedOther > 0 ? other[laid.usedOther - 1]! : null;
@@ -383,43 +381,58 @@ const ORDER_OTHER = sql.raw(
   'ORDER BY i.reach DESC, i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC',
 );
 
+type StreamRow = ScoredRow & { matched: boolean };
+
 /**
- * One stream's page (limit + 1 rows) after its last position. A tile's `score` is its match score
- * in the matched stream, and how many people it reached in the other.
+ * Both streams' pages (limit + 1 rows each) after their last positions, from one read: every idea
+ * is scored once, however many streams are read. A tile's `score` is its match score in the matched
+ * stream, and how many people it reached in the other.
  */
-function streamQuery(
+function pageQuery(
   base: SQL,
   score: SQL,
-  /** The rest's trending counts; null reads the matched stream. */
-  reach: SQL | null,
-  after: StreamPos | null,
+  /** The rest's trending counts. */
+  reach: SQL,
+  after: { done: boolean; matched: StreamPos | null; other: StreamPos | null },
   limit: number,
 ): SQL {
-  const matched = reach === null;
-  const order = matched ? ORDER_MATCHED : ORDER_OTHER;
-  const keyset = !after
-    ? sql``
-    : matched
-      ? sql`AND (i.is_main, i.score, i.pro_newest, i.published_at, i.idea_id)
-               < (${after.isMain}, ${after.score}::int, ${after.proNewest}::timestamptz,
-                  ${after.publishedAt}::timestamptz, ${after.id}::uuid)`
-      : // A position written before the counts were used holds a score of 0 or less.
-        sql`AND (i.reach, i.is_main, i.pro_newest, i.published_at, i.idea_id)
-               < (${Math.max(0, after.score)}::int, ${after.isMain}, ${after.proNewest}::timestamptz, ${after.publishedAt}::timestamptz,
-                  ${after.id}::uuid)`;
+  const m = after.matched;
+  const o = after.other;
+  const afterMatched = m
+    ? sql`AND (i.is_main, i.score, i.pro_newest, i.published_at, i.idea_id)
+               < (${m.isMain}, ${m.score}::int, ${m.proNewest}::timestamptz,
+                  ${m.publishedAt}::timestamptz, ${m.id}::uuid)`
+    : sql``;
+  // A position written before the counts were used holds a score of 0 or less.
+  const afterOther = o
+    ? sql`AND (i.reach, i.is_main, i.pro_newest, i.published_at, i.idea_id)
+               < (${Math.max(0, o.score)}::int, ${o.isMain}, ${o.proNewest}::timestamptz,
+                  ${o.publishedAt}::timestamptz, ${o.id}::uuid)`
+    : sql``;
+  const other = sql`
+      SELECT * FROM (
+        SELECT s.*, coalesce(r.people, 0)::int AS reach
+          FROM scored s LEFT JOIN reach r ON r.idea_id = s.idea_id
+         WHERE s.score <= 0
+      ) i WHERE TRUE ${afterOther}
+       ${ORDER_OTHER}
+       LIMIT ${limit + 1}`;
+  const matched = sql`
+      SELECT i.*, 0 AS reach FROM scored i WHERE i.score > 0 ${afterMatched}
+       ${ORDER_MATCHED}
+       LIMIT ${limit + 1}`;
   return sql`
-    WITH ${reach ? sql`reach AS (${reach}), ` : sql``}scored AS (
-      SELECT i.*, ${score}::int AS score,
-             ${reach ? sql`coalesce((SELECT r.people FROM reach r WHERE r.idea_id = i.idea_id), 0)::int` : sql`0`} AS reach
-        FROM ideas i WHERE ${base}
+    WITH reach AS (${reach}),
+    scored AS MATERIALIZED (
+      SELECT i.*, ${score}::int AS score FROM ideas i WHERE ${base}
     ), page AS (
-      SELECT * FROM scored i WHERE ${matched ? sql`i.score > 0` : sql`i.score <= 0`} ${keyset}
-       ${order}
-       LIMIT ${limit + 1}
+      ${after.done ? sql`${other}` : sql`(${matched}) UNION ALL (${other})`}
     )
-    SELECT ${IDEA_COLUMNS}, ${matched ? sql`i.score` : sql`i.reach AS score`}, 0 AS total
+    SELECT ${IDEA_COLUMNS}, (i.score > 0) AS matched,
+           CASE WHEN i.score > 0 THEN i.score ELSE i.reach END AS score, 0 AS total
       FROM page i ${IDEA_JOINS}
-     ${order}`;
+     ORDER BY (i.score > 0) DESC, i.reach DESC, i.is_main DESC,
+              CASE WHEN i.score > 0 THEN i.score ELSE 0 END DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC`;
 }
 
 function toPos(r: ScoredRow): StreamPos {
