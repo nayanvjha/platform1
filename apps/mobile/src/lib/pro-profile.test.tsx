@@ -752,6 +752,26 @@ describe('P-12 edit profile', () => {
     expect(patch?.[1]?.body).toEqual({ headline: 'Calm family homes', team_size: 7 });
   });
 
+  it('a saved bio leaves "Finish your profile" with the save itself, with no second read (HZ-02 AC-4)', async () => {
+    const before = { ...PRO, bio: null, profile_missing_items: ['bio', 'services'] as const };
+    const after = { ...PRO, bio: 'Calm homes', profile_missing_items: ['services'] as const };
+    serve({
+      'GET /professionals/me': ok(before),
+      'PATCH /professionals/me': ok({ professional: after, review_required: false }),
+    });
+    show(<EditProfile />);
+    expect(await screen.findByText('Add a short bio')).toBeTruthy();
+    const reads = () =>
+      mockRequest.mock.calls.filter(([p, o]) => p === '/professionals/me' && !o?.method).length;
+    const first = reads();
+    fireEvent.changeText(screen.getByLabelText('Bio (optional)'), 'Calm homes');
+    await press('Save');
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(screen.queryByText('Add a short bio')).toBeNull();
+    expect(screen.getByText('Add the services you offer')).toBeTruthy();
+    expect(reads()).toBe(first);
+  });
+
   it('validation on Save: messages under each field; the bio is not cut at 400', async () => {
     edit();
     show(<EditProfile />);

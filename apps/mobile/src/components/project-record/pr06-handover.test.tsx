@@ -881,7 +881,7 @@ describe('an open page follows what the other person does', () => {
       await act(() => jest.advanceTimersByTimeAsync(0));
       expect(screen.queryByText('Oil the hinges yearly')).toBeNull();
       s = { ...s, handover_note: 'Oil the hinges yearly' };
-      await act(() => jest.advanceTimersByTimeAsync(21_000));
+      await act(() => jest.advanceTimersByTimeAsync(5_000));
       expect(screen.getByText('Oil the hinges yearly')).toBeTruthy();
     } finally {
       jest.useRealTimers();

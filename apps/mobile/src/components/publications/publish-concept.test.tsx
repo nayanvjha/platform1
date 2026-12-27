@@ -1,6 +1,5 @@
 import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react-native';
 import type { Me } from '@tatva/contracts';
-import { router } from 'expo-router';
 import type * as ApiModule from '@/lib/api';
 import { useTatvaAiConcepts } from '../ideas/useTatvaAiConcepts';
 import { flush, isDisabled, wrap } from '../project-record/testing';
@@ -151,6 +150,7 @@ describe('publish a Tatva AI picture', () => {
     expect(screen.getByLabelText(C.title_label).props.value).toBe('');
     expect(screen.queryByText(/flat 402/)).toBeNull();
     expect(screen.getByTestId('publish-concept-label')).toHaveTextContent('Made with Tatva AI');
+    expect(screen.getByText('Level 1: Visual idea only')).toBeTruthy();
     expect(screen.getByText(C.statement, { exact: false })).toBeTruthy();
     expect(isDisabled(screen.getByTestId('publish-submit'))).toBe(true);
     await fill();
@@ -238,6 +238,7 @@ describe('what anyone sees', () => {
     await flush();
     expect(screen.getByLabelText('Warm living room. Made with Tatva AI')).toBeTruthy();
     expect(screen.getByTestId('published-concept-label')).toHaveTextContent('Made with Tatva AI');
+    expect(screen.getByText('Level 1: Visual idea only')).toBeTruthy();
     expect(screen.getByText(C.statement)).toBeTruthy();
     expect(screen.getByText('Published by Asha K.')).toBeTruthy();
     // PT-10 FR-1: reported by the page's id, with nobody to block.

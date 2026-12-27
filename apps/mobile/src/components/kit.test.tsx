@@ -130,6 +130,18 @@ describe('display', () => {
     expect(screen.queryByText('0', { includeHiddenElements: true })).toBeNull();
   });
 
+  it('Avatar keeps its photo when only the signature of its address changes', () => {
+    const at = (uri: string) => <Avatar name="Asha Kapoor" uri={uri} />;
+    const { rerender } = render(at('https://s3.test/a.jpg?sig=1'));
+    const uri = () => (screen.getByLabelText('Asha Kapoor').props.source as { uri: string }).uri;
+    rerender(at('https://s3.test/a.jpg?sig=2'));
+    expect(uri()).toBe('https://s3.test/a.jpg?sig=1');
+    fireEvent(screen.getByLabelText('Asha Kapoor'), 'error');
+    expect(uri()).toBe('https://s3.test/a.jpg?sig=2');
+    rerender(at('https://s3.test/b.jpg?sig=1'));
+    expect(uri()).toBe('https://s3.test/b.jpg?sig=1');
+  });
+
   it('Avatar falls back to initials', () => {
     render(<Avatar name="Asha Kapoor" />);
     expect(screen.getByText('AK')).toBeTruthy();
