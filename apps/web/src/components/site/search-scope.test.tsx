@@ -134,6 +134,51 @@ describe('PT-06 FR-4: a sentence in the professionals scope', () => {
     expect(html).not.toContain('/professionals?budget');
   });
 
+  it('with nobody found, offers the list without the filter that hides most', async () => {
+    h.features.describeSearch = true;
+    const none = {
+      kind: 'ok',
+      data: {
+        data: [],
+        next_cursor: null,
+        meta: {
+          result_count: 0,
+          relax: [
+            { filter: 'languages', count: 2 },
+            { filter: 'category', count: 9 },
+          ],
+        },
+      },
+    };
+    h.post.mockImplementation((path) =>
+      Promise.resolve(path === '/search/parse' ? parsed() : none),
+    );
+    const html = await page({ q: Q, scope: 'professionals' });
+    expect(html).toContain('href="/professionals?budget=5_to_15l&amp;lang=hi"');
+    expect(html).toMatch(/Remove [^<]+ to see 9 more[^]*Remove [^<]+ to see 2 more/);
+  });
+
+  it('with nobody found and words left over, offers the list without those words', async () => {
+    h.features.describeSearch = true;
+    h.post.mockImplementation((path, body) =>
+      Promise.resolve(
+        path === '/search/parse'
+          ? parsed({ not_understood: [{ text: 'delhi', reason: 'unknown' }] })
+          : {
+              kind: 'ok',
+              data: {
+                data: [],
+                next_cursor: null,
+                meta: { result_count: body.q ? 0 : 4, relax: [{ filter: 'category', count: 9 }] },
+              },
+            },
+      ),
+    );
+    const html = await page({ q: Q, scope: 'professionals' });
+    expect(html).toContain('Remove delhi to see 4 more');
+    expect(html).not.toContain('to see 9 more');
+  });
+
   it('searches for a name as typed, and never reads a sentence while that switch is off', async () => {
     h.features.describeSearch = true;
     h.post.mockImplementation((path) =>
