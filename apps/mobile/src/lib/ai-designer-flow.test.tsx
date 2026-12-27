@@ -219,6 +219,45 @@ describe('AI-01 DesignerFlow', () => {
     expect(screen.getByText('13 of 200')).toBeTruthy();
   });
 
+  it("AI-07 FR-3: the moodboard's furniture goes into the sentence, and the box shows it", async () => {
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'look', job: 'redesign' });
+    const from = {
+      id: wsId(80),
+      file_id: wsId(83),
+      role: 'style',
+      status: 'pending',
+      analysis: null,
+      created_at: '2026-12-20T10:00:00.000Z',
+      source: { kind: 'moodboard_item', id: wsId(84), document_id: wsId(70) },
+    } as WorkspaceProject['references'][number];
+    serve(
+      {
+        flags: {
+          ai: 'on',
+          ai_workspace: 'on',
+          ai_redesign: 'on',
+          mvx_ai_designer_entry: 'on',
+          mvx_ai_references: 'on',
+          mvx_moodboard_products: 'on',
+        },
+        project: wsProject({
+          settings: { prompt: 'Calm' },
+          references_state: 'on',
+          references: [from],
+        }),
+      },
+      {
+        [`GET /canvas/documents/${wsId(70)}/products`]: () =>
+          Promise.resolve({ items: [{ name: 'TEST Cane sofa', status: 'active' }] }),
+      },
+    );
+    show(<DesignerRoute />);
+    await flush();
+    expect(screen.getByTestId('designer-sentence').props.value).toBe('Calm');
+    await press(screen.getByTestId('look-pieces-use'));
+    expect(screen.getByTestId('designer-sentence').props.value).toBe('Calm. With TEST Cane sofa');
+  });
+
   // AC-5: a kill keeps only what reached the phone (the step and job) and the server (the choices).
   it.each([
     [1, 2, 'redesign', ''],

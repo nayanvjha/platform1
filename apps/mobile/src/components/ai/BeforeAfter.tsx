@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Animated,
   Image,
@@ -8,8 +8,9 @@ import {
   type ImageSourcePropType,
   type StyleProp,
   type ImageStyle,
+  type ViewStyle,
 } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, type PinchGesture } from 'react-native-gesture-handler';
 import { Icon } from '@tatva/icons/native';
 import { Button } from '@/components/Button';
 import { Tag } from '@/components/Display';
@@ -20,6 +21,8 @@ import { VERSIONS } from './redesign-copy';
 
 const STEP = 10;
 const HANDLE = space[40];
+/** How long one tap waits for a second, so it still moves the divider promptly. */
+const DOUBLE_TAP_MS = 250;
 const clamp = (n: number) => Math.max(0, Math.min(100, n));
 const atEdge = (n: number) => n === 0 || n === 100;
 
@@ -31,6 +34,7 @@ class DividerInput {
   readonly at = new Animated.Value(50);
   private pos = 50;
   private width = 0;
+  private held = false;
 
   constructor(private readonly onRest: (pos: number) => void) {}
 
@@ -52,6 +56,17 @@ class DividerInput {
     if (atEdge(before) !== atEdge(this.pos)) this.rest();
   }
 
+  /** Zoomed in: whether this finger landed on the divider, so a drag moves it and not the picture. */
+  grab(x: number) {
+    this.held = Math.abs(x - (this.pos / 100) * this.width) <= size.target / 2;
+  }
+
+  /** Follows the finger when it holds the divider; false when the picture should move instead. */
+  drag(x: number): boolean {
+    if (this.held) this.follow(x);
+    return this.held;
+  }
+
   goTo(next: number) {
     this.pos = next;
     this.at.setValue(next);
@@ -71,6 +86,22 @@ export interface BeforeAfterLabels {
   showAfter: string;
 }
 
+/** AI-08 FR-2: pinch zoom, held by the caller, so both pictures move as one under the divider. */
+export interface BeforeAfterZoom {
+  scale: number;
+  x: number;
+  y: number;
+  pinch: PinchGesture;
+  /** One finger off the divider moves the zoomed pictures. */
+  onPanStart: () => void;
+  onPan: (dx: number, dy: number) => void;
+  /** A double tap: twice the size at that point, or back to fit. */
+  onToggle: (x: number, y: number) => void;
+  onSize: (width: number, height: number) => void;
+  /** The same without a gesture, for a screen reader or a switch. */
+  actions: readonly { name: string; label: string; run: () => void }[];
+}
+
 /**
  * EC-011 before and after (spec 6.5, EC-R-07): the design over the person's photo with a divider
  * that starts in the middle and follows a drag. The accessible route is the two buttons "Show
@@ -88,6 +119,10 @@ export interface BeforeAfterLabels {
  * drag moves native transforms only. Nothing is laid out or rendered again until the finger lifts,
  * when the resting place goes into state for the screen reader's value.
  *
+ * AI-08 FR-2: with `zoom` two fingers zoom both pictures together. The divider and its line stay in
+ * the frame at their own size; a finger on the divider still moves it, one beside it moves the
+ * zoomed picture. Without `zoom` nothing changes.
+ *
  * UX w2-home (05c, approved prototype 1, opt in): `captioned` keeps the photograph clean. Nothing
  * is written over it, before is on the left, a round handle marks the divider, and the two words
  * under the picture are the "Show before" and "Show after" buttons.
@@ -101,6 +136,7 @@ export function BeforeAfter({
   labels,
   ideaLabel,
   captioned = false,
+  zoom,
 }: {
   /** 05c: words under the photo instead of tags over it, before on the left. */
   captioned?: boolean;
@@ -115,6 +151,8 @@ export function BeforeAfter({
   /** Width over height of the picture. */
   aspect?: number;
   labels?: BeforeAfterLabels;
+  /** AI-08: pinch zoom (absent: the pictures stay at fit). */
+  zoom?: BeforeAfterZoom;
 }) {
   /** Where the divider rests, in percent. While a finger drags, only `input.at` moves. */
   const [pos, setPos] = useState(50);
@@ -137,20 +175,53 @@ export function BeforeAfter({
     showBefore: VERSIONS.showBefore,
     showAfter: VERSIONS.showAfter,
   };
+  const zoomed = (zoom?.scale ?? 1) > 1;
   const drag = Gesture.Pan()
     .withTestId('before-after-drag')
     .runOnJS(true)
     .activeOffsetX([-4, 4])
     .failOffsetY([-12, 12])
-    .onBegin((e) => input.follow(e.x))
+    .onBegin((e) => {
+      // With zoom, the first of two fingers must not pull the divider along.
+      if (!zoom) input.follow(e.x);
+    })
     .onUpdate((e) => input.follow(e.x))
     .onFinalize(() => input.rest());
+  if (zoom) drag.enabled(!zoomed).maxPointers(1);
+  const panZoomed = Gesture.Pan()
+    .withTestId('before-after-pan')
+    .runOnJS(true)
+    .enabled(zoomed)
+    .maxPointers(1)
+    .onBegin((e) => {
+      input.grab(e.x);
+      zoom?.onPanStart();
+    })
+    .onUpdate((e) => {
+      if (!input.drag(e.x)) zoom?.onPan(e.translationX, e.translationY);
+    })
+    .onFinalize(() => input.rest());
+  const twice = Gesture.Tap()
+    .withTestId('before-after-double-tap')
+    .runOnJS(true)
+    .numberOfTaps(2)
+    .maxDelay(DOUBLE_TAP_MS)
+    .onEnd((e) => zoom?.onToggle(e.x, e.y));
   const tap = Gesture.Tap()
     .runOnJS(true)
     .onEnd((e) => {
       input.follow(e.x);
       input.rest();
     });
+
+  const gesture = zoom
+    ? Gesture.Simultaneous(zoom.pinch, Gesture.Exclusive(drag, panZoomed, twice, tap))
+    : Gesture.Exclusive(drag, tap);
+  const zoomStyle = zoom
+    ? {
+        transform: [{ translateX: zoom.x }, { translateY: zoom.y }, { scale: zoom.scale }],
+      }
+    : null;
 
   // The clipped picture grows from the left: the design by default, the before photo when captioned.
   const under = captioned
@@ -164,12 +235,13 @@ export function BeforeAfter({
 
   return (
     <View style={s.wrap}>
-      <GestureDetector gesture={Gesture.Exclusive(drag, tap)}>
+      <GestureDetector gesture={gesture}>
         <View
           style={[s.frame, { aspectRatio: aspect }]}
           onLayout={(e) => {
             input.resize(e.nativeEvent.layout.width);
             setWidth(e.nativeEvent.layout.width);
+            zoom?.onSize(e.nativeEvent.layout.width, e.nativeEvent.layout.height);
           }}
           // One sentence for the photo; without it a screen reader runs the two picture names together.
           accessibilityLabel={
@@ -177,13 +249,15 @@ export function BeforeAfter({
           }
           testID="before-after-frame"
         >
-          <Picture
-            id={under.id}
-            source={under.source}
-            // A bundled picture is sized like the after one, so the two line up under the divider.
-            style={sample ? [s.at0, s.full, { width }] : StyleSheet.absoluteFill}
-            label={under.label}
-          />
+          <Zoomed style={zoomStyle && [StyleSheet.absoluteFill, zoomStyle]} testID="before-after-under">
+            <Picture
+              id={under.id}
+              source={under.source}
+              // A bundled picture is sized like the after one, so the two line up under the divider.
+              style={sample ? [s.at0, s.full, { width }] : StyleSheet.absoluteFill}
+              label={under.label}
+            />
+          </Zoomed>
           <Animated.View
             style={[s.clip, move.clip]}
             testID="before-after-clip"
@@ -191,12 +265,14 @@ export function BeforeAfter({
             importantForAccessibility={pos === 0 ? 'no-hide-descendants' : 'auto'}
           >
             <Animated.View style={[s.full, { width }, move.picture]}>
-              <Picture
-                id={over.id}
-                source={over.source}
-                style={[s.full, { width }]}
-                label={over.label}
-              />
+              <Zoomed style={zoomStyle && [s.full, { width }, zoomStyle]} testID="before-after-over">
+                <Picture
+                  id={over.id}
+                  source={over.source}
+                  style={[s.full, { width }]}
+                  label={over.label}
+                />
+              </Zoomed>
             </Animated.View>
           </Animated.View>
           <Animated.View
@@ -212,12 +288,17 @@ export function BeforeAfter({
               now: designShown,
               text: VERSIONS.dividerValue(designShown),
             }}
-            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-            onAccessibilityAction={(e) =>
-              showDesign(
-                clamp(designShown + (e.nativeEvent.actionName === 'increment' ? STEP : -STEP)),
-              )
-            }
+            accessibilityActions={[
+              { name: 'increment' },
+              { name: 'decrement' },
+              ...(zoom?.actions ?? []).map(({ name, label }) => ({ name, label })),
+            ]}
+            onAccessibilityAction={(e) => {
+              const { actionName } = e.nativeEvent;
+              const zooming = zoom?.actions.find((a) => a.name === actionName);
+              if (zooming) zooming.run();
+              else showDesign(clamp(designShown + (actionName === 'increment' ? STEP : -STEP)));
+            }}
           >
             <View style={[s.divider, captioned && s.dividerQuiet]} />
           </Animated.View>
@@ -316,6 +397,24 @@ function CaptionButton({
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+/** Both pictures wear the same zoom, so they line up under the divider; without one, no wrapper. */
+function Zoomed({
+  style,
+  testID,
+  children,
+}: {
+  style: StyleProp<ViewStyle>;
+  testID: string;
+  children: ReactNode;
+}) {
+  if (!style) return children;
+  return (
+    <View style={style} testID={testID}>
+      {children}
+    </View>
   );
 }
 

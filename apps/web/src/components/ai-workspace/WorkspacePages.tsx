@@ -57,6 +57,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { CompareSlider } from '@/components/wall-studio/CompareSlider';
 import { SAMPLES } from '@/components/wall-studio/copy';
 import { fileSrc, wallSampleSrc } from '@/components/wall-studio/paths';
+import { compareZoomWords } from './BeforeAfter';
 import { ChatPanel } from './ChatPanel';
 import { DesignerDoor, designerOn } from './DesignerPages';
 import { looksOn, useLooks, useRoomOptions } from './Looks';
@@ -2135,6 +2136,7 @@ function CompareSliderTwo({
       afterAlt={right}
       labels={{ before: left, after: right, slider: t('ws.compare.slider') }}
       help={null}
+      zoom={compareZoomWords()}
     />
   );
 }

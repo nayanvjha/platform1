@@ -14,6 +14,9 @@ import { CompareSlider } from '@/components/wall-studio/CompareSlider';
 import { t } from './workspace-copy';
 import styles from './workspace.module.css';
 
+/** AI-08 FR-2: the names of the zoom buttons in compare, the same as on the single picture. */
+export const compareZoomWords = () => ({ in: t('ws.canvas.zoom_in'), out: t('ws.canvas.zoom_out'), fit: t('ws.canvas.zoom_reset') });
+
 /** Arrow keys move the divider by this many percent. */
 export const BEFORE_AFTER_STEP = 5;
 
@@ -46,6 +49,7 @@ export function BeforeAfter({
         value={pos}
         onValue={setPos}
         keyStep={BEFORE_AFTER_STEP}
+        zoom={compareZoomWords()}
       />
       <div className={styles.beforeAfterBar}>
         <p className={styles.beforeAfterLabel} data-idea-label="">

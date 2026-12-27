@@ -272,6 +272,75 @@ describe('AI-01 FR-1 web, opened from a home project', () => {
   });
 });
 
+describe('AI-07 FR-3 web, the furniture on the moodboard a design came from', () => {
+  const open = async (flag: 'on' | 'off') => {
+    fetched.mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            items: [
+              {
+                element_id: ID(81),
+                product_id: ID(82),
+                variant_id: null,
+                name: 'TEST Cane sofa',
+                maker: null,
+                status: 'active',
+                size_provenance: null,
+                size_label: null,
+                size_line: null,
+                variants: [],
+                materials: [],
+                colours: [],
+                room: null,
+              },
+            ],
+            price_note: 'Price not shown on Tatva yet',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+    ctx = member(features({ mvx_moodboard_products: flag, mvx_ai_references: 'on' }));
+    hook = {
+      ...hook,
+      draft: { room_type: 'living', prompt: 'Calm' },
+      project: {
+        ...(hook.project as object),
+        references_state: 'on',
+        references: [
+          {
+            id: ID(80),
+            file_id: ID(83),
+            role: 'style',
+            status: 'pending',
+            analysis: null,
+            created_at: '2026-12-20T10:00:00.000Z',
+            source: { kind: 'moodboard_item', id: ID(84), document_id: ID(70) },
+          },
+        ],
+      },
+    };
+    writeDesignerDraft({ project_id: ID(1), step: 'look' });
+    await step(() => root.render(<DesignerPage resume />));
+  };
+
+  it('goes into the sentence of the design in one press', async () => {
+    await open('on');
+    expect(String(fetched.mock.calls[0]![0])).toContain(`/canvas/documents/${ID(70)}/products`);
+    await press('[data-use-pieces]');
+    expect(saveDraft).toHaveBeenLastCalledWith(
+      expect.objectContaining({ room_type: 'living', prompt: 'Calm. With TEST Cane sofa' }),
+    );
+  });
+
+  it('is not offered while products on moodboards are off', async () => {
+    await open('off');
+    expect(fetched).not.toHaveBeenCalled();
+    expect(q('[data-look-pieces]')).toBeNull();
+  });
+});
+
 describe('AI-04 FR-1 web, an empty room starts on Furnish', () => {
   const empty = {
     status: 'done',
