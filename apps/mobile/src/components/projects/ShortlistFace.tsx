@@ -33,10 +33,10 @@ export function useShortlistFaces(
   useEffect(() => {
     if (!who) return;
     let live = true;
-    shortlistApi.faces(projectId).then(
-      (r) => live && setFaces(new Map(r.faces.map((f) => [f.professional_id, f]))),
-      () => undefined,
-    );
+    shortlistApi
+      .faces(projectId)
+      .then((r) => live && setFaces(new Map(r.faces.map((f) => [f.professional_id, f]))))
+      .catch(() => undefined);
     return () => {
       live = false;
     };
@@ -57,7 +57,7 @@ const BOX = space[48];
 /** The professional's cover photo, else their initials. Decoration: the row says who it is. */
 export function ShortlistPhoto({ name, face }: { name: string; face: Face | undefined }) {
   const [failed, setFailed] = useFailedPhoto<boolean>(false);
-  const uri = face?.photo ? (face.photo.thumb ?? face.photo.display) : null;
+  const uri = face?.photo?.url ?? null;
   return (
     <View
       style={styles.box}

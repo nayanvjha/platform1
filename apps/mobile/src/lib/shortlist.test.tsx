@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type React from 'react';
+import { Image } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CompareScreen, ShortlistScreen } from '@/components/projects/ShortlistScreens';
 import { ToastProvider } from '@/components/Overlays';
@@ -209,13 +210,10 @@ describe('ShortlistScreen', () => {
 
   it('shows the photo and rating beside each name, and works without them (section 6)', async () => {
     const photo = {
-      display: 'https://img.test/asha/display',
-      thumb: 'https://img.test/asha/thumb',
-      w400: 'https://img.test/asha/w400',
-      w800: 'https://img.test/asha/w800',
+      file_id: P3,
+      url: 'https://img.test/asha',
       width: 800,
       height: 600,
-      placeholder_hash: null,
       alt: 'Work by Asha Rao',
     };
     const faces = {
@@ -238,7 +236,9 @@ describe('ShortlistScreen', () => {
     expect(screen.getByText('Architects, Asha Rao · 4.3 (4 reviews)')).toBeTruthy();
     // Two reviews give no number (HZ-05 AC-3).
     expect(screen.getByText('Architects, Ravi Kumar · New on Tatva')).toBeTruthy();
-    expect(screen.UNSAFE_getByProps({ source: { uri: photo.thumb } })).toBeTruthy();
+    expect(
+      screen.UNSAFE_getAllByType(Image).map((i) => (i.props as { source: object }).source),
+    ).toEqual([{ uri: photo.url }]);
     expect(screen.getByText('RK', { includeHiddenElements: true })).toBeTruthy();
     screen.unmount();
     ok = false;
