@@ -124,6 +124,11 @@ export function signInItem(f: SiteFeatures): NavItem | null {
   return f.signIn ? { key: 'sign_in', label: 'Sign in', href: '/sign-in' } : null;
 }
 
+/** What a signed-in member gets in the place of "Sign in" (the page lives in the member shell). */
+export function accountItem(f: SiteFeatures): NavItem | null {
+  return f.memberShell ? { key: 'account', label: 'Account', href: '/account' } : null;
+}
+
 export interface HomeChoice extends NavItem {
   body: string;
   icon: IconName;

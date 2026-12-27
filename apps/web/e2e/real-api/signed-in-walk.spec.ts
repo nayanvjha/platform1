@@ -18,37 +18,41 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
 }
 
-/** On for this file only: the other flows keep the switches they were written with. */
-const SWITCHES = [
-  'mvx_ai_allowance',
-  'mvx_board_collab',
-  'mvx_feed_personalise',
-  'mvx_home_next_step',
-  'mvx_moodboard_entry',
-  'mvx_moodboard_notes',
-  'mvx_moodboard_palette',
-  'mvx_moodboard_share',
+/**
+ * As on staging: every feature on for this file only, but the ones staging keeps off (a lawyer, a
+ * founder decision or a missing key). The other flows keep the switches they were written with.
+ */
+const KEPT_OFF = [
+  'ai_workspace_segmentation',
+  'cost_estimation',
+  'credits',
+  'dark_theme',
+  'dataset_signals',
+  'licensed_content',
+  'mvx_ai_object_edit',
+  'mvx_ai_references',
+  'mvx_member_publish',
+  'mvx_moodboard_assist',
+  'mvx_moodboard_cutout',
   'mvx_onboarding_intent',
-  'mvx_plan_upload_in_project',
-  'mvx_pro_completeness',
-  'mvx_pro_registration_v2',
-  'mvx_pro_registration_web',
-  'mvx_project_context',
-  'mvx_project_words',
-  'mvx_save_v2',
-  'mvx_shortlist',
-  'mvx_taste_onboarding',
-  'boards',
-  'canvas_export',
-  'inspiration_feed',
-  'collections',
+  'mvx_photo_answers_public',
+  'mvx_plan_site_inside_face',
+  'mvx_publish_v2',
+  'mvx_reviews',
+  'mvx_rights_notice',
+  'portfolio_consent',
+  'smc_board_discovery',
+  'smc_canvas_polish',
 ].map((k) => `features.${k}`);
 let before: { key: string; value: unknown }[] = [];
 test.beforeAll(async () => {
-  before = await query(`SELECT key, value FROM settings WHERE key = ANY($1)`, [SWITCHES]);
+  before = await query(
+    `SELECT key, value FROM settings WHERE key LIKE 'features.%' AND NOT key = ANY($1)`,
+    [KEPT_OFF],
+  );
   await query(
     `UPDATE settings SET value = value || '{"enabled":true}'::jsonb WHERE key = ANY($1)`,
-    [SWITCHES],
+    [before.map((s) => s.key)],
   );
 });
 test.afterAll(async () => {
@@ -82,6 +86,8 @@ test('a homeowner walks the website signed in', async ({ page }) => {
       w: 160,
       h: 160,
       rotation: 0,
+      locked: false,
+      hidden: false,
       props,
     },
   });

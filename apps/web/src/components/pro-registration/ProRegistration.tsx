@@ -840,11 +840,8 @@ function AddProfessionalRole({ onAdded }: { onAdded: () => void }) {
         </p>
       ) : null}
       <p>
-        <button
-          type="button"
-          className={styles.linkButton}
-          disabled={busy}
-          aria-busy={busy}
+        <Button
+          loading={busy}
           onClick={() => {
             setBusy(true);
             setProblem(null);
@@ -852,7 +849,7 @@ function AddProfessionalRole({ onAdded }: { onAdded: () => void }) {
           }}
         >
           Add professional to my account
-        </button>
+        </Button>
       </p>
     </div>
   );
