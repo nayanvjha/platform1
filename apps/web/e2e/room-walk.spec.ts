@@ -107,3 +107,30 @@ test('a device whose helpers do not start shows the plain view instead', async (
   await expect(page.getByRole('button', { name: 'See it from above' })).toBeVisible({ timeout: 60_000 }); // prettier-ignore
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('the page inside the phone app draws the room it is handed, and says when the person goes back', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const w = window as unknown as { said: string[]; ReactNativeWebView: object };
+    w.said = [];
+    w.ReactNativeWebView = { postMessage: (m: string) => w.said.push(m) };
+  });
+  const said = () => page.evaluate(() => (window as unknown as { said: string[] }).said.join());
+  await page.goto('http://localhost:3000/studio/room/phone-walk');
+  await expect.poll(said).toContain('listening');
+  await page.evaluate(
+    (drawing) => window.postMessage(JSON.stringify({ v: 1, type: 'walk', drawing }), '*'),
+    recordedDrawing,
+  );
+  const walk = page.getByRole('dialog');
+  await expect(walk.getByRole('button', { name: 'Evening' })).toBeVisible({ timeout: 60_000 });
+  await shot(page, 'walk-in-app');
+  await walk.getByRole('button', { name: 'Back to your plan' }).click();
+  await expect.poll(said).toContain('closed');
+  expect(problems).toEqual([]);
+});

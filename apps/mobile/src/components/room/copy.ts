@@ -122,6 +122,15 @@ export const THREE_D = {
   left: 'Turn left',
   right: 'Turn right',
   label: 'Your room in 3D. Drag to turn it, or use the buttons.',
+  stand: 'Stand inside',
+} as const;
+
+export const WALK = {
+  label: 'Walking through your planned room',
+  opening: 'Opening your room',
+  back: 'Back to your plan',
+  failed: 'Walking through the room does not work on this phone. You can still turn it here.',
+  unreachable: 'The walk did not open. Check your connection and try again.',
 } as const;
 
 export const KEPT_ROOMS = {

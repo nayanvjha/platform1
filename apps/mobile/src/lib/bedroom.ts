@@ -130,6 +130,8 @@ const both: readonly FeatureFlagId[] = ['lab_room_page', 'lab_room_save'];
 export const bedroomOn = (f: Features) => featureOn(f, 'lab_room_page');
 /** Looks chosen from pictures. */
 export const looksOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_looks');
+/** Walking through the planned room. */
+export const walkOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_walk');
 export const keepRoomsOn = (f: Features) => both.every((id) => featureOn(f, id));
 
 export const roomHref = (id?: string) => (id ? `/room?id=${enc(id)}` : '/room');
