@@ -61,7 +61,6 @@ export const SEARCH_COPY = {
   empty: (q: string) => `No results for "${q}"`,
   suggestions: 'Popular searches',
   failed: "Search isn't working right now. Try again in a moment.",
-  photo: 'Search by photo is not set up.',
   /** SMC-10: a sentence read into filters, shown before anything is searched. */
   describe: {
     toggle: 'Describe it',

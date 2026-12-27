@@ -18,6 +18,7 @@ import { groupedSuggestions, SiteSearchBox } from './SiteSearchBox';
 const h = vi.hoisted(() => ({
   features: Object.create(null) as Record<string, boolean>,
   member: false,
+  popular: { kind: 'gone' } as { kind: string; data?: unknown },
   path: '/',
   push: vi.fn<(href: string) => void>(),
   post: vi.fn<(path: string, body: Record<string, unknown>) => Promise<unknown>>(),
@@ -28,7 +29,7 @@ vi.mock('@/lib/signed-in', () => ({
   signedIn: () => Promise.resolve(h.member),
   visitorPost: (path: string, body: Record<string, unknown>) => h.post(path, body),
 }));
-vi.mock('@/lib/public-api', () => ({ publicRead: () => Promise.resolve({ kind: 'gone' }) }));
+vi.mock('@/lib/public-api', () => ({ publicRead: () => Promise.resolve(h.popular) }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: h.push }),
   usePathname: () => h.path,
@@ -59,6 +60,7 @@ const settle = () => act(() => new Promise((r) => setTimeout(r, 0)));
 beforeEach(() => {
   h.features = { ideas: true, searchV2: true, searchPros: true, boardCollab: true };
   h.member = false;
+  h.popular = { kind: 'gone' };
   h.path = '/';
   h.push.mockReset();
   h.post.mockReset().mockResolvedValue(nothing());
@@ -145,6 +147,15 @@ describe('the search page', () => {
     h.post.mockClear();
     await page({ q: 'teak', scope: 'professionals' });
     expect(h.post.mock.calls.map((c) => c[0])).toEqual(['/professionals/search']);
+  });
+
+  it('offers popular rooms and styles where they find something, not among professionals', async () => {
+    h.popular = {
+      kind: 'ok',
+      data: { data: [{ kind: 'room', slug: 'pooja', label: 'Pooja room' }] },
+    };
+    expect(await page({ q: 'zzzz', scope: 'ideas' })).toContain('Pooja room');
+    expect(await page({ q: 'zzzz', scope: 'professionals' })).not.toContain('Pooja room');
   });
 
   it('offers My boards to a signed-in member only', async () => {
