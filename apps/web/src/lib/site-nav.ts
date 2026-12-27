@@ -125,6 +125,11 @@ export function signInItem(f: SiteFeatures): NavItem | null {
   return f.signIn ? { key: 'sign_in', label: 'Sign in', href: '/sign-in' } : null;
 }
 
+/** What a signed-in member gets in the place of "Sign in" (the page lives in the member shell). */
+export function accountItem(f: SiteFeatures): NavItem | null {
+  return f.memberShell ? { key: 'account', label: 'Account', href: '/account' } : null;
+}
+
 export interface HomeChoice extends NavItem {
   body: string;
   icon: IconName;
@@ -219,7 +224,7 @@ export function createItems(f: SiteFeatures): CreateItem[] {
 
 export type MemberRole = 'homeowner' | 'professional';
 
-/** UX-08: the inbox a professional's Leads entry opens: the enquiries waiting on them. */
+/** UX-08: where a professional's Leads entry opens while the leads page (HZ-10) is off. */
 export const LEADS_HREF = '/inbox?filter=needs_reply';
 
 export interface ShellItem {
@@ -263,7 +268,13 @@ export function shellItems(f: SiteFeatures, role: MemberRole): ShellItem[] {
     role === 'professional'
       ? [
           home,
-          { key: 'leads', label: 'Leads', event: 'notifications', href: LEADS_HREF, icon: 'inbox' },
+          {
+            key: 'leads',
+            label: 'Leads',
+            event: 'notifications',
+            href: f.proPipeline ? '/pro' : LEADS_HREF,
+            icon: 'inbox',
+          },
           create,
           {
             key: 'portfolio',

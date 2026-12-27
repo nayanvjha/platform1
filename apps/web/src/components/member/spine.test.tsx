@@ -710,7 +710,7 @@ describe('/projects/[id]', () => {
     expect(brief).toContain('Apartment · 2 bedrooms · 2 bathrooms · open kitchen');
     expect(brief).toContain('Read only');
     expect(host.querySelector('input[name="phone"]')).toBeNull();
-    expect(host.textContent).toContain('New canvas in this project');
+    expect(host.textContent).toContain('New moodboard in this project');
     act(() => root.unmount());
     root = createRoot(host);
     routes();

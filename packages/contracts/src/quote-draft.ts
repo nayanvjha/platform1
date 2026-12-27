@@ -1,9 +1,22 @@
-import { GST_RATES_VALIDATED, MAX_LINE_RATE_PAISE } from './quotation-engine';
+import {
+  FeeBasis,
+  formatInr,
+  GST_RATES_VALIDATED,
+  LineTax,
+  MAX_LINE_RATE_PAISE,
+  priceFeeOption,
+  priceQuotation,
+  QuotationPricingInput,
+  stateCodeFromGstin,
+  type Discount,
+  type GstContext,
+} from './quotation-engine';
 import {
   FeeOptionsPut,
   PRICING_ISSUE_TEXT,
   PricedDraftBody,
   QuoteDocument,
+  type Money,
   type PricedDraftLine,
 } from './quotation-studio';
 import { z } from './zod';
@@ -386,5 +399,98 @@ export function draftSaver(o: {
       stop?.();
       stop = null;
     },
+  };
+}
+
+/** What the engine takes for the lines a client sent: the server prices a draft from this too. */
+export function pricingInput(
+  lines: readonly (PricedDraftLine & { line_key: string })[],
+  documentDiscount: Discount | null,
+  gst: GstContext,
+  roundToRupee: boolean,
+): QuotationPricingInput {
+  return {
+    lines: lines.map((l) => ({
+      key: l.line_key,
+      room: l.room,
+      method: l.pricing_method,
+      quantity: l.pricing_method === 'unit' ? l.quantity : null,
+      length: l.pricing_method === 'area' ? l.length : null,
+      width: l.pricing_method === 'area' ? l.width : null,
+      rate_paise: l.rate_paise,
+      discount: l.discount,
+      tax: { treatment: l.tax_treatment, rate_percent: l.tax_rate_percent },
+    })),
+    document_discount: documentDiscount,
+    gst,
+    round_to_rupee: roundToRupee,
+  };
+}
+
+/** A draft's figures before Tatva has stored it. */
+export interface LiveFigures {
+  amounts: Map<string, string>;
+  tax_rows: QuoteDocument['tax_rows'];
+  total: Money;
+  /** Null for an option that cannot be priced yet. */
+  fees: (Money | null)[];
+}
+
+/**
+ * INT-05 FR-3: the total follows each change, worked out on the device by the engine the server
+ * stores the draft with. Null while a figure would be a guess: an item with no quantity, or a
+ * registered professional whose state is not known yet (`doc` carries it after the first save).
+ */
+export function liveFigures(
+  registered: boolean,
+  body: QuoteDraftBody,
+  fees: readonly DraftFeeOption[],
+  doc: QuoteDocument | null,
+): LiveFigures | null {
+  const supplier = registered ? stateCodeFromGstin(doc?.business?.gstin) : null;
+  if (body.lines.length === 0 || (registered && supplier === null)) return null;
+  const gst: GstContext = {
+    mode: body.gst_mode,
+    supplier_state_code: supplier,
+    place_of_supply_state_code: body.place_of_supply_state_code,
+  };
+  const input = QuotationPricingInput.safeParse(
+    pricingInput(
+      body.lines.map((l, i) => ({ ...l, line_key: l.line_key ?? String(i) })),
+      body.document_discount,
+      gst,
+      body.round_to_rupee,
+    ),
+  );
+  if (!input.success) return null;
+  const p = priceQuotation(input.data);
+  if (
+    p.issues.some((i) =>
+      ['line_quantity_missing', 'line_dimensions_missing', 'line_zero_quantity'].includes(i.code),
+    )
+  )
+    return null;
+  const money = (paise: number): Money => ({ paise, display: formatInr(paise) });
+  const orNull = (paise: number | null) => (paise === null ? null : money(paise));
+  return {
+    amounts: new Map(
+      p.lines.map((l) => [l.key, formatInr(l.gross_paise - l.line_discount_paise)] as const),
+    ),
+    tax_rows: p.tax_rows.map((r) => ({
+      rate_percent: r.rate_percent,
+      taxable: money(r.taxable_paise),
+      cgst: orNull(r.cgst_paise),
+      sgst: orNull(r.sgst_paise),
+      igst: orNull(r.igst_paise),
+      tax: money(r.tax_paise),
+    })),
+    total: money(p.total_paise),
+    fees: fees.map((f) => {
+      const basis = FeeBasis.safeParse(f.basis);
+      const tax = LineTax.safeParse(f.tax);
+      return basis.success && tax.success
+        ? money(priceFeeOption(basis.data, tax.data, gst, body.round_to_rupee).total_paise)
+        : null;
+    }),
   };
 }

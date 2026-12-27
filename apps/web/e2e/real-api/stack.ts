@@ -99,6 +99,8 @@ for (const key of [
   'features.project_spine',
   'features.canvas_web',
   'features.canvas_sharing',
+  // MB-07: a comment on an item from a comment link (share-link.spec.ts).
+  'features.canvas_comments',
   // SMC-29: the settings page lives in the member shell.
   'features.web_member_shell',
   'features.smc_accessibility_settings',
@@ -128,6 +130,15 @@ const roomServer = createServer((req, res) => {
   });
 });
 await new Promise<void>((done) => roomServer.listen(0, '127.0.0.1', done));
+
+// Every flow signs in from this one address, and some numbers sign in twice, so the hourly and
+// quarter-hourly code limits are raised in this database only. The API's own tests cover them.
+await db.sql`UPDATE settings SET value = value || '{"per_ip_hour":200,"per_phone_15min":30}'::jsonb
+              WHERE key = 'auth.otp'`;
+await db.sql`UPDATE settings
+                SET value = value || '{"otp_per_phone_24h":100,"web_verify_per_ip_hour":200}'::jsonb
+              WHERE key = 'limits.rate'`;
+
 const b64 = () => randomBytes(32).toString('base64');
 const env: NodeJS.ProcessEnv = {
   ...process.env,

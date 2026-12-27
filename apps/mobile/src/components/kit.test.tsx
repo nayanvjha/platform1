@@ -44,6 +44,11 @@ describe('Button', () => {
 });
 
 describe('TextField', () => {
+  it('lets a swipe that starts on an empty field move the page (Android font padding off)', () => {
+    render(<TextField label="Area" value="" onChangeText={jest.fn()} />);
+    expect(screen.getByLabelText('Area')).toHaveStyle({ includeFontPadding: false });
+  });
+
   it('keeps the label visible, marks optional fields and shows the error instead of the helper', () => {
     render(
       <TextField

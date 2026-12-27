@@ -46,6 +46,9 @@ async function upload(page: Page): Promise<string> {
 }
 
 interface Shared {
+  /** The moodboard, and the picture on it that is not hidden. */
+  doc: string;
+  item: string;
   token: string;
   shown: string;
   hidden: string;
@@ -61,12 +64,13 @@ async function sharedCanvas(page: Page, phone: string): Promise<Shared> {
     home_project_id: project.id,
   });
   const [shown, hidden] = [await upload(page), await upload(page)];
-  await must(page, 201, 'POST', `/canvas/documents/${doc.id}/import`, {
-    source: 'file',
-    file_id: shown,
-    x: 0,
-    y: 0,
-  });
+  const first = await must<{ elements: { id: string }[] }>(
+    page,
+    201,
+    'POST',
+    `/canvas/documents/${doc.id}/import`,
+    { source: 'file', file_id: shown, x: 0, y: 0 },
+  );
   const second = await must<{ version: number; elements: { id: string }[] }>(
     page,
     201,
@@ -87,7 +91,7 @@ async function sharedCanvas(page: Page, phone: string): Promise<Shared> {
       role: 'viewer',
     },
   );
-  return { token: link.token, shown, hidden };
+  return { token: link.token, shown, hidden, doc: doc.id, item: first.elements[0]!.id };
 }
 
 const fileRoute = (token: string, fileId: string) =>
@@ -129,6 +133,48 @@ test.describe.serial('share link', () => {
     const image = await fetch(file.headers.get('location')!);
     expect(image.headers.get('content-type')).toBe('image/jpeg');
     expect((await image.arrayBuffer()).byteLength).toBeGreaterThan(0);
+  });
+
+  test('a signed-in member comments on an item from a comment link, and the owner reads it there (MB-07 FR-2)', async ({
+    page,
+    browser,
+  }, info) => {
+    test.skip(info.project.name !== 'real-api', 'desktop only');
+    // The owner again, on a moodboard of its own.
+    const own = await sharedCanvas(page, PHONES.share);
+    const link = await must<{ token: string }>(
+      page,
+      201,
+      'POST',
+      `/canvas/documents/${own.doc}/shares`,
+      { role: 'commenter' },
+    );
+    const visitor = await browser.newPage({ viewport: page.viewportSize() ?? undefined });
+    // The ten test numbers are all taken; the export flow has finished with this one.
+    await signInBrowser(visitor, PHONES.export, 'Meera Visitor');
+    await visitor.goto(`${WEB}/shared/canvas/${link.token}`);
+    await expect(visitor.getByRole('note')).toHaveText(
+      'Shared with you to look at and comment on. You cannot change it.',
+    );
+    await visitor.getByRole('button', { name: 'Comment on Picture' }).click();
+    await visitor.getByRole('textbox', { name: 'Comment on Picture' }).fill('A warmer lamp here');
+    await visitor.getByRole('button', { name: 'Post', exact: true }).click();
+    await expect(visitor.getByRole('status').filter({ hasText: 'Comment added.' })).toBeVisible();
+    await expect(visitor.getByText('On Picture')).toBeVisible();
+    await visitor.close();
+
+    // The owner's own read has the comment, on that picture and from that person (first name only).
+    const read = await must<{
+      data: {
+        element_id: string | null;
+        comments: { author_name: string | null; body: string | null }[];
+      }[];
+    }>(page, 200, 'GET', `/canvas/documents/${own.doc}/threads`);
+    expect(read.data).toHaveLength(1);
+    expect(read.data[0]).toMatchObject({
+      element_id: own.item,
+      comments: [{ author_name: 'Meera', body: 'A warmer lamp here' }],
+    });
   });
 
   test("FD-02 (register 2) share link refuses a hidden element's file", async () => {

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { AiCapabilityLive } from './ai';
 import {
   AI_FAILURE_COPY,
   AI_USAGE_COPY,
@@ -14,6 +15,10 @@ import {
 const entry = { capability: 'room_redesign', limit: 10, remaining: 7 } as const;
 
 describe('AI-10 allowance words', () => {
+  it('names what every counted allowance is for', () => {
+    for (const c of AiCapabilityLive.options) expect(AI_USAGE_COPY.nouns[c], c).toBeDefined();
+  });
+
   it('says what is left, and all of it used, with the day more frees up', () => {
     expect(allowanceLine(entry, '14 Jan')).toBe('7 of 10 designs left. More free up on 14 Jan.');
     expect(limitLine(entry, '14 Jan')).toBe(

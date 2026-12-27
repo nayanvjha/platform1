@@ -10,7 +10,6 @@ import {
   type PricedDraftLine,
   type PricingMethod,
   type QuotationPricing,
-  type QuotationPricingInput,
   type TaxTreatment,
 } from '@tatva/contracts';
 import { sql, type SQL } from 'drizzle-orm';
@@ -65,31 +64,6 @@ export async function loadProfileRow(run: Runner, owner: QuoteOwner): Promise<Pr
               FROM pro_quote_profiles WHERE professional_id = ${owner.professional_id}`,
   );
   return row ?? null;
-}
-
-/** Quantities the engine takes for a line a client sent. */
-export function pricingInput(
-  lines: readonly (PricedDraftLine & { line_key: string })[],
-  documentDiscount: Discount | null,
-  gst: GstContext,
-  roundToRupee: boolean,
-): QuotationPricingInput {
-  return {
-    lines: lines.map((l) => ({
-      key: l.line_key,
-      room: l.room,
-      method: l.pricing_method,
-      quantity: l.pricing_method === 'unit' ? l.quantity : null,
-      length: l.pricing_method === 'area' ? l.length : null,
-      width: l.pricing_method === 'area' ? l.width : null,
-      rate_paise: l.rate_paise,
-      discount: l.discount,
-      tax: { treatment: l.tax_treatment, rate_percent: l.tax_rate_percent },
-    })),
-    document_discount: documentDiscount,
-    gst,
-    round_to_rupee: roundToRupee,
-  };
 }
 
 /** Lines that cannot even be stored as a draft; everything else is reported and blocks sending. */

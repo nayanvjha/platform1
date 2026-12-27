@@ -207,6 +207,14 @@ it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
   },
 );
 
+it('the photo on a product page says what it is of (QA-07 FR-3)', async () => {
+  const key = Object.keys(answers).find((k) => (answers[k] as { card?: unknown })?.card)!;
+  answers[key] = item({ gallery: [{ image: { url: 'https://test.invalid/sofa.jpg' } }] });
+  hub({ selected: [uuid(10)] });
+  fireEvent.press(screen.getByTestId('hub-product'));
+  expect(await screen.findByLabelText('Photo of TEST sofa')).toBeOnTheScreen();
+});
+
 it('the picker filters by room, and says so when nothing fits', async () => {
   hub();
   fireEvent.press(screen.getByTestId('hub-products'));

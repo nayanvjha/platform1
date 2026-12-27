@@ -721,16 +721,20 @@ function StylesStep({ state, lists, apply, go, step }: StepProps) {
   const { saving, error, run } = useSaver<RegistrationState>(apply, go, step);
   return (
     <>
-      <CheckList
-        legend="Styles you work in"
-        hint={`Optional. Up to ${MAX_STYLE_TAGS}; ${ids.length} chosen.`}
-        type="checkbox"
-        name="style"
-        options={lists.styles.map((s) => ({ id: s.id, label: s.name }))}
-        isOn={(id) => ids.includes(id)}
-        isDisabled={(id) => !ids.includes(id) && ids.length >= MAX_STYLE_TAGS}
-        onPick={(id) => setIds(toggled(ids, id, MAX_STYLE_TAGS))}
-      />
+      {lists.styles.length === 0 ? (
+        <p className={styles.help}>There are no styles to choose from yet. You can go on.</p>
+      ) : (
+        <CheckList
+          legend="Styles you work in"
+          hint={`Optional. Up to ${MAX_STYLE_TAGS}; ${ids.length} chosen.`}
+          type="checkbox"
+          name="style"
+          options={lists.styles.map((s) => ({ id: s.id, label: s.name }))}
+          isOn={(id) => ids.includes(id)}
+          isDisabled={(id) => !ids.includes(id) && ids.length >= MAX_STYLE_TAGS}
+          onPick={(id) => setIds(toggled(ids, id, MAX_STYLE_TAGS))}
+        />
+      )}
       <Footer
         step={step}
         go={go}
@@ -840,11 +844,8 @@ function AddProfessionalRole({ onAdded }: { onAdded: () => void }) {
         </p>
       ) : null}
       <p>
-        <button
-          type="button"
-          className={styles.linkButton}
-          disabled={busy}
-          aria-busy={busy}
+        <Button
+          loading={busy}
           onClick={() => {
             setBusy(true);
             setProblem(null);
@@ -852,7 +853,7 @@ function AddProfessionalRole({ onAdded }: { onAdded: () => void }) {
           }}
         >
           Add professional to my account
-        </button>
+        </Button>
       </p>
     </div>
   );

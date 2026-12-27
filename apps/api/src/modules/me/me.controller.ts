@@ -78,8 +78,10 @@ export class MeController {
     return { user: result.user, session: { expires_at: result.session.expires_at } };
   }
 
+  /** Open to the web cookie too: adding the professional side there leaves the first role active. */
   @Patch('me/active-role')
   @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'any' })
+  @WebSession()
   switchRole(
     @CurrentUser() actor: UserActor,
     @Body(new ZodPipe(SwitchRole)) body: SwitchRole,

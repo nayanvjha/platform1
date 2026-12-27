@@ -4,6 +4,7 @@ import { ACCESSIBILITY_COPY, AI_USAGE_COPY, type Me, type MemberSession } from '
 import { DECISIONS } from '@tatva/core';
 import { Icon } from '@tatva/icons/web';
 import { buttonClass } from '@tatva/ui-web';
+import { Button } from '@tatva/ui-web/ui/Button';
 import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
 import Link from 'next/link';
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -19,11 +20,37 @@ import { clearAllOutboxes, outboxKeys } from '@/components/plan-studio/account/o
 import { USAGE_PATH } from '@/components/ai-workspace/paths';
 import { WELCOME_COPY } from '@/content/site/welcome';
 import { signInFor } from '@/lib/member-shell';
-import { PRO_REGISTER_PATH } from '@/lib/pro-registration';
+import { PRO_REGISTER_PATH, switchRole } from '@/lib/pro-registration';
 import { clearDrafts } from '@/lib/reply-draft';
 import { NotificationChoices, TatvaAiConsent, TatvaAiUsage } from './AccountSettings';
 import { RowSkeleton } from './NotificationsList';
 import styles from './account.module.css';
+
+/** One account, two sides: which one is in use, and the other one press away (the phone's words). */
+function RoleSwitch({ pro }: { pro: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    setFailed(false);
+    // A full load, so the menu and Home are drawn again for the other side.
+    if (await switchRole(pro ? 'homeowner' : 'professional'))
+      return window.location.assign('/home');
+    setBusy(false);
+    setFailed(true);
+  };
+  return (
+    <div data-testid="role-switch">
+      <p>{pro ? 'Viewing as Professional' : 'Viewing as Homeowner'}</p>
+      {failed ? (
+        <p role="alert">We couldn&apos;t switch. Check your connection and try again.</p>
+      ) : null}
+      <Button variant="secondary" loading={busy} onClick={() => void go()}>
+        {pro ? 'Switch to homeowner' : 'Switch to professional'}
+      </Button>
+    </div>
+  );
+}
 
 const SECTIONS = [
   ['profile', 'Profile'],
@@ -209,6 +236,7 @@ export function MemberAccount({
             <p>
               <Link href="/projects">{ACCOUNT_COPY.projects}</Link>
             </p>
+            {me.roles.length > 1 ? <RoleSwitch pro={me.active_role === 'professional'} /> : null}
             {interests && me.roles.includes('homeowner') ? (
               <p>
                 <Link href="/account/interests">{WELCOME_COPY.intent.changeRow}</Link>
@@ -224,7 +252,7 @@ export function MemberAccount({
                 <Link href={PRO_REGISTER_PATH}>Work with Tatva as a professional</Link>
               </p>
             ) : null}
-            {portfolioImport ? (
+            {portfolioImport && me.roles.includes('professional') ? (
               <p>
                 <Link href="/account/portfolio-import">Import a finished job</Link>
               </p>

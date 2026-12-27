@@ -12,6 +12,7 @@ import {
   type SpineProject,
   type TrustBadge,
 } from '@tatva/contracts';
+import { Button } from '@tatva/ui-web/ui/Button';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { forgetPincode } from '@/app/site/professionals/actions';
@@ -210,14 +211,9 @@ export function MemberDirectory({
                   ))}
                 </select>
               ) : null}{' '}
-              <button
-                type="button"
-                className={styles.more}
-                disabled={!name.trim()}
-                onClick={() => void save()}
-              >
+              <Button variant="secondary" disabled={!name.trim()} onClick={() => void save()}>
                 Save search
-              </button>
+              </Button>
             </span>
           ) : null}
         </div>

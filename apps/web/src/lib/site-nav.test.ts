@@ -9,6 +9,7 @@ import {
   homeLead,
   navItems,
   shellItems,
+  accountItem,
   signInItem,
 } from './site-nav';
 
@@ -129,6 +130,8 @@ describe('header, home choices and member rail (G-03)', () => {
   it('shows Sign in only with web sign-in', () => {
     expect(signInItem(ALL_OFF)).toBeNull();
     expect(signInItem(ALL_ON)?.href).toBe('/sign-in');
+    expect(accountItem(ALL_OFF)).toBeNull();
+    expect(accountItem(ALL_ON)?.href).toBe('/account');
   });
 
   it('home choices reflow to the live ones and never include the phone-only room designer', () => {
@@ -241,6 +244,11 @@ describe('member shell navigation (UX-08)', () => {
       ['Portfolio', '/portfolio'],
       ['Community', '/community'],
     ]);
+  });
+
+  it('professional: Leads opens the leads page once it is on (HZ-10)', () => {
+    const items = shellItems({ ...V3, proPipeline: true }, 'professional');
+    expect(items.find((i) => i.key === 'leads')?.href).toBe('/pro');
   });
 
   it('leaves out a place that is switched off, never greyed', () => {

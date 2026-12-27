@@ -15,6 +15,7 @@ export default async function ProHome() {
   if (!features.proPipeline) notFound();
   return (
     <>
+      <ProPipeline thread={features.proThread === true} />
       {features.quoteDocument ? (
         <p>
           <Link href="/pro/quotes">{QUOTE_BUILDER_WORDS.list}</Link>
@@ -25,7 +26,6 @@ export default async function ProHome() {
           <Link href="/pro/questions">{HOMES.proTitle}</Link>
         </p>
       ) : null}
-      <ProPipeline thread={features.proThread === true} />
       <MyTrustBadges />
     </>
   );

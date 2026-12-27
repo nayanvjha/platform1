@@ -1,6 +1,10 @@
-import { priceQuotation, type Discount, type PricedDraftLine } from '@tatva/contracts';
+import {
+  priceQuotation,
+  pricingInput,
+  type Discount,
+  type PricedDraftLine,
+} from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
-import { pricingInput } from './priced';
 
 /**
  * INT-04 AC-1 (QX-2): quotes worked out by hand, in paise, through the same conversion the priced
