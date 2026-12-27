@@ -778,7 +778,7 @@ describe('P-12 edit profile', () => {
       'GET /professionals/me': ok({ ...PRO, bio: null, profile_missing_items: ['bio'] }),
       'PATCH /professionals/me': () =>
         new Promise((_, reject) => {
-          refuse = () => apiError('INTERNAL', 500).catch(reject);
+          refuse = () => void apiError('INTERNAL', 500).catch(reject);
         }),
     });
     show(<EditProfile />);
