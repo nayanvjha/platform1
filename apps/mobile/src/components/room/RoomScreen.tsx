@@ -11,7 +11,7 @@ import { Banner, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { useAuth } from '@/lib/auth';
-import { keepRoomsOn, looksOn, roomHref, shownVersion, useBedroom } from '@/lib/bedroom';
+import { keepRoomsOn, looksOn, roomHref, shownVersion, useBedroom, walkOn } from '@/lib/bedroom';
 import { useOfflineGate } from '@/lib/connection';
 import { useFeatures } from '@/lib/features';
 import { projectHref } from '@/lib/project-routes';
@@ -40,6 +40,7 @@ export function RoomScreen({ id }: { id?: string }) {
   const features = useFeatures();
   const account = keepRoomsOn(features);
   const looks = looksOn(features);
+  const walk = walkOn(features);
   const signedIn = useAuth().state.kind === 'signed_in';
   const [view, setView] = useState<'plan' | '3d' | 'look'>('plan');
   const [text, setText] = useState('');
@@ -154,7 +155,7 @@ export function RoomScreen({ id }: { id?: string }) {
       ) : view === 'look' && looks ? (
         <Looks version={v} off={off} onChoose={(look) => void b.run({ do: 'look', look })} />
       ) : (
-        <Room3D scene={v.scene} finish={v.options.finish} of={`${room.id}/${v.n}`} />
+        <Room3D scene={v.scene} finish={v.options.finish} of={`${room.id}/${v.n}`} walk={walk} />
       )}
       <Text variant="small" tone="secondary">
         {[ROOM.drawnFrom(v.n), bedroom.assumedLine(room.facts), b.edited ? ROOM.edited : null]

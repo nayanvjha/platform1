@@ -338,6 +338,7 @@ export const FeatureFlagId = z.enum([
   'lab_proposal',
   'lab_pilot_measure',
   'lab_actuals',
+  'lab_room_walk',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -2588,6 +2589,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['lab_firms'],
     testingDefault: false,
     note: "checks under /firms/{firmId}/jobs/{jobId}/estimates/{version} and /firms/{firmId}/jobs/{jobId}/actuals with its page. While on, no file or link of a firm's quote can be made for a client before a named owner or manager has checked that final version. Actual costs are the firm's own, need a paper and a date, and are corrected with a new row. Off: 404 and no check is asked for. Off everywhere (seed 531).",
+  },
+  {
+    id: 'lab_room_walk',
+    title: 'Walking through the planned room',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('lab_room_walk')],
+    requires: ['lab_room_page'],
+    testingDefault: false,
+    note: '"Stand inside" in the 3D view of /studio/room opens the planned room full screen, with daylight and evening light worked out on the person\'s own device. A device that cannot show it gets the plain 3D view. No server work and no picture service. Off: the plain 3D view, and nothing more is downloaded. Off everywhere (seed 532).',
   },
 ];
 

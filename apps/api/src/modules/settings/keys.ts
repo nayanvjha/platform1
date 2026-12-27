@@ -763,6 +763,7 @@ export const SETTING = {
   labRoomPageFeatures: { key: 'features.lab_room_page', schema: FeatureSwitchSetting },
   labRoomSaveFeatures: { key: 'features.lab_room_save', schema: FeatureSwitchSetting },
   labRoomLooksFeatures: { key: 'features.lab_room_looks', schema: FeatureSwitchSetting },
+  labRoomWalkFeatures: { key: 'features.lab_room_walk', schema: FeatureSwitchSetting },
   labSendRoomFeatures: { key: 'features.lab_send_room', schema: FeatureSwitchSetting },
   labQuoteCheckFeatures: { key: 'features.lab_quote_check', schema: FeatureSwitchSetting },
   /** A firm, its people, clients and jobs (seed 531, all off). */

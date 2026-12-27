@@ -6265,6 +6265,35 @@
                   "state",
                   "missing"
                 ]
+              },
+              "lab_room_walk": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source",
+                        "row_rules"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -6491,7 +6520,8 @@
                     "lab_cost_sheet",
                     "lab_proposal",
                     "lab_pilot_measure",
-                    "lab_actuals"
+                    "lab_actuals",
+                    "lab_room_walk"
                   ]
                 },
                 "title": {
@@ -6720,6 +6750,7 @@
                     "lab_proposal",
                     "lab_pilot_measure",
                     "lab_actuals",
+                    "lab_room_walk",
                     null
                   ]
                 },
@@ -6926,7 +6957,8 @@
                       "lab_cost_sheet",
                       "lab_proposal",
                       "lab_pilot_measure",
-                      "lab_actuals"
+                      "lab_actuals",
+                      "lab_room_walk"
                     ]
                   }
                 },

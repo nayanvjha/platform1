@@ -324,6 +324,8 @@ describe('a bedroom on the phone', () => {
     await screen.findByTestId('room-3d');
     fireEvent.press(screen.getByText(THREE_D.left));
     expect(sent('POST /room/drawing')).toHaveLength(1);
+    // Walking through it has a switch of its own.
+    expect(screen.queryByText(THREE_D.stand)).toBeNull();
   });
 
   it('has no looks while their switch is off', async () => {
