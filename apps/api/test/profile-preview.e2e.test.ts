@@ -1,6 +1,4 @@
 import {
-  ProfessionalExtras,
-  ProfessionalPage,
   ProfessionalPreview,
   ProfessionalPreviewFacts,
   ProfessionalProfile,

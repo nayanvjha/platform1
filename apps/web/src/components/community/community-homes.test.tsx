@@ -246,10 +246,10 @@ describe('following a published board (PT-09 FR-4)', () => {
   it('follows the board, and stops', async () => {
     serve(following());
     await page();
-    await click(button('Follow Calm living room')!);
+    await click(button('Follow Calm living room'));
     expect(calls('PUT', `/follows/board/${id(70)}`)).toHaveLength(1);
     expect(text()).toContain('Only you can see who you follow.');
-    await click(button('Following Calm living room')!);
+    await click(button('Following Calm living room'));
     expect(calls('DELETE', `/follows/board/${id(70)}`)).toHaveLength(1);
     expect(button('Follow Calm living room')).toBeTruthy();
   });

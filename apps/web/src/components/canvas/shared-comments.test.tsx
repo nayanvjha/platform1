@@ -28,23 +28,22 @@ const { CommentsPanel } = await import('./CommentsPanel');
 
 const token = 't'.repeat(43);
 const sofa = '11111111-1111-4111-8111-111111111111';
-const el = (id: string, o: Partial<CanvasElement>): CanvasElement =>
-  ({
-    id,
-    type: 'product',
-    parent_id: null,
-    z: 1,
-    x: 0,
-    y: 0,
-    w: 100,
-    h: 50,
-    rotation: 0,
-    locked: false,
-    version: 1,
-    file_id: null,
-    props: {},
-    ...o,
-  }) as CanvasElement;
+const el = (id: string, o: Partial<CanvasElement>): CanvasElement => ({
+  id,
+  type: 'product',
+  parent_id: null,
+  z: 1,
+  x: 0,
+  y: 0,
+  w: 100,
+  h: 50,
+  rotation: 0,
+  locked: false,
+  version: 1,
+  file_id: null,
+  props: {},
+  ...o,
+});
 const thread = (o: Partial<CanvasThread> = {}): CanvasThread => ({
   id: '22222222-2222-4222-8222-222222222222',
   anchor_kind: 'element',
@@ -71,7 +70,7 @@ const thread = (o: Partial<CanvasThread> = {}): CanvasThread => ({
   ...o,
 });
 const rect = { x: 0, y: 0, w: 200, h: 100 };
-const spots = commentSpots([el(sofa, { props: { name: 'Sofa' } as CanvasElement['props'] })], rect);
+const spots = commentSpots([el(sofa, { props: { name: 'Sofa' } })], rect);
 
 let root: Root;
 let box: HTMLElement;
@@ -179,7 +178,7 @@ describe('a comment on a shared link', () => {
     ];
     page([thread(), mine]);
     expect(
-      [...box.querySelectorAll('button')].filter((b) => /Report/.test(b.textContent!)),
+      [...box.querySelectorAll('button')].filter((b) => /Report/.test(b.textContent)),
     ).toHaveLength(1);
     expect(await seriousViolations(box)).toEqual([]);
     await press(button('Report'));
