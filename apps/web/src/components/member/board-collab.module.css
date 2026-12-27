@@ -65,3 +65,56 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* PT-05 FR-9: what an editor adds, then the items under their sections. */
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+}
+.add p {
+  margin: 0;
+}
+.summary {
+  width: fit-content;
+  min-height: var(--tv-target-min);
+  align-content: center;
+  cursor: pointer;
+}
+.field input[type='color'] {
+  width: var(--tv-space-64);
+  height: var(--tv-target-min);
+  padding: 0;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-default);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  cursor: pointer;
+}
+.sectionHead {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+  width: 100%;
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-8) 0;
+  border: 0;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: none;
+  color: var(--tv-text-primary);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.place:disabled {
+  cursor: default;
+}
+.place:hover:not(:disabled) {
+  background: var(--tv-bg-subtle);
+}
