@@ -13,7 +13,8 @@ import {
 const SRC = join(__dirname, '..');
 
 /** Server paths that look like links. Each is a request, never a screen. */
-const SERVER_PATH = /request|\bbase = |\bpath\(|\bpath = |\/assets\/.*\/(link|image)(\?of=source)?`/;
+const SERVER_PATH =
+  /request|\bbase = |\bpath\(|\bpath = |\/assets\/.*\/(link|image)(\?of=source)?`/;
 
 function handBuilt(source: string): string[] {
   const lines = source.split('\n');

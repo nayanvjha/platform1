@@ -25,6 +25,9 @@ export const WEB_IDEAS_COPY = {
   city: 'City',
   filtersCity: 'Filter by city, home, budget and size',
   retry: 'Try again',
+  /** PT-02 FR-1: a member's own order changed (or they signed out) since this page was reached. */
+  orderChanged: 'Your ideas have a new order now.',
+  fromStart: 'Start from the first ideas',
   filtersHelp: 'Only projects the professional tagged are shown.',
   related: 'Related ideas',
   back: 'All ideas',
@@ -64,13 +67,17 @@ export interface WebBands {
   city?: string;
 }
 
-/** The query string for the web feed: tag filters and a cursor only (no free text). */
-export function ideasHref(bands: WebBands, cursor?: string | null): string {
+/**
+ * The query string for the web feed: tag filters and a cursor only (no free text). `yours` marks a
+ * cursor of the member's own order (PT-02 FR-1), which only that feed can continue.
+ */
+export function ideasHref(bands: WebBands, cursor?: string | null, yours = false): string {
   const p = new URLSearchParams();
   if (bands.home_type) p.set('home_type', bands.home_type);
   if (bands.budget) p.set('budget', bands.budget);
   if (bands.room_size) p.set('room_size', bands.room_size);
   if (bands.city) p.set('city', bands.city);
+  if (cursor && yours) p.set('order', 'yours');
   if (cursor) p.set('cursor', cursor);
   const q = p.toString();
   return q ? `/ideas?${q}` : '/ideas';

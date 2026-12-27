@@ -13,7 +13,7 @@ import {
 
 /**
  * HZ-02, HZ-04, HZ-05 and PT-09: the checklist, portfolio import, portfolio requests, review and
- * community pages on the web sign in with the web session cookie, so each route they call accepts it (`@WebSession`), with
+ * community pages, and the PT-04 and PT-05 board sections, on the web sign in with the web session cookie, so each route they call accepts it (`@WebSession`), with
  * the CSRF check on every write. A stubbed page test cannot see a missing marker; this one can.
  */
 let h: Harness;
@@ -36,6 +36,9 @@ const READS = [
   '/community/following',
   '/me/questions',
   '/professionals/me/questions',
+  // PT-04 and PT-05: the web save sheet and board page read and file into sections.
+  `/boards/${id}/sections`,
+  `/boards/${id}/sections/suggest?room_type=kitchen`,
 ];
 const WRITES: ['post' | 'put' | 'patch', string][] = [
   ['patch', '/professionals/me'],
@@ -53,6 +56,10 @@ const WRITES: ['post' | 'put' | 'patch', string][] = [
   ['post', `/questions/${id}/decline`],
   ['post', '/reports'],
   ['post', '/blocks'],
+  ['post', `/boards/${id}/sections`],
+  ['patch', `/boards/${id}/sections/${id}`],
+  ['post', `/boards/${id}/sections/file-item`],
+  ['post', `/boards/${id}/items/move`],
 ];
 
 beforeAll(async () => {

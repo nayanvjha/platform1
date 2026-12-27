@@ -1,6 +1,8 @@
 import {
   PublishedConceptList,
   AppFeatures,
+  CanvasFeedList,
+  MEMBER_SESSION_COOKIE,
   CityList,
   type CityItem,
   IdeaDetail,
@@ -12,9 +14,11 @@ import {
   StudioStatus,
   LibraryDesignDetail,
   TatvaAiConceptList,
+  type Idea,
 } from '@tatva/contracts';
+import { cookies } from 'next/headers';
 import type { WebBands } from '@/components/ideas/IdeasGrid';
-import { publicRead } from './public-api';
+import { publicRead, type PublicRead } from './public-api';
 import { visitorRead } from './signed-in';
 
 /**
@@ -74,6 +78,33 @@ export function feedPath(bands: WebBands, cursor: string | undefined): string {
 
 export const readFeed = (bands: WebBands, cursor?: string) =>
   visitorRead(feedPath(bands, cursor), IdeaList);
+
+/**
+ * PT-02 FR-1: whether this visitor's plain feed is read in their own order. It needs the switch
+ * (`mvx_feed_personalise`) and a member session; the API still decides the order, and gives a member
+ * with no picks the published one.
+ */
+export async function memberOrderOn(): Promise<boolean> {
+  const res = await publicRead('/app/features', AppFeatures);
+  if (res.kind !== 'ok' || res.data.flags.mvx_feed_personalise?.state !== 'on') return false;
+  return !!(await cookies()).get(MEMBER_SESSION_COOKIE);
+}
+
+/**
+ * The feed the phone reads (`GET /canvas/feed`), as this member. A published Studio design stands
+ * on its own photo there, so on the web it is that idea's card, as in the plain feed.
+ */
+export async function readMemberFeed(
+  cursor?: string,
+): Promise<PublicRead<{ data: Idea[]; next_cursor: string | null }>> {
+  const res = await visitorRead(
+    feedPath({}, cursor).replace('/ideas?', '/canvas/feed?'),
+    CanvasFeedList,
+  );
+  if (res.kind !== 'ok') return res;
+  const data = res.data.data.map((i) => (i.kind === 'idea' ? i.idea : i.design.idea));
+  return { kind: 'ok', data: { data, next_cursor: res.data.next_cursor } };
+}
 export const readIdea = (id: string) => publicRead(`/ideas/${encodeURIComponent(id)}`, IdeaDetail);
 export const readRelated = (id: string) =>
   visitorRead(`/ideas/${encodeURIComponent(id)}/related`, RelatedIdeas);

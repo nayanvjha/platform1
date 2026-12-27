@@ -1,7 +1,7 @@
 import { Controller, Get, Inject, Query, Req } from '@nestjs/common';
 import { CanvasFeedQuery, type CanvasFeedList } from '@tatva/contracts';
 import type { ActorRequest } from '../../common/access/access.guard';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { clientIp } from '../../common/http/client-ip';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -24,8 +24,12 @@ const L_CANVAS = {
   limitSetting: 'ideas_member_per_min',
 } as const;
 
-/** The one Canvas feed (Track C Part 2, D-TC-09). */
+/**
+ * The one Canvas feed (Track C Part 2, D-TC-09). PT-02 FR-1: the web Ideas page reads it with the
+ * web session cookie, so a signed-in member gets the same order there as on the phone.
+ */
 @Controller('canvas')
+@WebSession()
 export class CanvasController {
   private readonly forwardSecret: Buffer | null;
 
