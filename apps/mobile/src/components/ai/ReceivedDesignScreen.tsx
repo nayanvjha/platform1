@@ -68,7 +68,11 @@ export function ReceivedDesignScreen({
   const ends = load.status === 'ready' ? load.design.urls_expire_at : null;
   useEffect(() => {
     if (!ends) return;
-    const wait = Math.max(Date.parse(ends) - Date.now() - REFRESH_EARLY_MS, 5_000);
+    // A timer longer than 24 days fires at once, so a far date waits a day at a time.
+    const wait = Math.min(
+      Math.max(Date.parse(ends) - Date.now() - REFRESH_EARLY_MS, 5_000),
+      24 * 60 * 60_000,
+    );
     const timer = setTimeout(() => setAttempt((n) => n + 1), wait);
     return () => clearTimeout(timer);
   }, [ends]);

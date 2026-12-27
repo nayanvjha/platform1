@@ -372,6 +372,9 @@ describe('AI-12 FR-5: opening a design somebody sent', () => {
     });
     await open();
     expect(mockRequest.mock.calls[0]![0]).toBe(`/rooms/sent-to-me/${SENT}`);
+    // The picture is read once, not over and over, while its address is still good.
+    await flush();
+    expect(mockRequest).toHaveBeenCalledTimes(1);
     expect(screen.getByText('From Meera, a Tatva AI concept')).toBeTruthy();
     expect(screen.getByTestId('received-design-label').props.children).toBe(
       'Tatva AI concept, not measured. Not to scale. 19 Dec 2026',
