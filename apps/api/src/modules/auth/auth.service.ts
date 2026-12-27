@@ -36,18 +36,36 @@ export class AuthService {
 
   async verify(rawPhone: string, code: string, client: ClientInfo): Promise<OtpVerifyResult> {
     const { phone, challengeId } = await this.otp.verify(rawPhone, code, client.ip);
+    return this.enter({ phone }, client, challengeId);
+  }
+
+  /** Google has said who this is. The account holds only Google's id until consent is given. */
+  signInWithGoogle(googleSub: string, client: ClientInfo): Promise<OtpVerifyResult> {
+    return this.enter({ googleSub }, client, null);
+  }
+
+  private async enter(
+    who: { phone: string } | { googleSub: string },
+    client: ClientInfo,
+    /** The phone code just used up; null for a way in without a code. */
+    challengeId: string | null,
+  ): Promise<OtpVerifyResult> {
+    const isThem =
+      'phone' in who
+        ? eq(schema.users.phone, who.phone)
+        : eq(schema.users.googleSub, who.googleSub);
     return this.db.db.transaction(async (tx) => {
       const [existing] = await tx
         .select({ id: schema.users.id })
         .from(schema.users)
-        .where(and(eq(schema.users.phone, phone), ne(schema.users.status, 'deleted')));
+        .where(and(isThem, ne(schema.users.status, 'deleted')));
       let userId = existing?.id;
       const isNew = !userId;
       if (!userId) {
-        // MVP-D-050: a new account holds only the phone until consent is given.
+        // MVP-D-050: a new account holds only the way in until consent is given.
         const [created] = await tx
           .insert(schema.users)
-          .values({ phone, status: 'pending_consent', lastSeenAt: sql`now()` })
+          .values({ ...who, status: 'pending_consent', lastSeenAt: sql`now()` })
           .returning({ id: schema.users.id });
         userId = created!.id;
         await this.audit.write(tx, {
@@ -75,7 +93,11 @@ export class AuthService {
         action: 'auth.sign_in',
         entityType: 'session',
         entityId: session.sessionId,
-        after: { is_new: isNew, platform: client.platform },
+        after: {
+          is_new: isNew,
+          platform: client.platform,
+          ...('googleSub' in who ? { method: 'google' } : {}),
+        },
         ip: client.ip,
         userAgent: client.userAgent,
       });
@@ -89,10 +111,12 @@ export class AuthService {
         attempts: number | null;
       }[];
       const actor = { userId, role: state?.active_role ?? null };
-      await this.events.write(tx, actor, 'otp_verified', {
-        is_new_account: isNew,
-        attempt_number: state?.attempts ?? 1,
-      });
+      if (challengeId) {
+        await this.events.write(tx, actor, 'otp_verified', {
+          is_new_account: isNew,
+          attempt_number: state?.attempts ?? 1,
+        });
+      }
       if (!isNew) {
         await this.events.write(tx, actor, 'login_completed', {
           is_in_deletion_grace: state?.status === 'deletion_pending',

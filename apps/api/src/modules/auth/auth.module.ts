@@ -3,6 +3,7 @@ import { ENV, type Env } from '../../config/env';
 import { MeModule } from '../me/me.module';
 import { AuthController } from './auth.controller';
 import { WebAuthController } from './web-auth.controller';
+import { GoogleAuthController } from './google-auth.controller';
 import { AuthService } from './auth.service';
 import { OtpService } from './otp.service';
 import { DevLogSmsSender } from './sms/dev-log.sender';
@@ -12,7 +13,7 @@ import { SMS_SENDER } from './sms/sms-sender';
 
 @Module({
   imports: [MeModule],
-  controllers: [AuthController, WebAuthController],
+  controllers: [AuthController, WebAuthController, GoogleAuthController],
   exports: [OtpService],
   providers: [
     OtpService,

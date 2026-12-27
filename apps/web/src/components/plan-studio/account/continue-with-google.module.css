@@ -1,0 +1,25 @@
+/* Google's light button: the colours are Google's, not Tatva's, and stay the same in every theme. */
+.google {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--tv-space-12);
+  min-height: 44px;
+  margin: 0 0 var(--tv-space-8);
+  padding: 0 var(--tv-space-16);
+  border: 1px solid #747775;
+  border-radius: var(--tv-radius-ctl);
+  background: #fff;
+  color: #1f1f1f;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.google:hover {
+  background: #f2f2f2;
+}
+
+.google:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}

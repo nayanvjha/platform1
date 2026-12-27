@@ -807,6 +807,7 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
     SET status = 'deleted',
         deleted_at = now(),
         phone = NULL,
+        google_sub = NULL,
         name = NULL,
         email = NULL,
         email_verified_at = NULL,

@@ -92,6 +92,8 @@ export const RAW_SVG_EXEMPT = new Set([
   'apps/web/src/components/plan-studio/ExportDialog.tsx',
   // W3.05: the panel layout preview is a scaled drawing of the pieces, not an icon.
   'apps/web/src/components/plan-studio/PanelTool.tsx',
+  // Google's own mark, whose shape and colours its branding rules fix.
+  'apps/web/src/components/plan-studio/account/ContinueWithGoogle.tsx',
   // One bedroom: the room from above, its openings and the wardrobe's front are scaled drawings.
   'apps/web/src/components/room/PlaceOpenings.tsx',
   'apps/web/src/components/room-view/RoomPlan.tsx',

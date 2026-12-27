@@ -1,5 +1,6 @@
 import {
   ConsentResult,
+  GoogleSignInStatus,
   LegalNoticeList,
   Me,
   MemberSessionList,
@@ -32,6 +33,16 @@ export async function readMember(fetcher?: Fetcher): Promise<MemberState> {
   if (me.ok) return { kind: 'signed_in', me: me.data };
   return me.status === 401 ? { kind: 'signed_out' } : { kind: 'unavailable' };
 }
+
+/** Whether "Continue with Google" can be offered. Any failure reads as no: the phone code stays. */
+export const googleSignInOn = (fetcher?: Fetcher): Promise<boolean> =>
+  memberFetch('/auth/google/status', GoogleSignInStatus, {}, fetcher).then(
+    (r) => r.ok && r.data.enabled,
+  );
+
+/** A page load, not a fetch: Tatva's server sends the browser on to Google and takes it back. */
+export const googleStartHref = (next: string) =>
+  `/api/v1/auth/google/start?next=${encodeURIComponent(next)}`;
 
 /** "+91" is shown beside the field; the server reads ten digits starting 6 to 9. */
 export function phoneFromInput(raw: string): string | null {
@@ -93,6 +104,13 @@ const forgetOnOk = <T>(r: MemberResult<T>): MemberResult<T> => {
     forgetProjectContext();
   }
   return r;
+};
+
+/** The same forgetting for a sign-in that ended with a page load from Google. */
+export const readMemberAfterGoogle = (fetcher?: Fetcher): Promise<MemberState> => {
+  forgetAccessibility();
+  forgetProjectContext();
+  return readMember(fetcher);
 };
 
 export const signOut = (fetcher?: Fetcher) =>
