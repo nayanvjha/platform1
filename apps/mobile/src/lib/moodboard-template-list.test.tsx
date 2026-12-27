@@ -12,6 +12,11 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0
 const W = CANVAS_WORDS.gallery;
 
 /** MB-02 on the phone. Every template is a TEST FIXTURE. */
+let mockKeys = 0;
+jest.mock('expo-crypto', () => ({
+  ...jest.requireActual<object>('expo-crypto'),
+  randomUUID: () => `key-${(mockKeys += 1)}`,
+}));
 let mockOffline = false;
 jest.mock('@/lib/connection', () => ({
   ...jest.requireActual<object>('@/lib/connection'),

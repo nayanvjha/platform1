@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { space } from '@/theme';
 import { Skeleton } from '../States';
 
+/** Rows held while nothing of the page is drawn yet: about a screen of a small phone. */
+const FIRST_ROWS = 6;
 /** After this the page draws what it has: one slow answer never hides the rest for long. */
 export const IN_ORDER_WAIT_MS = 4000;
 
@@ -43,7 +45,9 @@ export function InOrder({ parts }: { parts: readonly OrderedPart[] }) {
       )}
       {first === -1 ? null : (
         <View testID="in-order-loading">
-          <Skeleton preset="row" />
+          {Array.from({ length: first === 0 ? FIRST_ROWS : 1 }, (_, i) => (
+            <Skeleton key={i} preset="row" now={first > 0} />
+          ))}
         </View>
       )}
     </>

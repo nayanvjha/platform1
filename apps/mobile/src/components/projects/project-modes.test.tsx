@@ -196,7 +196,8 @@ type Routes = Record<string, () => Promise<unknown>>;
 function serve(routes: Routes) {
   mockRequest.mockImplementation((path: string, opts?: Opts) => {
     const r = routes[`${opts?.method ?? 'GET'} ${path}`] ?? routes[path];
-    return r ? r() : new Promise(() => undefined);
+    // A read the case does not serve fails, so the parts below it are drawn.
+    return r ? r() : Promise.reject(new Error('TEST not served'));
   });
 }
 const flush = async (n = 12) => {
@@ -635,7 +636,9 @@ describe('HomeProjectScreen mode bar', () => {
     it('says nothing is missing before the switches are known (fault 6)', async () => {
       mockSpine.loaded = false;
       await open();
-      expect(screen.getByLabelText('Budget: Checking')).toBeTruthy();
+      expect(screen.getByTestId('hub-name')).toBeTruthy();
+      expect(screen.getByTestId('journey-loading')).toBeTruthy();
+      expect(screen.queryByTestId('hub-budget')).toBeNull();
       expect(screen.queryByText('No brief written yet.')).toBeNull();
       mockSpine.loaded = true;
     });

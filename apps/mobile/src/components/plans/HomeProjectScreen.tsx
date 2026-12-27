@@ -57,7 +57,7 @@ import { ProjectModeBar } from '../projects/ProjectModeBar';
 import { ProjectRooms, ViewOnlyStrip } from '../projects/ProjectRooms';
 import { InOrder } from '../projects/InOrder';
 import { ProjectNext } from '../projects/ProjectNext';
-import { JOURNEY_LINES, useProjectJourney, useSwitchesPending } from '../projects/use-journey';
+import { JOURNEY_STEPS, useProjectJourney, useSwitchesPending } from '../projects/use-journey';
 import { BrainPanelScreen } from '../projects/BrainPanelScreen';
 import { JourneyStepper } from '../projects/JourneyStepper';
 import { ProjectStages } from '../projects/ProjectStages';
@@ -742,7 +742,7 @@ export function HomeProjectScreen({
   // UX-06: the page fills from the top down, so nothing on it moves while the rest arrives.
   const settled = (l: { data: unknown; error: unknown }) => !!(l.data || l.error);
   const brainIn = settled(brain);
-  const headReady = settled(detail) && !pending && (card.data !== null || !!card.error);
+  const headReady = settled(detail) && (card.data !== null || !!card.error);
   const stepsReady =
     !journey.loading && settled(people) && !(nextOn && next.load.kind === 'loading');
   const nextCard = nextOn ? (
@@ -901,7 +901,9 @@ export function HomeProjectScreen({
                   ) : !stepsReady ? (
                     // As tall as the steps to come, so the page does not read as the shorter layout first.
                     <View testID="journey-loading">
-                      <Skeleton preset="lines" lines={JOURNEY_LINES} />
+                      {Array.from({ length: JOURNEY_STEPS }, (_, i) => (
+                        <Skeleton key={i} preset="row" now />
+                      ))}
                     </View>
                   ) : stages.length ? (
                     <ProjectStages steps={stages} testID="hub-stages" />
