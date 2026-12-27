@@ -123,6 +123,9 @@ export function WorkspaceShell({
     () => ({ openFull: () => setSnap('full'), rest: () => setSnap('peek') }),
     [],
   );
+  // The full sheet covers the page and its bar. A screen reader went on to the picture and the looks
+  // behind it instead of the conversation in front (TalkBack, 27 Dec).
+  const covered = snap === 'full';
   const tablet = width >= breakpoint.md;
   const canvasHeight = Math.round((height - insets.top - insets.bottom) * canvasShare);
   const restingEdge = Math.max(0, peek - radius.sheet);
@@ -157,7 +160,13 @@ export function WorkspaceShell({
 
   return (
     <View style={[s.root, { paddingTop: insets.top }]} testID="ws-shell">
-      {topBar}
+      <View
+        testID="ws-shell-top"
+        accessibilityElementsHidden={covered}
+        importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
+      >
+        {topBar}
+      </View>
       {/* The whole page scrolls, picture included, and ends above the resting sheet: the result's
           own buttons (Save design, Refine) sat behind it on a phone with no way to reach them. */}
       <PageScroll.Provider value={page}>
@@ -165,6 +174,8 @@ export function WorkspaceShell({
           <ScrollView
             ref={scrollRef}
             testID="ws-shell-scroll"
+            accessibilityElementsHidden={covered}
+            importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
             // The page stops at the resting sheet (less its round corners). Running on behind it, a
             // screen reader put its focus on Save design while the sheet covered the button.
             style={[s.flex, { marginBottom: restingEdge }]}

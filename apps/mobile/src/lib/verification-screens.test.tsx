@@ -867,7 +867,9 @@ describe('P-06 verification documents', () => {
     );
     show(<VerificationDocuments />);
     expect(await screen.findByText('There is nothing to resubmit right now.')).toBeTruthy();
-    expect(screen.getByText('We need a bit more')).toBeTruthy();
+    // The heading does not ask for more when nothing is asked for.
+    expect(screen.queryByText('We need a bit more')).toBeNull();
+    expect(screen.getByText('Your documents')).toBeTruthy();
     expect(screen.getByText('Business proof: GST certificate')).toBeTruthy();
     expect(screen.getAllByText('Accepted')).toHaveLength(2);
   });

@@ -38,7 +38,7 @@ export function MoodboardCard({
         <Cover card={card} />
         {ai ? (
           <View style={styles.ai}>
-            <Text variant="caption" numberOfLines={1}>
+            <Text variant="caption" numberOfLines={2}>
               {MOODBOARD.madeWithAi}
             </Text>
           </View>

@@ -702,6 +702,8 @@ export function SaveSheet({
   } else if (loading) {
     body = (
       <View
+        // Its own view: reused for the project row, it left that row saying "busy" (TalkBack, 27 Dec).
+        key="loading"
         style={styles.list}
         testID="save-sheet-loading"
         accessibilityLabel="Loading"
@@ -927,7 +929,13 @@ const styles = StyleSheet.create({
   block: { gap: space[12] },
   group: { gap: space[4] },
   list: { gap: space[4] },
-  eyebrowRow: { flexDirection: 'row', alignItems: 'center', marginVertical: -space[8] },
+  // The button must not reach into the row below, or a screen reader reads that row first.
+  eyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: -space[8],
+    marginBottom: -space[4],
+  },
   eyebrow: { paddingTop: space[8], paddingBottom: space[4] },
   allHead: { flexDirection: 'row', alignItems: 'center', gap: space[4], marginLeft: -space[12] },
   privacy: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
