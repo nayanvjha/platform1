@@ -36,12 +36,14 @@ import {
   pincodeProblem,
   readProDetails,
   readRegistration,
+  readWaitingChanges,
   resumeStep,
   addProfessionalRole,
   saveAccountName,
   saveProblemText,
   stepToShow,
   toggled,
+  waitingText,
   type ProDetails,
 } from '@/lib/pro-registration';
 import { signInHref } from '@/components/sharing/return-path';
@@ -63,6 +65,7 @@ export function ProRegistration({ initialStep }: { initialStep?: string }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [lists, setLists] = useState<Lists | null>(null);
   const [details, setDetails] = useState<ProDetails | null>(null);
+  const [waiting, setWaiting] = useState<string[]>([]);
   const [step, setStep] = useState(1);
   const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -100,6 +103,18 @@ export function ProRegistration({ initialStep }: { initialStep?: string }) {
       live = false;
     };
   }, [attempt, initialStep]);
+
+  // Asked again on each step: a save on the step before may have sent a change for review.
+  useEffect(() => {
+    if (load.kind !== 'ready' || !load.state) return;
+    let live = true;
+    void readWaitingChanges().then((fields) => {
+      if (live) setWaiting(fields);
+    });
+    return () => {
+      live = false;
+    };
+  }, [load, step]);
 
   const go = useCallback((n: number) => {
     setStep(n);
@@ -182,6 +197,9 @@ export function ProRegistration({ initialStep }: { initialStep?: string }) {
         {HEADINGS[meta.id]}
       </h1>
       <p className={styles.help}>Everything here is self-declared. Only you can see this draft.</p>
+      {waiting.length > 0 ? (
+        <Banner tone="info" icon="status-info" title={waitingText(waiting)} />
+      ) : null}
       {meta.id === 'trade' && (
         <TradeStep key="t" {...common} details={details} onDetails={setDetails} />
       )}
