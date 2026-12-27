@@ -1511,6 +1511,14 @@
       "production": "off"
     },
     {
+      "id": "lab_room_walk",
+      "title": "Walking through the planned room",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "google_sign_in",
       "title": "Continue with Google",
       "area": "Web",

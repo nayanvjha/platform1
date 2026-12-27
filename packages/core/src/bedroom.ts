@@ -223,6 +223,9 @@ export const onlyColours = (a: Coloured, b: Coloured): boolean => {
     });
   return shape(a) === shape(b);
 };
+/** Beside the other plans: choosing one leaves out the changes made since. */
+export const OTHER_PLANS =
+  'These are as Tatva first drew them, without your changes. Your versions stay here to open again.';
 /** What a look leaves alone, for the change sheet. */
 export const LOOK_STAYS =
   'Every wall, door, window and piece of furniture stays in its place, at the same size.';

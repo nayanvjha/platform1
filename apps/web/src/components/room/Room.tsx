@@ -17,6 +17,7 @@ import {
   inFeet,
   mmText,
   money,
+  OTHER_PLANS,
   rateWords,
   said,
   tries,
@@ -250,6 +251,7 @@ export function Room({
           {more.length && !readOnly ? (
             <div className={styles.versions}>
               <h2>Other plans for this room</h2>
+              {project.versions.length > 1 ? <p className={styles.quiet}>{OTHER_PLANS}</p> : null}
               <ul>
                 {more.map((c) => (
                   <li key={c.id}>

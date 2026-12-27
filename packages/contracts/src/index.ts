@@ -140,6 +140,7 @@ export * from './catalogue-browse';
 export * from './design-assets';
 // AHS-P08.2: the phone 3D viewer's WebView bridge.
 export * from './phone-3d';
+export * from './phone-walk';
 export * from './supplier-portal';
 export * from './sharing';
 export * from './redesign-people';

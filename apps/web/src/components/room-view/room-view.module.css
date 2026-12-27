@@ -61,6 +61,11 @@
 }
 .wardrobeText {
   fill: var(--tv-text-primary);
+  /* The lines between the sections stop short of the words. */
+  stroke: var(--tv-color-brand-soft);
+  stroke-width: 60;
+  stroke-linejoin: round;
+  paint-order: stroke;
   font-weight: var(--tv-font-weight-medium);
 }
 .ground {
