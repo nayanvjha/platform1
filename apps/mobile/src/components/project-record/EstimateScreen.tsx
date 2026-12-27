@@ -31,7 +31,6 @@ import { useIsOffline } from '@/lib/connection';
 import { featureOn, useFeatures } from '@/lib/features';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import {
-  firstOf,
   projectRecordApi,
   recordDay,
   RECORD_SCREEN,
@@ -45,7 +44,7 @@ import { readJobStartAhead } from '../quotes/job-start-ahead';
 import { ESTIMATE, HEAD, HOME_SCREEN } from './copy';
 import { useRecordCopy } from './job-words-copy';
 import { MilestoneTerms } from './MilestoneParts';
-import { counterpartOf } from './ProjectHomeScreen';
+import { counterpartOf, nameInSentence } from './ProjectHomeScreen';
 import {
   AcceptSheet,
   dayOf,
@@ -221,7 +220,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
 
   const { project: p, estimate: e } = load;
   const name = counterpartOf(p);
-  const first = firstOf(name);
+  const first = nameInSentence(p);
   const homeowner = p.my_side === 'homeowner';
   const waiting =
     homeowner &&

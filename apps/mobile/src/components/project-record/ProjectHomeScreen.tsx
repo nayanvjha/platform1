@@ -62,6 +62,15 @@ export function counterpartOf(p: Project): string {
     : p.homeowner.display_name;
 }
 
+/**
+ * The same name inside a sentence: a homeowner by first name, a professional in full, since theirs is
+ * a business name whenever they have one ("Oakline Furniture", never "Oakline").
+ */
+export function nameInSentence(p: Project): string {
+  const name = counterpartOf(p);
+  return p.my_side === 'homeowner' ? name : firstOf(name);
+}
+
 /** The header caption: proposed, agreed or cancelled, with the day. */
 export function headMeta(p: Project): string | null {
   if (p.status === 'cancelled' && p.cancelled_at) {
@@ -386,26 +395,6 @@ export function ProjectHomeScreen({
           ))}
         </LinesCard>
       )}
-      {earlier.length > 0 ? (
-        <View style={styles.earlier}>
-          <Text variant="title3" accessibilityRole="header">
-            {HOME_SCREEN.earlier}
-          </Text>
-          <LinesCard>
-            {earlier.map((e, i) => (
-              <VersionRow
-                key={e.version}
-                first={i === 0}
-                label={copy.HOME_SCREEN.estimateVersion(e.version)}
-                total={totalOf(e)}
-                plus={feeOpen(e)}
-                caption={feeOpen(e) ? `${captionOf(e)}. ${QUOTE_WORDS.plusFee}` : captionOf(e)}
-                onPress={() => openVersion(e)}
-              />
-            ))}
-          </LinesCard>
-        </View>
-      ) : null}
       <View style={styles.links}>
         {p.accepted_estimate_version !== null ? (
           <ListRow
@@ -492,6 +481,27 @@ export function ProjectHomeScreen({
           />
         ) : null}
       </View>
+      {/* Below the job's own pages: a job with many versions must not push them off screen. */}
+      {earlier.length > 0 ? (
+        <View style={styles.earlier}>
+          <Text variant="title3" accessibilityRole="header">
+            {HOME_SCREEN.earlier}
+          </Text>
+          <LinesCard>
+            {earlier.map((e, i) => (
+              <VersionRow
+                key={e.version}
+                first={i === 0}
+                label={copy.HOME_SCREEN.estimateVersion(e.version)}
+                total={totalOf(e)}
+                plus={feeOpen(e)}
+                caption={feeOpen(e) ? `${captionOf(e)}. ${QUOTE_WORDS.plusFee}` : captionOf(e)}
+                onPress={() => openVersion(e)}
+              />
+            ))}
+          </LinesCard>
+        </View>
+      ) : null}
     </View>
   );
 
